@@ -7,7 +7,9 @@ import { CSRF_HEADER } from './cookies.js';
 import { requestLanguage, schoolContext } from '@tangent/tenancy';
 
 /** Routes that take a school's files (a whole student list, a year of attendance as CSV): everything else keeps the small limit. */
-const BIG_BODIES = /^\/v1\/(students\/import|moving-in\/uploads)$|^\/console\/v1\/schools\/:id\/(import\/(preview|commit)|logo)$|^\/hooks\/sandbox-storage\/:token$/;
+// Files sent inside JSON as base64: the wizard's logo (2 MB) in its drafts, review and launch, a signed agreement (5 MB), and
+// a connection's key file (512 KB, the Integrations page).
+const BIG_BODIES = /^\/v1\/(students\/import|moving-in\/uploads)$|^\/console\/v1\/schools\/:id\/(import\/(preview|commit)|logo)$|^\/console\/v1\/wizard\/(drafts(\/:id)?|review|launch)$|^\/console\/v1\/compliance\/:id$|^\/console\/v1\/integrations\/connections(\/:id)?$|^\/hooks\/sandbox-storage\/:token$/;
 
 export interface HttpEnv {
   NODE_ENV: 'development' | 'test' | 'production';
