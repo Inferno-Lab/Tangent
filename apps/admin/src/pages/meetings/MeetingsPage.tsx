@@ -67,7 +67,7 @@ function MeetingDialog({ meeting, onClose, onDone }: { meeting: MeetingRow | nul
   return (
     <Dialog title={meeting ? t('admin.meetings.edit_meeting') : t('admin.meetings.plan_a_meeting')} onClose={onClose} width={720} shake={shake.cls}>
       <div className="stack">
-        <Field label={t('admin.meetings.title')} value={f.title} error={err.title} maxLength={100} onChange={(v) => put({ title: v })} />
+        <Field placeholder={t('admin.meetings.title_example')} label={t('admin.meetings.title')} value={f.title} error={err.title} maxLength={100} onChange={(v) => put({ title: v })} />
         <div className="two">
           <DateField label={t('admin.meetings.day')} value={f.date} error={err.date} min={meeting ? undefined : schoolToday()} onChange={(v) => put({ date: v })} />
           <SelectField label={t('admin.meetings.how')} value={f.mode} onChange={(v) => put({ mode: v as MeetingInput['mode'] })} options={MEETING_MODES.map((m) => ({ value: m, label: MODE[m] }))} />
@@ -78,8 +78,8 @@ function MeetingDialog({ meeting, onClose, onDone }: { meeting: MeetingRow | nul
           <div style={{ width: 140 }}><NumberField label={t('admin.meetings.minutes_each')} min={5} max={60} value={String(f.slotMinutes)} onChange={(v) => put({ slotMinutes: Math.min(60, Math.max(5, Number(v) || 10)) })} /></div>
           <div style={{ width: 140 }}><NumberField label={t('admin.meetings.minutes_between')} min={0} max={30} value={String(f.gapMinutes)} onChange={(v) => put({ gapMinutes: Math.min(30, Math.max(0, Number(v) || 0)) })} /></div>
         </div>
-        {f.mode !== 'online' && <Field label={t('admin.meetings.where')} value={f.place} maxLength={100} onChange={(v) => put({ place: v })} />}
-        {f.mode !== 'inPerson' && <Field label={t('admin.meetings.link_optional')} value={f.link} error={err.link} maxLength={300} onChange={(v) => put({ link: v })} />}
+        {f.mode !== 'online' && <Field placeholder={t('admin.meetings.where_example')} label={t('admin.meetings.where')} value={f.place} maxLength={100} onChange={(v) => put({ place: v })} />}
+        {f.mode !== 'inPerson' && <Field placeholder={t('admin.meetings.link_optional_example')} label={t('admin.meetings.link_optional')} value={f.link} error={err.link} maxLength={300} onChange={(v) => put({ link: v })} />}
         <div className="fld"><label>{t('admin.meetings.whose_families_book')}</label>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{(classes.data ?? []).map((c) => <Checkbox key={c.id} checked={f.classIds.includes(c.id)} label={c.name} onChange={() => put({ classIds: toggle(f.classIds, c.id) })} />)}</div>
           {err.classIds && <div className="emsg">{err.classIds}</div>}

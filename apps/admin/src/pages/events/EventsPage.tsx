@@ -190,7 +190,7 @@ function EventDialog({ event, defaultDay, onClose, onDone }: { event: EventRow |
         </div>
       ) : (
       <div className="stack">
-        <Field label={tr('admin.events_page.name')} value={f.title} onChange={set('title')} error={err.title} maxLength={100} />
+        <Field placeholder={tr('admin.events_page.name_example')} label={tr('admin.events_page.name')} value={f.title} onChange={set('title')} error={err.title} maxLength={100} />
         <div className="two">
           <SelectField label={tr('admin.events_page.kind')} value={f.kind} onChange={set('kind')} options={EVENT_KINDS.filter((k) => k !== 'routine' && k !== 'exam').map((k) => ({ value: k, label: KIND[k].label }))} />
           <SelectField label={tr('admin.events_page.who_is_told')} value={f.audience} onChange={set('audience')} options={Object.entries(AUDIENCE).map(([value, label]) => ({ value, label }))} />
@@ -203,7 +203,7 @@ function EventDialog({ event, defaultDay, onClose, onDone }: { event: EventRow |
         </div>
         {!holiday && <div className="two"><DateField label={tr('admin.events_page.ends_on')} value={f.endDate} min={f.date} onChange={set('endDate')} error={err.endDate} /><TimeField label={tr('admin.events_page.ends_at')} value={f.endTime} onChange={set('endTime')} /></div>}
         {!holiday && cats.length > 0 && <SelectField label={tr('admin.events_page.category')} value={f.category} onChange={set('category')} options={cats.map((c) => ({ value: c.key, label: c.name }))} />}
-        <Field label={tr('admin.events_page.where_optional')} value={f.venue} onChange={set('venue')} maxLength={80} />
+        <Field placeholder={tr('admin.events_page.where_optional_example')} label={tr('admin.events_page.where_optional')} value={f.venue} onChange={set('venue')} maxLength={80} />
         {!holiday && <div className="two"><NumberField label={tr('admin.events_page.latitude_optional')} decimals value={f.lat} onChange={set('lat')} min={-90} max={90} step={0.0001} /><NumberField label={tr('admin.events_page.longitude_optional')} decimals value={f.lng} onChange={set('lng')} min={-180} max={180} step={0.0001} /></div>}
         {!holiday && <div className="help" style={{ marginTop: -6 }}>{tr('admin.events_page.with_the_place_on_the')}</div>}
         {!holiday && <Checkbox checked={needsRsvp} onChange={setNeedsRsvp} label={tr('admin.events_page.ask_families_whether_they_are')} />}
@@ -217,7 +217,7 @@ function EventDialog({ event, defaultDay, onClose, onDone }: { event: EventRow |
             <div className="help" style={{ marginTop: -6 }}>{tr('admin.events_page.leave_empty_no_limit')}</div>
           </>
         )}
-        <AreaField label={tr('admin.events_page.note_optional')} value={f.note} onChange={set('note')} rows={2} maxLength={300} />
+        <AreaField placeholder={tr('admin.events_page.note_optional_example')} label={tr('admin.events_page.note_optional')} value={f.note} onChange={set('note')} rows={2} maxLength={300} />
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
       )}

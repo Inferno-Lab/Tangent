@@ -150,8 +150,8 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
         {!can && <p className="help" style={{ marginTop: 0 }}>{held ? t('admin.profile_page.tangent_holds_your_roles') : t('admin.profile_page.only_people_who_manage_settings')}</p>}
         {cur?.locked && <p className="help" style={{ marginTop: 0 }}>{t('admin.profile_page.the_principal_role_has_everything')}</p>}
         <div className="two">
-          <Field label={t('admin.profile_page.role_name')} value={name} onChange={(v) => { setName(v); setErr({}); }} error={err.name} disabled={readOnly} maxLength={40} />
-          <Field label={t('admin.profile_page.what_it_is_for')} value={desc} onChange={setDesc} disabled={readOnly} maxLength={160} />
+          <Field placeholder={t('admin.profile_page.role_name_example')} label={t('admin.profile_page.role_name')} value={name} onChange={(v) => { setName(v); setErr({}); }} error={err.name} disabled={readOnly} maxLength={40} />
+          <Field placeholder={t('admin.profile_page.what_it_is_for_example')} label={t('admin.profile_page.what_it_is_for')} value={desc} onChange={setDesc} disabled={readOnly} maxLength={160} />
         </div>
         {areas.map((a) => (
           <fieldset key={a} style={{ border: 0, padding: 0, margin: '12px 0 0' }}>

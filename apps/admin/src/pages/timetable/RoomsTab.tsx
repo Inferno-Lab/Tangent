@@ -95,7 +95,7 @@ function BookForm({ roomId, date, onDone }: { roomId: string; date: string; onDo
         <TimeField label={t('admin.rooms_tab.from')} value={f.start} onChange={set('start')} error={err.start} />
         <TimeField label={t('admin.rooms_tab.until')} value={f.end} onChange={set('end')} error={err.end} />
       </div>
-      <Field label={t('admin.rooms_tab.what_for')} value={f.purpose} onChange={set('purpose')} error={err.purpose} maxLength={120} />
+      <Field placeholder={t('admin.rooms_tab.what_for_example')} label={t('admin.rooms_tab.what_for')} value={f.purpose} onChange={set('purpose')} error={err.purpose} maxLength={120} />
       {err._ && <ErrorLine>{err._}</ErrorLine>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}><button className="btn pri" disabled={book.isPending} onClick={go}>{book.isPending ? t('admin.rooms_tab.booking') : t('admin.rooms_tab.book')}</button></div>
     </div>
@@ -119,9 +119,9 @@ function RoomDialog({ room, onClose, onDone }: { room: RoomRow | null; onClose: 
   return (
     <Dialog title={room ? room.name : t('admin.rooms_tab.add_a_room')} onClose={onClose} width={460} shake={shake.cls}>
       <div className="stack">
-        <Field label={t('admin.rooms_tab.name')} value={f.name} onChange={(name) => { setF({ ...f, name }); setErr({}); }} error={err.name} maxLength={20} hint={room?.lessons ? t('admin.rooms_tab.renaming_follows_lessons') : undefined} />
+        <Field placeholder={t('admin.rooms_tab.name_example')} label={t('admin.rooms_tab.name')} value={f.name} onChange={(name) => { setF({ ...f, name }); setErr({}); }} error={err.name} maxLength={20} hint={room?.lessons ? t('admin.rooms_tab.renaming_follows_lessons') : undefined} />
         <NumberField label={t('admin.rooms_tab.seats_optional')} value={f.capacity} onChange={(capacity) => setF({ ...f, capacity })} min={1} max={5000} />
-        <Field label={t('admin.rooms_tab.note_optional')} value={f.note} onChange={(note) => setF({ ...f, note })} maxLength={120} />
+        <Field placeholder={t('admin.rooms_tab.note_optional_example')} label={t('admin.rooms_tab.note_optional')} value={f.note} onChange={(note) => setF({ ...f, note })} maxLength={120} />
         <Checkbox checked={f.bookable} onChange={(bookable) => setF({ ...f, bookable })} label={t('admin.rooms_tab.people_can_book_it')} />
         {err._ && <ErrorLine>{err._}</ErrorLine>}
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>

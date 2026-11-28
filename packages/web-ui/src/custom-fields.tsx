@@ -1,4 +1,4 @@
-import { customText, listLabel, listOptions, schoolCountry, type AddressFormat, type AddressParts, type CustomValue, type CustomValues, type FieldDef } from '@tangent/contracts';
+import { ADDRESS_PART_EXAMPLES, customText, listLabel, listOptions, packExample, schoolCountry, type AddressFormat, type AddressParts, type CustomValue, type CustomValues, type FieldDef } from '@tangent/contracts';
 import { Checkbox, DateField, NumberField } from './fields';
 import { Field, PhoneField, SelectField } from './forms';
 import { currentLanguage, t as tr } from './i18n';
@@ -23,7 +23,7 @@ export function CustomFieldInputs({ defs, values, onChange, errors = {}, disable
         const common = { label, error, disabled, hint: f.hint };
         switch (f.kind) {
           case 'number':
-            return <NumberField key={f.key} {...common} decimals value={v === null || v === undefined ? '' : String(v)} onChange={(x) => set(f.key, x === '' ? null : Number(x))} />;
+            return <NumberField key={f.key} {...common} decimals placeholder={f.example || undefined} value={v === null || v === undefined ? '' : String(v)} onChange={(x) => set(f.key, x === '' ? null : Number(x))} />;
           case 'date':
             return <DateField key={f.key} {...common} value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x || null)} />;
           case 'yesno':
@@ -49,6 +49,7 @@ export function CustomFieldInputs({ defs, values, onChange, errors = {}, disable
             return <PhoneField key={f.key} {...common} country={schoolCountry()} value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} />;
           default:
             return <Field key={f.key} {...common} hint={f.hint || f.patternHint} type={f.kind === 'email' ? 'email' : 'text'} maxLength={f.kind === 'longText' ? 2000 : 200}
+              placeholder={f.example || packExample(schoolCountry(), 'field', f.key) || undefined}
               format={f.pattern ? { pattern: f.pattern, message: f.patternHint || tr('ui.custom_fields.not_right') } : undefined}
               value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} />;
         }
@@ -73,6 +74,7 @@ export function AddressFields({ format, parts, onChange, errors = {}, optional }
     <div className="two" style={{ flexWrap: 'wrap' }}>
       {format.map((p) => (
         <Field key={p.key} label={optional ? tr('ui.custom_fields.optional', { label: p.label }) : p.label} value={parts[p.key] ?? ''} maxLength={120}
+          placeholder={p.example || packExample(schoolCountry(), 'address', p.key) || ADDRESS_PART_EXAMPLES[p.key]}
           error={errors[`address.${p.key}`]} hint={p.patternHint}
           format={p.pattern ? { pattern: p.pattern, message: p.patternHint || tr('ui.custom_fields.not_right') } : undefined}
           onChange={(v) => onChange({ ...parts, [p.key]: v })} />

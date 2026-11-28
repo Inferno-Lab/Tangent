@@ -24,15 +24,15 @@ export function NameFields({ f, set, err }: { f: Names; set: (k: keyof Names) =>
   const made = checkNames(f, order);
   const parts = !!(f.givenName.trim() && f.familyName.trim());
   const pair = [
-    <Field key="g" label={t('admin.student_record.given_name')} value={f.givenName} onChange={set('givenName')} error={err.givenName} maxLength={60} />,
-    <Field key="f" label={t('admin.student_record.family_name')} value={f.familyName} onChange={set('familyName')} error={err.familyName} maxLength={60} />,
+    <Field placeholder={t('admin.student_record.given_name_example')} key="g" label={t('admin.student_record.given_name')} value={f.givenName} onChange={set('givenName')} error={err.givenName} maxLength={60} />,
+    <Field placeholder={t('admin.student_record.family_name_example')} key="f" label={t('admin.student_record.family_name')} value={f.familyName} onChange={set('familyName')} error={err.familyName} maxLength={60} />,
   ];
   return (
     <>
-      <Field label={t('admin.student_record.full_name')} value={parts ? made.name : f.name} onChange={set('name')} error={err.name} maxLength={80} disabled={parts}
+      <Field placeholder={t('admin.student_record.full_name_example')} label={t('admin.student_record.full_name')} value={parts ? made.name : f.name} onChange={set('name')} error={err.name} maxLength={80} disabled={parts}
         hint={parts ? t('admin.student_record.made_from_the_given_and') : t('admin.student_record.or_give_the_given_and')} />
       <div className="two">{order === 'family-given' ? pair.reverse() : pair}</div>
-      <Field label={t('admin.student_record.name_in_a_second_script')} value={f.nameLocal} onChange={set('nameLocal')} error={err.nameLocal} maxLength={80} hint={t('admin.student_record.shown_beside_the_name_and')} />
+      <Field placeholder={t('admin.student_record.name_in_a_second_script_example')} label={t('admin.student_record.name_in_a_second_script')} value={f.nameLocal} onChange={set('nameLocal')} error={err.nameLocal} maxLength={80} hint={t('admin.student_record.shown_beside_the_name_and')} />
     </>
   );
 }
@@ -66,7 +66,7 @@ export function RecordFields({ f, set, err, adding, custom, onCustom, address, o
         {houses.length > 0 && <SelectField label={opt('house', t('admin.student_record.house'))} value={f.house} onChange={set('house')} error={err.house} options={[{ value: '', label: t('admin.student_record.no_house') }, ...houses.map((h) => ({ value: h.name, label: h.name }))]} />}
       </div>
       <div className="two">
-        <Field label={adding && !need.includes('admissionNo') ? t('admin.student_record.admission_number_blank_tangent_numbers') : opt('admissionNo', t('admin.student_record.admission_number'))} value={f.admissionNo} onChange={set('admissionNo')} error={err.admissionNo} maxLength={30} />
+        <Field label={adding && !need.includes('admissionNo') ? t('admin.student_record.admission_number_blank_tangent_numbers') : opt('admissionNo', t('admin.student_record.admission_number'))} placeholder={t('admin.student_record.admission_number_example')} value={f.admissionNo} onChange={set('admissionNo')} error={err.admissionNo} maxLength={30} />
         <SelectField label={opt('bloodGroup', t('admin.student_record.blood_group'))} value={f.bloodGroup} onChange={set('bloodGroup')} error={err.bloodGroup} options={[{ value: '', label: t('admin.student_record.not_given') }, ...choices(blood, f.bloodGroup)]} />
       </div>
       {(feeCats.length > 0 || f.feeCategory) && <SelectField label={t('admin.student_record.fee_category')} value={f.feeCategory} onChange={set('feeCategory')} error={err.feeCategory} options={[{ value: '', label: t('admin.student_record.no_fee_category') }, ...choices(feeCats, f.feeCategory)]} />}
@@ -106,7 +106,7 @@ export function EditStudentDialog({ s, classes, onClose, onDone }: { s: StudentD
         <NameFields f={f} set={set} err={err} />
         <div className="two">
           <SelectField label={t('admin.student_record.class')} value={f.classId} onChange={set('classId')} error={err.classId} options={classes.map((c) => ({ value: c.id, label: c.name }))} />
-          <Field label={t('admin.student_record.roll_number')} value={f.rollNo} onChange={set('rollNo')} error={err.rollNo} maxLength={10} />
+          <Field placeholder={t('admin.student_record.roll_number_example')} label={t('admin.student_record.roll_number')} value={f.rollNo} onChange={set('rollNo')} error={err.rollNo} maxLength={10} />
         </div>
         <DateField label={t('admin.student_record.date_of_birth')} value={f.dob} onChange={set('dob')} error={err.dob} max={schoolToday()} />
         <RecordFields f={f} set={set} err={err} custom={custom} onCustom={setCustom} address={address} onAddress={setAddress} />
@@ -148,7 +148,7 @@ export function GuardiansDialog({ s, onClose, onDone }: { s: StudentDetail; onCl
         {list.map((g, i) => (
           <div key={g.key} className="card" style={{ padding: 16, display: 'grid', gap: 10 }}>
             <div className="two">
-              <Field label={t('admin.student_record.name')} value={g.name} onChange={(name) => upd(i, { name })} maxLength={80} />
+              <Field placeholder={t('admin.student_record.name_example')} label={t('admin.student_record.name')} value={g.name} onChange={(name) => upd(i, { name })} maxLength={80} />
               <SelectField label={t('admin.student_record.relation')} value={g.relation} onChange={(relation) => upd(i, { relation })} options={choices(rels, g.relation)} />
             </div>
             <div className="two">
@@ -210,7 +210,7 @@ export function LeaveDialog({ s, onClose, onDone }: { s: StudentDetail; onClose:
       <div className="stack">
         <DateField label={t('admin.student_record.last_day')} value={f.leftOn} onChange={(leftOn) => setF({ ...f, leftOn })} error={err.leftOn} />
         <SelectField label={t('admin.student_record.leaving_because')} value={f.kind} onChange={(kind) => { setF({ ...f, kind: kind as LeavingKind }); setErr({}); }} options={LEAVING_KINDS.map((k) => ({ value: k, label: LEAVING_KIND_LABELS[k] }))} />
-        {f.kind === 'transferred' && <Field label={t('admin.student_record.the_school_they_moved_to')} value={f.transferTo} onChange={(transferTo) => { setF({ ...f, transferTo }); setErr({}); }} error={err.transferTo} maxLength={120} />}
+        {f.kind === 'transferred' && <Field placeholder={t('admin.student_record.the_school_they_moved_to_example')} label={t('admin.student_record.the_school_they_moved_to')} value={f.transferTo} onChange={(transferTo) => { setF({ ...f, transferTo }); setErr({}); }} error={err.transferTo} maxLength={120} />}
         <AreaField label={t('admin.student_record.why')} value={f.reason} onChange={(reason) => { setF({ ...f, reason }); setErr({}); }} error={err.reason} rows={3} maxLength={200} placeholder={t('admin.student_record.moved_to_another_city')} />
         {err._ && <ErrorLine>{err._}</ErrorLine>}
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
@@ -251,7 +251,7 @@ export function AwayDialog({ s, onClose, onDone }: { s: StudentDetail; onClose: 
           <DateField label={f.halfDay ? t('admin.student_record.day') : t('admin.student_record.first_day')} value={f.from} onChange={(from) => put({ from, to: f.to < from ? from : f.to })} error={err.from} />
           {!f.halfDay && <DateField label={t('admin.student_record.last_day')} value={f.to} onChange={(to) => put({ to })} error={err.to} min={f.from} />}
         </div>
-        <AreaField label={t('admin.student_record.why')} value={f.reason} onChange={(reason) => put({ reason })} error={err.reason} rows={3} maxLength={200} />
+        <AreaField placeholder={t('admin.student_record.why_example')} label={t('admin.student_record.why')} value={f.reason} onChange={(reason) => put({ reason })} error={err.reason} rows={3} maxLength={200} />
         {err._ && <ErrorLine>{err._}</ErrorLine>}
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.student_record.cancel')}</button>

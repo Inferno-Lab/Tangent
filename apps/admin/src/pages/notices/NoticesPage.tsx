@@ -136,11 +136,11 @@ function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; o
   return (
     <Dialog title={n ? (published ? t('admin.notices_page.correct_a_notice') : t('admin.notices_page.change_a_notice')) : t('admin.notices_page.new_notice')} onClose={onClose} width={600} shake={shake.cls}>
       <div className="stack">
-        <Field label={t('admin.notices_page.title')} value={f.title} onChange={set('title')} error={err.title} maxLength={120} />
+        <Field placeholder={t('admin.notices_page.title_example')} label={t('admin.notices_page.title')} value={f.title} onChange={set('title')} error={err.title} maxLength={120} />
         <div className="fld">
           <label htmlFor="ntc-body">{t('admin.notices_page.notice')}</label>
           <div className={`inp ${err.body ? 'err shake' : ''}`} style={{ height: 'auto' }}>
-            <textarea id="ntc-body" className="ta" value={f.body} onChange={(e) => set('body')(e.target.value)} maxLength={4000} aria-invalid={!!err.body} />
+            <textarea id="ntc-body" className="ta" placeholder={t('admin.notices_page.body_example')} value={f.body} onChange={(e) => set('body')(e.target.value)} maxLength={4000} aria-invalid={!!err.body} />
           </div>
           {err.body && <div className="emsg" role="alert">{err.body}</div>}
         </div>

@@ -65,6 +65,20 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(css, broad, (l) => !comment(l)), 'give the input a class of its own, or use Field and its siblings').toEqual([]);
   });
 
+  it('shows an example in every text box', () => {
+    // A box that is empty says what goes in it: a made-up value people recognise, from no one country (a phone, an email, a
+    // date, a time and a number with limits show their own). An email, password or search box needs none of its own.
+    const bare = allTsx.flatMap((f) => [...read(f).matchAll(/<(Field|AreaField)\b((?:=>|[^<>])*?)\/>/g)]
+      .filter((m) => !/placeholder=|type="(email|password|search)"/.test(m[2]!))
+      .map((m) => `${rel(f)}:${read(f).slice(0, m.index).split('\n').length}`));
+    expect(bare, 'give the field a placeholder: an example of what goes in it').toEqual([]);
+    // A number box shows its range ("1 to 30") when it has one; without a range it needs a typical value.
+    const numbers = allTsx.flatMap((f) => [...read(f).matchAll(/<NumberField\b((?:=>|[^<>])*?)\/>/g)]
+      .filter((m) => !/placeholder=|max=\{/.test(m[1]!) && !/min=\{(?!0\})/.test(m[1]!))
+      .map((m) => `${rel(f)}:${read(f).slice(0, m.index).split('\n').length}`));
+    expect(numbers, 'give the number field a placeholder, or the range it takes').toEqual([]);
+  });
+
   it('has one shell per app, mounted by its signed-in layout', () => {
     expect(hits(tsx, /<Shell\b|useChrome\(/, (_, f) => !/app[\\/](Layout|useChrome)\.tsx$/.test(f)), 'render pages in PageScope; read the shell with useShellChrome()').toEqual([]);
   });

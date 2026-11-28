@@ -198,7 +198,7 @@ function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: strin
         ))}
       {can && groups.length > 0 && (
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 12 }}>
-          <div style={{ flex: 1, minWidth: 220 }}><Field label={tr('console.config_tab.why_kept_in_the_history')} value={note} onChange={setNote} maxLength={300} /></div>
+          <div style={{ flex: 1, minWidth: 220 }}><Field placeholder={tr('console.config_tab.why_kept_in_the_history_example')} label={tr('console.config_tab.why_kept_in_the_history')} value={note} onChange={setNote} maxLength={300} /></div>
           <button className="btn pri" disabled={ask.isPending} onClick={() => ask.mutate()}>{tr('console.config_tab.ask_to_reapply')}</button>
         </div>
       )}

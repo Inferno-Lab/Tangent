@@ -100,14 +100,14 @@ function EntryDialog({ entry, classes, onClose, onDone }: { entry: DiaryRow | nu
           <SelectField label={cls?.subjects ? t('admin.diary.subject') : t('admin.diary.subject_optional')} value={f.subjectId ?? ''} error={err.subjectId} onChange={(v) => put({ subjectId: v || null })}
             options={[...(cls?.subjects ? [] : [{ value: '', label: t('admin.diary.whole_class') }]), ...subjectOptions.map((s) => ({ value: s.id, label: s.name }))]} />
         </div>
-        <AreaField label={t('admin.diary.entry')} value={f.text} onChange={(v) => put({ text: v })} rows={4} maxLength={2000} error={err.text} />
+        <AreaField placeholder={t('admin.diary.entry_example')} label={t('admin.diary.entry')} value={f.text} onChange={(v) => put({ text: v })} rows={4} maxLength={2000} error={err.text} />
         <Attach files={files} onChange={setFiles} max={Math.max(0, 5 - f.fileIds.length)} />
         <div className="lbl">{t('admin.diary.remarks_for_one_child')}</div>
         {f.remarks.map((r, i) => (
           <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <div style={{ width: 200 }}><Select compact aria-label={t('admin.diary.student')} value={r.studentId} onChange={(v) => put({ remarks: f.remarks.map((x, j) => (j === i ? { ...x, studentId: v } : x)) })}
               options={[{ value: '', label: t('admin.diary.choose') }, ...(students.data?.items ?? []).map((s) => ({ value: s.id, label: s.name }))]} /></div>
-            <div style={{ flex: 1, minWidth: 200 }}><AreaField label={t('admin.diary.remark')} value={r.text} rows={1} maxLength={500} onChange={(v) => put({ remarks: f.remarks.map((x, j) => (j === i ? { ...x, text: v } : x)) })} /></div>
+            <div style={{ flex: 1, minWidth: 200 }}><AreaField placeholder={t('admin.diary.remark_example')} label={t('admin.diary.remark')} value={r.text} rows={1} maxLength={500} onChange={(v) => put({ remarks: f.remarks.map((x, j) => (j === i ? { ...x, text: v } : x)) })} /></div>
             <button className="btn sm" onClick={() => put({ remarks: f.remarks.filter((_, j) => j !== i) })}>{t('admin.diary.remove')}</button>
           </div>
         ))}

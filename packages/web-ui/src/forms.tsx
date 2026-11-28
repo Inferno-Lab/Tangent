@@ -2,7 +2,7 @@ import type { IconName } from './Icon';
 import { Icon } from './Icon';
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Select } from './Select';
-import { toE164 } from '@tangent/contracts';
+import { phoneExample, toE164 } from '@tangent/contracts';
 import { t as tr } from './i18n';
 
 /** A counter that flips between two classes, so the same error can vibrate again each time it is hit. */
@@ -59,7 +59,9 @@ export function Field({ label, value, onChange, error, hint, icon, onBlur, forma
       <label htmlFor={id}>{label}</label>
       <div className={`inp ${error ? 'err shake' : ''}`}>
         {icon && <Icon name={icon} />}
-        <input id={id} value={value} onChange={(e) => { setLeft(false); onChange(e.target.value); }} onBlur={(e) => { setLeft(true); onBlur?.(e); }} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined} {...rest} />
+        <input id={id} value={value} onChange={(e) => { setLeft(false); onChange(e.target.value); }} onBlur={(e) => { setLeft(true); onBlur?.(e); }} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined} {...rest}
+          // An email box shows the shape of an address when the page gives no example of its own.
+          placeholder={rest.placeholder ?? (rest.type === 'email' ? tr('ui.forms.email_example') : undefined)} />
       </div>
       {error ? <div id={`${id}-m`}><ErrorLine>{error}</ErrorLine></div> : hint ? <div id={`${id}-m`} className="help">{hint}</div> : null}
     </div>
@@ -74,9 +76,9 @@ export function PhoneField({ country, value, onChange, error, hint, ...rest }: O
   const [left, setLeft] = useState(false);
   const typed = value.trim();
   const e164 = typed ? toE164(typed, country) : null;
-  const own = left && typed && !e164 ? (country ? tr('ui.forms.phone_invalid') : tr('ui.forms.phone_needs_code')) : '';
+  const own = left && typed && !e164 ? (country ? tr('ui.forms.phone_invalid', { example: phoneExample(country) }) : tr('ui.forms.phone_needs_code')) : '';
   return (
-    <Field type="tel" inputMode="tel" autoComplete="tel" maxLength={24} value={value} onBlur={() => setLeft(true)}
+    <Field type="tel" inputMode="tel" autoComplete="tel" maxLength={24} placeholder={phoneExample(country)} value={value} onBlur={() => setLeft(true)}
       onChange={(v) => { setLeft(false); onChange(v); }} error={error || own || undefined}
       hint={e164 && e164 !== typed.replace(/[\s()-]/g, '') ? tr('ui.forms.phone_saved_as', { n: e164 }) : hint} {...rest} />
   );

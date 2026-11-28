@@ -115,7 +115,7 @@ function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: (name: st
   };
   return (
     <Dialog title={tr('console.team_page.invite_a_person')} onClose={onClose} width={560} shake={shake.cls}>
-      <Field label={tr('console.team_page.name')} value={f.name} onChange={(name) => setF({ ...f, name })} error={err.name} />
+      <Field placeholder={tr('console.team_page.name_example')} label={tr('console.team_page.name')} value={f.name} onChange={(name) => setF({ ...f, name })} error={err.name} />
       <Field label={tr('console.team_page.work_email')} value={f.email} onChange={(email) => setF({ ...f, email })} error={err.email} type="email" hint={tr('console.team_page.the_invitation_link_goes_here')} />
       <div className="lbl" style={{ margin: '4px 0 8px' }}>{tr('console.team_page.roles')}</div>
       <RoleChoice value={roles} onChange={(r) => { setRoles(r); setErr({ ...err, roles: '' }); }} />

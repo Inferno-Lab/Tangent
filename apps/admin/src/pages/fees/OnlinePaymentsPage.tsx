@@ -47,7 +47,7 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
           label={deciding.yes ? t('admin.online_payments_page.a_note_optional') : t('admin.online_payments_page.why_the_person_who_asked')} need={!deciding.yes} action={deciding.yes ? t('admin.online_payments_page.yes_send_it') : t('admin.online_payments_page.decline')} busy={decide.isPending}
           help={deciding.yes ? t('admin.online_payments_page.the_money_goes_back_to') : undefined}
           onClose={() => setDeciding(null)} onSend={(note) => decide.mutate({ id: deciding.r.id, yes: deciding.yes, note })} />}
-        {sorting && <NoteDialog title={t('admin.online_payments_page.sorted_out')} label={t('admin.online_payments_page.what_was_done')} need action={t('admin.online_payments_page.mark_sorted_out')} busy={resolve.isPending} onClose={() => setSorting(null)} onSend={(note) => resolve.mutate({ id: sorting.id, note })} />}
+        {sorting && <NoteDialog title={t('admin.online_payments_page.sorted_out')} label={t('admin.online_payments_page.what_was_done')} example={t('admin.online_payments_page.what_was_done_example')} need action={t('admin.online_payments_page.mark_sorted_out')} busy={resolve.isPending} onClose={() => setSorting(null)} onSend={(note) => resolve.mutate({ id: sorting.id, note })} />}
       </>}>
       <Segmented label={t('admin.online_payments_page.online_payments')} value={tab} onChange={setTab} options={[
         { value: 'payments', label: t('admin.online_payments_page.payments'), count: all.length }, { value: 'refunds', label: t('admin.online_payments_page.refunds'), count: waiting.length || undefined, countTone: waiting.length ? 'a' : undefined },
@@ -146,7 +146,7 @@ function RefundDialog({ p, onClose, onDone }: { p: OnlinePaymentRow; onClose: ()
 }
 
 /** A decision that needs a few words: why a refund is declined, what was done about a finding, a note on sending money. */
-function NoteDialog({ title, label, need, action, busy, help, onClose, onSend }: { title: string; label: string; need?: boolean; action: string; busy: boolean; help?: string; onClose: () => void; onSend: (note: string) => void }) {
+function NoteDialog({ title, label, example, need, action, busy, help, onClose, onSend }: { title: string; label: string; example?: string; need?: boolean; action: string; busy: boolean; help?: string; onClose: () => void; onSend: (note: string) => void }) {
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const shake = useShake();
@@ -155,7 +155,7 @@ function NoteDialog({ title, label, need, action, busy, help, onClose, onSend }:
     <Dialog title={title} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
         {help && <p className="help" style={{ margin: 0 }}>{help}</p>}
-        <AreaField label={label} value={note} onChange={(v) => { setNote(v); setErr(''); }} error={err} rows={3} maxLength={300} />
+        <AreaField label={label} placeholder={example} value={note} onChange={(v) => { setNote(v); setErr(''); }} error={err} rows={3} maxLength={300} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.online_payments_page.cancel')}</button>
           <button className="btn pri" disabled={busy} onClick={go}>{busy ? t('admin.online_payments_page.working') : action}</button>

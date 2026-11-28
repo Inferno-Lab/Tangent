@@ -72,9 +72,9 @@ export function PlanTab({ d, say }: { d: SchoolDetail; say: Say }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
           <SelectField label={t('console.plan_tab.plan')} value={plan} onChange={(k) => (k !== plan ? setAsking(k) : undefined)} disabled={!can} options={(plans.data ?? []).map((p) => ({ value: p.key, label: p.name }))} />
           <NumberField label={t('console.plan_tab.students')} min={1} value={limits.students} onChange={(v) => setLimits({ ...limits, students: v })} disabled={!can} />
-          <NumberField label={t('console.plan_tab.staff_accounts')} min={0} value={limits.staff} onChange={(v) => setLimits({ ...limits, staff: v })} disabled={!can} hint={t('console.plan_tab.empty_no_limit')} />
+          <NumberField placeholder="50" label={t('console.plan_tab.staff_accounts')} min={0} value={limits.staff} onChange={(v) => setLimits({ ...limits, staff: v })} disabled={!can} hint={t('console.plan_tab.empty_no_limit')} />
           <NumberField label={t('console.plan_tab.file_storage_gb')} min={1} value={limits.storageGb} onChange={(v) => setLimits({ ...limits, storageGb: v })} disabled={!can} />
-          <NumberField label={t('console.plan_tab.texts_a_month')} min={0} step={100} value={limits.smsPerMonth} onChange={(v) => setLimits({ ...limits, smsPerMonth: v })} disabled={!can} />
+          <NumberField placeholder="2000" label={t('console.plan_tab.texts_a_month')} min={0} step={100} value={limits.smsPerMonth} onChange={(v) => setLimits({ ...limits, smsPerMonth: v })} disabled={!can} />
           <DateField label={t('console.plan_tab.free_until_trial')} value={trial} onChange={setTrial} disabled={!can} hint={t('console.plan_tab.no_invoice_until_this_day')} />
         </div>
       </Card>
