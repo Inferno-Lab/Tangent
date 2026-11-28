@@ -58,6 +58,13 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits([...css, ...allTsx], /text-overflow\s*:\s*ellipsis|textOverflow\s*:\s*["']ellipsis|line-clamp|lineClamp/i, (l) => !comment(l)), 'let the text wrap (overflow-wrap:anywhere)').toEqual([]);
   });
 
+  it('styles a field only through its own class, never every input of a page or dialog', () => {
+    // `.pg-school .dlg input{…}` drew a second box inside every Field of that page's dialogs: a page or container rule reaches
+    // every field in it. Style a one-off input through a class of its own (`.typed input`), or use the shared fields.
+    const broad = /(\.(dlg|mod|drw|card|pane|stack|two|grid|setr|fld|hb|nest)|\.pg-[\w-]+)\s+(input|label|textarea|select)(?![\w.#[-])/;
+    expect(hits(css, broad, (l) => !comment(l)), 'give the input a class of its own, or use Field and its siblings').toEqual([]);
+  });
+
   it('has one shell per app, mounted by its signed-in layout', () => {
     expect(hits(tsx, /<Shell\b|useChrome\(/, (_, f) => !/app[\\/](Layout|useChrome)\.tsx$/.test(f)), 'render pages in PageScope; read the shell with useShellChrome()').toEqual([]);
   });
