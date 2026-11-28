@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { dashboardPieces } from '@tangent/config-engine';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fmtNumber, fmtMoneyShort, fmtMoney, type ApprovalRow, type DashboardData } from '@tangent/contracts';
+import { fmtDate, fmtNumber, fmtMoneyShort, fmtMoney, type ApprovalRow, type DashboardData } from '@tangent/contracts';
 import { Checkbox, Dialog, EmptyCard, IC, type PageIcon, PageScope, TONES, rollDigits, tintFor, useIsPhone, useToast, EmptyState, t as tr } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
@@ -104,7 +104,7 @@ function DashboardDesktop() { const app = useApp();
     const cols = pts.map((p, i) => { const x = values[i]!;
       const prev = kind === 'attendance' ? (p as { previousPct: number | null }).previousPct : null;
       return { n: dense ? (i % 3 === 0 || p.isToday ? String(Number(p.date.slice(8))) : '') : p.label,
-        v: fmt(x), full: kind === 'attendance' ? `${p.date}` : (p as { full: string }).full ?? p.date, prev: prev !== null ? fmt(prev) : '',
+        v: fmt(x), full: kind === 'attendance' ? fmtDate(p.date, 'weekday') : (p as { full: string }).full ?? fmtDate(p.date, 'weekday'), prev: prev !== null ? fmt(prev) : '',
         h: Math.max(6, (x / max) * H), gh: prev !== null ? Math.max(6, (prev / max) * H) : 0,
         c: 'var(--brand-line)', today: p.isToday ? 'today' : '' };
     });
