@@ -399,5 +399,10 @@
  "ui.login.enroll.title": "Add an authenticator app",
  "ui.login.enroll.then_type": "Then type the 6-digit code the app shows",
  "ui.login.enroll.open_app": "Open the app",
- "ui.settings.fill_in_caption": "Words in braces are filled in for each document:"
+ "ui.settings.fill_in_caption": "Words in braces are filled in for each document:",
+ "ui.import_batch.added": "added",
+ "ui.import_batch.updated": "updated",
+ "ui.import_batch.left_out": "left out",
+ "ui.import_batch.undone": "Undone",
+ "ui.import_batch.typed": "Typed in"
 }

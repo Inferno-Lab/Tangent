@@ -212,3 +212,23 @@
 .nest .dtb-h .rowbtn small{display:block;font:500 13px/1.4 var(--fb);color:var(--ink3);overflow-wrap:anywhere;margin-top:2px}
 .nest .dtb-a{display:flex;gap:2px}
 .nest .dtb-b{padding:4px 14px 14px}
+
+/* A school's imports (console Data, admin Moving in): one tile each, the counts first, the file's totals as label and value. */
+.nest .ibts{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.nest .ibt{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-radius:20px;background:var(--s2);min-width:0}
+.nest .ibt.off{opacity:.62}
+.nest .ibt>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.nest .ibt>header>span{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 220px}
+.nest .ibt>header b{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:700 15px var(--fb);color:var(--ink)}
+.nest .ibt>header small{font:600 12px/1.45 var(--fb);color:var(--ink3);overflow-wrap:anywhere}
+.nest .ibt-s{display:flex;flex-wrap:wrap;gap:6px 22px}
+.nest .ibt-s span{display:flex;align-items:baseline;gap:6px;font:600 13px var(--fb);color:var(--ink2)}
+.nest .ibt-s b{font:700 22px/1 var(--fd);letter-spacing:-.02em;color:var(--ink)}
+.nest .ibt-s .g b{color:var(--ok-i)}
+.nest .ibt-s .a b{color:var(--warn-i)}
+.nest .ibt-d{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(120px,100%),1fr));gap:8px;margin:0;padding:12px 14px;border-radius:14px;background:var(--s1)}
+.nest .ibt-d div{min-width:0}
+.nest .ibt-d dt{font:600 12px var(--fb);color:var(--ink3);overflow-wrap:anywhere}
+.nest .ibt-d dd{margin:2px 0 0;font:700 14px var(--fb);color:var(--ink);overflow-wrap:anywhere}
+.nest .ibt-w{display:flex;align-items:flex-start;gap:8px;margin:0;padding:10px 12px;border-radius:12px;background:var(--warn-s);color:var(--warn-i);font:600 13px/1.45 var(--fb)}
+.nest .ibt-w svg{flex:none;margin-top:1px}

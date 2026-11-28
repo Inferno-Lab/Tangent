@@ -17,6 +17,7 @@ export * from './login/LoginPage';
 export * from './tints';
 export * from './Palette';
 export * from './EmptyCard';
+export * from './ImportBatch';
 export * from './illustrations/Illustration';
 export * from './Roll';
 export * from './forms';

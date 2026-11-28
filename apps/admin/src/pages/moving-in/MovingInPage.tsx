@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { uploadFile } from '@tangent/api-client';
 import { IMPORT_KINDS } from '@tangent/contracts';
-import { Field, FilePick, Select, EmptyState, t as tr } from '@tangent/web-ui';
+import { Field, FilePick, ImportBatch, Select, EmptyState, t as tr, useMore } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { problem, stamp, useSchoolConfig } from '../../app/kit';
@@ -25,6 +25,7 @@ export function MovingInPage() { const app = useApp();
   const cfg = useSchoolConfig();
   const uploads = useQuery({ queryKey: ['uploads'], queryFn: app.api.movingIn.uploads });
   const batches = useQuery({ queryKey: ['import-batches'], queryFn: app.api.movingIn.batches });
+  const [shownBatches, moreBatches] = useMore(batches.data ?? [], 10);
   // Only the kinds of record the school's modules keep.
   const kinds = IMPORT_KINDS.filter((k) => k.module === 'core' || !!cfg?.modules.includes(k.module) || !!cfg?.features.includes(k.module));
   const [picked, setPicked] = useState<File[]>([]);
@@ -90,19 +91,8 @@ export function MovingInPage() { const app = useApp();
         {(batches.data ?? []).length > 0 && (
           <Card title={tr('admin.moving_in_page.what_tangent_imported')} chip={<span className="chip">{batches.data!.filter((b) => !b.undoneAt).length}</span>}>
             <p className="help" style={{ marginTop: 0 }}>{tr('admin.moving_in_page.each_import_with_its_totals')}</p>
-            {batches.data!.map((b) => (
-              <div key={b.id} className="rw" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 16, rowGap: 6, height: 'auto', padding: '12px 0', cursor: 'default' }}>
-                <span style={{ minWidth: 0, flex: '1 1 220px' }}>
-                  <b style={{ font: '700 14px var(--fb)' }}>{IMPORT_KINDS.find((k) => k.key === b.kind)?.label ?? b.kind}</b>
-                  <small style={{ display: 'block', color: 'var(--ink3)', font: '600 12px var(--fb)' }}>{b.fileName || tr('admin.moving_in_page.typed_in')} · {stamp(b.at)}</small>
-                  {b.notes.map((n) => <small key={n} style={{ display: 'block', color: 'var(--warn)', font: '600 12px var(--fb)', marginTop: 4 }}>{n}</small>)}
-                </span>
-                <span className="tgrow" style={{ gap: 6, flex: '1 1 260px' }}>
-                  {b.undoneAt ? <span className="chip">{tr('admin.moving_in_page.undone')}</span> : <><span className="chip g">{b.created} {tr('admin.moving_in_page.added')}</span><span className="chip">{b.updated} {tr('admin.moving_in_page.updated')}</span>{b.skipped > 0 && <span className="chip a">{b.skipped} {tr('admin.moving_in_page.left_out')}</span>}</>}
-                  {!b.undoneAt && b.totals.map((t) => <span key={t.label} className="chip">{t.label}: {t.value}</span>)}
-                </span>
-              </div>
-            ))}
+            {/* Who at Tangent ran each import is the console's to show; the school sees what came in and when. */}
+            <div className="ibts">{shownBatches.map((b) => <ImportBatch key={b.id} b={{ ...b, byName: '' }} kind={IMPORT_KINDS.find((k) => k.key === b.kind)?.label ?? b.kind} source="" when={stamp(b.at)} />)}{moreBatches}</div>
           </Card>
         )}
 
