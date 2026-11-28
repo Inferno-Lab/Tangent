@@ -197,6 +197,7 @@ class _FormPageState extends State<_FormPage> {
         return Field(
           controller: _ctl(q.key),
           label: label,
+          hint: 'field.answer_example',
           help: q.hint.isNotEmpty ? q.hint : q.patternHint.isNotEmpty ? q.patternHint : 'forms.help_${q.kind}',
           maxLines: q.kind == 'longText' ? 4 : 1,
           keyboard: switch (q.kind) {

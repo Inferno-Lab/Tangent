@@ -7,6 +7,7 @@ import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/validators.dart';
 
 /// Squash-on-press wrapper used by cards, rows and buttons.
 class Pressable extends StatefulWidget {
@@ -251,6 +252,13 @@ class Field extends StatefulWidget {
 }
 
 class _FieldState extends State<Field> with WidgetsBindingObserver {
+  /// A phone or email box shows the shape of one when the screen gives no example: the phone in the school's country's way.
+  String? get _autoHint {
+    if (widget.keyboard == TextInputType.phone) return Validators.phoneExample();
+    if (widget.keyboard == TextInputType.emailAddress) return 'field.email_example';
+    return null;
+  }
+
   final _focus = FocusNode();
   final _box = GlobalKey();
   final _field = GlobalKey<FormFieldState<String>>();
@@ -382,7 +390,7 @@ class _FieldState extends State<Field> with WidgetsBindingObserver {
                         isCollapsed: true,
                         border: InputBorder.none,
                         contentPadding: EdgeInsets.symmetric(vertical: widget.maxLines > 1 ? 16 : 16),
-                        hintText: widget.hint?.tr,
+                        hintText: (widget.hint ?? _autoHint)?.tr,
                         hintStyle: AppText.b(color: c.ink3, height: 1.35),
                       ),
                     ),

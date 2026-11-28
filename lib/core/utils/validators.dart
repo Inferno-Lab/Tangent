@@ -33,6 +33,20 @@ abstract final class Validators {
   }
 
   /// A phone number: international (+ or 00, 8 to 15 digits) or local to the school's country (its usual length).
+  /// Made-up numbers written the way people in each country write one (as packages/contracts/src/phones.ts shows them).
+  static const _examples = <String, String>{
+    'US': '(201) 555-0123', 'CA': '(506) 234-5678', 'GB': '07400 123456', 'IE': '085 012 3456', 'AU': '0412 345 678', 'NZ': '021 123 4567',
+    'IN': '98765 43210', 'PK': '0301 2345678', 'BD': '01812-345678', 'LK': '071 234 5678', 'NP': '984-1234567',
+    'AE': '050 123 4567', 'SA': '050 123 4567', 'QA': '3312 3456', 'KW': '5001 2345', 'OM': '9212 3456', 'BH': '3600 1234', 'EG': '010 0123 4567',
+    'SG': '8123 4567', 'MY': '012-345 6789', 'ID': '0812-345-678', 'JP': '090-1234-5678', 'CN': '131 2345 6789',
+    'NG': '0802 123 4567', 'KE': '0712 345678', 'ZA': '071 123 4567',
+    'FR': '06 12 34 56 78', 'DE': '01512 3456789', 'ES': '612 34 56 78', 'IT': '312 345 6789', 'TR': '0501 234 56 78',
+    'MX': '222 123 4567', 'BR': '(11) 96123-4567',
+  };
+
+  /// A phone box's example: a made-up number as people in the school's country write it, else in international form.
+  static String phoneExample([String? country]) => _examples[country ?? SchoolConfig.country] ?? '+44 7400 123456';
+
   static String? phone(String? value, {bool optional = false, String? country}) {
     final text = value?.trim() ?? '';
     if (text.isEmpty) return optional ? null : 'validation.phone_required';

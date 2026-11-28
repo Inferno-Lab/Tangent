@@ -127,6 +127,7 @@ class _PasswordScreen extends StatelessWidget {
                       child: Field(
                         controller: controller.email,
                         label: 'auth.email_or_phone',
+                        hint: 'field.email_or_phone_example',
                         help: 'field.sign_in_id',
                         icon: PhosphorIconsRegular.envelopeSimple,
                         keyboard: TextInputType.emailAddress,
@@ -222,6 +223,7 @@ class _PasswordFieldState extends State<_PasswordField> {
         const SizedBox(height: 8),
         Field(
           controller: widget.controller.password,
+          hint: 'field.password_example',
           icon: PhosphorIconsRegular.lockSimple,
           obscure: !_shown,
           help: 'field.password',

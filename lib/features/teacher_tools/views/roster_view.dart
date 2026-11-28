@@ -47,7 +47,7 @@ class RosterView extends GetView<RosterController> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Field(label: 'teacher.roster_search'.tr, icon: PhosphorIconsRegular.magnifyingGlass, onChanged: (v) => controller.query.value = v),
+              Field(label: 'teacher.roster_search'.tr, hint: 'field.roster_search_example', icon: PhosphorIconsRegular.magnifyingGlass, onChanged: (v) => controller.query.value = v),
               const SizedBox(height: 12),
               EduCard(
                 child: Column(

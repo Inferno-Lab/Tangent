@@ -952,7 +952,7 @@ const enRedesign = <String, String>{
       'The school uses your family’s details only to run the school: attendance, fees, homework, results and messages. '
       'They are kept in Tangent’s databases for the school and are never sold or used for advertising. '
       'Ask the school office for its full privacy notice.',
-  'privacy.officer': 'Grievance officer: @who',
+  'privacy.officer': 'Privacy officer: @who',
   'privacy.photos': 'The school may share photos of my child',
   'privacy.photos_hint': 'In the school’s gallery and newsletters. Ask the school office to change this later.',
   'privacy.agree': 'I agree',
@@ -1310,6 +1310,17 @@ const enRedesign = <String, String>{
   'school.books_none': 'No books out',
   'school.gallery_none': 'No albums yet',
   'school.album_line': '@title · @n photos',
+  // The example each box shows while empty: made up, and from no one country.
+  'field.email_example': 'name@example.org',
+  'field.email_or_phone_example': 'name@example.org or your phone number',
+  'field.password_example': 'Your password',
+  'field.answer_example': 'Your answer',
+  'field.diary_example': 'Bring a packed lunch for Friday’s trip.',
+  'field.gate_reason_example': 'Doctor’s appointment at 11:00',
+  'field.name_example': 'Ruth Okafor',
+  'field.staff_reason_example': 'Covering a colleague’s lessons',
+  'field.privacy_need_example': 'A copy of my child’s attendance this year',
+  'field.roster_search_example': 'Name or roll number',
   // What to write in each field, shown under it (Field's help).
   'field.sign_in_id': 'The email or mobile number your school has for you.',
   'field.password': 'The password you were given, or the one you chose.',
