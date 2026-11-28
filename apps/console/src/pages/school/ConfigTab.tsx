@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, MODULES } from '@tangent/config-engine';
 import { COUNTRY_PACKS, curriculaFor, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
 
@@ -30,6 +30,8 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
   const [group, setGroupState] = useState<string>(() => new URLSearchParams(window.location.search).get('group') ?? SETTING_GROUPS[0]);
   const [find, setFind] = useState('');
   const [unused, setUnused] = useState(() => new URLSearchParams(window.location.search).get('unused') === '1');
+  const pane = useRef<HTMLDivElement>(null);
+  useStartsAtTop(pane, `${group}|${find.trim()}`);
   const shake = useShake();
   const can = app.can('schools.configure');
   const cfg = q.data;
@@ -107,7 +109,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
 
         <div className={`card pane ${shake.cls}`}>
           <div className="ch"><h2>{needle ? tr('console.config_tab.settings_matching', { p0: find.trim() }) : groupLabel(group)}</h2><span className="chip">{keys.length}</span></div>
-          <div className="pane-body" style={{ marginTop: 8 }}>
+          <div ref={pane} className="pane-body" style={{ marginTop: 8 }}>
             {keys.length === 0 && <div style={{ marginTop: 12 }}><EmptyNote icon={needle ? 'search' : 'setup'} title={needle ? tr('console.config_tab.no_setting_matches', { p0: find.trim() }) : tr('console.config_tab.no_settings_here')} body={needle ? tr('console.config_tab.search_by_what_the_setting') : tr('console.config_tab.this_group_has_nothing_to')} /></div>}
             {keys.map((k) => (
               <div key={k} className="setr">
