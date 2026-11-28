@@ -1613,7 +1613,6 @@
  "admin.profile_page.to_add_a_part": "To add a part of Tangent, change your plan, or change how people sign in, what the app shows, how messages go out or the privacy notice, ask Tangent with the button above.",
  "admin.profile_page.try_again": "Try again",
  "admin.profile_page.uploaded": "Uploaded",
- "admin.profile_page.used_of": "{used} of {limit}",
  "admin.profile_page.used_pct": "{pct}% used",
  "admin.profile_page.what_it_is_for": "What it is for",
  "admin.profile_page.what_your_school_has": "What your school has",
@@ -2697,5 +2696,11 @@
  "admin.privacy_page.no_notice_yet": "No notice yet",
  "admin.privacy_page.no_notice_yet_body": "Tangent writes the school’s privacy notice with you. Ask Tangent from School profile to add it.",
  "admin.privacy_page.officer": "Grievance officer: {name}",
- "admin.privacy_page.tangent_sets_the_notice": "Families read this on the sign-in pages and in the app. Tangent sets it: ask Tangent from School profile to change it."
+ "admin.privacy_page.tangent_sets_the_notice": "Families read this on the sign-in pages and in the app. Tangent sets it: ask Tangent from School profile to change it.",
+ "admin.profile_page.of_limit": "of {limit}",
+ "admin.profile_page.no_limit": "No limit on your plan.",
+ "admin.profile_page.places_left": "{n, plural, one {# place left on your plan.} other {# places left on your plan.}}",
+ "admin.profile_page.plan_is_full": "Your plan is full. Ask Tangent to raise it before adding more.",
+ "admin.profile_page.texts_left": "{n, plural, one {# text left.} other {# texts left.}} The count starts again on {date}.",
+ "admin.profile_page.staff_not_counted": "Your plan does not limit staff."
 }

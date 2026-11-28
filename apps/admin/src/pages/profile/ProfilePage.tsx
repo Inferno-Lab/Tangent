@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { MODULES } from '@tangent/config-engine';
-import { fmtNumber, PERMISSION_CATALOG, SETTINGS_META, permissionAvailable, settingOwner, type EffectiveConfig, type RoleDefSave, type RoleRow, type SettingsResponse } from '@tangent/contracts';
+import { fmtDate, fmtNumber, schoolToday, PERMISSION_CATALOG, SETTINGS_META, permissionAvailable, settingOwner, type EffectiveConfig, type RoleDefSave, type RoleRow, type SettingsResponse } from '@tangent/contracts';
 import { Checkbox, EmptyCard, ErrorLine, Field, Icon, Segmented, useShake, useToast, t, Skeleton } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page } from '../../app/Page';
@@ -51,13 +51,18 @@ export function ProfilePage() {
   );
 }
 
-/** A count against its limit: a bar when there is a limit, the number alone when there is none. */
-function Usage({ label, used, limit }: { label: string; used: number; limit: number | null }) {
+/**
+ * One thing the plan counts, as a tile: the number large, its limit beside it, a bar that turns amber near the limit, and a
+ * line saying what that means (places left, when texts start again, or that the plan sets no limit).
+ */
+function Meter({ label, used, limit, note }: { label: string; used: number; limit: number | null; note: string }) {
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   return (
-    <div className="us" data-tip={limit ? t('admin.profile_page.used_pct', { pct }) : undefined}>
-      <div className="r"><span>{label}</span><b>{limit ? t('admin.profile_page.used_of', { used: fmtNumber(used), limit: fmtNumber(limit) }) : fmtNumber(used)}</b></div>
-      {!!limit && <div className={`bar ${pct >= 90 ? 'warn' : ''}`}><i style={{ width: `${pct}%` }} /></div>}
+    <div className="plm">
+      <small>{label}</small>
+      <div className="plm-n"><b className="num">{fmtNumber(used)}</b>{limit ? <span>{t('admin.profile_page.of_limit', { limit: fmtNumber(limit) })}</span> : null}</div>
+      {limit ? <div className={`bar ${pct >= 90 ? 'warn' : ''}`} role="meter" aria-label={label} aria-valuenow={used} aria-valuemin={0} aria-valuemax={limit} data-tip={t('admin.profile_page.used_pct', { pct })}><i style={{ width: `${Math.max(pct, used ? 2 : 0)}%` }} /></div> : <div className="plm-free" />}
+      <p className={limit && pct >= 90 ? 'warn' : ''}>{note}</p>
     </div>
   );
 }
@@ -66,15 +71,20 @@ function Usage({ label, used, limit }: { label: string; used: number; limit: num
  * What the school's plan gives it, in its own words: how much of it is used, and each part of Tangent it has with what that
  * part does for it. Nothing here is a setting: the school asks Tangent to add a part or change the plan.
  */
+/** The first day of next month, when the month's texts start again. */
+const nextMonth = () => { const [y, m] = schoolToday().split('-').map(Number); return m === 12 ? `${y! + 1}-01-01` : `${y}-${String(m! + 1).padStart(2, '0')}-01`; };
+
 function Plan({ doc, cfg }: { doc: SettingsResponse; cfg: EffectiveConfig }) {
   const u = doc.usage;
   const on = MODULES.filter((m) => m.state !== 'planned' && (m.core || cfg.modules.includes(m.key)));
   return <>
     <Card title={t('admin.profile_page.plan', { p0: u.plan.charAt(0).toUpperCase(), p1: u.plan.slice(1) })}>
-      <div className="grid" style={{ gap: 20 }}>
-        <div className="s4"><Usage label={t('admin.profile_page.students')} used={u.students} limit={u.studentLimit || null} /></div>
-        <div className="s4"><Usage label={t('admin.profile_page.texts_this_month')} used={u.smsUsed} limit={u.smsLimit || null} /></div>
-        <div className="s4"><Usage label={t('admin.profile_page.staff')} used={u.staff} limit={null} /></div>
+      <div className="plms">
+        <Meter label={t('admin.profile_page.students')} used={u.students} limit={u.studentLimit || null}
+          note={!u.studentLimit ? t('admin.profile_page.no_limit') : u.students < u.studentLimit ? t('admin.profile_page.places_left', { n: u.studentLimit - u.students }) : t('admin.profile_page.plan_is_full')} />
+        <Meter label={t('admin.profile_page.texts_this_month')} used={u.smsUsed} limit={u.smsLimit || null}
+          note={!u.smsLimit ? t('admin.profile_page.no_limit') : t('admin.profile_page.texts_left', { n: Math.max(0, u.smsLimit - u.smsUsed), date: fmtDate(nextMonth(), 'day') })} />
+        <Meter label={t('admin.profile_page.staff')} used={u.staff} limit={null} note={t('admin.profile_page.staff_not_counted')} />
       </div>
     </Card>
     <Card title={t('admin.profile_page.what_your_school_has')} chip={<span className="chip">{fmtNumber(on.length)}</span>}>
