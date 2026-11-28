@@ -166,7 +166,7 @@ function BookDialog({ book, types, categories, onClose, onDone }: { book: BookRo
           {listOptions(types, book?.itemType).length > 1
             ? <SelectField label={tr('admin.library_page.item_type')} value={f.itemType} onChange={set('itemType')} error={err.itemType} options={listOptions(types, book?.itemType).map((i) => ({ value: i.key, label: listLabel(types, i.key, currentLanguage()) }))} />
             : <NumberField label={tr('admin.library_page.copies_2')} value={f.copies} onChange={set('copies')} min={0} max={500} error={err.copies} />}
-          <Field label={tr('admin.library_page.barcode_optional')} value={f.barcode} onChange={set('barcode')} error={err.barcode} maxLength={40} />
+          <Field placeholder={tr('admin.library_page.barcode_optional_example')} label={tr('admin.library_page.barcode_optional')} value={f.barcode} onChange={set('barcode')} error={err.barcode} maxLength={40} />
         </div>
         {listOptions(types, book?.itemType).length > 1 && <NumberField label={tr('admin.library_page.copies_2')} value={f.copies} onChange={set('copies')} min={0} max={500} error={err.copies} />}
         {err._ && <div className="emsg" role="alert">{err._}</div>}
@@ -234,7 +234,7 @@ function ReturnDialog({ loan, finesTo, onClose, onDone }: { loan: LoanRow; fines
         {outcome === 'lost' && <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.one_copy_fewer_is_on')}</p>}
         {owed > 0 && <>
           <Segmented label={tr('admin.library_page.the_fine')} value={fine} onChange={(v) => { setFine(v); setErr({}); }} options={[...(fees ? [{ value: 'bill' as const, label: tr('admin.library_page.add_to_fees') }] : []), { value: 'paid', label: tr('admin.library_page.paid_at_the_desk_2') }, { value: 'waive', label: tr('admin.library_page.waive_it') }]} />
-          {fine === 'waive' && <AreaField label={tr('admin.library_page.why')} value={reason} onChange={(v) => { setReason(v); setErr({}); }} error={err.reason} rows={2} maxLength={200} />}
+          {fine === 'waive' && <AreaField placeholder={tr('admin.library_page.why_example')} label={tr('admin.library_page.why')} value={reason} onChange={(v) => { setReason(v); setErr({}); }} error={err.reason} rows={2} maxLength={200} />}
           <p className="help" style={{ margin: 0 }}>{fmtMoney(owed)} {tr('admin.library_page.in_all')}{fine === 'bill' ? tr('admin.library_page.as_a_library_fee_due') : '.'}</p>
         </>}
         {err._ && <div className="emsg" role="alert">{err._}</div>}

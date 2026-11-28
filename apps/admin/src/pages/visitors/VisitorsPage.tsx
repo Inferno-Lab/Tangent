@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_ID_TYPES, DEFAULT_VISITOR_PURPOSES, listOptions, schoolInstant, schoolToday, type CustomFieldsSetting, type CustomValues, type GatePassRow, type ListItem, type VisitorInput, type VisitorRow } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
-import { CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor } from '@tangent/web-ui';
+import { CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, StudentPick, dateLabel, openPdf, problem, stamp, useCountry, useSetting } from '../../app/kit';
@@ -57,9 +57,9 @@ function Visitors({ view, desk, say }: { view: 'today' | 'expected'; desk: boole
   if (list.data && !rows.length && !q) return <EmptyState scene={view === 'today' ? 'visitors' : 'expected'} />;
   return (
     <Card style={{ padding: 0 }} chip={<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-      <div style={{ width: 200 }}><Field label={t('admin.visitors.search')} value={q} onChange={setQ} maxLength={60} /></div>
+      <div style={{ width: 200 }}><Field placeholder={t('admin.visitors.search_example')} label={t('admin.visitors.search')} value={q} onChange={setQ} maxLength={60} /></div>
       {view === 'expected' && desk && <>
-        <div style={{ width: 150 }}><Field label={t('admin.visitors.pass_code')} value={code} onChange={setCode} maxLength={12} /></div>
+        <div style={{ width: 150 }}><Field placeholder={t('admin.visitors.pass_code_example')} label={t('admin.visitors.pass_code')} value={code} onChange={setCode} maxLength={12} /></div>
         <button className="btn sm" disabled={code.trim().length < 4 || find.isPending} onClick={() => find.mutate()}>{t('admin.visitors.arrived')}</button>
       </>}
     </div>} title={view === 'today' ? t('admin.visitors.on_site_today') : t('admin.visitors.expected')}>
@@ -77,7 +77,7 @@ function Visitors({ view, desk, say }: { view: 'today' | 'expected'; desk: boole
           {v.badgeNo && <button className="btn sm" onClick={() => void openPdf(app.api.visitors.badge(v.id)).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.visitors.badge')}</button>}
           {desk && v.state === 'in' && <button className="btn sm pri" disabled={busyFor(act, v)} onClick={() => act.mutate({ v, what: 'out' })}>{t('admin.visitors.sign_out')}</button>}
           {desk && v.state === 'invited' && <button className="btn sm pri" disabled={busyFor(act, v)} onClick={() => act.mutate({ v, what: 'in' })}>{t('admin.visitors.arrived')}</button>}
-          {desk && (v.state === 'invited' || v.state === 'pending') && <button className="btn sm" disabled={busyFor(act, v)} onClick={() => act.mutate({ v, what: 'cancel' })}>{t('admin.visitors.cancel')}</button>}
+          {desk && (v.state === 'invited' || v.state === 'pending') && <button className="btn sm" disabled={busyFor(act, v)} onClick={() => confirmFirst({ title: t('admin.visitors.cancel_visit_q'), body: t('admin.visitors.cancel_visit_q_body'), yes: t('admin.visitors.cancel_visit_q_yes') }, () => act.mutate({ v, what: 'cancel' }))}>{t('admin.visitors.cancel')}</button>}
         </div>
       ))}
     </Card>
@@ -105,7 +105,7 @@ function VisitorDialog({ invite, onClose, onDone }: { invite: boolean; onClose: 
     <Dialog title={invite ? t('admin.visitors.invite_a_visitor') : t('admin.visitors.sign_someone_in')} onClose={onClose} width={620} shake={shake.cls}>
       <div className="stack">
         <div className="two">
-          <Field label={t('admin.visitors.name')} value={f.name} error={err.name} maxLength={80} onChange={(v) => put({ name: v })} />
+          <Field placeholder={t('admin.visitors.name_example')} label={t('admin.visitors.name')} value={f.name} error={err.name} maxLength={80} onChange={(v) => put({ name: v })} />
           <PhoneField country={country} label={t('admin.visitors.phone_optional')} value={f.phone} error={err.phone} onChange={(v) => put({ phone: v })} />
         </div>
         <div className="two">
@@ -115,10 +115,10 @@ function VisitorDialog({ invite, onClose, onDone }: { invite: boolean; onClose: 
         </div>
         <div className="two">
           <SelectField label={t('admin.visitors.id_document')} value={f.idType} error={err.idType} onChange={(v) => put({ idType: v })} options={[{ value: '', label: t('admin.visitors.none_shown') }, ...ids.map((p) => ({ value: p.key, label: p.name }))]} />
-          <Field label={t('admin.visitors.id_number')} value={f.idNumber} maxLength={40} onChange={(v) => put({ idNumber: v })} />
+          <Field placeholder={t('admin.visitors.id_number_example')} label={t('admin.visitors.id_number')} value={f.idNumber} maxLength={40} onChange={(v) => put({ idNumber: v })} />
         </div>
         {invite && <DateField label={t('admin.visitors.expected_on')} value={f.expectedOn ?? schoolToday()} min={schoolToday()} error={err.expectedOn} onChange={(v) => put({ expectedOn: v })} />}
-        <Field label={t('admin.visitors.vehicle_optional')} value={f.vehicle} maxLength={20} onChange={(v) => put({ vehicle: v })} />
+        <Field placeholder={t('admin.visitors.vehicle_optional_example')} label={t('admin.visitors.vehicle_optional')} value={f.vehicle} maxLength={20} onChange={(v) => put({ vehicle: v })} />
         <CustomFieldInputs defs={defs} values={f.custom as CustomValues} onChange={(custom) => put({ custom })} errors={Object.fromEntries(Object.entries(err).filter(([k]) => k.startsWith('custom.')).map(([k, m]) => [k.slice(7), m]))} />
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <FilePick accept="image/jpeg,image/png,image/webp" className="btn sm" onPick={setPhoto}>{photo ? t('admin.visitors.another_photo') : t('admin.visitors.add_a_photo')}</FilePick>
@@ -157,7 +157,7 @@ function Passes({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
           {g.state === 'pending' && <a className="btn sm" href={`${app.base}/approvals`}>{t('admin.visitors.decide')}</a>}
           {(g.state === 'approved' || g.state === 'left') && <button className="btn sm" onClick={() => void openPdf(app.api.visitors.passPdf(g.id)).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.visitors.print')}</button>}
           {desk && g.state === 'approved' && <button className="btn sm pri" disabled={busyFor(act, g)} onClick={() => act.mutate({ g, what: 'out' })}>{t('admin.visitors.let_them_leave')}</button>}
-          {desk && ['consent', 'pending', 'approved'].includes(g.state) && <button className="btn sm" disabled={busyFor(act, g)} onClick={() => act.mutate({ g, what: 'cancel' })}>{t('admin.visitors.cancel')}</button>}
+          {desk && ['consent', 'pending', 'approved'].includes(g.state) && <button className="btn sm" disabled={busyFor(act, g)} onClick={() => confirmFirst({ title: t('admin.visitors.cancel_pass_q'), body: t('admin.visitors.cancel_pass_q_body'), yes: t('admin.visitors.cancel_pass_q_yes') }, () => act.mutate({ g, what: 'cancel' }))}>{t('admin.visitors.cancel')}</button>}
         </div>
       ))}
     </Card>
@@ -184,10 +184,10 @@ function PassDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: stri
           <DateField label={t('admin.visitors.day')} value={f.day} min={schoolToday()} onChange={(v) => setF({ ...f, day: v })} />
           <TimeField label={t('admin.visitors.leaves_at')} value={f.at} error={err.leaveAt} onChange={(v) => setF({ ...f, at: v })} />
         </div>
-        <Field label={t('admin.visitors.reason')} value={f.reason} error={err.reason} maxLength={300} onChange={(v) => setF({ ...f, reason: v })} />
+        <Field placeholder={t('admin.visitors.reason_example')} label={t('admin.visitors.reason')} value={f.reason} error={err.reason} maxLength={300} onChange={(v) => setF({ ...f, reason: v })} />
         {!!people.data?.length && <SelectField label={t('admin.visitors.collected_by_one_named')} value={f.pickupId} onChange={(v) => setF({ ...f, pickupId: v })}
           options={[{ value: '', label: t('admin.visitors.someone_else') }, ...people.data.map((p) => ({ value: p.id, label: `${p.name} (${p.relation})` }))]} />}
-        {!f.pickupId && <Field label={t('admin.visitors.who_collects')} value={f.collector} error={err.collector} maxLength={80} onChange={(v) => setF({ ...f, collector: v })} />}
+        {!f.pickupId && <Field placeholder={t('admin.visitors.who_collects_example')} label={t('admin.visitors.who_collects')} value={f.collector} error={err.collector} maxLength={80} onChange={(v) => setF({ ...f, collector: v })} />}
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
@@ -217,7 +217,7 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
     {desk && (
       <Card title={t('admin.visitors.check_a_code')}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <div style={{ width: 200 }}><Field label={t('admin.visitors.family_code')} value={code} onChange={setCode} maxLength={64} /></div>
+          <div style={{ width: 200 }}><Field placeholder={t('admin.visitors.family_code_example')} label={t('admin.visitors.family_code')} value={code} onChange={setCode} maxLength={64} /></div>
           <button className="btn pri" disabled={code.trim().length < 4 || check.isPending} onClick={() => check.mutate()}>{t('admin.visitors.check')}</button>
         </div>
         {found && (
@@ -226,7 +226,7 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
             {found.students.map((s) => (
               <div key={s.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
                 <b style={{ flex: '0 0 200px' }}>{s.name} · {s.className}</b>
-                <div style={{ width: 220 }}><Field label={t('admin.visitors.collected_by_name')} value={who[s.id] ?? ''} onChange={(v) => setWho({ ...who, [s.id]: v })} maxLength={80} /></div>
+                <div style={{ width: 220 }}><Field placeholder={t('admin.visitors.collected_by_name_example')} label={t('admin.visitors.collected_by_name')} value={who[s.id] ?? ''} onChange={(v) => setWho({ ...who, [s.id]: v })} maxLength={80} /></div>
                 <button className="btn sm pri" disabled={(who[s.id] ?? '').trim().length < 2 || busyFor(record, s.id)} onClick={() => record.mutate({ studentId: s.id, pickupId: null, name: who[s.id]!, code })}>{t('admin.visitors.collected')}</button>
               </div>
             ))}
@@ -272,7 +272,7 @@ function Late({ desk, say }: { desk: boolean; say: Say }) { const app = useApp()
       <Card title={t('admin.visitors.came_late')}>
         <div className="stack">
           <StudentPick label={t('admin.visitors.student')} value={student} onChange={setStudent} />
-          <Field label={t('admin.visitors.reason_optional')} value={reason} onChange={setReason} maxLength={200} />
+          <Field placeholder={t('admin.visitors.reason_optional_example')} label={t('admin.visitors.reason_optional')} value={reason} onChange={setReason} maxLength={200} />
           <button className="btn pri" style={{ alignSelf: 'flex-start' }} disabled={!student || save.isPending} onClick={() => save.mutate()}>{t('admin.visitors.write_it_down')}</button>
         </div>
       </Card>

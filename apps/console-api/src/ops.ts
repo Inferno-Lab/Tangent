@@ -446,10 +446,10 @@ export class OpsController {
   async patchCell(@Me() me: ConsoleUser, @Param('key') key: string, @Body(new ZodPipe(CellPatch)) body: CellPatch): Promise<{ ok: true }> {
     const cur = (await this.db.pool.query<{ n: string }>('select (select count(*) from schools s where s.cell = c.key and s.deleted_at is null) n from cells c where c.key = $1', [key])).rows[0];
     if (!cur) throw notFound('That cell');
-    if (body.maxSchools !== undefined && body.maxSchools < Number(cur.n)) throw new ApiError('validation', tx('{n} schools already run here, so the limit cannot go below that.', { n: cur.n }), { fields: { maxSchools: tx('At least {n}.', { n: cur.n }) } });
+    if (body.maxSchools !== undefined && body.maxSchools < Number(cur.n)) throw new ApiError('validation', tx('{n, plural, one {# school} other {# schools}} already run here, so the limit cannot go below that.', { n: cur.n }), { fields: { maxSchools: tx('At least {n}.', { n: cur.n }) } });
     if (body.connectionId !== undefined) {
       await this.databasesConnection(body.connectionId);
-      if (Number(cur.n) > 0) throw new ApiError('conflict', tx('{n} schools already run on this cell’s server, so its database connection stays. Move them to another cell first.', { n: cur.n }));
+      if (Number(cur.n) > 0) throw new ApiError('conflict', tx('{n, plural, one {# school} other {# schools}} already run on this cell’s server, so its database connection stays. Move them to another cell first.', { n: cur.n }));
       await this.db.pool.query('update cells set connection_id = $2 where key = $1', [key, body.connectionId]);
     }
     await this.db.pool.query('update cells set region = coalesce($2, region), max_schools = coalesce($3, max_schools), accepting = coalesce($4, accepting) where key = $1', [key, body.region ?? null, body.maxSchools ?? null, body.accepting ?? null]);

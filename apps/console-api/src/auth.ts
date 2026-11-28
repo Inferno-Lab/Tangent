@@ -64,7 +64,7 @@ export class ConsoleAuth implements OnModuleInit {
     const device = `${u?.id ?? body.identifier.trim().toLowerCase()}|${ip}`;
     const lockedFor = u?.locked_until && u.locked_until > new Date() ? Math.ceil((u.locked_until.getTime() - Date.now()) / 1000) : 0;
     const wait = Math.max(deviceFails.wait(device), lockedFor);
-    if (wait) throw new ApiError('locked', tx('Too many wrong passwords. Try again in {p0} minutes.', { p0: Math.ceil(wait / 60) }), { retryAfter: wait });
+    if (wait) throw new ApiError('locked', tx('Too many wrong passwords. Try again in {p0, plural, one {# minute} other {# minutes}}.', { p0: Math.ceil(wait / 60) }), { retryAfter: wait });
     dummy ??= hashPassword('not-a-real-password');
     const ok = await verifyPassword(body.password, u?.password_hash ?? (await dummy));
     if (!u || !ok || u.status !== 'active') {

@@ -198,9 +198,11 @@ export function formatMessage(msg: string, params: Params = {}, lang = 'en', wor
       const opts = branches(rest.slice(c2 + 1));
       const v = params[name];
       if (type === 'plural') {
-        const n = Number(v ?? 0);
+        // A number already written for reading ("1,234", "1.234,5") counts by its digits and prints as it was written.
+        const written = typeof v === 'string' && !/^-?\d+(\.\d+)?$/.test(v.trim());
+        const n = written ? Number(v.replace(/[^\d-]/g, '')) || 0 : Number(v ?? 0);
         const pick = opts[`=${n}`] ?? opts[pluralCategory(lang, n)] ?? opts.other ?? '';
-        out += formatMessage(pick.replace(/#/g, num(n)), params, lang, words, num);
+        out += formatMessage(pick.replace(/#/g, written ? String(v) : num(n)), params, lang, words, num);
       } else {
         out += formatMessage(opts[String(v)] ?? opts.other ?? '', params, lang, words, num);
       }
@@ -253,7 +255,7 @@ export function tx(english: string, params?: Params): string {
 }
 
 /** Fields of shared data that people read: these come back in the reader's language (`localized`). */
-const TEXT_FIELDS = new Set(['label', 'name', 'help', 'blurb', 'description', 'hint', 'note', 'title', 'what', 'why', 'sub', 'stepLabel']);
+const TEXT_FIELDS = new Set(['label', 'name', 'help', 'blurb', 'description', 'hint', 'note', 'title', 'what', 'why', 'sub', 'stepLabel', 'example']);
 const RAW = Symbol('raw');
 const proxies = new WeakMap<object, object>();
 

@@ -252,7 +252,7 @@ class _DueRow extends StatelessWidget {
           leading: _MoneyCover(overdue: overdue),
           title: '${fee.title}$child',
           subtitle: overdue
-              ? 'home.fee_late'.trp({'amount': Formatters.money(fee.due), 'n': '$late'})
+              ? 'home.fee_late'.trn(late, {'amount': Formatters.money(fee.due)})
               : 'home.fee_due_on'.trp({
                   'amount': Formatters.money(fee.due),
                   'date': DateFormat('EEE d MMM').format(fee.dueDate),

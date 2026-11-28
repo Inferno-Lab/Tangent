@@ -132,3 +132,15 @@
 .nest .admo b,.nest .admo small,.nest .evi b,.nest .evi .evn{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 /* A written answer handed in from the app, kept as the student wrote it (line breaks and all). */
 .nest .hwans{flex:1 1 100%;margin:0;padding:10px 14px;border-radius:14px;background:var(--s2);font:500 14px/1.5 var(--fb);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+/* The plan's counts (School profile → Plan): a tile each, the number large, its limit, a bar and what it means. */
+.nest .plms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+.nest .plm{display:flex;flex-direction:column;gap:10px;padding:18px 20px;border-radius:20px;background:var(--s2);min-width:0}
+.nest .plm>small{font:700 12px var(--fb);letter-spacing:.04em;text-transform:uppercase;color:var(--ink3)}
+.nest .plm-n{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
+.nest .plm-n b{font:700 34px/1 var(--fd);letter-spacing:-.03em;color:var(--ink)}
+.nest .plm-n span{font:600 14px var(--fb);color:var(--ink3)}
+.nest .plm .bar{height:8px;border-radius:999px;background:var(--s1)}
+.nest .plm .bar i{border-radius:999px}
+.nest .plm-free{height:8px;border-radius:999px;background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 12px)}
+.nest .plm p{margin:0;font:500 13px/1.45 var(--fb);color:var(--ink2)}
+.nest .plm p.warn{color:var(--warn-i)}

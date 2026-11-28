@@ -77,8 +77,8 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
         {(cur || sel === 'new') && (
           <>
             <div className="two" style={{ marginTop: 12 }}>
-              <Field label={tr('console.roles_tab.role_name')} value={name} onChange={(v) => { setName(v); setErr({}); }} error={err.name} disabled={readOnly} maxLength={40} />
-              <Field label={tr('console.roles_tab.what_it_is_for')} value={desc} onChange={setDesc} disabled={readOnly} maxLength={160} />
+              <Field placeholder={tr('console.roles_tab.role_name_example')} label={tr('console.roles_tab.role_name')} value={name} onChange={(v) => { setName(v); setErr({}); }} error={err.name} disabled={readOnly} maxLength={40} />
+              <Field placeholder={tr('console.roles_tab.what_it_is_for_example')} label={tr('console.roles_tab.what_it_is_for')} value={desc} onChange={setDesc} disabled={readOnly} maxLength={160} />
             </div>
             {cur?.locked && <div className="help">{tr('console.roles_tab.the_principal_role_always_has')}</div>}
             <div className="rolh2" style={{ marginTop: 12 }}>

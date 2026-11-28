@@ -67,6 +67,21 @@ export function NotFoundTile({ home, onHome, onSearch }: { home: string; onHome:
 }
 
 /**
+ * A page that failed while drawing (the routers' error screen): inside the shell, so the menu still works, with a way to try again.
+ * The error is already reported to the console's error book; its words are shown small, for whoever reports it.
+ */
+export function PageCrash({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div style={{ padding: 24 }}>
+      <EmptyCard error title={t('ui.empty_card.this_page')} chip={{ text: t('ui.empty_card.did_not_open'), tone: 'c' }} heading={t('ui.empty_card.something_went_wrong_on_this')}
+        body={t('ui.empty_card.it_has_been_reported_try')} actions={<button className="btn pri" onClick={onRetry}>{t('ui.empty_card.try_again')}</button>}>
+        {message && <p className="help" style={{ overflowWrap: 'anywhere' }}>{message}</p>}
+      </EmptyCard>
+    </div>
+  );
+}
+
+/**
  * The empty state of a small piece inside a page that has data: a tab's list, a card's list, a search or filter with no
  * match. A dashed slot with an icon, what will appear here, and the next step when there is one. Never a bare grey line.
  */

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_TRIP_SESSIONS, type BusRouteRow, type RiderRow, type StopInput, type TripSession } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Field, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Ico, problem, stamp, useCountry, useSetting } from '../../app/kit';
@@ -165,8 +165,8 @@ function RouteDialog({ route, onClose, onDone }: { route: BusRouteRow | null; on
           </div>
         )}
         <div className="two"><Field label={tr('admin.transport_page.attendant')} value={f.attendantName} onChange={set('attendantName')} placeholder={tr('admin.transport_page.meena_kale')} /><PhoneField country={country} label={tr('admin.transport_page.attendant_s_phone')} value={f.attendantPhone} onChange={set('attendantPhone')} hint={tr('admin.transport_page.families_call_the_attendant_or')} /></div>
-        <Field label={tr('admin.transport_page.gps_tracker_number_optional')} value={f.trackerId} onChange={set('trackerId')} hint={tr('admin.transport_page.if_the_bus_has_a')} />
-        <NumberField label={tr('admin.transport_page.route_fee_for_a_term', { currencySymbol: currencySymbol() })} value={f.fee} onChange={set('fee')} min={0} decimals />
+        <Field placeholder={tr('admin.transport_page.gps_tracker_number_optional_example')} label={tr('admin.transport_page.gps_tracker_number_optional')} value={f.trackerId} onChange={set('trackerId')} hint={tr('admin.transport_page.if_the_bus_has_a')} />
+        <NumberField placeholder="300" label={tr('admin.transport_page.route_fee_for_a_term', { currencySymbol: currencySymbol() })} value={f.fee} onChange={set('fee')} min={0} decimals />
         <div>
           <div className="lbl" style={{ marginBottom: 8 }}>{tr('admin.transport_page.stops_in_order')}</div>
           {stops.map((s, i) => (
@@ -189,7 +189,7 @@ function RouteDialog({ route, onClose, onDone }: { route: BusRouteRow | null; on
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         {route && (sure
-          ? <button className="btn dng" style={{ marginInlineEnd: 'auto' }} disabled={del.isPending} onClick={() => del.mutate()}>{tr('admin.transport_page.remove')}{' '}{route.name} {tr('admin.transport_page.and_unassign_its')}{' '}{route.riders} {tr('admin.transport_page.riders_2')}</button>
+          ? <button className="btn dng" style={{ marginInlineEnd: 'auto' }} disabled={del.isPending} onClick={() => confirmFirst({ title: tr('admin.transport_page.remove_q'), body: tr('admin.transport_page.remove_q_body'), yes: tr('admin.transport_page.remove_q_yes') }, () => del.mutate())}>{tr('admin.transport_page.remove')}{' '}{route.name} {tr('admin.transport_page.and_unassign_its')}{' '}{route.riders} {tr('admin.transport_page.riders_2')}</button>
           : <button className="btn" style={{ marginInlineEnd: 'auto' }} onClick={() => setSure(true)}>{tr('admin.transport_page.remove_route')}</button>)}
         <button className="btn" onClick={onClose}>{tr('admin.transport_page.cancel')}</button>
         <button className="btn pri" disabled={save.isPending || !f.name.trim()} onClick={() => save.mutate()}>{save.isPending ? tr('admin.transport_page.saving') : tr('admin.transport_page.save_route')}</button>
@@ -269,7 +269,7 @@ function BillDialog({ route, onClose, onDone }: { route: BusRouteRow; onClose: (
     <Dialog title={tr('admin.transport_page.bill_the_riders_of', { name: route.name })} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
         <p className="help" style={{ margin: 0 }}>{tr('admin.transport_page.get_a_transport_fee_of', { n: route.riders, fee: fmtMoney(route.fee) })}</p>
-        <Field label={tr('admin.transport_page.fee_name')} value={title} onChange={(v) => { setTitle(v); setErr({}); }} error={err.title} maxLength={80} />
+        <Field placeholder={tr('admin.transport_page.fee_name_example')} label={tr('admin.transport_page.fee_name')} value={title} onChange={(v) => { setTitle(v); setErr({}); }} error={err.title} maxLength={80} />
         <DateField label={tr('admin.transport_page.due_on')} value={dueOn} onChange={(v) => { setDueOn(v); setErr({}); }} error={err.dueOn} />
         {err._ && <div className="emsg" role="alert">{err._}</div>}
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>

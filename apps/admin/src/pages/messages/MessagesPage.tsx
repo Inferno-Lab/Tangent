@@ -135,7 +135,7 @@ function Conversation({ id, canWrite, onBack, onChanged }: { id: string; canWrit
       </div>
       {canWrite ? (
         <footer className={`mcm ${shake.cls}`}>
-          <AreaField label={tr('admin.messages_page.your_reply')} value={body} onChange={(v) => { setBody(v); setErr(''); }} rows={2} maxLength={1000} error={err} />
+          <AreaField placeholder={tr('admin.messages_page.your_reply_example')} label={tr('admin.messages_page.your_reply')} value={body} onChange={(v) => { setBody(v); setErr(''); }} rows={2} maxLength={1000} error={err} />
           {listOptions(quick).length > 0 && <div style={{ maxWidth: 320 }}><Select compact aria-label={tr('admin.messages_page.quick_reply')} value="" onChange={(k) => k && setBody((b) => (b.trim() ? `${b.trim()} ` : '') + listLabel(quick, k, currentLanguage()))}
             options={[{ value: '', label: tr('admin.messages_page.quick_reply') }, ...listOptions(quick).map((i) => ({ value: i.key, label: listLabel(quick, i.key, currentLanguage()) }))]} /></div>}
           <div className="tgrow">
@@ -183,8 +183,8 @@ function Start({ onClose, onDone }: { onClose: () => void; onDone: (t: ThreadDet
             {found.data?.items.length ? <div className="pks">{found.data.items.map((s) => <button key={s.id} className="pk" onClick={() => setStu({ id: s.id, name: s.name, className: s.className })}><Avatar name={s.name} size={28} /><span><b>{s.name}</b><small>{tr('admin.messages_page.class_3')}{' '}{s.className} · {s.guardianName}</small></span></button>)}</div> : term.length >= 2 && found.data ? <EmptyNote icon="search" title={tr('admin.messages_page.no_student_found')} /> : null}
           </div>
         )}
-        <Field label={tr('admin.messages_page.subject')} value={subject} onChange={(v) => { setSubject(v); setErr({ ...err, subject: '' }); }} error={err.subject} maxLength={100} />
-        <AreaField label={tr('admin.messages_page.message')} value={body} onChange={(v) => { setBody(v); setErr({ ...err, body: '' }); }} error={err.body} rows={4} maxLength={1000} />
+        <Field placeholder={tr('admin.messages_page.subject_example')} label={tr('admin.messages_page.subject')} value={subject} onChange={(v) => { setSubject(v); setErr({ ...err, subject: '' }); }} error={err.subject} maxLength={100} />
+        <AreaField placeholder={tr('admin.messages_page.message_example')} label={tr('admin.messages_page.message')} value={body} onChange={(v) => { setBody(v); setErr({ ...err, body: '' }); }} error={err.body} rows={4} maxLength={1000} />
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>

@@ -98,9 +98,9 @@ class _ForgotSheetState extends State<_ForgotSheet> {
       Text(_challenge == null ? 'auth.forgot_body'.tr : 'auth.code_sent_to'.trp({'to': _sentTo}), style: context.type.s),
       const SizedBox(height: 16),
       if (_challenge == null)
-        Field(controller: _who, label: 'auth.email_or_phone'.tr, icon: PhosphorIconsRegular.at, keyboard: TextInputType.emailAddress, maxLength: 254, help: 'field.sign_in_id', validator: Validators.emailOrPhone)
+        Field(controller: _who, label: 'auth.email_or_phone'.tr, hint: 'field.email_or_phone_example', icon: PhosphorIconsRegular.at, keyboard: TextInputType.emailAddress, maxLength: 254, help: 'field.sign_in_id', validator: Validators.emailOrPhone)
       else ...[
-        Field(controller: _code, label: 'auth.code'.tr, icon: PhosphorIconsRegular.hash, keyboard: TextInputType.number, maxLength: 6, help: 'field.code', validator: Validators.otp),
+        Field(controller: _code, label: 'auth.code'.tr, hint: '123456', icon: PhosphorIconsRegular.hash, keyboard: TextInputType.number, maxLength: 6, help: 'field.code', validator: Validators.otp),
         const SizedBox(height: 12),
         Field(controller: _password, label: 'auth.new_password'.tr, icon: PhosphorIconsRegular.lockSimple, obscure: true, help: 'auth.password_rule'.trp({'n': '${SchoolConfig.passwordMinLength}'}), validator: Validators.newPassword),
       ],

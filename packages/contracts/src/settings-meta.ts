@@ -1,4 +1,5 @@
 import type { SettingKey } from './config.js';
+import type { TextFormat } from './formats.js';
 import { COUNTRIES, LOCALES, ZONES } from './locale.js';
 import { localized, LANGUAGE_LIST, languageLabel } from './i18n.js';
 
@@ -29,6 +30,10 @@ export interface SettingMeta {
   risky?: true;
   /** Saved, but nothing acts on it yet: the console hides it unless asked (AGENTS.md: a new setting is marked until it is used). */
   notUsedYet?: true;
+  /** What the box shows while empty: an example of a value, never a real school's. */
+  example?: string;
+  /** A shape that depends on the school's country (formats.ts): checked in the box and on the server, with its own example. */
+  format?: TextFormat;
 }
 
 /**
@@ -66,19 +71,19 @@ export type SchoolWideGroup = (typeof SETTING_GROUPS)[number];
 export const LANGUAGES: [string, string][] = LANGUAGE_LIST.map((l) => [l.code, languageLabel(l.code)]);
 
 export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
-  'school.name': { group: 'School identity', label: 'School name', kind: 'text', help: 'On the sign-in pages, the app, receipts and report cards.' },
-  'school.shortName': { group: 'School identity', label: 'Short name', kind: 'text', help: 'Where space is tight: the app’s header, messages.' },
-  'school.tagline': { group: 'School identity', label: 'Tagline', kind: 'text' },
-  'school.place': { group: 'School identity', label: 'Town or city', kind: 'text' },
-  'school.phone': { group: 'School identity', label: 'Office phone', kind: 'text', help: 'The app’s Help and the transport page call it.' },
-  'school.email': { group: 'School identity', label: 'Office email', kind: 'text', help: 'The app’s Help writes to it.' },
-  'school.address': { group: 'School identity', label: 'Address', kind: 'textarea', help: 'On receipts, report cards and the app’s Help.' },
+  'school.name': { group: 'School identity', label: 'School name', kind: 'text', example: 'Riverside International School', help: 'On the sign-in pages, the app, receipts and report cards.' },
+  'school.shortName': { group: 'School identity', label: 'Short name', kind: 'text', example: 'Riverside', help: 'Where space is tight: the app’s header, messages.' },
+  'school.tagline': { group: 'School identity', label: 'Tagline', kind: 'text', example: 'Curious minds, kind hearts' },
+  'school.place': { group: 'School identity', label: 'Town or city', kind: 'text', example: 'Springfield' },
+  'school.phone': { group: 'School identity', label: 'Office phone', kind: 'text', format: 'phone', help: 'The app’s Help and the transport page call it.' },
+  'school.email': { group: 'School identity', label: 'Office email', kind: 'text', format: 'email', help: 'The app’s Help writes to it.' },
+  'school.address': { group: 'School identity', label: 'Address', kind: 'textarea', example: '12 Park Road, Springfield', help: 'On receipts, report cards and the app’s Help.' },
   'school.language': { group: 'School identity', label: 'Default language', kind: 'language', options: LANGUAGES },
   'school.country': { group: 'School identity', label: 'Country', kind: 'enum', options: COUNTRIES.map((c) => [c, regionName(c)]), help: 'Sets the rules that follow the country: tax, IDs, phone numbers, holidays and reports to the government.' },
   'school.timezone': { group: 'School identity', label: 'Time zone', kind: 'enum', options: ZONES.map((z) => [z, z.replace(/_/g, ' ')]), help: 'The school’s “today”: attendance, due dates, reminders and every time shown.' },
   'school.locale': { group: 'School identity', label: 'How dates and numbers are written', kind: 'enum', options: LOCALES, help: 'For example 1,50,000 or 150,000, and 14 Oct or Oct 14.' },
-  'school.currency': { group: 'School identity', label: 'Currency', kind: 'text', help: 'Fees, fines and receipts. Changing it does not convert amounts already recorded, so Tangent changes it.' },
-  'brand.logoText': { group: 'School identity', label: 'Logo letters', kind: 'text', help: 'One or two letters, until a logo image is uploaded.' },
+  'school.currency': { group: 'School identity', label: 'Currency', kind: 'text', example: 'EUR', help: 'Fees, fines and receipts. Changing it does not convert amounts already recorded, so Tangent changes it.' },
+  'brand.logoText': { group: 'School identity', label: 'Logo letters', kind: 'text', example: 'RS', help: 'One or two letters, until a logo image is uploaded.' },
   'brand.logoFileId': { group: 'School identity', label: 'Logo image', kind: 'logo', help: 'A square PNG or JPEG. Shown in the admin menu, on the sign-in pages, receipts and the app.' },
   'brand.color': { group: 'Look', label: 'Brand colour', kind: 'color', help: 'Every colour of the school’s admin, sign-in pages and app is worked out from this colour’s hue (Tangent Hue), in light, dark and AMOLED. Any colour reads well: the contrast is checked for every hue.' },
   'app.roles': { group: 'The app', label: 'Who uses the app', kind: 'appRoles', help: 'A role that is off cannot sign in to the app and is told to ask the school. Staff always have the admin.' },
@@ -90,10 +95,10 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'security.webSessionDays': { group: 'Sign-in and security', label: 'Admin sign-in lasts (days)', kind: 'number', min: 1, max: 30 },
   'security.appSessionDays': { group: 'Sign-in and security', label: 'App sign-in lasts (days)', kind: 'number', min: 1, max: 90 },
   'documents.templates': { group: 'School identity', label: 'Printed documents', kind: 'documentTemplates', help: 'The layout and wording of receipts and report cards: blocks in order, with {placeholders} the document fills, in each of the school’s languages. Preview shows it with real data.' },
-  'privacy.notice': { group: 'Privacy', label: 'Privacy notice', kind: 'textarea', help: 'Shown in the app (Settings → Privacy, and when someone is asked to consent) and behind “Privacy” on the school’s sign-in page. {school} becomes the school’s name.' },
-  'privacy.officerName': { group: 'Privacy', label: 'Grievance officer', kind: 'text', help: 'Shown with the privacy notice.' },
-  'privacy.officerEmail': { group: 'Privacy', label: 'Grievance officer’s email', kind: 'text' },
-  'privacy.officerPhone': { group: 'Privacy', label: 'Grievance officer’s phone', kind: 'text' },
+  'privacy.notice': { group: 'Privacy', label: 'Privacy notice', kind: 'textarea', example: 'What the school keeps about each family, why, and how to ask for a copy.', help: 'Shown in the app (Settings → Privacy, and when someone is asked to consent) and behind “Privacy” on the school’s sign-in page. {school} becomes the school’s name.' },
+  'privacy.officerName': { group: 'Privacy', label: 'Privacy officer', kind: 'text', example: 'Alex Morgan', help: 'Shown with the privacy notice.' },
+  'privacy.officerEmail': { group: 'Privacy', label: 'Privacy officer’s email', kind: 'text', format: 'email' },
+  'privacy.officerPhone': { group: 'Privacy', label: 'Privacy officer’s phone', kind: 'text', format: 'phone' },
   'privacy.retentionMonths': { group: 'Privacy', label: 'Keep records of students who left for (months)', kind: 'number', min: 12, max: 120, risky: true, help: 'After this, a leaver’s records are listed for erasure; erasing needs a second person in the console.' },
   'privacy.photoConsent': { group: 'Privacy', label: 'Ask for photo consent', kind: 'bool', help: 'The consent step in the app also asks whether the school may share photos of the child. Families can change the answer in the app at any time.' },
   'privacy.consentAge': { group: 'Privacy', label: 'Students agree for themselves from age', kind: 'number', min: 10, max: 21, help: 'Set from the country’s law. A younger student is covered by their family’s consent; from this age a student signing in to the app is asked too.' },
@@ -114,10 +119,10 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
 
   // People
   'vocab.words': { group: 'people', label: 'The school’s words', kind: 'vocabulary', help: 'What the school calls a student, a parent, a class, a term… in each language it uses. Every page, the app and messages use them. Leave a word empty to keep the usual one.' },
-  'letters.family': { group: 'people', label: 'Letter to families about the app', kind: 'textarea', help: 'Printed for each family from Students → On the app, with a code that opens the app. Use {school}, {student}, {class}, {guardian}, {phoneEnd} and {link}.' },
-  'letters.student': { group: 'people', label: 'Letter to students about the app', kind: 'textarea', help: 'Printed for each student when the school uses the app for students. Use {school}, {student}, {class} and {link}.' },
+  'letters.family': { group: 'people', label: 'Letter to families about the app', kind: 'textarea', example: 'Dear family, {school} now has an app…', help: 'Printed for each family from Students → On the app, with a code that opens the app. Use {school}, {student}, {class}, {guardian}, {phoneEnd} and {link}.' },
+  'letters.student': { group: 'people', label: 'Letter to students about the app', kind: 'textarea', example: 'Dear {student}, {school} now has an app…', help: 'Printed for each student when the school uses the app for students. Use {school}, {student}, {class} and {link}.' },
   'students.required': { group: 'people', label: 'Fields the office must fill for a student', kind: 'multi', options: [['gender', 'Gender'], ['house', 'House'], ['admissionNo', 'Admission number'], ['bloodGroup', 'Blood group'], ['address', 'Address']], help: 'Name, class, date of birth and a guardian are always needed. These become required too when adding or editing a student. Without a required admission number, a new student takes the next in the school’s series.' },
-  'people.admissionNumber': { group: 'people', label: 'Admission numbers', kind: 'text', help: 'For a new student when none is typed in. {yyyy}/{seq:4} gives 2026/0001; ADM-{ay}-{seq} gives ADM-2026-27-1. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
+  'people.admissionNumber': { group: 'people', label: 'Admission numbers', kind: 'text', example: 'ADM-{yyyy}-{seq:4}', help: 'For a new student when none is typed in. {yyyy}/{seq:4} gives 2026/0001; ADM-{ay}-{seq} gives ADM-2026-27-1. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
   'people.admissionStart': { group: 'people', label: 'First admission number', kind: 'number', min: 1, max: 99_999_999 },
   'fields.custom': { group: 'people', label: 'The school’s own fields', kind: 'customFields', help: 'Fields the school keeps beyond Tangent’s own, on student and staff records: they appear on the forms and the record, in the import and its template. Removing a field hides it; what was written stays.' },
   'people.nameOrder': { group: 'people', label: 'Name order', kind: 'enum', options: [['given-family', 'Given name, then family name'], ['family-given', 'Family name, then given name']], help: 'How a student’s full name is made from the given and family names the office enters.' },
@@ -172,20 +177,20 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'grading.schemes': { group: 'exams', label: 'Other grading schemes', kind: 'gradingSchemes', help: 'Where some year groups or subjects are graded differently: grades with points for a GPA, descriptors, or pass and fail. A mark uses the scheme for its subject and year group, else the scale above.' },
 
   // Fees
-  'fees.receiptPrefix': { group: 'fees', label: 'Receipt numbers', kind: 'text', help: 'A pattern: {yyyy} the year, {yy} its last two digits, {mm} the month, {ay} the academic year, {seq} the running number ({seq:5} pads it to 5 digits). RCPT-{yyyy}-{seq:5} gives RCPT-2026-00001; the numbers start again when the year changes.' },
+  'fees.receiptPrefix': { group: 'fees', label: 'Receipt numbers', kind: 'text', example: 'RC/{yyyy}/', help: 'A pattern: {yyyy} the year, {yy} its last two digits, {mm} the month, {ay} the academic year, {seq} the running number ({seq:5} pads it to 5 digits). RCPT-{yyyy}-{seq:5} gives RCPT-2026-00001; the numbers start again when the year changes.' },
   'fees.receiptStart': { group: 'fees', label: 'First receipt number', kind: 'number', min: 1, max: 99_999_999, help: 'For a school arriving from another system: the series carries on after its highest number either way.' },
-  'fees.receiptNote': { group: 'fees', label: 'Printed on receipts', kind: 'textarea', help: 'Under the school’s name and address on every receipt: the trust, its registration or tax number.' },
+  'fees.receiptNote': { group: 'fees', label: 'Printed on receipts', kind: 'textarea', example: 'Run by the Riverside Education Trust', help: 'Under the school’s name and address on every receipt: the trust, its registration or tax number.' },
   'fees.paymentMethods': { group: 'fees', label: 'How the office records payments', kind: 'paymentMethods', max: 16, help: 'Each with the name the office uses and what kind of money it is.' },
   'fees.lateFeePct': { group: 'fees', label: 'Late fee (%)', kind: 'number', min: 0, max: 25, help: 'Charged once a month on each overdue invoice while the school has Late fines. 0 charges nothing.' },
   'fees.lateRule': { group: 'fees', label: 'Late fee rule', kind: 'lateRule', help: 'A percentage of what is still owed, or a fixed amount, charged once or every day, week or month an invoice stays unpaid after the grace days, up to a cap. Without a rule, the late fee above is charged once a month.' },
   'fees.reminderDays': { group: 'fees', label: 'Reminder days', kind: 'reminderDays', help: 'Days from the due date when families are reminded: minus before it, plus after it (a reminder after the due date says it is overdue). Without any, families are reminded the days before set above.' },
   'fees.categories': { group: 'fees', label: 'Fee categories', kind: 'list', max: 20, help: 'Groups of students who pay differently (staff children, scholarships, boarders). A student is put in one on their record; a fee structure for a category takes the place of the everyone fee of that head for them.' },
   'fees.remindDaysBefore': { group: 'fees', label: 'Remind families this many days before a due date', kind: 'number', min: 0, max: 30, help: 'Sent each morning while the school has Fee reminders, once per invoice per day.' },
-  'tax.name': { group: 'fees', label: 'What the tax is called', kind: 'text', help: 'VAT, GST, sales tax: printed on tax receipts.' }, // india-pack: examples from several countries
-  'tax.number': { group: 'fees', label: 'The school’s tax registration', kind: 'text', help: 'Printed on receipts with the tax lines while the school has tax receipts. Receipts carry no tax until it is filled in.' },
-  'tax.numberLabel': { group: 'fees', label: 'What the registration is called', kind: 'text', help: 'GSTIN, VAT number, TRN…' },
-  'tax.code': { group: 'fees', label: 'Service code', kind: 'text', help: 'Where the country asks for one on receipts (a SAC in India).' },
-  'tax.codeLabel': { group: 'fees', label: 'What the service code is called', kind: 'text' },
+  'tax.name': { group: 'fees', label: 'What the tax is called', kind: 'text', example: 'VAT', help: 'VAT, GST, sales tax: printed on tax receipts.' }, // india-pack: examples from several countries
+  'tax.number': { group: 'fees', label: 'The school’s tax registration', kind: 'text', format: 'taxNumber', help: 'Printed on receipts with the tax lines while the school has tax receipts. Receipts carry no tax until it is filled in.' },
+  'tax.numberLabel': { group: 'fees', label: 'What the registration is called', kind: 'text', example: 'VAT number', help: 'GSTIN, VAT number, TRN…' },
+  'tax.code': { group: 'fees', label: 'Service code', kind: 'text', example: '8521', help: 'Where the country asks for one on receipts (a SAC in India).' },
+  'tax.codeLabel': { group: 'fees', label: 'What the service code is called', kind: 'text', example: 'Service code' },
   'tax.ratePct': { group: 'fees', label: 'Tax rate (%)', kind: 'number', min: 0, max: 50 },
   'tax.inclusive': { group: 'fees', label: 'Fees include the tax', kind: 'bool', help: 'On: the receipt shows the tax inside each fee. Off: the tax is added on top of the fee when it is billed.' },
   'tax.split': { group: 'fees', label: 'Parts of the tax on a receipt', kind: 'taxSplit', help: 'Where a country shows the tax in parts (central and state GST in India), each part and its share. Empty: one line.' }, // india-pack: an example
@@ -245,14 +250,14 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'visitors.purposes': { group: 'visitors', label: 'Why visitors come', kind: 'list', max: 30 },
   'visitors.idTypes': { group: 'visitors', label: 'Identity documents the desk accepts', kind: 'list', max: 20 },
   'visitors.invitesNeedApproval': { group: 'visitors', label: 'Visitors staff invite need approval', kind: 'bool', help: 'Their pass is sent once the school’s steps for visitors approve them.' },
-  'visitors.badgeNumber': { group: 'visitors', label: 'Visitor badge numbers', kind: 'text', help: 'A pattern, like VIS-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
-  'visitors.gatePassNumber': { group: 'visitors', label: 'Gate pass numbers', kind: 'text', help: 'A pattern, like GP-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
+  'visitors.badgeNumber': { group: 'visitors', label: 'Visitor badge numbers', kind: 'text', example: 'VIS-{yyyy}-{seq:4}', help: 'A pattern, like VIS-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
+  'visitors.gatePassNumber': { group: 'visitors', label: 'Gate pass numbers', kind: 'text', example: 'GP-{yyyy}-{seq:4}', help: 'A pattern, like GP-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
   'visitors.passConsent': { group: 'visitors', label: 'A gate pass the school starts needs the family’s OK', kind: 'bool', help: 'The family answers in the app before the pass goes for approval.' },
   'visitors.pickupCode': { group: 'visitors', label: 'The gate asks for the family’s pick-up code', kind: 'bool', help: 'Families show a code from the app; whoever collects a child is checked against the people the family named.' },
 
   // Certificates
   'certificates.types': { group: 'certificates', label: 'Certificates', kind: 'certificateTypes', help: 'Each with its words and {placeholders}, its own numbering if it has one, its fee, and whether it needs nothing to be owed.' },
-  'certificates.number': { group: 'certificates', label: 'Certificate numbers', kind: 'text', help: 'For certificates without their own numbering. A pattern, like CERT-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
+  'certificates.number': { group: 'certificates', label: 'Certificate numbers', kind: 'text', example: 'CERT-{yyyy}-{seq:4}', help: 'For certificates without their own numbering. A pattern, like CERT-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
 });
 
 /**

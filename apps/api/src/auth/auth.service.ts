@@ -105,7 +105,7 @@ export class AuthService {
     const device = `${t.info.slug}|${user?.id ?? body.identifier.trim().toLowerCase()}|${ip}`;
     const lockedFor = user?.locked_until && user.locked_until > new Date() ? Math.ceil((user.locked_until.getTime() - Date.now()) / 1000) : 0;
     const wait = Math.max(deviceFails.wait(device), lockedFor);
-    if (wait) throw new ApiError('locked', tx('Too many wrong attempts. Try again in {p0} minutes, or reset your password.', { p0: Math.ceil(wait / 60) }), { retryAfter: wait });
+    if (wait) throw new ApiError('locked', tx('Too many wrong attempts. Try again in {p0, plural, one {# minute} other {# minutes}}, or reset your password.', { p0: Math.ceil(wait / 60) }), { retryAfter: wait });
     dummyHash ??= hashPassword('not-a-real-password');
     const ok = await verifyPassword(body.password, user?.password_hash ?? (await dummyHash));
     if (!user || !ok || user.status !== 'active') {
@@ -263,7 +263,7 @@ export class AuthService {
       `select count(*) n, min(created_at) first, max(created_at) last from otp_challenges where user_id = $1 and method = 'code' and created_at > now() - interval '${OTP_WINDOW_MINUTES} minutes'`, [user.id]);
     if (Number(r!.n) >= OTP_SENDS) {
       const retryAfter = Math.max(60, Math.ceil((r!.first!.getTime() + OTP_WINDOW_MINUTES * 60_000 - Date.now()) / 1000));
-      throw new ApiError('rate_limited', tx('Too many codes sent. Try again in {p0} minutes.', { p0: Math.ceil(retryAfter / 60) }), { retryAfter });
+      throw new ApiError('rate_limited', tx('Too many codes sent. Try again in {p0, plural, one {# minute} other {# minutes}}.', { p0: Math.ceil(retryAfter / 60) }), { retryAfter });
     }
     // The wait before another code (30 seconds, longer after each) is the server's, not only the screen's.
     const gap = r!.last ? Math.ceil((r!.last.getTime() + 30_000 * Number(r!.n) - Date.now()) / 1000) : 0;

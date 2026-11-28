@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Patch, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
 import { activeFeatures, activeModules, moduleByKey, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import {
-  ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SettingLockPut, packSettings, type PackPart,
+  ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, type PackPart,
   type ChangeRequestRow, type ConfigTemplateRow, type ConfigVersionRow, type EffectiveConfig, type EntitlementDoc, type RoleDef, type SchoolConfig } from '@tangent/contracts';
 import { RoleError, StaleSettings, deleteRole, newId, readSettings, recordSettingsVersion, saveRole, writeSettings, type pg } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
@@ -10,6 +10,7 @@ import { Actions } from './actions.js';
 import { Db, Me, Needs, type ConsoleUser } from './core.js';
 import { ENV, type Env } from './env.js';
 import { withSchoolDb } from './school-db.js';
+import { PlatformHub } from './platform-hub.js';
 import { REGISTRY } from './tokens.js';
 import type { Registry } from '@tangent/tenancy';
 
@@ -31,7 +32,25 @@ async function roleCall<T>(fn: () => Promise<T>): Promise<T> {
  */
 @Injectable()
 export class ConfigService implements OnModuleInit {
-  constructor(private readonly db: Db, @Inject(ENV) private readonly env: Env, private readonly actions: Actions, @Inject(REGISTRY) private readonly registry: Registry) {}
+  constructor(private readonly db: Db, @Inject(ENV) private readonly env: Env, private readonly actions: Actions, @Inject(REGISTRY) private readonly registry: Registry,
+    private readonly platform: PlatformHub) {}
+
+  /**
+   * The school's saved logo read back the way its admin reads it (its storage, a link valid an hour): null without a logo,
+   * false when the setting names a file that is gone or a storage that cannot be reached.
+   */
+  private async logoUrl(schoolId: string, p: Q, fileId: unknown): Promise<string | null | false> {
+    if (typeof fileId !== 'string' || !fileId) return null;
+    const f = (await p.query<{ storage_key: string }>("select storage_key from files where id = $1 and deleted_at is null and status = 'clean'", [fileId])).rows[0];
+    if (!f) return false;
+    const slug = (await this.db.pool.query<{ slug: string }>('select slug from schools where id = $1', [schoolId])).rows[0]?.slug ?? '';
+    try {
+      const r = await this.platform.hub.resolve('storage', schoolId, slug);
+      return r.adapter.storage ? await r.adapter.storage.presignGet(r.ctx, f.storage_key, 3600) : false;
+    } catch {
+      return false;
+    }
+  }
 
   /** Risky changes wait in Approvals; when a second person says yes, this applies them. */
   onModuleInit(): void {
@@ -74,8 +93,14 @@ export class ConfigService implements OnModuleInit {
     return { ...r.entitlement, plan: r.plan, overrides: r.entitlement.overrides ?? {}, locks: r.entitlement.locks ?? [], lockNotes: r.entitlement.lockNotes ?? {} };
   }
 
-  private values(q: Q): Promise<{ version: number; values: Record<string, unknown> }> {
-    return readSettings(q);
+  /**
+   * The school's stored values, each read through its setting's schema as the school's own servers read it: a value kept in an
+   * older shape (a list of plain words) reaches the editors in today's shape. One the schema refuses is shown as it is stored.
+   */
+  private async values(q: Q): Promise<{ version: number; values: Record<string, unknown> }> {
+    const cur = await readSettings(q);
+    const shape = SchoolSettingsSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean; data?: unknown } }>;
+    return { ...cur, values: Object.fromEntries(Object.entries(cur.values).map(([k, v]) => { const r = shape[k]?.safeParse(v); return [k, r?.success ? r.data : v]; })) };
   }
 
   private async roles(q: Q): Promise<RoleDef[]> {
@@ -102,6 +127,7 @@ export class ConfigService implements OnModuleInit {
         staff: staff.rows.map((s) => ({ id: s.id, name: s.name, designation: s.designation, roleId: s.role_id })),
         locks: ent.locks.map((key) => ({ key, value: ent.overrides[key] ?? null, note: ent.lockNotes?.[key] ?? '' })),
         versions: versions.rows.map((v) => ({ id: v.id, version: v.version, changes: v.changes, note: v.note, by: v.by, at: v.at.toISOString() })),
+        logoUrl: await this.logoUrl(schoolId, p, cur.values['brand.logoFileId']),
       };
     });
   }
@@ -110,7 +136,8 @@ export class ConfigService implements OnModuleInit {
   async apply(schoolId: string, by: string, patch: { expectedVersion?: number; changes: Record<string, unknown>; note?: string }): Promise<SchoolConfig> {
     const sets = Object.fromEntries(Object.entries(patch.changes).filter(([, v]) => v !== null));
     const resets = Object.keys(patch.changes).filter((k) => patch.changes[k] === null);
-    const checked = validateSettingsChanges(sets, []);
+    const country = (await this.db.pool.query<{ country: string }>('select country from schools where id = $1', [schoolId])).rows[0]?.country ?? '';
+    const checked = validateSettingsChanges(sets, [], country);
     if (!checked.ok) throw new ApiError('validation', checked.problems[0]!.message, { fields: Object.fromEntries(checked.problems.map((p) => [p.key, p.message])) });
     const unknown = resets.find((k) => !(k in SETTINGS_META));
     if (unknown) throw new ApiError('validation', 'That setting does not exist.', { fields: { [unknown]: 'That setting does not exist.' } });

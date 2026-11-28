@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ImportInputIn } from '@tangent/api-client';
-import { IMPORT_KINDS, IMPORT_SOURCES, type ImportBatchRow, type ImportColumn, type ImportKind, type ImportPreview, type MigrationView, type SchoolDetail } from '@tangent/contracts';
-import { Dialog, EmptyCard, Field, FilePick, Select, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
+import { IMPORT_KINDS, IMPORT_SOURCES, fmtNumber, type ImportBatchRow, type ImportColumn, type ImportKind, type ImportPreview, type MigrationView, type SchoolDetail } from '@tangent/contracts';
+import { Dialog, EmptyCard, Field, FilePick, Icon, ImportBatch, Select, EmptyNote, t as tr, busyFor, Skeleton, useMore } from '@tangent/web-ui';
 import { RecordsTab } from './IntegrationsTab';
 import { useApp } from '../../app/context';
 import { when } from '../../app/format';
@@ -28,6 +28,7 @@ export function DataTab({ d, say, danger }: { d: SchoolDetail; say: Say; danger:
   const qc = useQueryClient();
   // While a big import runs in the background, the page looks again every few seconds.
   const q = useQuery({ queryKey: ['migration', schoolId], queryFn: () => app.api.migration.view(schoolId), refetchInterval: (x) => ((x.state.data?.runs ?? []).some((r) => r.status === 'running') ? 4000 : false) });
+  const [shownBatches, moreBatches] = useMore(q.data?.batches ?? [], 10);
   const can = app.can('schools.configure');
   const [kindKey, setKindKey] = useState('');
   const [job, setJob] = useState<{ src: Source | null; mapping?: Record<string, string>; values?: Record<string, Record<string, string>>; rev: number }>({ src: null, rev: 0 });
@@ -108,7 +109,7 @@ export function DataTab({ d, say, danger }: { d: SchoolDetail; say: Say; danger:
             <b><span className={`chip ${r.status === 'done' ? 'g' : r.status === 'failed' ? 'c' : 'a'}`}>{r.status === 'running' ? (v.runs.slice(i + 1).some((o) => o.status === 'running') ? tr('console.data_tab.waiting_turn') : tr('console.data_tab.running')) : r.status === 'done' ? tr('console.data_tab.run_done', { created: r.created ?? 0, updated: r.updated ?? 0, skipped: r.skipped ?? 0 }) : tr('console.data_tab.run_failed')}</span></b>
           </div>
         ))}
-        {v.batches.length === 0 ? <div style={{ marginTop: 10 }}><EmptyNote icon="upload" title={tr('console.data_tab.nothing_imported_yet')} body={tr('console.data_tab.each_import_shows_here_with')} /></div> : v.batches.map((b) => <BatchRow key={b.id} b={b} kinds={v.kinds} canUndo={can && b.canUndo} busy={undo.isPending || running} onUndo={() => setUndoing(b)} />)}
+        {v.batches.length === 0 ? <div style={{ marginTop: 10 }}><EmptyNote icon="upload" title={tr('console.data_tab.nothing_imported_yet')} body={tr('console.data_tab.each_import_shows_here_with')} /></div> : <div className="ibts">{shownBatches.map((b) => <BatchRow key={b.id} b={b} kinds={v.kinds} canUndo={can && b.canUndo} busy={undo.isPending || running} onUndo={() => setUndoing(b)} />)}{moreBatches}</div>}
         {undoing && (
           <Dialog title={tr('console.data_tab.undo_this_import')} tag={{ text: v.kinds.find((k) => k.key === undoing.kind)?.label ?? undoing.kind, tone: 'a' }} onClose={() => setUndoing(null)} width={460}>
             <p style={{ marginTop: 0 }}>{tr('console.data_tab.it_updated_go_back_to', { created: undoing.created, updated: undoing.updated })}</p>
@@ -166,20 +167,8 @@ function dataBlob(url: string): Blob {
 }
 
 function BatchRow({ b, kinds, canUndo, busy, onUndo }: { b: ImportBatchRow; kinds: ImportKind[]; canUndo: boolean; busy: boolean; onUndo: () => void }) {
-  return (
-    <div className="rw" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 16, rowGap: 8, height: 'auto', padding: '12px 0', cursor: 'default' }}>
-      <span style={{ minWidth: 0, flex: '1 1 260px' }}>
-        <b style={{ font: '700 14px var(--fb)' }}>{kinds.find((k) => k.key === b.kind)?.label ?? b.kind}</b>
-        <small style={{ display: 'block', color: 'var(--ink3)', font: '600 12px var(--fb)', overflowWrap: 'anywhere' }}>{b.fileName || tr('console.data_tab.typed')} · {SOURCES[b.source] ?? b.source} · {b.byName} · {when(b.at)}</small>
-        {b.notes.map((n) => <small key={n} style={{ display: 'block', color: 'var(--warn)', font: '600 12px var(--fb)', marginTop: 4 }}>{n}</small>)}
-      </span>
-      <span className="tgrow" style={{ gap: 6, flex: '1 1 260px' }}>
-        <span className="chip g">{b.created} {tr('console.data_tab.added')}</span><span className="chip">{b.updated} {tr('console.data_tab.updated')}</span>{b.skipped > 0 && <span className="chip a">{b.skipped} {tr('console.data_tab.left_out')}</span>}
-        {b.totals.map((t) => <span key={t.label} className="chip">{t.label}: {t.value}</span>)}
-      </span>
-      <span>{b.undoneAt ? <span className="chip">{tr('console.data_tab.undone')}</span> : canUndo ? <button className="btn sm" disabled={busy} data-tip={busy ? tr('console.data_tab.undo_after_imports') : undefined} onClick={onUndo}>{tr('console.data_tab.undo')}</button> : null}</span>
-    </div>
-  );
+  return <ImportBatch b={b} kind={kinds.find((k) => k.key === b.kind)?.label ?? b.kind} source={SOURCES[b.source] ?? b.source} when={when(b.at)}
+    action={!b.undoneAt && canUndo ? <button className="btn sm" disabled={busy} data-tip={busy ? tr('console.data_tab.undo_after_imports') : undefined} onClick={onUndo}><Icon name="undo" />{tr('console.data_tab.undo')}</button> : undefined} />;
 }
 
 function PreviewPanel({ kind: base, src, preview: p, loading, error, onMap, onValues, onRows, onCancel, onCommit, committing }: {
@@ -223,10 +212,14 @@ function PreviewPanel({ kind: base, src, preview: p, loading, error, onMap, onVa
       )}
       {p && (
         <>
-          <div className="tgrow" style={{ gap: 6, marginTop: 12 }}>
-            <span className="chip g">{p.counts.create} {tr('console.data_tab.to_add')}</span><span className="chip">{p.counts.update} {tr('console.data_tab.to_update')}</span>
-            <span className={`chip ${p.counts.skip ? 'c' : ''}`}>{p.counts.skip} {tr('console.data_tab.with_problems')}</span>
-            {p.totals.map((t) => <span key={t.label} className="chip">{t.label}: {t.value}</span>)}
+          {/* What the import will do, drawn like the history's tiles: the counts, then the file's totals as label and value. */}
+          <div className="ibt" style={{ marginTop: 12 }}>
+            <div className="ibt-s">
+              <span className="g"><b className="num">{fmtNumber(p.counts.create)}</b>{tr('console.data_tab.to_add')}</span>
+              <span><b className="num">{fmtNumber(p.counts.update)}</b>{tr('console.data_tab.to_update')}</span>
+              <span className={p.counts.skip ? 'a' : ''}><b className="num">{fmtNumber(p.counts.skip)}</b>{tr('console.data_tab.with_problems')}</span>
+            </div>
+            {p.totals.length > 0 && <dl className="ibt-d">{p.totals.map((t) => <div key={t.label}><dt>{t.label}</dt><dd className="num">{t.value}</dd></div>)}</dl>}
           </div>
           {rows.length > 0 && (
             <>

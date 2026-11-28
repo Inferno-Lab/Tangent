@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, hasKey, type AppRole } from '@tangent/config-engine';
-import { AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, DEFAULT_STEP, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber } from '@tangent/contracts';
+import { AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, DEFAULT_STEP, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, formatExample } from '@tangent/contracts';
 import { Checkbox, DateField, FilePick, NumberField, TimeField } from './fields';
 import { ColourField } from './ColourPicker';
-import { ErrorLine, Field, SelectField } from './forms';
+import { ErrorLine, Field, PhoneField, SelectField } from './forms';
 import { Select } from './Select';
 import { Icon } from './Icon';
 import { EmptyNote } from './EmptyCard';
@@ -24,6 +24,8 @@ export interface SettingCtx {
   subjects?: { id: string; name: string }[];
   /** Prints a document template being edited (the admin passes it; the console has no school data to print with). */
   previewDocument?: (kind: DocKind, template: DocTemplate) => Promise<Blob>;
+  /** The saved logo as it reads back from storage (null: none; false: named but cannot be read). */
+  logoUrl?: string | null | false;
 }
 
 /** The channels a message can go through, as the Hub sends them. */
@@ -71,9 +73,9 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
     case 'time': case 'date':
       return <div style={{ marginTop: 12 }}>{meta.kind === 'date' ? <DateField label={meta.label} value={str} onChange={(v) => onChange(v || null)} disabled={disabled} error={error} hint={typeof help === 'string' ? help || undefined : undefined} /> : <TimeField label={meta.label} value={str} onChange={(v) => onChange(v || null)} disabled={disabled} error={error} hint={typeof help === 'string' ? help || undefined : undefined} />}</div>;
     case 'textarea':
-      return box(<div className={`inp ${error ? 'err' : ''}`} style={{ height: 'auto' }}><textarea value={str} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={meta.label} style={ta} /></div>);
+      return box(<div className={`inp ${error ? 'err' : ''}`} style={{ height: 'auto' }}><textarea value={str} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={meta.label} placeholder={meta.example} style={ta} /></div>);
     case 'logo':
-      return box(<LogoPick has={!!str} picked={logo ?? null} disabled={disabled || !onLogo} onPick={(f) => onLogo?.(f)} />);
+      return box(<LogoPick has={!!str} url={ctx.logoUrl} picked={logo ?? null} disabled={disabled || !onLogo} onPick={(f) => onLogo?.(f)} />);
     case 'multi':
       // `tax.heads` names the school's own fee heads; every other list names its options.
       return pick(meta.options ? meta.options.map(([key, l]) => ({ key, label: l })) : ctx.feeHeads.map((h) => ({ key: h.key, label: h.name })));
@@ -118,7 +120,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
         {!parts.length && <div className="help" style={{ margin: 0 }}>{tr('ui.settings.one_tax_line')}</div>}
         {parts.map((x, i) => (
           <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 140 }}><Field label={tr('ui.settings.part')} value={x.name} maxLength={20} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
+            <div style={{ flex: 1, minWidth: 140 }}><Field placeholder={tr('ui.settings.part_example')} label={tr('ui.settings.part')} value={x.name} maxLength={20} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
             <div style={{ width: 160 }}><NumberField label={tr('ui.settings.share_pct')} min={0} max={100} decimals value={String(x.sharePct)} disabled={disabled} onChange={(v) => put(i, { sharePct: v === '' ? 0 : Number(v) })} /></div>
             <button type="button" className="btn sm" disabled={disabled} onClick={() => onChange(parts.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
           </div>
@@ -136,7 +138,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
             <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
               <div style={{ width: 150, paddingBottom: 10 }}><Checkbox checked={on} disabled={disabled || (on && fmt.length <= 1)} label={ADDRESS_PART_LABELS[k]}
                 onChange={(v) => onChange(v ? ADDRESS_PARTS.flatMap((x) => (x === k ? [{ key: k, label: ADDRESS_PART_LABELS[k] }] : fmt.filter((p) => p.key === x))) : fmt.filter((p) => p.key !== k))} /></div>
-              {on && <div style={{ flex: 1, minWidth: 160 }}><Field label={tr('ui.settings.called')} value={fmt[at]!.label} maxLength={30} disabled={disabled} onChange={(v) => onChange(fmt.map((p) => (p.key === k ? { ...p, label: v } : p)))} /></div>}
+              {on && <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.called_example')} label={tr('ui.settings.called')} value={fmt[at]!.label} maxLength={30} disabled={disabled} onChange={(v) => onChange(fmt.map((p) => (p.key === k ? { ...p, label: v } : p)))} /></div>}
             </div>
           );
         })}
@@ -166,7 +168,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
             <div style={{ width: 130 }}><NumberField label={r.kind === 'percent' ? tr('ui.settings.percent') : tr('ui.settings.amount')} min={0} max={r.kind === 'percent' ? 25 : 1000000} decimals value={String(r.amount)} disabled={disabled} onChange={(v) => put({ amount: Number(v) || 0 })} /></div>
             <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.charged')} value={r.every} disabled={disabled} onChange={(e) => put({ every: e as LateRule['every'] })} options={[{ value: 'once', label: tr('ui.settings.once') }, { value: 'day', label: tr('ui.settings.every_day') }, { value: 'week', label: tr('ui.settings.every_week_late') }, { value: 'month', label: tr('ui.settings.every_month') }]} /></div>
             <div style={{ width: 130 }}><NumberField label={tr('ui.settings.grace_days')} min={0} max={90} value={String(r.graceDays)} disabled={disabled} onChange={(v) => put({ graceDays: Number(v) || 0 })} /></div>
-            <div style={{ width: 150 }}><NumberField label={tr('ui.settings.cap_0_none')} min={0} decimals value={String(r.cap)} disabled={disabled} onChange={(v) => put({ cap: Number(v) || 0 })} /></div>
+            <div style={{ width: 150 }}><NumberField placeholder="0" label={tr('ui.settings.cap_0_none')} min={0} decimals value={String(r.cap)} disabled={disabled} onChange={(v) => put({ cap: Number(v) || 0 })} /></div>
           </div>}
           {r && heads.length > 0 && <div className="tgrow" style={{ marginTop: 8 }}><span className="lbl">{tr('ui.settings.on_these_fees')}</span>{heads.map((h) => <Checkbox key={h.key} checked={r.heads.includes(h.key)} disabled={disabled} label={h.name} onChange={(on) => put({ heads: on ? [...r.heads, h.key] : r.heads.filter((x) => x !== h.key) })} />)}<span className="help" style={{ margin: 0 }}>{tr('ui.settings.none_ticked_every_fee')}</span></div>}
         </div>,
@@ -224,7 +226,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
             const [from, to] = range(m);
             return (
               <div key={m.key} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                <div style={{ width: 180 }}><Field label={tr('ui.settings.name')} value={m.name} disabled={disabled} maxLength={40} onChange={(v) => put(i, { name: v })} /></div>
+                <div style={{ width: 180 }}><Field placeholder={tr('ui.settings.member_kind_example')} label={tr('ui.settings.name')} value={m.name} disabled={disabled} maxLength={40} onChange={(v) => put(i, { name: v })} /></div>
                 <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.who')} value={m.staff ? 'staff' : 'students'} disabled={disabled} onChange={(v) => put(i, { staff: v === 'staff', grades: [] })}
                   options={[{ value: 'students', label: tr('ui.settings.students') }, { value: 'staff', label: tr('ui.settings.staff') }]} /></div>
                 {!m.staff && <>
@@ -250,7 +252,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
         <div className="stack" style={{ gap: 8 }}>
           {trips.map((s, i) => (
             <div key={s.key} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-              <div style={{ width: 220 }}><Field label={tr('ui.settings.name')} value={s.name} disabled={disabled} maxLength={40} onChange={(v) => put(i, { name: v })} /></div>
+              <div style={{ width: 220 }}><Field placeholder={tr('ui.settings.trip_session_example')} label={tr('ui.settings.name')} value={s.name} disabled={disabled} maxLength={40} onChange={(v) => put(i, { name: v })} /></div>
               <div style={{ width: 140 }}><TimeField label={tr('ui.settings.offered_from')} value={s.from} disabled={disabled} onChange={(v) => put(i, { from: v })} /></div>
               <button type="button" className="btn sm" style={{ marginBottom: 6 }} disabled={disabled || trips.length <= 1} onClick={() => onChange(trips.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
             </div>
@@ -268,7 +270,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
         <div className="stack" style={{ gap: 10 }}>
           {types.map((x, i) => (
             <div key={x.key} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-              <div style={{ width: 180 }}><Field label={tr('ui.settings.name')} value={x.name} disabled={disabled} maxLength={40} onChange={(v) => put(i, { name: v })} /></div>
+              <div style={{ width: 180 }}><Field placeholder={tr('ui.settings.leave_type_example')} label={tr('ui.settings.name')} value={x.name} disabled={disabled} maxLength={40} onChange={(v) => put(i, { name: v })} /></div>
               <div style={{ width: 110 }}><NumberField label={tr('ui.settings.days_a_year')} min={0} max={366} value={String(x.days)} disabled={disabled} onChange={(v) => put(i, { days: Math.max(0, Number(v) || 0) })} /></div>
               <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.given')} value={x.accrual} disabled={disabled} onChange={(v) => put(i, { accrual: v as LeaveType['accrual'] })}
                 options={[{ value: 'year', label: tr('ui.settings.all_at_the_start') }, { value: 'month', label: tr('ui.settings.a_twelfth_each_month') }]} /></div>
@@ -292,8 +294,8 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
           {types.map((x, i) => (
             <div key={x.key} className="stack" style={{ gap: 6 }}>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                <div style={{ width: 220 }}><Field label={tr('ui.settings.name')} value={x.name} disabled={disabled} maxLength={60} onChange={(v) => put(i, { name: v })} /></div>
-                <div style={{ width: 190 }}><Field label={tr('ui.settings.own_numbering')} value={x.series} disabled={disabled} maxLength={40} onChange={(v) => put(i, { series: v })} /></div>
+                <div style={{ width: 220 }}><Field placeholder={tr('ui.settings.certificate_type_example')} label={tr('ui.settings.name')} value={x.name} disabled={disabled} maxLength={60} onChange={(v) => put(i, { name: v })} /></div>
+                <div style={{ width: 190 }}><Field placeholder={tr('ui.settings.own_numbering_example', { yyyy: '{yyyy}', 'seq:4': '{seq:4}' })} label={tr('ui.settings.own_numbering')} value={x.series} disabled={disabled} maxLength={40} onChange={(v) => put(i, { series: v })} /></div>
                 <div style={{ width: 120 }}><NumberField label={tr('ui.settings.fee')} min={0} max={1000000} decimals value={String(x.fee)} disabled={disabled} onChange={(v) => put(i, { fee: Math.max(0, Number(v) || 0) })} /></div>
                 <Checkbox checked={x.noDues} disabled={disabled} label={tr('ui.settings.only_when_nothing_is_owed')} onChange={(on) => put(i, { noDues: on })} />
                 <Checkbox checked={x.families} disabled={disabled} label={tr('ui.settings.families_ask_in_the_app')} onChange={(on) => put(i, { families: on })} />
@@ -368,8 +370,15 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
     }
     case 'place':
       return <PlaceField label={label} value={str} help={typeof help === 'string' ? help : undefined} error={error} disabled={disabled} onChange={(v) => onChange(v)} />;
-    default:
-      return <div style={{ marginTop: 12 }}><Field label={meta.label} value={str} onChange={onChange} disabled={disabled} error={error} hint={typeof help === 'string' ? help || undefined : undefined} /></div>;
+    default: {
+      // A phone, an email or a tax registration is checked for the school's country, with that country's example.
+      const country = String(ctx.values?.['school.country'] ?? '');
+      const hintText = typeof help === 'string' ? help || undefined : undefined;
+      if (meta.format === 'phone') return <div style={{ marginTop: 12 }}><PhoneField label={meta.label} country={country} value={str} onChange={onChange} disabled={disabled} error={error} hint={hintText} /></div>;
+      const tax = meta.format === 'taxNumber' ? TAX_NUMBERS[country] : undefined;
+      return <div style={{ marginTop: 12 }}><Field label={meta.label} value={str} onChange={onChange} disabled={disabled} error={error} hint={hintText} type={meta.format === 'email' ? 'email' : 'text'}
+        placeholder={meta.format ? formatExample(meta.format, country) || undefined : meta.example} format={tax ? { pattern: tax.pattern, message: tax.hint } : undefined} /></div>;
+    }
   }
 }
 
@@ -401,13 +410,22 @@ function PlaceField({ label, value, help, error, disabled, onChange }: { label: 
   );
 }
 
-/** The logo is a file: picked here, sent with the rest of the change when it is saved. */
-function LogoPick({ has, picked, disabled, onPick }: { has: boolean; picked: File | null; disabled: boolean; onPick: (f: File | null) => void }) {
+/**
+ * The logo is a file: picked here, sent with the rest of the change when it is saved. The saved one is shown as it reads back
+ * from the school's storage (as its admin and app will load it), so a logo that did not take is seen here, not discovered later.
+ */
+function LogoPick({ has, url, picked, disabled, onPick }: { has: boolean; url?: string | null | false; picked: File | null; disabled: boolean; onPick: (f: File | null) => void }) {
   const [err, setErr] = useState('');
+  const [broken, setBroken] = useState('');
+  const [local, setLocal] = useState('');
+  useEffect(() => { if (!picked) { setLocal(''); return; } const u = URL.createObjectURL(picked); setLocal(u); return () => URL.revokeObjectURL(u); }, [picked]);
+  const shown = local || (url && broken !== url ? url : '');
+  const unreadable = !picked && has && (url === false || (!!url && broken === url));
   return (
     <div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span className={`chip ${picked ? 'a' : has ? 'g' : ''}`}>{picked ? tr('ui.settings.not_saved_yet', { name: picked.name }) : has ? tr('ui.settings.logo_set') : tr('ui.settings.letters_only')}</span>
+        {shown && <img className="lgp" src={shown} alt={tr('ui.settings.the_logo')} onError={() => { if (!local && url) setBroken(url); }} />}
+        <span className={`chip ${picked ? 'a' : unreadable ? 'c' : has ? 'g' : ''}`}>{picked ? tr('ui.settings.not_saved_yet', { name: picked.name }) : unreadable ? tr('ui.settings.logo_unreadable') : has ? tr('ui.settings.logo_set') : tr('ui.settings.letters_only')}</span>
         <FilePick accept="image/png,image/jpeg" disabled={disabled} className="btn sm" onPick={(f) => {
           if (!['image/png', 'image/jpeg'].includes(f.type)) return setErr(tr('ui.settings.choose_a_png_or_jpeg'));
           if (f.size > 2 * 1024 * 1024) return setErr(tr('ui.settings.the_logo_must_be_2'));
@@ -457,7 +475,7 @@ function ListEditor({ items, max, disabled, placeholder, onChange }: { items: st
     <div>
       {items.map((it, i) => (
         <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 6 }}>
-          <div style={{ flex: 1, minWidth: 0 }}><Field label={tr('ui.settings.item', { p0: i + 1 })} value={it} maxLength={40} disabled={disabled} onChange={(v) => onChange(items.map((x, j) => (j === i ? v : x)))} /></div>
+          <div style={{ flex: 1, minWidth: 0 }}><Field placeholder={tr('ui.settings.item_example')} label={tr('ui.settings.item', { p0: i + 1 })} value={it} maxLength={40} disabled={disabled} onChange={(v) => onChange(items.map((x, j) => (j === i ? v : x)))} /></div>
           <button type="button" className="btn sm" disabled={disabled || items.length <= 1} onClick={() => onChange(items.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
         </div>
       ))}
@@ -481,7 +499,7 @@ function HousesEditor({ value, max, disabled, onChange }: { value: { key: string
       {!value.length && <EmptyNote icon="people" title={tr('ui.settings.no_houses_yet')} body={tr('ui.settings.no_houses_profiles_and_the')} />}
       {value.map((h, i) => (
         <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: 160 }}><Field label={tr('ui.settings.house')} value={h.name} maxLength={24} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
+          <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.house_example')} label={tr('ui.settings.house')} value={h.name} maxLength={24} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
           <ColourField label={tr('ui.settings.colour')} value={h.color} disabled={disabled} onChange={(c) => put(i, { color: c })} />
           <button type="button" className="btn sm" disabled={disabled} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
         </div>
@@ -498,7 +516,7 @@ function CategoriesEditor({ value, max, disabled, onChange }: { value: Category[
     <div>
       {value.map((c, i) => (
         <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: 160 }}><Field label={tr('ui.settings.category')} value={c.name} maxLength={24} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
+          <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.category_example')} label={tr('ui.settings.category')} value={c.name} maxLength={24} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
           <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.colour')} value={c.tone} disabled={disabled} onChange={(t) => put(i, { tone: t as Category['tone'] })} options={CATEGORY_TONES.map((t) => ({ value: t, label: CATEGORY_TONE_LABELS[t] }))} /></div>
           {/* A fixed slot for the preview, so a longer name never pushes the row's fields out of line with the others. */}
           <span style={{ width: 140, flex: 'none', marginBottom: 10, minWidth: 0 }}><span className={`chip ${c.tone}`} style={{ maxWidth: '100%', overflowWrap: 'anywhere' }}>{c.name || tr('ui.settings.category')}</span></span>
@@ -520,11 +538,11 @@ function GradingEditor({ value, max, disabled, onChange, points }: { value: Grad
     <div>
       {value.map((g, i) => (
         <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
-          <div style={{ width: 120 }}><Field label={tr('ui.settings.grade')} value={g.grade} maxLength={4} disabled={disabled} onChange={(v) => put(i, { grade: v })} /></div>
+          <div style={{ width: 120 }}><Field placeholder={tr('ui.settings.grade_example')} label={tr('ui.settings.grade')} value={g.grade} maxLength={4} disabled={disabled} onChange={(v) => put(i, { grade: v })} /></div>
           <div style={{ width: 160 }}><NumberField label={tr('ui.settings.from')} min={0} max={100} value={String(g.minPct)} disabled={disabled} onChange={(v) => put(i, { minPct: v === '' ? 0 : Number(v) })} /></div>
           {points !== undefined && <>
             {points && <div style={{ width: 120 }}><NumberField label={tr('ui.settings.points')} min={0} max={100} decimals value={g.points === undefined ? '' : String(g.points)} disabled={disabled} onChange={(v) => put(i, { points: v === '' ? undefined : Number(v) })} /></div>}
-            <div style={{ flex: 1, minWidth: 140 }}><Field label={tr('ui.settings.descriptor')} value={g.descriptor ?? ''} maxLength={40} disabled={disabled} onChange={(v) => put(i, { descriptor: v || undefined })} /></div>
+            <div style={{ flex: 1, minWidth: 140 }}><Field placeholder={tr('ui.settings.descriptor_example')} label={tr('ui.settings.descriptor')} value={g.descriptor ?? ''} maxLength={40} disabled={disabled} onChange={(v) => put(i, { descriptor: v || undefined })} /></div>
           </>}
           <button type="button" className="btn sm" disabled={disabled || value.length <= 1} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
         </div>
@@ -551,13 +569,13 @@ function ListItemsEditor({ value, languages, max, disabled, onChange }: { value:
         return (
           <div key={it.key} style={{ marginTop: 6 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap', opacity: off ? 0.6 : 1 }}>
-              <div style={{ flex: 1, minWidth: 160 }}><Field label={tr('ui.settings.item', { p0: i + 1 })} value={it.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
-              <div style={{ width: 100 }}><Field label={tr('ui.settings.code')} value={it.code ?? ''} maxLength={8} disabled={disabled} onChange={(v) => put(i, { code: v || undefined })} /></div>
+              <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.item_example')} label={tr('ui.settings.item', { p0: i + 1 })} value={it.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
+              <div style={{ width: 100 }}><Field placeholder={tr('ui.settings.code_example')} label={tr('ui.settings.code')} value={it.code ?? ''} maxLength={8} disabled={disabled} onChange={(v) => put(i, { code: v || undefined })} /></div>
               {languages.length > 0 && <button type="button" className="btn sm" aria-expanded={open === i} disabled={disabled} onClick={() => setOpen(open === i ? null : i)}>{tr('ui.settings.other_languages')}</button>}
               <button type="button" className="btn sm" disabled={disabled || (!off && value.filter((x) => x.active !== false).length <= 1)} onClick={() => put(i, { active: off ? undefined : false })}>{off ? tr('ui.settings.bring_back') : tr('ui.settings.retire')}</button>
             </div>
             {open === i && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{languages.map((l) => (
-              <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} value={it.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
+              <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} placeholder={it.name} value={it.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
                 const names = { ...it.names, [l]: v };
                 if (!v) delete names[l];
                 put(i, { names: Object.keys(names).length ? names : undefined });
@@ -610,7 +628,7 @@ export function FieldListEditor({ list, setList, languages, disabled, inApp = tr
       {list.map((f, i) => (
         <div key={f.key} className="card" style={{ padding: 12, marginTop: 8 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 160 }}><Field label={tr('ui.settings.field_name')} value={f.label} maxLength={40} disabled={disabled} onChange={(v) => put(i, { label: v })} /></div>
+            <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.field_name_example')} label={tr('ui.settings.field_name')} value={f.label} maxLength={40} disabled={disabled} onChange={(v) => put(i, { label: v })} /></div>
             <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.field_kind')} value={f.kind} disabled={disabled} onChange={(k) => put(i, { kind: k as FieldKind, options: k === 'choice' || k === 'multi' ? f.options ?? [{ key: 'one', name: tr('ui.settings.first_choice') }] : undefined })} options={FIELD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} /></div>
             <button type="button" className="btn sm" disabled={disabled} onClick={() => setList(list.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
           </div>
@@ -618,9 +636,13 @@ export function FieldListEditor({ list, setList, languages, disabled, inApp = tr
             <Checkbox checked={!!f.required} disabled={disabled} label={tr('ui.settings.needed')} onChange={(on) => put(i, { required: on || undefined })} />
             {inApp && <Checkbox checked={!!f.app} disabled={disabled} label={tr('ui.settings.shown_in_the_app')} onChange={(on) => put(i, { app: on || undefined })} />}
           </div>
-          <div style={{ marginTop: 6 }}><Field label={tr('ui.settings.field_hint')} value={f.hint ?? ''} maxLength={120} disabled={disabled} onChange={(v) => put(i, { hint: v || undefined })} /></div>
+          <div className="two" style={{ marginTop: 6 }}>
+            <Field placeholder={tr('ui.settings.field_hint_example')} label={tr('ui.settings.field_hint')} value={f.hint ?? ''} maxLength={120} disabled={disabled} onChange={(v) => put(i, { hint: v || undefined })} />
+            {/* What the box shows while empty; choices, dates and yes-or-no fields show their own. */}
+            {['text', 'longText', 'number'].includes(f.kind) && <Field placeholder={tr('ui.settings.field_example_example')} label={tr('ui.settings.field_example')} value={f.example ?? ''} maxLength={60} disabled={disabled} onChange={(v) => put(i, { example: v || undefined })} />}
+          </div>
           {languages.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{languages.map((l) => (
-            <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} value={f.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
+            <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} placeholder={f.label} value={f.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
               const names = { ...f.names, [l]: v };
               if (!v) delete names[l];
               put(i, { names: Object.keys(names).length ? names : undefined });
@@ -656,13 +678,13 @@ function WorkflowsEditor({ value, languages, roles, staff, disabled, onChange }:
         <div key={s.key} className="card" style={{ padding: 12, marginTop: 8 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
             <span className="chip" style={{ marginBottom: 10 }}>{i + 1}</span>
-            <div style={{ flex: 1, minWidth: 160 }}><Field label={tr('ui.settings.step')} value={s.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
+            <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.step_example')} label={tr('ui.settings.step')} value={s.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
             <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.who_takes_it')} value={s.who} disabled={disabled} onChange={(w) => put(i, { who: w as StepDef['who'], ref: undefined })} options={STEP_ACTORS.map((a) => ({ value: a, label: STEP_ACTOR_LABELS[a] }))} /></div>
             {s.who === 'role' && <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.role')} value={s.ref ?? ''} disabled={disabled} onChange={(r) => put(i, { ref: r })} options={[{ value: '', label: tr('ui.settings.choose') }, ...roles.map((r) => ({ value: r.key, label: r.name }))]} /></div>}
             {s.who === 'person' && <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.person')} value={s.ref ?? ''} disabled={disabled} onChange={(r) => put(i, { ref: r })} options={[{ value: '', label: tr('ui.settings.choose') }, ...staff.map((p) => ({ value: p.id, label: p.name }))]} /></div>}
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 6 }}>
-            {(kind === 'fee_waiver' || kind === 'receipt_cancel') && <div style={{ width: 200 }}><NumberField label={tr('ui.settings.only_above_amount')} min={0} value={s.above === undefined ? '' : String(s.above)} disabled={disabled} onChange={(v) => put(i, { above: v === '' ? undefined : Math.round(Number(v)) })} /></div>}
+            {(kind === 'fee_waiver' || kind === 'receipt_cancel') && <div style={{ width: 200 }}><NumberField placeholder="500" label={tr('ui.settings.only_above_amount')} min={0} value={s.above === undefined ? '' : String(s.above)} disabled={disabled} onChange={(v) => put(i, { above: v === '' ? undefined : Math.round(Number(v)) })} /></div>}
             <div style={{ width: 160 }}><NumberField label={tr('ui.settings.days_to_answer')} min={1} max={60} value={s.days === undefined ? '' : String(s.days)} disabled={disabled} onChange={(v) => put(i, { days: v === '' ? undefined : Number(v), then: v === '' ? undefined : s.then ?? 'remind' })} /></div>
             {s.days !== undefined && <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.then')} value={s.then ?? 'remind'} disabled={disabled} onChange={(v) => put(i, { then: v as StepDef['then'] })} options={STEP_TIMEOUTS.map((x) => ({ value: x, label: STEP_TIMEOUT_LABELS[x] }))} /></div>}
             <button type="button" className="btn sm" aria-label={tr('ui.settings.move_up')} disabled={disabled || i === 0} onClick={() => move(i, -1)}><Icon name="caretUp" /></button>
@@ -670,7 +692,7 @@ function WorkflowsEditor({ value, languages, roles, staff, disabled, onChange }:
             <button type="button" className="btn sm" disabled={disabled || steps.length <= 1} onClick={() => setSteps(steps.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
           </div>
           {languages.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{languages.map((l) => (
-            <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} value={s.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
+            <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} placeholder={s.name} value={s.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
               const names = { ...s.names, [l]: v };
               if (!v) delete names[l];
               put(i, { names: Object.keys(names).length ? names : undefined });
@@ -694,12 +716,12 @@ function GradingSchemesEditor({ value, subjects, disabled, onChange }: { value: 
       {value.map((s, i) => (
         <div key={s.key} className="card" style={{ padding: 12, marginTop: 8 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 160 }}><Field label={tr('ui.settings.scheme')} value={s.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
+            <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.scheme_example')} label={tr('ui.settings.scheme')} value={s.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
             <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.grades_by')} value={s.kind} disabled={disabled} onChange={(k) => put(i, { kind: k as GradingScheme['kind'], ...(k === 'rubric' && !s.criteria?.length ? { criteria: ['a', 'b', 'c', 'd'].map((x) => ({ key: x, name: tr('ui.settings.criterion_n', { n: x.toUpperCase() }), max: 8 })) } : {}) })} options={SCHEME_KINDS.map((k) => ({ value: k, label: SCHEME_KIND_LABELS[k] }))} /></div>
             <div style={{ width: 130 }}><NumberField label={tr('ui.settings.pass_mark')} min={0} max={100} value={String(s.passPct)} disabled={disabled} onChange={(v) => put(i, { passPct: v === '' ? 0 : Number(v) })} /></div>
             <button type="button" className="btn sm" disabled={disabled} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
           </div>
-          <div style={{ marginTop: 6, maxWidth: 320 }}><Field label={tr('ui.settings.year_groups')} value={years(s)} disabled={disabled} hint={tr('ui.settings.year_groups_hint')}
+          <div style={{ marginTop: 6, maxWidth: 320 }}><Field placeholder={tr('ui.settings.year_groups_example')} label={tr('ui.settings.year_groups')} value={years(s)} disabled={disabled} hint={tr('ui.settings.year_groups_hint')}
             onChange={(v) => { const g = v.split(/[,\s]+/).map(Number).filter((n) => Number.isInteger(n)); put(i, { grades: g.length ? g : undefined }); }} /></div>
           {subjects.length > 0 && <div className="fld" role="group" aria-label={tr('ui.settings.subjects')} style={{ marginTop: 6 }}>
             <label>{tr('ui.settings.subjects')}</label>
@@ -712,7 +734,7 @@ function GradingSchemesEditor({ value, subjects, disabled, onChange }: { value: 
             <label>{tr('ui.settings.criteria')}</label>
             {(s.criteria ?? []).map((c, ci) => (
               <div key={c.key} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 4 }}>
-                <div style={{ flex: 1, minWidth: 180 }}><Field label={tr('ui.settings.criterion')} value={c.name} maxLength={60} disabled={disabled} onChange={(v) => put(i, { criteria: s.criteria!.map((x, j) => (j === ci ? { ...x, name: v } : x)) })} /></div>
+                <div style={{ flex: 1, minWidth: 180 }}><Field placeholder={tr('ui.settings.criterion_example')} label={tr('ui.settings.criterion')} value={c.name} maxLength={60} disabled={disabled} onChange={(v) => put(i, { criteria: s.criteria!.map((x, j) => (j === ci ? { ...x, name: v } : x)) })} /></div>
                 <div style={{ width: 120 }}><NumberField label={tr('ui.settings.top_level')} min={1} max={100} value={String(c.max)} disabled={disabled} onChange={(v) => put(i, { criteria: s.criteria!.map((x, j) => (j === ci ? { ...x, max: Math.max(1, Math.min(100, Number(v) || 1)) } : x)) })} /></div>
                 <button type="button" className="btn sm" style={{ marginBottom: 6 }} disabled={disabled || s.criteria!.length <= 1} onClick={() => put(i, { criteria: s.criteria!.filter((_, j) => j !== ci) })}>{tr('ui.settings.remove')}</button>
               </div>
@@ -754,10 +776,10 @@ function ReminderDayAdd({ disabled, onAdd }: { disabled: boolean; onAdd: (d: num
 }
 
 /** Names typed with commas between them: kept as typed while typing, split into the list when the field is left. */
-function CommaList({ label, hint, value, max, disabled, onChange }: { label: string; hint?: string; value: string[]; max: number; disabled: boolean; onChange: (v: string[]) => void }) {
+function CommaList({ label, hint, placeholder, value, max, disabled, onChange }: { label: string; hint?: string; placeholder?: string; value: string[]; max: number; disabled: boolean; onChange: (v: string[]) => void }) {
   const [text, setText] = useState(value.join(', '));
   const done = () => { const list = [...new Set(text.split(',').map((x) => x.trim()).filter(Boolean))].slice(0, max); setText(list.join(', ')); onChange(list); };
-  return <Field label={label} hint={hint} value={text} disabled={disabled} onChange={setText} onBlur={done} />;
+  return <Field label={label} hint={hint} placeholder={placeholder} value={text} disabled={disabled} onChange={setText} onBlur={done} />;
 }
 
 /** The school's admission stages (§4.2): in order, each with what it needs. Enquiry, Enrolled and Declined are always there. */
@@ -777,8 +799,8 @@ function AdmissionStagesEditor({ value, languages, disabled, onChange }: { value
         <div key={s.key} className="card" style={{ padding: 12, marginTop: 8 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
             <span className="chip" style={{ marginBottom: 10 }}>{i + 1}</span>
-            <div style={{ flex: 1, minWidth: 160 }}><Field label={tr('ui.settings.stage')} value={s.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
-            <div style={{ flex: 2, minWidth: 200 }}><Field label={tr('ui.settings.stage_hint')} value={s.hint} maxLength={80} disabled={disabled} onChange={(v) => put(i, { hint: v })} /></div>
+            <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.stage_example')} label={tr('ui.settings.stage')} value={s.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
+            <div style={{ flex: 2, minWidth: 200 }}><Field placeholder={tr('ui.settings.stage_hint_example')} label={tr('ui.settings.stage_hint')} value={s.hint} maxLength={80} disabled={disabled} onChange={(v) => put(i, { hint: v })} /></div>
           </div>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
             <Checkbox checked={s.needsDate} disabled={disabled} label={tr('ui.settings.stage_on_a_day')} onChange={(on) => put(i, { needsDate: on })} />
@@ -789,10 +811,10 @@ function AdmissionStagesEditor({ value, languages, disabled, onChange }: { value
             <button type="button" className="btn sm" aria-label={tr('ui.settings.move_down')} disabled={disabled || i === value.length - 1} onClick={() => move(i, 1)}><Icon name="caretDown" /></button>
             <button type="button" className="btn sm" disabled={disabled} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
           </div>
-          <div style={{ marginTop: 6 }}><CommaList label={tr('ui.settings.stage_documents')} value={s.documents} disabled={disabled} hint={tr('ui.settings.stage_documents_hint')} max={12}
+          <div style={{ marginTop: 6 }}><CommaList label={tr('ui.settings.stage_documents')} placeholder={tr('ui.settings.stage_documents_example')} value={s.documents} disabled={disabled} hint={tr('ui.settings.stage_documents_hint')} max={12}
             onChange={(documents) => put(i, { documents })} /></div>
           {languages.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{languages.map((l) => (
-            <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} value={s.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
+            <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} placeholder={s.name} value={s.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
               const names = { ...s.names, [l]: v };
               if (!v) delete names[l];
               put(i, { names: Object.keys(names).length ? names : undefined });
@@ -803,6 +825,20 @@ function AdmissionStagesEditor({ value, languages, disabled, onChange }: { value
       {value.length < 10 && <button type="button" className="btn sm" style={{ marginTop: 8 }} disabled={disabled} onClick={add}>{tr('ui.settings.add_a_stage')}</button>}
     </div>
   );
+}
+
+/**
+ * A template's words as a person reads them: a choice written as `{taxName, select, none {Fee receipt} other {Tax receipt}}`
+ * shows its wordings ("Fee receipt / Tax receipt"), so the layout list never shows message syntax.
+ */
+function readable(text: string): string {
+  return text.replace(/\{\s*\w+\s*,\s*(?:select|plural)\s*,((?:[^{}]|\{[^{}]*\})*)\}/g, (_, branches: string) =>
+    [...new Set([...branches.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]!.replace(/#/g, '').trim()).filter(Boolean))].join(' / '));
+}
+
+/** Words with their `{placeholders}` drawn as small tokens. */
+function tokens(text: string): ReactNode[] {
+  return text.split(/(\{\w+\})/g).map((part, i) => (/^\{\w+\}$/.test(part) ? <code key={i} className="dtk">{part}</code> : part));
 }
 
 function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange }: {
@@ -825,7 +861,7 @@ function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange
   };
   const words = (b: Block, field: 'text' | 'value') => languages.length > 0 && (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{languages.map((l) => (
-      <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} value={b.names?.[l]?.[field] ?? ''} maxLength={field === 'text' ? 2000 : 400} disabled={disabled} onChange={(v) => {
+      <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} placeholder={(field === 'text' ? b.text : b.value) || undefined} value={b.names?.[l]?.[field] ?? ''} maxLength={field === 'text' ? 2000 : 400} disabled={disabled} onChange={(v) => {
         const names = { ...b.names, [l]: { ...b.names?.[l], [field]: v || undefined } };
         put(blocks.indexOf(b), { names });
       }} /></div>
@@ -837,10 +873,10 @@ function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange
   const drop = (i: number) => { setTpl({ ...tpl, blocks: blocks.filter((_, j) => j !== i) }); setOpen(null); };
   const shift = (i: number, d: number) => { move(i, d); if (open === i) setOpen(i + d); };
   // A block in one line: what it is and the words it prints, so the whole layout reads at a glance.
-  const summary = (b: Block) => [b.text, b.kind === 'signatures' ? b.value?.split('\n').filter(Boolean).join(', ') : b.value].filter(Boolean).join(' · ');
+  const summary = (b: Block) => [b.text, b.kind === 'signatures' ? b.value?.split('\n').filter(Boolean).join(', ') : b.value].filter(Boolean).map((x) => readable(x!)).join(' · ');
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <div style={{ minWidth: 0, maxWidth: '100%' }}><Select value={kind} onChange={(k) => { setKind(k as DocKind); setOpen(null); }} aria-label={tr('ui.settings.document')} options={DOC_KINDS.map((k) => ({ value: k, label: DOC_KIND_LABELS[k] }))} /></div>
         <div style={{ minWidth: 0 }}><Select value={tpl.size} disabled={disabled} onChange={(s) => setTpl({ ...tpl, size: s as DocTemplate['size'] })} aria-label={tr('ui.settings.page_size')} options={PAGE_SIZES.map((s) => ({ value: s, label: s }))} /></div>
         {preview && <button type="button" className="btn" disabled={busy} onClick={() => void show()}><Icon name="print" />{tr('ui.settings.preview')}</button>}
@@ -848,7 +884,7 @@ function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange
         {languages.length > 0 && <span style={{ marginInlineStart: 'auto' }}><Checkbox checked={langs} onChange={setLangs} label={tr('ui.settings.other_languages_too')} /></span>}
       </div>
       {error && <ErrorLine>{error}</ErrorLine>}
-      <div className="help">{tr('ui.settings.fill_in', { names: DOC_PLACEHOLDERS[kind].map((p) => `{${p}}`).join(' ') })}</div>
+      <div className="dtf"><small>{tr('ui.settings.fill_in_caption')}</small><span>{DOC_PLACEHOLDERS[kind].map((p) => <code key={p} className="dtk">{`{${p}}`}</code>)}</span></div>
       <div className="dtl">
         {blocks.map((b, i) => (
           <div key={i} className={`dtb ${open === i ? 'on' : ''}`}>
@@ -856,7 +892,7 @@ function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange
               <span className="dtb-n">{i + 1}</span>
               <button type="button" className="rowbtn" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
                 <b>{BLOCK_KIND_LABELS[b.kind]}{b.when ? <span className="chip" style={{ marginInlineStart: 8 }}>{tr('ui.settings.only_with', { p: `{${b.when}}` })}</span> : null}</b>
-                {summary(b) && <small>{summary(b)}</small>}
+                {summary(b) && <small>{tokens(summary(b))}</small>}
               </button>
               <span className="dtb-a">
                 <button type="button" className="btn sm ghost" aria-label={tr('ui.settings.move_up')} data-tip={tr('ui.settings.move_up')} disabled={disabled || i === 0} onClick={() => shift(i, -1)}><Icon name="caretUp" /></button>
@@ -877,11 +913,11 @@ function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange
                     options={[{ value: '', label: tr('ui.settings.always') }, ...DOC_PLACEHOLDERS[kind].map((p) => ({ value: p, label: `{${p}}` }))]} /></div>
                   {['heading', 'text', 'fact', 'signatures'].includes(b.kind) && <div style={{ height: 42, display: 'flex', alignItems: 'center' }}><Checkbox checked={!!b.bold} disabled={disabled} label={tr('ui.settings.bold')} onChange={(on) => put(i, { bold: on || undefined })} /></div>}
                 </div>
-                {['heading', 'text', 'fact'].includes(b.kind) && <div style={{ marginTop: 10 }}><Field label={b.kind === 'fact' ? tr('ui.settings.label') : tr('ui.settings.words')} value={b.text ?? ''} maxLength={2000} disabled={disabled} onChange={(v) => put(i, { text: v })} /></div>}
+                {['heading', 'text', 'fact'].includes(b.kind) && <div style={{ marginTop: 10 }}><Field label={b.kind === 'fact' ? tr('ui.settings.label') : tr('ui.settings.words')} placeholder={b.kind === 'fact' ? tr('ui.settings.fact_example') : b.kind === 'heading' ? tr('ui.settings.heading_example') : tr('ui.settings.text_example')} value={b.text ?? ''} maxLength={2000} disabled={disabled} onChange={(v) => put(i, { text: v })} /></div>}
                 {langs && ['heading', 'text', 'fact'].includes(b.kind) && words(b, 'text')}
-                {b.kind === 'fact' && <div style={{ marginTop: 10 }}><Field label={tr('ui.settings.value_at_the_end')} value={b.value ?? ''} maxLength={400} disabled={disabled} onChange={(v) => put(i, { value: v })} /></div>}
+                {b.kind === 'fact' && <div style={{ marginTop: 10 }}><Field placeholder={tr('ui.settings.value_at_the_end_example', { amount: '{amount}' })} label={tr('ui.settings.value_at_the_end')} value={b.value ?? ''} maxLength={400} disabled={disabled} onChange={(v) => put(i, { value: v })} /></div>}
                 {b.kind === 'signatures' && <div className="fld" style={{ marginTop: 10 }}><label>{tr('ui.settings.who_signs')}</label>
-                  <div className="inp" style={{ height: 'auto' }}><textarea style={ta} value={b.value ?? ''} disabled={disabled} maxLength={400} onChange={(e) => put(i, { value: e.target.value })} aria-label={tr('ui.settings.who_signs')} /></div></div>}
+                  <div className="inp" style={{ height: 'auto' }}><textarea style={ta} placeholder={tr('ui.settings.who_signs_example')} value={b.value ?? ''} disabled={disabled} maxLength={400} onChange={(e) => put(i, { value: e.target.value })} aria-label={tr('ui.settings.who_signs')} /></div></div>}
                 {langs && (b.kind === 'fact' || b.kind === 'signatures') && words(b, 'value')}
               </div>
             )}
@@ -900,7 +936,7 @@ function PaymentMethodsEditor({ value, max, disabled, onChange }: { value: Payme
     <div>
       {value.map((m, i) => (
         <div key={m.key} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: 160 }}><Field label={tr('ui.settings.method')} value={m.name} maxLength={30} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
+          <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.method_example')} label={tr('ui.settings.method')} value={m.name} maxLength={30} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
           <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.kind_of_money')} value={m.kind} disabled={disabled} onChange={(k) => put(i, { kind: k as PaymentMethod['kind'] })} options={PAYMENT_KINDS.map((k) => ({ value: k, label: PAYMENT_KIND_LABELS[k] }))} /></div>
           <button type="button" className="btn sm" disabled={disabled || value.length <= 1} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
         </div>
@@ -975,8 +1011,8 @@ function AttendanceMarksEditor({ value, max, disabled, onChange }: { value: Atte
     <div>
       {value.map((m, i) => (
         <div key={m.key} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: 150 }}><Field label={tr('ui.settings.mark')} value={m.name} maxLength={30} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
-          <div style={{ width: 90 }}><Field label={tr('ui.settings.letter')} value={m.code} maxLength={3} disabled={disabled} onChange={(v) => put(i, { code: v })} /></div>
+          <div style={{ flex: 1, minWidth: 150 }}><Field placeholder={tr('ui.settings.mark_example')} label={tr('ui.settings.mark')} value={m.name} maxLength={30} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
+          <div style={{ width: 90 }}><Field placeholder={tr('ui.settings.letter_example')} label={tr('ui.settings.letter')} value={m.code} maxLength={3} disabled={disabled} onChange={(v) => put(i, { code: v })} /></div>
           <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.means')} value={m.meaning} disabled={disabled} onChange={(k) => put(i, { meaning: k as AttendanceMarkDef['meaning'] })} options={ATTENDANCE_MARKS.map((k) => ({ value: k, label: MARK_MEANING_LABELS[k] }))} /></div>
           <button type="button" className="btn sm" disabled={disabled || value.length <= 2} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
         </div>

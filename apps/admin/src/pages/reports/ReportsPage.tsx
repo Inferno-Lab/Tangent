@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReportQuery } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Select, SelectField, EmptyState, EmptyNote, currentLanguage, t, busyFor, Skeleton } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Select, SelectField, EmptyState, EmptyNote, currentLanguage, t, busyFor, Skeleton, useStartsAtTop, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { Ico, useOpenParam } from '../../app/kit';
@@ -32,6 +32,8 @@ export function ReportsPage() {
   const pick = (list?.some((r) => r.id === id) ? id : '') || list?.[0]?.id || '';
   const info = list?.find((r) => r.id === pick);
   const data = useQuery({ queryKey: ['reports', pick, q], queryFn: () => app.api.reports.get(pick, q), enabled: !!pick, placeholderData: (p) => p });
+  const view = useRef<HTMLDivElement>(null);
+  useStartsAtTop(view, pick);
   const open = (next: string) => { setId(next); setQ({}); setSort(null); };
   const download = async () => {
     setBusy(true);
@@ -70,7 +72,7 @@ export function ReportsPage() {
               <button key={r.id} className={`rpb ${r.id === pick ? 'on' : ''}`} aria-current={r.id === pick} onClick={() => open(r.id)}><b>{r.title}</b><small>{r.blurb}</small></button>
             ))}
           </nav>
-          <div className="card tbl rise" style={{ padding: 0, minWidth: 0 }}>
+          <div ref={view} className="card tbl rise" style={{ padding: 0, minWidth: 0, scrollMarginTop: 12 }}>
             {!d ? <Skeleton kind="cards" rows={4} /> : (
               <>
                 <div className="ch" style={{ padding: '24px 24px 6px', flexWrap: 'wrap', gap: 10 }}>
@@ -139,7 +141,7 @@ function Schedules({ reportId, title, classId, onClose, say }: { reportId: strin
         {mine.map((s) => (
           <div key={s.id} className="kv" style={{ alignItems: 'center' }}>
             <span>{s.every === 'week' ? t('admin.reports_page.every_weekday', { day: weekday(s.day) }) : t('admin.reports_page.every_month_on', { day: s.day })} · {s.toNames.join(', ')}</span>
-            <button className="btn sm" disabled={busyFor(drop, s.id)} onClick={() => drop.mutate(s.id)}>{t('admin.reports_page.stop')}</button>
+            <button className="btn sm" disabled={busyFor(drop, s.id)} onClick={() => confirmFirst({ title: t('admin.reports_page.stop_q'), body: t('admin.reports_page.stop_q_body'), yes: t('admin.reports_page.stop_q_yes') }, () => drop.mutate(s.id))}>{t('admin.reports_page.stop')}</button>
           </div>
         ))}
         <div className="two">

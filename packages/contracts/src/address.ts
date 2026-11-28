@@ -15,8 +15,12 @@ export const AddressFormat = z.array(z.object({
   label: z.string().trim().min(1).max(30),
   pattern: z.string().max(120).optional(),
   patternHint: z.string().trim().max(120).optional(),
+  /** What the box shows while empty, as people in the country write that part. */
+  example: z.string().trim().max(60).optional(),
 })).min(1).max(5).refine((l) => new Set(l.map((p) => p.key)).size === l.length, 'Each part once');
 export type AddressFormat = z.infer<typeof AddressFormat>;
+/** Each part's example where the country's format gives none: made up, and from no one country. */
+export const ADDRESS_PART_EXAMPLES: Record<AddressPart, string> = localizedLabels({ line1: '12 Park Road', line2: 'Flat 4', city: 'Springfield', region: 'Riverside County', postcode: '12345' });
 export const DEFAULT_ADDRESS_FORMAT: AddressFormat = ADDRESS_PARTS.map((key) => ({ key, label: ADDRESS_PART_LABELS[key] }));
 
 const PartText = z.string().trim().max(120).optional();

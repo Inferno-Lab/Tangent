@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { HttpError } from '@tangent/api-client';
-import { CURRICULA, SchoolDetailsPatch, STEP_LABELS, auditLabel, initials, type ActionKey, type ProvisionRunRow, type SchoolDetail } from '@tangent/contracts';
+import { CURRICULA, SchoolDetailsPatch, STEP_LABELS, TAX_NUMBERS, auditLabel, formatExample, initials, type ActionKey, type ProvisionRunRow, type SchoolDetail } from '@tangent/contracts';
 import { DateField, Dialog, EmptyCard, Field, NumberField, PageScope, PhoneField, Select, SelectField, useShake, useToast, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
@@ -40,6 +40,8 @@ export function SchoolPage() {
     refetchInterval: (q) => (['queued', 'running'].includes(q.state.data?.runs[0]?.status ?? '') ? 1500 : false),
   });
   const plans = useQuery({ queryKey: ['plans'], queryFn: app.api.plans, staleTime: 5 * 60_000 });
+  // The header shows the school's saved logo as its admin will load it (Configuration shares this query).
+  const cfg = useQuery({ queryKey: ['config', id], queryFn: () => app.api.config.get(id), enabled: app.can('schools.configure'), staleTime: 60_000 });
   const bills = useQuery({ queryKey: ['invoices'], queryFn: app.api.billing.invoices, enabled: app.can('billing.read'), staleTime: 60_000 });
   const tabs = SCHOOL_TABS.filter((t) => !t.needs || app.can(t.needs));
   const tab = tabs.find((t) => t.key === asked)?.key ?? 'overview';
@@ -135,7 +137,7 @@ export function SchoolPage() {
 
   const v = {
     ...chrome, tab, extra, toast, golive: tab === 'overview' && (d.status === 'live' || d.status === 'onboarding') ? <GoLive d={d} say={say} onDone={refresh} /> : null,
-    name: d.name, shortName: d.shortName, color: d.color, logoText: d.logoText, subtitle: tr('console.school_page.cell_plan', { slug: d.slug, cell: d.cell, planName }),
+    name: d.name, shortName: d.shortName, color: d.color, logoText: d.logoText, logoUrl: cfg.data?.logoUrl || null, subtitle: tr('console.school_page.cell_plan', { slug: d.slug, cell: d.cell, planName }),
     fleetHref: url('/'), toFleet: (e: React.MouseEvent) => { e.preventDefault(); app.go('/'); },
     stChip, stText, canSupport: app.can('support.access') && d.status !== 'archived',
     openSupport: () => setDlg('support'),
@@ -340,7 +342,7 @@ function GoLive({ d, say, onDone }: { d: SchoolDetail; say: (m: string, tone?: '
         ))}
         {can && v.dues && (
           <div style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap', marginTop: 12 }}>
-            <div style={{ flex: '1 1 220px', maxWidth: 300 }}><NumberField label={tr('console.school_page.the_old_system_s_total')} min={0} value={oldDues || (v.dues.oldSystem == null ? '' : String(v.dues.oldSystem))} onChange={setOldDues} hint={tr('console.school_page.from_its_dues_report_must')} /></div>
+            <div style={{ flex: '1 1 220px', maxWidth: 300 }}><NumberField placeholder="125000" label={tr('console.school_page.the_old_system_s_total')} min={0} value={oldDues || (v.dues.oldSystem == null ? '' : String(v.dues.oldSystem))} onChange={setOldDues} hint={tr('console.school_page.from_its_dues_report_must')} /></div>
             <button className="btn" disabled={mark.isPending} onClick={() => mark.mutate({ key: 'old_dues', amount: oldDues === '' ? null : Math.round(Number(oldDues)) })}>{tr('console.school_page.compare')}</button>
           </div>
         )}
@@ -388,21 +390,22 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
     <Dialog title={tr('console.school_page.school_details')} tag={{ text: d.shortName, tone: 'v' }} onClose={onClose} width={520} shake={shake.cls}>
       <div className="stack">
         <div className="help" style={{ marginTop: 0 }}>{tr('console.school_page.tangent_s_contact_at_the')}</div>
-        <Field label={tr('console.school_page.contact_name')} value={f.name} onChange={set('name')} error={err.name} maxLength={80} />
+        <Field label={tr('console.school_page.contact_name')} value={f.name} onChange={set('name')} error={err.name} maxLength={80} placeholder={tr('console.school_page.contact_name_example')} />
         <div className="two">
           <PhoneField country={d.country} label={tr('console.school_page.phone')} value={f.phone} onChange={set('phone')} error={err.phone} />
           <Field label={tr('console.school_page.email')} type="email" value={f.email} onChange={set('email')} error={err.email} />
         </div>
         <div className="two">
-          <Field label={tr('console.school_page.tax_number_gstin')} value={f.gstin} onChange={set('gstin')} error={err.gstin} maxLength={20} hint={tr('console.school_page.on_the_school_s_invoices')} />
+          <Field label={tr('console.school_page.tax_number_gstin')} value={f.gstin} onChange={set('gstin')} error={err.gstin} maxLength={20} hint={tr('console.school_page.on_the_school_s_invoices')}
+            placeholder={formatExample('taxNumber', d.country) || undefined} format={TAX_NUMBERS[d.country] ? { pattern: TAX_NUMBERS[d.country]!.pattern, message: TAX_NUMBERS[d.country]!.hint } : undefined} />
           <SelectField label={tr('console.school_page.curriculum')} value={f.board} onChange={set('board')} error={err.board} options={CURRICULA.map((c) => ({ value: c.key, label: c.name }))} />
         </div>
         <div className="lbl" style={{ marginTop: 6 }}>{tr('console.school_page.contract')}</div>
         <div className="two">
           <Field label={tr('console.school_page.billed_in', { list: PRICE_CURRENCY })} value={f.currency} onChange={(v) => set('currency')(v.toUpperCase().slice(0, 3))} error={err.currency} placeholder={PRICE_CURRENCY} />
-          <NumberField label={tr('console.school_page.rate', { list: PRICE_CURRENCY })} decimals value={f.rate} onChange={set('rate')} error={err.rate} min={0} />
+          <NumberField placeholder="0.012" label={tr('console.school_page.rate', { list: PRICE_CURRENCY })} decimals value={f.rate} onChange={set('rate')} error={err.rate} min={0} />
         </div>
-        <NumberField label={tr('console.school_page.agreed_price')} decimals value={f.perStudentYear} onChange={set('perStudentYear')} error={err.perStudentYear} min={0}
+        <NumberField placeholder="1200" label={tr('console.school_page.agreed_price')} decimals value={f.perStudentYear} onChange={set('perStudentYear')} error={err.perStudentYear} min={0}
           hint={tr('console.school_page.agreed_price_hint')} />
         <SelectField label={tr('console.school_page.data_stays_in')} value={f.residency} onChange={set('residency')} error={err.residency}
           options={[{ value: '', label: tr('console.school_page.any_region') }, ...regions.map((r) => ({ value: r, label: r }))]} />
@@ -468,9 +471,9 @@ function EraseDialog({ school, onClose, onSent }: { school: SchoolDetail; onClos
   return (
     <Dialog dark title={tr('console.school_page.erase', { name: school.name })} tag={{ text: tr('console.school_page.permanent_needs_a_second_approver'), tone: 'c' }} onClose={onClose} shake={shake.cls} width={480}>
       <p>{tr('console.school_page.its_database_is_dropped_its')}</p>
-      <div>
+      <div className="typed">
         <label htmlFor="er-in">{tr('console.school_page.type')}{' '}<b style={{ color: 'var(--on-deep)' }}>{school.slug}</b> {tr('console.school_page.to_continue')}</label>
-        <input id="er-in" className={`shake ${bad ? 'err' : ''}`} value={typed} onChange={(e) => { setTyped(e.target.value); setBad(''); }} autoComplete="off" aria-invalid={!!bad} />
+        <input id="er-in" className={`shake ${bad ? 'err' : ''}`} placeholder={school.slug} value={typed} onChange={(e) => { setTyped(e.target.value); setBad(''); }} autoComplete="off" aria-invalid={!!bad} />
       </div>
       {bad && <div className="emsg" role="alert" style={{ marginTop: 10 }}>{bad}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

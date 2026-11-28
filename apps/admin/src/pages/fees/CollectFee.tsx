@@ -44,10 +44,10 @@ export function CollectFeeDialog({ student, onClose, onDone }: { student: Studen
         <form onSubmit={submit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <SelectField label={t('admin.collect_fee.invoice')} value={chosen?.id ?? ''} onChange={setPick} options={open.map((i) => ({ value: i.id, label: t('admin.collect_fee.due', { title: i.title, fmtMoney: fmtMoney(i.amount - i.paid), fmtDate: fmtDate(i.dueOn, 'day') }) }))} />
           <div className="two">
-            <Field label={t('admin.collect_fee.amount', { currencySymbol: currencySymbol() })} value={amount} onChange={(v) => { setAmount(v); setErr({}); }} error={err.amount} inputMode="numeric" />
+            <Field placeholder={t('admin.collect_fee.amount_example')} label={t('admin.collect_fee.amount', { currencySymbol: currencySymbol() })} value={amount} onChange={(v) => { setAmount(v); setErr({}); }} error={err.amount} inputMode="numeric" />
             <SelectField label={t('admin.collect_fee.paid_by')} value={method} onChange={setMethod} options={methods} />
           </div>
-          {method !== 'cash' && <Field label={t('admin.collect_fee.reference_optional')} value={ref} onChange={setRef} maxLength={60} />}
+          {method !== 'cash' && <Field placeholder={t('admin.collect_fee.reference_optional_example')} label={t('admin.collect_fee.reference_optional')} value={ref} onChange={setRef} maxLength={60} />}
           <Actions onClose={onClose} busy={busy} label={t('admin.collect_fee.record_payment')} />
         </form>
       )}

@@ -76,7 +76,11 @@ describe('tax on fees in any country', () => {
     const change = (changes: Record<string, unknown>) => send('GET', '/v1/settings/edit').then((v) => send('PATCH', '/v1/settings', { expectedVersion: v.json.version, changes }));
     expect(view.status).toBe(200);
     await h.entitle({ features: { 'fees.taxReceipts': true } });
-    expect((await change({ 'tax.name': 'VAT', 'tax.number': 'GB123456789', 'tax.numberLabel': 'VAT number', 'tax.ratePct': 20, 'tax.inclusive': false, 'tax.split': [], 'tax.heads': ['activities'] })).status).toBe(200);
+    // The registration has the shape of the school's own country (the test school is in India): a UK number is refused.
+    const wrong = await change({ 'tax.number': 'GB123456789' });
+    expect(wrong.status).toBe(400);
+    expect(wrong.json.fields['tax.number']).toMatch(/GSTIN/);
+    expect((await change({ 'tax.name': 'VAT', 'tax.number': '22AAAAA0000A1Z5', 'tax.numberLabel': 'VAT number', 'tax.ratePct': 20, 'tax.inclusive': false, 'tax.split': [], 'tax.heads': ['activities'] })).status).toBe(200);
     const due = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
     await send('POST', '/v1/students/assign-fee', { ids: [stu], head: 'activities', title: 'Drama club', amount: 50, dueOn: due });
     const inv = (await send('GET', `/v1/fees/invoices?studentId=${stu}`)).json.find((i: any) => i.title === 'Drama club');
@@ -84,7 +88,7 @@ describe('tax on fees in any country', () => {
     const paid = await send('POST', '/v1/fees/payments', { studentId: stu, invoiceId: inv.id, amount: 60, method: 'cash' });
     const t = (await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug)).pool;
     const tax = (await t.query('select tax from payments where id = $1', [paid.json.paymentId])).rows[0].tax;
-    expect(tax).toMatchObject({ name: 'VAT', number: 'GB123456789', taxable: 50, parts: [{ name: 'VAT', pct: 20, amount: 10 }] });
+    expect(tax).toMatchObject({ name: 'VAT', number: '22AAAAA0000A1Z5', taxable: 50, parts: [{ name: 'VAT', pct: 20, amount: 10 }] });
     const pdf = await h.call('GET', `/v1/fees/payments/${paid.json.paymentId}/receipt.pdf`, { token });
     expect(pdf.headers['content-type']).toContain('application/pdf');
     await change({ 'tax.number': '', 'tax.heads': [] });

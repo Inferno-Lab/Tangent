@@ -720,7 +720,10 @@ await flow('admin: academic year adds a holiday, refuses a bad one, and fees bil
   await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expectVisible(p.getByText('E2E founders day was saved.'), 'the saved toast');
   await p.getByRole('button', { name: 'Open E2E founders day' }).click();
-  await p.getByRole('button', { name: 'Remove' }).click();
+  await p.getByRole('button', { name: 'Remove', exact: true }).click();
+  // Removing asks first; keeping it leaves it, and yes removes it.
+  await expectVisible(p.getByRole('dialog', { name: 'Remove this?' }), 'the question before removing');
+  await p.getByRole('dialog', { name: 'Remove this?' }).getByRole('button', { name: 'Remove it', exact: true }).click();
   await expectVisible(p.getByText('E2E founders day was removed.'), 'the removed toast');
   await p.getByRole('tab', { name: 'Classes' }).click();
   await expectVisible(p.getByRole('button', { name: 'Open 8 A' }), 'class 8 A');
@@ -762,11 +765,12 @@ await flow('console: migration imports the school’s file after fixing a row in
   await pick(p, p, 'What to import', /Subjects/);
   await file.getByRole('button', { name: 'Open' }).click();
   await expectVisible(p.getByText('The school’s own sheet'), 'the source');
-  await expectVisible(p.getByText('1 with problems'), 'the bad row counted');
+  // The preview's counts are a tile: the number large, its words beside it.
+  await expectVisible(p.locator('.ibt-s span', { hasText: 'with problems' }).filter({ hasText: /^1\s*with problems$/ }), 'the bad row counted');
   const cell = p.getByLabel('Line 3, Periods a week');
   await cell.fill('3');
   await cell.blur();
-  await expectVisible(p.getByText('0 with problems'), 'the row fixed');
+  await expectVisible(p.locator('.ibt-s span', { hasText: 'with problems' }).filter({ hasText: /^0\s*with problems$/ }), 'the row fixed');
   await p.getByRole('button', { name: /^Import 2 rows/ }).click();
   await expectVisible(p.getByText(/Imported subjects: 2 added/), 'the imported toast');
   await expectVisible(p.locator('.rw', { hasText: 'e2e-subjects.csv' }).getByText('Imported'), 'the file marked imported');
@@ -965,7 +969,7 @@ await flow('admin: transport adds a route with a stop and puts a student on it',
   await d.getByRole('button', { name: 'Add a stop' }).click();
   await d.getByLabel('Stop 1').fill('E2E Corner');
   await d.getByRole('button', { name: 'Save route' }).click();
-  await expectVisible(p.getByText(/E2E Route was saved with 1 stops/), 'the saved route');
+  await expectVisible(p.getByText(/E2E Route was saved with 1 stop(?!s)/), 'the saved route');
   await p.getByRole('tab', { name: 'Riders' }).click();
   await p.waitForURL(/\/transport\/riders/);
 });

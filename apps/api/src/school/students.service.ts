@@ -317,7 +317,7 @@ export class StudentsService {
     if (!cls.rows[0]) throw new ApiError('validation', 'Choose a class from the list.', { fields: { classId: 'Choose a class from the list.' } });
     const limit = t.info.entitlement.limits.students;
     const count = Number((await t.pool.query<{ n: string }>("select count(*) n from students where status = 'active'")).rows[0]!.n);
-    if (count >= limit) throw new ApiError('locked', tx('Your plan allows {limit} students. Ask Tangent to raise the limit.', { limit }));
+    if (count >= limit) throw new ApiError('locked', tx('Your plan allows {limit, plural, one {# student} other {# students}}. Ask Tangent to raise the limit.', { limit }));
     // The school's own admission numbers (People → Settings) when the office does not type one.
     const pattern = await this.settings.value<string>(t, 'people.admissionNumber', '{yyyy}/{seq:4}');
     const start = await this.settings.value<number>(t, 'people.admissionStart', 1);
@@ -495,7 +495,7 @@ export class StudentsService {
     if (p.missing.length) throw new ApiError('validation', tx('The first row must name the columns. Nothing is matched to {p0}.', { p0: p.missing.join(', ') }));
     const limit = t.info.entitlement.limits.students;
     const count = Number((await t.pool.query<{ n: string }>("select count(*) n from students where status = 'active'")).rows[0]!.n);
-    if (count + p.counts.create > limit) throw new ApiError('locked', tx('Your plan allows {limit} students and this sheet would make {p1}. Ask Tangent to raise the limit.', { limit, p1: count + p.counts.create }));
+    if (count + p.counts.create > limit) throw new ApiError('locked', tx('Your plan allows {limit, plural, one {# student} other {# students}} and this sheet would make {p1}. Ask Tangent to raise the limit.', { limit, p1: count + p.counts.create }));
     const errors = p.rows.filter((r) => r.errors.length).map((r) => ({ line: r.line, message: r.errors.join(' ') }));
     if (p.counts.create + p.counts.update === 0) return { created: 0, updated: 0, skipped: p.counts.skip, errors };
     const batch = await commitImport(t.pool, input, user.name);

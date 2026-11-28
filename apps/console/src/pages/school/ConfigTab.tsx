@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, MODULES } from '@tangent/config-engine';
 import { COUNTRY_PACKS, curriculaFor, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
 
@@ -29,7 +29,9 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
   const [err, setErr] = useState<Record<string, string>>({});
   const [group, setGroupState] = useState<string>(() => new URLSearchParams(window.location.search).get('group') ?? SETTING_GROUPS[0]);
   const [find, setFind] = useState('');
-  const [unused, setUnused] = useState(false);
+  const [unused, setUnused] = useState(() => new URLSearchParams(window.location.search).get('unused') === '1');
+  const pane = useRef<HTMLDivElement>(null);
+  useStartsAtTop(pane, `${group}|${find.trim()}`);
   const shake = useShake();
   const can = app.can('schools.configure');
   const cfg = q.data;
@@ -107,7 +109,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
 
         <div className={`card pane ${shake.cls}`}>
           <div className="ch"><h2>{needle ? tr('console.config_tab.settings_matching', { p0: find.trim() }) : groupLabel(group)}</h2><span className="chip">{keys.length}</span></div>
-          <div className="pane-body" style={{ marginTop: 8 }}>
+          <div ref={pane} className="pane-body" style={{ marginTop: 8 }}>
             {keys.length === 0 && <div style={{ marginTop: 12 }}><EmptyNote icon={needle ? 'search' : 'setup'} title={needle ? tr('console.config_tab.no_setting_matches', { p0: find.trim() }) : tr('console.config_tab.no_settings_here')} body={needle ? tr('console.config_tab.search_by_what_the_setting') : tr('console.config_tab.this_group_has_nothing_to')} /></div>}
             {keys.map((k) => (
               <div key={k} className="setr">
@@ -196,7 +198,7 @@ function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: strin
         ))}
       {can && groups.length > 0 && (
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 12 }}>
-          <div style={{ flex: 1, minWidth: 220 }}><Field label={tr('console.config_tab.why_kept_in_the_history')} value={note} onChange={setNote} maxLength={300} /></div>
+          <div style={{ flex: 1, minWidth: 220 }}><Field placeholder={tr('console.config_tab.why_kept_in_the_history_example')} label={tr('console.config_tab.why_kept_in_the_history')} value={note} onChange={setNote} maxLength={300} /></div>
           <button className="btn pri" disabled={ask.isPending} onClick={() => ask.mutate()}>{tr('console.config_tab.ask_to_reapply')}</button>
         </div>
       )}
@@ -322,7 +324,7 @@ function HueSwatches({ colour }: { colour: string }) { const h = hueOf(/^#[0-9a-
         <div key={k} className="kv" style={{ alignItems: 'center' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <i style={{ background: t[k] }} aria-hidden="true" />
-            <span><b style={{ display: 'block', color: 'var(--ink)', fontWeight: 600 }}>{name}</b><small>{what}</small></span>
+            <span style={{ minWidth: 0 }}><b style={{ display: 'block', color: 'var(--ink)', fontWeight: 600 }}>{name}</b><small>{what}</small></span>
           </span>
           <span className="chip g" data-tip={tr('console.config_tab.text_on_it_to_1', { p0: hueContrast(t[on]!, t[k]!).toFixed(1) })}>{tr('console.config_tab.aa')}</span>
         </div>
@@ -352,7 +354,7 @@ function LockLine({ k, cfg, schoolId, can, current, say, group }: { k: SettingKe
       <span className={`chip ${owner === 'tangent' ? 'v' : ''}`}>{owner === 'tangent' ? tr('console.config_tab.tangent_s') : tr('console.config_tab.the_school_s')}</span>
       {lock && <span className="chip a" data-tip={lock.note || undefined}>{floor ? tr('console.config_tab.minimum_set_by_tangent') : tr('console.config_tab.locked_by_tangent')}</span>}
       {can && owner === 'school' && (lock
-        ? <button className="btn sm ghost" disabled={go.isPending} onClick={() => go.mutate(false)}>{tr('console.config_tab.unlock')}</button>
+        ? <button className="btn sm ghost" disabled={go.isPending} onClick={() => confirmFirst({ title: tr('console.config_tab.unlock_q'), body: tr('console.config_tab.unlock_q_body'), yes: tr('console.config_tab.unlock_q_yes'), danger: false }, () => go.mutate(false))}>{tr('console.config_tab.unlock')}</button>
         : <button className="btn sm ghost" onClick={() => setAsking(true)}>{floor ? tr('console.config_tab.set_as_minimum') : tr('console.config_tab.lock_for_this_school')}</button>)}
       {asking && (
         <Dialog title={floor ? tr('console.config_tab.set_as_the_school_s_2') : tr('console.config_tab.lock_this_setting')} tag={{ text: SETTINGS_META[k].label, tone: 'v' }} onClose={() => setAsking(false)} width={480}>

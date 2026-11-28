@@ -25,4 +25,10 @@ void main() {
     expect(Validators.link('http://meet.example.org'), 'validation.link_invalid');
     expect(Validators.link(''), isNull);
   });
+
+  test('every country’s phone example passes its own check', () {
+    for (final c in ['US', 'CA', 'GB', 'IE', 'AU', 'NZ', 'IN', 'PK', 'BD', 'LK', 'NP', 'AE', 'SA', 'QA', 'KW', 'OM', 'BH', 'EG', 'SG', 'MY', 'ID', 'JP', 'CN', 'NG', 'KE', 'ZA', 'FR', 'DE', 'ES', 'IT', 'TR', 'MX', 'BR']) {
+      expect(Validators.phone(Validators.phoneExample(c), country: c), isNull, reason: c);
+    }
+  });
 }

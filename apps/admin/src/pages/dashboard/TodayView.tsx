@@ -135,7 +135,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
             {v.chartEmpty ? <p className="t2" style={{ fontSize: 14 }}>{v.chartEmptyText}</p> : (
               <div className="fx" role="img" aria-label={v.chartAlt} style={{ alignItems: 'flex-end', gap: 12, height: 200 }}>
                 {v.cols.map((c: V, i: number) => (
-                  <div key={i} className="vc" style={{ flex: 1, alignItems: 'center', gap: 8, height: '100%', justifyContent: 'flex-end' }} data-tip={`${c.full}: ${c.v}`}>
+                  <div key={i} className="vc" style={{ flex: 1, alignItems: 'center', gap: 8, height: '100%', justifyContent: 'flex-end' }} data-tip={`${c.full}: ${c.v}`} data-tip-side="right">
                     <b className="num" style={{ fontSize: 12 }}>{c.v}</b>
                     <i style={{ display: 'block', width: '100%', maxWidth: 56, height: `${Math.round((c.h / 236) * 150)}px`, borderRadius: 10, background: c.today ? 'var(--brand)' : 'var(--brand-line)' }} />
                     <small className="t3" style={{ fontSize: 12 }}>{c.n}</small>

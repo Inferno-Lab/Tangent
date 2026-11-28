@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { HttpError } from '@tangent/api-client';
 import { CORE_MODULES, closeModules } from '@tangent/config-engine';
-import { phoneProblem, packSettings, curriculaFor, countryName, ZONES, LOCALES, COUNTRY_DEFAULTS, COUNTRIES, DEFAULT_BRAND, DEPLOY_TARGET_LABELS, LANGUAGES, readableOn, WizardAdmin, WizardBasics, WizardBranding, WizardData, WizardPayload, WizardPlacement, WizardPlan, type ProvisionRunRow, type WizardReview } from '@tangent/contracts';
+import { formatExample, phoneProblem, packSettings, curriculaFor, countryName, ZONES, LOCALES, COUNTRY_DEFAULTS, COUNTRIES, DEFAULT_BRAND, DEPLOY_TARGET_LABELS, LANGUAGES, readableOn, WizardAdmin, WizardBasics, WizardBranding, WizardData, WizardPayload, WizardPlacement, WizardPlan, type ProvisionRunRow, type WizardReview } from '@tangent/contracts';
 import { ColourField, Field, FilePick, NumberField, PhoneField, SelectField, useShake, Icon, t as tr, listOf, dayOf, Skeleton } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -112,7 +112,7 @@ export function WizardPage() {
     if (v) void app.api.wizard.slug(v).then((r) => setErrs((e) => ({ ...e, 'basics.slug': r.problem })));
   };
   const f = (k: Key, field: string, label: string, extra: Record<string, unknown> = {}) => (
-    <Field label={label} value={str(data[k][field])} onChange={(v) => set(k, field, v)} error={errs[`${k}.${field}`]} {...extra} />
+    <Field label={label} placeholder={extra.placeholder as string | undefined} value={str(data[k][field])} onChange={(v) => set(k, field, v)} error={errs[`${k}.${field}`]} {...extra} />
   );
 
   const check = (k: Key): boolean => {
@@ -152,7 +152,7 @@ export function WizardPage() {
       case 'basics': return (
         <>
           {f('basics', 'name', tr('console.wizard_page.school_name'), { placeholder: tr('console.wizard_page.banyan_ridge_school') })}
-          <div className="two">{f('basics', 'shortName', tr('console.wizard_page.short_name'), { hint: tr('console.wizard_page.used_in_the_menu_and') })}{f('basics', 'slug', tr('console.wizard_page.address_name'), { hint: tr('console.wizard_page.lives_at_s', { p0: str(data.basics.slug) || 'name' }), onBlur: checkSlug })}</div>
+          <div className="two">{f('basics', 'shortName', tr('console.wizard_page.short_name'), { placeholder: tr('console.wizard_page.short_name_example'), hint: tr('console.wizard_page.used_in_the_menu_and') })}{f('basics', 'slug', tr('console.wizard_page.address_name'), { placeholder: 'riverside', hint: tr('console.wizard_page.lives_at_s', { p0: str(data.basics.slug) || 'name' }), onBlur: checkSlug })}</div>
           <div className="two">
             <SelectField label={tr('console.wizard_page.curriculum')} value={str(data.basics.board)} onChange={(v) => set('basics', 'board', v)} options={curriculaFor(str(data.basics.country)).map((c) => ({ value: c.key, label: c.name }))} />
             <SelectField label={tr('console.wizard_page.app_language')} value={str(data.basics.language)} onChange={(v) => set('basics', 'language', v)} options={LANGUAGES.map(([value, label]) => ({ value, label }))} />
@@ -168,14 +168,14 @@ export function WizardPage() {
           </div>
           <div className="two">
             <SelectField label={tr('console.wizard_page.dates_and_numbers_written_as')} value={str(data.basics.locale)} error={errs['basics.locale']} onChange={(v) => set('basics', 'locale', v)} options={[{ value: '', label: tr('console.wizard_page.choose_a_way') }, ...LOCALES.map(([value, label]) => ({ value, label }))]} />
-            {f('basics', 'currency', tr('console.wizard_page.currency'), { hint: tr('console.wizard_page.a_code_like_usd_gbp') })}
+            {f('basics', 'currency', tr('console.wizard_page.currency'), { placeholder: 'EUR', hint: tr('console.wizard_page.a_code_like_usd_gbp') })}
           </div>
           <PackLine country={str(data.basics.country)} curriculum={str(data.basics.board)} />
-          <div className="two">{f('basics', 'city', tr('console.wizard_page.town_or_city'))}{f('basics', 'gstin', tr('console.wizard_page.gstin_optional'))}</div>
-          {f('basics', 'address', tr('console.wizard_page.address_optional'))}
+          <div className="two">{f('basics', 'city', tr('console.wizard_page.town_or_city'), { placeholder: tr('console.wizard_page.city_example') })}{f('basics', 'gstin', tr('console.wizard_page.gstin_optional'), { placeholder: formatExample('taxNumber', str(data.basics.country)) || undefined })}</div>
+          {f('basics', 'address', tr('console.wizard_page.address_optional'), { placeholder: tr('console.wizard_page.address_example') })}
           <div className="lbl" style={{ margin: '8px 0' }}>{tr('console.wizard_page.who_we_talk_to')}</div>
-          <div className="two">{f('basics', 'contactName', tr('console.wizard_page.contact_name'))}<PhoneField label={tr('console.wizard_page.phone')} country={str(data.basics.country)} value={str(data.basics.contactPhone)} onChange={(v) => set('basics', 'contactPhone', v)} error={errs['basics.contactPhone']} /></div>
-          {f('basics', 'contactEmail', tr('console.wizard_page.email'), { type: 'email' })}
+          <div className="two">{f('basics', 'contactName', tr('console.wizard_page.contact_name'), { placeholder: tr('console.wizard_page.contact_name_example') })}<PhoneField label={tr('console.wizard_page.phone')} country={str(data.basics.country)} value={str(data.basics.contactPhone)} onChange={(v) => set('basics', 'contactPhone', v)} error={errs['basics.contactPhone']} /></div>
+          {f('basics', 'contactEmail', tr('console.wizard_page.email'), { type: 'email', placeholder: 'head@example.org' })}
         </>
       );
       case 'plan': return (
@@ -215,8 +215,8 @@ export function WizardPage() {
       );
       case 'branding': return (
         <>
-          <div className="two">{f('branding', 'appName', tr('console.wizard_page.name_in_the_app'), { hint: tr('console.wizard_page.shown_on_the_home_screen') })}{f('branding', 'logoText', tr('console.wizard_page.logo_letters'), { maxLength: 2, hint: tr('console.wizard_page.one_or_two_letters') })}</div>
-          {f('branding', 'tagline', tr('console.wizard_page.tagline_optional'))}
+          <div className="two">{f('branding', 'appName', tr('console.wizard_page.name_in_the_app'), { placeholder: tr('console.wizard_page.short_name_example'), hint: tr('console.wizard_page.shown_on_the_home_screen') })}{f('branding', 'logoText', tr('console.wizard_page.logo_letters'), { maxLength: 2, placeholder: 'RS', hint: tr('console.wizard_page.one_or_two_letters') })}</div>
+          {f('branding', 'tagline', tr('console.wizard_page.tagline_optional'), { placeholder: tr('console.wizard_page.tagline_example') })}
           <div className="fld">
             <label>{tr('console.wizard_page.logo_optional')}</label>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -262,7 +262,7 @@ export function WizardPage() {
       case 'admin': return (
         <>
           <div className="help" style={{ marginBottom: 12 }}>{tr('console.wizard_page.this_person_gets_the_principal')}</div>
-          {f('admin', 'name', tr('console.wizard_page.name'))}{f('admin', 'email', tr('console.wizard_page.email'), { type: 'email' })}<PhoneField label={tr('console.wizard_page.phone')} country={str(data.basics.country)} value={str(data.admin.phone)} onChange={(v) => set('admin', 'phone', v)} error={errs['admin.phone']} />
+          {f('admin', 'name', tr('console.wizard_page.name'), { placeholder: tr('console.wizard_page.admin_name_example') })}{f('admin', 'email', tr('console.wizard_page.email'), { type: 'email' })}<PhoneField label={tr('console.wizard_page.phone')} country={str(data.basics.country)} value={str(data.admin.phone)} onChange={(v) => set('admin', 'phone', v)} error={errs['admin.phone']} />
           <SelectField label={tr('console.wizard_page.send_the_invitation_by')} value={invite.some((o) => o.value === str(data.admin.invite)) ? str(data.admin.invite) : invite[0]?.value ?? ''} onChange={(v) => set('admin', 'invite', v)} options={invite} />
           {invite.length < 3 && <div className="help">{tr('console.wizard_page.connected_under_integrations', { n: invite.length })}{links.data?.mode === 'sandbox' ? tr('console.wizard_page.in_sandbox_it_lands_in') : ''}.</div>}
         </>

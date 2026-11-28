@@ -117,7 +117,7 @@ class _InviteSheetState extends State<_InviteSheet> {
         const SizedBox(height: 6),
         Text('visitors.invite_body'.tr, style: context.type.s),
         const SizedBox(height: kFormGap),
-        Field(controller: _name, label: 'visitors.name'.tr, help: 'field.person_name', keyboard: TextInputType.name, maxLength: 80, validator: Validators.name),
+        Field(controller: _name, label: 'visitors.name'.tr, hint: 'field.name_example', help: 'field.person_name', keyboard: TextInputType.name, maxLength: 80, validator: Validators.name),
         const SizedBox(height: kFormGap),
         Field(controller: _phone, label: 'visitors.phone'.tr, help: 'field.phone_optional', keyboard: TextInputType.phone, maxLength: 24, validator: (v) => Validators.phone(v, optional: true)),
         const SizedBox(height: kFormGap),

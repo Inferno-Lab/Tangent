@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ConfirmHost } from '../Confirm';
 import { EvenRows } from '../EvenRows';
 import { Tooltips } from '../Tip';
 
@@ -27,6 +28,7 @@ export function Shell({ theme, aside, overlays, children }: ShellProps) {
       </div>
       <Tooltips />
       <EvenRows />
+      <ConfirmHost />
     </div>
   );
 }

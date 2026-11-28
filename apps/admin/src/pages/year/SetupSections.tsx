@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtMoney, fmtDate, importKind, type ImportColumn, type SetupSection } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, SelectField, TimeField, useShake, EmptyState, EmptyNote, type EmptyScene, type IconName, t, Skeleton } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, Field, SelectField, TimeField, useShake, EmptyState, EmptyNote, type EmptyScene, type IconName, t, Skeleton, confirmFirst } from '@tangent/web-ui';
 
 // The lists that have a scene of their own; the rest show an EmptyNote.
 const SCENE: Record<string, EmptyScene> = { classes: 'year', holidays: 'holidays', subjects: 'subjects', periods: 'bells' };
@@ -120,7 +120,7 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          {row && <button className="btn dng" disabled={busy} onClick={() => remove.mutate()}>{t('admin.setup_sections.remove')}</button>}
+          {row && <button className="btn dng" disabled={busy} onClick={() => confirmFirst({ title: t('admin.setup_sections.remove_q'), body: t('admin.setup_sections.remove_q_body'), yes: t('admin.setup_sections.remove_q_yes') }, () => remove.mutate())}>{t('admin.setup_sections.remove')}</button>}
           {row && s.kind === 'fee_structures' && app.user.permissions.includes('fees.collect') && <button className="btn" disabled={busy} onClick={() => bill.mutate()}>{bill.isPending ? t('admin.setup_sections.adding') : t('admin.setup_sections.add_to_students_fees')}</button>}
         </span>
         <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>

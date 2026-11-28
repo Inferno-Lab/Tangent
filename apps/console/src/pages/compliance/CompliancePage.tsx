@@ -149,7 +149,7 @@ function Tell({ r, onClose, onDone }: { r: ComplianceRow; onClose: () => void; o
   const go = useMutation({ mutationFn: () => app.api.compliance.update(r.id, { status: 'notified', note: note.trim() }), onSuccess: () => onDone(t('console.compliance_page.was_told_through_tangent_s', { schoolName: r.schoolName })) });
   return (
     <Dialog title={t('console.compliance_page.tell', { schoolName: r.schoolName })} tag={{ text: t('console.compliance_page.sent_by_email_to_its'), tone: 'a' }} onClose={onClose} width={540}>
-      <AreaField label={t('console.compliance_page.what_happened_in_words_for')} value={note} onChange={setNote} rows={3} maxLength={600} />
+      <AreaField placeholder={t('console.compliance_page.what_happened_in_words_for_example')} label={t('console.compliance_page.what_happened_in_words_for')} value={note} onChange={setNote} rows={3} maxLength={600} />
       <div className="lbl" style={{ margin: '12px 0 6px' }}>{t('console.compliance_page.the_school_receives')}</div>
       <div className="card" style={{ padding: 16, whiteSpace: 'pre-wrap', font: '400 14px/1.5 var(--fb)', background: 'var(--s2)', boxShadow: 'none' }}>{breachNotice(r.schoolName, r.title, note.trim())}</div>
       {go.isError && <div className="emsg" role="alert" style={{ marginTop: 10 }}>{(go.error as Error).message}</div>}
@@ -184,8 +184,8 @@ function Add({ kind, onClose, onDone }: { kind: 'dpa' | 'breach'; onClose: () =>
     <Dialog title={kind === 'dpa' ? t('console.compliance_page.add_an_agreement') : t('console.compliance_page.log_a_breach')} tag={kind === 'breach' ? { text: t('console.compliance_page.72_hour_clock_starts'), tone: 'c' } : undefined} onClose={onClose} width={500} shake={shake.cls}>
       <div className="stack">
         <SelectField label={t('console.compliance_page.school')} value={f.schoolId} onChange={set('schoolId')} error={err.schoolId} options={[{ value: '', label: t('console.compliance_page.choose_a_school_2') }, ...(schools.data ?? []).map((s) => ({ value: s.id, label: s.name }))]} />
-        <Field label={kind === 'dpa' ? t('console.compliance_page.agreement') : t('console.compliance_page.what_happened')} value={f.title} onChange={set('title')} error={err.title} maxLength={120} />
-        <Field label={t('console.compliance_page.details_optional')} value={f.note} onChange={set('note')} maxLength={600} />
+        <Field label={kind === 'dpa' ? t('console.compliance_page.agreement') : t('console.compliance_page.what_happened')} placeholder={kind === 'dpa' ? t('console.compliance_page.agreement_example') : t('console.compliance_page.what_happened_example')} value={f.title} onChange={set('title')} error={err.title} maxLength={120} />
+        <Field placeholder={t('console.compliance_page.details_optional_example')} label={t('console.compliance_page.details_optional')} value={f.note} onChange={set('note')} maxLength={600} />
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

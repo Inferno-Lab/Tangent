@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
-import { Dialog, Field, NumberField, NumberInput, Select, useShake, Icon, EmptyState, t, EmptyNote, useUnsaved, busyFor, Skeleton } from '@tangent/web-ui';
+import { Dialog, Field, NumberField, NumberInput, Select, useShake, Icon, EmptyState, t, EmptyNote, useUnsaved, busyFor, Skeleton, confirmFirst } from '@tangent/web-ui';
 import type { PolicyDoc, ReleaseRow } from '@tangent/contracts';
 import { Card, Page, Tiles, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -80,7 +80,7 @@ function ReleasesList({ tabs, toast, say }: { tabs: React.ReactNode; toast: Retu
             {canWrite && (
               <div className="tgrow" style={{ marginTop: 16 }}>
                 {r.status === 'draft' && <button className="btn pri" onClick={() => start.mutate(r.id)} disabled={busyFor(start, r.id)}>{t('console.releases_page.start_rollout')}</button>}
-                {(r.status === 'rolling' || r.status === 'paused') && <button className="btn" onClick={() => pause.mutate({ id: r.id, paused: r.status === 'rolling' })} disabled={busyFor(pause, r.id)}>{r.status === 'rolling' ? t('console.releases_page.pause') : t('console.releases_page.resume')}</button>}
+                {(r.status === 'rolling' || r.status === 'paused') && <button className="btn" onClick={() => confirmFirst({ title: t('console.releases_page.pause_q'), body: t('console.releases_page.pause_q_body'), yes: t('console.releases_page.pause_q_yes'), danger: false }, () => pause.mutate({ id: r.id, paused: r.status === 'rolling' }))} disabled={busyFor(pause, r.id)}>{r.status === 'rolling' ? t('console.releases_page.pause') : t('console.releases_page.resume')}</button>}
                 {live && r.status !== 'rolled_back' && <button className="btn dng" onClick={() => setBack(r)}>{t('console.releases_page.mark_as_rolled_back_3')}</button>}
               </div>
             )}
@@ -105,7 +105,7 @@ function CreateDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
   });
   return (
     <Dialog title={t('console.releases_page.new_release')} onClose={onClose} width={480} shake={shake.cls}>
-      <Field label={t('console.releases_page.version')} value={version} onChange={(v) => { setVersion(v); setErr(''); }} error={err} hint={t('console.releases_page.year_month_and_a_number')} />
+      <Field placeholder={t('console.releases_page.version_example')} label={t('console.releases_page.version')} value={version} onChange={(v) => { setVersion(v); setErr(''); }} error={err} hint={t('console.releases_page.year_month_and_a_number')} />
       <Field label={t('console.releases_page.what_changed')} value={notes} onChange={setNotes} placeholder={t('console.releases_page.faster_attendance_fee_receipts_in')} />
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}><button className="btn" onClick={onClose}>{t('console.releases_page.cancel')}</button><button className="btn pri" disabled={create.isPending} onClick={() => create.mutate()}>{t('console.releases_page.create')}</button></div>
     </Dialog>
@@ -144,7 +144,7 @@ function RolloutRules({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void }
         <NumberField label={t('console.releases_page.stop_a_rollout_above_error')} min={0} max={100} value={String(pol.halt.errorRatePct)} disabled={!can} onChange={(v) => setPol({ ...pol, halt: { ...pol.halt, errorRatePct: Number(v) } })} />
         <NumberField label={t('console.releases_page.or_when_p95_passes_ms')} min={100} step={50} value={String(pol.halt.p95Ms)} disabled={!can} onChange={(v) => setPol({ ...pol, halt: { ...pol.halt, p95Ms: Number(v) } })} />
       </div>
-      <Field label={t('console.releases_page.maintenance_window')} value={pol.maintenanceWindow} onChange={(v) => setPol({ ...pol, maintenanceWindow: v })} disabled={!can} hint={t('console.releases_page.shown_to_schools_releases_prefer')} />
+      <Field placeholder={t('console.releases_page.maintenance_window_example')} label={t('console.releases_page.maintenance_window')} value={pol.maintenanceWindow} onChange={(v) => setPol({ ...pol, maintenanceWindow: v })} disabled={!can} hint={t('console.releases_page.shown_to_schools_releases_prefer')} />
       <div className="help">{t('console.releases_page.the_app_bundle_prefix_is')}{' '}<a href={url('/builds')} onClick={(e) => { e.preventDefault(); app.go('/builds'); }}>{t('console.releases_page.mobile_builds_build_settings')}</a>.</div>
       {can && (
         <div className="tgrow" style={{ marginTop: 12 }}>

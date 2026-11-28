@@ -76,8 +76,8 @@ function FormDialog({ form, onClose, onDone }: { form: FormRow | null; onClose: 
   return (
     <Dialog title={form ? t('admin.forms_page.edit_form') : t('admin.forms_page.make_a_form')} onClose={onClose} width={760} shake={shake.cls}>
       <div className="stack">
-        <Field label={t('admin.forms_page.title')} value={f.title} onChange={(v) => put({ title: v })} error={err.title} maxLength={100} />
-        <AreaField label={t('admin.forms_page.intro_optional')} value={f.intro} onChange={(v) => put({ intro: v })} rows={2} maxLength={1000} />
+        <Field placeholder={t('admin.forms_page.title_example')} label={t('admin.forms_page.title')} value={f.title} onChange={(v) => put({ title: v })} error={err.title} maxLength={100} />
+        <AreaField placeholder={t('admin.forms_page.intro_optional_example')} label={t('admin.forms_page.intro_optional')} value={f.intro} onChange={(v) => put({ intro: v })} rows={2} maxLength={1000} />
         <div className="two">
           <SelectField label={t('admin.forms_page.who_answers')} value={f.audience} disabled={answered} onChange={(v) => put({ audience: v as FormInput['audience'] })} options={FORM_AUDIENCES.map((a) => ({ value: a, label: AUDIENCE[a] }))} />
           <DateField label={t('admin.forms_page.closes_after_optional')} value={f.closesOn ?? ''} min={schoolToday()} onChange={(v) => put({ closesOn: v || null })} error={err.closesOn} />

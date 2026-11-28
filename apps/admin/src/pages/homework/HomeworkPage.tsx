@@ -137,7 +137,7 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
           <SelectField label={t('admin.homework_page.subject')} value={f.subjectId} onChange={set('subjectId')} error={err.subjectId} options={[{ value: '', label: t('admin.homework_page.pick_a_subject') }, ...(subjects.data ?? []).map((s) => ({ value: s.id, label: s.name }))]} />
         </div>
         <Field label={t('admin.homework_page.title')} value={f.title} onChange={set('title')} error={err.title} maxLength={120} placeholder={t('admin.homework_page.linear_equations_questions_1_to')} />
-        <AreaField label={t('admin.homework_page.what_to_do_optional')} value={f.description} onChange={set('description')} error={err.description} maxLength={1000} rows={3} />
+        <AreaField placeholder={t('admin.homework_page.what_to_do_optional_example')} label={t('admin.homework_page.what_to_do_optional')} value={f.description} onChange={set('description')} error={err.description} maxLength={1000} rows={3} />
         <div className="two">
           <DateField label={t('admin.homework_page.due_on')} value={f.dueOn} min={schoolToday()} onChange={set('dueOn')} error={err.dueOn} />
           {graded ? <NumberField label={t('admin.homework_page.marks_out_of')} min={1} max={100} value={f.maxMarks} onChange={set('maxMarks')} error={err.maxMarks} /> : <div className="help" style={{ alignSelf: 'center' }}>{t('admin.homework_page.checked_when_handed_in_not')}</div>}

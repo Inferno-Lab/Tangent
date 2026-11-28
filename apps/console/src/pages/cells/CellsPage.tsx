@@ -130,7 +130,7 @@ function ManageCell({ cell, onClose, onDone }: { cell: CellRow; onClose: () => v
   return (
     <Dialog title={tr('console.cells_page.cell', { key: cell.key })} tag={{ text: TARGET[cell.target] ?? cell.target, tone: 'v' }} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
-        <div className="two"><Field label={tr('console.cells_page.region')} value={region} onChange={setRegion} error={err.region} /><NumberField label={tr('console.cells_page.most_schools')} min={Math.max(1, cell.schools)} value={max} onChange={(v) => { setMax(v); setErr({}); }} error={err.maxSchools} hint={tr('console.cells_page.run_here_now', { schools: cell.schools })} /></div>
+        <div className="two"><Field placeholder={tr('console.cells_page.region_example')} label={tr('console.cells_page.region')} value={region} onChange={setRegion} error={err.region} /><NumberField label={tr('console.cells_page.most_schools')} min={Math.max(1, cell.schools)} value={max} onChange={(v) => { setMax(v); setErr({}); }} error={err.maxSchools} hint={tr('console.cells_page.run_here_now', { schools: cell.schools })} /></div>
         <div className="tgl" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <div style={{ flex: 1 }}><b style={{ font: '700 14px var(--fb)' }}>{tr('console.cells_page.accept_new_schools')}</b><div className="help">{tr('console.cells_page.turn_this_off_to_drain')}</div></div>
           <button className={`sw ${accepting ? 'on' : ''}`} role="switch" aria-checked={accepting} aria-label={tr('console.cells_page.accept_new_schools')} onClick={() => setAccepting(!accepting)}></button>

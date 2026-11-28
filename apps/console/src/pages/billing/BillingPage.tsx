@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { CAPABILITY_LABELS, fmtMoney, schoolToday, type Capability, type InvoiceRowC } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, MonthField, Select, useShake, EmptyState, EmptyNote, t as tr } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, Field, MonthField, Select, useShake, EmptyState, EmptyNote, t as tr, confirmFirst } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -151,7 +151,7 @@ function InvoiceDialog({ r, can, onClose, onDone }: { r: InvoiceRowC; can: boole
           {can && r.status !== 'paid' && (paying
             ? <button className="btn pri" disabled={pay.isPending} onClick={() => pay.mutate()}>{tr('console.billing_page.mark_paid')}</button>
             : <button className="btn pri" onClick={() => setPaying(true)}>{tr('console.billing_page.paid_3')}</button>)}
-          {can && r.status === 'paid' && <button className="btn" disabled={undo.isPending} onClick={() => undo.mutate()}>{tr('console.billing_page.not_paid_after_all')}</button>}
+          {can && r.status === 'paid' && <button className="btn" disabled={undo.isPending} onClick={() => confirmFirst({ title: tr('console.billing_page.unpaid_q'), body: tr('console.billing_page.unpaid_q_body'), yes: tr('console.billing_page.unpaid_q_yes'), danger: false }, () => undo.mutate())}>{tr('console.billing_page.not_paid_after_all')}</button>}
         </span>
       </div>
     </Dialog>

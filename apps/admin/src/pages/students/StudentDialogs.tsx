@@ -42,13 +42,13 @@ export function AddStudentDialog({ classes, defaultClass, onClose, onDone }: { c
         <NameFields f={f} set={set} err={err} />
         <div className="two">
           <SelectField label={tr('admin.student_dialogs.class')} value={f.classId} onChange={set('classId')} options={classes.map((c) => ({ value: c.id, label: c.name }))} error={err.classId} />
-          <Field label={tr('admin.student_dialogs.roll_no_optional')} value={f.rollNo} onChange={set('rollNo')} maxLength={10} />
+          <Field placeholder={tr('admin.student_dialogs.roll_no_optional_example')} label={tr('admin.student_dialogs.roll_no_optional')} value={f.rollNo} onChange={set('rollNo')} maxLength={10} />
         </div>
         <div className="two">
           <DateField label={tr('admin.student_dialogs.date_of_birth')} value={f.dob} onChange={set('dob')} error={err.dob} max={schoolToday()} />
         </div>
         <RecordFields f={f} set={set} err={err} adding custom={custom} onCustom={setCustom} address={address} onAddress={setAddress} />
-        <Field label={tr('admin.student_dialogs.guardian')} value={f.guardianName} onChange={set('guardianName')} error={err.guardianName} />
+        <Field placeholder={tr('admin.student_dialogs.guardian_example')} label={tr('admin.student_dialogs.guardian')} value={f.guardianName} onChange={set('guardianName')} error={err.guardianName} />
         <PhoneField country={country} label={tr('admin.student_dialogs.guardian_s_phone')} value={f.guardianPhone} onChange={set('guardianPhone')} error={err.guardianPhone} hint={tr('admin.student_dialogs.they_sign_in_to_the')} />
         {general && <ErrorLine>{general}</ErrorLine>}
         <Actions onClose={onClose} busy={busy} label={tr('admin.student_dialogs.add_student')} />
@@ -134,7 +134,7 @@ export function MessageDialog({ ids, label, onClose, onDone }: { ids: string[]; 
         <div className="fld">
           <label htmlFor="msg">{tr('admin.student_dialogs.message')}</label>
           <div className={`inp ${err ? 'err shake' : ''}`} style={{ height: 'auto', padding: 12, alignItems: 'stretch' }}>
-            <textarea id="msg" value={body} maxLength={500} rows={4} onChange={(e) => { setBody(e.target.value); setErr(''); }} style={{ width: '100%', resize: 'vertical', font: '600 15px/1.5 var(--fb)' }} />
+            <textarea id="msg" placeholder={tr('admin.student_dialogs.message_example')} value={body} maxLength={500} rows={4} onChange={(e) => { setBody(e.target.value); setErr(''); }} style={{ width: '100%', resize: 'vertical', font: '600 15px/1.5 var(--fb)' }} />
           </div>
           {err ? <ErrorLine>{err}</ErrorLine> : <div className="help">{500 - body.length} {tr('admin.student_dialogs.characters_left')}</div>}
         </div>
@@ -169,7 +169,7 @@ export function AssignFeeDialog({ ids, label, onClose, onDone }: { ids: string[]
         <SelectField label={tr('admin.student_dialogs.kind_of_fee')} value={head} onChange={set('head')} options={heads} />
         <Field label={tr('admin.student_dialogs.name_of_the_fee')} value={f.title} onChange={set('title')} error={err.title} placeholder={tr('admin.student_dialogs.annual_day_costume')} />
         <div className="two">
-          <Field label={tr('admin.student_dialogs.amount', { currencySymbol: currencySymbol() })} value={f.amount} onChange={set('amount')} error={err.amount} inputMode="numeric" />
+          <Field placeholder={tr('admin.student_dialogs.amount_example')} label={tr('admin.student_dialogs.amount', { currencySymbol: currencySymbol() })} value={f.amount} onChange={set('amount')} error={err.amount} inputMode="numeric" />
           <DateField label={tr('admin.student_dialogs.due_on')} value={f.dueOn} onChange={set('dueOn')} error={err.dueOn} />
         </div>
         <Actions onClose={onClose} busy={busy} label={tr('admin.student_dialogs.assign_fee')} />

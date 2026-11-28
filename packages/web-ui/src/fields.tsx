@@ -1,6 +1,6 @@
 import { Icon } from './Icon';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { addDays, fmtDate, schoolLocale, schoolToday } from '@tangent/contracts';
+import { addDays, fmtDate, fmtNumber, schoolLocale, schoolToday } from '@tangent/contracts';
 import { ErrorLine } from './forms';
 import { Pop } from './Menu';
 import { Select } from './Select';
@@ -90,14 +90,15 @@ export function Calendar({ value, min, max, onPick }: { value: string; min?: str
   );
 }
 
-interface FieldBase { label: string; value: string; onChange: (v: string) => void; error?: string; hint?: string; disabled?: boolean }
+/** `placeholder`: the example shown while empty; each field has one of its own when none is given (a date today, a number's range). */
+interface FieldBase { label: string; value: string; onChange: (v: string) => void; error?: string; hint?: string; disabled?: boolean; placeholder?: string }
 
 /** The label, the box and the error or hint under it: the same frame for every field. */
-function Frame({ id, label, error, hint, children, boxRef }: { id: string; label: string; error?: string; hint?: string; children: ReactNode; boxRef?: React.Ref<HTMLDivElement> }) {
+function Frame({ id, label, error, hint, children, boxRef, boxClass = '' }: { id: string; label: string; error?: string; hint?: string; children: ReactNode; boxRef?: React.Ref<HTMLDivElement>; boxClass?: string }) {
   return (
     <div className="fld">
       <label htmlFor={id}>{label}</label>
-      <div ref={boxRef} className={`inp ${error ? 'err shake' : ''}`}>{children}</div>
+      <div ref={boxRef} className={`inp ${boxClass} ${error ? 'err shake' : ''}`}>{children}</div>
       {error ? <div id={`${id}-m`}><ErrorLine>{error}</ErrorLine></div> : hint ? <div id={`${id}-m`} className="help">{hint}</div> : null}
     </div>
   );
@@ -126,7 +127,7 @@ function useTyped(value: string, show: (v: string) => string, parse: (t: string)
  * A date: type it ("12 Nov", "12/11/2026") or pick it from the calendar. The value is YYYY-MM-DD.
  * `compact` is the small box for a row of a table, labelled for screen readers only.
  */
-export function DateField({ label, value, onChange, error, hint, disabled, min, max, compact }: FieldBase & { min?: string; max?: string; compact?: boolean }) {
+export function DateField({ label, value, onChange, error, hint, disabled, min, max, compact, placeholder }: FieldBase & { min?: string; max?: string; compact?: boolean }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -136,7 +137,7 @@ export function DateField({ label, value, onChange, error, hint, disabled, min, 
   const inner = (
     <>
       <input id={id} aria-label={compact ? label : undefined} value={t.text} onChange={(e) => t.setText(e.target.value)} onFocus={t.editing} onBlur={t.commit} disabled={disabled} autoComplete="off"
-        placeholder={tr('ui.fields.e_g_12_nov_2026')} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined}
+        placeholder={placeholder ?? formatDay(inRange(schoolToday()) ?? min ?? max ?? schoolToday())} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); t.commit(); } else if (e.key === 'ArrowDown' && e.altKey) { e.preventDefault(); setOpen(true); } }} />
       <button ref={btn} type="button" className="fic" aria-label={tr('ui.fields.choose_from_a_calendar')} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)}>
         <Icon name={CAL} />
@@ -164,7 +165,7 @@ export function parseTime(text: string): string | null {
 const SLOTS = Array.from({ length: 96 }, (_, i) => `${pad(Math.floor(i / 4))}:${pad((i % 4) * 15)}`);
 
 /** A time: type it ("8:47", "2 pm") or pick from the quarter hours. The value is HH:MM. */
-export function TimeField({ label, value, onChange, error, hint, disabled }: FieldBase) {
+export function TimeField({ label, value, onChange, error, hint, disabled, placeholder }: FieldBase) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -174,7 +175,7 @@ export function TimeField({ label, value, onChange, error, hint, disabled }: Fie
   return (
     <Frame id={id} label={label} error={error} hint={hint} boxRef={box}>
       <input id={id} value={t.text} onChange={(e) => t.setText(e.target.value)} onFocus={t.editing} onBlur={t.commit} disabled={disabled} autoComplete="off" inputMode="numeric"
-        placeholder="e.g. 08:30" aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined}
+        placeholder={placeholder ?? tr('ui.fields.time_example')} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); t.commit(); } else if (e.key === 'ArrowDown' && e.altKey) { e.preventDefault(); setOpen(true); } }} />
       <button ref={btn} type="button" className="fic" aria-label={tr('ui.fields.choose_a_time')} aria-haspopup="listbox" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)}>
         <Icon name={CLOCK} />
@@ -201,7 +202,7 @@ const clampNum = (v: string, min?: number, max?: number) => {
 };
 
 /** A number in a small box (a cell in a row): digits only, arrow keys step, kept inside min and max. */
-export function NumberInput({ value, onChange, min, max, step = 1, className = 'hws', disabled, decimals, ...aria }: { value: string; onChange: (v: string) => void; min?: number; max?: number; step?: number; className?: string; disabled?: boolean; decimals?: boolean; id?: string; 'aria-label'?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) {
+export function NumberInput({ value, onChange, min, max, step = 1, className = 'hws', disabled, decimals, ...aria }: { value: string; onChange: (v: string) => void; min?: number; max?: number; step?: number; className?: string; disabled?: boolean; decimals?: boolean; id?: string; placeholder?: string; 'aria-label'?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) {
   const bump = (d: number) => onChange(clampNum(String((Number(value) || 0) + d * step), min, max));
   return (
     <input className={className} value={value} disabled={disabled} inputMode={decimals ? 'decimal' : 'numeric'} autoComplete="off" {...aria}
@@ -212,12 +213,14 @@ export function NumberInput({ value, onChange, min, max, step = 1, className = '
 }
 
 /** A labelled number with − and + beside it. */
-export function NumberField({ label, value, onChange, error, hint, disabled, min, max, step = 1, decimals }: FieldBase & { min?: number; max?: number; step?: number; decimals?: boolean }) {
+export function NumberField({ label, value, onChange, error, hint, disabled, min, max, step = 1, decimals, placeholder }: FieldBase & { min?: number; max?: number; step?: number; decimals?: boolean }) {
   const id = useId();
+  // The range it takes is the example ("1 to 30"), so nobody has to guess what the box accepts.
+  const range = min !== undefined && max !== undefined ? tr('ui.fields.from_to', { min: fmtNumber(min), max: fmtNumber(max) }) : min !== undefined && min > 0 ? tr('ui.fields.at_least', { min: fmtNumber(min) }) : max !== undefined ? tr('ui.fields.up_to', { max: fmtNumber(max) }) : undefined;
   const bump = (d: number) => onChange(clampNum(String((Number(value) || 0) + d * step), min, max));
   return (
-    <Frame id={id} label={label} error={error} hint={hint}>
-      <NumberInput id={id} className="" value={value} onChange={onChange} min={min} max={max} step={step} decimals={decimals} disabled={disabled} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined} />
+    <Frame id={id} label={label} error={error} hint={hint} boxClass="nmb">
+      <NumberInput id={id} className="" value={value} onChange={onChange} min={min} max={max} step={step} decimals={decimals} disabled={disabled} placeholder={placeholder ?? range} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined} />
       <button type="button" className="fic" aria-label={tr('ui.fields.decrease')} disabled={disabled || (min !== undefined && Number(value) <= min)} onClick={() => bump(-1)}><Icon name="minus" /></button>
       <button type="button" className="fic" aria-label={tr('ui.fields.increase')} disabled={disabled || (max !== undefined && Number(value) >= max)} onClick={() => bump(1)}><Icon name="plus" /></button>
     </Frame>

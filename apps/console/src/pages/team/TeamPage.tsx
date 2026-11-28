@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { CONSOLE_ROLES, CONSOLE_ROLE_INFO, type ConsoleUserRow } from '@tangent/contracts';
-import { Dialog, Field, tintFor, useShake, Icon, EmptyState, t as tr, busyFor } from '@tangent/web-ui';
+import { Dialog, Field, tintFor, useShake, Icon, EmptyState, t as tr, busyFor, confirmFirst } from '@tangent/web-ui';
 import { Card, Page, Tiles, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { initials, ago } from '../../app/format';
@@ -60,7 +60,7 @@ export function TeamPage() {
                   <span className="tgrow">{r.roles.map((x) => <span key={x} className="chip v">{roleLabel(x)}</span>)}{r.status !== 'active' && <span className="chip a">{r.status === 'invited' ? tr('console.team_page.invited') : tr('console.team_page.switched_off')}</span>}{r.status === 'active' && !r.authenticator && <span className="chip i">{tr('console.team_page.no_authenticator_yet')}</span>}</span>
                   <span style={{ color: 'var(--ink3)', font: '600 13px var(--fb)' }}>{ago(r.lastSeenAt)}</span>
                   <span className="tgrow">{canWrite && (r.status === 'invited'
-                    ? <><button className="btn sm" disabled={busyFor(reinvite, r)} onClick={() => reinvite.mutate(r)}>{tr('console.team_page.new_link')}</button>{!r.lastSeenAt && <button className="btn sm dng" disabled={busyFor(remove, r)} onClick={() => remove.mutate(r)}>{tr('console.team_page.remove')}</button>}</>
+                    ? <><button className="btn sm" disabled={busyFor(reinvite, r)} onClick={() => reinvite.mutate(r)}>{tr('console.team_page.new_link')}</button>{!r.lastSeenAt && <button className="btn sm dng" disabled={busyFor(remove, r)} onClick={() => confirmFirst({ title: tr('console.team_page.remove_q'), body: tr('console.team_page.remove_q_body'), yes: tr('console.team_page.remove_q_yes') }, () => remove.mutate(r))}>{tr('console.team_page.remove')}</button>}</>
                     : <button className="btn sm" onClick={() => setEdit(r)}>{tr('console.team_page.change')}</button>)}</span>
                 </div>
               );
@@ -115,7 +115,7 @@ function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: (name: st
   };
   return (
     <Dialog title={tr('console.team_page.invite_a_person')} onClose={onClose} width={560} shake={shake.cls}>
-      <Field label={tr('console.team_page.name')} value={f.name} onChange={(name) => setF({ ...f, name })} error={err.name} />
+      <Field placeholder={tr('console.team_page.name_example')} label={tr('console.team_page.name')} value={f.name} onChange={(name) => setF({ ...f, name })} error={err.name} />
       <Field label={tr('console.team_page.work_email')} value={f.email} onChange={(email) => setF({ ...f, email })} error={err.email} type="email" hint={tr('console.team_page.the_invitation_link_goes_here')} />
       <div className="lbl" style={{ margin: '4px 0 8px' }}>{tr('console.team_page.roles')}</div>
       <RoleChoice value={roles} onChange={(r) => { setRoles(r); setErr({ ...err, roles: '' }); }} />

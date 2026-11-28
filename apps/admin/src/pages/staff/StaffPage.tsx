@@ -156,14 +156,14 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
   return (
     <Dialog title={person ? person.name : tr('admin.staff_page.add_staff')} tag={st ? { text: st.label, tone: st.tone === 'g' ? 'g' : 'a' } : undefined} onClose={onClose} width={580} shake={shake.cls}>
       <div className="stack">
-        <Field label={tr('admin.staff_page.full_name')} value={f.name} onChange={set('name')} error={err.name} maxLength={80} />
+        <Field placeholder={tr('admin.staff_page.full_name_example')} label={tr('admin.staff_page.full_name')} value={f.name} onChange={set('name')} error={err.name} maxLength={80} />
         <div className="two">
           <Field label={tr('admin.staff_page.email')} type="email" value={f.email} onChange={set('email')} error={err.email} hint={tr('admin.staff_page.they_sign_in_with_this')} />
           <PhoneField country={country} label={tr('admin.staff_page.phone')} value={f.phone} onChange={set('phone')} error={err.phone} />
         </div>
         <div className="two">
-          <Field label={tr('admin.staff_page.designation')} value={f.designation} onChange={set('designation')} error={err.designation} maxLength={60} />
-          <Field label={tr('admin.staff_page.department_optional')} value={f.department} onChange={set('department')} maxLength={60} />
+          <Field placeholder={tr('admin.staff_page.designation_example')} label={tr('admin.staff_page.designation')} value={f.designation} onChange={set('designation')} error={err.designation} maxLength={60} />
+          <Field placeholder={tr('admin.staff_page.department_optional_example')} label={tr('admin.staff_page.department_optional')} value={f.department} onChange={set('department')} maxLength={60} />
         </div>
         <SelectField label={tr('admin.staff_page.line_manager')} value={f.managerId} onChange={set('managerId')} error={err.managerId}
           options={[{ value: '', label: tr('admin.staff_page.no_line_manager') }, ...(staff.data ?? []).filter((x) => x.id !== person?.id && (x.status === 'active' || x.id === f.managerId)).map((x) => ({ value: x.id, label: `${x.name} · ${x.designation}` }))]} />

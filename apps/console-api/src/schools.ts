@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Inject, Injectable, Param, Patch, Query } from '@nestjs/common';
 import { POOLS } from './tokens.js';
 import { PRICE_CURRENCY, activeModules, closeModules } from '@tangent/config-engine';
-import { SchoolDetailsPatch, isZone, tx, type BuildRow, type DeployTarget, type FleetSummary, type SchoolDetail, type SchoolRow, type SchoolStatus } from '@tangent/contracts';
+import { SchoolDetailsPatch, formatProblem, isZone, tx, type BuildRow, type DeployTarget, type FleetSummary, type SchoolDetail, type SchoolRow, type SchoolStatus } from '@tangent/contracts';
 import { notFound, ApiError, ZodPipe } from '@tangent/nest-kit';
 import type { PoolManager } from '@tangent/tenancy';
 import { unseal } from '@tangent/security';
@@ -90,6 +90,11 @@ export class Schools {
     if (b.contract.currency && b.contract.currency !== PRICE_CURRENCY && !b.contract.rate && b.contract.perStudentYear === null) {
       throw new ApiError('validation', tx('Billing in {currency} needs the rate from {list}, or a price per student.', { currency: b.contract.currency, list: PRICE_CURRENCY }), { fields: { rate: tx('Give the rate.') } });
     }
+    // The contact's phone and email, and the tax number, have the shapes of the school's country.
+    const country = String((r as { country?: string }).country ?? '');
+    const shapes = Object.entries({ phone: formatProblem('phone', b.contact.phone, country), email: formatProblem('email', b.contact.email, country), gstin: formatProblem('taxNumber', b.gstin, country) })
+      .filter((x): x is [string, string] => !!x[1]);
+    if (shapes.length) throw new ApiError('validation', shapes[0]![1], { fields: Object.fromEntries(shapes) });
     // The data stays where the contract says: the school must already run in that region.
     if (b.residency && b.residency !== r.region) throw new ApiError('validation', tx('{name} runs in {region}. Move it to a cell in {residency} first.', { name: r.name, region: r.region, residency: b.residency }), { fields: { residency: tx('Move the school first.') } });
     await this.db.pool.query('update schools set contact = $2, gstin = $3, board = $4, contract = $5, residency = $6 where id = $1', [r.id, JSON.stringify(b.contact), b.gstin, b.board, JSON.stringify(b.contract), b.residency]);

@@ -36,6 +36,8 @@
 @media (max-width:640px){.nest .two{grid-template-columns:minmax(0,1fr)}}
 .nest .kv{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line);font:600 14px var(--fb);color:var(--ink2)}
 .nest .kv:first-child{border-top:0}
+/* A key-value row's value sits at the end; bold words inside its label (a name over its description) stay where the label starts. */
+.nest .kv>:first-child:not(:only-child) b,.nest .hb .kv>:first-child:not(:only-child) b{text-align:start;margin-inline-start:0}
 .nest .kv b{color:var(--ink);font-weight:700;text-align:end;min-width:0;overflow-wrap:anywhere}
 .nest .mono{font:600 12px/1.6 ui-monospace,Consolas,monospace}
 .nest .tile.t-i .lbl{color:color-mix(in srgb,var(--on-deep) 70%,transparent)}
@@ -197,7 +199,13 @@
 .nest .kvcols>.kv:nth-child(2){border-top:0}
 @media (max-width:900px){.nest .kvcols{grid-template-columns:minmax(0,1fr)}.nest .kvcols>.kv:nth-child(2){border-top:1px solid var(--line)}}
 /* A printed document's blocks, in order: one line each (its number, kind and words), opened one at a time to edit. */
-.nest .dtl{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+/* What a printed document fills in: a short caption over a row of {placeholder} tokens, then the layout's blocks. */
+.nest .dtf{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:16px;border:1px dashed var(--line2)}
+.nest .dtf>small{font:600 13px var(--fb);color:var(--ink2)}
+.nest .dtf>span{display:flex;flex-wrap:wrap;gap:6px}
+.nest .dtk{display:inline-block;padding:2px 6px;border-radius:6px;background:var(--s1);color:var(--ink2);font:600 12px/1.4 var(--fm);overflow-wrap:anywhere}
+.nest .dtf .dtk{background:var(--s2)}
+.nest .dtl{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .nest .dtb{border-radius:16px;background:var(--s2);transition:background var(--t2)}
 .nest .dtb.on{background:color-mix(in srgb,var(--brand-soft) 50%,var(--s2))}
 .nest .dtb-h{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 8px 8px 12px}
@@ -206,3 +214,25 @@
 .nest .dtb-h .rowbtn small{display:block;font:500 13px/1.4 var(--fb);color:var(--ink3);overflow-wrap:anywhere;margin-top:2px}
 .nest .dtb-a{display:flex;gap:2px}
 .nest .dtb-b{padding:4px 14px 14px}
+
+/* A school's imports (console Data, admin Moving in): one tile each, the counts first, the file's totals as label and value. */
+.nest .ibts{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.nest .ibt{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-radius:20px;background:var(--s2);min-width:0}
+.nest .ibt.off{opacity:.62}
+.nest .ibt>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.nest .ibt>header>span{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 220px}
+.nest .ibt>header b{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:700 15px var(--fb);color:var(--ink)}
+.nest .ibt>header small{font:600 12px/1.45 var(--fb);color:var(--ink3);overflow-wrap:anywhere}
+.nest .ibt-s{display:flex;flex-wrap:wrap;gap:6px 22px}
+.nest .ibt-s span{display:flex;align-items:baseline;gap:6px;font:600 13px var(--fb);color:var(--ink2)}
+.nest .ibt-s b{font:700 22px/1 var(--fd);letter-spacing:-.02em;color:var(--ink)}
+.nest .ibt-s .g b{color:var(--ok-i)}
+.nest .ibt-s .a b{color:var(--warn-i)}
+.nest .ibt-d{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(120px,100%),1fr));gap:8px;margin:0;padding:12px 14px;border-radius:14px;background:var(--s1)}
+.nest .ibt-d div{min-width:0}
+.nest .ibt-d dt{font:600 12px var(--fb);color:var(--ink3);overflow-wrap:anywhere}
+.nest .ibt-d dd{margin:2px 0 0;font:700 14px var(--fb);color:var(--ink);overflow-wrap:anywhere}
+.nest .ibt-w{display:flex;align-items:flex-start;gap:8px;margin:0;padding:10px 12px;border-radius:12px;background:var(--warn-s);color:var(--warn-i);font:600 13px/1.45 var(--fb)}
+.nest .ibt-w svg{flex:none;margin-top:1px}
+/* The school's logo beside its setting: as it reads back from storage, or the file just picked. */
+.nest .lgp{width:56px;height:56px;border-radius:14px;object-fit:contain;background:var(--s2);padding:4px}

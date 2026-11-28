@@ -129,8 +129,8 @@ function StartingRoles({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void 
       {cur && (
         <div style={{ marginTop: 12 }}>
           <div className="two">
-            <Field label={tr('console.blueprints_page.role_name')} value={cur.name} onChange={(v) => put({ ...cur, name: v })} disabled={!can} maxLength={40} />
-            <Field label={tr('console.blueprints_page.what_it_is_for')} value={cur.description} onChange={(v) => put({ ...cur, description: v })} disabled={!can} maxLength={160} />
+            <Field placeholder={tr('console.blueprints_page.role_name_example')} label={tr('console.blueprints_page.role_name')} value={cur.name} onChange={(v) => put({ ...cur, name: v })} disabled={!can} maxLength={40} />
+            <Field placeholder={tr('console.blueprints_page.what_it_is_for_example')} label={tr('console.blueprints_page.what_it_is_for')} value={cur.description} onChange={(v) => put({ ...cur, description: v })} disabled={!can} maxLength={160} />
           </div>
           {cur.key === 'principal' ? <div className="help">{tr('console.blueprints_page.the_principal_always_has_everything')}</div> : (
             <div className="rolh2" style={{ marginTop: 12 }}>

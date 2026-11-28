@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FlagRow } from '@tangent/contracts';
-import { Dialog, Field, MenuButton, useShake, EmptyState, t } from '@tangent/web-ui';
+import { Dialog, Field, MenuButton, useShake, EmptyState, t, confirmFirst } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
@@ -80,7 +80,7 @@ export function FlagsPage() {
               <div key={x.schoolId} className="kv" style={{ paddingInlineStart: 24 }}>
                 <span>{name(x.schoolId)}<br /><small style={{ color: 'var(--ink3)' }}>{t('console.flags_page.set_on_its_own')}{' '}{ago(x.updatedAt)} {t('console.flags_page.by')}{' '}{x.updatedBy}</small></span>
                 <b style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  {canWrite && <button className="btn sm" onClick={() => remove.mutate(x)}>{t('console.flags_page.follow_everyone')}</button>}
+                  {canWrite && <button className="btn sm" onClick={() => confirmFirst({ title: t('console.flags_page.follow_q'), body: t('console.flags_page.follow_q_body'), yes: t('console.flags_page.follow_q_yes') }, () => remove.mutate(x))}>{t('console.flags_page.follow_everyone')}</button>}
                   <button className={`sw ${x.enabled ? 'on' : ''}`} role="switch" aria-checked={x.enabled} aria-label={t('console.flags_page.at_2', { label: f.label, name: name(x.schoolId) })} disabled={!canWrite}
                     onClick={() => setAsk({ key: f.key, label: f.label, enabled: !x.enabled, schoolId: x.schoolId, what: t('console.flags_page.at', { p0: x.enabled ? t('console.flags_page.switch_off') : t('console.flags_page.switch_on'), label: f.label, name: name(x.schoolId) }) })}></button>
                 </b>

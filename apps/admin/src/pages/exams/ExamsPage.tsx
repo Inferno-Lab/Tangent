@@ -278,7 +278,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
               {m.students.map((s) => (
                 <div key={s.studentId} className="kv" style={{ alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
                   <span style={{ minWidth: 160 }}>{s.name}</span>
-                  <span style={{ flex: 1, minWidth: 220 }}><Field label={t('admin.exams_page.remark_for', { name: s.name })} value={remarkOf(s.studentId)} disabled={!editable} maxLength={400} onChange={(v) => setSaid({ ...said, [s.studentId]: v })} /></span>
+                  <span style={{ flex: 1, minWidth: 220 }}><Field placeholder={t('admin.exams_page.remark_for_example')} label={t('admin.exams_page.remark_for', { name: s.name })} value={remarkOf(s.studentId)} disabled={!editable} maxLength={400} onChange={(v) => setSaid({ ...said, [s.studentId]: v })} /></span>
                   {editable && listOptions(bank).length > 0 && <Select compact aria-label={t('admin.exams_page.pick_a_remark', { name: s.name })} value="" onChange={(k) => k && setSaid({ ...said, [s.studentId]: listLabel(bank, k, currentLanguage()) })}
                     options={[{ value: '', label: t('admin.exams_page.pick_a_remark_short') }, ...listOptions(bank).map((i) => ({ value: i.key, label: listLabel(bank, i.key, currentLanguage()) }))]} />}
                 </div>

@@ -58,6 +58,44 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits([...css, ...allTsx], /text-overflow\s*:\s*ellipsis|textOverflow\s*:\s*["']ellipsis|line-clamp|lineClamp/i, (l) => !comment(l)), 'let the text wrap (overflow-wrap:anywhere)').toEqual([]);
   });
 
+  it('styles a field only through its own class, never every input of a page or dialog', () => {
+    // `.pg-school .dlg input{…}` drew a second box inside every Field of that page's dialogs: a page or container rule reaches
+    // every field in it. Style a one-off input through a class of its own (`.typed input`), or use the shared fields.
+    const broad = /(\.(dlg|mod|drw|card|pane|stack|two|grid|setr|fld|hb|nest)|\.pg-[\w-]+)\s+(input|label|textarea|select)(?![\w.#[-])/;
+    expect(hits(css, broad, (l) => !comment(l)), 'give the input a class of its own, or use Field and its siblings').toEqual([]);
+  });
+
+  it('shows an example in every text box', () => {
+    // A box that is empty says what goes in it: a made-up value people recognise, from no one country (a phone, an email, a
+    // date, a time and a number with limits show their own). An email, password or search box needs none of its own.
+    const bare = allTsx.flatMap((f) => [...read(f).matchAll(/<(Field|AreaField)\b((?:=>|[^<>])*?)\/>/g)]
+      .filter((m) => !/placeholder=|type="(email|password|search)"/.test(m[2]!))
+      .map((m) => `${rel(f)}:${read(f).slice(0, m.index).split('\n').length}`));
+    expect(bare, 'give the field a placeholder: an example of what goes in it').toEqual([]);
+    // A number box shows its range ("1 to 30") when it has one; without a range it needs a typical value.
+    const numbers = allTsx.flatMap((f) => [...read(f).matchAll(/<NumberField\b((?:=>|[^<>])*?)\/>/g)]
+      .filter((m) => !/placeholder=|max=\{/.test(m[1]!) && !/min=\{(?!0\})/.test(m[1]!))
+      .map((m) => `${rel(f)}:${read(f).slice(0, m.index).split('\n').length}`));
+    expect(numbers, 'give the number field a placeholder, or the range it takes').toEqual([]);
+  });
+
+  it('asks before a button deletes, cancels or undoes', () => {
+    // A button whose action removes or cancels something asks first: confirmFirst(...), or the button is itself the "Yes"
+    // of a question already on screen (a dialog or an inline "Yes, remove" / "Keep" pair).
+    const english = Object.assign({}, ...['apps/admin/src/i18n/en.json', 'apps/console/src/i18n/en.json'].map((f) => JSON.parse(read(path.join(root, f))) as Record<string, string>));
+    const loss = /^(remove|delete|del|drop|cancel|revoke|erase|unroute|undo|end|discard)$/i;
+    const unasked = tsx.flatMap((f) => [...read(f).matchAll(/<button\b((?:=>|[^<>])*?)>([\s\S]{0,200}?)<\/button>/g)].flatMap((m) => {
+      const click = /onClick=\{\(\) => (\w+)\.mutate\(/.exec(m[1]!);
+      if (!click || !loss.test(click[1]!)) return [];
+      const words = [...m[2]!.matchAll(/\bt?r?\('([\w.]+)'/g)].map((x) => english[x[1]!] ?? '').join(' ');
+      // The second step of a question: "Yes, remove", "Undo 12 rows", or a red button inside its own dialog.
+      const before = read(f).slice(Math.max(0, m.index! - 1200), m.index);
+      const inQuestion = /^Yes\b/.test(words) || /\bdngf?\b/.test(m[1]!) && /<Dialog\b/.test(before.slice(before.lastIndexOf('</Dialog>') + 1));
+      return inQuestion ? [] : [`${rel(f)}:${read(f).slice(0, m.index).split('\n').length}  ${click[1]}`];
+    }));
+    expect(unasked, 'ask first with confirmFirst({ title, body, yes }, () => …) from @tangent/web-ui').toEqual([]);
+  });
+
   it('has one shell per app, mounted by its signed-in layout', () => {
     expect(hits(tsx, /<Shell\b|useChrome\(/, (_, f) => !/app[\\/](Layout|useChrome)\.tsx$/.test(f)), 'render pages in PageScope; read the shell with useShellChrome()').toEqual([]);
   });

@@ -72,7 +72,7 @@ function BuildSettings({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void 
   const ok = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+\.?$/.test(prefix.trim());
   return (
     <Card title={t('console.builds_page.build_settings')}>
-      <Field label={t('console.builds_page.app_id_prefix')} value={prefix} onChange={setPrefix} disabled={!can} error={prefix && !ok ? t('console.builds_page.like_com_yourcompany_lowercase_words') : undefined}
+      <Field placeholder={t('console.builds_page.app_id_prefix_example')} label={t('console.builds_page.app_id_prefix')} value={prefix} onChange={setPrefix} disabled={!can} error={prefix && !ok ? t('console.builds_page.like_com_yourcompany_lowercase_words') : undefined}
         hint={t('console.builds_page.a_school_s_app_id', { p0: prefix.trim().replace(/\.?$/, '.') })} />
       {can && <button className="btn pri" style={{ marginTop: 12 }} disabled={!ok || prefix.trim() === policy.data?.naming.bundlePrefix || save.isPending} onClick={() => save.mutate()}>{t('console.builds_page.save')}</button>}
     </Card>

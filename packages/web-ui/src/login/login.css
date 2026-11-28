@@ -37,12 +37,13 @@
 .pg-login .bird{position:absolute;inset-inline-start:50%;bottom:-10px;width:250px;margin-inline-start:-70px}
 .pg-login .ph1{position:relative;font:700 38px/1.1 var(--fd);letter-spacing:-.035em;max-width:430px;margin:0}
 .pg-login .ph2{position:relative;margin:10px 0 0;font:500 15px/1.5 var(--fb);opacity:.82;max-width:420px}
-.pg-login .form{display:flex;flex-direction:column;justify-content:center;padding:32px 56px;position:relative}
-.pg-login .fw{width:100%;max-width:410px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+/* The language picker, the form and the footer are in one column, never placed over each other: the code step with an authenticator QR is tall. */
+.pg-login .form{display:flex;flex-direction:column;gap:24px;padding:28px 56px 24px;position:relative}
+.pg-login .fw{width:100%;max-width:410px;margin:auto;display:flex;flex-direction:column;gap:16px}
 .pg-login .fw h1{margin:0;font:700 38px/1.1 var(--fd);letter-spacing:-.035em}
 .pg-login .fw .sub{margin:8px 0 0;font:500 15px/1.5 var(--fb);color:var(--ink2)}
-.pg-login .top{position:absolute;inset-inline-end:34px;top:28px;display:flex;gap:10px;align-items:center}
-.pg-login .lang{display:inline-flex;padding:4px;border-radius:999px;background:var(--s2)}
+.pg-login .top{align-self:flex-end;max-width:100%;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;align-items:center}
+.pg-login .lang{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;max-width:100%;padding:4px;border-radius:22px;background:var(--s2)}
 .pg-login .lang button{height:30px;padding:0 12px;border:0;border-radius:999px;background:none;font:700 12px var(--fb);color:var(--ink3);cursor:pointer;transition:background var(--t2),color var(--t2)}
 .pg-login .lang button.on{background:var(--s1);color:var(--ink);box-shadow:var(--sh1)}
 .pg-login .eye{border:0;background:none;color:var(--ink3);cursor:pointer;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;transition:background var(--t2),color var(--t2)}
@@ -67,16 +68,23 @@
 .pg-login .stp{display:flex;gap:6px}
 .pg-login .stp i{height:5px;width:26px;border-radius:2px;background:var(--line2);transition:background var(--t3),width var(--t3) var(--e)}
 .pg-login .stp i.on{background:var(--brand);width:40px}
-.pg-login .foot{position:absolute;inset-inline-start:0;inset-inline-end:0;bottom:24px;text-align:center;font:600 12px var(--fb);color:var(--ink3)}
+.pg-login .foot{text-align:center;font:600 12px var(--fb);color:var(--ink3)}
 .pg-login .foot a{color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
 
 .pg-login .inp{height:50px}
 /* Adding an authenticator: the QR code beside the key to type, stacked on a narrow screen. */
-.pg-login .enr{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:16px;padding:14px;border-radius:20px;background:var(--s2)}
-.pg-login .enr .qr{flex:none;border-radius:12px;display:block}
-.pg-login .enr-t{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;gap:6px}
-.pg-login .enr-t b{font:700 14px var(--fb);color:var(--ink)}
-.pg-login .enr-t small{font:500 13px/1.4 var(--fb);color:var(--ink3)}
-.pg-login .enr-k{display:flex;align-items:center;gap:8px;min-width:0}
-.pg-login .enr-k code{flex:1;min-width:0;font:700 14px/1.5 var(--fm,monospace);letter-spacing:.04em;color:var(--ink);overflow-wrap:anywhere;background:var(--s1);border-radius:10px;padding:6px 10px}
-.pg-login .enr-t a{font:700 13px var(--fb);color:var(--brand-ink)}
+/* Adding an authenticator: the code on a white tile beside three numbered steps; stacked on a narrow screen. */
+.pg-login .enr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start;margin-top:20px;padding:16px;border-radius:20px;border:1px solid var(--line);background:var(--s1)}
+.pg-login .enr-qr{border-radius:14px;overflow:hidden;line-height:0}
+.pg-login .enr-qr .qr{display:block}
+.pg-login .enr-s{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px;min-width:0}
+.pg-login .enr-s li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start}
+.pg-login .enr-s .n{width:24px;height:24px;border-radius:999px;display:grid;place-items:center;background:var(--s2);color:var(--ink2);font:700 12px var(--fb)}
+.pg-login .enr-s b{display:block;font:700 14px/24px var(--fb);color:var(--ink)}
+.pg-login .enr-s small{display:block;font:500 13px/1.45 var(--fb);color:var(--ink3)}
+.pg-login .enr-k{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.pg-login .enr-k code{display:grid;grid-template-columns:repeat(4,max-content);gap:4px;min-width:0}
+.pg-login .enr-k code span{padding:4px 6px;border-radius:8px;background:var(--s2);color:var(--ink);font:700 13px/1.2 var(--fm,monospace);letter-spacing:.06em}
+.pg-login .enr-open{display:none;margin-top:10px;max-width:100%;height:auto;min-height:36px;white-space:normal;text-align:start}
+@media (pointer:coarse){.pg-login .enr-open{display:inline-flex}}
+@media (max-width:480px){.pg-login .enr{grid-template-columns:minmax(0,1fr)}.pg-login .enr-qr{justify-self:center}}

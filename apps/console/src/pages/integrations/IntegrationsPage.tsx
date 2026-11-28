@@ -6,7 +6,7 @@ import {
   CAPABILITIES, CAPABILITY_LABELS, DELIVERY_STATUSES, INTEGRATION_PROVIDERS, LANGUAGES, MESSAGE_EVENTS, PLATFORM_CAPABILITIES, SUGGESTED_PROVIDERS, SYSTEM_MESSAGES, fieldProblem, providerDef, suggestedFirst,
   type Capability, type ConnectionRow, type DeliveryRow, type IntegrationsView, type ProviderField, type RouteRow, type SchoolRow, type TemplateRow,
 } from '@tangent/contracts';
-import { Checkbox, Dialog, Field, FilePick, NumberField, Segmented, Select, SelectField, useShake, Icon, type IconName, EmptyState, useMore, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
+import { Checkbox, Dialog, Field, FilePick, NumberField, Segmented, Select, SelectField, useShake, Icon, type IconName, EmptyState, useMore, EmptyNote, t as tr, busyFor, Skeleton, confirmFirst } from '@tangent/web-ui';
 import { Card, Page, Tiles, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago, count, price, when } from '../../app/format';
@@ -151,7 +151,7 @@ function SecretOrField({ f, value, onChange, error, set }: { f: ProviderField; v
   const label = `${f.label}${f.required ? '' : ' (optional)'}`;
   if (f.kind === 'bool') return <div className="fld"><Checkbox checked={value === 'true'} onChange={(b) => onChange(String(b))} label={f.label} /></div>;
   if (f.kind === 'select') return <div><SelectField label={label} value={value || f.options?.[0]?.[0] || ''} onChange={onChange} error={error} options={(f.options ?? []).map(([value, label]) => ({ value, label }))} />{f.help && !error && <div className="help" style={{ marginTop: 6 }}>{f.help}</div>}</div>;
-  if (f.kind === 'number') return <NumberField label={label} value={value} onChange={onChange} error={error} min={0} hint={f.help} />;
+  if (f.kind === 'number') return <NumberField placeholder={f.placeholder} label={label} value={value} onChange={onChange} error={error} min={0} hint={f.help} />;
   if (f.kind === 'file') return <FileField f={f} label={label} onChange={onChange} error={error} set={set} />;
   if (f.kind === 'json' || f.kind === 'template') {
     return (
@@ -302,7 +302,7 @@ function ConnectionDialog({ c: initial, schools, onClose, onDone }: { c?: Connec
           )}
         </div>
         <div className="s7 stack" style={{ minWidth: 0 }}>
-          <Field label={tr('console.integrations_page.name')} value={name} onChange={(x) => { setName(x); setErr((e) => ({ ...e, name: '' })); }} error={err.name} />
+          <Field placeholder={tr('console.integrations_page.name_example')} label={tr('console.integrations_page.name')} value={name} onChange={(x) => { setName(x); setErr((e) => ({ ...e, name: '' })); }} error={err.name} />
           {def?.fields.map((f) => <SecretOrField key={f.key} f={f} value={vals[f.key] ?? ''} onChange={set(f.key)} error={err[f.key]} set={secretsSet.get(f.key)} />)}
           {err._ && <div className="emsg" role="alert">{err._}</div>}
         </div>
@@ -410,7 +410,7 @@ function RouteDialog({ view, schools, capability, schoolId, route, onClose, onDo
         </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
-        {route && <button className="btn" style={{ marginInlineEnd: 'auto' }} disabled={unroute.isPending} onClick={() => unroute.mutate()}>{schoolId ? tr('console.integrations_page.use_the_tangent_default') : tr('console.integrations_page.remove_route')}</button>}
+        {route && <button className="btn" style={{ marginInlineEnd: 'auto' }} disabled={unroute.isPending} onClick={() => confirmFirst({ title: tr('console.integrations_page.unroute_q'), body: tr('console.integrations_page.unroute_q_body'), yes: tr('console.integrations_page.unroute_q_yes') }, () => unroute.mutate())}>{schoolId ? tr('console.integrations_page.use_the_tangent_default') : tr('console.integrations_page.remove_route')}</button>}
         <button className="btn" onClick={onClose}>{tr('console.integrations_page.cancel')}</button>
         {fit.length > 0 && <button className="btn pri" disabled={save.isPending || !conn} onClick={() => save.mutate()}>{save.isPending ? tr('console.integrations_page.saving') : tr('console.integrations_page.save_route')}</button>}
       </div>
@@ -481,7 +481,7 @@ function TemplateDialog({ connectionId, messageKey, t, onClose, onDone }: { conn
         <div className="fld">
           <label htmlFor="tpl-text">{tr('console.integrations_page.approved_wording')}</label>
           <div className={`inp ${err.approvedText ? 'err shake' : ''}`} style={{ height: 'auto' }}>
-            <textarea id="tpl-text" rows={4} value={f.approvedText} onChange={(e) => set('approvedText')(e.target.value)} style={{ width: '100%', border: 0, outline: 0, background: 'none', padding: '12px 0', color: 'var(--ink)', resize: 'vertical', font: 'inherit' }} />
+            <textarea id="tpl-text" rows={4} placeholder={tr('console.integrations_page.approved_text_example')} value={f.approvedText} onChange={(e) => set('approvedText')(e.target.value)} style={{ width: '100%', border: 0, outline: 0, background: 'none', padding: '12px 0', color: 'var(--ink)', resize: 'vertical', font: 'inherit' }} />
           </div>
           <div className={err.approvedText ? 'emsg' : 'help'} style={{ marginTop: 6 }}>{err.approvedText || tr('console.integrations_page.paste_it_exactly_as_approved')}</div>
         </div>

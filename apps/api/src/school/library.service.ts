@@ -122,7 +122,7 @@ export class LibraryService {
     }
     if (id) {
       const out = Number((await t.pool.query<{ n: string }>('select count(*) n from library_loans where book_id = $1 and returned_on is null', [id])).rows[0]!.n);
-      if (b.copies < out) throw new ApiError('validation', tx('{out} copies are out on loan, so there must be at least {out1}.', { out, out1: out }), { fields: { copies: tx('At least {out}.', { out }) } });
+      if (b.copies < out) throw new ApiError('validation', tx('{out, plural, one {# copy} other {# copies}} are out on loan, so there must be at least {out1}.', { out, out1: out }), { fields: { copies: tx('At least {out}.', { out }) } });
       const r = await t.pool.query('update library_books set title = $2, author = $3, isbn = $4, category = $5, shelf = $6, copies = $7, item_type = $8, barcode = $9 where id = $1', [id, b.title, b.author, b.isbn, b.category, b.shelf, b.copies, b.itemType, b.barcode]);
       if (!r.rowCount) throw notFound('That book');
     } else {
@@ -146,7 +146,7 @@ export class LibraryService {
     const book = (await t.pool.query<{ title: string; copies: number; out: number }>(
       'select title, copies, (select count(*) from library_loans where book_id = b.id and returned_on is null)::int out from library_books b where id = $1', [b.bookId])).rows[0];
     if (!book) throw notFound('That book');
-    if (book.out >= book.copies) throw new ApiError('conflict', tx('All {copies} copies of {title} are out.', { copies: book.copies, title: book.title }));
+    if (book.out >= book.copies) throw new ApiError('conflict', tx('All {copies, plural, one {# copy} other {# copies}} of {title} are out.', { copies: book.copies, title: book.title }));
     const first = (await t.pool.query<{ student_id: string }>("select student_id from library_reservations where book_id = $1 and status in ('waiting','ready') order by created_at limit 1", [b.bookId])).rows[0];
     if (first && first.student_id !== b.studentId && book.copies - book.out <= 1) throw new ApiError('conflict', 'The last copy is reserved for someone else.');
     if (b.studentId) {
@@ -241,7 +241,7 @@ export class LibraryService {
       'select student_id, staff_user_id, book_id, renewals, due_on::text due from library_loans where id = $1 and returned_on is null and (student_id = any($2) or staff_user_id = $3)', [loanId, studentIds, staffUserId ?? ''])).rows[0];
     if (!l) throw notFound('That book');
     const rules = await this.rulesFor(t, l.student_id, l.book_id);
-    if (l.renewals >= rules.maxRenewals) throw new ApiError('conflict', rules.maxRenewals ? tx('This can be renewed {n} times. Please return it to the library.', { n: rules.maxRenewals }) : tx('This cannot be renewed from the app. Ask at the library desk.'));
+    if (l.renewals >= rules.maxRenewals) throw new ApiError('conflict', rules.maxRenewals ? tx('This can be renewed {n, plural, one {# time} other {# times}}. Please return it to the library.', { n: rules.maxRenewals }) : tx('This cannot be renewed from the app. Ask at the library desk.'));
     if (l.book_id && (await t.pool.query("select 1 from library_reservations where book_id = $1 and status = 'waiting'", [l.book_id])).rowCount) throw new ApiError('conflict', 'Someone is waiting for this book, so it cannot be renewed.');
     const due = addDays(l.due < schoolToday() ? schoolToday() : l.due, rules.loanDays);
     await t.pool.query('update library_loans set due_on = $2, renewals = renewals + 1 where id = $1', [loanId, due]);

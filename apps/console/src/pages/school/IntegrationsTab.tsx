@@ -97,9 +97,9 @@ function EraseLeavers({ d, due, onClose, onSent }: { d: SchoolDetail; due: numbe
   return (
     <Dialog dark title={t('console.integrations_tab.erase_leavers_records', { due })} tag={{ text: t('console.integrations_tab.permanent_needs_a_second_approver'), tone: 'c' }} onClose={onClose} shake={shake.cls} width={480}>
       <p>{t('console.integrations_tab.names_photos_documents_and_guardians')}{' '}{d.name} {t('console.integrations_tab.past_its_retention_period_are')}</p>
-      <div>
+      <div className="typed">
         <label htmlFor="ret-in">{t('console.integrations_tab.type')}{' '}<b style={{ color: 'var(--on-deep)' }}>{d.slug}</b> {t('console.integrations_tab.to_continue')}</label>
-        <input id="ret-in" className={`shake ${bad ? 'err' : ''}`} value={typed} onChange={(e) => { setTyped(e.target.value); setBad(''); }} autoComplete="off" aria-invalid={!!bad} />
+        <input id="ret-in" className={`shake ${bad ? 'err' : ''}`} placeholder={d.slug} value={typed} onChange={(e) => { setTyped(e.target.value); setBad(''); }} autoComplete="off" aria-invalid={!!bad} />
       </div>
       {bad && <div className="emsg" role="alert" style={{ marginTop: 10 }}>{bad}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

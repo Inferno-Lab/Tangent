@@ -52,6 +52,16 @@ describe('configuration from the console', () => {
     expect(seen.app.layout.parent.dock).toEqual(['home', 'fees']);
   });
 
+  it('shows the logo it saved, read back from storage, and the school serves the same logo', async () => {
+    expect((await cfg()).json.logoUrl ?? null).toBeNull();
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    expect((await h.c('POST', `/console/v1/schools/${id}/logo`, { token: t, body: { name: 'logo.png', mime: 'image/png', data: png.toString('base64') } })).status).toBe(200);
+    const url = (await cfg()).json.logoUrl as string;
+    expect(url).toMatch(/^https?:\/\//);
+    await wait();
+    expect((await h.s('GET', '/v1/brand', { school: 'cfgschool' })).json.logoUrl).toMatch(/^https?:\/\//);
+  });
+
   it('rolls back to an earlier version', async () => {
     const now = (await cfg()).json;
     const first = now.versions[now.versions.length - 1];

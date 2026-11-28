@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtMoney, type CertificateRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, SelectField, useShake, t, EmptyState, busyFor } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, SelectField, useShake, t, EmptyState, busyFor, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, StudentPick, openPdf, problem, stamp, useOpenParam } from '../../app/kit';
@@ -49,7 +49,7 @@ function List({ state, say, onAsk }: { state: 'pending' | 'register'; say: Say; 
   if (list.data && !rows.length && !q) return <EmptyState scene={state === 'pending' ? 'certificates' : 'certregister'} onAction={onAsk} />;
   return <>
     <Card style={{ padding: 0 }} chip={<div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-      <div style={{ width: 220 }}><Field label={t('admin.certificates.search')} value={q} onChange={setQ} maxLength={60} /></div>
+      <div style={{ width: 220 }}><Field placeholder={t('admin.certificates.search_example')} label={t('admin.certificates.search')} value={q} onChange={setQ} maxLength={60} /></div>
       {state === 'register' && <button className="btn sm" onClick={() => void openPdf(app.api.certificates.register()).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.certificates.print_the_register')}</button>}
     </div>} title={state === 'pending' ? t('admin.certificates.waiting_for_a_decision') : t('admin.certificates.issue_register')}>
       {!rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="card" title={state === 'pending' ? t('admin.certificates.nothing_waiting') : t('admin.certificates.none_issued')} body={t('admin.certificates.empty_body')} /></div> : rows.map((c) => (
@@ -64,7 +64,7 @@ function List({ state, say, onAsk }: { state: 'pending' | 'register'; say: Say; 
           {c.feeDue > 0 && <span className="chip a">{t('admin.certificates.fee_due', { amount: fmtMoney(c.feeDue) })}</span>}
           <span className={`chip ${STATE[c.state].tone}`}>{STATE[c.state].label}</span>
           {c.state === 'pending' && <a className="btn sm" href={`${app.base}/approvals`}>{t('admin.certificates.decide')}</a>}
-          {c.state === 'pending' && <button className="btn sm" disabled={busyFor(cancel, c.id)} onClick={() => cancel.mutate(c.id)}>{t('admin.certificates.cancel')}</button>}
+          {c.state === 'pending' && <button className="btn sm" disabled={busyFor(cancel, c.id)} onClick={() => confirmFirst({ title: t('admin.certificates.cancel_q'), body: t('admin.certificates.cancel_q_body'), yes: t('admin.certificates.cancel_q_yes') }, () => cancel.mutate(c.id))}>{t('admin.certificates.cancel')}</button>}
           {c.state === 'issued' && <button className="btn sm" onClick={() => void openPdf(app.api.certificates.pdf(c.id)).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.certificates.print')}</button>}
           {c.state === 'issued' && canIssue && <button className="btn sm" onClick={() => setRevoking(c)}>{t('admin.certificates.revoke')}</button>}
         </div>
@@ -73,7 +73,7 @@ function List({ state, say, onAsk }: { state: 'pending' | 'register'; say: Say; 
     {revoking && (
       <Dialog title={t('admin.certificates.revoke_title', { number: revoking.number ?? '' })} onClose={() => setRevoking(null)} width={480}>
         <p className="help" style={{ marginTop: 0 }}>{t('admin.certificates.revoke_body')}</p>
-        <Field label={t('admin.certificates.why')} value={note} onChange={setNote} maxLength={200} />
+        <Field placeholder={t('admin.certificates.why_example')} label={t('admin.certificates.why')} value={note} onChange={setNote} maxLength={200} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
           <button className="btn" onClick={() => setRevoking(null)}>{t('admin.certificates.keep')}</button>
           <button className="btn dngf" disabled={note.trim().length < 3 || revoke.isPending} onClick={() => revoke.mutate()}>{t('admin.certificates.revoke')}</button>
@@ -105,7 +105,7 @@ function AskDialog({ studentId, onClose, onDone }: { studentId: string | null; o
       <div className="stack">
         <StudentPick label={t('admin.certificates.student')} value={student} onChange={setStudent} error={err.studentId} />
         <SelectField label={t('admin.certificates.certificate')} value={chosen?.key ?? ''} error={err.type} onChange={setType} options={offered.map((x) => ({ value: x.key, label: x.fee ? `${x.name} · ${fmtMoney(x.fee)}` : x.name }))} />
-        <Field label={t('admin.certificates.for_optional')} value={purpose} onChange={setPurpose} maxLength={200} />
+        <Field placeholder={t('admin.certificates.for_optional_example')} label={t('admin.certificates.for_optional')} value={purpose} onChange={setPurpose} maxLength={200} />
         {chosen?.noDues && <div className="help" style={{ marginTop: 0 }}>{t('admin.certificates.no_dues_note')}</div>}
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { phoneProblem, splitE164, toE164 } from './phones.js';
+import { CALLING_CODES, phoneExample, phoneProblem, splitE164, toE164 } from './phones.js';
 
 describe('phone numbers anywhere', () => {
+  it('gives every country an example its own check accepts', () => {
+    const bad = Object.keys(CALLING_CODES).filter((c) => !toE164(phoneExample(c), c));
+    expect(bad).toEqual([]);
+    expect(phoneExample('GB')).toBe('07400 123456');
+    expect(toE164(phoneExample(''), 'GB')).toBe('+447400123456');
+  });
+
   it('turns a number written locally or internationally into one form', () => {
     expect(toE164('98220 41200', 'IN')).toBe('+919822041200');
     expect(toE164('+91 98220 41200', 'IN')).toBe('+919822041200');

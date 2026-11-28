@@ -123,7 +123,7 @@ function Leave({ canManage, say, onRecord }: { canManage: boolean; say: Say; onR
     {cancelling && (
       <Dialog title={t('admin.staff_time.cancel_leave')} onClose={() => setCancelling(null)} width={460}>
         <p className="help" style={{ marginTop: 0 }}>{t('admin.staff_time.cancel_leave_body', { name: cancelling.name })}</p>
-        <Field label={t('admin.staff_time.why_optional')} value={note} onChange={setNote} maxLength={200} />
+        <Field placeholder={t('admin.staff_time.why_optional_example')} label={t('admin.staff_time.why_optional')} value={note} onChange={setNote} maxLength={200} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
           <button className="btn" onClick={() => setCancelling(null)}>{t('admin.staff_time.keep')}</button>
           <button className="btn dngf" disabled={cancel.isPending} onClick={() => cancel.mutate()}>{t('admin.staff_time.cancel_leave')}</button>
@@ -159,7 +159,7 @@ function RecordLeave({ onClose, onDone }: { onClose: () => void; onDone: (m: str
         </div>
         {type?.halfDays && <Segmented label={t('admin.staff_time.how_long')} value={f.half} onChange={(v) => setF({ ...f, half: v })}
           options={[{ value: '', label: t('admin.staff_time.whole_days') }, { value: 'am', label: t('admin.staff_time.morning') }, { value: 'pm', label: t('admin.staff_time.afternoon') }]} />}
-        <Field label={t('admin.staff_time.reason_optional')} value={f.reason} onChange={(v) => setF({ ...f, reason: v })} maxLength={500} />
+        <Field placeholder={t('admin.staff_time.reason_optional_example')} label={t('admin.staff_time.reason_optional')} value={f.reason} onChange={(v) => setF({ ...f, reason: v })} maxLength={500} />
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
@@ -206,7 +206,7 @@ function Balances({ canManage, say }: { canManage: boolean; say: Say }) { const 
           <Segmented label={t('admin.staff_time.change')} value={f.less ? 'less' : 'more'} onChange={(v) => setF({ ...f, less: v === 'less' })}
             options={[{ value: 'more', label: t('admin.staff_time.add_days') }, { value: 'less', label: t('admin.staff_time.take_days_away') }]} />
           <NumberField label={t('admin.staff_time.days')} value={f.days} min={0.5} max={366} step={0.5} decimals error={err.days} onChange={(v) => setF({ ...f, days: v })} />
-          <Field label={t('admin.staff_time.why')} value={f.note} error={err.note} onChange={(v) => setF({ ...f, note: v })} maxLength={200} />
+          <Field placeholder={t('admin.staff_time.why_example')} label={t('admin.staff_time.why')} value={f.note} error={err.note} onChange={(v) => setF({ ...f, note: v })} maxLength={200} />
           {err._ && <div className="emsg" role="alert">{err._}</div>}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

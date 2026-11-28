@@ -250,7 +250,7 @@ class _LeaveSheetState extends State<_LeaveSheet> {
             )
           else ...[const SizedBox(height: 8), _date('staff.to', _to, (d) => _to = d, first: _from)],
           const SizedBox(height: kFormGap),
-          Field(controller: _reason, label: 'staff.reason_optional'.tr, help: 'field.staff_reason', maxLines: 2, maxLength: 500, validator: Validators.text(max: 500, optional: true)),
+          Field(controller: _reason, label: 'staff.reason_optional'.tr, hint: 'field.staff_reason_example', help: 'field.staff_reason', maxLines: 2, maxLength: 500, validator: Validators.text(max: 500, optional: true)),
         ],
       ),
     );

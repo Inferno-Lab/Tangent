@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { catalogueName, changeEntitlement, type EntitlementChange } from '@tangent/config-engine';
+import { PRICE_CURRENCY, catalogueName, changeEntitlement, type EntitlementChange } from '@tangent/config-engine';
 import { PlanSave, type EntitlementDoc, type EntitlementRow, type PlanRow } from '@tangent/contracts';
 import { HttpError } from '@tangent/api-client';
-import { Checkbox, DateField, Dialog, EmptyCard, ErrorLine, Field, IC, Icon, NumberField, Select, SelectField, useShake, type PageIcon, EmptyNote, EmptyState, t, busyFor, Skeleton } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyCard, ErrorLine, Field, IC, Icon, NumberField, Select, SelectField, useShake, type PageIcon, EmptyNote, EmptyState, t, busyFor, Skeleton, confirmFirst } from '@tangent/web-ui';
 import type { CatalogDoc } from '@tangent/api-client';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -249,7 +249,7 @@ function Plans({ say }: { say: Say }) { const app = useApp();
               <b style={{ font: '700 15px var(--fb)' }}>{p.name}</b> <span className="chip">{t('console.modules_page.n_schools', { n: p.schools ?? 0 })}</span>
               <small style={{ display: 'block', color: 'var(--ink3)' }}>{price(p.perStudentYear)} {t('console.modules_page.a_student_a_year')}{' '}{p.modules.length} {t('console.modules_page.modules_up_to')}{' '}{count(p.limits.students)} {t('console.modules_page.students')}{' '}{count(p.limits.storageGb)} {t('console.modules_page.gb')}{' '}{count(p.limits.smsPerMonth)} {t('console.modules_page.texts_a_month')}</small>
             </span>
-            {can && <span className="tgrow"><button className="btn sm" onClick={() => setEditing(p)}>{t('console.modules_page.change')}</button><button className="btn sm dng" disabled={!!p.schools || busyFor(remove, p.key)} data-tip={p.schools ? t('console.modules_page.move_its_schools_to_another') : undefined} onClick={() => remove.mutate(p.key)}>{t('console.modules_page.remove')}</button></span>}
+            {can && <span className="tgrow"><button className="btn sm" onClick={() => setEditing(p)}>{t('console.modules_page.change')}</button><button className="btn sm dng" disabled={!!p.schools || busyFor(remove, p.key)} data-tip={p.schools ? t('console.modules_page.move_its_schools_to_another') : undefined} onClick={() => confirmFirst({ title: t('console.modules_page.remove_plan_q'), body: t('console.modules_page.remove_plan_q_body'), yes: t('console.modules_page.remove_plan_q_yes') }, () => remove.mutate(p.key))}>{t('console.modules_page.remove')}</button></span>}
           </div>
         ))}
       </Card>
@@ -283,14 +283,14 @@ function PlanDialog({ plan, onClose, onDone }: { plan: PlanRow | null; onClose: 
           <Field label={t('console.modules_page.key')} value={f.key} onChange={set('key')} error={err.key} disabled={!!plan} hint={plan ? t('console.modules_page.schools_are_on_it_by') : t('console.modules_page.lowercase_used_in_addresses_and')} placeholder="standard" />
         </div>
         <div className="two">
-          <NumberField label={t('console.modules_page.price_per_student_a_year')} min={0} step={10} value={f.price} onChange={set('price')} error={err.price} />
+          <NumberField placeholder="1200" label={t('console.modules_page.price_per_student_a_year', { currency: PRICE_CURRENCY })} min={0} step={10} value={f.price} onChange={set('price')} error={err.price} />
           <NumberField label={t('console.modules_page.students_2')} min={1} step={50} value={f.students} onChange={set('students')} error={err.students} />
         </div>
         <div className="two">
-          <NumberField label={t('console.modules_page.staff_accounts')} min={0} value={f.staff} onChange={set('staff')} hint={t('console.modules_page.empty_no_limit')} />
+          <NumberField placeholder="50" label={t('console.modules_page.staff_accounts')} min={0} value={f.staff} onChange={set('staff')} hint={t('console.modules_page.empty_no_limit')} />
           <NumberField label={t('console.modules_page.file_storage_gb')} min={1} value={f.storage} onChange={set('storage')} error={err.storageGb} />
         </div>
-        <NumberField label={t('console.modules_page.texts_a_month_2')} min={0} step={500} value={f.sms} onChange={set('sms')} error={err.smsPerMonth} />
+        <NumberField placeholder="2000" label={t('console.modules_page.texts_a_month_2')} min={0} step={500} value={f.sms} onChange={set('sms')} error={err.smsPerMonth} />
         <div className="fld">
           <label>{t('console.modules_page.modules_it_brings')}</label>
           {err.modules && <ErrorLine>{err.modules}</ErrorLine>}

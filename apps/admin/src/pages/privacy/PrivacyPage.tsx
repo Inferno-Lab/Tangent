@@ -79,9 +79,9 @@ function LogDialog({ onClose, onDone }: { onClose: () => void; onDone: () => voi
     <Dialog title={t('admin.privacy_page.log_a_data_request')} onClose={onClose} width={500} shake={shake.cls}>
       <div className="stack">
         <SelectField label={t('admin.privacy_page.what_do_they_want')} value={f.kind} onChange={(kind) => setF({ ...f, kind })} options={DATA_REQUEST_KINDS.map((k) => ({ value: k, label: KIND[k] }))} />
-        <Field label={t('admin.privacy_page.whose_data')} value={f.subjectName} onChange={(subjectName) => { setF({ ...f, subjectName }); setErr({}); }} error={err.subjectName} maxLength={80} />
-        <Field label={t('admin.privacy_page.asked_by_optional')} value={f.requestedBy} onChange={(requestedBy) => setF({ ...f, requestedBy })} maxLength={80} />
-        <AreaField label={t('admin.privacy_page.details_optional')} value={f.note} onChange={(note) => setF({ ...f, note })} rows={3} maxLength={400} />
+        <Field placeholder={t('admin.privacy_page.whose_data_example')} label={t('admin.privacy_page.whose_data')} value={f.subjectName} onChange={(subjectName) => { setF({ ...f, subjectName }); setErr({}); }} error={err.subjectName} maxLength={80} />
+        <Field placeholder={t('admin.privacy_page.asked_by_optional_example')} label={t('admin.privacy_page.asked_by_optional')} value={f.requestedBy} onChange={(requestedBy) => setF({ ...f, requestedBy })} maxLength={80} />
+        <AreaField placeholder={t('admin.privacy_page.details_optional_example')} label={t('admin.privacy_page.details_optional')} value={f.note} onChange={(note) => setF({ ...f, note })} rows={3} maxLength={400} />
         {err._ && <div className="emsg" role="alert">{err._}</div>}
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.privacy_page.cancel')}</button>
@@ -107,7 +107,7 @@ function AnswerDialog({ r, onClose, onDone }: { r: DataRequestRow; onClose: () =
   return (
     <Dialog title={`${KIND[r.kind]} · ${r.subjectName}`} onClose={onClose} width={500} shake={shake.cls}>
       <div className="stack">
-        <AreaField label={r.fromApp ? t('admin.privacy_page.your_answer_the_family_reads') : t('admin.privacy_page.what_was_done')} value={note} onChange={(v) => { setNote(v); setErr(''); }} error={err} rows={3} maxLength={400} />
+        <AreaField label={r.fromApp ? t('admin.privacy_page.your_answer_the_family_reads') : t('admin.privacy_page.what_was_done')} placeholder={t('admin.privacy_page.answer_example')} value={note} onChange={(v) => { setNote(v); setErr(''); }} error={err} rows={3} maxLength={400} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.privacy_page.cancel')}</button>
           <button className="btn dng" disabled={go.isPending} onClick={decline}>{t('admin.privacy_page.decline')}</button>

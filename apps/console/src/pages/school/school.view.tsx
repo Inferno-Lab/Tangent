@@ -2,7 +2,7 @@
 // One school's markup: classes and structure are the design's. Values come from SchoolPage.
 import { Fragment, type CSSProperties } from "react";
 import { DEFAULT_BRAND, hueOf, hueTokens } from '@tangent/contracts';
-import { MenuButton, PageScope, Presence, Select, ToastSlot, Segmented, Icon } from "@tangent/web-ui";
+import { LogoImage, MenuButton, PageScope, Presence, Select, ToastSlot, Segmented, Icon } from "@tangent/web-ui";
 import "./school.css";
 import { t as tr, EmptyNote } from '@tangent/web-ui';
 
@@ -44,7 +44,7 @@ export function SchoolView({ v }: { v: any }) {
         </div>
         <header className="hd sdeep rise" style={{ "--d": ".05s", gap: "16px", flexWrap: "wrap", ...schoolColours(v.color) } as CSSProperties}>
           <span className="slogo">
-            {v.logoText}
+            <LogoImage className="slogoi" src={v.logoUrl} fallback={v.logoText} />
           </span>
           <div className="ht" style={{ flexBasis: "280px" } as CSSProperties}>
             <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" } as CSSProperties}>
