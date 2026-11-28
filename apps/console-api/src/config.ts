@@ -136,7 +136,8 @@ export class ConfigService implements OnModuleInit {
   async apply(schoolId: string, by: string, patch: { expectedVersion?: number; changes: Record<string, unknown>; note?: string }): Promise<SchoolConfig> {
     const sets = Object.fromEntries(Object.entries(patch.changes).filter(([, v]) => v !== null));
     const resets = Object.keys(patch.changes).filter((k) => patch.changes[k] === null);
-    const checked = validateSettingsChanges(sets, []);
+    const country = (await this.db.pool.query<{ country: string }>('select country from schools where id = $1', [schoolId])).rows[0]?.country ?? '';
+    const checked = validateSettingsChanges(sets, [], country);
     if (!checked.ok) throw new ApiError('validation', checked.problems[0]!.message, { fields: Object.fromEntries(checked.problems.map((p) => [p.key, p.message])) });
     const unknown = resets.find((k) => !(k in SETTINGS_META));
     if (unknown) throw new ApiError('validation', 'That setting does not exist.', { fields: { [unknown]: 'That setting does not exist.' } });

@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { COUNTRIES, isCurrency, isLocale, isZone } from './locale.js';
 import { phoneProblem } from './phones.js';
+import { formatProblem } from './formats.js';
 import { RESERVED_SLUGS, SLUG_RE } from './common.js';
 import type { Limits, ModuleDates } from './config.js';
-import { localized, localizedLabels } from './i18n.js';
+import { isLanguage, localized, localizedLabels } from './i18n.js';
 
 export const CONSOLE_ROLES = ['super_admin', 'implementation', 'support', 'release_manager', 'finance', 'compliance', 'auditor'] as const;
 export const ConsoleRole = z.enum(CONSOLE_ROLES);
@@ -159,7 +160,8 @@ export const WizardBasics = z.object({
   contactPhone: z.string().trim().min(8).max(20),
   contactEmail: z.string().trim().email('Enter a valid email'),
   gstin: z.string().trim().max(20).default(''),
-  language: z.enum(['en', 'hi', 'mr']).default('en'),
+  // Any language Tangent has (the wizard offers every one).
+  language: z.string().refine(isLanguage, 'Choose a language').default('en'),
   // Where the school is (locale.ts): its rules, its clock, its way of writing numbers and its currency.
   country: z.string().refine((c) => COUNTRIES.includes(c), 'Choose the school’s country'),
   timezone: z.string().refine(isZone, 'Choose a time zone'),
@@ -169,6 +171,9 @@ export const WizardBasics = z.object({
   // A phone is checked against the school's own country: its length and its calling code.
   const bad = b.contactPhone && phoneProblem(b.contactPhone, b.country);
   if (bad) ctx.addIssue({ code: 'custom', path: ['contactPhone'], message: bad });
+  // So is the tax registration, where the country has a known shape for one.
+  const tax = formatProblem('taxNumber', b.gstin, b.country);
+  if (tax) ctx.addIssue({ code: 'custom', path: ['gstin'], message: tax });
 });
 
 export const WizardPlan = z.object({

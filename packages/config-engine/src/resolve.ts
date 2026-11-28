@@ -3,6 +3,7 @@ import {
   SchoolSettingsSchema,
   TIGHTEN,
   formatMessage,
+  formatProblem,
   wordsFor,
   settingOwner,
   type AppLayout,
@@ -160,7 +161,11 @@ export interface SettingsProblem {
 export function validateSettingsChanges(
   changes: Record<string, unknown>,
   locked: readonly string[],
+  /** The school's country: a phone, an email or a tax registration must have its shape there (SETTINGS_META `format`). */
+  country = '',
 ): { ok: true; values: Record<string, unknown> } | { ok: false; problems: SettingsProblem[] } {
+  // A change that also sets the country is checked against the country it sets.
+  const where = typeof changes['school.country'] === 'string' && changes['school.country'] ? String(changes['school.country']) : country;
   const problems: SettingsProblem[] = [];
   const values: Record<string, unknown> = {};
   const shape = SchoolSettingsSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean; data?: unknown; error?: { issues: { message: string }[] } } }>;
@@ -175,7 +180,10 @@ export function validateSettingsChanges(
       continue;
     }
     const res = field.safeParse(raw);
+    const format = SETTINGS_META[key as keyof typeof SETTINGS_META]?.format;
+    const shape2 = res.success && format && typeof res.data === 'string' ? formatProblem(format, res.data, where) : null;
     if (!res.success) problems.push({ key, message: res.error?.issues[0]?.message ?? 'That value is not allowed.' });
+    else if (shape2) problems.push({ key, message: shape2 });
     else values[key] = res.data;
   }
   return problems.length ? { ok: false, problems } : { ok: true, values };

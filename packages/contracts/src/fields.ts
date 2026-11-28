@@ -29,6 +29,8 @@ export const FieldDef = z.object({
   /** A format the value must have (an ID number's): a regular expression, and what to tell someone whose value does not fit. */
   pattern: z.string().max(200).refine((p) => { try { new RegExp(p); return true; } catch { return false; } }, 'Check the pattern').optional(),
   patternHint: z.string().trim().max(120).optional(),
+  /** What the box shows while empty: a made-up value in the right shape (an ID number like the country writes one). */
+  example: z.string().trim().max(60).optional(),
 }).refine((f) => !['choice', 'multi'].includes(f.kind) || (f.options?.length ?? 0) > 0, { message: 'Give the choices', path: ['options'] });
 export type FieldDef = z.infer<typeof FieldDef>;
 

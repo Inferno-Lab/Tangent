@@ -74,6 +74,14 @@ describe('validateSettingsChanges', () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.problems.map((p) => p.key).sort()).toEqual(['brand.color', 'fees.lateFeePct', 'nope']);
   });
+
+  it('checks a phone, an email and a tax registration against the school’s country', () => {
+    expect(validateSettingsChanges({ 'school.phone': '07400 123456', 'school.email': 'office@example.org', 'tax.number': 'GB123456789' }, [], 'GB').ok).toBe(true);
+    const bad = validateSettingsChanges({ 'school.phone': '12', 'school.email': 'office@', 'tax.number': '22AAAAA0000A1Z5' }, [], 'GB');
+    expect(bad.ok ? [] : bad.problems.map((p) => p.key).sort()).toEqual(['school.email', 'school.phone', 'tax.number']);
+    // The country being set in the same change is the one the rest is checked against.
+    expect(validateSettingsChanges({ 'school.country': 'IN', 'tax.number': '22AAAAA0000A1Z5' }, [], 'GB').ok).toBe(true);
+  });
 });
 
 describe('changeEntitlement', () => {

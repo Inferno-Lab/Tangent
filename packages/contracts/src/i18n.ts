@@ -253,7 +253,7 @@ export function tx(english: string, params?: Params): string {
 }
 
 /** Fields of shared data that people read: these come back in the reader's language (`localized`). */
-const TEXT_FIELDS = new Set(['label', 'name', 'help', 'blurb', 'description', 'hint', 'note', 'title', 'what', 'why', 'sub', 'stepLabel']);
+const TEXT_FIELDS = new Set(['label', 'name', 'help', 'blurb', 'description', 'hint', 'note', 'title', 'what', 'why', 'sub', 'stepLabel', 'example']);
 const RAW = Symbol('raw');
 const proxies = new WeakMap<object, object>();
 

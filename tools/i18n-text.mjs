@@ -16,7 +16,7 @@ const texts = new Set();
 const add = (s) => { if (typeof s === 'string' && /[A-Za-z]{2,}/.test(s)) texts.add(s); };
 
 // 1. The shared tables, as wrapped by localized(): every label-like field and option label.
-const FIELDS = new Set(['label', 'name', 'help', 'blurb', 'description', 'hint', 'note', 'title', 'what', 'why', 'sub', 'stepLabel']);
+const FIELDS = new Set(['label', 'name', 'help', 'blurb', 'description', 'hint', 'note', 'title', 'what', 'why', 'sub', 'stepLabel', 'example']);
 const seen = new Set();
 function walk(v, key) {
   v = v && typeof v === 'object' ? C.rawOf(v) : v;
@@ -26,14 +26,14 @@ function walk(v, key) {
   if (key === 'options' && Array.isArray(v)) { for (const o of v) if (Array.isArray(o)) add(o[1]); return; }
   for (const [k, x] of Object.entries(v)) walk(x, Array.isArray(v) ? key : k);
 }
-for (const t of [C.SETTINGS_META, C.IMPORT_KINDS, C.SETUP_KINDS, C.INTEGRATION_PROVIDERS, C.MESSAGE_EVENTS, C.CURRICULA, C.PERMISSION_CATALOG, C.CONSOLE_ROLE_INFO,
+for (const t of [C.SETTINGS_META, C.TAX_NUMBERS, C.IMPORT_KINDS, C.SETUP_KINDS, C.INTEGRATION_PROVIDERS, C.MESSAGE_EVENTS, C.CURRICULA, C.PERMISSION_CATALOG, C.CONSOLE_ROLE_INFO,
   E.MODULES, E.ADMIN_PAGES, E.APP_CATALOG]) walk(t, '');
 for (const r of [C.MARK_MEANING_LABELS, C.CATEGORY_TONE_LABELS, C.PAYMENT_KIND_LABELS, C.STEP_LABELS, C.ACTION_LABELS, C.CAPABILITY_LABELS, E.APP_ROLE_LABELS]) Object.values(C.rawOf(r)).forEach(add);
 for (const g of [...C.SETTING_GROUPS, ...E.ADMIN_GROUPS]) add(g);
 // The usual wording of each message to families and staff (sent in each person's language).
 for (const e of C.rawOf(C.MESSAGE_EVENTS)) add(e.text);
 // The labels of the shared building blocks, and the wording of the documents every school starts with (§3.6).
-for (const r of [C.PROCESS_LABELS, C.STEP_ACTOR_LABELS, C.STEP_TIMEOUT_LABELS, C.SCHEME_KIND_LABELS, C.ADDRESS_PART_LABELS, C.DOC_KIND_LABELS, C.BLOCK_KIND_LABELS]) Object.values(C.rawOf(r)).forEach(add);
+for (const r of [C.PROCESS_LABELS, C.STEP_ACTOR_LABELS, C.STEP_TIMEOUT_LABELS, C.SCHEME_KIND_LABELS, C.ADDRESS_PART_LABELS, C.ADDRESS_PART_EXAMPLES, C.DOC_KIND_LABELS, C.BLOCK_KIND_LABELS]) Object.values(C.rawOf(r)).forEach(add);
 for (const t of Object.values(C.DEFAULT_TEMPLATES)) for (const b of t.blocks) { if (b.text) add(b.text); if (b.value && !/^\{[a-zA-Z]+\}$/.test(b.value)) add(b.value); }
 
 // 2. Server code and contracts: error messages, field problems, form checks (zod messages) and tx() calls.
