@@ -392,5 +392,10 @@
  "ui.login.enroll.copy": "Copy the key",
  "ui.login.enroll.or_type": "Or type this key into the app:",
  "ui.login.enroll.qr_label": "A QR code for your authenticator app",
- "ui.login.enroll.scan": "Scan this with your authenticator app"
+ "ui.login.enroll.scan": "Scan this with your authenticator app",
+ "ui.empty_card.this_page": "This page",
+ "ui.empty_card.did_not_open": "Did not open",
+ "ui.empty_card.something_went_wrong_on_this": "Something went wrong on this page",
+ "ui.empty_card.it_has_been_reported_try": "It has been reported to Tangent. Try again, or open another page from the menu.",
+ "ui.empty_card.try_again": "Try again"
 }

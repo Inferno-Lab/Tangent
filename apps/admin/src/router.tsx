@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { reportErrors } from '@tangent/web-ui';
+import { PageCrash, reportErrors } from '@tangent/web-ui';
 import { Outlet, createRootRouteWithContext, createRoute, createRouter, redirect, useParams, useRouter, lazyRouteComponent } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { AppContext, type AppCtx } from './app/context';
@@ -126,6 +126,7 @@ export function makeRouter(slug: string, basepath: string) {
     routeTree, basepath: basepath || '/', defaultPreload: 'intent', defaultPendingMs: 400,
     context: { slug, client: undefined as never },
     defaultOnCatch: (err) => report(err),
+    defaultErrorComponent: ({ error, reset }) => <PageCrash message={error.message} onRetry={() => { reset(); void router.invalidate(); }} />,
   });
   const client = makeClient(slug, () => void router.navigate({ to: '/login' }));
   router.update({ context: { slug, client } });

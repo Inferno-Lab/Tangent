@@ -29,7 +29,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
   const [err, setErr] = useState<Record<string, string>>({});
   const [group, setGroupState] = useState<string>(() => new URLSearchParams(window.location.search).get('group') ?? SETTING_GROUPS[0]);
   const [find, setFind] = useState('');
-  const [unused, setUnused] = useState(false);
+  const [unused, setUnused] = useState(() => new URLSearchParams(window.location.search).get('unused') === '1');
   const shake = useShake();
   const can = app.can('schools.configure');
   const cfg = q.data;

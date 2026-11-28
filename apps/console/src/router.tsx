@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { reportErrors } from '@tangent/web-ui';
+import { PageCrash, reportErrors } from '@tangent/web-ui';
 import { Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect, useRouter } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { AppContext, type AppCtx } from './app/context';
@@ -87,7 +87,8 @@ const routeTree = root.addChildren([
 
 export function makeRouter() {
   const report = reportErrors(`${(import.meta.env.VITE_API_URL as string | undefined) ?? ''}/console/v1/errors`, 'console', undefined, String(import.meta.env.VITE_RELEASE ?? ''));
-  const router = createRouter({ routeTree, basepath: BASE || '/', defaultPreload: 'intent', defaultPendingMs: 400, defaultOnCatch: (err) => report(err) });
+  const router = createRouter({ routeTree, basepath: BASE || '/', defaultPreload: 'intent', defaultPendingMs: 400, defaultOnCatch: (err) => report(err),
+    defaultErrorComponent: ({ error, reset }) => <PageCrash message={error.message} onRetry={() => { reset(); void router.invalidate(); }} /> });
   client = makeClient(() => void router.navigate({ to: '/login' }));
   return router;
 }

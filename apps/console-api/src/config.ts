@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Patch, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
 import { activeFeatures, activeModules, moduleByKey, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import {
-  ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SettingLockPut, packSettings, type PackPart,
+  ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, type PackPart,
   type ChangeRequestRow, type ConfigTemplateRow, type ConfigVersionRow, type EffectiveConfig, type EntitlementDoc, type RoleDef, type SchoolConfig } from '@tangent/contracts';
 import { RoleError, StaleSettings, deleteRole, newId, readSettings, recordSettingsVersion, saveRole, writeSettings, type pg } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
@@ -74,8 +74,14 @@ export class ConfigService implements OnModuleInit {
     return { ...r.entitlement, plan: r.plan, overrides: r.entitlement.overrides ?? {}, locks: r.entitlement.locks ?? [], lockNotes: r.entitlement.lockNotes ?? {} };
   }
 
-  private values(q: Q): Promise<{ version: number; values: Record<string, unknown> }> {
-    return readSettings(q);
+  /**
+   * The school's stored values, each read through its setting's schema as the school's own servers read it: a value kept in an
+   * older shape (a list of plain words) reaches the editors in today's shape. One the schema refuses is shown as it is stored.
+   */
+  private async values(q: Q): Promise<{ version: number; values: Record<string, unknown> }> {
+    const cur = await readSettings(q);
+    const shape = SchoolSettingsSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean; data?: unknown } }>;
+    return { ...cur, values: Object.fromEntries(Object.entries(cur.values).map(([k, v]) => { const r = shape[k]?.safeParse(v); return [k, r?.success ? r.data : v]; })) };
   }
 
   private async roles(q: Q): Promise<RoleDef[]> {
