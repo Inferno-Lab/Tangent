@@ -442,5 +442,6 @@
  "ui.settings.fact_example": "Receipt number",
  "ui.settings.heading_example": "Fee receipt",
  "ui.settings.text_example": "Thank you for your payment.",
- "ui.settings.who_signs_example": "Class teacher\nHead teacher"
+ "ui.settings.who_signs_example": "Class teacher\nHead teacher",
+ "ui.confirm.keep": "Keep it"
 }

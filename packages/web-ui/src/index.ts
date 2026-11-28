@@ -40,6 +40,7 @@ export * from './shell/Dock';
 export * from './useMedia';
 export * from './reportErrors';
 export * from './scrollRule';
+export * from './Confirm';
 export * from './empty/EmptyState';
 export * from './settings';
 export * from './custom-fields';

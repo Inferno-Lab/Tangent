@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_ID_TYPES, DEFAULT_VISITOR_PURPOSES, listOptions, schoolInstant, schoolToday, type CustomFieldsSetting, type CustomValues, type GatePassRow, type ListItem, type VisitorInput, type VisitorRow } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
-import { CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor } from '@tangent/web-ui';
+import { CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, StudentPick, dateLabel, openPdf, problem, stamp, useCountry, useSetting } from '../../app/kit';
@@ -77,7 +77,7 @@ function Visitors({ view, desk, say }: { view: 'today' | 'expected'; desk: boole
           {v.badgeNo && <button className="btn sm" onClick={() => void openPdf(app.api.visitors.badge(v.id)).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.visitors.badge')}</button>}
           {desk && v.state === 'in' && <button className="btn sm pri" disabled={busyFor(act, v)} onClick={() => act.mutate({ v, what: 'out' })}>{t('admin.visitors.sign_out')}</button>}
           {desk && v.state === 'invited' && <button className="btn sm pri" disabled={busyFor(act, v)} onClick={() => act.mutate({ v, what: 'in' })}>{t('admin.visitors.arrived')}</button>}
-          {desk && (v.state === 'invited' || v.state === 'pending') && <button className="btn sm" disabled={busyFor(act, v)} onClick={() => act.mutate({ v, what: 'cancel' })}>{t('admin.visitors.cancel')}</button>}
+          {desk && (v.state === 'invited' || v.state === 'pending') && <button className="btn sm" disabled={busyFor(act, v)} onClick={() => confirmFirst({ title: t('admin.visitors.cancel_visit_q'), body: t('admin.visitors.cancel_visit_q_body'), yes: t('admin.visitors.cancel_visit_q_yes') }, () => act.mutate({ v, what: 'cancel' }))}>{t('admin.visitors.cancel')}</button>}
         </div>
       ))}
     </Card>
@@ -157,7 +157,7 @@ function Passes({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
           {g.state === 'pending' && <a className="btn sm" href={`${app.base}/approvals`}>{t('admin.visitors.decide')}</a>}
           {(g.state === 'approved' || g.state === 'left') && <button className="btn sm" onClick={() => void openPdf(app.api.visitors.passPdf(g.id)).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.visitors.print')}</button>}
           {desk && g.state === 'approved' && <button className="btn sm pri" disabled={busyFor(act, g)} onClick={() => act.mutate({ g, what: 'out' })}>{t('admin.visitors.let_them_leave')}</button>}
-          {desk && ['consent', 'pending', 'approved'].includes(g.state) && <button className="btn sm" disabled={busyFor(act, g)} onClick={() => act.mutate({ g, what: 'cancel' })}>{t('admin.visitors.cancel')}</button>}
+          {desk && ['consent', 'pending', 'approved'].includes(g.state) && <button className="btn sm" disabled={busyFor(act, g)} onClick={() => confirmFirst({ title: t('admin.visitors.cancel_pass_q'), body: t('admin.visitors.cancel_pass_q_body'), yes: t('admin.visitors.cancel_pass_q_yes') }, () => act.mutate({ g, what: 'cancel' }))}>{t('admin.visitors.cancel')}</button>}
         </div>
       ))}
     </Card>

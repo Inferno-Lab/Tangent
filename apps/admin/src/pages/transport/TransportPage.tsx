@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_TRIP_SESSIONS, type BusRouteRow, type RiderRow, type StopInput, type TripSession } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Field, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Ico, problem, stamp, useCountry, useSetting } from '../../app/kit';
@@ -189,7 +189,7 @@ function RouteDialog({ route, onClose, onDone }: { route: BusRouteRow | null; on
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         {route && (sure
-          ? <button className="btn dng" style={{ marginInlineEnd: 'auto' }} disabled={del.isPending} onClick={() => del.mutate()}>{tr('admin.transport_page.remove')}{' '}{route.name} {tr('admin.transport_page.and_unassign_its')}{' '}{route.riders} {tr('admin.transport_page.riders_2')}</button>
+          ? <button className="btn dng" style={{ marginInlineEnd: 'auto' }} disabled={del.isPending} onClick={() => confirmFirst({ title: tr('admin.transport_page.remove_q'), body: tr('admin.transport_page.remove_q_body'), yes: tr('admin.transport_page.remove_q_yes') }, () => del.mutate())}>{tr('admin.transport_page.remove')}{' '}{route.name} {tr('admin.transport_page.and_unassign_its')}{' '}{route.riders} {tr('admin.transport_page.riders_2')}</button>
           : <button className="btn" style={{ marginInlineEnd: 'auto' }} onClick={() => setSure(true)}>{tr('admin.transport_page.remove_route')}</button>)}
         <button className="btn" onClick={onClose}>{tr('admin.transport_page.cancel')}</button>
         <button className="btn pri" disabled={save.isPending || !f.name.trim()} onClick={() => save.mutate()}>{save.isPending ? tr('admin.transport_page.saving') : tr('admin.transport_page.save_route')}</button>

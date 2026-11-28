@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/loadable.dart';
+import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/data/models/school_life.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
@@ -98,6 +100,7 @@ class StaffTimeController extends GetxController with Loadable {
   }
 
   Future<void> withdraw(String id) async {
+    if (!await confirmSheet(title: 'staff.withdraw_title', body: 'staff.withdraw_body', confirm: 'staff.withdraw_yes', icon: PhosphorIconsRegular.arrowCounterClockwise)) return;
     if (await _act(() => _repo.withdrawLeave(id), done: 'staff.leave_withdrawn')) await load();
   }
 }
@@ -160,6 +163,7 @@ class TeacherDiaryController extends GetxController with Loadable {
   }
 
   Future<void> remove(DiaryEntry e) async {
+    if (!await confirmSheet(title: 'diary.remove_title', body: 'diary.remove_body', confirm: 'diary.remove_yes', icon: PhosphorIconsRegular.trash)) return;
     if (await _act(() => _repo.removeDiary(e.id), done: 'diary.removed')) await load();
   }
 }
@@ -181,6 +185,7 @@ class MeetingsController extends GetxController with Loadable {
   }
 
   Future<void> cancel(MeetingSlot slot) async {
+    if (!await confirmSheet(title: 'meetings.cancel_title', body: 'meetings.cancel_body', confirm: 'meetings.cancel_yes', icon: PhosphorIconsRegular.xCircle)) return;
     if (await _act(() => _repo.cancelBooking(slot.id), done: 'meetings.cancelled')) await load();
   }
 }
@@ -234,6 +239,7 @@ class GatePassController extends GetxController with Loadable {
   }
 
   Future<void> cancel(GatePass p) async {
+    if (!await confirmSheet(title: 'gate.cancel_title', body: 'gate.cancel_body', confirm: 'gate.cancel_yes', icon: PhosphorIconsRegular.xCircle)) return;
     if (await _act(() => _repo.cancelGatePass(p.id), done: 'gate.cancelled')) await load();
   }
 
@@ -246,6 +252,7 @@ class GatePassController extends GetxController with Loadable {
   }
 
   Future<void> removePerson(PickupPerson p) async {
+    if (!await confirmSheet(title: 'gate.remove_person_title', body: 'gate.remove_person_body', confirm: 'gate.remove_person_yes', icon: PhosphorIconsRegular.trash)) return;
     if (await _act(() => _repo.removePickupPerson(p.id), done: 'gate.person_removed')) await load();
   }
 }
@@ -272,6 +279,7 @@ class InviteController extends GetxController with Loadable {
   }
 
   Future<void> cancel(Invite v) async {
+    if (!await confirmSheet(title: 'visitors.cancel_title', body: 'visitors.cancel_body', confirm: 'visitors.cancel_yes', icon: PhosphorIconsRegular.xCircle)) return;
     if (await _act(() => _repo.cancelInvite(v.id), done: 'visitors.cancelled')) await load();
   }
 }
@@ -299,6 +307,7 @@ class CertificatesController extends GetxController with Loadable {
   }
 
   Future<void> cancel(CertificateItem c) async {
+    if (!await confirmSheet(title: 'certificates.cancel_title', body: 'certificates.cancel_body', confirm: 'certificates.cancel_yes', icon: PhosphorIconsRegular.xCircle)) return;
     if (await _act(() => _repo.cancelCertificate(c.id), done: 'certificates.cancelled')) await load();
   }
 }

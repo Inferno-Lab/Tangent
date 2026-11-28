@@ -6,7 +6,7 @@ import {
   CAPABILITIES, CAPABILITY_LABELS, DELIVERY_STATUSES, INTEGRATION_PROVIDERS, LANGUAGES, MESSAGE_EVENTS, PLATFORM_CAPABILITIES, SUGGESTED_PROVIDERS, SYSTEM_MESSAGES, fieldProblem, providerDef, suggestedFirst,
   type Capability, type ConnectionRow, type DeliveryRow, type IntegrationsView, type ProviderField, type RouteRow, type SchoolRow, type TemplateRow,
 } from '@tangent/contracts';
-import { Checkbox, Dialog, Field, FilePick, NumberField, Segmented, Select, SelectField, useShake, Icon, type IconName, EmptyState, useMore, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
+import { Checkbox, Dialog, Field, FilePick, NumberField, Segmented, Select, SelectField, useShake, Icon, type IconName, EmptyState, useMore, EmptyNote, t as tr, busyFor, Skeleton, confirmFirst } from '@tangent/web-ui';
 import { Card, Page, Tiles, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago, count, price, when } from '../../app/format';
@@ -410,7 +410,7 @@ function RouteDialog({ view, schools, capability, schoolId, route, onClose, onDo
         </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
-        {route && <button className="btn" style={{ marginInlineEnd: 'auto' }} disabled={unroute.isPending} onClick={() => unroute.mutate()}>{schoolId ? tr('console.integrations_page.use_the_tangent_default') : tr('console.integrations_page.remove_route')}</button>}
+        {route && <button className="btn" style={{ marginInlineEnd: 'auto' }} disabled={unroute.isPending} onClick={() => confirmFirst({ title: tr('console.integrations_page.unroute_q'), body: tr('console.integrations_page.unroute_q_body'), yes: tr('console.integrations_page.unroute_q_yes') }, () => unroute.mutate())}>{schoolId ? tr('console.integrations_page.use_the_tangent_default') : tr('console.integrations_page.remove_route')}</button>}
         <button className="btn" onClick={onClose}>{tr('console.integrations_page.cancel')}</button>
         {fit.length > 0 && <button className="btn pri" disabled={save.isPending || !conn} onClick={() => save.mutate()}>{save.isPending ? tr('console.integrations_page.saving') : tr('console.integrations_page.save_route')}</button>}
       </div>

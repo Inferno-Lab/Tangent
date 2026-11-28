@@ -79,6 +79,23 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(numbers, 'give the number field a placeholder, or the range it takes').toEqual([]);
   });
 
+  it('asks before a button deletes, cancels or undoes', () => {
+    // A button whose action removes or cancels something asks first: confirmFirst(...), or the button is itself the "Yes"
+    // of a question already on screen (a dialog or an inline "Yes, remove" / "Keep" pair).
+    const english = Object.assign({}, ...['apps/admin/src/i18n/en.json', 'apps/console/src/i18n/en.json'].map((f) => JSON.parse(read(path.join(root, f))) as Record<string, string>));
+    const loss = /^(remove|delete|del|drop|cancel|revoke|erase|unroute|undo|end|discard)$/i;
+    const unasked = tsx.flatMap((f) => [...read(f).matchAll(/<button\b((?:=>|[^<>])*?)>([\s\S]{0,200}?)<\/button>/g)].flatMap((m) => {
+      const click = /onClick=\{\(\) => (\w+)\.mutate\(/.exec(m[1]!);
+      if (!click || !loss.test(click[1]!)) return [];
+      const words = [...m[2]!.matchAll(/\bt?r?\('([\w.]+)'/g)].map((x) => english[x[1]!] ?? '').join(' ');
+      // The second step of a question: "Yes, remove", "Undo 12 rows", or a red button inside its own dialog.
+      const before = read(f).slice(Math.max(0, m.index! - 1200), m.index);
+      const inQuestion = /^Yes\b/.test(words) || /\bdngf?\b/.test(m[1]!) && /<Dialog\b/.test(before.slice(before.lastIndexOf('</Dialog>') + 1));
+      return inQuestion ? [] : [`${rel(f)}:${read(f).slice(0, m.index).split('\n').length}  ${click[1]}`];
+    }));
+    expect(unasked, 'ask first with confirmFirst({ title, body, yes }, () => …) from @tangent/web-ui').toEqual([]);
+  });
+
   it('has one shell per app, mounted by its signed-in layout', () => {
     expect(hits(tsx, /<Shell\b|useChrome\(/, (_, f) => !/app[\\/](Layout|useChrome)\.tsx$/.test(f)), 'render pages in PageScope; read the shell with useShellChrome()').toEqual([]);
   });

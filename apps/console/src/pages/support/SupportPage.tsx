@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { EmptyCard, Select, EmptyState, EmptyNote, t } from '@tangent/web-ui';
+import { EmptyCard, Select, EmptyState, EmptyNote, t, confirmFirst } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
@@ -44,7 +44,7 @@ export function SupportPage() {
         {rows.map((r) => (
           <div key={r.id} className="kv" style={{ alignItems: 'flex-start' }}>
             <span><a href={url(`/schools/${r.schoolId}`)} onClick={(e) => { e.preventDefault(); app.go(`/schools/${r.schoolId}`); }} style={{ color: 'inherit', fontWeight: 700 }}>{r.schoolName}</a><br /><small style={{ color: 'var(--ink3)' }}>{r.reason} · {r.startedBy}{r.expiresAt ? t('console.support_page.until', { when: when(r.expiresAt) }) : ''}</small></span>
-            <b className="tgrow"><span className={`st ${TONE[r.status]}`}><i></i>{WORDS[r.status]}</span>{r.status === 'active' && <button className="btn sm" onClick={() => end.mutate(r.id)}>{t('console.support_page.end')}</button>}</b>
+            <b className="tgrow"><span className={`st ${TONE[r.status]}`}><i></i>{WORDS[r.status]}</span>{r.status === 'active' && <button className="btn sm" onClick={() => confirmFirst({ title: t('console.support_page.end_q'), body: t('console.support_page.end_q_body'), yes: t('console.support_page.end_q_yes') }, () => end.mutate(r.id))}>{t('console.support_page.end')}</button>}</b>
           </div>
         ))}
       </Card>

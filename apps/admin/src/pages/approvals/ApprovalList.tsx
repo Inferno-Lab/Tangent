@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApprovalKind, ApprovalRow } from '@tangent/contracts';
-import { Dialog, EmptyCard, SettingChanges, useShake, EmptyState, t, busyFor, Skeleton } from '@tangent/web-ui';
+import { Dialog, EmptyCard, SettingChanges, useShake, EmptyState, t, busyFor, Skeleton, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AreaField, Avatar, problem } from '../../app/kit';
 import { fmtDate } from '@tangent/contracts';
@@ -66,7 +66,7 @@ export function useApprovalList(view: ApprovalView, kind: ApprovalKind | undefin
               <button className="btn sm" disabled={busyFor(decide, r)} onClick={() => setDeclining(r)}>{t('admin.approval_list.decline')}</button>
             </>}
             {may && view === 'decided' && (r.status === 'approved' || r.status === 'rejected') && (
-              <button className="btn sm" disabled={busyFor(decide, r)} data-tip={t('admin.approval_list.put_it_back_in_the')} onClick={() => decide.mutate({ row: r, decision: 'undo' })}>{t('admin.approval_list.undo')}</button>
+              <button className="btn sm" disabled={busyFor(decide, r)} data-tip={t('admin.approval_list.put_it_back_in_the')} onClick={() => confirmFirst({ title: t('admin.approval_list.undo_q'), body: t('admin.approval_list.undo_q_body'), yes: t('admin.approval_list.undo_q_yes') }, () => decide.mutate({ row: r, decision: 'undo' }))}>{t('admin.approval_list.undo')}</button>
             )}
           </span>
         </div>

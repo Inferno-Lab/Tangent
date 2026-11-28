@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PRICE_CURRENCY, catalogueName, changeEntitlement, type EntitlementChange } from '@tangent/config-engine';
 import { PlanSave, type EntitlementDoc, type EntitlementRow, type PlanRow } from '@tangent/contracts';
 import { HttpError } from '@tangent/api-client';
-import { Checkbox, DateField, Dialog, EmptyCard, ErrorLine, Field, IC, Icon, NumberField, Select, SelectField, useShake, type PageIcon, EmptyNote, EmptyState, t, busyFor, Skeleton } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyCard, ErrorLine, Field, IC, Icon, NumberField, Select, SelectField, useShake, type PageIcon, EmptyNote, EmptyState, t, busyFor, Skeleton, confirmFirst } from '@tangent/web-ui';
 import type { CatalogDoc } from '@tangent/api-client';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -249,7 +249,7 @@ function Plans({ say }: { say: Say }) { const app = useApp();
               <b style={{ font: '700 15px var(--fb)' }}>{p.name}</b> <span className="chip">{t('console.modules_page.n_schools', { n: p.schools ?? 0 })}</span>
               <small style={{ display: 'block', color: 'var(--ink3)' }}>{price(p.perStudentYear)} {t('console.modules_page.a_student_a_year')}{' '}{p.modules.length} {t('console.modules_page.modules_up_to')}{' '}{count(p.limits.students)} {t('console.modules_page.students')}{' '}{count(p.limits.storageGb)} {t('console.modules_page.gb')}{' '}{count(p.limits.smsPerMonth)} {t('console.modules_page.texts_a_month')}</small>
             </span>
-            {can && <span className="tgrow"><button className="btn sm" onClick={() => setEditing(p)}>{t('console.modules_page.change')}</button><button className="btn sm dng" disabled={!!p.schools || busyFor(remove, p.key)} data-tip={p.schools ? t('console.modules_page.move_its_schools_to_another') : undefined} onClick={() => remove.mutate(p.key)}>{t('console.modules_page.remove')}</button></span>}
+            {can && <span className="tgrow"><button className="btn sm" onClick={() => setEditing(p)}>{t('console.modules_page.change')}</button><button className="btn sm dng" disabled={!!p.schools || busyFor(remove, p.key)} data-tip={p.schools ? t('console.modules_page.move_its_schools_to_another') : undefined} onClick={() => confirmFirst({ title: t('console.modules_page.remove_plan_q'), body: t('console.modules_page.remove_plan_q_body'), yes: t('console.modules_page.remove_plan_q_yes') }, () => remove.mutate(p.key))}>{t('console.modules_page.remove')}</button></span>}
           </div>
         ))}
       </Card>

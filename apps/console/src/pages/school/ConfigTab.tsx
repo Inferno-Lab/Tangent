@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, MODULES } from '@tangent/config-engine';
 import { COUNTRY_PACKS, curriculaFor, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
 
@@ -354,7 +354,7 @@ function LockLine({ k, cfg, schoolId, can, current, say, group }: { k: SettingKe
       <span className={`chip ${owner === 'tangent' ? 'v' : ''}`}>{owner === 'tangent' ? tr('console.config_tab.tangent_s') : tr('console.config_tab.the_school_s')}</span>
       {lock && <span className="chip a" data-tip={lock.note || undefined}>{floor ? tr('console.config_tab.minimum_set_by_tangent') : tr('console.config_tab.locked_by_tangent')}</span>}
       {can && owner === 'school' && (lock
-        ? <button className="btn sm ghost" disabled={go.isPending} onClick={() => go.mutate(false)}>{tr('console.config_tab.unlock')}</button>
+        ? <button className="btn sm ghost" disabled={go.isPending} onClick={() => confirmFirst({ title: tr('console.config_tab.unlock_q'), body: tr('console.config_tab.unlock_q_body'), yes: tr('console.config_tab.unlock_q_yes'), danger: false }, () => go.mutate(false))}>{tr('console.config_tab.unlock')}</button>
         : <button className="btn sm ghost" onClick={() => setAsking(true)}>{floor ? tr('console.config_tab.set_as_minimum') : tr('console.config_tab.lock_for_this_school')}</button>)}
       {asking && (
         <Dialog title={floor ? tr('console.config_tab.set_as_the_school_s_2') : tr('console.config_tab.lock_this_setting')} tag={{ text: SETTINGS_META[k].label, tone: 'v' }} onClose={() => setAsking(false)} width={480}>
