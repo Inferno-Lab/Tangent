@@ -197,7 +197,13 @@
 .nest .kvcols>.kv:nth-child(2){border-top:0}
 @media (max-width:900px){.nest .kvcols{grid-template-columns:minmax(0,1fr)}.nest .kvcols>.kv:nth-child(2){border-top:1px solid var(--line)}}
 /* A printed document's blocks, in order: one line each (its number, kind and words), opened one at a time to edit. */
-.nest .dtl{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+/* What a printed document fills in: a short caption over a row of {placeholder} tokens, then the layout's blocks. */
+.nest .dtf{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:16px;border:1px dashed var(--line2)}
+.nest .dtf>small{font:600 13px var(--fb);color:var(--ink2)}
+.nest .dtf>span{display:flex;flex-wrap:wrap;gap:6px}
+.nest .dtk{display:inline-block;padding:2px 6px;border-radius:6px;background:var(--s1);color:var(--ink2);font:600 12px/1.4 var(--fm);overflow-wrap:anywhere}
+.nest .dtf .dtk{background:var(--s2)}
+.nest .dtl{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .nest .dtb{border-radius:16px;background:var(--s2);transition:background var(--t2)}
 .nest .dtb.on{background:color-mix(in srgb,var(--brand-soft) 50%,var(--s2))}
 .nest .dtb-h{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 8px 8px 12px}

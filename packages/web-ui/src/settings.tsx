@@ -805,6 +805,20 @@ function AdmissionStagesEditor({ value, languages, disabled, onChange }: { value
   );
 }
 
+/**
+ * A template's words as a person reads them: a choice written as `{taxName, select, none {Fee receipt} other {Tax receipt}}`
+ * shows its wordings ("Fee receipt / Tax receipt"), so the layout list never shows message syntax.
+ */
+function readable(text: string): string {
+  return text.replace(/\{\s*\w+\s*,\s*(?:select|plural)\s*,((?:[^{}]|\{[^{}]*\})*)\}/g, (_, branches: string) =>
+    [...new Set([...branches.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]!.replace(/#/g, '').trim()).filter(Boolean))].join(' / '));
+}
+
+/** Words with their `{placeholders}` drawn as small tokens. */
+function tokens(text: string): ReactNode[] {
+  return text.split(/(\{\w+\})/g).map((part, i) => (/^\{\w+\}$/.test(part) ? <code key={i} className="dtk">{part}</code> : part));
+}
+
 function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange }: {
   value: DocTemplates; languages: string[]; preview?: (kind: DocKind, template: DocTemplate) => Promise<Blob>; disabled: boolean; onChange: (v: unknown) => void;
 }) {
@@ -837,10 +851,10 @@ function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange
   const drop = (i: number) => { setTpl({ ...tpl, blocks: blocks.filter((_, j) => j !== i) }); setOpen(null); };
   const shift = (i: number, d: number) => { move(i, d); if (open === i) setOpen(i + d); };
   // A block in one line: what it is and the words it prints, so the whole layout reads at a glance.
-  const summary = (b: Block) => [b.text, b.kind === 'signatures' ? b.value?.split('\n').filter(Boolean).join(', ') : b.value].filter(Boolean).join(' · ');
+  const summary = (b: Block) => [b.text, b.kind === 'signatures' ? b.value?.split('\n').filter(Boolean).join(', ') : b.value].filter(Boolean).map((x) => readable(x!)).join(' · ');
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <div style={{ minWidth: 0, maxWidth: '100%' }}><Select value={kind} onChange={(k) => { setKind(k as DocKind); setOpen(null); }} aria-label={tr('ui.settings.document')} options={DOC_KINDS.map((k) => ({ value: k, label: DOC_KIND_LABELS[k] }))} /></div>
         <div style={{ minWidth: 0 }}><Select value={tpl.size} disabled={disabled} onChange={(s) => setTpl({ ...tpl, size: s as DocTemplate['size'] })} aria-label={tr('ui.settings.page_size')} options={PAGE_SIZES.map((s) => ({ value: s, label: s }))} /></div>
         {preview && <button type="button" className="btn" disabled={busy} onClick={() => void show()}><Icon name="print" />{tr('ui.settings.preview')}</button>}
@@ -848,7 +862,7 @@ function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange
         {languages.length > 0 && <span style={{ marginInlineStart: 'auto' }}><Checkbox checked={langs} onChange={setLangs} label={tr('ui.settings.other_languages_too')} /></span>}
       </div>
       {error && <ErrorLine>{error}</ErrorLine>}
-      <div className="help">{tr('ui.settings.fill_in', { names: DOC_PLACEHOLDERS[kind].map((p) => `{${p}}`).join(' ') })}</div>
+      <div className="dtf"><small>{tr('ui.settings.fill_in_caption')}</small><span>{DOC_PLACEHOLDERS[kind].map((p) => <code key={p} className="dtk">{`{${p}}`}</code>)}</span></div>
       <div className="dtl">
         {blocks.map((b, i) => (
           <div key={i} className={`dtb ${open === i ? 'on' : ''}`}>
@@ -856,7 +870,7 @@ function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange
               <span className="dtb-n">{i + 1}</span>
               <button type="button" className="rowbtn" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
                 <b>{BLOCK_KIND_LABELS[b.kind]}{b.when ? <span className="chip" style={{ marginInlineStart: 8 }}>{tr('ui.settings.only_with', { p: `{${b.when}}` })}</span> : null}</b>
-                {summary(b) && <small>{summary(b)}</small>}
+                {summary(b) && <small>{tokens(summary(b))}</small>}
               </button>
               <span className="dtb-a">
                 <button type="button" className="btn sm ghost" aria-label={tr('ui.settings.move_up')} data-tip={tr('ui.settings.move_up')} disabled={disabled || i === 0} onClick={() => shift(i, -1)}><Icon name="caretUp" /></button>

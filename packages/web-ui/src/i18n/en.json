@@ -152,7 +152,6 @@
  "ui.settings.field_hint": "Hint under the field (optional)",
  "ui.settings.field_kind": "Kind",
  "ui.settings.field_name": "Field",
- "ui.settings.fill_in": "It fills in: {names}",
  "ui.settings.fine_per_day": "Fine per late day",
  "ui.settings.first_choice": "First choice",
  "ui.settings.for": "For “{p0}”",
@@ -399,5 +398,6 @@
  "ui.empty_card.try_again": "Try again",
  "ui.login.enroll.title": "Add an authenticator app",
  "ui.login.enroll.then_type": "Then type the 6-digit code the app shows",
- "ui.login.enroll.open_app": "Open the app"
+ "ui.login.enroll.open_app": "Open the app",
+ "ui.settings.fill_in_caption": "Words in braces are filled in for each document:"
 }
