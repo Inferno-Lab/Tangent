@@ -126,7 +126,7 @@ export function makeRouter(slug: string, basepath: string) {
     routeTree, basepath: basepath || '/', defaultPreload: 'intent', defaultPendingMs: 400,
     context: { slug, client: undefined as never },
     defaultOnCatch: (err) => report(err),
-    defaultErrorComponent: ({ error, reset }) => <PageCrash message={error.message} onRetry={() => { reset(); void router.invalidate(); }} />,
+    defaultErrorComponent: ({ error, reset }) => <PageCrash message={error instanceof Error ? error.message : String(error)} onRetry={() => { reset(); void router.invalidate(); }} />,
     scrollRestoration: keepScrollWithinPage(),
   });
   const client = makeClient(slug, () => void router.navigate({ to: '/login' }));

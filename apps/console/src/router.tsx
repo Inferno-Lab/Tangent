@@ -88,7 +88,7 @@ const routeTree = root.addChildren([
 export function makeRouter() {
   const report = reportErrors(`${(import.meta.env.VITE_API_URL as string | undefined) ?? ''}/console/v1/errors`, 'console', undefined, String(import.meta.env.VITE_RELEASE ?? ''));
   const router = createRouter({ routeTree, basepath: BASE || '/', defaultPreload: 'intent', defaultPendingMs: 400, defaultOnCatch: (err) => report(err),
-    defaultErrorComponent: ({ error, reset }) => <PageCrash message={error.message} onRetry={() => { reset(); void router.invalidate(); }} />,
+    defaultErrorComponent: ({ error, reset }) => <PageCrash message={error instanceof Error ? error.message : String(error)} onRetry={() => { reset(); void router.invalidate(); }} />,
     scrollRestoration: keepScrollWithinPage() });
   client = makeClient(() => void router.navigate({ to: '/login' }));
   return router;
