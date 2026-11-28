@@ -829,7 +829,6 @@
  "teacher.clash_same": "@class ya tiene deberes de @subject para ese día.",
  "teacher.class_n": "Clase @class",
  "teacher.classes": "Clases",
- "teacher.classes_sub": "@n clases · @students alumnos · @day",
  "teacher.day_done": "No hay más clases hoy",
  "teacher.decline": "Rechazar",
  "teacher.done_at": "hecho a las @time",

@@ -837,7 +837,6 @@
  "teacher.clash_same": "@class ला त्या दिवशी आधीच @subject चा गृहपाठ देय आहे.",
  "teacher.class_n": "वर्ग @class",
  "teacher.classes": "वर्ग",
- "teacher.classes_sub": "@n वर्ग · @students विद्यार्थी · @day",
  "teacher.day_done": "आज आणखी वर्ग नाहीत",
  "teacher.decline": "नाकारा",
  "teacher.done_at": "@time ला पूर्ण",

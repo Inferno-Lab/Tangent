@@ -802,10 +802,7 @@ class StatsRow extends StatelessWidget {
                   const SizedBox(height: 10),
                   if (next != null)
                     Text(
-                      'home.exam_meta'.trp({
-                        'date': DateFormat('d MMM').format(next.startDate),
-                        'n': '${next.subjects.length}',
-                      }),
+                      'home.exam_meta'.trn(next.subjects.length, {'date': DateFormat('d MMM').format(next.startDate)}),
                       style: context.type.cap,
                     ),
                 ],

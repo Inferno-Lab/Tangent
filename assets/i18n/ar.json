@@ -837,7 +837,6 @@
  "teacher.clash_same": "لدى @class واجب @subject مستحق في ذلك اليوم.",
  "teacher.class_n": "الصف @class",
  "teacher.classes": "الصفوف",
- "teacher.classes_sub": "@n حصص · @students طالب · @day",
  "teacher.day_done": "لا مزيد من الحصص اليوم",
  "teacher.decline": "رفض",
  "teacher.done_at": "اكتمل في @time",

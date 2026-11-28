@@ -778,7 +778,7 @@ class _GalleryTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('menu.gallery'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.ts),
-          Text(a == null ? 'school.gallery_none'.tr : 'school.album_line'.trp({'title': a.title, 'n': '${a.photos.length}'}), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.cap),
+          Text(a == null ? 'school.gallery_none'.tr : 'school.album_line'.trn(a.photos.length, {'title': a.title}), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.cap),
           const SizedBox(height: 8),
           Expanded(
             child: ClipRRect(

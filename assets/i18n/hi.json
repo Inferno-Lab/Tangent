@@ -837,7 +837,6 @@
  "teacher.clash_same": "@class के पास उस दिन पहले से @subject का गृहकार्य देय है।",
  "teacher.class_n": "कक्षा @class",
  "teacher.classes": "कक्षाएँ",
- "teacher.classes_sub": "@n कक्षाएँ · @students छात्र · @day",
  "teacher.day_done": "आज और कोई कक्षा नहीं",
  "teacher.decline": "अस्वीकार करें",
  "teacher.done_at": "@time पर पूरा",

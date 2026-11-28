@@ -44,7 +44,7 @@ export class StaffTimeService implements OnModuleInit {
         if (!type || !r.subject_ref) return;
         const b = await this.balance(t, r.subject_ref, type, await this.yearOf(t, p.from), p.from, r.id);
         if (b.available !== null && b.available < Number(p.days)) {
-          throw new ApiError('conflict', tx('Only {n} days of {type} are left this year. Change the balance first, or decline.', { n: b.available, type: type.name }));
+          throw new ApiError('conflict', tx('Only {n, plural, one {# day} other {# days}} of {type} are left this year. Change the balance first, or decline.', { n: b.available, type: type.name }));
         }
       },
       tell: async (t, r, status) => this.tell(t, r.subject_ref, r.payload as LeaveRaw['payload'], status),
@@ -187,7 +187,7 @@ export class StaffTimeService implements OnModuleInit {
     if (clash.rowCount) throw new ApiError('conflict', tx('There is already leave for some of these days.'), { fields: { from: tx('Overlaps other leave.') } });
     const bal = await this.balance(t, uid, type, y, from);
     if (bal.available !== null && days > bal.available) {
-      throw new ApiError('validation', tx('Only {n} days of {type} are left this year.', { n: Math.max(0, bal.available), type: type.name }), { fields: { to: tx('More than is left.') } });
+      throw new ApiError('validation', tx('Only {n, plural, one {# day} other {# days}} of {type} are left this year.', { n: Math.max(0, bal.available), type: type.name }), { fields: { to: tx('More than is left.') } });
     }
     const when = b.halfDay ? `${fmtDate(from)}, ${b.halfDay === 'am' ? tx('morning') : tx('afternoon')}` : from === to ? fmtDate(from) : `${fmtDate(from)} – ${fmtDate(to)}`;
     const id = newId('apr');
@@ -195,7 +195,7 @@ export class StaffTimeService implements OnModuleInit {
     await t.pool.query(
       `insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload, status, decided_by, decided_at, decision_note)
        values ($1,'staff_leave',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-      [id, tx('{name}: {type}', { name: person.name, type: type.name }), `${when} · ${tx('{n} days', { n: days })}`, office ? by.name : person.name, by.id, uid, JSON.stringify(payload),
+      [id, tx('{name}: {type}', { name: person.name, type: type.name }), `${when} · ${tx('{n, plural, one {# day} other {# days}}', { n: days })}`, office ? by.name : person.name, by.id, uid, JSON.stringify(payload),
         office ? 'approved' : 'pending', office ? by.id : null, office ? new Date() : null, office ? tx('Recorded by the office') : '']);
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: office ? 'staffLeave.recorded' : 'staffLeave.asked', entity: 'staff_leave', entityId: id, detail: { who: person.name, ...payload } });
     if (office && uid !== by.id) await this.tell(t, uid, payload, 'approved');

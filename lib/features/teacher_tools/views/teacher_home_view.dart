@@ -534,8 +534,9 @@ class TeacherClassesView extends GetView<TeacherHomeController> {
                   subtitle: controller.classes.isEmpty
                       ? null
                       : 'teacher.classes_sub'.trp({
-                          'n': '${controller.classes.length}',
-                          'students': '$total',
+                          // Each count reads in its own singular or plural ("1 class · 28 students").
+                          'classes': 'teacher.n_classes'.trn(controller.classes.length),
+                          'students': 'teacher.n_students'.trn(total),
                           'day': DateFormat('EEEE').format(Clock.now()),
                         }),
                 ),

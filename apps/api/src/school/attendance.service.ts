@@ -71,7 +71,7 @@ export class AttendanceService {
     const lockDays = await this.settings.value<number>(t, 'attendance.lockAfterDays', 2);
     // After the window only someone who may approve changes it (console: Attendance → can be corrected for this many days).
     if (lockDays > 0 && date < addDays(today, -lockDays) && !(await this.approves(t, userId))) {
-      throw new ApiError('locked', tx('Attendance older than {lockDays} days is locked. Someone who approves requests at your school can change it.', { lockDays }));
+      throw new ApiError('locked', tx('Attendance older than {lockDays, plural, one {# day} other {# days}} is locked. Someone who approves requests at your school can change it.', { lockDays }));
     }
     // No roll call on a day the school is closed: a weekly off day or a holiday.
     const off = await this.settings.offDays(t);

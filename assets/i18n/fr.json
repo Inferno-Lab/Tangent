@@ -805,7 +805,6 @@
  "teacher.clash_other": "@class n’a pas de devoir de @subject ce jour-là. @others en a un.",
  "teacher.clash_same": "@class a déjà un devoir de @subject à rendre ce jour-là.",
  "teacher.class_n": "Classe @class",
- "teacher.classes_sub": "@n cours · @students élèves · @day",
  "teacher.day_done": "Plus de cours aujourd’hui",
  "teacher.decline": "Refuser",
  "teacher.done_at": "fait à @time",

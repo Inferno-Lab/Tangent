@@ -11,6 +11,13 @@ describe('messages in any language', () => {
     expect(formatMessage('Hello {name}, {missing}', { name: 'Sam' })).toBe('Hello Sam, {missing}');
   });
 
+  it('counts a number already written for reading, and prints it as written', () => {
+    const m = '{n, plural, one {# family} other {# families}}';
+    expect(formatMessage(m, { n: '1,234' }, 'en', {})).toBe('1,234 families');
+    expect(formatMessage(m, { n: '1' }, 'en', {})).toBe('1 family');
+    expect(formatMessage(m, { n: 1 }, 'en', {})).toBe('1 family');
+  });
+
   it('counts the way each language does', () => {
     const msg = '{n, plural, =0 {No books} one {# book} other {# books}}';
     expect([0, 1, 2].map((n) => formatMessage(msg, { n }))).toEqual(['No books', '1 book', '2 books']);

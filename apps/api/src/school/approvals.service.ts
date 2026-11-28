@@ -302,7 +302,7 @@ export class ApprovalsService implements OnModuleInit {
       const s = steps[Math.min(r.step, steps.length - 1)]!;
       if (!s.days || Date.now() - r.step_at.getTime() < s.days * 86_400_000) continue;
       if (s.then === 'approve') {
-        await this.decide(t, { id: SYSTEM, name: tx('Time limit'), permissions: [] }, r.id, { decision: 'approve', note: tx('Approved after {days} days without an answer.', { days: s.days }) });
+        await this.decide(t, { id: SYSTEM, name: tx('Time limit'), permissions: [] }, r.id, { decision: 'approve', note: tx('Approved after {days, plural, one {# day} other {# days}} without an answer.', { days: s.days }) });
         approved++;
         continue;
       }

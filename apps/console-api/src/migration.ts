@@ -180,7 +180,7 @@ export class Migration implements OnModuleInit {
       if (input.kind === 'students') {
         const p = await previewImport(pool, input);
         const total = (await n(pool, "select count(*) n from students where status = 'active'")) + p.counts.create;
-        if (total > s.entitlement.limits.students) throw new ApiError('validation', tx('This takes the school to {total} students; its plan allows {students}. Raise the limit on the Plan and modules tab first.', { total, students: s.entitlement.limits.students }));
+        if (total > s.entitlement.limits.students) throw new ApiError('validation', tx('This takes the school to {total, plural, one {# student} other {# students}}; its plan allows {students}. Raise the limit on the Plan and modules tab first.', { total, students: s.entitlement.limits.students }));
       }
       const batch = await commitImport(pool, input, by);
       await this.db.pool.query('update schools set students_count = $2 where id = $1', [id, await n(pool, "select count(*) n from students where status = 'active'")]);

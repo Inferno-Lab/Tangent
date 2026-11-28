@@ -102,7 +102,7 @@ class _RouteCard extends StatelessWidget {
               if (trip.lateMinutes > 0)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Text('driver.late_told'.trp({'n': '${trip.lateMinutes}'}), style: context.type.s),
+                  child: Text('driver.late_told'.trn(trip.lateMinutes), style: context.type.s),
                 ),
               for (final stop in route.stops) ...[
                 SectionLabel(tidySeparators('${stop.time} · ${stop.name}'), top: 12),
