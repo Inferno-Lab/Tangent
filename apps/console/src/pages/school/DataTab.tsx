@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ImportInputIn } from '@tangent/api-client';
-import { IMPORT_KINDS, IMPORT_SOURCES, type ImportBatchRow, type ImportColumn, type ImportKind, type ImportPreview, type MigrationView, type SchoolDetail } from '@tangent/contracts';
+import { IMPORT_KINDS, IMPORT_SOURCES, fmtNumber, type ImportBatchRow, type ImportColumn, type ImportKind, type ImportPreview, type MigrationView, type SchoolDetail } from '@tangent/contracts';
 import { Dialog, EmptyCard, Field, FilePick, Icon, ImportBatch, Select, EmptyNote, t as tr, busyFor, Skeleton, useMore } from '@tangent/web-ui';
 import { RecordsTab } from './IntegrationsTab';
 import { useApp } from '../../app/context';
@@ -212,10 +212,14 @@ function PreviewPanel({ kind: base, src, preview: p, loading, error, onMap, onVa
       )}
       {p && (
         <>
-          <div className="tgrow" style={{ gap: 6, marginTop: 12 }}>
-            <span className="chip g">{p.counts.create} {tr('console.data_tab.to_add')}</span><span className="chip">{p.counts.update} {tr('console.data_tab.to_update')}</span>
-            <span className={`chip ${p.counts.skip ? 'c' : ''}`}>{p.counts.skip} {tr('console.data_tab.with_problems')}</span>
-            {p.totals.map((t) => <span key={t.label} className="chip">{t.label}: {t.value}</span>)}
+          {/* What the import will do, drawn like the history's tiles: the counts, then the file's totals as label and value. */}
+          <div className="ibt" style={{ marginTop: 12 }}>
+            <div className="ibt-s">
+              <span className="g"><b className="num">{fmtNumber(p.counts.create)}</b>{tr('console.data_tab.to_add')}</span>
+              <span><b className="num">{fmtNumber(p.counts.update)}</b>{tr('console.data_tab.to_update')}</span>
+              <span className={p.counts.skip ? 'a' : ''}><b className="num">{fmtNumber(p.counts.skip)}</b>{tr('console.data_tab.with_problems')}</span>
+            </div>
+            {p.totals.length > 0 && <dl className="ibt-d">{p.totals.map((t) => <div key={t.label}><dt>{t.label}</dt><dd className="num">{t.value}</dd></div>)}</dl>}
           </div>
           {rows.length > 0 && (
             <>
