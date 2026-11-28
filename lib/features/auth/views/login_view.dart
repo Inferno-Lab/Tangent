@@ -532,7 +532,7 @@ class _SetupKey extends StatelessWidget {
                 for (final g in groups)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(8), border: Border.all(color: c.line)),
+                    decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.xs), border: Border.all(color: c.line)),
                     child: Text(g, style: context.type.mono),
                   ),
               ],
