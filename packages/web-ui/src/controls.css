@@ -84,3 +84,7 @@
 .nest .inp.sm .fic{width:26px;height:26px;margin-inline-end:0}
 /* A long menu or list scrolls; its rows never squeeze to fit. */
 .nest .popm>*{flex:none}
+/* A number box in a tight row (a settings editor's line, a phone) gives its width to the number: under 150px the − and +
+   go (the arrow keys still step), so the value and its example are never cut. */
+.nest .inp.nmb{container-type:inline-size}
+@container (max-width:150px){.nest .inp.nmb .fic{display:none}}

@@ -94,11 +94,11 @@ export function Calendar({ value, min, max, onPick }: { value: string; min?: str
 interface FieldBase { label: string; value: string; onChange: (v: string) => void; error?: string; hint?: string; disabled?: boolean; placeholder?: string }
 
 /** The label, the box and the error or hint under it: the same frame for every field. */
-function Frame({ id, label, error, hint, children, boxRef }: { id: string; label: string; error?: string; hint?: string; children: ReactNode; boxRef?: React.Ref<HTMLDivElement> }) {
+function Frame({ id, label, error, hint, children, boxRef, boxClass = '' }: { id: string; label: string; error?: string; hint?: string; children: ReactNode; boxRef?: React.Ref<HTMLDivElement>; boxClass?: string }) {
   return (
     <div className="fld">
       <label htmlFor={id}>{label}</label>
-      <div ref={boxRef} className={`inp ${error ? 'err shake' : ''}`}>{children}</div>
+      <div ref={boxRef} className={`inp ${boxClass} ${error ? 'err shake' : ''}`}>{children}</div>
       {error ? <div id={`${id}-m`}><ErrorLine>{error}</ErrorLine></div> : hint ? <div id={`${id}-m`} className="help">{hint}</div> : null}
     </div>
   );
@@ -219,7 +219,7 @@ export function NumberField({ label, value, onChange, error, hint, disabled, min
   const range = min !== undefined && max !== undefined ? tr('ui.fields.from_to', { min: fmtNumber(min), max: fmtNumber(max) }) : min !== undefined && min > 0 ? tr('ui.fields.at_least', { min: fmtNumber(min) }) : max !== undefined ? tr('ui.fields.up_to', { max: fmtNumber(max) }) : undefined;
   const bump = (d: number) => onChange(clampNum(String((Number(value) || 0) + d * step), min, max));
   return (
-    <Frame id={id} label={label} error={error} hint={hint}>
+    <Frame id={id} label={label} error={error} hint={hint} boxClass="nmb">
       <NumberInput id={id} className="" value={value} onChange={onChange} min={min} max={max} step={step} decimals={decimals} disabled={disabled} placeholder={placeholder ?? range} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined} />
       <button type="button" className="fic" aria-label={tr('ui.fields.decrease')} disabled={disabled || (min !== undefined && Number(value) <= min)} onClick={() => bump(-1)}><Icon name="minus" /></button>
       <button type="button" className="fic" aria-label={tr('ui.fields.increase')} disabled={disabled || (max !== undefined && Number(value) >= max)} onClick={() => bump(1)}><Icon name="plus" /></button>

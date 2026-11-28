@@ -30,7 +30,7 @@ export const squashed = (value: string): string => value.replace(/[\s.-]/g, '').
 /** The example a field of this format shows, for a school in `country`. */
 export function formatExample(format: TextFormat, country: string): string {
   if (format === 'phone') return phoneExample(country);
-  if (format === 'email') return 'office@example.org';
+  if (format === 'email') return 'you@school.org';
   return TAX_NUMBERS[country]?.example ?? '';
 }
 

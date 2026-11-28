@@ -318,7 +318,7 @@
  "console.config_tab.every_change_made_here_is": "Every change made here is listed with who made it and why, and can be rolled back.",
  "console.config_tab.every_text_pair_is_checked": "Every text pair is checked against WCAG AA for every hue, so any colour can be published.",
  "console.config_tab.find_a_setting": "Find a setting",
- "console.config_tab.for_example_cbse_day_school": "For example: international day school",
+ "console.config_tab.for_example_cbse_day_school": "Day school",
  "console.config_tab.for_example_the_group_sets": "For example: the group sets library rules for all its schools",
  "console.config_tab.for_example_the_principal_asked": "e.g. the {@principal} asked",
  "console.config_tab.frame_menu_and_tab_bar": "Frame, menu and tab bar",
