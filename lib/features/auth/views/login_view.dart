@@ -492,7 +492,8 @@ class _CaretState extends State<_Caret> with SingleTickerProviderStateMixin {
   );
 }
 
-/// The key a first sign-in adds to the authenticator app: copied to type in, or added in one tap on this phone.
+/// The key a first sign-in adds to the authenticator app, in the order a phone needs it: added in one tap on this phone, else
+/// typed in (in groups of four, copied with one press), and the QR code last, for an authenticator on another device.
 class _SetupKey extends StatelessWidget {
   const _SetupKey({required this.secret, required this.uri, this.qr});
 
@@ -503,37 +504,52 @@ class _SetupKey extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
+    final groups = [for (var i = 0; i < secret.length; i += 4) secret.substring(i, i + 4 > secret.length ? secret.length : i + 4)];
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: c.paper2, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (qr != null && qr!.isNotEmpty) ...[
-            Text('auth.app_setup_scan'.tr, style: AppText.capB(color: c.ink2)),
-            const SizedBox(height: 8),
-            Center(child: _Qr(rows: qr!)),
+          if (uri != null) ...[
+            Btn('auth.app_setup_open', onPressed: () async {
+              final ok = await launchUrl(Uri.parse(uri!), mode: LaunchMode.externalApplication).catchError((Object _) => false);
+              if (!ok) ToastHelper.show('auth.app_setup_no_app', kind: ToastKind.error);
+            }),
             const SizedBox(height: 16),
           ],
           Text('auth.app_setup_key'.tr, style: AppText.capB(color: c.ink2)),
-          const SizedBox(height: 4),
-          SelectableText(secret, style: context.type.mono),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Btn('auth.app_setup_copy', small: true, kind: BtnKind.quiet, onPressed: () {
-                unawaited(Clipboard.setData(ClipboardData(text: secret)));
-                ToastHelper.show('auth.app_setup_copied');
-              }),
-              if (uri != null)
-                Btn('auth.app_setup_open', small: true, onPressed: () async {
-                  final ok = await launchUrl(Uri.parse(uri!), mode: LaunchMode.externalApplication).catchError((Object _) => false);
-                  if (!ok) ToastHelper.show('auth.app_setup_no_app', kind: ToastKind.error);
-                }),
-            ],
+          const SizedBox(height: 8),
+          Semantics(
+            label: secret,
+            excludeSemantics: true,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final g in groups)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(8), border: Border.all(color: c.line)),
+                    child: Text(g, style: context.type.mono),
+                  ),
+              ],
+            ),
           ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Btn('auth.app_setup_copy', small: true, kind: BtnKind.quiet, onPressed: () {
+              unawaited(Clipboard.setData(ClipboardData(text: secret)));
+              ToastHelper.show('auth.app_setup_copied');
+            }),
+          ),
+          if (qr != null && qr!.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('auth.app_setup_scan'.tr, style: AppText.capB(color: c.ink2)),
+            const SizedBox(height: 8),
+            Center(child: _Qr(rows: qr!)),
+          ],
         ],
       ),
     );

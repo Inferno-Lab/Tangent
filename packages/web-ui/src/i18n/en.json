@@ -47,7 +47,6 @@
  "ui.login.view.left_before_a_5_minute": "left before a 5-minute pause.",
  "ui.login.view.lost_your_phone": "Lost your phone?",
  "ui.login.view.new_password": "New password",
- "ui.login.view.open_in_the_authenticator_app": "Open in the authenticator app",
  "ui.login.view.opening": "Opening",
  "ui.login.view.password": "Password",
  "ui.login.view.privacy": "Privacy",
@@ -389,13 +388,16 @@
  "ui.skeleton.loading": "Loading",
  "ui.custom_fields.not_right": "This does not look right. Check it and try again.",
  "ui.login.enroll.copied": "Copied",
- "ui.login.enroll.copy": "Copy the key",
- "ui.login.enroll.or_type": "Or type this key into the app:",
+ "ui.login.enroll.copy": "Copy key",
+ "ui.login.enroll.or_type": "Can't scan? Type this key instead",
  "ui.login.enroll.qr_label": "A QR code for your authenticator app",
- "ui.login.enroll.scan": "Scan this with your authenticator app",
+ "ui.login.enroll.scan": "Scan this code with your authenticator app",
  "ui.empty_card.this_page": "This page",
  "ui.empty_card.did_not_open": "Did not open",
  "ui.empty_card.something_went_wrong_on_this": "Something went wrong on this page",
  "ui.empty_card.it_has_been_reported_try": "It has been reported to Tangent. Try again, or open another page from the menu.",
- "ui.empty_card.try_again": "Try again"
+ "ui.empty_card.try_again": "Try again",
+ "ui.login.enroll.title": "Add an authenticator app",
+ "ui.login.enroll.then_type": "Then type the 6-digit code the app shows",
+ "ui.login.enroll.open_app": "Open the app"
 }
