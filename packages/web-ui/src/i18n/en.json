@@ -404,5 +404,7 @@
  "ui.import_batch.updated": "updated",
  "ui.import_batch.left_out": "left out",
  "ui.import_batch.undone": "Undone",
- "ui.import_batch.typed": "Typed in"
+ "ui.import_batch.typed": "Typed in",
+ "ui.settings.the_logo": "The school's logo",
+ "ui.settings.logo_unreadable": "The saved logo cannot be read from storage. Choose it again."
 }

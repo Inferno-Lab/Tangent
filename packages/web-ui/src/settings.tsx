@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, hasKey, type AppRole } from '@tangent/config-engine';
 import { AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, DEFAULT_STEP, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber } from '@tangent/contracts';
 import { Checkbox, DateField, FilePick, NumberField, TimeField } from './fields';
@@ -24,6 +24,8 @@ export interface SettingCtx {
   subjects?: { id: string; name: string }[];
   /** Prints a document template being edited (the admin passes it; the console has no school data to print with). */
   previewDocument?: (kind: DocKind, template: DocTemplate) => Promise<Blob>;
+  /** The saved logo as it reads back from storage (null: none; false: named but cannot be read). */
+  logoUrl?: string | null | false;
 }
 
 /** The channels a message can go through, as the Hub sends them. */
@@ -73,7 +75,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
     case 'textarea':
       return box(<div className={`inp ${error ? 'err' : ''}`} style={{ height: 'auto' }}><textarea value={str} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={meta.label} style={ta} /></div>);
     case 'logo':
-      return box(<LogoPick has={!!str} picked={logo ?? null} disabled={disabled || !onLogo} onPick={(f) => onLogo?.(f)} />);
+      return box(<LogoPick has={!!str} url={ctx.logoUrl} picked={logo ?? null} disabled={disabled || !onLogo} onPick={(f) => onLogo?.(f)} />);
     case 'multi':
       // `tax.heads` names the school's own fee heads; every other list names its options.
       return pick(meta.options ? meta.options.map(([key, l]) => ({ key, label: l })) : ctx.feeHeads.map((h) => ({ key: h.key, label: h.name })));
@@ -401,13 +403,22 @@ function PlaceField({ label, value, help, error, disabled, onChange }: { label: 
   );
 }
 
-/** The logo is a file: picked here, sent with the rest of the change when it is saved. */
-function LogoPick({ has, picked, disabled, onPick }: { has: boolean; picked: File | null; disabled: boolean; onPick: (f: File | null) => void }) {
+/**
+ * The logo is a file: picked here, sent with the rest of the change when it is saved. The saved one is shown as it reads back
+ * from the school's storage (as its admin and app will load it), so a logo that did not take is seen here, not discovered later.
+ */
+function LogoPick({ has, url, picked, disabled, onPick }: { has: boolean; url?: string | null | false; picked: File | null; disabled: boolean; onPick: (f: File | null) => void }) {
   const [err, setErr] = useState('');
+  const [broken, setBroken] = useState('');
+  const [local, setLocal] = useState('');
+  useEffect(() => { if (!picked) { setLocal(''); return; } const u = URL.createObjectURL(picked); setLocal(u); return () => URL.revokeObjectURL(u); }, [picked]);
+  const shown = local || (url && broken !== url ? url : '');
+  const unreadable = !picked && has && (url === false || (!!url && broken === url));
   return (
     <div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span className={`chip ${picked ? 'a' : has ? 'g' : ''}`}>{picked ? tr('ui.settings.not_saved_yet', { name: picked.name }) : has ? tr('ui.settings.logo_set') : tr('ui.settings.letters_only')}</span>
+        {shown && <img className="lgp" src={shown} alt={tr('ui.settings.the_logo')} onError={() => { if (!local && url) setBroken(url); }} />}
+        <span className={`chip ${picked ? 'a' : unreadable ? 'c' : has ? 'g' : ''}`}>{picked ? tr('ui.settings.not_saved_yet', { name: picked.name }) : unreadable ? tr('ui.settings.logo_unreadable') : has ? tr('ui.settings.logo_set') : tr('ui.settings.letters_only')}</span>
         <FilePick accept="image/png,image/jpeg" disabled={disabled} className="btn sm" onPick={(f) => {
           if (!['image/png', 'image/jpeg'].includes(f.type)) return setErr(tr('ui.settings.choose_a_png_or_jpeg'));
           if (f.size > 2 * 1024 * 1024) return setErr(tr('ui.settings.the_logo_must_be_2'));

@@ -324,7 +324,7 @@ function HueSwatches({ colour }: { colour: string }) { const h = hueOf(/^#[0-9a-
         <div key={k} className="kv" style={{ alignItems: 'center' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <i style={{ background: t[k] }} aria-hidden="true" />
-            <span><b style={{ display: 'block', color: 'var(--ink)', fontWeight: 600 }}>{name}</b><small>{what}</small></span>
+            <span style={{ minWidth: 0 }}><b style={{ display: 'block', color: 'var(--ink)', fontWeight: 600 }}>{name}</b><small>{what}</small></span>
           </span>
           <span className="chip g" data-tip={tr('console.config_tab.text_on_it_to_1', { p0: hueContrast(t[on]!, t[k]!).toFixed(1) })}>{tr('console.config_tab.aa')}</span>
         </div>

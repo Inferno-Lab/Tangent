@@ -10,6 +10,7 @@ import { Actions } from './actions.js';
 import { Db, Me, Needs, type ConsoleUser } from './core.js';
 import { ENV, type Env } from './env.js';
 import { withSchoolDb } from './school-db.js';
+import { PlatformHub } from './platform-hub.js';
 import { REGISTRY } from './tokens.js';
 import type { Registry } from '@tangent/tenancy';
 
@@ -31,7 +32,25 @@ async function roleCall<T>(fn: () => Promise<T>): Promise<T> {
  */
 @Injectable()
 export class ConfigService implements OnModuleInit {
-  constructor(private readonly db: Db, @Inject(ENV) private readonly env: Env, private readonly actions: Actions, @Inject(REGISTRY) private readonly registry: Registry) {}
+  constructor(private readonly db: Db, @Inject(ENV) private readonly env: Env, private readonly actions: Actions, @Inject(REGISTRY) private readonly registry: Registry,
+    private readonly platform: PlatformHub) {}
+
+  /**
+   * The school's saved logo read back the way its admin reads it (its storage, a link valid an hour): null without a logo,
+   * false when the setting names a file that is gone or a storage that cannot be reached.
+   */
+  private async logoUrl(schoolId: string, p: Q, fileId: unknown): Promise<string | null | false> {
+    if (typeof fileId !== 'string' || !fileId) return null;
+    const f = (await p.query<{ storage_key: string }>("select storage_key from files where id = $1 and deleted_at is null and status = 'clean'", [fileId])).rows[0];
+    if (!f) return false;
+    const slug = (await this.db.pool.query<{ slug: string }>('select slug from schools where id = $1', [schoolId])).rows[0]?.slug ?? '';
+    try {
+      const r = await this.platform.hub.resolve('storage', schoolId, slug);
+      return r.adapter.storage ? await r.adapter.storage.presignGet(r.ctx, f.storage_key, 3600) : false;
+    } catch {
+      return false;
+    }
+  }
 
   /** Risky changes wait in Approvals; when a second person says yes, this applies them. */
   onModuleInit(): void {
@@ -108,6 +127,7 @@ export class ConfigService implements OnModuleInit {
         staff: staff.rows.map((s) => ({ id: s.id, name: s.name, designation: s.designation, roleId: s.role_id })),
         locks: ent.locks.map((key) => ({ key, value: ent.overrides[key] ?? null, note: ent.lockNotes?.[key] ?? '' })),
         versions: versions.rows.map((v) => ({ id: v.id, version: v.version, changes: v.changes, note: v.note, by: v.by, at: v.at.toISOString() })),
+        logoUrl: await this.logoUrl(schoolId, p, cur.values['brand.logoFileId']),
       };
     });
   }

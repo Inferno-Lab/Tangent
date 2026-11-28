@@ -64,3 +64,5 @@
 .pg-school .sdeep .slogo{width:64px;height:64px;border-radius:20px;background:var(--bright);color:var(--on-bright)}
 .pg-school .sdeep .btn{background:none;color:var(--on-deep);box-shadow:inset 0 0 0 1px var(--deep3)}
 .pg-school .sdeep .btn:hover{background:var(--deep2)}
+.pg-school .slogo{overflow:hidden}
+.pg-school .slogoi{width:100%;height:100%;object-fit:contain;background:var(--s1)}

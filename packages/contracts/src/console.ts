@@ -721,6 +721,11 @@ export interface SchoolConfig {
   versions: ConfigVersionRow[];
   /** Settings Tangent locked for this school, with the locked value and why. */
   locks: { key: string; value: unknown; note: string }[];
+  /**
+   * The saved logo, read back from the school's storage (a link valid an hour): null with no logo, `false` when the setting
+   * names a logo that cannot be read, so the console says so instead of showing the letters.
+   */
+  logoUrl?: string | null | false;
 }
 
 /** Locks a setting for one school at a value (a floor for a tightened one), or lifts the lock. */

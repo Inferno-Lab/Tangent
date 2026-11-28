@@ -36,6 +36,8 @@
 @media (max-width:640px){.nest .two{grid-template-columns:minmax(0,1fr)}}
 .nest .kv{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line);font:600 14px var(--fb);color:var(--ink2)}
 .nest .kv:first-child{border-top:0}
+/* A key-value row's value sits at the end; bold words inside its label (a name over its description) stay where the label starts. */
+.nest .kv>:first-child:not(:only-child) b,.nest .hb .kv>:first-child:not(:only-child) b{text-align:start;margin-inline-start:0}
 .nest .kv b{color:var(--ink);font-weight:700;text-align:end;min-width:0;overflow-wrap:anywhere}
 .nest .mono{font:600 12px/1.6 ui-monospace,Consolas,monospace}
 .nest .tile.t-i .lbl{color:color-mix(in srgb,var(--on-deep) 70%,transparent)}
@@ -232,3 +234,5 @@
 .nest .ibt-d dd{margin:2px 0 0;font:700 14px var(--fb);color:var(--ink);overflow-wrap:anywhere}
 .nest .ibt-w{display:flex;align-items:flex-start;gap:8px;margin:0;padding:10px 12px;border-radius:12px;background:var(--warn-s);color:var(--warn-i);font:600 13px/1.45 var(--fb)}
 .nest .ibt-w svg{flex:none;margin-top:1px}
+/* The school's logo beside its setting: as it reads back from storage, or the file just picked. */
+.nest .lgp{width:56px;height:56px;border-radius:14px;object-fit:contain;background:var(--s2);padding:4px}
