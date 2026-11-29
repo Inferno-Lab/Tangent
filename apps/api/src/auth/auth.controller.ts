@@ -4,6 +4,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ApiError, Limiter, ZodPipe } from '@tangent/nest-kit';
 import type { z } from 'zod';
 import { FilesService } from '../school/files.service.js';
+import { HubService } from '../school/hub.service.js';
 import { SettingsService } from '../school/support.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { AuthService } from './auth.service.js';
@@ -104,6 +105,7 @@ export class MeController {
     private readonly auth: AuthService,
     private readonly settings: SettingsService,
     private readonly files: FilesService,
+    private readonly hubs: HubService,
   ) {}
 
   @Get('me')
@@ -151,7 +153,14 @@ export class MeController {
   @Get('config')
   async config(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<EffectiveConfig> {
     const subjects = (await t.pool.query<{ id: string; name: string }>('select id, name from subjects')).rows;
-    return { ...(await this.settings.effective(t, u.permissions)), timetable: await this.settings.timetableDays(t), subjects: Object.fromEntries(subjects.map((s) => [s.id.replace(/^sub_/, ''), s.name])) };
+    const cfg = await this.settings.effective(t, u.permissions);
+    // A family is offered a Pay button only once the school's payments are connected: before that it could only fail. The
+    // office keeps the feature (its Online payments page shows what came in earlier).
+    if (cfg.features.includes('fees.onlinePayment') && !u.permissions.includes('fees.read')
+      && !(await this.hubs.hub.resolve('payments', t.info.id, t.info.slug).then((r) => !!r.adapter.payments, () => false))) {
+      cfg.features = cfg.features.filter((f) => f !== 'fees.onlinePayment');
+    }
+    return { ...cfg, timetable: await this.settings.timetableDays(t), subjects: Object.fromEntries(subjects.map((s) => [s.id.replace(/^sub_/, ''), s.name])) };
   }
 
   /** Branding for the sign-in page, before anyone has signed in. */

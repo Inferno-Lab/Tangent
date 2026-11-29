@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { Job } from '@tangent/db';
-import { type AttendanceMarkDef, roundToCurrency, fmtDate, fmtNumber, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
+import { type AttendanceMarkDef, roundToCurrency, fmtDate, fmtMoney, fmtNumber, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
 import { checkSchoolChanges, settingPermissions } from '@tangent/config-engine';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
@@ -289,6 +289,7 @@ export class ApprovalsService implements OnModuleInit {
     if (r.kind === 'leave' && lp.studentLeave && lp.studentId && lp.from && lp.to && (next === 'approved' || (body.decision === 'undo' && r.status === 'approved'))) {
       await leaveOnRegister(t.pool, await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []), { studentId: lp.studentId, from: lp.from, to: lp.to, halfDay: lp.halfDay ?? null }, next === 'approved');
     }
+    if (body.decision === 'approve' && r.kind === 'receipt_cancel') await this.tellReceiptCancelled(t, r);
     if (body.decision === 'approve' && r.kind === 'notice') await this.notices.approved(t, String((r.payload as { noticeId?: string }).noticeId ?? ''), (r.payload as { tell?: boolean }).tell !== false);
     if (body.decision !== 'undo' && effect?.tell) await effect.tell(t, r, next).catch(() => undefined);
     const after = await t.pool.query<Row>('select * from approvals where id = $1', [id]);
@@ -371,6 +372,15 @@ export class ApprovalsService implements OnModuleInit {
     const p = r.payload as { paymentId?: string; reason?: string };
     if (decision === 'approve') await client.query("update payments set refunded = amount, cancelled_at = now(), cancel_reason = $2 where id = $1 and cancelled_at is null", [p.paymentId, p.reason ?? '']);
     if (decision === 'undo') await client.query("update payments set refunded = 0, cancelled_at = null, cancel_reason = '' where id = $1", [p.paymentId]);
+  }
+
+  /** A family holding a receipt the office cancelled hears it no longer counts, and why. */
+  private async tellReceiptCancelled(t: TenantCtx, r: Row): Promise<void> {
+    const p = r.payload as { paymentId?: string; reason?: string };
+    const fam = (await t.pool.query<{ phone: string | null; email: string | null; receipt_no: string; amount: number }>(
+      `select g.phone, g.email, p.receipt_no, p.amount from payments p join fee_invoices i on i.id = p.invoice_id join student_guardians sg on sg.student_id = i.student_id and sg.gets_bills
+       join guardians g on g.id = sg.guardian_id where p.id = $1`, [p.paymentId ?? ''])).rows;
+    await this.messenger.notify(t, 'fees.receiptCancelled', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { receipt: f.receipt_no, amount: fmtMoney(Number(f.amount)), reason: p.reason ?? '' } })));
   }
 
   private async applyNotice(client: { query: (q: string, p?: unknown[]) => Promise<unknown> }, r: Row, decision: ApprovalDecision['decision'], userId: string): Promise<void> {

@@ -6,6 +6,7 @@ import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, checkLeaveClash } from './support.js';
 import { leaveOnRegister } from './attendance.service.js';
+import { billJoiner } from './setup.js';
 
 const FEE_HORIZON_DAYS = 30;
 
@@ -359,6 +360,7 @@ export class StudentsService {
       client.release();
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.created', entity: 'student', entityId: id, detail: { name } });
+    if ((await this.settings.effective(t)).modules.includes('fees')) await billJoiner(t, id, (head, amount) => this.settings.billed(t, head, amount));
     return this.detail(t, id);
   }
 

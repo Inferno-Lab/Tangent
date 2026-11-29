@@ -143,3 +143,23 @@ export class SetupController {
     return this.setup.apply(t, id, u);
   }
 }
+
+/**
+ * A student who joins after the school billed a fee gets the fees still to come (due today or later) exactly as everyone else was
+ * billed, by grade and category; a fee already due is the office's to decide (Fee structure: Apply), so nobody pays for a term
+ * they missed without someone choosing it.
+ */
+export async function billJoiner(t: TenantCtx, studentId: string, billed: (head: string, amount: number) => Promise<number>): Promise<number> {
+  const { rows } = await t.pool.query<{ head: string; title: string; amount: number; due_on: string }>(
+    `select f.head, f.title, f.amount, f.due_on::text from fee_structures f join students s on s.id = $1 join classes c on c.id = s.class_id
+     where f.due_on >= $2::date and (f.grade is null or f.grade = c.grade)
+       and exists (select 1 from fee_invoices x where lower(x.title) = lower(f.title) and x.student_id <> s.id)
+       and not exists (select 1 from fee_invoices i where i.student_id = s.id and lower(i.title) = lower(f.title))
+       and (case when f.category is not null then s.fee_category = f.category
+            else s.fee_category is null or not exists (select 1 from fee_structures o where o.category = s.fee_category and o.head = f.head and (o.grade is null or o.grade = c.grade)) end)`,
+    [studentId, schoolToday()]);
+  for (const f of rows) {
+    await t.pool.query('insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,$3,$4,$5,$6)', [newId('inv'), studentId, f.head, f.title, await billed(f.head, f.amount), f.due_on]);
+  }
+  return rows.length;
+}

@@ -225,8 +225,9 @@ export class FeesService {
     }
     const paidOn = inv!;
     await this.audit.record(t, { actorId: online ? null : user.id, actorName: user.name, action: 'payment.recorded', entity: 'invoice', entityId: paidOn.id, detail: { amount: body.amount, receipt: receiptNo } });
-    const g = await t.pool.query<{ phone: string | null }>('select g.phone from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.gets_bills', [body.studentId]);
-    await this.messenger.notify(t, 'fees.receipt', g.rows.filter((r) => r.phone).map((r) => ({ to: r.phone!, vars: { receipt: receiptNo, amount: fmtMoney(body.amount), title: paidOn.title } })));
+    // The receipt goes by email too where the school sends it so (it never did: only phones were looked up).
+    const g = await t.pool.query<{ phone: string | null; email: string | null }>('select g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.gets_bills', [body.studentId]);
+    await this.messenger.notify(t, 'fees.receipt', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { receipt: receiptNo, amount: fmtMoney(body.amount), title: paidOn.title } })));
     return { receiptNo, amount: body.amount, outstanding: roundMoney(outstanding - body.amount), paymentId };
   }
 
@@ -243,13 +244,13 @@ export class FeesService {
     let sent = 0;
     for (const d of days) {
       // Due on the day that is `d` days before today's run (d negative: still to come).
-      const { rows } = await t.pool.query<{ id: string; phone: string | null; name: string }>(
-        `select i.id, g.phone, s.name from fee_invoices i join students s on s.id = i.student_id and s.status = 'active'
+      const { rows } = await t.pool.query<{ id: string; phone: string | null; email: string | null; name: string }>(
+        `select i.id, g.phone, g.email, s.name from fee_invoices i join students s on s.id = i.student_id and s.status = 'active'
          join student_guardians sg on sg.student_id = s.id and sg.gets_bills join guardians g on g.id = sg.guardian_id
          where i.due_on = $1::date - $2::int and i.amount - i.waived_amount > coalesce((select sum(amount - refunded) from payments where invoice_id = i.id), 0)
            and not exists (select 1 from fee_reminders r where r.invoice_id = i.id and r.day = $1::date)`, [day, d]);
       for (const id of new Set(rows.map((r) => r.id))) await t.pool.query('insert into fee_reminders (invoice_id, day) values ($1,$2) on conflict do nothing', [id, day]);
-      sent += await this.messenger.notify(t, d > 0 ? 'fees.overdue' : 'fees.reminder', rows.filter((r) => r.phone).map((r) => ({ to: r.phone!, vars: { student: r.name } })));
+      sent += await this.messenger.notify(t, d > 0 ? 'fees.overdue' : 'fees.reminder', rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name } })));
     }
     return `${sent} reminders (${days.join(', ')} days from due).`;
   }
@@ -324,10 +325,16 @@ export class FeesService {
          select distinct i.student_id id from fee_invoices i left join paid on paid.invoice_id = i.id join students s on s.id = i.student_id and s.status = 'active'
          where i.due_on < $1 and i.amount - i.waived_amount - coalesce(paid.p, 0) > 0`, [schoolToday()])).rows.map((r) => r.id);
     }
-    const { rows } = await t.pool.query<{ phone: string | null; name: string }>(
-      `select g.phone, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_bills join guardians g on g.id = sg.guardian_id where s.id = any($1)`, [ids]);
-    const list = rows.filter((r) => r.phone).map((r) => ({ to: r.phone!, vars: { student: r.name } }));
-    await this.messenger.notify(t, 'fees.reminder', list);
+    // A family that owes a fee already past its day is told it is overdue, not that it is coming up.
+    const { rows } = await t.pool.query<{ phone: string | null; email: string | null; name: string; late: boolean }>(
+      `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id)
+       select g.phone, g.email, s.name, exists (select 1 from fee_invoices i left join paid on paid.invoice_id = i.id where i.student_id = s.id and i.due_on < $2
+         and i.amount - i.waived_amount - coalesce(paid.p, 0) > 0) late
+       from students s join student_guardians sg on sg.student_id = s.id and sg.gets_bills join guardians g on g.id = sg.guardian_id where s.id = any($1)`, [ids, schoolToday()]);
+    const list = rows.filter((r) => r.phone || r.email);
+    const as = (late: boolean) => list.filter((r) => r.late === late).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name } }));
+    await this.messenger.notify(t, 'fees.overdue', as(true));
+    await this.messenger.notify(t, 'fees.reminder', as(false));
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'fee.reminded', entity: 'student', detail: { count: list.length } });
     return { sent: list.length };
   }
