@@ -236,3 +236,36 @@
 .nest .ibt-w svg{flex:none;margin-top:1px}
 /* The school's logo beside its setting: as it reads back from storage, or the file just picked. */
 .nest .lgp{width:56px;height:56px;border-radius:14px;object-fit:contain;background:var(--s2);padding:4px}
+/* A list of connections (console Integrations): one row each, whatever their number, so no row of cards is left half empty. */
+.nest .cxr{display:grid;grid-template-columns:40px minmax(0,2fr) minmax(0,1.1fr) minmax(0,1.9fr) minmax(0,.8fr) 210px;gap:16px;align-items:center;padding:16px 24px;border-top:1px solid var(--line)}
+.nest .cxr:first-child{border-top:0}
+.nest .cxi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--s2);color:var(--ink2)}
+.nest .cxi.on{background:var(--brand-soft);color:var(--brand-ink)}
+.nest .cxi svg{width:20px;height:20px}
+.nest .cxn,.nest .cxh,.nest .cxu{min-width:0;display:flex;flex-direction:column;gap:2px}
+.nest .cxn b{font:700 15px/1.3 var(--fb);color:var(--ink);overflow-wrap:anywhere}
+.nest .cxr small{font:500 13px/1.4 var(--fb);color:var(--ink3);overflow-wrap:anywhere}
+.nest .cxt{display:flex;gap:6px;flex-wrap:wrap}
+.nest .cxs{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nest .cxu b{font:700 17px/1.2 var(--fd);color:var(--ink)}
+.nest .cxa{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.nest .btn.sm.ico{width:34px;padding:0;justify-content:center}
+.nest .popm button.dng{color:var(--bad-i)}
+@media (max-width:1100px){
+  .nest .cxr{grid-template-columns:40px minmax(0,1fr);grid-template-areas:"i n" "i t" "i h" "i u" "i a";row-gap:10px;padding:16px 20px}
+  .nest .cxi{grid-area:i;align-self:start}.nest .cxn{grid-area:n}.nest .cxt{grid-area:t}.nest .cxh{grid-area:h}.nest .cxa{grid-area:a;justify-content:flex-start}
+  .nest .cxu{grid-area:u;flex-direction:row;align-items:baseline;gap:6px}
+}
+/* What is left to set up, one line each with its mark (console Integrations). */
+.nest .cxg>div{display:flex;gap:12px;align-items:flex-start;padding:12px 24px;border-top:1px solid var(--line);font:600 14px/1.45 var(--fb);color:var(--ink2)}
+.nest .cxg>div:first-child{border-top:0}
+.nest .cxg svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--warn-i)}
+/* Cards whose number is the data's (bus routes, cells): two to a row where they fit, and an odd last one takes its whole row
+   rather than leaving half of it empty; one column on a phone. */
+.nest .cards{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.nest .cards>*{flex:1 1 calc(50% - 8px);min-width:min(100%,420px)}
+@media (max-width:1100px){.nest .cards>*{flex-basis:100%}}
+/* Tiles whose number is the data's (modules, a role's menu, blueprints, exams): rows of them at their least width (--min),
+   and the tiles of a short last row share it, so no row ends in an empty slot. */
+.nest .flow{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
+.nest .flow>*{flex:1 1 var(--min,240px);min-width:min(100%,var(--min,240px))}

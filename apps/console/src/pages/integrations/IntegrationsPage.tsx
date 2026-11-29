@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useParams } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
@@ -6,7 +6,7 @@ import {
   CAPABILITIES, CAPABILITY_LABELS, DELIVERY_STATUSES, INTEGRATION_PROVIDERS, LANGUAGES, MESSAGE_EVENTS, PLATFORM_CAPABILITIES, SUGGESTED_PROVIDERS, SYSTEM_MESSAGES, fieldProblem, providerDef, suggestedFirst,
   type Capability, type ConnectionRow, type DeliveryRow, type IntegrationsView, type ProviderField, type RouteRow, type SchoolRow, type TemplateRow,
 } from '@tangent/contracts';
-import { Checkbox, Dialog, Field, FilePick, NumberField, Segmented, Select, SelectField, useShake, Icon, type IconName, EmptyState, useMore, EmptyNote, t as tr, busyFor, Skeleton, confirmFirst } from '@tangent/web-ui';
+import { Checkbox, Dialog, Field, Menu, FilePick, NumberField, Segmented, Select, SelectField, useShake, Icon, type IconName, EmptyState, useMore, EmptyNote, t as tr, busyFor, Skeleton, confirmFirst } from '@tangent/web-ui';
 import { Card, Page, Tiles, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago, count, price, when } from '../../app/format';
@@ -82,11 +82,6 @@ export function IntegrationsPage() {
           {v.mode === 'sandbox' && write && <button className="btn sm" onClick={() => setDlg({ kind: 'allow' })}>{tr('console.integrations_page.allow_list')}</button>}
           {write && <button className={`btn sm ${v.mode === 'sandbox' ? 'pri' : ''}`} disabled={mode.isPending} onClick={() => mode.mutate(v.mode === 'sandbox' ? 'live' : 'sandbox')}>{v.mode === 'sandbox' ? tr('console.integrations_page.switch_to_live') : tr('console.integrations_page.back_to_sandbox')}</button>}
         </div>
-        {v.mode === 'sandbox' && !!gaps.data?.gaps.length && (
-          <Card title={tr('console.integrations_page.before_live_messages')} chip={<span className="chip a">{gaps.data.gaps.length} {tr('console.integrations_page.to_do')}</span>}>
-            {gaps.data.gaps.map((g) => <div key={g} className="kv" style={{ height: 'auto', padding: '6px 0' }}><span style={{ font: '400 13px/1.45 var(--fb)' }}>{g}</span></div>)}
-          </Card>
-        )}
         <Tiles items={[
           { label: tr('console.integrations_page.connections'), value: v.connections.length, note: tr('console.integrations_page.live_failing', { length: v.connections.filter((c) => c.state === 'live').length, length1: v.connections.filter((c) => c.health.ok === false).length }), tone: 'v' },
           { label: tr('console.integrations_page.sent_this_month'), value: count(v.connections.reduce((n, c) => n + c.usage.count, 0)), note: tr('console.integrations_page.through_real_providers'), tone: 'a' },
@@ -94,6 +89,14 @@ export function IntegrationsPage() {
         ]} />
         {tab === 'connections' && <Connections v={v} write={write} busy={act.isPending} onEdit={(c) => setDlg({ kind: 'edit', c })} onTest={(c) => setDlg({ kind: 'test', c })} onDelete={(c) => setDlg({ kind: 'delete', c })}
           onAct={(c, what) => act.mutate({ c, what })} onAdd={() => setDlg({ kind: 'add' })} />}
+        {/* What still stands between the school and real messages, under the connections it is about. */}
+        {tab === 'connections' && v.mode === 'sandbox' && !!gaps.data?.gaps.length && (
+          <Card title={tr('console.integrations_page.before_live_messages')} chip={<span className="chip a">{gaps.data.gaps.length} {tr('console.integrations_page.to_do')}</span>} style={{ padding: 0 }}>
+            <div className="cxg">
+              {gaps.data.gaps.map((g) => <div key={g}><Icon name="alert" /><span>{g}</span></div>)}
+            </div>
+          </Card>
+        )}
         {tab === 'routing' && <Routing v={v} schools={live} write={write} onEdit={(capability, schoolId, route) => setDlg({ kind: 'route', capability, schoolId, route })} />}
         {tab === 'templates' && <Templates v={v} write={write} say={say} onEdit={(connectionId, messageKey, t) => setDlg({ kind: 'template', connectionId, messageKey, t })} />}
         {tab === 'activity' && <Activity schools={live} write={write} say={say} />}
@@ -104,45 +107,80 @@ export function IntegrationsPage() {
   );
 }
 
+/** The picture each kind of connection gets in its row. */
+const CAP_ICON: Record<Capability, IconName> = {
+  sms: 'messages', whatsapp: 'messages', email: 'mail', push: 'notifications', payments: 'payments', storage: 'archive', maps: 'map', holidays: 'calendar',
+  scanning: 'shield', alerts: 'alert', tracking: 'route', webhook: 'link', builds: 'builds', stores: 'mobile', databases: 'layers', hosting: 'globe', translation: 'languages',
+};
+
+/**
+ * Every connection as one row of one list, by kind: what it is and what it serves, whether it works, what it sent this month,
+ * and what can be done to it. A list keeps its shape however many there are (a grid of cards left a half-empty row for an odd one).
+ */
 function Connections({ v, write, busy, onEdit, onTest, onDelete, onAct, onAdd }: {
   v: IntegrationsView; write: boolean; busy: boolean; onEdit: (c: ConnectionRow) => void; onTest: (c: ConnectionRow) => void; onDelete: (c: ConnectionRow) => void;
   onAct: (c: ConnectionRow, what: 'live' | 'pause' | 'resume') => void; onAdd: () => void;
 }) {
+  const [menu, setMenu] = useState('');
   if (!v.connections.length) {
     return <div><EmptyState scene="integrations" onAction={write ? onAdd : undefined} /></div>;
   }
-  const groups = CAPABILITIES.map((cap) => ({ cap, list: v.connections.filter((c) => providerDef(c.provider)?.capabilities[0] === cap) })).filter((g) => g.list.length);
+  const capOf = (c: ConnectionRow): Capability => providerDef(c.provider)?.capabilities[0] ?? 'email';
+  const rows = [...v.connections].sort((a, b) => CAPABILITIES.indexOf(capOf(a)) - CAPABILITIES.indexOf(capOf(b)) || a.name.localeCompare(b.name));
+  return (
+    <Card title={tr('console.integrations_page.connections')} chip={<span className="chip">{v.connections.length}</span>} style={{ padding: 0 }}>
+      <div className="cxl">
+        {rows.map((c) => {
+          const cap = capOf(c);
+          const def = providerDef(c.provider);
+          const st = STATE[c.state];
+          const health = c.health.ok === null ? '' : c.health.ok ? 'g' : 'c';
+          return (
+            <div key={c.id} className="cxr">
+              <span className={`cxi ${c.state === 'live' ? 'on' : ''}`} aria-hidden="true"><Icon name={CAP_ICON[cap] ?? 'integrations'} /></span>
+              <div className="cxn">
+                <b>{c.name}</b>
+                <small>{[def?.name ?? c.provider, c.scope === 'platform' ? tr('console.integrations_page.tangent_wide') : c.schoolName ?? '',
+                  c.secretsSet.length ? c.secretsSet.map((x) => `${x.key} ••${x.ending}`).join(' · ') : tr('console.integrations_page.no_keys_yet')].filter(Boolean).join(' · ')}</small>
+              </div>
+              <div className="cxt"><span className="chip v">{CAPABILITY_LABELS[cap]}</span></div>
+              <div className="cxh">
+                <span className="cxs"><span className={`chip ${st.tone}`}>{st.text}</span><span className={`st ${health}`}><i></i>{c.health.ok === null ? tr('console.integrations_page.not_tested_yet') : c.health.ok ? tr('console.integrations_page.healthy', { ago: ago(c.health.checkedAt) }) : tr('console.integrations_page.failing', { ago: ago(c.health.checkedAt) })}</span></span>
+                {c.health.ok === false && c.health.error && <small>{c.health.error}</small>}
+              </div>
+              <div className="cxu">
+                <b className="num">{count(c.usage.count)}</b>
+                <small>{c.usage.costPaise ? tr('console.integrations_page.sent_cost', { cost: price(c.usage.costPaise / 100) }) : tr('console.integrations_page.sent_this_month_short')}</small>
+              </div>
+              {write && (
+                <div className="cxa">
+                  {c.state !== 'live' && c.state !== 'paused' && <button className="btn sm pri" disabled={busy || !c.health.ok} data-tip={c.health.ok ? tr('console.integrations_page.a_second_person_approves_it') : tr('console.integrations_page.pass_a_test_first')} onClick={() => onAct(c, 'live')}>{tr('console.integrations_page.go_live')}</button>}
+                  <button className="btn sm" onClick={() => onTest(c)}>{tr('console.integrations_page.test')}</button>
+                  <ConnectionMenu open={menu === c.id} onOpenChange={(o) => setMenu(o ? c.id : '')} label={c.name}>
+                    {c.state === 'live' && <button role="menuitem" disabled={busy} onClick={() => { setMenu(''); onAct(c, 'pause'); }}><Icon name="pause" />{tr('console.integrations_page.pause')}</button>}
+                    {c.state === 'paused' && <button role="menuitem" disabled={busy} onClick={() => { setMenu(''); onAct(c, 'resume'); }}><Icon name="play" />{tr('console.integrations_page.back_to_test')}</button>}
+                    <button role="menuitem" onClick={() => { setMenu(''); onEdit(c); }}><Icon name="edit" />{tr('console.integrations_page.change')}</button>
+                    <button role="menuitem" className="dng" onClick={() => { setMenu(''); onDelete(c); }}><Icon name="trash" />{tr('console.integrations_page.delete')}</button>
+                  </ConnectionMenu>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+/** A small round "more" button for a row, opening the row's other actions. */
+function ConnectionMenu({ open, onOpenChange, label, children }: { open: boolean; onOpenChange: (o: boolean) => void; label: string; children: React.ReactNode }) {
+  const btn = useRef<HTMLButtonElement>(null);
   return (
     <>
-      {groups.map((g) => (
-        <section key={g.cap} className="grid" data-even="">
-          {g.list.map((c) => {
-            const def = providerDef(c.provider);
-            const st = STATE[c.state];
-            return (
-              <Card key={c.id} span="s6" title={c.name} chip={<><span className="chip v">{CAPABILITY_LABELS[g.cap]}</span><span className={`chip ${st.tone}`}>{st.text}</span></>}>
-                <div className="kv">{tr('console.integrations_page.provider')}<b>{def?.name ?? c.provider}</b></div>
-                <div className="kv">{tr('console.integrations_page.serves')}<b style={{ minWidth: 0, overflowWrap: 'anywhere' }} data-tip={c.schoolName ?? tr('console.integrations_page.every_school_without_its_own')}>{c.scope === 'platform' ? tr('console.integrations_page.tangent_wide') : c.schoolName}</b></div>
-                <div className="kv">{tr('console.integrations_page.health')}<b className={`st ${c.health.ok === null ? '' : c.health.ok ? 'g' : 'c'}`} data-tip={c.health.error ?? undefined} style={{ minWidth: 0 }}>
-                  <i></i>{c.health.ok === null ? tr('console.integrations_page.not_tested_yet') : c.health.ok ? tr('console.integrations_page.healthy', { ago: ago(c.health.checkedAt) }) : tr('console.integrations_page.failing', { ago: ago(c.health.checkedAt) })}</b></div>
-                {c.health.ok === false && c.health.error && <div className="help" style={{ padding: '0 0 8px', overflowWrap: 'anywhere' }}>{c.health.error}</div>}
-                <div className="kv">{tr('console.integrations_page.this_month')}<b className="num">{count(c.usage.count)}{c.usage.costPaise ? ` · ${price(c.usage.costPaise / 100)}` : ''}</b></div>
-                <div className="kv">{tr('console.integrations_page.keys')}<b style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{c.secretsSet.length ? c.secretsSet.map((s) => `${s.key} ••${s.ending}`).join(' · ') : tr('console.integrations_page.none')}</b></div>
-                {write && (
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-                    <button className="btn sm" onClick={() => onTest(c)}>{tr('console.integrations_page.test')}</button>
-                    {c.state !== 'live' && c.state !== 'paused' && <button className="btn sm pri" disabled={busy || !c.health.ok} data-tip={c.health.ok ? tr('console.integrations_page.a_second_person_approves_it') : tr('console.integrations_page.pass_a_test_first')} onClick={() => onAct(c, 'live')}>{tr('console.integrations_page.go_live')}</button>}
-                    {c.state === 'live' && <button className="btn sm" disabled={busy} onClick={() => onAct(c, 'pause')}>{tr('console.integrations_page.pause')}</button>}
-                    {c.state === 'paused' && <button className="btn sm" disabled={busy} onClick={() => onAct(c, 'resume')}>{tr('console.integrations_page.back_to_test')}</button>}
-                    <button className="btn sm" onClick={() => onEdit(c)}>{tr('console.integrations_page.change')}</button>
-                    <button className="btn sm" onClick={() => onDelete(c)}>{tr('console.integrations_page.delete')}</button>
-                  </div>
-                )}
-              </Card>
-            );
-          })}
-        </section>
-      ))}
+      <button ref={btn} type="button" className="btn sm ico" aria-haspopup="menu" aria-expanded={open} aria-label={tr('console.integrations_page.more_for', { name: label })} data-tip={tr('console.integrations_page.more')} onClick={() => onOpenChange(!open)}>
+        <Icon name="more" />
+      </button>
+      <Menu open={open} anchor={btn} onClose={() => onOpenChange(false)} label={label}>{children}</Menu>
     </>
   );
 }

@@ -268,7 +268,8 @@ function Preview({ cfg, schoolId }: { cfg: SchoolConfig; schoolId: string }) { c
   const [roleId, setRoleId] = useState(cfg.roles[0]?.id ?? '');
   const p = useQuery({ queryKey: ['config-preview', schoolId, roleId, cfg.version], queryFn: () => app.api.config.preview(schoolId, roleId), enabled: !!roleId });
   const label = useMemo(() => Object.fromEntries([...APP_CATALOG.dock, ...APP_CATALOG.home, ...APP_CATALOG.quick].map((c) => [c.key, c.label])), []);
-  const tiles = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(min(240px,100%),1fr))', gap: 12 } as const;
+  // Rows of tiles whose last row shares its width (`flow`): seven menu groups never leave an empty slot.
+  const tiles = 'flow';
   const tile = { padding: 14, borderRadius: 18, background: 'var(--s2)', minWidth: 0 } as const;
   const chips = (keys: string[], tone = '') => <div className="tgrow" style={{ gap: 6, marginTop: 6 }}>{keys.map((k) => <span key={k} className={`chip ${tone}`}>{label[k] ?? k}</span>)}</div>;
   return (
@@ -283,7 +284,7 @@ function Preview({ cfg, schoolId }: { cfg: SchoolConfig; schoolId: string }) { c
         <>
           <div className="lbl" style={{ margin: '16px 0 8px' }}>{tr('console.config_tab.admin_menu_for', { role: cfg.roles.find((r) => r.id === roleId)?.name ?? '' })}</div>
           {!p.data.menu.length ? <EmptyNote icon="lock" title={tr('console.config_tab.no_pages')} body={tr('console.config_tab.no_pages_body')} /> : (
-            <div style={tiles}>
+            <div className={tiles}>
               {p.data.menu.map((g) => (
                 <div key={g.group} style={tile}><b style={{ font: '700 14px var(--fb)' }}>{g.group}</b>
                   <div className="tgrow" style={{ gap: 6, marginTop: 6 }}>{g.pages.map((n) => <span key={n.id} className="chip">{n.label}</span>)}</div></div>
@@ -291,21 +292,25 @@ function Preview({ cfg, schoolId }: { cfg: SchoolConfig; schoolId: string }) { c
             </div>
           )}
           <div className="lbl" style={{ margin: '20px 0 8px' }}>{tr('console.config_tab.the_app_for_each_role')}</div>
-          <div style={tiles}>
-            {APP_ROLES.map((r) => {
-              const on = p.data!.app.roles.includes(r);
+          {/* Only the roles that use the app get a tile; the ones turned off are named on one line under them (an "Off" tile
+              stood nearly empty beside the full ones). */}
+          <div className={tiles}>
+            {APP_ROLES.filter((r) => p.data!.app.roles.includes(r)).map((r) => {
               const l = p.data!.app.layout[r];
               return (
                 <div key={r} style={tile}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}><b style={{ font: '700 14px var(--fb)' }}>{APP_ROLE_LABELS[r]}</b>{!on && <span className="chip">{tr('console.config_tab.off')}</span>}</div>
-                  {on ? <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}><b style={{ font: '700 14px var(--fb)' }}>{APP_ROLE_LABELS[r]}</b></div>
+                  <>
                     <small className="help" style={{ display: 'block', marginTop: 8 }}>{tr('console.config_tab.bottom_tabs')}</small>{chips(l.dock, 'v')}
                     {l.home.length > 0 && <><small className="help" style={{ display: 'block', marginTop: 8 }}>{tr('console.config_tab.home_cards')}</small>{chips(l.home)}</>}
-                  </> : <small className="help" style={{ display: 'block', marginTop: 6 }}>{tr('console.config_tab.does_not_use_the_app')}</small>}
+                  </>
                 </div>
               );
             })}
           </div>
+          {APP_ROLES.some((r) => !p.data!.app.roles.includes(r)) && (
+            <p className="help" style={{ margin: '10px 0 0' }}>{tr('console.config_tab.roles_off', { roles: APP_ROLES.filter((r) => !p.data!.app.roles.includes(r)).map((r) => APP_ROLE_LABELS[r]).join(', ') })}</p>
+          )}
         </>
       )}
     </div>

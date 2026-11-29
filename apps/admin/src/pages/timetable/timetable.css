@@ -30,7 +30,7 @@
 .pg-timetable .cl.now::after{content:"";position:absolute;inset-inline-start:12px;inset-inline-end:12px;bottom:8px;height:4px;border-radius:2px;background:color-mix(in srgb,currentColor 18%,transparent)}
 .pg-timetable .cl.now::before{content:"";position:absolute;inset-inline-start:12px;bottom:8px;height:4px;width:var(--pg);border-radius:2px;background:currentColor;z-index:1;animation:fillw var(--t3) var(--e) both}
 .pg-timetable .br{grid-column:2/-1;height:36px;border-radius:14px;display:flex;align-items:center;gap:10px;padding:0 16px;font:700 12px var(--fb);color:var(--ink3);background:repeating-linear-gradient(90deg,var(--s2) 0 10px,transparent 10px 20px)}
-.pg-timetable .side{display:flex;flex-direction:column;gap:16px}
+.pg-timetable .side{display:flex;flex-direction:column;gap:16px;position:sticky;top:16px;align-self:start}
 .pg-timetable .card .k{font:700 12px var(--fb);color:var(--ink3)}
 .pg-timetable .det{padding:20px;border-radius:24px;background:var(--s1);border:1px solid var(--line);box-shadow:var(--sh1);display:flex;flex-direction:column;gap:12px;animation:nRise var(--t3) var(--e)}
 .pg-timetable .det .sw1{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font:700 17px var(--fd)}
@@ -65,4 +65,4 @@
 /* Subject colours, as in the app: a 12% tint of the subject behind its name in light (22% in dark, name in ink). Art and PE are too light for text, so their names are ink. */
 .pg-timetable .sub{background:var(--cs);color:var(--ci)}
 /* Six or seven teaching days need about 750px; below that the side panel moves under the week, in columns. */
-@media (max-width:1400px){.pg-timetable .bd{grid-template-columns:minmax(0,1fr)}.pg-timetable .side{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));align-items:start}}
+@media (max-width:1400px){.pg-timetable .bd{grid-template-columns:minmax(0,1fr)}.pg-timetable .side{position:static;flex-direction:row;flex-wrap:wrap;align-items:flex-start}.pg-timetable .side>*{flex:1 1 280px;min-width:min(100%,280px)}}
