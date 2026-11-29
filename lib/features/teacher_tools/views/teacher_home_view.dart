@@ -499,7 +499,7 @@ class _LeaveSheet extends StatelessWidget {
                     Expanded(
                       child: Btn(
                         'teacher.approve',
-                        kind: BtnKind.ink,
+                        kind: BtnKind.primary,
                         small: true,
                         expand: true,
                         onPressed: () {
