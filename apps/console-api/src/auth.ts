@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Inject, Injectable, Post, Req, Res, type OnModuleInit } from '@nestjs/common';
-import { LoginRequest, PasswordChange, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, consolePermissions, initials, type ClientKind, type ConsoleLoginResponse, type ConsoleRole, type ConsoleTokens, tx } from '@tangent/contracts';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Post, Req, Res, type OnModuleInit } from '@nestjs/common';
+import { LoginRequest, PasswordChange, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, consolePermissions, initials, type ClientKind, type ConsoleLoginResponse, type ConsoleRole, type ConsoleTokens, type SessionRow, deviceOf, tx } from '@tangent/contracts';
 import { newId, scheduleJob } from '@tangent/db';
-import { ApiError, Limiter, ZodPipe } from '@tangent/nest-kit';
+import { ApiError, Limiter, ZodPipe, alert } from '@tangent/nest-kit';
 import { constantTimeEqual, hashPassword, maskEmail, newTotpSecret, passwordNeedsRehash, randomToken, seal, sha256, signJwt, totpUri, unseal, verifyPassword, verifyTotp } from '@tangent/security';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { checkCookieCsrf, clearConsoleRefreshCookie, consoleCookieToken, setConsoleRefreshCookie } from '@tangent/nest-kit';
@@ -20,6 +20,8 @@ const limiter = new Limiter(process.env.NODE_ENV === 'test' ? 10_000 : 30, 60_00
 // Wrong passwords hold back one address after a few, the account only after many from everywhere: knowing a super admin's email
 // is not enough to keep them out.
 const deviceFails = new Limiter(5, 15 * 60_000);
+// Wrong passwords or codes when someone drops their own authenticator: a live session alone cannot guess its way through.
+const ownResetFails = new Limiter(5, 15 * 60_000);
 const ACCOUNT_LOCK_AFTER = 30;
 // Codes: wrong ones per account in an hour, and "Forgot it?" codes per account in an hour, whoever asks and from wherever.
 const CODE_FAILS_PER_HOUR = 10;
@@ -27,6 +29,9 @@ const RESETS_PER_HOUR = 5;
 const made = "expires_at > now() - interval '50 minutes'"; // a code lasts 10 minutes: made in the last hour
 // Refreshing is not a guess (the token is 32 random bytes) and happens on every page load: its own cap only stops a flood.
 const refreshLimit = new Limiter(process.env.NODE_ENV === 'test' ? 10_000 : 600, 60_000);
+
+/** Where a sign-in comes from: the address and the browser or app that asked. */
+type Device = { ip?: string; agent?: string };
 
 function clientOf(value: ClientKind | undefined): ClientKind {
   return value === 'web' ? 'web' : 'mobile';
@@ -180,15 +185,51 @@ export class ConsoleAuth implements OnModuleInit {
     await this.db.audit(me.email, 'auth.password_changed', 'user', me.id);
   }
 
-  /** A new phone: the old authenticator key is dropped and the next sign-in adds a new one. The password proves it is me. */
-  async resetAuthenticator(me: ConsoleUser, password: string): Promise<void> {
-    const u = (await this.db.pool.query<{ password_hash: string | null }>('select password_hash from console_users where id = $1', [me.id])).rows[0];
-    if (!u?.password_hash || !(await verifyPassword(password, u.password_hash))) throw new ApiError('validation', 'That is not your current password.', { fields: { password: 'That is not your current password.' } });
-    await this.db.pool.query('update console_users set totp_secret = null, totp_last = null where id = $1', [me.id]);
+  /**
+   * A new phone: the old authenticator key is dropped and the next sign-in adds a new one. The password and a code from the
+   * current authenticator prove it is me: a session and a password alone (a borrowed laptop) would let someone swap in their own
+   * phone and lock me out. A lost phone is reset by another super admin under Team. Every session of mine ends.
+   */
+  async resetAuthenticator(me: ConsoleUser, password: string, code: string): Promise<void> {
+    const wait = ownResetFails.wait(me.id);
+    if (wait) throw new ApiError('locked', 'Too many wrong tries. Wait a few minutes and try again.', { retryAfter: wait });
+    const u = (await this.db.pool.query<{ password_hash: string | null; totp_secret: string | null; totp_last: string | null }>('select password_hash, totp_secret, totp_last from console_users where id = $1', [me.id])).rows[0];
+    if (!u?.password_hash || !(await verifyPassword(password, u.password_hash))) {
+      ownResetFails.hit(me.id);
+      throw new ApiError('validation', 'That is not your current password.', { fields: { password: 'That is not your current password.' } });
+    }
+    if (u.totp_secret) {
+      const [lastCode, lastAt] = (u.totp_last ?? '').split('@');
+      const replay = lastCode === code.trim() && Date.now() / 1000 - Number(lastAt) < 120;
+      if (replay || !verifyTotp(unseal(u.totp_secret, this.env.SECRETS_KEY), code.trim())) {
+        ownResetFails.hit(me.id);
+        throw new ApiError('validation', 'That code isn’t right. Type the code your authenticator shows now.', { fields: { code: 'That code isn’t right.' } });
+      }
+    }
+    await this.db.pool.query('update console_users set totp_secret = null, totp_last = null, token_version = token_version + 1 where id = $1', [me.id]);
+    await this.db.pool.query('update console_sessions set revoked_at = now() where user_id = $1 and revoked_at is null', [me.id]);
+    this.live.clear();
     await this.db.audit(me.email, 'auth.authenticator_reset', 'user', me.id);
+    alert(`Console: ${me.name} (${me.email}) dropped their authenticator; they add a new one at their next sign-in.`);
   }
 
-  async verify(body: VerifyRequest, reply?: FastifyReply): Promise<ConsoleTokens> {
+  /** Where I am signed in: device, where from and since when, this one marked. */
+  async sessions(me: ConsoleUser): Promise<SessionRow[]> {
+    const { rows } = await this.db.pool.query<{ id: string; client: string; agent: string | null; ip: string | null; created_at: Date }>(
+      'select id, client, agent, ip, created_at from console_sessions where user_id = $1 and revoked_at is null and expires_at > now() order by created_at desc limit 50', [me.id]);
+    return rows.map((r) => ({ id: r.id, client: r.client, device: deviceOf(r.agent), ip: r.ip ?? '', since: r.created_at.toISOString(), current: r.id === me.sid }));
+  }
+
+  /** Ends one of my other sessions (this one ends with Sign out). */
+  async endSession(me: ConsoleUser, id: string): Promise<void> {
+    if (id === me.sid) throw new ApiError('validation', 'This is the device you are using: sign out instead.');
+    const r = await this.db.pool.query('update console_sessions set revoked_at = now() where id = $1 and user_id = $2 and revoked_at is null', [id, me.id]);
+    if (!r.rowCount) throw new ApiError('not_found', 'That sign-in has ended already.');
+    this.dropLive(id);
+    await this.db.audit(me.email, 'auth.session_ended', 'user', me.id, { session: id });
+  }
+
+  async verify(body: VerifyRequest, reply?: FastifyReply, from: Device = {}): Promise<ConsoleTokens> {
     const { rows } = await this.db.pool.query<{ id: string; user_id: string; code_hash: string; method: string; pending_secret: string | null; attempts: number; expires_at: Date; used_at: Date | null; totp_secret: string | null; totp_last: string | null }>(
       'select o.*, u.totp_secret, u.totp_last from console_otp o join console_users u on u.id = o.user_id where o.id = $1', [body.challengeId]);
     const r = rows[0];
@@ -209,7 +250,7 @@ export class ConsoleAuth implements OnModuleInit {
       await this.db.pool.query('update console_users set totp_secret = $2 where id = $1', [r.user_id, r.pending_secret]);
       await this.db.audit(r.user_id, 'auth.authenticator_added', 'user', r.user_id);
     }
-    return this.issue(r.user_id, clientOf(body.client), reply);
+    return this.issue(r.user_id, clientOf(body.client), reply, from);
   }
 
   async refresh(token: string | undefined, req: FastifyRequest, reply?: FastifyReply): Promise<ConsoleTokens> {
@@ -234,7 +275,7 @@ export class ConsoleAuth implements OnModuleInit {
     }
     const next = randomToken(32);
     const kind = (s.client === 'mobile' ? 'mobile' : 'web') as ClientKind;
-    await this.db.pool.query('update console_sessions set refresh_hash = $2, expires_at = $3 where id = $1', [s.id, sha256(next), new Date(Date.now() + days * 86_400_000)]);
+    await this.db.pool.query('update console_sessions set refresh_hash = $2, expires_at = $3, seen_at = now() where id = $1', [s.id, sha256(next), new Date(Date.now() + days * 86_400_000)]);
     return this.tokens(s.user_id, s.id, `${s.id}.${next}`, kind, reply);
   }
 
@@ -279,12 +320,28 @@ export class ConsoleAuth implements OnModuleInit {
     for (const k of [...this.live.keys()]) if (k.startsWith(`${sid}:`)) this.live.delete(k);
   }
 
-  private async issue(userId: string, client: ClientKind, reply?: FastifyReply): Promise<ConsoleTokens> {
+  private async issue(userId: string, client: ClientKind, reply?: FastifyReply, from: Device = {}): Promise<ConsoleTokens> {
     const sid = newId('cse');
     const secret = randomToken(32);
     const days = client === 'mobile' ? MOBILE_DAYS : WEB_DAYS;
-    await this.db.pool.query('insert into console_sessions (id, user_id, refresh_hash, client, expires_at) values ($1,$2,$3,$4,$5)', [sid, userId, sha256(secret), client, new Date(Date.now() + days * 86_400_000)]);
-    await this.db.pool.query('update console_users set last_seen_at = now() where id = $1', [userId]);
+    const agent = (from.agent ?? '').slice(0, 400) || null;
+    await this.db.pool.query('insert into console_sessions (id, user_id, refresh_hash, client, expires_at, ip, agent, seen_at) values ($1,$2,$3,$4,$5,$6,$7,now())',
+      [sid, userId, sha256(secret), client, new Date(Date.now() + days * 86_400_000), from.ip?.slice(0, 64) ?? null, agent]);
+    // A sign-in from a device this person has not used before is told to the team (and to them): a stolen password and code show.
+    // Version numbers are left out, so a browser update is not a new device.
+    const device = agent ? agent.replace(/[\d._]+/g, '') : '';
+    const u = (await this.db.pool.query<{ name: string; email: string; known_devices: string[]; last_seen_at: Date | null }>(
+      'select name, email, known_devices, last_seen_at from console_users where id = $1', [userId])).rows[0];
+    const known = u?.known_devices ?? [];
+    const fresh = !!device && !known.includes(device);
+    await this.db.pool.query('update console_users set last_seen_at = now(), known_devices = $2 where id = $1', [userId, JSON.stringify(fresh ? [device, ...known].slice(0, 10) : known)]);
+    // The first sign-in after joining has nothing to compare with.
+    if (u && fresh && u.last_seen_at) {
+      const where = `${deviceOf(agent)}${from.ip ? ` (${from.ip})` : ''}`;
+      alert(`Console: ${u.name} (${u.email}) signed in from a new device: ${where}.`);
+      await this.platform.hub.send({ schoolId: null, schoolSlug: 'console', channel: 'email', to: u.email, subject: 'A new sign-in to your Tangent console account',
+        body: `Your console account was just signed in to from ${where}.\n\nIf this was not you, change your password and tell the other founders at once.`, now: true }).catch(() => undefined);
+    }
     return this.tokens(userId, sid, `${sid}.${secret}`, client, reply);
   }
 
@@ -331,7 +388,7 @@ export class AuthController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<ConsoleTokens> {
     limiter.check(`v|${req.ip}`);
-    return this.auth.verify(body, reply);
+    return this.auth.verify(body, reply, { ip: req.ip, agent: String(req.headers['user-agent'] ?? '') });
   }
 
   @Public() @Post('refresh') @HttpCode(200)
@@ -352,6 +409,16 @@ export class AuthController {
   @Post('logout-all') @HttpCode(204)
   async logoutAll(@Me() me: ConsoleUser, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<void> {
     await this.auth.logoutAll(me.id, req, reply);
+  }
+
+  @Get('sessions')
+  sessions(@Me() me: ConsoleUser): Promise<SessionRow[]> {
+    return this.auth.sessions(me);
+  }
+
+  @Delete('sessions/:id') @HttpCode(204)
+  async endSession(@Me() me: ConsoleUser, @Param('id') id: string): Promise<void> {
+    await this.auth.endSession(me, id);
   }
 
   @Get('me')
@@ -376,7 +443,7 @@ export class AuthController {
   }
 
   @Post('authenticator/reset') @HttpCode(204)
-  async authenticator(@Me() me: ConsoleUser, @Body(new ZodPipe(z.object({ password: z.string().min(1, 'Type your password').max(200) }))) body: { password: string }): Promise<void> {
-    await this.auth.resetAuthenticator(me, body.password);
+  async authenticator(@Me() me: ConsoleUser, @Body(new ZodPipe(z.object({ password: z.string().min(1, 'Type your password').max(200), code: z.string().trim().max(12).default('') }))) body: { password: string; code: string }): Promise<void> {
+    await this.auth.resetAuthenticator(me, body.password, body.code);
   }
 }

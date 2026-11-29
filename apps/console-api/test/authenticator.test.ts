@@ -5,6 +5,8 @@ import { startHarness, type Harness } from './harness.js';
 // A console with no DEMO_CODE, like production: the second step is always an authenticator app.
 let h: Harness;
 let admin = '';
+let key = '';
+let last = '';
 beforeAll(async () => {
   h = await startHarness({ DEMO_CODE: undefined as unknown as string });
 }, 240_000);
@@ -30,7 +32,9 @@ describe('console authenticator', () => {
     // A code already used is refused (no replay); the authenticator's next code works (the window allows one step ahead).
     // The very code used, not one worked out again: a new 30-second step in between would make a fresh, valid code.
     expect((await verify(again.challengeId, used)).status).toBe(401);
-    expect((await verify(again.challengeId, totp(first.enroll.secret, Date.now() + 30_000))).status).toBe(200);
+    last = totp(first.enroll.secret, Date.now() + 30_000);
+    expect((await verify(again.challengeId, last)).status).toBe(200);
+    key = first.enroll.secret;
     const team = (await h.c('GET', '/console/v1/team', { token: admin })).json;
     expect(team.find((m: { email: string }) => m.email === 'kaushal@tangent.app').authenticator).toBe(true);
   });
@@ -40,7 +44,7 @@ describe('console authenticator', () => {
     const first = (await login('tia@tangent.app', 'first-long-password')).json.challenge;
     expect((await verify(first.challengeId, totp(first.enroll.secret))).status).toBe(200);
     const tia = (await h.c('GET', '/console/v1/team', { token: admin })).json.find((m: { email: string }) => m.email === 'tia@tangent.app');
-    expect((await h.c('PUT', `/console/v1/team/${tia.id}`, { token: admin, body: { resetAuthenticator: true } })).status).toBe(204);
+    expect((await h.c('PUT', `/console/v1/team/${tia.id}`, { token: admin, body: { resetAuthenticator: true } })).json).toEqual({});
     const again = (await login('tia@tangent.app', 'first-long-password')).json.challenge;
     expect(again.enroll).toBeDefined();
     const tiaToken = (await verify(again.challengeId, totp(again.enroll.secret))).json.accessToken;
@@ -55,5 +59,16 @@ describe('console authenticator', () => {
     for (let i = 0; i < 5; i++) await login('tia@tangent.app', 'not-the-password');
     const locked = await login('tia@tangent.app', 'second-long-password');
     expect(locked.json.code).toBe('locked');
+  });
+
+  it('drops my own authenticator only with a code from it, and ends every session of mine', async () => {
+    const reset = (code: string) => h.c('POST', '/console/v1/auth/authenticator/reset', { token: admin, body: { password: 'nest2026', code } });
+    // A session and the password alone (a borrowed laptop) cannot swap in another phone.
+    expect((await reset('')).status).toBe(400);
+    expect((await reset(last)).status).toBe(400);
+    const code = [-30_000, 0, 30_000].map((d) => totp(key, Date.now() + d)).find((c) => c !== last)!;
+    expect((await reset(code)).status).toBe(204);
+    expect((await h.c('GET', '/console/v1/fleet', { token: admin })).status).toBe(401);
+    expect((await login('kaushal@tangent.app', 'nest2026')).json.challenge.enroll).toBeDefined();
   });
 });

@@ -338,16 +338,33 @@ export interface BuildRow {
   createdAt: string;
 }
 
-export const ACTIONS = ['school.golive', 'school.suspend', 'school.resume', 'school.erase', 'entitlements.push', 'migration.run', 'domain.set', 'build.app', 'backup.take', 'backup.restore', 'school.move', 'config.apply', 'integration.live', 'integration.mode', 'pack.apply', 'retention.erase'] as const;
+export const ACTIONS = ['school.golive', 'school.suspend', 'school.resume', 'school.erase', 'entitlements.push', 'migration.run', 'domain.set', 'build.app', 'backup.take', 'backup.restore', 'school.move', 'config.apply', 'integration.live', 'integration.mode', 'pack.apply', 'retention.erase',
+  'school.export', 'staff.authenticator', 'policy.change', 'team.grant'] as const;
 /** What each action is called on every console page (approvals, rules for risky changes, history). */
 export const ACTION_LABELS: Record<(typeof ACTIONS)[number], string> = localizedLabels({
   'school.golive': 'Take a school live', 'school.suspend': 'Pause a school', 'school.resume': 'Bring a school back', 'school.erase': 'Erase a school',
   'entitlements.push': 'Change a school’s plan and modules', 'migration.run': 'Run database changes', 'domain.set': 'Change a school’s address',
   'build.app': 'Build a school’s app', 'backup.take': 'Take a backup', 'backup.restore': 'Restore a backup', 'school.move': 'Move a school to another cell',
   'config.apply': 'Change a risky setting', 'pack.apply': 'Re-apply part of a starter pack', 'integration.live': 'Take a connection live', 'integration.mode': 'Switch the platform to live messages',
-  'retention.erase': 'Erase leavers past retention',
+  'retention.erase': 'Erase leavers past retention', 'school.export': 'Download every record of a school', 'staff.authenticator': 'Reset a school staff member’s authenticator',
+  'policy.change': 'Loosen the rules for risky changes', 'team.grant': 'Change who is a super admin',
 });
 export const ActionKey = z.enum(ACTIONS);
+/**
+ * Always a second person, whatever the rules say: re-applying a pack overwrites the school's choices, and loosening the rules or
+ * changing who is a super admin is how one person would otherwise get past every other rule.
+ */
+export const ALWAYS_SECOND_PERSON: readonly ActionKey[] = ['pack.apply', 'policy.change', 'team.grant'];
+/** Actions about no one school. */
+export const FLEET_ACTIONS: readonly ActionKey[] = ['integration.live', 'integration.mode', 'policy.change', 'team.grant'];
+/** Asked for only through their own pages (which check what is asked), never as a bare action. */
+export const OWN_PAGE_ACTIONS: readonly ActionKey[] = ['school.export', 'staff.authenticator', 'policy.change', 'team.grant'];
+/** Who may approve an action: the roles its rule names (Console settings), and only super admins for what is always a second person's. */
+export function approverRoles(action: string, rule: { roles: ConsoleRole[] } | undefined): ConsoleRole[] {
+  if ((ALWAYS_SECOND_PERSON as readonly string[]).includes(action)) return ['super_admin'];
+  // An auditor reads everything and changes nothing, so never approves.
+  return (rule?.roles.length ? rule.roles : (['super_admin'] as ConsoleRole[])).filter((r) => r !== 'auditor');
+}
 
 /** One part (a module's or a school-wide group's settings) of a starter pack, and what re-applying it would change. */
 export interface PackPart { group: string; label: string; changes: { key: string; label: string; before: unknown; after: unknown }[] }
@@ -404,6 +421,19 @@ export interface PolicyDoc {
   maintenanceWindow: string;
 }
 
+/** The rules as a person saves them (Console settings, Releases → Rollout rules, Mobile builds → Build settings). */
+export const PolicyPut = z.object({
+  approvals: z.record(z.string(), z.object({ needed: z.boolean(), roles: z.array(ConsoleRole).max(CONSOLE_ROLES.length) })),
+  waves: z.array(z.object({ name: z.string().trim().min(1, 'Each wave needs a name').max(60), matches: z.enum(['internal', 'pilot', 'rest']), batch: z.number().int().min(1).max(100_000) })).min(1).max(12),
+  halt: z.object({ errorRatePct: z.number().min(0).max(100), p95Ms: z.number().int().min(100).max(120_000) }),
+  freeze: z.boolean(),
+  freezeReason: z.string().max(200).default(''),
+  naming: z.object({ slugPattern: z.string().min(1).max(200), bundlePrefix: z.string().trim().min(1, 'The app bundle prefix cannot be empty.').max(80) }),
+  maintenanceWindow: z.string().max(80).default(''),
+}) satisfies z.ZodType<PolicyDoc, unknown>;
+/** Saving the rules: applied at once, or (a loosening) waiting for a second super admin. */
+export type PolicySaved = PolicyDoc | { pending: true; actionId: string };
+
 export interface ReleaseRow {
   id: string;
   version: string;
@@ -451,6 +481,15 @@ export interface SandboxMessage {
   body: string;
   createdAt: string;
 }
+
+/** What a walk of the console's history found: whether it is whole, how long it is, its latest fingerprint, and the first line that is not. */
+export interface AuditCheck { ok: boolean; entries: number; head: string | null; headAt: string | null; brokenAt: { id: string; at: string; why: 'changed' | 'missing-before' } | null }
+
+/**
+ * What a change to the team answered: done, or waiting for a second super admin (`pending`); an invitation says whether its email
+ * went, and carries the link only on a test track or when the email could not go.
+ */
+export interface TeamAnswer { pending?: true; actionId?: string; sent?: boolean; link?: string }
 
 export interface ConsoleUserRow {
   id: string;

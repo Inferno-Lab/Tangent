@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Pat
 import { activeFeatures, activeModules, moduleByKey, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import {
   ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, type PackPart,
-  type ChangeRequestRow, type ConfigTemplateRow, type ConfigVersionRow, type EffectiveConfig, type EntitlementDoc, type RoleDef, type SchoolConfig } from '@tangent/contracts';
+  type ActionRow, type ChangeRequestRow, type ConfigTemplateRow, type ConfigVersionRow, type EffectiveConfig, type EntitlementDoc, type RoleDef, type SchoolConfig } from '@tangent/contracts';
 import { RoleError, StaleSettings, deleteRole, newId, readSettings, recordSettingsVersion, saveRole, writeSettings, type pg } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
 import { z } from 'zod';
@@ -66,6 +66,19 @@ export class ConfigService implements OnModuleInit {
       if (!Object.keys(changes).length) return 'Nothing to change: the school already has those values.';
       const r = await this.apply(schoolId, by, { changes, note: p.note || `Re-applied ${p.groups.join(', ')} from the ${p.country}${p.curriculum ? ` ${p.curriculum}` : ''} pack` });
       return `Re-applied ${Object.keys(changes).length} settings. The configuration is now version ${r.version}.`;
+    });
+    this.actions.handle('staff.authenticator', async (schoolId, params, by) => {
+      await this.resetStaffAuthenticator(schoolId, by, String(params.userId ?? ''));
+      return `${String(params.name ?? 'They')} adds a new authenticator at their next sign-in; every session of theirs has ended.`;
+    });
+  }
+
+  /** Who a school's staff member is, for the request a second person reads. */
+  async staffName(schoolId: string, userId: string): Promise<string> {
+    return this.school(schoolId, async (p) => {
+      const r = (await p.query<{ name: string }>("select name from users where id = $1 and kind = 'staff'", [userId])).rows[0];
+      if (!r) throw notFound('That person');
+      return r.name;
     });
   }
 
@@ -366,9 +379,13 @@ export class ConfigController {
     await this.config.setStaffRole(id, me.email, userId, body.roleId);
   }
 
-  @Post('schools/:id/staff/:userId/authenticator/reset') @HttpCode(204) @Needs('schools.configure')
-  async resetStaffAuthenticator(@Me() me: ConsoleUser, @Param('id') id: string, @Param('userId') userId: string): Promise<void> {
-    await this.config.resetStaffAuthenticator(id, me.email, userId);
+  /**
+   * A staff member locked out of their school (a lost phone, and nobody at the school can reset it): their authenticator is reset
+   * once a second person agrees (the rule is in Console settings), since with their password it opens their account.
+   */
+  @Post('schools/:id/staff/:userId/authenticator/reset') @HttpCode(200) @Needs('schools.configure')
+  async resetStaffAuthenticator(@Me() me: ConsoleUser, @Param('id') id: string, @Param('userId') userId: string): Promise<ActionRow> {
+    return this.actions.request(me, { action: 'staff.authenticator', schoolId: id, params: { userId, name: await this.config.staffName(id, userId) }, dryRun: false });
   }
 
   @Get('config-templates') @Needs('schools.read')
