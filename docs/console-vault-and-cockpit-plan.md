@@ -97,6 +97,9 @@ Think of a safe deposit box whose key only you hold, kept in a bank that cannot 
   a new copy (the vault does this by itself).
 - **Each item is tied to its place.** A locked item cannot be cut out and pasted into another item's place without it showing
   as damaged.
+- **What the server can see, and why.** Only what reminders and the history need: which collection an item is in, its kind,
+  who looks after it, when it expires or is due to change (only if you give a date), its size, and when it was made or
+  changed. Never its name, address, username, password, notes or files.
 - **The vault lives at the console's own address**, never at the school admin's address, with the strictest browser rules
   we can set: it loads nothing from anywhere else (not even fonts) and refuses to run anything it did not ship. This needs
   `CONSOLE_HOST` set up (`docs/HANDOFF.md` §8.2), which needs a domain from you.
@@ -153,7 +156,7 @@ the stronger option for later (A13).
 
 | What happened | What you do | What the vault does |
 |---|---|---|
-| You forgot your vault password | Use your Emergency Kit's secret key with the **recovery** of another founder: they approve, you choose a new password | Your copy of each key is made again for you; nothing is lost |
+| You forgot your vault password | Ask another founder to **recover** you: you set up again (a new vault password, a new secret key, a new Emergency Kit), and they approve | Their browser makes you new copies of each collection's key; nothing in the vault is lost, and everyone is told |
 | You lost your phone (authenticator) | Another super admin resets your authenticator under Team (it needs a second super admin) | The vault asks for your vault password and secret key, then your new authenticator |
 | You lost the laptop the secret key was on | Type the secret key from your Emergency Kit on your new laptop | Works as before; the lost laptop's sign-in can be ended from My account |
 | The laptop was stolen **while the vault was open** | From any device, end that laptop's sign-in (My account) and tell the others | The vault locks on that device at its next request; treat everything it showed as seen and change the most important passwords |
@@ -238,11 +241,12 @@ Each phase is usable on its own, and nothing in a later phase changes what an ea
 1. **Ground work**: the console on its own address (`CONSOLE_HOST`, needs your domain), passkeys for signing in to the
    console, the vault's set-up page (vault password, secret key, Emergency Kit), membership with approval, collections, the
    first item kinds (sign-ins with live codes, keys, notes, files), copy and reveal, auto-lock, the vault's history and
-   alerts, removal with new keys.
+   alerts, removal with new keys, and from the very first item **the recovery kit and the offline copy**: a vault that
+   holds anything must already be recoverable if every founder lost access.
 2. **Living with it**: every item kind, versions, owners and reminders, the generator, the health page, moving things in
    (spreadsheet, 1Password, Bitwarden) and the first-week checklist, the bin.
-3. **Recovery**: the recovery kit (split into three), emergency access with its waiting period, the monthly offline copy,
-   the yearly recovery check.
+3. **Recovery, the rest**: recovering a founder who forgot their vault password, emergency access with its waiting
+   period, the yearly recovery check.
 4. **Extras**: one-time links (off by default), the leak check (off by default), "send this key to its Integrations
    connection", screen-share blur.
 5. **Later**: a desktop or command-line app that does not depend on the web page.
@@ -331,7 +335,7 @@ Today invoices are made and emailed, and someone marks them paid by hand. Planne
 
 ### B4. How each school is using Tangent (school health)
 
-**What you see** (Business → Schools): every school with a **health score** from 0 to 100 and the reason in words, sorted
+**What you see** (Business → School health): every school with a **health score** from 0 to 100 and the reason in words, sorted
 so the ones that need attention come first. The score combines:
 
 - **Use**: how many staff and families sign in each week compared with the school's size; whether attendance is marked
@@ -385,8 +389,8 @@ Every Monday morning (in each founder's own time zone), an email and a page with
 - schools: new, gone live, paused, left; the five with the lowest health and why;
 - the week's incidents, errors and failed backups or restore drills;
 - requests waiting for a founder (Approvals, schools' requests);
-- what expires in the next 30 days: contracts, domains, certificates and keys (from the vault, as a count and the name only,
-  never the secret itself).
+- what expires in the next 30 days: contracts and domains by name; vault items only as a count by collection (the server
+  knows their dates, never their names or contents; the names show once you open the vault).
 
 If nothing changed it says so in one line. If something important happens mid-week (a school goes down, a payment is
 reversed), that goes to the Alerts at once, not into the summary. If the email cannot be sent, the summary is still on the
