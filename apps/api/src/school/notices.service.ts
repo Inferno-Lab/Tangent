@@ -202,13 +202,15 @@ export class NoticesService implements OnModuleInit {
   async announce(t: TenantCtx, id: string): Promise<void> {
     const n = (await t.pool.query<{ title: string; audience: string; class_id: string | null; targets: unknown }>("select title, audience, class_id, targets from notices where id = $1 and status = 'published' and deleted_at is null", [id])).rows[0];
     if (!n) return;
-    const people = (await t.pool.query<{ id: string; phone: string | null }>(`select * from (${reachSql('$1::text', '$2::text', '$3::jsonb')}) x`, [n.audience, n.class_id, JSON.stringify(n.targets ?? {})])).rows;
+    const people = (await t.pool.query<{ id: string; phone: string | null; email: string | null }>(`select * from (${reachSql('$1::text', '$2::text', '$3::jsonb')}) x`, [n.audience, n.class_id, JSON.stringify(n.targets ?? {})])).rows;
     // Families the school has not yet invited to the app have no account, but they are told as every other message tells them.
-    const waiting = ['everyone', 'parents', 'class'].includes(n.audience) ? (await t.pool.query<{ phone: string }>(
-      `select distinct g.phone from guardians g join student_guardians sg on sg.guardian_id = g.id and sg.gets_messages join students s on s.id = sg.student_id
-       where g.user_id is null and g.phone is not null and s.status = 'active' and ${forStudent('$1::text', '$2::jsonb')}`, [n.class_id, JSON.stringify(n.targets ?? {})])).rows : [];
-    const phones = [...new Set([...people.map((p) => p.phone), ...waiting.map((g) => g.phone)].filter((p): p is string => !!p))];
-    await this.messenger.notify(t, 'notice.published', phones.map((to) => ({ to, vars: { title: n.title } })));
+    const waiting = ['everyone', 'parents', 'class'].includes(n.audience) ? (await t.pool.query<{ phone: string | null; email: string | null }>(
+      `select distinct g.phone, g.email from guardians g join student_guardians sg on sg.guardian_id = g.id and sg.gets_messages join students s on s.id = sg.student_id
+       where g.user_id is null and (g.phone is not null or g.email is not null) and s.status = 'active' and ${forStudent('$1::text', '$2::jsonb')}`, [n.class_id, JSON.stringify(n.targets ?? {})])).rows : [];
+    // One message a person, by phone or (without one) by email.
+    const seen = new Set<string>();
+    const who = [...people, ...waiting].filter((p) => (p.phone || p.email) && !seen.has(p.phone || p.email!) && seen.add(p.phone || p.email!));
+    await this.messenger.notify(t, 'notice.published', who.map((p) => ({ to: p.phone ?? '', email: p.email, vars: { title: n.title } })));
     await this.stream.emit(t, people.map((p) => p.id), { type: 'notification', data: { notice: id } });
   }
 
@@ -229,6 +231,18 @@ export class NoticesService implements OnModuleInit {
     await t.pool.query(
       'insert into notice_reads (notice_id, user_id, acked_at) values ($1,$2,$3) on conflict (notice_id, user_id) do update set acked_at = coalesce(notice_reads.acked_at, excluded.acked_at)',
       [id, userId, ack ? new Date() : null]);
+  }
+
+  /** Reminds everyone a notice asked to acknowledge who has not yet (those this person sees). */
+  async remindAck(t: TenantCtx, user: User, id: string, scope: string[] | null = null): Promise<{ sent: number }> {
+    const n = (await t.pool.query<{ title: string; needs_ack: boolean; status: string }>('select title, needs_ack, status from notices where id = $1 and deleted_at is null', [id])).rows[0];
+    if (!n) throw notFound('That notice');
+    if (!n.needs_ack || n.status !== 'published') throw new ApiError('conflict', tx('Only a published notice that asks to be acknowledged can be reminded.'));
+    const left = await this.notAcked(t, id, scope);
+    const emails = new Map((await t.pool.query<{ id: string; email: string | null }>('select id, email from users where id = any($1)', [left.map((p) => p.id)])).rows.map((r) => [r.id, r.email]));
+    const sent = await this.messenger.notify(t, 'notice.reminder', left.filter((p) => p.phone || emails.get(p.id)).map((p) => ({ to: p.phone ?? '', email: emails.get(p.id) ?? null, vars: { title: n.title } })));
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'notice.reminded', entity: 'notice', entityId: id, detail: { people: left.length } });
+    return { sent };
   }
 
   /** For the office: the people a notice that asks for acknowledgement has not been acknowledged by yet. */

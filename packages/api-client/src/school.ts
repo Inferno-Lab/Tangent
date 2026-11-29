@@ -88,6 +88,7 @@ export function schoolApi(h: Http) {
       update: (id: string, b: NoticeCreate & { tellAgain?: boolean }) => h.put<NoticeRow>(`/v1/notices/${id}`, b),
       remove: (id: string) => h.del<void>(`/v1/notices/${id}`),
       notAcknowledged: (id: string) => h.get<{ id: string; name: string; phone: string | null }[]>(`/v1/notices/${id}/not-acknowledged`),
+      remind: (id: string) => h.post<{ sent: number }>(`/v1/notices/${id}/remind`),
     },
     timetable: {
       view: (classId: string) => h.get<TimetableView>('/v1/timetable', { classId }),

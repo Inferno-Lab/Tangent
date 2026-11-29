@@ -279,6 +279,12 @@ export class NoticesController {
   async notAcked(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) {
     return this.notices.notAcked(t, id, await classScope(t, u));
   }
+
+  /** Reminds them (the people this person sees). */
+  @Post(':id/remind') @HttpCode(200) @Require('notices.write')
+  async remindAck(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) {
+    return this.notices.remindAck(t, u, id, await classScope(t, u));
+  }
 }
 
 @Controller('v1/timetable')

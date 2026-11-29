@@ -15,7 +15,7 @@ export const forStaff = (c: string, g: string) => `${c} is null and coalesce(jso
 
 /** The people a notice reaches, as SQL over users (parents, students, staff), for counts and messages alike. */
 export const reachSql = (a = 'n.audience', c = 'n.class_id', g = 'n.targets') => `
-  select distinct u.id, u.phone from users u
+  select distinct u.id, u.phone, u.email from users u
   where u.status = 'active' and (
     (${a} in ('everyone','parents','class') and u.id in (select g.user_id from guardians g join student_guardians sg on sg.guardian_id = g.id join students s on s.id = sg.student_id
       where s.status = 'active' and ${forStudent(c, g)}))

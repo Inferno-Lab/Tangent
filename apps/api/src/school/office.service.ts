@@ -337,6 +337,7 @@ export class OfficeService {
       const going = Number((await t.pool.query<{ n: string }>("select count(*) n from event_rsvps where event_id = $1 and status = 'going'", [id])).rows[0]!.n);
       if (going > rsvp.capacity) throw new ApiError('validation', tx('{n} children are already going; the limit cannot be lower.', { n: going }), { fields: { capacity: tx('At least {n}.', { n: going }) } });
     }
+    const was = id ? (await t.pool.query<{ starts_at: Date; venue: string; audience: string; class_id: string | null }>('select starts_at, venue, audience, class_id from events where id = $1', [id])).rows[0] : undefined;
     if (id) {
       const r = await t.pool.query("update events set title = $2, starts_at = $3, ends_at = $4, kind = $5, venue = $6, note = $7, audience = $8, category = $9, needs_rsvp = $10, lat = $11, lng = $12, class_id = $13, rsvp_by = $14, max_adults = $15, capacity = $16 where id = $1 and kind not in ('routine','cover')",
         [id, body.title, body.startsAt, body.endsAt ?? null, body.kind, body.venue, body.note, body.audience, body.category, body.needsRsvp, body.lat, body.lng, classId, rsvp.rsvpBy, rsvp.maxAdults, rsvp.capacity]);
@@ -345,20 +346,33 @@ export class OfficeService {
       id = newId('evt');
       await t.pool.query('insert into events (id, title, starts_at, ends_at, kind, venue, note, audience, created_by, category, needs_rsvp, lat, lng, class_id, rsvp_by, max_adults, capacity) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)',
         [id, body.title, body.startsAt, body.endsAt ?? null, body.kind, body.venue, body.note, body.audience, user.id, body.category, body.needsRsvp, body.lat, body.lng, classId, rsvp.rsvpBy, rsvp.maxAdults, rsvp.capacity]);
-      if (body.audience !== 'staff') {
-        const g = await t.pool.query<{ phone: string | null }>("select distinct g.phone from guardians g join student_guardians sg on sg.guardian_id = g.id join students s on s.id = sg.student_id where s.status = 'active' and sg.gets_messages and g.phone is not null and ($1::text is null or s.class_id = $1) limit 5000", [classId]);
-        const date = fmtDate(body.startsAt, 'day');
-        await this.messenger.notify(t, 'event.created', g.rows.map((x) => ({ to: x.phone!, vars: { title: body.title, date } })));
-      }
+      // A holiday says the school is closed; an event says whether a reply is wanted (it used to ask every time).
+      const ask = body.kind === 'holiday' ? tx('The school is closed.') : body.needsRsvp ? tx('Tell us if you can come in the Tangent app.') : tx('Details are in the Tangent app.');
+      if (body.audience !== 'staff') await this.tellEvent(t, classId, 'event.created', { title: body.title, date: fmtDate(body.startsAt, 'day'), ask });
+    }
+    // Moved to another day or time, or another place: the families it is for hear (a change of words or numbers is not news).
+    if (was && body.audience !== 'staff' && (new Date(body.startsAt).getTime() !== was.starts_at.getTime() || body.venue.trim() !== was.venue.trim()) && new Date(body.startsAt) >= new Date()) {
+      await this.tellEvent(t, classId, 'event.changed', { title: body.title, date: fmtDate(body.startsAt, body.kind === 'holiday' ? 'day' : 'stamp'), venue: body.venue.trim() ? tx(', at {venue}', { venue: body.venue.trim() }) : '' });
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'event.saved', entity: 'event', entityId: id, detail: { title: body.title } });
     return (await this.events(t, id))[0]!;
   }
 
   async deleteEvent(t: TenantCtx, user: User, id: string): Promise<void> {
-    const r = await t.pool.query("delete from events where id = $1 and kind not in ('routine','cover') returning title", [id]);
+    const r = await t.pool.query<{ title: string; starts_at: Date; audience: string; class_id: string | null }>("delete from events where id = $1 and kind not in ('routine','cover') returning title, starts_at, audience, class_id", [id]);
     if (!r.rowCount) throw notFound('That event');
-    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'event.removed', entity: 'event', entityId: id, detail: { title: r.rows[0].title } });
+    // Called off before it happens: the families it was for are told, so nobody turns up.
+    const e = r.rows[0]!;
+    if (e.audience !== 'staff' && e.starts_at >= new Date()) await this.tellEvent(t, e.class_id, 'event.cancelled', { title: e.title, date: fmtDate(e.starts_at, 'day') });
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'event.removed', entity: 'event', entityId: id, detail: { title: e.title } });
+  }
+
+  /** The families an event is for (one class's, or the school's), by phone or (without one) email. */
+  private async tellEvent(t: TenantCtx, classId: string | null, key: string, vars: Record<string, string>): Promise<void> {
+    const g = await t.pool.query<{ phone: string | null; email: string | null }>(
+      `select distinct g.phone, g.email from guardians g join student_guardians sg on sg.guardian_id = g.id join students s on s.id = sg.student_id
+       where s.status = 'active' and sg.gets_messages and (g.phone is not null or g.email is not null) and ($1::text is null or s.class_id = $1)`, [classId]);
+    await this.messenger.notify(t, key, g.rows.map((x) => ({ to: x.phone ?? '', email: x.email, vars })));
   }
 
   // Data requests

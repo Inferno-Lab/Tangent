@@ -2791,6 +2791,8 @@
  "admin.privacy_page.answer_example": "We have sent a copy of the records to your email.",
  "admin.student_record.admission_number_example": "2026/0042",
  "admin.notices_page.body_example": "School closes at 12:30 on Friday for staff training. Buses leave at 12:45.",
+ "admin.notices_page.remind_them": "Remind them",
+ "admin.notices_page.reminded_n": "{n, plural, one {# person was} other {# people were}} reminded.",
  "admin.student_dialogs.message_example": "Please bring the signed trip form by Thursday.",
  "admin.approval_list.undo_q": "Put this decision back?",
  "admin.approval_list.undo_q_body": "It returns to Approvals as waiting, and what it changed is undone.",
