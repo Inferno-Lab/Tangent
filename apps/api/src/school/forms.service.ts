@@ -1,13 +1,13 @@
 import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Post, Put, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { createHash, randomBytes } from 'node:crypto';
-import { FormAnswer, FormInput, checkAnswers, schoolToday, tx, type FormResponseRow, type FormRow } from '@tangent/contracts';
+import { FormAnswer, FormInput, checkAnswers, fmtDate, schoolToday, tx, type FormResponseRow, type FormRow } from '@tangent/contracts';
 import { newId, toCsv } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { Core, CurrentUser, Public, Require } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { FamilyService } from './family.service.js';
-import { AuditService } from './support.js';
+import { AuditService, Messenger } from './support.js';
 
 type User = { id: string; name: string };
 type Raw = { id: string; title: string; intro: string; fields: FormRow['fields']; conditions: FormRow['conditions']; audience: FormRow['audience']; per_child: boolean;
@@ -19,7 +19,7 @@ const row = (r: Raw): FormRow => ({ id: r.id, title: r.title, intro: r.intro, fi
 /** The school's own forms: built in the admin, answered in the app or by link, the answers read and downloaded in the admin. */
 @Injectable()
 export class FormsService {
-  constructor(private readonly audit: AuditService) {}
+  constructor(private readonly audit: AuditService, private readonly messenger: Messenger) {}
 
   async list(t: TenantCtx): Promise<FormRow[]> {
     return (await t.pool.query<Raw>(`${SELECT} order by f.created_at desc limit 300`)).rows.map(row);
@@ -53,6 +53,17 @@ export class FormsService {
         [id, b.title, b.intro, JSON.stringify(b.fields), JSON.stringify(b.conditions), b.audience, b.perChild, b.status, b.closesOn, randomBytes(12).toString('base64url'), user.id]);
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'form.saved', entity: 'form', entityId: id, detail: { title: b.title, status: b.status } });
+    // Open for the first time: the families (or staff) it is for hear about it once; a form by link is shared by its link.
+    const first = b.status === 'open' && b.audience !== 'link'
+      ? (await t.pool.query('update forms set announced_at = now() where id = $1 and announced_at is null', [id])).rowCount : 0;
+    if (first) {
+      const people = (await t.pool.query<{ phone: string | null; email: string | null }>(b.audience === 'staff'
+        ? "select phone, email from users where kind = 'staff' and status = 'active' and (phone is not null or email is not null)"
+        : `select distinct g.phone, g.email from guardians g join student_guardians sg on sg.guardian_id = g.id and sg.gets_messages join students s on s.id = sg.student_id
+           where s.status = 'active' and (g.phone is not null or g.email is not null)`)).rows;
+      const closes = b.closesOn ? tx(', by {date}', { date: fmtDate(b.closesOn, 'day') }) : '';
+      await this.messenger.notify(t, 'form.open', people.map((p) => ({ to: p.phone ?? '', email: p.email, vars: { title: b.title, closes } })));
+    }
     return this.one(t, id);
   }
 

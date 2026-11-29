@@ -37,6 +37,14 @@ describe('fee categories', () => {
       expect(await titles(stu[0])).not.toContain('Cat check');
       expect(await titles(stu[1])).toContain('Cat check');
       expect(await titles(stu[1])).not.toContain('Cat check staff');
+      // A child who joins Grade 3 now is billed the everyone fee still to come, as the class was; a fee already due is not.
+      await put({ grade: '3', head: 'tuition', title: 'Cat check past', amount: '500', due_on: addDays(schoolToday(), -5) });
+      const past = (await call('GET', '/v1/setup')).json.find((s: any) => s.kind === 'fee_structures').rows.find((r: any) => r.title === 'Cat check past');
+      await call('POST', `/v1/setup/fee_structures/${past.id}/apply`);
+      const joiner = (await call('POST', '/v1/students', { name: 'Joiner Child', classId: await h.classId('3 A'), dob: '2018-03-04', guardianName: 'Joiner Parent', guardianPhone: '+919811100221' })).json;
+      expect(await titles(joiner.id)).toContain('Cat check');
+      expect(await titles(joiner.id)).not.toContain('Cat check staff');
+      expect(await titles(joiner.id)).not.toContain('Cat check past');
     } finally {
       await h.setSettings({ 'fees.categories': [] });
     }

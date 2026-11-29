@@ -52,6 +52,10 @@ export function useApprovalList(view: ApprovalView, kind: ApprovalKind | undefin
           <div style={{ flex: 1, minWidth: 0 }}>
             <b style={{ font: '700 15px var(--fb)', display: 'block', overflowWrap: 'anywhere' }}>{r.title}</b>
             <small style={{ display: 'block' }}>{r.subtitle}</small>
+            {r.note && <small style={{ display: 'block', overflowWrap: 'anywhere' }}>“{r.note}”</small>}
+            {!!r.fileIds?.length && <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0' }}>{r.fileIds.map((id, i) => (
+              <button key={id} type="button" className="btn sm" onClick={() => void app.api.files.url(id, true).then((u) => window.open(u.url, '_blank', 'noopener')).catch((e: Error) => say(e.message, 'bad'))}>
+                {t('admin.approval_list.attachment_n', { n: i + 1 })}</button>))}</span>}
             {r.changes && r.changes.length > 0 && <div style={{ margin: '8px 0' }}><SettingChanges changes={r.changes} /></div>}
             <small style={{ display: 'block' }}>{r.requesterName ? t('admin.approval_list.asked_by', { requesterName: r.requesterName }) : ''}{when(r.createdAt)}</small>
             {r.step && r.step.of > 1 && r.status === 'pending' && <small style={{ display: 'block' }}>{t('admin.approval_list.step_of', { at: r.step.at, of: r.step.of, name: r.step.name })}</small>}

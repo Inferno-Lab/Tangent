@@ -166,11 +166,25 @@ class DashboardController extends GetxController with Loadable {
       final due = <DueItem>[];
       final children = <ChildToday>[];
       num dueTotal = 0;
-      for (final id in childIds) {
+      final parent = user?.role == UserRole.parent;
+      // Every child's fees, homework, day and lessons at once (one after another, Home waited on each call in turn).
+      final loaded = await Future.wait(childIds.map((id) async {
         final child = id == studentId ? student : await directory.student(id);
-        final childClass = id == studentId ? schoolClass : await directory.schoolClass(child.classId);
-        final name = user?.role == UserRole.parent ? child.name.split(' ').first : null;
-        final fees = await Get.find<FeeRepository>().forStudent(id);
+        final r = await Future.wait<Object?>([
+          if (id == studentId) Future<Object?>.value(schoolClass) else directory.schoolClass(child.classId),
+          Get.find<FeeRepository>().forStudent(id),
+          Get.find<HomeworkRepository>().forClass(child.classId),
+          if (parent) id == studentId ? Future<Object?>.value(attendance) : Get.find<AttendanceRepository>().forStudent(id),
+          if (parent) id == studentId ? Future<Object?>.value(days) : Get.find<TimetableRepository>().forClass(child.classId),
+        ]);
+        return (id: id, child: child, r: r);
+      }));
+      for (final l in loaded) {
+        final id = l.id;
+        final child = l.child;
+        final childClass = l.r[0]! as SchoolClass;
+        final name = parent ? child.name.split(' ').first : null;
+        final fees = l.r[1] as FeeAccount?;
         for (final item in fees?.installments ?? const <Installment>[]) {
           final tone = moneyStatus(item);
           if (tone == MoneyStatus.due || tone == MoneyStatus.overdue) {
@@ -178,7 +192,7 @@ class DashboardController extends GetxController with Loadable {
             dueTotal += item.due;
           }
         }
-        final work = await Get.find<HomeworkRepository>().forClass(child.classId);
+        final work = l.r[2]! as List<Homework>;
         for (final hw in work) {
           final mine = hw.forStudent(id);
           final pending = mine == null || mine.status.toDo;
@@ -187,13 +201,13 @@ class DashboardController extends GetxController with Loadable {
             due.add(DueItem(kind: DueKind.homework, when: hw.dueOn, homework: hw, childName: name));
           }
         }
-        if (user?.role == UserRole.parent) {
-          final childDays = id == studentId ? attendance : await Get.find<AttendanceRepository>().forStudent(id);
+        if (parent) {
+          final childDays = l.r[3]! as List<AttendanceDay>;
           AttendanceStatus? status;
           for (final d in childDays) {
             if (d.date.isSameDay(now)) status = d.status;
           }
-          final table = id == studentId ? days : await Get.find<TimetableRepository>().forClass(child.classId);
+          final table = l.r[4]! as List<TimetableDay>;
           PeriodSlot? period;
           for (final day in table) {
             if (day.day == key) period = periodAt(day.periods, nowMinutes(now));
@@ -207,7 +221,8 @@ class DashboardController extends GetxController with Loadable {
         final days = Formatters.daysUntil(event.date);
         final replied = event.rsvps.any((r) => r.userId == userId);
         // Only an event that asks for a reply waits on the family.
-        if (event.needsRsvp && !replied && days >= 0 && days <= 14) {
+        final open = event.rsvpBy == null || Formatters.daysUntil(event.rsvpBy!) >= 0;
+        if (event.needsRsvp && open && !replied && days >= 0 && days <= 14) {
           due.add(DueItem(kind: DueKind.event, when: event.date, event: event));
         }
       }
@@ -228,7 +243,7 @@ class DashboardController extends GetxController with Loadable {
             sub: eventWhenWhere(e),
             subject: eventSubject(e.category),
             route: AppRoutes.eventDetail.replaceFirst(':id', e.id),
-            action: e.needsRsvp && !replied ? 'home.reply' : null,
+            action: e.needsRsvp && !replied && (e.rsvpBy == null || Formatters.daysUntil(e.rsvpBy!) >= 0) ? 'home.reply' : null,
           ));
         }
         final exam = upcoming.firstOrNull;

@@ -4,7 +4,7 @@ import { newId } from '@tangent/db';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { FilesService } from './files.service.js';
-import { AuditService, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService } from './support.js';
 
 type User = { id: string; name: string };
 
@@ -18,6 +18,7 @@ export class GalleryService {
     private readonly files: FilesService,
     private readonly audit: AuditService,
     private readonly settings: SettingsService,
+    private readonly messenger: Messenger,
   ) {}
 
   async albums(t: TenantCtx, forClasses?: string[]): Promise<AlbumRow[]> {
@@ -47,6 +48,14 @@ export class GalleryService {
     }
     const r = await t.pool.query('update gallery_albums set published = $2 where id = $1', [id, published]);
     if (!r.rowCount) throw notFound('That album');
+    // Shared for the first time: its families hear (hidden and shared again, they are not told twice).
+    const first = published ? (await t.pool.query<{ title: string; class_id: string | null }>('update gallery_albums set announced_at = now() where id = $1 and announced_at is null returning title, class_id', [id])).rows[0] : undefined;
+    if (first) {
+      const g = await t.pool.query<{ phone: string | null; email: string | null }>(
+        `select distinct g.phone, g.email from guardians g join student_guardians sg on sg.guardian_id = g.id and sg.gets_messages join students s on s.id = sg.student_id
+         where s.status = 'active' and (g.phone is not null or g.email is not null) and ($1::text is null or s.class_id = $1)`, [first.class_id]);
+      await this.messenger.notify(t, 'gallery.album', g.rows.map((x) => ({ to: x.phone ?? '', email: x.email, vars: { album: first.title } })));
+    }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: published ? 'gallery.album.published' : 'gallery.album.hidden', entity: 'album', entityId: id });
     return (await this.albums(t)).find((a) => a.id === id)!;
   }

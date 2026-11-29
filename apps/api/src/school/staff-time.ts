@@ -10,7 +10,7 @@ import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { ApprovalsService } from './approvals.service.js';
 import { FamilyService } from './family.service.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
 
 type User = { id: string; name: string };
 /** A leave year; `fallback` when the school counts by academic year but the day is in none of its years. */
@@ -197,6 +197,7 @@ export class StaffTimeService implements OnModuleInit {
        values ($1,'staff_leave',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
       [id, tx('{name}: {type}', { name: person.name, type: type.name }), `${when} · ${tx('{n, plural, one {# day} other {# days}}', { n: days })}`, office ? by.name : person.name, by.id, uid, JSON.stringify(payload),
         office ? 'approved' : 'pending', office ? by.id : null, office ? new Date() : null, office ? tx('Recorded by the office') : '']);
+    if (!office) await announceApproval(t, id);
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: office ? 'staffLeave.recorded' : 'staffLeave.asked', entity: 'staff_leave', entityId: id, detail: { who: person.name, ...payload } });
     if (office && uid !== by.id) await this.tell(t, uid, payload, 'approved');
     return (await this.requests(t, { userId: uid })).find((r) => r.id === id)!;

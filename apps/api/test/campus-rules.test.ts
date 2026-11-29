@@ -138,6 +138,30 @@ describe('library rules', () => {
       expect((await call(admin, 'GET', '/v1/library')).json.loans.find((l: any) => l.id === loan.id)).toMatchObject({ fine: 15, overdueDays: 5, maxRenewals: 0 });
       expect((await post(parent, `/library/books/${laptop.id}/renew`)).status).toBe(409);
       expect((await call(admin, 'POST', `/v1/library/loans/${loan.id}/return`, { outcome: 'returned', fine: 'paid' })).json.fine).toBe(15);
+      // The title keeps who had it after it came back, and the family sees it in the child's history.
+      const had = (await call(admin, 'GET', `/v1/library/history?bookId=${laptop.id}`)).json;
+      expect(had).toEqual([expect.objectContaining({ id: loan.id, studentId: kid.id, returnedOn: today(), fine: 15 })]);
+      expect((await call(admin, 'GET', '/v1/library/history')).json.some((l: any) => l.id === loan.id)).toBe(true);
+      expect((await f(parent, '/library/books')).json.history.find((x: any) => x.id === loan.id)).toMatchObject({ borrowedBy: kid.id });
+      // A copy on the shelf is set aside at once for the child who reserves it, and the family is told; the next one queues.
+      const held = (await post(parent, `/library/books/${book.id}/reserve`, { studentId: kid.id })).json;
+      expect(held).toMatchObject({ studentId: kid.id, status: 'ready' });
+      expect((await h.registry.query("select 1 from message_log where message_key = 'library.ready' and body like $1", ['%Code forms%'])).rowCount).toBeGreaterThan(0);
+      expect((await post(parent, `/library/books/${book.id}/reserve`, { studentId: mine[1].id })).json.status).toBe('ready');
+      await h.schoolSql("update library_reservations set status = 'cancelled' where book_id = $1", [book.id]);
+      // An overdue loan reminds the family on its first late day, then weekly.
+      const late = (await call(admin, 'POST', '/v1/library/loans', { bookId: book.id, studentId: kid.id })).json;
+      await h.schoolSql('update library_loans set due_on = $2 where id = $1', [late.id, addDays(today(), -1)]);
+      const lib = h.app.get((await import('../src/school/library.service.js')).LibraryService);
+      const tenant = await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug);
+      const told = async () => Number((await h.registry.query("select count(*) n from message_log where message_key = 'library.overdue' and body like $1", ['%Code forms%'])).rows[0].n);
+      await lib.remindOverdue(tenant);
+      const first = await told();
+      expect(first).toBeGreaterThan(0);
+      await h.schoolSql('update library_loans set due_on = $2 where id = $1', [late.id, addDays(today(), -3)]);
+      await lib.remindOverdue(tenant);
+      expect(await told()).toBe(first);
+      await call(admin, 'POST', `/v1/library/loans/${late.id}/return`, { outcome: 'returned', fine: 'waive', reason: 'test' });
     } finally {
       await h.setSettings({ 'library.itemTypes': [{ key: 'book', name: 'Book' }], 'library.typeRules': {}, 'library.memberTypes': [], 'library.fineGraceDays': 0, 'library.fineCap': 0 });
     }

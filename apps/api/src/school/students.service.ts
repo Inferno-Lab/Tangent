@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { nextNumber, commitImport, newId, previewImport, toCsv } from '@tangent/db';
-import { schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput } from '@tangent/contracts';
+import { type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput } from '@tangent/contracts';
 import { maskPhone } from '@tangent/security';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, checkLeaveClash } from './support.js';
+import { leaveOnRegister } from './attendance.service.js';
+import { billJoiner } from './setup.js';
 
 const FEE_HORIZON_DAYS = 30;
 
@@ -338,8 +340,8 @@ export class StudentsService {
       let g = (await client.query<{ id: string; user_id: string | null }>(`select id, user_id from guardians where ${byPhone} limit 1`, [digits])).rows[0];
       if (!g) {
         g = { id: newId('gdn'), user_id: null };
-        await client.query("insert into guardians (id, name, phone, relation) values ($1,$2,$3,'Parent')", [g.id, body.guardianName, digits]);
-      }
+        await client.query("insert into guardians (id, name, phone, email, relation) values ($1,$2,$3,$4,'Parent')", [g.id, body.guardianName, digits, body.guardianEmail || null]);
+      } else if (body.guardianEmail) await client.query('update guardians set email = coalesce(email, $2) where id = $1', [g.id, body.guardianEmail]);
       await client.query('insert into student_guardians (student_id, guardian_id, is_primary) values ($1,$2,true)', [id, g.id]);
       // The family's app account: signs in with a code to this phone, no password.
       if (!g.user_id) {
@@ -358,6 +360,7 @@ export class StudentsService {
       client.release();
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.created', entity: 'student', entityId: id, detail: { name } });
+    if ((await this.settings.effective(t)).modules.includes('fees')) await billJoiner(t, id, (head, amount) => this.settings.billed(t, head, amount));
     return this.detail(t, id);
   }
 
@@ -484,6 +487,7 @@ export class StudentsService {
        values ($1,'leave',$2,$3,$4,$5,$6,$7,'approved',$5,now())`,
       [id, `Leave for ${s.name}`, `${when} · ${b.reason.slice(0, 60)}`, user.name, user.id, studentId,
         JSON.stringify({ studentLeave: true, studentId, from: b.from, to, halfDay: b.halfDay ?? null, reason: b.reason, note: '', fileIds: [], byOffice: true })]);
+    await leaveOnRegister(t.pool, await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []), { studentId, from: b.from, to, halfDay: b.halfDay ?? null }, true);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.leave', entity: 'student', entityId: studentId, detail: { from: b.from, to } });
     return { id };
   }

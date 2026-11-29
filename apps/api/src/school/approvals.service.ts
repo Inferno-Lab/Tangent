@@ -1,14 +1,14 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { Job } from '@tangent/db';
-import { roundToCurrency, fmtDate, fmtNumber, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
+import { type AttendanceMarkDef, roundToCurrency, fmtDate, fmtMoney, fmtNumber, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
 import { checkSchoolChanges, settingPermissions } from '@tangent/config-engine';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
-import { AttendanceService } from './attendance.service.js';
+import { AttendanceService, leaveOnRegister } from './attendance.service.js';
 import { NoticesService } from './notices.service.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, approvalHooks } from './support.js';
 
 interface Row {
   id: string; kind: ApprovalKind; title: string; subtitle: string; requester_name: string; requested_by: string | null; subject_ref: string | null;
@@ -69,6 +69,7 @@ export class ApprovalsService implements OnModuleInit {
   }
 
   onModuleInit(): void {
+    approvalHooks.announce = (t, id) => this.announce(t, id);
     this.hubs.handle('approvals.timeLimits', async (job: Job) => {
       const s = await this.hubs.schoolPool(job.schoolId ?? '');
       return s ? this.timeLimits(await this.tenants.resolve(s.slug)) : 'School not found.';
@@ -83,6 +84,7 @@ export class ApprovalsService implements OnModuleInit {
       id: r.id, kind: r.kind, title: r.title, subtitle: r.subtitle, initials: initials(r.requester_name), tone: TONE[r.kind], action: ACTION[r.kind], doneText,
       status: r.status, createdAt: r.created_at.toISOString(), decidedAt: r.decided_at?.toISOString() ?? null,
       requesterName: r.requester_name, decidedByName: r.decided_by_name ?? null, decisionNote: r.decision_note ?? '',
+      ...(r.kind === 'leave' ? { note: String((r.payload as { note?: string }).note ?? ''), fileIds: (r.payload as { fileIds?: string[] }).fileIds ?? [] } : {}),
       ...(r.kind === 'settings' ? { changes: Object.entries((r.payload as { changes?: Record<string, unknown> }).changes ?? {})
         .map(([key, after]) => ({ key, before: (r.payload as { before?: Record<string, unknown> }).before?.[key] ?? null, after })) } : {}),
     };
@@ -241,6 +243,8 @@ export class ApprovalsService implements OnModuleInit {
       const moved = await t.pool.query("update approvals set step = step + 1, step_at = now(), escalated = false, steps_done = $2 where id = $1 and status = 'pending' and step = $3", [id, JSON.stringify(done), r.step]);
       if (!moved.rowCount) throw new ApiError('conflict', 'Someone has already decided this request.');
       await this.audit.record(t, { actorId: system ? null : user.id, actorName: user.name, action: 'approval.step', entity: r.kind, entityId: id, detail: { title: r.title, step: step.name } });
+      // The next step's people hear it is theirs now.
+      await this.announce(t, id);
       const after = (await t.pool.query<Row>('select * from approvals where id = $1', [id])).rows[0]!;
       return this.toRow(after, await this.doneText(t, after), steps);
     }
@@ -283,6 +287,12 @@ export class ApprovalsService implements OnModuleInit {
     }
     await this.audit.record(t, { actorId: system ? null : user.id, actorName: user.name, action: `approval.${body.decision}`, entity: r.kind, entityId: id, detail: { title: r.title } });
     if (body.decision !== 'undo' && r.kind === 'leave') await this.tellLeave(t, r, next);
+    // A child's leave answers for days already marked: absent becomes leave on approval, and back again when it is undone.
+    const lp = r.payload as { studentLeave?: boolean; studentId?: string; from?: string; to?: string; halfDay?: string | null };
+    if (r.kind === 'leave' && lp.studentLeave && lp.studentId && lp.from && lp.to && (next === 'approved' || (body.decision === 'undo' && r.status === 'approved'))) {
+      await leaveOnRegister(t.pool, await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []), { studentId: lp.studentId, from: lp.from, to: lp.to, halfDay: lp.halfDay ?? null }, next === 'approved');
+    }
+    if (body.decision === 'approve' && r.kind === 'receipt_cancel') await this.tellReceiptCancelled(t, r);
     if (body.decision === 'approve' && r.kind === 'notice') await this.notices.approved(t, String((r.payload as { noticeId?: string }).noticeId ?? ''), (r.payload as { tell?: boolean }).tell !== false);
     if (body.decision !== 'undo' && effect?.tell) await effect.tell(t, r, next).catch(() => undefined);
     const after = await t.pool.query<Row>('select * from approvals where id = $1', [id]);
@@ -317,9 +327,27 @@ export class ApprovalsService implements OnModuleInit {
     return `${reminded} reminded, ${escalated} escalated, ${approved} approved`;
   }
 
+  /**
+   * Tells whoever takes a waiting request's step now that it is theirs (it used to wait unseen until its time limit): a child's
+   * leave or early pick-up goes to their class teacher where the school keeps the first step to everyone allowed, not to the
+   * whole office; never to the person who asked.
+   */
+  async announce(t: TenantCtx, id: string): Promise<void> {
+    const r = (await t.pool.query<Row>("select * from approvals where id = $1 and status = 'pending'", [id])).rows[0];
+    if (!r || r.kind === 'attendance') return;
+    const s = this.stepsOf(await this.flow(t), r)[r.step];
+    if (!s) return;
+    const forChild = s.who === 'permission' && r.subject_ref && ((r.kind === 'leave' && (r.payload as { studentLeave?: boolean }).studentLeave) || r.kind === 'gate_pass');
+    let to = forChild ? (await t.pool.query<{ id: string; name: string; phone: string | null; email: string | null }>(
+      `select u.id, u.name, u.phone, u.email from students st join classes c on c.id = st.class_id join users u on u.id = c.class_teacher_id and u.status = 'active' where st.id = $1`, [r.subject_ref])).rows : [];
+    if (!to.length) to = await this.takers(t, r, s, false);
+    to = to.filter((p) => p.id !== r.requested_by && (p.phone || p.email));
+    await this.messenger.notify(t, 'approval.new', to.map((p) => ({ to: p.phone ?? '', email: p.email, vars: { name: p.name.split(' ')[0]!, title: r.title } })));
+  }
+
   /** The people who take a step (or, escalated, everyone allowed to decide the kind). */
-  private async takers(t: TenantCtx, r: Row, s: StepDef, anyAllowed: boolean): Promise<{ name: string; phone: string | null; email: string | null }[]> {
-    const base = "select distinct u.name, u.phone, u.email from users u where u.status = 'active' and u.kind = 'staff'";
+  private async takers(t: TenantCtx, r: Row, s: StepDef, anyAllowed: boolean): Promise<{ id: string; name: string; phone: string | null; email: string | null }[]> {
+    const base = "select distinct u.id, u.name, u.phone, u.email from users u where u.status = 'active' and u.kind = 'staff'";
     const manager = s.who === 'lineManager' && !anyAllowed ? await this.managerOf(t, r) : null;
     if (manager) return (await t.pool.query(`${base} and u.id = $1`, [manager])).rows;
     if (anyAllowed || s.who === 'permission' || s.who === 'lineManager') {
@@ -365,6 +393,15 @@ export class ApprovalsService implements OnModuleInit {
     const p = r.payload as { paymentId?: string; reason?: string };
     if (decision === 'approve') await client.query("update payments set refunded = amount, cancelled_at = now(), cancel_reason = $2 where id = $1 and cancelled_at is null", [p.paymentId, p.reason ?? '']);
     if (decision === 'undo') await client.query("update payments set refunded = 0, cancelled_at = null, cancel_reason = '' where id = $1", [p.paymentId]);
+  }
+
+  /** A family holding a receipt the office cancelled hears it no longer counts, and why. */
+  private async tellReceiptCancelled(t: TenantCtx, r: Row): Promise<void> {
+    const p = r.payload as { paymentId?: string; reason?: string };
+    const fam = (await t.pool.query<{ phone: string | null; email: string | null; receipt_no: string; amount: number }>(
+      `select g.phone, g.email, p.receipt_no, p.amount from payments p join fee_invoices i on i.id = p.invoice_id join student_guardians sg on sg.student_id = i.student_id and sg.gets_bills
+       join guardians g on g.id = sg.guardian_id where p.id = $1`, [p.paymentId ?? ''])).rows;
+    await this.messenger.notify(t, 'fees.receiptCancelled', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { receipt: f.receipt_no, amount: fmtMoney(Number(f.amount)), reason: p.reason ?? '' } })));
   }
 
   private async applyNotice(client: { query: (q: string, p?: unknown[]) => Promise<unknown> }, r: Row, decision: ApprovalDecision['decision'], userId: string): Promise<void> {

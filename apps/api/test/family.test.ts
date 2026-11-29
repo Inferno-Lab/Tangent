@@ -301,12 +301,27 @@ describe('the teacher’s class', () => {
   it('fills approved leave into the roll call and keeps a past day within the correction window', async () => {
     // Yesterday, or the school day before it when yesterday was a holiday.
     const day = await h.openDay(-1);
-    const applied = await post(parent, '/leave', { studentId: aarav, from: day, to: day, reason: 'Family function' });
+    // Marked absent first: the leave approved afterwards turns that absence into leave (and undoing it turns it back).
+    expect((await post(teacher, `/attendance?date=${day}`, { [aarav]: 'absent' })).status).toBe(200);
+    const applied = await post(parent, '/leave', { studentId: aarav, from: day, to: day, reason: 'Family function', note: 'A wedding in the family.' });
+    // The class teacher sees the class's waiting requests in one call, with the family's note.
+    expect((await f(teacher, `/classes/${cls}/leave`)).json.find((l: any) => l.id === applied.json.id)).toMatchObject({ note: 'A wedding in the family.', files: [] });
+    expect((await f(parent, `/classes/${cls}/leave`)).status).toBe(403);
     expect((await post(teacher, `/leave/${applied.json.id}/review`, { status: 'approved' })).status).toBe(200);
     const roll = (await f(teacher, `/attendance/roll?classId=${cls}&date=${day}`)).json;
     const row = roll.marks.find((m: any) => m.studentId === aarav);
     expect(row.onLeave).toBe(true);
-    if (!roll.submitted) expect(row.status).toBe('leave');
+    expect(row.status).toBe('leave');
+    expect((await h.call('POST', `/v1/approvals/${applied.json.id}/decision`, { token: admin, body: { decision: 'undo' } })).status).toBe(200);
+    expect((await f(teacher, `/attendance/roll?classId=${cls}&date=${day}`)).json.marks.find((m: any) => m.studentId === aarav).status).toBe('absent');
+    // A file someone else uploaded cannot be attached.
+    expect((await post(parent, '/leave', { studentId: aarav, from: '2099-03-01', to: '2099-03-01', reason: 'Family function', fileIds: ['fil_nope'] })).status).toBe(400);
+    // Today, when the school is open: a child marked absent and then present is a correction the family hears about.
+    if ((await h.openDay(0)) === schoolToday()) {
+      await post(teacher, '/attendance', { [aarav]: 'absent' });
+      await post(teacher, '/attendance', { [aarav]: 'present' });
+      expect((await h.registry.query("select 1 from message_log where message_key = 'attendance.corrected' and body like 'Correction:%'")).rowCount).toBeGreaterThan(0);
+    }
     expect((await f(parent, `/attendance/roll?classId=${cls}&date=${day}`)).status).toBe(403);
     expect((await post(teacher, `/attendance?date=${addDays(schoolToday(), -20)}`, { [aarav]: 'present' })).status).toBe(423);
     expect((await post(teacher, `/attendance?date=${addDays(schoolToday(), 2)}`, { [aarav]: 'present' })).status).toBe(400);

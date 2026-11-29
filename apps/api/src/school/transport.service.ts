@@ -205,9 +205,10 @@ export class TransportService implements OnModuleInit {
   }
 
   /** The families of the children who ride a route: their accounts (for the live stream) and phones (for messages). */
-  private async families(t: TenantCtx, routeId: string, studentId?: string): Promise<{ user_id: string | null; phone: string | null; student: string; stop: string | null }[]> {
+  private async families(t: TenantCtx, routeId: string, studentId?: string): Promise<{ user_id: string | null; phone: string | null; email: string | null; told: boolean; student: string; stop: string | null }[]> {
+    // Every family account sees the bus move; messages go only to the guardians the office says get them.
     return (await t.pool.query(
-      `select g.user_id, g.phone, st.name student, sp.name stop from transport_assignments a join students st on st.id = a.student_id and st.status = 'active'
+      `select g.user_id, g.phone, g.email, sg.gets_messages told, st.name student, sp.name stop from transport_assignments a join students st on st.id = a.student_id and st.status = 'active'
        join student_guardians sg on sg.student_id = st.id join guardians g on g.id = sg.guardian_id left join transport_stops sp on sp.id = a.stop_id
        where a.route_id = $1 and ($2::text is null or st.id = $2)`, [routeId, studentId ?? null])).rows;
   }
@@ -291,8 +292,8 @@ export class TransportService implements OnModuleInit {
       [tripId, m.studentId, m.event, m.stopId]);
     const fam = await this.families(t, trip.route_id, m.studentId);
     const time = fmtDate(new Date(), 'time');
-    const event = m.event === 'boarded' ? 'got on' : m.event === 'dropped' ? 'got off' : 'was not at';
-    await this.messenger.notify(t, 'bus.dropped', fam.filter((f) => f.phone).map((f) => ({ to: f.phone!, vars: { student: f.student, stop: f.stop ?? 'the stop', event, time } })));
+    const event = m.event === 'boarded' ? tx('got on') : m.event === 'dropped' ? tx('got off') : tx('was not at');
+    await this.messenger.notify(t, 'bus.dropped', fam.filter((f) => f.told && (f.phone || f.email)).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: f.student, stop: f.stop ?? tx('the stop'), event, time } })));
     await this.stream.emit(t, fam.map((f) => f.user_id).filter((x): x is string => !!x), { type: 'bus.trip', data: { routeId: trip.route_id, tripId, studentId: m.studentId, event: m.event } });
     return { ok: true };
   }
@@ -303,10 +304,12 @@ export class TransportService implements OnModuleInit {
     await t.pool.query('update bus_trips set late_minutes = $2, late_reason = $3 where id = $1', [tripId, d.minutes, d.reason]);
     const route = (await t.pool.query<{ name: string }>('select name from transport_routes where id = $1', [trip.route_id])).rows[0]!;
     const fam = await this.families(t, trip.route_id);
-    const phones = [...new Set(fam.map((f) => f.phone).filter((x): x is string => !!x))];
-    await this.messenger.notify(t, 'bus.late', phones.map((to) => ({ to, vars: { route: route.name, minutes: String(d.minutes), reason: d.reason } })));
+    // One message a family, by phone or (without one) email.
+    const seen = new Set<string>();
+    const who = fam.filter((f) => f.told && (f.phone || f.email) && !seen.has(f.phone || f.email!) && seen.add(f.phone || f.email!));
+    await this.messenger.notify(t, 'bus.late', who.map((f) => ({ to: f.phone ?? '', email: f.email, vars: { route: route.name, minutes: String(d.minutes), reason: d.reason } })));
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'transport.delay', entity: 'route', entityId: trip.route_id, detail: { ...d } });
-    return { ok: true, told: phones.length };
+    return { ok: true, told: who.length };
   }
 
   /**
@@ -357,10 +360,10 @@ export class TransportService implements OnModuleInit {
       if (!eta || eta.minutes > near) continue;
       const claimed = await t.pool.query('insert into bus_near_sent (stop_id, day, kind) values ($1,$2,$3) on conflict do nothing', [s.id, today, kind]);
       if (!claimed.rowCount) continue;
-      const fams = (await t.pool.query<{ phone: string | null; student: string }>(
-        `select g.phone, st.name student from transport_assignments a join students st on st.id = a.student_id and st.status = 'active'
+      const fams = (await t.pool.query<{ phone: string | null; email: string | null; student: string }>(
+        `select g.phone, g.email, st.name student from transport_assignments a join students st on st.id = a.student_id and st.status = 'active'
          join student_guardians sg on sg.student_id = st.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where a.stop_id = $1`, [s.id])).rows;
-      told += await this.messenger.notify(t, 'bus.near', fams.filter((f) => f.phone).map((f) => ({ to: f.phone!, vars: { student: f.student, stop: s.name, minutes: String(eta.minutes) } })));
+      told += await this.messenger.notify(t, 'bus.near', fams.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: f.student, stop: s.name, minutes: String(eta.minutes) } })));
     }
     return told;
   }

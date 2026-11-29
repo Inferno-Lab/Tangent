@@ -206,6 +206,48 @@ Future<String?> reportSheet({required String title, required String body, requir
   return result ?? false ? english[picked] ?? picked.tr : null;
 }
 
+/// Asks why before something the other side is told about (a declined request): a few words, required. Null when cancelled.
+Future<String?> reasonSheet({required String title, required String body, required String confirm, String hint = 'common.reason_hint'}) async {
+  final text = TextEditingController();
+  final form = GlobalKey<FormState>();
+  final ok = await showSheet<bool>(
+    Builder(
+      builder: (context) => SheetBody(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+        child: Form(
+          key: form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title.tr, style: context.type.h2),
+              const SizedBox(height: 8),
+              Text(body.tr, style: context.type.b.copyWith(color: context.app.ink2)),
+              const SizedBox(height: 16),
+              Field(
+                controller: text,
+                label: 'common.reason'.tr,
+                hint: hint,
+                maxLines: 3,
+                minHeight: 96,
+                validator: (v) => (v ?? '').trim().length < 3 ? 'common.reason_needed'.tr : null,
+              ),
+              const SizedBox(height: 20),
+              Btn(confirm, kind: BtnKind.danger, expand: true, onPressed: () {
+                if (form.currentState?.validate() ?? false) Get.back(result: true);
+              }),
+              const SizedBox(height: 10),
+              Btn('common.cancel', kind: BtnKind.quiet, expand: true, onPressed: () => Get.back(result: false)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  final said = text.text.trim();
+  text.dispose();
+  return ok ?? false ? said : null;
+}
+
 double _statusBar(BuildContext context) {
   final view = View.of(context);
   return view.padding.top / view.devicePixelRatio;

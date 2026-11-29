@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { slotDays, tx, type Clash, type CoverRequest, type CoverRow, type LessonOn, type PeriodDef, type PeriodTimesPut, type PeriodTimesRow, type RoomBookingCreate, type RoomDay, type RoomRow, type RoomSave, type SlotCreate, type SlotPatch, type SlotRow, type TeacherLoad, type TeacherOption, type TimetableDay, type TimetableView, type WeekOf } from '@tangent/contracts';
 import { newId } from '@tangent/db';
-import { schoolToday } from '@tangent/contracts';
+import { fmtDate, schoolToday } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
@@ -356,6 +356,13 @@ export class TimetableService {
     await t.pool.query(`insert into substitutions (id, slot_id, date, teacher_id, created_by) values ($1,$2,$3,$4,$5)
       on conflict (slot_id, date) do update set teacher_id = excluded.teacher_id, created_by = excluded.created_by, created_at = now()`, [newId('sub'), slotId, date, teacherId, user.id]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'timetable.cover_day', entity: 'slot', entityId: slotId, detail: { teacher: teacherId, date } });
+    // The colleague covering hears which lesson is theirs that day (they found out only by opening the timetable).
+    const c = (await t.pool.query<{ name: string; phone: string | null; email: string | null; class_name: string; subject: string; label: string }>(
+      `select u.name, u.phone, u.email, cl.name class_name, sb.name subject, p.label from live_slots x join users u on u.id = $2 join classes cl on cl.id = x.class_id
+       join subjects sb on sb.id = x.subject_id join periods p on p.idx = x.period where x.id = $1`, [slotId, teacherId])).rows[0];
+    if (c && (c.phone || c.email)) {
+      await this.messenger.notify(t, 'timetable.cover', [{ to: c.phone ?? '', email: c.email, vars: { name: c.name.split(' ')[0]!, class: c.class_name, subject: c.subject, date: fmtDate(date, 'weekday'), period: c.label } }]);
+    }
   }
 
   /** Takes a day's cover away: the lesson's own teacher takes it that day. */
@@ -419,8 +426,8 @@ export class TimetableService {
     await t.pool.query("update meta set value = to_jsonb($1::text) where key = 'timetable.publishedAt'", [new Date().toISOString()]);
     const v = await t.pool.query<{ value: number }>("select value from meta where key = 'timetable.version'");
     if (teachers.length) {
-      const phones = await t.pool.query<{ phone: string | null }>('select phone from users where id = any($1)', [teachers]);
-      await this.messenger.notify(t, 'timetable.published', phones.rows.filter((p) => p.phone).map((p) => ({ to: p.phone!, vars: {} })));
+      const phones = await t.pool.query<{ phone: string | null; email: string | null }>("select phone, email from users where id = any($1) and status = 'active'", [teachers]);
+      await this.messenger.notify(t, 'timetable.published', phones.rows.filter((p) => p.phone || p.email).map((p) => ({ to: p.phone ?? '', email: p.email, vars: {} })));
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'timetable.published', entity: 'timetable', detail: { classes: classes.length, teachers: teachers.length } });
     return { families: Number(fam?.rows[0]?.n ?? 0), teachers: teachers.length, version: Number(v.rows[0]!.value) };

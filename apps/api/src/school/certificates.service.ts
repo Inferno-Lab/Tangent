@@ -17,7 +17,7 @@ import { DocumentsService } from './documents.service.js';
 import { FamilyService } from './family.service.js';
 import { FilesService } from './files.service.js';
 import { pdf, sendPdf } from './pdf.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
 
 type User = { id: string; name: string };
 type Raw = { id: string; type: string; type_name: string; student_id: string; student_name: string; class_name: string; purpose: string; number: string | null; state: CertificateRow['state'];
@@ -75,12 +75,14 @@ export class CertificatesService implements OnModuleInit {
         await client.query("update certificates set state = 'issued', number = $2, body = $3, issued_at = now(), issued_by = $4 where id = $1 and state = 'pending'", [id, number, body, by.id || null]);
       },
       tell: async (t, r, status) => {
-        if (status !== 'approved') return;
         const c = await this.one(t, String(r.payload.certificateId ?? '')).catch(() => null);
         if (!c) return;
-        const fam = (await t.pool.query<{ phone: string | null; email: string | null }>(
-          'select distinct g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.gets_messages', [c.studentId])).rows;
-        await this.messenger.notify(t, 'certificate.ready', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { type: c.typeName, student: c.studentName } })));
+        if (status === 'approved') await this.tell(t, c.studentId, 'certificate.ready', { type: c.typeName, student: c.studentName });
+        // A declined request is told with the reason the decider gave.
+        if (status === 'rejected') {
+          const note = (await t.pool.query<{ decision_note: string }>('select decision_note from approvals where id = $1', [r.id])).rows[0]?.decision_note ?? '';
+          await this.tell(t, c.studentId, 'certificate.declined', { type: c.typeName, student: c.studentName, note });
+        }
       },
     });
   }
@@ -147,6 +149,7 @@ export class CertificatesService implements OnModuleInit {
     }
     const id = newId('crt');
     const fees = type.fee > 0 && (await this.settings.effective(t)).modules.includes('fees');
+    const aid = newId('apr');
     const client = await t.pool.connect();
     try {
       await client.query('begin');
@@ -160,7 +163,7 @@ export class CertificatesService implements OnModuleInit {
       await client.query('insert into certificates (id, type, type_name, student_id, purpose, state, invoice_id, token, requested_by, requested_by_name) values ($1,$2,$3,$4,$5,\'pending\',$6,$7,$8,$9)',
         [id, type.key, type.name, b.studentId, b.purpose, invoice, randomBytes(16).toString('base64url'), by.id, by.name]);
       await client.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'certificate',$2,$3,$4,$5,$6,$7)",
-        [newId('apr'), tx('{type} for {name}', { type: type.name, name: s.name }), b.purpose || (fees ? tx('Fee {amount}', { amount: fmtMoney(type.fee) }) : ''), by.name, by.id, b.studentId, JSON.stringify({ certificateId: id })]);
+        [aid, tx('{type} for {name}', { type: type.name, name: s.name }), b.purpose || (fees ? tx('Fee {amount}', { amount: fmtMoney(type.fee) }) : ''), by.name, by.id, b.studentId, JSON.stringify({ certificateId: id })]);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
@@ -168,6 +171,7 @@ export class CertificatesService implements OnModuleInit {
     } finally {
       client.release();
     }
+    await announceApproval(t, aid);
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'certificate.requested', entity: 'certificate', entityId: id, detail: { type: type.key, student: s.name, family } });
     return this.one(t, id);
   }
@@ -192,7 +196,15 @@ export class CertificatesService implements OnModuleInit {
     if (note.trim().length < 3) throw new ApiError('validation', tx('Say why it is revoked.'), { fields: { note: tx('Say why.') } });
     await t.pool.query("update certificates set state = 'revoked', note = $2 where id = $1", [id, note.trim().slice(0, 200)]);
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'certificate.revoked', entity: 'certificate', entityId: id, detail: { number: c.number, note } });
+    // The family holding it hears it no longer stands, and why.
+    await this.tell(t, c.studentId, 'certificate.revoked', { type: c.typeName, student: c.studentName, number: c.number ?? '', note: note.trim() });
     return this.one(t, id);
+  }
+
+  private async tell(t: TenantCtx, studentId: string, key: string, vars: Record<string, string>): Promise<void> {
+    const fam = (await t.pool.query<{ phone: string | null; email: string | null }>(
+      'select distinct g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.gets_messages', [studentId])).rows;
+    await this.messenger.notify(t, key, fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars })));
   }
 
   async pdf(t: TenantCtx, id: string, children: string[] | null): Promise<{ name: string; data: Buffer }> {

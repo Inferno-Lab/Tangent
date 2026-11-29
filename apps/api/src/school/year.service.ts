@@ -140,6 +140,7 @@ export class YearService implements OnModuleInit {
       client.release();
     }
     const left = moves.filter((m) => m.status === 'left').length;
+    await letGo(t, moves.filter((m) => m.status === 'left').map((m) => m.studentId));
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'year.promoted', entity: 'year', entityId: b.toYear, detail: { moved: moves.length - left, left, detained: b.detained.length } });
     return { runId, moved: moves.length - left, left };
   }
@@ -172,7 +173,7 @@ export class YearService implements OnModuleInit {
     const r = await t.pool.query("update students set status = 'left', left_on = $2, leaving_reason = $3, leaving_kind = $4, transfer_to = $5 where id = $1 and status = 'active'",
       [b.studentId, b.leftOn, b.reason, b.kind, b.kind === 'transferred' ? b.transferTo ?? null : null]);
     if (!r.rowCount) throw notFound('That student');
-    await t.pool.query('delete from transport_assignments where student_id = $1', [b.studentId]);
+    await letGo(t, [b.studentId]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.left', entity: 'student', entityId: b.studentId, detail: { leftOn: b.leftOn, reason: b.reason, kind: b.kind } });
   }
 
@@ -206,4 +207,19 @@ export class YearService implements OnModuleInit {
     await s.pool.query("insert into audit_log (id, actor_name, action, entity, detail) values ($1, 'Tangent', 'retention.erased', 'student', $2)", [newId('aud'), JSON.stringify({ count: ids.length, months })]);
     return `Erased ${ids.length} leavers past ${months} months.`;
   }
+}
+
+/**
+ * A student who leaves gives up what holds a place for them: their seat on a bus, their places in the library's queue, their
+ * meeting times still to come, and requests still waiting for leave or an early pick-up. What they owe (fees, books out) and
+ * what they may still ask for (a transfer certificate) stay with the office.
+ */
+async function letGo(t: TenantCtx, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  await t.pool.query('delete from transport_assignments where student_id = any($1)', [ids]);
+  await t.pool.query("update library_reservations set status = 'cancelled', cancel_reason = 'Left the school' where student_id = any($1) and status in ('waiting','ready')", [ids]);
+  await t.pool.query("update meeting_slots set student_id = null, booked_by = null, booked_mode = null, note = '', booked_at = null where student_id = any($1) and starts_at > now()", [ids]);
+  await t.pool.query(`update approvals set status = 'withdrawn', decided_at = now(), decision_note = 'Left the school'
+    where status = 'pending' and ((kind = 'leave' and payload->>'studentId' = any($1)) or (kind = 'gate_pass' and subject_ref = any($1)))`, [ids]);
+  await t.pool.query("update gate_passes set state = 'cancelled' where student_id = any($1) and state in ('consent','pending')", [ids]);
 }

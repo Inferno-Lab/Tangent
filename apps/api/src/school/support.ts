@@ -6,6 +6,7 @@ import type { Registry } from '@tangent/tenancy';
 import { tx, TimetableCycle, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc } from '@tangent/contracts';
 import { REGISTRY, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
+import { StreamService } from './stream.service.js';
 import { serverCatalogue } from '@tangent/tenancy';
 
 @Injectable()
@@ -80,6 +81,7 @@ export class SettingsService {
       await t.pool.query(
         "insert into approvals (id, kind, title, subtitle, requester_name, requested_by, payload, status) values ($1,'settings',$2,$3,$4,$5,$6,'pending')",
         [id, `Change a setting: ${labels}`, patch.note || 'A second person confirms this change before it applies.', user.name, user.id, JSON.stringify({ changes, before, note: patch.note, expectedVersion: patch.expectedVersion })]);
+      await announceApproval(t, id);
       return { pending: true, approvalId: id };
     }
     return { version: (await this.apply(t, { id: user.id, name: user.name }, changes, patch.note, patch.expectedVersion)).version };
@@ -318,6 +320,7 @@ export class Messenger {
   constructor(
     private readonly hubs: HubService,
     private readonly settings: SettingsService,
+    private readonly stream: StreamService,
   ) {}
 
   async send(t: TenantCtx, m: OutMsg): Promise<void> {
@@ -342,7 +345,7 @@ export class Messenger {
       const html = m.channel === 'email' ? emailHtml(String(doc['school.name'] ?? t.info.name), String(doc['brand.color'] ?? ''), m.body) : undefined;
       return {
         schoolId: t.info.id, schoolSlug: t.info.slug, channel: m.channel, to: m.to, body: m.body, subject: m.subject, html, messageKey: m.key,
-        vars: { ...(m.vars ?? {}), ...(m.key && OPENS[m.key] ? { route: OPENS[m.key]! } : {}) }, sendAfter: m.sendAfter, now: m.now, refuse,
+        vars: { ...(m.key && OPENS[m.key] ? { route: OPENS[m.key]! } : {}), ...(m.vars ?? {}) }, sendAfter: m.sendAfter, now: m.now, refuse,
       };
     });
     // A sign-in code goes alone and at once, and its failure reaches the person waiting for it.
@@ -405,10 +408,12 @@ export class Messenger {
       const m = { key, vars, body, sendAfter };
       const before = out.length;
       // What the school sends on, less what this person turned off; never nothing: then the school's first channel stays.
-      const school4 = (['push', 'sms', 'whatsapp', 'email'] as const).filter((c) => rule[c] && (c !== 'email' || !!w.email));
+      // A family with only an email (or only a phone) is reached on what it has: never a text to an empty number.
+      const school4 = (['push', 'sms', 'whatsapp', 'email'] as const).filter((c) => rule[c] && (c === 'email' ? !!w.email : !!w.to.trim()));
       const off = offChannels.get(digits(w.to)) ?? [];
       const use = school4.filter((c) => !off.includes(c));
-      const send = new Set(use.length ? use : school4.slice(0, 1));
+      // Nothing the school chose reaches them (no phone, and email is off): their email still does, rather than nothing.
+      const send = new Set(use.length ? use : school4.length ? school4.slice(0, 1) : w.email ? ['email' as const] : []);
       if (send.has('push')) out.push({ ...m, channel: 'push', to: w.to, subject: school });
       if (send.has('sms')) out.push({ ...m, channel: 'sms', to: w.to });
       if (send.has('whatsapp')) out.push({ ...m, channel: 'whatsapp', to: w.to });
@@ -416,6 +421,20 @@ export class Messenger {
       if (out.length > before) reached++;
     }
     await this.sendMany(t, out);
+    // Their app's bell and list update at once (it only did for notices); the message itself still waits for quiet hours to end.
+    const phones = [...new Set(out.filter((m) => m.channel !== 'email' && m.to).map((m) => digits(m.to)))];
+    const emails = [...new Set(out.filter((m) => m.channel === 'email').map((m) => m.to.toLowerCase()))];
+    if (phones.length || emails.length) {
+      const ids = (await t.pool.query<{ id: string }>('select id from users where phone = any($1) or lower(email) = any($2)', [phones, emails])).rows.map((r) => r.id);
+      if (ids.length) await this.stream.emit(t, ids, { type: 'notification', data: { key } });
+    }
     return reached;
   }
 }
+
+/**
+ * Tells whoever takes a new request's first step (or its next one) that it waits for them. ApprovalsService fills it in as it
+ * starts, so the services that make requests need not depend on it (approvals already depends on several of them).
+ */
+export const approvalHooks: { announce?: (t: TenantCtx, id: string) => Promise<void> } = {};
+export const announceApproval = (t: TenantCtx, id: string): Promise<void> => (approvalHooks.announce?.(t, id) ?? Promise.resolve()).catch(() => undefined);

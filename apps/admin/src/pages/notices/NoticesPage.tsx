@@ -39,7 +39,7 @@ export function NoticesPage() {
       overlays={<>
         {(dlg?.kind === 'new' || dlg?.kind === 'edit') && <Compose n={dlg.kind === 'edit' ? dlg.n : undefined} onClose={() => setDlg(null)} onDone={done} />}
         {dlg?.kind === 'down' && <TakeDown n={dlg.n} onClose={() => setDlg(null)} onDone={done} />}
-        {dlg?.kind === 'acks' && <NotAcked n={dlg.n} onClose={() => setDlg(null)} />}
+        {dlg?.kind === 'acks' && <NotAcked n={dlg.n} onClose={() => setDlg(null)} say={say} />}
       </>}>
       {rows.length === 0 ? (
         <div><EmptyState scene="notices" onAction={canWrite ? () => setDlg({ kind: 'new' }) : undefined} /></div>
@@ -195,16 +195,20 @@ function TakeDown({ n, onClose, onDone }: { n: NoticeRow; onClose: () => void; o
   );
 }
 
-function NotAcked({ n, onClose }: { n: NoticeRow; onClose: () => void }) {
+function NotAcked({ n, onClose, say }: { n: NoticeRow; onClose: () => void; say: (m: string, tone?: 'bad') => void }) {
   const app = useApp();
   const q = useQuery({ queryKey: ['notice-acks', n.id], queryFn: () => app.api.notices.notAcknowledged(n.id) });
+  const remind = useMutation({ mutationFn: () => app.api.notices.remind(n.id), onSuccess: (r) => { onClose(); say(t('admin.notices_page.reminded_n', { n: r.sent })); }, onError: (e) => say((e as Error).message, 'bad') });
   return (
     <Dialog title={t('admin.notices_page.who_has_not_acknowledged')} tag={{ text: t('admin.notices_page.people', { length: (q.data ?? []).length }), tone: 'a' }} onClose={onClose} width={480}>
       <div className="help" style={{ marginTop: 0 }}>{n.title}</div>
       <div style={{ maxHeight: 360, overflow: 'auto' }}>
         {q.isLoading ? <div className="help">{t('admin.notices_page.loading')}</div> : (q.data ?? []).map((p) => <div key={p.id} className="kv">{p.name}<b className="num">{p.phone ?? '–'}</b></div>)}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}><button className="btn" onClick={onClose}>{t('admin.notices_page.close')}</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
+        <button className="btn" onClick={onClose}>{t('admin.notices_page.close')}</button>
+        {app.user.permissions.includes('notices.write') && !!q.data?.length && <button className="btn pri" disabled={remind.isPending} onClick={() => remind.mutate()}>{t('admin.notices_page.remind_them')}</button>}
+      </div>
     </Dialog>
   );
 }

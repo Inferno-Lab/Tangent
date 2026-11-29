@@ -462,10 +462,18 @@ class LeaveRequest {
     this.reviewedBy,
     this.reviewNote,
     this.note,
+    this.files = const [],
   });
 
-  factory LeaveRequest.fromJson(Map<String, dynamic> json) =>
-      _$LeaveRequestFromJson(json);
+  /// The request with the files the family attached (read by hand: the generated reader predates them).
+  factory LeaveRequest.fromJson(Map<String, dynamic> json) {
+    final r = _$LeaveRequestFromJson(json);
+    return LeaveRequest(
+      id: r.id, studentId: r.studentId, from: r.from, to: r.to, reason: r.reason, status: r.status, appliedOn: r.appliedOn,
+      reviewedBy: r.reviewedBy, reviewNote: r.reviewNote, note: r.note,
+      files: [for (final f in (json['files'] as List?) ?? const []) LeaveFile.fromJson(Map<String, dynamic>.from(f as Map))],
+    );
+  }
 
   final String id;
   final String studentId;
@@ -480,9 +488,13 @@ class LeaveRequest {
   /// The family's note to the class teacher.
   final String? note;
 
+  /// What the family attached (a doctor's note).
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  final List<LeaveFile> files;
+
   LeaveRequest copyWith({LeaveStatus? status}) => LeaveRequest(
     id: id, studentId: studentId, from: from, to: to, reason: reason, status: status ?? this.status, appliedOn: appliedOn,
-    reviewedBy: reviewedBy, reviewNote: reviewNote, note: note,
+    reviewedBy: reviewedBy, reviewNote: reviewNote, note: note, files: files,
   );
 
   Map<String, dynamic> toJson() => _$LeaveRequestToJson(this);
@@ -582,4 +594,54 @@ class AppNotification {
   );
 
   Map<String, dynamic> toJson() => _$AppNotificationToJson(this);
+}
+
+/// A book a child (or a member of staff) borrowed and gave back: the library's history for this family.
+class LibraryPastLoan {
+  const LibraryPastLoan({required this.id, required this.title, required this.borrowedBy, required this.returnedOn, this.issuedOn, this.fine = 0});
+
+  factory LibraryPastLoan.fromJson(Map<String, dynamic> j) => LibraryPastLoan(
+    id: '${j['id']}',
+    title: '${j['title'] ?? ''}',
+    borrowedBy: '${j['borrowedBy'] ?? ''}',
+    issuedOn: DateTime.tryParse('${j['issuedOn'] ?? ''}'),
+    returnedOn: DateTime.tryParse('${j['returnedOn'] ?? ''}') ?? DateTime(2000),
+    fine: (j['fine'] as num?) ?? 0,
+  );
+
+  final String id;
+  final String title;
+  final String borrowedBy;
+  final DateTime? issuedOn;
+  final DateTime returnedOn;
+  final num fine;
+}
+
+/// A child's place in the queue for a title, or a copy set aside for them at the desk.
+class LibraryHold {
+  const LibraryHold({required this.id, required this.bookId, required this.title, required this.studentId, required this.ready});
+
+  factory LibraryHold.fromJson(Map<String, dynamic> j) => LibraryHold(
+    id: '${j['id']}',
+    bookId: '${j['bookId'] ?? ''}',
+    title: '${j['title'] ?? ''}',
+    studentId: '${j['studentId'] ?? ''}',
+    ready: j['status'] == 'ready',
+  );
+
+  final String id;
+  final String bookId;
+  final String title;
+  final String studentId;
+  final bool ready;
+}
+
+/// A file attached to a leave request.
+class LeaveFile {
+  const LeaveFile({required this.id, required this.name});
+
+  factory LeaveFile.fromJson(Map<String, dynamic> j) => LeaveFile(id: '${j['id']}', name: '${j['name'] ?? ''}');
+
+  final String id;
+  final String name;
 }

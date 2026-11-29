@@ -39,6 +39,12 @@ describe('homework', () => {
     expect(marked.json.handedIn).toBe(1);
     expect(marked.json.onTime).toBe(1);
     expect(marked.json.students.find((s: any) => s.studentId === first)).toMatchObject({ score: 9, feedback: 'Neat work' });
+    // A grade given in the admin reaches the family, once: saving the same grade again tells no one.
+    const told = async () => Number((await h.registry.query("select count(*) n from message_log where message_key = 'homework.graded' and body like '%Quadratic practice%'")).rows[0].n);
+    const once = await told();
+    expect(once).toBeGreaterThan(0);
+    await send('PUT', `/v1/homework/${made.json.id}/marks`, { marks: [{ studentId: first, handed: true, score: 9, feedback: 'Neat work' }] });
+    expect(await told()).toBe(once);
     const tooHigh = await send('PUT', `/v1/homework/${made.json.id}/marks`, { marks: [{ studentId: first, handed: true, score: 11 }] });
     expect(tooHigh.status).toBe(400);
     const undo = await send('PUT', `/v1/homework/${made.json.id}/marks`, { marks: [{ studentId: first, handed: false }] });
@@ -345,6 +351,9 @@ describe('privacy and templates', () => {
   it('sends school messages with the wording and channels the school chose', async () => {
     const child = h.people.parentOfOne.children![0]!;
     const stu = (await get(`/v1/students?query=${encodeURIComponent(child.admissionNo)}&limit=1`)).json.items[0];
+    // A fee already past its day is reminded as overdue (its own message); this child's are all still to come.
+    const owing = await h.schoolSql<{ id: string; due_on: string }>("select id, due_on::text from fee_invoices where student_id = $1 and due_on < current_date", [stu.id]);
+    await h.schoolSql("update fee_invoices set due_on = current_date + 30 where student_id = $1 and due_on < current_date", [stu.id]);
     await h.setSettings({
       'templates.messages': { 'fees.reminder': 'Hello! {student} has a fee waiting. Please pay soon. {school}' },
       'notify.rules': { 'fees.reminder': { push: false, sms: true, email: false } },
@@ -369,6 +378,13 @@ describe('privacy and templates', () => {
     await h.setSettings({ 'templates.messages': {} });
     await send('POST', '/v1/fees/reminders', { ids: [stu.id] });
     expect(await last()).toBe(`${child.name} की फ़ीस देय है। तुरंत रसीद के लिए Tangent ऐप में भुगतान करें।`);
+    // Owing again: the reminder says overdue.
+    for (const o of owing) await h.schoolSql('update fee_invoices set due_on = $2 where id = $1', [o.id, o.due_on]);
+    if (owing.length) {
+      const keys = async () => (await h.registry.query("select message_key from message_log where school_slug = $1 order by created_at desc limit 1", [h.slug])).rows[0].message_key;
+      await send('POST', '/v1/fees/reminders', { ids: [stu.id] });
+      expect(await keys()).toBe('fees.overdue');
+    }
     await h.schoolSql(`update guardians set language = null where id in (${family})`, [stu.id]);
   });
   it('puts each role’s app layout and the console flags into the config the apps fetch', async () => {

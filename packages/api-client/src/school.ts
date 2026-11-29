@@ -88,6 +88,7 @@ export function schoolApi(h: Http) {
       update: (id: string, b: NoticeCreate & { tellAgain?: boolean }) => h.put<NoticeRow>(`/v1/notices/${id}`, b),
       remove: (id: string) => h.del<void>(`/v1/notices/${id}`),
       notAcknowledged: (id: string) => h.get<{ id: string; name: string; phone: string | null }[]>(`/v1/notices/${id}/not-acknowledged`),
+      remind: (id: string) => h.post<{ sent: number }>(`/v1/notices/${id}/remind`),
     },
     timetable: {
       view: (classId: string) => h.get<TimetableView>('/v1/timetable', { classId }),
@@ -265,6 +266,7 @@ export function schoolApi(h: Http) {
     library: {
       view: () => h.get<LibraryView>('/v1/library'),
       scan: (code: string) => h.get<BookRow>(`/v1/library/scan?code=${encodeURIComponent(code)}`),
+      history: (bookId?: string) => h.get<LoanRow[]>(`/v1/library/history${bookId ? `?bookId=${encodeURIComponent(bookId)}` : ''}`),
       add: (b: BookInput) => h.post<BookRow>('/v1/library/books', b),
       save: (id: string, b: BookInput) => h.put<BookRow>(`/v1/library/books/${id}`, b),
       remove: (id: string) => h.del<void>(`/v1/library/books/${id}`),
