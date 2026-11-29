@@ -14,7 +14,8 @@ export const gaps = () => {
     return (hasBg || hasBorder) && parseFloat(cs.borderTopLeftRadius) >= 12;
   };
   const main = document.querySelector('.mn');
-  if (!main) return ['no .mn'];
+  // A page without the app's frame (sign-in, the public form, not found) has no cards to arrange.
+  if (!main) return [];
   const mr = main.getBoundingClientRect();
   const mcs = getComputedStyle(main);
   const padB = parseFloat(mcs.paddingBottom);
@@ -27,7 +28,8 @@ export const gaps = () => {
   // side by side with unequal heights
   const parents = new Set([main, ...main.querySelectorAll('*')]);
   for (const p of parents) {
-    const kids = [...p.children].filter((k) => vis(k) && boxed(k));
+    // A navigation rail (a report list, settings sections) is a menu beside its page, not a column that should end with it.
+    const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.tagName !== 'NAV' && getComputedStyle(k).position !== 'sticky');
     if (kids.length < 2) continue;
     const rows = new Map();
     for (const k of kids) { const t = Math.round(k.getBoundingClientRect().top / 8); rows.set(t, [...(rows.get(t) ?? []), k]); }
@@ -56,6 +58,8 @@ export const gaps = () => {
   for (const p of [main, ...main.querySelectorAll('*')]) {
     const cs = getComputedStyle(p);
     if (!(cs.display.includes('grid') || (cs.display.includes('flex') && !cs.flexDirection.startsWith('column')))) continue;
+    // Columns inside one card (a ticket's two halves) are that card's own design, not page columns ending apart.
+    if (boxes.includes(p) || boxes.some((b) => b.contains(p))) continue;
     // boards (admissions, exams) are lanes of cards, whose lengths are the data
     if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm,.exb')) continue;
     // a navigation rail (settings sections, wizard steps) is a menu, not a column of content
@@ -82,7 +86,10 @@ export const gaps = () => {
     for (const k of kids) { const t = Math.round(k.getBoundingClientRect().top / 12); rows.set(t, [...(rows.get(t) ?? []), k]); }
     for (const row of rows.values()) {
       // How far across the row its cards reach: a hole is space left at the row's end, not between cards.
-      const reach = Math.max(...row.map((k) => k.getBoundingClientRect().right)) - pr.left;
+      // A column beside the cards that holds cards of its own (a side panel) fills the row too.
+      const top = Math.round(row[0].getBoundingClientRect().top / 12);
+      const beside = [...p.children].filter((k) => vis(k) && k.getBoundingClientRect().height > 60 && Math.round(k.getBoundingClientRect().top / 12) === top);
+      const reach = Math.max(...[...row, ...beside].map((k) => k.getBoundingClientRect().right)) - pr.left;
       if (reach < pr.width * 0.7) out.push(`row half empty: ${row.map(nm).join(' | ')} reach ${Math.round((reach / pr.width) * 100)}% of ${nm(p)}`);
     }
   }
@@ -313,4 +320,48 @@ export const empty = () => {
     if (/^(no|nothing|nobody|none|there (are|is) no|not any)\b/i.test(t) && el.getBoundingClientRect().height > 0) out.push(`“${t.slice(0, 70)}”`);
   }
   return [...new Set(out)];
+};
+
+/**
+ * --scans tips (always run, failing): hovers the page's tooltip targets and checks each bubble sits on what it is about: its middle
+ * within the element's visible width (a chart column's bar, number and day, not its empty cell), or beside it for a side tip,
+ * and inside the window. A tip that landed over the next column read as that column's.
+ */
+export const tips = async () => {
+  const out = [];
+  const main = document.querySelector('.mn') ?? document.body;
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== 'hidden'; };
+  // As the tooltip measures it: the element's content, words included, within its own box.
+  const ink = (el) => {
+    const own = el.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const c = range.getBoundingClientRect();
+    if (c.width < 1 || c.height < 1) return own;
+    return { left: Math.max(own.left, c.left), right: Math.min(own.right, c.right) };
+  };
+  const els = [...main.querySelectorAll('[data-tip]')].filter((e) => seen(e) && e.dataset.tip !== e.textContent?.trim()).slice(0, 30);
+  for (const el of els) {
+    // The last tip closes first, so a bubble is never blamed on the next element.
+    document.body.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    // Brought into view first, as a person scrolls a wide table or the page to what they point at.
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    await frame();
+    el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    await frame();
+    const tip = document.querySelector('.tipx');
+    if (!tip) continue;
+    const t = tip.getBoundingClientRect();
+    const k = ink(el);
+    const side = el.dataset.tipSide === 'right';
+    const mid = (t.left + t.right) / 2;
+    const name = `${el.tagName.toLowerCase()} “${String(el.dataset.tip).split('\n')[0].slice(0, 40)}”`;
+    if (!side && (mid < k.left - 2 || mid > k.right + 2) && t.left > 8 && t.right < innerWidth - 8) out.push(`tip off its element: ${name} centred at ${Math.round(mid)}, element ${Math.round(k.left)}–${Math.round(k.right)}`);
+    if (side && Math.abs(t.left - k.right) > 24) out.push(`side tip away from its element: ${name}`);
+    if (t.left < 0 || t.right > innerWidth || t.top < 0 || t.bottom > innerHeight) out.push(`tip outside the window: ${name}`);
+  }
+  document.body.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+  scrollTo(0, 0);
+  return out;
 };
