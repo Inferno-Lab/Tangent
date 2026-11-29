@@ -663,6 +663,7 @@
  "home.scrub_label": "AT",
  "home.starts_at": "starts at @time",
  "home.status_absent": "Absent today",
+ "home.status_closed": "School closed today",
  "home.status_holiday": "Holiday today",
  "home.status_late": "Late today",
  "home.status_not_marked": "Not marked yet",

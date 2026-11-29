@@ -1250,6 +1250,7 @@ const enRedesign = <String, String>{
   'home.status_absent': 'Absent today',
   'home.status_holiday': 'Holiday today',
   'home.status_not_marked': 'Not marked yet',
+  'home.status_closed': 'School closed today',
   'home.next_at': 'Next · @subject @time',
   'home.needs_you': 'Needs you',
   'home.nothing': 'Nothing',
