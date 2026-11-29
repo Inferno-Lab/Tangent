@@ -88,7 +88,7 @@ function Plan({ doc, cfg }: { doc: SettingsResponse; cfg: EffectiveConfig }) {
       </div>
     </Card>
     <Card title={t('admin.profile_page.what_your_school_has')} chip={<span className="chip">{fmtNumber(on.length)}</span>}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(min(260px,100%),1fr))', gap: 12 }}>
+      <div className="flow" style={{ '--min': '260px' } as React.CSSProperties}>
         {on.map((m) => {
           const feats = m.features.filter((f) => cfg.features.includes(f.key));
           return (

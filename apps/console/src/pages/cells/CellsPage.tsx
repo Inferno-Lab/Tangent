@@ -42,12 +42,12 @@ export function CellsPage() {
           { label: tr('console.cells_page.schools_placed'), value: list.reduce((n, c) => n + c.schools, 0), note: tr('console.cells_page.room_for', { p0: list.reduce((n, c) => n + c.maxSchools, 0) }), tone: 'a' },
           { label: tr('console.cells_page.space_used'), value: `${Math.round((list.reduce((n, c) => n + c.schools, 0) / Math.max(1, list.reduce((n, c) => n + c.maxSchools, 0))) * 100)}%`, note: tr('console.cells_page.across_every_cell'), tone: 'i' },
         ]} />
-        <section className="grid" data-even="">
+        <section className="cards" data-even="">
           {list.map((c) => {
             const here = (schools.data ?? []).filter((s) => s.cell === c.key);
             const full = c.maxSchools ? Math.round((c.schools / c.maxSchools) * 100) : 0;
             return (
-              <Card key={c.key} title={tr('console.cells_page.cell', { key: c.key })} chip={<><span className="chip v">{TARGET[c.target] ?? c.target}</span>{!c.accepting && <span className="chip a">{tr('console.cells_page.closed_to_new_schools')}</span>}{canCells && <button className="btn sm" onClick={() => setDlg({ kind: 'manage', cell: c })}>{tr('console.cells_page.manage')}</button>}</>} span="s6">
+              <Card key={c.key} title={tr('console.cells_page.cell', { key: c.key })} chip={<><span className="chip v">{TARGET[c.target] ?? c.target}</span>{!c.accepting && <span className="chip a">{tr('console.cells_page.closed_to_new_schools')}</span>}{canCells && <button className="btn sm" onClick={() => setDlg({ kind: 'manage', cell: c })}>{tr('console.cells_page.manage')}</button>}</>}>
                 <div className="us">
                   <div className="r">{tr('console.cells_page.schools')}<b>{c.schools} {tr('console.cells_page.of')}{' '}{c.maxSchools}</b></div>
                   <div className={`bar ${full > 80 ? 'warn' : ''}`}><i style={{ width: `${full}%` }}></i></div>

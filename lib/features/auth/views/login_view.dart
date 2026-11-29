@@ -144,7 +144,7 @@ class _PasswordScreen extends StatelessWidget {
                       child: Obx(
                         () => Btn(
                           'auth.sign_in',
-                          kind: BtnKind.ink,
+                          kind: BtnKind.primary,
                           expand: true,
                           loading: controller.loading.value,
                           onPressed: controller.submit,
@@ -425,7 +425,7 @@ class _OtpScreenState extends State<_OtpScreen> {
               child: Obx(
                 () => Btn(
                   'auth.verify',
-                  kind: BtnKind.ink,
+                  kind: BtnKind.primary,
                   expand: true,
                   loading: widget.controller.loading.value,
                   onPressed: code.length == 6 ? widget.controller.submit : null,

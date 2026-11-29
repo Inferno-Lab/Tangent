@@ -6,7 +6,7 @@
 //   node tools/check-pages.mjs                 every page at 390 and 1440, light          (before a push)
 //   node tools/check-pages.mjs --changed       only pages whose files changed since origin/main
 //   node tools/check-pages.mjs --full          360, 390, 768 and 1440, light and dark     (CI)
-//   options: --only admin|console  --sizes 1440x900,390x844  --dark|--light|--both  --rtl  --workers 6
+//   options: --only admin|console  --pages a,b  --sizes 1440x900,390x844  --dark|--light|--both  --rtl  --workers 6
 //            --scans gaps,fit,cutoff,scroll,tight,align,long,empty|all (reported; they fail the run only with --strict)  --shots dir
 //            --popups: also opens each page's drawers and dialogs (its first row, its Add/New/Edit… buttons) and checks inside them
 import { chromium } from '@playwright/test';
@@ -83,6 +83,8 @@ if (only !== 'admin') {
   }
   for (const p of paths) jobs.push({ name: `console${p}`, url: `${CONSOLE}${p}` });
 }
+// --pages fees,console/cells: only the pages whose name holds one of these (to look again at a few).
+if (val('--pages')) { const want = val('--pages').split(','); jobs.splice(0, jobs.length, ...jobs.filter((j) => want.some((w) => j.name.includes(w)))); }
 if (!jobs.length) { console.log('No admin or console page is reached by this change.'); process.exit(0); }
 
 const items = [];
@@ -156,7 +158,7 @@ async function worker() {
     const noted = [];
     for (const s of SCANS) for (const f of await page.evaluate(scans[s]).catch(() => [])) noted.push(`${s}: ${f}`);
     if (has('--popups')) for (const f of await popups(page, it.url)) found.push(f);
-    if (shots) await page.screenshot({ path: `${shots}/${it.name.replace(/[/]/g, '_')}-${w}-${it.dark ? 'dark' : 'light'}.png` });
+    if (shots) await page.screenshot({ fullPage: true, path: `${shots}/${it.name.replace(/[/]/g, '_')}-${w}-${it.dark ? 'dark' : 'light'}.png` });
     const all = [...errors.map((e) => `error: ${e.slice(0, 160)}`), ...found];
     if (all.length) problems++;
     if (noted.length) scanned++;

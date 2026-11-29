@@ -219,7 +219,7 @@ class ErrorState extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
-              Rise(index: 3, child: Btn('common.retry', kind: BtnKind.ink, icon: PhosphorIconsRegular.arrowClockwise, onPressed: onRetry)),
+              Rise(index: 3, child: Btn('common.retry', icon: PhosphorIconsRegular.arrowClockwise, onPressed: onRetry)),
             ],
           ),
         ),

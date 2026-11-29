@@ -55,9 +55,9 @@ export function TransportPage() {
           ))}
         </section>
         {tab === 'routes' && (
-          <section className="grid" data-even="">
+          <section className="cards" data-even="">
             {v.routes.map((r) => (
-              <Card key={r.id} span="s6" title={r.name} chip={<>{r.bus ? <span className={`chip ${isLive(r.bus.at) ? 'g' : ''}`} data-tip={`${r.bus.lat.toFixed(4)}, ${r.bus.lng.toFixed(4)}`}>{isLive(r.bus.at) ? tr('admin.transport_page.live') : tr('admin.transport_page.seen', { stamp: stamp(r.bus.at) })}</span> : null}{canWrite && <button className="btn sm" onClick={() => setEdit(r)}>{tr('admin.transport_page.edit')}</button>}</>}>
+              <Card key={r.id} title={r.name} chip={<>{r.bus ? <span className={`chip ${isLive(r.bus.at) ? 'g' : ''}`} data-tip={`${r.bus.lat.toFixed(4)}, ${r.bus.lng.toFixed(4)}`}>{isLive(r.bus.at) ? tr('admin.transport_page.live') : tr('admin.transport_page.seen', { stamp: stamp(r.bus.at) })}</span> : null}{canWrite && <button className="btn sm" onClick={() => setEdit(r)}>{tr('admin.transport_page.edit')}</button>}</>}>
                 <div className="kv">{tr('admin.transport_page.bus')}<b>{r.vehicle || '–'}</b></div>
                 <div className="kv">{tr('admin.transport_page.driver')}<b>{r.driverName ? `${r.driverName}${r.driverPhone ? ` · ${r.driverPhone}` : ''}` : '–'}</b></div>
                 <div className="kv">{tr('admin.transport_page.route_fee')}<b style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{r.fee ? tr('admin.transport_page.a_term', { amount: fmtMoney(r.fee) }) : tr('admin.transport_page.none')}{canBill && r.fee > 0 && r.riders > 0 && <button className="btn sm" onClick={() => setBilling(r)}>{tr('admin.transport_page.bill_riders')}</button>}</b></div>
@@ -202,11 +202,11 @@ function RouteDialog({ route, onClose, onDone }: { route: BusRouteRow | null; on
 /** Today on every route: which trip runs, where the bus was last seen, who got on and off, and any delay the driver reported. */
 function Live({ routes }: { routes: BusRouteRow[] }) {
   return (
-    <section className="grid" data-even="">
+    <section className="cards" data-even="">
       {routes.map((r) => {
         const running = r.trips.find((t) => !t.endedAt);
         return (
-          <Card key={r.id} span="s6" title={r.name} chip={<span className={`chip ${running ? 'g' : ''}`}>{running ? tr('admin.transport_page.trip_running', { p0: running.name }) : r.trips.length ? tr('admin.transport_page.no_trip_running') : tr('admin.transport_page.not_out_today')}</span>}>
+          <Card key={r.id} title={r.name} chip={<span className={`chip ${running ? 'g' : ''}`}>{running ? tr('admin.transport_page.trip_running', { p0: running.name }) : r.trips.length ? tr('admin.transport_page.no_trip_running') : tr('admin.transport_page.not_out_today')}</span>}>
             <div className="kv">{tr('admin.transport_page.bus')}<b>{r.vehicle || '–'}</b></div>
             <div className="kv">{tr('admin.transport_page.driver')}<b>{r.driverName || tr('admin.transport_page.none_chosen')}</b></div>
             <div className="kv">{tr('admin.transport_page.last_seen')}<b>{r.bus ? `${stamp(r.bus.at)}${isLive(r.bus.at) ? tr('admin.transport_page.live_2') : ''}` : tr('admin.transport_page.not_yet_today')}</b></div>

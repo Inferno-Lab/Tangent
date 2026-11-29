@@ -72,7 +72,7 @@ export function FleetHue({ v, f, schools, actions }: { v: V; f: FleetSummary; sc
                 </div>
                 <div className="t2" style={{ fontSize: 13, padding: '14px 20px' }}>{tr('console.fleet_hue.showing')}{' '}{rows.length} {tr('console.fleet_hue.of')}{' '}{schools.length}</div>
             </section>
-            <div className="g" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(320px,100%),1fr))', gap: 20 }}>
+            <div className="flow" style={{ '--min': '320px', gap: 20 } as React.CSSProperties}>
                 <section className="card">
                   <div className="ch"><h2>{tr('console.fleet_hue.approvals')}</h2>{waiting.length > 0 && <span className="tag warn">{waiting.length} {tr('console.fleet_hue.waiting')}</span>}</div>
                   {waiting.length ? waiting.slice(0, 3).map((a) => (

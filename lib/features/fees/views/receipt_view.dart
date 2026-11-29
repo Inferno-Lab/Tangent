@@ -135,7 +135,7 @@ class ReceiptView extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Btn('common.done', kind: BtnKind.ink, expand: true, onPressed: () => Get.back<void>()),
+                  child: Btn('common.done', expand: true, onPressed: () => Get.back<void>()),
                 ),
               ],
             ),
