@@ -97,7 +97,7 @@ export function DesignPage() {
         </Section>
 
         <Section title={tr('admin.design_page.tiles_and_bars')}>
-          <div className="grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+          <div className="flow" style={{ '--min': '220px' } as React.CSSProperties}>
             {(['t-v', 't-a', 't-g', 't-i', 't-l', 't-p'] as const).map((t) => <div key={t} className={`tile ${t}`} style={{ minHeight: 120 }}><b className="fd" style={{ fontSize: 22 }}>{t}</b><div style={{ font: '600 13px var(--fb)', opacity: .7 }}>{tr('admin.design_page.a_tile')}</div></div>)}
           </div>
           <div style={{ display: 'grid', gap: 10, marginTop: 16, maxWidth: 520 }}>

@@ -261,8 +261,8 @@
 .nest .cxg>div:first-child{border-top:0}
 .nest .cxg svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--warn-i)}
 /* Cards whose number is the data's (bus routes, cells): two to a row where they fit, and an odd last one takes its whole row
-   rather than leaving half of it empty; one column on a phone. */
-.nest .cards{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+   rather than leaving half of it empty; one column on a phone. The cards of a row end together (no hole under the shorter). */
+.nest .cards{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch}
 .nest .cards>*{flex:1 1 calc(50% - 8px);min-width:min(100%,420px)}
 @media (max-width:1100px){.nest .cards>*{flex-basis:100%}}
 /* Tiles whose number is the data's (modules, a role's menu, blueprints, exams): rows of them at their least width (--min),
