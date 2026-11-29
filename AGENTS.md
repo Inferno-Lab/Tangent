@@ -10,6 +10,7 @@ Work reaches `main` only through a pull request whose CI is green (see **How wor
 - Fix the cause once, where all of those meet, and cover every place it shows, not only the one you were shown.
 - Cover every state the work can be in: the ones that go wrong as well as the one that goes right, and everyone and every setting it behaves differently for.
 - Check each place you changed. Work that covers only the instance in front of you is unfinished: never report it as done. Say plainly what you could not check.
+- A defect the owner reports is a class, not an instance: name the class, find every instance in admin, console and the app, fix the shared cause, and add a check that fails the build when it comes back (`tools/check-pages.mjs`, `packages/web-ui/src/rules.test.ts`, `test/design_rules_test.dart`). Show it failing before the fix and passing after. A scan that only prints notes is not a fix.
 - The size or wording of a request never sets the depth: a short ask gets the same tracing as a long one.
 
 Enforced: Claude Code reads this section before every prompt (`.claude/settings.json`), and a pull request fails CI unless its description says what the change reaches and what was not checked (`.github/pull_request_template.md`, `tools/check-git.mjs`).
@@ -30,7 +31,7 @@ pnpm --filter @tangent/console dev  # http://localhost:5174
 node tools/check-pages.mjs          # every page at 390 and 1440, in parallel: errors, overflow, clipping (--changed: what changed;
                                     #   --full: 4 widths × light/dark, as CI; --scans all: gaps, fit, cutoff, scroll, tight, align, long, empty;
                                     #   --popups: also opens each page's drawers and dialogs and checks inside them)
-node tools/e2e-flows.mjs            # 60 browser flows (re-run dev-reset first; it changes data; ONLY="text" runs some)
+node tools/e2e-flows.mjs            # 62 browser flows (re-run dev-reset first; it changes data; ONLY="text" runs some)
 ```
 
 ### Platform rules that have bitten us
@@ -52,10 +53,10 @@ node tools/e2e-flows.mjs            # 60 browser flows (re-run dev-reset first; 
 - **Every colour is a token the console can change**: no hex, `rgb()` or `white` in a page (`var(--ink)`, `var(--on-deep)`, `color-mix(in srgb,var(--on-deep) 14%,transparent)`…); every colour comes from the school's one hue through `packages/contracts/src/hue.ts` (after changing it run `node tools/gen-hue.mjs`). Type, radii and spacing come from the Hue scales (`design/hue/base.css`); boarded pages render the board's parts (`hue-parts.css`, inside `.hb`); icons come from `<Icon>`.
 - **Everything that can be empty has an animated empty state**: `<EmptyState scene>` for a page or tab, `<EmptyNote>` inside a card, `<EmptyCard>` for a card of its own; never a bare line of text saying "No …"; check it on a brand-new school. A page or tab with nothing in it gets its own scene (a new module draws one on a board in `design/hue/src/EmptyAdmin*.html`, `node design/hue/build.mjs`) and a page icon in `design/hue/icon-map.mjs`, never the dashboard grid.
 - A welcome or tip that is not an empty list can be closed (`onClose`) and stays closed (`tips.hidden`). Toasts are timed by `useToast()` and every one closes itself (an error after 8 s).
-- A list that can grow past about 25 rows scrolls inside its card (`.lscroll`) or shows a page at a time (`useMore`); a server-paged list keeps Newer/Older under it. A table row (`.rw`) has a minimum height and grows with what wraps in it. Nothing is cut with an ellipsis or a line clamp: text wraps (`overflow-wrap:anywhere`), and a select's choice takes a second line. Never stretch a card to fill space; put short cards side by side instead.
+- A list that can grow past about 25 rows scrolls inside its card (`.lscroll`) or shows a page at a time (`useMore`); a server-paged list keeps Newer/Older under it. A table row (`.rw`) has a minimum height and grows with what wraps in it. Nothing is cut with an ellipsis or a line clamp: text wraps (`overflow-wrap:anywhere`), and a select's choice takes a second line. Never stretch a card to fill the window; put short cards side by side instead. Cards side by side end on one line (`data-even` rows and `.cards` grow the shorter one's last card to its row) and a row of cards a list makes never ends half empty (`.cards`, `.flow`).
 - A popup locks the page under it and its scrim dims without a blur (a blur repaints the page on every scroll). Wrap a conditionally shown overlay in `<Presence>` so it fades out. Time every motion with `--t1/2/3` (120/200/300 ms), never a literal duration.
 - Every field, select and button is 42px tall, so a row of them lines up; a select in a row fits its longest choice (`SelectField fit`).
-- Check the pages a change reaches (`node tools/check-pages.mjs --changed`, with `--scans cutoff` for text that is cut off) and the flows it touches.
+- Check the pages a change reaches (`node tools/check-pages.mjs --changed`, with `--scans cutoff` for text that is cut off) and the flows it touches. Every run (CI's `--full` too) fails a page with a layout hole (a half-empty row, columns ending more than 16px apart, a blank inside a card) or a tooltip off its element or out of the window.
 
 **Third parties and background work**
 - **Every third party goes through the Integrations Hub** (`packages/integrations`, `docs/integrations.md`): send messages with `Messenger.send`/`notify` (never insert into `sandbox_messages` or call a provider directly), reach storage, payments and maps with `hub.resolve(capability, schoolId, slug)`, and add a provider as a `ProviderDef` plus an adapter.
