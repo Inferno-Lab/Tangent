@@ -6,6 +6,7 @@ import type { Registry } from '@tangent/tenancy';
 import { tx, TimetableCycle, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc } from '@tangent/contracts';
 import { REGISTRY, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
+import { StreamService } from './stream.service.js';
 import { serverCatalogue } from '@tangent/tenancy';
 
 @Injectable()
@@ -319,6 +320,7 @@ export class Messenger {
   constructor(
     private readonly hubs: HubService,
     private readonly settings: SettingsService,
+    private readonly stream: StreamService,
   ) {}
 
   async send(t: TenantCtx, m: OutMsg): Promise<void> {
@@ -419,6 +421,13 @@ export class Messenger {
       if (out.length > before) reached++;
     }
     await this.sendMany(t, out);
+    // Their app's bell and list update at once (it only did for notices); the message itself still waits for quiet hours to end.
+    const phones = [...new Set(out.filter((m) => m.channel !== 'email' && m.to).map((m) => digits(m.to)))];
+    const emails = [...new Set(out.filter((m) => m.channel === 'email').map((m) => m.to.toLowerCase()))];
+    if (phones.length || emails.length) {
+      const ids = (await t.pool.query<{ id: string }>('select id from users where phone = any($1) or lower(email) = any($2)', [phones, emails])).rows.map((r) => r.id);
+      if (ids.length) await this.stream.emit(t, ids, { type: 'notification', data: { key } });
+    }
     return reached;
   }
 }

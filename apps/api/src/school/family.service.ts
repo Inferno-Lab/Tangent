@@ -1134,7 +1134,7 @@ export class FamilyService {
     const { rows } = await this.registry.pool.query<{ id: string; body: string; created_at: Date; channel: string; message_key: string | null; vars: Record<string, string> | null }>(
       `select * from (select distinct on (body, date_trunc('minute', created_at)) id, body, created_at, channel, message_key, vars from message_log
          where school_slug = $1 and ((to_addr = $2 and channel in ('push','sms')) or (lower(to_addr) = lower($3) and channel = 'email'))
-           and status in ('sent','delivered','read') order by body, date_trunc('minute', created_at), (channel = 'push') desc, (channel = 'sms') desc) m
+           and status in ('sent','delivered','read','queued','held') order by body, date_trunc('minute', created_at), (channel = 'push') desc, (channel = 'sms') desc) m
        order by created_at desc limit 80`, [t.info.slug, w.phone ?? '', w.email ?? '']);
     const state = await t.pool.query<{ message_id: string; state: string }>('select message_id, state from notification_state where user_id = $1', [w.id]);
     const by = new Map(state.rows.map((s) => [s.message_id, s.state]));
