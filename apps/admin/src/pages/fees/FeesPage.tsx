@@ -93,7 +93,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
                 <div className="fx" role="img" aria-label={t('admin.fees_page.fees_collected_each_day')} style={{ alignItems: 'flex-end', gap: 8, height: 180 }}>
                   {s.daily.slice(-14).map((x) => { const top = Math.max(...s.daily.map((y) => y.amount), 1);
                     return (
-                      <div key={x.date} className="vc" style={{ flex: 1, alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }} data-tip={`${x.full}: ${money(x.amount)}`} data-tip-side="right">
+                      <div key={x.date} className="vc" style={{ flex: 1, alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }} data-tip={`${x.full}: ${money(x.amount)}`}>
                         {x.amount > 0 && <b className="num" style={{ fontSize: 12 }}>{money(x.amount)}</b>}
                         <i style={{ display: 'block', width: '100%', height: `${Math.max(4, (x.amount / top) * 120)}px`, borderRadius: 7, background: x.isToday ? 'var(--brand)' : 'var(--brand-line)' }} />
                         <small className="t3" style={{ fontSize: 12 }}>{x.label}</small>

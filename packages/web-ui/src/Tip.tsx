@@ -12,7 +12,33 @@ function tipText(el: HTMLElement): string | null {
   return el.textContent?.trim().replace(/\s+/g, ' ') || null;
 }
 
-interface Shown { text: string; x: number; y: number; below: boolean; side: boolean; root: HTMLElement }
+interface Shown { text: string; x: number; y: number; below: boolean; side: boolean; root: HTMLElement; top: number; foot: number }
+
+/**
+ * What can be seen of an element: a chart column is a tall, wide cell around a short bar, so its tip goes over what it draws
+ * (the number, the bar, the day), never over the empty cell, where it read as the next column's.
+ */
+function ink(el: HTMLElement): DOMRect {
+  const own = el.getBoundingClientRect();
+  // Everything inside it, words included (a button's label is text, not an element), kept within the element's own box.
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const c = range.getBoundingClientRect();
+  if (c.width < 1 || c.height < 1) return own;
+  const l = Math.max(own.left, c.left), t = Math.max(own.top, c.top), r = Math.min(own.right, c.right), b = Math.min(own.bottom, c.bottom);
+  return r > l && b > t ? new DOMRect(l, t, r - l, b - t) : own;
+}
+
+/** Where a tip may go: inside its card and under the card's heading (a tip over the title read as part of it), else the window. */
+function bounds(el: HTMLElement): { top: number; foot: number } {
+  const card = el.closest<HTMLElement>('.card, .tile, section');
+  if (!card) return { top: 8, foot: window.innerHeight - 8 };
+  // Something in the heading itself keeps the window as its bounds.
+  const head = card.querySelector<HTMLElement>(':scope > .ch, :scope > header');
+  if (head?.contains(el)) return { top: 8, foot: window.innerHeight - 8 };
+  const c = card.getBoundingClientRect();
+  return { top: Math.max(8, head ? head.getBoundingClientRect().bottom + 4 : c.top + 4), foot: Math.min(window.innerHeight - 8, c.bottom - 4) };
+}
 
 /**
  * One tooltip for the whole page. Anything with `data-tip="First line\nmore"` shows it on hover or keyboard focus,
@@ -22,7 +48,7 @@ interface Shown { text: string; x: number; y: number; below: boolean; side: bool
 export function Tooltips() {
   const [shown, setShown] = useState<Shown | null>(null);
   const cur = useRef<HTMLElement | null>(null);
-  const [fit, setFit] = useState<{ dx: number } | null>(null);
+  const [fit, setFit] = useState<{ dx: number; dy: number } | null>(null);
   const tip = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -48,10 +74,11 @@ export function Tooltips() {
     const place = (el: HTMLElement, text: string, root: HTMLElement) => {
       cur.current = el;
       visible = true;
-      const r = el.getBoundingClientRect();
+      const r = ink(el);
+      const { top, foot } = bounds(el);
       setFit(null);
-      if (el.dataset.tipSide === 'right') setShown({ text, x: r.right + 10, y: r.top + r.height / 2, below: false, side: true, root });
-      else setShown({ text, x: r.left + r.width / 2, y: r.top < 80 ? r.bottom : r.top, below: r.top < 80, side: false, root });
+      if (el.dataset.tipSide === 'right') setShown({ text, x: r.right + 10, y: r.top + r.height / 2, below: false, side: true, root, top, foot });
+      else setShown({ text, x: r.left + r.width / 2, y: r.top < 80 ? r.bottom : r.top, below: r.top < 80, side: false, root, top, foot });
     };
     const hide = () => {
       clearTimeout(wait);
@@ -85,18 +112,21 @@ export function Tooltips() {
     };
   }, []);
 
-  // Keep the bubble inside the window: nudge it sideways when it would run off an edge.
+  // Keep the bubble inside the window sideways, and inside its card under the heading up and down.
   useEffect(() => {
     if (!shown || !tip.current) return;
     const r = tip.current.getBoundingClientRect();
     const dx = r.left < 8 ? 8 - r.left : r.right > window.innerWidth - 8 ? window.innerWidth - 8 - r.right : 0;
-    if (dx) setFit({ dx });
+    // Kept inside its card, and never pushed out of the window doing so.
+    const want = r.top < shown.top ? shown.top - r.top : r.bottom > shown.foot && r.top - (r.bottom - shown.foot) >= shown.top ? shown.foot - r.bottom : 0;
+    const dy = Math.max(8 - r.top, Math.min(want, window.innerHeight - 8 - r.bottom));
+    if (dx || dy) setFit({ dx, dy });
   }, [shown]);
 
   if (!shown) return null;
   const [head, ...rest] = shown.text.split('\n');
   return createPortal(
-    <div ref={tip} className={`tipx ${shown.side ? 'rt' : shown.below ? 'bl' : ''}`} role="tooltip" style={{ left: shown.x + (fit?.dx ?? 0), top: shown.y }}>
+    <div ref={tip} className={`tipx ${shown.side ? 'rt' : shown.below ? 'bl' : ''}`} role="tooltip" style={{ left: shown.x + (fit?.dx ?? 0), top: shown.y + (fit?.dy ?? 0) }}>
       <b>{head}</b>
       {rest.length > 0 && <span>{rest.join('\n')}</span>}
     </div>,
