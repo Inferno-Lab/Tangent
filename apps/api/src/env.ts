@@ -1,3 +1,4 @@
+import { rememberPreviousSealKey } from '@tangent/security';
 import { z } from 'zod';
 
 const Env = z.object({
@@ -8,6 +9,8 @@ const Env = z.object({
   REGISTRY_DATABASE_URL: z.string().min(10),
   /** Seals school connection strings at rest. */
   SECRETS_KEY: z.string().min(16),
+  /** The key SECRETS_KEY replaced, while the console re-seals what it sealed (docs/HANDOFF.md §8.2): read with, never sealed with. */
+  SECRETS_KEY_PREVIOUS: z.string().min(16).optional(),
   JWT_SECRET: z.string().min(16),
   /** Previous JWT secret, so a rotation does not sign everyone out at once. */
   JWT_SECRET_PREVIOUS: z.string().min(16).optional(),
@@ -35,9 +38,11 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     if (env.JWT_SECRET.length < 32) problems.push('JWT_SECRET must be at least 32 characters.');
     if (env.SECRETS_KEY.length < 32) problems.push('SECRETS_KEY must be at least 32 characters.');
     if (env.JWT_SECRET === env.SECRETS_KEY) problems.push('JWT_SECRET and SECRETS_KEY must be different.');
+    if (env.SECRETS_KEY_PREVIOUS === env.SECRETS_KEY) problems.push('SECRETS_KEY_PREVIOUS is the same as SECRETS_KEY: set it to the key being replaced.');
     if (env.CORS_ORIGINS === '*') problems.push('CORS_ORIGINS must list the admin and console origins, not *.');
     if (problems.length) throw new Error(`The server is not configured correctly:\n${problems.map((p) => `  ${p}`).join('\n')}`);
   }
+  rememberPreviousSealKey(env.SECRETS_KEY_PREVIOUS);
   return env;
 }
 

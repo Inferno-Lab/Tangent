@@ -73,12 +73,39 @@ export function seal(plain: string, secret: string): string {
   return ['v1', iv.toString('base64url'), c.getAuthTag().toString('base64url'), data.toString('base64url')].join('.');
 }
 
-export function unseal(sealed: string, secret: string): string {
+function open(sealed: string, secret: string): string {
   const [v, iv, tag, data] = sealed.split('.');
   if (v !== 'v1' || !iv || !tag || !data) throw new Error('Sealed value is not in a known format.');
   const d = createDecipheriv('aes-256-gcm', keyFrom(secret), Buffer.from(iv, 'base64url'));
   d.setAuthTag(Buffer.from(tag, 'base64url'));
   return Buffer.concat([d.update(Buffer.from(data, 'base64url')), d.final()]).toString('utf8');
+}
+
+const previousKeys: string[] = [];
+/**
+ * Keys values may still be sealed with after SECRETS_KEY was rotated (SECRETS_KEY_PREVIOUS): read with, never sealed with. The
+ * console re-seals every stored value with the current key at start-up, after which the previous key can be removed.
+ */
+export function rememberPreviousSealKey(secret: string | undefined): void {
+  if (secret && !previousKeys.includes(secret)) previousKeys.push(secret);
+}
+export const previousSealKeys = (): readonly string[] => previousKeys;
+
+export function unseal(sealed: string, secret: string): string {
+  try {
+    return open(sealed, secret);
+  } catch (err) {
+    for (const k of previousKeys) {
+      if (k === secret) continue;
+      try { return open(sealed, k); } catch { /* the next one */ }
+    }
+    throw err;
+  }
+}
+
+/** Whether a stored value opens with this key alone (false: it is still sealed with a previous key, or opens with none). */
+export function sealedWith(sealed: string, secret: string): boolean {
+  try { open(sealed, secret); return true; } catch { return false; }
 }
 
 /** A key of its own for one purpose, from a secret kept for another (HKDF): signing links never uses the key that seals secrets. */
