@@ -68,6 +68,8 @@ class ShellBinding extends Bindings {
     Get
       ..lazyPut(ShellController.new, fenix: true)
       ..lazyPut(ChatListController.new, fenix: true)
+      // Home's bell reads the unread count; the notifications page shares the same list.
+      ..lazyPut(NotificationsController.new, fenix: true)
       ..lazyPut(ProfileController.new, fenix: true)
       ..lazyPut(NoticesController.new, fenix: true)
       ..lazyPut(TeacherHomeController.new, fenix: true)

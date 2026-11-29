@@ -11,8 +11,11 @@ import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 
-/// Notification types that come from the school rather than a person.
+/// Notification areas that come from the school rather than a person.
 const schoolNoticeTypes = {'general', 'event', 'notice'};
+
+/// A notification's area: the server names each by its message (`homework.new`, `fees.overdue`), the app by the first part.
+String notificationArea(String type) => type.split('.').first;
 
 class NotificationsController extends GetxController with Loadable, LiveListen {
   @override
@@ -22,7 +25,8 @@ class NotificationsController extends GetxController with Loadable, LiveListen {
     listenLive('notification', (_) => unawaited(load()));
   }
 
-  List<AppNotification> items = [];
+  /// Observed, so the bell on Home shows a dot only while something is unread.
+  final items = <AppNotification>[].obs;
 
   /// First names of a parent's children, for the per-child filter.
   List<String> children = [];
@@ -37,7 +41,7 @@ class NotificationsController extends GetxController with Loadable, LiveListen {
     final f = filter.value;
     final list = items.where((n) => !gone.contains(n.id)).toList()..sort((a, b) => b.date.compareTo(a.date));
     if (f == 'all') return list;
-    if (f == 'school') return list.where((n) => schoolNoticeTypes.contains(n.type)).toList();
+    if (f == 'school') return list.where((n) => schoolNoticeTypes.contains(notificationArea(n.type))).toList();
     return list.where((n) => '${n.title} ${n.body}'.contains(f)).toList();
   }
 
@@ -51,7 +55,7 @@ class NotificationsController extends GetxController with Loadable, LiveListen {
       return;
     }
     await run(() async {
-      items = await Get.find<NotificationRepository>().forUser(user.id);
+      items.assignAll(await Get.find<NotificationRepository>().forUser(user.id));
       gone.clear();
       children = [];
       if (user.role == UserRole.parent) {
@@ -84,13 +88,25 @@ class NotificationsController extends GetxController with Loadable, LiveListen {
     }
   }
 
+  /// Opens what a notification is about and marks it read (a read is quiet: it does not reload every screen).
+  void open(AppNotification n) {
+    unawaited(Get.toNamed<void>(n.route));
+    if (n.read) return;
+    _markRead((x) => x.id == n.id);
+    unawaited(Get.find<NotificationRepository>().markRead(n.id).catchError((Object _) {}));
+  }
+
   Future<void> readAll() async {
     final id = Get.find<AuthService>().user.value?.id;
     if (id == null) return;
     try {
       await Get.find<NotificationRepository>().markAllRead(id);
+      _markRead((_) => true);
     } on AppException catch (error) {
       ToastHelper.show(error.message, kind: ToastKind.error);
     }
   }
+
+  void _markRead(bool Function(AppNotification) which) =>
+      items.assignAll([for (final x in items) which(x) ? x.copyWith(read: true) : x]);
 }

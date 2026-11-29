@@ -8,6 +8,7 @@ import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/theme_service.dart';
 import 'package:tangent/core/theme/app_theme.dart';
 import 'package:tangent/data/models/user.dart';
+import 'package:tangent/features/notifications/controllers/notifications_controller.dart';
 import 'package:tangent/features/auth/controllers/login_controller.dart';
 import 'package:tangent/features/auth/views/login_view.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
@@ -44,6 +45,8 @@ void main() {
       () => Get.find<AuthService>().setSession(user.copyWith(avatarUrl: '')),
     );
     final home = await put(tester, DashboardController.new);
+    // Home's bell reads the shell's notifications list (ShellBinding registers it in the app).
+    await put(tester, NotificationsController.new);
     await real(tester, home.load);
     await tester.pumpWidget(testApp(home: const Scaffold(body: DashboardView())));
     await tester.pump();

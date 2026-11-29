@@ -13,6 +13,7 @@ import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
+import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:tangent/features/dashboard/widgets/parent_home.dart' show childColour;
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -55,18 +56,28 @@ class _ChildCapsuleState extends State<ChildCapsule> {
   List<(Student, SchoolClass)> _kids = const [];
   final _anchor = GlobalKey();
 
+  bool _asking = false;
+
   @override
   void initState() {
     super.initState();
+    _ask();
+  }
+
+  /// Offline or slow: the capsule stays empty and asks again on Home's next reload, until it has them.
+  void _ask() {
+    if (_asking || _kids.isNotEmpty) return;
+    _asking = true;
     final ids = Get.find<AuthService>().user.value?.childIds ?? const [];
     unawaited(
-      ChildrenCache.load(ids).then(
-        (kids) {
-          if (mounted) setState(() => _kids = kids);
-        },
-        // Offline or slow: the capsule stays as it is, and the next time it is built it asks again.
-        onError: (Object _) {},
-      ),
+      ChildrenCache.load(ids)
+          .then(
+            (kids) {
+              if (mounted) setState(() => _kids = kids);
+            },
+            onError: (Object _) {},
+          )
+          .whenComplete(() => _asking = false),
     );
   }
 
@@ -83,6 +94,9 @@ class _ChildCapsuleState extends State<ChildCapsule> {
   Widget build(BuildContext context) {
     final auth = Get.find<AuthService>();
     return Obx(() {
+      // Each reload of Home (a pull, a write, a push) is another chance to fetch children that failed to load.
+      Get.find<DashboardController>().state.value;
+      _ask();
       final active = auth.activeStudentId.value;
       final current = _kids.where((k) => k.$1.id == active).firstOrNull ?? _kids.firstOrNull;
       final family = [for (final k in _kids) k.$1.name];

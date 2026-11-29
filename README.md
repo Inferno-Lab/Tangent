@@ -12,7 +12,7 @@ Tangent is a school platform with four parts that work together:
 Start here depending on who you are:
 
 - **New developer or coding agent:** [`AGENTS.md`](AGENTS.md) (rules and commands), then [`docs/HANDOFF.md`](docs/HANDOFF.md) (what was built, why, what is left and how to do it).
-- **Want to see it running on the internet:** [`docs/deploy-free-test.md`](docs/deploy-free-test.md). The current test deployment is `https://tangent.onrender.com` (admin at `/`, console at `/console/`).
+- **Want to see it running on the internet:** [`docs/deploy-free-test.md`](docs/deploy-free-test.md). The current test deployment is `https://tangent-36wq.onrender.com` (admin at `/`, console at `/console/`).
 - **The design:** the concept is [`docs/DESIGN.md`](docs/DESIGN.md) and the approved boards are in [`design/`](design/README.md). Everything left and planned, in one place: [`docs/one-shot-plan.md`](docs/one-shot-plan.md).
 
 ## How it fits together
@@ -54,7 +54,7 @@ systems wrote ([`docs/test-school.md`](docs/test-school.md): what is in it, wher
 | Phone app | a build with `SCHOOL=sunrise-valley API_BASE_URL=http://10.0.2.2:4000` | a parent's phone (in `.tangent-data/manifest.json`), then the code from the Test inbox |
 
 Every school code is real and random. On a local or test track it lands in the console's **Test inbox** (Integrations → Test inbox).
-On the hosted test track (`https://tangent.onrender.com`) the console uses `BOOTSTRAP_PASSWORD` from Render's Environment page and an authenticator app (added at the first sign-in).
+On the hosted test track (`https://tangent-36wq.onrender.com`) the console uses `BOOTSTRAP_PASSWORD` from Render's Environment page and an authenticator app (added at the first sign-in).
 
 In sandbox mode texts and emails land in the console's **Test inbox**, except to the addresses on its allow-list. Email goes out for real through a Brevo (or SES, SMTP, Resend…) connection, phone notifications through Firebase Cloud Messaging, both set in the console's Integrations with no change to the code ([`docs/integrations.md`](docs/integrations.md) has the steps). A real SMS provider (with DLT registration) is the step that lets families without email sign in from anywhere.
 

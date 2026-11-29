@@ -7,6 +7,7 @@ import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
@@ -107,7 +108,7 @@ class _LiveStripState extends State<LiveStrip> with SingleTickerProviderStateMix
       AttendanceStatus.lateArrival => ('home.status_late', AppColors.late),
       AttendanceStatus.absent => ('home.status_absent', AppColors.bad),
       AttendanceStatus.holiday => ('home.status_holiday', night.ink3),
-      null => ('home.status_not_marked', night.ink3),
+      null => (isWeeklyOff(Clock.now()) ? 'home.status_closed' : 'home.status_not_marked', night.ink3),
     };
     final still = context.reduceMotion;
 

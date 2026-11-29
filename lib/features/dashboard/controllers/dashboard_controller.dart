@@ -206,7 +206,8 @@ class DashboardController extends GetxController with Loadable {
       for (final event in events) {
         final days = Formatters.daysUntil(event.date);
         final replied = event.rsvps.any((r) => r.userId == userId);
-        if (!replied && days >= 0 && days <= 14) {
+        // Only an event that asks for a reply waits on the family.
+        if (event.needsRsvp && !replied && days >= 0 && days <= 14) {
           due.add(DueItem(kind: DueKind.event, when: event.date, event: event));
         }
       }

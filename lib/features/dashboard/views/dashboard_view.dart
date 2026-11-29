@@ -24,6 +24,7 @@ import 'package:tangent/features/dashboard/widgets/home_cards.dart';
 import 'package:tangent/features/dashboard/widgets/home_welcome.dart';
 import 'package:tangent/features/dashboard/widgets/live_strip.dart';
 import 'package:tangent/features/dashboard/widgets/parent_home.dart';
+import 'package:tangent/features/notifications/controllers/notifications_controller.dart';
 import 'package:tangent/features/shell/shell_controller.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -81,7 +82,7 @@ class _DashboardViewState extends State<DashboardView> {
                             if (parent) ...[
                               _Round(PhosphorIconsRegular.magnifyingGlass, 'common.search', () => Get.toNamed<void>(AppRoutes.search)),
                               const SizedBox(width: 10),
-                              _Round(PhosphorIconsRegular.bell, 'notifications.title', () => Get.toNamed<void>(AppRoutes.notifications), dot: true),
+                              Obx(() => _Round(PhosphorIconsRegular.bell, 'notifications.title', () => Get.toNamed<void>(AppRoutes.notifications), dot: Get.find<NotificationsController>().unread > 0)),
                             ] else ...[
                               GlassIconButton(
                                 icon: PhosphorIconsRegular.magnifyingGlass,
@@ -89,11 +90,13 @@ class _DashboardViewState extends State<DashboardView> {
                                 onTap: () => Get.toNamed<void>(AppRoutes.search),
                               ),
                               const SizedBox(width: 10),
-                              GlassIconButton(
-                                icon: PhosphorIconsRegular.bell,
-                                label: 'notifications.title'.tr,
-                                badge: true,
-                                onTap: () => Get.toNamed<void>(AppRoutes.notifications),
+                              Obx(
+                                () => GlassIconButton(
+                                  icon: PhosphorIconsRegular.bell,
+                                  label: 'notifications.title'.tr,
+                                  badge: Get.find<NotificationsController>().unread > 0,
+                                  onTap: () => Get.toNamed<void>(AppRoutes.notifications),
+                                ),
                               ),
                             ],
                           ],

@@ -1112,7 +1112,9 @@ export class FamilyService {
     const by = new Map(state.rows.map((s) => [s.message_id, s.state]));
     const cfg = await this.settings.effective(t);
     const has = (k: string) => cfg.modules.includes(k) || cfg.features.includes(k);
-    return rows.filter((r) => by.get(r.id) !== 'dismissed').map((r) => ({ r, ev: MESSAGE_EVENTS.find((e) => e.key === r.message_key) }))
+    // Sign-in codes and a staff member's temporary password went to the same phone, but are secrets, not news: never listed.
+    const secret = (k: string | null) => !!k && (k.startsWith('auth.') || k === 'staff.invite');
+    return rows.filter((r) => by.get(r.id) !== 'dismissed' && !secret(r.message_key)).map((r) => ({ r, ev: MESSAGE_EVENTS.find((e) => e.key === r.message_key) }))
       .filter(({ ev }) => !ev || has(ev.needs))
       .sort((a, b) => b.r.created_at.getTime() - a.r.created_at.getTime()).map(({ r, ev }) => ({
         id: r.id, userId: w.id, title: ev?.label ?? r.body.split(/[.:]/)[0]!.slice(0, 60), body: r.body, type: r.message_key ?? 'general', module: ev?.needs ?? null,

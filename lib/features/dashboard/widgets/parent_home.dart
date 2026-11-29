@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:tangent/core/utils/clock.dart';
+import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
@@ -381,7 +383,7 @@ class SiblingRow extends StatelessWidget {
       AttendanceStatus.lateArrival => 'home.status_late'.tr,
       AttendanceStatus.absent => 'home.status_absent'.tr,
       AttendanceStatus.holiday => 'home.status_holiday'.tr,
-      null => 'home.status_not_marked'.tr,
+      null => (isWeeklyOff(Clock.now()) ? 'home.status_closed' : 'home.status_not_marked').tr,
     };
     return '$status · ${due == 0 ? 'home.nothing_due_short'.tr : 'home.n_due'.trn(due)}';
   }
