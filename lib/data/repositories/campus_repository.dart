@@ -267,6 +267,9 @@ class NotificationRepository {
   /// Brings back one dismissed by mistake.
   Future<void> restore(String id) => _remote.post('/notifications/$id/restore', const {});
 
+  /// The one the person opened.
+  Future<void> markRead(String id) => _remote.post('/notifications/$id/read', const {});
+
   Future<void> markAllRead(String userId) =>
       _remote.post('/users/$userId/notifications/read', {});
 }

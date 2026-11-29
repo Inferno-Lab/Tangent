@@ -22,7 +22,7 @@ import 'package:tangent/core/utils/clock.dart';
 
 ({IconData? icon, String? glyph, Color fill, Color on, String label}) _kind(BuildContext context, String type) {
   final c = context.app;
-  return switch (type) {
+  return switch (notificationArea(type)) {
     'fees' => (icon: AppIcons.fees, glyph: null, fill: c.badSoft, on: c.badText, label: 'notifications.t_fees'.tr),
     'homework' => (
       icon: AppIcons.homework,
@@ -45,7 +45,7 @@ import 'package:tangent/core/utils/clock.dart';
       on: AppColors.subject('science').on,
       label: 'notifications.t_event'.tr,
     ),
-    'results' => (
+    'results' || 'exam' => (
       icon: PhosphorIconsRegular.trophy,
       glyph: null,
       fill: c.mariSoft,
@@ -81,7 +81,7 @@ class NotificationsView extends GetView<NotificationsController> {
       final filters = [
         'all',
         ...controller.children,
-        if (controller.items.any((n) => schoolNoticeTypes.contains(n.type))) 'school',
+        if (controller.items.any((n) => schoolNoticeTypes.contains(notificationArea(n.type)))) 'school',
       ];
       return PageFrame(
         leading: const BackGlass(),
@@ -240,7 +240,7 @@ class _Row extends StatelessWidget {
         child: Material(
           color: c.paper,
           child: Pressable(
-            onTap: () => Get.toNamed<void>(item.route),
+            onTap: () => controller.open(item),
             child: Stack(
               children: [
                 if (!item.read) Positioned(left: 5, top: 28, child: Dot(context.app.brand, size: 7)),

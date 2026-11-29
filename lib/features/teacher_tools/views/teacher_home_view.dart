@@ -30,6 +30,7 @@ import 'package:tangent/core/services/school_config.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/utils/clock.dart';
+import 'package:tangent/features/notifications/controllers/notifications_controller.dart';
 
 String _attendanceRoute(String classId) => AppRoutes.teacherAttendance.replaceFirst(':classId', classId);
 String _marksRoute(String classId) => AppRoutes.teacherMarks.replaceFirst(':classId', classId);
@@ -131,10 +132,13 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
                         onTap: () => Get.toNamed<void>(AppRoutes.search),
                       ),
                       const SizedBox(width: 10),
-                      GlassIconButton(
-                        icon: PhosphorIconsRegular.bell,
-                        label: 'menu.notifications'.tr,
-                        onTap: () => Get.toNamed<void>(AppRoutes.notifications),
+                      Obx(
+                        () => GlassIconButton(
+                          icon: PhosphorIconsRegular.bell,
+                          label: 'menu.notifications'.tr,
+                          badge: Get.find<NotificationsController>().unread > 0,
+                          onTap: () => Get.toNamed<void>(AppRoutes.notifications),
+                        ),
                       ),
                     ],
                   ),
