@@ -70,6 +70,22 @@ export const gaps = () => {
       if (d > 16) out.push(`columns end unevenly by ${d}px: ${cols.map(([k, b]) => `${nm(k)}@${Math.round(b)}`).join(' | ')}`);
     }
   }
+  // a row of a grid that cards leave half empty (one card of two, two of three): the space beside it is a hole
+  for (const p of main.querySelectorAll('*')) {
+    const cs = getComputedStyle(p);
+    if (!cs.display.includes('grid') || cs.gridTemplateColumns.split(' ').length < 2) continue;
+    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm,.exb')) continue;
+    const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.getBoundingClientRect().height > 60);
+    if (!kids.length) continue;
+    const pr = p.getBoundingClientRect();
+    const rows = new Map();
+    for (const k of kids) { const t = Math.round(k.getBoundingClientRect().top / 12); rows.set(t, [...(rows.get(t) ?? []), k]); }
+    for (const row of rows.values()) {
+      // How far across the row its cards reach: a hole is space left at the row's end, not between cards.
+      const reach = Math.max(...row.map((k) => k.getBoundingClientRect().right)) - pr.left;
+      if (reach < pr.width * 0.7) out.push(`row half empty: ${row.map(nm).join(' | ')} reach ${Math.round((reach / pr.width) * 100)}% of ${nm(p)}`);
+    }
+  }
   // blank inside a card
   for (const el of boxes) {
     const r = el.getBoundingClientRect();
