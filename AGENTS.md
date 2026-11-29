@@ -2,7 +2,7 @@
 
 Tangent is a school platform: a TypeScript backend, a school admin, a console and the Flutter school app (parents, teachers, and students and bus drivers where the school turns them on from the console) in one design system, **Tangent Hue** (`design/hue/`). Admin and console wear it in the **Nest look** (the owner's choice, 14 November 2026): Hue's layouts, parts, icons and empty states, with Nest's warm neutral surfaces, Manrope and Bricolage Grotesque, pill controls, 24px cards, spot illustrations and motion. The Flutter app is always built for a school (`SCHOOL` and `API_BASE_URL`): it signs in and reads the school's data through the family API (`/v1/f/*`, see `docs/API_CONTRACT.md`). Read this file first. It is the single source of truth: `CLAUDE.md` only points here.
 
-Work reaches `main` only through a pull request whose CI is green (see **How work ships** below); the Render test deployment builds from `main`, so a change reaches `https://tangent.onrender.com` only after it is merged. Tangent Hue replaced the older Chalk & Glass (app) and Nest (admin, console) looks; `redesign/chalk-glass` and `apple_glass` remain on GitHub as history.
+Work reaches `main` only through a pull request whose CI is green (see **How work ships** below); the Render test deployment builds from `main`, so a change reaches `https://tangent-36wq.onrender.com` only after it is merged. Tangent Hue replaced the older Chalk & Glass (app) and Nest (admin, console) looks; `redesign/chalk-glass` and `apple_glass` remain on GitHub as history.
 
 ## Work in depth (every task, whatever its size)
 
@@ -16,7 +16,7 @@ Enforced: Claude Code reads this section before every prompt (`.claude/settings.
 
 ## The platform (admin, console, backend) lives next to the app
 
-This repository is also a TypeScript monorepo: `apps/admin` (school admin), `apps/console` (Tangent control room), `apps/api` + `apps/console-api` + `apps/server` (NestJS backend, one PostgreSQL database per school), `packages/*` (contracts, config engine, db, security, tenancy, api-client, web-ui, integrations, nest-kit). **Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first for anything outside `lib/`**: what exists, why it is built that way, how to run and verify it, how it is deployed (`https://tangent.onrender.com`). What is planned and not built yet is in [`docs/one-shot-plan.md`](docs/one-shot-plan.md) and [`docs/one-shot-status.md`](docs/one-shot-status.md). The look of admin and console is in [`docs/DESIGN.md`](docs/DESIGN.md) and the approved boards in [`design/`](design/README.md); both follow [`design/hue/README.md`](design/hue/README.md).
+This repository is also a TypeScript monorepo: `apps/admin` (school admin), `apps/console` (Tangent control room), `apps/api` + `apps/console-api` + `apps/server` (NestJS backend, one PostgreSQL database per school), `packages/*` (contracts, config engine, db, security, tenancy, api-client, web-ui, integrations, nest-kit). **Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first for anything outside `lib/`**: what exists, why it is built that way, how to run and verify it, how it is deployed (`https://tangent-36wq.onrender.com`). What is planned and not built yet is in [`docs/one-shot-plan.md`](docs/one-shot-plan.md) and [`docs/one-shot-status.md`](docs/one-shot-status.md). The look of admin and console is in [`docs/DESIGN.md`](docs/DESIGN.md) and the approved boards in [`design/`](design/README.md); both follow [`design/hue/README.md`](design/hue/README.md).
 
 Platform commands (Node 24, pnpm 10):
 

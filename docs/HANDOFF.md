@@ -26,7 +26,7 @@ What "the entire plan" means in practice: the plan's build order (section 24) ha
 
 ### 2.1 Running system
 
-- **Deployed test track:** `https://tangent.onrender.com` (Render free web service `tangent`, Neon Postgres). Admin at `/`, console at `/console/`. It starts with no school; the test school is moved in with `tools/dataset/load.mjs` (`docs/deploy-free-test.md`), then at `/s/sunrise-valley`. See section 8.
+- **Deployed test track:** `https://tangent-36wq.onrender.com` (Render free web service `tangent`, Neon Postgres). Admin at `/`, console at `/console/`. It starts with no school; the test school is moved in with `tools/dataset/load.mjs` (`docs/deploy-free-test.md`), then at `/s/sunrise-valley`. See section 8.
 - **Local:** `bash tools/dev-reset.sh` plus the two Vite dev servers (README).
 
 ### 2.2 Code by area
