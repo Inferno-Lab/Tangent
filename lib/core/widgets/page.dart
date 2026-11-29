@@ -9,8 +9,8 @@ import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui/motion.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-/// Space a tab page leaves for the floating dock.
-const kDockClearance = 112.0;
+/// Space a tab page leaves at its foot: the dock has its own strip below the page.
+const kDockClearance = 24.0;
 
 /// Phone page: the title and content on the chalk ground, floating controls at the top and an optional action bar at the
 /// bottom (the old Chalk & Glass frame, with Tangent Hue's parts inside).
@@ -68,8 +68,8 @@ class PageFrame extends StatelessWidget {
     final inset = MediaQuery.paddingOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final top = inset.top + 8;
-    // On a tab page a bottom bar floats above the dock.
-    final barLift = dockPage ? 76.0 : 0.0;
+    // The dock has its own strip under the tab pages, so a page's bottom bar sits on the page's own foot like any other.
+    const barLift = 0.0;
     // With the keyboard up the page ends above the keyboard and the bar riding on it (below).
     final bottomSpace = keyboard > 0
         ? 16.0

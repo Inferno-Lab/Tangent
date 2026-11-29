@@ -67,32 +67,41 @@ class _ShellViewState extends State<ShellView> {
           backgroundColor: context.app.chalk,
           body: Stack(
             children: [
+              // On a phone the dock has its own strip at the foot of the screen, so the pages end above it and nothing scrolls
+              // underneath it (a floating dock let the page show through the gap below it); the strip keeps the safe area.
               Positioned.fill(
-                child: LazyIndexedStack(index: index, children: pages),
-              ),
-              if (!_welcome) ...[
-                if (wide)
-                  Positioned(
-                    left: 20,
-                    top: 0,
-                    bottom: 0,
-                    child: Center(
-                      child: GlassRail(items: items, index: index, onChanged: controller.go),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: wide || _welcome
+                          ? LazyIndexedStack(index: index, children: pages)
+                          : MediaQuery.removePadding(context: context, removeBottom: true, child: LazyIndexedStack(index: index, children: pages)),
                     ),
-                  )
-                else
-                  Positioned(
-                    left: 16,
-                    right: 16,
-                    bottom: 20 + MediaQuery.paddingOf(context).bottom,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 460),
-                        child: GlassDock(items: items, index: index, onChanged: controller.go),
+                    if (!wide && !_welcome)
+                      ColoredBox(
+                        color: context.app.chalk,
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.paddingOf(context).bottom),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 460),
+                              child: GlassDock(items: items, index: index, onChanged: controller.go),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                  ],
+                ),
+              ),
+              if (!_welcome && wide)
+                Positioned(
+                  left: 20,
+                  top: 0,
+                  bottom: 0,
+                  child: Center(
+                    child: GlassRail(items: items, index: index, onChanged: controller.go),
                   ),
-              ],
+                ),
               // The school could not be reached: the saved setup shows, and a plain line says so with a way to try again.
               if (!_welcome)
                 Positioned(
