@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { Job } from '@tangent/db';
-import { roundToCurrency, fmtNumber, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
+import { roundToCurrency, fmtDate, fmtNumber, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
 import { checkSchoolChanges, settingPermissions } from '@tangent/config-engine';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
@@ -395,7 +395,7 @@ export class ApprovalsService implements OnModuleInit {
         'select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.id = $1', [r.subject_ref])
       : await t.pool.query<{ phone: string | null; email: string | null; name: string }>("select phone, email, 'you' as name from users where id = $1", [r.subject_ref]);
     await this.messenger.notify(t, 'leave.decided', who.rows.filter((w) => w.phone || w.email).map((w) => ({
-      to: w.phone ?? '', email: w.email, vars: { who: w.name, from: p.from ?? '', to: p.to ?? '', status },
+      to: w.phone ?? '', email: w.email, vars: { who: w.name, from: p.from ? fmtDate(p.from) : '', to: p.to ? fmtDate(p.to) : '', status: tx(status) },
     })));
   }
 
