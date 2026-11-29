@@ -114,9 +114,9 @@ export class LearningService {
     }
     // Families hear about homework when it is set, not while it is a draft, and not again for a correction.
     if (status === 'set' && was === 'draft') {
-      const g = await t.pool.query<{ phone: string | null; name: string }>(
-        `select g.phone, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.class_id = $1 and s.status = 'active'`, [body.classId]);
-      await this.messenger.notify(t, 'homework.new', g.rows.filter((r) => r.phone).map((r) => ({ to: r.phone!, vars: { student: r.name, subject: sub.rows[0]!.name, title: body.title, due: fmtDate(body.dueOn) } })));
+      const g = await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
+        `select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.class_id = $1 and s.status = 'active'`, [body.classId]);
+      await this.messenger.notify(t, 'homework.new', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, subject: sub.rows[0]!.name, title: body.title, due: fmtDate(body.dueOn) } })));
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: isNew ? `homework.${status === 'draft' ? 'drafted' : 'set'}` : 'homework.changed', entity: 'homework', entityId: id, detail: { class: cls.rows[0].name, title: body.title } });
   }
@@ -127,6 +127,11 @@ export class LearningService {
     const r = await t.pool.query('update homework_submissions set returned_at = now(), return_note = $3, score = null, graded_at = null where homework_id = $1 and student_id = $2 and handed_at is not null', [id, studentId, note]);
     if (!r.rowCount) throw new ApiError('conflict', 'Only work that was handed in can be sent back.');
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'homework.returned', entity: 'homework', entityId: id, detail: { studentId, note } });
+    // The family is told why, so the child knows to hand it in again.
+    const fam = (await t.pool.query<{ phone: string | null; email: string | null; name: string; title: string; subject: string }>(
+      `select g.phone, g.email, st.name, h.title, s.name subject from homework h join subjects s on s.id = h.subject_id join students st on st.id = $2
+       join student_guardians sg on sg.student_id = st.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where h.id = $1`, [id, studentId])).rows;
+    await this.messenger.notify(t, 'homework.returned', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: f.name, subject: f.subject, title: f.title, note } })));
   }
 
   async markHomework(t: TenantCtx, user: User, id: string, body: HomeworkMarks): Promise<HomeworkDetail> {
@@ -137,6 +142,9 @@ export class LearningService {
       if (m.score != null && m.score > hw.max_marks) throw new ApiError('validation', tx('Marks cannot be more than {max_marks}.', { max_marks: hw.max_marks }), { fields: { score: tx('The most is {max_marks}.', { max_marks: hw.max_marks }) } });
     }
     const today = schoolToday();
+    // What each was before: a family hears about a grade that is new or changed, never about the same one saved again.
+    const before = new Map((await t.pool.query<{ student_id: string; score: number | null; feedback: string; graded_at: Date | null }>(
+      'select student_id, score, feedback, graded_at from homework_submissions where homework_id = $1', [id])).rows.map((r) => [r.student_id, r]));
     const client = await t.pool.connect();
     try {
       await client.query('begin');
@@ -159,7 +167,27 @@ export class LearningService {
       client.release();
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'homework.marked', entity: 'homework', entityId: id, detail: { students: body.marks.length } });
+    const graded = body.marks.filter((m) => m.handed && (m.score != null || (m.feedback ?? '').trim()) && (() => {
+      const b = before.get(m.studentId);
+      return !b || b.score !== (m.score ?? null) || (m.score == null && !b.graded_at && (m.feedback ?? '') !== b.feedback);
+    })());
+    if (graded.length) await this.tellGraded(t, id, graded);
     return this.homeworkDetail(t, id);
+  }
+
+  /** Families hear a child's grade (or that the work was checked, where it is not marked). */
+  private async tellGraded(t: TenantCtx, id: string, marks: { studentId: string; score?: number | null }[]): Promise<void> {
+    const h = (await t.pool.query<{ title: string; subject: string; subject_id: string; yr: number | null; max_marks: number }>(
+      'select h.title, s.name subject, h.subject_id, c.grade yr, h.max_marks from homework h join subjects s on s.id = h.subject_id left join classes c on c.id = h.class_id where h.id = $1', [id])).rows[0];
+    if (!h) return;
+    const scale = await this.settings.grading(t, { grade: h.yr, subject: h.subject_id });
+    const fam = (await t.pool.query<{ phone: string | null; email: string | null; name: string; student_id: string }>(
+      'select g.phone, g.email, st.name, st.id student_id from students st join student_guardians sg on sg.student_id = st.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where st.id = any($1)',
+      [marks.map((m) => m.studentId)])).rows;
+    const gradeOf = (score: number | null | undefined) => score == null ? tx('checked') : scale.grade(Math.round((score / h.max_marks) * 100)) || `${score}/${h.max_marks}`;
+    await this.messenger.notify(t, 'homework.graded', fam.filter((f) => f.phone || f.email).map((f) => ({
+      to: f.phone ?? '', email: f.email, vars: { student: f.name, subject: h.subject, title: h.title, grade: gradeOf(marks.find((m) => m.studentId === f.student_id)?.score) },
+    })));
   }
 
   /** Homework is changed, graded or sent back only by someone who teaches its class (or acts on every class). */
@@ -277,7 +305,15 @@ export class LearningService {
       client.release();
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'exam.created', entity: 'exam', entityId: id, detail: { name: body.name, classes: classIds.length } });
+    await this.tellTimetable(t, classIds, body.name, body.startsOn);
     return this.exam(t, id);
+  }
+
+  /** The families of the classes sitting an exam hear when it starts (on its making, and when its days or papers move). */
+  private async tellTimetable(t: TenantCtx, classIds: string[], exam: string, startsOn: string): Promise<void> {
+    const g = await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
+      `select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.class_id = any($1) and s.status = 'active'`, [classIds]);
+    await this.messenger.notify(t, 'exam.timetable', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, exam, date: fmtDate(startsOn, 'day') } })));
   }
 
   async marksView(t: TenantCtx, id: string): Promise<ExamMarksView> {
@@ -330,6 +366,11 @@ export class LearningService {
       client.release();
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'exam.changed', entity: 'exam', entityId: id, detail: { name: body.name } });
+    // A paper moved to another day or time (or the exam's days moved) is the family's to know; a new room or invigilator is not.
+    const when = (x: { subjectId: string; onDate?: string | null; startsAt?: string | null }) => `${x.subjectId}|${x.onDate ?? ''}|${x.startsAt ?? ''}`;
+    const moved = e.startsOn !== body.startsOn || e.endsOn !== body.endsOn
+      || JSON.stringify(e.subjects.map(when).sort()) !== JSON.stringify(body.subjects.map(when).sort());
+    if (moved && body.endsOn >= schoolToday()) await this.tellTimetable(t, [e.classId], body.name, body.startsOn);
     return this.exam(t, id);
   }
 
@@ -498,11 +539,11 @@ export class LearningService {
     } finally {
       client.release();
     }
-    const g = await t.pool.query<{ phone: string | null; name: string }>(
-      `select g.phone, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.class_id = $1 and s.status = 'active'`, [res.exam.classId]);
+    const g = await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
+      `select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.class_id = $1 and s.status = 'active'`, [res.exam.classId]);
     // Results going out again after a correction say what changed.
     const again = !!res.exam.reopenedNote;
-    const families = await this.messenger.notify(t, again ? 'exam.reopened' : 'exam.results', g.rows.filter((r) => r.phone).map((r) => ({ to: r.phone!, vars: { student: r.name, exam: res.exam.name, note: res.exam.reopenedNote } })));
+    const families = await this.messenger.notify(t, again ? 'exam.reopened' : 'exam.results', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, exam: res.exam.name, note: res.exam.reopenedNote } })));
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'exam.published', entity: 'exam', entityId: id, detail: { name: res.exam.name, class: res.exam.className } });
     return { families, exam: await this.exam(t, id) };
   }

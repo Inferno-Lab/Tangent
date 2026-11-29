@@ -39,6 +39,12 @@ describe('homework', () => {
     expect(marked.json.handedIn).toBe(1);
     expect(marked.json.onTime).toBe(1);
     expect(marked.json.students.find((s: any) => s.studentId === first)).toMatchObject({ score: 9, feedback: 'Neat work' });
+    // A grade given in the admin reaches the family, once: saving the same grade again tells no one.
+    const told = async () => Number((await h.registry.query("select count(*) n from message_log where message_key = 'homework.graded' and body like '%Quadratic practice%'")).rows[0].n);
+    const once = await told();
+    expect(once).toBeGreaterThan(0);
+    await send('PUT', `/v1/homework/${made.json.id}/marks`, { marks: [{ studentId: first, handed: true, score: 9, feedback: 'Neat work' }] });
+    expect(await told()).toBe(once);
     const tooHigh = await send('PUT', `/v1/homework/${made.json.id}/marks`, { marks: [{ studentId: first, handed: true, score: 11 }] });
     expect(tooHigh.status).toBe(400);
     const undo = await send('PUT', `/v1/homework/${made.json.id}/marks`, { marks: [{ studentId: first, handed: false }] });

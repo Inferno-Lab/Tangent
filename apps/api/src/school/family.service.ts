@@ -12,7 +12,7 @@ import { LearningService } from './learning.service.js';
 import { LibraryService } from './library.service.js';
 import { ChatService, type ChatSender } from './chat.service.js';
 import { NoticesService } from './notices.service.js';
-import { AuditService, Messenger, SettingsService, checkLeaveClash, mayTeach } from './support.js';
+import { AuditService, SettingsService, checkLeaveClash, mayTeach } from './support.js';
 import { BUS_CREW_SQL, TransportService } from './transport.service.js';
 
 const key = (subjectId: string) => subjectId.replace(/^sub_/, '');
@@ -53,7 +53,6 @@ export class FamilyService {
     private readonly files: FilesService,
     private readonly chat: ChatService,
     private readonly noticesSvc: NoticesService,
-    private readonly messenger: Messenger,
   ) {}
 
   async who(t: TenantCtx, user: AuthedUser): Promise<Who> {
@@ -541,12 +540,8 @@ export class FamilyService {
   /** A grade (or a new one: a grade can be changed). The family is told. */
   async gradeHomework(t: TenantCtx, user: AuthedUser, id: string, b: { studentId: string; marks: number | null; feedback?: string }) {
     if (!user.permissions.includes('homework.write')) throw forbidden('You are not allowed to grade homework.');
+    // The family is told by the grading itself, whether it happens here or in the admin.
     await this.learning.markHomework(t, user, id, { marks: [{ studentId: b.studentId, handed: true, score: b.marks, feedback: b.feedback ?? '' }] });
-    const h = (await t.pool.query<{ title: string; subject: string; subject_id: string; yr: number | null; max_marks: number }>(
-      'select h.title, s.name subject, h.subject_id, c.grade yr, h.max_marks from homework h join subjects s on s.id = h.subject_id left join classes c on c.id = h.class_id where h.id = $1', [id])).rows[0]!;
-    const fam = (await t.pool.query<{ phone: string | null; name: string }>('select g.phone, st.name from students st join student_guardians sg on sg.student_id = st.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where st.id = $1', [b.studentId])).rows;
-    const grade = b.marks == null ? tx('checked') : (await this.settings.grading(t, { grade: h.yr, subject: h.subject_id })).grade(Math.round((b.marks / h.max_marks) * 100)) || `${b.marks}/${h.max_marks}`;
-    await this.messenger.notify(t, 'homework.graded', fam.filter((f) => f.phone).map((f) => ({ to: f.phone!, vars: { student: f.name, subject: h.subject, title: h.title, grade } })));
     return { ok: true };
   }
 
