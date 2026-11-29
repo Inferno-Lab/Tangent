@@ -1,3 +1,4 @@
+-- kind: expand
 -- The first time an album is shared its families are told (gallery.album); hiding it and sharing it again does not tell them twice.
 ALTER TABLE "gallery_albums" ADD COLUMN IF NOT EXISTS "announced_at" timestamp with time zone;
 -- Albums already shared were already seen.

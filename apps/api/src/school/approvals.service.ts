@@ -8,7 +8,7 @@ import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
 import { AttendanceService, leaveOnRegister } from './attendance.service.js';
 import { NoticesService } from './notices.service.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, approvalHooks } from './support.js';
 
 interface Row {
   id: string; kind: ApprovalKind; title: string; subtitle: string; requester_name: string; requested_by: string | null; subject_ref: string | null;
@@ -69,6 +69,7 @@ export class ApprovalsService implements OnModuleInit {
   }
 
   onModuleInit(): void {
+    approvalHooks.announce = (t, id) => this.announce(t, id);
     this.hubs.handle('approvals.timeLimits', async (job: Job) => {
       const s = await this.hubs.schoolPool(job.schoolId ?? '');
       return s ? this.timeLimits(await this.tenants.resolve(s.slug)) : 'School not found.';
@@ -242,6 +243,8 @@ export class ApprovalsService implements OnModuleInit {
       const moved = await t.pool.query("update approvals set step = step + 1, step_at = now(), escalated = false, steps_done = $2 where id = $1 and status = 'pending' and step = $3", [id, JSON.stringify(done), r.step]);
       if (!moved.rowCount) throw new ApiError('conflict', 'Someone has already decided this request.');
       await this.audit.record(t, { actorId: system ? null : user.id, actorName: user.name, action: 'approval.step', entity: r.kind, entityId: id, detail: { title: r.title, step: step.name } });
+      // The next step's people hear it is theirs now.
+      await this.announce(t, id);
       const after = (await t.pool.query<Row>('select * from approvals where id = $1', [id])).rows[0]!;
       return this.toRow(after, await this.doneText(t, after), steps);
     }
@@ -324,9 +327,27 @@ export class ApprovalsService implements OnModuleInit {
     return `${reminded} reminded, ${escalated} escalated, ${approved} approved`;
   }
 
+  /**
+   * Tells whoever takes a waiting request's step now that it is theirs (it used to wait unseen until its time limit): a child's
+   * leave or early pick-up goes to their class teacher where the school keeps the first step to everyone allowed, not to the
+   * whole office; never to the person who asked.
+   */
+  async announce(t: TenantCtx, id: string): Promise<void> {
+    const r = (await t.pool.query<Row>("select * from approvals where id = $1 and status = 'pending'", [id])).rows[0];
+    if (!r || r.kind === 'attendance') return;
+    const s = this.stepsOf(await this.flow(t), r)[r.step];
+    if (!s) return;
+    const forChild = s.who === 'permission' && r.subject_ref && ((r.kind === 'leave' && (r.payload as { studentLeave?: boolean }).studentLeave) || r.kind === 'gate_pass');
+    let to = forChild ? (await t.pool.query<{ id: string; name: string; phone: string | null; email: string | null }>(
+      `select u.id, u.name, u.phone, u.email from students st join classes c on c.id = st.class_id join users u on u.id = c.class_teacher_id and u.status = 'active' where st.id = $1`, [r.subject_ref])).rows : [];
+    if (!to.length) to = await this.takers(t, r, s, false);
+    to = to.filter((p) => p.id !== r.requested_by && (p.phone || p.email));
+    await this.messenger.notify(t, 'approval.new', to.map((p) => ({ to: p.phone ?? '', email: p.email, vars: { name: p.name.split(' ')[0]!, title: r.title } })));
+  }
+
   /** The people who take a step (or, escalated, everyone allowed to decide the kind). */
-  private async takers(t: TenantCtx, r: Row, s: StepDef, anyAllowed: boolean): Promise<{ name: string; phone: string | null; email: string | null }[]> {
-    const base = "select distinct u.name, u.phone, u.email from users u where u.status = 'active' and u.kind = 'staff'";
+  private async takers(t: TenantCtx, r: Row, s: StepDef, anyAllowed: boolean): Promise<{ id: string; name: string; phone: string | null; email: string | null }[]> {
+    const base = "select distinct u.id, u.name, u.phone, u.email from users u where u.status = 'active' and u.kind = 'staff'";
     const manager = s.who === 'lineManager' && !anyAllowed ? await this.managerOf(t, r) : null;
     if (manager) return (await t.pool.query(`${base} and u.id = $1`, [manager])).rows;
     if (anyAllowed || s.who === 'permission' || s.who === 'lineManager') {

@@ -12,7 +12,7 @@ import { LearningService } from './learning.service.js';
 import { LibraryService } from './library.service.js';
 import { ChatService, type ChatSender } from './chat.service.js';
 import { NoticesService } from './notices.service.js';
-import { AuditService, SettingsService, checkLeaveClash, mayTeach } from './support.js';
+import { AuditService, SettingsService, announceApproval, checkLeaveClash, mayTeach } from './support.js';
 import { BUS_CREW_SQL, TransportService } from './transport.service.js';
 
 const key = (subjectId: string) => subjectId.replace(/^sub_/, '');
@@ -177,8 +177,10 @@ export class FamilyService {
     const s = (await t.pool.query<{ name: string }>('select name from students where id = $1', [studentId])).rows[0];
     if (!s) throw notFound('That student');
     await t.pool.query("update approvals set status = 'withdrawn', decided_at = now() where kind = 'photo' and subject_ref = $1 and status = 'pending'", [studentId]);
+    const aid = newId('apr');
     await t.pool.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'photo',$2,$3,$4,$5,$6,$7)",
-      [newId('apr'), `New photo of ${s.name}`, `Sent by ${w.name}`, w.name, w.id, studentId, JSON.stringify({ fileId, studentId })]);
+      [aid, `New photo of ${s.name}`, `Sent by ${w.name}`, w.name, w.id, studentId, JSON.stringify({ fileId, studentId })]);
+    await announceApproval(t, aid);
     return { ok: true, status: 'pending' };
   }
 
@@ -1066,6 +1068,7 @@ export class FamilyService {
     const id = newId('apr');
     await t.pool.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'leave',$2,$3,$4,$5,$6,$7)",
       [id, `Leave for ${s.name}`, leave.subtitle, user.name, user.id, b.studentId, JSON.stringify({ studentLeave: true, studentId: b.studentId, from: leave.from, to: leave.to, halfDay: b.halfDay ?? null, reason: b.reason, note: b.note ?? '', fileIds: await this.leaveFiles(t, user, b.studentId, b.fileIds) })]);
+    await announceApproval(t, id);
     return { id };
   }
 

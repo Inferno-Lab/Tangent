@@ -80,6 +80,7 @@ export class SettingsService {
       await t.pool.query(
         "insert into approvals (id, kind, title, subtitle, requester_name, requested_by, payload, status) values ($1,'settings',$2,$3,$4,$5,$6,'pending')",
         [id, `Change a setting: ${labels}`, patch.note || 'A second person confirms this change before it applies.', user.name, user.id, JSON.stringify({ changes, before, note: patch.note, expectedVersion: patch.expectedVersion })]);
+      await announceApproval(t, id);
       return { pending: true, approvalId: id };
     }
     return { version: (await this.apply(t, { id: user.id, name: user.name }, changes, patch.note, patch.expectedVersion)).version };
@@ -342,7 +343,7 @@ export class Messenger {
       const html = m.channel === 'email' ? emailHtml(String(doc['school.name'] ?? t.info.name), String(doc['brand.color'] ?? ''), m.body) : undefined;
       return {
         schoolId: t.info.id, schoolSlug: t.info.slug, channel: m.channel, to: m.to, body: m.body, subject: m.subject, html, messageKey: m.key,
-        vars: { ...(m.vars ?? {}), ...(m.key && OPENS[m.key] ? { route: OPENS[m.key]! } : {}) }, sendAfter: m.sendAfter, now: m.now, refuse,
+        vars: { ...(m.key && OPENS[m.key] ? { route: OPENS[m.key]! } : {}), ...(m.vars ?? {}) }, sendAfter: m.sendAfter, now: m.now, refuse,
       };
     });
     // A sign-in code goes alone and at once, and its failure reaches the person waiting for it.
@@ -421,3 +422,10 @@ export class Messenger {
     return reached;
   }
 }
+
+/**
+ * Tells whoever takes a new request's first step (or its next one) that it waits for them. ApprovalsService fills it in as it
+ * starts, so the services that make requests need not depend on it (approvals already depends on several of them).
+ */
+export const approvalHooks: { announce?: (t: TenantCtx, id: string) => Promise<void> } = {};
+export const announceApproval = (t: TenantCtx, id: string): Promise<void> => (approvalHooks.announce?.(t, id) ?? Promise.resolve()).catch(() => undefined);

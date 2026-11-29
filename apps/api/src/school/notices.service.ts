@@ -6,7 +6,7 @@ import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { FilesService } from './files.service.js';
 import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
 import { forStaff, forStudent, reachSql } from './notice-reach.js';
 import { fmtDate, tx } from '@tangent/contracts';
 
@@ -113,8 +113,10 @@ export class NoticesService implements OnModuleInit {
       [id, b.title, b.body, b.audience, b.audience === 'class' ? b.classId : null, status, user.id, now ? new Date() : null, b.category, b.pinned, b.needsAck, b.publishAt ?? null, JSON.stringify(b.targets ?? {})]);
     await this.attach(t, id, b.fileIds);
     if (status === 'pending') {
+      const aid = newId('apr');
       await t.pool.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'notice',$2,$3,$4,$5,$6,$7)",
-        [newId('apr'), b.title, `Written by ${user.name}${b.publishAt ? `, to go out ${fmtDate(b.publishAt, 'stamp')}` : ''}`, user.name, user.id, id, JSON.stringify({ noticeId: id })]);
+        [aid, b.title, `Written by ${user.name}${b.publishAt ? `, to go out ${fmtDate(b.publishAt, 'stamp')}` : ''}`, user.name, user.id, id, JSON.stringify({ noticeId: id })]);
+      await announceApproval(t, aid);
     }
     if (b.publishAt && !needsApproval) await enqueue(this.hubs.hub.o.pool as never, 'notices.publish', t.info.id, { noticeId: id }, new Date(b.publishAt));
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: `notice.${b.publishAt && status === 'draft' ? 'scheduled' : status}`, entity: 'notice', entityId: id, detail: { title: b.title } });
@@ -154,8 +156,10 @@ export class NoticesService implements OnModuleInit {
       const open = await t.pool.query("update approvals set title = $2, subtitle = $3, payload = payload || $4 where kind = 'notice' and subject_ref = $1 and status = 'pending'",
         [id, b.title, `${n.status === 'published' ? 'Changed' : 'Written'} by ${user.name}${when}`, JSON.stringify({ tell: n.status !== 'published' || !!b.tellAgain })]);
       if (!open.rowCount) {
+        const aid = newId('apr');
         await t.pool.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'notice',$2,$3,$4,$5,$6,$7)",
-          [newId('apr'), b.title, `${n.status === 'published' ? 'Changed' : 'Written'} by ${user.name}${when}`, user.name, user.id, id, JSON.stringify({ noticeId: id, tell: n.status !== 'published' || !!b.tellAgain })]);
+          [aid, b.title, `${n.status === 'published' ? 'Changed' : 'Written'} by ${user.name}${when}`, user.name, user.id, id, JSON.stringify({ noticeId: id, tell: n.status !== 'published' || !!b.tellAgain })]);
+        await announceApproval(t, aid);
       }
       if (n.status === 'published') await this.stream.emit(t, [], { type: 'notification', data: { notice: id } });
     } else if (n.status !== 'published' && b.publishAt) await enqueue(this.hubs.hub.o.pool as never, 'notices.publish', t.info.id, { noticeId: id }, new Date(b.publishAt));

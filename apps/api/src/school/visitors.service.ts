@@ -14,7 +14,7 @@ import { DocumentsService } from './documents.service.js';
 import { FamilyService } from './family.service.js';
 import { FilesService } from './files.service.js';
 import { pdf, sendPdf, type PdfLine } from './pdf.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
 
 type User = { id: string; name: string; perms?: readonly string[] };
 type VRaw = { id: string; name: string; phone: string; purpose: string; host_id: string | null; host_name: string | null; id_type: string; id_number: string; photo_file_id: string | null;
@@ -137,6 +137,7 @@ export class VisitorsService implements OnModuleInit {
     const id = newId('vis');
     const desk = from === 'desk' && !v.expectedOn;
     const approve = !desk && (await this.settings.value<boolean>(t, 'visitors.invitesNeedApproval', false)) && !by.perms?.includes('visitors.manage');
+    const vaid = newId('apr');
     const client = await t.pool.connect();
     try {
       await client.query('begin');
@@ -151,7 +152,7 @@ export class VisitorsService implements OnModuleInit {
           v.expectedOn, desk ? new Date() : null, by.id, by.name]);
       if (approve) {
         await client.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'visitor',$2,$3,$4,$5,$6,$7)",
-          [newId('apr'), tx('Visitor: {name}', { name: v.name }), `${fmtDate(v.expectedOn!)} · ${tx('invited by {name}', { name: by.name })}`, by.name, by.id, id, JSON.stringify({ expectedOn: v.expectedOn })]);
+          [vaid, tx('Visitor: {name}', { name: v.name }), `${fmtDate(v.expectedOn!)} · ${tx('invited by {name}', { name: by.name })}`, by.name, by.id, id, JSON.stringify({ expectedOn: v.expectedOn })]);
       }
       await client.query('commit');
     } catch (err) {
@@ -161,6 +162,7 @@ export class VisitorsService implements OnModuleInit {
       client.release();
     }
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: desk ? 'visitor.in' : 'visitor.invited', entity: 'visitor', entityId: id, detail: { name: v.name } });
+    if (approve) await announceApproval(t, vaid);
     if (desk) await this.tellHost(t, id);
     else if (!approve) await this.sendPass(t, id);
     return this.vrow(t, await this.visitor(t, id));
@@ -287,11 +289,12 @@ export class VisitorsService implements OnModuleInit {
     return { collector: b.collector };
   }
 
-  private async toApproval(q: { query: TenantCtx['pool']['query'] }, passId: string, b: { studentId: string; leaveAt: string; reason: string }, studentName: string, by: User): Promise<void> {
+  private async toApproval(q: { query: TenantCtx['pool']['query'] }, passId: string, b: { studentId: string; leaveAt: string; reason: string }, studentName: string, by: User): Promise<string> {
     const aid = newId('apr');
     await q.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'gate_pass',$2,$3,$4,$5,$6,$7)",
       [aid, tx('{name} leaves early', { name: studentName }), `${fmtDate(b.leaveAt, 'stamp')} · ${b.reason.slice(0, 80)}`, by.name, by.id, b.studentId, JSON.stringify({ passId, leaveAt: b.leaveAt })]);
     await q.query("update gate_passes set state = 'pending', approval_id = $2 where id = $1", [passId, aid]);
+    return aid;
   }
 
   /**
@@ -304,11 +307,12 @@ export class VisitorsService implements OnModuleInit {
     const consent = from === 'school' && (await this.settings.value<boolean>(t, 'visitors.passConsent', true));
     const id = newId('gtp');
     const client = await t.pool.connect();
+    let asked: string | null = null;
     try {
       await client.query('begin');
       await client.query('insert into gate_passes (id, student_id, leave_at, reason, pickup_id, collector, returns, state, requested_by, requested_by_name) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
         [id, b.studentId, b.leaveAt, b.reason, b.pickupId, collector, b.returns, consent ? 'consent' : 'pending', by.id, by.name]);
-      if (!consent) await this.toApproval(client, id, b, s.name, by);
+      if (!consent) asked = await this.toApproval(client, id, b, s.name, by);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
@@ -316,6 +320,7 @@ export class VisitorsService implements OnModuleInit {
     } finally {
       client.release();
     }
+    if (asked) await announceApproval(t, asked);
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'gatePass.asked', entity: 'gate_pass', entityId: id, detail: { student: s.name, from } });
     if (consent) {
       const fam = (await t.pool.query<{ phone: string | null; email: string | null }>(FAMILY_OF, [b.studentId])).rows;
@@ -331,9 +336,10 @@ export class VisitorsService implements OnModuleInit {
     if (!who.children.includes(g.studentId)) throw notFound(tx('That gate pass'));
     if (g.state !== 'consent') throw new ApiError('conflict', tx('This was already answered.'));
     const client = await t.pool.connect();
+    let asked: string | null = null;
     try {
       await client.query('begin');
-      if (yes) await this.toApproval(client, id, { studentId: g.studentId, leaveAt: g.leaveAt, reason: g.reason }, g.studentName, who);
+      if (yes) asked = await this.toApproval(client, id, { studentId: g.studentId, leaveAt: g.leaveAt, reason: g.reason }, g.studentName, who);
       else await client.query("update gate_passes set state = 'cancelled' where id = $1", [id]);
       await client.query('commit');
     } catch (err) {
@@ -342,6 +348,7 @@ export class VisitorsService implements OnModuleInit {
     } finally {
       client.release();
     }
+    if (asked) await announceApproval(t, asked);
     await this.audit.record(t, { actorId: who.id, actorName: who.name, action: yes ? 'gatePass.agreed' : 'gatePass.refused', entity: 'gate_pass', entityId: id, detail: { student: g.studentName } });
     return this.pass(t, id);
   }
