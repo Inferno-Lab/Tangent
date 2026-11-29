@@ -190,7 +190,7 @@ export function useLogin(c: LoginController, themeCls: string) {
     next: () => void next(),
     otpTitle: challenge?.enroll ? tr('ui.use_login.set_up_your_authenticator') : challenge?.channel === 'app' ? tr('ui.use_login.open_your_authenticator') : tr('ui.use_login.check_your', { channel: challenge?.channel === 'sms' ? 'sms' : 'email' }),
     otpSub: challenge?.enroll
-      ? tr('ui.use_login.add_tangent_to_an_authenticator')
+      ? tr('ui.use_login.enroll_sub')
       : challenge?.channel === 'app'
         ? tr('ui.use_login.type_the_6_digit_code_2')
         : tr('ui.use_login.we_sent_a_6_digit', { p0: challenge?.channel === 'sms' ? tr('ui.use_login.by_text_message') : tr('ui.use_login.by_email_channel'), p1: (challenge?.maskedTo ?? email).replace(/ /g, '\u00a0'), p2: Math.max(1, Math.round((challenge?.expiresInSeconds ?? 600) / 60)), p3: resetting ? tr('ui.use_login.type_it_with_your_new_password') : '' }),
