@@ -207,7 +207,8 @@ class DashboardController extends GetxController with Loadable {
         final days = Formatters.daysUntil(event.date);
         final replied = event.rsvps.any((r) => r.userId == userId);
         // Only an event that asks for a reply waits on the family.
-        if (event.needsRsvp && !replied && days >= 0 && days <= 14) {
+        final open = event.rsvpBy == null || Formatters.daysUntil(event.rsvpBy!) >= 0;
+        if (event.needsRsvp && open && !replied && days >= 0 && days <= 14) {
           due.add(DueItem(kind: DueKind.event, when: event.date, event: event));
         }
       }
@@ -228,7 +229,7 @@ class DashboardController extends GetxController with Loadable {
             sub: eventWhenWhere(e),
             subject: eventSubject(e.category),
             route: AppRoutes.eventDetail.replaceFirst(':id', e.id),
-            action: e.needsRsvp && !replied ? 'home.reply' : null,
+            action: e.needsRsvp && !replied && (e.rsvpBy == null || Formatters.daysUntil(e.rsvpBy!) >= 0) ? 'home.reply' : null,
           ));
         }
         final exam = upcoming.firstOrNull;
