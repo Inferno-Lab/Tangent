@@ -1,6 +1,6 @@
 import type {
   ActionRequest, ActionRow, LoginChallenge, AuditRow, BackupRow, RestoreDrillRow, ChangeRequestRow, ConfigPatch, ConfigTemplateRow, EffectiveConfig, RoleDef, RoleDefSave, SchoolConfig, BlueprintInput, BlueprintRow, BuildRow, ConsoleLoginResponse, ConsoleTokens, ConsoleUserRow, ErrorGroup, FleetSummary, FlagRow, InvoiceRowC, LoginRequest,
-  CellCreate, CellPatch, PackPart, ImportRunRow, ComplianceCreate, ComplianceRow, ComplianceUpdate, DataRequestAcross, MigrationRow, PlanRow, PlanSave, SubprocessorRow, RoleTemplate, SchoolDetailsPatch, PolicyDoc, ProvisionRunRow, ReleaseRow, SandboxMessage, SchoolDetail, SchoolRow, StepKey, SupportSessionRow, SupportToken, VerifyRequest, WizardDraftRow,
+  CellCreate, CellPatch, PackPart, ImportRunRow, ComplianceCreate, ComplianceRow, ComplianceUpdate, DataRequestAcross, MigrationRow, PlanRow, PlanSave, SubprocessorRow, RoleTemplate, SchoolDetailsPatch, PolicyDoc, PolicySaved, TeamAnswer, SessionRow, AuditCheck, ProvisionRunRow, ReleaseRow, SandboxMessage, SchoolDetail, SchoolRow, StepKey, SupportSessionRow, SupportToken, VerifyRequest, WizardDraftRow,
   WizardPayload, WizardReview, EntitlementRow, ImportBatchRow, ImportInput, ImportPreview, MigrationView, ReadinessMark, UploadRow,
   DraftResult, I18nSurface, LanguageSummary, TranslationPut, TranslationRow, ActivityQuery, ActivityView, ConnectionInput, ConnectionPatch, HookEventRow, IntegrationsView, JobRow, RouteInput as IntRouteInput, TemplateInput } from '@tangent/contracts';
 import type { Http } from './http';
@@ -22,7 +22,9 @@ export function consoleApi(h: Http) {
     join: (b: { token: string; password: string }) => h.post<{ email: string }>(`${base}/auth/join`, b),
     about: () => h.get<{ environment: string; version: string }>(`${base}/auth/about`),
     changePassword: (b: { current: string; next: string }) => h.post<void>(`${base}/auth/password`, b),
-    resetAuthenticator: (password: string) => h.post<void>(`${base}/auth/authenticator/reset`, { password }),
+    resetAuthenticator: (password: string, code: string) => h.post<void>(`${base}/auth/authenticator/reset`, { password, code }),
+    sessions: () => h.get<SessionRow[]>(`${base}/auth/sessions`),
+    endSession: (id: string) => h.del<void>(`${base}/auth/sessions/${id}`),
     logout: () => h.post<void>(`${base}/auth/logout`),
     logoutAll: () => h.post<void>(`${base}/auth/logout-all`),
     fleet: () => h.get<FleetSummary>(`${base}/fleet`, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
@@ -47,6 +49,8 @@ export function consoleApi(h: Http) {
       preview: (schoolId: string, b: ImportInputIn) => h.post<ImportPreview>(`${base}/schools/${schoolId}/import/preview`, b),
       commit: (schoolId: string, b: ImportInputIn) => h.post<ImportBatchRow | { run: ImportRunRow }>(`${base}/schools/${schoolId}/import/commit`, b),
       undo: (schoolId: string, batchId: string) => h.post<ImportBatchRow[]>(`${base}/schools/${schoolId}/import/batches/${batchId}/undo`),
+      /** Asks to download every record: done at once when the rules allow it, else it waits for a second person. */
+      requestExport: (schoolId: string) => h.post<ActionRow>(`${base}/schools/${schoolId}/import/export/request`),
       exportAll: (schoolId: string) => h.blob(`${base}/schools/${schoolId}/import/export`),
     },
     config: {
@@ -59,7 +63,7 @@ export function consoleApi(h: Http) {
       saveRole: (schoolId: string, roleId: string, b: RoleDefSave) => h.put<RoleDef[]>(`${base}/schools/${schoolId}/roles/${roleId}`, b),
       deleteRole: (schoolId: string, roleId: string) => h.del<RoleDef[]>(`${base}/schools/${schoolId}/roles/${roleId}`),
       setStaffRole: (schoolId: string, userId: string, roleId: string) => h.put<void>(`${base}/schools/${schoolId}/staff/${userId}/role`, { roleId }),
-      resetStaffAuthenticator: (schoolId: string, userId: string) => h.post<void>(`${base}/schools/${schoolId}/staff/${userId}/authenticator/reset`, {}),
+      resetStaffAuthenticator: (schoolId: string, userId: string) => h.post<ActionRow>(`${base}/schools/${schoolId}/staff/${userId}/authenticator/reset`, {}),
       templates: () => h.get<ConfigTemplateRow[]>(`${base}/config-templates`),
       saveTemplate: (schoolId: string, name: string) => h.post<ConfigTemplateRow[]>(`${base}/config-templates`, { schoolId, name }),
       applyTemplate: (templateId: string, schoolIds: string[]) => h.post<{ applied: number }>(`${base}/config-templates/${templateId}/apply`, { schoolIds }),
@@ -117,7 +121,7 @@ export function consoleApi(h: Http) {
       save: (b: BlueprintInput) => h.post<BlueprintRow>(`${base}/blueprints`, b),
       activate: (id: string) => h.post<void>(`${base}/blueprints/${id}/activate`),
     },
-    policy: { get: () => h.get<PolicyDoc>(`${base}/policy`), set: (b: PolicyDoc) => h.put<PolicyDoc>(`${base}/policy`, b) },
+    policy: { get: () => h.get<PolicyDoc>(`${base}/policy`), set: (b: PolicyDoc) => h.put<PolicySaved>(`${base}/policy`, b) },
     roleTemplates: { get: () => h.get<RoleTemplate[]>(`${base}/role-templates`), set: (b: RoleTemplate[]) => h.put<RoleTemplate[]>(`${base}/role-templates`, b) },
     actions: {
       list: () => h.get<ActionRow[]>(`${base}/actions`),
@@ -155,12 +159,13 @@ export function consoleApi(h: Http) {
     },
     team: {
       list: () => h.get<ConsoleUserRow[]>(`${base}/team`),
-      add: (b: { name: string; email: string; roles: string[] }) => h.post<{ link: string }>(`${base}/team`, b),
-      invite: (id: string) => h.post<{ link: string }>(`${base}/team/${id}/invite`),
+      add: (b: { name: string; email: string; roles: string[] }) => h.post<TeamAnswer>(`${base}/team`, b),
+      invite: (id: string) => h.post<TeamAnswer>(`${base}/team/${id}/invite`),
       remove: (id: string) => h.del<void>(`${base}/team/${id}`),
-      change: (id: string, b: { roles?: string[]; status?: string; resetAuthenticator?: boolean }) => h.put<void>(`${base}/team/${id}`, b),
+      change: (id: string, b: { roles?: string[]; status?: string; resetAuthenticator?: boolean }) => h.put<TeamAnswer>(`${base}/team/${id}`, b),
     },
     audit: (school?: string, f: { actor?: string; action?: string; from?: string; to?: string; before?: string } = {}) => h.get<AuditRow[]>(`${base}/audit`, { school, ...f }),
+    auditCheck: () => h.get<AuditCheck>(`${base}/audit/verify`),
     auditCsv: (school?: string, f: { actor?: string; action?: string; from?: string; to?: string } = {}) => h.text(`${base}/audit/export`, { school, ...f }),
     integrations: {
       view: () => h.get<IntegrationsView>(`${base}/integrations`),

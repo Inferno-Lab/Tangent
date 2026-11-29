@@ -48,7 +48,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
 
   const renew = useMutation({
     mutationFn: (userId: string) => app.api.config.resetStaffAuthenticator(schoolId, userId),
-    onSuccess: () => say(tr('console.roles_tab.authenticator_reset')),
+    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ['actions'] }); say(r.status === 'pending_approval' ? tr('console.roles_tab.sent_for_a_second_person') : r.status === 'done' ? tr('console.roles_tab.authenticator_reset') : r.summary, r.status === 'failed' ? 'bad' : 'ok'); },
     onError: (e) => say((e as Error).message, 'bad'),
   });
 

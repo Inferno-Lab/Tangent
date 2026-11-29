@@ -65,7 +65,7 @@ function BuildSettings({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void 
   useEffect(() => { if (policy.data) setPrefix(policy.data.naming.bundlePrefix); }, [policy.data]);
   const save = useMutation({
     mutationFn: () => app.api.policy.set({ ...policy.data!, naming: { ...policy.data!.naming, bundlePrefix: prefix.trim() } }),
-    onSuccess: (p) => { qc.setQueryData(['policy'], p); say(t('console.builds_page.saved_schools_built_for_the')); },
+    onSuccess: (p) => { if ('pending' in p) { say(t('console.releases_page.sent_for_a_second_super')); return; } qc.setQueryData(['policy'], p); say(t('console.builds_page.saved_schools_built_for_the')); },
     onError: (e) => say((e as Error).message, 'bad'),
   });
   const can = app.can('policy.write');

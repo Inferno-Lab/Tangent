@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
-import { CONSOLE_ROLES, CONSOLE_ROLE_INFO, type ConsoleUserRow } from '@tangent/contracts';
+import { CONSOLE_ROLES, CONSOLE_ROLE_INFO, type ConsoleUserRow, type TeamAnswer } from '@tangent/contracts';
 import { Dialog, Field, tintFor, useShake, Icon, EmptyState, t as tr, busyFor, confirmFirst } from '@tangent/web-ui';
 import { Card, Page, Tiles, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -15,11 +15,17 @@ export function TeamPage() {
   const { toast, say } = useToast();
   const [adding, setAdding] = useState(false);
   const [edit, setEdit] = useState<ConsoleUserRow | null>(null);
-  const [link, setLink] = useState<{ name: string; link: string } | null>(null);
+  const [link, setLink] = useState<{ name: string; link: string; sent: boolean } | null>(null);
   const team = useQuery({ queryKey: ['team'], queryFn: app.api.team.list });
   const refresh = () => void qc.invalidateQueries({ queryKey: ['team'] });
-  const change = useMutation({ mutationFn: (b: { id: string; roles?: string[]; status?: string; resetAuthenticator?: boolean }) => app.api.team.change(b.id, b), onSuccess: () => { refresh(); setEdit(null); say(tr('console.team_page.saved')); }, onError: (e) => say((e as Error).message, 'bad') });
-  const reinvite = useMutation({ mutationFn: (r: ConsoleUserRow) => app.api.team.invite(r.id), onSuccess: (x, r) => { setLink({ name: r.name, link: x.link }); }, onError: (e) => say((e as Error).message, 'bad') });
+  // A change about a super admin waits for another one; an invitation's link is shown only where its email could not go.
+  const answered = (name: string, r: TeamAnswer) => {
+    if (r.pending) say(tr('console.team_page.sent_for_a_second_super'));
+    else if (r.link) setLink({ name, link: r.link, sent: !!r.sent });
+    else say(tr('console.team_page.the_invitation_went_to_their', { name }));
+  };
+  const change = useMutation({ mutationFn: (b: { id: string; roles?: string[]; status?: string; resetAuthenticator?: boolean }) => app.api.team.change(b.id, b), onSuccess: (r) => { refresh(); setEdit(null); say(r.pending ? tr('console.team_page.sent_for_a_second_super') : tr('console.team_page.saved')); }, onError: (e) => say((e as Error).message, 'bad') });
+  const reinvite = useMutation({ mutationFn: (r: ConsoleUserRow) => app.api.team.invite(r.id), onSuccess: (x, r) => answered(r.name, x), onError: (e) => say((e as Error).message, 'bad') });
   const remove = useMutation({ mutationFn: (r: ConsoleUserRow) => app.api.team.remove(r.id), onSuccess: (_, r) => { refresh(); say(tr('console.team_page.was_removed', { name: r.name })); }, onError: (e) => say((e as Error).message, 'bad') });
   const rows = team.data ?? [];
   const canWrite = app.can('team.write');
@@ -27,10 +33,10 @@ export function TeamPage() {
     <Page title={tr('console.team_page.team')} sub={tr('console.team_page.who_can_do_what_in')} toast={toast} loading={team.isLoading} error={team.isError ? { message: (team.error as Error).message, retry: () => void team.refetch() } : null}
       actions={canWrite ? <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />{tr('console.team_page.invite_a_person')}</button> : undefined}
       overlays={<>
-        {adding && <AddDialog onClose={() => setAdding(false)} onDone={(name, l) => { setAdding(false); refresh(); setLink({ name, link: l }); }} />}
+        {adding && <AddDialog onClose={() => setAdding(false)} onDone={(name, r) => { setAdding(false); refresh(); answered(name, r); }} />}
         {link && (
           <Dialog title={tr('console.team_page.is_invited', { name: link.name })} tag={{ text: tr('console.team_page.link_works_for_7_days'), tone: 'v' }} onClose={() => setLink(null)} width={520}>
-            <p style={{ marginTop: 0 }}>{tr('console.team_page.the_link_went_to_their')}</p>
+            <p style={{ marginTop: 0 }}>{link.sent ? tr('console.team_page.the_link_went_to_their') : tr('console.team_page.the_email_did_not_go')}</p>
             <div className="card" style={{ padding: 12, background: 'var(--s2)', boxShadow: 'none', font: '600 13px var(--fb)', overflowWrap: 'anywhere' }}>{link.link}</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
               <button className="btn" onClick={() => void navigator.clipboard.writeText(link.link).then(() => say(tr('console.team_page.link_copied')))}>{tr('console.team_page.copy_the_link')}</button>
@@ -94,7 +100,7 @@ function RoleChoice({ value, onChange }: { value: string[]; onChange: (v: string
 }
 
 /** A new person gets an invitation link and chooses their own password: nobody else ever knows it. */
-function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: (name: string, link: string) => void }) {
+function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: (name: string, r: TeamAnswer) => void }) {
   const app = useApp();
   const [f, setF] = useState({ name: '', email: '' });
   const [roles, setRoles] = useState<string[]>(['support']);
@@ -102,7 +108,7 @@ function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: (name: st
   const shake = useShake();
   const add = useMutation({
     mutationFn: () => app.api.team.add({ name: f.name.trim(), email: f.email.trim(), roles }),
-    onSuccess: (r) => onDone(f.name.trim(), r.link),
+    onSuccess: (r) => onDone(f.name.trim(), r),
     onError: (e) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); },
   });
   const go = () => {
@@ -143,6 +149,7 @@ function EditDialog({ row, self, onClose, onSave, busy }: { row: ConsoleUserRow;
           <button className={`btn ${resetAuth ? 'dng' : ''}`} aria-pressed={resetAuth} onClick={() => setResetAuth(!resetAuth)}>{resetAuth ? tr('console.team_page.authenticator_will_be_reset_tap') : tr('console.team_page.reset_their_authenticator_lost_phone')}</button>
         </div>
       )}
+      {(row.roles.includes('super_admin') || roles.includes('super_admin')) && !self && <div className="help" style={{ marginTop: 12 }}>{tr('console.team_page.a_change_about_a_super')}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}><button className="btn" onClick={onClose}>{tr('console.team_page.cancel')}</button><button className="btn pri" disabled={busy || !roles.length} onClick={() => onSave({ roles, status, ...(resetAuth ? { resetAuthenticator: true } : {}) })}>{tr('console.team_page.save')}</button></div>
     </Dialog>
   );

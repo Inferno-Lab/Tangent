@@ -4,7 +4,7 @@ import { Checkbox, Segmented, Select, tintFor, EmptyState, EmptyNote, t as tr, b
 import { Card, Page, Tiles, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
-import { ago, initials, statusOf, count } from '../../app/format';
+import { ago, initials, statusOf, count, when } from '../../app/format';
 
 export function HealthPage() { const app = useApp();
   const qc = useQueryClient();
@@ -16,6 +16,7 @@ export function HealthPage() { const app = useApp();
   const errors = useQuery({ queryKey: ['errors', days, handled], queryFn: () => app.api.errors(Number(days), handled), refetchInterval: 60_000 });
   const done = useMutation({ mutationFn: app.api.errorHandled, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['errors'] }); say(tr('console.health_page.marked_handled_it_comes_back')); }, onError: (e) => say((e as Error).message, 'bad') });
   const drills = useQuery({ queryKey: ['drills'], queryFn: app.api.drills });
+  const history = useQuery({ queryKey: ['audit-check'], queryFn: app.api.auditCheck, enabled: app.can('audit.read') });
   const drill = useMutation({ mutationFn: app.api.runDrill, onSuccess: (d) => { void qc.invalidateQueries({ queryKey: ['drills'] }); say(d.ok ? tr('console.health_page.restored_rows_of_into_a', { count: count(d.rows), schoolName: d.schoolName }) : tr('console.health_page.the_drill_failed', { error: d.error }), d.ok ? undefined : 'bad'); }, onError: (e) => say((e as Error).message, 'bad') });
   const probe = useMutation({ mutationFn: app.api.probe, onSuccess: (r) => { void qc.invalidateQueries({ predicate: (q) => ['schools', 'fleet'].includes(String(q.queryKey[0])) }); say(tr('console.health_page.checked', { probed: r.probed })); }, onError: (e) => say((e as Error).message, 'bad') });
   const rows = (schools.data ?? []).filter((s) => s.status !== 'archived');
@@ -39,6 +40,9 @@ export function HealthPage() { const app = useApp();
           { label: tr('console.health_page.answering_normally'), value: tr('console.health_page.of', { length: rows.filter((s) => s.health === 'ok').length, length1: rows.length }), note: tr('console.health_page.schools', { n: rows.length }), tone: 'g' },
           { label: tr('console.health_page.needs_a_look'), value: look, note: look ? tr('console.health_page.slow_or_not_answering') : tr('console.health_page.nothing_slow_or_silent'), tone: look ? 'a' : 'v' },
           { label: tr('console.health_page.slowest_answer'), value: slow ? tr('console.health_page.ms', { healthMs: slow.healthMs }) : '–', note: slow ? slow.name : tr('console.health_page.no_heartbeat_yet'), tone: 'i' },
+          // The console's history checked line by line: whole, or the first line that was changed or follows one taken out.
+          ...(history.data ? [{ label: tr('console.health_page.console_history'), value: history.data.ok ? tr('console.health_page.whole') : tr('console.health_page.changed'),
+            note: history.data.ok ? tr('console.health_page.entries_checked', { n: history.data.entries }) : tr('console.health_page.changed_at', { when: when(history.data.brokenAt!.at) }), tone: history.data.ok ? 'g' as const : 'a' as const }] : []),
         ]} />;
       })()}
       {rows.length === 0 ? (

@@ -119,7 +119,7 @@ function RolloutRules({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void }
   const policy = useQuery({ queryKey: ['policy'], queryFn: app.api.policy.get });
   const [pol, setPol] = useState<PolicyDoc | null>(null);
   useEffect(() => { if (policy.data) setPol(policy.data); }, [policy.data]);
-  const save = useMutation({ mutationFn: (p: PolicyDoc) => app.api.policy.set(p), onSuccess: (p) => { qc.setQueryData(['policy'], p); say(t('console.releases_page.rollout_rules_saved')); }, onError: (e) => say((e as Error).message, 'bad') });
+  const save = useMutation({ mutationFn: (p: PolicyDoc) => app.api.policy.set(p), onSuccess: (p) => { if ('pending' in p) { setPol(policy.data!); say(t('console.releases_page.sent_for_a_second_super')); return; } qc.setQueryData(['policy'], p); say(t('console.releases_page.rollout_rules_saved')); }, onError: (e) => say((e as Error).message, 'bad') });
   const can = app.can('policy.write');
   useUnsaved(!!pol && JSON.stringify(pol) !== JSON.stringify(policy.data));
   if (!pol) return <Skeleton kind="form" rows={4} />;

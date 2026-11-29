@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { tx, CONSOLE_ROLE_INFO, type ConsoleRole } from '@tangent/contracts';
-import { Dialog, Dock, Field, MoreSheet, Presence, SearchDialog, Sidebar, WorkspaceHeader, tintFor, useShake, useTheme, type DockTab, type PaletteHit, Icon, t as tr } from '@tangent/web-ui';
+import { Dialog, Dock, Field, MoreSheet, Presence, SearchDialog, Sidebar, WorkspaceHeader, confirmFirst, tintFor, useShake, useTheme, type DockTab, type PaletteHit, Icon, t as tr } from '@tangent/web-ui';
 import { PAGES, SCHOOL_TABS, activeNav, consoleNav, shortcutTargets } from './nav';
 import { HttpError } from '@tangent/api-client';
 import { useApp } from './context';
 import { path } from './base';
+import { when } from './format';
 
 const COLLAPSE_KEY = 'tangent.console.menu.collapsed';
 
@@ -155,13 +156,15 @@ export function roleLabel(role: string | undefined): string {
 function AccountDialog({ onClose }: { onClose: () => void }) {
   const { api, user, signOut } = useApp();
   const shake = useShake();
-  const [f, setF] = useState({ current: '', next: '', again: '', password: '' });
+  const [f, setF] = useState({ current: '', next: '', again: '', password: '', code: '' });
+  const sessions = useQuery({ queryKey: ['my-sessions'], queryFn: api.sessions });
+  const end = useMutation({ mutationFn: (id: string) => api.endSession(id), onSuccess: () => void sessions.refetch(), onError: (e) => fail(e) });
   const [err, setErr] = useState<Record<string, string>>({});
   const [done, setDone] = useState('');
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const fail = (e: unknown) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); };
   const pass = useMutation({ mutationFn: () => api.changePassword({ current: f.current, next: f.next }), onSuccess: () => { setF({ ...f, current: '', next: '', again: '' }); setDone(tr('console.use_chrome.password_changed_your_other_sessions')); }, onError: fail });
-  const totp = useMutation({ mutationFn: () => api.resetAuthenticator(f.password), onSuccess: () => { setDone(tr('console.use_chrome.done_sign_in_again_to')); setTimeout(signOut, 1800); }, onError: fail });
+  const totp = useMutation({ mutationFn: () => api.resetAuthenticator(f.password, f.code), onSuccess: () => { setDone(tr('console.use_chrome.done_sign_in_again_to')); setTimeout(signOut, 1800); }, onError: fail });
   const change = () => {
     const p: Record<string, string> = {};
     if (!f.current) p.current = tr('console.use_chrome.type_your_current_password');
@@ -182,8 +185,21 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
         <div><button className="btn pri" disabled={pass.isPending} onClick={change}>{pass.isPending ? tr('console.use_chrome.saving') : tr('console.use_chrome.change_password')}</button></div>
         <h3 style={{ margin: '12px 0 0' }}>{tr('console.use_chrome.authenticator')}</h3>
         <div className="help" style={{ marginTop: 0 }}>{tr('console.use_chrome.a_new_phone_drop_the')}</div>
-        <Field label={tr('console.use_chrome.your_password')} type="password" value={f.password} onChange={set('password')} error={err.password} autoComplete="current-password" />
+        <div className="two">
+          <Field label={tr('console.use_chrome.your_password')} type="password" value={f.password} onChange={set('password')} error={err.password} autoComplete="current-password" />
+          <Field label={tr('console.use_chrome.code_from_your_authenticator')} placeholder={tr('console.use_chrome.code_example')} value={f.code} onChange={set('code')} error={err.code} inputMode="numeric" autoComplete="one-time-code" maxLength={6} hint={tr('console.use_chrome.lost_your_phone_another_super')} />
+        </div>
         <div><button className="btn" disabled={totp.isPending || !f.password} onClick={() => totp.mutate()}>{tr('console.use_chrome.set_up_a_new_authenticator')}</button></div>
+        <h3 style={{ margin: '12px 0 0' }}>{tr('console.use_chrome.where_you_are_signed_in')}</h3>
+        {sessions.isError ? <div className="emsg" role="alert">{(sessions.error as Error).message}</div> : (sessions.data ?? []).map((s) => (
+          <div key={s.id} className="tgrow" style={{ justifyContent: 'space-between', padding: '8px 0', borderTop: '1px solid var(--line)' }}>
+            <span style={{ minWidth: 0 }}>
+              <b style={{ display: 'block', font: '700 14px var(--fb)' }}>{s.device}{s.current && <span className="chip g" style={{ marginInlineStart: 8 }}>{tr('console.use_chrome.this_device')}</span>}</b>
+              <small style={{ color: 'var(--ink3)' }}>{[s.ip, tr('console.use_chrome.since', { when: when(s.since) })].filter(Boolean).join(' · ')}</small>
+            </span>
+            {!s.current && <button className="btn sm" disabled={end.isPending} onClick={() => confirmFirst({ title: tr('console.use_chrome.sign_this_device_out_q'), body: tr('console.use_chrome.it_has_to_sign_in'), yes: tr('console.use_chrome.sign_it_out') }, () => end.mutate(s.id))}>{tr('console.use_chrome.sign_out_2')}</button>}
+          </div>
+        ))}
         {err._ && <div className="emsg" role="alert">{err._}</div>}
         {done && <div className="help" role="status" style={{ color: 'var(--ok)' }}>{done}</div>}
       </div>
