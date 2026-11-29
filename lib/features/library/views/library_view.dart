@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/utils/extensions.dart';
@@ -11,7 +12,6 @@ import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/states.dart';
-import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/features/library/controllers/library_controller.dart';
@@ -63,7 +63,7 @@ class LibraryView extends GetView<LibraryController> {
                   Rise(
                     index: 1,
                     child: SectionLabel(
-                      'library.on_shelf'.trp({'n': '${mine.length}', 'max': '${LibraryController.limit}'}),
+                      controller.said('library.on_shelf', {'n': '${mine.length}', 'max': '${LibraryController.limit}'}),
                       top: 18,
                     ),
                   ),
@@ -81,9 +81,22 @@ class LibraryView extends GetView<LibraryController> {
                     ),
                   ),
                 ],
+                if (controller.myHolds.isNotEmpty) ...[
+                  Rise(index: 1, child: SectionLabel(controller.said('library.holds'), top: mine.isEmpty ? 18 : 22)),
+                  Rise(
+                    index: 1,
+                    child: EduCard(
+                      child: Column(
+                        children: [
+                          for (final (i, h) in controller.myHolds.indexed) ...[if (i > 0) const Hr(indent: 16), _HoldRow(hold: h, controller: controller)],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 Rise(
                   index: 2,
-                  child: SectionLabel('library.available_now', top: mine.isEmpty ? 18 : 22),
+                  child: SectionLabel('library.available_now', top: mine.isEmpty && controller.myHolds.isEmpty ? 18 : 22),
                 ),
                 if (shelf.isEmpty)
                   const EmptyState(art: EmptyArt.search, title: 'library.no_match', body: 'library.no_match_body')
@@ -108,12 +121,92 @@ class LibraryView extends GetView<LibraryController> {
                       },
                     ),
                   ),
+                if (controller.myHistory.isNotEmpty) ...[
+                  Rise(index: 4, child: SectionLabel(controller.said('library.history'), top: 22)),
+                  Rise(
+                    index: 4,
+                    child: EduCard(
+                      child: Column(
+                        children: [
+                          for (final (i, h) in controller.myHistory.indexed) ...[if (i > 0) const Hr(indent: 16), _PastRow(loan: h)],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
         ],
       );
     });
+  }
+}
+
+/// A place in the queue, or a copy set aside at the desk, with a way to give it up.
+class _HoldRow extends StatelessWidget {
+  const _HoldRow({required this.hold, required this.controller});
+
+  final LibraryHold hold;
+  final LibraryController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.app;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(hold.title, style: context.type.t),
+                Text(hold.ready ? 'library.hold_ready'.tr : 'library.hold_waiting'.tr, style: context.type.cap.copyWith(color: hold.ready ? c.okText : null)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Btn(
+            'library.cancel_hold',
+            kind: BtnKind.quiet,
+            small: true,
+            height: 34,
+            action: () async {
+              final ok = await confirmSheet(
+                title: 'library.cancel_hold_title'.trp({'title': hold.title}),
+                body: 'library.cancel_hold_body',
+                confirm: 'library.cancel_hold_yes',
+                icon: PhosphorIconsRegular.bookmarkSimple,
+              );
+              if (ok) await controller.cancelHold(hold);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A book borrowed before: when it came back, and any fine it carried.
+class _PastRow extends StatelessWidget {
+  const _PastRow({required this.loan});
+
+  final LibraryPastLoan loan;
+
+  @override
+  Widget build(BuildContext context) {
+    final back = 'library.returned_on'.trp({'date': DateFormat('d MMM y').format(loan.returnedOn)});
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(loan.title, style: context.type.t),
+          Text(loan.fine > 0 ? '$back · ${'library.fine'.trp({'amount': Formatters.money(loan.fine)})}' : back, style: context.type.cap),
+        ],
+      ),
+    );
   }
 }
 
@@ -129,14 +222,11 @@ class _MineRow extends StatelessWidget {
     final due = book.dueDate;
     final days = due == null ? null : Formatters.daysUntil(due);
     final Widget trailing;
+    final canRenew = SchoolConfig.allows('library.reservations') && (book.renewalsLeft ?? 1) > 0;
     if (days != null && days < 0) {
       trailing = Stamp('library.overdue'.tr, color: c.badText);
-    } else if (days != null && days <= 5) {
-      trailing = Stamp(
-        days == 0 ? 'library.today'.tr : 'library.days'.trn(days),
-        color: c.dark ? AppColors.blackboard.mariText : AppColors.late,
-      );
-    } else {
+    } else if (canRenew) {
+      // Renewing matters most when the day is close: the button wins over the countdown (the date is in the line).
       trailing = Btn(
         'library.renew',
         kind: BtnKind.quiet,
@@ -144,6 +234,13 @@ class _MineRow extends StatelessWidget {
         height: 34,
         action: () => controller.renew(book),
       );
+    } else if (days != null && days <= 5) {
+      trailing = Stamp(
+        days == 0 ? 'library.today'.tr : 'library.days'.trn(days),
+        color: c.dark ? AppColors.blackboard.mariText : AppColors.late,
+      );
+    } else {
+      trailing = const SizedBox.shrink();
     }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -159,10 +256,10 @@ class _MineRow extends StatelessWidget {
                 Text(
                   due == null
                       ? book.author
-                      : 'library.return_by'.trp({
-                          'author': book.author,
-                          'date': DateFormat('EEE d MMM').format(due),
-                        }),
+                      : [
+                          'library.return_by'.trp({'author': book.author, 'date': DateFormat('EEE d MMM').format(due)}),
+                          if (book.fine > 0) 'library.fine'.trp({'amount': Formatters.money(book.fine)}),
+                        ].join(' · '),
                   style: context.type.cap,
                   maxLines: 2,
                 ),
@@ -193,6 +290,8 @@ class _Book extends StatelessWidget {
     final night = id == 'night';
     final pigment = night ? AppColors.spectrum('indigo') : AppColors.subject(id);
     final away = !book.available;
+    final hold = controller.holdOn(book);
+    final tappable = controller.canReserve && hold == null;
     final shapes = switch (id) {
       'computer' => [_shape(right: -24, top: 40, w: 80, h: 80, color: AppColors.white.withValues(alpha: 0.14))],
       'art' => [_shape(left: -10, top: 70, w: 120, h: 40, color: AppColors.white.withValues(alpha: 0.4), radius: 999)],
@@ -258,7 +357,9 @@ class _Book extends StatelessWidget {
                   SizedBox(
                     width: double.infinity,
                     child: Text(
-                      away && book.dueDate != null
+                      hold != null
+                          ? (hold.ready ? 'library.hold_ready_short'.tr : 'library.hold_waiting_short'.tr)
+                          : away && book.dueDate != null
                           ? 'library.back_on'.trp({'date': DateFormat('d MMM').format(book.dueDate!)})
                           : book.author,
                       maxLines: 2,
@@ -273,22 +374,25 @@ class _Book extends StatelessWidget {
       ),
     );
     return Semantics(
-      button: !away,
-      label: away
-          ? '${book.title}, ${book.author}, ${'library.borrowed_by_someone'.tr}'
-          : '${book.title}, ${book.author}, ${'library.tap_reserve'.tr}',
+      button: tappable,
+      label: [
+        book.title,
+        book.author,
+        if (away) 'library.borrowed_by_someone'.tr,
+        if (tappable) (away ? 'library.tap_queue'.tr : 'library.tap_reserve'.tr),
+      ].join(', '),
       excludeSemantics: true,
       child: Pressable(
-        onTap: away ? null : () => unawaited(_confirm(context)),
-        child: Opacity(opacity: away ? .45 : 1, child: cover),
+        onTap: tappable ? () => unawaited(_confirm(context, away)) : null,
+        child: Opacity(opacity: away && hold == null ? .45 : 1, child: cover),
       ),
     );
   }
 
-  Future<void> _confirm(BuildContext context) async {
+  Future<void> _confirm(BuildContext context, bool away) async {
     final ok = await confirmSheet(
-      title: 'library.reserve_title'.trp({'title': book.title}),
-      body: 'library.reserve_body'.trp({'author': book.author}),
+      title: (away ? 'library.queue_title' : 'library.reserve_title').trp({'title': book.title}),
+      body: (away ? 'library.queue_body' : 'library.reserve_body').trp({'author': book.author}),
       confirm: 'library.reserve',
       danger: false,
       icon: PhosphorIconsRegular.bookmarkSimple,
@@ -380,12 +484,7 @@ class _SearchBarState extends State<_SearchBar> {
               },
               icon: Icon(PhosphorIconsRegular.x, color: c.ink, size: 20),
             )
-          else
-            IconButton(
-              tooltip: 'library.scan_isbn'.tr,
-              onPressed: () => ToastHelper.show('library.scan_hint'),
-              icon: Icon(PhosphorIconsRegular.barcode, color: c.ink, size: 22),
-            ),
+
         ],
       ),
     );

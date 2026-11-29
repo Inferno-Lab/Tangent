@@ -739,11 +739,14 @@ const timetable = kind<SlotLookups>({
   },
 });
 
-type LoanLookups = { students: Map<string, { id: string }>; loans: Map<string, string> };
+type LoanLookups = { students: Map<string, { id: string }>; loans: Map<string, string>; books: Map<string, string | null> };
 const libraryLoans = kind<LoanLookups>({
   async load(db) {
     const { rows } = await db.query<{ id: string; student_id: string; title: string; due_on: string }>('select id, student_id, title, due_on::text from library_loans');
-    return { students: await studentMap(db), loans: new Map(rows.map((r) => [`${r.student_id}|${lc(r.title)}|${r.due_on}`, r.id])) };
+    // A loan names its title: it holds a copy of that title when the catalogue has exactly one by that name (two: neither).
+    const books = new Map<string, string | null>();
+    for (const b of (await db.query<{ id: string; title: string }>('select id, title from library_books')).rows) books.set(lc(b.title.trim()), books.has(lc(b.title.trim())) ? null : b.id);
+    return { students: await studentMap(db), loans: new Map(rows.map((r) => [`${r.student_id}|${lc(r.title)}|${r.due_on}`, r.id])), books };
   },
   check(r, l) {
     const s = l.students.get(lc(r.admission_no!));
@@ -751,10 +754,11 @@ const libraryLoans = kind<LoanLookups>({
     const errors = [...needStudent(l.students, r.admission_no!), ...(!due ? ['Write the due date as 2026-11-20 or 20/11/2026.'] : []), ...(r.returned_on && !isoDay(r.returned_on) ? ['Write the return date as 2026-11-18 or 18/11/2026.'] : [])];
     return ok(`${s?.id}|${lc(r.title!)}|${due}`, errors, !!s && l.loans.has(`${s.id}|${lc(r.title!)}|${due}`));
   },
-  writes: (rows, l) => [{ table: 'library_loans', pk: ['id'], cols: ['returned_on'], rows: rows.map((r) => {
+  writes: (rows, l) => [{ table: 'library_loans', pk: ['id'], cols: ['returned_on', 'book_id'], rows: rows.map((r) => {
     const sid = l.students.get(lc(r.admission_no!))!.id;
     const due = isoDay(r.due_on!)!;
-    return { id: l.loans.get(`${sid}|${lc(r.title!)}|${due}`) ?? newId('lon'), student_id: sid, title: r.title, due_on: due, returned_on: r.returned_on ? isoDay(r.returned_on) : null };
+    return { id: l.loans.get(`${sid}|${lc(r.title!)}|${due}`) ?? newId('lon'), student_id: sid, title: r.title, due_on: due, returned_on: r.returned_on ? isoDay(r.returned_on) : null,
+      book_id: l.books.get(lc(r.title!.trim())) ?? null };
   }) }],
   totals: (rows) => [{ label: 'Loans', value: String(rows.length) }, { label: 'Still out', value: String(rows.filter((r) => !r.returned_on).length) }],
   async export(db) {

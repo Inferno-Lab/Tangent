@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
-import { addDays, codeForms, listKey, schoolToday, type ListItem, type LibraryMember, type LibraryTypeRule, type BookInput, type BookRow, type GiveBack, type IssueInput, type LibraryView, type LoanRow, type ReservationRow, tx } from '@tangent/contracts';
-import { newId } from '@tangent/db';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { addDays, codeForms, fmtMoney, listKey, schoolToday, type ListItem, type LibraryMember, type LibraryTypeRule, type BookInput, type BookRow, type GiveBack, type IssueInput, type LibraryView, type LoanRow, type ReservationRow, tx } from '@tangent/contracts';
+import { newId, type Job } from '@tangent/db';
 import { ApiError, notFound } from '@tangent/nest-kit';
-import type { TenantCtx } from '../tenancy/tenant.js';
+import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
+import { HubService } from './hub.service.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
 
 type User = { id: string; name: string };
@@ -27,12 +28,21 @@ export function lateFine(r: Rules, days: number, perDay: number): number {
 
 /** The library: a catalogue with copies, issue and return with due dates and fines, and a queue of reservations per book. */
 @Injectable()
-export class LibraryService {
+export class LibraryService implements OnModuleInit {
   constructor(
     private readonly audit: AuditService,
     private readonly settings: SettingsService,
     private readonly messenger: Messenger,
+    private readonly hubs: HubService,
+    private readonly tenants: TenantService,
   ) {}
+
+  onModuleInit(): void {
+    this.hubs.handle('library.overdue', async (job: Job) => {
+      const s = await this.hubs.schoolPool(job.schoolId ?? '');
+      return s ? this.remindOverdue(await this.tenants.resolve(s.slug)) : 'School not found.';
+    });
+  }
 
   async rules(t: TenantCtx) {
     return {
@@ -88,14 +98,24 @@ export class LibraryService {
 
   /** Open loans (the desk), or every loan of some students or one member of staff (the app's shelf and history). */
   async loans(t: TenantCtx, studentIds?: string[], staffUserId?: string): Promise<LoanRow[]> {
+    const all = !studentIds && !staffUserId;
+    return this.loanRows(t, `($1 and l.returned_on is null) or l.student_id = any($2) or l.staff_user_id = $3 order by l.returned_on desc nulls first, l.due_on limit 1000`,
+      [all, studentIds ?? [], staffUserId ?? '']);
+  }
+
+  /** Every loan, returned ones too, newest first: the whole library's, or one title's (who has it now and who had it before). */
+  async history(t: TenantCtx, bookId?: string): Promise<LoanRow[]> {
+    return this.loanRows(t, `$1::text is null or l.book_id = $1 order by l.returned_on is not null, coalesce(l.returned_on, l.issued_on, l.due_on) desc, l.id limit 500`, [bookId ?? null]);
+  }
+
+  private async loanRows(t: TenantCtx, where: string, params: unknown[]): Promise<LoanRow[]> {
     const rules = await this.rules(t);
     const today = schoolToday();
-    const all = !studentIds && !staffUserId;
     const { rows } = await t.pool.query(
       `select l.*, l.due_on::text due, l.issued_on::text issued, l.returned_on::text returned, coalesce(s.name, u.name) student, coalesce(c.name, 'Staff') class_name, c.grade, b.item_type
        from library_loans l left join students s on s.id = l.student_id left join classes c on c.id = s.class_id left join users u on u.id = l.staff_user_id
        left join library_books b on b.id = l.book_id
-       where ($1 and l.returned_on is null) or l.student_id = any($2) or l.staff_user_id = $3 order by l.returned_on desc nulls first, l.due_on limit 1000`, [all, studentIds ?? [], staffUserId ?? '']);
+       where ${where}`, params);
     return rows.map((l) => {
       const late = l.returned ? 0 : Math.max(0, daysBetween(l.due, today));
       const own = loanRules(rules, { staff: !l.student_id, grade: l.grade ?? null }, l.item_type ?? null);
@@ -135,6 +155,7 @@ export class LibraryService {
 
   async deleteBook(t: TenantCtx, user: User, id: string): Promise<void> {
     if ((await t.pool.query('select 1 from library_loans where book_id = $1 and returned_on is null', [id])).rowCount) throw new ApiError('conflict', 'Copies of this book are out. Take them back first.');
+    await this.dropQueue(t, id, tx('The book was taken out of the library.'));
     await t.pool.query('update library_loans set book_id = null where book_id = $1', [id]);
     const r = await t.pool.query('delete from library_books where id = $1 returning title', [id]);
     if (!r.rowCount) throw notFound('That book');
@@ -186,7 +207,11 @@ export class LibraryService {
     const note = fine === 0 ? '' : b.fine === 'waive' ? tx('Waived: {reason}', { reason: b.reason ?? '' }) : b.fine === 'paid' || !invoiceId ? tx('Paid at the desk') : tx('Added to the fees');
     await t.pool.query('update library_loans set returned_on = $2, fine = $3, outcome = $4, fine_note = $5, fine_invoice_id = $6 where id = $1', [loanId, today, fine, b.outcome, note, invoiceId]);
     // A lost book is one copy fewer on the shelf.
-    if (b.outcome === 'lost' && l.book_id) await t.pool.query('update library_books set copies = greatest(copies - 1, 0) where id = $1', [l.book_id]);
+    if (b.outcome === 'lost' && l.book_id) {
+      const left = (await t.pool.query<{ copies: number }>('update library_books set copies = greatest(copies - 1, 0) where id = $1 returning copies', [l.book_id])).rows[0];
+      // The last copy gone: nobody in its queue will ever get one, so they are told now.
+      if (left && left.copies === 0) await this.dropQueue(t, l.book_id, tx('The library no longer has a copy.'));
+    }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: `library.${b.outcome}`, entity: 'loan', entityId: loanId, detail: { fine, note } });
     if (l.book_id && b.outcome !== 'lost') {
       const next = (await t.pool.query<{ id: string; student_id: string; student: string; title: string }>(
@@ -194,8 +219,8 @@ export class LibraryService {
          where r.book_id = $1 and r.status = 'waiting' order by r.created_at limit 1`, [l.book_id])).rows[0];
       if (next) {
         await t.pool.query("update library_reservations set status = 'ready' where id = $1", [next.id]);
-        const fams = (await t.pool.query<{ phone: string | null }>('select g.phone from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.gets_messages', [next.student_id])).rows;
-        await this.messenger.notify(t, 'library.ready', fams.filter((f) => f.phone).map((f) => ({ to: f.phone!, vars: { student: next.student, title: next.title } })));
+        const fams = (await t.pool.query<{ phone: string | null; email: string | null }>('select g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.gets_messages', [next.student_id])).rows;
+        await this.messenger.notify(t, 'library.ready', fams.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: next.student, title: next.title } })));
       }
     }
     return { fine, billed: !!invoiceId };
@@ -213,13 +238,36 @@ export class LibraryService {
     return (await this.loans(t, l.student_id ? [l.student_id] : undefined, l.staff_user_id ?? undefined)).find((x) => x.id === loanId)!;
   }
 
+  /**
+   * Daily: families of children with a book overdue hear about it on its first late day and then once a week, with the fine so
+   * far. Staff settle at the desk, so they are not messaged.
+   */
+  async remindOverdue(t: TenantCtx): Promise<string> {
+    const late = (await this.loans(t)).filter((l) => l.studentId && l.overdueDays > 0 && (l.overdueDays - 1) % 7 === 0);
+    if (!late.length) return 'no overdue books today';
+    const fams = (await t.pool.query<{ student_id: string; phone: string | null; email: string | null }>(
+      'select sg.student_id, g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.gets_messages and sg.student_id = any($1)', [late.map((l) => l.studentId)])).rows;
+    const sent = await this.messenger.notify(t, 'library.overdue', late.flatMap((l) => fams.filter((f) => f.student_id === l.studentId && (f.phone || f.email)).map((f) => ({
+      to: f.phone ?? '', email: f.email, vars: { student: l.student, title: l.title, days: tx('{n, plural, one {# day} other {# days}}', { n: l.overdueDays }), fine: l.fine > 0 ? tx('Fine so far: {amount}.', { amount: fmtMoney(l.fine) }) : '' },
+    }))));
+    return `${late.length} overdue, ${sent} told`;
+  }
+
   /** A family reserves a book for their child: a place in the queue for the next copy. */
   async reserve(t: TenantCtx, bookId: string, studentId: string): Promise<ReservationRow> {
-    const book = (await t.pool.query('select 1 from library_books where id = $1', [bookId])).rows[0];
+    // A copy nobody has and nobody is holding is set aside at the desk now; otherwise the child joins the queue for the next one back.
+    const book = (await t.pool.query<{ title: string; free: number }>(
+      `select b.title, b.copies - (select count(*) from library_loans l where l.book_id = b.id and l.returned_on is null)
+         - (select count(*) from library_reservations r where r.book_id = b.id and r.status = 'ready') free from library_books b where b.id = $1`, [bookId])).rows[0];
     if (!book) throw notFound('That book');
     if ((await t.pool.query('select 1 from library_loans where book_id = $1 and student_id = $2 and returned_on is null', [bookId, studentId])).rowCount) throw new ApiError('conflict', 'Your child already has this book.');
     const id = newId('rsv');
-    await t.pool.query('insert into library_reservations (id, book_id, student_id) values ($1,$2,$3) on conflict do nothing', [id, bookId, studentId]);
+    const added = await t.pool.query('insert into library_reservations (id, book_id, student_id, status) values ($1,$2,$3,$4) on conflict do nothing', [id, bookId, studentId, book.free > 0 ? 'ready' : 'waiting']);
+    if (added.rowCount && book.free > 0) {
+      const fams = (await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
+        'select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.id = $1', [studentId])).rows;
+      await this.messenger.notify(t, 'library.ready', fams.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: f.name, title: book.title } })));
+    }
     return (await this.reservations(t, [studentId])).find((r) => r.bookId === bookId)!;
   }
 
@@ -228,11 +276,17 @@ export class LibraryService {
     const r = await t.pool.query<{ student_id: string; book_id: string }>("update library_reservations set status = 'cancelled', cancel_reason = $3 where id = $1 and status in ('waiting','ready') and ($2::text[] is null or student_id = any($2)) returning student_id, book_id", [id, studentIds, reason]);
     if (!r.rowCount) throw notFound('That reservation');
     if (!studentIds && reason) {
-      const who = (await t.pool.query<{ phone: string | null; student: string; title: string }>(
-        `select g.phone, s.name student, b.title from students s join library_books b on b.id = $2 join student_guardians sg on sg.student_id = s.id and sg.gets_messages
+      const who = (await t.pool.query<{ phone: string | null; email: string | null; student: string; title: string }>(
+        `select g.phone, g.email, s.name student, b.title from students s join library_books b on b.id = $2 join student_guardians sg on sg.student_id = s.id and sg.gets_messages
          join guardians g on g.id = sg.guardian_id where s.id = $1`, [r.rows[0]!.student_id, r.rows[0]!.book_id])).rows;
-      await this.messenger.notify(t, 'library.cancelled', who.filter((w) => w.phone).map((w) => ({ to: w.phone!, vars: { student: w.student, title: w.title, reason } })));
+      await this.messenger.notify(t, 'library.cancelled', who.filter((w) => w.phone || w.email).map((w) => ({ to: w.phone ?? '', email: w.email, vars: { student: w.student, title: w.title, reason } })));
     }
+  }
+
+  /** Cancels every open reservation of a title, telling each family why. */
+  private async dropQueue(t: TenantCtx, bookId: string, reason: string): Promise<void> {
+    const open = (await t.pool.query<{ id: string }>("select id from library_reservations where book_id = $1 and status in ('waiting','ready')", [bookId])).rows;
+    for (const r of open) await this.cancelReservation(t, r.id, null, reason);
   }
 
   /** A family renews a loan once more, by the loan period, if nobody is waiting for the book. */

@@ -17,7 +17,10 @@ export function LibraryPage() { const app = useApp();
   const { tab: at, tabs } = usePageTabs('/library');
   const tab = (at || 'books') as Tab;
   const [q, setQ] = useState('');
-  const [dlg, setDlg] = useState<{ kind: 'book'; book: BookRow | null } | { kind: 'issue'; book: BookRow } | { kind: 'return'; loan: LoanRow } | null>(null);
+  const [dlg, setDlg] = useState<{ kind: 'book'; book: BookRow | null } | { kind: 'issue'; book: BookRow; to?: { id: string; name: string; className: string } } | { kind: 'return'; loan: LoanRow } | { kind: 'history'; book: BookRow } | null>(null);
+  // Loans: who has a book now, or every loan the library has made (returned ones too).
+  const [lview, setLview] = useState<'out' | 'history'>('out');
+  const past = useQuery({ queryKey: ['library', 'history'], queryFn: () => app.api.library.history(), enabled: tab === 'loans' && lview === 'history' });
   const view = useQuery({ queryKey: ['library'], queryFn: app.api.library.view });
   const canWrite = app.user.permissions.includes('library.write');
   const refresh = () => void qc.invalidateQueries({ queryKey: ['library'] });
@@ -43,7 +46,8 @@ export function LibraryPage() { const app = useApp();
       overlays={<>
         {dlg?.kind === 'book' && <BookDialog book={dlg.book} types={types} categories={[...new Set((v?.books ?? []).map((b) => b.category).filter(Boolean))].sort()} onClose={() => setDlg(null)} onDone={done} />}
         {scanning && <ScanDialog busy={found.isPending} onClose={() => setScanning(false)} onCode={(c) => found.mutate(c)} />}
-        {dlg?.kind === 'issue' && <IssueDialog book={dlg.book} loanDays={v?.rules.loanDays ?? 14} onClose={() => setDlg(null)} onDone={done} />}
+        {dlg?.kind === 'issue' && <IssueDialog book={dlg.book} to={dlg.to} held={(v?.reservations ?? []).filter((r) => r.bookId === dlg.book.id)} loanDays={v?.rules.loanDays ?? 14} onClose={() => setDlg(null)} onDone={done} />}
+        {dlg?.kind === 'history' && <HistoryDialog book={dlg.book} onClose={() => setDlg(null)} />}
         {dlg?.kind === 'return' && <ReturnDialog loan={dlg.loan} finesTo={v?.rules.finesTo ?? 'fees'} onClose={() => setDlg(null)} onDone={done} />}
         {cancelling && <CancelDialog title={cancelling.title} busy={cancel.isPending} onClose={() => setCancelling(null)} onSend={(reason) => cancel.mutate({ id: cancelling.id, reason })} />}
       </>}>
@@ -71,23 +75,27 @@ export function LibraryPage() { const app = useApp();
           </div>
           {canScan() && <button className="btn" onClick={() => setScanning(true)}>{tr('admin.library_page.scan')}</button>}
         </div>}
-        {tab === 'loans' && v.loans.length > 0 && <div className="rise" style={{ maxWidth: 360 }}><Field label={tr('admin.library_page.search_loans')} value={lq} onChange={setLq} icon={SEARCH} placeholder={tr('admin.library_page.book_or_borrower')} /></div>}
+        {tab === 'loans' && <div className="rise" style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <Segmented label={tr('admin.library_page.show')} value={lview} onChange={setLview} options={[{ value: 'out', label: tr('admin.library_page.out_now') }, { value: 'history', label: tr('admin.library_page.history') }]} />
+          <div style={{ width: 360, maxWidth: '100%' }}><Field label={tr('admin.library_page.search_loans')} value={lq} onChange={setLq} icon={SEARCH} placeholder={tr('admin.library_page.book_or_borrower')} /></div>
+        </div>}
         {tab === 'books' && (
           <Card style={{ padding: 0 }}>
             {!books.length ? <div style={{ padding: 20 }}>{q.trim()
               ? <EmptyNote icon="search" title={tr('admin.library_page.no_book_matches', { p0: q.trim() })} body={tr('admin.library_page.search_by_title_author_or')} />
               : <EmptyNote icon="library" title={tr('admin.library_page.no_books_in_the_catalogue')} body={tr('admin.library_page.books_on_loan_from_the')}
                   action={canWrite ? <button className="btn sm" onClick={() => setDlg({ kind: 'book', book: null })}>{tr('admin.library_page.add_a_book')}</button> : undefined} />}</div> : (
-              <div className="tbl scroll-x"><div style={{ minWidth: 680 }} className="lscroll">
-                <div className="grd th" style={{ '--cols': 'minmax(0,2.4fr) minmax(0,1fr) 90px 110px 170px' } as React.CSSProperties}><span>{tr('admin.library_page.book')}</span><span>{tr('admin.library_page.category')}</span><span>{tr('admin.library_page.shelf')}</span><span>{tr('admin.library_page.on_the_shelf')}</span><span></span></div>
+              <div className="tbl scroll-x"><div style={{ minWidth: 760 }} className="lscroll">
+                <div className="grd th" style={{ '--cols': 'minmax(0,2.4fr) minmax(0,1fr) 90px 110px 250px' } as React.CSSProperties}><span>{tr('admin.library_page.book')}</span><span>{tr('admin.library_page.category')}</span><span>{tr('admin.library_page.shelf')}</span><span>{tr('admin.library_page.on_the_shelf')}</span><span></span></div>
                 {books.slice((page - 1) * 50, page * 50).map((b) => (
-                  <div key={b.id} className="grd rw" style={{ '--cols': 'minmax(0,2.4fr) minmax(0,1fr) 90px 110px 170px', height: 'auto', minHeight: 56, padding: '8px 20px' } as React.CSSProperties}>
+                  <div key={b.id} className="grd rw" style={{ '--cols': 'minmax(0,2.4fr) minmax(0,1fr) 90px 110px 250px', height: 'auto', minHeight: 56, padding: '8px 20px' } as React.CSSProperties}>
                     <span style={{ minWidth: 0 }}><b style={{ font: '700 14px/1.3 var(--fb)', overflowWrap: 'anywhere' }} data-tip={b.title}>{b.title}</b><small className="help">{types.length > 1 && b.itemType !== 'book' ? `${listLabel(types, b.itemType, currentLanguage())} · ` : ''}{b.author || tr('admin.library_page.author_not_given')}{b.isbn ? ` · ${b.isbn}` : ''}{b.barcode ? ` · ${b.barcode}` : ''}</small></span>
                     <span className="help" style={{ margin: 0 }}>{b.category}</span>
                     <span className="help" style={{ margin: 0 }}>{b.shelf || '–'}</span>
                     <span><span className={`chip ${b.copies - b.out > 0 ? 'g' : 'a'}`}>{b.copies - b.out} {tr('admin.library_page.of')}{' '}{b.copies}</span>{b.waiting > 0 && <span className="chip v" style={{ marginInlineStart: 4 }} data-tip={tr('admin.library_page.families_waiting')}>{b.waiting} {tr('admin.library_page.waiting')}</span>}</span>
                     <span style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                       {canWrite && <button className="btn sm" disabled={b.copies - b.out <= 0} onClick={() => setDlg({ kind: 'issue', book: b })}>{tr('admin.library_page.issue')}</button>}
+                      <button className="btn sm" onClick={() => setDlg({ kind: 'history', book: b })}>{tr('admin.library_page.history')}</button>
                       {canWrite && <button className="btn sm" onClick={() => setDlg({ kind: 'book', book: b })}>{tr('admin.library_page.edit')}</button>}
                     </span>
                   </div>
@@ -102,7 +110,8 @@ export function LibraryPage() { const app = useApp();
             )}
           </Card>
         )}
-        {tab === 'loans' && (
+        {tab === 'loans' && lview === 'history' && <LoanHistory rows={past.data} loading={past.isLoading} error={past.isError ? (past.error as Error).message : ''} q={lq} />}
+        {tab === 'loans' && lview === 'out' && (
           <Card style={{ padding: 0 }}>
             {!v.loans.length ? <div style={{ padding: 20 }}><EmptyNote icon="library" title={tr('admin.library_page.no_book_is_out')} body={tr('admin.library_page.books_issued_from_the_catalogue')} /></div> : (
               <div className="tbl scroll-x"><div style={{ minWidth: 660 }} className="lscroll">
@@ -129,6 +138,8 @@ export function LibraryPage() { const app = useApp();
                   <span className={`chip ${r.status === 'ready' ? 'g' : 'v'}`}>{r.status === 'ready' ? tr('admin.library_page.ready_at_the_desk') : tr('admin.library_page.waiting_2')}</span>
                   <b style={{ flex: 1, minWidth: 160, font: '700 13px/1.35 var(--fb)' }}>{r.title}</b>
                   <span className="help" style={{ margin: 0 }}>{r.student} {tr('admin.library_page.since')}{' '}{stamp(r.createdAt)}</span>
+                  {canWrite && r.status === 'ready' && (() => { const b = v.books.find((x) => x.id === r.bookId); return b && b.copies - b.out > 0
+                    ? <button className="btn sm pri" onClick={() => setDlg({ kind: 'issue', book: b, to: { id: r.studentId, name: r.student, className: '' } })}>{tr('admin.library_page.lend_it')}</button> : null; })()}
                   {canWrite && <button className="btn sm" onClick={() => setCancelling(r)}>{tr('admin.library_page.cancel')}</button>}
                 </div>
               ))}
@@ -182,10 +193,10 @@ function BookDialog({ book, types, categories, onClose, onDone }: { book: BookRo
   );
 }
 
-function IssueDialog({ book, loanDays, onClose, onDone }: { book: BookRow; loanDays: number; onClose: () => void; onDone: (m: string) => void }) { const app = useApp();
+function IssueDialog({ book, to: preset, held, loanDays, onClose, onDone }: { book: BookRow; to?: { id: string; name: string; className: string }; held: ReservationRow[]; loanDays: number; onClose: () => void; onDone: (m: string) => void }) { const app = useApp();
   const shake = useShake();
   const [to, setTo] = useState<'student' | 'staff'>('student');
-  const [student, setStudent] = useState<{ id: string; name: string; className: string } | null>(null);
+  const [student, setStudent] = useState<{ id: string; name: string; className: string } | null>(preset ?? null);
   const [staffId, setStaffId] = useState('');
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list(), enabled: to === 'staff' });
   const [due, setDue] = useState('');
@@ -199,6 +210,7 @@ function IssueDialog({ book, loanDays, onClose, onDone }: { book: BookRow; loanD
         {to === 'student'
           ? <StudentPick label={tr('admin.library_page.to')} value={student} onChange={(s) => { setStudent(s); setErr({}); }} error={err.studentId} />
           : <SelectField label={tr('admin.library_page.to')} value={staffId} onChange={setStaffId} error={err.staffUserId} options={[{ value: '', label: tr('admin.library_page.choose_a_member_of_staff') }, ...(staff.data ?? []).filter((p) => p.status === 'active').map((p) => ({ value: p.id, label: p.name }))]} />}
+        {held.length > 0 && <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.held_for', { names: held.map((r) => r.student).join(', ') })}</p>}
         <DateField label={tr('admin.library_page.due_back_blank_in_days', { loanDays })} value={due} onChange={setDue} />
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
@@ -304,6 +316,59 @@ function CancelDialog({ title, onClose, onSend, busy }: { title: string; onClose
           <button className="btn" onClick={onClose}>{tr('admin.library_page.keep_it')}</button>
           <button className="btn pri" disabled={busy} onClick={() => (reason.trim().length < 3 ? setErr(tr('admin.library_page.say_why')) : onSend(reason.trim()))}>{tr('admin.library_page.cancel_reservation')}</button>
         </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Every loan the library has made, newest first: who had which book, when it went out and came back, and any fine. */
+function LoanHistory({ rows, loading, error, q }: { rows?: LoanRow[]; loading: boolean; error: string; q: string }) {
+  const needle = q.trim().toLowerCase();
+  const list = (rows ?? []).filter((l) => !needle || `${l.title} ${l.student} ${l.className}`.toLowerCase().includes(needle));
+  return (
+    <Card style={{ padding: 0 }}>
+      {error ? <div style={{ padding: 20 }}><EmptyNote icon="warning" title={tr('admin.library_page.history_did_not_load')} body={error} /></div>
+        : loading && !rows ? <div style={{ padding: 20 }}><p className="help" style={{ margin: 0 }}>{tr('admin.library_page.loading_history')}</p></div>
+        : !list.length ? <div style={{ padding: 20 }}>{needle
+          ? <EmptyNote icon="search" title={tr('admin.library_page.no_loan_matches', { p0: q.trim() })} body={tr('admin.library_page.search_by_the_book_or')} />
+          : <EmptyNote icon="library" title={tr('admin.library_page.no_loans_yet')} body={tr('admin.library_page.every_loan_shows_here')} />}</div>
+        : <div className="tbl scroll-x"><div style={{ minWidth: 660 }} className="lscroll"><LoanRows rows={list} /></div></div>}
+    </Card>
+  );
+}
+
+/** Loans as rows: the book, who had it, out and back (or still out, by when), and how it came back. */
+function LoanRows({ rows, withTitle = true }: { rows: LoanRow[]; withTitle?: boolean }) {
+  const cols = withTitle ? 'minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.3fr) minmax(0,1.2fr)' : 'minmax(0,1.4fr) minmax(0,1.3fr) minmax(0,1.2fr)';
+  return <>
+    <div className="grd th" style={{ '--cols': cols } as React.CSSProperties}>{withTitle && <span>{tr('admin.library_page.book')}</span>}<span>{tr('admin.library_page.borrower')}</span><span>{tr('admin.library_page.out_and_back')}</span><span>{tr('admin.library_page.how_it_ended')}</span></div>
+    {rows.map((l) => (
+      <div key={l.id} className="grd rw" style={{ '--cols': cols, height: 'auto', minHeight: 56, padding: '8px 20px' } as React.CSSProperties}>
+        {withTitle && <b style={{ font: '700 14px/1.3 var(--fb)', minWidth: 0, overflowWrap: 'anywhere' }}>{l.title}</b>}
+        <span style={{ minWidth: 0 }}><b style={{ font: '600 13px var(--fb)' }}>{l.student}</b><small className="help" style={{ display: 'block' }}>{l.className}</small></span>
+        <span className="help" style={{ margin: 0 }}>{l.issuedOn ? dateLabel(l.issuedOn) : tr('admin.library_page.moved_in')} → {l.returnedOn ? dateLabel(l.returnedOn) : tr('admin.library_page.due_on', { date: dateLabel(l.dueOn) })}</span>
+        <span>{!l.returnedOn
+          ? (l.overdueDays > 0 ? <span className="chip c">{tr('admin.library_page.late')}{' '}{fmtMoney(l.fine)}</span> : <span className="chip v">{tr('admin.library_page.still_out')}</span>)
+          : <><span className={`chip ${l.outcome === 'returned' ? 'g' : 'a'}`}>{l.outcome === 'lost' ? tr('admin.library_page.lost') : l.outcome === 'damaged' ? tr('admin.library_page.damaged') : tr('admin.library_page.returned')}</span>
+            {l.fine > 0 && <small className="help" style={{ display: 'block' }}>{fmtMoney(l.fine)}{l.fineNote ? ` · ${l.fineNote}` : ''}</small>}</>}</span>
+      </div>
+    ))}
+  </>;
+}
+
+/** One title's loans: who has a copy now, and everyone who had one before. */
+function HistoryDialog({ book, onClose }: { book: BookRow; onClose: () => void }) { const app = useApp();
+  const h = useQuery({ queryKey: ['library', 'history', book.id], queryFn: () => app.api.library.history(book.id) });
+  const rows = h.data ?? [];
+  return (
+    <Dialog title={tr('admin.library_page.history_of', { title: book.title })} onClose={onClose} width={720}>
+      <div className="stack">
+        <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.copies_out_now', { out: book.out, copies: book.copies })}</p>
+        {h.isError ? <EmptyNote icon="warning" title={tr('admin.library_page.history_did_not_load')} body={(h.error as Error).message} />
+          : h.isLoading ? <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.loading_history')}</p>
+          : !rows.length ? <EmptyNote icon="library" title={tr('admin.library_page.never_borrowed')} body={tr('admin.library_page.never_borrowed_body')} />
+          : <div className="tbl scroll-x"><div style={{ minWidth: 560 }} className="lscroll"><LoanRows rows={rows} withTitle={false} /></div></div>}
+        <div className="tgrow" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>{tr('admin.library_page.close')}</button></div>
       </div>
     </Dialog>
   );

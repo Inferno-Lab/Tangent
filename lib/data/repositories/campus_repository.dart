@@ -171,15 +171,22 @@ class LibraryRepository {
 
   final RemoteDataSource _remote;
 
-  Future<List<LibraryBook>> all() async {
+  Future<List<LibraryBook>> all() async => (await shelf()).books;
+
+  /// The catalogue with what this family has out, what it gave back, and its places in the queue.
+  Future<({List<LibraryBook> books, List<LibraryPastLoan> history, List<LibraryHold> holds})> shelf() async {
     final json = await _remote.get('/library/books');
-    // The server answers with the books, the history, the reservations and the rules; the shelf is the books.
-    final books = json is Map ? json['books'] : json;
-    return [
-      for (final item in books as List)
-        LibraryBook.fromJson(Map<String, dynamic>.from(item as Map)),
-    ];
+    final map = json is Map ? Map<String, dynamic>.from(json) : <String, dynamic>{'books': json};
+    List<Map<String, dynamic>> list(String k) => [for (final x in (map[k] as List?) ?? const []) Map<String, dynamic>.from(x as Map)];
+    return (
+      books: [for (final b in list('books')) LibraryBook.fromJson(b)],
+      history: [for (final h in list('history')) LibraryPastLoan.fromJson(h)],
+      holds: [for (final r in list('reservations')) LibraryHold.fromJson(r)],
+    );
   }
+
+  /// Gives up a place in the queue (or a copy held at the desk).
+  Future<void> cancelHold(String id) => _remote.delete('/library/reservations/$id');
 
   Future<void> reserve({required String bookId, required String studentId}) =>
       _remote.post('/library/books/$bookId/reserve', {'studentId': studentId});

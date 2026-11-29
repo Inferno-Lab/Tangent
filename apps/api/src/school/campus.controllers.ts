@@ -159,6 +159,10 @@ export class LibraryController {
   @Get() @Require('library.read')
   view(@Tenant() t: TenantCtx): Promise<LibraryView> { return this.lib.view(t); }
 
+  /** Every loan, returned ones too: the library's, or one title's (who has it now and who had it). */
+  @Get('history') @Require('library.read')
+  history(@Tenant() t: TenantCtx, @Query('bookId') bookId?: string): Promise<LoanRow[]> { return this.lib.history(t, bookId ? String(bookId).slice(0, 60) : undefined); }
+
   /** The title a scanned barcode or ISBN is on. */
   @Get('scan') @Require('library.read')
   scan(@Tenant() t: TenantCtx, @Query('code') code = ''): Promise<BookRow> { return this.lib.byCode(t, String(code).slice(0, 60)); }

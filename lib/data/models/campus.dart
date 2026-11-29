@@ -583,3 +583,43 @@ class AppNotification {
 
   Map<String, dynamic> toJson() => _$AppNotificationToJson(this);
 }
+
+/// A book a child (or a member of staff) borrowed and gave back: the library's history for this family.
+class LibraryPastLoan {
+  const LibraryPastLoan({required this.id, required this.title, required this.borrowedBy, required this.returnedOn, this.issuedOn, this.fine = 0});
+
+  factory LibraryPastLoan.fromJson(Map<String, dynamic> j) => LibraryPastLoan(
+    id: '${j['id']}',
+    title: '${j['title'] ?? ''}',
+    borrowedBy: '${j['borrowedBy'] ?? ''}',
+    issuedOn: DateTime.tryParse('${j['issuedOn'] ?? ''}'),
+    returnedOn: DateTime.tryParse('${j['returnedOn'] ?? ''}') ?? DateTime(2000),
+    fine: (j['fine'] as num?) ?? 0,
+  );
+
+  final String id;
+  final String title;
+  final String borrowedBy;
+  final DateTime? issuedOn;
+  final DateTime returnedOn;
+  final num fine;
+}
+
+/// A child's place in the queue for a title, or a copy set aside for them at the desk.
+class LibraryHold {
+  const LibraryHold({required this.id, required this.bookId, required this.title, required this.studentId, required this.ready});
+
+  factory LibraryHold.fromJson(Map<String, dynamic> j) => LibraryHold(
+    id: '${j['id']}',
+    bookId: '${j['bookId'] ?? ''}',
+    title: '${j['title'] ?? ''}',
+    studentId: '${j['studentId'] ?? ''}',
+    ready: j['status'] == 'ready',
+  );
+
+  final String id;
+  final String bookId;
+  final String title;
+  final String studentId;
+  final bool ready;
+}
