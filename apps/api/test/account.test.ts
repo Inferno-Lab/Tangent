@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './harness.js';
-import { deviceOf } from '../src/auth/auth.service.js';
+import { deviceOf } from '@tangent/contracts';
 
 let h: Harness;
 let parent: string;

@@ -35,7 +35,15 @@ export type ContactStart = z.infer<typeof ContactStart>;
 export const ContactFinish = z.object({ challengeId: z.string().min(1), code: z.string().regex(/^\d{6}$/, 'The code is 6 digits') });
 export type ContactFinish = z.infer<typeof ContactFinish>;
 /** A place someone is signed in: the app or a browser, since when, and whether it is this one. */
-export interface SessionRow { id: string; client: string; device: string; since: string; current: boolean }
+export interface SessionRow { id: string; client: string; device: string; since: string; current: boolean; /** Where it signed in from (the console shows it). */ ip?: string }
+
+/** A device in plain words from its user agent: the app on a phone, or a browser on a computer. */
+export function deviceOf(ua: string | null): string {
+  const a = ua ?? '';
+  const os = /Android/i.test(a) ? 'Android' : /iPhone|iPad|iOS/i.test(a) ? 'iPhone or iPad' : /Windows/i.test(a) ? 'Windows' : /Mac OS|Macintosh/i.test(a) ? 'Mac' : /Linux/i.test(a) ? 'Linux' : '';
+  const app = /Dart|okhttp|Tangent/i.test(a) ? 'Tangent app' : /Edg\//.test(a) ? 'Edge' : /Chrome\//.test(a) ? 'Chrome' : /Firefox\//.test(a) ? 'Firefox' : /Safari\//.test(a) ? 'Safari' : '';
+  return [app, os].filter(Boolean).join(', ') || 'Unknown device';
+}
 
 export type LoginResponse =
   | { step: 'otp'; challenge: LoginChallenge }
