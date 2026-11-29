@@ -219,8 +219,17 @@ class LeaveRepository {
     ];
   }
 
-  Future<void> apply(LeaveRequest request) =>
-      _remote.post('/leave', request.toJson());
+  /// The requests waiting in one class (a class teacher's Home), in one call.
+  Future<List<LeaveRequest>> forClass(String classId) async {
+    final json = await _remote.get('/classes/$classId/leave');
+    return [for (final item in json as List) LeaveRequest.fromJson(Map<String, dynamic>.from(item as Map))];
+  }
+
+  /// Sends the request, with the file [attachment] (a photo or a PDF) uploaded first for the child.
+  Future<void> apply(LeaveRequest request, {String? attachment}) async {
+    final fileId = attachment == null ? null : await _remote.client.upload(kind: 'leave_attachment', ownerId: 'leave:${request.studentId}', path: attachment);
+    await _remote.post('/leave', {...request.toJson(), 'fileIds': [?fileId]});
+  }
 
   /// Takes back a request the school has not answered yet.
   Future<void> withdraw(String id) => _remote.post('/leave/$id/withdraw', const {});

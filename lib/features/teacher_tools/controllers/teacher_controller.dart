@@ -96,13 +96,7 @@ class TeacherHomeController extends GetxController with Loadable {
           if (waiting.isNotEmpty) grading.add(GradingItem(h, c, waiting));
         }
         entered[c.id] = (await Get.find<ExamRepository>().marksDraft(c.id, teacher!.subject)).marks.length;
-        if (c.id == own?.id) {
-          for (final s in roster) {
-            leave.addAll(
-              (await Get.find<LeaveRepository>().forStudent(s.id)).where((l) => l.status == LeaveStatus.pending),
-            );
-          }
-        }
+        if (c.id == own?.id) leave.addAll(await Get.find<LeaveRepository>().forClass(c.id));
       }
       today = _withFree(periods..sort((a, b) => minutesOf(a.slot.start).compareTo(minutesOf(b.slot.start))));
       grading.sort(

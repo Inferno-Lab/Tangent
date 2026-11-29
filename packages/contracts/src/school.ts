@@ -428,6 +428,9 @@ export interface ApprovalRow {
   step?: { name: string; at: number; of: number; done: StepDone[] };
   /** A settings request: each setting as it was when asked and as it becomes, so the second person sees what they approve. */
   changes?: { key: string; before: unknown; after: unknown }[];
+  /** A child's leave: the family's own note to whoever decides, and the files they attached (a doctor's note). */
+  note?: string;
+  fileIds?: string[];
 }
 export const ApprovalDecision = z.object({ decision: z.enum(['approve', 'reject', 'undo']), note: z.string().trim().max(300).optional() })
   .refine((d) => d.decision !== 'reject' || !!d.note, { message: 'Say why, so the person who asked knows what to do next.', path: ['note'] });

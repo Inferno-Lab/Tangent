@@ -151,6 +151,7 @@ export class FamilyController {
 
   @Put('leave/:id') @RequireModule('attendance') editLeave(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(Leave)) b: z.infer<typeof Leave>) { return this.f.editLeave(t, u, id, b); }
   @Post('leave/:id/withdraw') @RequireModule('attendance') @HttpCode(200) withdrawLeave(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.withdrawLeave(t, u, id); }
+  @Get('classes/:id/leave') @RequireModule('attendance') classLeave(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.classLeave(t, u, id); }
   @Get('students/:id/leave') @RequireModule('attendance') leave(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.leave(t, u, id); }
   @Post('leave') @RequireModule('attendance') @HttpCode(200) applyLeave(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(Leave)) b: z.infer<typeof Leave>) { return this.f.applyLeave(t, u, b); }
   @Post('leave/:id/review') @RequireModule('attendance') @HttpCode(200) review(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(Review)) b: z.infer<typeof Review>) { return this.f.reviewLeave(t, u, id, b); }

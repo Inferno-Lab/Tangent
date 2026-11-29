@@ -1,17 +1,57 @@
-import { Injectable } from '@nestjs/common';
-import { type AttendanceMarkDef, type RegisterPart, markMeaning, schoolMinutes, schoolZone, addDays, dayName, schoolToday, type AttendanceDay, type AttendanceDayPut, type AttendanceWeekPoint, type PeriodMarksPut, type PeriodRoll, tx } from '@tangent/contracts';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { type AttendanceMarkDef, type RegisterPart, markMeaning, schoolInstant, schoolMinutes, schoolZone, addDays, dayName, schoolToday, type AttendanceDay, type AttendanceDayPut, type AttendanceWeekPoint, type PeriodMarksPut, type PeriodRoll, tx } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
-import type { TenantCtx } from '../tenancy/tenant.js';
+import { enqueue as enqueueJob, type Job } from '@tangent/db';
+import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
+import { HubService } from './hub.service.js';
 import { AuditService, Messenger, SettingsService, mayTeach } from './support.js';
+
+type Q = { query: (q: string, p?: unknown[]) => Promise<unknown> };
+
+/**
+ * Approved leave answers for days the register already has: an absence on those days becomes the school's leave mark (so the
+ * figures count it as leave, not truancy). Leave undone turns those days back to absent. A school with no leave mark keeps them.
+ */
+export async function leaveOnRegister(q: Q, used: AttendanceMarkDef[], p: { studentId: string; from: string; to: string; halfDay: string | null }, on: boolean): Promise<void> {
+  const leave = used.find((m) => m.meaning === 'leave');
+  if (!leave) return;
+  const absent = used.find((m) => m.meaning === 'absent');
+  const [meaning, code, was] = on ? ['leave', leave.key === 'leave' ? null : leave.key, 'absent'] : ['absent', !absent || absent.key === 'absent' ? null : absent.key, 'leave'];
+  await q.query(
+    `update attendance_marks m set status = $5, code = $6 from attendance_sessions s
+     where s.id = m.session_id and m.student_id = $1 and s.date between $2::date and $3::date and m.status = $7 and ($4::text is null or s.part in ('day', $4))`,
+    [p.studentId, p.from, p.to, p.halfDay, meaning, code, was]);
+}
 
 
 @Injectable()
-export class AttendanceService {
+export class AttendanceService implements OnModuleInit {
   constructor(
     private readonly audit: AuditService,
     private readonly messenger: Messenger,
     private readonly settings: SettingsService,
+    private readonly hubs: HubService,
+    private readonly tenants: TenantService,
   ) {}
+
+  onModuleInit(): void {
+    // Each morning (09:00): at the school's own time (attendance.remindAt), class teachers who have not marked are nudged.
+    this.hubs.handle('attendance.remind', async (job: Job) => {
+      const s = await this.hubs.schoolPool(job.schoolId ?? '');
+      if (!s) return 'School not found.';
+      const t = await this.tenants.resolve(s.slug);
+      const at = await this.settings.value<string>(t, 'attendance.remindAt', '');
+      if (!at) return 'off';
+      if (!job.payload.now && schoolMinutes() < Number(at.slice(0, 2)) * 60 + Number(at.slice(3, 5))) {
+        await enqueueAt(this.hubs, s.id, schoolInstantToday(at));
+        return `later, at ${at}`;
+      }
+      // A closed day has no register to wait for.
+      if ((await this.settings.openDays(t)).last !== schoolToday()) return 'school closed today';
+      const r = await this.remind(t, { id: '', name: 'Tangent' });
+      return `${r.sent} reminded`;
+    });
+  }
 
   /** The registers the school keeps a day: one, or a morning and an afternoon one. */
   async parts(t: TenantCtx): Promise<RegisterPart[]> {
@@ -124,12 +164,21 @@ export class AttendanceService {
       const wasAway = part === 'pm' ? new Set((await t.pool.query<{ student_id: string }>(
         "select m.student_id from attendance_marks m join attendance_sessions s on s.id = m.session_id where s.class_id = $1 and s.date = $2 and s.part = 'am' and m.status in ('absent','leave')",
         [body.classId, body.date])).rows.map((r) => r.student_id)) : new Set<string>();
-      const away = marks.filter((m) => (m.meaning === 'absent' || m.meaning === 'late') && before.get(m.studentId) !== m.meaning && !wasAway.has(m.studentId));
-      if (away.length) {
-        const g = await t.pool.query<{ phone: string | null; name: string; student_id: string }>(
-          'select g.phone, s.name, s.id student_id from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.id = any($1)', [away.map((a) => a.studentId)]);
-        const status = new Map(away.map((a) => [a.studentId, a.meaning]));
-        await this.messenger.notify(t, 'attendance.absent', g.rows.filter((r) => r.phone).map((r) => ({ to: r.phone!, vars: { student: r.name, status: status.get(r.student_id) === 'late' ? 'late' : 'absent' } })));
+      const told = (s: string | undefined) => s === 'absent' || s === 'late';
+      const away = marks.filter((m) => told(m.meaning) && before.get(m.studentId) !== m.meaning && !wasAway.has(m.studentId));
+      // A family told their child was absent or late hears the correction (present now, or on leave after all).
+      const fixed = marks.filter((m) => !told(m.meaning) && told(before.get(m.studentId)) && !wasAway.has(m.studentId));
+      // Only today's register is news: a past day put right in the register is not told as "today".
+      if ((away.length || fixed.length) && body.date === schoolToday()) {
+        const g = await t.pool.query<{ phone: string | null; email: string | null; name: string; student_id: string }>(
+          'select g.phone, g.email, s.name, s.id student_id from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.id = any($1)',
+          [[...away, ...fixed].map((a) => a.studentId)]);
+        const name = (meaning: string | undefined) => used.find((m) => m.meaning === meaning)?.name.toLowerCase() ?? meaning ?? '';
+        const status = new Map(marks.map((a) => [a.studentId, a.meaning]));
+        const to = (ids: Set<string>) => g.rows.filter((r) => ids.has(r.student_id) && (r.phone || r.email));
+        await this.messenger.notify(t, 'attendance.absent', to(new Set(away.map((a) => a.studentId))).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, status: name(status.get(r.student_id)) } })));
+        await this.messenger.notify(t, 'attendance.corrected', to(new Set(fixed.map((a) => a.studentId))).map((r) => ({ to: r.phone ?? '', email: r.email,
+          vars: { student: r.name, status: name(status.get(r.student_id)), was: name(before.get(r.student_id)) } })));
       }
     }
     return this.day(t, body.classId, body.date, part);
@@ -182,9 +231,10 @@ export class AttendanceService {
     const missing = body.marks.filter((m) => m.status === 'absent' && p.marks[m.studentId] !== 'absent'
       && ['present', 'late', 'half_day'].includes(markMeaning(used, roll.students.find((s) => s.studentId === m.studentId)?.day ?? '') ?? ''));
     if (missing.length && body.date === schoolToday() && (await this.settings.value<boolean>(t, 'attendance.notifyParents', true))) {
-      const g = await t.pool.query<{ phone: string | null; name: string }>(
-        'select g.phone, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.id = any($1)', [missing.map((m) => m.studentId)]);
-      await this.messenger.notify(t, 'attendance.absent', g.rows.filter((r) => r.phone).map((r) => ({ to: r.phone!, vars: { student: r.name, status: `absent from ${p.subject} (${p.label})` } })));
+      const g = await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
+        'select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.id = any($1)', [missing.map((m) => m.studentId)]);
+      const status = tx('absent from {subject} ({period})', { subject: p.subject, period: p.label });
+      await this.messenger.notify(t, 'attendance.absent', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, status } })));
     }
     return this.periods(t, user, body.classId, body.date);
   }
@@ -205,11 +255,13 @@ export class AttendanceService {
   }
 
   async unmarked(t: TenantCtx): Promise<{ id: string; name: string; teacherId: string | null }[]> {
-    // The latest day the school was open: never a weekly off day or a holiday, when there is nothing to mark.
+    // The latest day the school was open: never a weekly off day or a holiday, when there is nothing to mark. With two
+    // registers a day, the one of the moment (a class that marked the morning still owes the afternoon).
     const { last } = await this.settings.openDays(t);
+    const { part } = await this.partOf(t, undefined, last);
     const { rows } = await t.pool.query<{ id: string; name: string; teacher: string | null }>(
-      `select c.id, c.name, c.class_teacher_id teacher from classes c where not exists (select 1 from attendance_sessions a where a.class_id = c.id and a.date = $1)
-       and exists (select 1 from students s where s.class_id = c.id and s.status = 'active') order by c.grade, c.section`, [last]);
+      `select c.id, c.name, c.class_teacher_id teacher from classes c where not exists (select 1 from attendance_sessions a where a.class_id = c.id and a.date = $1 and a.part = $2)
+       and exists (select 1 from students s where s.class_id = c.id and s.status = 'active') order by c.grade, c.section`, [last, part]);
     return rows.map((r) => ({ id: r.id, name: r.name, teacherId: r.teacher }));
   }
 
@@ -217,10 +269,17 @@ export class AttendanceService {
   async remind(t: TenantCtx, user: { id: string; name: string }): Promise<{ sent: number; classes: string[] }> {
     const list = await this.unmarked(t);
     const ids = list.map((c) => c.teacherId).filter((x): x is string => !!x);
-    const { rows } = await t.pool.query<{ phone: string | null; name: string }>('select phone, name from users where id = any($1)', [ids]);
-    await this.messenger.notify(t, 'attendance.reminder', rows.filter((r) => r.phone).map((r) => ({ to: r.phone!, vars: { teacher: r.name.split(' ')[0]! } })));
-    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'attendance.reminded', entity: 'class', detail: { classes: list.map((c) => c.name).join(', ') } });
+    const { rows } = await t.pool.query<{ phone: string | null; email: string | null; name: string }>("select phone, email, name from users where id = any($1) and status = 'active'", [ids]);
+    await this.messenger.notify(t, 'attendance.reminder', rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { teacher: r.name.split(' ')[0]! } })));
+    await this.audit.record(t, { actorId: user.id || null, actorName: user.name, action: 'attendance.reminded', entity: 'class', detail: { classes: list.map((c) => c.name).join(', ') } });
     return { sent: rows.length, classes: list.map((c) => c.name) };
   }
 
 }
+
+/** A later run of today's reminder, at the school's own time. */
+function enqueueAt(hubs: HubService, schoolId: string, at: Date): Promise<string | null> {
+  return enqueueJob(hubs.hub.o.pool as never, 'attendance.remind', schoolId, { now: true }, at);
+}
+
+const schoolInstantToday = (hm: string) => schoolInstant(schoolToday(), hm);

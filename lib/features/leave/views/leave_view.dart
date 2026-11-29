@@ -393,7 +393,7 @@ class LeaveApplyView extends GetView<LeaveApplyController> {
                     ),
                   )
                 : Chip2(
-                    controller.attachment.value!,
+                    controller.attachment.value!.split('/').last,
                     icon: PhosphorIconsRegular.x,
                     onTap: () => controller.attachment.value = null,
                   ),

@@ -196,7 +196,8 @@ class LeaveApplyController extends GetxController {
   Future<void> attach() async {
     try {
       final file = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70);
-      if (file != null) attachment.value = file.name;
+      // The path: the file is uploaded with the request, so the class teacher can open it.
+      if (file != null) attachment.value = file.path;
     } on Exception {
       ToastHelper.show('leave.attach_failed', kind: ToastKind.error);
     }
@@ -225,10 +226,11 @@ class LeaveApplyController extends GetxController {
           to: e,
           // The school's own words (console: Attendance → leave reasons); the server checks it is one of them.
           reason: reason.value!,
-          note: [if (text.isNotEmpty) text, if (attachment.value != null) 'leave.note_attached'.tr].join(' '),
+          note: text,
           status: LeaveStatus.pending,
           appliedOn: Clock.now(),
         ),
+        attachment: attachment.value,
       );
       Get.back<void>();
       ToastHelper.show(

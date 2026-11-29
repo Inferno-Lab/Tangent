@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { nextNumber, commitImport, newId, previewImport, toCsv } from '@tangent/db';
-import { schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput } from '@tangent/contracts';
+import { type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput } from '@tangent/contracts';
 import { maskPhone } from '@tangent/security';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, checkLeaveClash } from './support.js';
+import { leaveOnRegister } from './attendance.service.js';
 
 const FEE_HORIZON_DAYS = 30;
 
@@ -484,6 +485,7 @@ export class StudentsService {
        values ($1,'leave',$2,$3,$4,$5,$6,$7,'approved',$5,now())`,
       [id, `Leave for ${s.name}`, `${when} · ${b.reason.slice(0, 60)}`, user.name, user.id, studentId,
         JSON.stringify({ studentLeave: true, studentId, from: b.from, to, halfDay: b.halfDay ?? null, reason: b.reason, note: '', fileIds: [], byOffice: true })]);
+    await leaveOnRegister(t.pool, await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []), { studentId, from: b.from, to, halfDay: b.halfDay ?? null }, true);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.leave', entity: 'student', entityId: studentId, detail: { from: b.from, to } });
     return { id };
   }

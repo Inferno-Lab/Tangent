@@ -177,6 +177,8 @@ export const SchoolSettingsSchema = z.object({
   'workflows.steps': WorkflowsSetting.default({}),
   'attendance.notifyParents': z.boolean().default(true),
   'attendance.lockAfterDays': z.number().int().min(0).max(30).default(2),
+  // Cleared in the admin (null): off.
+  'attendance.remindAt': z.preprocess((v) => v ?? '', z.union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)])),
   // The kinds of exam the school sets (a school list): what weighting and reports go by.
   'exams.types': schoolList([{ key: 'unit', name: 'Unit test' }, { key: 'term', name: 'Term exam' }, { key: 'final', name: 'Final exam' }], 1, 12),
   // How much each kind of exam counts towards the year's result (by its key, out of any total); none: every exam the same.

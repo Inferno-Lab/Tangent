@@ -33,6 +33,8 @@ const RULES: Record<FileKind, { mimes: string[]; max: number; module: string; wr
   pickup_photo: { mimes: IMAGES, max: 5 * MB, module: 'visitors', write: 'family' },
   // Owned by the class the entry is for (it is attached before the entry is saved).
   diary_attachment: { mimes: DOCS, max: 15 * MB, module: 'diary', write: 'diary.write' },
+  // A doctor's note with a leave request: the family adds it for their child (owner "leave:<student>").
+  leave_attachment: { mimes: DOCS, max: 10 * MB, module: 'attendance', write: 'family' },
 };
 
 /** The first bytes of each type we accept: a file must be what it says it is. */
@@ -129,6 +131,7 @@ export class FilesService implements OnModuleInit {
       const need: Partial<Record<FileKind, string>> = {
         student_photo: 'students.read', student_document: 'students.read', homework_submission: 'homework.read', gallery: 'gallery.read', chat: 'messages.read',
         visitor_photo: 'visitors.read', pickup_photo: 'visitors.read', receipt: 'fees.read', report_card: 'exams.read', staff_photo: 'staff.read',
+        leave_attachment: 'attendance.read',
       };
       const p = need[f.kind];
       const whole = user.permissions.includes('classes.all') || user.id.startsWith('support:');
@@ -140,7 +143,7 @@ export class FilesService implements OnModuleInit {
       }
       if (p && !user.permissions.includes(p)) throw forbidden('You do not have access to this file.');
       // A child's own files follow their class: staff without whole-school access open them only for the classes they teach.
-      const student = f.kind === 'homework_submission' ? f.owner_id?.split(':')[1] : ['student_photo', 'student_document', 'report_card'].includes(f.kind) ? f.owner_id : null;
+      const student = f.kind === 'homework_submission' || f.kind === 'leave_attachment' ? f.owner_id?.split(':')[1] : ['student_photo', 'student_document', 'report_card'].includes(f.kind) ? f.owner_id : null;
       if (student && !whole) {
         const cls = (await t.pool.query<{ class_id: string | null }>('select class_id from students where id = $1', [student])).rows[0]?.class_id;
         await maySee(t, user, cls ?? null).catch(() => { throw forbidden('You do not have access to this file.'); });
@@ -151,7 +154,7 @@ export class FilesService implements OnModuleInit {
     const owner = f.owner_id ?? '';
     const ok = await (async () => {
       switch (f.kind) {
-        case 'homework_submission': case 'pickup_photo': return kids.includes(owner.split(':')[1] ?? '');
+        case 'homework_submission': case 'pickup_photo': case 'leave_attachment': return kids.includes(owner.split(':')[1] ?? '');
         case 'diary_attachment': return (await t.pool.query('select 1 from diary_entries e join students s on s.class_id = e.class_id where e.file_ids ? $1 and s.id = any($2)', [f.id, kids])).rowCount! > 0;
         case 'student_photo': case 'student_document': return kids.includes(owner);
         case 'homework_attachment': return (await t.pool.query('select 1 from homework h join students s on s.class_id = h.class_id where h.id = $1 and s.id = any($2)', [owner, kids])).rowCount! > 0;

@@ -462,10 +462,18 @@ class LeaveRequest {
     this.reviewedBy,
     this.reviewNote,
     this.note,
+    this.files = const [],
   });
 
-  factory LeaveRequest.fromJson(Map<String, dynamic> json) =>
-      _$LeaveRequestFromJson(json);
+  /// The request with the files the family attached (read by hand: the generated reader predates them).
+  factory LeaveRequest.fromJson(Map<String, dynamic> json) {
+    final r = _$LeaveRequestFromJson(json);
+    return LeaveRequest(
+      id: r.id, studentId: r.studentId, from: r.from, to: r.to, reason: r.reason, status: r.status, appliedOn: r.appliedOn,
+      reviewedBy: r.reviewedBy, reviewNote: r.reviewNote, note: r.note,
+      files: [for (final f in (json['files'] as List?) ?? const []) LeaveFile.fromJson(Map<String, dynamic>.from(f as Map))],
+    );
+  }
 
   final String id;
   final String studentId;
@@ -480,9 +488,13 @@ class LeaveRequest {
   /// The family's note to the class teacher.
   final String? note;
 
+  /// What the family attached (a doctor's note).
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  final List<LeaveFile> files;
+
   LeaveRequest copyWith({LeaveStatus? status}) => LeaveRequest(
     id: id, studentId: studentId, from: from, to: to, reason: reason, status: status ?? this.status, appliedOn: appliedOn,
-    reviewedBy: reviewedBy, reviewNote: reviewNote, note: note,
+    reviewedBy: reviewedBy, reviewNote: reviewNote, note: note, files: files,
   );
 
   Map<String, dynamic> toJson() => _$LeaveRequestToJson(this);
@@ -622,4 +634,14 @@ class LibraryHold {
   final String title;
   final String studentId;
   final bool ready;
+}
+
+/// A file attached to a leave request.
+class LeaveFile {
+  const LeaveFile({required this.id, required this.name});
+
+  factory LeaveFile.fromJson(Map<String, dynamic> j) => LeaveFile(id: '${j['id']}', name: '${j['name'] ?? ''}');
+
+  final String id;
+  final String name;
 }

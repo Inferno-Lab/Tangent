@@ -30,6 +30,7 @@ import 'package:tangent/core/services/school_config.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/utils/clock.dart';
+import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/features/notifications/controllers/notifications_controller.dart';
 
 String _attendanceRoute(String classId) => AppRoutes.teacherAttendance.replaceFirst(':classId', classId);
@@ -471,6 +472,11 @@ class _LeaveSheet extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text('“${l.note}”', style: context.type.s),
                 ],
+                for (final f in l.files)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Btn(f.name, kind: BtnKind.quiet, small: true, icon: PhosphorIconsRegular.paperclip, onPressed: () => unawaited(openFile(f.id))),
+                  ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -480,9 +486,12 @@ class _LeaveSheet extends StatelessWidget {
                         kind: BtnKind.quiet,
                         small: true,
                         expand: true,
-                        onPressed: () {
+                        onPressed: () async {
+                          // The family is told why, so a decline always says.
+                          final why = await reasonSheet(title: 'teacher.decline_leave_title', body: 'teacher.decline_leave_body', confirm: 'teacher.decline');
+                          if (why == null) return;
                           Get.back<void>();
-                          unawaited(controller.review(l, LeaveStatus.rejected, null));
+                          unawaited(controller.review(l, LeaveStatus.rejected, why));
                         },
                       ),
                     ),

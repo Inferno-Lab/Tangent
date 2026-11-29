@@ -345,6 +345,11 @@ const enRedesign = <String, String>{
   'transport.bus': 'Bus',
 
   // library
+  'common.reason': 'Why',
+  'common.reason_hint': 'A few words the family will read',
+  'common.reason_needed': 'Say why in a few words.',
+  'teacher.decline_leave_title': 'Decline this leave?',
+  'teacher.decline_leave_body': 'The family is told, with your reason.',
   'library.fair': '@title · @date',
   'library.on_shelf': 'Your books · @n of @max',
   'library.on_shelf_child': '@name’s books · @n of @max',
@@ -458,7 +463,6 @@ const enRedesign = <String, String>{
   'leave.note_hint_past': 'What happened, and when they will be back',
   'leave.attach': "Attach a doctor's note",
   'leave.attach_failed': "Couldn't attach that file",
-  'leave.note_attached': "(Doctor's note attached.)",
   'leave.goes_to': 'Goes to the class teacher',
   'leave.send': 'Send',
   'leave.pick_dates': 'Pick the dates first',

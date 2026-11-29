@@ -1,12 +1,12 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { Job } from '@tangent/db';
-import { roundToCurrency, fmtDate, fmtNumber, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
+import { type AttendanceMarkDef, roundToCurrency, fmtDate, fmtNumber, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
 import { checkSchoolChanges, settingPermissions } from '@tangent/config-engine';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
-import { AttendanceService } from './attendance.service.js';
+import { AttendanceService, leaveOnRegister } from './attendance.service.js';
 import { NoticesService } from './notices.service.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
 
@@ -83,6 +83,7 @@ export class ApprovalsService implements OnModuleInit {
       id: r.id, kind: r.kind, title: r.title, subtitle: r.subtitle, initials: initials(r.requester_name), tone: TONE[r.kind], action: ACTION[r.kind], doneText,
       status: r.status, createdAt: r.created_at.toISOString(), decidedAt: r.decided_at?.toISOString() ?? null,
       requesterName: r.requester_name, decidedByName: r.decided_by_name ?? null, decisionNote: r.decision_note ?? '',
+      ...(r.kind === 'leave' ? { note: String((r.payload as { note?: string }).note ?? ''), fileIds: (r.payload as { fileIds?: string[] }).fileIds ?? [] } : {}),
       ...(r.kind === 'settings' ? { changes: Object.entries((r.payload as { changes?: Record<string, unknown> }).changes ?? {})
         .map(([key, after]) => ({ key, before: (r.payload as { before?: Record<string, unknown> }).before?.[key] ?? null, after })) } : {}),
     };
@@ -283,6 +284,11 @@ export class ApprovalsService implements OnModuleInit {
     }
     await this.audit.record(t, { actorId: system ? null : user.id, actorName: user.name, action: `approval.${body.decision}`, entity: r.kind, entityId: id, detail: { title: r.title } });
     if (body.decision !== 'undo' && r.kind === 'leave') await this.tellLeave(t, r, next);
+    // A child's leave answers for days already marked: absent becomes leave on approval, and back again when it is undone.
+    const lp = r.payload as { studentLeave?: boolean; studentId?: string; from?: string; to?: string; halfDay?: string | null };
+    if (r.kind === 'leave' && lp.studentLeave && lp.studentId && lp.from && lp.to && (next === 'approved' || (body.decision === 'undo' && r.status === 'approved'))) {
+      await leaveOnRegister(t.pool, await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []), { studentId: lp.studentId, from: lp.from, to: lp.to, halfDay: lp.halfDay ?? null }, next === 'approved');
+    }
     if (body.decision === 'approve' && r.kind === 'notice') await this.notices.approved(t, String((r.payload as { noticeId?: string }).noticeId ?? ''), (r.payload as { tell?: boolean }).tell !== false);
     if (body.decision !== 'undo' && effect?.tell) await effect.tell(t, r, next).catch(() => undefined);
     const after = await t.pool.query<Row>('select * from approvals where id = $1', [id]);

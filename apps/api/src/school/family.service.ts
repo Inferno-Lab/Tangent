@@ -1017,16 +1017,46 @@ export class FamilyService {
     return read.success ? read.data : DEFAULT_LEAVE_REASONS;
   }
 
-  private leaveJson(r: { id: string; status: string; payload: Record<string, unknown>; created_at: Date; subject_ref: string | null }, reasons: ListItem[] = []) {
+  private leaveJson(r: { id: string; status: string; payload: Record<string, unknown>; created_at: Date; subject_ref: string | null; decision_note?: string | null; decided_by_name?: string | null }, reasons: ListItem[] = [], names = new Map<string, string>()) {
     const p = r.payload;
-    return { id: r.id, studentId: String(p.studentId ?? r.subject_ref ?? ''), from: String(p.from ?? ''), to: String(p.to ?? ''), reason: listLabel(reasons, String(p.reason ?? ''), schoolContext.getStore()?.lang ?? 'en'), status: r.status, appliedOn: r.created_at.toISOString().slice(0, 10), ...(p.reviewer ? { reviewedBy: String(p.reviewer) } : {}), ...(p.reviewNote ? { reviewNote: String(p.reviewNote) } : {}) };
+    const files = ((p.fileIds as string[] | undefined) ?? []).filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! }));
+    return { id: r.id, note: String(p.note ?? ''), files, studentId: String(p.studentId ?? r.subject_ref ?? ''), from: String(p.from ?? ''), to: String(p.to ?? ''), reason: listLabel(reasons, String(p.reason ?? ''), schoolContext.getStore()?.lang ?? 'en'), status: r.status, appliedOn: r.created_at.toISOString().slice(0, 10), ...(p.reviewer || r.decided_by_name ? { reviewedBy: String(p.reviewer || r.decided_by_name) } : {}), ...(p.reviewNote || r.decision_note ? { reviewNote: String(p.reviewNote || r.decision_note) } : {}) };
   }
 
   async leave(t: TenantCtx, user: AuthedUser, studentId: string) {
     await this.mayStudent(await this.who(t, user), studentId, t);
-    const { rows } = await t.pool.query("select id, status, payload, created_at, subject_ref from approvals where kind = 'leave' and payload->>'studentLeave' = 'true' and payload->>'studentId' = $1 order by created_at desc", [studentId]);
+    // Who answered and why, whether a teacher in the app or the office in the admin.
+    const { rows } = await t.pool.query(
+      `select a.id, a.status, a.payload, a.created_at, a.subject_ref, a.decision_note, u.name decided_by_name from approvals a left join users u on u.id = a.decided_by
+       where a.kind = 'leave' and a.payload->>'studentLeave' = 'true' and a.payload->>'studentId' = $1 order by a.created_at desc`, [studentId]);
+    return this.leaveRows(t, rows);
+  }
+
+  /** The requests waiting in one class (a class teacher's Home), in one call rather than one a child. */
+  async classLeave(t: TenantCtx, user: AuthedUser, classId: string) {
+    const w = await this.who(t, user);
+    // Another family's request (and its note) is never a family's to read: staff who see the class only.
+    if (w.kind !== 'staff') throw forbidden('Only the class’s teachers see its leave requests.');
+    await this.mayClass(t, w, classId);
+    const { rows } = await t.pool.query(
+      `select a.id, a.status, a.payload, a.created_at, a.subject_ref from approvals a join students s on s.id = a.payload->>'studentId'
+       where a.kind = 'leave' and a.payload->>'studentLeave' = 'true' and a.status = 'pending' and s.class_id = $1 and s.status = 'active' order by (a.payload->>'from')`, [classId]);
+    return this.leaveRows(t, rows);
+  }
+
+  private async leaveRows(t: TenantCtx, rows: { id: string; status: string; payload: Record<string, unknown>; created_at: Date; subject_ref: string | null; decision_note?: string | null; decided_by_name?: string | null }[]) {
     const reasons = await this.leaveReasons(t);
-    return rows.map((r) => this.leaveJson(r, reasons));
+    const ids = rows.flatMap((r) => (r.payload.fileIds as string[] | undefined) ?? []);
+    const names = new Map(ids.length ? (await t.pool.query<{ id: string; name: string }>("select id, name from files where id = any($1) and deleted_at is null", [ids])).rows.map((f) => [f.id, f.name]) : []);
+    return rows.map((r) => this.leaveJson(r, reasons, names));
+  }
+
+  /** The files a family attached to a child's leave: their own uploads for that child, nothing else. */
+  private async leaveFiles(t: TenantCtx, user: AuthedUser, studentId: string, ids: string[] = []): Promise<string[]> {
+    if (!ids.length) return [];
+    const ok = await t.pool.query("select 1 from files where id = any($1) and kind = 'leave_attachment' and owner_id = $2 and created_by = $3 and deleted_at is null", [ids, `leave:${studentId}`, user.id]);
+    if (ok.rowCount !== new Set(ids).size) throw new ApiError('validation', tx('Attach the note again: one of the files was not found.'), { fields: { fileIds: tx('Attach it again.') } });
+    return [...new Set(ids)];
   }
 
   /** A parent asks for leave for one child: whole days, or half of one day. It goes to the class teacher and the approvals queue. */
@@ -1040,7 +1070,7 @@ export class FamilyService {
     await checkLeaveClash(t.pool, b.studentId, leave.from, leave.to, b.halfDay);
     const id = newId('apr');
     await t.pool.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'leave',$2,$3,$4,$5,$6,$7)",
-      [id, `Leave for ${s.name}`, leave.subtitle, user.name, user.id, b.studentId, JSON.stringify({ studentLeave: true, studentId: b.studentId, from: leave.from, to: leave.to, halfDay: b.halfDay ?? null, reason: b.reason, note: b.note ?? '', fileIds: b.fileIds ?? [] })]);
+      [id, `Leave for ${s.name}`, leave.subtitle, user.name, user.id, b.studentId, JSON.stringify({ studentLeave: true, studentId: b.studentId, from: leave.from, to: leave.to, halfDay: b.halfDay ?? null, reason: b.reason, note: b.note ?? '', fileIds: await this.leaveFiles(t, user, b.studentId, b.fileIds) })]);
     return { id };
   }
 
@@ -1073,7 +1103,7 @@ export class FamilyService {
     // A corrected request still may not overlap other leave for the child (its own old dates aside).
     await checkLeaveClash(t.pool, b.studentId, leave.from, leave.to, b.halfDay, id);
     await t.pool.query("update approvals set subtitle = $2, payload = payload || $3 where id = $1",
-      [id, leave.subtitle, JSON.stringify({ from: leave.from, to: leave.to, halfDay: b.halfDay ?? null, reason: b.reason, note: b.note ?? '', fileIds: b.fileIds ?? [] })]);
+      [id, leave.subtitle, JSON.stringify({ from: leave.from, to: leave.to, halfDay: b.halfDay ?? null, reason: b.reason, note: b.note ?? '', fileIds: await this.leaveFiles(t, user, b.studentId, b.fileIds) })]);
     return { id };
   }
 

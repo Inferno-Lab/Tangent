@@ -2795,6 +2795,7 @@
  "admin.approval_list.undo_q": "Put this decision back?",
  "admin.approval_list.undo_q_body": "It returns to Approvals as waiting, and what it changed is undone.",
  "admin.approval_list.undo_q_yes": "Put it back",
+ "admin.approval_list.attachment_n": "Attachment {n}",
  "admin.certificates.cancel_q": "Cancel this certificate?",
  "admin.certificates.cancel_q_body": "It is marked cancelled and can no longer be verified. Its number is not used again.",
  "admin.certificates.cancel_q_yes": "Cancel the certificate",
