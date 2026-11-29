@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/data/models/user.dart';
+import 'package:tangent/features/notifications/controllers/notifications_controller.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:tangent/features/dashboard/views/dashboard_view.dart';
 import 'package:tangent/features/dashboard/widgets/live_strip.dart';
@@ -41,6 +42,8 @@ void main() {
     if (modules.isNotEmpty) SchoolConfig.modules.assignAll(modules);
     await real(tester, () => Get.find<AuthService>().setSession(user.copyWith(avatarUrl: '')));
     final c = await put(tester, DashboardController.new);
+    // Home's bell reads the shell's notifications list (ShellBinding registers it in the app).
+    await put(tester, NotificationsController.new);
     await real(tester, c.load);
     await tester.pumpWidget(testApp(home: const Scaffold(body: DashboardView())));
     await settle(tester);
