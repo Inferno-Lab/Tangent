@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ACTIONS, ACTION_LABELS, CONSOLE_ROLES, CONSOLE_ROLE_INFO, type ConsoleRole, type PolicyDoc } from '@tangent/contracts';
+import { ACTIONS, ACTION_LABELS, ALWAYS_SECOND_PERSON, CONSOLE_ROLES, CONSOLE_ROLE_INFO, type ConsoleRole, type PolicyDoc } from '@tangent/contracts';
 import { AreaField, Dialog, useShake, t, useUnsaved, Skeleton } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -30,7 +30,12 @@ function Rules({ say }: { say: Say }) {
   const can = app.can('policy.write');
   const save = useMutation({
     mutationFn: (p: PolicyDoc) => app.api.policy.set(p),
-    onSuccess: (p) => { qc.setQueryData(['policy'], p); setPol(p); setFreezing(false); say(p.freeze ? t('console.settings_page.changes_are_frozen_every_page') : t('console.settings_page.rules_saved')); },
+    onSuccess: (p) => {
+      setFreezing(false);
+      // A loosening waits for another super admin: the page goes back to the rules in force.
+      if ('pending' in p) { setPol(policy.data!); void qc.invalidateQueries({ queryKey: ['actions'] }); say(t('console.settings_page.sent_for_a_second_super')); return; }
+      qc.setQueryData(['policy'], p); setPol(p); say(p.freeze ? t('console.settings_page.changes_are_frozen_every_page') : t('console.settings_page.rules_saved'));
+    },
     onError: (e) => say((e as Error).message, 'bad'),
   });
   useUnsaved(!!pol && JSON.stringify(pol) !== JSON.stringify(policy.data));
@@ -46,12 +51,15 @@ function Rules({ say }: { say: Say }) {
       </Card>
       <Card title={t('console.settings_page.needs_a_second_person')}>
         <div className="help" style={{ marginTop: 0 }}>{t('console.settings_page.a_request_for_one_of')}</div>
+        <div className="help">{t('console.settings_page.loosening_a_rule_waits_for')}</div>
         {ACTIONS.map((a) => {
           const r = rule(a);
+          // Re-applying a pack, loosening these rules and changing who is a super admin always need a second super admin.
+          const always = ALWAYS_SECOND_PERSON.includes(a);
           return (
             <div key={a} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
-              <span style={{ flex: '1 1 220px', font: '600 14px var(--fb)' }}>{ACTION_LABELS[a]}</span>
-              {r.needed && (
+              <span style={{ flex: '1 1 220px', font: '600 14px var(--fb)' }}>{ACTION_LABELS[a]}{always && <small className="help" style={{ display: 'block', margin: 0 }}>{t('console.settings_page.always_a_second_super_admin')}</small>}</span>
+              {r.needed && !always && (
                 <span className="tgrow" style={{ gap: 6 }} role="group" aria-label={t('console.settings_page.who_may_approve', { p0: ACTION_LABELS[a] })}>
                   {CONSOLE_ROLES.filter((x) => x !== 'auditor').map((x) => {
                     const on = r.roles.includes(x);
@@ -59,7 +67,7 @@ function Rules({ say }: { say: Say }) {
                   })}
                 </span>
               )}
-              <button className={`sw ${r.needed ? 'on' : ''}`} role="switch" aria-checked={r.needed} aria-label={ACTION_LABELS[a]} disabled={!can} onClick={() => setRule(a, { ...r, needed: !r.needed })}></button>
+              <button className={`sw ${r.needed ? 'on' : ''}`} role="switch" aria-checked={r.needed} aria-label={ACTION_LABELS[a]} disabled={!can || always} onClick={() => setRule(a, { ...r, needed: !r.needed })}></button>
             </div>
           );
         })}

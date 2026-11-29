@@ -76,7 +76,19 @@ export function DataTab({ d, say, danger }: { d: SchoolDetail; say: Say; danger:
     onSuccess: (f, id) => change({ kind: 'file', fileName: f.fileName, content: f.content, uploadId: id }),
     onError: fail,
   });
-  const exp = useMutation({ mutationFn: () => app.api.migration.exportAll(schoolId), onSuccess: (b) => save(b, `${schoolId}-export.zip`), onError: fail });
+  // Every record leaves Tangent once a second person agrees (Console settings): asked first, then downloaded for a day.
+  const exp = useMutation({
+    mutationFn: async () => {
+      const asked = await app.api.migration.requestExport(schoolId);
+      return asked.status === 'done' ? app.api.migration.exportAll(schoolId) : asked;
+    },
+    onSuccess: (r) => {
+      if (r instanceof Blob) { save(r, `${schoolId}-export.zip`); return; }
+      void qc.invalidateQueries({ queryKey: ['actions'] });
+      say(r.status === 'pending_approval' ? tr('console.data_tab.sent_for_a_second_person') : r.summary, r.status === 'pending_approval' ? 'ok' : 'bad');
+    },
+    onError: fail,
+  });
   const tpl = useMutation({ mutationFn: (k: string) => app.api.migration.template(schoolId, k), onSuccess: (blob, k) => save(blob, `${k}-template.xlsx`), onError: fail });
 
   if (q.isLoading) return <Skeleton kind="table" rows={6} />;
@@ -150,6 +162,7 @@ export function DataTab({ d, say, danger }: { d: SchoolDetail; say: Say; danger:
         <div className="card s12 rise">
           <div className="ch"><h2>{tr('console.data_tab.export')}</h2></div>
           <div className="help">{tr('console.data_tab.the_export_is_every_kind')}</div>
+          <div className="help">{tr('console.data_tab.a_second_person_approves_each')}</div>
           <div style={{ marginTop: 12 }}><button className="btn" disabled={exp.isPending} onClick={() => exp.mutate()}>{exp.isPending ? tr('console.data_tab.preparing') : tr('console.data_tab.export_everything')}</button></div>
         </div>
       )}

@@ -7,6 +7,7 @@ import { ConsoleLogger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { serveFrontends } from './static.js';
+import { hostGate } from './host-gate.js';
 
 /**
  * One process for the test track and small installs: the school API and the console API side by side,
@@ -31,6 +32,13 @@ const app = await NestFactory.create<NestFastifyApplication>(ServerModule, new F
 });
 app.useGlobalFilters(new ApiExceptionFilter());
 await registerHttp(app, apiEnv);
+// The console on its own address (CONSOLE_HOST), so the admin's address never carries the console's session (host-gate.ts).
+const consoleHost = process.env.CONSOLE_HOST?.trim() || undefined;
+app.getHttpAdapter().getInstance().addHook('onRequest', async (req, reply) => {
+  const g = hostGate(req.host, req.url, consoleHost);
+  if ('redirect' in g) return reply.redirect(g.redirect, 308);
+  if ('missing' in g) return reply.code(404).send({ code: 'not_found', message: 'That address does not exist.' });
+});
 const served = await serveFrontends(app);
 app.enableShutdownHooks();
 await app.listen(apiEnv.PORT, apiEnv.HOST);

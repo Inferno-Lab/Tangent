@@ -2,7 +2,7 @@ import { Controller, Get, HttpCode, Inject, Injectable, Param, Post, type OnModu
 import type { BackupRow, RestoreDrillRow } from '@tangent/contracts';
 import { backupDatabase, backupMigrations, bringForward, loadMigrations, migrate, newId, pg, restoreDatabase, scheduleJob } from '@tangent/db';
 import { ApiError, alert, notFound } from '@tangent/nest-kit';
-import { deriveKey, isSealedBytes, sealBytes, unsealBytes } from '@tangent/security';
+import { deriveKey, isSealedBytes, previousSealKeys, sealBytes, unsealBytes } from '@tangent/security';
 import { Db, Me, Needs, type ConsoleUser } from './core.js';
 import { ENV, type Env } from './env.js';
 import { withSchoolDb } from './school-db.js';
@@ -42,7 +42,14 @@ export class Backups implements OnModuleInit {
     let raw: Buffer;
     if (!b.storage_key) raw = b.data!;
     else { const f = await this.files(); raw = await f.storage.get(f.ctx, b.storage_key); }
-    return isSealedBytes(raw) ? unsealBytes(raw, this.key) : raw;
+    if (!isSealedBytes(raw)) return raw;
+    // Backups taken before SECRETS_KEY was rotated open with the key derived from the previous one (without BACKUP_KEY).
+    try {
+      return unsealBytes(raw, this.key);
+    } catch (err) {
+      for (const k of this.env.BACKUP_KEY ? [] : previousSealKeys()) { try { return unsealBytes(raw, deriveKey(k, 'backups')); } catch { /* the next key */ } }
+      throw err;
+    }
   }
 
   async onModuleInit(): Promise<void> {

@@ -1,23 +1,32 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Injectable, Logger, Param, Post, Put, Query, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { POOLS, REGISTRY } from './tokens.js';
 import { MODULES, PRICE_CURRENCY, activeModules, closeModules, moduleByKey } from '@tangent/config-engine';
-import { fmtMoney, roundToCurrency, type SchoolContract, CellCreate, CellPatch, DEPLOY_TARGET_LABELS, InvoicePaid, auditLabel, auditDetail, CONSOLE_ROLES, type AuditRow, type ConsoleRole, type FleetSummary, type ConsoleUserRow, type FlagRow, type EntitlementDoc, type EntitlementRow, type InvoiceRowC, type SupportSessionRow, type SupportToken, tx } from '@tangent/contracts';
+import { fmtMoney, roundToCurrency, type SchoolContract, CellCreate, CellPatch, DEPLOY_TARGET_LABELS, InvoicePaid, auditLabel, auditDetail, CONSOLE_ROLES, type AuditRow, type ConsoleRole, type FleetSummary, type ConsoleUserRow, type FlagRow, type EntitlementDoc, type EntitlementRow, type InvoiceRowC, type SupportSessionRow, type SupportToken, type TeamAnswer, PolicyPut, type PolicyDoc, type PolicySaved, tx } from '@tangent/contracts';
 import { migrate, newId, pg, scheduleJob, toCsv } from '@tangent/db';
 import { ApiError, ZodPipe, alert, notFound } from '@tangent/nest-kit';
-import { hashPassword, randomToken, sha256, signJwt, unseal } from '@tangent/security';
+import { hashPassword, randomToken, seal, sealedWith, sha256, signJwt, unseal, verifyPassword } from '@tangent/security';
 import type { PoolManager, Registry } from '@tangent/tenancy';
-import { Db, Me, Needs, type ConsoleUser, type reg } from './core.js';
+import { Db, Me, Needs, type AuditCheck, type ConsoleUser, type reg } from './core.js';
+import { z } from 'zod';
 import { ENV, testTrack, type Env } from './env.js';
 import { adminUrlFor } from './provisioning/drivers.js';
 import { PlatformHub } from './platform-hub.js';
 import { Blueprints } from './provisioning/provisioner.js';
 import { Wizard } from './wizard.js';
 import { Actions } from './actions.js';
-import { Policy } from './policy.js';
+import { Policy, changesOf, loosens } from './policy.js';
 import { Releases } from './releases.js';
 import { Schools } from './schools.js';
 
 type SchoolRecord = typeof reg.schools.$inferSelect;
+
+/** The first super admin's password when BOOTSTRAP_PASSWORD is not set: fine on a laptop, refused on a server people use. */
+const DEFAULT_BOOTSTRAP_PASSWORD = 'nest2026';
+
+const TeamInvite = z.object({ name: z.string().max(120), email: z.string().max(160), roles: z.array(z.string().max(40)).max(CONSOLE_ROLES.length) });
+type TeamInvite = z.infer<typeof TeamInvite>;
+const TeamPatch = z.object({ roles: z.array(z.string().max(40)).max(CONSOLE_ROLES.length).optional(), status: z.enum(['active', 'disabled']).optional(), resetAuthenticator: z.boolean().optional() });
+type TeamPatch = z.infer<typeof TeamPatch>;
 
 /** Looks at every school on a timer: is its database answering, how fast, and how many students. Opens and closes incidents. */
 @Injectable()
@@ -121,7 +130,9 @@ const dueFor = (period: string) => { const [y, m] = period.split('-').map(Number
 
 @Injectable()
 export class Admin {
-  constructor(private readonly db: Db, @Inject(REGISTRY) private readonly registry: Registry) {}
+  constructor(private readonly db: Db, @Inject(REGISTRY) private readonly registry: Registry, private readonly actions: Actions, private readonly platform: PlatformHub, @Inject(ENV) private readonly env: Env) {
+    actions.handle('team.grant', (_school, params, by) => this.approvedTeamChange(params, by));
+  }
 
   async flags(): Promise<FlagRow[]> {
     const { rows } = await this.db.pool.query<{ key: string; school_id: string; label: string; enabled: boolean; updated_by: string; updated_at: Date }>('select * from flags order by key, school_id');
@@ -227,30 +238,46 @@ export class Admin {
     return rows.map((r) => ({ id: r.id, name: r.name, email: r.email, roles: r.roles, status: r.status, lastSeenAt: r.last_seen_at?.toISOString() ?? null, authenticator: r.authenticator }));
   }
 
-  /** Invites a person: a link by email (through Tangent's email connection) where they choose their own password. */
-  async addMember(user: string, body: { name: string; email: string; roles: string[] }, hub: PlatformHub['hub'], consoleUrl: string): Promise<{ link: string }> {
-    const roles = body.roles.filter((r): r is ConsoleRole => (CONSOLE_ROLES as readonly string[]).includes(r));
+  /**
+   * Invites a person: a link by email (through Tangent's email connection) where they choose their own password. The link comes
+   * back only on a test track, or when the email could not go, so the person inviting never holds someone else's way in. Inviting
+   * a super admin waits for another super admin while there is one.
+   */
+  async addMember(me: ConsoleUser, body: { name: string; email: string; roles: string[] }): Promise<TeamAnswer> {
+    const roles = (body.roles ?? []).filter((r): r is ConsoleRole => (CONSOLE_ROLES as readonly string[]).includes(r));
+    const name = String(body.name ?? '').trim();
+    const email = String(body.email ?? '').trim().toLowerCase();
     if (!roles.length) throw new ApiError('validation', 'Choose at least one role.');
-    if (String(body.name ?? '').trim().length < 2) throw new ApiError('validation', 'Enter their name.', { fields: { name: 'Enter their name.' } });
-    if (!/^\S+@\S+\.\S+$/.test(body.email)) throw new ApiError('validation', 'Enter a valid email.', { fields: { email: 'Enter a valid email.' } });
-    const dupe = await this.db.pool.query('select 1 from console_users where lower(email) = lower($1)', [body.email]);
+    if (name.length < 2) throw new ApiError('validation', 'Enter their name.', { fields: { name: 'Enter their name.' } });
+    if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 160) throw new ApiError('validation', 'Enter a valid email.', { fields: { email: 'Enter a valid email.' } });
+    const dupe = await this.db.pool.query('select 1 from console_users where lower(email) = $1', [email]);
     if (dupe.rowCount) throw new ApiError('conflict', 'That email already has an account.');
+    if (roles.includes('super_admin') && await this.db.anotherSuperAdmin(me.id)) {
+      const a = await this.actions.request(me, { action: 'team.grant', params: { kind: 'invite', name, email, roles, what: `Invite ${name} (${email}) as a super admin` }, dryRun: false });
+      return { pending: true, actionId: a.id, sent: false };
+    }
+    return this.create(me.email, name, email, roles);
+  }
+
+  private async create(by: string, name: string, email: string, roles: ConsoleRole[]): Promise<TeamAnswer> {
     const id = newId('cus');
-    await this.db.pool.query("insert into console_users (id, name, email, roles, status) values ($1,$2,$3,$4,'invited')", [id, body.name.trim(), body.email.trim().toLowerCase(), JSON.stringify(roles)]);
-    await this.db.audit(user, 'team.invited', 'user', body.email, { roles });
-    return this.invite(id, hub, consoleUrl);
+    await this.db.pool.query("insert into console_users (id, name, email, roles, status) values ($1,$2,$3,$4,'invited')", [id, name, email, JSON.stringify(roles)]);
+    await this.db.audit(by, 'team.invited', 'user', email, { roles });
+    if (roles.includes('super_admin')) alert(`Console team: ${by} invited ${name} (${email}) as a super admin.`);
+    return this.invite(id);
   }
 
   /** A new invitation link (an earlier one stops working), valid for seven days. */
-  async invite(id: string, hub: PlatformHub['hub'], consoleUrl: string): Promise<{ link: string }> {
+  async invite(id: string): Promise<TeamAnswer> {
     const m = (await this.db.pool.query<{ name: string; email: string; status: string }>('select name, email, status from console_users where id = $1', [id])).rows[0];
     if (!m) throw notFound('That person');
     if (m.status !== 'invited') throw new ApiError('conflict', tx('{name} has an account already. Change their password or authenticator instead.', { name: m.name }));
     const token = randomToken(24);
     await this.db.pool.query("update console_users set invite_hash = $2, invite_expires = now() + interval '7 days' where id = $1", [id, sha256(token)]);
-    const link = `${consoleUrl.replace(/\/$/, '')}/join?token=${token}`;
-    await hub.send({ schoolId: null, schoolSlug: 'console', channel: 'email', to: m.email, subject: 'You are invited to the Tangent console', body: `Hello ${m.name.split(' ')[0]},\n\nYou have been added to the Tangent console. Choose your password here (the link works for seven days):\n${link}\n\nAt your first sign-in you add the console to an authenticator app.`, now: true }).catch(() => undefined);
-    return { link };
+    const link = `${this.env.CONSOLE_URL.replace(/\/$/, '')}/join?token=${token}`;
+    const sent = await this.platform.hub.send({ schoolId: null, schoolSlug: 'console', channel: 'email', to: m.email, subject: 'You are invited to the Tangent console', body: `Hello ${m.name.split(' ')[0]},\n\nYou have been added to the Tangent console. Choose your password here (the link works for seven days):\n${link}\n\nAt your first sign-in you add the console to an authenticator app.`, now: true })
+      .then(() => true, () => false);
+    return testTrack(this.env) || !sent ? { link, sent } : { sent };
   }
 
   /** Someone invited who never signed in can be removed; anyone who did is switched off instead, so their history stays theirs. */
@@ -260,12 +287,38 @@ export class Admin {
     await this.db.audit(user, 'team.removed', 'user', id);
   }
 
-  async setMember(user: string, id: string, patch: { roles?: string[]; status?: string; resetAuthenticator?: boolean }): Promise<void> {
-    const { rows } = await this.db.pool.query<{ email: string; roles: ConsoleRole[]; status: string }>('select email, roles, status from console_users where id = $1', [id]);
-    const m = rows[0];
-    if (!m) throw notFound('That person');
+  /**
+   * Changes a person's roles, switches them on or off, or resets their authenticator. Making someone a super admin, and switching
+   * off, demoting or resetting another super admin, waits for another super admin while there is one: one person alone cannot
+   * take the console over or lock the other founders out. A change to the person's own account that lowers it goes at once.
+   */
+  async setMember(me: ConsoleUser, id: string, patch: { roles?: string[]; status?: string; resetAuthenticator?: boolean }): Promise<TeamAnswer> {
+    const m = await this.member(id);
     const roles = patch.roles ? patch.roles.filter((r): r is ConsoleRole => (CONSOLE_ROLES as readonly string[]).includes(r)) : m.roles;
     const status = patch.status && ['active', 'disabled'].includes(patch.status) ? patch.status : m.status;
+    if (!roles.length) throw new ApiError('validation', 'Choose at least one role.');
+    const wasSuper = m.roles.includes('super_admin');
+    const isSuper = roles.includes('super_admin');
+    const sensitive = (isSuper && (!wasSuper || (m.status !== 'active' && status === 'active')))
+      || (id !== me.id && wasSuper && m.status === 'active' && (!isSuper || status !== 'active' || !!patch.resetAuthenticator));
+    if (sensitive && await this.db.anotherSuperAdmin(me.id)) {
+      const what = isSuper && !wasSuper ? `Make ${m.name} a super admin` : status !== 'active' && m.status === 'active' ? `Switch off ${m.name}, a super admin`
+        : !isSuper && wasSuper ? `Take super admin away from ${m.name}` : patch.resetAuthenticator ? `Reset the authenticator of ${m.name}, a super admin` : `Switch ${m.name} back on as a super admin`;
+      const a = await this.actions.request(me, { action: 'team.grant', params: { kind: 'change', userId: id, roles, status, resetAuthenticator: !!patch.resetAuthenticator, what }, dryRun: false });
+      return { pending: true, actionId: a.id };
+    }
+    await this.applyMember(me.email, id, roles, status, !!patch.resetAuthenticator);
+    return {};
+  }
+
+  private async member(id: string): Promise<{ name: string; email: string; roles: ConsoleRole[]; status: string }> {
+    const m = (await this.db.pool.query<{ name: string; email: string; roles: ConsoleRole[]; status: string }>('select name, email, roles, status from console_users where id = $1', [id])).rows[0];
+    if (!m) throw notFound('That person');
+    return m;
+  }
+
+  private async applyMember(by: string, id: string, roles: ConsoleRole[], status: string, resetAuthenticator: boolean): Promise<void> {
+    const m = await this.member(id);
     const losesSuper = (m.roles.includes('super_admin') && m.status === 'active') && (!roles.includes('super_admin') || status !== 'active');
     if (losesSuper) {
       const others = await this.db.pool.query("select count(*) n from console_users where id <> $1 and status = 'active' and roles ? 'super_admin'", [id]);
@@ -274,11 +327,31 @@ export class Admin {
     await this.db.pool.query('update console_users set roles = $2, status = $3, token_version = token_version + 1 where id = $1', [id, JSON.stringify(roles), status]);
     // A lost phone: the person adds a new authenticator at their next sign-in, and every open session ends. A forgotten password
     // is reset by the person themself ("Forgot it?"), so no one else ever knows it.
-    if (patch.resetAuthenticator) await this.db.pool.query('update console_users set totp_secret = null where id = $1', [id]);
-    if (status !== 'active' || patch.resetAuthenticator) {
+    if (resetAuthenticator) await this.db.pool.query('update console_users set totp_secret = null, totp_last = null where id = $1', [id]);
+    if (status !== 'active' || resetAuthenticator) {
       await this.db.pool.query('update console_sessions set revoked_at = now() where user_id = $1 and revoked_at is null', [id]);
     }
-    await this.db.audit(user, 'team.changed', 'user', id, { roles, status, ...(patch.resetAuthenticator ? { authenticator: 'reset' } : {}) });
+    await this.db.audit(by, 'team.changed', 'user', id, { roles, status, ...(resetAuthenticator ? { authenticator: 'reset' } : {}) });
+    // The team hears of every change to who may do what; the person hears when they lose access or their authenticator.
+    const said = [m.status !== status ? (status === 'active' ? 'switched on' : 'switched off') : '', JSON.stringify(m.roles) !== JSON.stringify(roles) ? `roles now ${roles.join(', ')}` : '',
+      resetAuthenticator ? 'authenticator reset' : ''].filter(Boolean).join(', ');
+    if (said) alert(`Console team: ${by} changed ${m.name} (${m.email}): ${said}.`);
+    if (m.status === 'active' && (status !== 'active' || resetAuthenticator || (m.roles.includes('super_admin') && !roles.includes('super_admin')))) {
+      await this.platform.hub.send({ schoolId: null, schoolSlug: 'console', channel: 'email', to: m.email, subject: 'Your Tangent console account changed', body: `Hello ${m.name.split(' ')[0]},\n\n${by} changed your console account: ${said}.\n\nIf you did not expect this, tell the other founders at once.`, now: true }).catch(() => undefined);
+    }
+  }
+
+  /** Runs an approved change of who is a super admin, checked again as things are now. */
+  async approvedTeamChange(params: Record<string, unknown>, by: string): Promise<string> {
+    if (params.kind === 'invite') {
+      const email = String(params.email ?? '').toLowerCase();
+      if ((await this.db.pool.query('select 1 from console_users where lower(email) = $1', [email])).rowCount) throw new Error('That email has an account already.');
+      const r = await this.create(by, String(params.name ?? ''), email, (params.roles as ConsoleRole[]) ?? ['super_admin']);
+      return r.sent ? `Invited ${String(params.name)}: the link went to ${email}.` : `Invited ${String(params.name)}, but the email did not go: send a new link from Team.`;
+    }
+    const id = String(params.userId ?? '');
+    await this.applyMember(by, id, (params.roles as ConsoleRole[]) ?? [], String(params.status ?? 'active'), params.resetAuthenticator === true);
+    return `${String(params.what ?? 'Changed')}: done.`;
   }
 
   /** Console history, newest first, a page at a time (`before` is the last entry's time); filtered by school, person, action and dates. */
@@ -337,12 +410,76 @@ export class Bootstrap implements OnApplicationBootstrap {
       this.log.log(`created the first cell on ${target}`);
     }
     const users = await this.db.pool.query('select count(*) n from console_users');
+    const production = this.env.NODE_ENV === 'production';
     if (Number(users.rows[0]!.n) === 0) {
+      // The first super admin of a server people use never starts with the password written in the code.
+      if (production && (this.env.BOOTSTRAP_PASSWORD === DEFAULT_BOOTSTRAP_PASSWORD || this.env.BOOTSTRAP_PASSWORD.length < 12)) {
+        throw new Error('Set BOOTSTRAP_PASSWORD to a password of at least 12 characters of your own before the first start: the console has no super admin yet.');
+      }
       await this.db.pool.query('insert into console_users (id, name, email, password_hash, roles) values ($1,$2,$3,$4,$5)', [newId('cus'), this.env.BOOTSTRAP_NAME, this.env.BOOTSTRAP_EMAIL.toLowerCase(), await hashPassword(this.env.BOOTSTRAP_PASSWORD), JSON.stringify(['super_admin'])]);
       this.log.log(`created the first super admin ${this.env.BOOTSTRAP_EMAIL}`);
+    } else if (production) {
+      // A console set up before this check may still have the first super admin on the password written in the code.
+      const first = (await this.db.pool.query<{ email: string; password_hash: string | null }>("select email, password_hash from console_users where status = 'active' and lower(email) = lower($1)", [this.env.BOOTSTRAP_EMAIL])).rows[0];
+      if (first && await verifyPassword(DEFAULT_BOOTSTRAP_PASSWORD, first.password_hash)) alert(`Console: ${first.email} still signs in with the password written in the code. Change it under My account now.`);
     }
     await this.policy.get();
     await this.upgradeSchools();
+    if (this.env.SECRETS_KEY_PREVIOUS) await this.reseal();
+    if (this.env.NODE_ENV !== 'test') scheduleJob(this.db.pool, 'audit-anchor', 24 * 60 * 60 * 1000, () => this.anchor(), () => undefined);
+  }
+
+  /**
+   * After SECRETS_KEY is rotated (the old one in SECRETS_KEY_PREVIOUS), every stored secret is sealed again with the new key: the
+   * schools' database addresses, the connections' keys, authenticator keys, and in each school its staff's authenticator keys.
+   * Safe to run again; the alert says when SECRETS_KEY_PREVIOUS can be removed (nothing left on the old key, nothing unreadable).
+   */
+  async reseal(): Promise<{ resealed: number; failed: string[] }> {
+    const key = this.env.SECRETS_KEY;
+    let resealed = 0;
+    const failed: string[] = [];
+    const redo = async (q: pg.Pool, where: string, table: string, col: string) => {
+      const { rows } = await q.query<{ id: string; v: string }>(`select id, ${col} v from ${table} where ${col} is not null`);
+      for (const r of rows) {
+        if (sealedWith(r.v, key)) continue;
+        let plain: string;
+        try { plain = unseal(r.v, key); } catch { failed.push(`${where} ${table}.${col} ${r.id}`); continue; }
+        // Only if nobody changed it meanwhile.
+        const done = await q.query(`update ${table} set ${col} = $2 where id = $1 and ${col} = $3`, [r.id, seal(plain, key), r.v]);
+        resealed += done.rowCount ?? 0;
+      }
+    };
+    for (const [table, col] of [['schools', 'db_url_sealed'], ['integration_connections', 'secrets_sealed'], ['console_users', 'totp_secret'], ['console_otp', 'pending_secret']] as const) {
+      await redo(this.db.pool, 'registry', table, col);
+    }
+    const schools = (await this.db.pool.query<{ slug: string; db_url_sealed: string }>('select slug, db_url_sealed from schools where deleted_at is null and db_url_sealed is not null')).rows;
+    for (const s of schools) {
+      let pool: pg.Pool | null = null;
+      try {
+        pool = new pg.Pool({ connectionString: unseal(s.db_url_sealed, key), max: 1, connectionTimeoutMillis: 20_000 });
+        await redo(pool, s.slug, 'users', 'totp_secret');
+        await redo(pool, s.slug, 'otp_challenges', 'pending_secret');
+      } catch (err) {
+        failed.push(`${s.slug}: ${(err as Error).message}`);
+      } finally {
+        await pool?.end().catch(() => undefined);
+      }
+    }
+    alert(failed.length
+      ? `Console: re-sealed ${resealed} secrets with the new SECRETS_KEY, but ${failed.length} could not be: ${failed.slice(0, 5).join('; ')}. Keep SECRETS_KEY_PREVIOUS until a start says none are left.`
+      : `Console: every secret is sealed with the new SECRETS_KEY (${resealed} re-sealed). SECRETS_KEY_PREVIOUS can be removed.`);
+    return { resealed, failed };
+  }
+
+  /**
+   * Once a day the history's length and latest fingerprint go to the team's Alerts: kept outside this database, they show if lines
+   * were later changed or taken out, even the newest ones. A history that no longer adds up is told at once.
+   */
+  async anchor(): Promise<AuditCheck> {
+    const c = await this.db.verifyAudit();
+    alert(c.ok ? `Console history: ${c.entries} entries, latest fingerprint ${c.head?.slice(0, 16) ?? 'none'} (${c.headAt ?? 'no entries yet'}).`
+      : `Console history no longer adds up: the entry of ${c.brokenAt!.at} (${c.brokenAt!.id}) was ${c.brokenAt!.why === 'changed' ? 'changed after it was written' : 'written after one that is now missing'}.`);
+    return c;
   }
 
   /**
@@ -533,13 +670,13 @@ export class OpsController {
   }
 
   @Post('team') @HttpCode(200) @Needs('team.write')
-  add(@Me() me: ConsoleUser, @Body() body: { name: string; email: string; roles: string[] }): Promise<{ link: string }> {
-    return this.admin.addMember(me.email, body, this.platform.hub, this.env.CONSOLE_URL);
+  add(@Me() me: ConsoleUser, @Body(new ZodPipe(TeamInvite)) body: TeamInvite): Promise<TeamAnswer> {
+    return this.admin.addMember(me, body);
   }
 
   @Post('team/:id/invite') @HttpCode(200) @Needs('team.write')
-  reinvite(@Param('id') id: string): Promise<{ link: string }> {
-    return this.admin.invite(id, this.platform.hub, this.env.CONSOLE_URL);
+  reinvite(@Param('id') id: string): Promise<TeamAnswer> {
+    return this.admin.invite(id);
   }
 
   @Delete('team/:id') @HttpCode(204) @Needs('team.write')
@@ -547,9 +684,15 @@ export class OpsController {
     await this.admin.removeMember(me.email, id);
   }
 
-  @Put('team/:id') @HttpCode(204) @Needs('team.write')
-  async change(@Me() me: ConsoleUser, @Param('id') id: string, @Body() body: { roles?: string[]; status?: string; resetAuthenticator?: boolean }): Promise<void> {
-    await this.admin.setMember(me.email, id, body);
+  @Put('team/:id') @HttpCode(200) @Needs('team.write')
+  change(@Me() me: ConsoleUser, @Param('id') id: string, @Body(new ZodPipe(TeamPatch)) body: TeamPatch): Promise<TeamAnswer> {
+    return this.admin.setMember(me, id, body);
+  }
+
+  /** Whether the console's history is whole (every line as written, none taken out between), and its latest fingerprint. */
+  @Get('audit/verify') @Needs('audit.read')
+  verifyAudit(): Promise<AuditCheck> {
+    return this.db.verifyAudit();
   }
 
   @Get('audit') @Needs('audit.read')
@@ -579,3 +722,32 @@ export class OpsController {
   }
 }
 
+/**
+ * The rules for risky changes. Tightening them (a rule that now needs a second person, a freeze) applies at once; loosening them
+ * waits for another super admin while there is one, and is applied only to the rules it was asked against.
+ */
+@Controller('console/v1/policy')
+export class PolicyController {
+  constructor(private readonly policy: Policy, private readonly actions: Actions, private readonly db: Db) {
+    actions.handle('policy.change', async (_school, params, by) => {
+      if ((await this.policy.savedAt()) !== (params.base ?? null)) throw new Error('The rules changed after this was asked. Ask again with the rules as they are now.');
+      await this.policy.set(by, PolicyPut.parse(params.doc));
+      return 'The rules are changed.';
+    });
+  }
+
+  @Get() @Needs('schools.read')
+  get(): Promise<PolicyDoc> {
+    return this.policy.get();
+  }
+
+  @Put() @HttpCode(200) @Needs('policy.write')
+  async set(@Me() me: ConsoleUser, @Body(new ZodPipe(PolicyPut)) body: PolicyDoc): Promise<PolicySaved> {
+    const before = await this.policy.get();
+    const next = this.policy.check(body);
+    const looser = loosens(before, next);
+    if (!looser.length || !(await this.db.anotherSuperAdmin(me.id))) return this.policy.set(me.email, next);
+    const a = await this.actions.request(me, { action: 'policy.change', params: { doc: next, base: await this.policy.savedAt(), what: looser.join('; '), diff: changesOf(before, next) }, dryRun: false });
+    return { pending: true, actionId: a.id };
+  }
+}

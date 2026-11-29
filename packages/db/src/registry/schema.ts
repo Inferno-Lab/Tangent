@@ -1,4 +1,5 @@
 import { numeric,
+  bigserial,
   boolean,
   customType,
   index,
@@ -253,6 +254,8 @@ export const consoleUsers = pgTable(
     inviteExpires: timestamp('invite_expires', { withTimezone: true }),
     failedLogins: integer('failed_logins').notNull().default(0),
     lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    /** The devices (browser and system, without version numbers) this person signed in from: a sign-in from another is told to the team. */
+    knownDevices: jsonb('known_devices').$type<string[]>().notNull().default([]),
     createdAt: at('created_at'),
   },
   (t) => [uniqueIndex('console_users_email_uq').on(t.email)],
@@ -268,6 +271,10 @@ export const consoleSessions = pgTable(
     createdAt: at('created_at'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    ip: text('ip'),
+    agent: text('agent'),
+    /** When it last renewed its sign-in. */
+    seenAt: timestamp('seen_at', { withTimezone: true }),
   },
   (t) => [index('console_sessions_user_idx').on(t.userId)],
 );
@@ -361,6 +368,10 @@ export const consoleAudit = pgTable(
     entity: text('entity').notNull(),
     entityId: text('entity_id'),
     detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+    /** The chain (registry 0026): the order entries were written in, the fingerprint of the one before, and this one's. */
+    seq: bigserial('seq', { mode: 'number' }),
+    prevHash: text('prev_hash'),
+    hash: text('hash'),
   },
   (t) => [index('console_audit_at_idx').on(t.at)],
 );

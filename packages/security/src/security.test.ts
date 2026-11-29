@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { JWT_ISSUER, hashPassword, jwtKey, newTotpSecret, passwordNeedsRehash, randomCode, seal, signJwt, totp, unseal, verifyJwt, verifyPassword, verifyTotp } from './index.js';
+import { JWT_ISSUER, hashPassword, jwtKey, newTotpSecret, passwordNeedsRehash, randomCode, rememberPreviousSealKey, seal, sealedWith, signJwt, totp, unseal, verifyJwt, verifyPassword, verifyTotp } from './index.js';
 
 describe('security', () => {
   it('hashes and verifies passwords, and flags an older cost for a rewrite', async () => {
@@ -16,6 +16,17 @@ describe('security', () => {
     expect(unseal(s, 'k1')).toBe('postgres://u:p@h/db');
     expect(() => unseal(s, 'k2')).toThrow();
     expect(() => unseal(s.slice(0, -2) + 'AA', 'k1')).toThrow();
+  });
+  it('reads values sealed with the previous key after a rotation, and says which still need re-sealing', () => {
+    const old = seal('postgres://old', 'rotated-away-key');
+    expect(() => unseal(old, 'new-key')).toThrow();
+    rememberPreviousSealKey('rotated-away-key');
+    expect(unseal(old, 'new-key')).toBe('postgres://old');
+    expect(sealedWith(old, 'new-key')).toBe(false);
+    const fresh = seal(unseal(old, 'new-key'), 'new-key');
+    expect(sealedWith(fresh, 'new-key')).toBe(true);
+    // A value no known key opens still fails, with the current key's error.
+    expect(() => unseal(seal('x', 'a-third-key'), 'new-key')).toThrow();
   });
   it('signs JWTs that expire, bind to an audience, and cannot be forged', () => {
     const t = signJwt({ sub: 'u1', aud: 'greenfield' }, 's', 60);

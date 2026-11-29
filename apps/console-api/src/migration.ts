@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Header, HttpCode, Inject, Injectable, Param, Patch, Post, type OnModuleInit } from '@nestjs/common';
 import { activeFeatures, activeModules } from '@tangent/config-engine';
-import { fmtMoney, IMPORT_KINDS, ImportInput, type ImportRunRow, ReadinessMark, importKind, type EntitlementDoc, type ImportBatchRow, type ImportPreview, type MigrationView, type UploadRow, tx } from '@tangent/contracts';
+import { fmtMoney, IMPORT_KINDS, ImportInput, type ImportRunRow, ReadinessMark, importKind, type EntitlementDoc, type ImportBatchRow, type ImportPreview, type MigrationView, type UploadRow, type ActionRow, tx } from '@tangent/contracts';
 import { commitImport, exportAll, listBatches, newId, pg, previewImport, readTable, templateXlsx, undoBatch } from '@tangent/db';
-import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
+import { ApiError, ZodPipe, alert, notFound } from '@tangent/nest-kit';
 import { z } from 'zod';
 import type { Registry } from '@tangent/tenancy';
 import { Actions } from './actions.js';
@@ -28,6 +28,9 @@ export class Migration implements OnModuleInit {
     // ponytail: assumes one server runs imports; with several, record which server owns a run and fail only the dead one's.
     void this.db.pool.query("update import_runs set status = 'failed', error = 'The server restarted while it ran. Run it again.', done_at = now() where status = 'running'").catch(() => undefined);
     // Go live is the end of moving in: the school's Moving in page closes and the day is kept. Only with every item green.
+    // A school's every record leaves Tangent only once a second person agrees (the rule is in Console settings); then the one
+    // who asked downloads it for a day.
+    this.actions.handle('school.export', async () => 'Approved: download it from the school’s Data tab within a day.');
     this.actions.handle('school.golive', async (schoolId, _params, by) => {
       const r = (await this.db.pool.query<{ name: string; slug: string; status: string; went_live_at: Date | null }>('select name, slug, status, went_live_at from schools where id = $1 and deleted_at is null', [schoolId])).rows[0];
       if (!r) throw new Error('That school is gone.');
@@ -201,10 +204,17 @@ export class Migration implements OnModuleInit {
     });
   }
 
+  requestExport(me: ConsoleUser, id: string): Promise<ActionRow> {
+    return this.actions.request(me, { action: 'school.export', schoolId: id, params: {}, dryRun: false });
+  }
+
   async exportAll(id: string, by: string): Promise<Buffer> {
+    if (!(await this.actions.exportGrant(id, by))) throw new ApiError('forbidden', 'Ask to download it first: a second person approves it in Approvals.');
     const s = await this.school(id);
     const zip = await this.with(id, (pool) => exportAll(pool, s.kinds));
     await this.db.audit(by, 'school.exported', 'school', id);
+    const name = (await this.db.pool.query<{ name: string }>('select name from schools where id = $1', [id])).rows[0]?.name ?? id;
+    alert(`Console: ${by} downloaded every record of ${name}.`);
     return zip;
   }
 
@@ -254,6 +264,12 @@ export class MigrationController {
   @Post('batches/:batchId/undo') @HttpCode(200) @Needs('schools.configure')
   undo(@Me() me: ConsoleUser, @Param('id') id: string, @Param('batchId') batchId: string): Promise<ImportBatchRow[]> {
     return this.migration.undo(id, batchId, me.email);
+  }
+
+  /** Asks to download every record of the school: done at once when the rules allow it, else it waits in Approvals. */
+  @Post('export/request') @HttpCode(200) @Needs('schools.configure')
+  requestExport(@Me() me: ConsoleUser, @Param('id') id: string): Promise<ActionRow> {
+    return this.migration.requestExport(me, id);
   }
 
   @Get('export') @Needs('schools.configure') @Header('content-type', 'application/zip') @Header('content-disposition', 'attachment; filename="school-export.zip"')

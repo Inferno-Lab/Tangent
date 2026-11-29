@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, Inject, Injectable, Param, Post } from '@nestjs/common';
 import { POOLS, REGISTRY } from './tokens.js';
 import { catalogueName, changeEntitlement, type EntitlementChange } from '@tangent/config-engine';
-import { ActionRequest, appIdFor, type ActionRow, type BuildRow, type ConsoleRole, type EntitlementDoc, tx } from '@tangent/contracts';
+import { ALWAYS_SECOND_PERSON, ActionRequest, FLEET_ACTIONS, OWN_PAGE_ACTIONS, appIdFor, approverRoles, type ActionRow, type BuildRow, type EntitlementDoc, tx } from '@tangent/contracts';
 import { migrate, newId, pg, pendingMigrations } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
 import { constantTimeEqual, randomToken, sha256, unseal } from '@tangent/security';
@@ -16,6 +16,17 @@ import { Policy } from './policy.js';
 import { Schools } from './schools.js';
 
 type ActionRecord = typeof reg.actions.$inferSelect;
+
+/** What a freeze does not stop: pausing a school, lifting the freeze, the team, a download and a reset for someone locked out. */
+const FROZEN_STILL_GO: readonly string[] = ['school.suspend', 'policy.change', 'team.grant', 'school.export', 'staff.authenticator'];
+
+/** What an action is about, for the console's history: a school, a connection, the rules or a team member. */
+function entityOf(action: string, schoolId: string | null, params: Record<string, unknown>): [string, string | null] {
+  if (schoolId) return ['school', schoolId];
+  if (action === 'policy.change') return ['policy', 'policy'];
+  if (action === 'team.grant') return ['user', String(params.userId ?? params.email ?? '')];
+  return ['integration', String(params.connectionId ?? '')];
+}
 
 /** What a build workflow needs to sign and publish one school's app, fetched once with the build's own code. */
 export interface BuildKit {
@@ -175,18 +186,23 @@ export class Actions {
   }
 
   async request(user: ConsoleUser, body: ActionRequest): Promise<ActionRow> {
-    // Taking a platform connection live, and switching the platform to live messages, are the actions about no school.
-    if (!body.schoolId && body.action !== 'integration.live' && body.action !== 'integration.mode') throw new ApiError('validation', 'Choose the school this is for.');
-    const school = body.schoolId ? await this.schools.raw(body.schoolId) : null;
+    // Connections, the messaging mode, the rules and the team are about no one school; everything else is about one.
+    const fleet = FLEET_ACTIONS.includes(body.action);
+    if (!body.schoolId && !fleet) throw new ApiError('validation', 'Choose the school this is for.');
+    const school = body.schoolId && !fleet ? await this.schools.raw(body.schoolId) : null;
     const pol = await this.policy.get();
-    if (pol.freeze && body.action !== 'school.suspend') throw new ApiError('locked', tx('Changes are frozen{p0}. A super admin can lift the freeze under Console settings.', { p0: pol.freezeReason ? `: ${pol.freezeReason}` : '' }));
+    if (pol.freeze && !FROZEN_STILL_GO.includes(body.action)) throw new ApiError('locked', tx('Changes are frozen{p0}. A super admin can lift the freeze under Console settings.', { p0: pol.freezeReason ? `: ${pol.freezeReason}` : '' }));
     const busy = school ? await this.db.pool.query("select 1 from actions where school_id = $1 and status = 'running'", [school.id]) : { rowCount: 0 };
     if (busy.rowCount) throw new ApiError('conflict', 'Another action is already running for this school.');
     if (school && (body.action === 'school.erase' || body.action === 'retention.erase') && !body.dryRun && body.confirmCode?.trim() !== school.slug) {
       throw new ApiError('validation', 'That does not match. Nothing was erased.', { fields: { confirmCode: tx('Type {slug} exactly.', { slug: school.slug }) } });
     }
-    // Re-applying a pack overwrites what the school chose: always a second person.
-    let needs = (pol.approvals[body.action]?.needed || body.action === 'pack.apply') && !body.dryRun;
+    // A download approved in the last day is used again rather than asked for again.
+    if (school && body.action === 'school.export') {
+      const grant = await this.exportGrant(school.id, user.email);
+      if (grant) return this.get(grant);
+    }
+    let needs = (pol.approvals[body.action]?.needed || ALWAYS_SECOND_PERSON.includes(body.action)) && !body.dryRun;
     let summary = this.describe(body.action, school?.name ?? 'every school', body.params);
     if (school && body.action === 'entitlements.push') {
       // Checked now, so a bad change never waits for approval; taking anything away from a school always needs a second person.
@@ -222,7 +238,7 @@ export class Actions {
     } finally {
       client.release();
     }
-    await this.db.audit(user.email, `action.${body.action}.requested`, school ? 'school' : 'integration', school?.id ?? String(body.params.connectionId ?? ''), { dryRun: body.dryRun, needsApproval: !!needs });
+    await this.db.audit(user.email, `action.${body.action}.requested`, ...entityOf(body.action, school?.id ?? null, body.params), { dryRun: body.dryRun, needsApproval: !!needs });
     if (!needs) await this.run(id);
     return this.get(id);
   }
@@ -238,13 +254,13 @@ export class Actions {
     const a = await this.get(id);
     if (a.status !== 'pending_approval') throw new ApiError('conflict', 'This request is not waiting for approval.');
     if (a.requestedBy === user.email) throw new ApiError('forbidden', 'A second person has to approve this. You cannot approve your own request.');
-    const pol = (await this.policy.get()).approvals[a.action];
-    if (pol && !user.roles.some((r) => (pol.roles as ConsoleRole[]).includes(r))) throw new ApiError('forbidden', 'Your role cannot approve this action.');
+    const roles = approverRoles(a.action, (await this.policy.get()).approvals[a.action]);
+    if (!user.roles.some((r) => roles.includes(r))) throw new ApiError('forbidden', 'Your role cannot approve this action.');
     if (!yes) {
       if (note.trim().length < 5) throw new ApiError('validation', 'Say why, so the person who asked knows what to change.', { fields: { note: 'Say why.' } });
       const declined = await this.db.pool.query("update actions set status = 'rejected', approved_by = $2, decision_note = $3, finished_at = now() where id = $1 and status = 'pending_approval'", [id, user.email, note.trim()]);
       if (!declined.rowCount) throw new ApiError('conflict', 'This request is not waiting for approval.');
-      await this.db.audit(user.email, `action.${a.action}.rejected`, 'school', a.schoolId, { note: note.trim() });
+      await this.db.audit(user.email, `action.${a.action}.rejected`, ...entityOf(a.action, a.schoolId, {}), { note: note.trim() });
       return this.get(id);
     }
     // Taken once: two approvers at the same moment cannot both run it.
@@ -260,6 +276,10 @@ export class Actions {
       'integration.mode': 'Switch every school to live messages (real providers, no Test inbox)',
       'pack.apply': `Re-apply ${Array.isArray(params.groups) ? params.groups.join(', ') : 'part'} of the ${String(params.country ?? '')}${params.curriculum ? ` ${String(params.curriculum)}` : ''} starter pack to ${school}`,
       'retention.erase': `Erase the records of people who left ${school} past the retention period`,
+      'school.export': `Download every record of ${school} (the download works for a day once approved)`,
+      'staff.authenticator': `Reset the authenticator of ${String(params.name ?? 'a staff member')} at ${school}`,
+      'policy.change': `Loosen the rules for risky changes: ${String(params.what ?? '')}`,
+      'team.grant': String(params.what ?? 'Change who is a super admin'),
       'school.golive': `Take ${school} live (moving in ends)`, 'school.suspend': `Pause ${school}`, 'school.resume': `Resume ${school}`, 'school.erase': `Erase ${school}`, 'entitlements.push': `Push the plan and locks to ${school}`,
       'migration.run': `Run pending migrations for ${school}`, 'domain.set': `Change the address of ${school}`, 'build.app': `Build the app for ${school}`, 'backup.take': `Back up ${school}`, 'backup.restore': `Put ${school} back as it was in a backup`, 'config.apply': `Change risky settings for ${school}`, 'school.move': `Move ${school} to another cell`,
     } as const)[action];
@@ -275,7 +295,7 @@ export class Actions {
       const msg = err instanceof Error ? err.message : String(err);
       await this.db.pool.query("update actions set status = 'failed', summary = $2, finished_at = now() where id = $1", [id, msg]);
     }
-    await this.db.audit(a.approvedBy ?? a.requestedBy, `action.${a.action}.finished`, 'school', a.schoolId);
+    await this.db.audit(a.approvedBy ?? a.requestedBy, `action.${a.action}.finished`, ...entityOf(a.action, a.schoolId, a.params as Record<string, unknown>));
   }
 
   private async execute(a: ActionRecord): Promise<string> {
@@ -390,6 +410,13 @@ export class Actions {
     return changeEntitlement(cur, change, planLimits);
   }
 
+  /** This person's approved download of a school's records, usable for a day after approval, or null. */
+  async exportGrant(schoolId: string, email: string): Promise<string | null> {
+    return (await this.db.pool.query<{ id: string }>(
+      "select id from actions where action = 'school.export' and school_id = $1 and requested_by = $2 and status = 'done' and not dry_run and finished_at > now() - interval '1 day' order by finished_at desc limit 1",
+      [schoolId, email])).rows[0]?.id ?? null;
+  }
+
   async recordMigration(tag: string, kind: string, schoolId: string, state: string, ms: number | null, error: string | null): Promise<void> {
     await this.db.pool.query(
       `insert into migration_runs (id, tag, kind, school_id, state, ms, error) values ($1,$2,$3,$4,$5,$6,$7)
@@ -463,15 +490,18 @@ export class ActionsController {
   @Post('actions') @HttpCode(200) @Needs('schools.write')
   request(@Me() me: ConsoleUser, @Body(new ZodPipe(ActionRequest)) body: ActionRequest): Promise<ActionRow> {
     if (['school.erase'].includes(body.action) && !me.permissions.includes('schools.danger')) throw new ApiError('forbidden', 'Only a super admin can do this.');
+    // These are asked for on their own pages, which check what is asked and build the request.
+    if (OWN_PAGE_ACTIONS.includes(body.action)) throw new ApiError('validation', 'Ask for this from its own page.');
     return this.actions.request(me, body);
   }
 
-  @Post('actions/:id/approve') @HttpCode(200) @Needs('schools.danger')
+  /** Who may decide is the action's rule (Console settings → Rules for risky changes): checked in approve. */
+  @Post('actions/:id/approve') @HttpCode(200) @Needs('schools.read')
   approve(@Me() me: ConsoleUser, @Param('id') id: string): Promise<ActionRow> {
     return this.actions.approve(me, id, true);
   }
 
-  @Post('actions/:id/reject') @HttpCode(200) @Needs('schools.danger')
+  @Post('actions/:id/reject') @HttpCode(200) @Needs('schools.read')
   reject(@Me() me: ConsoleUser, @Param('id') id: string, @Body() body: { note?: string } | undefined): Promise<ActionRow> {
     return this.actions.approve(me, id, false, String(body?.note ?? '').slice(0, 500));
   }

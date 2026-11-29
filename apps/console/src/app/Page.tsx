@@ -59,12 +59,13 @@ export function Card({ title, chip, children, span, style, id }: { title?: strin
   );
 }
 
-/** A row of three numbers at the top of a page, in the design's coloured tiles. */
+/** A row of numbers at the top of a page, in the design's coloured tiles: one row, sized by how many there are (never a row left half empty). */
 export function Tiles({ items }: { items: { label: string; value: ReactNode; note: string; tone: 'v' | 'a' | 'i' | 'g' }[] }) {
+  const span = items.length >= 4 ? 's3' : items.length === 2 ? 's6' : items.length === 1 ? 's12' : 's4';
   return (
     <section className="grid">
       {items.map((t, i) => (
-        <div key={t.label} className={`tile t-${t.tone} s4 rise`} style={{ '--d': `${i * 0.05}s` } as React.CSSProperties}>
+        <div key={t.label} className={`tile t-${t.tone} ${span} rise`} style={{ '--d': `${i * 0.05}s` } as React.CSSProperties}>
           <span className="lbl">{t.label}</span>
           <div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{t.value}</div>
           <div style={{ opacity: 0.75, font: '600 13px var(--fb)' }}>{t.note}</div>

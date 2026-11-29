@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
-import { ACTION_LABELS, type ActionRow } from '@tangent/contracts';
+import { ACTION_LABELS, approverRoles, type ActionRow } from '@tangent/contracts';
 import { AreaField, Dialog, Select, SettingChanges, useShake, EmptyState, t, EmptyNote, busyFor } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -28,7 +28,9 @@ export function ApprovalsPage() {
   const rows = list.data ?? [];
   const waiting = rows.filter((r) => r.status === 'pending_approval');
   const past = rows.filter((r) => r.status !== 'pending_approval' && (show === 'all' || r.status === show));
-  const mayDecide = app.can('schools.danger');
+  // Who decides is each rule's (Console settings): the roles it names, and only super admins for what is always a second person's.
+  const policy = useQuery({ queryKey: ['policy'], queryFn: app.api.policy.get });
+  const mayDecide = (r: ActionRow) => !!policy.data && app.user.roles.some((x) => approverRoles(r.action, policy.data.approvals[r.action]).includes(x));
   return (
     <Page title={t('console.approvals_page.approvals')} sub={waiting.length ? t('console.approvals_page.waiting_for_a_second_person', { length: waiting.length }) : t('console.approvals_page.risky_changes_need_a_second')} toast={toast} loading={list.isLoading} error={list.isError ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       overlays={rejecting && <Reject row={rejecting} onClose={() => setRejecting(null)} onDone={() => { setRejecting(null); done(); say(t('console.approvals_page.rejected_nothing_was_changed_and')); }} />}>
@@ -48,8 +50,8 @@ export function ApprovalsPage() {
                     <small style={{ color: 'var(--ink3)' }}>{t('console.approvals_page.asked_by')}{' '}{r.requestedBy} · {ago(r.createdAt)}{r.note ? ` · “${r.note}”` : ''}</small>
                   </span>
                   <span className="tgrow">
-                    <button className="btn sm" disabled={!mayDecide} onClick={() => setRejecting(r)}>{t('console.approvals_page.reject')}</button>
-                    <button className="btn pri sm" disabled={!mayDecide || own || busyFor(approve, r.id)} data-tip={own ? t('console.approvals_page.a_second_person_has_to') : undefined} onClick={() => approve.mutate(r.id)}>{t('console.approvals_page.approve')}</button>
+                    <button className="btn sm" disabled={!mayDecide(r)} onClick={() => setRejecting(r)}>{t('console.approvals_page.reject')}</button>
+                    <button className="btn pri sm" disabled={!mayDecide(r) || own || busyFor(approve, r.id)} data-tip={own ? t('console.approvals_page.a_second_person_has_to') : undefined} onClick={() => approve.mutate(r.id)}>{t('console.approvals_page.approve')}</button>
                   </span>
                 </div>
                 {r.changes.length > 0 && (

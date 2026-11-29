@@ -134,6 +134,11 @@ describe('the Migration workspace', () => {
     const v = await view();
     expect(v.readiness.find((r: any) => r.key === 'staff_invited').done).toBe(true);
     expect(v.readiness.find((r: any) => r.key === 'families_invited').done).toBe(true);
+    // Every record leaves only once asked for (a second person by default; this console has one super admin, who may loosen it).
+    expect((await h.c('GET', `/console/v1/schools/${id}/import/export`, { token: t })).status).toBe(403);
+    const rules = (await h.c('GET', '/console/v1/policy', { token: t })).json;
+    expect((await h.c('PUT', '/console/v1/policy', { token: t, body: { ...rules, approvals: { ...rules.approvals, 'school.export': { needed: false, roles: ['super_admin'] } } } })).json.pending).toBeUndefined();
+    expect((await h.c('POST', `/console/v1/schools/${id}/import/export/request`, { token: t })).json.status).toBe('done');
     const zip = await h.c('GET', `/console/v1/schools/${id}/import/export`, { token: t });
     expect(zip.status).toBe(200);
   }, 60_000);

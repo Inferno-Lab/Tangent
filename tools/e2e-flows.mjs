@@ -318,6 +318,17 @@ await flow('console: flags add and toggle', { storage: consoleStore }, async (p)
   await expectVisible(p.getByText('Flag deleted.'), 'the deleted toast');
 });
 
+await flow('console: my account lists where I am signed in, and replacing the authenticator asks for its code', { storage: consoleStore }, async (p) => {
+  await p.goto(`${CONSOLE}/`, { waitUntil: 'networkidle' });
+  await p.locator('.mebtn').click();
+  await p.getByRole('menuitem', { name: 'My account' }).click();
+  const dialog = p.getByRole('dialog');
+  await expectVisible(dialog.getByRole('heading', { name: 'Where you are signed in' }), 'the signed-in devices');
+  await expectVisible(dialog.getByText('This device'), 'this device marked');
+  await expectVisible(dialog.getByLabel('Code from your authenticator'), 'the authenticator code field');
+  await p.keyboard.press('Escape');
+});
+
 await flow('console: team invite validates, then invites with a link the person uses to choose a password', { storage: consoleStore }, async (p) => {
   await p.goto(`${CONSOLE}/team`, { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Invite a person' }).click();
