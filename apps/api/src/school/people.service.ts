@@ -310,7 +310,7 @@ export class PeopleService {
     if (e.stage === 'enrolled') throw new ApiError('conflict', tx('This child is already enrolled.'));
     if (e.stage === 'declined') throw new ApiError('conflict', tx('This application was declined. Move it back to a stage first.'));
     if (e.phone.trim().length < 8) throw new ApiError('validation', tx('Add the guardian’s phone number to the application first.'));
-    const student = await this.students.create(t, { name: e.childName, classId: body.classId, dob: body.dob, guardianName: e.guardianName, guardianPhone: e.phone }, user);
+    const student = await this.students.create(t, { name: e.childName, classId: body.classId, dob: body.dob, guardianName: e.guardianName, guardianPhone: e.phone, guardianEmail: e.email ?? '' }, user);
     await t.pool.query("update enquiries set stage = 'enrolled', student_id = $2, updated_at = now() where id = $1", [id, student.id]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'admission.enrolled', entity: 'enquiry', entityId: id, detail: { child: e.childName, admissionNo: student.admissionNo } });
     return student;

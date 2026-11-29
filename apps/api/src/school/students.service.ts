@@ -340,8 +340,8 @@ export class StudentsService {
       let g = (await client.query<{ id: string; user_id: string | null }>(`select id, user_id from guardians where ${byPhone} limit 1`, [digits])).rows[0];
       if (!g) {
         g = { id: newId('gdn'), user_id: null };
-        await client.query("insert into guardians (id, name, phone, relation) values ($1,$2,$3,'Parent')", [g.id, body.guardianName, digits]);
-      }
+        await client.query("insert into guardians (id, name, phone, email, relation) values ($1,$2,$3,$4,'Parent')", [g.id, body.guardianName, digits, body.guardianEmail || null]);
+      } else if (body.guardianEmail) await client.query('update guardians set email = coalesce(email, $2) where id = $1', [g.id, body.guardianEmail]);
       await client.query('insert into student_guardians (student_id, guardian_id, is_primary) values ($1,$2,true)', [id, g.id]);
       // The family's app account: signs in with a code to this phone, no password.
       if (!g.user_id) {

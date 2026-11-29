@@ -185,6 +185,8 @@ export const StudentCreate = z.object({
   name: StudentFields.name.optional(),
   guardianName: z.string().trim().min(2).max(80),
   guardianPhone: z.string().trim().min(1, 'Enter a phone number').max(24),
+  /** The guardian's email, where it is known (an application brings it). */
+  guardianEmail: z.string().trim().email('Check the email').max(120).or(z.literal('')).optional(),
 }).refine((b) => !!b.name || (!!b.givenName && !!b.familyName), { message: 'Enter the full name, or the given and family names', path: ['name'] });
 export type StudentCreate = z.infer<typeof StudentCreate>;
 /** Changes to a student's own record; a change of class keeps their marks and attendance. */
