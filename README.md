@@ -13,7 +13,7 @@ Start here depending on who you are:
 
 - **New developer or coding agent:** [`AGENTS.md`](AGENTS.md) (rules and commands), then [`docs/HANDOFF.md`](docs/HANDOFF.md) (what was built, why, what is left and how to do it).
 - **Want to see it running on the internet:** [`docs/deploy-free-test.md`](docs/deploy-free-test.md). The current test deployment is `https://tangent-36wq.onrender.com` (admin at `/`, console at `/console/`).
-- **The design:** the concept is [`docs/DESIGN.md`](docs/DESIGN.md) and the approved boards are in [`design/`](design/README.md). Everything left and planned, in one place: [`docs/one-shot-plan.md`](docs/one-shot-plan.md).
+- **The design:** the concept is [`docs/DESIGN.md`](docs/DESIGN.md) and the approved boards are in [`design/`](design/README.md). Everything left and planned, in one place: [`docs/one-shot-plan.md`](docs/one-shot-plan.md); the console's vault and the founders' cockpit: [`docs/console-vault-and-cockpit-plan.md`](docs/console-vault-and-cockpit-plan.md).
 
 ## How it fits together
 
