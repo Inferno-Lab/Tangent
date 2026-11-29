@@ -405,10 +405,12 @@ export class Messenger {
       const m = { key, vars, body, sendAfter };
       const before = out.length;
       // What the school sends on, less what this person turned off; never nothing: then the school's first channel stays.
-      const school4 = (['push', 'sms', 'whatsapp', 'email'] as const).filter((c) => rule[c] && (c !== 'email' || !!w.email));
+      // A family with only an email (or only a phone) is reached on what it has: never a text to an empty number.
+      const school4 = (['push', 'sms', 'whatsapp', 'email'] as const).filter((c) => rule[c] && (c === 'email' ? !!w.email : !!w.to.trim()));
       const off = offChannels.get(digits(w.to)) ?? [];
       const use = school4.filter((c) => !off.includes(c));
-      const send = new Set(use.length ? use : school4.slice(0, 1));
+      // Nothing the school chose reaches them (no phone, and email is off): their email still does, rather than nothing.
+      const send = new Set(use.length ? use : school4.length ? school4.slice(0, 1) : w.email ? ['email' as const] : []);
       if (send.has('push')) out.push({ ...m, channel: 'push', to: w.to, subject: school });
       if (send.has('sms')) out.push({ ...m, channel: 'sms', to: w.to });
       if (send.has('whatsapp')) out.push({ ...m, channel: 'whatsapp', to: w.to });
