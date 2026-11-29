@@ -158,6 +158,7 @@ export class FamilyController {
   @Get('gallery') @RequireModule('gallery') gallery(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.gallery(t, u); }
   @Get('users/:id/notifications') notifications(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.notifications(t, u); }
   @Post('notifications/:id/dismiss') @HttpCode(200) dismiss(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.notificationState(t, u, [id], 'dismissed'); }
+  @Post('notifications/:id/read') @HttpCode(200) readOne(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.notificationState(t, u, [id], 'read'); }
   @Post('notifications/:id/restore') @HttpCode(200) restore(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.restoreNotification(t, u, id); }
   @Post('users/:id/notifications/read') @HttpCode(200) readAll(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.readAll(t, u); }
 }

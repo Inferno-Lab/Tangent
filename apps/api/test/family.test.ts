@@ -141,7 +141,10 @@ describe('learning', () => {
     expect(days.at(-1)).toMatchObject({ studentId: aarav, status: 'absent' });
     expect((await post(parent, '/attendance', { [aarav]: 'present' })).status).toBe(403);
     const notes = (await f(parent, '/users/x/notifications')).json;
+    expect(notes.some((x: any) => x.type.startsWith('auth.') || x.type === 'staff.invite')).toBe(false);
     expect(notes[0]).toMatchObject({ type: 'attendance.absent', module: 'attendance.parentAlerts', route: '/attendance', read: false });
+    expect((await post(parent, `/notifications/${notes[0].id}/read`)).status).toBe(200);
+    expect((await f(parent, '/users/x/notifications')).json.find((n: any) => n.id === notes[0].id).read).toBe(true);
     expect((await post(parent, `/notifications/${notes[0].id}/dismiss`)).status).toBe(200);
     expect((await f(parent, '/users/x/notifications')).json.find((n: any) => n.id === notes[0].id)).toBeUndefined();
   });

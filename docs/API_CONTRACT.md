@@ -110,6 +110,7 @@ Remote parsers currently expect the raw array (or a single object). When a backe
 | files | `POST /v1/files` `{ "kind", "ownerId", "name", "mime", "bytes" }` → `{ "fileId", "upload": { "url", "method", "headers" } }`; PUT the bytes to `url`; `POST /v1/files/:id/done`. Homework hand-in: kind `homework_submission`, owner `<homeworkId>:<studentId>`, then `POST /homework/:id/submissions` `{ "studentId", "fileIds" }` |
 | `NotificationRepository.forUser` | `GET /users/:userId/notifications` → notification[] |
 | `dismiss` | `POST /notifications/:id/dismiss` `{}` |
+| `markRead` | `POST /notifications/:id/read` `{}` (the one the person opened) |
 | `markAllRead` | `POST /users/:userId/notifications/read` `{}` |
 | `AssistantRepository.ask` | `POST /users/:userId/assistant` `{ "prompt", "history": [{ "role", "text" }] }` → `{ "text", "suggestions"?, "route"? }` |
 
