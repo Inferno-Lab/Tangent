@@ -1,10 +1,27 @@
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/student.dart';
 
+/// A student's birthday as the school shows it: the name and the day it is kept this year, never a birth date or an age.
+typedef Birthday = ({String studentId, String name, String className, DateTime date, bool today, bool past});
+
 class DirectoryRepository {
   DirectoryRepository(this._remote);
 
   final RemoteDataSource _remote;
+
+  /// Birthdays today and this week: a teacher's classes, or a family's own children.
+  Future<List<Birthday>> birthdays() async => [
+    for (final b in await _remote.get('/birthdays') as List)
+      if (b case final Map<dynamic, dynamic> m)
+        (
+          studentId: '${m['studentId']}',
+          name: '${m['name']}',
+          className: '${m['className'] ?? ''}',
+          date: DateTime.parse('${m['date']}'),
+          today: m['today'] == true,
+          past: m['past'] == true,
+        ),
+  ];
 
   Future<Student> student(String id) async =>
       Student.fromJson(Map<String, dynamic>.from(await _remote.get('/students/$id') as Map));

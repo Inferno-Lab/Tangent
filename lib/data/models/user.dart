@@ -26,6 +26,7 @@ class AppUser {
     required this.childIds,
     this.studentId,
     this.teacherId,
+    this.permissions = const [],
   });
 
   factory AppUser.fromJson(Map<String, dynamic> json) => _$AppUserFromJson(json);
@@ -41,6 +42,12 @@ class AppUser {
   final String? studentId;
   final String? teacherId;
 
+  /// What the person's role lets them do (staff): the app offers only those actions; the server checks each again.
+  @JsonKey(defaultValue: <String>[])
+  final List<String> permissions;
+
+  bool can(String permission) => permissions.contains(permission);
+
   AppUser copyWith({String? avatarUrl, String? name}) => AppUser(
     id: id,
     role: role,
@@ -52,6 +59,7 @@ class AppUser {
     childIds: childIds,
     studentId: studentId,
     teacherId: teacherId,
+    permissions: permissions,
   );
 
   Map<String, dynamic> toJson() => _$AppUserToJson(this);

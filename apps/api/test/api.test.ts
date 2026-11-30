@@ -250,7 +250,7 @@ describe('dashboard and approvals', () => {
   let waiver: { approval: string; studentId: string; amount: number };
   let notice: { approval: string; id: string };
   beforeAll(async () => {
-    // The console lets this school's teachers write to their classes (the starting roles do not): their notices wait for the principal.
+    // Teachers write to their classes (the starting role does, migration 0078; this keeps a role changed since): their notices wait for the principal.
     await h.schoolSql(`update roles set permissions = permissions || '["notices.write"]' where key = 'teacher'`);
     const teacher = await h.login(h.people.classTeacher.email);
     const accounts = await h.login(h.people.accountant.email);

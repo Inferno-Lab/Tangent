@@ -12,6 +12,7 @@ import { LearningService } from './learning.service.js';
 import { LibraryService } from './library.service.js';
 import { ChatService, type ChatSender } from './chat.service.js';
 import { NoticesService } from './notices.service.js';
+import { BirthdaysService } from './birthdays.service.js';
 import { AuditService, SettingsService, announceApproval, checkLeaveClash, mayTeach } from './support.js';
 import { BUS_CREW_SQL, TransportService } from './transport.service.js';
 
@@ -53,6 +54,7 @@ export class FamilyService {
     private readonly files: FilesService,
     private readonly chat: ChatService,
     private readonly noticesSvc: NoticesService,
+    private readonly bdays: BirthdaysService,
   ) {}
 
   async who(t: TenantCtx, user: AuthedUser): Promise<Who> {
@@ -119,6 +121,8 @@ export class FamilyService {
       id: w.id, role: w.role, name: w.name, email: w.email ?? '', phone: w.phone ?? '', avatarUrl: '', password: '',
       childIds: w.kind === 'guardian' ? w.children : [], ...(w.kind === 'student' ? { studentId: w.children[0] ?? null } : {}), ...(w.kind === 'staff' ? { teacherId: w.id } : {}),
       consentedAt: c?.consented_at?.toISOString() ?? null, photoConsent: c?.photo_consent ?? null,
+      // What this person's role lets them do, so the app offers only that (a teacher who cannot pin sees no Pin).
+      permissions: user.permissions,
     };
   }
 
@@ -700,12 +704,22 @@ export class FamilyService {
     throw new ApiError('conflict', 'Update the Tangent app to pay fees online.');
   }
 
+  /** Birthdays a person may see: a teacher's classes today and this week; a family's own children, nobody else's. */
+  async birthdays(t: TenantCtx, user: AuthedUser) {
+    const w = await this.who(t, user);
+    return w.kind === 'staff' ? this.bdays.upcoming(t, user, 7) : this.bdays.upcoming(t, user, 7, undefined, w.children);
+  }
+
   // Notices and events
 
   /** The notices this person reads: their own audience and their children's classes; pinned first; read and acknowledged marked. */
   async notices(t: TenantCtx, user: AuthedUser) {
     const w = await this.who(t, user);
     const list = await this.noticesSvc.forReader(t, w.id, w.children, w.kind);
+    // A photo comes with its address (a few minutes long, like the gallery's), so the app shows it in the notice.
+    const shown = async (f: { id: string; name: string; mime: string }) =>
+      f.mime.startsWith('image/') ? { ...f, url: await this.files.url(t, user, f.id).catch(() => '') } : f;
+    for (const n of list) n.files = await Promise.all(n.files.map(shown));
     return list.map((n) => ({
       id: n.id, title: n.title, body: n.body, category: n.category, audience: n.audience === 'staff' ? 'teachers' : n.audience, pinned: n.pinned,
       date: (n.publishedAt ?? n.createdAt).slice(0, 10), publishedAt: n.publishedAt, editedAt: n.editedAt, author: n.author,

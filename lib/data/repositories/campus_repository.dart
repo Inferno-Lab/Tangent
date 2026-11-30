@@ -53,17 +53,26 @@ class NoticeRepository {
     ];
   }
 
-  /// A teacher's notice, published now: to their own class when [classId] is given, else to everyone.
-  Future<void> post(Notice notice, {String? classId}) => _remote.post('/notices', {
-    'title': notice.title,
-    'body': notice.body,
-    'category': notice.category,
-    'pinned': notice.pinned,
-    'needsAck': notice.needsAck,
-    'publish': true,
-    'audience': classId == null ? 'everyone' : 'class',
-    if (classId != null) 'classId': classId,
-  });
+  /// A teacher's notice, sent now: to one of their classes ([who] `class` for its families and students, `parents` or
+  /// `students` for only those), or to everyone when [classId] is null (someone who publishes to the school). Photos picked
+  /// on the phone ([photos], paths) are uploaded first and go with it. Returns the notice's status (`pending` when the school
+  /// asks for approval).
+  Future<String> post(Notice notice, {required String by, String? classId, String who = 'class', List<String> photos = const []}) async {
+    final fileIds = [for (final path in photos.take(5)) await _remote.client.upload(kind: 'notice_attachment', ownerId: 'new:$by', path: path)];
+    final json = await _remote.post('/notices', {
+      'title': notice.title,
+      'body': notice.body,
+      'category': notice.category,
+      'pinned': notice.pinned,
+      'needsAck': notice.needsAck,
+      'publish': true,
+      'fileIds': fileIds,
+      if (classId == null) 'audience': 'everyone'
+      else if (who == 'class') ...{'audience': 'class', 'classId': classId}
+      else ...{'audience': who, 'targets': {'classes': [classId]}},
+    });
+    return '${(json as Map?)?['status'] ?? 'published'}';
+  }
 
   Future<void> read(String id) => _remote.post('/notices/$id/read', const {});
 

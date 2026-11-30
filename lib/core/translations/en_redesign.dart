@@ -843,6 +843,17 @@ const enRedesign = <String, String>{
   'teacher.aud_parents': '@class parents',
   'teacher.aud_students': '@class students',
   'teacher.aud_school': 'Whole school',
+  'teacher.birthdays': 'Birthdays',
+  'home.birthday_title': 'Happy birthday, @name!',
+  'home.birthday_body': 'Everyone at school wishes you a wonderful day.',
+  'teacher.birthday_today': 'Today',
+  'teacher.aud_class': 'All of @class',
+  'teacher.which_class': 'Which class',
+  'teacher.need_class': 'Choose the class',
+  'teacher.notice_photo': 'Take a photo',
+  'teacher.notice_photos': 'Add photos',
+  'teacher.notice_pending': 'Sent to the school for approval',
+  'teacher.notified_class': '@families families and @students students will be notified',
   'teacher.type': 'Type',
   'teacher.notice_title': 'Title',
   'teacher.notice_body': 'Message',
@@ -1423,4 +1434,5 @@ const enRedesign = <String, String>{
   // A teacher with no class of their own: the families and students of the classes they teach.
   'teacher.aud_parents_plain': 'Parents',
   'teacher.aud_students_plain': 'Students',
+  'teacher.aud_class_plain': 'The whole class',
 };

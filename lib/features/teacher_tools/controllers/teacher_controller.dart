@@ -60,6 +60,9 @@ class TeacherHomeController extends GetxController with Loadable {
   /// Marks typed so far for the teacher's subject, per class.
   final entered = <String, int>{};
 
+  /// Birthdays in the teacher's classes today and this week (with the weekend's on a Monday).
+  List<Birthday> birthdays = [];
+
   @override
   Future<void> load() async {
     final teacherId = Get.find<AuthService>().user.value?.teacherId;
@@ -105,6 +108,8 @@ class TeacherHomeController extends GetxController with Loadable {
         ),
       );
       leave.sort((a, b) => a.from.compareTo(b.from));
+      // A nicety: Home works without them.
+      birthdays = await directory.birthdays().catchError((Object _) => <Birthday>[]);
     }, isEmpty: () => teacher == null);
   }
 
@@ -291,6 +296,7 @@ class AssignHomeworkController extends GetxController {
   final marks = SchoolConfig.homeworkMarks.obs;
   final saving = false.obs;
   final draftSaved = false.obs;
+  /// Photos picked for the homework (paths on the phone): uploaded and sent with it. Keeping only their names lost them.
   final attachments = <String>[].obs;
 
   List<SchoolClass> classes = [];
@@ -410,11 +416,12 @@ class AssignHomeworkController extends GetxController {
           teacherId: teacherId,
           maxMarks: marks.value,
           graded: graded.value,
-          attachments: attachments.toList(),
+          attachments: [for (final a in attachments) fileName(a)],
           submissions: [
             for (final s in students) HomeworkSubmission(studentId: s.id, status: HomeworkStatus.pending),
           ],
         ),
+        photos: attachments.toList(),
       );
       Get.back<void>();
       ToastHelper.show('teacher.homework_sent', kind: ToastKind.success);
@@ -661,14 +668,29 @@ class MarksEntryController extends GetxController with Loadable {
 }
 
 class PostNoticeController extends GetxController {
-  static const audiences = ['parents', 'students', 'school'];
   static const categories = ['academic', 'exams', 'events', 'holiday', 'fees'];
+
+  /// Who a teacher writes to: a class they teach (its families and students, or only one of them); the whole school only
+  /// when their role publishes to it. The server checks the same.
+  List<String> get audiences => ['class', 'parents', 'students', if (_can('notices.publish')) 'school'];
+
+  /// Pinning to the top is a role's right too.
+  bool get canPin => _can('notices.pin');
+
+  bool _can(String p) => Get.find<AuthService>().user.value?.can(p) ?? false;
 
   final form = GlobalKey<FormState>();
 
   final title = TextEditingController();
   final body = TextEditingController();
-  final audience = 'parents'.obs;
+  final audience = 'class'.obs;
+
+  /// The classes the teacher teaches, and the one the notice is for.
+  final classes = <SchoolClass>[].obs;
+  final classId = RxnString();
+
+  /// Photos picked for the notice (paths on the phone), sent with it.
+  final photos = <String>[].obs;
   final category = 'academic'.obs;
   final pinned = false.obs;
   final saving = false.obs;
@@ -693,15 +715,10 @@ class PostNoticeController extends GetxController {
     if (teacherId == null) return;
     try {
       final directory = Get.find<DirectoryRepository>();
-      final classes = await directory.classesForTeacher(teacherId);
-      own = classes.where((c) => c.classTeacherId == teacherId).firstOrNull ?? classes.firstOrNull;
-      if (own != null) students = (await directory.studentsIn(own!.id)).length;
-      families = students;
-      school = 0;
-      for (final c in classes) {
-        school += (await directory.studentsIn(c.id)).length;
-      }
-      counted.value = true;
+      final taught = await directory.classesForTeacher(teacherId);
+      classes.assignAll(taught);
+      own = taught.where((c) => c.classTeacherId == teacherId).firstOrNull ?? taught.firstOrNull;
+      await pickClass(own?.id);
     } on AppException {
       // Counts are a nicety; posting still works without them.
     }
@@ -709,12 +726,28 @@ class PostNoticeController extends GetxController {
 
   final counted = false.obs;
 
+  /// The class the notice is for, and how many it reaches.
+  Future<void> pickClass(String? id) async {
+    classId.value = id;
+    own = classes.firstWhereOrNull((c) => c.id == id);
+    counted.value = false;
+    if (id == null) return;
+    try {
+      students = (await Get.find<DirectoryRepository>().studentsIn(id)).length;
+      families = students;
+      counted.value = true;
+    } on AppException {
+      // Counts are a nicety; posting still works without them.
+    }
+  }
+
   /// Who hears of the notice: the class's count once it is known, never a 0 while it loads; the whole school by name,
   /// since a teacher's own classes are not all of it.
   String get reachLine => switch (audience.value) {
     'school' => 'teacher.notified_school'.tr,
     _ when !counted.value => '',
     'students' => 'teacher.notified_students'.trn(students),
+    'class' => 'teacher.notified_class'.trp({'families': '$families', 'students': '$students'}),
     _ => 'teacher.notified'.trn(families),
   };
 
@@ -726,25 +759,34 @@ class PostNoticeController extends GetxController {
       ToastHelper.show('teacher.need_title', kind: ToastKind.error);
       return;
     }
+    final school = audience.value == 'school';
+    if (!school && classId.value == null) {
+      ToastHelper.show('teacher.need_class', kind: ToastKind.error);
+      return;
+    }
     saving.value = true;
     try {
       final cls = own == null ? '' : classLabel(own!);
-      await Get.find<NoticeRepository>().post(
+      final user = Get.find<AuthService>().user.value;
+      final status = await Get.find<NoticeRepository>().post(
         Notice(
           id: 'nt_${Clock.now().microsecondsSinceEpoch}',
           title: title.text.trim(),
           body: body.text.trim(),
           category: category.value,
-          audience: audience.value == 'school' ? 'all' : '${audience.value}:$cls',
-          pinned: pinned.value,
+          audience: school ? 'all' : '${audience.value}:$cls',
+          pinned: canPin && pinned.value,
           date: Clock.now(),
-          author: Get.find<AuthService>().user.value?.name ?? '',
+          author: user?.name ?? '',
           attachments: const [],
         ),
-        classId: audience.value == 'school' ? null : own?.id,
+        by: user?.id ?? '',
+        classId: school ? null : classId.value,
+        who: audience.value,
+        photos: photos.toList(),
       );
       Get.back<void>();
-      ToastHelper.show('teacher.notice_sent', kind: ToastKind.success);
+      ToastHelper.show(status == 'pending' ? 'teacher.notice_pending' : 'teacher.notice_sent', kind: ToastKind.success);
     } on AppException catch (error) {
       ToastHelper.show(error.message, kind: ToastKind.error);
     } finally {
@@ -759,3 +801,6 @@ class PostNoticeController extends GetxController {
     super.onClose();
   }
 }
+
+/// The last part of a path on the phone, to show a picked file by its name.
+String fileName(String path) => path.split(RegExp(r'[\\/]')).last;

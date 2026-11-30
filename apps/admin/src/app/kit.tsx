@@ -68,8 +68,17 @@ export async function openPdf(blob: Promise<Blob>): Promise<void> {
 
 export const SEARCH = 'search';
 
+/** A photo shown from storage: its link is fetched when it appears and lasts a few minutes. */
+export function Photo({ id, alt, size }: { id: string; alt: string; size?: number }) {
+  const app = useApp();
+  const q = useQuery({ queryKey: ['file-url', id], queryFn: () => app.api.files.url(id), staleTime: 4 * 60_000 });
+  const box = size ? { width: size, height: size, flex: 'none' } : { width: '100%', aspectRatio: '4 / 3' };
+  return q.data ? <img src={q.data.url} alt={alt} loading="lazy" style={{ ...box, objectFit: 'cover', borderRadius: 12, display: 'block', background: 'var(--s2)' }} />
+    : <div className="skc" style={{ ...box, borderRadius: 12 }} />;
+}
+
 /** Files to attach to something not saved yet: picked here, uploaded once it exists (images or PDFs, up to 15 MB each). */
-export function Attach({ files, onChange, max = 3 }: { files: File[]; onChange: (f: File[]) => void; max?: number }) {
+export function Attach({ files, onChange, max = 3, label }: { files: File[]; onChange: (f: File[]) => void; max?: number; label?: string }) {
   const [err, setErr] = useState('');
   const pick = (f: File) => {
     if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(f.type)) return setErr(tr('admin.kit.attach_a_pdf_or_a'));
@@ -79,7 +88,7 @@ export function Attach({ files, onChange, max = 3 }: { files: File[]; onChange: 
   };
   return (
     <div className="fld">
-      <label>{tr('admin.kit.attachments_optional')}</label>
+      <label>{label ?? tr('admin.kit.attachments_optional')}</label>
       <div className="tgrow">
         {files.map((f, i) => <button key={`${f.name}${i}`} type="button" className="chip v" data-tip={tr('admin.kit.remove')} onClick={() => onChange(files.filter((_, j) => j !== i))}>{f.name} ×</button>)}
         {files.length < max && <FilePick accept="application/pdf,image/jpeg,image/png,image/webp" className="btn sm" onPick={pick}>{tr('admin.kit.attach_a_file')}</FilePick>}

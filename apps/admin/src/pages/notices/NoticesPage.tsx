@@ -2,16 +2,16 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError, uploadFile } from '@tangent/api-client';
 import { schoolToday, type Category, type NoticeRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, SelectField, TimeField, useShake, Icon, EmptyState, t } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Field, SelectField, TimeField, TypeInField, useShake, Icon, EmptyState, t } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { Attach, useGrades, useSetting } from '../../app/kit';
+import { Attach, Photo, useGrades, useSetting } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 import { fmtDate, schoolInstant, schoolNow, type NoticeTargets } from '@tangent/contracts';
 
 const TONE: Record<NoticeRow['status'], string> = { draft: 'n', pending: 'a', scheduled: 'v', published: 'g' };
 const LABEL: Record<NoticeRow['status'], string> = { draft: t('admin.notices_page.draft'), pending: t('admin.notices_page.waiting_for_approval'), scheduled: t('admin.notices_page.scheduled'), published: t('admin.notices_page.sent') };
-const AUDIENCE: Record<string, string> = { everyone: t('admin.notices_page.everyone'), parents: t('admin.notices_page.parents'), students: t('admin.notices_page.students'), staff: t('admin.notices_page.staff'), class: 'One class' };
+const AUDIENCE: Record<string, string> = { everyone: t('admin.notices_page.everyone'), parents: t('admin.notices_page.parents'), students: t('admin.notices_page.students'), staff: t('admin.notices_page.staff'), class: t('admin.notices_page.one_class') };
 const when = (iso: string | null) => (iso ? fmtDate(iso, 'stamp') : '');
 
 /**
@@ -58,7 +58,8 @@ export function NoticesPage() {
                   <span style={{ marginInlineStart: 'auto', font: '600 12px var(--fb)', color: 'var(--ink3)' }}>{n.author} · {when(n.publishedAt ?? n.createdAt)}{n.editedAt ? t('admin.notices_page.edited') : ''}</span>
                 </div>
                 <p>{n.body}</p>
-                {n.files.length > 0 && <div className="help" style={{ margin: 0 }}>{t('admin.notices_page.attached')}{' '}{n.files.map((f) => f.name).join(', ')}</div>}
+                {n.files.some((f) => f.mime.startsWith('image/')) && <div className="tgrow">{n.files.filter((f) => f.mime.startsWith('image/')).map((f) => <Photo key={f.id} id={f.id} alt={f.name} size={72} />)}</div>}
+                {n.files.some((f) => !f.mime.startsWith('image/')) && <div className="help" style={{ margin: 0 }}>{t('admin.notices_page.attached')}{' '}{n.files.filter((f) => !f.mime.startsWith('image/')).map((f) => f.name).join(', ')}</div>}
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
                   {n.status === 'published' && <span className="help" style={{ margin: 0 }}>{t('admin.notices_page.opened_by')}{' '}{n.reach.read} {t('admin.notices_page.of')}{' '}{n.reach.audience}{n.needsAck ? t('admin.notices_page.acknowledged_by', { acked: n.reach.acked }) : ''}</span>}
                   <span style={{ flex: 1 }} />
@@ -86,7 +87,7 @@ function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; o
   const canPin = app.user.permissions.includes('notices.pin');
   const at = n?.publishAt ? schoolNow(new Date(n.publishAt)).toISOString() : ''; // the time on the school's clock
   const [f, setF] = useState({
-    title: n?.title ?? '', body: n?.body ?? '', audience: n?.audience ?? (canPublish ? 'everyone' : 'class'), classId: n?.classId ?? '', category: n?.category ?? cats[0]?.key ?? 'academic',
+    title: n?.title ?? '', body: n?.body ?? '', audience: n?.audience ?? (canPublish ? 'everyone' : 'class'), classId: n?.classId ?? n?.targets?.classes?.[0] ?? '', category: n?.category ?? cats[0]?.key ?? 'academic',
     pinned: n?.pinned ?? false, needsAck: n?.needsAck ?? false, later: !!n?.publishAt, day: at.slice(0, 10), time: at.slice(11, 16) || '08:00', tellAgain: false,
   });
   const [err, setErr] = useState<Record<string, string>>({});
@@ -112,7 +113,8 @@ function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; o
         targets: canPublish && f.audience !== 'class' ? {
           grades: f.audience === 'staff' ? [] : targets.grades ?? [], houses: f.audience === 'staff' ? [] : targets.houses ?? [],
           roles: f.audience === 'staff' || f.audience === 'everyone' ? targets.roles ?? [] : [],
-        } : {},
+        // A teacher's notice to only the families or only the students of their class.
+        } : f.audience !== 'class' ? { classes: [f.classId] } : {},
       };
       const saved = n ? await app.api.notices.update(n.id, { ...body, tellAgain: f.tellAgain }) : await app.api.notices.create(body);
       const failed: string[] = [];
@@ -127,26 +129,31 @@ function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; o
     const p: Record<string, string> = {};
     if (f.title.trim().length < 3) p.title = t('admin.notices_page.give_the_notice_a_title');
     if (f.body.trim().length < 3) p.body = t('admin.notices_page.write_the_notice');
-    if (f.audience === 'class' && !f.classId) p.classId = t('admin.notices_page.pick_the_class');
+    if ((f.audience === 'class' || !canPublish) && !f.classId) p.classId = t('admin.notices_page.pick_the_class');
     if (f.later && !published && (!f.day || schoolInstant(f.day, f.time) <= new Date())) p.day = t('admin.notices_page.choose_a_time_that_has');
     setErr(p);
     if (Object.keys(p).length) shake.hit(); else save.mutate(publish);
   };
-  const audiences = Object.entries(AUDIENCE).filter(([k]) => canPublish || k === 'class');
+  // A teacher writes to a class they teach: all of it, only its families, or only its students.
+  const audiences = canPublish ? Object.entries(AUDIENCE)
+    : [['class', t('admin.notices_page.class_everyone')], ['parents', t('admin.notices_page.class_families')], ['students', t('admin.notices_page.class_students')]];
   return (
     <Dialog title={n ? (published ? t('admin.notices_page.correct_a_notice') : t('admin.notices_page.change_a_notice')) : t('admin.notices_page.new_notice')} onClose={onClose} width={600} shake={shake.cls}>
       <div className="stack">
-        <Field placeholder={t('admin.notices_page.title_example')} label={t('admin.notices_page.title')} value={f.title} onChange={set('title')} error={err.title} maxLength={120} />
-        <div className="fld">
-          <label htmlFor="ntc-body">{t('admin.notices_page.notice')}</label>
-          <div className={`inp ${err.body ? 'err shake' : ''}`} style={{ height: 'auto' }}>
-            <textarea id="ntc-body" className="ta" placeholder={t('admin.notices_page.body_example')} value={f.body} onChange={(e) => set('body')(e.target.value)} maxLength={4000} aria-invalid={!!err.body} />
+        {/* Written in any language, whatever the admin's own: by sound in English letters, or a keyboard's own script. */}
+        <TypeInField>
+          <Field placeholder={t('admin.notices_page.title_example')} label={t('admin.notices_page.title')} value={f.title} onChange={set('title')} error={err.title} maxLength={120} dir="auto" />
+          <div className="fld">
+            <label htmlFor="ntc-body">{t('admin.notices_page.notice')}</label>
+            <div className={`inp ${err.body ? 'err shake' : ''}`} style={{ height: 'auto' }}>
+              <textarea id="ntc-body" className="ta" dir="auto" placeholder={t('admin.notices_page.body_example')} value={f.body} onChange={(e) => set('body')(e.target.value)} maxLength={4000} aria-invalid={!!err.body} />
+            </div>
+            {err.body && <div className="emsg" role="alert">{err.body}</div>}
           </div>
-          {err.body && <div className="emsg" role="alert">{err.body}</div>}
-        </div>
+        </TypeInField>
         <div className="two">
           <SelectField label={t('admin.notices_page.who_it_is_for')} value={f.audience} onChange={set('audience')} options={audiences.map(([value, label]) => ({ value, label }))} />
-          {f.audience === 'class' && <SelectField label={t('admin.notices_page.class_2')} value={f.classId} onChange={set('classId')} options={[{ value: '', label: t('admin.notices_page.pick_a_class') }, ...(classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.notices_page.class_3', { name: c.name }) }))]} error={err.classId} />}
+          {(f.audience === 'class' || !canPublish) && <SelectField label={t('admin.notices_page.class_2')} value={f.classId} onChange={set('classId')} options={[{ value: '', label: t('admin.notices_page.pick_a_class') }, ...(classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.notices_page.class_3', { name: c.name }) }))]} error={err.classId} />}
         </div>
         {!canPublish && <div className="help">{t('admin.notices_page.you_write_to_the_classes')}</div>}
         {canPublish && f.audience !== 'class' && (
@@ -167,7 +174,7 @@ function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; o
           {published && <Checkbox checked={f.tellAgain} onChange={set('tellAgain')} label={t('admin.notices_page.tell_everyone_again')} />}
         </div>
         {f.later && !published && <div className="two"><DateField label={t('admin.notices_page.day')} value={f.day} min={today()} onChange={set('day')} error={err.day} /><TimeField label={t('admin.notices_page.time')} value={f.time} onChange={set('time')} /></div>}
-        <Attach files={files} onChange={setFiles} />
+        <Attach files={files} onChange={setFiles} max={Math.max(0, 5 - (n?.files.length ?? 0))} label={t('admin.notices_page.photos_or_files')} />
         {n && n.files.length > 0 && <div className="help">{t('admin.notices_page.already_attached')}{' '}{n.files.map((x) => x.name).join(', ')}</div>}
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>

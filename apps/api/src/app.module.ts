@@ -40,6 +40,7 @@ import { GalleryService } from './school/gallery.service.js';
 import { HooksController } from './school/hooks.controller.js';
 import { HubService } from './school/hub.service.js';
 import { LibraryService } from './school/library.service.js';
+import { BirthdaysService } from './school/birthdays.service.js';
 import { FamilyFormsController, FormsController, FormsService } from './school/forms.service.js';
 import { PhotoZipController, PhotoZipService } from './school/photo-zip.js';
 import { ReportSchedules, ReportSchedulesController } from './school/report-schedules.js';
@@ -94,7 +95,7 @@ export class AppModule {
         Shutdown,
         TenantService, AuthService, AuditService, Messenger, SettingsService, StudentsService, AttendanceService, FeesService, ApprovalsService, TimetableService, DashboardService, MetricsService, LearningService, PeopleService, OfficeService, FamilyService, StreamService, ChatService, NoticesService, SweepService, ErrorReports, SetupService, MovingInService,
         HubService, FilesService, PaymentsService, DocumentsService, LibraryService, FormsService, PhotoZipService, ReportSchedules, TransportService, GalleryService, YearService,
-        StaffTimeService, DiaryService, MeetingsService, VisitorsService, CertificatesService,
+        StaffTimeService, DiaryService, MeetingsService, VisitorsService, CertificatesService, BirthdaysService,
         // Order matters: find the school, then the person, then what they may do.
         { provide: APP_GUARD, useClass: TenantGuard },
         { provide: APP_GUARD, useClass: AuthGuard },

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/utils/open_link.dart';
@@ -483,7 +484,32 @@ class NoticeDetailView extends GetView<NoticeDetailController> {
                           ),
                         ),
                       ],
-                      for (final file in notice.attachments) ...[
+                      // Photos show in the notice; a tap opens one full size. Other files are links.
+                      for (final f in notice.files.where((f) => '${f['url'] ?? ''}'.isNotEmpty && '${f['mime']}'.startsWith('image/'))) ...[
+                        const SizedBox(height: 12),
+                        Rise(
+                          index: 5,
+                          child: Pressable(
+                            label: '${f['name']}',
+                            onTap: () => unawaited(openFile('${f['id']}')),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: CachedNetworkImage(
+                                imageUrl: '${f['url']}',
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                fadeInDuration: AppMotion.t3,
+                                placeholder: (_, _) => AspectRatio(aspectRatio: 4 / 3, child: ColoredBox(color: c.paper2)),
+                                errorWidget: (_, _, _) => AspectRatio(
+                                  aspectRatio: 4 / 3,
+                                  child: ColoredBox(color: c.paper2, child: Center(child: Icon(PhosphorIconsRegular.imageBroken, color: c.ink3))),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      for (final file in notice.attachments.where((name) => !notice.files.any((f) => f['name'] == name && '${f['url'] ?? ''}'.isNotEmpty && '${f['mime']}'.startsWith('image/')))) ...[
                         const SizedBox(height: 12),
                         Rise(
                           index: 5,

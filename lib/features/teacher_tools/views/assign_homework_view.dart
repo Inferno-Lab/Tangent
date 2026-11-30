@@ -249,7 +249,7 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
                 onTap: () => unawaited(_pick(ImageSource.gallery)),
               ),
               for (final a in controller.attachments)
-                Chip2(a, icon: PhosphorIconsRegular.x, height: 32, onTap: () => controller.attachments.remove(a)),
+                Chip2(fileName(a), icon: PhosphorIconsRegular.x, height: 32, onTap: () => controller.attachments.remove(a)),
             ],
           ),
         ],
@@ -273,7 +273,7 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
   Future<void> _pick(ImageSource source) async {
     try {
       final file = await ImagePicker().pickImage(source: source, imageQuality: 75);
-      if (file != null) controller.attachments.add(file.name);
+      if (file != null && controller.attachments.length < 5) controller.attachments.add(file.path);
     } on Exception {
       ToastHelper.show('teacher.attach_failed', kind: ToastKind.error);
     }

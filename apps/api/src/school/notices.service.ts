@@ -3,7 +3,7 @@ import { enqueue, newId, type Job } from '@tangent/db';
 import type { NoticeCreate, NoticeRow, NoticeTargets } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
-import { FilesService } from './files.service.js';
+import { FilesService, claimFiles } from './files.service.js';
 import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
 import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
@@ -66,19 +66,23 @@ export class NoticesService implements OnModuleInit {
     return user.permissions.includes('notices.publish') ? this.rows(t) : this.rows(t, 'and n.author_id = $1', [user.id]);
   }
 
-  /** Who may send this, to whom, pinned or not; and which category. A teacher writes to the classes they teach. */
+  /**
+   * Who may send this, to whom, pinned or not; and which category. Someone who cannot publish to the school (a teacher) writes
+   * only to the classes they teach: a whole class (its families and students), or only its families or only its students
+   * (audience parents or students narrowed to those classes); never year groups, houses, roles or the whole school.
+   */
   private async check(t: TenantCtx, user: User, b: NoticeCreate): Promise<void> {
-    const whole = b.audience !== 'class';
-    if (whole && !user.permissions.includes('notices.publish')) throw forbidden('Only someone allowed to publish notices can write to the whole school. Choose one of your classes.');
-    if (b.pinned && !user.permissions.includes('notices.pin')) throw forbidden('Your role cannot pin notices.');
-    if (!whole && !user.permissions.includes('notices.publish')) {
-      const teaches = await t.pool.query('select 1 from classes c where c.id = $1 and (c.class_teacher_id = $2 or exists (select 1 from live_slots s where s.class_id = c.id and s.teacher_id = $2))', [b.classId, user.id]);
-      if (!teaches.rowCount) throw forbidden('You can write to the classes you teach.');
-    }
-    // Targets narrow who it reaches; only someone who publishes to the school uses them, and each must be one the school has.
+    const publisher = user.permissions.includes('notices.publish');
     const g = b.targets ?? {};
-    const any = (g.classes?.length ?? 0) + (g.grades?.length ?? 0) + (g.houses?.length ?? 0) + (g.roles?.length ?? 0) > 0;
-    if (any && !user.permissions.includes('notices.publish')) throw forbidden(tx('Only someone allowed to publish notices can choose year groups, houses or roles.'));
+    if (b.pinned && !user.permissions.includes('notices.pin')) throw forbidden('Your role cannot pin notices.');
+    if (!publisher) {
+      const own = b.audience === 'class' ? [b.classId ?? ''] : b.audience === 'parents' || b.audience === 'students' ? g.classes ?? [] : [];
+      if (!own.length || (g.grades?.length ?? 0) + (g.houses?.length ?? 0) + (g.roles?.length ?? 0) > 0 || (b.audience === 'class' && (g.classes?.length ?? 0) > 0)) {
+        throw forbidden('Only someone allowed to publish notices can write to the whole school. Choose one of your classes.');
+      }
+      const taught = await t.pool.query<{ id: string }>('select c.id from classes c where c.id = any($1) and (c.class_teacher_id = $2 or exists (select 1 from live_slots s where s.class_id = c.id and s.teacher_id = $2))', [own, user.id]);
+      if (taught.rowCount !== new Set(own).size) throw forbidden('You can write to the classes you teach.');
+    }
     if (g.classes?.length && (await t.pool.query<{ n: string }>('select count(*) n from classes where id = any($1)', [g.classes])).rows[0]!.n !== String(new Set(g.classes).size)) {
       throw new ApiError('validation', tx('Choose classes from the list.'), { fields: { targets: tx('Choose from the list.') } });
     }
@@ -111,7 +115,7 @@ export class NoticesService implements OnModuleInit {
     await t.pool.query(
       'insert into notices (id, title, body, audience, class_id, status, author_id, published_at, category, pinned, needs_ack, publish_at, targets) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
       [id, b.title, b.body, b.audience, b.audience === 'class' ? b.classId : null, status, user.id, now ? new Date() : null, b.category, b.pinned, b.needsAck, b.publishAt ?? null, JSON.stringify(b.targets ?? {})]);
-    await this.attach(t, id, b.fileIds);
+    await this.attach(t, id, user.id, b.fileIds);
     if (status === 'pending') {
       const aid = newId('apr');
       await t.pool.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'notice',$2,$3,$4,$5,$6,$7)",
@@ -125,8 +129,8 @@ export class NoticesService implements OnModuleInit {
   }
 
   /** Files already uploaded for the notice (kind notice_attachment) become its attachments. */
-  private async attach(t: TenantCtx, id: string, fileIds: string[]): Promise<void> {
-    if (fileIds.length) await t.pool.query("update files set owner_id = $1 where id = any($2) and kind = 'notice_attachment'", [id, fileIds]);
+  private async attach(t: TenantCtx, id: string, userId: string, fileIds: string[]): Promise<void> {
+    await claimFiles(t.pool, 'notice_attachment', id, userId, fileIds);
   }
 
   private async own(t: TenantCtx, user: User, id: string): Promise<Row> {
@@ -149,7 +153,7 @@ export class NoticesService implements OnModuleInit {
       `update notices set title = $2, body = $3, audience = $4, class_id = $5, category = $6, pinned = $7, needs_ack = $8, publish_at = $9, edited_at = case when status = 'published' then now() else edited_at end,
          targets = $10, status = $11, published_at = case when $11 = 'pending' then null else published_at end where id = $1`,
       [id, b.title, b.body, b.audience, b.audience === 'class' ? b.classId : null, b.category, b.pinned, b.needsAck, n.status === 'published' ? null : b.publishAt ?? null, JSON.stringify(b.targets ?? {}), status]);
-    await this.attach(t, id, b.fileIds);
+    await this.attach(t, id, user.id, b.fileIds);
     if (needsApproval) {
       const when = n.status !== 'published' && b.publishAt ? `, to go out ${fmtDate(b.publishAt, 'stamp')}` : '';
       // One request per notice: an open one takes the new words; else a new one, which says whether families hear of it again.

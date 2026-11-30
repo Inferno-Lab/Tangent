@@ -5,14 +5,8 @@ import { fmtDate, type AlbumRow, type GalleryReportRow, type PhotoRow } from '@t
 import { Dialog, Field, FilePick, Panel, Presence, SelectField, useShake, Icon, EmptyState, EmptyNote, t, busyFor, Skeleton } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, StudentPick, problem, stamp } from '../../app/kit';
+import { AddBtn, Photo, StudentPick, problem, stamp } from '../../app/kit';
 
-/** A photo shown from storage: its link is fetched when it appears and lasts a few minutes. */
-function Photo({ id, alt }: { id: string; alt: string }) { const app = useApp();
-  const q = useQuery({ queryKey: ['file-url', id], queryFn: () => app.api.files.url(id), staleTime: 4 * 60_000 });
-  return q.data ? <img src={q.data.url} alt={alt} loading="lazy" style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 12, display: 'block', background: 'var(--s2)' }} />
-    : <div className="skc" style={{ width: '100%', aspectRatio: '4 / 3', borderRadius: 12 }} />;
-}
 
 export function GalleryPage() { const app = useApp();
   const qc = useQueryClient();
