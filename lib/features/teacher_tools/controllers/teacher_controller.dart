@@ -286,7 +286,9 @@ class AssignHomeworkController extends GetxController {
   final body = TextEditingController();
   final classId = RxnString();
   final due = Rxn<DateTime>();
-  final marks = 20.obs;
+  /// Marked out of [marks], or only checked when handed in (the school's default, changed per homework).
+  final graded = SchoolConfig.homeworkMarked.obs;
+  final marks = SchoolConfig.homeworkMarks.obs;
   final saving = false.obs;
   final draftSaved = false.obs;
   final attachments = <String>[].obs;
@@ -375,7 +377,7 @@ class AssignHomeworkController extends GetxController {
 
   void step(int delta) {
     Haptics.selection();
-    marks.value = (marks.value + delta).clamp(5, 100);
+    marks.value = (marks.value + delta).clamp(1, 100);
   }
 
   Future<void> submit() async {
@@ -407,6 +409,7 @@ class AssignHomeworkController extends GetxController {
           dueOn: DateTime(date.year, date.month, date.day, 20),
           teacherId: teacherId,
           maxMarks: marks.value,
+          graded: graded.value,
           attachments: attachments.toList(),
           submissions: [
             for (final s in students) HomeworkSubmission(studentId: s.id, status: HomeworkStatus.pending),
@@ -491,7 +494,7 @@ class GradingController extends GetxController with Loadable {
   Future<bool> grade({
     required Homework homework,
     required String studentId,
-    required int marks,
+    required int? marks,
     required String feedback,
   }) async {
     if (!SchoolConfig.allows('homework.grading')) return false;
@@ -500,7 +503,7 @@ class GradingController extends GetxController with Loadable {
         homeworkId: homework.id,
         studentId: studentId,
         marks: marks,
-        grade: gradeFor(marks, homework.maxMarks),
+        grade: marks == null ? '' : gradeFor(marks, homework.maxMarks),
         feedback: feedback,
       );
       return true;

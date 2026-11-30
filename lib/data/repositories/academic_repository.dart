@@ -100,7 +100,7 @@ class HomeworkRepository {
   Future<void> grade({
     required String homeworkId,
     required String studentId,
-    required int marks,
+    required int? marks,
     required String grade,
     required String feedback,
   }) => _remote.post('/homework/$homeworkId/grades', {

@@ -459,8 +459,8 @@ export class FamilyService {
        and (status = 'set' or created_by = $${params.length + 1}) order by assigned_on desc, id limit 80`, [...params, w.id]);
     if (!hw.rowCount) return [];
     const ids = hw.rows.map((h) => h.id);
-    const subs = await t.pool.query<{ homework_id: string; student_id: string; handed_at: Date | null; score: number | null; feedback: string; returned_at: Date | null; return_note: string; answer: string }>(
-      'select homework_id, student_id, handed_at, score, feedback, returned_at, return_note, answer from homework_submissions where homework_id = any($1)', [ids]);
+    const subs = await t.pool.query<{ homework_id: string; student_id: string; handed_at: Date | null; score: number | null; feedback: string; returned_at: Date | null; return_note: string; answer: string; graded_at: Date | null }>(
+      'select homework_id, student_id, handed_at, score, feedback, returned_at, return_note, answer, graded_at from homework_submissions where homework_id = any($1)', [ids]);
     const mine = (studentId: string) => w.kind === 'staff' || w.children.includes(studentId);
     const visible = subs.rows.filter((x) => mine(x.student_id));
     const attached = await this.files.list(t, 'homework_attachment', ids);
@@ -476,10 +476,11 @@ export class FamilyService {
         attachments: files(attached, h.id).map((f) => f.name), files: files(attached, h.id),
         classProgress: progress ? { handedIn: all.filter((x) => x.handed_at).length, total: all.length } : null,
         submissions: visible.filter((x) => x.homework_id === h.id).map((x) => ({
-          studentId: x.student_id, status: x.score != null ? 'graded' : x.returned_at && (!x.handed_at || x.handed_at <= x.returned_at) ? 'returned' : x.handed_at ? 'submitted' : 'pending',
+          // Unmarked homework is "graded" once checked: the app shows it as checked, with any feedback and no marks.
+          studentId: x.student_id, status: x.score != null || (!h.graded && x.graded_at && x.handed_at) ? 'graded' : x.returned_at && (!x.handed_at || x.handed_at <= x.returned_at) ? 'returned' : x.handed_at ? 'submitted' : 'pending',
           ...(x.handed_at ? { submittedAt: x.handed_at.toISOString() } : {}), ...(x.returned_at ? { returnedAt: x.returned_at.toISOString(), returnNote: x.return_note } : {}),
           files: files(handed, `${h.id}:${x.student_id}`), ...(x.answer ? { answer: x.answer } : {}),
-          ...(x.score != null ? { marks: x.score, grade: grading.grade(Math.round((x.score / h.max_marks) * 100)), feedback: x.feedback } : !h.graded && x.feedback ? { feedback: x.feedback } : {}),
+          ...(x.score != null && h.graded ? { marks: x.score, grade: grading.grade(Math.round((x.score / h.max_marks) * 100)), feedback: x.feedback } : !h.graded && x.feedback ? { feedback: x.feedback } : {}),
         })),
       };
     });

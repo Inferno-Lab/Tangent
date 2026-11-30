@@ -196,6 +196,7 @@ class Homework {
     required this.attachments,
     this.files = const [],
     required this.submissions,
+    this.graded = true,
   });
 
   factory Homework.fromJson(Map<String, dynamic> json) => _$HomeworkFromJson(json);
@@ -209,6 +210,10 @@ class Homework {
   final DateTime dueOn;
   final String teacherId;
   final int maxMarks;
+
+  /// false: checked when handed in, with no marks ("graded" then means checked).
+  @JsonKey(defaultValue: true)
+  final bool graded;
   final List<String> attachments;
 
   /// The attached files with their ids (to open them); empty in sample data, which has names only.
@@ -236,6 +241,7 @@ class Homework {
     dueOn: dueOn,
     teacherId: teacherId,
     maxMarks: maxMarks,
+    graded: graded,
     attachments: attachments,
     files: files,
     submissions: submissions ?? this.submissions,

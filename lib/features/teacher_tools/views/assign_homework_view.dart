@@ -8,7 +8,9 @@ import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/haptics.dart';
 import 'package:tangent/core/utils/schedule.dart';
+import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
@@ -179,21 +181,55 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
             ),
           ],
           const SizedBox(height: 12),
+          // Marks are optional: off, the homework is only checked when handed in.
           EduCard(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: Text('teacher.marks'.tr, style: context.type.t)),
-                _Step(icon: PhosphorIconsRegular.minus, label: 'teacher.fewer', onTap: () => controller.step(-5)),
-                SizedBox(
-                  width: 44,
-                  child: Text(
-                    '${controller.marks.value}',
-                    textAlign: TextAlign.center,
-                    style: context.type.h3.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('teacher.marks'.tr, style: context.type.t),
+                          Text(
+                            controller.graded.value ? 'teacher.marks_on_hint'.tr : 'teacher.marks_off_hint'.tr,
+                            style: context.type.cap,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    GlassSwitch(
+                      value: controller.graded.value,
+                      label: 'teacher.marks'.tr,
+                      onChanged: (v) {
+                        Haptics.selection();
+                        controller.graded.value = v;
+                      },
+                    ),
+                  ],
                 ),
-                _Step(icon: PhosphorIconsRegular.plus, label: 'teacher.more', onTap: () => controller.step(5)),
+                if (controller.graded.value) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: Text('teacher.marks_out_of'.tr, style: context.type.b)),
+                      _Step(icon: PhosphorIconsRegular.minus, label: 'teacher.fewer', onTap: () => controller.step(-5)),
+                      SizedBox(
+                        width: 44,
+                        child: Text(
+                          '${controller.marks.value}',
+                          textAlign: TextAlign.center,
+                          style: context.type.h3.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                        ),
+                      ),
+                      _Step(icon: PhosphorIconsRegular.plus, label: 'teacher.more', onTap: () => controller.step(5)),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

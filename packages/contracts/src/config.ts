@@ -317,6 +317,8 @@ export const SchoolSettingsSchema = z.object({
   'homework.showClassProgress': z.boolean().default(false),
   'homework.defaultDueDays': z.number().int().min(1).max(30).default(2),
   'homework.defaultMarks': z.number().int().min(1).max(100).default(20),
+  // New homework starts marked out of a number (on) or only checked when handed in (off); the teacher can change each.
+  'homework.marked': z.boolean().default(true),
   'homework.handedInBy': z.enum(['parent', 'student', 'either']).default('either'),
   // How work comes in from the app: photos of it, an answer written in the app, or either (at least one).
   'homework.handInWith': z.array(z.enum(HAND_IN_WITH)).min(1, 'Keep at least one way to hand in').default([...HAND_IN_WITH]),

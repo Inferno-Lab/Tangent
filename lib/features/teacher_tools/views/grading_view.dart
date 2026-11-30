@@ -137,7 +137,7 @@ class _GradingCard extends StatelessWidget {
                       [
                         if (item.schoolClass != null) classLabel(item.schoolClass!),
                         'teacher.due_on'.trp({'date': DateFormat('EEE d MMM').format(h.dueOn)}),
-                        'teacher.n_marks'.trn(h.maxMarks),
+                        if (h.graded) 'teacher.n_marks'.trn(h.maxMarks) else 'homework.not_marked'.tr,
                       ].join(' · '),
                       style: context.type.cap,
                     ),
@@ -335,7 +335,8 @@ class _GradeSheetViewState extends State<GradeSheetView> {
     final ok = await widget.controller.grade(
       homework: g.homework,
       studentId: s.studentId,
-      marks: _marks,
+      // Unmarked homework is checked: no marks go with it.
+      marks: g.homework.graded ? _marks : null,
       feedback: note,
     );
     if (!mounted) return;
@@ -493,9 +494,10 @@ class _GradeSheetViewState extends State<GradeSheetView> {
                           ],
                         ),
                       ),
-                      Stamp('$grade · $_marks/${h.maxMarks}', color: tone),
+                      if (h.graded) Stamp('$grade · $_marks/${h.maxMarks}', color: tone) else Stamp('homework.not_marked'.tr, color: AppColors.off),
                     ],
                   ),
+                  if (h.graded) ...[
                   const SizedBox(height: 24),
                   GlassSlider(
                     value: h.maxMarks == 0 ? 0 : _marks / h.maxMarks,
@@ -516,6 +518,7 @@ class _GradeSheetViewState extends State<GradeSheetView> {
                       Text('${h.maxMarks}', style: context.type.tiny),
                     ],
                   ),
+                  ],
                   const SizedBox(height: 12),
                   Padding(
                     padding: const EdgeInsets.only(left: 4, bottom: 8),
