@@ -378,13 +378,14 @@ describe('privacy and templates', () => {
     await h.setSettings({ 'templates.messages': {} });
     await send('POST', '/v1/fees/reminders', { ids: [stu.id] });
     expect(await last()).toBe(`${child.name} की फ़ीस देय है। तुरंत रसीद के लिए Tangent ऐप में भुगतान करें।`);
-    // Owing again: the reminder says overdue.
+    // Owing again: the reminder says overdue. A fee three days late is added here, so the test does not depend on which of the
+    // moved-in fees happen to be paid on the day the test school was built.
     for (const o of owing) await h.schoolSql('update fee_invoices set due_on = $2 where id = $1', [o.id, o.due_on]);
-    if (owing.length) {
-      const keys = async () => (await h.registry.query("select message_key from message_log where school_slug = $1 order by created_at desc limit 1", [h.slug])).rows[0].message_key;
-      await send('POST', '/v1/fees/reminders', { ids: [stu.id] });
-      expect(await keys()).toBe('fees.overdue');
-    }
+    await h.schoolSql("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ('inv_overdue_msg', $1, 'tuition', 'Late fee for the message test', 500, $2)", [stu.id, addDays(schoolToday(), -3)]);
+    const keys = async () => (await h.registry.query("select message_key from message_log where school_slug = $1 order by created_at desc limit 1", [h.slug])).rows[0].message_key;
+    await send('POST', '/v1/fees/reminders', { ids: [stu.id] });
+    expect(await keys()).toBe('fees.overdue');
+    await h.schoolSql("delete from fee_invoices where id = 'inv_overdue_msg'");
     await h.schoolSql(`update guardians set language = null where id in (${family})`, [stu.id]);
   });
   it('puts each role’s app layout and the console flags into the config the apps fetch', async () => {

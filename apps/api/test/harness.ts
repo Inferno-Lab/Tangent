@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inject } from 'vitest';
 import { DEFAULT_PLANS } from '@tangent/config-engine';
-import { addDays, schoolToday } from '@tangent/contracts';
+import { addDays, schoolToday, setZoneSource } from '@tangent/contracts';
+import { schoolContext } from '@tangent/tenancy';
 import { migrate, newId, pg } from '@tangent/db';
 import { cloneDatabase, dropDatabase, ensureDatabase, ensureTemplate, type DevPostgres } from '@tangent/db/dev';
 import { seedSchool } from '@tangent/db/seed';
@@ -77,10 +79,15 @@ export async function startHarness(): Promise<Harness> {
   const server: DevPostgres = { url: admin, port: Number(new URL(admin).port), stop: async () => undefined };
 
   // The test school is built once a run, for today on its own clock, from the dataset's files through the import engine.
+  // A test's own "today" is the test school's, as the server's is inside a request: outside one it was UTC, so just after
+  // midnight in India a test marked yesterday and waited for messages that only today's marks send.
+  setZoneSource(() => schoolContext.getStore()?.zone ?? 'Asia/Kolkata');
   const today = schoolToday(new Date(), 'Asia/Kolkata');
+  // A new migration makes new templates: one built before it existed would leave every local test on the old schema.
+  const schema = readdirSync(fileURLToPath(new URL('../../../packages/db/migrations/school', import.meta.url))).filter((f) => f.endsWith('.sql')).length;
   const addSchool = async (slug: string, o: { plan: string; data: 'dataset' | 'empty'; status?: string }) => {
     const plan = DEFAULT_PLANS.find((p) => p.key === o.plan)!;
-    const template = (o.data === 'dataset' ? `tpl_school_dataset_${today}` : `tpl_school_${o.plan}_empty`).replace(/-/g, '_');
+    const template = (o.data === 'dataset' ? `tpl_school_dataset_${today}_m${schema}` : `tpl_school_${o.plan}_empty_m${schema}`).replace(/-/g, '_');
     await ensureTemplate(admin, template, async (url) => {
       const pool = new pg.Pool({ connectionString: url, max: 4 });
       await migrate(pool, 'school');
