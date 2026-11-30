@@ -66,6 +66,14 @@ export function dimensions(b: Buffer): { width: number; height: number } | null 
 }
 
 /**
+ * Files uploaded ahead for a notice or a homework (owner `new:<uploader>`) become its own when it is saved; a file is claimed
+ * only by whoever uploaded it, and only while it belongs to nothing else, so no one moves another notice's file onto theirs.
+ */
+export async function claimFiles(q: { query: (sql: string, params: unknown[]) => Promise<unknown> }, kind: FileKind, ownerId: string, userId: string, fileIds: string[]): Promise<void> {
+  if (fileIds.length) await q.query("update files set owner_id = $1 where id = any($2) and kind = $3 and created_by = $4 and owner_id in ($1, 'new:' || $4)", [ownerId, fileIds, kind, userId]);
+}
+
+/**
  * Files in the school's storage through the Hub. The client asks for an upload address, uploads straight to storage, then says
  * done: the file is checked (size, type by its first bytes), scanned, and only then readable. Reading is a presigned address valid
  * five minutes, given only to someone allowed to see the file.
@@ -123,6 +131,16 @@ export class FilesService implements OnModuleInit {
       throw forbidden('That conversation is not yours.');
     }
     if (!user.permissions.includes(rule.write)) throw forbidden('You do not have access to this. Ask your principal to change your role.');
+    // A notice's or a homework's files go only on one this person may change, or are uploaded ahead (`new:<their id>`) and
+    // claimed when it is saved (claimFiles): never onto someone else's notice.
+    if (kind === 'notice_attachment' || kind === 'homework_attachment') {
+      if (ownerId === `new:${user.id}`) return;
+      const mine = kind === 'notice_attachment'
+        ? await t.pool.query('select 1 from notices where id = $1 and (author_id = $2 or $3)', [ownerId, user.id, user.permissions.includes('notices.publish')])
+        : await t.pool.query(`select 1 from homework h where h.id = $1 and (h.created_by = $2 or $3 or exists (select 1 from classes c where c.id = h.class_id
+            and (c.class_teacher_id = $2 or exists (select 1 from live_slots s where s.class_id = c.id and s.teacher_id = $2))))`, [ownerId, user.id, user.permissions.includes('classes.all')]);
+      if (!mine.rowCount) throw forbidden('You can attach files only to what you wrote or teach.');
+    }
   }
 
   /** Whether this person may read a file. */

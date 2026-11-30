@@ -6,6 +6,7 @@ import {
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, mayTeach } from './support.js';
+import { claimFiles } from './files.service.js';
 
 type User = { id: string; name: string; permissions: readonly string[] };
 
@@ -104,7 +105,7 @@ export class LearningService {
         await client.query('update homework set subject_id = $2, title = $3, description = $4, due_on = $5, max_marks = $6, status = $7, graded = $8, assigned_on = case when status = $9 then $10 else assigned_on end where id = $1',
           [id, body.subjectId, body.title, body.description, body.dueOn, body.maxMarks, status, body.graded, 'draft', today]);
       }
-      if (body.fileIds.length) await client.query("update files set owner_id = $1 where id = any($2) and kind = 'homework_attachment'", [id, body.fileIds]);
+      await claimFiles(client, 'homework_attachment', id, user.id, body.fileIds);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
