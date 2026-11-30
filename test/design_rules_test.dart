@@ -57,6 +57,14 @@ void main() {
         reason: 'pick another role instead of changing its size or weight');
   });
 
+  test('nothing pops the last screen (a black screen until the app is reopened)', () {
+    final all = Directory('lib').listSync(recursive: true).whereType<File>().map((f) => f.path.replaceAll(r'\', '/')).where((p) => p.endsWith('.dart'));
+    // Get.back and the system back keep the first screen; a raw pop, popUntil or a Get.until that can run past the first
+    // screen empties the navigator.
+    expect(_hits(all, RegExp(r'(?<!System)Navigator\.(of\([^)]*\)\.)?pop\(|\.popUntil\(|removeRoute\(')), isEmpty, reason: 'use Get.back, which keeps the first screen');
+    expect(_hits(all, RegExp(r'Get\.until\((?![^;]*isFirst)')), isEmpty, reason: 'stop at the first screen too: `|| route.isFirst`');
+  });
+
   test('motion is timed with AppMotion and the curve tokens', () {
     expect(_hits(_ui, RegExp(r'Duration\(milliseconds:|AppDurations\.')), isEmpty, reason: 'use AppMotion.press, t1–t4, spring, loop…');
     expect(_hits(_ui, RegExp(r'Curves\.(?!linear\b)\w+')), isEmpty, reason: 'use kEase (arriving), kEaseIn (leaving), kSpring (under the finger), kLoop');
