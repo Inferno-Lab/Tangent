@@ -415,6 +415,10 @@ class _StudentBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (data.birthdays.isNotEmpty) ...[
+          Rise(child: BirthdayCard(names: data.birthdays)),
+          const SizedBox(height: 16),
+        ],
         const Rise(index: 1, child: QuickRow()),
         const SizedBox(height: 16),
         if (data.isNew)
@@ -463,6 +467,11 @@ class _ParentBody extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 16),
+        ],
+        // On a child's birthday, the school's wish comes first.
+        if (data.birthdays.isNotEmpty) ...[
+          Rise(index: 3, child: BirthdayCard(names: data.birthdays)),
           const SizedBox(height: 16),
         ],
         const Rise(index: 3, child: QuickRow()),

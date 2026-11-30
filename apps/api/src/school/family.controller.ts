@@ -93,6 +93,7 @@ export class FamilyController {
   @Get('classes/:id') schoolClass(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.schoolClass(t, u, id); }
   @Get('classes/:id/students') studentsIn(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.studentsIn(t, u, id); }
   @Get('teachers') teachers(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.teachers(t, u); }
+  @Get('birthdays') birthdays(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.birthdays(t, u); }
   @Get('teachers/:id') teacher(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.teacher(t, u, id); }
   @Get('teachers/:id/classes') classesForTeacher(@Tenant() t: TenantCtx, @Param('id') id: string) { return this.f.classesForTeacher(t, id); }
 

@@ -93,7 +93,7 @@ function DashboardDesktop() { const app = useApp();
     const tabsOn = TABS.filter((x) => has(x[1]) && may(x[2]));
     const T = tabsOn[tab] ?? tabsOn[0] ?? TABS[0]!;
     // The board has a slot for each of these; a slot whose widget the school or person lacks stays hidden.
-    const off = ['rolls', 'fees', 'day'].filter((k) => !widgetsOn.some((w) => w.key === k));
+    const off = ['rolls', 'fees', 'day', 'birthdays'].filter((k) => !widgetsOn.some((w) => w.key === k));
     const kind = T[1];
     const pts = kind === 'attendance' ? d.charts.attendance.points : kind === 'fees' ? d.charts.fees.points : d.charts.homework.points;
     const values = pts.map((p) => ('pct' in p ? p.pct : p.amount));
