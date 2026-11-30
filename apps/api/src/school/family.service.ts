@@ -113,7 +113,7 @@ export class FamilyService {
 
   async me(t: TenantCtx, user: AuthedUser): Promise<Record<string, unknown>> {
     const w = await this.who(t, user);
-    const c = (await t.pool.query<{ consented_at: Date | null; photo_consent: boolean | null }>('select consented_at, photo_consent from users where id = $1', [user.id])).rows[0];
+    const c = (await t.pool.query<{ consented_at: Date | null; photo_consent: boolean | null; has_pin: boolean }>('select consented_at, photo_consent, pin_hash is not null and pin_failed < 10 has_pin from users where id = $1', [user.id])).rows[0];
     // A student agrees for themself from the country's age of consent; a younger one is covered by their family (§3.7).
     const consentFor = w.kind === 'student' ? ((await this.ofConsentAge(t, w.children[0])) ? 'self' : 'guardian') : 'self';
     return {
@@ -123,6 +123,8 @@ export class FamilyService {
       consentedAt: c?.consented_at?.toISOString() ?? null, photoConsent: c?.photo_consent ?? null,
       // What this person's role lets them do, so the app offers only that (a teacher who cannot pin sees no Pin).
       permissions: user.permissions,
+      // Where the school's app signs in with PINs, one who has none is asked to set it before Home.
+      hasPin: c?.has_pin ?? false,
     };
   }
 

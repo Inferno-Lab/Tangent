@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './harness.js';
-import { deviceOf } from '@tangent/contracts';
+import { deviceOf, easyPin } from '@tangent/contracts';
 
 let h: Harness;
 let parent: string;
@@ -15,6 +15,46 @@ afterAll(async () => {
 });
 
 const call = (token: string, method: string, path: string, body?: unknown, headers?: Record<string, string>) => h.call(method, path, { token, body, headers });
+
+describe('signing in to the app with a PIN', () => {
+  it('refuses easy PINs', () => {
+    for (const p of ['111111', '123456', '654321', '121212', '123123', '012345']) expect(easyPin(p), p).toBe(true);
+    for (const p of ['482915', '730264', '135790']) expect(easyPin(p), p).toBe(false);
+  });
+
+  it('is set once after a code, signs a family straight in, stops after ten wrong tries, and never works on the web', async () => {
+    const phone = h.people.parentOfOne.phone;
+    const login = (pin: string, client = 'mobile') => h.call('POST', '/v1/auth/login', { body: { identifier: phone, pin, client } });
+    // The school's app signs in with passwords until Tangent sets PINs.
+    expect((await h.call('GET', '/v1/brand')).json.signIn).toBe('password');
+    expect((await login('482915')).status).toBe(400);
+    await h.setSettings({ 'app.signIn': 'pin' });
+    expect((await h.call('GET', '/v1/brand')).json.signIn).toBe('pin');
+    // No PIN yet: sign in with a code and set one.
+    expect((await login('482915')).status).toBe(409);
+    expect((await call(parent, 'GET', '/v1/f/me')).json.hasPin).toBe(false);
+    expect((await call(parent, 'PUT', '/v1/f/me/pin', { pin: '123456' })).status).toBe(400);
+    expect((await call(parent, 'PUT', '/v1/f/me/pin', { pin: '482915' })).status).toBe(204);
+    expect((await call(parent, 'GET', '/v1/f/me')).json.hasPin).toBe(true);
+    // A family is in with the PIN alone; the web never takes one.
+    const ok = await login('482915');
+    expect(ok.status, ok.text).toBe(200);
+    expect(ok.json.step).toBe('done');
+    expect((await login('482915', 'web')).status).toBe(400);
+    expect((await login('482916')).status).toBe(401);
+    // Ten wrong PINs and it must be set again after a one-time code.
+    await h.schoolSql('update users set pin_failed = 10 where phone = $1', [phone]);
+    expect((await login('482915')).status).toBe(409);
+    const fresh = await h.login(phone);
+    expect((await call(fresh, 'PUT', '/v1/f/me/pin', { pin: '730264' })).status).toBe(204);
+    expect((await login('730264')).json.step).toBe('done');
+    // Long after signing in, changing it asks for the one it replaces.
+    await h.schoolSql("update sessions set created_at = now() - interval '1 hour' where user_id = (select id from users where phone = $1)", [phone]);
+    expect((await call(fresh, 'PUT', '/v1/f/me/pin', { pin: '135790' })).status).toBe(400);
+    expect((await call(fresh, 'PUT', '/v1/f/me/pin', { pin: '135790', current: '730264' })).status).toBe(204);
+    await h.setSettings({ 'app.signIn': 'password' });
+  });
+});
 
 describe('the account', () => {
   it('names devices in plain words', () => {

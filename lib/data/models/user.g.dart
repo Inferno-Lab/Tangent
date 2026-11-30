@@ -22,6 +22,7 @@ AppUser _$AppUserFromJson(Map<String, dynamic> json) => AppUser(
   permissions:
       (json['permissions'] as List<dynamic>?)?.map((e) => e as String).toList() ??
       [],
+  hasPin: json['hasPin'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$AppUserToJson(AppUser instance) => <String, dynamic>{
@@ -36,6 +37,7 @@ Map<String, dynamic> _$AppUserToJson(AppUser instance) => <String, dynamic>{
   'studentId': ?instance.studentId,
   'teacherId': ?instance.teacherId,
   'permissions': instance.permissions,
+  'hasPin': instance.hasPin,
 };
 
 const _$UserRoleEnumMap = {

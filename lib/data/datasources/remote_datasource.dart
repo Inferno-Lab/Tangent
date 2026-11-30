@@ -15,5 +15,7 @@ class RemoteDataSource {
   Future<dynamic> patch(String path, Map<String, dynamic> body) =>
       client.patch(path, body);
 
+  Future<dynamic> put(String path, Map<String, dynamic> body) => client.put(path, body);
+
   Future<dynamic> delete(String path) => client.delete(path);
 }

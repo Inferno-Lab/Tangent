@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/middlewares.dart';
 import 'package:tangent/core/services/auth_service.dart';
@@ -18,8 +19,11 @@ class SplashController extends GetxController {
 
   void _go() {
     DeepLinks.booted = true;
-    if (Get.find<AuthService>().isLoggedIn) {
-      unawaited(Get.offAllNamed<void>(AppRoutes.shell));
+    final auth = Get.find<AuthService>();
+    if (auth.isLoggedIn) {
+      // A school that moved its app to PINs: one signed in before it sets their PIN once, then goes on as usual.
+      final pinFirst = AppConfig.signInWithPin && auth.user.value?.hasPin == false;
+      unawaited(Get.offAllNamed<void>(pinFirst ? AppRoutes.setPin : AppRoutes.shell, arguments: pinFirst ? {'afterSignIn': true} : null));
       return;
     }
     // The three first-run steps come once, before the first sign-in (the owner brought them back, 20 Nov 2026).

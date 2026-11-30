@@ -50,6 +50,7 @@ class SchoolProfileService {
     }
     final logo = json['logoText'];
     if (logo is String && logo.trim().isNotEmpty) AppConfig.schoolMark = logo.trim().toUpperCase();
+    AppConfig.signInWithPin = json['signIn'] == 'pin';
     final privacy = json['privacy'];
     if (privacy is Map) {
       AppConfig.privacyNotice = '${privacy['notice'] ?? ''}'.trim();

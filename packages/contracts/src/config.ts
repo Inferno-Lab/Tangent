@@ -380,6 +380,8 @@ export const SchoolSettingsSchema = z.object({
   'app.roles': z.array(z.enum(APP_ROLE_KEYS)).default(['parent', 'teacher']),
   'app.layout': z.object({ parent: APP_LAYOUT, student: APP_LAYOUT, teacher: APP_LAYOUT, driver: APP_LAYOUT }).default(DEFAULT_APP_LAYOUT),
   // Which languages the app offers; the school's default language comes first.
+  // How people sign in to the app: their password, or a 6-digit PIN they set once (Tangent chooses, per school).
+  'app.signIn': z.enum(['password', 'pin']).default('password'),
   'app.languages': z.array(z.string().refine(isLanguage, 'Pick languages from the list')).min(1).max(12).default(['en']),
   // Notifications: which message goes out on which channel, and when families are left in peace.
   'notify.rules': z.record(z.string(), z.object({ push: z.boolean(), sms: z.boolean(), email: z.boolean(), whatsapp: z.boolean().default(false) })).default({}),
@@ -464,6 +466,8 @@ export interface SchoolBrand {
   /** The app's full palette for each of its themes (hue.ts `hueTokens`), so the app needs no colour arithmetic. */
   palette: Record<AppMode, Record<string, string>>;
   privacy: { notice: string; officerName: string; officerEmail: string; officerPhone: string };
+  /** How the app signs people in (app.signIn): a password, or the 6-digit PIN each person sets. */
+  signIn: 'password' | 'pin';
 }
 
 export interface MenuGroup {

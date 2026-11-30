@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/utils/app_exception.dart';
@@ -12,6 +13,12 @@ import 'package:tangent/data/repositories/auth_repository.dart';
 class LoginController extends GetxController {
   final email = TextEditingController();
   final password = TextEditingController();
+
+  /// The app PIN, where the school's app signs in with PINs.
+  final pin = TextEditingController();
+
+  /// Signing in to set a PIN: none yet, or a forgotten one (the one-time code leads to the Set PIN screen).
+  var _needPin = false;
   final otp = TextEditingController();
   final formKey = GlobalKey<FormState>();
   final loading = false.obs;
@@ -53,6 +60,10 @@ class LoginController extends GetxController {
     }
     if (formKey.currentState?.validate() != true) return;
     _codeOnly = false;
+    if (AppConfig.signInWithPin) {
+      await _enter(() => Get.find<AuthRepository>().loginWithPin(email: email.text, pin: pin.text));
+      return;
+    }
     await _enter(
       () => Get.find<AuthRepository>().login(
         email: email.text,
@@ -61,13 +72,28 @@ class LoginController extends GetxController {
     );
   }
 
+  /// "Forgot your PIN?": a one-time code signs the person in, then they choose a new PIN.
+  Future<void> forgotPin() {
+    _needPin = true;
+    return requestCode();
+  }
+
   Future<void> _enter(Future<AppUser> Function() action) async {
     if (loading.value) return;
     loading.value = true;
     try {
       final user = await action();
       await Get.find<AuthService>().setSession(user);
-      unawaited(Get.offAllNamed<void>(AppRoutes.shell));
+      // Where the school's app uses PINs, one who has none (or forgot theirs) sets it before Home.
+      final pinFirst = AppConfig.signInWithPin && (!user.hasPin || _needPin);
+      _needPin = false;
+      unawaited(Get.offAllNamed<void>(pinFirst ? AppRoutes.setPin : AppRoutes.shell, arguments: pinFirst ? {'afterSignIn': true} : null));
+    } on PinNotSet catch (none) {
+      // No PIN yet: the code signs them in, then they choose one.
+      ToastHelper.show(none.message);
+      loading.value = false;
+      await forgotPin();
+      return;
     } on OtpRequired catch (sent) {
       // The password was right. The school sent a code; the code screen takes over.
       otp.clear();
@@ -90,6 +116,7 @@ class LoginController extends GetxController {
   void onClose() {
     email.dispose();
     password.dispose();
+    pin.dispose();
     otp.dispose();
     super.onClose();
   }

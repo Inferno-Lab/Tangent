@@ -27,6 +27,7 @@ class AppUser {
     this.studentId,
     this.teacherId,
     this.permissions = const [],
+    this.hasPin = false,
   });
 
   factory AppUser.fromJson(Map<String, dynamic> json) => _$AppUserFromJson(json);
@@ -48,7 +49,11 @@ class AppUser {
 
   bool can(String permission) => permissions.contains(permission);
 
-  AppUser copyWith({String? avatarUrl, String? name}) => AppUser(
+  /// The person has set their app PIN (the school's app signs in with PINs).
+  @JsonKey(defaultValue: false)
+  final bool hasPin;
+
+  AppUser copyWith({String? avatarUrl, String? name, bool? hasPin}) => AppUser(
     id: id,
     role: role,
     name: name ?? this.name,
@@ -60,6 +65,7 @@ class AppUser {
     studentId: studentId,
     teacherId: teacherId,
     permissions: permissions,
+    hasPin: hasPin ?? this.hasPin,
   );
 
   Map<String, dynamic> toJson() => _$AppUserToJson(this);
