@@ -78,7 +78,7 @@ export function FleetHue({ v, f, schools, actions }: { v: V; f: FleetSummary; sc
                   {waiting.length ? waiting.slice(0, 3).map((a) => (
                     <div key={a.id} className="row"><span className="av sm">{(a.schoolName ?? 'G')[0]}</span><span className="grow"><b>{a.summary}</b><small>{a.schoolName ?? tr('console.fleet_hue.every_school')} {tr('console.fleet_hue.asked_by')}{' '}{a.requestedBy}</small></span></div>
                   )) : <EmptyNote icon="approvals" title={tr('console.fleet_hue.nothing_waits_for_a_second')} body={tr('console.fleet_hue.a_change_that_needs_another')} />}
-                  {waiting.length > 0 && <button className="btn ton" onClick={v.openApprovals}>{tr('console.fleet_hue.review', { n: waiting.length })}</button>}
+                  {waiting.length > 0 && <button className="btn ton" style={{ marginTop: 'auto' }} onClick={v.openApprovals}>{tr('console.fleet_hue.review', { n: waiting.length })}</button>}
                 </section>
                 <section className="card">
                   <div className="ch"><h2>{rel ? tr('console.fleet_hue.release', { version: rel.version }) : tr('console.fleet_hue.releases')}</h2><small>{v.relState}</small></div>
@@ -87,13 +87,14 @@ export function FleetHue({ v, f, schools, actions }: { v: V; f: FleetSummary; sc
                       <div className="fig" style={{ fontSize: 56 }}>{v.done}<small>{tr('console.fleet_hue.of')}{' '}{v.total} {tr('console.fleet_hue.schools_2')}</small></div>
                       <div className="bar"><i style={{ width: `${v.total ? (v.done / v.total) * 100 : 0}%` }} /></div>
                       <span className="t2" style={{ fontSize: 13 }}>{v.relLine}</span>
-                      <div className="fx" style={{ gap: 8, flexWrap: 'wrap' }}>
+                      <div className="fx" style={{ gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
                         {v.canPause && <button className="btn sm" disabled={v.busy} onClick={v.pause}><Icon name={v.pauseIc} size={16} className="i" />{v.pauseLabel}</button>}
                         {v.canRollback && <button className="btn sm dng" disabled={v.busy} onClick={v.rollback}>{tr('console.fleet_hue.roll_back')}</button>}
                         <button className="btn sm quiet" onClick={v.openReleases}>{v.relCta}</button>
                       </div>
                     </>
-                  ) : <><p className="t2" style={{ fontSize: 14 }}>{v.relLine}</p><button className="btn ton" onClick={v.openReleases}>{v.relCta}</button></>}
+                  // Beside a long list of approvals the card grows to the row: its action stays at its foot.
+                  ) : <><EmptyNote icon="releases" title={tr('console.fleet_hue.no_release_title')} body={v.relLine} /><button className="btn ton" style={{ marginTop: 'auto' }} onClick={v.openReleases}>{v.relCta}</button></>}
                 </section>
             </div>
           </>
