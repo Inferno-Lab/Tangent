@@ -63,6 +63,9 @@ export class ConsoleAuth implements OnModuleInit {
   }
 
   async login(body: LoginRequest, ip = ''): Promise<ConsoleLoginResponse> {
+    // The console signs in with a password only: the app's PIN is never accepted here.
+    const password = body.password;
+    if (!password) throw new ApiError('validation', tx('Enter your password.'), { fields: { password: tx('Enter your password.') } });
     const { rows } = await this.db.pool.query<{ id: string; name: string; email: string; password_hash: string | null; status: string; roles: ConsoleRole[]; totp_secret: string | null; failed_logins: number; locked_until: Date | null }>(
       'select id, name, email, password_hash, status, roles, totp_secret, failed_logins, locked_until from console_users where lower(email) = $1', [body.identifier.trim().toLowerCase()]);
     const u = rows[0];
@@ -71,7 +74,7 @@ export class ConsoleAuth implements OnModuleInit {
     const wait = Math.max(deviceFails.wait(device), lockedFor);
     if (wait) throw new ApiError('locked', tx('Too many wrong passwords. Try again in {p0, plural, one {# minute} other {# minutes}}.', { p0: Math.ceil(wait / 60) }), { retryAfter: wait });
     dummy ??= hashPassword('not-a-real-password');
-    const ok = await verifyPassword(body.password, u?.password_hash ?? (await dummy));
+    const ok = await verifyPassword(password, u?.password_hash ?? (await dummy));
     if (!u || !ok || u.status !== 'active') {
       deviceFails.hit(device);
       if (u) {
@@ -83,7 +86,7 @@ export class ConsoleAuth implements OnModuleInit {
     }
     await this.db.pool.query('update console_users set failed_logins = 0, locked_until = null where id = $1', [u.id]);
     if (passwordNeedsRehash(u.password_hash)) {
-      await this.db.pool.query('update console_users set password_hash = $2 where id = $1', [u.id, await hashPassword(body.password)]);
+      await this.db.pool.query('update console_users set password_hash = $2 where id = $1', [u.id, await hashPassword(password)]);
     }
     const id = newId('cot');
     const expires = new Date(Date.now() + 10 * 60_000);
