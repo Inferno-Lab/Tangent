@@ -141,6 +141,8 @@ jobs:
       - name: Start the database and the server, and move Sunrise Valley in from its files
         run: bash tools/dev-reset.sh
       - run: node tools/check-pages.mjs --full --workers 4
+      # Every page's popups (dialogs and drawers it opens) at a desktop, a tablet and a phone: their fields line up.
+      - run: node tools/check-pages.mjs --popups --sizes 1440x900,768x1024,390x844 --light --workers 4
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
