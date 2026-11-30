@@ -4,10 +4,12 @@ import { ADMIN_PAGES, MODULES } from '../../packages/config-engine/dist/index.js
 import { SETTING_GROUPS } from '../../packages/contracts/dist/index.js';
 
 /** Each page, then each of its tabs after the first (the first is the page's own address). */
-export const adminPaths = ADMIN_PAGES.flatMap((p) => {
+// Pages the router has that no menu lists (My account, the design system) are read from it, so a page off the menu is checked too.
+const routed = [...readFileSync(new URL('../../apps/admin/src/router.tsx', import.meta.url), 'utf8').matchAll(/page\('(\/[^']*)'/g)].map((m) => m[1]);
+export const adminPaths = [...ADMIN_PAGES.flatMap((p) => {
   const base = p.path === '/' ? '' : p.path;
   return [base, ...(p.tabs ?? []).slice(1).map((t) => `${base}/${t.key}`)];
-});
+}), ...routed.filter((r) => r !== '/' && !ADMIN_PAGES.some((p) => p.path === r))];
 
 // The console's menu (apps/console/src/app/nav.ts) is TypeScript the tools cannot import: its pages and tabs are read from the source.
 const nav = readFileSync(new URL('../../apps/console/src/app/nav.ts', import.meta.url), 'utf8');

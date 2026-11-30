@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { tx, CONSOLE_ROLE_INFO, type ConsoleRole } from '@tangent/contracts';
-import { Dialog, Dock, Field, MoreSheet, Presence, SearchDialog, Sidebar, WorkspaceHeader, confirmFirst, tintFor, useShake, useTheme, type DockTab, type PaletteHit, Icon, t as tr } from '@tangent/web-ui';
+import { Dialog, Dock, Field, LanguageField, MoreSheet, Presence, SearchDialog, Sidebar, WorkspaceHeader, confirmFirst, tintFor, useShake, useTheme, type DockTab, type PaletteHit, Icon, t as tr } from '@tangent/web-ui';
 import { PAGES, SCHOOL_TABS, activeNav, consoleNav, shortcutTargets } from './nav';
 import { HttpError } from '@tangent/api-client';
 import { useApp } from './context';
@@ -152,7 +152,7 @@ export function roleLabel(role: string | undefined): string {
   return CONSOLE_ROLE_INFO[role as ConsoleRole]?.label ?? tr('console.use_chrome.team');
 }
 
-/** My account: my own password and authenticator. Anyone else's are changed under Team by a super admin. */
+/** My account: my language, my own password and authenticator, and where I am signed in. Anyone else's are changed under Team by a super admin. */
 function AccountDialog({ onClose }: { onClose: () => void }) {
   const { api, user, signOut } = useApp();
   const shake = useShake();
@@ -176,7 +176,8 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title={tr('console.use_chrome.my_account')} tag={{ text: user.email, tone: 'v' }} onClose={onClose} width={520} shake={shake.cls}>
       <div className="stack">
-        <h3 style={{ margin: 0 }}>{tr('console.use_chrome.password')}</h3>
+        <LanguageField />
+        <h3 style={{ margin: '12px 0 0' }}>{tr('console.use_chrome.password')}</h3>
         <Field label={tr('console.use_chrome.current_password')} type="password" value={f.current} onChange={set('current')} error={err.current} autoComplete="current-password" />
         <div className="two">
           <Field label={tr('console.use_chrome.new_password')} type="password" value={f.next} onChange={set('next')} error={err.next} autoComplete="new-password" hint={tr('console.use_chrome.at_least_10_characters')} />

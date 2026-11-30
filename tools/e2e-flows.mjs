@@ -326,7 +326,16 @@ await flow('console: my account lists where I am signed in, and replacing the au
   await expectVisible(dialog.getByRole('heading', { name: 'Where you are signed in' }), 'the signed-in devices');
   await expectVisible(dialog.getByText('This device'), 'this device marked');
   await expectVisible(dialog.getByLabel('Code from your authenticator'), 'the authenticator code field');
+  await expectVisible(dialog.getByText('Language', { exact: true }), 'the language picker');
   await p.keyboard.press('Escape');
+});
+
+await flow('admin: my account changes the language and lists where I am signed in', { storage: adminStore }, async (p) => {
+  await p.goto(`${ADMIN}/s/${slug}/account`, { waitUntil: 'networkidle' });
+  await expectVisible(p.getByText('Language', { exact: true }), 'the language picker');
+  await expectVisible(p.getByRole('heading', { name: 'Where you are signed in' }), 'the signed-in devices');
+  await expectVisible(p.getByText('This device'), 'this device marked');
+  if (await p.getByText('Keyboard shortcuts').count()) throw new Error('the shortcuts list is still on My account');
 });
 
 await flow('console: team invite validates, then invites with a link the person uses to choose a password', { storage: consoleStore }, async (p) => {

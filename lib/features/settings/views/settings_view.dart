@@ -139,10 +139,11 @@ class SettingsView extends StatelessWidget {
               ],
             ),
           ),
-          if (offered.length > 1) ...[
+          // Always here after the sign-in, even when the school offers one language (it shows which).
+          if (offered.isNotEmpty) ...[
             SectionLabel('settings.language'.tr, top: 16),
-            // A few languages fit side by side; more are a list.
-            if (offered.length <= 3)
+            // A few languages fit side by side; more (or a single one) are a list.
+            if (offered.length > 1 && offered.length <= 3)
               GlassSegmented(
                 labels: [for (final code in offered) kLanguageNames[code]!],
                 index: lang < 0 ? 0 : lang,

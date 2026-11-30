@@ -1,9 +1,9 @@
 import type { IconName } from './Icon';
 import { Icon } from './Icon';
-import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Select } from './Select';
-import { phoneExample, toE164 } from '@tangent/contracts';
-import { t as tr } from './i18n';
+import { languageLabel, phoneExample, toE164 } from '@tangent/contracts';
+import { catalogueLanguages, chooseLanguage, currentLanguage, t as tr } from './i18n';
 
 /** A counter that flips between two classes, so the same error can vibrate again each time it is hit. */
 export function useShake(): { cls: string; hit: () => void } {
@@ -107,6 +107,17 @@ export function SelectField({ label, value, onChange, options, error, disabled, 
       {error && <ErrorLine>{error}</ErrorLine>}
     </div>
   );
+}
+
+/**
+ * The language this person reads the app in, from the languages it has words in: on every signed-in account page (admin and
+ * console), so it can always be changed after the sign-in page. `onPick` saves it to the account first (the admin's prefs).
+ */
+export function LanguageField({ onPick }: { onPick?: (code: string) => Promise<unknown> }) {
+  const [langs, setLangs] = useState<string[]>([currentLanguage()]);
+  useEffect(() => { void catalogueLanguages().then((l) => setLangs(l.includes(currentLanguage()) ? l : [currentLanguage(), ...l])); }, []);
+  const pick = (code: string) => void (onPick?.(code) ?? Promise.resolve()).catch(() => undefined).finally(() => chooseLanguage(code));
+  return <SelectField label={tr('ui.settings.language')} value={currentLanguage()} onChange={pick} options={langs.map((l) => ({ value: l, label: languageLabel(l) }))} fit />;
 }
 
 /** A multi-line input in the same box as Field: notes, reasons, answers. */

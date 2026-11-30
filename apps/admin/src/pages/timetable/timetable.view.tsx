@@ -136,7 +136,7 @@ export function TimetableView({ v }: { v: any }) {
             )}
           </section>
           {v.dialog}
-          <aside className="side">
+          <aside className="side" data-even="">
             <section className="det" aria-live="polite" aria-label={t('admin.timetable.view.selected_period')}>
               <div style={{ display: "flex", alignItems: "center", gap: "12px" } as CSSProperties}>
                 <span className={`sw1 chip ${v.sel.k ?? ""}`} style={{ padding: "0" } as CSSProperties}>

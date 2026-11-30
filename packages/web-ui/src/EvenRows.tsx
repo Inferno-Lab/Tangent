@@ -42,37 +42,54 @@ export function share(heights: number[], delta: number, contents: number[] = hei
 }
 
 /**
- * Makes columns that sit side by side end on the same line without stretching anything. A row marked `data-even` has
- * columns; the lists inside a column that may scroll are marked `data-even-scroll`. Stacked columns (a narrow window) are
- * left alone.
+ * Makes columns that sit side by side end on the same line. A row marked `data-even` has columns; the lists inside a column
+ * that may scroll are marked `data-even-scroll` and are trimmed first (nothing is stretched past its rows); what is still
+ * short then grows its last card to the line. Stacked columns (a narrow window) are left alone; each line of a wrapping row
+ * is evened on its own.
  */
 export function EvenRows() {
   useEffect(() => {
     let frame = 0;
     const even = () => {
       frame = 0;
-      for (const row of document.querySelectorAll<HTMLElement>('[data-even]')) {
-        const kids = [...row.children].filter((k): k is HTMLElement => k instanceof HTMLElement && k.offsetHeight > 0);
-        for (const k of kids) if (!watched.has(k)) { watched.add(k); ro.observe(k); }
-        const areas = kids.map((k) => (k.matches('[data-even-scroll]') ? [k] : [...k.querySelectorAll<HTMLElement>('[data-even-scroll]')]));
+      for (const box of document.querySelectorAll<HTMLElement>('[data-even]')) {
+        const all = [...box.children].filter((k): k is HTMLElement => k instanceof HTMLElement && k.offsetHeight > 0);
+        for (const k of all) if (!watched.has(k)) { watched.add(k); ro.observe(k); }
         // Put every list back to its own cap before measuring.
-        for (const a of areas.flat()) { a.dataset.evenCap ??= a.style.maxHeight; a.style.maxHeight = a.dataset.evenCap; }
-        // Offset sizes ignore transforms, so a card still sliding in on its entry animation is measured where it will rest.
-        const tops = new Set(kids.map((k) => Math.round(k.offsetTop / 8)));
-        if (kids.length < 2 || tops.size > 1) continue;
-        const sum = (xs: number[]) => xs.reduce((n, x) => n + x, 0);
-        const cols = kids.map((k, i) => ({ h: k.offsetHeight, area: areas[i]!.length ? sum(areas[i]!.map((a) => a.offsetHeight)) : null, content: sum(areas[i]!.map((a) => a.scrollHeight)) }));
-        const room = row.dataset.even === 'fill' ? roomUnder(row) : 0;
-        evenTarget(cols, FLOOR, room).forEach((total, i) => {
-          if (total < 0) return;
-          const list = areas[i]!;
-          share(list.map((a) => a.offsetHeight), total - cols[i]!.area!, list.map((a) => a.scrollHeight)).forEach((h, j) => {
-            list[j]!.style.maxHeight = `${Math.floor(h)}px`;
-            list[j]!.style.overflowY = 'auto';
+        for (const k of all) for (const a of k.matches('[data-even-scroll]') ? [k] : k.querySelectorAll<HTMLElement>('[data-even-scroll]')) { a.dataset.evenCap ??= a.style.maxHeight; a.style.maxHeight = a.dataset.evenCap; }
+        for (const k of all) { const c = lastCard(k); c.dataset.evenMin ??= c.style.minHeight; c.style.minHeight = c.dataset.evenMin; }
+        // Each line of a wrapping row is evened on its own (two cards to a line, then the next two). Offset sizes ignore transforms,
+        // so a card still sliding in on its entry animation is measured where it will rest.
+        const lines = new Map<number, HTMLElement[]>();
+        for (const k of all) { const t = Math.round(k.offsetTop / 8); lines.set(t, [...(lines.get(t) ?? []), k]); }
+        for (const kids of lines.values()) {
+          const areas = kids.map((k) => (k.matches('[data-even-scroll]') ? [k] : [...k.querySelectorAll<HTMLElement>('[data-even-scroll]')]));
+          if (kids.length < 2) continue;
+          const sum = (xs: number[]) => xs.reduce((n, x) => n + x, 0);
+          const cols = kids.map((k, i) => ({ h: k.offsetHeight, area: areas[i]!.length ? sum(areas[i]!.map((a) => a.offsetHeight)) : null, content: sum(areas[i]!.map((a) => a.scrollHeight)) }));
+          const room = box.dataset.even === 'fill' ? roomUnder(box) : 0;
+          evenTarget(cols, FLOOR, room).forEach((total, i) => {
+            if (total < 0) return;
+            const list = areas[i]!;
+            share(list.map((a) => a.offsetHeight), total - cols[i]!.area!, list.map((a) => a.scrollHeight)).forEach((h, j) => {
+              list[j]!.style.maxHeight = `${Math.floor(h)}px`;
+              list[j]!.style.overflowY = 'auto';
+            });
           });
-        });
+          // What trimming could not even (columns of fixed cards, a list already at its floor): the last card of each shorter
+          // column grows down to the line, its content staying at the top, so no hole is left under it.
+          const ends = kids.map((k) => k.offsetTop + k.offsetHeight);
+          const line = Math.max(...ends);
+          kids.forEach((k, i) => {
+            const c = lastCard(k);
+            // A sticky column (a side panel that stays in view) is not a column ending with the row.
+            if (line - ends[i]! > 1 && getComputedStyle(k).position !== 'sticky') c.style.minHeight = `${c.offsetHeight + line - ends[i]!}px`;
+          });
+        }
       }
     };
+    // The card a column ends with: its last card, or the column itself (a card, or a panel of its own like the timetable's period).
+    const lastCard = (col: HTMLElement): HTMLElement => (col.matches('.card,.tile') ? col : [...col.querySelectorAll<HTMLElement>(':scope > .card, :scope > .tile')].pop() ?? col);
     // How far the page's last block is from the bottom of the frame, when the page is shorter than the window.
     const roomUnder = (el: HTMLElement) => {
       const main = el.closest<HTMLElement>('.mn');
