@@ -32,11 +32,15 @@ export const DEFS: { name: string; items: Def[] }[] = [
   ] },
   { name: tr('console.nav.business'), items: [
     { id: 'bill', label: tr('console.nav.billing'), icon: 'billing', keys: 'G $', to: '/billing', needs: 'billing.read' },
+    { id: 'cockpit', label: tr('console.nav.cockpit'), icon: 'cockpit', keys: 'G K', to: '/cockpit', needs: 'billing.read', tabs: [{ key: 'revenue', label: tr('console.nav.revenue') }, { key: 'owed', label: tr('console.nav.money_owed') },
+      { key: 'costs', label: tr('console.nav.costs') }, { key: 'health', label: tr('console.nav.school_health') }, { key: 'summary', label: tr('console.nav.weekly_summary') }] },
+    { id: 'sales', label: tr('console.nav.sales'), icon: 'sales', keys: 'G D', to: '/sales', needs: 'billing.read', tabs: [{ key: 'deals', label: tr('console.nav.deals') }, { key: 'renewals', label: tr('console.nav.renewals') }] },
     { id: 'comp', label: tr('console.nav.compliance'), icon: 'compliance', keys: 'G Y', to: '/compliance', tabs: [{ key: 'agreements', label: tr('console.nav.agreements') }, { key: 'breaches', label: tr('console.nav.breaches') }, { key: 'processors', label: tr('console.nav.sub_processors') }, { key: 'requests', label: tr('console.nav.data_requests') }] },
   ] },
   { name: tr('console.nav.console'), items: [
     { id: 'appr', label: tr('console.nav.approvals'), icon: 'approvals', keys: 'G A', to: '/approvals' },
     { id: 'team', label: tr('console.nav.team'), icon: 'team', keys: 'G T', to: '/team' },
+    { id: 'vault', label: tr('console.nav.vault'), icon: 'vault', keys: 'G V', to: '/vault', needs: 'vault.use', tabs: [{ key: 'items', label: tr('console.nav.items') }, { key: 'health', label: tr('console.nav.vault_health') }, { key: 'bin', label: tr('console.nav.bin') }] },
     { id: 'set', label: tr('console.nav.console_settings'), icon: 'setup', keys: 'G ,', to: '/settings', tabs: [{ key: 'rules', label: tr('console.nav.rules_for_risky_changes') }] },
   ] },
 ];
