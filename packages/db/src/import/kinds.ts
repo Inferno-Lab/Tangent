@@ -277,6 +277,7 @@ const periods = kind<Set<number>>({
 });
 
 type UserRow = { id: string; kind: string; name: string; phone: string | null; email: string | null };
+const staffRoles = (v: string | undefined): string[] => [...new Set((v ?? '').split(/[;|]/).map((x) => x.trim()).filter(Boolean))];
 type StaffLookups = { byEmail: Map<string, UserRow>; byPhone: Map<string, string>; roles: Map<string, string>; subjects: Map<string, SubjectRow>; staff: Map<string, Rec>; tooHigh: Set<string>; above: Set<string> };
 const staff = kind<StaffLookups>({
   async load(db, _rows, by) {
@@ -297,13 +298,17 @@ const staff = kind<StaffLookups>({
     const was = l.byEmail.get(lc(r.email!));
     const phoneOwner = r.phone ? l.byPhone.get(digits(r.phone)) : undefined;
     const unknown = (r.subjects ?? '').split(/[;|]/).map((s) => s.trim()).filter((s) => s && !l.subjects.has(norm(s)));
+    // A person may hold several roles, written as the export writes them: "Teacher; Librarian".
+    const roles = staffRoles(r.role);
+    const noRole = roles.filter((x) => !l.roles.has(lc(x)));
+    const high = roles.filter((x) => l.roles.has(lc(x)) && l.tooHigh.has(l.roles.get(lc(x))!));
     const errors = [
       ...(!/^\S+@\S+\.\S+$/.test(r.email!) ? ['The email does not look right.'] : []),
       ...(was && was.kind !== 'staff' ? ['This email belongs to a family’s account.'] : []),
       ...(r.phone && !digits(r.phone) ? [badPhone(r.phone)] : []),
       ...(phoneOwner && phoneOwner !== was?.id ? ['Someone else already has this phone number.'] : []),
-      ...(r.role && !l.roles.has(lc(r.role)) ? [`There is no role “${r.role}”: Tangent makes roles in the console.`] : []),
-      ...(r.role && l.tooHigh.has(l.roles.get(lc(r.role))!) ? [`The role “${r.role}” has more access than yours: someone with at least as much gives it.`] : []),
+      ...noRole.map((x) => `There is no role “${x}”: make it on School profile → Roles, or ask Tangent.`),
+      ...high.map((x) => `The role “${x}” has more access than yours: someone with at least as much gives it.`),
       ...(was && l.above.has(was.id) ? ['This person has more access than you: someone with at least as much changes them.'] : []),
       ...(unknown.length ? [`Subjects not set up yet: ${unknown.join(', ')}. Import subjects first.`] : []),
       ...(r.joined_on && !isoDay(r.joined_on) ? ['Write the joining date as 2019-06-10 or 10/06/2019.'] : []),
@@ -318,7 +323,7 @@ const staff = kind<StaffLookups>({
       const old = l.staff.get(id);
       users.push({ id, kind: 'staff', name: r.name, email: r.email!.trim().toLowerCase(), phone: (r.phone && digits(r.phone)) || was?.phone || null });
       st.push({ user_id: id, designation: r.designation || old?.designation || 'Teacher', department: r.department || old?.department || null, joined_on: r.joined_on ? isoDay(r.joined_on) : old?.joined_on ?? null });
-      if (r.role) roles.push({ user_id: id, role_id: l.roles.get(lc(r.role)) });
+      for (const x of staffRoles(r.role)) roles.push({ user_id: id, role_id: l.roles.get(lc(x)) });
       for (const s of (r.subjects ?? '').split(/[;|]/).map((x) => x.trim()).filter(Boolean)) subs.push({ user_id: id, subject_id: l.subjects.get(norm(s))!.id });
     }
     return [

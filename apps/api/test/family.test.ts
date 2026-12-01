@@ -273,8 +273,11 @@ describe('chat, leave and the rest', () => {
     expect(applied.status).toBe(200);
     const mine = (await f(parent, `/students/${aarav}/leave`)).json;
     expect(mine[0]).toMatchObject({ id: applied.json.id, status: 'pending', from: '2099-02-01', to: '2099-02-02', reason: 'Family function' });
-    const adminView = (await h.call('GET', '/v1/approvals?status=pending&kind=leave', { token: admin })).json;
-    expect(adminView.some((a: any) => a.title === `Leave for ${h.people.parentOfTwo.children![0]!.name}`)).toBe(true);
+    // A child's leave waits for their class teacher (the starting steps, Approvals → Settings), not for the principal or the office.
+    const title = `Leave for ${h.people.parentOfTwo.children![0]!.name}`;
+    expect((await h.call('GET', '/v1/approvals?status=pending&kind=leave', { token: admin })).json.some((a: any) => a.title === title)).toBe(false);
+    const waiting = (await f(teacher, '/requests')).json;
+    expect(waiting.find((a: any) => a.id === applied.json.id)).toMatchObject({ kind: 'leave', title });
     expect((await post(parent, `/leave/${applied.json.id}/review`, { status: 'approved' })).status).toBe(403);
     expect((await post(teacher, `/leave/${applied.json.id}/review`, { status: 'approved', note: 'Approved. Collect the notes.' })).status).toBe(200);
     expect((await f(parent, `/students/${aarav}/leave`)).json[0]).toMatchObject({ status: 'approved', reviewNote: 'Approved. Collect the notes.' });

@@ -242,8 +242,8 @@ export class OfficeController {
   }
 
   @Get('reports') @Require('reports.read')
-  reports(@Tenant() t: TenantCtx): Promise<ReportInfo[]> {
-    return this.office.reportList(t);
+  reports(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<ReportInfo[]> {
+    return this.office.reportList(t, u.permissions);
   }
 
   /** The current year's terms and reporting periods: the dates a report can cover in one pick. */
@@ -253,13 +253,13 @@ export class OfficeController {
   }
 
   @Get('reports/:id') @Require('reports.read')
-  report(@Tenant() t: TenantCtx, @Param('id') id: string, @Query(new ZodPipe(ReportQuery)) q: ReportQuery): Promise<ReportData> {
-    return this.office.report(t, id, q);
+  report(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query(new ZodPipe(ReportQuery)) q: ReportQuery): Promise<ReportData> {
+    return this.office.report(t, id, q, u.permissions);
   }
 
   @Get('reports/:id/csv') @Require('reports.read') @Header('content-type', 'text/csv; charset=utf-8')
-  async reportCsv(@Tenant() t: TenantCtx, @Param('id') id: string, @Query(new ZodPipe(ReportQuery)) q: ReportQuery, @Res({ passthrough: true }) reply: FastifyReply): Promise<string> {
-    const r = await this.office.report(t, id, q);
+  async reportCsv(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query(new ZodPipe(ReportQuery)) q: ReportQuery, @Res({ passthrough: true }) reply: FastifyReply): Promise<string> {
+    const r = await this.office.report(t, id, q, u.permissions);
     // Named after the report, what it covers and the day: "Low attendance - Class 8 A - 2026-11-11.csv".
     const name = `${r.title} - ${r.scope} - ${schoolToday()}.csv`.replace(/[^\w ,.-]+/g, ' ');
     reply.header('content-disposition', `attachment; filename="${name}"`);

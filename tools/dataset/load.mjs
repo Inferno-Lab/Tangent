@@ -89,6 +89,14 @@ for (const f of files.filter((x) => x.upload)) {
   }
 }
 await call('/v1/auth/password', { body: { current: temporary, next: STAFF_PASSWORD }, token: pt, school: s.slug });
-const { vicePrincipal, office, accountant, classTeacher, mathsTeacher, driver } = manifest.people;
-for (const p of [vicePrincipal, office, accountant, classTeacher, mathsTeacher, driver]) await setPassword(s.slug, p);
+// Every member of staff a tester signs in as (manifest.people with an email: one for each starting role).
+const staff = Object.entries(manifest.people).filter(([k, p]) => k !== 'principal' && p.email && !p.children && !p.admissionNo).map(([, p]) => p);
+for (const p of staff) await setPassword(s.slug, p);
+// What the principal sets in the admin once the files are in: the classes the coordinator looks after (a staff record, not a file).
+const { coordinator } = manifest.people;
+if (coordinator?.looksAfter) {
+  const [classes, people] = await Promise.all([call('/v1/classes', { token: pt, school: s.slug }), call('/v1/staff', { token: pt, school: s.slug })]);
+  const who = people.find((x) => x.email === coordinator.email);
+  await call(`/v1/staff/${who.id}`, { method: 'PATCH', body: { looksAfter: classes.filter((c) => coordinator.looksAfter.includes(c.name)).map((c) => c.id) }, token: pt, school: s.slug });
+}
 console.log(`${s.name} has moved in (run ${run.id}): ${manifest.expect.students} students, ${manifest.expect.staff} staff. Staff a tester signs in as use TEST_PASSWORD; families sign in with a code from the console's Test inbox.`);

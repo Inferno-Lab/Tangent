@@ -12,15 +12,15 @@ const money = (n: number) => fmtMoney(n);
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
 const REPORTS: ReportInfo[] = [
-  { id: 'attendance-class', title: 'Attendance by class', blurb: 'Present, late, absent and leave for every class over a period (the last 30 school days unless chosen).', area: 'Attendance', filters: ['dates', 'class'], needs: 'attendance' },
-  { id: 'attendance-low', title: 'Low attendance', blurb: 'Students present on fewer days than the school’s attendance goal over a period (this month unless chosen).', area: 'Attendance', filters: ['dates', 'class'], needs: 'attendance' },
-  { id: 'attendance-persistent', title: 'Persistent absence', blurb: 'Students who missed more than the school’s limit of the year so far (Attendance → Settings), leave included, counted in registers.', area: 'Attendance', filters: ['class'], needs: 'attendance' },
-  { id: 'fees-collection', title: 'Fees by type', blurb: 'What was billed, collected and is still due for each kind of fee (fees due in the period, if one is chosen).', area: 'Fees', filters: ['dates', 'class'], needs: 'fees' },
-  { id: 'fees-defaulters', title: 'Overdue families', blurb: 'Families with an unpaid fee past its due date, largest first.', area: 'Fees', filters: ['class'], needs: 'fees' },
-  { id: 'strength', title: 'Class strength', blurb: 'Students in every class, with the class teacher.', area: 'People', filters: [], needs: null },
-  { id: 'results', title: 'Exam results by class', blurb: 'Average and pass rate of every published exam.', area: 'Learning', filters: ['class'], needs: 'exams' },
-  { id: 'results-year', title: 'Year result', blurb: 'Each student’s result for the year so far: every published exam, each kind counting as much as Exams → Settings says.', area: 'Learning', filters: ['class'], needs: 'exams' },
-  { id: 'homework', title: 'Homework hand-in', blurb: 'How much homework was set and how much came in on time, by class (homework set in the period, if one is chosen).', area: 'Learning', filters: ['dates', 'class'], needs: 'homework' },
+  { id: 'attendance-class', title: 'Attendance by class', blurb: 'Present, late, absent and leave for every class over a period (the last 30 school days unless chosen).', area: 'Attendance', filters: ['dates', 'class'], needs: 'attendance', see: 'attendance.read' },
+  { id: 'attendance-low', title: 'Low attendance', blurb: 'Students present on fewer days than the school’s attendance goal over a period (this month unless chosen).', area: 'Attendance', filters: ['dates', 'class'], needs: 'attendance', see: 'attendance.read' },
+  { id: 'attendance-persistent', title: 'Persistent absence', blurb: 'Students who missed more than the school’s limit of the year so far (Attendance → Settings), leave included, counted in registers.', area: 'Attendance', filters: ['class'], needs: 'attendance', see: 'attendance.read' },
+  { id: 'fees-collection', title: 'Fees by type', blurb: 'What was billed, collected and is still due for each kind of fee (fees due in the period, if one is chosen).', area: 'Fees', filters: ['dates', 'class'], needs: 'fees', see: 'fees.read' },
+  { id: 'fees-defaulters', title: 'Overdue families', blurb: 'Families with an unpaid fee past its due date, largest first.', area: 'Fees', filters: ['class'], needs: 'fees', see: 'fees.read' },
+  { id: 'strength', title: 'Class strength', blurb: 'Students in every class, with the class teacher.', area: 'People', filters: [], needs: null, see: 'students.read' },
+  { id: 'results', title: 'Exam results by class', blurb: 'Average and pass rate of every published exam.', area: 'Learning', filters: ['class'], needs: 'exams', see: 'exams.read' },
+  { id: 'results-year', title: 'Year result', blurb: 'Each student’s result for the year so far: every published exam, each kind counting as much as Exams → Settings says.', area: 'Learning', filters: ['class'], needs: 'exams', see: 'exams.read' },
+  { id: 'homework', title: 'Homework hand-in', blurb: 'How much homework was set and how much came in on time, by class (homework set in the period, if one is chosen).', area: 'Learning', filters: ['dates', 'class'], needs: 'homework', see: 'homework.read' },
 ];
 
 /** The office side of the school: invoices and receipts, reports, the family inbox, the calendar and data requests. */
@@ -83,10 +83,10 @@ export class OfficeService {
 
   // Reports
 
-  /** The reports the school's modules can fill. */
-  async reportList(t: TenantCtx): Promise<ReportInfo[]> {
+  /** The reports the school's modules can fill and this person may read (each report names what reading it needs). */
+  async reportList(t: TenantCtx, perms: readonly string[]): Promise<ReportInfo[]> {
     const { modules } = await this.settings.effective(t);
-    return REPORTS.filter((r) => !r.needs || modules.includes(r.needs));
+    return REPORTS.filter((r) => (!r.needs || modules.includes(r.needs)) && perms.includes(r.see));
   }
 
   async reportPeriods(t: TenantCtx): Promise<{ name: string; from: string; to: string; kind: 'term' | 'period' }[]> {
@@ -97,8 +97,8 @@ export class OfficeService {
     return rows;
   }
 
-  async report(t: TenantCtx, id: string, q: ReportQuery = {}): Promise<ReportData> {
-    const info = (await this.reportList(t)).find((r) => r.id === id);
+  async report(t: TenantCtx, id: string, q: ReportQuery, perms: readonly string[]): Promise<ReportData> {
+    const info = (await this.reportList(t, perms)).find((r) => r.id === id);
     if (!info) throw notFound('That report');
     const today = schoolToday();
     const { last } = await this.settings.openDays(t);

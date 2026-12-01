@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inject } from 'vitest';
 import { DEFAULT_PLANS } from '@tangent/config-engine';
-import { addDays, schoolToday, setZoneSource } from '@tangent/contracts';
+import { PERMISSIONS, addDays, schoolToday, setZoneSource } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
 import { migrate, newId, pg } from '@tangent/db';
 import { cloneDatabase, dropDatabase, ensureDatabase, ensureTemplate, type DevPostgres } from '@tangent/db/dev';
@@ -21,7 +21,7 @@ export const STAFF_PASSWORD = 'sunrise-valley-26';
 
 /** Someone of the test school a test signs in as (the dataset's manifest, tools/dataset/school.mjs). */
 export interface Person { name: string; email: string; phone?: string; class?: string; classes?: string[]; route?: string; admissionNo?: string; children?: { name: string; admissionNo: string; class: string }[] }
-export type People = Record<'principal' | 'vicePrincipal' | 'office' | 'accountant' | 'classTeacher' | 'mathsTeacher' | 'driver' | 'parentOfTwo' | 'parentOfOne' | 'student', Person>;
+export type People = Record<'principal' | 'vicePrincipal' | 'office' | 'accountant' | 'frontDesk' | 'librarian' | 'transport' | 'coordinator' | 'examsOfficer' | 'classTeacher' | 'mathsTeacher' | 'driver' | 'parentOfTwo' | 'parentOfOne' | 'student', Person>;
 
 export interface Harness {
   app: NestFastifyApplication;
@@ -99,6 +99,9 @@ export async function startHarness(): Promise<Harness> {
         const manifest = await buildSchool(pool, { today, passwordHash });
         // Every member of staff has the test password (on a dev server, load.mjs sets it through "Forgot it?").
         await pool.query("update users set password_hash = $1 where kind = 'staff'", [passwordHash]);
+        // The feature tests act as the principal, so this school has given the principal's role everything (a school may: the
+        // role keeps the keys to change itself). The starting roles' own limits are tested on the seeded school (roles.test.ts).
+        await pool.query("update roles set permissions = $1 where key = 'principal'", [JSON.stringify(PERMISSIONS)]);
         await pool.query("insert into meta (key, value) values ('dataset.manifest', $1)", [JSON.stringify({ people: manifest.people, expect: manifest.expect, school: manifest.school, files: manifest.files })]);
       } else {
         await seedSchool(pool, {

@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Post, type OnModuleInit } from '@nestjs/common';
-import { addDays, schoolToday, tx } from '@tangent/contracts';
+import { PERMISSIONS, addDays, schoolToday, tx } from '@tangent/contracts';
 import { newId, type Job } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
 import { schoolContext } from '@tangent/tenancy';
@@ -52,7 +52,8 @@ export class ReportSchedules implements OnModuleInit {
   }
 
   async list(t: TenantCtx): Promise<ScheduleRow[]> {
-    const reports = await this.office.reportList(t);
+    // Every schedule shows its report's name, whoever made it.
+    const reports = await this.office.reportList(t, PERMISSIONS);
     const { rows } = await t.pool.query<{ id: string; report_id: string; class_id: string | null; every: 'week' | 'month'; day: number; to_ids: string[]; last_sent: string | null }>(
       'select id, report_id, class_id, every, day, to_ids, last_sent::text from report_schedules order by created_at');
     const names = new Map((await t.pool.query<{ id: string; name: string }>("select id, name from users where kind = 'staff'")).rows.map((u) => [u.id, u.name]));
@@ -61,11 +62,10 @@ export class ReportSchedules implements OnModuleInit {
   }
 
   async add(t: TenantCtx, user: AuthedUser, b: ScheduleInput): Promise<ScheduleRow[]> {
-    if (!(await this.office.reportList(t)).some((r) => r.id === b.reportId)) throw notFound(tx('That report'));
-    // Only staff who may read reports and have an email get them.
-    const ok = (await t.pool.query<{ id: string }>(
-      `select u.id from users u where u.id = any($1) and u.kind = 'staff' and u.status = 'active' and coalesce(u.email, '') <> ''
-       and exists (select 1 from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = u.id and (r.locked or r.permissions ? 'reports.read'))`, [b.to])).rows.map((r) => r.id);
+    const report = (await this.office.reportList(t, user.permissions)).find((r) => r.id === b.reportId);
+    if (!report) throw notFound(tx('That report'));
+    // Only staff who may read this report and have an email get it.
+    const ok = (await this.readers(t, b.to, report.see)).map((r) => r.id);
     const bad = b.to.filter((x) => !ok.includes(x));
     if (bad.length) throw new ApiError('validation', tx('Reports go only to staff who may read reports and have an email.'), { fields: { to: tx('Choose someone else.') } });
     if (Number((await t.pool.query<{ n: string }>('select count(*) n from report_schedules')).rows[0]!.n) >= 50) throw new ApiError('conflict', tx('A school keeps at most 50 scheduled reports.'));
@@ -73,6 +73,15 @@ export class ReportSchedules implements OnModuleInit {
       [newId('rsc'), b.reportId, b.classId, b.every, b.day, b.to, user.id]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'report.scheduled', entity: 'report', entityId: b.reportId, detail: { every: b.every, to: b.to.length } });
     return this.list(t);
+  }
+
+  /** Of these people, the active staff with an email whose roles let them read reports and this one. */
+  private async readers(t: TenantCtx, ids: string[], see: string): Promise<{ id: string; email: string; lang: string | null }[]> {
+    return (await t.pool.query<{ id: string; email: string; lang: string | null }>(
+      `select u.id, u.email, (select p.value #>> '{}' from user_prefs p where p.user_id = u.id and p.key = 'language') lang from users u
+       where u.id = any($1) and u.kind = 'staff' and u.status = 'active' and coalesce(u.email, '') <> ''
+         and exists (select 1 from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = u.id and r.permissions ? 'reports.read')
+         and exists (select 1 from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = u.id and r.permissions ? $2)`, [ids, see])).rows;
   }
 
   async remove(t: TenantCtx, user: AuthedUser, id: string): Promise<ScheduleRow[]> {
@@ -89,12 +98,13 @@ export class ReportSchedules implements OnModuleInit {
     const store = schoolContext.getStore() ?? {};
     for (const s of due) {
       const [from, to] = coverOf(s.every, day);
-      const people = (await t.pool.query<{ id: string; email: string; lang: string | null }>(
-        "select u.id, u.email, (select p.value #>> '{}' from user_prefs p where p.user_id = u.id and p.key = 'language') lang from users u where u.id = any($1) and u.status = 'active' and coalesce(u.email, '') <> ''", [s.to])).rows;
+      // Whoever may still read it today: a role that lost the report since it was scheduled stops getting it.
+      const see = (await this.office.reportList(t, PERMISSIONS)).find((r) => r.id === s.reportId)?.see ?? 'reports.read';
+      const people = await this.readers(t, s.to, see);
       for (const lang of new Set(people.map((p) => p.lang ?? store.lang ?? 'en'))) {
         // The report's words in the reader's language: worked out once per language.
         const body = await schoolContext.run({ ...store, lang }, async () => {
-          const r = await this.office.report(t, s.reportId, { ...(s.classId ? { classId: s.classId } : {}), from, to });
+          const r = await this.office.report(t, s.reportId, { ...(s.classId ? { classId: s.classId } : {}), from, to }, PERMISSIONS);
           const lines = r.rows.slice(0, 30).map((row) => r.columns.map((c) => String(row[c.key] ?? '')).join(' · '));
           return { subject: `${r.title}: ${r.scope}`, text: [r.title, r.scope, '', ...r.summary.map((x) => `${x.label}: ${x.value}`), '', ...lines, r.rows.length > 30 ? tx('… and {n} more in the admin, under Reports.', { n: r.rows.length - 30 }) : ''].join('\n') };
         });

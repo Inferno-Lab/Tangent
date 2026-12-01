@@ -259,7 +259,10 @@ describe('visitors, gate passes and pick-up', () => {
     expect((await call(parent, 'POST', '/v1/f/gate-pass', { studentId: aarav, leaveAt, reason: 'Again', collector: 'Mother' })).status).toBe(409);
     expect((await call(parent, 'POST', '/v1/f/gate-pass', { studentId: 'stu_nobody', leaveAt, reason: 'x y z', collector: 'Me' })).status).toBe(404);
     expect((await call(admin, 'POST', `/v1/gate-passes/${p.json.id}/out`)).status).toBe(409);
-    expect((await decide(admin, await approvalOf('gate_pass', 'passId', p.json.id), 'approve')).status).toBe(200);
+    // An early pick-up waits for the child's class teacher (the starting steps): not the principal's to decide, the teacher's.
+    const passApproval = await approvalOf('gate_pass', 'passId', p.json.id);
+    expect((await decide(admin, passApproval, 'approve')).status).toBe(403);
+    expect((await call(teacher, 'POST', `/v1/f/requests/${passApproval}/decision`, { decision: 'approve' })).status).toBe(200);
     const out = await call(admin, 'POST', `/v1/gate-passes/${p.json.id}/out`);
     expect(out.json.state).toBe('left');
     expect(out.json.number).toMatch(/^GP-/);

@@ -114,10 +114,10 @@ describe('exams', () => {
 
 describe('staff and roles', () => {
   it('adds a teacher, sends the invite to the sandbox and lets them sign in with the temporary password', async () => {
-    const made = await send('POST', '/v1/staff', { name: 'Pooja Rane', email: 'pooja.rane@sunrisevalley.example', phone: '+91 98765 43210', designation: 'Teacher', subjectIds: [maths], roleId: 'role_teacher' });
+    const made = await send('POST', '/v1/staff', { name: 'Pooja Rane', email: 'pooja.rane@sunrisevalley.example', phone: '+91 98765 43210', designation: 'Teacher', subjectIds: [maths], roleIds: ['role_teacher'] });
     expect(made.status).toBe(201);
     expect(made.json).toMatchObject({ name: 'Pooja Rane', subjects: [{ id: maths }], roles: [{ id: 'role_teacher' }] });
-    const dup = await send('POST', '/v1/staff', { name: 'Pooja Rane', email: 'POOJA.RANE@sunrisevalley.example', phone: '+91 98765 43211', roleId: 'role_teacher' });
+    const dup = await send('POST', '/v1/staff', { name: 'Pooja Rane', email: 'POOJA.RANE@sunrisevalley.example', phone: '+91 98765 43211', roleIds: ['role_teacher'] });
     expect(dup.status).toBe(400);
     const inbox = await h.registry.query("select body from sandbox_messages where school_slug = $1 and channel = 'email' and subject = 'Staff invite' order by created_at desc limit 1", [h.slug]);
     const temp = /password (\S+?)(?:,| then)/.exec(inbox.rows[0].body)?.[1];
@@ -127,7 +127,7 @@ describe('staff and roles', () => {
   });
   it('lets the principal change a role but never their own, and switches a person off', async () => {
     const me = (await get('/v1/me')).json;
-    expect((await send('PATCH', `/v1/staff/${me.id}`, { roleId: 'role_teacher' })).status).toBe(403);
+    expect((await send('PATCH', `/v1/staff/${me.id}`, { roleIds: ['role_teacher'] })).status).toBe(403);
     const list = (await get('/v1/staff?query=Pooja')).json;
     const pooja = list[0];
     const off = await send('PATCH', `/v1/staff/${pooja.id}`, { status: 'inactive', designation: 'Maths teacher' });
@@ -137,9 +137,9 @@ describe('staff and roles', () => {
     const roles = (await get('/v1/roles')).json;
     expect(roles.find((r: any) => r.key === 'principal')).toMatchObject({ locked: true });
     const pooja = (await get('/v1/staff?query=Pooja')).json[0];
-    expect((await send('PATCH', '/v1/staff/' + pooja.id, { roleId: 'role_office' })).status).toBe(200);
+    expect((await send('PATCH', '/v1/staff/' + pooja.id, { roleIds: ['role_office'] })).status).toBe(200);
     await h.setSettings({ 'roles.schoolEdits': false });
-    expect((await send('PATCH', '/v1/staff/' + pooja.id, { roleId: 'role_teacher' })).status).toBe(403);
+    expect((await send('PATCH', '/v1/staff/' + pooja.id, { roleIds: ['role_teacher'] })).status).toBe(403);
     await h.setSettings({ 'roles.schoolEdits': true });
   }, 30_000);
   it('imports staff from a sheet, invites one who never signed in, edits their email, and exports everyone', async () => {

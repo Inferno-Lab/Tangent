@@ -86,6 +86,8 @@ export interface ModuleManifest {
   features: FeatureDef[];
   /** Core modules cannot be switched off. */
   core?: boolean;
+  /** A permission that lets its holder change this module's settings without running the school's settings (fees: `fees.setup`). */
+  setup?: Permission;
   requires: string[];
   /** false while the module only exists in the mobile app on sample data. */
   backend: boolean;
@@ -131,9 +133,9 @@ export const MODULES: ModuleManifest[] = localized([
     features: [],
     pages: [
       P('dash', 'Dashboard', 'dashboard', 'G D', '/', 'Home', []),
-      P('appr', 'Approvals', 'approvals', 'G Q', '/approvals', 'Home', ['approvals.read'], { settings: ['workflows.steps'], tabs: [{ key: 'waiting', label: 'Waiting for me' }, { key: 'sent', label: 'Sent by me' }, { key: 'decided', label: 'Decided' }] }),
+      P('appr', 'Approvals', 'approvals', 'G Q', '/approvals', 'Home', ['approvals.read'], { settings: ['workflows.steps', 'approvals.inApp'], tabs: [{ key: 'waiting', label: 'Waiting for me' }, { key: 'sent', label: 'Sent by me' }, { key: 'decided', label: 'Decided' }] }),
       P('forms', 'Forms', 'forms', 'G K', '/forms', 'Home', ['forms.manage']),
-      P('rep', 'Reports', 'reports', 'G R', '/reports', 'Home', ['reports.read'], { tabs: [{ key: 'attendance', label: 'Attendance', feature: 'attendance' }, { key: 'money', label: 'Money', feature: 'fees' }, { key: 'learning', label: 'Learning' }, { key: 'people', label: 'People' }] }),
+      P('rep', 'Reports', 'reports', 'G R', '/reports', 'Home', ['reports.read'], { tabs: [{ key: 'attendance', label: 'Attendance', feature: 'attendance', anyOf: ['attendance.read'] }, { key: 'money', label: 'Money', feature: 'fees', anyOf: ['fees.read'] }, { key: 'learning', label: 'Learning', anyOf: ['exams.read', 'homework.read'] }, { key: 'people', label: 'People', anyOf: ['students.read'] }] }),
       P('year', 'Academic year', 'year', 'G Y', '/year', 'School', ['settings.read', 'setup.write', 'year.manage'], {
         settings: ['calendar.weeklyOff', 'calendar.weekStarts', 'dashboard.rollClasses', 'classes.schoolEdits', 'calendar.schoolEdits'],
         tabs: [{ key: 'terms', label: 'Years and terms' }, { key: 'holidays', label: 'Holidays' }, { key: 'classes', label: 'Classes' }, { key: 'subjects', label: 'Subjects' }, { key: 'bells', label: 'Bell times' }, { key: 'year-end', label: 'Year-end', anyOf: ['year.manage'] }],
@@ -147,7 +149,7 @@ export const MODULES: ModuleManifest[] = localized([
       P('move', 'Moving in', 'moving', 'G U', '/moving-in', 'School', ['setup.write'], { untilLive: true }),
     ],
     app: [A('dock', 'home', 'Home', EVERYONE)],
-    settings: ['classes.schoolEdits', 'calendar.weeklyOff', 'calendar.weekStarts', 'calendar.schoolEdits', 'dashboard.rollClasses', 'workflows.steps', 'roles.schoolEdits'],
+    settings: ['classes.schoolEdits', 'calendar.weeklyOff', 'calendar.weekStarts', 'calendar.schoolEdits', 'dashboard.rollClasses', 'workflows.steps', 'approvals.inApp', 'roles.schoolEdits'],
     permissions: ['approvals.read', 'approvals.decide', 'settings.read', 'settings.manage', 'privacy.manage', 'audit.read', 'reports.read', 'setup.write', 'year.manage', 'forms.manage'],
     messages: ['privacy.answered', 'approval.waiting', 'approval.new', 'form.open'],
     imports: ['years', 'terms', 'reporting_periods', 'holidays', 'subjects', 'periods', 'classes'],
@@ -166,7 +168,7 @@ export const MODULES: ModuleManifest[] = localized([
     ],
     app: [A('dock', 'academics', 'Academics', FAMILY), A('dock', 'classes', 'My classes', ['teacher'])],
     settings: ['vocab.words', 'people.nameOrder', 'people.admissionNumber', 'people.admissionStart', 'people.houses', 'students.required', 'lists.genders', 'lists.relationships', 'lists.bloodGroups', 'fields.custom', 'people.addressFormat', 'letters.family', 'letters.student', 'admissions.sources', 'admissions.stages', 'admissions.onlineForm'],
-    permissions: ['students.read', 'students.write', 'staff.read', 'staff.write', 'classes.all', 'admissions.read', 'admissions.write'],
+    permissions: ['students.read', 'students.write', 'students.contacts', 'staff.read', 'staff.write', 'classes.all', 'admissions.read', 'admissions.write'],
     messages: ['admissions.offer', 'admissions.stage', 'admissions.received', 'family.invite', 'student.invite', 'staff.invite', 'office.message', 'student.birthday'],
     imports: ['staff', 'students', 'contacts', 'admissions'],
     approvals: ['admission', 'photo'],
@@ -189,7 +191,7 @@ export const MODULES: ModuleManifest[] = localized([
       A('home', 'attendance', 'Attendance this month', FAMILY), A('quick', 'applyLeave', 'Apply for leave', ['parent']),
       A('quick', 'markAttendance', 'Mark attendance', ['teacher'], 'attendance.teacherApp'),
     ],
-    settings: ['attendance.notifyParents', 'attendance.registers', 'attendance.pmFrom', 'attendance.lockAfterDays', 'attendance.remindAt', 'attendance.goalPct', 'attendance.persistentPct', 'attendance.statuses', 'leave.reasons'],
+    settings: ['attendance.notifyParents', 'attendance.rollBy', 'attendance.registers', 'attendance.pmFrom', 'attendance.lockAfterDays', 'attendance.remindAt', 'attendance.goalPct', 'attendance.persistentPct', 'attendance.statuses', 'leave.reasons'],
     permissions: ['attendance.read', 'attendance.mark'],
     messages: ['attendance.absent', 'attendance.corrected', 'attendance.reminder', 'leave.decided'],
     imports: ['attendance'],
@@ -252,7 +254,7 @@ export const MODULES: ModuleManifest[] = localized([
     dashboard: [{ kind: 'new', key: 'scheduleExam', label: 'Schedule an exam', blurb: 'Dates and subjects for a class', to: '/exams?new=1', keys: 'N E', icon: 'exams', anyOf: ['exams.write'] }],
   },
   {
-    key: 'fees', state: 'live', addOnPerStudentYear: 80, requires: ['people'], backend: true,
+    key: 'fees', state: 'live', addOnPerStudentYear: 80, requires: ['people'], backend: true, setup: 'fees.setup',
     name: 'Fees', blurb: 'Fee structures, invoices, payments, receipts and reminders.',
     features: [
       { key: 'fees.onlinePayment', name: 'Families pay in the app', state: 'live' }, { key: 'fees.reminders', name: 'Fee reminders', state: 'live' },
@@ -267,7 +269,7 @@ export const MODULES: ModuleManifest[] = localized([
       'fees.receiptPrefix', 'fees.receiptStart', 'fees.receiptNote', 'fees.paymentMethods', 'fees.categories', 'fees.lateFeePct', 'fees.lateRule', 'fees.remindDaysBefore', 'fees.reminderDays', 'tax.name', 'tax.number', 'tax.numberLabel',
       'tax.code', 'tax.codeLabel', 'tax.ratePct', 'tax.inclusive', 'tax.split', 'tax.heads', 'fees.refundApprovalAbove', 'fees.dailyTarget', 'feeStructures.schoolEdits',
     ],
-    permissions: ['fees.read', 'fees.collect', 'fees.waive', 'fees.refund'],
+    permissions: ['fees.read', 'fees.collect', 'fees.waive', 'fees.refund', 'fees.setup'],
     messages: ['fees.reminder', 'fees.overdue', 'fees.receipt', 'fees.receiptCancelled', 'fees.refunded'],
     imports: ['fee_heads', 'fee_structures', 'fee_dues', 'payments'],
     approvals: ['fee_waiver', 'receipt_cancel'],
@@ -535,7 +537,9 @@ export const ADMIN_PAGES: (AdminPage & { module: string })[] = localized(ADMIN_G
   const settings = pageSettings(m, p).filter((k) => k in SETTINGS_META);
   const tabbed = settings.some((k) => settingOwner(k) === 'school') && p.path !== '/profile';
   // A page without tabs gets one for itself first, so its Settings sit beside it.
-  const tabs = tabbed ? [...(p.tabs?.length ? p.tabs : [{ key: 'main', label: p.label }]), SETTINGS_TAB] : p.tabs;
+  // Whoever reads the school's settings sees the tab, and so does the holder of the module's own setup permission (fees.setup).
+  const tab = m.setup ? { ...SETTINGS_TAB, anyOf: [...SETTINGS_TAB.anyOf!, m.setup] } : SETTINGS_TAB;
+  const tabs = tabbed ? [...(p.tabs?.length ? p.tabs : [{ key: 'main', label: p.label }]), tab] : p.tabs;
   return { ...p, module: m.key, settings, ...(tabs ? { tabs } : {}) };
 }))));
 

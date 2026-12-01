@@ -12,7 +12,7 @@ import {
   type SettingsDoc,
   type Vocabulary,
 } from '@tangent/contracts';
-import { APP_CATALOG, APP_ROLES, activeFeatures, activeModules, adminMenu, hasKey, type AppRole } from './modules.js';
+import { APP_CATALOG, APP_ROLES, activeFeatures, activeModules, adminMenu, hasKey, moduleByKey, type AppRole } from './modules.js';
 
 /** Layer 1: platform defaults, taken from the schema so there is one source. */
 export function platformDefaults(): Record<string, unknown> {
@@ -116,17 +116,21 @@ export function stricter(key: string, school: unknown, floor: unknown): unknown 
   return how === 'min' ? Math.max(school, floor) : Math.min(school, floor);
 }
 
-/** The permission a person needs, besides `settings.manage`, to change a module's settings: the one that changes its data. */
-const WRITE_PERMISSION: Record<string, string> = {
-  school: 'setup.write', people: 'students.write', attendance: 'attendance.mark', timetable: 'timetable.edit', homework: 'homework.write',
-  exams: 'exams.write', fees: 'fees.collect', notices: 'notices.publish', events: 'events.write', library: 'library.write', transport: 'transport.write',
-};
-
-/** The permissions a person needs to change one setting from the school's admin. */
-export function settingPermissions(key: string): string[] {
-  const extra = WRITE_PERMISSION[SETTINGS_META[key as keyof typeof SETTINGS_META]?.group ?? ''];
-  return extra ? ['settings.manage', extra] : ['settings.manage'];
+/**
+ * Who may change one of the school's settings: someone who runs the school's settings (`settings.manage`) and can see the module
+ * it belongs to, or someone who holds the module's own setup permission (the accountant's `fees.setup` for Fees), as the
+ * module's manifest says. Changing how a module works is overseeing it, not doing its daily work.
+ */
+export function maySetting(key: string, permissions: readonly string[]): boolean {
+  const m = moduleByKey(SETTINGS_META[key as keyof typeof SETTINGS_META]?.group ?? '');
+  if (m?.setup && permissions.includes(m.setup)) return true;
+  const reads = (m?.permissions ?? []).filter((p) => p.endsWith('.read'));
+  return permissions.includes('settings.manage') && (!reads.length || reads.some((p) => permissions.includes(p)));
 }
+
+/** Whether a person may see a module's Settings tab: whoever reads the school's settings, or holds the module's setup permission. */
+export const maySeeSettings = (moduleKey: string, permissions: readonly string[]): boolean =>
+  permissions.includes('settings.read') || (!!moduleByKey(moduleKey)?.setup && permissions.includes(moduleByKey(moduleKey)!.setup!));
 
 /**
  * Checks a change the school makes itself: only its own settings, none Tangent has locked, a tightened setting no looser than
@@ -137,7 +141,7 @@ export function checkSchoolChanges(changes: Record<string, unknown>, entitlement
   for (const [key, value] of Object.entries(changes)) {
     if (!(key in SETTINGS_META)) problems.push({ key, message: 'That setting does not exist.' });
     else if (settingOwner(key) === 'tangent') problems.push({ key, message: 'Tangent sets this for your school. Ask Tangent to change it.' });
-    else if (!settingPermissions(key).every((p) => permissions.includes(p))) problems.push({ key, message: 'You are not allowed to change this setting.' });
+    else if (!maySetting(key, permissions)) problems.push({ key, message: 'You are not allowed to change this setting.' });
     else if (entitlement.locks.includes(key)) {
       const floor = entitlement.overrides[key];
       if (!TIGHTEN[key as keyof typeof TIGHTEN]) problems.push({ key, message: 'Tangent has fixed this setting for your school.' });

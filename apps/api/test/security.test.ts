@@ -80,19 +80,19 @@ describe('a person gives no more access than they have', () => {
     expect(made.status).toBe(201);
     const desk = (made.json as { id: string; name: string }[]).find((r) => r.name === 'People desk')!;
     const officeId = await h.userId(h.people.office.email);
-    expect((await call(admin, 'PATCH', `/v1/staff/${officeId}`, { roleId: desk.id })).status).toBe(200);
+    expect((await call(admin, 'PATCH', `/v1/staff/${officeId}`, { roleIds: [desk.id] })).status).toBe(200);
     const office = await h.login(h.people.office.email);
     // Not a principal made on their own email, nor the principal's role on someone else.
-    expect((await call(office, 'POST', '/v1/staff', { name: 'New Principal', email: 'new.principal@example.org', phone: '+919845001234', roleId: principalRole.id, subjectIds: [] })).status).toBe(403);
+    expect((await call(office, 'POST', '/v1/staff', { name: 'New Principal', email: 'new.principal@example.org', phone: '+919845001234', roleIds: [principalRole.id], subjectIds: [] })).status).toBe(403);
     const teacherId = await h.userId(h.people.mathsTeacher.email);
-    expect((await call(office, 'PATCH', `/v1/staff/${teacherId}`, { roleId: principalRole.id })).status).toBe(403);
+    expect((await call(office, 'PATCH', `/v1/staff/${teacherId}`, { roleIds: [principalRole.id] })).status).toBe(403);
     // The principal's email is not theirs to change: that is how an account is taken.
     const principalId = await h.userId(h.people.principal.email);
     expect((await call(office, 'PATCH', `/v1/staff/${principalId}`, { email: 'office.owns@example.org' })).status).toBe(403);
     // A role with more than theirs cannot be made or changed either.
     expect((await call(office, 'POST', '/v1/roles', { name: 'Everything', description: '', permissions: principalRole.permissions })).status).toBe(403);
     // Within their own access they work as before.
-    expect((await call(office, 'POST', '/v1/staff', { name: 'Desk Helper', email: 'desk.helper@example.org', phone: '+919845001235', roleId: desk.id, subjectIds: [] })).status).toBe(201);
+    expect((await call(office, 'POST', '/v1/staff', { name: 'Desk Helper', email: 'desk.helper@example.org', phone: '+919845001235', roleIds: [desk.id], subjectIds: [] })).status).toBe(201);
   });
 });
 

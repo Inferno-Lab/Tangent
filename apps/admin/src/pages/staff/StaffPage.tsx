@@ -118,11 +118,17 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: app.api.subjects, staleTime: 10 * 60_000 });
   const roles = useQuery({ queryKey: ['roles'], queryFn: app.api.roles.list, staleTime: 60_000 });
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list() });
+  const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 10 * 60_000 });
   const me = person?.id === app.user.id;
+  // Someone who may only see staff reads the record; changing it is for staff.write.
+  const ro = !app.user.permissions.includes('staff.write');
   const country = useCountry();
-  const [f, setF] = useState({ name: person?.name ?? '', email: person?.email ?? '', phone: person?.phone ?? '', designation: person?.designation ?? tr('admin.staff_page.teacher'), department: person?.department ?? '', roleId: person?.roles[0]?.id ?? '', managerId: person?.managerId ?? '' });
-  // A new person starts as a teacher where the school has that role, else in the first one.
-  const roleId = f.roleId || (roles.data?.find((r) => r.key === 'teacher') ?? roles.data?.[0])?.id || '';
+  const [f, setF] = useState({ name: person?.name ?? '', email: person?.email ?? '', phone: person?.phone ?? '', designation: person?.designation ?? tr('admin.staff_page.teacher'), department: person?.department ?? '', managerId: person?.managerId ?? '' });
+  // A person may hold several roles (a teacher who also runs the library). A new one starts as a teacher where the school has
+  // that role, else in the first.
+  const [picked, setPicked] = useState<string[] | null>(person ? person.roles.map((r) => r.id) : null);
+  const roleIds = picked ?? [(roles.data?.find((r) => r.key === 'teacher') ?? roles.data?.[0])?.id].filter((x): x is string => !!x);
+  const [looks, setLooks] = useState<string[]>(person?.looksAfter ?? []);
   const [subs, setSubs] = useState<string[]>(person?.subjects.map((s) => s.id) ?? []);
   const own = useSetting<CustomFieldsSetting>('fields.custom', {}).staff ?? [];
   const [custom, setCustom] = useState<CustomValues>(person?.custom ?? {});
@@ -130,11 +136,13 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
   const shake = useShake();
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const fail = (e: unknown) => { setErr(problem(e)); shake.hit(); };
-  const save = useMutation({ mutationFn: () => { if (!person) return app.api.staff.create({ name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), designation: f.designation.trim() || tr('admin.staff_page.teacher'), department: f.department.trim() || undefined, subjectIds: subs, roleId, custom, managerId: f.managerId || null });
-      // Only what changed: a person with two roles keeps both unless the role is changed here.
+  const save = useMutation({ mutationFn: () => { if (!person) return app.api.staff.create({ name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), designation: f.designation.trim() || tr('admin.staff_page.teacher'), department: f.department.trim() || undefined, subjectIds: subs, roleIds, looksAfter: looks, custom, managerId: f.managerId || null });
+      // Only what changed, so a save never touches roles nobody changed here.
       const changed = <T,>(now: T, was: T) => (now !== was ? now : undefined);
+      const sameRoles = [...roleIds].sort().join() === person.roles.map((r) => r.id).sort().join();
       return app.api.staff.patch(person.id, { name: changed(f.name.trim(), person.name), email: changed(f.email.trim().toLowerCase(), person.email ?? ''), phone: changed(f.phone.trim(), person.phone ?? ''),
-        designation: f.designation.trim(), department: f.department.trim() || null, subjectIds: subs, custom, managerId: changed(f.managerId || null, person.managerId), ...(me || roleId === person.roles[0]?.id ? {} : { roleId }) });
+        designation: f.designation.trim(), department: f.department.trim() || null, subjectIds: subs, custom, managerId: changed(f.managerId || null, person.managerId), ...(me || sameRoles ? {} : { roleIds }),
+        ...([...looks].sort().join() === [...person.looksAfter].sort().join() ? {} : { looksAfter: looks }) });
     },
     onSuccess: (r) => onDone(person ? tr('admin.staff_page.was_updated', { name: r.name }) : tr('admin.staff_page.was_added_invite_sent_to', { name: r.name, email: r.email })),
     onError: fail });
@@ -149,6 +157,7 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
     if ((!person || f.email.trim()) && !/^\S+@\S+\.\S+$/.test(f.email.trim())) p.email = tr('admin.staff_page.enter_a_valid_email');
     if (!person && !f.phone.trim()) p.phone = tr('admin.staff_page.enter_a_phone_number');
     if (f.designation.trim().length < 2) p.designation = tr('admin.staff_page.enter_what_they_do_like');
+    if (!roleIds.length) p.roleIds = tr('admin.staff_page.choose_a_role');
     setErr(p);
     if (Object.keys(p).length) shake.hit(); else save.mutate();
   };
@@ -156,30 +165,46 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
   return (
     <Dialog title={person ? person.name : tr('admin.staff_page.add_staff')} tag={st ? { text: st.label, tone: st.tone === 'g' ? 'g' : 'a' } : undefined} onClose={onClose} width={580} shake={shake.cls}>
       <div className="stack">
-        <Field placeholder={tr('admin.staff_page.full_name_example')} label={tr('admin.staff_page.full_name')} value={f.name} onChange={set('name')} error={err.name} maxLength={80} />
+        <Field placeholder={tr('admin.staff_page.full_name_example')} label={tr('admin.staff_page.full_name')} value={f.name} onChange={set('name')} error={err.name} maxLength={80} disabled={ro} />
         <div className="two">
-          <Field label={tr('admin.staff_page.email')} type="email" value={f.email} onChange={set('email')} error={err.email} hint={tr('admin.staff_page.they_sign_in_with_this')} />
-          <PhoneField country={country} label={tr('admin.staff_page.phone')} value={f.phone} onChange={set('phone')} error={err.phone} />
+          <Field label={tr('admin.staff_page.email')} type="email" value={f.email} onChange={set('email')} error={err.email} hint={tr('admin.staff_page.they_sign_in_with_this')} disabled={ro} />
+          <PhoneField country={country} label={tr('admin.staff_page.phone')} value={f.phone} onChange={set('phone')} error={err.phone} disabled={ro} />
         </div>
         <div className="two">
-          <Field placeholder={tr('admin.staff_page.designation_example')} label={tr('admin.staff_page.designation')} value={f.designation} onChange={set('designation')} error={err.designation} maxLength={60} />
-          <Field placeholder={tr('admin.staff_page.department_optional_example')} label={tr('admin.staff_page.department_optional')} value={f.department} onChange={set('department')} maxLength={60} />
+          <Field placeholder={tr('admin.staff_page.designation_example')} label={tr('admin.staff_page.designation')} value={f.designation} onChange={set('designation')} error={err.designation} maxLength={60} disabled={ro} />
+          <Field placeholder={tr('admin.staff_page.department_optional_example')} label={tr('admin.staff_page.department_optional')} value={f.department} onChange={set('department')} maxLength={60} disabled={ro} />
         </div>
-        <SelectField label={tr('admin.staff_page.line_manager')} value={f.managerId} onChange={set('managerId')} error={err.managerId}
+        <SelectField label={tr('admin.staff_page.line_manager')} value={f.managerId} onChange={set('managerId')} error={err.managerId} disabled={ro}
           options={[{ value: '', label: tr('admin.staff_page.no_line_manager') }, ...(staff.data ?? []).filter((x) => x.id !== person?.id && (x.status === 'active' || x.id === f.managerId)).map((x) => ({ value: x.id, label: `${x.name} · ${x.designation}` }))]} />
-        <SelectField label={tr('admin.staff_page.role')} value={roleId} onChange={set('roleId')} disabled={me} error={err.roleId} options={(roles.data ?? []).map((r) => ({ value: r.id, label: r.name }))} />
+        <div className="fld">
+          <label>{tr('admin.staff_page.roles')}</label>
+          <div className="tgrow">
+            {(roles.data ?? []).map((r) => { const on = roleIds.includes(r.id);
+              return <button type="button" key={r.id} className={`fp ${on ? 'on' : ''}`} aria-pressed={on} disabled={me || ro} onClick={() => { setPicked(on ? roleIds.filter((x) => x !== r.id) : [...roleIds, r.id]); setErr((e) => ({ ...e, roleIds: '' })); }}>{r.name}</button>;
+            })}
+          </div>
+          {err.roleIds && <div className="emsg" role="alert">{err.roleIds}</div>}
+        </div>
         {me && <div className="help">{tr('admin.staff_page.you_cannot_change_your_own')}</div>}
-        {person && person.roles.length > 1 && !me && <div className="help">{tr('admin.staff_page.also')}{' '}{person.roles.slice(1).map((r) => r.name).join(', ')}{tr('admin.staff_page.choosing_a_role_here_replaces')}</div>}
         <div className="fld">
           <label>{tr('admin.staff_page.teaches')}</label>
           <div className="tgrow">
             {(subjects.data ?? []).map((s) => { const on = subs.includes(s.id);
-              return <button type="button" key={s.id} className={`fp ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setSubs(on ? subs.filter((x) => x !== s.id) : [...subs, s.id])}>{s.name}</button>;
+              return <button type="button" key={s.id} className={`fp ${on ? 'on' : ''}`} aria-pressed={on} disabled={ro} onClick={() => setSubs(on ? subs.filter((x) => x !== s.id) : [...subs, s.id])}>{s.name}</button>;
             })}
           </div>
         </div>
-        <CustomFieldInputs defs={own} values={custom} onChange={setCustom} errors={err} />
-        {person && person.status === 'active' && person.access !== 'signed_in' && !me && (
+        <div className="fld">
+          <label>{tr('admin.staff_page.looks_after')}</label>
+          <div className="tgrow">
+            {(classes.data ?? []).map((c) => { const on = looks.includes(c.id);
+              return <button type="button" key={c.id} className={`fp ${on ? 'on' : ''}`} aria-pressed={on} disabled={ro} onClick={() => setLooks(on ? looks.filter((x) => x !== c.id) : [...looks, c.id])}>{c.name}</button>;
+            })}
+          </div>
+          <div className="help">{tr('admin.staff_page.looks_after_help')}</div>
+        </div>
+        <CustomFieldInputs defs={own} values={custom} onChange={setCustom} errors={err} disabled={ro} />
+        {person && person.status === 'active' && person.access !== 'signed_in' && !me && !ro && (
           <div className="help" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ flex: '1 1 240px' }}>{person.access === 'invited' ? tr('admin.staff_page.invited_not_signed_in_yet') : tr('admin.staff_page.not_invited_yet')}</span>
             <button className="btn sm" disabled={resend.isPending} onClick={() => resend.mutate()}>{person.access === 'invited' ? tr('admin.staff_page.send_a_new_invite') : tr('admin.staff_page.send_the_invite')}</button>
@@ -188,13 +213,13 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
-        {person && !me ? <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        {person && !me && !ro ? <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button className={`btn ${person.status === 'active' ? 'dng' : ''}`} disabled={toggle.isPending} onClick={() => toggle.mutate()}>{person.status === 'active' ? tr('admin.staff_page.switch_off') : tr('admin.staff_page.switch_on')}</button>
           {person.status === 'active' && person.access === 'signed_in' && <button className="btn" disabled={renew.isPending} onClick={() => renew.mutate()} data-tip={tr('admin.staff_page.new_authenticator_tip')}>{tr('admin.staff_page.new_authenticator')}</button>}
         </span> : <span />}
         <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <button className="btn" onClick={onClose}>{tr('admin.staff_page.cancel')}</button>
-          <button className="btn pri" disabled={save.isPending} onClick={go}>{save.isPending ? tr('admin.staff_page.saving') : person ? tr('admin.staff_page.save') : tr('admin.staff_page.add_and_send_invite')}</button>
+          <button className="btn" onClick={onClose}>{ro ? tr('admin.staff_page.close') : tr('admin.staff_page.cancel')}</button>
+          {!ro && <button className="btn pri" disabled={save.isPending} onClick={go}>{save.isPending ? tr('admin.staff_page.saving') : person ? tr('admin.staff_page.save') : tr('admin.staff_page.add_and_send_invite')}</button>}
         </span>
       </div>
     </Dialog>

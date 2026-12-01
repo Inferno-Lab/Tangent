@@ -46,10 +46,24 @@ export type WorkflowsSetting = z.infer<typeof WorkflowsSetting>;
 
 export const DEFAULT_STEP: StepDef = { key: 'decide', name: 'Decide', who: 'permission' };
 
-/** The steps a request goes through: the school's for its kind (those its amount calls for), else the one step every school starts with. */
+/**
+ * Who decides each kind before a school changes it (Approvals → Settings shows these and the school edits them): a child's
+ * leave and early pick-up go to their class teacher, a member of staff's leave to their line manager, and after the days each
+ * step allows, anyone allowed to decide the kind may take it. The rest go to anyone allowed to decide them.
+ */
+export const DEFAULT_WORKFLOWS: Partial<Record<WorkflowProcess, StepDef[]>> = {
+  leave: [{ key: 'class-teacher', name: 'Class teacher', who: 'classTeacher', days: 2, then: 'escalate' }],
+  gate_pass: [{ key: 'class-teacher', name: 'Class teacher', who: 'classTeacher', days: 1, then: 'escalate' }],
+  staff_leave: [{ key: 'line-manager', name: 'Line manager', who: 'lineManager', days: 2, then: 'escalate' }],
+};
+
+/** A kind's steps as a school starts with them. */
+export const defaultSteps = (kind: string): StepDef[] => DEFAULT_WORKFLOWS[kind as WorkflowProcess] ?? [DEFAULT_STEP];
+
+/** The steps a request goes through: the school's for its kind (those its amount calls for), else the kind's starting steps. */
 export function stepsFor(setting: WorkflowsSetting | undefined, kind: string, amount?: number): StepDef[] {
   const own = (setting as Record<string, StepDef[] | undefined> | undefined)?.[kind];
-  const steps = (own?.length ? own : [DEFAULT_STEP]).filter((s) => s.above === undefined || (amount ?? 0) > s.above);
+  const steps = (own?.length ? own : defaultSteps(kind)).filter((s) => s.above === undefined || (amount ?? 0) > s.above);
   return steps.length ? steps : [DEFAULT_STEP];
 }
 

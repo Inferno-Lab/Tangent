@@ -1,3 +1,4 @@
+import { KEYS_TO_THE_SCHOOL, PERMISSIONS } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './harness.js';
 
@@ -41,7 +42,8 @@ describe('the school changes its own settings', () => {
     expect(bad.status).toBe(400);
     expect(bad.json.fields['library.loanDays']).toBeTruthy();
     expect((await change({ 'nope.setting': 1 })).status).toBe(400);
-    expect((await change({ 'library.loanDays': 10 }, teacher)).status).toBe(403);
+    const no = await change({ 'library.loanDays': 10 }, teacher);
+    expect(no.status).toBe(403);
   });
 
   it('refuses a stale save', async () => {
@@ -72,7 +74,7 @@ describe('the school changes its own settings', () => {
     expect(self.status).toBe(403);
     const staff = (await h.call('GET', '/v1/staff', { token: principal })).json;
     const sunita = (Array.isArray(staff) ? staff : staff.items).find((s: any) => s.email === h.people.mathsTeacher.email);
-    expect((await h.call('PATCH', `/v1/staff/${sunita.id}`, { token: principal, body: { roleId: 'role_principal' } })).status).toBe(200);
+    expect((await h.call('PATCH', `/v1/staff/${sunita.id}`, { token: principal, body: { roleIds: ['role_principal'] } })).status).toBe(200);
     const second = await h.login(h.people.mathsTeacher.email);
     // The second person sees the setting as it is and as it becomes.
     const waiting = (await h.call('GET', '/v1/approvals?view=waiting', { token: second })).json as { id: string; changes?: { key: string; before: unknown; after: unknown }[] }[];
@@ -266,7 +268,11 @@ describe('roles the school makes', () => {
     expect(cell).toMatchObject({ locked: false, people: 0, permissions: ['exams.read', 'exams.write'] });
     expect((await send('POST', '/v1/roles', { name: 'exam CELL', permissions: [] })).status).toBe(400);
     expect((await send('PUT', `/v1/roles/${cell.id}`, { name: 'Exam cell', permissions: ['no.such'] })).status).toBe(400);
-    expect((await send('PUT', '/v1/roles/role_principal', { name: 'Head', permissions: [] })).status).toBe(409);
+    // The role the school was set up with is changed like any other but keeps the keys to the school, and is never deleted.
+    expect((await send('PUT', '/v1/roles/role_principal', { name: 'Head', permissions: [] })).status).toBe(400);
+    expect((await send('PUT', '/v1/roles/role_principal', { name: 'Head', permissions: [...KEYS_TO_THE_SCHOOL, 'reports.read'] })).status).toBe(200);
+    expect((await send('DELETE', '/v1/roles/role_principal')).status).toBe(409);
+    expect((await send('PUT', '/v1/roles/role_principal', { name: 'Principal', permissions: PERMISSIONS })).status).toBe(200);
     expect((await send('DELETE', '/v1/roles/role_teacher')).status).toBe(409);
     expect((await send('PUT', `/v1/roles/${cell.id}`, { name: 'Exam cell', permissions: ['exams.read'] }, teacher)).status).toBe(403);
     // A permission of a module the school does not have is refused.

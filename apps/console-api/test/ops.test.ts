@@ -166,10 +166,12 @@ describe('one pass: plans, go-live, starting roles, invoices, flags, errors, app
     expect(r.json).toMatchObject({ status: 'failed' });
     expect(r.json.summary).toMatch(/^Not ready/);
   });
-  it('keeps the starting roles as data; the built-in ones cannot be removed', async () => {
+  it('keeps the starting roles as data; only the principal’s, which a school is set up with, cannot be removed', async () => {
     const roles = (await h.c('GET', '/console/v1/role-templates', { token: t })).json;
-    expect(roles.map((r: any) => r.key)).toEqual(expect.arrayContaining(['principal', 'teacher']));
-    expect((await h.c('PUT', '/console/v1/role-templates', { token: t, body: roles.filter((r: any) => r.key !== 'teacher') })).status).toBe(400);
+    expect(roles.map((r: any) => r.key)).toEqual(expect.arrayContaining(['principal', 'teacher', 'accountant', 'librarian']));
+    expect((await h.c('PUT', '/console/v1/role-templates', { token: t, body: roles.filter((r: any) => r.key !== 'principal') })).status).toBe(400);
+    // A pack without a role the school type has no use for (no transport here) is the console's to save.
+    expect((await h.c('PUT', '/console/v1/role-templates', { token: t, body: roles.filter((r: any) => r.key !== 'transport') })).status).toBe(200);
     const renamed = roles.map((r: any) => (r.key === 'teacher' ? { ...r, name: 'Class teacher' } : r));
     expect((await h.c('PUT', '/console/v1/role-templates', { token: t, body: renamed })).json.find((r: any) => r.key === 'teacher').name).toBe('Class teacher');
   });

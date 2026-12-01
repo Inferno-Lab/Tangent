@@ -175,6 +175,7 @@ export const SchoolSettingsSchema = z.object({
   'approvals.notice': z.enum(['required', 'off']).default('required'),
   // The school's own steps for each kind of request (§3.6.1); a kind without any is decided in one step.
   'workflows.steps': WorkflowsSetting.default({}),
+  'approvals.inApp': z.boolean().default(true),
   'attendance.notifyParents': z.boolean().default(true),
   'attendance.lockAfterDays': z.number().int().min(0).max(30).default(2),
   // Cleared in the admin (null): off.
@@ -195,6 +196,7 @@ export const SchoolSettingsSchema = z.object({
   // How the timetable repeats: every week, A and B weeks, or a cycle of school days (cycles.ts).
   'timetable.cycle': TimetableCycle.default({ kind: 'week', length: 6 }),
   // One roll call a day, or a morning and an afternoon register (counted as sessions, as schools in England do).
+  'attendance.rollBy': z.enum(['classTeacher', 'teachers']).default('classTeacher'),
   'attendance.registers': z.enum(['day', 'ampm']).default('day'),
   // With two registers: when the afternoon one starts (the app marks whichever it is now).
   'attendance.pmFrom': z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('12:00'),
