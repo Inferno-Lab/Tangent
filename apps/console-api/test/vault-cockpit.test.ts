@@ -236,6 +236,13 @@ describe('money', () => {
     expect(me.signals.schoolDays).toBeGreaterThan(0);
     await h.registry.query("update schools set went_live_at = now() where id = $1", [id]);
     expect((await h.c('GET', '/console/v1/cockpit/health?fresh=1', { token: t })).json.find((r: { schoolId: string }) => r.schoolId === id).state).toBe('settling');
+    // The cached answer ends as soon as a school is paused (and comes back when it is live again), without ?fresh.
+    const state = async () => (await h.c('GET', '/console/v1/cockpit/health', { token: t })).json.find((r: { schoolId: string }) => r.schoolId === id).state;
+    expect(await state()).toBe('settling');
+    await h.registry.query("update schools set status = 'suspended' where id = $1", [id]);
+    expect(await state()).toBe('paused');
+    await h.registry.query("update schools set status = 'live' where id = $1", [id]);
+    expect(await state()).toBe('settling');
     const sent = await h.c('POST', '/console/v1/cockpit/summary/send', { token: t });
     expect(sent.json.to).toEqual(['kaushal@tangent.app']);
   });

@@ -36,7 +36,7 @@ type SchoolRec = PricedSchool & { slug: string; status: string; went_live_at: Da
  */
 @Injectable()
 export class Cockpit implements OnModuleInit {
-  private healthCache: { at: number; rows: SchoolHealthRow[] } | null = null;
+  private healthCache: { at: number; key: string; rows: SchoolHealthRow[] } | null = null;
 
   constructor(
     private readonly db: Db,
@@ -215,8 +215,10 @@ export class Cockpit implements OnModuleInit {
   // How each school uses Tangent
 
   async health(fresh = false): Promise<SchoolHealthRow[]> {
-    if (!fresh && this.healthCache && Date.now() - this.healthCache.at < HEALTH_MS) return this.healthCache.rows;
     const list = await this.schools();
+    // Kept ten minutes, but never past a school added, removed, paused or taken live (the start-up job runs before any exists).
+    const key = list.map((s) => `${s.id}:${s.status}:${s.went_live_at ? 1 : 0}`).join();
+    if (!fresh && this.healthCache?.key === key && Date.now() - this.healthCache.at < HEALTH_MS) return this.healthCache.rows;
     const today = dayOf(new Date());
     const owed = await this.owed();
     const requests = new Map((await this.db.pool.query<{ school_id: string; n: number }>("select school_id, count(*)::int n from change_requests where status = 'open' group by 1")).rows.map((r) => [r.school_id, r.n]));
@@ -253,7 +255,7 @@ export class Cockpit implements OnModuleInit {
         if (d.marked.has(day)) signals.markedDays++;
       }
       if (!s.went_live_at || daysBetween(dayOf(s.went_live_at), today) < 28) {
-        return row('settling', [s.went_live_at ? 'Went live less than four weeks ago: too soon to score.' : 'Has not gone live yet.'], s.went_live_at ? [] : ['Take it live from its Data tab once moving in is done.']);
+        return row('settling', [s.went_live_at ? 'Went live less than four weeks ago: too soon to score.' : 'Still moving in: go-live is not marked yet.'], s.went_live_at ? [] : ['Mark go-live on its Data tab once moving in is done.']);
       }
       const reasons: [number, string, string][] = [];
       const ratio = (a: number, b: number) => (b ? a / b : 1);
@@ -276,7 +278,7 @@ export class Cockpit implements OnModuleInit {
     });
     const order = { risk: 0, watch: 1, unreadable: 2, good: 3, settling: 4, paused: 5 };
     rows.sort((a, b) => order[a.state] - order[b.state] || (a.score ?? 101) - (b.score ?? 101));
-    this.healthCache = { at: Date.now(), rows };
+    this.healthCache = { at: Date.now(), key, rows };
     return rows;
   }
 
