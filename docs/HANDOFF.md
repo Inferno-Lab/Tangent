@@ -404,3 +404,39 @@ A review of the console found ways one person alone could get past its rules. Wh
 - **The console on its own address**: `CONSOLE_HOST` (§8.2, `apps/server/src/host-gate.ts`). It needs a custom domain at Render pointed at the service, which is the owner's to add.
 - **Also fixed**: the rules endpoint checked its body by hand (a malformed save was a server error; `PolicyPut` now), and the team endpoints had no schema (`TeamInvite`, `TeamPatch`). `deviceOf` moved to contracts (one copy for the school and the console). Correction to the review: link signing already used a key of its own (`token.ts`), so nothing changed there.
 - **Not done here**: passkeys for the console, and binding each sealed value to its row; both are in `docs/console-vault-and-cockpit-plan.md` with the vault.
+
+## 25. The vault and the founders' cockpit (2026-12-01, branch `feat/console-vault-cockpit`)
+
+What the founders see and how to use it is in `docs/console-vault-and-cockpit-plan.md` (A3 to A8, B0). For the code:
+
+- **Who**: the vault needs `vault.use`, which only `super_admin` holds (every permission); nothing more is asked once signed
+  in (the owners' choice). The cockpit and sales read with `billing.read` and change with `billing.write`; a deal's set-up also
+  needs `schools.write`. Console invitation links and reset codes (school slug `console` in `sandbox_messages`) are shown only
+  to super admins, in the Test inbox (`Sandbox.list`) and in Integrations activity.
+- **Data** (registry `0027_vault_cockpit.sql`, revoked from `tangent_api` there and in `tools/registry-api-role.sql`):
+  `vault_items` (one sealed JSON per item; folder, kind, owner, dates open), `vault_versions` (the last 50), `vault_files`
+  (sealed bytes, 20 an item, 10 MB each), `invoice_payments` (back-filled from paid invoices), invoice cancel, dispute and
+  reminder columns, `deals`, `schools.renewal_reminded`. All sealed columns are in `Bootstrap.reseal`.
+- **Server**: `apps/console-api/src/vault.ts` (`Vault`, `VaultController` at `/console/v1/vault`: a save carries
+  `expectedVersion` and a stale one is a 409; the TOTP code is worked out on the server; CSV import with Bitwarden, 1Password,
+  LastPass and Chrome column names; the locked copy is scrypt plus AES-256-GCM, opened offline by `tools/vault-open.mjs`; a
+  daily job empties the 30-day bin and alerts expiry at 30, 7, 1 and 0 days), `cockpit.ts` (revenue, owed, costs and their
+  settings, health, the summary; the daily job sends invoice reminders, renewal reminders and cost alerts, the weekly one the
+  summary), `sales.ts` (deals, a twin warning as a 409 unless `force`, set-up into an idempotent wizard draft, renewals),
+  `pricing.ts` (one price for billing, revenue and deals: `priceMonth`, `toBase`, `inTrial`). Billing (`ops.ts`) records part
+  payments, takes one back, cancels with a credit note and marks disputes; big bodies (vault files, import, restore) are
+  allowed in `nest-kit/src/http.ts` `BIG_BODIES`.
+- **Contracts**: `packages/contracts/src/vault.ts`, `cockpit.ts`; `SchoolContract.endsOn`/`noticeDays`; `InvoiceRowC` gains
+  `part` and `cancelled`, `paid`, `left`, `payments`, `dispute`, `cancelNote`, `reminders`.
+- **Console**: `pages/vault`, `pages/cockpit`, `pages/sales` (menu in `app/nav.ts`, routes in `router.tsx`), the invoice
+  dialog in `pages/billing`, contract end and notice on a school's Details. Empty scenes on `design/hue/src/EmptyConsole6.html`
+  (vault, vault bin, revenue, owed, costs, school health, deals, renewals); icons `vault`, `gauge`, `briefcase`.
+- **Checks**: `apps/console-api/test/vault-cockpit.test.ts` (17: permissions, sealing at rest, versions and conflicts, TOTP,
+  files and their limit, the bin, import and the locked copy round trip, revenue and owed sums, part payments, credit notes,
+  disputes, deals and their twins, renewals); four browser flows (`ONLY="vault"`, `"cockpit"`, `"sales adds"`,
+  `"part of a payment"`).
+- **Fixed on the way**: `.nest .ghost{display:none}` in `web-ui/src/empty.css` (left from an old empty-state placeholder) hid
+  every `btn ghost` button: the vault's show and copy, a school's Config tab lock buttons, and settings lists' move and remove
+  buttons. Removed, and `rules.test.ts` ("never hides a class a button wears") fails if a stylesheet hides a class buttons
+  wear without a media rule showing it again. School health's ten-minute cache now also ends when a school is added, paused or
+  taken live (the start-up job used to fill it before any school existed).

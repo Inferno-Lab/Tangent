@@ -1,9 +1,12 @@
 import type {
   ActionRequest, ActionRow, LoginChallenge, AuditRow, BackupRow, RestoreDrillRow, ChangeRequestRow, ConfigPatch, ConfigTemplateRow, EffectiveConfig, RoleDef, RoleDefSave, SchoolConfig, BlueprintInput, BlueprintRow, BuildRow, ConsoleLoginResponse, ConsoleTokens, ConsoleUserRow, ErrorGroup, FleetSummary, FlagRow, InvoiceRowC, LoginRequest,
-  CellCreate, CellPatch, PackPart, ImportRunRow, ComplianceCreate, ComplianceRow, ComplianceUpdate, DataRequestAcross, MigrationRow, PlanRow, PlanSave, SubprocessorRow, RoleTemplate, SchoolDetailsPatch, PolicyDoc, PolicySaved, TeamAnswer, SessionRow, AuditCheck, ProvisionRunRow, ReleaseRow, SandboxMessage, SchoolDetail, SchoolRow, StepKey, SupportSessionRow, SupportToken, VerifyRequest, WizardDraftRow,
+  CellCreate, CellPatch, PackPart, ImportRunRow, ComplianceCreate, ComplianceRow, ComplianceUpdate, DataRequestAcross, MigrationRow, PlanRow, PlanSave, SubprocessorRow, RoleTemplate, SchoolDetailsPatch, PolicyDoc, VaultView, VaultItem, VaultItemInput, VaultItemSave, VaultRow, VaultField, RevenueView, OwedView, CostsView, CostSettings, SchoolHealthRow, WeeklySummary, DealRow, DealInput, RenewalRow, InvoicePayment, PolicySaved, TeamAnswer, SessionRow, AuditCheck, ProvisionRunRow, ReleaseRow, SandboxMessage, SchoolDetail, SchoolRow, StepKey, SupportSessionRow, SupportToken, VerifyRequest, WizardDraftRow,
   WizardPayload, WizardReview, EntitlementRow, ImportBatchRow, ImportInput, ImportPreview, MigrationView, ReadinessMark, UploadRow,
   DraftResult, I18nSurface, LanguageSummary, TranslationPut, TranslationRow, ActivityQuery, ActivityView, ConnectionInput, ConnectionPatch, HookEventRow, IntegrationsView, JobRow, RouteInput as IntRouteInput, TemplateInput } from '@tangent/contracts';
 import type { Http } from './http';
+
+/** An earlier version of a vault item, as it was. */
+export type VaultVersion = { title: string; url: string; username: string; password: string; totp: string; notes: string; fields: VaultField[]; version: number; changedBy: string; at: string };
 
 /** What the console sends to preview or import: the file name may be left out. */
 export type ImportInputIn = Omit<ImportInput, 'fileName'> & { fileName?: string };
@@ -153,9 +156,48 @@ export function consoleApi(h: Http) {
       invoices: () => h.get<InvoiceRowC[]>(`${base}/billing/invoices`),
       generate: (period: string) => h.post<{ created: number }>(`${base}/billing/generate`, { period }),
       send: (id: string) => h.post<{ to: string }>(`${base}/billing/invoices/${id}/send`),
-      paid: (id: string, b: { paidOn: string; reference: string }) => h.post<void>(`${base}/billing/invoices/${id}/paid`, b),
+      paid: (id: string, b: InvoicePayment) => h.post<void>(`${base}/billing/invoices/${id}/paid`, b),
       unpaid: (id: string) => h.del<void>(`${base}/billing/invoices/${id}/paid`),
+      cancel: (id: string, note: string) => h.post<void>(`${base}/billing/invoices/${id}/cancel`, { note }),
+      dispute: (id: string, note: string | null) => (note ? h.put<void>(`${base}/billing/invoices/${id}/dispute`, { note }) : h.del<void>(`${base}/billing/invoices/${id}/dispute`)),
       usage: () => h.get<{ schoolSlug: string; channel: string; month: string; count: number; costPaise: number }[]>(`${base}/billing/usage`),
+    },
+    vault: {
+      view: () => h.get<VaultView>(`${base}/vault`),
+      get: (id: string) => h.get<VaultItem>(`${base}/vault/items/${id}`),
+      create: (b: VaultItemInput) => h.post<{ id: string }>(`${base}/vault/items`, b),
+      save: (id: string, b: VaultItemSave) => h.put<VaultRow>(`${base}/vault/items/${id}`, b),
+      favorite: (id: string, favorite: boolean) => h.post<void>(`${base}/vault/items/${id}/favorite`, { favorite }),
+      bin: (id: string) => h.del<void>(`${base}/vault/items/${id}`),
+      restore: (id: string) => h.post<void>(`${base}/vault/items/${id}/restore`),
+      purge: (id: string) => h.del<void>(`${base}/vault/items/${id}/purge`),
+      version: (id: string, versionId: string) => h.get<VaultVersion>(`${base}/vault/items/${id}/versions/${versionId}`),
+      restoreVersion: (id: string, versionId: string, expectedVersion: number) => h.post<VaultRow>(`${base}/vault/items/${id}/versions/${versionId}/restore`, { expectedVersion }),
+      code: (id: string) => h.get<{ code: string; secondsLeft: number }>(`${base}/vault/items/${id}/code`),
+      copied: (id: string, field: string) => h.post<void>(`${base}/vault/items/${id}/copied`, { field }),
+      addFile: (id: string, b: { name: string; mime: string; data: string }) => h.post<{ id: string }>(`${base}/vault/items/${id}/files`, b),
+      file: (fileId: string) => h.blob(`${base}/vault/files/${fileId}`),
+      removeFile: (fileId: string) => h.del<void>(`${base}/vault/files/${fileId}`),
+      importCsv: (csv: string, folder: string) => h.post<{ added: number; skipped: number; totpDropped: number }>(`${base}/vault/import`, { csv, folder }),
+      exportAll: (passphrase: string) => h.post<{ name: string; file: string }>(`${base}/vault/export`, { passphrase }),
+      restoreCopy: (file: string, passphrase: string) => h.post<{ added: number; skipped: number }>(`${base}/vault/restore`, { file, passphrase }),
+    },
+    cockpit: {
+      revenue: () => h.get<RevenueView>(`${base}/cockpit/revenue`),
+      owed: () => h.get<OwedView>(`${base}/cockpit/owed`),
+      costs: (month?: string) => h.get<CostsView>(`${base}/cockpit/costs`, { month }),
+      setCosts: (b: CostSettings) => h.put<CostSettings>(`${base}/cockpit/costs/settings`, b),
+      health: (fresh = false) => h.get<SchoolHealthRow[]>(`${base}/cockpit/health`, { fresh: fresh ? '1' : undefined }),
+      summary: () => h.get<WeeklySummary>(`${base}/cockpit/summary`),
+      sendSummary: () => h.post<{ to: string[] }>(`${base}/cockpit/summary/send`),
+    },
+    sales: {
+      deals: () => h.get<DealRow[]>(`${base}/sales/deals`),
+      create: (b: DealInput) => h.post<DealRow>(`${base}/sales/deals`, b),
+      save: (id: string, b: DealInput) => h.put<DealRow>(`${base}/sales/deals/${id}`, b),
+      remove: (id: string) => h.del<void>(`${base}/sales/deals/${id}`),
+      setUp: (id: string) => h.post<{ draftId: string }>(`${base}/sales/deals/${id}/setup`),
+      renewals: () => h.get<RenewalRow[]>(`${base}/sales/renewals`),
     },
     team: {
       list: () => h.get<ConsoleUserRow[]>(`${base}/team`),

@@ -65,6 +65,15 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(css, broad, (l) => !comment(l)), 'give the input a class of its own, or use Field and its siblings').toEqual([]);
   });
 
+  it('never hides a class a button wears', () => {
+    // `.nest .ghost{display:none}`, left from an old empty-state placeholder, hid every `btn ghost` button (show, copy, lock, move).
+    const worn = new Set(allTsx.flatMap((f) => [...read(f).matchAll(/className="btn ([\w -]+)"/g)].flatMap((m) => m[1]!.split(/\s+/))));
+    const hidden = css.flatMap((f) => [...read(f).matchAll(/(?:^|[},])\s*(?:\.nest\s+)?\.([\w-]+)\s*\{[^}]*display\s*:\s*none/gm)]
+      // A part shown only at some widths (`.mback`, phone only) is shown again by a media rule in the same file.
+      .filter((m) => worn.has(m[1]!) && !new RegExp(String.raw`\.${m[1]}\s*\{[^}]*display\s*:\s*(?!none)`).test(read(f))).map((m) => `${rel(f)}  .${m[1]}`));
+    expect(hidden, 'scope the rule to the part it hides (`.es .x`), never a bare class buttons share').toEqual([]);
+  });
+
   it('shows an example in every text box', () => {
     // A box that is empty says what goes in it: a made-up value people recognise, from no one country (a phone, an email, a
     // date, a time and a number with limits show their own). An email, password or search box needs none of its own.

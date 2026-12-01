@@ -31,3 +31,5 @@ export * from './diary.js';
 export * from './meetings.js';
 export * from './visitors.js';
 export * from './certificates.js';
+export * from './vault.js';
+export * from './cockpit.js';

@@ -136,6 +136,9 @@ export const SchoolContract = z.object({
   currency: z.string().trim().toUpperCase().refine((c) => c === '' || isCurrency(c), 'Write a currency code like USD').default(''),
   rate: z.number().positive().max(1_000_000).nullable().default(null),
   perStudentYear: z.number().min(0).max(10_000_000).nullable().default(null),
+  /** When the contract ends (renewals), and how many days before it either side must give notice. */
+  endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a day').nullable().default(null),
+  noticeDays: z.number().int().min(0).max(365).default(60),
 });
 export type SchoolContract = z.infer<typeof SchoolContract>;
 
@@ -143,7 +146,7 @@ export const SchoolDetailsPatch = z.object({
   contact: z.object({ name: z.string().trim().min(2, 'Enter the contact’s name').max(80), phone: z.string().trim().min(8, 'Enter a phone number').max(24), email: z.string().trim().email('Enter a valid email') }),
   gstin: z.string().trim().max(20).default(''),
   board: z.enum(SCHOOL_BOARDS),
-  contract: SchoolContract.default({ currency: '', rate: null, perStudentYear: null }),
+  contract: SchoolContract.default({ currency: '', rate: null, perStudentYear: null, endsOn: null, noticeDays: 60 }),
   /** The region (a cell's region) the school's data must stay in; empty: anywhere. */
   residency: z.string().trim().max(40).default(''),
 });
@@ -557,8 +560,14 @@ export interface InvoiceRowC {
   currency: string;
   /** How the amount was worked out: the plan, then each module added on top of it. */
   lines: { label: string; amount: number }[];
-  /** Overdue is worked out: sent and not paid by the due date. */
-  status: 'draft' | 'sent' | 'paid' | 'overdue';
+  /** Worked out: overdue is sent and not paid by the due date; part is partly paid; cancelled has a credit note. */
+  status: 'draft' | 'sent' | 'part' | 'paid' | 'overdue' | 'cancelled';
+  paid: number;
+  left: number;
+  payments: { id: string; amount: number; paidOn: string; reference: string; by: string }[];
+  dispute: string | null;
+  cancelNote: string | null;
+  reminders: { stage: string; at: string }[];
   /** Fifteen days after the month ends. */
   dueOn: string;
   sentAt: string | null;
@@ -580,6 +589,8 @@ export const CONSOLE_PERMISSIONS = [
   'integrations.read', 'integrations.write',
   // Languages: translate, correct and approve the words of every surface (machine drafts included).
   'languages.write',
+  // The vault of passwords, keys and secret files: super admins only (no other role lists it below).
+  'vault.use',
 ] as const;
 export type ConsolePermission = (typeof CONSOLE_PERMISSIONS)[number];
 

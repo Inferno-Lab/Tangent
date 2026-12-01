@@ -14,6 +14,7 @@ export const PAGES = {
   migrations: 'git-branch', builds: 'device-mobile', flags: 'flag', blueprints: 'compass-tool', integrations: 'plugs-connected',
   health: 'heartbeat', approvals: 'seal-check', requests: 'tray', support: 'lifebuoy', inbox: 'envelope-simple',
   billing: 'bank', compliance: 'shield-check', team: 'users-three', languages: 'translate',
+  vault: 'vault', cockpit: 'gauge', sales: 'briefcase',
   // school admin pages added since the boards
   audit: 'list-magnifying-glass', privacy: 'lock-key',
   forms: 'clipboard-text', staffTime: 'clock-user', diary: 'book-open-text', meetings: 'handshake', visitors: 'door-open', certificates: 'certificate',
