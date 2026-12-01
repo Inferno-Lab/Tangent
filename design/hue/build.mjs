@@ -46,6 +46,7 @@ export const BOARDS = [
   ['EmptyConsole3', 'empty-console', 2 * G, 0, W, 1700, 'Console · Care'],
   ['EmptyConsole4', 'empty-console', 3 * G, 0, W, 1300, 'Console · Billing, compliance, team'],
   ['EmptyConsole5', 'empty-console', 5 * G, 0, W, 3000, 'Console · every tab: compliance, integrations, modules, requests'],
+  ['EmptyConsole6', 'empty-console', 6 * G, 0, W, 2900, 'Console · the vault, the cockpit and sales'],
   ['EmptyApp1', 'empty-app', 0, 0, EW, 964, 'Parent · every day', { dark: ['EmptyApp1Dark', 4 * EG, 0, 'Parent · every day, dark'] }],
   ['EmptyApp2', 'empty-app', EG, 0, EW, 964, 'Parent · school life'],
   ['EmptyApp3', 'empty-app', 2 * EG, 0, EW, 964, 'Parent · bus, books, leave, alerts, search'],
