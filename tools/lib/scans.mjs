@@ -365,3 +365,44 @@ export const tips = async () => {
   scrollTo(0, 0);
   return out;
 };
+
+/**
+ * Fields side by side (always run, failing): the boxes of fields that share a row start and end on one line, and a button
+ * beside them lines up with them. A label that wraps to two lines, or a field with no label beside one with a label, pushed
+ * one box lower than its neighbour (seen in dialogs and on settings pages).
+ */
+export const fields = () => {
+  const out = [];
+  const root = window.__scanRoot ?? document.querySelector('.mn') ?? document.body;
+  const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  const box = (f) => [...f.querySelectorAll('.inp, .sel, [role="combobox"], .seg, input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea')].find(shown);
+  const name = (f) => `“${(f.querySelector('label')?.textContent ?? f.textContent ?? '').trim().slice(0, 28)}”`;
+  const seen = new Set();
+  for (const f of root.querySelectorAll('.fld')) {
+    const p = f.parentElement;
+    if (!p || seen.has(p) || p.closest('.popm,.toast')) continue;
+    seen.add(p);
+    const kids = [...p.children].filter((k) => shown(k) && (k.matches('.fld') || (k.matches('button.btn') && !k.closest('.fld'))));
+    if (kids.filter((k) => k.matches('.fld')).length < 1 || kids.length < 2) continue;
+    // Rows: things whose boxes overlap from top to bottom and sit apart from left to right.
+    const rows = [];
+    for (const k of kids) {
+      const r = k.getBoundingClientRect();
+      const row = rows.find((g) => g.some((o) => { const q = o.getBoundingClientRect(); return r.top < q.bottom - 4 && q.top < r.bottom - 4 && Math.abs(r.left - q.left) > 8; }));
+      if (row) row.push(k); else rows.push([k]);
+    }
+    for (const row of rows) {
+      if (row.length < 2) continue;
+      const parts = row.map((k) => ({ k, b: k.matches('.fld') ? box(k) : k })).filter((x) => x.b);
+      const singles = parts.filter((x) => x.b.tagName !== 'TEXTAREA' && !x.b.querySelector?.('textarea'));
+      const spread = (xs) => Math.max(...xs) - Math.min(...xs);
+      const fieldsOnly = parts.filter((x) => x.k.matches('.fld'));
+      if (fieldsOnly.length >= 2 && spread(fieldsOnly.map((x) => x.b.getBoundingClientRect().top)) > 2) {
+        out.push(`fields side by side start ${Math.round(spread(fieldsOnly.map((x) => x.b.getBoundingClientRect().top)))}px apart: ${fieldsOnly.map((x) => name(x.k)).join(' | ')}`);
+      } else if (singles.length >= 2 && spread(singles.map((x) => x.b.getBoundingClientRect().bottom)) > 2) {
+        out.push(`a field and what is beside it end ${Math.round(spread(singles.map((x) => x.b.getBoundingClientRect().bottom)))}px apart: ${singles.map((x) => name(x.k)).join(' | ')}`);
+      }
+    }
+  }
+  return [...new Set(out)];
+};

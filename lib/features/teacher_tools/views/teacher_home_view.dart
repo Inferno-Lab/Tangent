@@ -371,6 +371,47 @@ class _Body extends StatelessWidget {
             child: EmptyState(art: EmptyArt.grading, title: 'teacher.all_clear', body: 'teacher.all_clear_body'),
           ),
         ],
+        // Whose birthday it is, so the class can wish them: names and the day, nothing more.
+        if (controller.birthdays.isNotEmpty) ...[
+          Rise(index: 5, child: HomeHeading('teacher.birthdays'.tr)),
+          Rise(
+            index: 5,
+            child: EduCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, b) in controller.birthdays.indexed) ...[
+                    if (i > 0) const Hr(indent: 52),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(
+                        children: [
+                          Icon(PhosphorIconsRegular.cake, size: 22, color: b.today ? context.app.brand : context.app.ink3),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(b.name, style: context.type.ts),
+                                Text(
+                                  [
+                                    if (b.className.isNotEmpty) b.className,
+                                    if (b.today) 'teacher.birthday_today'.tr else DateFormat('EEEE', Get.locale?.languageCode).format(b.date),
+                                  ].join(' · '),
+                                  style: context.type.cap,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
         if (controller.own != null) ...[
           const SizedBox(height: 10),
           Rise(

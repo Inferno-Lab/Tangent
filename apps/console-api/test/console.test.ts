@@ -24,6 +24,11 @@ afterAll(async () => {
 });
 
 describe('console sign-in', () => {
+  it('takes a password only, never the app’s PIN', async () => {
+    const pin = await h.c('POST', '/console/v1/auth/login', { body: { identifier: 'kaushal@tangent.app', pin: '482915' } });
+    expect(pin.status).toBe(400);
+  });
+
   it('refuses a wrong password and an unknown email without saying which is wrong', async () => {
     const bad = await h.c('POST', '/console/v1/auth/login', { body: { identifier: 'kaushal@tangent.app', password: 'wrong' } });
     expect(bad.status).toBe(401);

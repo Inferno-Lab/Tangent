@@ -233,6 +233,8 @@ class AccountCard extends StatelessWidget {
           if (user?.role == UserRole.teacher)
             LinkRow(icon: PhosphorIconsRegular.password, label: 'auth.change_password', onTap: () => unawaited(showChangePassword())),
           LinkRow(icon: PhosphorIconsRegular.bell, label: 'menu.notifications', onTap: () => Get.toNamed<void>(AppRoutes.notifications)),
+          if (AppConfig.signInWithPin)
+            LinkRow(icon: PhosphorIconsRegular.password, label: 'pin.change', onTap: () => Get.toNamed<void>(AppRoutes.setPin)),
           LinkRow(icon: PhosphorIconsRegular.devices, label: 'account.devices', onTap: () => unawaited(showDevices())),
           LinkRow(icon: PhosphorIconsRegular.shieldCheck, label: 'privacy.title', onTap: () => unawaited(showPrivacy())),
           LinkRow(icon: PhosphorIconsRegular.signOut, label: 'auth.sign_out_everywhere', onTap: () => unawaited(signOutEverywhere())),

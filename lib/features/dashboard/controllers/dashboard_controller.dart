@@ -83,6 +83,7 @@ class HomeSnapshot {
     required this.children,
     required this.dueTotal,
     this.upcoming = const [],
+    this.birthdays = const [],
   });
 
   final Student student;
@@ -101,6 +102,9 @@ class HomeSnapshot {
 
   /// The next few dates for a family (events, the next exam, meetings to book), soonest first.
   final List<UpcomingItem> upcoming;
+
+  /// The family's children whose birthday is today (first names), for Home's greeting.
+  final List<String> birthdays;
 
   List<PeriodSlot> get periods => today?.periods ?? const [];
 
@@ -283,6 +287,13 @@ class DashboardController extends GetxController with Loadable {
         children: children,
         dueTotal: dueTotal,
         upcoming: dates.take(3).toList(),
+        // Only a family's own children come back; a nicety, so Home loads without it.
+        birthdays: user?.role == UserRole.parent || user?.role == UserRole.student
+            ? [
+                for (final b in await directory.birthdays().catchError((Object _) => <Birthday>[]))
+                  if (b.today) b.name.split(' ').first,
+              ]
+            : const [],
       );
     }, isEmpty: () => snapshot == null);
   }

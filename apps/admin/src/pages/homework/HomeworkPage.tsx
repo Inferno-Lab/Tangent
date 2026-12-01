@@ -104,7 +104,8 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
   const dueDays = useSetting<number>('homework.defaultDueDays', 2);
   const outOf = useSetting<number>('homework.defaultMarks', 20);
   const [f, setF] = useState({ classId: hw?.classId ?? defaultClass, subjectId: hw?.subjectId ?? '', title: hw?.title ?? '', description: hw?.description ?? '', dueOn: hw?.dueOn ?? addDays(schoolToday(), dueDays), maxMarks: String(hw?.maxMarks ?? outOf) });
-  const [graded, setGraded] = useState(hw?.graded ?? true);
+  const markedByDefault = useSetting<boolean>('homework.marked', true);
+  const [graded, setGraded] = useState(hw?.graded ?? markedByDefault);
   const [err, setErr] = useState<Record<string, string>>({});
   const shake = useShake();
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addDays, codeForms, schoolInstant, schoolToday } from '@tangent/contracts';
 import { startHarness, type Harness } from './harness.js';
+import { birthdayIn } from '../src/school/birthdays.service.js';
 
 let h: Harness;
 let admin: string;
@@ -59,6 +60,80 @@ describe('notice targets', () => {
     // A teacher writes to the classes they teach, without targets.
     const taught = await h.classId(h.people.classTeacher.class!);
     expect((await call(teacher, 'POST', '/v1/notices', { title: 'Targets: by a teacher', body: 'Only some of my class.', audience: 'class', classId: taught, publish: true, targets: { houses: ['Red'] } })).status).toBe(403);
+  });
+
+  it('lets a teacher write to their class, only its families or only its students, and nowhere else', async () => {
+    const taught = await h.classId(h.people.classTeacher.class!);
+    const teacherId = (await h.schoolSql('select id from users where lower(email) = lower($1)', [h.people.classTeacher.email]))[0].id;
+    const other = (await h.schoolSql('select id from classes c where c.class_teacher_id is distinct from $1 and not exists (select 1 from live_slots s where s.class_id = c.id and s.teacher_id = $1) limit 1', [teacherId]))[0].id;
+    const post = (title: string, b: Record<string, unknown>) => call(teacher, 'POST', '/v1/notices', { title, body: 'From the class teacher.', publish: true, ...b });
+    const whole = await post('Teacher: whole class', { audience: 'class', classId: taught });
+    expect(whole.status, whole.text).toBeLessThan(300);
+    expect((await post('Teacher: my families', { audience: 'parents', targets: { classes: [taught] } })).status).toBeLessThan(300);
+    expect((await post('Teacher: my students', { audience: 'students', targets: { classes: [taught] } })).status).toBeLessThan(300);
+    expect((await post('Teacher: another class', { audience: 'class', classId: other })).status).toBe(403);
+    expect((await post('Teacher: another class families', { audience: 'parents', targets: { classes: [taught, other] } })).status).toBe(403);
+    expect((await post('Teacher: every family', { audience: 'parents' })).status).toBe(403);
+    expect((await post('Teacher: everyone', { audience: 'everyone' })).status).toBe(403);
+    expect((await post('Teacher: staff', { audience: 'staff' })).status).toBe(403);
+    expect((await post('Teacher: my year', { audience: 'parents', targets: { classes: [taught], grades: [8] } })).status).toBe(403);
+    // A file goes only on a notice the teacher wrote, or ahead of their own new one: never on the principal's.
+    const office = await call(admin, 'POST', '/v1/notices', { title: 'Office notice', body: 'From the office to everyone.', audience: 'everyone', publish: true });
+    const file = (kind: string, ownerId: string) => call(teacher, 'POST', '/v1/files', { kind, ownerId, name: 'board.png', mime: 'image/png', bytes: 1200 });
+    expect((await file('notice_attachment', office.json.id)).status).toBe(403);
+    expect((await file('notice_attachment', 'new:someone-else')).status).toBe(403);
+    const ahead = await file('notice_attachment', `new:${teacherId}`);
+    expect(ahead.status, ahead.text).toBeLessThan(300);
+    // The principal's own file cannot be moved onto the teacher's notice by naming it.
+    const theirs = await call(admin, 'POST', '/v1/files', { kind: 'notice_attachment', ownerId: office.json.id, name: 'office.png', mime: 'image/png', bytes: 1200 });
+    const mine = await post('Teacher: with a photo', { audience: 'class', classId: taught, fileIds: [ahead.json.fileId, theirs.json.fileId] });
+    expect(mine.status, mine.text).toBeLessThan(300);
+    const owners = await h.schoolSql('select id, owner_id from files where id = any($1)', [[ahead.json.fileId, theirs.json.fileId]]);
+    expect(owners.find((r: any) => r.id === ahead.json.fileId).owner_id).toBe(mine.json.id);
+    expect(owners.find((r: any) => r.id === theirs.json.fileId).owner_id).toBe(office.json.id);
+  });
+});
+
+describe('birthdays', () => {
+  it('keeps a 29 February birthday on 28 February in other years', () => {
+    expect(birthdayIn('2014-02-29', 2027)).toBe('2027-02-28');
+    expect(birthdayIn('2014-02-29', 2028)).toBe('2028-02-29');
+    expect(birthdayIn('2014-12-01', 2026)).toBe('2026-12-01');
+  });
+
+  it('shows a teacher their classes’ birthdays, a family only their own child, and wishes the family that morning', async () => {
+    const [mine, other] = await kids();
+    const taught = await h.classId(h.people.classTeacher.class!);
+    const inTaught = (await h.schoolSql("select id from students where class_id = $1 and status = 'active' and id <> all($2) limit 1", [taught, [mine.id, other.id]]))[0].id;
+    const elsewhere = (await h.schoolSql("select s.id from students s where s.status = 'active' and s.class_id not in (select c.id from classes c where c.class_teacher_id = (select id from users where lower(email) = lower($1))) and s.class_id not in (select class_id from live_slots where teacher_id = (select id from users where lower(email) = lower($1))) limit 1", [h.people.classTeacher.email]))[0].id;
+    const day = today();
+    const born = (iso: string) => `2014-${iso.slice(5)}`;
+    // Nobody else has a birthday this week, so the lists hold only these.
+    await h.schoolSql("update students set dob = '2014-06-15' where dob is not null");
+    await h.schoolSql('update students set dob = $2 where id = $1', [inTaught, born(day)]);
+    await h.schoolSql('update students set dob = $2 where id = $1', [elsewhere, born(day)]);
+    await h.schoolSql('update students set dob = $2 where id = $1', [mine.id, born(addDays(day, 2))]);
+    await h.schoolSql('update students set dob = $2 where id = $1', [other.id, born(addDays(day, 20))]);
+    const teacherSees = (await f(teacher, '/birthdays')).json;
+    expect(teacherSees.map((b: any) => b.studentId)).toContain(inTaught);
+    expect(teacherSees.map((b: any) => b.studentId)).not.toContain(elsewhere);
+    expect(teacherSees.find((b: any) => b.studentId === inTaught)).toMatchObject({ today: true, date: day });
+    // Names and the day only: no birth date or age leaves the school.
+    expect(JSON.stringify(teacherSees)).not.toContain('2014-');
+    const familySees = (await f(parent, '/birthdays')).json;
+    expect(familySees.map((b: any) => b.studentId)).toEqual([mine.id]);
+    // The office sees the whole school's on its dashboard.
+    const dash = (await call(admin, 'GET', '/v1/dashboard')).json.birthdays.map((b: any) => b.studentId);
+    expect(dash).toEqual(expect.arrayContaining([inTaught, elsewhere, mine.id]));
+    expect(dash).not.toContain(other.id);
+    // The morning's wish reaches the birthday child's family and no one else's.
+    const before = Number((await h.registry.query("select count(*) n from sandbox_messages where school_slug = $1 and body like 'Happy birthday%'", [h.slug])).rows[0].n);
+    const svc = h.app.get((await import('../src/school/birthdays.service.js')).BirthdaysService);
+    await svc.wish(await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug), day);
+    const wished = (await h.registry.query("select to_addr from sandbox_messages where school_slug = $1 and body like 'Happy birthday%'", [h.slug])).rows.map((r: any) => r.to_addr);
+    const families = (await h.schoolSql('select g.phone from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.gets_messages and sg.student_id = any($1) and g.phone is not null', [[inTaught, elsewhere]])).map((r: any) => r.phone);
+    expect(wished.length - before).toBeGreaterThan(0);
+    for (const to of wished.slice(before)) expect(families).toContain(to);
   });
 });
 

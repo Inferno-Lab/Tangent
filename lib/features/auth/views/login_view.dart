@@ -195,6 +195,56 @@ class _PasswordFieldState extends State<_PasswordField> {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
+    // The school's app signs in with a PIN: six digits on the number pad; a forgotten one is replaced after a one-time code.
+    if (AppConfig.signInWithPin) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text('auth.pin'.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
+                ),
+              ),
+              Pressable(
+                onTap: () => unawaited(widget.controller.forgotPin()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text('auth.forgot_pin'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Field(
+            controller: widget.controller.pin,
+            hint: 'pin.hint',
+            icon: PhosphorIconsRegular.lockSimple,
+            obscure: !_shown,
+            help: 'auth.pin_help',
+            keyboard: TextInputType.number,
+            maxLength: 6,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => widget.controller.submit(),
+            validator: (v) => RegExp(r'^\d{6}$').hasMatch(v ?? '') ? null : 'pin.six_digits',
+            trailing: Semantics(
+              button: true,
+              label: (_shown ? 'auth.hide_password' : 'auth.show_password').tr,
+              child: Pressable(
+                onTap: () => setState(() => _shown = !_shown),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Icon(_shown ? PhosphorIconsRegular.eyeSlash : PhosphorIconsRegular.eye, size: 18, color: c.ink3),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -317,6 +317,8 @@ export const SchoolSettingsSchema = z.object({
   'homework.showClassProgress': z.boolean().default(false),
   'homework.defaultDueDays': z.number().int().min(1).max(30).default(2),
   'homework.defaultMarks': z.number().int().min(1).max(100).default(20),
+  // New homework starts marked out of a number (on) or only checked when handed in (off); the teacher can change each.
+  'homework.marked': z.boolean().default(true),
   'homework.handedInBy': z.enum(['parent', 'student', 'either']).default('either'),
   // How work comes in from the app: photos of it, an answer written in the app, or either (at least one).
   'homework.handInWith': z.array(z.enum(HAND_IN_WITH)).min(1, 'Keep at least one way to hand in').default([...HAND_IN_WITH]),
@@ -378,6 +380,8 @@ export const SchoolSettingsSchema = z.object({
   'app.roles': z.array(z.enum(APP_ROLE_KEYS)).default(['parent', 'teacher']),
   'app.layout': z.object({ parent: APP_LAYOUT, student: APP_LAYOUT, teacher: APP_LAYOUT, driver: APP_LAYOUT }).default(DEFAULT_APP_LAYOUT),
   // Which languages the app offers; the school's default language comes first.
+  // How people sign in to the app: their password, or a 6-digit PIN they set once (Tangent chooses, per school).
+  'app.signIn': z.enum(['password', 'pin']).default('password'),
   'app.languages': z.array(z.string().refine(isLanguage, 'Pick languages from the list')).min(1).max(12).default(['en']),
   // Notifications: which message goes out on which channel, and when families are left in peace.
   'notify.rules': z.record(z.string(), z.object({ push: z.boolean(), sms: z.boolean(), email: z.boolean(), whatsapp: z.boolean().default(false) })).default({}),
@@ -462,6 +466,8 @@ export interface SchoolBrand {
   /** The app's full palette for each of its themes (hue.ts `hueTokens`), so the app needs no colour arithmetic. */
   palette: Record<AppMode, Record<string, string>>;
   privacy: { notice: string; officerName: string; officerEmail: string; officerPhone: string };
+  /** How the app signs people in (app.signIn): a password, or the 6-digit PIN each person sets. */
+  signIn: 'password' | 'pin';
 }
 
 export interface MenuGroup {

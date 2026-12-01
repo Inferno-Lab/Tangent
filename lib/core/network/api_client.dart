@@ -149,6 +149,7 @@ class ApiClient {
   Future<dynamic> post(String path, Map<String, dynamic> body, {Map<String, dynamic>? query}) => _send('POST', path, query: query, body: body);
 
   Future<dynamic> patch(String path, Map<String, dynamic> body) => _send('PATCH', path, body: body);
+  Future<dynamic> put(String path, Map<String, dynamic> body) => _send('PUT', path, body: body);
 
   Future<dynamic> delete(String path) => _send('DELETE', path);
 
@@ -184,7 +185,7 @@ class ApiClient {
       final res = await req.close().timeout(_timeout);
       if (res.statusCode == 200) return res;
       await res.drain<void>();
-      if (res.statusCode != 401 || !await _renew()) throw AppException('errors.network');
+      if (res.statusCode != 401 || !await _renew()) throw const AppException('errors.network');
     }
     throw const AppException('errors.network');
   }
@@ -242,7 +243,7 @@ class ApiClient {
       }
       if (res.statusCode == 423) onLocked?.call();
       final message = json is Map && json['message'] is String ? json['message'] as String : 'errors.network';
-      throw AppException(message);
+      throw AppException(message, status: res.statusCode);
     } on AppException {
       rethrow;
     } on Object catch (error) {

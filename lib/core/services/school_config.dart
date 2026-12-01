@@ -209,6 +209,10 @@ abstract final class SchoolConfig {
 
   static int get libraryMaxLoans => _s<num>('library.maxLoans', 3).toInt();
   static int get defaultMaxMarks => _s<num>('exams.defaultMaxMarks', 100).toInt();
+
+  /// Whether new homework is marked out of a number (else only checked), and what it is out of (admin: Homework settings).
+  static bool get homeworkMarked => _s('homework.marked', true);
+  static int get homeworkMarks => _s<num>('homework.defaultMarks', 20).toInt();
   static int get libraryMaxRenewals => _s<num>('library.maxRenewals', 1).toInt();
 
   /// Who a family calls about the bus: `office`, `attendant` or `none`.

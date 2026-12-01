@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { firstName, type DashboardData } from '@tangent/contracts';
+import { firstName, fmtDate, type DashboardData } from '@tangent/contracts';
 import { EmptyNote, Icon, MenuButton, PageScope, Roll, Segmented, ToastSlot, rollDigits, type IconName, type PageIcon, t as tr, listOf } from '@tangent/web-ui';
 
 // The dashboard as the Today board (design/hue/src/Today.html): the day on the deep colour, what needs the person, fees and the
@@ -126,6 +126,23 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
                 </div>
               ))}
             </div>
+          </section>
+        )}
+
+        {shown('birthdays') && (
+          <section className="card">
+            <div className="ch"><h2>{tr('admin.today_view.birthdays')}</h2>{d.birthdays.some((b) => b.today) && <span className="chip v">{tr('admin.today_view.birthdays_today', { n: d.birthdays.filter((b) => b.today).length })}</span>}</div>
+            {d.birthdays.length ? (
+              // Names and the day only: never a birth date or an age.
+              <div className="flow" style={{ '--min': '240px' } as CSSProperties}>
+                {d.birthdays.map((b) => (
+                  <div key={b.studentId} className="fx" style={{ gap: 12, alignItems: 'center', minWidth: 0 }}>
+                    <span className={`ht ${b.today ? 'warn' : ''}`}><Icon name={b.today ? 'events' : 'students'} className="i" /></span>
+                    <span className="grow" style={{ minWidth: 0 }}><b style={{ display: 'block', fontWeight: 600, overflowWrap: 'anywhere' }}>{b.name}</b><small className="t2" style={{ fontSize: 13 }}>{[b.className, b.today ? tr('admin.today_view.today') : fmtDate(b.date, 'weekday')].filter(Boolean).join(' · ')}</small></span>
+                  </div>
+                ))}
+              </div>
+            ) : <EmptyNote icon="students" title={tr('admin.today_view.no_birthdays')} body={tr('admin.today_view.no_birthdays_body')} />}
           </section>
         )}
 

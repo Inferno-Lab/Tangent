@@ -34,6 +34,9 @@ class AppConfig {
   /// The school's privacy notice and grievance officer (console: Privacy). Empty until the school sets them.
   static String privacyNotice = '';
   static String privacyOfficer = '';
+
+  /// The school's app signs in with a 6-digit PIN each person sets (console: The app → Sign in to the app with), not a password.
+  static bool signInWithPin = false;
   static const version = '2.0.6';
   static const build = 216;
 

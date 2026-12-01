@@ -53,7 +53,12 @@ class ShellController extends GetxController {
 
   /// Brings the shell to the tab [key] from any screen; opens chat on its own when the school has no chat tab.
   static void showTab(String key) {
-    Get.until((route) => route.settings.name == AppRoutes.shell);
+    // Never past the first screen: popping every route left the app with nothing to draw (a black screen).
+    Get.until((route) => route.settings.name == AppRoutes.shell || route.isFirst);
+    if (Get.currentRoute != AppRoutes.shell || !Get.isRegistered<ShellController>()) {
+      unawaited(Get.offAllNamed<void>(AppRoutes.shell));
+      return;
+    }
     final shell = Get.find<ShellController>();
     final at = shell.tabs.indexOf(key);
     if (at >= 0) {

@@ -547,6 +547,7 @@
  "console.fleet_hue.live": "{live, plural, one {# school} other {# schools}} live · {onboarding} onboarding · {cells, plural, one {# cell} other {# cells}}",
  "console.fleet_hue.ms_p95": "ms, p95",
  "console.fleet_hue.need_action": "{bad} need action",
+ "console.fleet_hue.no_release_title": "No release out yet",
  "console.fleet_hue.not_checked": "Not checked",
  "console.fleet_hue.nothing_waits_for_a_second": "Nothing waits for a second person",
  "console.fleet_hue.of": "of",

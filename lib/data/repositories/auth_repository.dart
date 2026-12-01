@@ -7,6 +7,11 @@ int _resendIn(Map<String, dynamic> c) => (c['resendInSeconds'] as num?)?.toInt()
 
 /// The school sent a sign-in code (or asks for one from the person's authenticator app); the person has to type it. Thrown by
 /// the first step of a sign-in.
+/// The school's app signs in with PINs and this person has none yet (or used up its tries): sign in with a code, then set one.
+class PinNotSet extends AppException {
+  const PinNotSet(super.message);
+}
+
 class OtpRequired extends AppException {
   const OtpRequired(this.sentTo, {this.resendIn = 30, this.fromApp = false, this.setupKey, this.setupUri, this.setupQr})
       : super(fromApp ? 'auth.app_code_toast' : 'auth.code_sent');
@@ -48,6 +53,24 @@ class AuthRepository {
     _challenge = challenge['challengeId'] as String;
     throw OtpRequired.from(challenge);
   }
+
+  /// Signs in with the app PIN (the school's app uses PINs). A person with no PIN yet gets [PinNotSet].
+  Future<AppUser> loginWithPin({required String email, required String pin}) async {
+    final Map<String, dynamic> json;
+    try {
+      json = Map<String, dynamic>.from(await _remote.post('/v1/auth/login', {'identifier': email.trim(), 'pin': pin, 'client': 'mobile'}) as Map);
+    } on AppException catch (e) {
+      if (e.status == 409) throw PinNotSet(e.message);
+      rethrow;
+    }
+    if (json['step'] == 'done') return _enter(Map<String, dynamic>.from(json['tokens'] as Map));
+    final challenge = Map<String, dynamic>.from(json['challenge'] as Map);
+    _challenge = challenge['challengeId'] as String;
+    throw OtpRequired.from(challenge);
+  }
+
+  /// Sets the app PIN; [current] when changing one long after signing in.
+  Future<void> setPin(String pin, {String? current}) => _remote.put('/me/pin', {'pin': pin, 'current': ?current});
 
   Future<AppUser> _enter(Map<String, dynamic> tokens) async {
     await _remote.client.saveTokens(tokens);

@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
-import { CodeRequest, ContactFinish, ContactStart, type SessionRow, DEFAULT_BRAND, appTokens, hueOf, LoginRequest, PasswordChange, USER_PREFS, UserPrefPut, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, type EffectiveConfig, type LoginChallenge, type SchoolBrand, type LoginResponse, type SessionUser, type TokenPair } from '@tangent/contracts';
+import { CodeRequest, ContactFinish, ContactStart, type SessionRow, DEFAULT_BRAND, appTokens, hueOf, LoginRequest, PasswordChange, PinSet, USER_PREFS, UserPrefPut, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, type EffectiveConfig, type LoginChallenge, type SchoolBrand, type LoginResponse, type SessionUser, type TokenPair } from '@tangent/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ApiError, Limiter, ZodPipe } from '@tangent/nest-kit';
 import type { z } from 'zod';
@@ -171,6 +171,7 @@ export class MeController {
     return {
       ...cfg.school, logoUrl: await this.files.logoUrl(t), hue, palette: { light: appTokens(hue, 'light'), dark: appTokens(hue, 'dark'), amoled: appTokens(hue, 'amoled') },
       privacy: cfg.privacy,
+      signIn: (await this.settings.value<'password' | 'pin'>(t, 'app.signIn', 'password')) === 'pin' ? 'pin' : 'password',
     };
   }
 }
@@ -192,4 +193,12 @@ export class FamilyAccountController {
 
   @Delete('sessions/:id') @HttpCode(204)
   endSession(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<void> { return this.auth.endSession(t, u.id, id, u.sid); }
+
+  /** The app PIN: set after the first sign-in with a code, changed in Settings. */
+  @Put('pin') @HttpCode(204)
+  setPin(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(PinSet)) b: PinSet, @Req() req: FastifyRequest): Promise<void> {
+    loginLimit.check(`${t.info.slug}|${req.ip}|pin`);
+    if (u.id.startsWith('support:')) throw new ApiError('forbidden', 'A support session cannot change a person’s PIN.');
+    return this.auth.setPin(t, u, b.pin, b.current);
+  }
 }

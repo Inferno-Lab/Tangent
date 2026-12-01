@@ -112,6 +112,24 @@ describe('learning', () => {
     expect((await f(parent, `/homework/${hw.id}`)).json.submissions.find((s: any) => s.studentId === aarav)).toMatchObject({ status: 'graded', marks: 15, feedback: 'Well done' });
     expect((await post(parent, '/homework', { classId: cls, subject: sci.key, title: 'Not a teacher', dueOn: '2099-01-01' })).status).toBe(403);
   });
+  it('checks homework set without marks: no marks are kept, and the family sees it checked', async () => {
+    const assigned = await post(teacher, '/homework', { classId: cls, subject: sci.key, title: 'Read and note', graded: false, dueOn: new Date(Date.now() + 3 * 86_400_000).toISOString() });
+    expect(assigned.status).toBe(200);
+    const hw = (await f(parent, `/homework/${assigned.json.id}`)).json;
+    expect(hw.graded).toBe(false);
+    expect((await post(parent, `/homework/${hw.id}/submissions`, { studentId: aarav, answer: 'My notes on the chapter.' })).status).toBe(200);
+    expect((await f(parent, `/homework/${hw.id}`)).json.submissions.find((s: any) => s.studentId === aarav).status).toBe('submitted');
+    // A score sent for unmarked work is dropped; the save is the check.
+    expect((await post(teacher, `/homework/${hw.id}/grades`, { studentId: aarav, marks: 9, feedback: 'Good notes' })).status).toBe(200);
+    const mine = (await f(parent, `/homework/${hw.id}`)).json.submissions.find((s: any) => s.studentId === aarav);
+    expect(mine).toMatchObject({ status: 'graded', feedback: 'Good notes' });
+    expect(mine.marks).toBeUndefined();
+    // Checked with no words at all is still checked.
+    expect((await post(parent, `/homework/${hw.id}/submissions`, { studentId: ananya, answer: 'Done.' })).status).toBe(200);
+    expect((await post(teacher, `/homework/${hw.id}/grades`, { studentId: ananya, marks: null })).status).toBe(200);
+    expect((await f(parent, `/homework/${hw.id}`)).json.submissions.find((s: any) => s.studentId === ananya).status).toBe('graded');
+  });
+
   it('takes homework only the ways the school chose: photos, a written answer, or both', async () => {
     const assigned = await post(teacher, '/homework', { classId: cls, subject: sci.key, title: 'Ways to hand in', dueOn: new Date(Date.now() + 3 * 86_400_000).toISOString() });
     const id = assigned.json.id as string;

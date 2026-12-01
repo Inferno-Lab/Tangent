@@ -118,7 +118,10 @@ async function popups(page, url) {
       const label = op.t ? `“${op.t.slice(0, 24)}”` : 'its first row';
       for (const f of await auditPage(page).catch(() => [])) out.push(`popup from ${label}: ${f}`);
       await page.evaluate((sel) => { window.__scanRoot = [...document.querySelectorAll(sel)].at(-1); }, POP);
-      for (const s of ['align', 'empty', 'cutoff']) for (const f of await page.evaluate(scans[s]).catch(() => [])) out.push(`popup from ${label}: ${s}: ${f}`);
+      // The older popup scans read rolling counters and help lines as faults: they fail only with --strict.
+      if (has('--strict')) for (const s of ['align', 'empty', 'cutoff']) for (const f of await page.evaluate(scans[s]).catch(() => [])) out.push(`popup from ${label}: ${s}: ${f}`);
+      // Enforced in popups too: their fields line up.
+      for (const f of await page.evaluate(scans.fields).catch(() => [])) out.push(`popup from ${label}: fields: ${f}`);
       await page.evaluate(() => { delete window.__scanRoot; });
     }
     await page.keyboard.press('Escape');
@@ -163,8 +166,9 @@ async function worker() {
     if (!SCANS.includes('gaps')) for (const f of await page.evaluate(scans.gaps).catch(() => [])) if (!f.startsWith('hole under the last card')) found.push(`layout: ${f}`);
     if (SCANS.includes('gaps')) for (const f of noted.filter((x) => x.startsWith('gaps: ') && !x.startsWith('gaps: hole under the last card'))) found.push(`layout: ${f.slice(6)}`);
     for (const f of await page.evaluate(scans.tips).catch(() => [])) found.push(`tooltip: ${f}`);
+    for (const f of await page.evaluate(scans.fields).catch(() => [])) found.push(`fields: ${f}`);
     if (has('--popups')) for (const f of await popups(page, it.url)) found.push(f);
-    if (shots) await page.screenshot({ fullPage: true, path: `${shots}/${it.name.replace(/[/]/g, '_')}-${w}-${it.dark ? 'dark' : 'light'}.png` });
+    if (shots) await page.screenshot({ fullPage: true, path: `${shots}/${it.name.replace(/[/?&=%:*"<>|]/g, '_')}-${w}-${it.dark ? 'dark' : 'light'}.png` });
     const all = [...errors.map((e) => `error: ${e.slice(0, 160)}`), ...found];
     if (all.length) problems++;
     if (noted.length) scanned++;

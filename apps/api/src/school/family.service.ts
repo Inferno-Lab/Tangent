@@ -12,6 +12,7 @@ import { LearningService } from './learning.service.js';
 import { LibraryService } from './library.service.js';
 import { ChatService, type ChatSender } from './chat.service.js';
 import { NoticesService } from './notices.service.js';
+import { BirthdaysService } from './birthdays.service.js';
 import { AuditService, SettingsService, announceApproval, checkLeaveClash, mayTeach } from './support.js';
 import { BUS_CREW_SQL, TransportService } from './transport.service.js';
 
@@ -53,6 +54,7 @@ export class FamilyService {
     private readonly files: FilesService,
     private readonly chat: ChatService,
     private readonly noticesSvc: NoticesService,
+    private readonly bdays: BirthdaysService,
   ) {}
 
   async who(t: TenantCtx, user: AuthedUser): Promise<Who> {
@@ -111,7 +113,7 @@ export class FamilyService {
 
   async me(t: TenantCtx, user: AuthedUser): Promise<Record<string, unknown>> {
     const w = await this.who(t, user);
-    const c = (await t.pool.query<{ consented_at: Date | null; photo_consent: boolean | null }>('select consented_at, photo_consent from users where id = $1', [user.id])).rows[0];
+    const c = (await t.pool.query<{ consented_at: Date | null; photo_consent: boolean | null; has_pin: boolean }>('select consented_at, photo_consent, pin_hash is not null and pin_failed < 10 has_pin from users where id = $1', [user.id])).rows[0];
     // A student agrees for themself from the country's age of consent; a younger one is covered by their family (§3.7).
     const consentFor = w.kind === 'student' ? ((await this.ofConsentAge(t, w.children[0])) ? 'self' : 'guardian') : 'self';
     return {
@@ -119,6 +121,10 @@ export class FamilyService {
       id: w.id, role: w.role, name: w.name, email: w.email ?? '', phone: w.phone ?? '', avatarUrl: '', password: '',
       childIds: w.kind === 'guardian' ? w.children : [], ...(w.kind === 'student' ? { studentId: w.children[0] ?? null } : {}), ...(w.kind === 'staff' ? { teacherId: w.id } : {}),
       consentedAt: c?.consented_at?.toISOString() ?? null, photoConsent: c?.photo_consent ?? null,
+      // What this person's role lets them do, so the app offers only that (a teacher who cannot pin sees no Pin).
+      permissions: user.permissions,
+      // Where the school's app signs in with PINs, one who has none is asked to set it before Home.
+      hasPin: c?.has_pin ?? false,
     };
   }
 
@@ -459,8 +465,8 @@ export class FamilyService {
        and (status = 'set' or created_by = $${params.length + 1}) order by assigned_on desc, id limit 80`, [...params, w.id]);
     if (!hw.rowCount) return [];
     const ids = hw.rows.map((h) => h.id);
-    const subs = await t.pool.query<{ homework_id: string; student_id: string; handed_at: Date | null; score: number | null; feedback: string; returned_at: Date | null; return_note: string; answer: string }>(
-      'select homework_id, student_id, handed_at, score, feedback, returned_at, return_note, answer from homework_submissions where homework_id = any($1)', [ids]);
+    const subs = await t.pool.query<{ homework_id: string; student_id: string; handed_at: Date | null; score: number | null; feedback: string; returned_at: Date | null; return_note: string; answer: string; graded_at: Date | null }>(
+      'select homework_id, student_id, handed_at, score, feedback, returned_at, return_note, answer, graded_at from homework_submissions where homework_id = any($1)', [ids]);
     const mine = (studentId: string) => w.kind === 'staff' || w.children.includes(studentId);
     const visible = subs.rows.filter((x) => mine(x.student_id));
     const attached = await this.files.list(t, 'homework_attachment', ids);
@@ -476,10 +482,11 @@ export class FamilyService {
         attachments: files(attached, h.id).map((f) => f.name), files: files(attached, h.id),
         classProgress: progress ? { handedIn: all.filter((x) => x.handed_at).length, total: all.length } : null,
         submissions: visible.filter((x) => x.homework_id === h.id).map((x) => ({
-          studentId: x.student_id, status: x.score != null ? 'graded' : x.returned_at && (!x.handed_at || x.handed_at <= x.returned_at) ? 'returned' : x.handed_at ? 'submitted' : 'pending',
+          // Unmarked homework is "graded" once checked: the app shows it as checked, with any feedback and no marks.
+          studentId: x.student_id, status: x.score != null || (!h.graded && x.graded_at && x.handed_at) ? 'graded' : x.returned_at && (!x.handed_at || x.handed_at <= x.returned_at) ? 'returned' : x.handed_at ? 'submitted' : 'pending',
           ...(x.handed_at ? { submittedAt: x.handed_at.toISOString() } : {}), ...(x.returned_at ? { returnedAt: x.returned_at.toISOString(), returnNote: x.return_note } : {}),
           files: files(handed, `${h.id}:${x.student_id}`), ...(x.answer ? { answer: x.answer } : {}),
-          ...(x.score != null ? { marks: x.score, grade: grading.grade(Math.round((x.score / h.max_marks) * 100)), feedback: x.feedback } : !h.graded && x.feedback ? { feedback: x.feedback } : {}),
+          ...(x.score != null && h.graded ? { marks: x.score, grade: grading.grade(Math.round((x.score / h.max_marks) * 100)), feedback: x.feedback } : !h.graded && x.feedback ? { feedback: x.feedback } : {}),
         })),
       };
     });
@@ -699,12 +706,22 @@ export class FamilyService {
     throw new ApiError('conflict', 'Update the Tangent app to pay fees online.');
   }
 
+  /** Birthdays a person may see: a teacher's classes today and this week; a family's own children, nobody else's. */
+  async birthdays(t: TenantCtx, user: AuthedUser) {
+    const w = await this.who(t, user);
+    return w.kind === 'staff' ? this.bdays.upcoming(t, user, 7) : this.bdays.upcoming(t, user, 7, undefined, w.children);
+  }
+
   // Notices and events
 
   /** The notices this person reads: their own audience and their children's classes; pinned first; read and acknowledged marked. */
   async notices(t: TenantCtx, user: AuthedUser) {
     const w = await this.who(t, user);
     const list = await this.noticesSvc.forReader(t, w.id, w.children, w.kind);
+    // A photo comes with its address (a few minutes long, like the gallery's), so the app shows it in the notice.
+    const shown = async (f: { id: string; name: string; mime: string }) =>
+      f.mime.startsWith('image/') ? { ...f, url: await this.files.url(t, user, f.id).catch(() => '') } : f;
+    for (const n of list) n.files = await Promise.all(n.files.map(shown));
     return list.map((n) => ({
       id: n.id, title: n.title, body: n.body, category: n.category, audience: n.audience === 'staff' ? 'teachers' : n.audience, pinned: n.pinned,
       date: (n.publishedAt ?? n.createdAt).slice(0, 10), publishedAt: n.publishedAt, editedAt: n.editedAt, author: n.author,

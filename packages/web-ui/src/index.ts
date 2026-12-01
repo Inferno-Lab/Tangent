@@ -21,6 +21,8 @@ export * from './ImportBatch';
 export * from './illustrations/Illustration';
 export * from './Roll';
 export * from './forms';
+export * from './TypeInField';
+export * from './typeIn';
 export * from './fields';
 export * from './ColourPicker';
 export * from './Dialog';

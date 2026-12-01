@@ -100,7 +100,7 @@ class HomeworkRepository {
   Future<void> grade({
     required String homeworkId,
     required String studentId,
-    required int marks,
+    required int? marks,
     required String grade,
     required String feedback,
   }) => _remote.post('/homework/$homeworkId/grades', {
@@ -110,8 +110,11 @@ class HomeworkRepository {
     'feedback': feedback,
   });
 
-  Future<void> assign(Homework homework) =>
-      _remote.post('/homework', homework.toJson());
+  /// Sets homework; the photos picked on the phone ([photos], paths) are uploaded first and go with it.
+  Future<void> assign(Homework homework, {List<String> photos = const []}) async {
+    final fileIds = [for (final path in photos.take(5)) await _remote.client.upload(kind: 'homework_attachment', ownerId: 'new:${homework.teacherId}', path: path)];
+    await _remote.post('/homework', {...homework.toJson(), 'fileIds': fileIds});
+  }
 }
 
 class ExamRepository {

@@ -202,9 +202,9 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
   {
     key: 'teacher',
     name: 'Teacher',
-    description: 'Marks attendance and sees their classes.',
+    description: 'Marks attendance, sees their classes and writes notices to them.',
     permissions: [
-      'students.read', 'attendance.read', 'attendance.mark', 'notices.read', 'timetable.read', 'homework.read', 'homework.write', 'exams.read', 'exams.write',
+      'students.read', 'attendance.read', 'attendance.mark', 'notices.read', 'notices.write', 'timetable.read', 'homework.read', 'homework.write', 'exams.read', 'exams.write',
       'messages.read', 'messages.write', 'events.read', 'diary.write', 'meetings.read',
     ],
   },

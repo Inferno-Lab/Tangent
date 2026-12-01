@@ -6,9 +6,27 @@ export type ClientKind = z.infer<typeof ClientKind>;
 
 export const LoginRequest = z.object({
   identifier: z.string().trim().min(3, 'Enter your email or phone').max(120),
-  password: z.string().min(1, 'Enter your password').max(200),
+  password: z.string().min(1, 'Enter your password').max(200).optional(),
+  /** The app's 6-digit PIN instead of the password, where the school's app signs in with PINs (app.signIn). */
+  pin: z.string().regex(/^\d{6}$/, 'Enter your 6-digit PIN').optional(),
   client: ClientKind.optional(),
+}).refine((b) => !!b.password !== !!b.pin, { message: 'Enter your password', path: ['password'] });
+
+/** A new app PIN: six digits, not an easy one to guess (all the same, a run like 123456, or a repeated pair). */
+export const PinSet = z.object({
+  pin: z.string().regex(/^\d{6}$/, 'Use six digits').refine((p) => !easyPin(p), 'That PIN is easy to guess. Choose another.'),
+  /** The PIN it replaces (not asked within fifteen minutes of signing in). */
+  current: z.string().regex(/^\d{6}$/).optional(),
 });
+export type PinSet = z.infer<typeof PinSet>;
+
+/** A PIN anyone would try first: one digit six times, a run up or down, or a pair or three digits repeated. */
+export function easyPin(pin: string): boolean {
+  const d = [...pin].map(Number);
+  const step = d[1]! - d[0]!;
+  if (Math.abs(step) <= 1 && d.every((x, i) => i === 0 || x - d[i - 1]! === step)) return true;
+  return pin.slice(0, 2).repeat(3) === pin || pin.slice(0, 3).repeat(2) === pin;
+}
 export type LoginRequest = z.infer<typeof LoginRequest>;
 
 /** Step one succeeds with a challenge; the code goes to the user's phone or email (or the sandbox inbox on test). */

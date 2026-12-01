@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/utils/validators.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
@@ -10,6 +12,7 @@ import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/page.dart';
+import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 import 'package:tangent/features/teacher_tools/views/teacher_action_bar.dart';
@@ -57,7 +60,7 @@ class PostNoticeView extends GetView<PostNoticeController> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final a in PostNoticeController.audiences)
+              for (final a in controller.audiences)
                 Chip2(
                   a == 'school' ? 'teacher.aud_school'.tr : cls.isEmpty ? 'teacher.aud_${a}_plain'.tr : 'teacher.aud_$a'.trp({'class': cls}),
                   on: controller.audience.value == a,
@@ -65,6 +68,22 @@ class PostNoticeView extends GetView<PostNoticeController> {
                 ),
             ],
           ),
+          // A teacher of several classes picks which one hears of it.
+          if (controller.audience.value != 'school' && controller.classes.length > 1) ...[
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text('teacher.which_class'.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final k in controller.classes)
+                  Chip2(classLabel(k), on: controller.classId.value == k.id, onTap: () => unawaited(controller.pickClass(k.id))),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 8),
@@ -92,6 +111,22 @@ class PostNoticeView extends GetView<PostNoticeController> {
             validator: Validators.text(min: 3, max: 4000),
           ),
           const SizedBox(height: 12),
+          // Photos go with the notice; families see them in it.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final path in controller.photos)
+                Chip2(fileName(path), icon: PhosphorIconsRegular.x, height: 32, onTap: () => controller.photos.remove(path)),
+              if (controller.photos.length < 5) ...[
+                Chip2('teacher.notice_photo', icon: PhosphorIconsRegular.camera, height: 32, onTap: () => unawaited(_pick(ImageSource.camera))),
+                Chip2('teacher.notice_photos', icon: PhosphorIconsRegular.image, height: 32, onTap: () => unawaited(_pick(ImageSource.gallery))),
+              ],
+            ],
+          ),
+          if (controller.canPin) ...[
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -110,6 +145,7 @@ class PostNoticeView extends GetView<PostNoticeController> {
               ),
             ],
           ),
+          ],
           SectionLabel('teacher.preview'.tr, top: 18),
           const SizedBox(height: 4),
           Transform.rotate(
@@ -164,5 +200,14 @@ class PostNoticeView extends GetView<PostNoticeController> {
         ],
       );
     });
+  }
+
+  Future<void> _pick(ImageSource source) async {
+    try {
+      final file = await ImagePicker().pickImage(source: source, imageQuality: 80, maxWidth: 2000);
+      if (file != null && controller.photos.length < 5) controller.photos.add(file.path);
+    } on Exception {
+      ToastHelper.show('teacher.attach_failed', kind: ToastKind.error);
+    }
   }
 }

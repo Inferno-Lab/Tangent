@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:tangent/features/auth/controllers/pin_controller.dart';
+import 'package:tangent/features/auth/views/set_pin_view.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/middlewares.dart';
 import 'package:tangent/core/theme/tokens.dart';
@@ -102,6 +104,7 @@ class AppPages {
     ),
     GetPage(name: AppRoutes.onboarding, page: () => const OnboardingView(), binding: BindingsBuilder<void>(() => Get.lazyPut(OnboardingController.new, fenix: true)), transition: Transition.fadeIn),
     GetPage(name: AppRoutes.login, page: () => const LoginView(), binding: BindingsBuilder<void>(() => Get.lazyPut(LoginController.new, fenix: true)), transition: Transition.fadeIn),
+    GetPage(name: AppRoutes.setPin, page: () => const SetPinView(), binding: BindingsBuilder<void>(() => Get.lazyPut(PinController.new, fenix: true)), transition: Transition.fadeIn),
     GetPage(name: AppRoutes.shell, page: () => const ShellView(), binding: ShellBinding(), middlewares: [AuthMiddleware()], transition: Transition.fadeIn, transitionDuration: AppMotion.t3),
     _page(AppRoutes.attendance, const AttendanceView(), AttendanceController.new),
     _page(AppRoutes.homework, const HomeworkView(), HomeworkController.new),

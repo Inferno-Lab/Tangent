@@ -6,6 +6,7 @@ import {
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, mayTeach } from './support.js';
+import { claimFiles } from './files.service.js';
 
 type User = { id: string; name: string; permissions: readonly string[] };
 
@@ -104,7 +105,7 @@ export class LearningService {
         await client.query('update homework set subject_id = $2, title = $3, description = $4, due_on = $5, max_marks = $6, status = $7, graded = $8, assigned_on = case when status = $9 then $10 else assigned_on end where id = $1',
           [id, body.subjectId, body.title, body.description, body.dueOn, body.maxMarks, status, body.graded, 'draft', today]);
       }
-      if (body.fileIds.length) await client.query("update files set owner_id = $1 where id = any($2) and kind = 'homework_attachment'", [id, body.fileIds]);
+      await claimFiles(client, 'homework_attachment', id, user.id, body.fileIds);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
@@ -135,9 +136,11 @@ export class LearningService {
   }
 
   async markHomework(t: TenantCtx, user: User, id: string, body: HomeworkMarks): Promise<HomeworkDetail> {
-    const hw = (await t.pool.query<{ due_on: string; max_marks: number; class_id: string }>('select due_on::text, max_marks, class_id from homework where id = $1', [id])).rows[0];
+    const hw = (await t.pool.query<{ due_on: string; max_marks: number; class_id: string; graded: boolean }>('select due_on::text, max_marks, class_id, graded from homework where id = $1', [id])).rows[0];
     if (!hw) throw notFound('That homework');
     await mayTeach(t, user, hw.class_id);
+    // Homework without marks is checked, not scored: a score sent for it is dropped, and saving it handed in is the check.
+    if (!hw.graded) for (const m of body.marks) m.score = null;
     for (const m of body.marks) {
       if (m.score != null && m.score > hw.max_marks) throw new ApiError('validation', tx('Marks cannot be more than {max_marks}.', { max_marks: hw.max_marks }), { fields: { score: tx('The most is {max_marks}.', { max_marks: hw.max_marks }) } });
     }
@@ -156,8 +159,9 @@ export class LearningService {
            on conflict (homework_id, student_id) do update set handed_at = case when $7 then coalesce(homework_submissions.handed_at, excluded.handed_at) else null end,
              on_time = case when $7 then (case when homework_submissions.handed_at is not null then homework_submissions.on_time else excluded.on_time end) else false end,
              score = case when $7 then excluded.score else null end, feedback = excluded.feedback,
-             graded_at = case when $7 and excluded.score is not null then now() else homework_submissions.graded_at end, returned_at = case when $7 and excluded.score is not null then null else homework_submissions.returned_at end`,
-          [id, m.studentId, m.handed ? new Date() : null, m.handed && today <= hw.due_on, m.handed ? (m.score ?? null) : null, m.feedback ?? '', m.handed]);
+             graded_at = case when $7 and (excluded.score is not null or $8) then coalesce(homework_submissions.graded_at, now()) else homework_submissions.graded_at end,
+             returned_at = case when $7 and (excluded.score is not null or $8) then null else homework_submissions.returned_at end`,
+          [id, m.studentId, m.handed ? new Date() : null, m.handed && today <= hw.due_on, m.handed ? (m.score ?? null) : null, m.feedback ?? '', m.handed, !hw.graded]);
       }
       await client.query('commit');
     } catch (err) {
@@ -167,8 +171,10 @@ export class LearningService {
       client.release();
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'homework.marked', entity: 'homework', entityId: id, detail: { students: body.marks.length } });
-    const graded = body.marks.filter((m) => m.handed && (m.score != null || (m.feedback ?? '').trim()) && (() => {
+    // A family hears once their child's work is checked (unmarked homework) or a mark is new or changed.
+    const graded = body.marks.filter((m) => m.handed && (m.score != null || !hw.graded || (m.feedback ?? '').trim()) && (() => {
       const b = before.get(m.studentId);
+      if (!hw.graded) return !b?.graded_at || (m.feedback ?? '') !== b.feedback;
       return !b || b.score !== (m.score ?? null) || (m.score == null && !b.graded_at && (m.feedback ?? '') !== b.feedback);
     })());
     if (graded.length) await this.tellGraded(t, id, graded);

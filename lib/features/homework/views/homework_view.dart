@@ -192,6 +192,11 @@ class _HomeworkRow extends StatelessWidget {
         });
         stamp = 'homework.stamp_sent'.tr;
         tone = AppColors.ok;
+      case 2 when !item.graded:
+        // Homework without marks: checked, with the teacher's words if any.
+        meta = (mine?.feedback ?? '').isEmpty ? 'homework.checked_meta'.tr : '“${mine!.feedback}”';
+        stamp = 'homework.checked'.tr;
+        tone = AppColors.ok;
       case 2:
         meta = '${mine?.marks ?? 0}/${item.maxMarks}${(mine?.feedback ?? '').isEmpty ? '' : ' · “${mine!.feedback}”'}';
         stamp = mine?.grade ?? '—';
@@ -202,7 +207,7 @@ class _HomeworkRow extends StatelessWidget {
         meta = [
           if (teacher.isNotEmpty) teacher,
           if (item.attachments.isNotEmpty) 'homework.n_files'.trn(item.attachments.length),
-          'homework.n_marks'.trn(item.maxMarks),
+          if (item.graded) 'homework.n_marks'.trn(item.maxMarks) else 'homework.not_marked'.tr,
         ].join(' · ');
         if (days < 0) {
           stamp = 'homework.stamp_late'.tr;
@@ -369,8 +374,8 @@ class _DetailBody extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Stamp(dueLabel, color: days < 0 ? c.badText : (c.dark ? AppColors.blackboard.mariText : AppColors.late)),
-              Chip2('homework.n_marks'.trn(item.maxMarks), height: 30),
-              Chip2('status.${status.name}', height: 30),
+              Chip2(item.graded ? 'homework.n_marks'.trn(item.maxMarks) : 'homework.not_marked'.tr, height: 30),
+              Chip2(status == HomeworkStatus.graded && !item.graded ? 'homework.checked' : 'status.${status.name}', height: 30),
             ],
           ),
         ),
@@ -394,7 +399,9 @@ class _DetailBody extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(child: Overline('homework.your_work'.tr)),
-                      if (status == HomeworkStatus.graded)
+                      if (status == HomeworkStatus.graded && !item.graded)
+                        Stamp('homework.checked'.tr, color: AppColors.ok)
+                      else if (status == HomeworkStatus.graded)
                         Stamp(tidySeparators('${mine!.grade ?? ''} · ${mine!.marks ?? 0}/${item.maxMarks}'), color: AppColors.ok)
                       else
                         Stamp('homework.stamp_sent'.tr, color: AppColors.ok),

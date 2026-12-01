@@ -16,6 +16,8 @@ const ACCESS_SECONDS = 15 * 60;
 // Wrong passwords hold back one address after a few, the whole account only after many from everywhere: someone who knows a
 // principal's email cannot keep them locked out, and guessing from many addresses still stops.
 const DEVICE_TRIES = 5;
+// Wrong PINs before the PIN stops working (it is set again after a one-time code): six digits are fewer than a password's.
+const PIN_TRIES = 10;
 const ACCOUNT_LOCK_AFTER = 30;
 const LOCK_MINUTES = 15;
 const deviceFails = new Limiter(DEVICE_TRIES, LOCK_MINUTES * 60_000);
@@ -38,6 +40,8 @@ interface UserRow {
   email: string | null;
   phone: string | null;
   password_hash: string | null;
+  pin_hash: string | null;
+  pin_failed: number;
   totp_secret: string | null;
   status: string;
   failed_logins: number;
@@ -99,7 +103,8 @@ export class AuthService {
     const wait = Math.max(deviceFails.wait(device), lockedFor);
     if (wait) throw new ApiError('locked', tx('Too many wrong attempts. Try again in {p0, plural, one {# minute} other {# minutes}}, or reset your password.', { p0: Math.ceil(wait / 60) }), { retryAfter: wait });
     dummyHash ??= hashPassword('not-a-real-password');
-    const ok = await verifyPassword(body.password, user?.password_hash ?? (await dummyHash));
+    if (body.pin) return this.loginPin(t, body, user, device, userAgent, reply);
+    const ok = await verifyPassword(body.password ?? '', user?.password_hash ?? (await dummyHash));
     if (!user || !ok || user.status !== 'active') {
       deviceFails.hit(device);
       if (user?.password_hash) {
@@ -114,15 +119,61 @@ export class AuthService {
     await t.pool.query('update users set failed_logins = 0, locked_until = null where id = $1', [user.id]);
     if (clientOf(body.client) === 'mobile') await this.mayUseApp(t, user);
     if (passwordNeedsRehash(user.password_hash)) {
-      await t.pool.query('update users set password_hash = $2 where id = $1', [user.id, await hashPassword(body.password)]);
+      await t.pool.query('update users set password_hash = $2 where id = $1', [user.id, await hashPassword(body.password ?? '')]);
     }
+    return this.secondStep(t, user, userAgent, clientOf(body.client), reply);
+  }
+
+  /** After the password or the PIN: the staff authenticator, the school's sign-in code, or straight in. */
+  private async secondStep(t: TenantCtx, user: UserRow & { kind: string }, userAgent: string | undefined, client: ClientKind, reply?: FastifyReply): Promise<LoginResponse> {
     const app = await this.authenticatorStep(t, user);
     if (app) return { step: 'otp', challenge: app };
     const doc = await this.settings.doc(t);
     if (doc.values['security.twoFactor'] === false) {
-      return { step: 'done', tokens: await this.issue(t, user.id, userAgent, clientOf(body.client), reply) };
+      return { step: 'done', tokens: await this.issue(t, user.id, userAgent, client, reply) };
     }
     return { step: 'otp', challenge: await this.sendCode(t, user, 'sign_in') };
+  }
+
+  /**
+   * The app's PIN, where the school's app uses PINs: only from the app, with the device's limit (five tries in fifteen minutes)
+   * and the account's own (ten wrong PINs and it stops working until it is set again after a one-time code). A person with no
+   * PIN yet is told to sign in with a code and set one.
+   */
+  private async loginPin(t: TenantCtx, body: LoginRequest, user: (UserRow & { kind: string }) | undefined, device: string, userAgent?: string, reply?: FastifyReply): Promise<LoginResponse> {
+    if (clientOf(body.client) !== 'mobile' || (await this.settings.value<string>(t, 'app.signIn', 'password')) !== 'pin') {
+      throw new ApiError('validation', tx('Sign in with your password.'), { fields: { password: tx('Enter your password.') } });
+    }
+    if (user && user.status === 'active' && (!user.pin_hash || user.pin_failed >= PIN_TRIES)) {
+      throw new ApiError('conflict', tx('Set up your PIN: sign in with a one-time code first, then choose your PIN.'), { fields: { pin: tx('Use a one-time code.') } });
+    }
+    dummyHash ??= hashPassword('not-a-real-password');
+    const ok = await verifyPassword(body.pin ?? '', user?.pin_hash ?? (await dummyHash));
+    if (!user || !ok || user.status !== 'active') {
+      deviceFails.hit(device);
+      if (user?.pin_hash) await t.pool.query('update users set pin_failed = pin_failed + 1 where id = $1', [user.id]);
+      throw new ApiError('unauthenticated', tx('That phone, email or PIN isn’t right.'), { fields: { pin: tx('Check your PIN.') } });
+    }
+    await t.pool.query('update users set pin_failed = 0 where id = $1', [user.id]);
+    await this.mayUseApp(t, user);
+    // A family or a student is in with the PIN (it stands for the code they would otherwise wait for); staff still give their
+    // second step, as with a password.
+    if (user.kind !== 'staff') return { step: 'done', tokens: await this.issue(t, user.id, userAgent, 'mobile', reply) };
+    return this.secondStep(t, user, userAgent, 'mobile', reply);
+  }
+
+  /**
+   * Sets the person's app PIN. Changing one that exists asks for it, unless they signed in within the last fifteen minutes
+   * (a forgotten PIN: they signed in with a one-time code to set a new one).
+   */
+  async setPin(t: TenantCtx, user: { id: string; sid: string }, pin: string, current?: string): Promise<void> {
+    const row = (await t.pool.query<{ pin_hash: string | null; pin_failed: number; fresh: boolean }>(
+      "select u.pin_hash, u.pin_failed, coalesce((select s.created_at > now() - interval '15 minutes' from sessions s where s.id = $2), false) fresh from users u where u.id = $1", [user.id, user.sid])).rows[0];
+    if (!row) throw new ApiError('unauthenticated', 'Your session has ended. Sign in again.');
+    if (row.pin_hash && row.pin_failed < PIN_TRIES && !row.fresh && !(current && (await verifyPassword(current, row.pin_hash)))) {
+      throw new ApiError('validation', tx('Enter your current PIN.'), { fields: { current: tx('Your current PIN is not right.') } });
+    }
+    await t.pool.query('update users set pin_hash = $2, pin_failed = 0 where id = $1', [user.id, await hashPassword(pin)]);
   }
 
   /**
@@ -242,8 +293,8 @@ export class AuthService {
     if (!byEmail && digits.length < 8) return undefined;
     const { rows } = await t.pool.query<UserRow & { kind: string }>(
       byEmail
-        ? 'select id, name, email, phone, password_hash, totp_secret, status, failed_logins, locked_until, token_version, kind from users where lower(email) = $1 limit 1'
-        : 'select id, name, email, phone, password_hash, totp_secret, status, failed_logins, locked_until, token_version, kind from users where phone = $1 limit 1',
+        ? 'select id, name, email, phone, password_hash, pin_hash, pin_failed, totp_secret, status, failed_logins, locked_until, token_version, kind from users where lower(email) = $1 limit 1'
+        : 'select id, name, email, phone, password_hash, pin_hash, pin_failed, totp_secret, status, failed_logins, locked_until, token_version, kind from users where phone = $1 limit 1',
       // A number typed locally takes the school's country; one with + or 00 is taken as it is.
       [byEmail ? ident.toLowerCase() : toE164(ident, t.info.country) ?? `+${digits}`],
     );

@@ -577,7 +577,14 @@ export interface DashboardData {
   timeline: { id: string; time: string; title: string; subtitle: string; state: 'done' | 'now' | 'next' }[];
   timelineProgress: number;
   badges: { attendance: number; admissions: number; messages: number };
+  /** Students' birthdays today and in the coming week, in the classes this person sees (names and the day only). */
+  birthdays: BirthdayRow[];
 }
+
+/** A student's birthday as staff see it: the day it is kept this year (28 February for 29 February in other years), no age. */
+export interface BirthdayRow { studentId: string; name: string; classId: string | null; className: string; date: string; today: boolean;
+  /** It fell since the last school day, on a day the school was shut (a Sunday's, shown on Monday). */
+  past: boolean }
 
 /** What the menu needs on every page: who the school is, the term card, and the counts beside menu items. */
 export interface ShellData {
