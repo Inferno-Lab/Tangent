@@ -18,7 +18,7 @@ attendance runs from 1 April to yesterday, and its fees are billed up to this qu
 | Calendar | April to March, the Karnataka holidays and the term breaks; school Monday to Saturday |
 | Attendance | every school day since April (present, late, leave, absent), a cold going round in August |
 | Exams | Periodic Test 1 and the Half-Yearly Examination, published, with marks |
-| Fees | quarterly tuition by grade band, annual and activity charges, transport; paid on time, late, in two halves, or not yet |
+| Fees | quarterly tuition by grade band, annual and activity charges, transport; paid early, on time, late (the latest quarter keeps coming in up to yesterday, so every day has a week of collections), in two halves, or not yet |
 | Timetable | an aSc week of 1,056 lessons, no clashes |
 | Library | about 100 titles (NCERT textbooks among them) from Koha, with loans |
 | Files | photos and report cards in two zips, four circulars as PDFs |

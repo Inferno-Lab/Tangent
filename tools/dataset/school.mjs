@@ -260,18 +260,22 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
   const payments = [['Receipt No', 'Admn No', 'Particular', 'Amount Paid', 'Receipt Date', 'Payment Mode', 'Cheque No']];
   let receipt = 1, due = 0, paid = 0, waived = 0;
   const MODES = ['UPI', 'UPI', 'UPI', 'NEFT', 'NEFT', 'Cheque', 'Card', 'Cash'];
+  // The quarter whose late payers are still coming in: the last one due by today (none in the first days of April).
+  const latest = quarters.map(([d]) => d).filter((d) => d <= today).pop() ?? today;
   for (const st of students) for (const ch of charges(st)) {
     dues.push([st.adm, ch.head, ch.title, String(ch.amount), ch.due, String(ch.waived)]);
     due += ch.amount; waived += ch.waived;
     const owed = ch.amount - ch.waived;
-    if (owed <= 0 || ch.due > today) continue;
+    // A fee due in the next eight days already has its early payers.
+    if (owed <= 0 || ch.due > add(today, 8)) continue;
     // Most pay in full before or soon after the due date; the latest quarter is still coming in; a few pay in two parts.
     const recent = ch.due >= add(today, -45);
     const r = rnd();
     const share = r < (recent ? 0.62 : 0.93) ? 1 : r < (recent ? 0.72 : 0.97) ? 0.5 : 0;
-    // Late payers of the latest quarter keep coming in, up to yesterday, as the office's daily collection shows.
+    // Late payers of the latest quarter keep coming in, up to yesterday, as the office's daily collection shows, on every
+    // day of the year: a 45-day window left the weeks before the next quarter with nothing collected.
     const since = Math.round((Date.parse(today) - Date.parse(ch.due)) / 86_400_000);
-    const days = Math.floor(rnd() * (share === 1 ? (recent ? Math.max(25, since + 8) : 25) : 10)) - 8;
+    const days = Math.floor(rnd() * (share === 1 ? (ch.due >= latest ? Math.max(25, since + 8) : 25) : 10)) - 8;
     const parts = share === 1 && chance(0.04) ? [0.5, 0.5] : share ? [share] : [];
     for (const [i, part] of parts.entries()) {
       // A fee paid in two halves: the second about three weeks after the first.
