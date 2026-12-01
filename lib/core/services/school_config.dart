@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/services/language_packs.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/services/theme_service.dart';
@@ -255,6 +256,8 @@ abstract final class SchoolConfig {
 
   static Future<void> _apply(Map<String, dynamic> json) async {
     _json = json;
+    // One school name for every screen: the config's, also where the sign-in's brand load did not run (offline, a deep link).
+    if (schoolName.trim().isNotEmpty) AppConfig.schoolName = schoolName.trim();
     final names = json['subjects'];
     AppColors.setSchoolSubjects(names is Map ? {for (final e in names.entries) '${e.key}': '${e.value}'} : const {});
     _settings = Map<String, dynamic>.from((json['settings'] as Map?) ?? const {});

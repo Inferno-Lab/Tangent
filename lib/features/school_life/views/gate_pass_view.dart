@@ -11,6 +11,7 @@ import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/states.dart';
+import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/school_life.dart';
 import 'package:tangent/features/school_life/controllers/school_life_controllers.dart';
@@ -168,7 +169,8 @@ class _AskSheetState extends State<_AskSheet> {
   GatePassController get _c => Get.find<GatePassController>();
   late String _child = _c.children.first;
   var _day = Clock.now();
-  var _at = TimeOfDay.fromDateTime(Clock.now().add(const Duration(hours: 1)));
+  // No guessed time: the app does not know this school's hours here, and "an hour from now" at night was a time it is shut.
+  TimeOfDay? _at;
   String? _person;
   final _reason = TextEditingController();
   final _collector = TextEditingController();
@@ -183,11 +185,16 @@ class _AskSheetState extends State<_AskSheet> {
   @override
   Widget build(BuildContext context) {
     final people = _c.view.value?.people.where((p) => p.studentId == _child).toList() ?? const <PickupPerson>[];
-    final at = DateTime(_day.year, _day.month, _day.day, _at.hour, _at.minute);
+    final t = _at;
+    final at = t == null ? null : DateTime(_day.year, _day.month, _day.day, t.hour, t.minute);
     return SheetBody(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
       footer: Obx(() => Btn('gate.ask', expand: true, loading: _c.busy.value, onPressed: () async {
         if (!SheetBody.valid()) return;
+        if (at == null) {
+          ToastHelper.show('gate.choose_time', kind: ToastKind.error);
+          return;
+        }
         final ok = await _c.ask(studentId: _child, leaveAt: at, reason: _reason.text.trim(), pickupId: _person, collector: _collector.text.trim());
         if (ok) Get.back<void>();
       })),
@@ -208,12 +215,12 @@ class _AskSheetState extends State<_AskSheet> {
             onTap: () async {
               final d = await showDatePicker(context: context, firstDate: Clock.now(), lastDate: Clock.now().add(const Duration(days: 30)), initialDate: _day);
               if (d == null || !context.mounted) return;
-              final t = await showTimePicker(context: context, initialTime: _at);
+              final t = await showTimePicker(context: context, initialTime: _at ?? TimeOfDay.fromDateTime(Clock.now()));
               if (t != null) setState(() { _day = d; _at = t; });
             },
             child: EduCard(
               padding: const EdgeInsets.all(16),
-              child: Row(children: [Expanded(child: Text('gate.when'.tr, style: context.type.ts)), Text(_when(at), style: context.type.cap)]),
+              child: Row(children: [Expanded(child: Text('gate.when'.tr, style: context.type.ts)), Text(at == null ? 'gate.choose'.tr : _when(at), style: context.type.cap)]),
             ),
           ),
           const SizedBox(height: kFormGap),

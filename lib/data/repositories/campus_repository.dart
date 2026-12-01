@@ -228,12 +228,6 @@ class LeaveRepository {
     ];
   }
 
-  /// The requests waiting in one class (a class teacher's Home), in one call.
-  Future<List<LeaveRequest>> forClass(String classId) async {
-    final json = await _remote.get('/classes/$classId/leave');
-    return [for (final item in json as List) LeaveRequest.fromJson(Map<String, dynamic>.from(item as Map))];
-  }
-
   /// Sends the request, with the file [attachment] (a photo or a PDF) uploaded first for the child.
   Future<void> apply(LeaveRequest request, {String? attachment}) async {
     final fileId = attachment == null ? null : await _remote.client.upload(kind: 'leave_attachment', ownerId: 'leave:${request.studentId}', path: attachment);
@@ -242,18 +236,22 @@ class LeaveRepository {
 
   /// Takes back a request the school has not answered yet.
   Future<void> withdraw(String id) => _remote.post('/leave/$id/withdraw', const {});
+}
 
-  /// A class teacher approves or declines a request.
-  Future<void> review({
-    required String id,
-    required LeaveStatus status,
-    required String reviewer,
-    String? note,
-  }) => _remote.post('/leave/$id/review', {
-    'status': status.name,
-    'reviewer': reviewer,
-    'note': ?note,
-  });
+/// The requests the school's steps send a member of staff (Approvals → Settings says who takes each), decided in the app.
+class RequestsRepository {
+  RequestsRepository(this._remote);
+
+  final RemoteDataSource _remote;
+
+  Future<List<WaitingRequest>> waiting() async {
+    final json = await _remote.get('/requests');
+    return [for (final item in json as List) WaitingRequest.fromJson(Map<String, dynamic>.from(item as Map))];
+  }
+
+  /// Approves, or declines saying why (whoever asked is told).
+  Future<void> decide(String id, {required bool approve, String? note}) =>
+      _remote.post('/requests/$id/decision', {'decision': approve ? 'approve' : 'reject', 'note': ?note});
 }
 
 class GalleryRepository {

@@ -142,7 +142,7 @@ Future<void> _popups(WidgetTester tester, UserRole role) async {
   if (role == UserRole.teacher) {
     shell.go(0);
     await _settle(tester);
-    await on(AppRoutes.shell, [('leave_requests', text('teacher.leave_one'), false)]);
+    await on(AppRoutes.shell, [('requests', text('teacher.requests_one'), false)]);
     // "More" ends the row of quick pills, which scrolls sideways: bring it in first.
     if (text('teacher.qa_attendance').evaluate().isNotEmpty) await tester.drag(text('teacher.qa_attendance').first, const Offset(-900, 0));
     await _settle(tester);

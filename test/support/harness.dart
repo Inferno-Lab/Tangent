@@ -90,6 +90,7 @@ Future<void> bootLive() async {
     ..put<TransportRepository>(TransportRepository(remote), permanent: true)
     ..put<DriverRepository>(DriverRepository(remote), permanent: true)
     ..put<LeaveRepository>(LeaveRepository(remote), permanent: true)
+    ..put<RequestsRepository>(RequestsRepository(remote), permanent: true)
     ..put<GalleryRepository>(GalleryRepository(remote), permanent: true)
     ..put<SchoolLifeRepository>(SchoolLifeRepository(remote), permanent: true)
     ..put<NotificationRepository>(NotificationRepository(remote), permanent: true);
