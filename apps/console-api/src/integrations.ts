@@ -364,6 +364,8 @@ export class IntegrationsController {
   @Get('activity') @Needs('integrations.read')
   async activity(@Me() me: ConsoleUser, @Query(new ZodPipe(ActivityQuery)) q: ActivityQuery): Promise<ActivityView> {
     const v = await this.integrations.activity(q);
+    // The console's own messages carry invitation links and sign-in codes: whoever read one could join as that person.
+    if (!me.roles.includes('super_admin')) v.rows = v.rows.map((r) => (r.schoolSlug === 'console' ? { ...r, body: 'Hidden: only super admins read the console’s own messages.' } : r));
     if (me.permissions.includes('integrations.write')) return v;
     // Families' numbers and what was said to them are for the people who run messaging; the rest see that it happened.
     const mask = (to: string) => (to.includes('@') ? to.replace(/^(.).*?(@.*)$/, '$1•••$2') : to.replace(/\d(?=(?:\D*\d){4})/g, '•'));
