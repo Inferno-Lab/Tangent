@@ -1,19 +1,17 @@
-# The vault and the founders' cockpit: the plan
+# The vault and the founders' cockpit
 
-**Status:** planned, not built. Written 2026-11-29 for the founders. It is in plain words on purpose: each part says what you
-will see, what it protects against, what can go wrong and what happens then. Where the plan needs a decision from you, it
-says so and gives the choice we recommend.
+**Status:** built on 2026-12-01. Written for the founders in plain words: each part says what you see, what it protects
+against and what happens when something goes wrong. Where the first plan (2026-11-29) and what was built differ, the built
+version is described first and what was not built is named (A8, end of B0). The rest of Part B is the first plan, kept for
+what is still to come.
 
-Two things are planned here:
+- **The vault** (Console → Vault): one place for every password, key, code and secret file Tangent depends on, open to every
+  super admin and nobody else.
+- **The founders' cockpit** (Business → Cockpit, Business → Sales): money in, money owed, what each school costs, how each
+  school uses Tangent, a weekly summary by email, and a sales and renewals tracker.
 
-- **The vault**: one safe place inside the console for every password, key, code and secret file Tangent depends on, open
-  only to the founders (super admins), and built so that even someone who broke into our servers could not read it.
-- **The founders' cockpit**: the pages that tell you how the business is doing (money in, money owed, which schools use
-  Tangent well and which are drifting, what each school costs us), a weekly summary by email, and a simple sales and
-  renewals tracker.
-
-The console's own guards were tightened first (`docs/HANDOFF.md` §24). The vault relies on them: it is only as safe as the
-way someone becomes a super admin.
+The console's own guards were tightened first (`docs/HANDOFF.md` §24, §25). The vault relies on them: it is exactly as safe
+as the way someone becomes a super admin.
 
 ---
 
@@ -32,7 +30,7 @@ The vault puts all of them in one place, so that:
 - every founder can find what they need in seconds, without asking;
 - nothing is lost when a laptop, a phone or a person is;
 - every look, copy and change is recorded, and the others hear about the important ones;
-- a break-in at our hosting, our database provider or our code still does not reveal what is inside.
+- a copy of the database alone does not reveal what is inside (A4 says what it does not protect against).
 
 **What it is not.** It is not where the running platform reads its secrets from: the server still needs the keys of the
 messaging, payment and storage providers to work, and those stay in Integrations, sealed as they are today. The vault holds
@@ -51,225 +49,139 @@ Each item has a kind, so the vault knows which fields to show and which to keep 
 | Server and SSH | private and public key, its passphrase, which machines | a build machine, a future cell |
 | Certificate | the certificate and its private key, when it expires | a custom domain's certificate, Apple push certificates |
 | App signing | the Android signing key file and its passwords, Apple's signing files | the upload key every school app is signed with |
-| Platform keys | the server's own master keys | the sealing key, the token signing key, the backup key |
 | Bank and payments | sign-in and the account details you need to give others | the business bank account, the payment provider's dashboard |
 | Document | any file | incorporation papers, contracts, the DLT registration, tax registrations, insurance |
 | Secure note | free text | how to reach the bank's manager, what to do if the domain lapses |
 | Recovery codes | the one-time codes accounts give you to get back in | the codes for Google, Apple, GitHub, the registrar |
 | Settings bundle | many named values together, like a configuration file | the server's environment settings |
 
-Items live in **collections** you name, for example "Platform", "App stores", "Money", "Legal", "Messaging". A founder may
-be given some collections and not others (for example, a third founder who handles sales could have "Money" but not
-"Platform").
+Items live in **folders** you name, for example "Platform", "App stores", "Money", "Legal", "Messaging". Every super admin
+sees every folder.
 
 ### A3. Who can open it
 
-- **Only super admins**, and **being a super admin is not enough**. A founder is a member of the vault only after an
-  existing member lets them in, and that needs a second founder's approval. This matters because, until now, one super
-  admin could make another; the console's guards now stop that, and the vault adds a second lock: the way the vault is
-  locked (A4) means that nobody can read it unless a member has given them their own key to it.
-- Support, implementation, release, finance, compliance and auditor roles never see it, not even its list of items. The
-  console's search does not find vault items.
-- A member can be limited to some collections.
-- **Opening the vault always asks again**, even when you are signed in to the console: your vault password (or your
-  passkey) and a fresh code from your authenticator. It locks itself after 10 minutes of not being used, when the computer
-  sleeps, and when you sign out.
+- **Every super admin, with nothing more to type.** The owners chose this (2026-12-01): opening the vault is as easy as
+  opening any console page. A super admin signed in to the console (password and authenticator code) sees Console → Vault
+  and opens it.
+- **Nobody else.** Support, implementation, release, finance, compliance and auditor roles never see it: the menu leaves it
+  out, the page shows "For super admins only", and the server refuses every vault request without the `vault.use`
+  permission, which only the super admin role holds.
+- **So the lock is on becoming a super admin.** Only a super admin can make another one, and it needs a second super admin's
+  approval (Team → Approvals). An invitation link or reset code for a console account is shown only to super admins (the Test
+  inbox and Integrations activity used to show them to every role that could open those pages; that hole is closed). Taking
+  the role away, or switching a person off, ends their sessions at once.
 
 ### A4. How it keeps things safe, in plain words
 
-Think of a safe deposit box whose key only you hold, kept in a bank that cannot open the box.
+- **Sealed before it is stored.** Every item's name, address, username, password, authenticator key, notes, fields and files
+  are sealed with the server's sealing key (`SECRETS_KEY`) before they reach the database. A copy of the database alone shows
+  only sealed text. Only an item's folder, kind, owner, dates and sizes stay open, for reminders and the health page.
+- **The sealing key can be changed.** Changing `SECRETS_KEY` (keeping the old one as `SECRETS_KEY_PREVIOUS` for one start) reseals
+  every vault item, version and file with the new key, as it does the other sealed values.
+- **A school's database never holds it.** The vault lives in the registry (the console's database), in tables the school
+  API's database role cannot read.
+- **Every look is recorded.** Opening an item, copying a value, downloading a file, opening an earlier version, adding,
+  changing, deleting, importing and downloading a locked copy each go into the item's history and the console's chained
+  history (where a removed or changed line shows). Imports, locked-copy downloads and restores also go to the team's Alerts.
 
-- **Everything is locked on your own computer before it is sent.** When you save an item, your browser locks it with a key
-  that never leaves your computer unlocked. Our servers only ever store the locked box. Someone who copied our whole
-  database, broke into our hosting, or read our server's memory would get locked boxes and nothing to open them with. This
-  is how 1Password and Bitwarden work, and the main reason to build it this way: Tangent's console runs on the same server
-  as the school API that every parent's phone talks to, so the vault must not depend on that server staying safe.
-- **Two things open your key: a password you know and a secret key you keep.** The vault password is one you choose (it is
-  not your console password). The secret key is a long random code made on your computer when you join, kept on your
-  devices and printed on your **Emergency Kit** (one page you print and keep somewhere safe at home). Someone who guesses or
-  steals your vault password still needs the secret key, and someone who steals a database copy cannot try passwords
-  against it, because without the secret key they would have to guess something as long as a 30-letter random word.
-- **A passkey can stand in for the password.** On a laptop or phone that supports it, you can open the vault with your
-  fingerprint or face (a passkey). A passkey cannot be typed into a fake website, so it also protects against the most
-  common attack: a convincing fake sign-in page. We will add passkeys for signing in to the console itself at the same time.
-- **Each founder holds their own copy of the key to each collection, locked for them alone.** Letting someone in means a
-  member's browser makes them their own copy. Taking someone out means the collection gets a new key, and every member gets
-  a new copy (the vault does this by itself).
-- **Each item is tied to its place.** A locked item cannot be cut out and pasted into another item's place without it showing
-  as damaged.
-- **What the server can see, and why.** Only what reminders and the history need: which collection an item is in, its kind,
-  who looks after it, when it expires or is due to change (only if you give a date), its size, and when it was made or
-  changed. Never its name, address, username, password, notes or files.
-- **The vault lives at the console's own address**, never at the school admin's address, with the strictest browser rules
-  we can set: it loads nothing from anywhere else (not even fonts) and refuses to run anything it did not ship. This needs
-  `CONSOLE_HOST` set up (`docs/HANDOFF.md` §8.2), which needs a domain from you.
-
-**The one weakness we cannot remove, said plainly.** Because the vault is a web page, it is as safe as the page your browser
-receives. If someone could change the console's code on our server or in our repository, they could change the page to
-copy what you type. We reduce this risk: the code only reaches the server through a reviewed pull request with green
-checks, every published page is fingerprinted and checked by the browser, and the vault's page warns if its code changed
-since you last opened it. A small desktop or command-line app, which does not take its code from the server each time, is
-the stronger option for later (A13).
+**What this does not protect against, said plainly.** The server can open the vault (that is what lets a super admin open it
+with nothing more to type). Someone who takes over the server, or gets both the database and the sealing key, can read it, and
+so can anyone who becomes a super admin. That is the price of no extra password; the first plan's design (a vault password
+and a secret key only the founders hold) stays the stronger option if that trade ever changes.
 
 ### A5. Day to day
 
-- **Open** the vault from the console's menu (Console → Vault). It asks for your vault password or passkey, and a code.
-- **Find** an item by typing any part of its name, address, tag or notes. Search happens on your computer, after the vault
-  is open; the server never sees what you searched for.
-- **Copy** a password or key with one click: it is cleared from the clipboard after 30 seconds. **Reveal** shows it on
-  screen until you hide it again or leave the item. Each copy and reveal is recorded.
-- **Live codes**: an account's six-digit authenticator code is shown in the item and refreshes by itself, so a shared
-  account (Render, Google Play) can be signed in to by any founder without passing a phone around.
-- **Add** an item from its kind's form, or **drop a file** onto it. A **generator** makes strong passwords (random letters,
-  or easy-to-type word phrases) when you create or change an account.
-- **History**: every item keeps its earlier versions. If someone changes a password by mistake, the previous one is one
-  click away.
-- **Owner and reminders**: each item can name who looks after it and how often it should be changed. The vault reminds that
-  person (and shows it on the vault's front page) before something expires or is due to change.
-- **Health**: a page that lists weak, reused or old passwords, items with no owner, keys that have not been changed for a
-  long time, and accounts without an authenticator. It is worked out on your computer.
-- **Where it is used**: an item can be linked to the Integrations connection that uses the same key, so when you change it
-  at the provider you know what else to change.
+- **Find** an item by any part of its name, address, username or folder; filter by folder, by kind, or starred only.
+- **Kinds**: account sign-in (with its authenticator), key or token, database, server and SSH, certificate, app signing, bank
+  and payments, recovery codes, settings bundle, document, secure note. Each kind shows its own fields; any item can add up to
+  24 more, each hidden until shown or several lines long.
+- **Open** an item: every secret is hidden until you press Show. **Copy** puts it on the clipboard and clears it after 30
+  seconds (unless something else was copied since). An account's **authenticator code** shows and refreshes by itself, so any
+  founder can sign in to a shared account without passing a phone around.
+- **Make a strong one** fills in a 22-character password made in your browser.
+- **Files**: up to 20 per item, 10 MB each, sealed like everything else.
+- **Earlier versions**: the last 50 of each item are kept. Look at one (its secrets hidden until shown) and put it back with
+  one click; the current one is kept as a version too.
+- **Two founders changing one item at once**: the second save is refused ("Someone else changed it meanwhile") instead of
+  quietly replacing the first; close it and open it again to see theirs.
+- **Owner and dates**: each item can name who looks after it, when it expires and how often it should change. The list shows a
+  chip in the last 30 days; the team's Alerts hear at 30, 7 and 1 days before, and on the day.
+- **Health** (Vault → Health): expired, expiring soon, due to change, the same password in more than one item, weak
+  passwords, not changed in a year, sign-ins without an authenticator, and items nobody looks after.
+- **Bin** (Vault → Bin): a deleted item waits 30 days with its files and versions, can be restored until then, then goes for
+  good. "Delete for good" empties it earlier, after a question.
 
-### A6. Letting a founder in, and taking one out
+### A6. Moving things in, and a copy of everything
 
-**Letting someone in:**
+- **Import from a password manager**: a CSV exported from Bitwarden, 1Password, LastPass, Chrome or a spreadsheet becomes
+  sign-ins, into a folder you choose or each row's own. A row already in the vault (same name, address and username) is left
+  out, so importing twice doubles nothing. The page reminds you to delete the CSV afterwards.
+- **Download a locked copy** (Vault → More): every item and file in one `.tangentvault` file, locked with a passphrase you
+  choose (at least 12 characters; scrypt and AES-256-GCM). Tangent cannot open it without the passphrase.
+- **Restore a locked copy**: choose the file and type its passphrase; items already in the vault are left as they are. A wrong
+  passphrase or a damaged file is refused and nothing changes.
+- **Without the console at all**: `node tools/vault-open.mjs <file>` opens a locked copy on any computer with Node, for when
+  Tangent itself is down.
 
-1. They must already be a console super admin (which itself needed a second founder).
-2. A member chooses "Add to the vault" and which collections. A second founder approves it in Approvals.
-3. The new member opens the vault for the first time: they choose their vault password, their secret key is made, and they
-   print their Emergency Kit. Only then does a member's browser give them their copy of each collection's key (the next time
-   any member opens the vault, it happens by itself).
-4. Everyone hears about it in the team's Alerts.
+### A7. When things go wrong
 
-**Taking someone out** (they leave, or their account may be in someone else's hands):
-
-1. Any member chooses "Remove from the vault". This takes effect **at once** (no waiting for approval), because removal is
-   how you stop an attacker; the others are told immediately.
-2. The collections they had get new keys, and every item is locked again with them, the next time a remaining member opens
-   the vault.
-3. The vault then lists **every item that person could see**, so you can change those passwords at the services themselves.
-   This step matters: a person who was in the vault may have copied things while they were a member, and no software can
-   take back what someone already knows.
-
-### A7. When things go wrong: recovery
-
-| What happened | What you do | What the vault does |
-|---|---|---|
-| You forgot your vault password | Ask another founder to **recover** you: you set up again (a new vault password, a new secret key, a new Emergency Kit), and they approve | Their browser makes you new copies of each collection's key; nothing in the vault is lost, and everyone is told |
-| You lost your phone (authenticator) | Another super admin resets your authenticator under Team (it needs a second super admin) | The vault asks for your vault password and secret key, then your new authenticator |
-| You lost the laptop the secret key was on | Type the secret key from your Emergency Kit on your new laptop | Works as before; the lost laptop's sign-in can be ended from My account |
-| The laptop was stolen **while the vault was open** | From any device, end that laptop's sign-in (My account) and tell the others | The vault locks on that device at its next request; treat everything it showed as seen and change the most important passwords |
-| Every founder lost access at once (the worst case) | Use the **recovery kit**: one recovery key, printed and split into three parts kept by three trusted people or places; any two parts together open everything | Made when the vault is set up; checked once a year ("can we still recover?") |
-| A founder dies or cannot act | **Emergency access**: a named founder asks for access to the other's collections; it opens after a waiting period you choose (for example 48 hours) unless the owner says no | The owner is told at once and can refuse |
-| Our database is lost | Restore the console's backup | The vault comes back as it was in that backup; items saved after it are gone (you are warned on restore) |
-| Render, Neon or GitHub account is lost | Use the **offline copy** (below) | The vault reminds the founders monthly to download an encrypted copy of the vault, kept off our platform |
-
-**The offline copy.** Once a month the vault asks a founder to download one encrypted file of everything, locked with the
-recovery key, to keep somewhere off our platform (a drive in a safe). Without it, a vault that lives on our own servers could
-be lost with them.
-
-**If all of these are lost** (every founder's password and secret key, the recovery kit and the offline copy), the contents
-cannot be recovered by anyone, including us. That is the price of nobody else being able to open it. The set-up page says
-this in plain words before the vault is created.
-
-### A8. What the others hear about
-
-Sent to the team's Alerts (Slack, Discord or email) as they happen:
-
-- someone was added to or removed from the vault, or their collections changed;
-- the vault was opened from a device that person has not used before;
-- several wrong vault passwords or codes in a row (after 5, that person's vault stays locked for 15 minutes);
-- the whole vault, or a whole collection, was downloaded;
-- the recovery kit or emergency access was used, asked for, or changed;
-- an item in "Platform" or "Money" was revealed or copied (other collections: recorded, not alerted, unless you choose).
-
-Everything else (each item opened, copied, revealed, added, changed or deleted, by whom and when) is in the vault's own
-history, kept as a chain like the console's history, so a line changed or removed later shows.
-
-### A9. Sharing outside the founders
-
-Sometimes a key has to go to someone else: a contractor setting up the app stores, an accountant needing a portal login.
-**Off by default.** If you switch it on, a founder can make a **one-time link**: it opens once, or until a time you choose,
-it can need a short password you tell the person separately, and the link itself carries the key to open it, so our server
-cannot read it either. Making one is recorded and alerted. A safer habit, recommended in the page itself: give the contractor
-their own account at the service instead of a shared password.
-
-### A10. Moving things in
-
-- **From a spreadsheet, 1Password or Bitwarden**: their export files are read on your computer and become items; the
-  original file should then be deleted (the page reminds you, and does not upload the file anywhere).
-- **From where secrets live now**: a guided checklist for the first week ("Render: the sealing key, the token key, the
-  backup key, the first admin password; Neon: the owner login…"), so nothing is forgotten.
-
-### A11. Scenarios we designed for
-
-| Scenario | What happens |
+| What happened | What happens |
 |---|---|
-| Someone steals a founder's console password | They still need the authenticator code to sign in, then the vault password (or passkey) and the secret key to open the vault. Their sign-in from a new device is alerted to everyone. |
-| Someone steals a founder's password **and** phone | Still no vault: they need the vault password and the secret key too. |
-| A fake console sign-in page (phishing) | A passkey refuses to work on a fake site; a password typed there still does not open the vault without the secret key. Phishing is why passkeys are part of the first phase. |
-| Someone with a database copy | Only locked boxes. They cannot even try passwords against them without each founder's secret key. |
-| Someone breaks into the server | Same: the server never had anything unlocked. They could try to change the page founders receive; the fingerprint checks and the "this page changed" warning are there for that, and alerts go out if the console's code changes outside a release. |
-| A super admin account is taken over | It cannot join the vault on its own (a member must let it in, with a second founder). If it was already a member, the others remove it (at once) and change what it could see. |
-| Two founders change the same item at the same time | The second save sees the first and asks which to keep; both versions are kept in history. |
-| A founder works offline | The vault does not open without the server: there is no offline mode on the web (the Emergency Kit and the offline copy are the fallback). |
-| A very large file | Files up to 100 MB; larger ones are refused with the limit shown. |
-| A file you meant to keep, deleted by mistake | Deleted items stay in the bin for 30 days, then go for good (a second founder can empty the bin earlier). |
-| Screen sharing during a meeting | Values are hidden until revealed; the vault can be set to blur itself while you share your screen (the browser tells it). |
-| Leaving the laptop open | It locks after 10 minutes without use, and when the laptop sleeps or the tab is hidden for long. |
-| A browser extension reading pages | The vault cannot fully stop an extension you installed; the set-up page recommends a browser profile with no extensions for the console. |
-| A founder leaves on bad terms | Removed at once; the vault lists what they saw; change those first ("Platform" and "Money"). |
-| A request from the police or a court for what is in it | We can hand over only locked boxes; only the founders can open them. |
-| Restoring the console from an old backup | The vault is as it was then; the restore page warns that items saved since will be missing and the offline copy may be newer. |
-| A key expires unnoticed | Expiry reminders go to the item's owner 30, 7 and 1 days before, and to the Alerts on the day. |
-| A password found in a public leak | The optional leak check compares a short, scrambled fingerprint of each password with a public list of leaked ones; the password itself never leaves your computer. Off by default; asks first. |
+| A founder leaves, or their account may be in someone else's hands | Take away the super admin role or switch them off under Team: their sessions end at once. Then change at each service what the vault held (each item's history shows what they opened). |
+| A super admin's password is stolen | Signing in still needs their authenticator code, and a new device is alerted. |
+| Someone copies the database | Only sealed text, unless they also have `SECRETS_KEY`. |
+| The server or `SECRETS_KEY` leaks | Treat the vault as read: change the most important passwords at their services, then change `SECRETS_KEY` (everything is resealed at the next start). |
+| The console's database is lost | Restore its backup, or restore the latest locked copy. Download one regularly and keep it off our platform. |
+| `SECRETS_KEY` is lost | Every sealed value, the vault included, can no longer be opened. Set a new key and restore the latest locked copy: that is why the sealing key itself must also be kept outside the vault (a locked copy, or a sealed envelope). |
+| An item deleted by mistake | Vault → Bin → Restore, within 30 days. |
+| A password changed by mistake | Open the item → Earlier versions → Look → Put this version back. |
+| A file over 10 MB | Refused with the limit shown. |
 
-### A12. What we will not do (and why)
+### A8. Not built (from the first plan)
 
-- **No "forgot everything, reset it for me" button.** Nobody, including Tangent, can open the vault for you. Recovery is
-  the Emergency Kit, the recovery kit, emergency access and the offline copy.
-- **No access for non-founder roles**, even read-only.
-- **No reading the vault from the running platform.** The servers do not need it, and must not be able to.
-- **Not a replacement for each service's own security.** Every important account should still have its own authenticator;
-  the vault's health page points out the ones that do not.
-
-### A13. Build order
-
-Each phase is usable on its own, and nothing in a later phase changes what an earlier one stored.
-
-1. **Ground work**: the console on its own address (`CONSOLE_HOST`, needs your domain), passkeys for signing in to the
-   console, the vault's set-up page (vault password, secret key, Emergency Kit), membership with approval, collections, the
-   first item kinds (sign-ins with live codes, keys, notes, files), copy and reveal, auto-lock, the vault's history and
-   alerts, removal with new keys, and from the very first item **the recovery kit and the offline copy**: a vault that
-   holds anything must already be recoverable if every founder lost access.
-2. **Living with it**: every item kind, versions, owners and reminders, the generator, the health page, moving things in
-   (spreadsheet, 1Password, Bitwarden) and the first-week checklist, the bin.
-3. **Recovery, the rest**: recovering a founder who forgot their vault password, emergency access with its waiting
-   period, the yearly recovery check.
-4. **Extras**: one-time links (off by default), the leak check (off by default), "send this key to its Integrations
-   connection", screen-share blur.
-5. **Later**: a desktop or command-line app that does not depend on the web page.
-
-Each phase ends with its checks: tests that the server never receives anything unlocked, that a removed member's old copy
-opens nothing new, that a changed or swapped item shows as damaged, that recovery works from the printed kit, and the
-console's page and flow checks.
-
-### A14. Decisions for you
-
-| Question | We recommend |
-|---|---|
-| The console's own address (needs a domain at Render) | `console.<your domain>`, before the vault ships |
-| How long before it locks itself | 10 minutes |
-| Who holds the three parts of the recovery kit | Two founders and one sealed envelope with a lawyer or in a bank safe |
-| Emergency access waiting period | 48 hours |
-| Which collections alert on every reveal or copy | "Platform" and "Money" |
-| One-time links for outsiders | Off; switch on only if needed |
-| The leak check | Off; switch on after reading what it sends |
+The vault password, secret key, Emergency Kit, passkeys, vault membership apart from the super admin role, collections
+limited per founder, auto-lock, the recovery kit, emergency access, one-time links for outsiders, the leak check, screen-share
+blur, the console on its own address (`CONSOLE_HOST`, needs a domain) and a desktop app. Most of these existed to protect the
+vault from the server and from a super admin; the owners chose easy access for every super admin instead.
 
 ---
 
 ## Part B. The founders' cockpit
+
+### B0. As built (2026-12-01)
+
+Who sees it: super admins and the **finance** role, and anyone else given `billing.read` (they look; changing prices,
+payments, deals and costs needs `billing.write`, and setting a school up from a deal also needs `schools.write`).
+
+- **Business → Cockpit → Revenue**: monthly recurring revenue and the year at today's numbers; what changed since last month
+  (new, grew, shrank, left, net); kept over a year; the next three months (with and without trials converting); by plan,
+  module, country and currency; the largest schools; schools in their trial and what they would pay. A school whose contract
+  has no exchange rate to the price-list currency is listed apart as "not priced", never guessed.
+- **Money owed**: every sent, unpaid invoice with what is left and how late, in buckets (not due, up to 30, 31 to 60, over 60
+  days late) per currency, the reminders already sent, disputes, and schools that paid more than invoiced (credit).
+- **Billing** now records **part payments** (an amount, or empty for all that is left), **takes back** the last payment (a
+  bank reversal), marks an invoice **disputed** (reminders stop) and closes the dispute, and cancels an unpaid invoice with a
+  **credit note** and a reason. **Reminders** go by email 3 days before the due date and 3 and 10 days after; at 20 days the
+  team's Alerts are told to call. Each is listed on the invoice.
+- **Costs**: per school and month, its messages (each provider's price), storage and database (priced per GB you set, else
+  shown as sizes), what it pays and the margin; platform costs for all schools once; a monthly budget. Alerts at 80% and 100%
+  of the budget and when a school's message cost jumps against its week.
+- **School health**: a score from 0 to 100 from the last weeks (staff and families signing in, attendance on school days, its
+  own off days and holidays left out, invoices on time, Tangent's reliability, open requests), the reasons in words and what
+  to do. Settling in (no score) until four weeks after go-live is marked; paused schools and schools whose database does not
+  answer are shown as such. Kept ten minutes, or until a school is added, paused or taken live; "Check again" works it out now.
+- **Weekly summary**: the same numbers once a week by email to every super admin and finance person, and on the page with
+  "Email it to me now". Vault items expiring or due appear only as a count.
+- **Business → Sales**: deals with contact, source, size, stage (first contact, demo, proposal, agreed, lost with a reason),
+  next step and date, plan, modules and discount, the yearly and monthly price from the price list, and a printable
+  proposal. A similar school name warns before saving a twin ("Save anyway"). An agreed deal starts the new-school wizard
+  with its details (once; opening it again returns to the same draft). **Renewals** lists each school's contract end (set on
+  the school's Details), the last day to give notice (60 days by default), and the team hears 90, 60 and 30 days before it.
+
+**Not built yet**: a payment link on invoices and payments marking themselves paid (needs Tangent's own payment provider
+account), tax invoice formats per country, adoption trends over eight weeks and module use in the health score, per-founder
+time zones for the summary, groups of schools in one deal, discount approval, a renewal carrying a new price, and the
+"suggest pausing a late school" prompt.
 
 ### B1. What it is for
 
