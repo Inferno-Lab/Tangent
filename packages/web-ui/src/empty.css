@@ -3,7 +3,6 @@
 .nest .es:hover{transform:translateY(-5px);box-shadow:var(--sh2)}
 .nest .eh{display:flex;align-items:center;gap:10px;padding:20px 24px;border-bottom:1px solid var(--line)}
 .nest .eh b{font:700 15px var(--fd);letter-spacing:-.02em;flex:1}
-.nest .ghost{display:none}
 /* A wide empty state puts the picture beside the words instead of floating them in the middle of a long card. */
 .nest .es:not(.es-nf){container-type:inline-size}
 @container (min-width:680px){

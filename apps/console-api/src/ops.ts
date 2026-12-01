@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Injectable, Logger, Param, Post, Put, Query, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { POOLS, REGISTRY } from './tokens.js';
-import { MODULES, PRICE_CURRENCY, activeModules, closeModules, moduleByKey } from '@tangent/config-engine';
-import { fmtMoney, roundToCurrency, type SchoolContract, CellCreate, CellPatch, DEPLOY_TARGET_LABELS, InvoicePaid, auditLabel, auditDetail, CONSOLE_ROLES, type AuditRow, type ConsoleRole, type FleetSummary, type ConsoleUserRow, type FlagRow, type EntitlementDoc, type EntitlementRow, type InvoiceRowC, type SupportSessionRow, type SupportToken, type TeamAnswer, PolicyPut, type PolicyDoc, type PolicySaved, tx } from '@tangent/contracts';
+import { MODULES, activeModules, closeModules } from '@tangent/config-engine';
+import { fmtMoney, roundToCurrency, CellCreate, CellPatch, DEPLOY_TARGET_LABELS, auditLabel, auditDetail, CONSOLE_ROLES, type AuditRow, type ConsoleRole, type FleetSummary, type ConsoleUserRow, type FlagRow, type EntitlementDoc, type EntitlementRow, type InvoiceRowC, type SupportSessionRow, type SupportToken, type TeamAnswer, PolicyPut, type PolicyDoc, type PolicySaved, InvoicePayment, InvoiceNote, tx } from '@tangent/contracts';
 import { migrate, newId, pg, scheduleJob, toCsv } from '@tangent/db';
 import { ApiError, ZodPipe, alert, notFound } from '@tangent/nest-kit';
 import { hashPassword, randomToken, seal, sealedWith, sha256, signJwt, unseal, verifyPassword } from '@tangent/security';
@@ -17,6 +17,7 @@ import { Actions } from './actions.js';
 import { Policy, changesOf, loosens } from './policy.js';
 import { Releases } from './releases.js';
 import { Schools } from './schools.js';
+import { PRICED_SCHOOLS, dueFor, inTrial, lastDayOf, priceMonth, type PricedSchool } from './pricing.js';
 
 type SchoolRecord = typeof reg.schools.$inferSelect;
 
@@ -125,8 +126,6 @@ export class Support {
   }
 }
 
-/** An invoice is due fifteen days after its month ends. */
-const dueFor = (period: string) => { const [y, m] = period.split('-').map(Number) as [number, number]; return new Date(Date.UTC(y, m, 15)).toISOString().slice(0, 10); };
 
 @Injectable()
 export class Admin {
@@ -158,74 +157,115 @@ export class Admin {
   }
 
   async invoices(): Promise<InvoiceRowC[]> {
-    const { rows } = await this.db.pool.query<{ id: string; school_id: string; school_name: string; period: string; amount: number; status: InvoiceRowC['status']; lines: InvoiceRowC['lines']; sent_at: Date | null; sent_to: string | null; paid_on: string | null; paid_ref: string | null; currency: string }>(
-      'select id, school_id, school_name, period, amount, currency, status, lines, sent_at, sent_to, paid_on::text, paid_ref from invoices order by period desc, school_name limit 1000');
+    const { rows } = await this.db.pool.query<{ id: string; school_id: string; school_name: string; period: string; amount: string; status: string; lines: InvoiceRowC['lines']; sent_at: Date | null; sent_to: string | null;
+      currency: string; cancelled_at: Date | null; cancel_note: string | null; dispute_note: string | null; reminders: InvoiceRowC['reminders']; payments: InvoiceRowC['payments'] | null }>(
+      `select i.id, i.school_id, i.school_name, i.period, i.amount, i.currency, i.status, i.lines, i.sent_at, i.sent_to, i.cancelled_at, i.cancel_note, i.dispute_note, i.reminders,
+         (select json_agg(json_build_object('id', p.id, 'amount', p.amount, 'paidOn', p.paid_on::text, 'reference', p.reference, 'by', p.created_by) order by p.paid_on, p.created_at) from invoice_payments p where p.invoice_id = i.id) payments
+       from invoices i order by i.period desc, i.school_name limit 1000`);
     const today = new Date().toISOString().slice(0, 10);
     return rows.map((r) => {
       const dueOn = dueFor(r.period);
+      const amount = Number(r.amount);
+      const payments = (r.payments ?? []).map((p) => ({ ...p, amount: Number(p.amount) }));
+      const paid = roundToCurrency(payments.reduce((a, p) => a + p.amount, 0), r.currency);
+      const left = Math.max(0, roundToCurrency(amount - paid, r.currency));
+      const status: InvoiceRowC['status'] = r.cancelled_at ? 'cancelled' : payments.length && left === 0 ? 'paid' : r.status === 'draft' && !payments.length ? 'draft'
+        : dueOn < today ? 'overdue' : payments.length ? 'part' : 'sent';
+      const last = payments.at(-1);
       return {
-        id: r.id, schoolId: r.school_id, schoolName: r.school_name, period: r.period, amount: Number(r.amount), currency: r.currency, lines: r.lines ?? [], dueOn,
-        status: r.status === 'sent' && dueOn < today ? 'overdue' : r.status, sentAt: r.sent_at?.toISOString() ?? null, sentTo: r.sent_to, paidOn: r.paid_on, paidRef: r.paid_ref,
+        id: r.id, schoolId: r.school_id, schoolName: r.school_name, period: r.period, amount, currency: r.currency, lines: r.lines ?? [], dueOn, status, paid, left, payments,
+        dispute: r.dispute_note, cancelNote: r.cancel_note, reminders: r.reminders ?? [], sentAt: r.sent_at?.toISOString() ?? null, sentTo: r.sent_to,
+        paidOn: status === 'paid' ? last?.paidOn ?? null : null, paidRef: status === 'paid' ? last?.reference ?? null : null,
       };
     });
   }
 
-  /** Emails the invoice to the school's contact through Tangent's email connection, and says when and to whom. */
-  async sendInvoice(user: string, id: string, hub: PlatformHub['hub']): Promise<string> {
-    const r = (await this.db.pool.query<{ school_id: string; period: string; amount: number; lines: InvoiceRowC['lines']; status: string; currency: string }>('select school_id, period, amount, lines, status, currency from invoices where id = $1', [id])).rows[0];
+  private async invoice(id: string): Promise<InvoiceRowC> {
+    const r = (await this.invoices()).find((x) => x.id === id);
     if (!r) throw notFound('That invoice');
+    return r;
+  }
+
+  /** Emails the invoice (or a reminder of it) to the school's contact through Tangent's email connection, and says to whom. */
+  async sendInvoice(user: string, id: string, hub: PlatformHub['hub'], reminder?: string): Promise<string> {
+    const r = await this.invoice(id);
     if (r.status === 'paid') throw new ApiError('conflict', 'That invoice is paid already.');
-    const s = (await this.db.pool.query<{ name: string; contact: { name: string; email: string }; gstin: string }>('select name, contact, gstin from schools where id = $1', [r.school_id])).rows[0]!;
+    if (r.status === 'cancelled') throw new ApiError('conflict', tx('That invoice was cancelled with a credit note.'));
+    const s = (await this.db.pool.query<{ name: string; contact: { name: string; email: string }; gstin: string }>('select name, contact, gstin from schools where id = $1', [r.schoolId])).rows[0]!;
     if (!s.contact?.email) throw new ApiError('validation', tx('{name} has no contact email. Add one under its details first.', { name: s.name }));
     // In the currency the invoice was made in: the school's contract's (D13).
-    const inr = (n: number) => fmtMoney(n, r.currency);
-    const body = [`Dear ${s.contact.name},`, '', `Tangent invoice for ${s.name}, ${r.period}${s.gstin ? ` (tax number ${s.gstin})` : ''}:`, ...r.lines.map((l) => `  ${l.label}: ${inr(l.amount)}`), `Total: ${inr(r.amount)}`, `Due by ${dueFor(r.period)}.`, '', 'Thank you.'].join('\n');
-    await hub.send({ schoolId: null, schoolSlug: 'console', channel: 'email', to: s.contact.email, subject: `Tangent invoice ${r.period} · ${s.name}`, body, now: true });
-    await this.db.pool.query("update invoices set status = 'sent', sent_at = now(), sent_to = $2 where id = $1", [id, s.contact.email]);
-    await this.db.audit(user, 'invoice.sent', 'invoice', id, { to: s.contact.email });
+    const m = (n: number) => fmtMoney(n, r.currency);
+    const body = [`Dear ${s.contact.name},`, '', reminder ?? `Tangent invoice for ${s.name}, ${r.period}${s.gstin ? ` (tax number ${s.gstin})` : ''}:`, ...r.lines.map((l) => `  ${l.label}: ${m(l.amount)}`), `Total: ${m(r.amount)}`,
+      ...(r.paid ? [`Paid so far: ${m(r.paid)}`, `Left to pay: ${m(r.left)}`] : []), `Due by ${r.dueOn}.`, '', 'Thank you.'].join('\n');
+    await hub.send({ schoolId: null, schoolSlug: 'console', channel: 'email', to: s.contact.email, subject: `${reminder ? 'Reminder: ' : ''}Tangent invoice ${r.period} · ${s.name}`, body, now: true });
+    if (!reminder) await this.db.pool.query("update invoices set status = 'sent', sent_at = now(), sent_to = $2 where id = $1", [id, s.contact.email]);
+    await this.db.audit(user, reminder ? 'invoice.reminded' : 'invoice.sent', 'invoice', id, { to: s.contact.email });
     return s.contact.email;
   }
 
-  async paidInvoice(user: string, id: string, b: InvoicePaid | null): Promise<void> {
-    // Paid with its day and reference, or undone back to sent.
-    const r = await this.db.pool.query(b ? "update invoices set status = 'paid', paid_on = $2, paid_ref = $3 where id = $1" : "update invoices set status = case when sent_at is null then 'draft' else 'sent' end, paid_on = null, paid_ref = null where id = $1",
-      b ? [id, b.paidOn, b.reference] : [id]);
-    if (!r.rowCount) throw notFound('That invoice');
-    await this.db.audit(user, b ? 'invoice.paid' : 'invoice.unpaid', 'invoice', id, b ? { on: b.paidOn, ref: b.reference } : {});
+  /**
+   * A payment towards an invoice: all that is left when no amount is given. Paying more than is left is recorded as it arrived,
+   * and the extra shows as the school's credit on Money owed (to refund or carry), never rounded away.
+   */
+  async recordPayment(user: string, id: string, b: { amount: number | null; paidOn: string; reference: string }): Promise<void> {
+    const r = await this.invoice(id);
+    if (r.status === 'cancelled') throw new ApiError('conflict', tx('That invoice was cancelled with a credit note.'));
+    if (r.status === 'paid') throw new ApiError('conflict', 'That invoice is paid already.');
+    const amount = roundToCurrency(b.amount ?? r.left, r.currency);
+    if (amount <= 0) throw new ApiError('validation', tx('Enter the amount paid.'), { fields: { amount: tx('Enter the amount paid.') } });
+    if (b.paidOn > new Date().toISOString().slice(0, 10)) throw new ApiError('validation', tx('A payment cannot be in the future.'), { fields: { paidOn: tx('Pick today or a day before.') } });
+    await this.db.pool.query('insert into invoice_payments (id, invoice_id, amount, paid_on, reference, created_by) values ($1,$2,$3,$4,$5,$6)', [newId('ipy'), id, amount, b.paidOn, b.reference, user]);
+    const after = await this.invoice(id);
+    if (after.status === 'paid') await this.db.pool.query("update invoices set status = 'paid', paid_on = $2, paid_ref = $3 where id = $1", [id, b.paidOn, b.reference]);
+    await this.db.audit(user, after.status === 'paid' ? 'invoice.paid' : 'invoice.part_paid', 'invoice', id, { amount, on: b.paidOn, ref: b.reference });
+    if (after.paid > after.amount) alert(`Console billing: ${r.schoolName} paid ${fmtMoney(after.paid - after.amount, r.currency)} more than its ${r.period} invoice. Refund it or carry it to the next one.`);
+  }
+
+  /** Takes back the latest payment of an invoice (recorded by mistake). */
+  async undoPayment(user: string, id: string): Promise<void> {
+    const r = await this.invoice(id);
+    const last = r.payments.at(-1);
+    if (!last) throw new ApiError('conflict', tx('That invoice has no payment to take back.'));
+    await this.db.pool.query('delete from invoice_payments where id = $1', [last.id]);
+    await this.db.pool.query("update invoices set status = case when sent_at is null then 'draft' else 'sent' end, paid_on = null, paid_ref = null where id = $1 and status = 'paid'", [id]);
+    await this.db.audit(user, 'invoice.unpaid', 'invoice', id, { amount: last.amount, ref: last.reference });
+  }
+
+  /** An invoice is never edited after it is made: a credit note cancels it, and the month can be invoiced again as it is now. */
+  async cancelInvoice(user: string, id: string, note: string): Promise<void> {
+    const r = await this.invoice(id);
+    if (r.status === 'cancelled') throw new ApiError('conflict', tx('That invoice was cancelled already.'));
+    if (r.payments.length) throw new ApiError('conflict', tx('Take back its payments first: a paid amount is not cancelled with it.'));
+    await this.db.pool.query('update invoices set cancelled_at = now(), cancel_note = $2 where id = $1', [id, note]);
+    await this.db.audit(user, 'invoice.cancelled', 'invoice', id, { note });
+  }
+
+  /** A school disputes an invoice: its reminders stop until the dispute is closed (note null). */
+  async disputeInvoice(user: string, id: string, note: string | null): Promise<void> {
+    await this.invoice(id);
+    await this.db.pool.query('update invoices set dispute_note = $2 where id = $1', [id, note]);
+    await this.db.audit(user, note ? 'invoice.disputed' : 'invoice.dispute_closed', 'invoice', id, note ? { note } : {});
   }
 
   /**
-   * One invoice per live school for the month, from exactly what it has on the month's last day: students times the plan's yearly
-   * price, plus each module added on top of the plan at its add-on price, divided by twelve. A school in its trial pays nothing.
-   * Each is in the school's contract currency: the price list at the contract's rate, or its agreed price per student. A school
-   * billed in another currency with neither is left out (and named in the audit) rather than billed in the wrong money.
-   * Safe to run twice.
+   * One invoice per live school for the month, from exactly what it has on the month's last day (priceMonth). A school in its
+   * trial pays nothing; one billed in another currency without a rate or agreed price is left out (and named in the audit)
+   * rather than billed in the wrong money. A cancelled invoice does not count, so a month can be made again. Safe to run twice.
    */
   async billMonth(user: string, period: string): Promise<number> {
     if (!/^\d{4}-\d{2}$/.test(period)) throw new ApiError('validation', 'Use a month like 2026-10.');
-    const [y, mo] = period.split('-').map(Number) as [number, number];
-    const lastDay = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
-    const { rows } = await this.db.pool.query<{ id: string; name: string; students_count: number; per: number; plan_name: string; plan_modules: string[]; entitlement: EntitlementDoc; contract: Partial<SchoolContract> }>(
-      "select s.id, s.name, s.students_count, s.entitlement, s.contract, p.per_student_year per, p.name plan_name, p.modules plan_modules from schools s join plans p on p.key = s.plan where s.status = 'live' and s.deleted_at is null");
+    const lastDay = lastDayOf(period);
+    const { rows } = await this.db.pool.query<PricedSchool>(`${PRICED_SCHOOLS} and s.status = 'live'`);
     let made = 0;
     const unpriced: string[] = [];
     for (const s of rows) {
-      if (s.entitlement.trialUntil && s.entitlement.trialUntil >= lastDay) continue;
-      const exists = await this.db.pool.query('select 1 from invoices where school_id = $1 and period = $2', [s.id, period]);
+      if (inTrial(s, lastDay)) continue;
+      const exists = await this.db.pool.query('select 1 from invoices where school_id = $1 and period = $2 and cancelled_at is null', [s.id, period]);
       if (exists.rowCount) continue;
-      const currency = s.contract?.currency || PRICE_CURRENCY;
-      const rate = currency === PRICE_CURRENCY ? 1 : s.contract?.rate ?? null;
-      const inPlan = closeModules(s.plan_modules);
-      const added = activeModules(s.entitlement, lastDay).filter((k) => !inPlan.includes(k)).map((k) => moduleByKey(k)!).filter((m) => m.addOnPerStudentYear > 0);
-      // Without a rate, only an agreed price per student and no add-ons can be billed in another currency.
-      if (rate === null && (s.contract?.perStudentYear == null || added.length)) { unpriced.push(s.name); continue; }
-      const month = (perYear: number) => roundToCurrency((s.students_count * perYear) / 12, currency);
-      const lines = [
-        { label: `${s.plan_name} plan, ${s.students_count} students`, amount: month(s.contract?.perStudentYear ?? s.per * rate!) },
-        ...added.map((m) => ({ label: `${m.name} (added)`, amount: month(m.addOnPerStudentYear * rate!) })),
-      ];
+      const p = priceMonth(s, lastDay);
+      if (!p) { unpriced.push(s.name); continue; }
       await this.db.pool.query("insert into invoices (id, school_id, school_name, period, amount, status, lines, currency) values ($1,$2,$3,$4,$5,'draft',$6,$7)",
-        [newId('inv'), s.id, s.name, period, roundToCurrency(lines.reduce((a, l) => a + l.amount, 0), currency), JSON.stringify(lines), currency]);
+        [newId('inv'), s.id, s.name, period, p.total, JSON.stringify(p.lines.map(({ label, amount }) => ({ label, amount }))), p.currency]);
       made++;
     }
     await this.db.audit(user, 'billing.generated', 'invoice', period, { made, unpriced });
@@ -449,7 +489,8 @@ export class Bootstrap implements OnApplicationBootstrap {
         resealed += done.rowCount ?? 0;
       }
     };
-    for (const [table, col] of [['schools', 'db_url_sealed'], ['integration_connections', 'secrets_sealed'], ['console_users', 'totp_secret'], ['console_otp', 'pending_secret']] as const) {
+    for (const [table, col] of [['schools', 'db_url_sealed'], ['integration_connections', 'secrets_sealed'], ['console_users', 'totp_secret'], ['console_otp', 'pending_secret'],
+      ['vault_items', 'sealed'], ['vault_versions', 'sealed'], ['vault_files', 'sealed']] as const) {
       await redo(this.db.pool, 'registry', table, col);
     }
     const schools = (await this.db.pool.query<{ slug: string; db_url_sealed: string }>('select slug, db_url_sealed from schools where deleted_at is null and db_url_sealed is not null')).rows;
@@ -644,14 +685,31 @@ export class OpsController {
     return { to: await this.admin.sendInvoice(me.email, id, this.platform.hub) };
   }
 
+  /** A payment towards the invoice: all that is left when no amount is given. */
   @Post('billing/invoices/:id/paid') @HttpCode(204) @Needs('billing.write')
-  async paid(@Me() me: ConsoleUser, @Param('id') id: string, @Body(new ZodPipe(InvoicePaid)) body: InvoicePaid): Promise<void> {
-    await this.admin.paidInvoice(me.email, id, body);
+  async paid(@Me() me: ConsoleUser, @Param('id') id: string, @Body(new ZodPipe(InvoicePayment)) body: { amount: number | null; paidOn: string; reference: string }): Promise<void> {
+    await this.admin.recordPayment(me.email, id, body);
   }
 
+  /** Takes back the latest payment. */
   @Delete('billing/invoices/:id/paid') @HttpCode(204) @Needs('billing.write')
   async unpaid(@Me() me: ConsoleUser, @Param('id') id: string): Promise<void> {
-    await this.admin.paidInvoice(me.email, id, null);
+    await this.admin.undoPayment(me.email, id);
+  }
+
+  @Post('billing/invoices/:id/cancel') @HttpCode(204) @Needs('billing.write')
+  async cancel(@Me() me: ConsoleUser, @Param('id') id: string, @Body(new ZodPipe(InvoiceNote)) body: { note: string }): Promise<void> {
+    await this.admin.cancelInvoice(me.email, id, body.note);
+  }
+
+  @Put('billing/invoices/:id/dispute') @HttpCode(204) @Needs('billing.write')
+  async dispute(@Me() me: ConsoleUser, @Param('id') id: string, @Body(new ZodPipe(InvoiceNote)) body: { note: string }): Promise<void> {
+    await this.admin.disputeInvoice(me.email, id, body.note);
+  }
+
+  @Delete('billing/invoices/:id/dispute') @HttpCode(204) @Needs('billing.write')
+  async undispute(@Me() me: ConsoleUser, @Param('id') id: string): Promise<void> {
+    await this.admin.disputeInvoice(me.email, id, null);
   }
 
   /** Texts and other messages per school and month, for billing (moved from Integrations → Activity). */

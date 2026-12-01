@@ -401,6 +401,98 @@ await flow('console: billing generates invoices once', { storage: consoleStore }
   await expectVisible(p.getByText(/already have an invoice|invoice/), 'the repeat message');
 });
 
+await flow('console: billing records part of a payment, then takes it back', { storage: consoleStore }, async (p) => {
+  await p.goto(`${CONSOLE}/billing`, { waitUntil: 'networkidle' });
+  if (!(await p.getByRole('button', { name: 'Open', exact: true }).count())) {
+    await p.getByRole('button', { name: 'Create invoices' }).click();
+    await expectVisible(p.getByRole('button', { name: 'Open', exact: true }), 'the month’s invoice');
+  }
+  await p.getByRole('button', { name: 'Open', exact: true }).first().click();
+  const d = p.getByRole('dialog');
+  await d.getByRole('button', { name: 'Record a payment' }).click();
+  await d.getByLabel('Amount paid').fill('1');
+  await d.getByLabel('Payment reference').fill('E2E-PART');
+  await d.getByRole('button', { name: 'Record the payment' }).click();
+  await expectVisible(p.getByText('Payment recorded.'), 'the payment toast');
+  await p.getByRole('button', { name: 'Open', exact: true }).first().click();
+  await expectVisible(d.getByText(/Paid on .*E2E-PART/), 'the payment line');
+  await d.getByRole('button', { name: 'Take back the last payment' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: /^Yes|Take it back|Mark/ }).last().click();
+  await expectVisible(p.getByText('Payment taken back.'), 'the taken-back toast');
+});
+
+await flow('console: the vault keeps an item sealed, shows its code, keeps its versions and restores it from the bin', { storage: consoleStore }, async (p) => {
+  await p.goto(`${CONSOLE}/vault`, { waitUntil: 'networkidle' });
+  await expectVisible(p.getByRole('heading', { name: 'Vault' }).first(), 'the vault page');
+  await p.getByRole('button', { name: 'Add an item' }).first().click();
+  const d = p.getByRole('dialog');
+  await d.getByRole('button', { name: 'Save', exact: true }).click();
+  await expectVisible(d.getByRole('alert').or(d.locator('.emsg, .err, [aria-invalid="true"]')), 'the name error');
+  const name = `E2E hosting ${Date.now() % 100000}`;
+  await d.getByLabel('Name', { exact: true }).fill(name);
+  await d.getByLabel('Username').fill('owner@example.com');
+  await d.getByRole('button', { name: 'Make a strong one' }).click();
+  await d.getByLabel('Authenticator key').fill('JBSWY3DPEHPK3PXP');
+  await d.getByRole('button', { name: 'Save', exact: true }).click();
+  await expectVisible(p.getByText('Saved and sealed.'), 'the saved toast');
+  await expectVisible(d.getByText(/^\d{3} \d{3}$/), 'the authenticator code');
+  await expectVisible(d.getByText('••••••••••••'), 'the hidden password');
+  await d.getByRole('button', { name: 'Show' }).first().click();
+  if (await d.getByText('••••••••••••').count()) throw new Error('the password should show');
+  await d.getByRole('button', { name: 'Change' }).click();
+  await d.getByLabel('Username').fill('founder@example.com');
+  await d.getByRole('button', { name: 'Save', exact: true }).click();
+  await expectVisible(d.getByText('Earlier versions'), 'the earlier versions');
+  await expectVisible(d.getByText('Who looked and changed it'), 'the activity');
+  await d.getByRole('button', { name: 'Move to the bin' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Move to the bin', exact: true }).last().click();
+  await expectVisible(p.getByText(/Moved to the bin/), 'the binned toast');
+  await p.goto(`${CONSOLE}/vault/bin`, { waitUntil: 'networkidle' });
+  await expectVisible(p.getByText(name), 'the item in the bin');
+  await p.getByRole('button', { name: 'Restore', exact: true }).first().click();
+  await expectVisible(p.getByText('Restored.'), 'the restored toast');
+  await p.goto(`${CONSOLE}/vault`, { waitUntil: 'networkidle' });
+  await p.getByLabel('Find').fill(name);
+  await expectVisible(p.getByText(name), 'the restored item');
+  await p.getByLabel('Find').fill('nothing-is-called-this');
+  await expectVisible(p.getByText('Nothing matches'), 'the no-match note');
+});
+
+await flow('console: the cockpit opens every tab, saves its prices and emails the weekly summary', { storage: consoleStore }, async (p) => {
+  await p.goto(`${CONSOLE}/cockpit`, { waitUntil: 'networkidle' });
+  await expectVisible(p.getByRole('heading', { name: 'Cockpit' }).first(), 'the cockpit');
+  for (const tab of ['owed', 'health', 'summary']) {
+    await p.goto(`${CONSOLE}/cockpit/${tab}`, { waitUntil: 'networkidle' });
+    await expectVisible(p.locator('main .card, main .es').first(), `the ${tab} tab`);
+  }
+  await p.goto(`${CONSOLE}/cockpit/costs`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: 'Prices and budget' }).click();
+  await p.getByLabel('Storage, per GB a month').fill('0.02');
+  await p.getByRole('button', { name: 'Save', exact: true }).click();
+  await expectVisible(p.getByText('Prices saved.'), 'the saved toast');
+  await p.goto(`${CONSOLE}/cockpit/summary`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: 'Email it to me now' }).click();
+  await expectVisible(p.getByText(/Summary sent to/), 'the sent toast');
+});
+
+await flow('console: sales adds a deal, warns of a twin, and lists renewals', { storage: consoleStore }, async (p) => {
+  await p.goto(`${CONSOLE}/sales`, { waitUntil: 'networkidle' });
+  const name = `E2E Hillview ${Date.now() % 100000}`;
+  for (const twin of [false, true]) {
+    await p.getByRole('button', { name: 'Add a deal' }).first().click();
+    const d = p.getByRole('dialog');
+    if (!twin) { await d.getByRole('button', { name: 'Save', exact: true }).click(); await expectVisible(d.locator('[aria-invalid="true"], .emsg').first(), 'the school error'); }
+    await d.getByLabel('School', { exact: true }).fill(name);
+    await d.getByLabel('Students').fill('400');
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    if (twin) { await expectVisible(d.getByRole('button', { name: 'Save anyway' }), 'the twin warning'); await d.getByRole('button', { name: 'Cancel' }).click(); }
+    else await expectVisible(p.getByText('Deal added.'), 'the added toast');
+  }
+  await expectVisible(p.getByText(name), 'the deal');
+  await p.goto(`${CONSOLE}/sales/renewals`, { waitUntil: 'networkidle' });
+  await expectVisible(p.getByText(/coming up/).or(p.locator('main .es')).first(), 'the renewals');
+});
+
 // ── the pages that used to say "opens in a coming release" ─────────────────
 const A = (path) => `${ADMIN}/s/${slug}${path}`;
 

@@ -15,6 +15,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE O
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO tangent_api;
 -- The console's own: nothing the school API ever reads or writes.
 REVOKE ALL ON console_users, console_sessions, console_otp, console_audit, school_backups, restore_drills, compliance_items, invoices,
-  config_templates, wizard_drafts, provision_runs, releases, migration_runs, import_runs, incidents, blueprints, cells, plans FROM tangent_api;
+  config_templates, wizard_drafts, provision_runs, releases, migration_runs, import_runs, incidents, blueprints, cells, plans,
+  vault_items, vault_versions, vault_files, invoice_payments, deals FROM tangent_api;
 -- What it reads but never changes.
 REVOKE INSERT, UPDATE, DELETE ON flags, translations, support_sessions, console_settings FROM tangent_api;

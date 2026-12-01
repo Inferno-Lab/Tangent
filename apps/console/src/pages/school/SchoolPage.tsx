@@ -371,14 +371,16 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
   const app = useApp();
   const shake = useShake();
   const [f, setF] = useState({ name: d.contact.name, phone: d.contact.phone, email: d.contact.email, gstin: d.gstin, board: d.board,
-    currency: d.contract.currency, rate: d.contract.rate == null ? '' : String(d.contract.rate), perStudentYear: d.contract.perStudentYear == null ? '' : String(d.contract.perStudentYear), residency: d.residency });
+    currency: d.contract.currency, rate: d.contract.rate == null ? '' : String(d.contract.rate), perStudentYear: d.contract.perStudentYear == null ? '' : String(d.contract.perStudentYear), residency: d.residency,
+    endsOn: d.contract.endsOn ?? '', noticeDays: String(d.contract.noticeDays ?? 60) });
   const cells = useQuery({ queryKey: ['cells'], queryFn: app.api.cells, staleTime: 60_000 });
   const regions = [...new Set([d.region, ...(cells.data ?? []).map((c) => c.region)])].filter(Boolean).sort();
   const [err, setErr] = useState<Record<string, string>>({});
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const save = useMutation({
     mutationFn: () => app.api.setDetails(d.id, SchoolDetailsPatch.parse({ contact: { name: f.name, phone: f.phone, email: f.email }, gstin: f.gstin, board: f.board,
-      contract: { currency: f.currency.trim(), rate: f.rate === '' ? null : Number(f.rate), perStudentYear: f.perStudentYear === '' ? null : Number(f.perStudentYear) }, residency: f.residency })),
+      contract: { currency: f.currency.trim(), rate: f.rate === '' ? null : Number(f.rate), perStudentYear: f.perStudentYear === '' ? null : Number(f.perStudentYear),
+        endsOn: f.endsOn || null, noticeDays: f.noticeDays === '' ? 60 : Number(f.noticeDays) }, residency: f.residency })),
     onSuccess: onDone,
     onError: (e) => {
       const issues = (e as { issues?: { path: (string | number)[]; message: string }[] }).issues;
@@ -407,6 +409,10 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
         </div>
         <NumberField placeholder="1200" label={tr('console.school_page.agreed_price')} decimals value={f.perStudentYear} onChange={set('perStudentYear')} error={err.perStudentYear} min={0}
           hint={tr('console.school_page.agreed_price_hint')} />
+        <div className="two">
+          <DateField label={tr('console.school_page.contract_ends')} value={f.endsOn} onChange={set('endsOn')} error={err.endsOn} hint={tr('console.school_page.contract_ends_hint')} />
+          <NumberField label={tr('console.school_page.notice_days')} value={f.noticeDays} onChange={set('noticeDays')} error={err.noticeDays} min={0} max={365} />
+        </div>
         <SelectField label={tr('console.school_page.data_stays_in')} value={f.residency} onChange={set('residency')} error={err.residency}
           options={[{ value: '', label: tr('console.school_page.any_region') }, ...regions.map((r) => ({ value: r, label: r }))]} />
         {err._ && <div className="emsg" role="alert">{err._}</div>}

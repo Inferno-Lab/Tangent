@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { CAPABILITY_LABELS, fmtMoney, schoolToday, type Capability, type InvoiceRowC } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, MonthField, Select, useShake, EmptyState, EmptyNote, t as tr, confirmFirst } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, Field, MonthField, NumberField, Select, useShake, EmptyState, EmptyNote, t as tr, confirmFirst } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { count, price, when } from '../../app/format';
 
-const TONE: Record<InvoiceRowC['status'], string> = { draft: 'n', sent: 'v', paid: 'g', overdue: 'c' };
-const WORDS: Record<InvoiceRowC['status'], string> = { draft: tr('console.billing_page.not_sent'), sent: tr('console.billing_page.sent'), paid: tr('console.billing_page.paid'), overdue: tr('console.billing_page.overdue') };
+const TONE: Record<InvoiceRowC['status'], string> = { draft: 'n', sent: 'v', part: 'a', paid: 'g', overdue: 'c', cancelled: 'n' };
+const WORDS: Record<InvoiceRowC['status'], string> = { draft: tr('console.billing_page.not_sent'), sent: tr('console.billing_page.sent'), paid: tr('console.billing_page.paid'), overdue: tr('console.billing_page.overdue'), part: tr('console.billing_page.partly_paid'), cancelled: tr('console.billing_page.cancelled') };
 const COLS = 'minmax(0,2fr) 100px 120px 120px 110px';
 const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -40,14 +40,14 @@ export function BillingPage() { const app = useApp();
   const shownMonth = month || all[0]?.period || '';
   const inMonth = all.filter((r) => r.period === shownMonth);
   // Invoices in different contract currencies are never added together: one total per currency.
-  const sum = (l: InvoiceRowC[], minus: InvoiceRowC[] = []) => {
+  const sum = (l: InvoiceRowC[], pick: (r: InvoiceRowC) => number = (r) => r.amount) => {
     const by = new Map<string, number>();
-    for (const r of l) by.set(r.currency, (by.get(r.currency) ?? 0) + r.amount);
-    for (const r of minus) by.set(r.currency, (by.get(r.currency) ?? 0) - r.amount);
+    for (const r of l) by.set(r.currency, (by.get(r.currency) ?? 0) + pick(r));
     const parts = [...by].filter(([, v]) => v !== 0).map(([c, v]) => fmtMoney(v, c));
     return parts.length ? parts.join(' + ') : fmtMoney(0, PRICE_CURRENCY);
   };
-  const paid = (l: InvoiceRowC[]) => l.filter((r) => r.status === 'paid');
+  // A cancelled invoice (a credit note) counts nowhere.
+  const live = (l: InvoiceRowC[]) => l.filter((r) => r.status !== 'cancelled');
   const months = [...new Set(all.map((r) => r.period))];
   const schools = [...new Map(all.map((r) => [r.schoolId, r.schoolName])).entries()];
   const canWrite = app.can('billing.write');
@@ -62,9 +62,9 @@ export function BillingPage() { const app = useApp();
       overlays={open && <InvoiceDialog r={open} can={canWrite} onClose={() => setOpen(null)} onDone={(m) => { setOpen(null); refresh(); say(m); }} />}>
       {all.length > 0 && (
         <section className="grid">
-          <div className="tile t-v s4 rise"><span className="lbl">{tr('console.billing_page.invoiced')}{' '}{shownMonth}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{sum(inMonth)}</div><div style={{ opacity: .75, font: '600 13px var(--fb)' }}>{inMonth.length} {tr('console.billing_page.invoices')}{' '}{sum(all)} {tr('console.billing_page.all_time')}</div></div>
-          <div className="tile t-g s4 rise" style={{ '--d': '.05s' } as React.CSSProperties}><span className="lbl">{tr('console.billing_page.paid_2')}{' '}{shownMonth}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{sum(paid(inMonth))}</div><div style={{ opacity: .8, font: '600 13px var(--fb)' }}>{sum(paid(all))} {tr('console.billing_page.all_time')}</div></div>
-          <div className="tile t-a s4 rise" style={{ '--d': '.1s' } as React.CSSProperties}><span className="lbl">{tr('console.billing_page.still_to_collect')}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{sum(all, paid(all))}</div><div style={{ opacity: .75, font: '600 13px var(--fb)' }}>{all.filter((r) => r.status === 'overdue').length} {tr('console.billing_page.overdue_all_time')}</div></div>
+          <div className="tile t-v s4 rise"><span className="lbl">{tr('console.billing_page.invoiced')}{' '}{shownMonth}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{sum(live(inMonth))}</div><div style={{ opacity: .75, font: '600 13px var(--fb)' }}>{inMonth.length} {tr('console.billing_page.invoices')}{' '}{sum(live(all))} {tr('console.billing_page.all_time')}</div></div>
+          <div className="tile t-g s4 rise" style={{ '--d': '.05s' } as React.CSSProperties}><span className="lbl">{tr('console.billing_page.paid_2')}{' '}{shownMonth}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{sum(live(inMonth), (r) => r.paid)}</div><div style={{ opacity: .8, font: '600 13px var(--fb)' }}>{sum(live(all), (r) => r.paid)} {tr('console.billing_page.all_time')}</div></div>
+          <div className="tile t-a s4 rise" style={{ '--d': '.1s' } as React.CSSProperties}><span className="lbl">{tr('console.billing_page.still_to_collect')}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{sum(live(all), (r) => r.left)}</div><div style={{ opacity: .75, font: '600 13px var(--fb)' }}>{all.filter((r) => r.status === 'overdue').length} {tr('console.billing_page.overdue_all_time')}</div></div>
         </section>
       )}
       {all.length === 0 ? (
@@ -83,7 +83,7 @@ export function BillingPage() { const app = useApp();
                 {rows.map((r) => (
                   <div key={r.id} className="grd rw" style={{ '--cols': COLS } as React.CSSProperties}>
                     <b style={{ font: '700 14px var(--fb)' }}>{r.schoolName}</b><span>{r.period}</span><span className="num" style={{ font: '700 14px var(--fb)' }}>{fmtMoney(r.amount, r.currency)}</span>
-                    <span className={`st ${TONE[r.status]}`} data-tip={r.status === 'paid' ? `${r.paidOn} · ${r.paidRef}` : tr('console.billing_page.due', { dueOn: r.dueOn })}><i></i>{WORDS[r.status]}</span>
+                    <span className={`st ${TONE[r.status]}`} data-tip={r.status === 'paid' ? `${r.paidOn} · ${r.paidRef}` : r.status === 'cancelled' ? r.cancelNote ?? '' : r.paid ? tr('console.billing_page.paid_of', { paid: fmtMoney(r.paid, r.currency), amount: fmtMoney(r.amount, r.currency) }) : tr('console.billing_page.due', { dueOn: r.dueOn })}><i></i>{WORDS[r.status]}</span>
                     <span><button className="btn sm" onClick={() => setOpen(r)}>{tr('console.billing_page.open')}</button></span>
                   </div>
                 ))}
@@ -108,50 +108,72 @@ export function BillingPage() { const app = useApp();
   );
 }
 
-/** One invoice: its lines, sending it, marking it paid (and undoing that), and printing or saving it. */
+/** One invoice: its lines and payments, sending it, recording a payment (or part of one), a credit note, a dispute, and printing. */
 function InvoiceDialog({ r, can, onClose, onDone }: { r: InvoiceRowC; can: boolean; onClose: () => void; onDone: (m: string) => void }) { const app = useApp();
   const shake = useShake();
-  const [paying, setPaying] = useState(false);
-  const [f, setF] = useState({ paidOn: schoolToday(), reference: '' });
+  const [mode, setMode] = useState<'pay' | 'cancel' | 'dispute' | null>(null);
+  const [f, setF] = useState({ paidOn: schoolToday(), reference: '', amount: '', note: '' });
   const [err, setErr] = useState<Record<string, string>>({});
   const fail = (e: unknown) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); };
+  const set = (patch: Partial<typeof f>) => { setF({ ...f, ...patch }); setErr({}); };
   const send = useMutation({ mutationFn: () => app.api.billing.send(r.id), onSuccess: (x) => onDone(tr('console.billing_page.sent_to', { to: x.to })), onError: fail });
-  const pay = useMutation({ mutationFn: () => app.api.billing.paid(r.id, { paidOn: f.paidOn, reference: f.reference.trim() }), onSuccess: () => onDone(tr('console.billing_page.marked_paid')), onError: fail });
-  const undo = useMutation({ mutationFn: () => app.api.billing.unpaid(r.id), onSuccess: () => onDone(tr('console.billing_page.no_longer_marked_paid')), onError: fail });
+  const pay = useMutation({ mutationFn: () => app.api.billing.paid(r.id, { amount: f.amount ? Number(f.amount) : null, paidOn: f.paidOn, reference: f.reference.trim() }), onSuccess: () => onDone(tr('console.billing_page.payment_recorded')), onError: fail });
+  const undo = useMutation({ mutationFn: () => app.api.billing.unpaid(r.id), onSuccess: () => onDone(tr('console.billing_page.payment_taken_back')), onError: fail });
+  const credit = useMutation({ mutationFn: () => app.api.billing.cancel(r.id, f.note.trim()), onSuccess: () => onDone(tr('console.billing_page.cancelled_with_a_credit_note')), onError: fail });
+  const dispute = useMutation({ mutationFn: (note: string | null) => app.api.billing.dispute(r.id, note), onSuccess: (_, note) => onDone(note ? tr('console.billing_page.marked_disputed') : tr('console.billing_page.dispute_closed')), onError: fail });
+  const STAGE: Record<string, string> = { before3: tr('console.billing_page.reminder_before'), after3: tr('console.billing_page.reminder_after3'), after10: tr('console.billing_page.reminder_after10'), call20: tr('console.billing_page.reminder_call') };
+  const open = r.status !== 'paid' && r.status !== 'cancelled';
   // A plain page of the invoice in a new tab, to print or save as PDF from the browser.
   const print = () => { const w = window.open('', '_blank');
     if (!w) return;
     w.document.write(`<!doctype html><meta charset="utf-8"><title>Invoice ${esc(r.schoolName)} ${r.period}</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px">
-      <h1 style="font-size:22px">Tangent invoice</h1><p>${esc(r.schoolName)}<br>Month: ${r.period}<br>Due by: ${r.dueOn}</p>
+      <h1 style="font-size:22px">${r.status === 'cancelled' ? 'Credit note' : 'Tangent invoice'}</h1><p>${esc(r.schoolName)}<br>Month: ${r.period}<br>Due by: ${r.dueOn}</p>
       <table style="width:100%;border-collapse:collapse">${r.lines.map((l) => `<tr><td style="padding:6px 0;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)">${esc(l.label)}</td><td style="text-align:right;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)">${fmtMoney(l.amount, r.currency)}</td></tr>`).join('')}
-      <tr><td style="padding:10px 0"><b>Total</b></td><td style="text-align:right"><b>${fmtMoney(r.amount, r.currency)}</b></td></tr></table>
-      ${r.status === 'paid' ? `<p>Paid on ${r.paidOn}, reference ${esc(r.paidRef ?? '')}.</p>` : ''}</body>`);
+      <tr><td style="padding:10px 0"><b>Total</b></td><td style="text-align:right"><b>${fmtMoney(r.amount, r.currency)}</b></td></tr>
+      ${r.payments.map((p) => `<tr><td style="padding:4px 0">Paid on ${p.paidOn}, ${esc(p.reference)}</td><td style="text-align:right">${fmtMoney(p.amount, r.currency)}</td></tr>`).join('')}
+      ${r.payments.length ? `<tr><td style="padding:10px 0"><b>Left to pay</b></td><td style="text-align:right"><b>${fmtMoney(r.left, r.currency)}</b></td></tr>` : ''}</table>
+      ${r.status === 'cancelled' ? `<p>This invoice is cancelled: ${esc(r.cancelNote ?? '')}</p>` : ''}</body>`);
     w.document.close();
     w.focus();
     w.print();
   };
   return (
-    <Dialog title={`${r.schoolName} · ${r.period}`} tag={{ text: WORDS[r.status], tone: r.status === 'paid' ? 'g' : r.status === 'overdue' ? 'a' : 'v' }} onClose={onClose} width={520} shake={shake.cls}>
+    <Dialog title={`${r.schoolName} · ${r.period}`} tag={{ text: WORDS[r.status], tone: r.status === 'paid' ? 'g' : r.status === 'overdue' || r.status === 'part' ? 'a' : 'v' }} onClose={onClose} width={560} shake={shake.cls}>
       <div className="stack">
         {r.lines.map((l) => <div key={l.label} className="kv">{l.label}<b className="num">{fmtMoney(l.amount, r.currency)}</b></div>)}
         <div className="kv"><b style={{ color: 'var(--ink)' }}>{tr('console.billing_page.total')}</b><b className="num">{fmtMoney(r.amount, r.currency)}</b></div>
-        <div className="help">{tr('console.billing_page.due_by')}{' '}{r.dueOn}.{r.sentAt ? tr('console.billing_page.sent_to_on', { sentTo: r.sentTo, when: when(r.sentAt) }) : tr('console.billing_page.not_sent_yet')}{r.status === 'paid' ? tr('console.billing_page.paid_on_reference', { paidOn: r.paidOn, paidRef: r.paidRef }) : ''}</div>
-        {paying && (
+        {r.payments.map((p) => <div key={p.id} className="kv"><span>{tr('console.billing_page.paid_on_ref', { on: p.paidOn, ref: p.reference })}<br /><small style={{ color: 'var(--ink3)' }}>{p.by}</small></span><b className="num" style={{ color: 'var(--g)' }}>{fmtMoney(p.amount, r.currency)}</b></div>)}
+        {r.payments.length > 0 && <div className="kv"><b style={{ color: 'var(--ink)' }}>{r.paid > r.amount ? tr('console.billing_page.paid_more_by') : tr('console.billing_page.left_to_pay')}</b><b className="num">{fmtMoney(r.paid > r.amount ? r.paid - r.amount : r.left, r.currency)}</b></div>}
+        <div className="help">{tr('console.billing_page.due_by')}{' '}{r.dueOn}.{r.sentAt ? tr('console.billing_page.sent_to_on', { sentTo: r.sentTo, when: when(r.sentAt) }) : tr('console.billing_page.not_sent_yet')}</div>
+        {r.reminders.length > 0 && <div className="help">{tr('console.billing_page.reminders_sent', { list: r.reminders.map((x) => `${STAGE[x.stage] ?? x.stage} (${when(x.at)})`).join(', ') })}</div>}
+        {r.dispute && <div className="help" style={{ color: 'var(--aD)' }}>{tr('console.billing_page.disputed_note', { note: r.dispute })}</div>}
+        {r.status === 'cancelled' && <div className="help">{tr('console.billing_page.cancelled_note', { note: r.cancelNote ?? '' })}</div>}
+        {mode === 'pay' && <>
           <div className="two">
-            <DateField label={tr('console.billing_page.paid_on')} value={f.paidOn} max={schoolToday()} onChange={(v) => { setF({ ...f, paidOn: v }); setErr({}); }} error={err.paidOn} />
-            <Field label={tr('console.billing_page.payment_reference')} value={f.reference} onChange={(v) => { setF({ ...f, reference: v }); setErr({}); }} error={err.reference} maxLength={80} placeholder={tr('console.billing_page.bank_transfer_reference')} />
+            <NumberField label={tr('console.billing_page.amount_paid')} value={f.amount} onChange={(amount) => set({ amount })} min={0} decimals placeholder={tr('console.billing_page.all_that_is_left')} error={err.amount} hint={tr('console.billing_page.amount_paid_hint', { left: fmtMoney(r.left, r.currency) })} />
+            <DateField label={tr('console.billing_page.paid_on')} value={f.paidOn} max={schoolToday()} onChange={(v) => set({ paidOn: v })} error={err.paidOn} />
           </div>
-        )}
+          <Field label={tr('console.billing_page.payment_reference')} value={f.reference} onChange={(v) => set({ reference: v })} error={err.reference} maxLength={80} placeholder={tr('console.billing_page.bank_transfer_reference')} />
+        </>}
+        {(mode === 'cancel' || mode === 'dispute') && <Field label={mode === 'cancel' ? tr('console.billing_page.why_cancel') : tr('console.billing_page.what_they_dispute')} value={f.note} onChange={(note) => set({ note })} error={err.note} maxLength={300} placeholder={mode === 'cancel' ? tr('console.billing_page.why_cancel_example') : tr('console.billing_page.what_they_dispute_example')} />}
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         <button className="btn" onClick={print}>{tr('console.billing_page.print_or_save')}</button>
         <span className="tgrow">
-          {can && r.status !== 'paid' && !paying && <button className="btn" disabled={send.isPending} onClick={() => send.mutate()}>{r.sentAt ? tr('console.billing_page.send_again') : tr('console.billing_page.send_by_email')}</button>}
-          {can && r.status !== 'paid' && (paying
-            ? <button className="btn pri" disabled={pay.isPending} onClick={() => pay.mutate()}>{tr('console.billing_page.mark_paid')}</button>
-            : <button className="btn pri" onClick={() => setPaying(true)}>{tr('console.billing_page.paid_3')}</button>)}
-          {can && r.status === 'paid' && <button className="btn" disabled={undo.isPending} onClick={() => confirmFirst({ title: tr('console.billing_page.unpaid_q'), body: tr('console.billing_page.unpaid_q_body'), yes: tr('console.billing_page.unpaid_q_yes'), danger: false }, () => undo.mutate())}>{tr('console.billing_page.not_paid_after_all')}</button>}
+          {mode ? <>
+            <button className="btn" onClick={() => { setMode(null); setErr({}); }}>{tr('console.billing_page.back')}</button>
+            {mode === 'pay' && <button className="btn pri" disabled={pay.isPending} onClick={() => pay.mutate()}>{tr('console.billing_page.record_the_payment')}</button>}
+            {mode === 'cancel' && <button className="btn dngf" disabled={credit.isPending} onClick={() => credit.mutate()}>{tr('console.billing_page.cancel_the_invoice')}</button>}
+            {mode === 'dispute' && <button className="btn pri" disabled={dispute.isPending} onClick={() => dispute.mutate(f.note.trim())}>{tr('console.billing_page.mark_disputed')}</button>}
+          </> : can && <>
+            {open && <button className="btn" disabled={send.isPending} onClick={() => send.mutate()}>{r.sentAt ? tr('console.billing_page.send_again') : tr('console.billing_page.send_by_email')}</button>}
+            {open && !r.dispute && <button className="btn" onClick={() => setMode('dispute')}>{tr('console.billing_page.disputed')}</button>}
+            {open && r.dispute && <button className="btn" disabled={dispute.isPending} onClick={() => dispute.mutate(null)}>{tr('console.billing_page.close_the_dispute')}</button>}
+            {r.status !== 'cancelled' && !r.payments.length && <button className="btn dng" onClick={() => setMode('cancel')}>{tr('console.billing_page.credit_note')}</button>}
+            {r.payments.length > 0 && r.status !== 'cancelled' && <button className="btn" disabled={undo.isPending} onClick={() => confirmFirst({ title: tr('console.billing_page.unpaid_q'), body: tr('console.billing_page.unpaid_q_body'), yes: tr('console.billing_page.unpaid_q_yes'), danger: false }, () => undo.mutate())}>{tr('console.billing_page.take_back_the_last_payment')}</button>}
+            {open && <button className="btn pri" onClick={() => setMode('pay')}>{tr('console.billing_page.record_a_payment')}</button>}
+          </>}
         </span>
       </div>
     </Dialog>
