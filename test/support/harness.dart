@@ -90,6 +90,7 @@ Future<void> bootLive() async {
     ..put<TransportRepository>(TransportRepository(remote), permanent: true)
     ..put<DriverRepository>(DriverRepository(remote), permanent: true)
     ..put<LeaveRepository>(LeaveRepository(remote), permanent: true)
+    ..put<RequestsRepository>(RequestsRepository(remote), permanent: true)
     ..put<GalleryRepository>(GalleryRepository(remote), permanent: true)
     ..put<SchoolLifeRepository>(SchoolLifeRepository(remote), permanent: true)
     ..put<NotificationRepository>(NotificationRepository(remote), permanent: true);
@@ -129,10 +130,11 @@ Future<AppUser> signIn(UserRole role) async {
   return user;
 }
 
-/// A call as the principal, for what a test needs the school's office to have done first; a path under `/v1/` as the admin uses it.
-Future<dynamic> admin(String method, String path, [Map<String, dynamic> body = const {}]) async {
+/// A call in the admin, for what a test needs the school to have done first; a path under `/v1/` as the admin uses it. It is
+/// made by the person whose job it is ([by]: `admin` the principal, `accountant`, `examsOfficer`; tools/dataset/app-sessions.mjs).
+Future<dynamic> admin(String method, String path, [Map<String, dynamic> body = const {}, String by = 'admin']) async {
   final client = ApiClient(storage: StorageService(memory: <String, dynamic>{}), base: _live['api'] as String, school: _live['school'] as String);
-  await client.saveTokens({'accessToken': (Map<String, dynamic>.from(_live['admin'] as Map))['accessToken']});
+  await client.saveTokens({'accessToken': (Map<String, dynamic>.from(_live[by] as Map))['accessToken']});
   return switch (method) { 'GET' => client.get(path), 'PATCH' => client.patch(path, body), 'DELETE' => client.delete(path), _ => client.post(path, body) };
 }
 

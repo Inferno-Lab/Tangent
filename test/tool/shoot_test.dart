@@ -17,6 +17,7 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/theme/app_theme.dart';
 import 'package:tangent/core/translations/app_translations.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/auth/views/welcome_overlay.dart';
 import 'package:tangent/features/dashboard/widgets/child_switcher.dart';
@@ -142,7 +143,7 @@ Future<void> _popups(WidgetTester tester, UserRole role) async {
   if (role == UserRole.teacher) {
     shell.go(0);
     await _settle(tester);
-    await on(AppRoutes.shell, [('leave_requests', text('teacher.leave_one'), false)]);
+    await on(AppRoutes.shell, [('requests', text('teacher.requests_one'), false)]);
     // "More" ends the row of quick pills, which scrolls sideways: bring it in first.
     if (text('teacher.qa_attendance').evaluate().isNotEmpty) await tester.drag(text('teacher.qa_attendance').first, const Offset(-900, 0));
     await _settle(tester);
@@ -211,8 +212,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     if (!guest) await real(tester, () => signIn(role));
-    // Home itself, not the one-time welcome over it.
+    // Home itself, not the one-time welcome or the privacy notice over it (the notice is shot from Profile).
     if (!guest) await real(tester, markWelcomeSeen);
+    if (role == UserRole.parent) await real(tester, () => Get.find<RemoteDataSource>().post('/v1/f/consent', <String, dynamic>{}));
 
     await tester.pumpWidget(
       RepaintBoundary(

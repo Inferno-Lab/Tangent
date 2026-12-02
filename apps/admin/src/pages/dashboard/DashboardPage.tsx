@@ -191,6 +191,15 @@ function DashboardDesktop() { const app = useApp();
       </PageScope>
     );
   }
+  // Someone whose roles give them no work in the admin (a driver, a lab assistant): it says where their work is.
+  if (!app.user.permissions.length) { return (
+      <PageScope page="dashboard">
+        <main className="mn"><header className="hd"><div><h1>{tr('admin.dashboard_page.dashboard')}</h1></div></header>
+          <EmptyCard title={tr('admin.dashboard_page.dashboard')} icon="phone" heading={tr('admin.dashboard_page.no_admin_work')} body={tr('admin.dashboard_page.no_admin_work_body')} />
+        </main>
+      </PageScope>
+    );
+  }
   // A school with no students yet: the dashboard has nothing to show, so it says how to start.
   if (d && d.present.total === 0 && !tips.includes('dashboard.welcome')) { return (
       <PageScope page="dashboard">

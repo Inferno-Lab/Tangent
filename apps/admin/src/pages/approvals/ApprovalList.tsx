@@ -65,7 +65,8 @@ export function useApprovalList(view: ApprovalView, kind: ApprovalKind | undefin
           {/* The status and the buttons centre on one line, beside the first line of the text. */}
           <span className="tgrow">
             <span className={`chip ${STATUS[r.status].tone}`}>{STATUS[r.status].text}</span>
-            {may && r.status === 'pending' && view === 'waiting' && <>
+            {/* Waiting for me holds only requests whose step is this person's (the school's steps), so each can be decided here. */}
+            {r.status === 'pending' && view === 'waiting' && <>
               <button className="btn sm pri" disabled={busyFor(decide, r)} onClick={() => decide.mutate({ row: r, decision: 'approve' })}>{r.action || t('admin.approval_list.approve')}</button>
               <button className="btn sm" disabled={busyFor(decide, r)} onClick={() => setDeclining(r)}>{t('admin.approval_list.decline')}</button>
             </>}

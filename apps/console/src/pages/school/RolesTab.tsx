@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
-import { PERMISSION_CATALOG, permissionAvailable, type RoleDef } from '@tangent/contracts';
+import { KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, permissionAvailable, type RoleDef } from '@tangent/contracts';
 import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, useShake, Icon, useMore, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
 import { url } from '../../app/base';
 import { useApp } from '../../app/context';
@@ -57,7 +57,9 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
 
   if (q.isLoading) return <Skeleton kind="table" rows={6} />;
   if (q.isError || !q.data) return <EmptyCard error title={tr('console.roles_tab.roles')} chip={{ text: tr('console.roles_tab.couldn_t_load'), tone: 'c' }} icon="lock" heading={tr('console.roles_tab.roles_didn_t_load')} body={(q.error as Error)?.message ?? ''} actions={<button className="btn pri" onClick={() => void q.refetch()}>{tr('console.roles_tab.try_again')}</button>} />;
-  const readOnly = !can || !!cur?.locked;
+  const readOnly = !can;
+  // The role the school was set up with is changed like any other, but always keeps the keys to the school.
+  const kept = (k: string) => !!cur?.locked && (KEYS_TO_THE_SCHOOL as readonly string[]).includes(k);
   // A new role starts from one of the starting roles (Blueprints → Starting roles), or from nothing.
   const startNew = (from: string) => {
     const t = templates.data?.find((x) => x.key === from);
@@ -87,7 +89,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
                   <legend className="lbl" style={{ marginBottom: 6 }}>{g.area}</legend>
                   {g.items.map((p) => (
                     <label key={p.key} className="hwc" style={{ display: 'flex', whiteSpace: 'normal', alignItems: 'flex-start', padding: '4px 0' }}>
-                      <Checkbox checked={perms.has(p.key)} disabled={readOnly} onChange={(c) => { const n = new Set(perms); if (c) n.add(p.key); else n.delete(p.key); setPerms(n); }} />
+                      <Checkbox checked={perms.has(p.key)} disabled={readOnly || kept(p.key)} onChange={(c) => { const n = new Set(perms); if (c) n.add(p.key); else n.delete(p.key); setPerms(n); }} />
                       <span>{p.label}{p.sensitive && <span className="chip a" style={{ marginInlineStart: 6, height: 20, padding: '0 8px' }}>{tr('console.roles_tab.careful')}</span>}</span>
                     </label>
                   ))}
@@ -97,7 +99,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
             {err._ && <ErrorLine>{err._}</ErrorLine>}
             {!readOnly && (
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-                {cur && !cur.people ? (sure
+                {cur && !cur.people && !cur.locked ? (sure
                   ? <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm dng" onClick={() => remove.mutate()}>{tr('console.roles_tab.yes_delete')}</button><button className="btn sm" onClick={() => setSure(false)}>{tr('console.roles_tab.keep')}</button></span>
                   : <button className="btn dng" onClick={() => setSure(true)}>{tr('console.roles_tab.delete_role')}</button>) : <span className="help">{cur?.people ? tr('console.roles_tab.this_role', { people: cur.people }) : ''}</span>}
                 <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
@@ -121,8 +123,10 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
             <span style={{ minWidth: 0 }}>{s.name}<small style={{ display: 'block', color: 'var(--ink3)' }}>{s.designation}</small></span>
             <b style={{ minWidth: 200, maxWidth: '100%', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               {can && <button type="button" className="btn sm" disabled={busyFor(renew, s.id)} onClick={() => renew.mutate(s.id)} data-tip={tr('console.roles_tab.lost_phone_tip')}>{tr('console.roles_tab.new_authenticator')}</button>}
-              <Select value={s.roleId ?? ''} onChange={(roleId) => setMoving({ userId: s.id, name: s.name, roleId })} disabled={!can || busyFor(assign, s.id)} aria-label={tr('console.roles_tab.role_for', { name: s.name })}
-                options={[...(s.roleId ? [] : [{ value: '', label: tr('console.roles_tab.no_role_yet') }]), ...options]} />
+              {s.roleIds.length > 1
+                ? <span className="tgrow" style={{ gap: 6, justifyContent: 'flex-end' }} data-tip={tr('console.roles_tab.several_roles')}>{s.roleIds.map((r) => <span key={r} className="chip v">{roles.find((x) => x.id === r)?.name ?? r}</span>)}</span>
+                : <Select value={s.roleId ?? ''} onChange={(roleId) => setMoving({ userId: s.id, name: s.name, roleId })} disabled={!can || busyFor(assign, s.id)} aria-label={tr('console.roles_tab.role_for', { name: s.name })}
+                  options={[...(s.roleId ? [] : [{ value: '', label: tr('console.roles_tab.no_role_yet') }]), ...options]} />}
             </b>
           </div>
         ))}

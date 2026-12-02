@@ -82,7 +82,8 @@ const today = () => schoolToday();
 function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; onDone: (msg: string) => void }) {
   const app = useApp();
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
-  const cats = useSetting<Category[]>('notices.categories', []);
+  // The categories this person's roles post in (Notices → Settings can keep one to some roles).
+  const cats = useSetting<Category[]>('notices.categories', []).filter((c) => !c.roles?.length || c.roles.some((r) => app.user.roles.includes(r)) || c.key === n?.category);
   const canPublish = app.user.permissions.includes('notices.publish');
   const canPin = app.user.permissions.includes('notices.pin');
   const at = n?.publishAt ? schoolNow(new Date(n.publishAt)).toISOString() : ''; // the time on the school's clock

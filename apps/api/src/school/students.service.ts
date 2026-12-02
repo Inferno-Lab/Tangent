@@ -48,10 +48,14 @@ export class StudentsService {
         left join fee on fee.student_id = s.id left join att on att.student_id = s.id`;
   }
 
-/** Which of the modules a student record draws on the school has: the others' numbers are left out of every answer. */
-  private async has(t: TenantCtx): Promise<Record<'fees' | 'attendance' | 'exams' | 'homework' | 'library' | 'transport', boolean>> {
+  /**
+   * What a student record may show this person: the modules the school has, and of those what the person may see (a teacher
+   * sees no fees without fees.read, and families' phone, email and address only with students.contacts). The rest is left out
+   * of every answer, not only hidden on the page.
+   */
+  private async has(t: TenantCtx, perms: readonly string[]): Promise<Record<'fees' | 'attendance' | 'exams' | 'homework' | 'library' | 'transport' | 'contacts', boolean>> {
     const { modules } = await this.settings.effective(t);
-    return { fees: modules.includes('fees'), attendance: modules.includes('attendance'), exams: modules.includes('exams'), homework: modules.includes('homework'), library: modules.includes('library'), transport: modules.includes('transport') };
+    return { contacts: perms.includes('students.contacts'), fees: modules.includes('fees') && perms.includes('fees.read'), attendance: modules.includes('attendance'), exams: modules.includes('exams'), homework: modules.includes('homework'), library: modules.includes('library'), transport: modules.includes('transport') };
   }
 
   private mask<T extends StudentRow>(row: T, has: Awaited<ReturnType<StudentsService['has']>>): T {
@@ -62,8 +66,8 @@ export class StudentsService {
     };
   }
 
-  async list(t: TenantCtx, query: StudentQuery, scope: string[] | null = null): Promise<Paged<StudentRow>> {
-    const has = await this.has(t);
+  async list(t: TenantCtx, query: StudentQuery, scope: string[] | null, perms: readonly string[]): Promise<Paged<StudentRow>> {
+    const has = await this.has(t, perms);
     // Filters and sorts on a module the school does not have are ignored rather than answered.
     const q: StudentQuery = {
       ...query, feeStatus: has.fees ? query.feeStatus : undefined, attendance: has.attendance ? query.attendance : undefined,
@@ -125,7 +129,7 @@ export class StudentsService {
     return out;
   }
 
-  async summary(t: TenantCtx, q: Pick<StudentQuery, 'classId' | 'house'>, scope: string[] | null = null): Promise<StudentSummary> {
+  async summary(t: TenantCtx, q: Pick<StudentQuery, 'classId' | 'house'>, scope: string[] | null, perms: readonly string[]): Promise<StudentSummary> {
     const { today, last } = await this.days(t);
     const params: unknown[] = [today, last];
     const where: string[] = [];
@@ -161,7 +165,7 @@ export class StudentsService {
       overdueAmount: Number(r.overdue_amt), overdueFamilies: Number(r.overdue_fam), avgAttendance: Math.round(now * 1000) / 10,
       avgDelta: Math.round((now - prev) * 1000) / 10, dayLabel: dayLabel(last),
     };
-    return this.maskSummary(out, await this.has(t));
+    return this.maskSummary(out, await this.has(t, perms));
   }
 
   private maskSummary(out: StudentSummary, has: Awaited<ReturnType<StudentsService['has']>>): StudentSummary {
@@ -173,7 +177,7 @@ export class StudentsService {
   }
 
   /** The page's starting views. The pinned class is the person's own (remembered when they pick one), else the class they teach. */
-  async views(t: TenantCtx, userId: string, scope: string[] | null = null): Promise<StudentViews> {
+  async views(t: TenantCtx, userId: string, scope: string[] | null, perms: readonly string[]): Promise<StudentViews> {
     const { today } = await this.days(t);
     const own = await t.pool.query<{ value: string }>("select value #>> '{}' as value from user_prefs where user_id = $1 and key = 'students.class'", [userId]);
     const taught = own.rows[0] ? null : await t.pool.query<{ id: string }>('select id from classes where class_teacher_id = $1 order by grade, section limit 1', [userId]).catch(() => ({ rows: [] as { id: string }[] }));
@@ -192,7 +196,7 @@ export class StudentsService {
     ]);
     const c = counts.rows[0]!;
     const p = pinned.rows[0];
-    return { all: Number(c.all), pinned: p ? { classId: p.id, name: p.name, count: Number(p.n) } : null, overdue: (await this.has(t)).fees ? Number(c.overdue) : 0, newThisYear: Number(c.fresh), left: Number(c.left) };
+    return { all: Number(c.all), pinned: p ? { classId: p.id, name: p.name, count: Number(p.n) } : null, overdue: (await this.has(t, perms)).fees ? Number(c.overdue) : 0, newThisYear: Number(c.fresh), left: Number(c.left) };
   }
 
   /** Refuses a student outside the person's classes as if they were not there. */
@@ -202,7 +206,8 @@ export class StudentsService {
     if (!c || !scope.includes(c.class_id)) throw notFound('That student');
   }
 
-  async detail(t: TenantCtx, id: string): Promise<StudentDetail> {
+  async detail(t: TenantCtx, id: string, perms: readonly string[]): Promise<StudentDetail> {
+    const has = await this.has(t, perms);
     const { today, days } = await this.days(t);
     const params = [today, addDays(today, FEE_HORIZON_DAYS)];
     const { rows } = await t.pool.query<ListRow & { dob: string; blood_group: string | null; house: string | null; address: string | null; admitted_on: string | null; g_phone: string | null; g_email: string | null }>(
@@ -216,26 +221,27 @@ export class StudentsService {
       t.pool.query<{ on_time: string; total: string }>('select count(*) filter (where on_time) on_time, count(*) total from homework_submissions where student_id = $1', [id]),
       t.pool.query<{ n: string }>('select count(*) n from library_loans where student_id = $1 and returned_on is null', [id]),
       t.pool.query<{ route: string }>('select route from transport_assignments where student_id = $1', [id]),
-      this.activity(t, id),
+      this.activity(t, id, has.fees),
       t.pool.query<{ phone: string | null; email: string | null; last_login_at: Date | null }>('select u.phone, u.email, u.last_login_at from students s join users u on u.id = s.user_id where s.id = $1', [id]),
     ]);
     const extra = (await t.pool.query<{ gender: StudentDetail['gender']; status: string; left_on: string | null; reason: string | null; kind: LeavingKind | null; transfer_to: string | null; custom: StudentDetail['custom']; address_parts: StudentDetail['addressParts']; given_name: string | null; family_name: string | null; name_local: string | null; fee_category: string | null }>(
       'select gender, status, left_on::text, leaving_reason reason, leaving_kind kind, transfer_to, custom, address_parts, given_name, family_name, name_local, fee_category from students where id = $1', [id])).rows[0];
-    const has = await this.has(t);
     const acc = account.rows[0];
+    const guardians = await this.guardians(t, id);
     const base = this.mask(this.row(r, ticks.get(id)!), has);
     return {
-      ...base, dob: r.dob, bloodGroup: r.blood_group, house: r.house, address: r.address, admittedOn: r.admitted_on,
-      guardianPhone: r.g_phone ? maskPhone(r.g_phone) : null, guardianEmail: r.g_email, routeName: has.transport ? route.rows[0]?.route ?? null : null,
+      ...base, dob: r.dob, bloodGroup: r.blood_group, house: r.house, address: has.contacts ? r.address : null, admittedOn: r.admitted_on,
+      guardianPhone: has.contacts && r.g_phone ? maskPhone(r.g_phone) : null, guardianEmail: has.contacts ? r.g_email : null, routeName: has.transport ? route.rows[0]?.route ?? null : null,
       facts: {
         attendancePct: base.attendancePct, exam: has.exams && exam.rows[0] ? { name: exam.rows[0].exam, grade: exam.rows[0].grade, pct: exam.rows[0].pct } : null,
         homework: has.homework ? { onTime: Number(hw.rows[0]!.on_time), total: Number(hw.rows[0]!.total) } : { onTime: 0, total: 0 }, libraryOut: has.library ? Number(lib.rows[0]!.n) : 0,
       },
       chips: { house: r.house }, recentActivity: acts, roll24: has.attendance ? roll24 : roll24.map(() => null),
-      gender: extra?.gender ?? null, custom: extra?.custom ?? {}, addressParts: extra?.address_parts ?? {}, guardians: await this.guardians(t, id),
+      gender: extra?.gender ?? null, custom: extra?.custom ?? {}, addressParts: has.contacts ? extra?.address_parts ?? {} : {},
+      guardians: has.contacts ? guardians : guardians.map((g) => ({ ...g, phone: '', email: '' })),
       givenName: extra?.given_name ?? null, familyName: extra?.family_name ?? null, nameLocal: extra?.name_local ?? null, feeCategory: extra?.fee_category ?? null,
       left: extra?.status === 'left' && extra.left_on ? { on: extra.left_on, reason: extra.reason ?? '', kind: extra.kind ?? 'withdrawn', transferTo: extra.transfer_to } : null,
-      appAccount: acc ? { phone: acc.phone ? maskPhone(acc.phone) : '', email: acc.email ?? '', lastSignIn: acc.last_login_at?.toISOString() ?? null } : null,
+      appAccount: acc ? { phone: has.contacts && acc.phone ? maskPhone(acc.phone) : '', email: has.contacts ? acc.email ?? '' : '', lastSignIn: acc.last_login_at?.toISOString() ?? null } : null,
     };
   }
 
@@ -244,7 +250,7 @@ export class StudentsService {
     return m.get(id)!;
   }
 
-  private async activity(t: TenantCtx, id: string): Promise<StudentDetail['recentActivity']> {
+  private async activity(t: TenantCtx, id: string, fees: boolean): Promise<StudentDetail['recentActivity']> {
     const [pay, hw, att] = await Promise.all([
       t.pool.query<{ id: string; at: Date; title: string; method: string; receipt_no: string }>(
         `select p.id, p.created_at at, i.title, p.method, p.receipt_no from payments p join fee_invoices i on i.id = p.invoice_id where i.student_id = $1 order by p.paid_on desc, p.created_at desc limit 1`, [id]),
@@ -255,7 +261,7 @@ export class StudentsService {
          where m.student_id = $1 and m.status in ('late','absent') order by s.date desc limit 1`, [id]),
     ]);
     const out: StudentDetail['recentActivity'] = [];
-    const p = pay.rows[0];
+    const p = fees ? pay.rows[0] : undefined;
     if (p) out.push({ id: p.id, at: p.at.toISOString(), label: `${p.title} paid by ${p.method.toUpperCase()}`, sub: p.receipt_no, tone: 'g' });
     const h = hw.rows[0];
     if (h) out.push({ id: h.id, at: h.at.toISOString(), label: `Handed in “${h.title}”`, sub: '', tone: 'v' });
@@ -300,7 +306,7 @@ export class StudentsService {
     }
   }
 
-  async create(t: TenantCtx, body: StudentCreate, user: { id: string; name: string }): Promise<StudentDetail> {
+  async create(t: TenantCtx, body: StudentCreate, user: { id: string; name: string; permissions: readonly string[] }): Promise<StudentDetail> {
     // Given and family names, when typed, make the full name; the parts are kept for the register and the second script beside it.
     if (body.givenName && body.familyName) body.name = composeName(body.givenName, body.familyName, await this.settings.value(t, 'people.nameOrder', 'given-family'));
     const name = body.name ?? '';
@@ -361,11 +367,11 @@ export class StudentsService {
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.created', entity: 'student', entityId: id, detail: { name } });
     if ((await this.settings.effective(t)).modules.includes('fees')) await billJoiner(t, id, (head, amount) => this.settings.billed(t, head, amount));
-    return this.detail(t, id);
+    return this.detail(t, id, user.permissions);
   }
 
   /** Changes a student's record. A new class keeps their history; the roll number follows if one is given. */
-  async update(t: TenantCtx, id: string, b: StudentPatch, user: { id: string; name: string }): Promise<StudentDetail> {
+  async update(t: TenantCtx, id: string, b: StudentPatch, user: { id: string; name: string; permissions: readonly string[] }): Promise<StudentDetail> {
     const was = (await t.pool.query<{ class_id: string }>("select class_id from students where id = $1 and status = 'active'", [id])).rows[0];
     if (!was) throw notFound('That student');
     if (b.givenName !== undefined || b.familyName !== undefined) {
@@ -391,7 +397,7 @@ export class StudentsService {
       await t.pool.query(`update students set ${set.map((k, i) => `${cols[k]} = $${i + 2}`).join(', ')} where id = $1`, [id, ...set.map((k) => (b[k] === '' ? null : b[k]))]);
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: b.classId && b.classId !== was.class_id ? 'student.moved' : 'student.edited', entity: 'student', entityId: id, detail: { fields: set.join(', ') } });
-    return this.detail(t, id);
+    return this.detail(t, id, user.permissions);
   }
 
   async guardians(t: TenantCtx, studentId: string): Promise<GuardianRow[]> {
@@ -507,12 +513,12 @@ export class StudentsService {
     return { created: batch.created, updated: batch.updated, skipped: p.counts.skip, errors };
   }
 
-  async exportCsv(t: TenantCtx, ids: string[] | null, scope: string[] | null = null): Promise<string> {
+  async exportCsv(t: TenantCtx, ids: string[] | null, scope: string[] | null, perms: readonly string[]): Promise<string> {
     const { rows } = await t.pool.query<{ admission_no: string; name: string; class_name: string; roll_no: string; dob: string; guardian: string | null; phone: string | null }>(
       `select s.admission_no, s.name, c.name class_name, s.roll_no, to_char(s.dob,'YYYY-MM-DD') dob, g.name guardian, g.phone
        from students s join classes c on c.id = s.class_id left join student_guardians sg on sg.student_id = s.id and sg.is_primary left join guardians g on g.id = sg.guardian_id
        where ($1::text[] is null or s.id = any($1::text[])) and ($2::text[] is null or s.class_id = any($2::text[])) order by c.grade, c.section, s.roll_no`, [ids, scope]);
-    return toCsv([['admission_no', 'name', 'class', 'roll', 'dob', 'guardian', 'phone'], ...rows.map((r) => [r.admission_no, r.name, r.class_name, r.roll_no, r.dob, r.guardian ?? '', r.phone ?? ''])]);
+    return toCsv([['admission_no', 'name', 'class', 'roll', 'dob', 'guardian', 'phone'], ...rows.map((r) => [r.admission_no, r.name, r.class_name, r.roll_no, r.dob, r.guardian ?? '', perms.includes('students.contacts') ? r.phone ?? '' : ''])]);
   }
 
   async message(t: TenantCtx, body: MessageRequest, user: { id: string; name: string }, scope: string[] | null = null): Promise<{ sent: number }> {

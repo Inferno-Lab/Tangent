@@ -1,4 +1,4 @@
-import { PERMISSIONS, tx, type RoleDefSave } from '@tangent/contracts';
+import { KEYS_TO_THE_SCHOOL, PERMISSIONS, tx, type RoleDefSave } from '@tangent/contracts';
 import { newId } from './ids.js';
 
 type Q = { query: <R = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<{ rows: R[]; rowCount: number | null }> };
@@ -9,8 +9,9 @@ const KNOWN = new Set<string>(PERMISSIONS);
 
 /**
  * Makes or changes a role (D4: the school makes its own roles from its admin; Tangent can too, from the console). Every
- * permission must exist and, where `allowed` is given, be one the school's plan includes. The principal's role always has
- * everything and is not changed. People in the role get the change within about half a minute (their token version moves).
+ * permission must exist and, where `allowed` is given, be one the school's plan includes. The role the school was set up with
+ * (the principal's, `locked`) is changed like any other but always keeps the keys to the school (KEYS_TO_THE_SCHOOL), so the
+ * school can never lock itself out. People in the role get the change within about half a minute (their token version moves).
  */
 export async function saveRole(q: Q, actor: { id: string | null; name: string }, id: string | null, body: RoleDefSave, allowed?: (permission: string) => boolean): Promise<string> {
   const bad = body.permissions.find((p) => !KNOWN.has(p));
@@ -20,7 +21,8 @@ export async function saveRole(q: Q, actor: { id: string | null; name: string },
   if (id) {
     const cur = (await q.query<{ locked: boolean }>('select locked from roles where id = $1', [id])).rows[0];
     if (!cur) throw new RoleError('not_found', tx('That role was not found.'));
-    if (cur.locked) throw new RoleError('conflict', tx('The principal role always has everything and cannot be changed.'));
+    const kept = cur.locked ? KEYS_TO_THE_SCHOOL.filter((p) => !body.permissions.includes(p)) : [];
+    if (kept.length) throw new RoleError('validation', tx('This role keeps the keys to the school: {list}.', { list: kept.join(', ') }));
     if ((await q.query('select 1 from roles where lower(name) = lower($1) and id <> $2', [body.name, id])).rowCount) throw new RoleError('validation', tx('There is already a role with that name.'), { name: tx('Already used.') });
     await q.query('update roles set name = $2, description = $3, permissions = $4 where id = $1', [id, body.name, body.description, JSON.stringify(body.permissions)]);
   } else {

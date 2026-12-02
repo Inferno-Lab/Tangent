@@ -121,12 +121,12 @@ void main() {
     expect(attendance.present, attendance.students.length);
     await real(tester, attendance.submit);
 
-    // The office has put the term's next exam in, with the teacher's subject.
+    // The exams officer has put the term's next exam in, with the teacher's subject.
     final subject = (await real(tester, () => Get.find<DirectoryRepository>().teacher(me!.id)))!.subject;
     final subjects = List<Map<String, dynamic>>.from((await real(tester, () => admin('GET', '/v1/subjects'))) as List);
     final subjectId = subjects.firstWhere((s) => (s['id'] as String).replaceFirst('sub_', '') == subject)['id'];
     final day = DateTime.now().add(const Duration(days: 12)).toIso8601String().substring(0, 10);
-    await real(tester, () => admin('POST', '/v1/exams', {'name': 'Mid-term exams', 'classId': cls, 'startsOn': day, 'endsOn': day, 'subjects': [{'subjectId': subjectId, 'maxMarks': 100}]}));
+    await real(tester, () => admin('POST', '/v1/exams', {'name': 'Mid-term exams', 'classId': cls, 'startsOn': day, 'endsOn': day, 'subjects': [{'subjectId': subjectId, 'maxMarks': 100}]}, 'examsOfficer'));
     final marks = await put(tester, () => MarksEntryController(classId: cls));
     await real(tester, marks.load);
     expect(marks.subject.value, subject);

@@ -37,10 +37,31 @@
 /* Fields side by side line up: each field's label, box and message take one shared row of the line (subgrid), so a label that
    wraps to two lines moves its neighbours' labels, never its own box below theirs. A field without a label puts its box on the
    box row. (tools/lib/scans.mjs ‘fields’ fails a page or popup where they do not.) */
-.nest .two>.fld{display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);grid-row:span 3;row-gap:0;gap:0;align-content:start;min-width:0}
-.nest .two>.fld>label{grid-row:1;align-self:end;margin-bottom:8px}
-.nest .two>.fld>label+*,.nest .two>.fld>:first-child:not(label){grid-row:2}
-.nest .two>.fld>label+*+*,.nest .two>.fld>:first-child:not(label)+*{grid-row:3;margin-top:8px}
+.nest .two>:not(.fld):has(>.fld:only-child){display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);grid-row:span 3;gap:0;min-width:0}
+.nest .two>.fld,.nest .two>:not(.fld):has(>.fld:only-child)>.fld{display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);grid-row:span 3;row-gap:0;gap:0;align-content:start;min-width:0}
+.nest .two>.fld>label,.nest .two>*>.fld:only-child>label{grid-row:1;align-self:end;margin-bottom:8px}
+.nest .two>.fld>label+*,.nest .two>.fld>:first-child:not(label),.nest .two>*>.fld:only-child>label+*,.nest .two>*>.fld:only-child>:first-child:not(label){grid-row:2}
+.nest .two>.fld>label+*+*,.nest .two>.fld>:first-child:not(label)+*,.nest .two>*>.fld:only-child>label+*+*,.nest .two>*>.fld:only-child>:first-child:not(label)+*{grid-row:3;margin-top:8px}
+/* A field with controls beside it (a row number, a tick, small buttons, a preview): the field's label, box and message take
+   rows of their own, and everything beside it sits on the box's row, level with the box however the label wraps or a message
+   shows under it. The page sets the columns (grid-template-columns). On a phone the controls go on their own line under it.
+   (tools/lib/scans.mjs ‘fields’ fails a page or popup where they are not level.) */
+.nest .frow{display:grid;grid-auto-flow:column;grid-template-rows:auto auto auto;column-gap:12px;align-items:center}
+.nest .frow>*{grid-row:2;min-width:0}
+.nest .frow>.fld,.nest .frow>:not(.fld):has(>.fld:only-child),.nest .frow>:not(.fld):has(>.fld:only-child)>.fld{display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);grid-row:1/span 3;gap:0}
+.nest .frow>.fld>label,.nest .frow>*>.fld:only-child>label{grid-row:1;align-self:end;margin-bottom:8px}
+.nest .frow>.fld>label+*,.nest .frow>*>.fld:only-child>label+*{grid-row:2}
+.nest .frow>.fld>label+*+*,.nest .frow>*>.fld:only-child>label+*+*{grid-row:3;margin-top:8px}
+@media (max-width:640px){.nest .frow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.nest .frow>.fld,.nest .frow>:has(>.fld:only-child)>.fld{display:flex;flex:1 1 100%;order:-1;gap:8px}.nest .frow>:not(.fld):has(>.fld:only-child){display:block;flex:1 1 100%;order:-1}.nest .frow>.fld>*,.nest .frow>.fld>label,.nest .frow>.fld>label+*+*{margin:0}}
+/* A row of fields and controls that wraps (the settings' lists): every field's box ends on the row's line, and each control
+   beside them sits level with the 42px boxes: a small button (34px), a chip (26px) or a tick (22px) by its margins, anything
+   else (a group of buttons, a row number) in a box of the field's height. For rows whose fields show no message under them;
+   one that does uses .frow. */
+.nest .fend{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.nest .fend>.btn.sm{margin-block:4px}
+.nest .fend>.chip{margin-block:8px}
+.nest .fend>.cb{margin-block:10px}
+.nest .fend>:not(.fld,.btn,.chip,.cb):not(:has(.fld)){min-height:42px;display:flex;align-items:center;gap:8px}
 .nest .kv{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line);font:600 14px var(--fb);color:var(--ink2)}
 .nest .kv:first-child{border-top:0}
 /* A key-value row's value sits at the end; bold words inside its label (a name over its description) stay where the label starts. */

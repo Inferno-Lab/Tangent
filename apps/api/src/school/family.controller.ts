@@ -32,6 +32,7 @@ const Start = z.object({ teacherId: z.string().min(1) });
 const Leave = z.object({ studentId: z.string().min(1), from: z.string().min(10), to: z.string().min(10), reason: z.string().trim().min(2).max(300),
   halfDay: z.enum(['am', 'pm']).nullable().optional(), note: z.string().trim().max(500).optional(), fileIds: z.array(z.string()).max(3).optional() });
 const Review = z.object({ status: z.string().min(1), note: z.string().max(300).optional() });
+const Decision = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().max(300).optional() });
 
 // Live streams open now, per person and on this server.
 const STREAMS_PER_PERSON = 5;
@@ -127,6 +128,7 @@ export class FamilyController {
 
   @Get('notices') @RequireModule('notices') notices(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.notices(t, u); }
   @Get('notices/mine') @RequireModule('notices.teacherPosts') myNotices(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.myNotices(t, u); }
+  @Get('notices/categories') @RequireModule('notices.teacherPosts') noticeCategories(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.noticeCategories(t, u); }
   @Post('notices') @RequireModule('notices.teacherPosts') @HttpCode(200) postNotice(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(NoticeCreate)) b: NoticeCreate) { return this.f.postNotice(t, u, b); }
   @Put('notices/:id') @RequireModule('notices.teacherPosts') editNotice(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(NoticeEdit)) b: z.infer<typeof NoticeEdit>) { return this.f.editNotice(t, u, id, b); }
   @Delete('notices/:id') @RequireModule('notices.teacherPosts') @HttpCode(200) deleteNotice(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.deleteNotice(t, u, id); }
@@ -152,6 +154,9 @@ export class FamilyController {
 
   @Put('leave/:id') @RequireModule('attendance') editLeave(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(Leave)) b: z.infer<typeof Leave>) { return this.f.editLeave(t, u, id, b); }
   @Post('leave/:id/withdraw') @RequireModule('attendance') @HttpCode(200) withdrawLeave(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.withdrawLeave(t, u, id); }
+  // Requests the school's steps send this member of staff, of every kind: decided here as in the admin's Approvals.
+  @Get('requests') requests(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.requests(t, u); }
+  @Post('requests/:id/decision') @HttpCode(200) decide(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(Decision)) b: z.infer<typeof Decision>) { return this.f.decideRequest(t, u, id, b); }
   @Get('classes/:id/leave') @RequireModule('attendance') classLeave(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.classLeave(t, u, id); }
   @Get('students/:id/leave') @RequireModule('attendance') leave(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.leave(t, u, id); }
   @Post('leave') @RequireModule('attendance') @HttpCode(200) applyLeave(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(Leave)) b: z.infer<typeof Leave>) { return this.f.applyLeave(t, u, b); }

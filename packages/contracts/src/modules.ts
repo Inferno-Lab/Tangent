@@ -147,6 +147,8 @@ export interface StaffRow {
   /** Their line manager (workflow steps can go to them). */
   managerId: string | null;
   managerName: string | null;
+  /** Classes they look after without teaching every lesson (a coordinator's stage): their work reaches these classes too. */
+  looksAfter: string[];
   /** invited: sent a first password, not signed in yet; none: never invited (brought in by an import). */
   access: 'none' | 'invited' | 'signed_in';
   /** The school's own fields (fields.custom.staff), by key. */
@@ -160,8 +162,10 @@ export const StaffCreate = z.object({
   designation: z.string().trim().min(2).max(60).default('Teacher'),
   department: z.string().trim().max(60).optional(),
   subjectIds: z.array(z.string()).max(8).default([]),
-  roleId: z.string().min(1, 'Choose a role'),
+  /** One or more roles: a teacher who also runs the library holds both. */
+  roleIds: z.array(z.string().min(1)).min(1, 'Choose a role').max(5),
   managerId: z.string().min(1).nullable().optional(),
+  looksAfter: z.array(z.string().min(1)).max(60).default([]),
   custom: CustomValues.optional(),
 });
 export type StaffCreate = z.infer<typeof StaffCreate>;
@@ -173,9 +177,10 @@ export const StaffPatch = z.object({
   designation: z.string().trim().min(2).max(60).optional(),
   department: z.string().trim().max(60).nullable().optional(),
   subjectIds: z.array(z.string()).max(8).optional(),
-  roleId: z.string().min(1).optional(),
+  roleIds: z.array(z.string().min(1)).min(1, 'Choose a role').max(5).optional(),
   status: z.enum(['active', 'inactive']).optional(),
   managerId: z.string().min(1).nullable().optional(),
+  looksAfter: z.array(z.string().min(1)).max(60).optional(),
   custom: CustomValues.optional(),
   /** Their phone was lost: the authenticator is dropped and they add a new one at their next sign-in. */
   resetAuthenticator: z.literal(true).optional(),
@@ -335,6 +340,8 @@ export interface ReportInfo {
   filters: ('dates' | 'class')[];
   /** The module it reads from; a school without it does not see the report. */
   needs: string | null;
+  /** What a person needs to read it, besides reports.read: money is for those who see fees, a class's marks for those who see exams. */
+  see: string;
 }
 /** A report's filters; a period left out is the report's own default (said in its summary). */
 export const ReportQuery = z.object({ from: IsoDate.optional(), to: IsoDate.optional(), classId: z.string().optional() });

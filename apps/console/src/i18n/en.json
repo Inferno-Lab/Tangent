@@ -137,7 +137,7 @@
  "console.blueprints_page.starting_roles_saved_schools_set": "Starting roles saved. Schools set up from now start with them; schools already running keep theirs.",
  "console.blueprints_page.steps_on": "steps on.",
  "console.blueprints_page.switch_it_on": "Switch it on",
- "console.blueprints_page.the_principal_always_has_everything": "The {@principal} always has everything.",
+ "console.blueprints_page.the_principal_always_has_everything": "A new school’s {@principal} role always keeps the keys to the school: its settings, roles, staff, approvals and audit log.",
  "console.blueprints_page.use_3_to_41_lowercase": "Use 3 to 41 lowercase letters, numbers or dashes.",
  "console.blueprints_page.v_on": "v{version} on",
  "console.blueprints_page.version": "Version",
@@ -1315,7 +1315,7 @@
  "console.roles_tab.staff": "staff",
  "console.roles_tab.staff_the_school_adds_show": "Staff the school adds show here, each with a role.",
  "console.roles_tab.takes_effect_within_a_minute": "Takes effect within a minute",
- "console.roles_tab.the_principal_role_always_has": "The {@principal} role always has everything and cannot be changed.",
+ "console.roles_tab.the_principal_role_always_has": "The {@principal} role always keeps the keys to the school (its settings, roles, staff, approvals and audit log); everything else it can do can be changed.",
  "console.roles_tab.this_role": "{people, plural, one {# person has} other {# people have}} this role.",
  "console.roles_tab.this_role_2": "this role",
  "console.roles_tab.try_again": "Try again",
@@ -2332,5 +2332,6 @@
  "console.cockpit_page.amount_example": "For example, 250",
  "console.billing_page.all_that_is_left": "All that is left",
  "console.cockpit_page.nothing_added_on_top": "Nothing added on top",
- "console.cockpit_page.nothing_added_on_top_body": "A module a school takes on top of its plan shows here, with what it brings in."
+ "console.cockpit_page.nothing_added_on_top_body": "A module a school takes on top of its plan shows here, with what it brings in.",
+ "console.roles_tab.several_roles": "Holds several roles: the school changes them on its Staff page."
 }

@@ -52,7 +52,7 @@ class Avatar extends StatelessWidget {
               [BoxShadow(color: ring!, spreadRadius: 4.5), BoxShadow(color: context.app.chalk, spreadRadius: 2.5)],
       ),
       child: Text(
-        initials ?? initialsOf(name),
+        (initials ?? '').isEmpty ? initialsOf(name) : initials!,
         style: hueText(size * .35, 700, width: 112, height: 1, em: .02, color: fg),
       ),
     );

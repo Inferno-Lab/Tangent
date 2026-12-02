@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { StaleSettings, newId, recordSettingsVersion, writeSettings } from '@tangent/db';
-import { checkSchoolChanges, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
+import { checkSchoolChanges, maySetting, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import { ApiError, forbidden } from '@tangent/nest-kit';
 import type { Registry } from '@tangent/tenancy';
 import { tx, TimetableCycle, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc } from '@tangent/contracts';
@@ -61,6 +61,8 @@ export class SettingsService {
    */
   async change(t: TenantCtx, user: { id: string; name: string; permissions: readonly string[] }, patch: SchoolSettingsPatch): Promise<{ pending: true; approvalId: string } | { version: number }> {
     if (user.id.startsWith('support:')) throw new ApiError('forbidden', 'A support session cannot change the school’s settings.');
+    // Someone who may change none of these settings is refused outright; a mix is answered setting by setting below.
+    if (!Object.keys(patch.changes).some((k) => maySetting(k, user.permissions))) throw forbidden(tx('You are not allowed to change these settings.'));
     const ent = t.info.entitlement;
     const own = checkSchoolChanges(patch.changes, { locks: ent.locks ?? [], overrides: ent.overrides ?? {} }, user.permissions);
     if (own.length) throw new ApiError('validation', own[0]!.message, { fields: Object.fromEntries(own.map((p) => [p.key, p.message])) });
@@ -270,6 +272,7 @@ export async function classScope(t: TenantCtx, user: { id: string; permissions: 
   if (user.permissions.includes('classes.all')) return null;
   const { rows } = await t.pool.query<{ id: string }>(
     `select id from classes where class_teacher_id = $1 union select class_id from live_slots where teacher_id = $1 or cover_teacher_id = $1
+     union select unnest(looks_after) from staff where user_id = $1
      union select x.class_id from substitutions s join live_slots x on x.id = s.slot_id where s.teacher_id = $1 and s.date between $2::date - 14 and $2::date`,
     [user.id, schoolToday()]);
   return rows.map((r) => r.id);
@@ -282,12 +285,8 @@ export async function maySee(t: TenantCtx, user: { id: string; permissions: read
 }
 
 export async function mayTeach(t: TenantCtx, user: { id: string; permissions: readonly string[] }, classId: string): Promise<void> {
-  if (user.permissions.includes('classes.all')) return;
-  const ok = await t.pool.query(
-    `select 1 from classes where id = $1 and class_teacher_id = $2 union all select 1 from live_slots where class_id = $1 and (teacher_id = $2 or cover_teacher_id = $2)
-     union all select 1 from substitutions s join live_slots x on x.id = s.slot_id where x.class_id = $1 and s.teacher_id = $2 and s.date between $3::date - 14 and $3::date limit 1`,
-    [classId, user.id, schoolToday()]);
-  if (!ok.rowCount) throw forbidden(tx('You can do this only for the classes you teach.'));
+  const scope = await classScope(t, user);
+  if (scope && !scope.includes(classId)) throw forbidden(tx('You can do this only for the classes you teach.'));
 }
 
 export async function checkLeaveClash(q: { query: TenantCtx['pool']['query'] }, studentId: string, from: string, to: string, halfDay: string | null | undefined, except?: string): Promise<void> {

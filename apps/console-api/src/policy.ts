@@ -100,8 +100,8 @@ export class RoleTemplates {
   async set(user: string, list: RoleTemplate[]): Promise<RoleTemplate[]> {
     const keys = list.map((r) => r.key);
     if (new Set(keys).size !== keys.length) throw new ApiError('validation', 'Two starting roles have the same key.');
-    // Demo schools and every school's principal rely on these; they can be renamed and changed, not removed.
-    const missing = ROLE_TEMPLATES.filter((t) => !keys.includes(t.key));
+    // Every school is set up with the principal's role (the one that keeps the keys to the school); the others are the pack's to change.
+    const missing = ROLE_TEMPLATES.filter((t) => t.key === 'principal' && !keys.includes(t.key));
     if (missing.length) throw new ApiError('validation', tx('{p0} cannot be removed; change what it can do instead.', { p0: missing.map((t) => t.name).join(', ') }));
     await this.db.pool.query("insert into console_settings (key, value, updated_by) values ('role_templates', $1, $2) on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()", [JSON.stringify(list), user]);
     await this.db.audit(user, 'role_templates.changed', 'policy', 'role_templates', { roles: list.length });

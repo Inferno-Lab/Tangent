@@ -58,7 +58,11 @@ export function markMeaning(marks: readonly AttendanceMarkDef[], key: string): A
 /** A category of notices or events: its name, and the tone (a theme colour pair) it is drawn in. */
 export const CATEGORY_TONES = ['v', 'g', 'a', 'c'] as const;
 export const CATEGORY_TONE_LABELS: Record<(typeof CATEGORY_TONES)[number], string> = localizedLabels({ v: 'Violet', g: 'Green', a: 'Amber', c: 'Coral' });
-const CATEGORY = z.object({ key: z.string().regex(/^[a-z0-9-]{1,24}$/), name: z.string().trim().min(1).max(24), tone: z.enum(CATEGORY_TONES) });
+const CATEGORY = z.object({
+  key: z.string().regex(/^[a-z0-9-]{1,24}$/), name: z.string().trim().min(1).max(24), tone: z.enum(CATEGORY_TONES),
+  /** The roles (by key) whose people may use it, where the list says who (notices: who posts a Fees or Holiday notice); none: everyone. */
+  roles: z.array(z.string().min(1).max(40)).max(30).optional(),
+});
 export type Category = z.infer<typeof CATEGORY>;
 
 /** The app's roles (config-engine's APP_ROLES is the same list). */
@@ -175,6 +179,7 @@ export const SchoolSettingsSchema = z.object({
   'approvals.notice': z.enum(['required', 'off']).default('required'),
   // The school's own steps for each kind of request (§3.6.1); a kind without any is decided in one step.
   'workflows.steps': WorkflowsSetting.default({}),
+  'approvals.inApp': z.boolean().default(true),
   'attendance.notifyParents': z.boolean().default(true),
   'attendance.lockAfterDays': z.number().int().min(0).max(30).default(2),
   // Cleared in the admin (null): off.
@@ -195,6 +200,7 @@ export const SchoolSettingsSchema = z.object({
   // How the timetable repeats: every week, A and B weeks, or a cycle of school days (cycles.ts).
   'timetable.cycle': TimetableCycle.default({ kind: 'week', length: 6 }),
   // One roll call a day, or a morning and an afternoon register (counted as sessions, as schools in England do).
+  'attendance.rollBy': z.enum(['classTeacher', 'teachers']).default('classTeacher'),
   'attendance.registers': z.enum(['day', 'ampm']).default('day'),
   // With two registers: when the afternoon one starts (the app marks whichever it is now).
   'attendance.pmFrom': z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('12:00'),
@@ -337,7 +343,9 @@ export const SchoolSettingsSchema = z.object({
   // Categories of notices and events: one list each, used by the people who write them and the people who read them.
   'notices.categories': z.array(CATEGORY).min(1).max(16).default([
     { key: 'academic', name: 'Academic', tone: 'v' }, { key: 'exams', name: 'Exams', tone: 'c' }, { key: 'events', name: 'Events', tone: 'g' },
-    { key: 'sports', name: 'Sports', tone: 'a' }, { key: 'holiday', name: 'Holiday', tone: 'g' }, { key: 'fees', name: 'Fees', tone: 'a' },
+    // A holiday or a fee is the school's to announce, not every teacher's: the starting roles that do (the school changes them).
+    { key: 'sports', name: 'Sports', tone: 'a' }, { key: 'holiday', name: 'Holiday', tone: 'g', roles: ['principal', 'vice_principal', 'office'] },
+    { key: 'fees', name: 'Fees', tone: 'a', roles: ['principal', 'accountant'] },
   ]),
   'events.categories': z.array(CATEGORY).min(1).max(16).default([
     { key: 'academic', name: 'Academic', tone: 'v' }, { key: 'cultural', name: 'Cultural', tone: 'g' }, { key: 'sports', name: 'Sports', tone: 'a' },
@@ -427,7 +435,7 @@ export interface SettingsResponse extends SettingsDoc {
 /** A school's limits. Staff is optional because older entitlements did not have it (no limit then). */
 export interface Limits { students: number; staff?: number; storageGb: number; smsPerMonth: number }
 
-/** One module's dates for one school, ISO days in IST: a trial (until), a module that starts later (from), a contract end. */
+/** One module's dates for one school, ISO days on the school's own clock: a trial (until), a module that starts later (from), a contract end. */
 export interface ModuleDates { from?: string; until?: string }
 
 export interface EntitlementDoc {

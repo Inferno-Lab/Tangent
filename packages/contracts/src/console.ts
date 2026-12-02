@@ -772,7 +772,8 @@ export interface SchoolConfig {
   classes: { id: string; name: string }[];
   /** The school's own fee heads (a list it keeps; fees.gstHeads picks from it). */
   feeHeads: { key: string; name: string }[];
-  staff: { id: string; name: string; designation: string; roleId: string | null }[];
+  /** Each member of staff's roles (a person may hold several); `roleId` is the first. */
+  staff: { id: string; name: string; designation: string; roleId: string | null; roleIds: string[] }[];
   versions: ConfigVersionRow[];
   /** Settings Tangent locked for this school, with the locked value and why. */
   locks: { key: string; value: unknown; note: string }[];

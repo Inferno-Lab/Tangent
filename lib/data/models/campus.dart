@@ -449,6 +449,40 @@ class TransportInfo {
   Map<String, dynamic> toJson() => _$TransportInfoToJson(this);
 }
 
+/// A request the school's steps send this member of staff to decide (a child's leave or early pick-up, a colleague's leave):
+/// the same as the admin's "Waiting for me". Read by hand: it is the server's approval row.
+class WaitingRequest {
+  const WaitingRequest({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.subtitle,
+    required this.from,
+    this.note = '',
+    this.files = const [],
+  });
+
+  factory WaitingRequest.fromJson(Map<String, dynamic> json) => WaitingRequest(
+    id: json['id'] as String,
+    kind: json['kind'] as String? ?? '',
+    title: json['title'] as String? ?? '',
+    subtitle: json['subtitle'] as String? ?? '',
+    from: json['requesterName'] as String? ?? '',
+    note: json['note'] as String? ?? '',
+    files: [for (final f in (json['files'] as List?) ?? const []) LeaveFile.fromJson(Map<String, dynamic>.from(f as Map))],
+  );
+
+  final String id;
+  final String kind;
+  final String title;
+  final String subtitle;
+
+  /// Who asked.
+  final String from;
+  final String note;
+  final List<LeaveFile> files;
+}
+
 @JsonSerializable()
 class LeaveRequest {
   const LeaveRequest({

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FeeHead } from '@tangent/contracts';
 import { Checkbox, Field, useToast, t, Skeleton } from '@tangent/web-ui';
+import { maySetUp } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
 import { Ico, problem, useSetting } from '../../app/kit';
 import { useShellChrome } from '../../app/Layout';
@@ -29,7 +30,7 @@ function Heads({ say }: { say: (text: string, tone?: 'bad') => void }) { const a
   const q = useQuery({ queryKey: ['fee-heads'], queryFn: app.api.fees.heads });
   // The school edits its own fee heads unless Tangent keeps them (console: Fees → the school edits its fee structures).
   const open = useSetting<boolean>('feeStructures.schoolEdits', true);
-  const may = open && app.user.permissions.includes('setup.write');
+  const may = open && maySetUp('fee_heads', app.user.permissions);
   const [draft, setDraft] = useState<Draft[]>([]);
   const [err, setErr] = useState<Record<string, string>>({});
   const reset = (h: FeeHead[]) => { setDraft(h.map((x) => ({ key: x.key, name: x.name, concession: x.concession }))); setErr({}); };
@@ -45,13 +46,12 @@ function Heads({ say }: { say: (text: string, tone?: 'bad') => void }) { const a
     <Card title={t('admin.fee_structure.fee_heads')} chip={<span className="chip">{draft.length}</span>}>
       <p className="help" style={{ margin: '0 0 12px' }}>{may
         ? t('admin.fee_structure.the_kinds_of_fee_on')
-        : t('admin.fee_structure.the_kinds_of_fee_on_2')}</p>
+        : open ? t('admin.fee_structure.the_kinds_of_fee_on_3') : t('admin.fee_structure.the_kinds_of_fee_on_2')}</p>
       {draft.map((d, i) => (
-        <div key={d.key ?? `new-${i}`} className="exr" style={{ padding: '8px 0', gap: 12 }}>
+        // A fixed slot for the number, so every row's field starts on one line (1 is narrower than 2).
+        <div key={d.key ?? `new-${i}`} className="frow" style={{ gridTemplateColumns: '24px minmax(180px,1fr) auto auto', padding: '12px 0', borderTop: i ? '1px solid var(--line)' : 0 }}>
           <span className="rn num">{i + 1}</span>
-          <div style={{ flex: 1, minWidth: 180 }}>
-            {may ? <Field placeholder={t('admin.fee_structure.fee_head_example')} label={t('admin.fee_structure.fee_head', { p0: i + 1 })} value={d.name} onChange={(name) => set(i, { name })} error={err[`heads.${i}.name`]} maxLength={40} /> : <b style={{ font: '700 14px var(--fb)' }}>{d.name}</b>}
-          </div>
+          {may ? <Field placeholder={t('admin.fee_structure.fee_head_example')} label={t('admin.fee_structure.fee_head', { p0: i + 1 })} value={d.name} onChange={(name) => set(i, { name })} error={err[`heads.${i}.name`]} maxLength={40} /> : <b style={{ font: '700 14px var(--fb)' }}>{d.name}</b>}
           {may ? <Checkbox checked={d.concession} onChange={(concession) => set(i, { concession })} label={t('admin.fee_structure.concessions_apply')} /> : d.concession && <span className="chip v">{t('admin.fee_structure.concessions_apply')}</span>}
           {may && (
             <span className="tgrow">

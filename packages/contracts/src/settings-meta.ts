@@ -30,6 +30,8 @@ export interface SettingMeta {
   risky?: true;
   /** Saved, but nothing acts on it yet: the console hides it unless asked (AGENTS.md: a new setting is marked until it is used). */
   notUsedYet?: true;
+  /** A list of categories whose each item can say which roles use it (kind `categories`). */
+  byRole?: true;
   /** What the box shows while empty: an example of a value, never a real school's. */
   example?: string;
   /** A shape that depends on the school's country (formats.ts): checked in the box and on the server, with its own example. */
@@ -110,6 +112,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'templates.messages': { group: 'Messaging', label: 'Wording of each message', kind: 'templates' },
 
   // School (the academic year)
+  'approvals.inApp': { group: 'school', label: 'Staff answer requests in the app', kind: 'bool', help: 'A class teacher, line manager or anyone a step names sees what waits for them on their Home in the app and answers it there. Off: they answer in the admin (Approvals), where their role lets them.' },
   'workflows.steps': { group: 'school', label: 'Steps for each kind of request', kind: 'workflows', help: 'Who decides each request, in order. A kind with one step is decided by anyone allowed to; add a step for a second person, a step only above an amount, and what happens when a step waits too long.' },
   'roles.schoolEdits': { group: 'school', label: 'The school makes its own roles and puts its staff in them', kind: 'bool', help: 'Off: only Tangent changes the school’s roles and who is in them. Either way, only permissions the plan includes can be given.' },
   'classes.schoolEdits': { group: 'school', label: 'The school may edit its classes, subjects and periods', kind: 'bool', help: 'Off: only Tangent changes them (Data, or the school asks).' },
@@ -150,6 +153,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'chat.studentsWriteTo': { group: 'chat', label: 'Students can write to', kind: 'multi', options: [['classTeacher', 'Their class teacher'], ['subjectTeachers', 'Their subject teachers']], help: 'Only where the school lets students message from the app at all.' },
   'chat.officeHours': { group: 'chat', label: 'When teachers answer', kind: 'hours', help: 'Outside these hours the app tells a family when to expect an answer. Empty: any time.' },
   'chat.quickReplies': { group: 'chat', label: 'Quick replies', kind: 'list', max: 20, help: 'Short answers staff can pick when replying, in the admin and the teachers’ app.' },
+  'attendance.rollBy': { group: 'attendance', label: 'Who takes the daily roll call', kind: 'enum', options: [['classTeacher', 'The class teacher (or whoever covers their class that day)'], ['teachers', 'Any teacher of the class']], help: 'Period attendance is always taken by whoever teaches the period. People who work with every class can always take it.' },
   'attendance.registers': { group: 'attendance', label: 'Registers a day', kind: 'enum', options: [['day', 'One roll call a day'], ['ampm', 'A morning and an afternoon register']], help: 'With two, each half is marked on its own and counted as a session; screens that show one mark a day put the two together.' },
   'attendance.pmFrom': { group: 'attendance', label: 'The afternoon register starts at', kind: 'time', help: 'With two registers a day, the teachers’ app marks the morning one before this time and the afternoon one after it.' },
   'attendance.remindAt': { group: 'attendance', label: 'Remind teachers who have not marked at', kind: 'time', help: 'On days the school is open, class teachers whose register is still empty at this time are reminded in the app (and by text, as Notifications says). Empty: only when someone presses Remind.' },
@@ -204,7 +208,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
 
   // Notices
   'approvals.notice': { group: 'notices', label: 'Notices need approval before they go out', kind: 'enum', options: [['required', 'Yes, unless written by someone allowed to publish'], ['off', 'No']] },
-  'notices.categories': { group: 'notices', label: 'Notice categories', kind: 'categories', max: 16, help: 'The same list for the people who write notices and the people who read them.' },
+  'notices.categories': { group: 'notices', label: 'Notice categories', kind: 'categories', max: 16, byRole: true, help: 'The same list for the people who write notices and the people who read them. A category can be kept to some roles (a Fees notice from the accounts office); with none chosen, anyone who writes notices uses it.' },
 
   // Events
   'events.categories': { group: 'events', label: 'Event categories', kind: 'categories', max: 16 },

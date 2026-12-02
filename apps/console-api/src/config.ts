@@ -131,13 +131,13 @@ export class ConfigService implements OnModuleInit {
         this.values(p), this.roles(p),
         p.query<{ id: string; name: string }>('select id, name from classes order by grade, section'),
         p.query<{ key: string; name: string }>('select key, name from fee_heads order by sort, name'),
-        p.query<{ id: string; name: string; designation: string; role_id: string | null }>(
-          "select u.id, u.name, s.designation, (select ur.role_id from user_roles ur where ur.user_id = u.id limit 1) role_id from users u join staff s on s.user_id = u.id where u.status = 'active' order by u.name"),
+        p.query<{ id: string; name: string; designation: string; role_ids: string[] }>(
+          "select u.id, u.name, s.designation, coalesce((select array_agg(ur.role_id order by ur.role_id) from user_roles ur where ur.user_id = u.id), '{}') role_ids from users u join staff s on s.user_id = u.id where u.status = 'active' order by u.name"),
         p.query<{ id: string; name: string }>('select id, name from subjects order by name'),
       ]);
       return {
         ...cur, entitled: activeModules(ent), features: activeFeatures(ent, activeModules(ent)), roles, classes: classes.rows, feeHeads: heads.rows, subjects: subjects.rows,
-        staff: staff.rows.map((s) => ({ id: s.id, name: s.name, designation: s.designation, roleId: s.role_id })),
+        staff: staff.rows.map((s) => ({ id: s.id, name: s.name, designation: s.designation, roleId: s.role_ids[0] ?? null, roleIds: s.role_ids })),
         locks: ent.locks.map((key) => ({ key, value: ent.overrides[key] ?? null, note: ent.lockNotes?.[key] ?? '' })),
         versions: versions.rows.map((v) => ({ id: v.id, version: v.version, changes: v.changes, note: v.note, by: v.by, at: v.at.toISOString() })),
         logoUrl: await this.logoUrl(schoolId, p, cur.values['brand.logoFileId']),
@@ -224,6 +224,8 @@ export class ConfigService implements OnModuleInit {
     await this.school(schoolId, async (p) => {
       if (!(await p.query('select 1 from roles where id = $1', [roleId])).rowCount) throw new ApiError('validation', 'Choose a role from the list.');
       if (!(await p.query('select 1 from staff where user_id = $1', [userId])).rowCount) throw notFound('That person');
+      // Someone with several roles is changed on the school's Staff page, so one picked here never drops the others unseen.
+      if (Number((await p.query<{ n: string }>('select count(*) n from user_roles where user_id = $1', [userId])).rows[0]!.n) > 1) throw new ApiError('conflict', 'This person holds several roles: change them on the school’s Staff page.');
       await p.query('delete from user_roles where user_id = $1', [userId]);
       await p.query('insert into user_roles (user_id, role_id) values ($1,$2)', [userId, roleId]);
       await p.query('update users set token_version = token_version + 1 where id = $1', [userId]);

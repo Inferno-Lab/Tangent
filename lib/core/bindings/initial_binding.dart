@@ -69,6 +69,7 @@ class InitialBinding extends Bindings {
       )
       ..lazyPut<DriverRepository>(() => DriverRepository(remote), fenix: true)
       ..lazyPut<LeaveRepository>(() => LeaveRepository(remote), fenix: true)
+      ..lazyPut<RequestsRepository>(() => RequestsRepository(remote), fenix: true)
       ..lazyPut<GalleryRepository>(
         () => GalleryRepository(remote),
         fenix: true,

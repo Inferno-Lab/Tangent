@@ -9,11 +9,13 @@ import { localized } from './i18n.js';
 export const PERMISSIONS = [
   'students.read',
   'students.write',
+  'students.contacts',
   'attendance.read',
   'attendance.mark',
   'fees.read',
   'fees.collect',
   'fees.waive',
+  'fees.setup',
   'notices.read',
   'notices.write',
   'notices.publish',
@@ -77,7 +79,7 @@ export interface PermissionInfo {
 /** The module (or feature) a permission belongs to. A school without it never sees the permission in a role. The rest are core. */
 export const PERMISSION_NEEDS: Partial<Record<Permission, string>> = {
   'attendance.read': 'attendance', 'attendance.mark': 'attendance',
-  'fees.read': 'fees', 'fees.collect': 'fees', 'fees.waive': 'fees',
+  'fees.read': 'fees', 'fees.collect': 'fees', 'fees.waive': 'fees', 'fees.setup': 'fees',
   'notices.read': 'notices', 'notices.write': 'notices', 'notices.publish': 'notices', 'notices.pin': 'notices',
   'timetable.read': 'timetable', 'timetable.edit': 'timetable', 'timetable.publish': 'timetable',
   'homework.read': 'homework', 'homework.write': 'homework',
@@ -102,6 +104,7 @@ export function permissionAvailable(p: string, has: { modules: readonly string[]
 export const PERMISSION_CATALOG: PermissionInfo[] = localized([
   { key: 'students.read', area: 'People', label: 'See students and guardians' },
   { key: 'students.write', area: 'People', label: 'Add and edit students' },
+  { key: 'students.contacts', area: 'People', label: 'See families’ phone numbers, email and address', sensitive: true },
   { key: 'staff.read', area: 'People', label: 'See staff' },
   { key: 'staff.write', area: 'People', label: 'Add and edit staff', sensitive: true },
   { key: 'classes.all', area: 'People', label: 'See and work with every class (students, attendance, homework, marks, diary, family messages), not only the ones they teach', sensitive: true },
@@ -110,6 +113,7 @@ export const PERMISSION_CATALOG: PermissionInfo[] = localized([
   { key: 'fees.read', area: 'Fees', label: 'See fees and payments' },
   { key: 'fees.collect', area: 'Fees', label: 'Record payments' },
   { key: 'fees.waive', area: 'Fees', label: 'Waive or reduce fees', sensitive: true },
+  { key: 'fees.setup', area: 'Fees', label: 'Set the kinds of fee, fee structures and how fees work', sensitive: true },
   { key: 'notices.read', area: 'Notices', label: 'See notices' },
   { key: 'notices.write', area: 'Notices', label: 'Write notices' },
   { key: 'notices.publish', area: 'Notices', label: 'Publish notices to families and to the whole school' },
@@ -164,8 +168,6 @@ export interface RoleTemplate {
   permissions: Permission[];
 }
 
-const ALL: Permission[] = [...PERMISSIONS];
-
 /** The starting roles as the console saves them: the built-in ones stay (they can be renamed and changed), more can be added. */
 export const RoleTemplatesPut = z.array(z.object({
   key: z.string().trim().regex(/^[a-z][a-z0-9_]{1,23}$/, 'Use 2 to 24 lowercase letters, numbers or _'),
@@ -180,33 +182,73 @@ export const WHOLE_SCHOOL_PERMISSIONS: readonly Permission[] = ['students.write'
 /** A starting role's permissions with classes.all added where its work spans the whole school (school migrations 0073 and 0075 do the same for existing schools). */
 export const withWholeSchool = (perms: readonly Permission[]): Permission[] => (perms.some((x) => WHOLE_SCHOOL_PERMISSIONS.includes(x)) && !perms.includes('classes.all') ? [...perms, 'classes.all'] : [...perms]);
 
+/**
+ * What the role a school is set up with (the principal's, `locked`) always keeps, whatever else the school changes about it:
+ * the keys to the school, so nobody can take away the last way to change roles, settings and staff.
+ */
+export const KEYS_TO_THE_SCHOOL: readonly Permission[] = ['settings.read', 'settings.manage', 'staff.read', 'staff.write', 'approvals.read', 'approvals.decide', 'audit.read'];
+
+/** Everything a head reads across the school; doing the work stays with the people whose job it is. */
+const READ_ALL: Permission[] = ['students.read', 'staff.read', 'attendance.read', 'timetable.read', 'homework.read', 'exams.read', 'diary.read', 'notices.read', 'events.read',
+  'messages.read', 'gallery.read', 'library.read', 'transport.read', 'staffAttendance.read', 'meetings.read', 'visitors.read', 'certificates.read', 'admissions.read', 'fees.read',
+  'reports.read', 'settings.read'];
+
+/**
+ * The starting roles (product map D6): what the console's Blueprints → Starting roles begins with, never what a school is stuck
+ * with. Each is a job, not a level: the head oversees and decides, the people who do a piece of work hold it. Which classes a
+ * teacher's work covers (those they are class teacher of, every class they teach, the ones they look after) is each module's
+ * setting and the staff record, never the role. A school renames, splits or merges them, and a person may hold several.
+ */
 export const ROLE_TEMPLATES: RoleTemplate[] = [
-  { key: 'principal', name: 'Principal', description: 'Everything in the school.', permissions: ALL },
   {
-    key: 'office',
-    name: 'Office staff',
-    description: 'Admissions, people, notices and the timetable.',
-    permissions: [
-      'students.read', 'students.write', 'staff.read', 'classes.all', 'attendance.read', 'notices.read', 'notices.write', 'notices.pin',
-      'approvals.read', 'timetable.read', 'timetable.edit', 'reports.read', 'admissions.read', 'admissions.write', 'messages.read', 'messages.write',
-      'events.read', 'events.write', 'homework.read', 'exams.read', 'setup.write', 'library.read', 'library.write', 'transport.read', 'transport.write', 'gallery.read', 'gallery.write',
-      'forms.manage', 'staffAttendance.read', 'diary.read', 'meetings.read', 'meetings.manage', 'visitors.read', 'visitors.manage', 'certificates.read',
-    ],
+    key: 'principal', name: 'Principal', description: 'Sees the whole school, decides what is escalated or needs the head’s signature, and runs the school’s settings.',
+    permissions: [...READ_ALL, 'classes.all', 'students.contacts', ...KEYS_TO_THE_SCHOOL.filter((p) => !READ_ALL.includes(p)), 'privacy.manage', 'year.manage', 'setup.write', 'fees.waive', 'exams.publish',
+      'notices.write', 'notices.publish', 'notices.pin', 'timetable.publish', 'certificates.issue'],
   },
   {
-    key: 'accountant',
-    name: 'Accountant',
-    description: 'Fees, payments and reports.',
-    permissions: ['students.read', 'classes.all', 'fees.read', 'fees.collect', 'fees.refund', 'reports.read', 'notices.read', 'events.read'],
+    key: 'vice_principal', name: 'Vice principal', description: 'Runs the academic day: cover, notices, events and the requests escalated to them.',
+    permissions: ['students.read', 'students.contacts', 'staff.read', 'classes.all', 'attendance.read', 'timetable.read', 'timetable.edit', 'timetable.publish', 'homework.read', 'exams.read', 'diary.read',
+      'notices.read', 'notices.write', 'notices.publish', 'events.read', 'events.write', 'messages.read', 'staffAttendance.read', 'meetings.read', 'meetings.manage', 'approvals.read',
+      'approvals.decide', 'reports.read'],
   },
   {
-    key: 'teacher',
-    name: 'Teacher',
-    description: 'Marks attendance, sees their classes and writes notices to them.',
-    permissions: [
-      'students.read', 'attendance.read', 'attendance.mark', 'notices.read', 'notices.write', 'timetable.read', 'homework.read', 'homework.write', 'exams.read', 'exams.write',
-      'messages.read', 'messages.write', 'events.read', 'diary.write', 'meetings.read',
-    ],
+    key: 'coordinator', name: 'Coordinator', description: 'Looks after some classes or a stage: their timetable, exams, homework and notices.',
+    permissions: ['students.read', 'students.contacts', 'attendance.read', 'timetable.read', 'timetable.edit', 'homework.read', 'exams.read', 'exams.write', 'diary.read', 'notices.read',
+      'notices.write', 'events.read', 'messages.read', 'messages.write', 'meetings.read', 'meetings.manage', 'approvals.read'],
+  },
+  {
+    key: 'exams_officer', name: 'Exams officer', description: 'The exam timetable, marks being entered, and results ready for the head to publish.',
+    permissions: ['students.read', 'staff.read', 'classes.all', 'exams.read', 'exams.write', 'timetable.read', 'events.read', 'events.write', 'notices.read', 'notices.write', 'approvals.read', 'reports.read'],
+  },
+  {
+    key: 'admissions', name: 'Admissions officer', description: 'Enquiries, applications and enrolment.',
+    permissions: ['admissions.read', 'admissions.write', 'students.read', 'students.write', 'students.contacts', 'classes.all', 'events.read', 'notices.read', 'approvals.read', 'reports.read'],
+  },
+  {
+    key: 'front_desk', name: 'Front desk', description: 'Visitors, gate passes, pick-ups, late arrivals and certificate requests.',
+    permissions: ['visitors.read', 'visitors.manage', 'students.read', 'students.contacts', 'classes.all', 'attendance.read', 'certificates.read', 'events.read', 'notices.read', 'staff.read', 'approvals.read'],
+  },
+  {
+    key: 'accountant', name: 'Accountant', description: 'Fee structures, billing, collection, refunds and money reports; asks for waivers.',
+    permissions: ['fees.read', 'fees.collect', 'fees.refund', 'fees.setup', 'students.read', 'students.contacts', 'classes.all', 'reports.read', 'approvals.read', 'events.read', 'notices.read'],
+  },
+  {
+    key: 'librarian', name: 'Librarian', description: 'The catalogue, loans, fines and reservations.',
+    permissions: ['library.read', 'library.write', 'students.read', 'staff.read', 'classes.all', 'events.read', 'notices.read'],
+  },
+  {
+    key: 'transport', name: 'Transport manager', description: 'Routes, stops, riders, drivers and the bus.',
+    permissions: ['transport.read', 'transport.write', 'students.read', 'students.contacts', 'staff.read', 'classes.all', 'events.read', 'notices.read'],
+  },
+  {
+    key: 'office', name: 'Office manager', description: 'Staff records, staff attendance and leave, the calendar and classes, forms and the gallery.',
+    permissions: ['staff.read', 'staff.write', 'staffAttendance.read', 'staffAttendance.manage', 'students.read', 'students.write', 'students.contacts', 'classes.all', 'setup.write', 'events.read',
+      'events.write', 'notices.read', 'notices.write', 'forms.manage', 'gallery.read', 'gallery.write', 'approvals.read', 'timetable.read'],
+  },
+  {
+    key: 'teacher', name: 'Teacher', description: 'Their classes: attendance, homework, marks, the diary, families and the requests that come to them.',
+    permissions: ['students.read', 'students.contacts', 'attendance.read', 'attendance.mark', 'notices.read', 'notices.write', 'timetable.read', 'homework.read', 'homework.write', 'exams.read',
+      'exams.write', 'messages.read', 'messages.write', 'events.read', 'diary.write', 'meetings.read', 'approvals.read'],
   },
 ];
 

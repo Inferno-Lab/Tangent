@@ -21,6 +21,7 @@ import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/student.dart';
+import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/features/chat/controllers/chat_controller.dart';
 import 'package:tangent/features/profile/views/profile_sections.dart' show LinkRow;
@@ -65,14 +66,19 @@ class SettingsView extends StatelessWidget {
       // Only the languages the school offers (admin: Profile → The app → Languages offered), each by its own name.
       final offered = [for (final code in SchoolConfig.languages) if (kLanguageNames.containsKey(code)) code];
       final lang = offered.indexOf(theme.locale.value.languageCode);
+      // Reminders are for whom they remind: homework for families, fees for parents, each where the school has it.
+      final role = Get.find<AuthService>().role;
+      final family = role == UserRole.parent || role == UserRole.student;
       final toggles = <(String, String, bool, ValueChanged<bool>)>[
         ('settings.motion', 'settings.motion_hint', theme.reduceMotion.value, (v) => theme.setReduceMotion(value: v)),
+        if (family && SchoolConfig.has('homework'))
         (
           'settings.hw_reminders',
           'settings.hw_reminders_hint',
           theme.notifyHomework.value,
           (v) => theme.setNotify(homework: v),
         ),
+        if (role == UserRole.parent && SchoolConfig.has('fees'))
         (
           'settings.fee_reminders',
           'settings.fee_reminders_hint',
@@ -388,8 +394,11 @@ class _AboutViewState extends State<AboutView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
               if (s != null) ...[
-                Text(s.about, style: context.type.s),
-                const SizedBox(height: 16),
+                // The school's own words about itself, unless they are the tagline already shown above.
+                if (s.about.trim().isNotEmpty && s.about.trim() != s.tagline.trim()) ...[
+                  Text(s.about, style: context.type.s),
+                  const SizedBox(height: 16),
+                ],
                 EduCard(
                   child: Column(
                     children: [

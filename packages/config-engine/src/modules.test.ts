@@ -70,6 +70,41 @@ describe('every piece of the product belongs to one module', () => {
   });
 });
 
+describe('every module says how its work flows (docs/roles-and-flows.md)', () => {
+  const built = MODULES.filter((m) => m.state !== 'planned');
+  const actors = new Set<string>([...PERMISSIONS, 'family', 'staff', 'driver']);
+  const core = MODULES.filter((m) => m.core).flatMap((m) => m.permissions);
+  it('a built module has flows, and each names real people, its own requests and its own messages', () => {
+    for (const m of built) {
+      expect(m.flows.length, `${m.key} has no flows`).toBeGreaterThan(0);
+      for (const f of m.flows) {
+        for (const a of [...f.by, ...f.seen]) expect(actors.has(a), `${m.key}: “${f.task}” names ${a}`).toBe(true);
+        // A flow is done by its own module's permissions, or by people every school has (a core module's).
+        for (const a of [...f.by, ...f.seen].filter((x) => (PERMISSIONS as readonly string[]).includes(x))) {
+          expect(m.permissions.includes(a as never) || core.includes(a as never), `${m.key}: “${f.task}” uses ${a} of another module`).toBe(true);
+        }
+        if (f.decided) expect(m.approvals, `${m.key}: “${f.task}”`).toContain(f.decided);
+        for (const t of f.tells ?? []) expect(m.messages, `${m.key}: “${f.task}”`).toContain(t);
+      }
+    }
+  });
+  it('nothing a module has serves no flow: every permission, request, message and page', () => {
+    const problems: string[] = [];
+    for (const m of built) {
+      const used = new Set(m.flows.flatMap((f) => [...f.by, ...f.seen]));
+      for (const p of m.permissions) if (!used.has(p)) problems.push(`${m.key}: permission ${p} is in no flow`);
+      for (const a of m.approvals) if (!m.flows.some((f) => f.decided === a)) problems.push(`${m.key}: request ${a} is decided in no flow`);
+      for (const t of m.messages) if (!m.flows.some((f) => f.tells?.includes(t))) problems.push(`${m.key}: message ${t} is sent in no flow`);
+      for (const page of m.pages) {
+        const need = [...page.anyOf, ...(page.tabs ?? []).flatMap((x) => x.anyOf ?? [])];
+        const all = new Set(MODULES.flatMap((x) => x.flows.flatMap((f) => [...f.by, ...f.seen])));
+        for (const p of need) if (!all.has(p)) problems.push(`${m.key}: page ${page.path} is opened by ${p}, which no flow uses`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+});
+
 describe('every module is whole', () => {
   it('a built module has a page or says why not, and its pieces name real features', () => {
     for (const m of MODULES.filter((x) => x.state !== 'planned')) {

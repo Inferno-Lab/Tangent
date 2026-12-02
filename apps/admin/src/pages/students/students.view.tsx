@@ -15,15 +15,15 @@ export function StudentsView({ v }: { v: any }) {
             <p>{v.subtitle}</p>
           </div>
           <div className="ha">
-          <button className="btn" onClick={v.openImport}>
+          {v.canAdd && <button className="btn" onClick={v.openImport}>
             <Icon name="upload" />
-            {tr('admin.students.view.import')}</button>
+            {tr('admin.students.view.import')}</button>}
           <button className="btn" onClick={v.exportAll}>
             <Icon name="download" />
             {tr('admin.students.view.export')}</button>
-          <button className="btn pri" onClick={v.openAdd}>
+          {v.canAdd && <button className="btn pri" onClick={v.openAdd}>
             <Icon name="plus" />
-            {tr('admin.students.view.add_student')}</button>
+            {tr('admin.students.view.add_student')}</button>}
           </div>
         </header>
         {v.tabs && <div className="pbar rise">{v.tabs}</div>}
@@ -294,7 +294,7 @@ export function StudentsView({ v }: { v: any }) {
                   <span className="num" style={{ font: "700 12px var(--fb)", color: "var(--ink2)" } as CSSProperties}>
                     {g.phone || "–"}
                   </span>
-                  {g.primary && (
+                  {g.primary && v.canReveal && (
                   <button className="rev" onClick={v.reveal}>
                     {v.rlab}
                   </button>

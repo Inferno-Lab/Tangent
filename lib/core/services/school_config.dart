@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/services/language_packs.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/services/theme_service.dart';
@@ -103,6 +104,15 @@ abstract final class SchoolConfig {
     final k = dates[d];
     return k is String ? k : '';
   }
+  /// One of the school's notice categories (Notices → Settings) by its key: its name in the school's words and its colour
+  /// ('v', 'g', 'a' or 'c'); null for a key the school no longer has.
+  static ({String name, String tone})? noticeCategory(String key) {
+    for (final c in _list('notices.categories')) {
+      if (c['key'] == key) return (name: '${c['name'] ?? key}', tone: '${c['tone'] ?? 'v'}');
+    }
+    return null;
+  }
+
   static List<Map<String, dynamic>> _list(String key) =>
       [for (final e in (_settings[key] as List?) ?? const []) Map<String, dynamic>.from(e as Map)];
 
@@ -255,6 +265,8 @@ abstract final class SchoolConfig {
 
   static Future<void> _apply(Map<String, dynamic> json) async {
     _json = json;
+    // One school name for every screen: the config's, also where the sign-in's brand load did not run (offline, a deep link).
+    if (schoolName.trim().isNotEmpty) AppConfig.schoolName = schoolName.trim();
     final names = json['subjects'];
     AppColors.setSchoolSubjects(names is Map ? {for (final e in names.entries) '${e.key}': '${e.value}'} : const {});
     _settings = Map<String, dynamic>.from((json['settings'] as Map?) ?? const {});

@@ -16,7 +16,6 @@ import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
-import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/features/dashboard/views/dashboard_view.dart' show todayLine;
 import 'package:tangent/features/dashboard/widgets/around_school_sheet.dart';
@@ -304,12 +303,12 @@ class _Body extends StatelessWidget {
             }),
             onTap: () => Get.toNamed<void>(_marksRoute(cls.id)),
           ),
-      if (controller.leave.isNotEmpty)
+      if (controller.requests.isNotEmpty)
         _Task(
-          big: '${controller.leave.length}',
-          title: controller.leave.length == 1 ? 'teacher.leave_one'.tr : 'teacher.leave_many'.tr,
-          sub: tidySeparators('${controller.names[controller.leave.first.studentId] ?? ''} · ${_range(controller.leave.first)}'),
-          onTap: () => unawaited(showSheet<void>(_LeaveSheet(controller: controller))),
+          big: '${controller.requests.length}',
+          title: controller.requests.length == 1 ? 'teacher.requests_one'.tr : 'teacher.requests_many'.tr,
+          sub: tidySeparators('${controller.requests.first.title} · ${controller.requests.first.subtitle}'),
+          onTap: () => unawaited(showSheet<void>(_RequestsSheet(controller: controller))),
         ),
     ];
     return Column(
@@ -443,14 +442,6 @@ class _Body extends StatelessWidget {
   }
 }
 
-String _range(LeaveRequest l) {
-  final same = DateUtils.isSameDay(l.from, l.to);
-  if (same) return DateFormat('d MMM').format(l.from);
-  return l.from.month == l.to.month
-      ? '${l.from.day}–${DateFormat('d MMM').format(l.to)}'
-      : '${DateFormat('d MMM').format(l.from)} – ${DateFormat('d MMM').format(l.to)}';
-}
-
 class _Task extends StatelessWidget {
   const _Task({required this.big, required this.title, required this.sub, required this.onTap});
 
@@ -488,8 +479,8 @@ class _Task extends StatelessWidget {
   );
 }
 
-class _LeaveSheet extends StatelessWidget {
-  const _LeaveSheet({required this.controller});
+class _RequestsSheet extends StatelessWidget {
+  const _RequestsSheet({required this.controller});
 
   final TeacherHomeController controller;
 
@@ -499,21 +490,21 @@ class _LeaveSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 16),
-        Text('teacher.leave_title'.tr, style: context.type.h2),
+        Text('teacher.requests_title'.tr, style: context.type.h2),
         const SizedBox(height: 4),
-        for (final l in controller.leave)
+        for (final r in controller.requests)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(controller.names[l.studentId] ?? '', style: context.type.t),
-                Text(tidySeparators('${l.reason} · ${_range(l)}'), style: context.type.cap),
-                if (l.note != null && l.note!.isNotEmpty) ...[
+                Text(r.title, style: context.type.t),
+                Text(tidySeparators('${r.subtitle} · ${r.from}'), style: context.type.cap),
+                if (r.note.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  Text('“${l.note}”', style: context.type.s),
+                  Text('“${r.note}”', style: context.type.s),
                 ],
-                for (final f in l.files)
+                for (final f in r.files)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Btn(f.name, kind: BtnKind.quiet, small: true, icon: PhosphorIconsRegular.paperclip, onPressed: () => unawaited(openFile(f.id))),
@@ -528,11 +519,11 @@ class _LeaveSheet extends StatelessWidget {
                         small: true,
                         expand: true,
                         onPressed: () async {
-                          // The family is told why, so a decline always says.
-                          final why = await reasonSheet(title: 'teacher.decline_leave_title', body: 'teacher.decline_leave_body', confirm: 'teacher.decline');
+                          // Whoever asked is told why, so a decline always says.
+                          final why = await reasonSheet(title: 'teacher.decline_request_title', body: 'teacher.decline_request_body', confirm: 'teacher.decline');
                           if (why == null) return;
                           Get.back<void>();
-                          unawaited(controller.review(l, LeaveStatus.rejected, why));
+                          unawaited(controller.decide(r, approve: false, note: why));
                         },
                       ),
                     ),
@@ -545,7 +536,7 @@ class _LeaveSheet extends StatelessWidget {
                         expand: true,
                         onPressed: () {
                           Get.back<void>();
-                          unawaited(controller.review(l, LeaveStatus.approved, null));
+                          unawaited(controller.decide(r, approve: true));
                         },
                       ),
                     ),

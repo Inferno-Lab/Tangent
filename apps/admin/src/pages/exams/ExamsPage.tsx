@@ -82,7 +82,9 @@ function ExamDialog({ exam, defaultClass, onClose, onDone }: { exam?: ExamRow; d
   const lead = useSetting<number>('exams.leadDays', 7);
   const outOf = useSetting<number>('exams.defaultMaxMarks', 100);
   const types = useSetting<ListItem[]>('exams.types', []);
-  const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list() });
+  // Invigilators are picked by people who see the staff list; anyone else sets the paper without one.
+  const seesStaff = app.user.permissions.includes('staff.read');
+  const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list(), enabled: seesStaff });
   const [f, setF] = useState({ name: exam?.name ?? '', kind: exam?.kind ?? '', classId: exam?.classId ?? defaultClass, startsOn: exam?.startsOn ?? addDays(schoolToday(), lead), endsOn: exam?.endsOn ?? addDays(schoolToday(), lead + 4) });
   const [also, setAlso] = useState<string[]>([]);
   const [picked, setPicked] = useState<Record<string, Paper>>(() => Object.fromEntries((exam?.subjects ?? []).map((s) => [s.subjectId, { on: s.onDate ?? '', from: s.startsAt ?? '', to: s.endsAt ?? '', room: s.room, max: String(s.maxMarks), invigilator: s.invigilatorId ?? '' }])));
@@ -138,8 +140,8 @@ function ExamDialog({ exam, defaultClass, onClose, onDone }: { exam?: ExamRow; d
                     <TimeField label={t('admin.exams_page.starts', { name: s.name })} value={on.from} onChange={(v) => put(s.id, { from: v })} />
                     <TimeField label={t('admin.exams_page.ends', { name: s.name })} value={on.to} onChange={(v) => put(s.id, { to: v })} />
                     <Field label={t('admin.exams_page.room', { name: s.name })} value={on.room} onChange={(v) => put(s.id, { room: v })} placeholder={t('admin.exams_page.hall_a')} maxLength={40} />
-                    <Select compact aria-label={t('admin.exams_page.invigilator', { name: s.name })} value={on.invigilator} onChange={(v) => put(s.id, { invigilator: v })}
-                      options={[{ value: '', label: t('admin.exams_page.no_invigilator') }, ...(staff.data ?? []).filter((x) => x.status === 'active' || x.id === on.invigilator).map((x) => ({ value: x.id, label: x.name }))]} />
+                    {seesStaff && <Select compact aria-label={t('admin.exams_page.invigilator', { name: s.name })} value={on.invigilator} onChange={(v) => put(s.id, { invigilator: v })}
+                      options={[{ value: '', label: t('admin.exams_page.no_invigilator') }, ...(staff.data ?? []).filter((x) => x.status === 'active' || x.id === on.invigilator).map((x) => ({ value: x.id, label: x.name }))]} />}
                     <input className="hws" inputMode="numeric" aria-label={t('admin.exams_page.marks_out_of', { name: s.name })} value={on.max} onChange={(e) => put(s.id, { max: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
                     <small>{t('admin.exams_page.marks')}</small>
                   </>}

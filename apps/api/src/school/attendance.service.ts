@@ -121,8 +121,21 @@ export class AttendanceService implements OnModuleInit {
     if (holiday.rows[0]) throw new ApiError('validation', tx('The school is closed that day ({name}), so there is no roll call.', { name: holiday.rows[0].name }));
   }
 
+  /**
+   * Who takes a class's daily roll call is the school's (Attendance → Settings): its class teacher, and whoever covers a lesson of
+   * the class that day, or any of its teachers. People who work with every class can always take it.
+   */
+  async mayTakeRoll(t: TenantCtx, user: { id: string; permissions: readonly string[] }, classId: string): Promise<void> {
+    if (user.permissions.includes('classes.all') || (await this.settings.value<string>(t, 'attendance.rollBy', 'classTeacher')) !== 'classTeacher') return;
+    const ok = await t.pool.query(
+      `select 1 from classes where id = $1 and class_teacher_id = $2
+       union all select 1 from substitutions s join live_slots x on x.id = s.slot_id where x.class_id = $1 and s.teacher_id = $2 and s.date = $3 limit 1`, [classId, user.id, schoolToday()]);
+    if (!ok.rowCount) throw forbidden(tx('The class teacher takes this class’s roll call.'));
+  }
+
   async put(t: TenantCtx, user: { id: string; name: string; permissions: readonly string[] }, body: AttendanceDayPut): Promise<AttendanceDay> {
     await mayTeach(t, user, body.classId);
+    await this.mayTakeRoll(t, user, body.classId);
     await this.markable(t, user.id, body.date);
     const used = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []);
     const unused = body.marks.find((m) => !markMeaning(used, m.status));

@@ -124,7 +124,10 @@ class _Body extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: BigNumber(value: '${s.percent.round()}', unit: '%', size: 68),
+                // Nothing marked yet this month (its first school day) is not 0%: a dash until there is a day to count.
+                child: s.present + s.absent + s.lateCount == 0
+                    ? const BigNumber(value: '–', size: 68)
+                    : BigNumber(value: '${s.percent.round()}', unit: '%', size: 68),
               ),
               if (thisMonth && controller.streak > 0)
                 Padding(

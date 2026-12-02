@@ -378,11 +378,21 @@ export const fields = () => {
   const box = (f) => [...f.querySelectorAll('.inp, .sel, [role="combobox"], .seg, input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea')].find(shown);
   const name = (f) => `“${(f.querySelector('label')?.textContent ?? f.textContent ?? '').trim().slice(0, 28)}”`;
   const seen = new Set();
+  // A control beside a field: a button, a tick, or a row number, also inside a group of its own (a span of buttons).
+  const CONTROL = 'button.btn, button.cb, [role="checkbox"], .rn';
   for (const f of root.querySelectorAll('.fld')) {
-    const p = f.parentElement;
+    // A field in a wrapper of its own (a div that only sizes it) is lined up with the wrapper's neighbours.
+    let unit = f;
+    while (unit.parentElement && unit.parentElement !== root && [...unit.parentElement.children].filter(shown).length === 1) unit = unit.parentElement;
+    const p = unit.parentElement;
     if (!p || seen.has(p) || p.closest('.popm,.toast')) continue;
     seen.add(p);
-    const kids = [...p.children].filter((k) => shown(k) && (k.matches('.fld') || (k.matches('button.btn') && !k.closest('.fld'))));
+    const kids = [...p.children].filter(shown).flatMap((k) => {
+      const fld = k.matches('.fld') ? k : k.querySelectorAll('.fld').length === 1 && [...k.querySelectorAll('*')].every((x) => !x.matches(CONTROL) || x.closest('.fld')) ? k.querySelector('.fld') : null;
+      if (fld) return [fld];
+      if (k.querySelector('.fld')) return [];
+      return k.matches(CONTROL) ? [k] : [...k.querySelectorAll(CONTROL)].filter((x) => shown(x) && !x.parentElement.closest(CONTROL));
+    });
     if (kids.filter((k) => k.matches('.fld')).length < 1 || kids.length < 2) continue;
     // Rows: things whose boxes overlap from top to bottom and sit apart from left to right.
     const rows = [];
@@ -397,10 +407,17 @@ export const fields = () => {
       const singles = parts.filter((x) => x.b.tagName !== 'TEXTAREA' && !x.b.querySelector?.('textarea'));
       const spread = (xs) => Math.max(...xs) - Math.min(...xs);
       const fieldsOnly = parts.filter((x) => x.k.matches('.fld'));
+      const boxes = singles.filter((x) => x.k.matches('.fld'));
+      const mid = (el) => { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+      // A control is level with the field's box (its middle on the box's middle), whatever its own height: a 34px button or a
+      // tick beside a 42px box, not with the label and box together.
+      const off = boxes.length ? singles.filter((x) => !x.k.matches('.fld') && Math.abs(mid(x.b) - mid(boxes[0].b)) > 3) : [];
       if (fieldsOnly.length >= 2 && spread(fieldsOnly.map((x) => x.b.getBoundingClientRect().top)) > 2) {
         out.push(`fields side by side start ${Math.round(spread(fieldsOnly.map((x) => x.b.getBoundingClientRect().top)))}px apart: ${fieldsOnly.map((x) => name(x.k)).join(' | ')}`);
-      } else if (singles.length >= 2 && spread(singles.map((x) => x.b.getBoundingClientRect().bottom)) > 2) {
-        out.push(`a field and what is beside it end ${Math.round(spread(singles.map((x) => x.b.getBoundingClientRect().bottom)))}px apart: ${singles.map((x) => name(x.k)).join(' | ')}`);
+      } else if (boxes.length >= 2 && spread(boxes.map((x) => x.b.getBoundingClientRect().bottom)) > 2) {
+        out.push(`fields side by side end ${Math.round(spread(boxes.map((x) => x.b.getBoundingClientRect().bottom)))}px apart: ${boxes.map((x) => name(x.k)).join(' | ')}`);
+      } else if (off.length) {
+        out.push(`${off.map((x) => `“${(x.k.getAttribute('aria-label') ?? (x.k.closest('label')?.textContent || x.k.textContent) ?? '').trim().slice(0, 24)}”`).join(', ')} beside ${name(boxes[0].k)} ${off.length === 1 ? 'is' : 'are'} not level with its box (${Math.round(Math.max(...off.map((x) => Math.abs(mid(x.b) - mid(boxes[0].b)))))}px)`);
       }
     }
   }

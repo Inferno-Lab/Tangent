@@ -126,7 +126,9 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
 
   // Fee and attendance columns, filters and actions show only when the school has those modules.
   const mods = chrome.shell?.modules ?? [];
-  const has = { fees: mods.includes('fees'), attendance: mods.includes('attendance') };
+  const write = app.user.permissions.includes('students.write');
+  // A module's numbers show to people who may see them: fees to fees.read (a teacher sees no money), attendance to attendance.read.
+  const has = { fees: mods.includes('fees') && app.user.permissions.includes('fees.read'), attendance: mods.includes('attendance') && app.user.permissions.includes('attendance.read') };
   const allViews = [
     { n: tr('admin.students_page.all'), c: fmtNumber(allCount), cc: 'v' }, { n: pinned?.name ?? tr('admin.students_page.my_class'), c: String(pinned?.count ?? 0), cc: 'g' },
     { n: tr('admin.students_page.fees_overdue'), c: String(views.data?.overdue ?? 0), cc: 'c' }, { n: tr('admin.students_page.new_this_year'), c: String(views.data?.newThisYear ?? 0), cc: 'a' },
@@ -137,7 +139,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     // What the school calls its students (People → Settings): "Pupils" for "Pupil".
     heading: tr('admin.students_page.students'),
     subtitle: tr('admin.students_page.enrolled_across_sections', { fmtNumber: fmtNumber(allCount), p1: classes.data?.length ?? 0 }),
-    openImport: () => setDialog({ kind: 'import' }), exportAll: () => void download(), openAdd: () => setDialog({ kind: 'add' }),
+    openImport: () => setDialog({ kind: 'import' }), exportAll: () => void download(), openAdd: () => setDialog({ kind: 'add' }), canAdd: write,
     views: shownViews.map((x) => ({ ...x, on: x.i === active ? 'on' : '', sel: x.i === active ? 'true' : 'false', pick: () => { setView(x.i); setClassId(null); setHouse(''); setFee(''); setAtt(''); setPage(1); } })),
     pills: (
       <>
@@ -186,7 +188,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     page, hasNext: page * per < total, prev: () => setPage((p) => Math.max(1, p - 1)), next: () => setPage((p) => p + 1),
     emptySchool: allCount === 0 && !anyFilter && !views.isLoading,
     empty: allCount === 0 && !anyFilter
-      ? { scene: 'register', title: tr('admin.students_page.no_students_yet'), body: tr('admin.students_page.add_your_first_student_or'), actLabel: tr('admin.students_page.import_from_excel'), act: () => setDialog({ kind: 'import' }), act2Label: tr('admin.students_page.add_one_student'), act2: () => setDialog({ kind: 'add' }) }
+      ? { scene: 'register', title: tr('admin.students_page.no_students_yet'), body: tr('admin.students_page.add_your_first_student_or'), actLabel: tr('admin.students_page.import_from_excel'), act: write ? () => setDialog({ kind: 'import' }) : undefined, act2Label: tr('admin.students_page.add_one_student'), act2: write ? () => setDialog({ kind: 'add' }) : undefined }
       : { scene: 'search-paper', title: dq ? tr('admin.students_page.no_one_matches', { dq }) : tr('admin.students_page.no_one_fits_these_filters'), body: dq ? tr('admin.students_page.try_a_first_name_or') : tr('admin.students_page.clear_a_filter_to_see'), actLabel: dq ? tr('admin.students_page.clear_search') : tr('admin.students_page.clear_filters'), act: reset, act2Label: '', act2: undefined },
     bulkOn: sel.size ? 'on' : '', count: sel.size, clear: () => setSel(new Set()),
     bulkMessage: () => setDialog({ kind: 'message', ids: [...sel], label: tr('admin.students_page.selected', { size: sel.size }) }),
@@ -207,7 +209,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
         activity: s.recentActivity.map((e) => ({ label: e.label, sub: [e.sub, fmtDate(e.at, 'day')].filter(Boolean).join(' · '), color: e.tone === 'g' ? 'var(--ok)' : e.tone === 'v' ? 'var(--brand)' : 'var(--warn)' })) };
     })(),
     heat: (detail.data?.roll24 ?? []).map((x, i) => ({ c: x === 'late' ? 'l' : x === 'absent' ? 'a' : x === 'leave' ? 'h' : x === null ? 'h' : '', d: (0.2 + i * 0.02).toFixed(2) })),
-    phone: rev ?? detail.data?.guardianPhone ?? '–', rlab: rev ? tr('admin.students_page.hide') : tr('admin.students_page.reveal'),
+    canReveal: app.user.permissions.includes('students.contacts'), phone: rev ?? detail.data?.guardianPhone ?? '–', rlab: rev ? tr('admin.students_page.hide') : tr('admin.students_page.reveal'),
     reveal: async () => { if (rev) { setRev(null); return; } try { setRev((await app.api.students.reveal(openId!)).phone); } catch (e) { say((e as Error).message); } },
     messageOne: () => detail.data && setDialog({ kind: 'message', ids: [detail.data.id], label: detail.data.name }),
     // Fees are collected on Fees; this opens the payment there for this student.

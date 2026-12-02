@@ -460,7 +460,7 @@ class NoticeLine extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
-            Stamp('notices.cat_${notice.category}'.tr, color: noticeTone(context, notice.category), size: 10),
+            Stamp(noticeLabel(notice.category), color: noticeTone(context, notice.category), size: 10),
             const SizedBox(width: 12),
             Expanded(
               child: Text(notice.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.t),
@@ -472,17 +472,6 @@ class NoticeLine extends StatelessWidget {
   }
 }
 
-Color noticeTone(BuildContext context, String category) {
-  final c = context.app;
-  return switch (category) {
-    'exams' => c.badText,
-    'academic' => c.mariText,
-    'sports' => AppColors.ok,
-    'holiday' => AppColors.subject('social').fill,
-    'fees' => c.lateText,
-    _ => c.ink3,
-  };
-}
 
 /// Opens Fees for the child the fee belongs to, optionally straight into paying it.
 Future<void> openFees(DueItem item, {bool pay = false}) async {

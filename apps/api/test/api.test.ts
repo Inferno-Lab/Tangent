@@ -105,7 +105,7 @@ describe('sign-in', () => {
     const staff = (await h.call('GET', `/v1/staff?query=${encodeURIComponent(p.name.split(' ')[0]!)}`, { token })).json as { id: string; name: string; roles: { id: string }[] }[];
     const person = staff.find((s) => s.name === p.name && s.roles.length);
     expect(person).toBeTruthy();
-    const patched = await h.call('PATCH', `/v1/staff/${person!.id}`, { token, body: { roleId: person!.roles[0]!.id } });
+    const patched = await h.call('PATCH', `/v1/staff/${person!.id}`, { token, body: { roleIds: [person!.roles[0]!.id] } });
     expect(patched.status).toBe(200);
     expect((await h.call('GET', '/v1/me', { token: teacherTok })).status).toBe(401);
   });

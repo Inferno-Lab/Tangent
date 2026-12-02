@@ -32,7 +32,7 @@ beforeAll(async () => {
   await migrate(pool, 'school');
   // An empty school: settings, roles and the first admin, nothing else, the way a school starts before it moves in.
   await seedSchool(pool, {
-    school: { name: 'Riverside School', shortName: 'Riverside', tagline: '', phone: '', email: '', address: '', color: '#2F5BD3', logoText: 'R', language: 'en' },
+    school: { name: 'Riverside School', shortName: 'Riverside', tagline: '', phone: '', email: '', address: '', color: '#2F5BD3', logoText: 'R', language: 'en', country: 'IN' },
     admin: { name: 'Office Admin', email: 'office@riverside.test', phone: '+91 90000 00001', passwordHash: 'x' }, modules: ['people'], data: 'empty',
   });
   empty = await census();
@@ -103,6 +103,12 @@ describe('moving a school in', () => {
     expect(await n('select count(*) n from students')).toBe(school.expect.students);
   }, 60_000);
 
+  it('refuses a fee head that is another spelling of one the school has', async () => {
+    const p = await previewImport(pool, { kind: 'fee_heads', csv: 'name,order,concession\nActivity,9,no\nActivities,3,no\n', fileName: 'heads.csv' });
+    expect(p.rows[0]!.errors).toEqual(['“Activity” is the same kind of fee as the school’s “Activities”. Use that name.']);
+    expect(p.rows[1]!.errors).toEqual([]);
+  });
+
   it('reads another system’s export: its columns, its dates, first and last names apart', async () => {
     const p = await previewImport(pool, { kind: 'students', csv: school.fedenaStudents, fileName: 'fedena.csv' });
     expect(p.source).toBe('fedena');
@@ -138,7 +144,8 @@ describe('moving a school in', () => {
     expect(batches.filter((b) => b.canUndo)).toHaveLength(1);
     await expect(undoBatch(pool, batches[batches.length - 1]!.id)).rejects.toThrow(/Only the newest/);
     const f = school.files.find((x) => x.kind === 'transport')!;
-    const moved = f.csv.replace(/Route 1 · Baner/g, 'Route 9 · Aundh');
+    // To a route with no stops brought in yet, so the riders move without a stop.
+    const moved = f.csv.replace(/Route 1 · Baner,Stop \d/g, 'Route 9 · Aundh,');
     const b = await commitImport(pool, { kind: 'transport', csv: moved, fileName: 'routes.csv' }, 'Migration team');
     expect(await n("select count(*) n from transport_assignments where route = 'Route 9 · Aundh'")).toBeGreaterThan(0);
     await undoBatch(pool, b.id);

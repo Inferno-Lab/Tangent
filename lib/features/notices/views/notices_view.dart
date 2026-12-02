@@ -40,13 +40,6 @@ import 'package:tangent/core/utils/clock.dart';
   };
 }
 
-Color _stampTone(BuildContext context, String category) => switch (category) {
-  'exams' => context.app.badText,
-  'fees' => context.app.dark ? AppColors.blackboard.mariText : AppColors.late,
-  'holiday' || 'sports' || 'events' => AppColors.ok,
-  _ => context.app.mariText,
-};
-
 String _when(DateTime d) {
   final today = DateUtils.dateOnly(Clock.now());
   final day = DateUtils.dateOnly(d);
@@ -193,7 +186,7 @@ class _Slip extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Stamp('notices.cat_${notice.category}'.tr, color: _stampTone(context, notice.category), size: 10),
+                    Stamp(noticeLabel(notice.category), color: noticeTone(context, notice.category), size: 10),
                     const SizedBox(height: 10),
                     Text(notice.title, style: context.type.t),
                     const SizedBox(height: 6),
@@ -440,7 +433,7 @@ class NoticeDetailView extends GetView<NoticeDetailController> {
                         child: Wrap(
                           spacing: 8,
                           children: [
-                            Stamp('notices.cat_${notice.category}'.tr, color: _stampTone(context, notice.category)),
+                            Stamp(noticeLabel(notice.category), color: noticeTone(context, notice.category)),
                             if (notice.pinned) Stamp('notices.pinned'.tr, color: c.mariText),
                           ],
                         ),

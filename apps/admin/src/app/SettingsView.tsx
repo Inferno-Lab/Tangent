@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
+import { maySetting } from '@tangent/config-engine';
 import { SETTINGS_META, TIGHTEN, settingOwner, type SettingKey } from '@tangent/contracts';
 import { EmptyNote, ErrorLine, Field, SettingRow, useShake, t, useUnsaved, Skeleton } from '@tangent/web-ui';
 import { useApp } from './context';
@@ -11,8 +12,8 @@ import { usePageTabs } from './tabs';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * Settings as the school changes them itself (docs/one-shot-plan.md §3.1): its own are editable for people with
- * `settings.manage` (and the module's write permission), saved together with an optional reason; a risky one goes to
+ * Settings as the school changes them itself (docs/one-shot-plan.md §3.1): its own are editable for whoever may change each
+ * (`maySetting`: `settings.manage` and sight of the module, or the module's own setup permission), saved together with an optional reason; a risky one goes to
  * Approvals for a second person; Tangent's own and the ones Tangent locked show read-only with the reason.
  */
 export function SettingsEditor({ keys: asked, title = t('admin.settings_view.settings'), say }: { keys: string[]; title?: string; say: (text: string, tone?: 'ok' | 'bad') => void }) {
@@ -26,7 +27,8 @@ export function SettingsEditor({ keys: asked, title = t('admin.settings_view.set
   const [note, setNote] = useState('');
   const [err, setErr] = useState<Record<string, string>>({});
   const v = q.data;
-  const can = app.user.permissions.includes('settings.manage');
+  const may = (k: string) => maySetting(k, app.user.permissions);
+  const can = keys.some(may);
   const locked = (k: string) => v?.locks.find((l) => l.key === k);
   const value = (k: string) => (k in edits ? edits[k] : v?.values[k]);
   const changed = v ? Object.keys(edits).filter((k) => keys.includes(k as SettingKey) && !same(edits[k], v.values[k])) : [];
@@ -61,7 +63,7 @@ export function SettingsEditor({ keys: asked, title = t('admin.settings_view.set
         {!can && keys.length > 0 && <div className="help" style={{ marginTop: 0 }}>{t('admin.settings_view.you_can_see_these_settings')}</div>}
         {keys.map((k) => {
           // A floor (security, privacy) still lets the school be stricter, so it stays editable.
-          const readOnly = !can || (!!locked(k) && !TIGHTEN[k]);
+          const readOnly = !may(k) || (!!locked(k) && !TIGHTEN[k]);
           return <SettingRow key={k} meta={SETTINGS_META[k]} value={value(k)} error={err[k]} disabled={readOnly} ctx={{ ...v, previewDocument: app.api.settings.previewDocument }} note={why(k)} onChange={(x) => { setEdits((e) => ({ ...e, [k]: x })); setErr({}); }} />;
         })}
         {can && keys.length > 0 && (
@@ -85,6 +87,8 @@ export function SettingsTab({ path }: { path: string }) {
   const { tabs } = usePageTabs(path);
   const { toast, say } = useToast();
   const page = shell?.menu.flatMap((g) => g.pages).find((p) => p.href === path);
+  // Only for people whose menu has this Settings tab; anyone else is sent to the page's first tab (usePageTabs).
+  if (!page?.tabs.some((x) => x.key === 'settings')) return null;
   return (
     <Page title={page?.label ?? t('admin.settings_view.settings')} sub={t('admin.settings_view.how_this_part_of_the')} toast={toast} tabs={tabs}>
       <SettingsEditor keys={page?.settings ?? []} say={say} />

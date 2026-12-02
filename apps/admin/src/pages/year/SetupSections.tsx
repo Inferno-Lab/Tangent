@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fmtMoney, fmtDate, importKind, type ImportColumn, type SetupSection } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, SelectField, TimeField, useShake, EmptyState, EmptyNote, type EmptyScene, type IconName, t, Skeleton, confirmFirst } from '@tangent/web-ui';
+import { fmtMoney, fmtDate, importKind, listLabel, type ImportColumn, type ListItem, type SetupSection } from '@tangent/contracts';
+import { DateField, Dialog, EmptyCard, Field, SelectField, TimeField, useShake, EmptyState, EmptyNote, type EmptyScene, type IconName, t, Skeleton, confirmFirst, currentLanguage } from '@tangent/web-ui';
 
 // The lists that have a scene of their own; the rest show an EmptyNote.
 const SCENE: Record<string, EmptyScene> = { classes: 'year', holidays: 'holidays', subjects: 'subjects', periods: 'bells' };
 const KIND_ICON: Record<string, IconName> = { years: 'year', terms: 'calendar', holidays: 'calendar', subjects: 'homework', periods: 'time', fee_heads: 'fees', fee_structures: 'invoices' };
+import { maySetUp } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
-import { AddBtn, problem, useFeeHeads } from '../../app/kit';
+import { AddBtn, problem, useFeeHeads, useSchoolConfig } from '../../app/kit';
 
 type Row = SetupSection['rows'][number];
 const PERIOD_KINDS = ['period', 'break', 'lunch', 'recess', 'assembly'];
@@ -33,7 +34,6 @@ export function useSetupSections(kinds: readonly string[], say: (text: string, t
   const qc = useQueryClient();
   const [editing, setEditing] = useState<{ section: SetupSection; row: Row | null } | null>(null);
   const list = useQuery({ queryKey: ['setup'], queryFn: app.api.setup.sections });
-  const canWrite = app.user.permissions.includes('setup.write');
   const sections = list.data ?? [];
   const overlay = editing && <RowDialog section={editing.section} row={editing.row} all={sections} onClose={() => setEditing(null)}
     onDone={(msg, next) => { setEditing(null); if (next) qc.setQueryData(['setup'], next); void qc.invalidateQueries({ predicate: (q) => ['classes', 'subjects', 'timetable', 'events', 'shell'].includes(String(q.queryKey[0])) }); say(msg); }} />;
@@ -41,16 +41,33 @@ export function useSetupSections(kinds: readonly string[], say: (text: string, t
   if (list.isError) return { view: <EmptyCard error title={t('admin.setup_sections.setup')} chip={{ text: t('admin.setup_sections.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.setup_sections.that_didn_t_load')} body={(list.error as Error).message} actions={<button className="btn pri" onClick={() => void list.refetch()}>{t('admin.setup_sections.try_again')}</button>} />, overlay: null };
   const view = (
     <div className="stack" style={{ gap: 16 }}>
-      {sections.filter((s) => kinds.includes(s.kind)).map((s) => <SectionCard key={s.kind} section={s} canWrite={canWrite} onOpen={(row) => setEditing({ section: s, row })} />)}
+      {sections.filter((s) => kinds.includes(s.kind)).map((s) => <SectionCard key={s.kind} section={s} canWrite={maySetUp(s.kind, app.user.permissions)} onOpen={(row) => setEditing({ section: s, row })} />)}
     </div>
   );
   return { view, overlay };
 }
 
 function SectionCard({ section: s, canWrite, onOpen }: { section: SetupSection; canWrite: boolean; onOpen: (row: Row | null) => void }) {
+  const app = useApp();
   const edit = canWrite && !s.locked;
+  // A class teacher is kept by email (as files bring them) and shown by name.
+  const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000, enabled: s.kind === 'classes' });
+  const teacherOf = (r: Row) => classes.data?.find((c) => c.name === r.name)?.classTeacherName;
   // A class's grade and section come from its name (8 A), so the list shows the name only.
   const cols = s.columns.filter((c) => s.kind !== 'classes' || (c.key !== 'grade' && c.key !== 'section'));
+  // A fee head and a choice from one of the school's lists are kept by key and shown by name; a fee with no grade is every grade's.
+  const heads = useFeeHeads();
+  const settings = useSchoolConfig()?.settings ?? {};
+  const cell = (c: ImportColumn, r: Row): string => {
+    const v = r[c.key] ?? '';
+    if (c.key === 'class_teacher') return teacherOf(r) ?? shown(c, v);
+    if (c.key === 'to' && r.to === r.from) return '–';
+    if (c.key === 'head' && v) return heads.find((h) => h.value === v)?.label ?? v;
+    if (c.list && v) return listLabel(settings[c.list] as ListItem[] | undefined, v, currentLanguage());
+    if (s.kind === 'fee_structures' && c.key === 'grade' && !v) return t('admin.setup_sections.every_grade');
+    if (s.kind === 'fee_structures' && c.key === 'fee_category' && !v) return t('admin.setup_sections.everyone');
+    return shown(c, v);
+  };
   const grid = { '--cols': cols.map((c) => (c.key === 'name' || c.key === 'title' || c.key === 'label' ? 'minmax(0,1.6fr)' : 'minmax(0,1fr)')).join(' ') } as React.CSSProperties;
   return (
     <section className="card tbl rise" style={{ padding: 0 }}>
@@ -63,13 +80,13 @@ function SectionCard({ section: s, canWrite, onOpen }: { section: SetupSection; 
         <div style={{ padding: '0 24px 24px' }}><EmptyState scene={SCENE[s.kind]!} label={s.kind === 'classes' ? t('admin.setup_sections.add_the_first_class') : undefined} onAction={edit ? () => onOpen(null) : undefined} /></div>
       ) : s.rows.length === 0 ? (
         <div style={{ padding: '0 24px 24px' }}><EmptyNote icon={KIND_ICON[s.kind] ?? 'setup'} title={t('admin.setup_sections.no_yet', { p0: s.label.toLowerCase() })}
-          body={`${importKind(s.kind)?.blurb ?? ''} ${edit ? t('admin.setup_sections.add_the_first_or_send') : t('admin.setup_sections.tangent_adds_them_for_your')}`} /></div>
+          body={`${importKind(s.kind)?.blurb ?? ''} ${edit ? t('admin.setup_sections.add_the_first_or_send') : s.locked ? t('admin.setup_sections.tangent_adds_them_for_your') : t('admin.setup_sections.whoever_sets_this_up')}`} /></div>
       ) : (
         <div className="scroll-x lscroll">
           <div style={{ minWidth: 120 * cols.length }}>
-            <div className="grd th" style={grid}>{cols.map((c) => <span key={c.key}>{c.label.replace(/ \(.*\)$/, '')}</span>)}</div>
+            <div className="grd th" style={grid}>{cols.map((c) => <span key={c.key}>{c.key === 'class_teacher' ? t('admin.setup_sections.class_teacher') : c.label.replace(/ \(.*\)$/, '')}</span>)}</div>
             {s.rows.map((r) => {
-              const cells = cols.map((c, i) => <span key={c.key} style={{ minWidth: 0, overflowWrap: 'anywhere', font: i === 0 ? '700 14px var(--fb)' : '600 13px var(--fb)', color: i === 0 ? 'var(--ink)' : 'var(--ink2)' }} data-tip={r[c.key]}>{shown(c, r[c.key] ?? '')}</span>);
+              const cells = cols.map((c, i) => <span key={c.key} style={{ minWidth: 0, overflowWrap: 'anywhere', font: i === 0 ? '700 14px var(--fb)' : '600 13px var(--fb)', color: i === 0 ? 'var(--ink)' : 'var(--ink2)' }}>{cell(c, r)}</span>);
               return edit
                 ? <button className="rowbtn" key={r.id} onClick={() => onOpen(r)} aria-label={t('admin.setup_sections.open', { nameOf: nameOf(r) })}><div className="grd rw" style={grid}>{cells}</div></button>
                 : <div className="grd rw" key={r.id} style={grid}>{cells}</div>;

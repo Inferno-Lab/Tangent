@@ -1,8 +1,8 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { Job } from '@tangent/db';
-import { type AttendanceMarkDef, roundToCurrency, fmtDate, fmtMoney, fmtNumber, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
+import { PERMISSIONS, type AttendanceMarkDef, roundToCurrency, fmtDate, fmtMoney, fmtNumber, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
-import { checkSchoolChanges, settingPermissions } from '@tangent/config-engine';
+import { checkSchoolChanges } from '@tangent/config-engine';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
@@ -124,11 +124,10 @@ export class ApprovalsService implements OnModuleInit {
     if (r.escalated && allowed) return true;
     if (s.who === 'role') return (await roles()).includes(s.ref ?? '');
     if (s.who === 'person') return user.id === s.ref;
-    // A child's class teacher decides their leave where the school keeps the one step every school starts with.
-    if (s.who === 'permission' && ((r.kind === 'leave' && (r.payload as { studentLeave?: boolean }).studentLeave) || r.kind === 'gate_pass') && r.subject_ref
-      && (await t.pool.query('select 1 from students s join classes c on c.id = s.class_id where s.id = $1 and c.class_teacher_id = $2', [r.subject_ref, user.id])).rowCount) return true;
+    // The child's class teacher; a request about no child, or a class with no class teacher, goes to anyone allowed to decide it.
     if (s.who === 'classTeacher') {
-      return !!r.subject_ref && !!(await t.pool.query('select 1 from students s join classes c on c.id = s.class_id where s.id = $1 and c.class_teacher_id = $2', [r.subject_ref, user.id])).rowCount;
+      const teacher = await this.classTeacherOf(t, r);
+      return teacher ? teacher === user.id : allowed;
     }
     // The line manager of whoever asked; someone with no manager goes to anyone allowed to decide it.
     if (s.who === 'lineManager') {
@@ -136,6 +135,11 @@ export class ApprovalsService implements OnModuleInit {
       return manager ? manager === user.id : allowed;
     }
     return allowed;
+  }
+
+  private async classTeacherOf(t: TenantCtx, r: Row): Promise<string | null> {
+    if (!r.subject_ref) return null;
+    return (await t.pool.query<{ id: string }>("select u.id from students st join classes c on c.id = st.class_id join users u on u.id = c.class_teacher_id and u.status = 'active' where st.id = $1", [r.subject_ref])).rows[0]?.id ?? null;
   }
 
   private async managerOf(t: TenantCtx, r: Row): Promise<string | null> {
@@ -156,7 +160,8 @@ export class ApprovalsService implements OnModuleInit {
     const { rows } = await t.pool.query<Row>(`select a.*, (select name from users u where u.id = a.decided_by) decided_by_name from approvals a where a.status = 'pending' and a.kind = any($1) ${extra} order by a.created_at, a.id limit 500`, [kinds]);
     const roles = this.rolesOf(t, user.id);
     const out: Row[] = [];
-    for (const r of rows) if (r.kind !== 'attendance' && (await this.takes(t, user, r, flow, roles))) out.push(r);
+    // A request never waits for the person who asked it: someone else decides it.
+    for (const r of rows) if (r.kind !== 'attendance' && r.requested_by !== user.id && (await this.takes(t, user, r, flow, roles))) out.push(r);
     return out;
   }
 
@@ -200,7 +205,8 @@ export class ApprovalsService implements OnModuleInit {
       return Promise.all(rows.map(async (r) => this.toRow(r, await this.doneText(t, r), this.stepsOf(flow, r))));
     }
     const mine = await this.mine(t, user.permissions);
-    const where = view === 'sent' ? 'a.requested_by = $4' : "a.status <> 'pending' and a.kind = any($3)";
+    // Decided: the kinds this person may decide, and every request they took a step on (a class teacher's leave answers).
+    const where = view === 'sent' ? 'a.requested_by = $4' : "a.status <> 'pending' and (a.kind = any($3) or a.decided_by = $4 or a.steps_done @> jsonb_build_array(jsonb_build_object('byId', $4::text)))";
     const { rows } = await t.pool.query<Row>(
       `select a.*, (select name from users u where u.id = a.decided_by) decided_by_name from approvals a
        where ${where} and ($2::text is null or a.kind = $2) and a.kind = any($1) and $3::text[] is not null and $4::text is not null order by coalesce(a.decided_at, a.created_at) desc, a.id limit 200`,
@@ -265,7 +271,7 @@ export class ApprovalsService implements OnModuleInit {
         const p = r.payload as { changes: Record<string, unknown>; note?: string; expectedVersion?: number };
         // Asked before Tangent took the setting over (or locked it): the school may no longer change it.
         const ent = t.info.entitlement;
-        const gone = checkSchoolChanges(p.changes, { locks: ent.locks ?? [], overrides: ent.overrides ?? {} }, Object.keys(p.changes).flatMap(settingPermissions));
+        const gone = checkSchoolChanges(p.changes, { locks: ent.locks ?? [], overrides: ent.overrides ?? {} }, PERMISSIONS);
         if (gone.length) throw new ApiError('conflict', gone[0]!.message);
         await this.settings.apply(t, { id: r.requested_by ?? user.id, name: `${r.requester_name}, approved by ${user.name}` }, p.changes, p.note ?? '', p.expectedVersion);
       }
@@ -337,10 +343,7 @@ export class ApprovalsService implements OnModuleInit {
     if (!r || r.kind === 'attendance') return;
     const s = this.stepsOf(await this.flow(t), r)[r.step];
     if (!s) return;
-    const forChild = s.who === 'permission' && r.subject_ref && ((r.kind === 'leave' && (r.payload as { studentLeave?: boolean }).studentLeave) || r.kind === 'gate_pass');
-    let to = forChild ? (await t.pool.query<{ id: string; name: string; phone: string | null; email: string | null }>(
-      `select u.id, u.name, u.phone, u.email from students st join classes c on c.id = st.class_id join users u on u.id = c.class_teacher_id and u.status = 'active' where st.id = $1`, [r.subject_ref])).rows : [];
-    if (!to.length) to = await this.takers(t, r, s, false);
+    let to = await this.takers(t, r, s, false);
     to = to.filter((p) => p.id !== r.requested_by && (p.phone || p.email));
     await this.messenger.notify(t, 'approval.new', to.map((p) => ({ to: p.phone ?? '', email: p.email, vars: { name: p.name.split(' ')[0]!, title: r.title } })));
   }
@@ -348,14 +351,14 @@ export class ApprovalsService implements OnModuleInit {
   /** The people who take a step (or, escalated, everyone allowed to decide the kind). */
   private async takers(t: TenantCtx, r: Row, s: StepDef, anyAllowed: boolean): Promise<{ id: string; name: string; phone: string | null; email: string | null }[]> {
     const base = "select distinct u.id, u.name, u.phone, u.email from users u where u.status = 'active' and u.kind = 'staff'";
-    const manager = s.who === 'lineManager' && !anyAllowed ? await this.managerOf(t, r) : null;
-    if (manager) return (await t.pool.query(`${base} and u.id = $1`, [manager])).rows;
-    if (anyAllowed || s.who === 'permission' || s.who === 'lineManager') {
+    // A line manager or class teacher where there is one; otherwise (as `takes` decides) anyone allowed to decide the kind.
+    const one = anyAllowed ? null : s.who === 'lineManager' ? await this.managerOf(t, r) : s.who === 'classTeacher' ? await this.classTeacherOf(t, r) : null;
+    if (one) return (await t.pool.query(`${base} and u.id = $1`, [one])).rows;
+    if (anyAllowed || s.who === 'permission' || s.who === 'lineManager' || s.who === 'classTeacher') {
       return (await t.pool.query(`${base} and exists (select 1 from user_roles ur join roles ro on ro.id = ur.role_id where ur.user_id = u.id and ro.permissions @> $1::jsonb)`, [JSON.stringify(NEEDS[r.kind])])).rows;
     }
     if (s.who === 'role') return (await t.pool.query(`${base} and exists (select 1 from user_roles ur join roles ro on ro.id = ur.role_id where ur.user_id = u.id and ro.key = $1)`, [s.ref])).rows;
-    if (s.who === 'person') return (await t.pool.query(`${base} and u.id = $1`, [s.ref])).rows;
-    return (await t.pool.query(`${base} and u.id = (select c.class_teacher_id from students st join classes c on c.id = st.class_id where st.id = $1)`, [r.subject_ref])).rows;
+    return (await t.pool.query(`${base} and u.id = $1`, [s.ref])).rows;
   }
 
   /**

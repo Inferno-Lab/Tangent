@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { newId } from '@tangent/db';
-import { tx, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut } from '@tangent/contracts';
+import { tx, fmtDate, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { schoolContext, type Registry } from '@tangent/tenancy';
 import { REGISTRY, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
@@ -13,7 +13,7 @@ import { LibraryService } from './library.service.js';
 import { ChatService, type ChatSender } from './chat.service.js';
 import { NoticesService } from './notices.service.js';
 import { BirthdaysService } from './birthdays.service.js';
-import { AuditService, SettingsService, announceApproval, checkLeaveClash, mayTeach } from './support.js';
+import { AuditService, SettingsService, announceApproval, checkLeaveClash, classScope, mayTeach } from './support.js';
 import { BUS_CREW_SQL, TransportService } from './transport.service.js';
 
 const key = (subjectId: string) => subjectId.replace(/^sub_/, '');
@@ -91,12 +91,9 @@ export class FamilyService {
     throw forbidden('That student is not yours to look at.');
   }
 
-  /** The classes a member of staff teaches: as class teacher, in the timetable, or covering one of its lessons in the last two weeks. */
+  /** The classes a member of staff works with (support.ts `classScope`, the one rule for it). */
   private async taught(t: TenantCtx, userId: string): Promise<string[]> {
-    return (await t.pool.query<{ c: string }>(
-      `select id c from classes where class_teacher_id = $1 union select class_id from live_slots where teacher_id = $1 or cover_teacher_id = $1
-       union select x.class_id from substitutions sb join live_slots x on x.id = sb.slot_id where sb.teacher_id = $1 and sb.date between $2::date - 14 and $2::date`,
-      [userId, schoolToday()])).rows.map((r) => r.c);
+    return (await classScope(t, { id: userId, permissions: [] })) ?? [];
   }
 
   private async mayClass(t: TenantCtx, w: Who, classId: string): Promise<void> {
@@ -740,6 +737,13 @@ export class FamilyService {
     return this.noticesSvc.list(t, user);
   }
 
+  /** The school's notice categories this person may post in (Notices → Settings keeps some to roles), in its own words. */
+  async noticeCategories(t: TenantCtx, user: AuthedUser): Promise<{ key: string; name: string; tone: string }[]> {
+    const cats = await this.settings.value<{ key: string; name: string; tone: string; roles?: string[] }[]>(t, 'notices.categories', []);
+    const mine = (await t.pool.query<{ key: string }>('select r.key from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = $1', [user.id])).rows.map((r) => r.key);
+    return cats.filter((c) => !c.roles?.length || c.roles.some((r) => mine.includes(r))).map(({ key, name, tone }) => ({ key, name, tone }));
+  }
+
   async postNotice(t: TenantCtx, user: AuthedUser, b: NoticeCreate) {
     if (!user.permissions.includes('notices.write')) throw forbidden('You are not allowed to post notices.');
     const n = await this.noticesSvc.create(t, user, b);
@@ -1099,7 +1103,7 @@ export class FamilyService {
     const key = listKey(listOptions(reasons), b.reason);
     if (reasons.length && !key) throw new ApiError('validation', tx('Choose one of the school’s reasons.'), { fields: { reason: tx('Choose one of the reasons.') } });
     if (key) b.reason = key;
-    const when = b.halfDay ? `${from}, ${b.halfDay === 'am' ? 'morning' : 'afternoon'} only` : from === to ? from : `${from} to ${to}`;
+    const when = b.halfDay ? `${fmtDate(from)}, ${b.halfDay === 'am' ? tx('morning') : tx('afternoon')}` : from === to ? fmtDate(from) : `${fmtDate(from)} – ${fmtDate(to)}`;
     return { from, to, subtitle: `${when} · ${listLabel(reasons, b.reason).slice(0, 60)}` };
   }
 
@@ -1126,6 +1130,27 @@ export class FamilyService {
     await this.ownPending(t, user, id);
     await t.pool.query("update approvals set status = 'withdrawn', decided_at = now(), decided_by = $2 where id = $1", [id, user.id]);
     return { id, status: 'withdrawn' };
+  }
+
+  /**
+   * What waits for this member of staff to decide, of every kind the school's steps send them (a child's leave or early pick-up
+   * as class teacher, a colleague's leave as line manager, whatever a step names them or their role for): the same list as the
+   * admin's "Waiting for me". Empty where the school has staff answer requests in the admin only (approvals.inApp).
+   */
+  async requests(t: TenantCtx, user: AuthedUser) {
+    const w = await this.who(t, user);
+    if (w.kind !== 'staff' || !(await this.settings.value<boolean>(t, 'approvals.inApp', true))) return [];
+    const rows = await this.approvals.list(t, { id: user.id, name: user.name, permissions: user.permissions }, 'waiting');
+    const ids = rows.flatMap((r) => r.fileIds ?? []);
+    const names = new Map(ids.length ? (await t.pool.query<{ id: string; name: string }>('select id, name from files where id = any($1) and deleted_at is null', [ids])).rows.map((f) => [f.id, f.name]) : []);
+    return rows.map((r) => ({ ...r, files: (r.fileIds ?? []).filter((x) => names.has(x)).map((x) => ({ id: x, name: names.get(x)! })) }));
+  }
+
+  /** A member of staff answers one of their requests from the app; a decline says why (the family or colleague is told). */
+  async decideRequest(t: TenantCtx, user: AuthedUser, id: string, b: { decision: 'approve' | 'reject'; note?: string }) {
+    if (!(await this.settings.value<boolean>(t, 'approvals.inApp', true))) throw forbidden(tx('Your school answers requests in the admin.'));
+    if (b.decision === 'reject' && !b.note?.trim()) throw new ApiError('validation', tx('Say why, so they know.'), { fields: { note: tx('Say why.') } });
+    return this.approvals.decide(t, { id: user.id, name: user.name, permissions: user.permissions }, id, { decision: b.decision, note: b.note });
   }
 
   async reviewLeave(t: TenantCtx, user: AuthedUser, id: string, b: { status: string; note?: string }) {

@@ -10,6 +10,7 @@ Keep each change small and complete, and commit each step that works (AGENTS.md,
 4. **Copy**: keys in `en_redesign.dart`; use `'x.y'.tr` or `'x.y'.trp({'name': v})`.
 5. **Test data** if needed: the dataset school (`tools/dataset/school.mjs`, `docs/test-school.md`); a new JSON shape goes in `docs/APP_MODELS.md`.
 6. **Tests**: add the route to `test/screens_smoke_test.dart` (it runs every role at phone, small and tablet sizes).
+7. **Roles**: a screen shows only what the person's role and the school's settings allow (`AuthService` permissions, `SchoolConfig`); the school's own lists and words come from `SchoolConfig`, never a list in the app (`docs/roles-and-flows.md`).
 
 ## A repository
 
@@ -44,8 +45,11 @@ The English is in `en_redesign.dart`; every other language is `assets/i18n/<lang
 
 ## An admin or console page (platform)
 
-The steps and the reasons are in `docs/HANDOFF.md` section 9.1; in short:
+The steps and the reasons are in `docs/HANDOFF.md` section 9.1, and who does what in `docs/roles-and-flows.md`; in short:
 
+0. The module's `flows` in its manifest first (who does the work, who decides it, who is told, who reads it), then the
+   permissions, requests and messages they need and the starting roles that get them; nothing a school does its own way is
+   written in code.
 1. Contracts (`packages/contracts`), then a new SQL migration (`packages/db/migrations/school/`, never edit an applied one), then its import kind (`IMPORT_KINDS`, `packages/db/src/import/kinds.ts`) and the test school's file for it (`tools/dataset/school.mjs`) so Sunrise Valley brings its data in.
 2. Service + controller in `apps/api/src/school/` with `@RequireModule` and `@Require`, audit entries for writes, tests in `apps/api/test/modules.test.ts` (or `api.test.ts` for the core areas, `family.test.ts` for the app's API). Rebuild the package (`pnpm --filter @tangent/api build`) before the dev server sees it.
 3. Method in `packages/api-client`, then the page: copy `apps/admin/src/pages/fees/FeesPage.tsx` (or a console page such as `apps/console/src/pages/flags/FlagsPage.tsx`), use `Page`, the shared blocks and `EmptyState`/`EmptyNote`/`EmptyCard`; give it loading, empty, error and read-only states. Route in `router.tsx`, menu entry in `app/nav.ts`.

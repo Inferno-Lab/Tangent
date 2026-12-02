@@ -3,7 +3,7 @@ import type { FastifyReply } from 'fastify';
 import { FamilyInvite, IMPORT_KINDS, UploadCreate, importKind, type Activation, type ImportBatchRow, type LetterRow, type UploadRow } from '@tangent/contracts';
 import { exportAll, listBatches, newId, ownKind, readTable, templateXlsx } from '@tangent/db';
 import { hashPassword } from '@tangent/security';
-import { ZodPipe, notFound } from '@tangent/nest-kit';
+import { ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { z } from 'zod';
 import { Core, CurrentUser, Require } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
@@ -175,8 +175,10 @@ export class MovingInController {
     return this.moving.activation(t);
   }
 
-  @Post('families/invite') @HttpCode(200) @Require('students.write')
+  // Go-live (Moving in, setup.write) and Students → On the app (students.write) both invite families.
+  @Post('families/invite') @HttpCode(200)
   inviteFamilies(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(FamilyInvite.extend({ remind: z.boolean().default(false) }))) body: FamilyInvite & { remind: boolean }): Promise<{ sent: number }> {
+    if (!u.permissions.includes('setup.write') && !u.permissions.includes('students.write')) throw forbidden('You are not allowed to invite families.');
     return this.moving.inviteFamilies(t, body.classId, u, body.remind);
   }
 

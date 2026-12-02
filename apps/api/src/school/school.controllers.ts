@@ -5,10 +5,10 @@ import {
   type ApprovalRow, type AttendanceDay, type AttendanceWeekPoint, type PeriodRoll, type AuditRow, type ClassInfo, type ContactReveal, type DashboardData, type FeeHead, type FeeSummary, type ImportResult, type InvoiceRow, type InvoiceDetail,
   type NoticeRow, type SearchHit, type SettingsResponse, type ShellData, type GuardianRow, type StudentDetail, type StudentRow, type StudentSummary, type StudentViews, type TeacherLoad, type TeacherOption, type TimetableView, type WeekOf, type Paged,
 } from '@tangent/contracts';
-import { MODULES, activeModules } from '@tangent/config-engine';
+import { MODULES, activeModules, maySeeSettings } from '@tangent/config-engine';
 import { ownKind, templateXlsx } from '@tangent/db';
 import { z } from 'zod';
-import { ZodPipe } from '@tangent/nest-kit';
+import { ZodPipe, forbidden } from '@tangent/nest-kit';
 import { Core, CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { NoTenant, Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { ApprovalsService } from './approvals.service.js';
@@ -52,22 +52,22 @@ export class StudentsController {
 
   @Get() @Require('students.read')
   async list(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(StudentQuery)) q: StudentQuery): Promise<Paged<StudentRow>> {
-    return this.students.list(t, q, await classScope(t, u));
+    return this.students.list(t, q, await classScope(t, u), u.permissions);
   }
 
   @Get('summary') @Require('students.read')
   async summary(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(Summ)) q: z.infer<typeof Summ>): Promise<StudentSummary> {
-    return this.students.summary(t, q, await classScope(t, u));
+    return this.students.summary(t, q, await classScope(t, u), u.permissions);
   }
 
   @Get('views') @Require('students.read')
   async views(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<StudentViews> {
-    return this.students.views(t, u.id, await classScope(t, u));
+    return this.students.views(t, u.id, await classScope(t, u), u.permissions);
   }
 
   @Get('export') @Require('students.read') @Header('content-type', 'text/csv; charset=utf-8') @Header('content-disposition', 'attachment; filename="students.csv"')
   async export(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(IdsQuery)) q: z.infer<typeof IdsQuery>): Promise<string> {
-    return this.students.exportCsv(t, q.ids ? q.ids.split(',').slice(0, 500) : null, await classScope(t, u));
+    return this.students.exportCsv(t, q.ids ? q.ids.split(',').slice(0, 500) : null, await classScope(t, u), u.permissions);
   }
 
   @Post() @Require('students.write')
@@ -125,10 +125,10 @@ export class StudentsController {
   @Get(':id') @Require('students.read')
   async detail(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<StudentDetail> {
     await this.students.mayOpen(t, await classScope(t, u), id);
-    return this.students.detail(t, id);
+    return this.students.detail(t, id, u.permissions);
   }
 
-  @Post(':id/reveal') @HttpCode(200) @Require('students.read')
+  @Post(':id/reveal') @HttpCode(200) @Require('students.contacts')
   async reveal(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<ContactReveal> {
     await this.students.mayOpen(t, await classScope(t, u), id);
     return this.students.reveal(t, id, u);
@@ -189,7 +189,7 @@ export class FeesController {
     return this.fees.heads(t);
   }
 
-  @Put('heads') @Require('setup.write')
+  @Put('heads') @Require('fees.setup')
   setHeads(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(FeeHeadsPut)) body: FeeHeadsPut): Promise<FeeHead[]> {
     return this.fees.setHeads(t, body, u);
   }
@@ -436,15 +436,19 @@ export class SettingsController {
   }
 
   /** The school's own settings as its admin edits them on each module's Settings tab; Tangent's and locked ones are read-only. */
-  @Get('edit') @Require('settings.read')
-  edit(@Tenant() t: TenantCtx): Promise<SchoolSettingsView> {
+  // Whoever reads the school's settings, or holds a module's own setup permission (the accountant's fees.setup), reads them here.
+  @Get('edit')
+  edit(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<SchoolSettingsView> {
+    if (!MODULES.some((m) => maySeeSettings(m.key, u.permissions))) throw forbidden('You are not allowed to see the school’s settings.');
     return this.settings.view(t);
   }
 
-  /** A change the school makes itself (its own settings only); a risky one waits for a second person in Approvals. */
-  @Patch() @Require('settings.manage')
-  change(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(SchoolSettingsPatch)) b: SchoolSettingsPatch): ReturnType<SettingsService['change']> {
-    return this.settings.change(t, u, b);
+  /** A change the school makes itself (its own settings only, each checked against who may change it: `maySetting`); a risky one waits for a second person. */
+  @Patch()
+  change(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body() raw: unknown): ReturnType<SettingsService['change']> {
+    // Someone who may see no settings at all is refused before the change is read, as a permission guard would.
+    if (!MODULES.some((m) => maySeeSettings(m.key, u.permissions))) throw forbidden('You are not allowed to change the school’s settings.');
+    return this.settings.change(t, u, new ZodPipe(SchoolSettingsPatch).transform(raw));
   }
 
   @Get('audit') @Require('audit.read')

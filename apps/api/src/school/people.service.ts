@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { RoleError, commitImport, deleteRole, exportRows, newId, previewImport, saveRole, toCsv } from '@tangent/db';
 import {
-  PERMISSIONS, initials, permissionAvailable, type ImportResult, type RoleDefSave,
+  PERMISSIONS, PERMISSION_CATALOG, initials, permissionAvailable, type ImportResult, type RoleDefSave,
   type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StudentDetail, tx } from '@tangent/contracts';
 import { hashPassword, randomToken } from '@tangent/security';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
@@ -14,18 +14,25 @@ import { AuditService, Messenger, SettingsService } from './support.js';
 /** A first password a person can read out and type: they choose their own after signing in. */
 export const tempPassword = () => `${randomToken(6).replace(/[^a-zA-Z0-9]/g, 'k').slice(0, 8)}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-type User = { id: string; name: string };
+type User = { id: string; name: string; permissions?: readonly string[] };
 /** The person acting, with what their role lets them do. */
 type Actor = User & { permissions: readonly string[] };
 
 /** Permissions in `perms` the actor does not hold: a person gives no more access than they have, and changes no one who has more. */
 const beyond = (actor: Actor, perms: readonly string[]) => perms.some((p) => !actor.permissions.includes(p));
+/**
+ * Whether this person holds the role the school was set up with (`locked`, the principal's): it keeps the keys to the school
+ * and can give itself anything, so the rule that nobody gives more access than they have does not hold them back.
+ */
+export const holdsKeys = async (t: TenantCtx, userId: string): Promise<boolean> =>
+  !!(await t.pool.query('select 1 from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = $1 and r.locked', [userId])).rowCount;
 /** A permission that exists: an unknown name is refused by the role check with its own words, not counted as access. */
 const real = (p: string) => (PERMISSIONS as readonly string[]).includes(p);
+const SENSITIVE = new Set<string>(PERMISSION_CATALOG.filter((p) => p.sensitive).map((p) => p.key));
 
 interface StaffSql {
   id: string; name: string; email: string | null; phone: string | null; status: string; designation: string; department: string | null; joined_on: string | null; max_periods: number; periods: string;
-  invited: boolean; signed_in: boolean; custom: StaffRow['custom'] | null; manager_id: string | null; manager_name: string | null;
+  invited: boolean; signed_in: boolean; custom: StaffRow['custom'] | null; manager_id: string | null; manager_name: string | null; looks_after: string[] | null;
 }
 
 /** Staff, the admissions pipeline and the roles that decide what each person may do. */
@@ -66,7 +73,7 @@ export class PeopleService {
 
   async staff(t: TenantCtx, q: { query?: string; id?: string } = {}): Promise<StaffRow[]> {
     const { rows } = await t.pool.query<StaffSql>(
-      `select u.id, u.name, u.email, u.phone, u.status, s.designation, s.department, s.joined_on::text, s.max_periods_per_week max_periods, s.custom,
+      `select u.id, u.name, u.email, u.phone, u.status, s.designation, s.department, s.joined_on::text, s.max_periods_per_week max_periods, s.custom, s.looks_after,
          u.invited_at is not null or u.password_hash is not null invited, u.last_login_at is not null signed_in, s.manager_id, m.name manager_name,
          (select count(*) from draft_slots ts where ts.teacher_id = u.id) periods
        from users u join staff s on s.user_id = u.id left join users m on m.id = s.manager_id
@@ -83,16 +90,25 @@ export class PeopleService {
       subjects: subs.rows.filter((s) => s.user_id === r.id).map((s) => ({ id: s.id, name: s.name })),
       roles: roles.rows.filter((x) => x.user_id === r.id).map((x) => ({ id: x.id, name: x.name })),
       periodsPerWeek: Number(r.periods), maxPeriods: r.max_periods, status: r.status === 'active' ? 'active' : 'inactive', joinedOn: r.joined_on,
-      access: r.signed_in ? 'signed_in' : r.invited ? 'invited' : 'none', custom: r.custom ?? {}, managerId: r.manager_id, managerName: r.manager_name,
+      access: r.signed_in ? 'signed_in' : r.invited ? 'invited' : 'none', custom: r.custom ?? {}, managerId: r.manager_id, managerName: r.manager_name, looksAfter: r.looks_after ?? [],
     }));
+  }
+
+  /** The classes someone looks after must be the school's. */
+  private async checkClasses(t: TenantCtx, ids: string[]): Promise<void> {
+    if (!ids.length) return;
+    const n = Number((await t.pool.query<{ n: string }>('select count(*) n from classes where id = any($1)', [ids])).rows[0]!.n);
+    if (n !== new Set(ids).size) throw new ApiError('validation', tx('Choose classes from the list.'), { fields: { looksAfter: tx('Choose classes from the list.') } });
   }
 
   async createStaff(t: TenantCtx, user: Actor, body: StaffCreate): Promise<StaffRow> {
     // When only Tangent assigns roles, a new person starts with none (and sees nothing) until Tangent gives them one.
     const assigns = await this.schoolAssignsRoles(t);
-    const role = assigns ? (await t.pool.query<{ id: string; name: string; permissions: string[] }>('select id, name, permissions from roles where id = $1', [body.roleId])).rows[0] : { id: '', name: 'none yet', permissions: [] };
-    if (!role) throw new ApiError('validation', 'Choose a role from the list.', { fields: { roleId: 'Choose a role from the list.' } });
+    const picked = assigns ? (await t.pool.query<{ id: string; name: string; permissions: string[] }>('select id, name, permissions from roles where id = any($1)', [body.roleIds])).rows : [];
+    if (assigns && picked.length !== new Set(body.roleIds).size) throw new ApiError('validation', 'Choose a role from the list.', { fields: { roleIds: 'Choose a role from the list.' } });
+    const role = { name: picked.map((r) => r.name).join(', ') || 'none yet', permissions: picked.flatMap((r) => r.permissions) };
     if (await this.above(t, user, role.permissions)) throw forbidden(tx('This role has more access than yours. Someone with at least as much access gives it.'));
+    await this.checkClasses(t, body.looksAfter);
     const staffLimit = t.info.entitlement.limits.staff;
     if (staffLimit && Number((await t.pool.query<{ n: string }>("select count(*) n from users where kind = 'staff' and status = 'active'")).rows[0]!.n) >= staffLimit) {
       throw new ApiError('locked', tx('Your plan allows {staffLimit} staff accounts. Ask Tangent to raise the limit.', { staffLimit }));
@@ -108,9 +124,9 @@ export class PeopleService {
     try {
       await client.query('begin');
       await client.query("insert into users (id, kind, name, email, phone, password_hash, invited_at) values ($1,'staff',$2,$3,$4,$5,now())", [id, body.name, body.email, this.settings.phone(t, body.phone), await hashPassword(temp)]);
-      await client.query('insert into staff (user_id, designation, department, joined_on, custom, manager_id) values ($1,$2,$3,current_date,$4,$5)', [id, body.designation, body.department ?? null, JSON.stringify(custom), body.managerId ?? null]);
+      await client.query('insert into staff (user_id, designation, department, joined_on, custom, manager_id, looks_after) values ($1,$2,$3,current_date,$4,$5,$6)', [id, body.designation, body.department ?? null, JSON.stringify(custom), body.managerId ?? null, body.looksAfter]);
       for (const s of known) await client.query('insert into staff_subjects (user_id, subject_id) values ($1,$2)', [id, s]);
-      if (role.id) await client.query('insert into user_roles (user_id, role_id) values ($1,$2)', [id, role.id]);
+      for (const r of picked) await client.query('insert into user_roles (user_id, role_id) values ($1,$2)', [id, r.id]);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
@@ -126,17 +142,18 @@ export class PeopleService {
 
   async patchStaff(t: TenantCtx, user: Actor, id: string, body: StaffPatch): Promise<StaffRow> {
     const me = id === user.id;
-    if (me && (body.roleId || body.status === 'inactive' || body.resetAuthenticator)) throw forbidden('You cannot change your own role, authenticator or switch yourself off. Ask another administrator.');
+    if (me && (body.roleIds || body.status === 'inactive' || body.resetAuthenticator)) throw forbidden('You cannot change your own role, authenticator or switch yourself off. Ask another administrator.');
     const cur = (await t.pool.query<{ designation: string; email: string | null; phone: string | null; name: string }>(
       'select s.designation, u.email, u.phone, u.name from staff s join users u on u.id = s.user_id where s.user_id = $1', [id])).rows[0];
     if (!cur) throw notFound('That person');
     if (!me && (await this.above(t, user, await this.permsOf(t, id)))) throw forbidden(tx('This person has more access than you. Someone with at least as much access changes them.'));
-    if (body.roleId && !(await this.schoolAssignsRoles(t))) throw forbidden('Tangent assigns roles at your school. Ask Tangent to change this person’s role.');
-    if (body.roleId) {
-      const r = (await t.pool.query<{ permissions: string[] }>('select permissions from roles where id = $1', [body.roleId])).rows[0];
-      if (!r) throw new ApiError('validation', 'Choose a role from the list.');
-      if (await this.above(t, user, r.permissions)) throw forbidden(tx('This role has more access than yours. Someone with at least as much access gives it.'));
+    if (body.roleIds && !(await this.schoolAssignsRoles(t))) throw forbidden('Tangent assigns roles at your school. Ask Tangent to change this person’s role.');
+    if (body.roleIds) {
+      const rs = (await t.pool.query<{ permissions: string[] }>('select permissions from roles where id = any($1)', [body.roleIds])).rows;
+      if (rs.length !== new Set(body.roleIds).size) throw new ApiError('validation', 'Choose a role from the list.', { fields: { roleIds: 'Choose a role from the list.' } });
+      if (await this.above(t, user, rs.flatMap((r) => r.permissions))) throw forbidden(tx('This role has more access than yours. Someone with at least as much access gives it.'));
     }
+    if (body.looksAfter) await this.checkClasses(t, body.looksAfter);
     // A new email or phone is how this person signs in from now on: they are signed out everywhere and told at the old one.
     const email = body.email && body.email !== cur.email?.toLowerCase() ? body.email : null;
     const phone = body.phone && this.settings.phone(t, body.phone) !== cur.phone ? this.settings.phone(t, body.phone) : null;
@@ -146,6 +163,7 @@ export class PeopleService {
     try {
       await client.query('begin');
       if (body.managerId !== undefined) await client.query('update staff set manager_id = $2 where user_id = $1', [id, body.managerId]);
+      if (body.looksAfter) await client.query('update staff set looks_after = $2 where user_id = $1', [id, body.looksAfter]);
       if (body.name || body.email || body.phone) {
         // A changed email is how they sign in from now on.
         await client.query('update users set name = coalesce($2, name), email = coalesce($3, email), phone = coalesce($4, phone) where id = $1', [id, body.name ?? null, body.email ?? null, body.phone ? this.settings.phone(t, body.phone) : null]);
@@ -163,9 +181,9 @@ export class PeopleService {
         await client.query('delete from staff_subjects where user_id = $1', [id]);
         for (const s of body.subjectIds) await client.query('insert into staff_subjects (user_id, subject_id) select $1, id from subjects where id = $2', [id, s]);
       }
-      if (body.roleId) {
+      if (body.roleIds) {
         await client.query('delete from user_roles where user_id = $1', [id]);
-        await client.query('insert into user_roles (user_id, role_id) values ($1,$2)', [id, body.roleId]);
+        for (const r of new Set(body.roleIds)) await client.query('insert into user_roles (user_id, role_id) values ($1,$2)', [id, r]);
       }
       await client.query('commit');
     } catch (err) {
@@ -175,7 +193,7 @@ export class PeopleService {
     } finally {
       client.release();
     }
-    if (body.roleId || body.status === 'inactive' || body.resetAuthenticator || (!me && (email || phone))) await this.auth.bumpVersion(t, id);
+    if (body.roleIds || body.looksAfter || body.status === 'inactive' || body.resetAuthenticator || (!me && (email || phone))) await this.auth.bumpVersion(t, id);
     if (!me && (email || phone)) {
       const said = tx('The sign-in {what} of your Tangent account at {school} was changed by {by}. If you did not expect this, tell your school office.', { what: email ? 'email' : 'phone number', school: t.info.shortName, by: user.name });
       if (email && cur.email) await this.messenger.send(t, { channel: 'email', to: cur.email, subject: tx('Your sign-in email was changed'), body: said }).catch(() => undefined);
@@ -205,7 +223,8 @@ export class PeopleService {
     const input = { kind: 'staff', csv, fileName: 'Staff page' };
     // What the plan does not include sleeps in roles unseen: it is counted as held, so it neither blocks nor grants anything.
     const cfg = await this.settings.effective(t);
-    const by = { grants: [...user.permissions, ...PERMISSIONS.filter((p) => !permissionAvailable(p, cfg))] };
+    // The keyholder imports any role; anyone else gives no more than they have.
+    const by = { grants: (await holdsKeys(t, user.id)) ? [...PERMISSIONS] : [...user.permissions, ...PERMISSIONS.filter((p) => !permissionAvailable(p, cfg))] };
     const p = await previewImport(t.pool, input, by);
     if (p.missing.length) throw new ApiError('validation', tx('The first row must name the columns. Nothing is matched to {p0}.', { p0: p.missing.join(', ') }));
     const limit = t.info.entitlement.limits.staff;
@@ -310,7 +329,7 @@ export class PeopleService {
     if (e.stage === 'enrolled') throw new ApiError('conflict', tx('This child is already enrolled.'));
     if (e.stage === 'declined') throw new ApiError('conflict', tx('This application was declined. Move it back to a stage first.'));
     if (e.phone.trim().length < 8) throw new ApiError('validation', tx('Add the guardian’s phone number to the application first.'));
-    const student = await this.students.create(t, { name: e.childName, classId: body.classId, dob: body.dob, guardianName: e.guardianName, guardianPhone: e.phone, guardianEmail: e.email ?? '' }, user);
+    const student = await this.students.create(t, { name: e.childName, classId: body.classId, dob: body.dob, guardianName: e.guardianName, guardianPhone: e.phone, guardianEmail: e.email ?? '' }, { ...user, permissions: user.permissions ?? [] });
     await t.pool.query("update enquiries set stage = 'enrolled', student_id = $2, updated_at = now() where id = $1", [id, student.id]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'admission.enrolled', entity: 'enquiry', entityId: id, detail: { child: e.childName, admissionNo: student.admissionNo } });
     return student;
@@ -363,9 +382,15 @@ export class PeopleService {
   }
 
   /** Whether `perms` reach past what the actor holds, counting only what the school's plan includes (the rest sleeps unseen). */
+  /**
+   * Whether giving these permissions would hand out power the person lacks: any sensitive one (settings and roles, staff, money,
+   * contacts, results; PERMISSION_CATALOG's `sensitive`) they do not hold. Everyday work is not held back: the office manager
+   * puts a new teacher in the Teacher role though they mark no roll call themselves.
+   */
   private async above(t: TenantCtx, user: Actor, perms: readonly string[]): Promise<boolean> {
+    if (await holdsKeys(t, user.id)) return false;
     const cfg = await this.settings.effective(t);
-    return beyond(user, perms.filter((p) => real(p) && permissionAvailable(p, cfg)));
+    return beyond(user, perms.filter((p) => SENSITIVE.has(p) && permissionAvailable(p, cfg)));
   }
 
   /** Everything a person's roles let them do. */
@@ -377,7 +402,7 @@ export class PeopleService {
   private async mayChangeRole(t: TenantCtx, user: Actor, id: string | null, next: readonly string[], inPlan: (p: string) => boolean = () => true): Promise<void> {
     const now = id ? (await t.pool.query<{ permissions: string[] }>('select permissions from roles where id = $1', [id])).rows[0]?.permissions ?? [] : [];
     // What the school's plan does not include sleeps in a role unseen; it is neither given nor taken here.
-    if (beyond(user, [...now, ...next].filter(inPlan))) throw forbidden(tx('This role has more access than yours. Someone with at least as much access changes it.'));
+    if (!(await holdsKeys(t, user.id)) && beyond(user, [...now, ...next].filter(inPlan))) throw forbidden(tx('This role has more access than yours. Someone with at least as much access changes it.'));
   }
 
   /** A role the school makes or changes: only permissions its plan includes (a module or feature it has). */

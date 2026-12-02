@@ -34,7 +34,9 @@ export function AttendancePage() { const app = useApp();
   const date = picked ?? latest;
   // Past the correction window only someone who approves requests may change a day; the server says so if needed.
   const mayOld = app.user.permissions.includes('approvals.decide');
-  useEffect(() => { if (!classId && classes.data?.length) setClassId(classes.data[0]!.id); }, [classes.data, classId]);
+  // The roll call opens on the person's own class (the one they are class teacher of), else the first they work with.
+  useEffect(() => { if (!classId && classes.data?.length) setClassId((classes.data.find((c) => c.classTeacherId === app.user.id) ?? classes.data[0]!).id); }, [classes.data, classId, app.user.id]);
+  const rollBy = useSetting<string>('attendance.rollBy', 'classTeacher');
   // With a morning and an afternoon register the server opens the one it is now; the switch picks the other.
   const [part, setPart] = useState<RegisterPart | null>(null);
   const day = useQuery({ queryKey: ['attendance-day', classId, date, part], queryFn: () => app.api.attendance.day(classId, date, part ?? undefined), enabled: !!classId && !!date && tab === 'roll' });
@@ -48,14 +50,16 @@ export function AttendancePage() { const app = useApp();
     },
     onError: (e) => say(e instanceof HttpError ? e.message : t('admin.attendance_page.could_not_save_try_again'), 'bad') });
 
-  const canMark = app.user.permissions.includes('attendance.mark');
+  const cls = classes.data?.find((c) => c.id === classId);
+  // Who takes the daily roll is the school's (Attendance → Settings): with "the class teacher", other teachers read it here.
+  const takesRoll = app.user.permissions.includes('classes.all') || rollBy !== 'classTeacher' || cls?.classTeacherId === app.user.id;
+  const canMark = app.user.permissions.includes('attendance.mark') && takesRoll;
   const marks = day.data?.marks ?? [];
   const statusOf = (id: string, saved: string | null) => draft[id] ?? saved;
   const counts = { present: 0, late: 0, absent: 0, none: 0 };
   for (const m of marks) { const s = meaningOf(statusOf(m.studentId, m.status)); if (s === 'present' || s === 'half_day') counts.present++; else if (s === 'late') counts.late++; else if (s === 'absent' || s === 'leave') counts.absent++; else counts.none++; }
   // Marks filled in from approved leave are not saved yet, so they count as changes to save.
   const changed = Object.keys(draft).length + (day.data?.submitted ? 0 : marks.filter((m) => m.status && !(m.studentId in draft)).length);
-  const cls = classes.data?.find((c) => c.id === classId);
   const loading = classes.isLoading || today.isLoading;
   const err = [classes, today, day].find((q) => q.isError && !q.data);
 
@@ -97,7 +101,7 @@ export function AttendancePage() { const app = useApp();
                 <i style={{ flex: counts.present, minWidth: 0, background: 'var(--bright)' }} /><i style={{ flex: counts.late, minWidth: 0, background: 'var(--warn-d)' }} />
                 <i style={{ flex: counts.absent, minWidth: 0, background: 'var(--bad-d)' }} /><i style={{ flex: counts.none, minWidth: 0, background: 'var(--deep3)' }} />
               </div>
-              <span style={{ fontSize: 14, lineHeight: '20px', color: 'var(--on-deep2)' }}>{!canMark ? t('admin.attendance_page.you_can_look_at_attendance') : changed ? t('admin.attendance_page.not_saved_yet', { changed }) : day.data?.submitted ? t('admin.attendance_page.submitted_tap_a_letter_to') : counts.none ? t('admin.attendance_page.still_to_mark_before_you', { none: counts.none }) : t('admin.attendance_page.everyone_is_marked_save_to')}</span>
+              <span style={{ fontSize: 14, lineHeight: '20px', color: 'var(--on-deep2)' }}>{!canMark ? (app.user.permissions.includes('attendance.mark') ? t('admin.attendance_page.class_teacher_takes_it', { name: cls?.classTeacherName ?? t('admin.attendance_page.the_class_teacher') }) : t('admin.attendance_page.you_can_look_at_attendance')) : changed ? t('admin.attendance_page.not_saved_yet', { changed }) : day.data?.submitted ? t('admin.attendance_page.submitted_tap_a_letter_to') : counts.none ? t('admin.attendance_page.still_to_mark_before_you', { none: counts.none }) : t('admin.attendance_page.everyone_is_marked_save_to')}</span>
             </div>
             {canMark && (
               <div className="fx" style={{ gap: 8, flexWrap: 'wrap' }}>

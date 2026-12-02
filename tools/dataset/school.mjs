@@ -80,13 +80,15 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
   const person = (girl) => ({ first: pick(girl ? GIRLS : BOYS), last: pick(SURNAMES) });
   const addStaff = (o) => { const p = o.p ?? person(chance(0.68)); const email = `${mail(p.first, p.last, staff.length)}@${domain}`; const x = { name: `${p.first} ${p.last}`, email, phone: phone(), joined: add(`${Y - 1 - Math.floor(rnd() * 12)}-06-01`, Math.floor(rnd() * 20)), subjects: [], classes: [], ...o, email: o.email ?? email }; staff.push(x); return x; };
   const principal = addStaff({ name: 'Dr. Meenakshi Raghavan', email: `principal@${domain}`, designation: 'Principal', department: 'Administration', role: 'Principal' });
-  const vice = addStaff({ designation: 'Vice Principal', department: 'Administration', role: 'Principal' });
-  const office = addStaff({ designation: 'Office Manager', department: 'Administration', role: 'Office staff' });
-  addStaff({ designation: 'Front Office Executive', department: 'Administration', role: 'Office staff' });
+  // Each with the role of their job (the starting roles, contracts ROLE_TEMPLATES), as an HR register writes it.
+  const vice = addStaff({ designation: 'Vice Principal', department: 'Administration', role: 'Vice principal' });
+  // The office manager also runs admissions here: two roles, as a small school's office often does.
+  const office = addStaff({ designation: 'Office Manager', department: 'Administration', role: 'Office manager; Admissions officer' });
+  const frontDesk = addStaff({ designation: 'Front Office Executive', department: 'Administration', role: 'Front desk' });
   const accountant = addStaff({ designation: 'Accountant', department: 'Accounts', role: 'Accountant' });
   addStaff({ designation: 'Accounts Assistant', department: 'Accounts', role: 'Accountant' });
-  addStaff({ designation: 'Librarian', department: 'Library', role: 'Office staff' });
-  addStaff({ designation: 'Transport Coordinator', department: 'Transport', role: 'Office staff' });
+  const librarian = addStaff({ designation: 'Librarian', department: 'Library', role: 'Librarian' });
+  const transport = addStaff({ designation: 'Transport Coordinator', department: 'Transport', role: 'Transport manager' });
   const drivers = [0, 1, 2, 3, 4, 5].map(() => addStaff({ p: person(false), designation: 'Driver', department: 'Transport' }));
   addStaff({ designation: 'Lab Assistant', department: 'Science' });
 
@@ -217,6 +219,11 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
   const oneKid = families.find((f) => f.children.length === 1 && f.email && f !== twoKids && f.children[0].status === 'active' && !f.children[0].joinedMidYear && f.children[0].grade >= 9 && !phoneless.includes(f));
   const classTeacher = classes.find((c) => c.name === '8 A').teacher;
   const maths = teachersOf.Mathematics[0];
+  // A teacher who coordinates the middle school (6 to 8) and one who also runs the exams: two roles each, as staff often hold.
+  const coordinator = teachersOf['Social Science'].find((x) => x !== classTeacher);
+  coordinator.role = 'Teacher; Coordinator';
+  const examsOfficer = teachersOf.English.find((x) => x !== classTeacher && x !== coordinator);
+  examsOfficer.role = 'Teacher; Exams officer';
 
   // ── Attendance, marks, fees ─────────────────────────────────────────────────
   const attendance = [['Attendance Date', 'Admn No', 'Attendance']];
@@ -338,7 +345,18 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
   put('19-timetable-asc.xml', ascXml(classes, staff, slots), { kind: 'timetable', from: 'aSc Timetables 2012 XML export' });
   put('20-library-koha.mrc', marc(catalogue), { kind: 'library_books', from: 'Koha: Export catalog data (MARC)' });
   put('21-library-loans.csv', toCsv(loans), { kind: 'library_loans', from: 'Library register' });
-  put('22-transport.csv', toCsv([['Admn No', 'Route Name'], ...active.filter((x) => x.rider).map((x) => [x.adm, x.route])]), { kind: 'transport', from: 'Transport coordinator’s sheet' });
+  // Each route's stops in order with their times, its bus and its driver; then each rider with their stop (picked from their
+  // admission number, so the rest of the school's made-up values stay as they were).
+  const STOPS = {
+    'Route 1 · Whitefield': ['ITPL Main Gate', 'Hope Farm', 'Kadugodi', 'Channasandra'], 'Route 2 · Varthur': ['Varthur Kodi', 'Gunjur', 'Balagere', 'Panathur'],
+    'Route 3 · Marathahalli': ['Marathahalli Bridge', 'Kundalahalli Gate', 'Brookefield Mall', 'AECS Layout'], 'Route 4 · KR Puram': ['KR Puram Station', 'Tin Factory', 'Ramamurthy Nagar', 'Hoodi Circle'],
+    'Route 5 · Hoodi': ['Hoodi Junction', 'Graphite India', 'Mahadevapura', 'Garudachar Palya'], 'Route 6 · Brookefield': ['Brookefield Road', 'Kundalahalli', 'Siddapura', 'Thubarahalli'],
+  };
+  const busTimes = (i) => [`07:${pad(5 + i * 8)}`, `15:${pad(25 - i * 6)}`];
+  put('22-bus-routes-and-stops.csv', toCsv([['Route', 'Stop', 'Stop No', 'Pick up', 'Drop', 'Bus No', 'Driver Email'],
+    ...ROUTES.flatMap((r, ri) => STOPS[r].map((stop, i) => [r, stop, String(i + 1), ...busTimes(i), `KA01 F ${4100 + ri}`, drivers[ri]?.email ?? '']))]), { kind: 'transport_routes', from: 'Transport coordinator’s route chart' });
+  const stopOf = (x) => STOPS[x.route][Number(x.adm.replace(/\D/g, '')) % 4];
+  put('22-transport.csv', toCsv([['Admn No', 'Route Name', 'Stop'], ...active.filter((x) => x.rider).map((x) => [x.adm, x.route, stopOf(x)])]), { kind: 'transport', from: 'Transport coordinator’s sheet' });
   put('23-leave-balances.csv', toCsv([['email', 'type', 'days', 'year', 'note'], ...staff.filter((t) => t.role || t.department === 'Transport').flatMap((t) => [[t.email, 'Casual leave', String(12 - Math.floor(rnd() * 7)), '', 'From the old system'], [t.email, 'Sick leave', String(10 - Math.floor(rnd() * 4)), '', 'From the old system']])]), { kind: 'leave_balances', from: 'Tangent template' });
   put('24-pickup-people.csv', toCsv([['admission_no', 'name', 'relation', 'phone'], ...active.filter(() => chance(0.18)).map((x) => [x.adm, `${pick(BOYS)} ${x.last}`, pick(['Grandfather', 'Uncle', 'Aunt', 'Grandmother', 'Driver']), phone()])]), { kind: 'pickup_people', from: 'The gate register' });
   // Photos for most students: named by admission number (slashes as dashes), a few by the camera's own name.
@@ -367,7 +385,8 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
     // Each with the email and the phone (international form) their codes go to.
     people: {
       principal: who(principal),
-      vicePrincipal: who(vice), office: who(office), accountant: who(accountant),
+      vicePrincipal: who(vice), office: who(office), accountant: who(accountant), frontDesk: who(frontDesk), librarian: who(librarian), transport: who(transport),
+      coordinator: { ...who(coordinator), looksAfter: ['6 A', '6 B', '7 A', '7 B', '8 A', '8 B'] }, examsOfficer: who(examsOfficer),
       classTeacher: { ...who(classTeacher), class: '8 A' }, mathsTeacher: { ...who(maths), classes: maths.classes },
       driver: { ...who(drivers[0]), route: ROUTES[0] },
       parentOfTwo: { name: twoKids.father, phone: `+91${twoKids.fatherPhone}`, email: twoKids.email, children: [...twoKids.children].sort((x, y) => Number(y.cls === '8 A') - Number(x.cls === '8 A')).map((k) => ({ name: k.name, admissionNo: k.adm, class: k.cls })) },

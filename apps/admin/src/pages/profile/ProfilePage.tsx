@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { MODULES } from '@tangent/config-engine';
-import { fmtDate, fmtNumber, schoolToday, PERMISSION_CATALOG, SETTINGS_META, permissionAvailable, settingOwner, type EffectiveConfig, type RoleDefSave, type RoleRow, type SettingsResponse } from '@tangent/contracts';
+import { fmtDate, fmtNumber, schoolToday, KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, SETTINGS_META, permissionAvailable, settingOwner, type EffectiveConfig, type RoleDefSave, type RoleRow, type SettingsResponse } from '@tangent/contracts';
 import { Checkbox, EmptyCard, ErrorLine, Field, Icon, Segmented, useShake, useToast, t, Skeleton } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page } from '../../app/Page';
@@ -139,7 +139,9 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
   if (roles.isLoading) return <Skeleton kind="rows" rows={4} />;
   if (roles.isError) return <EmptyCard error title={t('admin.profile_page.roles')} chip={{ text: t('admin.profile_page.couldn_t_load'), tone: 'c' }} icon="lock" heading={t('admin.profile_page.you_can_t_see_roles')} body={(roles.error as Error).message} actions={<button className="btn pri" onClick={() => void roles.refetch()}>{t('admin.profile_page.try_again')}</button>} />;
   if (!list.length && sel !== 'new') return <EmptyCard title={t('admin.profile_page.roles')} chip={{ text: '0', tone: 'v' }} icon="lock" heading={t('admin.profile_page.no_roles_yet')} body={can ? t('admin.profile_page.make_a_role_for_each') : t('admin.profile_page.tangent_makes_the_school_s')} actions={can ? <button className="btn pri" onClick={startNew}>{t('admin.profile_page.new_role')}</button> : undefined} />;
-  const readOnly = !can || !!cur?.locked;
+  const readOnly = !can;
+  // The role the school was set up with is changed like any other, but always keeps the keys to the school.
+  const kept = (k: string) => !!cur?.locked && (KEYS_TO_THE_SCHOOL as readonly string[]).includes(k);
   return <>
     <div className="tgrow">
       <Segmented label={t('admin.profile_page.roles')} value={cur?.id ?? 'new'} onChange={setSel} options={[...list.map((r) => ({ value: r.id, label: r.name, count: r.people })), ...(sel === 'new' ? [{ value: 'new', label: name.trim() || t('admin.profile_page.new_role') }] : [])]} style={{ maxWidth: '100%', overflowX: 'auto' }} />
@@ -158,7 +160,7 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
             <legend className="lbl" style={{ marginBottom: 6 }}>{a}</legend>
             {offered.filter((p) => p.area === a).map((p) => (
               <label key={p.key} className="hwc" style={{ display: 'flex', whiteSpace: 'normal', alignItems: 'flex-start', padding: '4px 0' }}>
-                <Checkbox checked={perms.has(p.key)} disabled={readOnly} onChange={(c) => { const x = new Set(perms); if (c) x.add(p.key); else x.delete(p.key); setPerms(x); }} />
+                <Checkbox checked={perms.has(p.key)} disabled={readOnly || kept(p.key)} onChange={(c) => { const x = new Set(perms); if (c) x.add(p.key); else x.delete(p.key); setPerms(x); }} />
                 <span>{p.label}{p.sensitive && <span className="chip a" style={{ marginInlineStart: 6 }}>{t('admin.profile_page.careful')}</span>}</span>
               </label>
             ))}
@@ -167,7 +169,7 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
         {err._ && <ErrorLine>{err._}</ErrorLine>}
         {!readOnly && (
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-            {cur && !cur.people ? (sure
+            {cur && !cur.people && !cur.locked ? (sure
               ? <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm dng" disabled={remove.isPending} onClick={() => remove.mutate()}>{t('admin.profile_page.yes_delete')}</button><button className="btn sm" onClick={() => setSure(false)}>{t('admin.profile_page.keep')}</button></span>
               : <button className="btn dng" onClick={() => setSure(true)}>{t('admin.profile_page.delete_role')}</button>) : <span className="help">{cur?.people ? t('admin.profile_page.move_people_first', { people: cur.people }) : ''}</span>}
             <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>

@@ -54,7 +54,8 @@ class TeacherHomeController extends GetxController with Loadable {
   final students = <String, List<Student>>{};
   final attendance = <String, Map<String, AttendanceStatus>>{};
   List<GradingItem> grading = [];
-  List<LeaveRequest> leave = [];
+  /// What waits for this teacher to decide (the school's steps send it: as class teacher, line manager, or named).
+  List<WaitingRequest> requests = [];
   final names = <String, String>{};
 
   /// Marks typed so far for the teacher's subject, per class.
@@ -79,7 +80,6 @@ class TeacherHomeController extends GetxController with Loadable {
       final key = weekdayKey(Clock.now());
       final periods = <TeacherPeriod>[];
       grading = [];
-      leave = [];
       for (final c in classes) {
         final days = await Get.find<TimetableRepository>().forClass(c.id);
         final day = days.where((d) => d.day == key).firstOrNull;
@@ -99,7 +99,6 @@ class TeacherHomeController extends GetxController with Loadable {
           if (waiting.isNotEmpty) grading.add(GradingItem(h, c, waiting));
         }
         entered[c.id] = (await Get.find<ExamRepository>().marksDraft(c.id, teacher!.subject)).marks.length;
-        if (c.id == own?.id) leave.addAll(await Get.find<LeaveRepository>().forClass(c.id));
       }
       today = _withFree(periods..sort((a, b) => minutesOf(a.slot.start).compareTo(minutesOf(b.slot.start))));
       grading.sort(
@@ -107,7 +106,7 @@ class TeacherHomeController extends GetxController with Loadable {
           b.waiting.first.submittedAt ?? b.homework.dueOn,
         ),
       );
-      leave.sort((a, b) => a.from.compareTo(b.from));
+      requests = await Get.find<RequestsRepository>().waiting();
       // A nicety: Home works without them.
       birthdays = await directory.birthdays().catchError((Object _) => <Birthday>[]);
     }, isEmpty: () => teacher == null);
@@ -164,18 +163,11 @@ class TeacherHomeController extends GetxController with Loadable {
     return (present, students[classId]?.length ?? marks.length);
   }
 
-  Future<void> review(LeaveRequest request, LeaveStatus status, String? note) async {
+  /// Answers one request; Home reloads after the write (Loadable), so the answered one leaves the list.
+  Future<void> decide(WaitingRequest request, {required bool approve, String? note}) async {
     try {
-      await Get.find<LeaveRepository>().review(
-        id: request.id,
-        status: status,
-        reviewer: teacher?.name ?? '',
-        note: note == null || note.trim().isEmpty ? null : note.trim(),
-      );
-      ToastHelper.show(
-        status == LeaveStatus.approved ? 'teacher.leave_approved' : 'teacher.leave_declined',
-        kind: ToastKind.success,
-      );
+      await Get.find<RequestsRepository>().decide(request.id, approve: approve, note: note == null || note.trim().isEmpty ? null : note.trim());
+      ToastHelper.show(approve ? 'teacher.request_approved' : 'teacher.request_declined', kind: ToastKind.success);
     } on AppException catch (error) {
       ToastHelper.show(error.message, kind: ToastKind.error);
     }
@@ -668,7 +660,8 @@ class MarksEntryController extends GetxController with Loadable {
 }
 
 class PostNoticeController extends GetxController {
-  static const categories = ['academic', 'exams', 'events', 'holiday', 'fees'];
+  /// The school's own notice categories this teacher may post in (Notices → Settings: names, colours, who uses each).
+  final categories = <({String key, String name, String tone})>[].obs;
 
   /// Who a teacher writes to: a class they teach (its families and students, or only one of them); the whole school only
   /// when their role publishes to it. The server checks the same.
@@ -691,7 +684,7 @@ class PostNoticeController extends GetxController {
 
   /// Photos picked for the notice (paths on the phone), sent with it.
   final photos = <String>[].obs;
-  final category = 'academic'.obs;
+  final category = ''.obs;
   final pinned = false.obs;
   final saving = false.obs;
   final preview = ''.obs;
@@ -714,6 +707,8 @@ class PostNoticeController extends GetxController {
     final teacherId = Get.find<AuthService>().user.value?.teacherId;
     if (teacherId == null) return;
     try {
+      categories.assignAll(await Get.find<NoticeRepository>().categories());
+      if (categories.isNotEmpty && !categories.any((c) => c.key == category.value)) category.value = categories.first.key;
       final directory = Get.find<DirectoryRepository>();
       final taught = await directory.classesForTeacher(teacherId);
       classes.assignAll(taught);

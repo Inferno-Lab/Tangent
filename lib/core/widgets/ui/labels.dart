@@ -195,3 +195,18 @@ class Chip2 extends StatelessWidget {
     );
   }
 }
+
+/// A notice category's colour as the school set it (Notices → Settings); every screen that shows a category uses this.
+Color noticeTone(BuildContext context, String category) {
+  final c = context.app;
+  return switch (SchoolConfig.noticeCategory(category)?.tone) {
+    'c' => c.badText,
+    'a' => c.dark ? AppColors.blackboard.mariText : c.lateText,
+    'g' => AppColors.ok,
+    'v' => c.mariText,
+    _ => c.ink3,
+  };
+}
+
+/// A notice category's name in the school's own words (a category it no longer has keeps its built-in name).
+String noticeLabel(String category) => SchoolConfig.noticeCategory(category)?.name ?? 'notices.cat_$category'.tr;

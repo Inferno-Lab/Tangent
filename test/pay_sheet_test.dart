@@ -31,9 +31,9 @@ void main() {
 
   Future<void> openSheet(WidgetTester tester) async {
     await real(tester, () => signIn(UserRole.parent));
-    // The office bills a fee that is still to pay (a family may have paid everything the old system billed).
+    // The accountant bills a fee that is still to pay (a family may have paid everything the old system billed).
     final due = DateTime.now().add(const Duration(days: 10)).toIso8601String().substring(0, 10);
-    await real(tester, () => admin('POST', '/v1/students/assign-fee', {'ids': [childId], 'head': 'activities', 'title': 'Science fair kit', 'amount': 750, 'dueOn': due}));
+    await real(tester, () => admin('POST', '/v1/students/assign-fee', {'ids': [childId], 'head': 'tuition', 'title': 'Science fair kit', 'amount': 750, 'dueOn': due}, 'accountant'));
     final fees = await put<FeesController>(tester, _Checkout.new);
     await real(tester, fees.load);
     await tester.pumpWidget(testApp(home: Scaffold(body: SingleChildScrollView(child: PaySheet(item: fees.next!)))));

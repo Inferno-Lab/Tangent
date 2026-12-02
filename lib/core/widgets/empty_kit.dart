@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/widgets/app_icons.dart';
+import 'package:tangent/data/models/user.dart';
 
 /// The scene above an empty screen (Tangent Hue, design/hue/EMPTY-STATES.md, boards EmptyApp1–4): what will appear,
 /// built from the app's own parts (cards, rows, tags, bars) and moving in one 10 s loop of up to six beats; still on
@@ -655,7 +657,10 @@ Widget _scene(BuildContext context, EmptyArt art) {
     case EmptyArt.grading:
       final rows = art == EmptyArt.grading
           ? [('Ratios worksheet', 'Leo Martin'), ('Ratios worksheet', 'Ada Novak'), ('Ratios worksheet', 'Sam Okafor')]
-          : [('Sports day on Friday', 'Notice'), ('Leo was marked present', 'Attendance'), ('2,900.00 is due', 'Fees')];
+          // The alerts this person would get: a family's (a fee due), or a member of staff's (marks due, a request waiting).
+          : Get.isRegistered<AuthService>() && const [UserRole.teacher, UserRole.driver].contains(Get.find<AuthService>().role)
+              ? [('Sports day on Friday', 'Notice'), ('Marks are due for 8 B', 'Exams'), ('A leave request is waiting', 'Requests')]
+              : [('Sports day on Friday', 'Notice'), ('Leo was marked present', 'Attendance'), ('2,900.00 is due', 'Fees')];
       return Stack(
         alignment: Alignment.center,
         children: [

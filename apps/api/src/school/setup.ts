@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Post, Put } from '@nestjs/common';
 import { SETUP_KINDS, SetupSave, importKind, schoolCountry, schoolToday, schoolZone, tx, type SetupSection } from '@tangent/contracts';
 import { commitImport, exportRows, newId, previewImport } from '@tangent/db';
+import { maySetUp } from '@tangent/config-engine';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { Core, CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
@@ -60,16 +61,18 @@ export class SetupService {
     return out;
   }
 
-  private async open(t: TenantCtx, key: string): Promise<void> {
+  /** A part of setup the person may change: the school's calendar and classes with setup.write, a module's own with its setup permission (fees.setup). */
+  private async open(t: TenantCtx, key: string, perms: readonly string[]): Promise<void> {
     const s = SETUP_KINDS.find((k) => k.key === key);
     const kind = importKind(key);
     if (!s || !kind) throw notFound('That part of setup');
+    if (!maySetUp(key, perms)) throw forbidden(tx('You are not allowed to change this.'));
     if (kind.module !== 'core' && !(await this.settings.effective(t)).modules.includes(kind.module)) throw new ApiError('locked', 'This feature is not part of your school’s plan.');
     if ((await this.settings.value<boolean>(t, s.lock, true)) === false) throw forbidden(LOCKED[s.lock]!);
   }
 
-  async save(t: TenantCtx, key: string, row: Record<string, string>, user: { id: string; name: string }): Promise<SetupSection[]> {
-    await this.open(t, key);
+  async save(t: TenantCtx, key: string, row: Record<string, string>, user: { id: string; name: string; permissions: readonly string[] }): Promise<SetupSection[]> {
+    await this.open(t, key, user.permissions);
     const input = { kind: key, rows: [row], fileName: 'School setup' };
     const check = (await previewImport(t.pool, input)).rows[0]!;
     if (check.errors.length) throw new ApiError('validation', check.errors.join(' '));
@@ -78,8 +81,8 @@ export class SetupService {
     return this.sections(t);
   }
 
-  async remove(t: TenantCtx, key: string, id: string, user: { id: string; name: string }): Promise<SetupSection[]> {
-    await this.open(t, key);
+  async remove(t: TenantCtx, key: string, id: string, user: { id: string; name: string; permissions: readonly string[] }): Promise<SetupSection[]> {
+    await this.open(t, key, user.permissions);
     try {
       const { rowCount } = await t.pool.query(REMOVE[key]!.sql, [id]);
       if (!rowCount) throw notFound('That row');
@@ -127,13 +130,13 @@ export class SetupController {
     return this.setup.publicHolidays(t);
   }
 
-  // Each kind belongs to a module (fee structures to fees); `open` checks it, since the kind is in the path.
-  @Put(':kind') @Require('setup.write')
+  // Each kind belongs to a module (fee structures to fees); `open` checks it and who may change it, since the kind is in the path.
+  @Put(':kind')
   save(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('kind') kind: string, @Body(new ZodPipe(SetupSave)) body: SetupSave): Promise<SetupSection[]> {
     return this.setup.save(t, kind, body.row, u);
   }
 
-  @Delete(':kind/:id') @Require('setup.write')
+  @Delete(':kind/:id')
   remove(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('kind') kind: string, @Param('id') id: string): Promise<SetupSection[]> {
     return this.setup.remove(t, kind, id, u);
   }

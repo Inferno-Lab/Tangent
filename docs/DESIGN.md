@@ -83,7 +83,7 @@ Colour rules:
 - Radii (the only values): 2 (hairline marks), 6 (bars, checkbox, code), 10 (menu rows, small squares), 14 (inputs, menus, tooltips), 18 (inner panels, row cards, stat tiles), 24 (cards, dialogs, panels, toasts), 28 (the frame), 999 (pills, buttons, chips) or 50%. A shape inside another takes the outer radius minus the gap.
 - Shadows: `--sh1` hairline (cards), `--sh2` hover lift, `--sh3` floating (frame, dialogs, toast), all neutral (no coloured or glowing shadows). In dark, shadows become pure black or none.
 - Spacing scale (px, the only values up to 56): 0, 1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 56. Grid gap 16; card padding 24; label to field 6; field to field 16; touch targets ≥ 40.
-- Control heights: 22 (counters, trend pills), 26 (chips, status), 34 (`sm` buttons, small fields), 42 (buttons, icon buttons, fields, selects, search: a field and its button line up), 50 (the sign-in form only).
+- Control heights: 22 (counters, trend pills), 26 (chips, status), 34 (`sm` buttons, small fields), 42 (buttons, icon buttons, fields, selects, search: a field and its button line up), 50 (the sign-in form only). A smaller control beside a field (a `sm` button, a chip, a tick) sits level with the field's 42px box: the row is a `.fend` (or `.frow` when a message shows under the field), not a nudged margin.
 - Layout: 12-column grid (`grid`, spans `s3 s4 s5 s6 s7 s8 s12`), collapsing to one column under 1100 px. Page width fills the frame.
 - Focus: 2.5 px ink ring (black, white in dark), 3 px offset, following each control's own shape. Never remove it.
 

@@ -100,8 +100,9 @@ export function Attach({ files, onChange, max = 3, label }: { files: File[]; onC
 
 /** The school's own fee heads, for every place that picks or filters a kind of fee. */
 export function useFeeHeads(): { value: string; label: string }[] {
-  const { api } = useApp();
-  const q = useQuery({ queryKey: ['fee-heads'], queryFn: api.fees.heads, staleTime: 5 * 60_000 });
+  const { api, user } = useApp();
+  // Only people who see fees read the school's kinds of fee; for anyone else the list is empty.
+  const q = useQuery({ queryKey: ['fee-heads'], queryFn: api.fees.heads, staleTime: 5 * 60_000, enabled: user.permissions.includes('fees.read') });
   return (q.data ?? []).map((h) => ({ value: h.key, label: h.name }));
 }
 

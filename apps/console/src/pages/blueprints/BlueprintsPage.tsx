@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
-import { PERMISSION_CATALOG, ROLE_TEMPLATES, STEP_LABELS, type BlueprintRow, type RoleTemplate, DEPLOY_TARGET_LABELS } from '@tangent/contracts';
+import { KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, STEP_LABELS, type BlueprintRow, type RoleTemplate, DEPLOY_TARGET_LABELS } from '@tangent/contracts';
 import { Checkbox, Dialog, ErrorLine, Field, SelectField, useShake, Icon, EmptyState, EmptyNote, t as tr, useUnsaved, Skeleton } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -117,7 +117,8 @@ function StartingRoles({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void 
   const cur = list.find((r) => r.key === sel);
   const put = (r: RoleTemplate) => { setList(list.map((x) => (x.key === r.key ? r : x))); setErr(''); };
   const dirty = JSON.stringify(list) !== JSON.stringify(q.data);
-  const builtIn = (k: string) => ROLE_TEMPLATES.some((t) => t.key === k);
+  // Only the principal's role stays: a school is set up with it, and it keeps the keys to the school.
+  const builtIn = (k: string) => k === 'principal';
   const add = () => { let n = 1; while (list.some((r) => r.key === `role_${n}`)) n++; const r = { key: `role_${n}`, name: tr('console.blueprints_page.new_role'), description: '', permissions: [] }; setList([...list, r]); setSel(r.key); };
   return (
     <Card title={tr('console.blueprints_page.starting_roles')} chip={<span className="chip">{list.length}</span>} span="s12">
@@ -132,14 +133,15 @@ function StartingRoles({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void 
             <Field placeholder={tr('console.blueprints_page.role_name_example')} label={tr('console.blueprints_page.role_name')} value={cur.name} onChange={(v) => put({ ...cur, name: v })} disabled={!can} maxLength={40} />
             <Field placeholder={tr('console.blueprints_page.what_it_is_for_example')} label={tr('console.blueprints_page.what_it_is_for')} value={cur.description} onChange={(v) => put({ ...cur, description: v })} disabled={!can} maxLength={160} />
           </div>
-          {cur.key === 'principal' ? <div className="help">{tr('console.blueprints_page.the_principal_always_has_everything')}</div> : (
+          {cur.key === 'principal' && <div className="help">{tr('console.blueprints_page.the_principal_always_has_everything')}</div>}
+          {(
             <div className="rolh2" style={{ marginTop: 12 }}>
               {groups.map((g) => (
                 <fieldset key={g.area} style={{ border: 0, padding: 0, margin: '0 0 10px' }}>
                   <legend className="lbl" style={{ marginBottom: 6 }}>{g.area}</legend>
                   {g.items.map((p) => (
                     <label key={p.key} className="hwc" style={{ display: 'flex', whiteSpace: 'normal', alignItems: 'flex-start', padding: '4px 0' }}>
-                      <Checkbox checked={cur.permissions.includes(p.key)} disabled={!can} onChange={(c) => put({ ...cur, permissions: c ? [...cur.permissions, p.key] : cur.permissions.filter((x) => x !== p.key) })} />
+                      <Checkbox checked={cur.permissions.includes(p.key) || (cur.key === 'principal' && (KEYS_TO_THE_SCHOOL as readonly string[]).includes(p.key))} disabled={!can || (cur.key === 'principal' && (KEYS_TO_THE_SCHOOL as readonly string[]).includes(p.key))} onChange={(c) => put({ ...cur, permissions: c ? [...cur.permissions, p.key] : cur.permissions.filter((x) => x !== p.key) })} />
                       <span>{p.label}{p.sensitive && <span className="chip a" style={{ marginInlineStart: 6, height: 20, padding: '0 8px' }}>{tr('console.blueprints_page.careful')}</span>}</span>
                     </label>
                   ))}

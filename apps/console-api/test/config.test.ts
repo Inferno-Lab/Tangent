@@ -89,9 +89,10 @@ describe('configuration from the console', () => {
     expect(exam).toMatchObject({ people: 0, locked: false });
     expect((await h.c('POST', `/console/v1/schools/${id}/roles`, { token: t, body: { name: 'Bad', permissions: ['settings.write'] } })).status).toBe(400);
     const principal = roles.find((r: { key: string }) => r.key === 'principal');
-    expect((await h.c('PUT', `/console/v1/schools/${id}/roles/${principal.id}`, { token: t, body: { name: 'Principal', permissions: [] } })).status).toBe(409);
+    // The principal's role is changed like any other but always keeps the keys to the school.
+    expect((await h.c('PUT', `/console/v1/schools/${id}/roles/${principal.id}`, { token: t, body: { name: 'Principal', permissions: [] } })).status).toBe(400);
     // The school adds a teacher of its own; the console decides the role they hold.
-    expect((await h.s('POST', '/v1/staff', { school: 'cfgschool', token: school, body: { name: 'Ravi Kumar', email: 'ravi@cfgschool.test', phone: '+91 90000 33333', designation: 'Teacher', roleId: 'role_teacher' } })).status).toBe(201);
+    expect((await h.s('POST', '/v1/staff', { school: 'cfgschool', token: school, body: { name: 'Ravi Kumar', email: 'ravi@cfgschool.test', phone: '+91 90000 33333', designation: 'Teacher', roleIds: ['role_teacher'] } })).status).toBe(201);
     const staff = (await cfg()).json.staff.find((s: { designation: string }) => s.designation !== 'Principal');
     expect((await h.c('PUT', `/console/v1/schools/${id}/staff/${staff.id}/role`, { token: t, body: { roleId: exam.id } })).status).toBe(204);
     expect((await cfg()).json.staff.find((s: { id: string }) => s.id === staff.id).roleId).toBe(exam.id);
