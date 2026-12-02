@@ -341,8 +341,8 @@ function GoLive({ d, say, onDone }: { d: SchoolDetail; say: (m: string, tone?: '
           </div>
         ))}
         {can && v.dues && (
-          <div style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap', marginTop: 12 }}>
-            <div style={{ flex: '1 1 220px', maxWidth: 300 }}><NumberField placeholder="125000" label={tr('console.school_page.the_old_system_s_total')} min={0} value={oldDues || (v.dues.oldSystem == null ? '' : String(v.dues.oldSystem))} onChange={setOldDues} hint={tr('console.school_page.from_its_dues_report_must')} /></div>
+          <div className="frow" style={{ gridTemplateColumns: 'minmax(0,300px) auto', justifyContent: 'start', columnGap: 10, marginTop: 12 }}>
+            <NumberField placeholder="125000" label={tr('console.school_page.the_old_system_s_total')} min={0} value={oldDues || (v.dues.oldSystem == null ? '' : String(v.dues.oldSystem))} onChange={setOldDues} hint={tr('console.school_page.from_its_dues_report_must')} />
             <button className="btn" disabled={mark.isPending} onClick={() => mark.mutate({ key: 'old_dues', amount: oldDues === '' ? null : Math.round(Number(oldDues)) })}>{tr('console.school_page.compare')}</button>
           </div>
         )}

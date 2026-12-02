@@ -97,7 +97,7 @@ interface FieldBase { label: string; value: string; onChange: (v: string) => voi
 function Frame({ id, label, error, hint, children, boxRef, boxClass = '' }: { id: string; label: string; error?: string; hint?: string; children: ReactNode; boxRef?: React.Ref<HTMLDivElement>; boxClass?: string }) {
   return (
     <div className="fld">
-      <label htmlFor={id}>{label}</label>
+      {label && <label htmlFor={id}>{label}</label>}
       <div ref={boxRef} className={`inp ${boxClass} ${error ? 'err shake' : ''}`}>{children}</div>
       {error ? <div id={`${id}-m`}><ErrorLine>{error}</ErrorLine></div> : hint ? <div id={`${id}-m`} className="help">{hint}</div> : null}
     </div>

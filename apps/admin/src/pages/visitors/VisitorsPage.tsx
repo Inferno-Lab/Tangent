@@ -56,7 +56,7 @@ function Visitors({ view, desk, say }: { view: 'today' | 'expected'; desk: boole
   const rows = list.data ?? [];
   if (list.data && !rows.length && !q) return <EmptyState scene={view === 'today' ? 'visitors' : 'expected'} />;
   return (
-    <Card style={{ padding: 0 }} chip={<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+    <Card style={{ padding: 0 }} chip={<div className="fend">
       <div style={{ width: 200 }}><Field placeholder={t('admin.visitors.search_example')} label={t('admin.visitors.search')} value={q} onChange={setQ} maxLength={60} /></div>
       {view === 'expected' && desk && <>
         <div style={{ width: 150 }}><Field placeholder={t('admin.visitors.pass_code_example')} label={t('admin.visitors.pass_code')} value={code} onChange={setCode} maxLength={12} /></div>

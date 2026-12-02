@@ -304,11 +304,11 @@ function ValueMap({ columns, values, unmatched, onChange }: { columns: ImportCol
         {kept.map((x) => <button key={`${x.k}|${x.f}`} type="button" className="chip v" data-tip={tr('console.data_tab.remove')} onClick={() => put(x.k, x.f, '')}>{label(x.k)}: {x.f} → {x.v} ×</button>)}
         {!kept.length && <EmptyNote icon="file" title={tr('console.data_tab.no_kept_readings_yet')} body={tr('console.data_tab.none_yet_values_are_read')} />}
       </div>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 8 }}>
+      <div className="fend" style={{ marginTop: 8 }}>
         <div style={{ width: 180 }}><Select compact aria-label={tr('console.data_tab.column')} value={col} onChange={setCol} options={columns.map((c) => ({ value: c.key, label: c.label }))} /></div>
         <div style={{ width: 150 }}><Field label={tr('console.data_tab.in_the_file')} value={from} onChange={setFrom} maxLength={200} placeholder="VIII" /></div>
         <div style={{ width: 150 }}><Field label={tr('console.data_tab.means')} value={to} onChange={setTo} maxLength={200} placeholder="8" /></div>
-        <button type="button" className="btn sm" style={{ marginBottom: 6 }} disabled={!col || !from.trim() || !to.trim()} onClick={() => { put(col, from.trim(), to.trim()); setFrom(''); setTo(''); }}>{tr('console.data_tab.replace')}</button>
+        <button type="button" className="btn sm" disabled={!col || !from.trim() || !to.trim()} onClick={() => { put(col, from.trim(), to.trim()); setFrom(''); setTo(''); }}>{tr('console.data_tab.replace')}</button>
       </div>
     </div>
   );

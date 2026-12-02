@@ -56,7 +56,7 @@ export function Field({ label, value, onChange, error, hint, icon, onBlur, forma
   error = error || own || undefined;
   return (
     <div className="fld">
-      <label htmlFor={id}>{label}</label>
+      {label && <label htmlFor={id}>{label}</label>}
       <div className={`inp ${error ? 'err shake' : ''}`}>
         {icon && <Icon name={icon} />}
         <input id={id} value={value} onChange={(e) => { setLeft(false); onChange(e.target.value); }} onBlur={(e) => { setLeft(true); onBlur?.(e); }} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined} {...rest}
@@ -102,7 +102,7 @@ export function SelectField({ label, value, onChange, options, error, disabled, 
   const longest = fit ? Math.max(0, ...options.map((o) => o.label.length)) : 0;
   return (
     <div className="fld" style={fit ? { width: `max(140px, calc(${longest}ch + 64px))`, maxWidth: '100%' } : undefined}>
-      <label htmlFor={id}>{label}</label>
+      {label && <label htmlFor={id}>{label}</label>}
       <Select id={id} value={value} onChange={onChange} options={options} invalid={!!error} disabled={disabled} className={error ? 'shake' : ''} />
       {error && <ErrorLine>{error}</ErrorLine>}
     </div>
@@ -125,7 +125,7 @@ export function AreaField({ label, value, onChange, error, hint, rows = 4, ...re
   const id = useId();
   return (
     <div className="fld">
-      <label htmlFor={id}>{label}</label>
+      {label && <label htmlFor={id}>{label}</label>}
       <div className={`inp ${error ? 'err shake' : ''}`} style={{ height: 'auto', alignItems: 'stretch' }}>
         <textarea id={id} className="ta" rows={rows} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} style={{ padding: '12px 0', resize: 'vertical', width: '100%', font: '400 15px/1.5 var(--fb)' }} {...rest} />
       </div>
