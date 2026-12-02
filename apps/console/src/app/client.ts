@@ -42,7 +42,10 @@ export function makeClient(onSignedOut: () => void) {
       },
       set: (t: Tokens | null) => {
         if (!t) session.write(null);
-        else session.setAccess(t.accessToken);
+        else {
+          session.setAccess(t.accessToken);
+          if (t.user) session.write({ user: t.user as Stored['user'] });
+        }
       },
     },
     refreshPath: '/console/v1/auth/refresh',

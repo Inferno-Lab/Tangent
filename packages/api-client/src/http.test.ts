@@ -35,6 +35,18 @@ describe('createHttp', () => {
     expect(s.tokens()).toEqual({ accessToken: 'new', refreshToken: 'r2' });
   });
 
+  it('hands on who the person is now with each refresh, so a role given since sign-in shows at once', async () => {
+    let first = true;
+    const user = { id: 'u1', permissions: ['vault.use'] };
+    const s = setup((url) => {
+      if (url.endsWith('/auth/refresh')) return json(200, { accessToken: 'new', user });
+      if (first) { first = false; return json(401, { code: 'unauthenticated', message: 'expired' }); }
+      return json(200, { n: 1 });
+    });
+    await s.http.get('/v1/me');
+    expect(s.tokens()?.user).toEqual(user);
+  });
+
   it('asks again when the refresh is turned away for a moment (busy, rate-limited), instead of signing out', async () => {
     let refreshes = 0, first = true;
     const s = setup((url) => {

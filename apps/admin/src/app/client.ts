@@ -72,7 +72,10 @@ export function makeClient(slug: string, onSignedOut: () => void) {
       },
       set: (t: Tokens | null) => {
         if (!t) session.write(slug, null);
-        else session.setAccess(slug, t.accessToken);
+        else {
+          session.setAccess(slug, t.accessToken);
+          if (t.user && !session.read(slug)?.support) session.write(slug, { user: t.user as Stored['user'] });
+        }
       },
     },
     refreshPath: '/v1/auth/refresh',
