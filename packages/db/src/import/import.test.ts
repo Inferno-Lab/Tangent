@@ -103,6 +103,12 @@ describe('moving a school in', () => {
     expect(await n('select count(*) n from students')).toBe(school.expect.students);
   }, 60_000);
 
+  it('refuses a fee head that is another spelling of one the school has', async () => {
+    const p = await previewImport(pool, { kind: 'fee_heads', csv: 'name,order,concession\nActivity,9,no\nActivities,3,no\n', fileName: 'heads.csv' });
+    expect(p.rows[0]!.errors).toEqual(['“Activity” is the same kind of fee as the school’s “Activities”. Use that name.']);
+    expect(p.rows[1]!.errors).toEqual([]);
+  });
+
   it('reads another system’s export: its columns, its dates, first and last names apart', async () => {
     const p = await previewImport(pool, { kind: 'students', csv: school.fedenaStudents, fileName: 'fedena.csv' });
     expect(p.source).toBe('fedena');

@@ -139,8 +139,14 @@ export const FeeHeadKey = z.string().regex(/^[a-z0-9_]{1,40}$/, 'Choose a kind o
 
 /** A kind of fee the school charges. The list is the school's own data, edited with its fee structures. */
 export interface FeeHead { key: string; name: string; sort: number; concession: boolean }
+/** A fee head's name reduced to what two spellings of one kind of fee share ("Activity", "activities", "Activities "), so a twin is caught. */
+export const feeHeadStem = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/ies$/, 'y').replace(/(s|x|z|ch|sh)es$/, '$1').replace(/([^s])s$/, '$1');
 export const FeeHeadsPut = z.object({
-  heads: z.array(z.object({ key: FeeHeadKey.optional(), name: z.string().trim().min(2, 'Name the fee head').max(40), concession: z.boolean().default(false) })).min(1).max(30),
+  heads: z.array(z.object({ key: FeeHeadKey.optional(), name: z.string().trim().min(2, 'Name the fee head').max(40), concession: z.boolean().default(false) })).min(1).max(30)
+    .superRefine((heads, ctx) => heads.forEach((h, i) => {
+      const twin = heads.findIndex((o) => feeHeadStem(o.name) === feeHeadStem(h.name));
+      if (twin < i) ctx.addIssue({ code: 'custom', path: [i, 'name'], message: `This is the same kind of fee as “${heads[twin]!.name}”. Keep one.` });
+    })),
 });
 export type FeeHeadsPut = z.infer<typeof FeeHeadsPut>;
 

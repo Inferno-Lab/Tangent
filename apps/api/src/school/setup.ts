@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Post, Put } from '@nestjs/common';
 import { SETUP_KINDS, SetupSave, importKind, schoolCountry, schoolToday, schoolZone, tx, type SetupSection } from '@tangent/contracts';
 import { commitImport, exportRows, newId, previewImport } from '@tangent/db';
-import { moduleByKey } from '@tangent/config-engine';
+import { maySetUp } from '@tangent/config-engine';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { Core, CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
@@ -66,8 +66,7 @@ export class SetupService {
     const s = SETUP_KINDS.find((k) => k.key === key);
     const kind = importKind(key);
     if (!s || !kind) throw notFound('That part of setup');
-    const need = moduleByKey(kind.module)?.setup ?? 'setup.write';
-    if (!perms.includes(need)) throw forbidden(tx('You are not allowed to change this.'));
+    if (!maySetUp(key, perms)) throw forbidden(tx('You are not allowed to change this.'));
     if (kind.module !== 'core' && !(await this.settings.effective(t)).modules.includes(kind.module)) throw new ApiError('locked', 'This feature is not part of your school’s plan.');
     if ((await this.settings.value<boolean>(t, s.lock, true)) === false) throw forbidden(LOCKED[s.lock]!);
   }

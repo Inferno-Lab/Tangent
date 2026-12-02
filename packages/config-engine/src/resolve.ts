@@ -4,6 +4,7 @@ import {
   TIGHTEN,
   formatMessage,
   formatProblem,
+  importKind,
   wordsFor,
   settingOwner,
   type AppLayout,
@@ -126,6 +127,13 @@ export function maySetting(key: string, permissions: readonly string[]): boolean
   if (m?.setup && permissions.includes(m.setup)) return true;
   const reads = (m?.permissions ?? []).filter((p) => p.endsWith('.read'));
   return permissions.includes('settings.manage') && (!reads.length || reads.some((p) => permissions.includes(p)));
+}
+
+/** Who may change a part of the school's setup (an import kind: classes, holidays, fee structures…): a module's own with its setup
+ * permission (the accountant's `fees.setup`), the school's calendar and classes with `setup.write`. The server and the admin ask this. */
+export function maySetUp(kindKey: string, permissions: readonly string[]): boolean {
+  const kind = importKind(kindKey);
+  return !!kind && permissions.includes(moduleByKey(kind.module)?.setup ?? 'setup.write');
 }
 
 /** Whether a person may see a module's Settings tab: whoever reads the school's settings, or holds the module's setup permission. */

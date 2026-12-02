@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { createHash } from 'node:crypto';
-import { PAY_METHODS, PERIOD_KINDS, WEEKDAYS, fmtMoney, schoolInstant, schoolToday, schoolZone, phoneProblem, schoolCountry, toE164, listKey, tx, type ListItem, composeName } from '@tangent/contracts';
+import { PAY_METHODS, PERIOD_KINDS, PERMISSION_CATALOG, WEEKDAYS, fmtMoney, schoolInstant, schoolToday, schoolZone, phoneProblem, schoolCountry, toE164, listKey, tx, type ListItem, composeName, feeHeadStem } from '@tangent/contracts';
 import { newId } from '../ids.js';
 import { savedSetting, seriesFrom } from '../numbers.js';
 
@@ -513,11 +513,16 @@ async function headMap(db: Q): Promise<Map<string, string>> {
 }
 const needHead = (heads: Map<string, string>, v: string) => (heads.has(headKey(v)) ? [] : [`“${v}” is not one of the school’s fee heads. Bring in Fee heads first, or use one of: ${[...new Set(heads.values())].join(', ')}.`]);
 
-const feeHeads = kind<Map<string, string>>({
-  load: (db) => headMap(db),
-  check: (r, l) => ok(headKey(r.name!), headKey(r.name!) ? [] : ['A fee head needs a name, like Tuition.'], l.has(headKey(r.name!))),
+const feeHeads = kind<{ keys: Map<string, string>; names: { key: string; name: string }[] }>({
+  async load(db) { return { keys: await headMap(db), names: (await db.query<{ key: string; name: string }>('select key, name from fee_heads')).rows }; },
+  check: (r, l) => {
+    const key = headKey(r.name!);
+    // A new head that is another spelling of one the school has ("Activities" beside "Activity") is the same kind of fee.
+    const twin = !l.keys.has(key) && l.names.find((h) => feeHeadStem(h.name) === feeHeadStem(r.name!));
+    return ok(key, !key ? ['A fee head needs a name, like Tuition.'] : twin ? [tx('“{p0}” is the same kind of fee as the school’s “{p1}”. Use that name.', { p0: r.name!.trim(), p1: twin.name })] : [], l.keys.has(key));
+  },
   writes: (rows, l) => [{ table: 'fee_heads', pk: ['key'], cols: ['name', 'sort', 'concession'], rows: rows.map((r, i) => ({
-    key: l.get(headKey(r.name!)) ?? headKey(r.name!), name: r.name!.trim(), sort: r.order ? whole(r.order) ?? i + 1 : i + 1, concession: r.concession ? yes(r.concession) : false,
+    key: l.keys.get(headKey(r.name!)) ?? headKey(r.name!), name: r.name!.trim(), sort: r.order ? whole(r.order) ?? i + 1 : i + 1, concession: r.concession ? yes(r.concession) : false,
   })) }],
   totals: (rows) => [{ label: 'Fee heads', value: String(rows.length) }],
   async export(db) { return (await db.query<Row>("select key, name, sort::text as order, case when concession then 'yes' else 'no' end as concession from fee_heads order by sort, name")).rows; },

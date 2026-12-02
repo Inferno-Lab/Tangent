@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FeeHead } from '@tangent/contracts';
 import { Checkbox, Field, useToast, t, Skeleton } from '@tangent/web-ui';
+import { maySetUp } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
 import { Ico, problem, useSetting } from '../../app/kit';
 import { useShellChrome } from '../../app/Layout';
@@ -29,7 +30,7 @@ function Heads({ say }: { say: (text: string, tone?: 'bad') => void }) { const a
   const q = useQuery({ queryKey: ['fee-heads'], queryFn: app.api.fees.heads });
   // The school edits its own fee heads unless Tangent keeps them (console: Fees → the school edits its fee structures).
   const open = useSetting<boolean>('feeStructures.schoolEdits', true);
-  const may = open && app.user.permissions.includes('setup.write');
+  const may = open && maySetUp('fee_heads', app.user.permissions);
   const [draft, setDraft] = useState<Draft[]>([]);
   const [err, setErr] = useState<Record<string, string>>({});
   const reset = (h: FeeHead[]) => { setDraft(h.map((x) => ({ key: x.key, name: x.name, concession: x.concession }))); setErr({}); };
@@ -45,7 +46,7 @@ function Heads({ say }: { say: (text: string, tone?: 'bad') => void }) { const a
     <Card title={t('admin.fee_structure.fee_heads')} chip={<span className="chip">{draft.length}</span>}>
       <p className="help" style={{ margin: '0 0 12px' }}>{may
         ? t('admin.fee_structure.the_kinds_of_fee_on')
-        : t('admin.fee_structure.the_kinds_of_fee_on_2')}</p>
+        : open ? t('admin.fee_structure.the_kinds_of_fee_on_3') : t('admin.fee_structure.the_kinds_of_fee_on_2')}</p>
       {draft.map((d, i) => (
         <div key={d.key ?? `new-${i}`} className="exr" style={{ padding: '8px 0', gap: 12 }}>
           <span className="rn num">{i + 1}</span>
