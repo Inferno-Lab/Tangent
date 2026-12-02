@@ -323,6 +323,53 @@ export const empty = () => {
 };
 
 /**
+ * Corners: something inside a card that paints (a list, a table, a banner) and reaches one of the card's rounded corners
+ * without rounding there too, so a square of it covers the card's curve, border and shadow. A part inside a rounded ancestor
+ * that clips (overflow) is covered by that ancestor.
+ */
+export const corners = () => {
+  const out = [];
+  const root = window.__scanRoot ?? document.querySelector('.mn') ?? document.body;
+  const paints = (s) => { const m = s.backgroundColor.match(/[\d.]+/g); return (m && (m.length < 4 || Number(m[3]) > 0)) || s.backgroundImage !== 'none'; };
+  const px = (v) => parseFloat(v) || 0;
+  for (const card of root.querySelectorAll('.card')) {
+    const cs = getComputedStyle(card);
+    if (cs.overflow !== 'visible') continue;
+    const c = card.getBoundingClientRect();
+    if (!c.width || !c.height) continue;
+    const corner = { tl: px(cs.borderTopLeftRadius), tr: px(cs.borderTopRightRadius), bl: px(cs.borderBottomLeftRadius), br: px(cs.borderBottomRightRadius) };
+    for (const el of card.querySelectorAll('*')) {
+      const s = getComputedStyle(el);
+      if (!paints(s) || s.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      // The radius that shapes this corner: its own, or a clipping ancestor's below the card.
+      const shape = (key) => {
+        for (let a = el; a && a !== card; a = a.parentElement) {
+          const as = getComputedStyle(a);
+          if (a === el || as.overflow !== 'visible') { const v = px(as[key]); if (v) return v; }
+        }
+        return 0;
+      };
+      const at = (edgeX, edgeY) => Math.abs(edgeX) <= 2 && Math.abs(edgeY) <= 2;
+      const checks = [
+        ['top left', at(r.left - c.left, r.top - c.top), corner.tl, 'borderTopLeftRadius'],
+        ['top right', at(c.right - r.right, r.top - c.top), corner.tr, 'borderTopRightRadius'],
+        ['bottom left', at(r.left - c.left, c.bottom - r.bottom), corner.bl, 'borderBottomLeftRadius'],
+        ['bottom right', at(c.right - r.right, c.bottom - r.bottom), corner.br, 'borderBottomRightRadius'],
+      ];
+      for (const [where, touches, want, key] of checks) {
+        if (touches && want > 4 && shape(key) < want - 4) {
+          out.push(`${(card.querySelector('h2,h3')?.textContent ?? 'a card').trim().slice(0, 30)}: ${el.className || el.tagName.toLowerCase()} squares its ${where} corner`);
+          break;
+        }
+      }
+    }
+  }
+  return [...new Set(out)];
+};
+
+/**
  * --scans tips (always run, failing): hovers the page's tooltip targets and checks each bubble sits on what it is about: its middle
  * within the element's visible width (a chart column's bar, number and day, not its empty cell), or beside it for a side tip,
  * and inside the window. A tip that landed over the next column read as that column's.

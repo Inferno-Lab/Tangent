@@ -14,6 +14,8 @@ html:has(.nest.dark){color-scheme:dark}
 /* A long list scrolls inside its card so the page keeps its shape. */
 .nest .lscroll,.nest .tbl>.scroll-x{max-height:min(66dvh,680px);overflow-y:auto}
 .nest .lscroll>.grd.rw:first-child{border-top:0}
+/* A list, table or header that reaches a card's edge keeps the card's curve (overlays open in portals, so nothing is cut). */
+.nest .card{overflow:clip}
 
 /* The menu: visible bar, tighter rows on a short window so the last group is never cut off. */
 @media (min-width:901px){
