@@ -449,5 +449,8 @@
  "ui.settings.heading_example": "Fee receipt",
  "ui.settings.text_example": "Thank you for your payment.",
  "ui.settings.who_signs_example": "Class teacher\nHead teacher",
- "ui.confirm.keep": "Keep it"
+ "ui.confirm.keep": "Keep it",
+ "ui.settings.who_uses_it": "Who uses {name}",
+ "ui.settings.only_these_roles": "Only these roles:",
+ "ui.settings.every_role": "Every role (or choose some):"
 }

@@ -29,12 +29,8 @@ class PostNoticeView extends GetView<PostNoticeController> {
       final cls = controller.own == null ? '' : classLabel(controller.own!);
       final title = controller.title.text.trim();
       final body = controller.body.text.trim();
-      final tone = switch (controller.category.value) {
-        'exams' => c.badText,
-        'fees' => c.dark ? AppColors.blackboard.mariText : AppColors.late,
-        'holiday' || 'events' => AppColors.ok,
-        _ => c.mariText,
-      };
+      final picked = controller.categories.firstWhereOrNull((x) => x.key == controller.category.value);
+      final tone = noticeTone(context, controller.category.value);
       return PageFrame(
         formKey: controller.form,
         leading: const BackGlass(close: true),
@@ -84,19 +80,22 @@ class PostNoticeView extends GetView<PostNoticeController> {
               ],
             ),
           ],
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text('teacher.type'.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
-          ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final k in PostNoticeController.categories)
-                Chip2('notices.cat_$k', on: controller.category.value == k, onTap: () => controller.category.value = k),
-            ],
-          ),
+          // A school whose categories are all kept to other roles (Notices → Settings) has none to pick here.
+          if (controller.categories.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text('teacher.type'.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final k in controller.categories)
+                  Chip2(k.name, on: controller.category.value == k.key, onTap: () => controller.category.value = k.key),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           Field(controller: controller.title, hint: 'teacher.notice_title', help: 'field.notice_title', textInputAction: TextInputAction.next, maxLength: 120, validator: Validators.text(min: 3, max: 120)),
           const SizedBox(height: 10),
@@ -167,8 +166,7 @@ class PostNoticeView extends GetView<PostNoticeController> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Stamp('notices.cat_${controller.category.value}'.tr, color: tone, size: 10),
-                      const SizedBox(height: 10),
+                      if (picked != null) ...[Stamp(picked.name, color: tone, size: 10), const SizedBox(height: 10)],
                       Text(
                         title.isEmpty ? 'teacher.notice_title'.tr : title,
                         style: context.type.t.copyWith(color: title.isEmpty ? c.ink3 : null),

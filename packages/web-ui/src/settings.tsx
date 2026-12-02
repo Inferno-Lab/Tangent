@@ -88,7 +88,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
     case 'houses':
       return box(<HousesEditor value={(Array.isArray(value) ? value : []) as { key: string; name: string; color: string }[]} max={meta.max ?? 12} disabled={disabled} onChange={onChange} />);
     case 'categories':
-      return box(<CategoriesEditor value={(Array.isArray(value) ? value : []) as Category[]} max={meta.max ?? 16} disabled={disabled} onChange={onChange} />);
+      return box(<CategoriesEditor value={(Array.isArray(value) ? value : []) as Category[]} max={meta.max ?? 16} disabled={disabled} onChange={onChange} roles={meta.byRole ? ctx.roles ?? [] : undefined} />);
     case 'attendanceMarks':
       return box(<AttendanceMarksEditor value={(Array.isArray(value) ? value : []) as AttendanceMarkDef[]} max={meta.max ?? 20} disabled={disabled} onChange={onChange} />);
     case 'paymentMethods':
@@ -510,17 +510,29 @@ function HousesEditor({ value, max, disabled, onChange }: { value: { key: string
 }
 
 /** Categories of notices or events: a name and the colour pair they are drawn in. */
-function CategoriesEditor({ value, max, disabled, onChange }: { value: Category[]; max: number; disabled: boolean; onChange: (v: unknown) => void }) {
+function CategoriesEditor({ value, max, disabled, onChange, roles }: { value: Category[]; max: number; disabled: boolean; onChange: (v: unknown) => void; roles?: { key: string; name: string }[] }) {
   const put = (i: number, patch: Partial<Category>) => onChange(value.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  // Who may use a category (none chosen: everyone), where the list says it.
+  const pickRole = (i: number, key: string) => { const now = value[i]!.roles ?? []; const next = now.includes(key) ? now.filter((x) => x !== key) : [...now, key]; put(i, { roles: next.length ? next : undefined }); };
   return (
     <div>
       {value.map((c, i) => (
-        <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
+        <div key={i}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.category_example')} label={tr('ui.settings.category')} value={c.name} maxLength={24} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
           <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.colour')} value={c.tone} disabled={disabled} onChange={(t) => put(i, { tone: t as Category['tone'] })} options={CATEGORY_TONES.map((t) => ({ value: t, label: CATEGORY_TONE_LABELS[t] }))} /></div>
           {/* A fixed slot for the preview, so a longer name never pushes the row's fields out of line with the others. */}
           <span style={{ width: 140, flex: 'none', marginBottom: 10, minWidth: 0 }}><span className={`chip ${c.tone}`} style={{ maxWidth: '100%', overflowWrap: 'anywhere' }}>{c.name || tr('ui.settings.category')}</span></span>
           <button type="button" className="btn sm" disabled={disabled || value.length <= 1} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
+        </div>
+        {roles && roles.length > 0 && (
+          <div className="tgrow" style={{ marginTop: 6 }} role="group" aria-label={tr('ui.settings.who_uses_it', { name: c.name })}>
+            <span className="help" style={{ margin: 0 }}>{c.roles?.length ? tr('ui.settings.only_these_roles') : tr('ui.settings.every_role')}</span>
+            {roles.map((r) => { const on = !!c.roles?.includes(r.key);
+              return <button key={r.key} type="button" className={`chip ${on ? 'v' : ''}`} aria-pressed={on} disabled={disabled} onClick={() => pickRole(i, r.key)} style={{ cursor: disabled ? 'default' : 'pointer' }}>{r.name}</button>;
+            })}
+          </div>
+        )}
         </div>
       ))}
       {value.length < max && <button type="button" className="btn sm" style={{ marginTop: 8 }} disabled={disabled} onClick={() => onChange([...value, { key: `cat-${Date.now().toString(36).slice(-6)}`, name: tr('ui.settings.new_category'), tone: 'v' }])}>{tr('ui.settings.add_a_category')}</button>}

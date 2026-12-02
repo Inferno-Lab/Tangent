@@ -74,6 +74,15 @@ class NoticeRepository {
     return '${(json as Map?)?['status'] ?? 'published'}';
   }
 
+  /// The school's notice categories this person may post in (Notices → Settings), as (key, name, tone) in its own words.
+  Future<List<({String key, String name, String tone})>> categories() async {
+    final json = await _remote.get('/notices/categories');
+    return [
+      for (final c in json as List)
+        (key: '${(c as Map)['key']}', name: '${c['name']}', tone: '${c['tone']}'),
+    ];
+  }
+
   Future<void> read(String id) => _remote.post('/notices/$id/read', const {});
 
   /// "I have read this", for a notice that asks for it.

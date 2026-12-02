@@ -737,6 +737,13 @@ export class FamilyService {
     return this.noticesSvc.list(t, user);
   }
 
+  /** The school's notice categories this person may post in (Notices → Settings keeps some to roles), in its own words. */
+  async noticeCategories(t: TenantCtx, user: AuthedUser): Promise<{ key: string; name: string; tone: string }[]> {
+    const cats = await this.settings.value<{ key: string; name: string; tone: string; roles?: string[] }[]>(t, 'notices.categories', []);
+    const mine = (await t.pool.query<{ key: string }>('select r.key from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = $1', [user.id])).rows.map((r) => r.key);
+    return cats.filter((c) => !c.roles?.length || c.roles.some((r) => mine.includes(r))).map(({ key, name, tone }) => ({ key, name, tone }));
+  }
+
   async postNotice(t: TenantCtx, user: AuthedUser, b: NoticeCreate) {
     if (!user.permissions.includes('notices.write')) throw forbidden('You are not allowed to post notices.');
     const n = await this.noticesSvc.create(t, user, b);

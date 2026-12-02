@@ -99,8 +99,14 @@ export class NoticesService implements OnModuleInit {
       const keys = new Set((await t.pool.query<{ key: string }>('select key from roles')).rows.map((r) => r.key));
       if (g.roles.some((x) => !keys.has(x))) throw new ApiError('validation', tx('Choose the school’s roles.'), { fields: { targets: tx('Choose from the list.') } });
     }
-    const cats = await this.settings.value<{ key: string }[]>(t, 'notices.categories', []);
-    if (cats.length && !cats.some((c) => c.key === b.category)) throw new ApiError('validation', 'Choose one of the school’s categories.', { fields: { category: 'Choose a category.' } });
+    const cats = await this.settings.value<{ key: string; roles?: string[] }[]>(t, 'notices.categories', []);
+    const cat = cats.find((c) => c.key === b.category);
+    if (cats.length && !cat) throw new ApiError('validation', 'Choose one of the school’s categories.', { fields: { category: 'Choose a category.' } });
+    // A category kept to some roles (Notices → Settings) is posted by people holding one of them.
+    if (cat?.roles?.length) {
+      const mine = (await t.pool.query<{ key: string }>('select r.key from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = $1', [user.id])).rows.map((r) => r.key);
+      if (!cat.roles.some((r) => mine.includes(r))) throw new ApiError('validation', tx('Your role does not post this kind of notice.'), { fields: { category: tx('Choose another category.') } });
+    }
     if (b.publishAt && new Date(b.publishAt) <= new Date()) throw new ApiError('validation', 'Choose a time that has not passed yet.', { fields: { publishAt: 'That time has passed.' } });
   }
 

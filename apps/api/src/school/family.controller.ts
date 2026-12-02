@@ -128,6 +128,7 @@ export class FamilyController {
 
   @Get('notices') @RequireModule('notices') notices(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.notices(t, u); }
   @Get('notices/mine') @RequireModule('notices.teacherPosts') myNotices(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.myNotices(t, u); }
+  @Get('notices/categories') @RequireModule('notices.teacherPosts') noticeCategories(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.noticeCategories(t, u); }
   @Post('notices') @RequireModule('notices.teacherPosts') @HttpCode(200) postNotice(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(NoticeCreate)) b: NoticeCreate) { return this.f.postNotice(t, u, b); }
   @Put('notices/:id') @RequireModule('notices.teacherPosts') editNotice(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(NoticeEdit)) b: z.infer<typeof NoticeEdit>) { return this.f.editNotice(t, u, id, b); }
   @Delete('notices/:id') @RequireModule('notices.teacherPosts') @HttpCode(200) deleteNotice(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.deleteNotice(t, u, id); }

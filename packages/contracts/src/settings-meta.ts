@@ -30,6 +30,8 @@ export interface SettingMeta {
   risky?: true;
   /** Saved, but nothing acts on it yet: the console hides it unless asked (AGENTS.md: a new setting is marked until it is used). */
   notUsedYet?: true;
+  /** A list of categories whose each item can say which roles use it (kind `categories`). */
+  byRole?: true;
   /** What the box shows while empty: an example of a value, never a real school's. */
   example?: string;
   /** A shape that depends on the school's country (formats.ts): checked in the box and on the server, with its own example. */
@@ -206,7 +208,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
 
   // Notices
   'approvals.notice': { group: 'notices', label: 'Notices need approval before they go out', kind: 'enum', options: [['required', 'Yes, unless written by someone allowed to publish'], ['off', 'No']] },
-  'notices.categories': { group: 'notices', label: 'Notice categories', kind: 'categories', max: 16, help: 'The same list for the people who write notices and the people who read them.' },
+  'notices.categories': { group: 'notices', label: 'Notice categories', kind: 'categories', max: 16, byRole: true, help: 'The same list for the people who write notices and the people who read them. A category can be kept to some roles (a Fees notice from the accounts office); with none chosen, anyone who writes notices uses it.' },
 
   // Events
   'events.categories': { group: 'events', label: 'Event categories', kind: 'categories', max: 16 },

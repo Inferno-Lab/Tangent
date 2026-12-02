@@ -660,7 +660,8 @@ class MarksEntryController extends GetxController with Loadable {
 }
 
 class PostNoticeController extends GetxController {
-  static const categories = ['academic', 'exams', 'events', 'holiday', 'fees'];
+  /// The school's own notice categories this teacher may post in (Notices → Settings: names, colours, who uses each).
+  final categories = <({String key, String name, String tone})>[].obs;
 
   /// Who a teacher writes to: a class they teach (its families and students, or only one of them); the whole school only
   /// when their role publishes to it. The server checks the same.
@@ -683,7 +684,7 @@ class PostNoticeController extends GetxController {
 
   /// Photos picked for the notice (paths on the phone), sent with it.
   final photos = <String>[].obs;
-  final category = 'academic'.obs;
+  final category = ''.obs;
   final pinned = false.obs;
   final saving = false.obs;
   final preview = ''.obs;
@@ -706,6 +707,8 @@ class PostNoticeController extends GetxController {
     final teacherId = Get.find<AuthService>().user.value?.teacherId;
     if (teacherId == null) return;
     try {
+      categories.assignAll(await Get.find<NoticeRepository>().categories());
+      if (categories.isNotEmpty && !categories.any((c) => c.key == category.value)) category.value = categories.first.key;
       final directory = Get.find<DirectoryRepository>();
       final taught = await directory.classesForTeacher(teacherId);
       classes.assignAll(taught);

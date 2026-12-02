@@ -104,6 +104,15 @@ abstract final class SchoolConfig {
     final k = dates[d];
     return k is String ? k : '';
   }
+  /// One of the school's notice categories (Notices → Settings) by its key: its name in the school's words and its colour
+  /// ('v', 'g', 'a' or 'c'); null for a key the school no longer has.
+  static ({String name, String tone})? noticeCategory(String key) {
+    for (final c in _list('notices.categories')) {
+      if (c['key'] == key) return (name: '${c['name'] ?? key}', tone: '${c['tone'] ?? 'v'}');
+    }
+    return null;
+  }
+
   static List<Map<String, dynamic>> _list(String key) =>
       [for (final e in (_settings[key] as List?) ?? const []) Map<String, dynamic>.from(e as Map)];
 
