@@ -16,8 +16,11 @@ const sessions = {
   driver: await staffSignIn(SCHOOL, people.driver, { client: 'mobile', fresh: true }),
   // The principal, for what a test needs the school's office to set up first (an open exam, a notice).
   admin: await staffSignIn(SCHOOL, people.principal),
+  // The people whose job it is, for setup that is not the principal's (docs/roles-and-flows.md): a fee billed, an exam put in.
+  accountant: await staffSignIn(SCHOOL, people.accountant),
+  examsOfficer: await staffSignIn(SCHOOL, people.examsOfficer),
 };
 const dir = fileURLToPath(new URL('../../.tangent-data/', import.meta.url));
 mkdirSync(dir, { recursive: true });
 writeFileSync(`${dir}app-sessions.json`, JSON.stringify(sessions, null, 1));
-console.log(`Signed in the parent, the class teacher, a driver and the principal of ${SCHOOL} for the app's tests.`);
+console.log(`Signed in the parent, the class teacher, a driver, the principal, the accountant and the exams officer of ${SCHOOL} for the app's tests.`);
