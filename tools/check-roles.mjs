@@ -3,7 +3,9 @@
 // they would use it (docs/roles-and-flows.md):
 //   - every page and tab on their menu opens with no request refused or failing and no error in the page, and shows something;
 //   - every page and tab not on their menu (its address typed in) shows them nothing of it: they are turned away or sent to the
-//     page's first tab.
+//     page's first tab;
+//   - on every page on their menu, the fields and what is beside them line up (the `fields` scan): a form only some roles can
+//     edit (the accountant's fee heads) is checked as the person who sees it.
 // A role that is asked to do what it may not, or sees what it should not, fails the run. Needs the server and the admin running
 // (bash tools/dev-reset.sh); CI runs it against the built admin the server serves.
 //   node tools/check-roles.mjs                  every role
@@ -11,6 +13,7 @@
 import { chromium } from '@playwright/test';
 import { ADMIN_PAGES } from '../packages/config-engine/dist/index.js';
 import { SCHOOL, call, manifest, staffSignIn } from './dataset/session.mjs';
+import { fields } from './lib/scans.mjs';
 
 const ADMIN = process.env.ADMIN ?? 'http://127.0.0.1:5173';
 const only = process.argv[2]?.split(',');
@@ -45,6 +48,7 @@ const walk = async ([key, person]) => {
     const shows = await page.evaluate(() => !!document.querySelector('.mn h1, .mn .card, .mn .es, .mn .es-host'));
     for (const e of new Set(errors)) out.push(`${path}: ${e}`);
     if (!shows) out.push(`${path}: shows nothing`);
+    for (const f of await page.evaluate(fields).catch(() => [])) out.push(`${path}: fields: ${f}`);
   }
   for (const path of addresses.filter((p) => !mine.includes(p === '/' ? '/' : p))) {
     await open(path);
