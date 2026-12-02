@@ -255,6 +255,15 @@ export const COUNTRY_DEFAULTS: Record<string, { zone: string; locale: string; cu
   JP: { zone: 'Asia/Tokyo', locale: 'ja-JP', currency: 'JPY' }, CN: { zone: 'Asia/Shanghai', locale: 'zh-CN', currency: 'CNY' },
 };
 
+/**
+ * The month a country's school year usually starts (1 is January): a new school's first academic year starts then. The
+ * school changes its years on Academic year; a country not listed starts in January.
+ */
+export const SCHOOL_YEAR_STARTS: Record<string, number> = {
+  IN: 4, NP: 4, JP: 4, GB: 9, IE: 9, FR: 9, ES: 9, IT: 9, TR: 9, CN: 9, CA: 9, AE: 9, SA: 9, QA: 9, KW: 9, OM: 9, BH: 9, EG: 9, NG: 9,
+  US: 8, DE: 8, PK: 8, MX: 8, ID: 7, BR: 2, NZ: 2, SG: 1, MY: 1, KE: 1, ZA: 1, AU: 1, BD: 1, LK: 1,
+};
+
 /** A country's name in English, from the platform. */
 export function countryName(code: string, locale = 'en'): string {
   try {

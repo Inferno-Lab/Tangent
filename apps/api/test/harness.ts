@@ -105,7 +105,8 @@ export async function startHarness(): Promise<Harness> {
         await pool.query("insert into meta (key, value) values ('dataset.manifest', $1)", [JSON.stringify({ people: manifest.people, expect: manifest.expect, school: manifest.school, files: manifest.files })]);
       } else {
         await seedSchool(pool, {
-          school: { name: 'Lakeside School', shortName: 'Lakeside', tagline: '', phone: '', email: '', address: '', color: '#1F6FB2', logoText: 'L', language: 'en' },
+          // In India, as its registry row says (its phones, clock and money are India's).
+          school: { name: 'Lakeside School', shortName: 'Lakeside', tagline: '', phone: '', email: '', address: '', color: '#1F6FB2', logoText: 'L', language: 'en', country: 'IN' },
           admin: { name: 'Asha Rao', email: 'asha.rao@lakeside.example', phone: '+91 98450 99001', passwordHash },
           modules: plan.modules, data: 'empty', today,
         });
