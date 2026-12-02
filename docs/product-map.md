@@ -25,10 +25,13 @@ Every choice below follows from these. When a new thing does not fit, the rule i
 
 | Person | Uses | Comes to do |
 |---|---|---|
-| Principal | Admin only (on a phone the admin fits the screen; the principal does not use the app) | See how the school is doing today, approve, read reports |
-| Office staff | Admin | Students and admissions, notices, timetable, library, transport, the calendar |
-| Accountant | Admin | Bill, collect, refund, chase dues, money reports |
-| Teacher | App (admin if the school's teachers do not use the app) | Attendance, homework, marks, messages to families |
+| Principal | Admin only (on a phone the admin fits the screen; the principal does not use the app) | See how the school is doing, decide what is escalated or needs the head's signature, run the school's settings and roles (never others' daily work: [`roles-and-flows.md`](roles-and-flows.md)) |
+| Vice principal, coordinator, exams officer | Admin (coordinators and exams officers who teach also use the app) | The academic day, cover, a stage's classes, the exam timetable and marks |
+| Office manager | Admin | Staff records, staff attendance and leave, the calendar and classes, forms, the gallery |
+| Admissions officer, front desk | Admin | Enquiries to enrolment; visitors, gate passes, pick-ups, late arrivals, certificate requests |
+| Accountant | Admin | Kinds of fee and structures, bill, collect, refund, chase dues, money reports |
+| Librarian, transport manager | Admin | The library; routes, stops, riders and drivers |
+| Teacher | App (admin if the school's teachers do not use the app) | Attendance (the daily roll as class teacher), homework, marks, the diary, families, the requests that come to them |
 | Parent | App | Follow their child, pay, read, reply, apply for leave |
 | Student | App | See their own timetable, homework, results and notices; hand in homework |
 | Bus driver | App | Run the day's trips: share the bus's position, mark who boarded and got off, report delays |
@@ -184,7 +187,7 @@ Settings that stop being settings:
 | `fees.gstHeads` options, and the fee types written into four pages | A school's fee types are its data | A list of fee types per school; every page and this setting read it **D5** |
 | `demo.mode` | Not something to set per school by hand | A property of the school in the registry |
 
-Also data, not code (rule 9): **role templates** (principal, office, accountant, teacher) move from code to the blueprint a school is created from, so the console can change the starting roles. **D6**
+Also data, not code (rule 9): **role templates** move from code to the blueprint a school is created from, so the console can change the starting roles (**D6**). Since 2 December 2026 they are jobs, not levels ([`roles-and-flows.md`](roles-and-flows.md)).
 
 ## 6. The app (students, parents and teachers)
 

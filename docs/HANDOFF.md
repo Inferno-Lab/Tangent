@@ -55,7 +55,7 @@ What "the entire plan" means in practice: the plan's build order (section 24) ha
 - **Tenant selection.** School API calls carry `X-School: <slug>`. The admin gets the slug from the URL: `/s/<slug>/...` (router basepath), or `<slug>.<VITE_BASE_DOMAIN>` if that build variable is set, or `VITE_DEFAULT_SCHOOL`. A bare host name is **not** treated as a school (that was a deployed bug, section 8.4).
 - **Sign-in.** `POST /v1/auth/login` returns either `{step:'otp', challenge}` or tokens (when the school turned two-step off). The code goes to the **sandbox inbox** (console → Test inbox). The console never returns the code in production (`NODE_ENV=production`). Staff who can change settings, staff or refunds confirm with an authenticator app instead (`security.staffAuthenticator`, on by default). The tools answer it themselves: the first sign-in's key is kept in `.tangent-data/authenticators.json`.
 - **Settings.** Versioned: a save sends `expectedVersion`; a stale one gets a conflict. Locked keys (set by the platform per school) are read-only in the UI and refused by the API. The admin never writes `modules.enabled` outside the plan (`closeModules` + entitlement check).
-- **Roles.** Permissions are strings (`students.read`, `settings.write`...). A role template bundles them; users get roles. The UI hides or disables what a permission does not allow and the API enforces it.
+- **Roles.** Permissions are strings (`students.read`, `fees.setup`...). A role is a job (the starting pack, `ROLE_TEMPLATES`) and a person may hold several; what a role may not see is left out of the API's answers and the UI offers only what it can do. The whole model is in [`docs/roles-and-flows.md`](roles-and-flows.md) and §25.
 - **Support sessions.** The console issues a JWT with `support: true`, the school as audience, read permissions only and 30 minutes (display says one hour max). The admin reads it from `#support=<token>`, shows a red frame and "End session", and the API refuses non-GET requests from it.
 - **Provisioning.** `Blueprints.pick(target, plan)` chooses the active blueprint; `Provisioner` runs enabled steps in order, saving a log after each; a restart marks interrupted runs failed so they can be retried from the failing step. Steps are idempotent (database step reuses an existing database).
 - **Modules per school (Phase 2B).** The catalogue (`MODULES` in `config-engine`) lists every module and the features inside it; a school's entitlement holds its modules, features switched off, per-module dates and its trial end. `activeModules` and `activeFeatures` say what it has today, and `resolveConfig` hands that to the admin and the app. The school API's `PermissionsGuard` refuses anything outside it, and refuses any route that does not declare `@RequireModule(key)` or `@Core()`. The console's Modules page and each school's Entitlements tab push changes through `entitlements.push`; taking anything away needs a second person.
@@ -440,3 +440,32 @@ What the founders see and how to use it is in `docs/console-vault-and-cockpit-pl
   buttons. Removed, and `rules.test.ts` ("never hides a class a button wears") fails if a stylesheet hides a class buttons
   wear without a media rule showing it again. School health's ten-minute cache now also ends when a school is added, paused or
   taken live (the start-up job used to fill it before any school existed).
+
+## 25. Roles by job and work that flows (2026-12-02, branch `feat/roles-scopes-flows`)
+
+The owner's audit: everything felt thrown together, the principal saw and did everything, teachers saw families' fees, a
+class teacher could not answer a leave a family sent them, pages offered buttons that failed. The rules that came out of it are
+[`docs/roles-and-flows.md`](roles-and-flows.md); what changed:
+
+- **Roles** (`packages/contracts/src/permissions.ts`): eleven starting roles by job; the principal oversees with the keys to the
+  school (`KEYS_TO_THE_SCHOOL`, never removable from the `locked` role, whose holder may give any role). People hold several
+  roles (`StaffCreate.roleIds`, the staff import's "Teacher; Librarian"); a coordinator's classes are `staff.looks_after`
+  (school 0080). New permissions `students.contacts` and `fees.setup`, given to every role that had them before (0081).
+- **Reach**: `classScope` is the one rule (four copies of its query now call it); `attendance.rollBy` keeps the daily roll
+  call to the class teacher by default.
+- **Requests**: starting steps per kind are data (`DEFAULT_WORKFLOWS`, shown and changed in Approvals → Settings); the two
+  hardcoded "class teacher may decide" shortcuts are gone; nobody is asked to decide their own request; staff answer theirs
+  on the app's Home (`/v1/f/requests`, `approvals.inApp`).
+- **What a role sees**: student lists and records without fees or contacts where the role lacks them; reports by their area
+  (`ReportInfo.see`), scheduled reports only to readers; settings by `maySetting` (`settings.manage` with sight of the module,
+  or the module's `setup`); fee structures and heads by `fees.setup`; Moving in's photos by `setup.write`.
+- **Screens**: Add/Import, reveal, staff edit form, invigilators, fee heads and the timetable's Publish only for those who can;
+  tabs not on the menu redirect; a staff member with no admin role is told where their work is.
+- **Data, not code**: notice categories say which roles post in them (`roles`), and the app reads the school's own categories
+  instead of five fixed ones; a new school names its country, and its first year starts when that country's does
+  (`SCHOOL_YEAR_STARTS`); the unused default fee heads 0016 gave every school are removed (0082); routes, stops, buses and
+  drivers come in through a new import kind (`transport_routes`).
+- **Test school**: staff hold the new roles (with a coordinator and an exams officer), routes have stops and drivers, and
+  `load.mjs` adds a few days of school life (homework, the diary, a notice, a family's leave, a colleague's leave, a visitor).
+- **Checks**: module flows (`modules.test.ts`), `apps/api/test/roles.test.ts`, and `tools/check-roles.mjs` in CI.
+
