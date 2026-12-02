@@ -99,7 +99,7 @@ export function VaultPage() {
                 <div key={r.id} className="rw" style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 20px', minHeight: 64, height: 'auto', flexWrap: 'wrap' }}>
                   <button className="btn sm ghost" aria-pressed={r.favorite} aria-label={r.favorite ? t('console.vault_page.unstar') : t('console.vault_page.star')} data-tip={r.favorite ? t('console.vault_page.unstar') : t('console.vault_page.star')}
                     disabled={busyFor(star, r)} onClick={() => star.mutate(r)} style={{ color: r.favorite ? 'var(--a)' : undefined }}><Icon name="star" /></button>
-                  <span style={{ flex: '1 1 240px', minWidth: 0 }}>
+                  <span style={{ flex: '1 1 160px', minWidth: 0 }}>
                     <b style={{ display: 'block', font: '700 14px var(--fb)', overflowWrap: 'anywhere' }}>{r.title}</b>
                     <small style={{ color: 'var(--ink3)', overflowWrap: 'anywhere' }}>{[VAULT_KIND_INFO[r.kind].label, r.username, r.url].filter(Boolean).join(' · ')}</small>
                   </span>
