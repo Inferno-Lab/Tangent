@@ -50,6 +50,10 @@ const expectVisible = async (loc, what, timeout = 8000) => { await loc.first().w
 const h = { 'x-school': slug };
 const adminStore = await adminKey();
 const t = { accessToken: adminStore[2] };
+// Each flow is done by the person whose job it is (docs/roles-and-flows.md): the principal oversees and decides, the others work.
+const staffAs = {};
+for (const k of ['office', 'accountant', 'classTeacher', 'examsOfficer', 'librarian', 'transport', 'frontDesk', 'vicePrincipal']) staffAs[k] = await adminKey(slug, people[k]);
+const tokenOf = (k) => ({ accessToken: staffAs[k][2] });
 const { key: consoleStore, school: schoolId } = await consoleKey();
 const ct = { accessToken: consoleStore[2] };
 const school = { id: schoolId };
@@ -72,9 +76,9 @@ const child = people.parentOfTwo.children[0];
   const classes = await call('/v1/classes', as(t));
   const subjects = await call('/v1/subjects', as(t));
   const science = subjects.find((x) => x.name === 'Science');
-  await call('/v1/exams', { body: { name: 'Unit test 2', classId: classes.find((c) => c.name === '8 B').id, startsOn: day(-1), endsOn: day(-1), subjects: [{ subjectId: science.id, maxMarks: 40 }] }, ...as(t) });
+  await call('/v1/exams', { body: { name: 'Unit test 2', classId: classes.find((c) => c.name === '8 B').id, startsOn: day(-1), endsOn: day(-1), subjects: [{ subjectId: science.id, maxMarks: 40 }] }, ...as(tokenOf('examsOfficer')) });
   // The Annual Day circular, as an event families reply to.
-  await call('/v1/events', { body: { title: 'Annual Day', startsAt: `${day(23)}T11:30:00.000Z`, kind: 'event', venue: 'School auditorium', audience: 'everyone', needsRsvp: true }, ...as(t) });
+  await call('/v1/events', { body: { title: 'Annual Day', startsAt: `${day(23)}T11:30:00.000Z`, kind: 'event', venue: 'School auditorium', audience: 'everyone', needsRsvp: true }, ...as(tokenOf('office')) });
   // A bonafide certificate a family asked for and the school issued, and a character certificate waiting.
   const stu = (await call(`/v1/students?query=${encodeURIComponent(child.admissionNo)}`, as(t))).items[0].id;
   const asked = await call('/v1/f/certificates', { body: { type: 'bonafide', studentId: stu, purpose: 'a bank account' }, ...as(parent) }).catch(() => null);
@@ -82,7 +86,7 @@ const child = people.parentOfTwo.children[0];
     const it = (await call('/v1/approvals', as(t))).find((x) => x.kind === 'certificate');
     if (it) await call(`/v1/approvals/${it.id}/decision`, { body: { decision: 'approve', note: '' }, ...as(t) });
   }
-  await call('/v1/certificates', { body: { type: 'character', studentId: stu, purpose: '' }, ...as(t) }).catch(() => undefined);
+  await call('/v1/certificates', { body: { type: 'character', studentId: stu, purpose: '' }, ...as(tokenOf('frontDesk')) }).catch(() => undefined);
 }
 
 // ── admin ────────────────────────────────────────────────────────────────
@@ -137,7 +141,7 @@ await flow('admin: dashboard approval, then undo', { storage: adminStore }, asyn
   await expectVisible(p.getByRole('status'), 'the confirmation toast');
 });
 
-await flow('admin: add a student, find it, collect a fee', { storage: adminStore }, async (p) => {
+await flow('admin: the office adds a student and finds them', { storage: staffAs.office }, async (p) => {
   await p.goto(`${ADMIN}/s/${slug}/students`, { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Add student' }).first().click();
   await p.getByRole('button', { name: 'Add student' }).last().click();
@@ -160,7 +164,7 @@ await flow('admin: a student drawer opens and closes', { storage: adminStore }, 
   await p.locator('.drw.open').waitFor({ state: 'detached', timeout: 3000 }).catch(() => undefined);
 });
 
-await flow('admin: timetable clash can be fixed and published', { storage: adminStore }, async (p) => {
+await flow('admin: timetable clash can be fixed and published', { storage: staffAs.vicePrincipal }, async (p) => {
   await p.goto(`${ADMIN}/s/${slug}/timetable`, { waitUntil: 'networkidle' });
   await expectVisible(p.getByText(/clash/i).first(), 'the clash notice');
   if (await p.locator('.cell.bad').count()) {
@@ -172,7 +176,7 @@ await flow('admin: timetable clash can be fixed and published', { storage: admin
   } else await expectVisible(p.getByText('published', { exact: true }), 'the published version');
 });
 
-await flow('admin: roll call can be changed and saved', { storage: adminStore }, async (p) => {
+await flow('admin: roll call can be changed and saved', { storage: staffAs.classTeacher }, async (p) => {
   await p.goto(`${ADMIN}/s/${slug}/attendance`, { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('Roll call'), 'the roll call');
   await p.getByRole('group', { name: /^Attendance for/ }).first().getByRole('button', { name: 'Absent' }).click();
@@ -192,7 +196,7 @@ await flow('admin: a notice is written and goes for approval or out', { storage:
   await expectVisible(p.getByText('Sports day on Friday'), 'the notice in the list');
 });
 
-await flow('admin: fees page lists overdue families and opens a payment', { storage: adminStore }, async (p) => {
+await flow('admin: fees page lists overdue families and opens a payment', { storage: staffAs.accountant }, async (p) => {
   await p.goto(`${ADMIN}/s/${slug}/fees`, { waitUntil: 'networkidle' });
   await expectVisible(p.getByRole('heading', { name: 'Overdue', exact: true }), 'the overdue list');
   await p.getByRole('button', { name: 'Collect', exact: true }).first().click();
@@ -496,7 +500,7 @@ await flow('console: sales adds a deal, warns of a twin, and lists renewals', { 
 // ── the pages that used to say "opens in a coming release" ─────────────────
 const A = (path) => `${ADMIN}/s/${slug}${path}`;
 
-await flow('admin: set homework, tick a hand-in and save it', { storage: adminStore }, async (p) => {
+await flow('admin: set homework, tick a hand-in and save it', { storage: staffAs.classTeacher }, async (p) => {
   await p.goto(A('/homework'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByRole('heading', { name: 'Homework' }).first(), 'the homework page');
   await p.getByRole('button', { name: 'Set homework' }).first().click();
@@ -504,7 +508,7 @@ await flow('admin: set homework, tick a hand-in and save it', { storage: adminSt
   await d.getByRole('button', { name: 'Set homework' }).click();
   await expectVisible(d.getByText('Choose a class.'), 'the class error');
   await pick(p, d, 'Class', 'Class 8 A');
-  await pick(p, d, 'Subject', 'Mathematics');
+  await pick(p, d, 'Subject', 'Science');
   await d.getByLabel('Title').fill('E2E homework');
   await d.getByRole('button', { name: 'Set homework' }).click();
   await expectVisible(p.getByText(/Homework set\./), 'the set toast');
@@ -515,7 +519,7 @@ await flow('admin: set homework, tick a hand-in and save it', { storage: adminSt
   await expectVisible(p.getByRole('dialog').getByText(/^1 of \d+ handed in$/), 'the count after saving');
 });
 
-await flow('admin: exams show marking and open the marks grid and results', { storage: adminStore }, async (p) => {
+await flow('admin: exams show marking and open the marks grid and results', { storage: staffAs.examsOfficer }, async (p) => {
   await p.goto(A('/exams'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByRole('heading', { name: 'Marking' }), 'the marking group');
   await p.getByRole('button', { name: /Open Unit test 2, Class 8 B/ }).click();
@@ -532,7 +536,7 @@ await flow('admin: exams show marking and open the marks grid and results', { st
   await expectVisible(p.getByText('Name the exam.'), 'the name error');
 });
 
-await flow('admin: add a staff member, find them and switch them off', { storage: adminStore }, async (p) => {
+await flow('admin: add a staff member, find them and switch them off', { storage: staffAs.office }, async (p) => {
   await p.goto(A('/staff'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Add staff' }).click();
   await p.getByRole('dialog').getByRole('button', { name: /Add and send invite/ }).click();
@@ -549,7 +553,7 @@ await flow('admin: add a staff member, find them and switch them off', { storage
   await expectVisible(p.getByText(/was switched off/), 'the switched-off toast');
 });
 
-await flow('admin: an enquiry moves along the admissions board', { storage: adminStore }, async (p) => {
+await flow('admin: an enquiry moves along the admissions board', { storage: staffAs.office }, async (p) => {
   await p.goto(A('/admissions'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'New enquiry' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Add enquiry' }).click();
@@ -566,12 +570,16 @@ await flow('admin: an enquiry moves along the admissions board', { storage: admi
   await p.locator('.admk', { hasText: 'E2E Child' }).getByRole('button', { name: 'Move to Entrance test' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Move on that day' }).click();
   await expectVisible(p.getByText(/E2E Child moved to Entrance test/), 'the test toast');
+  // A stage that messages the family asks first.
+  await p.locator('.admk', { hasText: 'E2E Child' }).getByRole('button', { name: 'Move to Offer' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Move and tell the family' }).click();
+  await expectVisible(p.getByText(/E2E Child moved to Offer\. E2E Guardian is told/), 'the told toast');
   // The application page says it is closed until the school turns it on.
   await p.goto(A('/apply'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('The school is not taking applications online'), 'the closed application page');
 });
 
-await flow('admin: invoices filter, receipts open and print', { storage: adminStore }, async (p) => {
+await flow('admin: invoices filter, receipts open and print', { storage: staffAs.accountant }, async (p) => {
   await p.goto(A('/fees/invoices'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('Still to pay'), 'the summary');
   await p.getByRole('tab', { name: 'Overdue' }).click();
@@ -590,20 +598,21 @@ await flow('admin: reports open and offer a download', { storage: adminStore }, 
   await expectVisible(p.getByRole('button', { name: 'Download CSV' }), 'the download button');
 });
 
-await flow('admin: a family message is read and answered', { storage: adminStore }, async (p) => {
+await flow('admin: a family message is read and answered', { storage: staffAs.classTeacher }, async (p) => {
   // Chat is paused for every school (registry migration 0024); the flow lifts the pause for its run and puts it back.
   const flag = (method, body) => fetch(`${API}/console/v1/flags/kill.chat`, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), authorization: `Bearer ${ct.accessToken}` }, body: body && JSON.stringify(body) });
   await flag('DELETE');
   // The school's server keeps the console's flags a little while: wait until the admin's menu has Messages again.
   for (let i = 0; i < 60; i++) {
-    const shell = await (await fetch(`${API}/v1/shell`, { headers: { 'x-school': slug, authorization: `Bearer ${t.accessToken}` } })).json();
+    const shell = await (await fetch(`${API}/v1/shell`, { headers: { 'x-school': slug, authorization: `Bearer ${tokenOf('classTeacher').accessToken}` } })).json();
     if (shell.menu?.some((g) => g.pages.some((x) => x.id === 'msg'))) break;
     await p.waitForTimeout(1000);
   }
   try {
     const as = (token) => ({ token, school: slug });
-    const stu = (await call(`/v1/students?query=${encodeURIComponent(child.admissionNo)}`, as(t.accessToken))).items[0].id;
-    const thread = await call('/v1/messages', { body: { studentId: stu, subject: 'Science project', body: 'Please send the project file by Friday.' }, ...as(t.accessToken) });
+    const ct8 = tokenOf('classTeacher').accessToken;
+    const stu = (await call(`/v1/students?query=${encodeURIComponent(child.admissionNo)}`, as(ct8))).items[0].id;
+    const thread = await call('/v1/messages', { body: { studentId: stu, subject: 'Science project', body: 'Please send the project file by Friday.' }, ...as(ct8) });
     await call(`/v1/f/threads/${thread.id}/messages`, { body: { text: 'Sorry, it was late. We will send it tomorrow.' }, ...as((await familySignIn(slug, people.parentOfTwo)).accessToken) });
     await p.goto(A('/messages'), { waitUntil: 'networkidle' });
     await expectVisible(p.getByText('Your reply'), 'the conversation');
@@ -617,7 +626,7 @@ await flow('admin: a family message is read and answered', { storage: adminStore
   }
 });
 
-await flow('admin: an event is added, shown on the calendar and removed', { storage: adminStore }, async (p) => {
+await flow('admin: an event is added, shown on the calendar and removed', { storage: staffAs.office }, async (p) => {
   await p.goto(A('/events'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('Coming up'), 'the list');
   await p.getByRole('button', { name: 'Add event' }).click();
@@ -634,7 +643,7 @@ await flow('admin: an event is added, shown on the calendar and removed', { stor
 
 await flow('admin: the school sets up its roles from its profile, and data requests are answered', { storage: adminStore }, async (p) => {
   await p.goto(A('/profile/roles'), { waitUntil: 'networkidle' });
-  await expectVisible(p.getByRole('tab', { name: /Office staff/ }), 'the role list');
+  await expectVisible(p.getByRole('tab', { name: /Office manager/ }), 'the role list');
   // The app's layout and the messages are Tangent's now (TANGENT_GROUPS): the profile has no tab for them.
   await p.goto(A('/profile/plan'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('What your school has'), 'the parts of Tangent the school has');
@@ -818,7 +827,7 @@ await flow('admin: a dropdown lists every option above the cards and a bar has a
   if (await p.getByRole('tooltip').count() !== 1) throw new Error('a bar shows more than one tooltip');
 });
 
-await flow('admin: academic year adds a holiday, refuses a bad one, and fees bill a structure to its grade', { storage: adminStore }, async (p) => {
+await flow('admin: academic year adds a holiday, refuses a bad one, and shows the classes', { storage: adminStore }, async (p) => {
   await p.goto(A('/year'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByRole('heading', { name: 'Academic years' }), 'the years card');
   await p.getByRole('tab', { name: 'Holidays' }).click();
@@ -839,6 +848,9 @@ await flow('admin: academic year adds a holiday, refuses a bad one, and fees bil
   await expectVisible(p.getByText('E2E founders day was removed.'), 'the removed toast');
   await p.getByRole('tab', { name: 'Classes' }).click();
   await expectVisible(p.getByRole('button', { name: 'Open 8 A' }), 'class 8 A');
+});
+
+await flow('admin: the accountant adds a fee structure and bills it to its grade', { storage: staffAs.accountant }, async (p) => {
   await p.goto(A('/fees/structure'), { waitUntil: 'networkidle' });
   await p.locator('section', { has: p.getByRole('heading', { name: 'Fee structures' }) }).getByRole('button', { name: 'Add' }).click();
   await p.getByLabel('Grade (blank for all)').fill('8');
@@ -944,7 +956,7 @@ await flow('design system: the menu keeps its scroll between pages, and search o
   if (!settled.length || Math.max(...settled) - Math.min(...settled) > 12) throw new Error(`the search box moved while opening: ${tops.map(Math.round).join(', ')}`);
 });
 
-await flow('design system: a dialog opened while the last one is still fading starts fresh', { storage: adminStore }, async (p) => {
+await flow('design system: a dialog opened while the last one is still fading starts fresh', { storage: staffAs.accountant }, async (p) => {
   await p.goto(A('/fees/structure'), { waitUntil: 'networkidle' });
   const add = p.locator('section', { has: p.getByRole('heading', { name: 'Fee structures' }) }).getByRole('button', { name: 'Add' });
   await add.click();
@@ -962,7 +974,7 @@ await flow('design system: a dialog opened while the last one is still fading st
   if (left) throw new Error(`the new dialog kept the closing one's state: fee is "${left}"`);
 });
 
-await flow('design system: every overlay opens and closes from the keyboard, and a date is picked without a mouse', { storage: adminStore }, async (p) => {
+await flow('design system: every overlay opens and closes from the keyboard, and a date is picked without a mouse', { storage: staffAs.office }, async (p) => {
   await p.goto(A('/events'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Add event' }).first().focus();
   await p.keyboard.press('Enter');
@@ -1053,7 +1065,7 @@ await flow('console: integrations add a custom connection, test it and route tex
   }
 });
 
-await flow('admin: library adds a book, issues it and takes it back', { storage: adminStore }, async (p) => {
+await flow('admin: library adds a book, issues it and takes it back', { storage: staffAs.librarian }, async (p) => {
   await p.goto(A('/library'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Add a book' }).first().click();
   const d = p.getByRole('dialog');
@@ -1073,7 +1085,7 @@ await flow('admin: library adds a book, issues it and takes it back', { storage:
   await expectVisible(p.getByText(/E2E Atlas is back/), 'the return toast');
 });
 
-await flow('admin: transport adds a route with a stop and puts a student on it', { storage: adminStore }, async (p) => {
+await flow('admin: transport adds a route with a stop and puts a student on it', { storage: staffAs.transport }, async (p) => {
   await p.goto(A('/transport'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Add a route' }).first().click();
   const d = p.getByRole('dialog');
@@ -1086,7 +1098,7 @@ await flow('admin: transport adds a route with a stop and puts a student on it',
   await p.waitForURL(/\/transport\/riders/);
 });
 
-await flow('admin: gallery makes an album and opens it', { storage: adminStore }, async (p) => {
+await flow('admin: gallery makes an album and opens it', { storage: staffAs.office }, async (p) => {
   await p.goto(A('/gallery'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'New album' }).first().click();
   await p.getByRole('dialog').getByLabel('Title').fill('E2E Sports day');
@@ -1112,7 +1124,7 @@ await flow('admin: year-end drafts the next year and previews promotion', { stor
 });
 
 // ── the five modules of the one shot ────────────────────────────────────
-await flow('admin: staff attendance takes a mark and saves it', { storage: adminStore }, async (p) => {
+await flow('admin: staff attendance takes a mark and saves it', { storage: staffAs.office }, async (p) => {
   await p.goto(A('/staff-attendance'), { waitUntil: 'networkidle' });
   await p.getByLabel(/^Mark for /).first().click();
   await p.getByRole('option', { name: /^On duty elsewhere/ }).click();
@@ -1122,7 +1134,7 @@ await flow('admin: staff attendance takes a mark and saves it', { storage: admin
   await expectVisible(p.getByText(/^Leave year /), 'the balances');
 });
 
-await flow('admin: the diary takes an entry', { storage: adminStore }, async (p) => {
+await flow('admin: the diary takes an entry', { storage: staffAs.classTeacher }, async (p) => {
   await p.goto(A('/diary'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Write an entry' }).first().click();
   await p.getByRole('dialog').getByLabel('Entry').fill('E2E: bring your atlas tomorrow.');
@@ -1130,7 +1142,7 @@ await flow('admin: the diary takes an entry', { storage: adminStore }, async (p)
   await expectVisible(p.getByText('E2E: bring your atlas tomorrow.'), 'the entry in the list');
 });
 
-await flow('admin: a parent-teacher meeting is planned with its times', { storage: adminStore }, async (p) => {
+await flow('admin: a parent-teacher meeting is planned with its times', { storage: staffAs.vicePrincipal }, async (p) => {
   await p.goto(A('/meetings'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Plan a meeting' }).first().click();
   await p.getByRole('dialog').getByLabel('Title').fill('E2E meeting');
@@ -1142,7 +1154,7 @@ await flow('admin: a parent-teacher meeting is planned with its times', { storag
   await p.keyboard.press('Escape');
 });
 
-await flow('admin: a visitor is signed in with a badge and shows on the roll call', { storage: adminStore }, async (p) => {
+await flow('admin: a visitor is signed in with a badge and shows on the roll call', { storage: staffAs.frontDesk }, async (p) => {
   await p.goto(A('/visitors'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Sign someone in' }).first().click();
   await p.getByRole('dialog').getByLabel('Name', { exact: true }).fill('E2E Visitor');
