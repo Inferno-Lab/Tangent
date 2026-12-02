@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { RoleError, commitImport, deleteRole, exportRows, newId, previewImport, saveRole, toCsv } from '@tangent/db';
 import {
-  PERMISSIONS, initials, permissionAvailable, type ImportResult, type RoleDefSave,
+  PERMISSIONS, PERMISSION_CATALOG, initials, permissionAvailable, type ImportResult, type RoleDefSave,
   type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StudentDetail, tx } from '@tangent/contracts';
 import { hashPassword, randomToken } from '@tangent/security';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
@@ -28,6 +28,7 @@ export const holdsKeys = async (t: TenantCtx, userId: string): Promise<boolean> 
   !!(await t.pool.query('select 1 from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = $1 and r.locked', [userId])).rowCount;
 /** A permission that exists: an unknown name is refused by the role check with its own words, not counted as access. */
 const real = (p: string) => (PERMISSIONS as readonly string[]).includes(p);
+const SENSITIVE = new Set<string>(PERMISSION_CATALOG.filter((p) => p.sensitive).map((p) => p.key));
 
 interface StaffSql {
   id: string; name: string; email: string | null; phone: string | null; status: string; designation: string; department: string | null; joined_on: string | null; max_periods: number; periods: string;
@@ -381,10 +382,15 @@ export class PeopleService {
   }
 
   /** Whether `perms` reach past what the actor holds, counting only what the school's plan includes (the rest sleeps unseen). */
+  /**
+   * Whether giving these permissions would hand out power the person lacks: any sensitive one (settings and roles, staff, money,
+   * contacts, results; PERMISSION_CATALOG's `sensitive`) they do not hold. Everyday work is not held back: the office manager
+   * puts a new teacher in the Teacher role though they mark no roll call themselves.
+   */
   private async above(t: TenantCtx, user: Actor, perms: readonly string[]): Promise<boolean> {
     if (await holdsKeys(t, user.id)) return false;
     const cfg = await this.settings.effective(t);
-    return beyond(user, perms.filter((p) => real(p) && permissionAvailable(p, cfg)));
+    return beyond(user, perms.filter((p) => SENSITIVE.has(p) && permissionAvailable(p, cfg)));
   }
 
   /** Everything a person's roles let them do. */
