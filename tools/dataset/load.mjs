@@ -7,7 +7,7 @@
 // Usage: node tools/dataset/load.mjs [--today 2026-11-20]   (API, BOOTSTRAP_EMAIL, BOOTSTRAP_PASSWORD, DEMO_CODE, TEST_PASSWORD from the env)
 import { generateSchool } from './school.mjs';
 import { asUpload } from './build.mjs';
-import { API, STAFF_PASSWORD, authenticatorCode, call, codeIn, consoleSignIn, fromApp, newMessage, saveManifest, setPassword } from './session.mjs';
+import { API, STAFF_PASSWORD, authenticatorCode, call, codeIn, consoleSignIn, familySignIn, fromApp, newMessage, saveManifest, setPassword, staffSignIn } from './session.mjs';
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const today = arg('today', undefined);
@@ -94,9 +94,41 @@ const staff = Object.entries(manifest.people).filter(([k, p]) => k !== 'principa
 for (const p of staff) await setPassword(s.slug, p);
 // What the principal sets in the admin once the files are in: the classes the coordinator looks after (a staff record, not a file).
 const { coordinator } = manifest.people;
+// The principal signs in again (the password change ended the moving-in session).
+const head = (await staffSignIn(s.slug, principal, { fresh: true })).accessToken;
 if (coordinator?.looksAfter) {
-  const [classes, people] = await Promise.all([call('/v1/classes', { token: pt, school: s.slug }), call('/v1/staff', { token: pt, school: s.slug })]);
+  const [classes, people] = await Promise.all([call('/v1/classes', { token: head, school: s.slug }), call('/v1/staff', { token: head, school: s.slug })]);
   const who = people.find((x) => x.email === coordinator.email);
-  await call(`/v1/staff/${who.id}`, { method: 'PATCH', body: { looksAfter: classes.filter((c) => coordinator.looksAfter.includes(c.name)).map((c) => c.id) }, token: pt, school: s.slug });
+  await call(`/v1/staff/${who.id}`, { method: 'PATCH', body: { looksAfter: classes.filter((c) => coordinator.looksAfter.includes(c.name)).map((c) => c.id) }, token: head, school: s.slug });
 }
+
+// ── A few days of school life after moving in ─────────────────────────────────────────────────────────────────────
+// What files do not bring (homework set, the diary, a notice, a family's leave request, a colleague's leave, a visitor
+// expected) is done by the person whose job it is, through the API, so every role finds its work on any day. A day the
+// school is closed is refused by the server; that step is then left out, never the load.
+const day = (n) => new Date(Date.now() + n * 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
+const tryDays = async (from, to, make) => { for (let n = from; n <= to; n++) if (await make(day(n)).then(() => true, () => false)) return day(n); return null; };
+const done = [];
+{
+  const { classTeacher, mathsTeacher, frontDesk, parentOfTwo } = manifest.people;
+  const as = (token) => ({ token: token.accessToken, school: s.slug });
+  const teacher = await staffSignIn(s.slug, classTeacher);
+  const [classes, subjects] = await Promise.all([call('/v1/classes', as(teacher)), call('/v1/subjects', as(teacher))]);
+  const cls = (name) => classes.find((c) => c.name === name)?.id;
+  const science = subjects.find((x) => x.name === 'Science')?.id;
+  if (science && await tryDays(2, 8, (d) => call('/v1/homework', { body: { classId: cls('8 A'), subjectId: science, title: 'Light and shadows: worksheet 4', dueOn: d, maxMarks: 10 }, ...as(teacher) }))) done.push('homework');
+  if (science && await tryDays(3, 9, (d) => call('/v1/homework', { body: { classId: cls('8 B'), subjectId: science, title: 'Read chapter 11 and answer questions 1 to 5', dueOn: d }, ...as(teacher) }))) done.push('homework');
+  if (await tryDays(0, 0, (d) => call('/v1/f/diary', { body: { classId: cls('8 A'), date: d, kind: 'note', subjectId: null, text: 'Bring a torch and a white sheet for Thursday’s science lab.', fileIds: [] }, ...as(teacher) }))) done.push('diary');
+  await call('/v1/notices', { body: { title: 'Annual Day rehearsals', body: 'Rehearsals for Annual Day run after school next week. Children taking part are told by their class teacher.', audience: 'everyone', publish: true }, ...as({ accessToken: head }) })
+    .then(() => done.push('notice'), () => undefined);
+  const parent = await familySignIn(s.slug, parentOfTwo);
+  const me = await call('/v1/f/me', as(parent));
+  if (await tryDays(7, 20, (d) => call('/v1/f/leave', { body: { studentId: me.childIds[0], from: d, to: d, reason: 'Family function' }, ...as(parent) }))) done.push('a family’s leave request');
+  const maths = await staffSignIn(s.slug, mathsTeacher, { client: 'mobile' });
+  if (await tryDays(10, 40, (d) => call('/v1/f/staff/leave', { body: { type: 'casual', from: d, to: d, reason: 'A family wedding', halfDay: null }, ...as(maths) }))) done.push('a colleague’s leave');
+  const desk = await staffSignIn(s.slug, frontDesk);
+  const host = (await call('/v1/staff', as(desk))).find((x) => x.email === classTeacher.email)?.id ?? null;
+  if (await tryDays(1, 10, (d) => call('/v1/visitors', { body: { name: 'Ruth Okafor', phone: '', purpose: 'meeting', hostId: host, expectedOn: d }, ...as(desk) }))) done.push('a visitor expected');
+}
+console.log(`  School life: ${done.join(', ') || 'nothing (the school is closed these days)'}`);
 console.log(`${s.name} has moved in (run ${run.id}): ${manifest.expect.students} students, ${manifest.expect.staff} staff. Staff a tester signs in as use TEST_PASSWORD; families sign in with a code from the console's Test inbox.`);
