@@ -147,6 +147,7 @@ class _PaySheetState extends State<PaySheet> {
                             ],
                           ),
                         ),
+                        const SizedBox(width: 12),
                         Container(
                           width: 22,
                           height: 22,
