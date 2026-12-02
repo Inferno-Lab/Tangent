@@ -278,6 +278,7 @@ const periods = kind<Set<number>>({
 
 type UserRow = { id: string; kind: string; name: string; phone: string | null; email: string | null };
 const staffRoles = (v: string | undefined): string[] => [...new Set((v ?? '').split(/[;|]/).map((x) => x.trim()).filter(Boolean))];
+const SENSITIVE = new Set<string>(PERMISSION_CATALOG.filter((p) => p.sensitive).map((p) => p.key));
 type StaffLookups = { byEmail: Map<string, UserRow>; byPhone: Map<string, string>; roles: Map<string, string>; subjects: Map<string, SubjectRow>; staff: Map<string, Rec>; tooHigh: Set<string>; above: Set<string> };
 const staff = kind<StaffLookups>({
   async load(db, _rows, by) {
@@ -285,7 +286,8 @@ const staff = kind<StaffLookups>({
     const roles = (await db.query<{ id: string; key: string; name: string; permissions: string[] }>('select id, key, name, permissions from roles')).rows;
     const st = (await db.query<Rec & { user_id: string }>('select user_id, designation, department, joined_on::text from staff')).rows;
     // A school's own staff import gives no role with more access than the person importing has, and changes no one who has more.
-    const beyond = (perms: string[]) => !!by.grants && perms.some((p) => !by.grants!.includes(p));
+    // Only sensitive permissions count, as when a person is given a role by hand (people.service `above`).
+    const beyond = (perms: string[]) => !!by.grants && perms.some((p) => SENSITIVE.has(p) && !by.grants!.includes(p));
     const held = by.grants ? (await db.query<{ user_id: string; perms: string[] }>(
       'select ur.user_id, jsonb_agg(distinct p) perms from user_roles ur join roles r on r.id = ur.role_id, jsonb_array_elements_text(r.permissions) p group by ur.user_id')).rows : [];
     return {
