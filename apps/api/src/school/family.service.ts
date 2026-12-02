@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { newId } from '@tangent/db';
-import { tx, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut } from '@tangent/contracts';
+import { tx, fmtDate, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { schoolContext, type Registry } from '@tangent/tenancy';
 import { REGISTRY, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
@@ -1103,7 +1103,7 @@ export class FamilyService {
     const key = listKey(listOptions(reasons), b.reason);
     if (reasons.length && !key) throw new ApiError('validation', tx('Choose one of the school’s reasons.'), { fields: { reason: tx('Choose one of the reasons.') } });
     if (key) b.reason = key;
-    const when = b.halfDay ? `${from}, ${b.halfDay === 'am' ? 'morning' : 'afternoon'} only` : from === to ? from : `${from} to ${to}`;
+    const when = b.halfDay ? `${fmtDate(from)}, ${b.halfDay === 'am' ? tx('morning') : tx('afternoon')}` : from === to ? fmtDate(from) : `${fmtDate(from)} – ${fmtDate(to)}`;
     return { from, to, subtitle: `${when} · ${listLabel(reasons, b.reason).slice(0, 60)}` };
   }
 
