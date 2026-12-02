@@ -21,7 +21,7 @@ const RULES: Record<FileKind, { mimes: string[]; max: number; module: string; wr
   chat: { mimes: DOCS, max: 10 * MB, module: 'chat', write: 'participant' },
   student_photo: { mimes: IMAGES, max: 5 * MB, module: 'people', write: 'students.write' },
   // Many students' photos at once, named by admission number (Moving in).
-  photo_zip: { mimes: ['application/zip'], max: 300 * MB, module: 'people', write: 'students.write' },
+  photo_zip: { mimes: ['application/zip'], max: 300 * MB, module: 'people', write: 'setup.write' },
   student_document: { mimes: DOCS, max: 15 * MB, module: 'people', write: 'students.write' },
   logo: { mimes: ['image/png', 'image/jpeg'], max: 2 * MB, module: 'people', write: 'console' },
   gallery: { mimes: IMAGES, max: 15 * MB, module: 'gallery', write: 'gallery.write' },

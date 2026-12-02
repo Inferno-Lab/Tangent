@@ -86,6 +86,9 @@ export class OfficeService {
   /** The reports the school's modules can fill and this person may read (each report names what reading it needs). */
   async reportList(t: TenantCtx, perms: readonly string[]): Promise<ReportInfo[]> {
     const { modules } = await this.settings.effective(t);
+    // Reports count the whole school, so they are for people who see every class (a role kept to some classes reads its own pages).
+    // shortcut: no report narrowed to a person's own classes; add one with classScope if a school asks for it.
+    if (!perms.includes('classes.all')) return [];
     return REPORTS.filter((r) => (!r.needs || modules.includes(r.needs)) && perms.includes(r.see));
   }
 

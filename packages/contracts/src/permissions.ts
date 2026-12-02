@@ -207,7 +207,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
   },
   {
     key: 'vice_principal', name: 'Vice principal', description: 'Runs the academic day: cover, notices, events and the requests escalated to them.',
-    permissions: ['students.read', 'students.contacts', 'staff.read', 'classes.all', 'attendance.read', 'timetable.read', 'timetable.edit', 'homework.read', 'exams.read', 'diary.read',
+    permissions: ['students.read', 'students.contacts', 'staff.read', 'classes.all', 'attendance.read', 'timetable.read', 'timetable.edit', 'timetable.publish', 'homework.read', 'exams.read', 'diary.read',
       'notices.read', 'notices.write', 'notices.publish', 'events.read', 'events.write', 'messages.read', 'staffAttendance.read', 'meetings.read', 'meetings.manage', 'approvals.read',
       'approvals.decide', 'reports.read'],
   },

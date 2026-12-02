@@ -58,8 +58,9 @@ describe('what each role sees', () => {
     expect(areas.has('Fees')).toBe(true);
     expect(areas.has('Attendance')).toBe(false);
     expect((await as(accountant, 'GET', '/v1/reports/attendance-class')).status).toBe(404);
+    // The office manager here also runs admissions (which reads reports): a money report is still not theirs.
     const office = await h.login(h.people.office.email);
-    expect((await as(office, 'GET', '/v1/reports/fees-collection')).status).toBe(403);
+    expect((await as(office, 'GET', '/v1/reports/fees-collection')).status).toBe(404);
   });
 });
 

@@ -118,14 +118,15 @@ export class PhotoZipService implements OnModuleInit {
   }
 }
 
+// Moving in, as the rest of the page: for whoever sets the school up (setup.write).
 @Controller('v1/moving-in/photos')
 @Core()
 export class PhotoZipController {
   constructor(private readonly photos: PhotoZipService) {}
 
-  @Get() @RequireModule('people') @Require('students.write')
+  @Get() @RequireModule('people') @Require('setup.write')
   list(@Tenant() t: TenantCtx): Promise<PhotoImportRow[]> { return this.photos.list(t); }
 
-  @Post() @HttpCode(200) @RequireModule('people') @Require('students.write')
+  @Post() @HttpCode(200) @RequireModule('people') @Require('setup.write')
   start(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(Start)) b: z.infer<typeof Start>): Promise<PhotoImportRow[]> { return this.photos.start(t, u, b.fileId); }
 }
