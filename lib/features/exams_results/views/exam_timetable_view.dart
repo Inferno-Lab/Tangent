@@ -37,7 +37,10 @@ class ExamTimetableView extends GetView<ExamTimetableController> {
                 Rise(
                   index: i + 1,
                   child: SectionLabel(
-                    '${e.name} · ${DateFormat.MMMd(lang).format(e.startDate)}–${DateFormat.MMMd(lang).format(e.endDate)}',
+                    // A one-day exam is its day, not "3 Nov–3 Nov".
+                    DateUtils.isSameDay(e.startDate, e.endDate)
+                        ? '${e.name} · ${DateFormat.MMMd(lang).format(e.startDate)}'
+                        : '${e.name} · ${DateFormat.MMMd(lang).format(e.startDate)}–${DateFormat.MMMd(lang).format(e.endDate)}',
                   ),
                 ),
                 Rise(

@@ -394,8 +394,11 @@ class _AboutViewState extends State<AboutView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
               if (s != null) ...[
-                Text(s.about, style: context.type.s),
-                const SizedBox(height: 16),
+                // The school's own words about itself, unless they are the tagline already shown above.
+                if (s.about.trim().isNotEmpty && s.about.trim() != s.tagline.trim()) ...[
+                  Text(s.about, style: context.type.s),
+                  const SizedBox(height: 16),
+                ],
                 EduCard(
                   child: Column(
                     children: [
