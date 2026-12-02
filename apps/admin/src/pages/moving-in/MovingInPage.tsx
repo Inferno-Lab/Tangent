@@ -78,7 +78,7 @@ export function MovingInPage() { const app = useApp();
               ))}
             </div>
           )}
-          <div style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap', marginTop: 16 }}>
+          <div className="fend" style={{ gap: 10, marginTop: 16 }}>
             <div className="fld" style={{ minWidth: 220, flex: '1 1 220px', maxWidth: 360 }}><label htmlFor="tpl">{tr('admin.moving_in_page.blank_sheet_to_fill_in')}</label><Select id="tpl" value={kind} onChange={setKind} options={kinds.map((k) => ({ value: k.key, label: k.label }))} /></div>
             <button className="btn" disabled={tpl.isPending} onClick={template}>{tpl.isPending ? tr('admin.moving_in_page.preparing') : tr('admin.moving_in_page.download_sheet')}</button>
             {!typing && <button className="btn" onClick={() => setTyping(true)}>{tr('admin.moving_in_page.type_it_in_instead')}</button>}

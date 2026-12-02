@@ -87,7 +87,7 @@ export function VaultPage() {
       </>}>
       {tab === 'items' && (items.length === 0 ? <div><EmptyState scene="vault" onAction={() => setAdding(true)} /></div> : (
         <Card title={t('console.vault_page.items')} chip={<span className="chip">{shown.length}</span>} style={{ padding: 0 }}>
-          <div className="tgrow" style={{ padding: '0 20px 12px', alignItems: 'flex-end' }}>
+          <div className="fend" style={{ padding: '0 20px 12px', gap: 12 }}>
             <div style={{ flex: '1 1 220px' }}><Field type="search" label={t('console.vault_page.find')} value={find} onChange={setFind} placeholder={t('console.vault_page.find_example')} /></div>
             <Select compact aria-label={t('console.vault_page.folder')} value={folder} onChange={setFolder} options={[{ value: '', label: t('console.vault_page.every_folder') }, ...(v?.folders ?? []).map((f) => ({ value: f, label: f }))]} />
             <Select compact aria-label={t('console.vault_page.kind')} value={kind} onChange={setKind} options={[{ value: '', label: t('console.vault_page.every_kind') }, ...KIND_OPTIONS]} />

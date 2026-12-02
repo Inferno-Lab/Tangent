@@ -74,7 +74,7 @@ export function LanguagesPage() {
         })}
       </Card>
       <Card title={t('console.languages_page.texts')} chip={<button className="btn sm" onClick={download}>{t('console.languages_page.download_the_sheet')}</button>}>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div className="fend" style={{ gap: 10 }}>
           <Segmented label={t('console.languages_page.part_of_tangent')} value={surface} onChange={setSurface} options={I18N_SURFACES.map((s) => ({ value: s, label: I18N_SURFACE_LABELS[s] }))} />
           <Segmented label={t('console.languages_page.which_texts')} value={filter} onChange={setFilter} options={[{ value: 'missing', label: t('console.languages_page.missing') }, { value: 'review', label: t('console.languages_page.to_approve') }, { value: 'all', label: t('console.languages_page.all') }]} />
           <div style={{ flex: '1 1 220px', maxWidth: 320 }}><Field label={t('console.languages_page.find')} value={q} onChange={setQ} placeholder={t('console.languages_page.a_word_in_english_or')} /></div>

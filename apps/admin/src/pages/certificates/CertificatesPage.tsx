@@ -48,7 +48,7 @@ function List({ state, say, onAsk }: { state: 'pending' | 'register'; say: Say; 
   // Nothing at all (no search typed): the tab's own scene; a search with no match keeps the note in the card.
   if (list.data && !rows.length && !q) return <EmptyState scene={state === 'pending' ? 'certificates' : 'certregister'} onAction={onAsk} />;
   return <>
-    <Card style={{ padding: 0 }} chip={<div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+    <Card style={{ padding: 0 }} chip={<div className="fend">
       <div style={{ width: 220 }}><Field placeholder={t('admin.certificates.search_example')} label={t('admin.certificates.search')} value={q} onChange={setQ} maxLength={60} /></div>
       {state === 'register' && <button className="btn sm" onClick={() => void openPdf(app.api.certificates.register()).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.certificates.print_the_register')}</button>}
     </div>} title={state === 'pending' ? t('admin.certificates.waiting_for_a_decision') : t('admin.certificates.issue_register')}>

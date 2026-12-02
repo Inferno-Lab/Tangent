@@ -122,7 +122,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
           {can && (
             <div className="pane-foot">
               {err._ && <ErrorLine>{err._}</ErrorLine>}
-              <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <div className="fend" style={{ gap: 10 }}>
                 <div style={{ flex: 1, minWidth: 220 }}><Field label={tr('console.config_tab.why_kept_in_the_history')} value={note} onChange={setNote} maxLength={200} placeholder={tr('console.config_tab.for_example_the_principal_asked')} /></div>
                 <button className="btn" disabled={!total || save.isPending} onClick={() => { setEdits({}); setLogo(null); setErr({}); }}>{tr('console.config_tab.discard_all')}</button>
                 <button className="btn pri" disabled={!total || save.isPending} onClick={() => save.mutate()}>{save.isPending ? tr('console.config_tab.saving') : total ? tr('console.config_tab.save', { total }) : tr('console.config_tab.save_2')}</button>
@@ -183,7 +183,7 @@ function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: strin
     <div className="card s12 rise">
       <div className="ch"><h2>{tr('console.config_tab.starter_packs')}</h2></div>
       <div className="help">{tr('console.config_tab.starter_packs_help')}</div>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 10 }}>
+      <div className="fend" style={{ gap: 10, marginTop: 10 }}>
         <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('console.config_tab.country_pack')} value={country} onChange={(v) => { setCountry(v); setGroups([]); }} options={Object.keys(COUNTRY_PACKS).map((c) => ({ value: c, label: c }))} /></div>
         <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('console.config_tab.curriculum_pack')} value={curriculum} onChange={(v) => { setCurriculum(v); setGroups([]); }}
           options={[{ value: '', label: tr('console.config_tab.none') }, ...curriculaFor(country).map((c) => ({ value: c.key, label: c.name }))]} /></div>
@@ -197,7 +197,7 @@ function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: strin
           </div>
         ))}
       {can && groups.length > 0 && (
-        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 12 }}>
+        <div className="fend" style={{ gap: 10, marginTop: 12 }}>
           <div style={{ flex: 1, minWidth: 220 }}><Field placeholder={tr('console.config_tab.why_kept_in_the_history_example')} label={tr('console.config_tab.why_kept_in_the_history')} value={note} onChange={setNote} maxLength={300} /></div>
           <button className="btn pri" disabled={ask.isPending} onClick={() => ask.mutate()}>{tr('console.config_tab.ask_to_reapply')}</button>
         </div>
@@ -220,7 +220,7 @@ function Templates({ schoolId, can, say }: { schoolId: string; can: boolean; say
       <div className="help">{tr('console.config_tab.a_template_carries_settings_and')}</div>
       {(list.data ?? []).map((t) => <div key={t.id} className="kv">{t.name}<b>{t.keys} {tr('console.config_tab.settings_2')}{' '}{t.roles} {tr('console.config_tab.roles')}{' '}{ago(t.createdAt)}</b></div>)}
       {can && (
-        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 12 }}>
+        <div className="fend" style={{ gap: 10, marginTop: 12 }}>
           <div style={{ flex: 1, minWidth: 200 }}><Field label={tr('console.config_tab.save_this_school_s_setup')} value={name} onChange={setName} maxLength={60} placeholder={tr('console.config_tab.for_example_cbse_day_school')} /></div>
           <button className="btn" disabled={name.trim().length < 2 || save.isPending} onClick={() => save.mutate()}>{tr('console.config_tab.save_template')}</button>
           <button className="btn pri" disabled={!(list.data ?? []).length} onClick={() => setApplying(true)}>{tr('console.config_tab.start_from_a_template')}</button>

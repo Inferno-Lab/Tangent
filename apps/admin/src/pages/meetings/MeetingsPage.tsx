@@ -72,11 +72,11 @@ function MeetingDialog({ meeting, onClose, onDone }: { meeting: MeetingRow | nul
           <DateField label={t('admin.meetings.day')} value={f.date} error={err.date} min={meeting ? undefined : schoolToday()} onChange={(v) => put({ date: v })} />
           <SelectField label={t('admin.meetings.how')} value={f.mode} onChange={(v) => put({ mode: v as MeetingInput['mode'] })} options={MEETING_MODES.map((m) => ({ value: m, label: MODE[m] }))} />
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <div style={{ width: 130 }}><TimeField label={t('admin.meetings.from')} value={f.from} onChange={(v) => put({ from: v })} /></div>
-          <div style={{ width: 130 }}><TimeField label={t('admin.meetings.until')} value={f.to} error={err.to} onChange={(v) => put({ to: v })} /></div>
-          <div style={{ width: 140 }}><NumberField label={t('admin.meetings.minutes_each')} min={5} max={60} value={String(f.slotMinutes)} onChange={(v) => put({ slotMinutes: Math.min(60, Math.max(5, Number(v) || 10)) })} /></div>
-          <div style={{ width: 140 }}><NumberField label={t('admin.meetings.minutes_between')} min={0} max={30} value={String(f.gapMinutes)} onChange={(v) => put({ gapMinutes: Math.min(30, Math.max(0, Number(v) || 0)) })} /></div>
+        <div className="frow" style={{ gridTemplateColumns: '130px 130px 140px 140px', justifyContent: 'start', columnGap: 8 }}>
+          <div><TimeField label={t('admin.meetings.from')} value={f.from} onChange={(v) => put({ from: v })} /></div>
+          <div><TimeField label={t('admin.meetings.until')} value={f.to} error={err.to} onChange={(v) => put({ to: v })} /></div>
+          <div><NumberField label={t('admin.meetings.minutes_each')} min={5} max={60} value={String(f.slotMinutes)} onChange={(v) => put({ slotMinutes: Math.min(60, Math.max(5, Number(v) || 10)) })} /></div>
+          <div><NumberField label={t('admin.meetings.minutes_between')} min={0} max={30} value={String(f.gapMinutes)} onChange={(v) => put({ gapMinutes: Math.min(30, Math.max(0, Number(v) || 0)) })} /></div>
         </div>
         {f.mode !== 'online' && <Field placeholder={t('admin.meetings.where_example')} label={t('admin.meetings.where')} value={f.place} maxLength={100} onChange={(v) => put({ place: v })} />}
         {f.mode !== 'inPerson' && <Field placeholder={t('admin.meetings.link_optional_example')} label={t('admin.meetings.link_optional')} value={f.link} error={err.link} maxLength={300} onChange={(v) => put({ link: v })} />}
