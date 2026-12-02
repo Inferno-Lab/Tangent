@@ -81,6 +81,8 @@ export function sampleSchool(students = 300, seed = 7): SampleSchool {
     classes: classes.map((c, i) => [c.name, String(c.grade), c.section, staff[i % staff.length]!.email]),
     students: kids,
     admissions: [['Ira Rao', '3', 'Meera Rao', '9811100001', '', 'website', 'applied', '', ''], ['Kabir Shah', '1', 'Anil Shah', '9811100002', '', 'walk-in', 'enquiry', '', 'Sibling in 4 A']],
+    // The school's own kinds of fee, brought before the structures that use them.
+    fee_heads: [['Tuition', '1', 'yes'], ['Transport', '2', 'no'], ['Activities', '3', 'no']],
     fee_structures: fees.map((f) => ['', f.head, f.title, String(f.amount), f.due]),
     fee_dues: dues,
     payments: pays,
@@ -89,7 +91,9 @@ export function sampleSchool(students = 300, seed = 7): SampleSchool {
     // Periods 1-3 and 5-7 are lessons; the timetable uses the lesson numbers.
     timetable: timetable.map((r) => [r[0]!, r[1]!, String([1, 2, 3, 5, 6, 7][Number(r[2]) - 1]), r[3]!, r[4]!, r[5]!]),
     library_loans: kids.slice(0, Math.ceil(students / 10)).map((k, i) => [k[0]!, ['Wings of Fire', 'Malgudi Days', 'The Jungle Book'][i % 3]!, `${year}-11-${pad(10 + (i % 15))}`, '']),
-    transport: kids.filter((_, i) => i % 3 === 0).map((k, i) => [k[0]!, `Route ${1 + (i % 6)} · Baner`]),
+    // Six routes of two stops each, then who rides which route from which stop.
+    transport_routes: Array.from({ length: 12 }, (_, i) => [`Route ${1 + Math.floor(i / 2)} · Baner`, `Stop ${1 + (i % 2)}`, String(1 + (i % 2)), i % 2 ? '07:20' : '07:05', i % 2 ? '14:40' : '14:55', `MH12 AB ${1000 + Math.floor(i / 2)}`, '']),
+    transport: kids.filter((_, i) => i % 3 === 0).map((k, i) => [k[0]!, `Route ${1 + (i % 6)} · Baner`, `Stop ${1 + (i % 2)}`]),
   };
   // Every generated family has a phone, so there is no contact list to bring.
   const files = IMPORT_KINDS.filter((kind) => rows[kind.key]).map((kind, i) => ({ name: `${pad(i + 1)}-${kind.key}.csv`, kind: kind.key, csv: toCsv([kind.columns.map((c) => c.key), ...rows[kind.key]!]) }));

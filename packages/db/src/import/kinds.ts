@@ -802,29 +802,75 @@ const libraryBooks = kind<{ ids: Map<string, string>; types: ListItem[] }>({
   async export(db) { return (await db.query<Row>('select title, author, isbn, category, shelf, copies::text, item_type, barcode from library_books order by title')).rows; },
 });
 
-// A route's ID comes from its name, so the same route named on many rows (and in the admin) is one route.
+// A route's ID comes from its name, so the same route named on many rows (and in the admin) is one route; a stop's from its
+// route and its name, so a rider's stop is found the same way the stops file made it.
 const routeId = (name: string) => `rte_${createHash('md5').update(name.trim()).digest('hex')}`;
-type RouteLookups = { students: Map<string, { id: string }>; routes: Set<string>; named: Map<string, string> };
+const stopId = (route: string, stop: string) => `stp_${createHash('md5').update(`${lc(route)}|${lc(stop)}`).digest('hex')}`;
+type StopLookups = { staff: Map<string, string>; named: Map<string, string>; stops: Set<string> };
+const loadStops = async (db: Q) => {
+  const named = (await db.query<{ id: string; name: string }>('select id, name from transport_routes')).rows;
+  const stops = (await db.query<{ route: string; stop: string }>('select r.name route, s.name stop from transport_stops s join transport_routes r on r.id = s.route_id')).rows;
+  return { named: new Map(named.map((r) => [lc(r.name), r.id])), stops: new Set(stops.map((s) => stopId(s.route, s.stop))) };
+};
+const transportRoutes = kind<StopLookups>({
+  async load(db) { return { staff: await staffMap(db), ...(await loadStops(db)) }; },
+  check(r, l) {
+    const errors = [
+      ...(r.order && whole(r.order) === null ? ['Write the stop’s order as a number, 1 for the first stop.'] : []),
+      ...[r.pickup, r.drop].filter((x) => x && !hhmm(x)).map((x) => `Write the time ${x} as 07:10.`),
+      ...(r.driver_email && !l.staff.has(lc(r.driver_email)) ? [`No member of staff has the email ${r.driver_email}: import staff first.`] : []),
+    ];
+    return ok(stopId(r.route!, r.stop!), errors, l.stops.has(stopId(r.route!, r.stop!)));
+  },
+  writes: (rows, l) => {
+    const id = (name: string) => l.named.get(lc(name)) ?? routeId(name);
+    // A route's bus and driver are on any of its rows (the first that gives one counts).
+    const routes = new Map<string, Rec>();
+    for (const r of rows) {
+      const k = lc(r.route!);
+      const was = routes.get(k) ?? { id: id(r.route!), name: r.route!.trim(), vehicle: '', driver_user_id: null };
+      routes.set(k, { ...was, vehicle: was.vehicle || (r.vehicle ?? '').trim(), driver_user_id: was.driver_user_id ?? (r.driver_email ? l.staff.get(lc(r.driver_email)) ?? null : null) });
+    }
+    return [
+      { table: 'transport_routes', pk: ['id'], cols: ['vehicle', 'driver_user_id'], rows: [...routes.values()] },
+      { table: 'transport_stops', pk: ['id'], cols: ['name', 'position', 'pickup', 'drop_time'], rows: rows.map((r, i) => ({
+        id: stopId(r.route!, r.stop!), route_id: id(r.route!), name: r.stop!.trim(), position: r.order ? whole(r.order) ?? i + 1 : i + 1, pickup: r.pickup ? hhmm(r.pickup) ?? '' : '', drop_time: r.drop ? hhmm(r.drop) ?? '' : '',
+      })) },
+    ];
+  },
+  totals: (rows) => [{ label: 'Routes', value: String(new Set(rows.map((r) => lc(r.route!))).size) }, { label: 'Stops', value: String(rows.length) }],
+  async export(db) {
+    return (await db.query<Row>(`select r.name route, s.name stop, s.position::text "order", s.pickup, s.drop_time "drop", r.vehicle, coalesce(u.email, '') driver_email
+      from transport_stops s join transport_routes r on r.id = s.route_id left join users u on u.id = r.driver_user_id order by r.name, s.position`)).rows;
+  },
+});
+
+type RouteLookups = { students: Map<string, { id: string }>; routes: Set<string>; named: Map<string, string>; stops: Set<string> };
 const transport = kind<RouteLookups>({
   async load(db) {
     const { rows } = await db.query<{ student_id: string }>('select student_id from transport_assignments');
-    const named = (await db.query<{ id: string; name: string }>('select id, name from transport_routes')).rows;
-    return { students: await studentMap(db), routes: new Set(rows.map((r) => r.student_id)), named: new Map(named.map((r) => [lc(r.name), r.id])) };
+    return { students: await studentMap(db), routes: new Set(rows.map((r) => r.student_id)), ...(await loadStops(db)) };
   },
   check(r, l) {
     const s = l.students.get(lc(r.admission_no!));
-    return ok(lc(r.admission_no!), needStudent(l.students, r.admission_no!), !!s && l.routes.has(s.id));
+    const stop = r.stop && !l.stops.has(stopId(r.route!, r.stop)) ? [`${r.route} has no stop called ${r.stop}: import the routes and stops first.`] : [];
+    return ok(lc(r.admission_no!), [...needStudent(l.students, r.admission_no!), ...stop], !!s && l.routes.has(s.id));
   },
   writes: (rows, l) => {
     const id = (name: string) => l.named.get(lc(name)) ?? routeId(name);
     const names = [...new Map(rows.map((r) => [lc(r.route!), r.route!.trim()])).values()];
     return [
       { table: 'transport_routes', pk: ['id'], cols: [], rows: names.map((name) => ({ id: id(name), name })) },
-      { table: 'transport_assignments', pk: ['student_id'], cols: ['route', 'route_id'], rows: rows.map((r) => ({ student_id: l.students.get(lc(r.admission_no!))!.id, route: r.route!.trim(), route_id: id(r.route!) })) },
+      { table: 'transport_assignments', pk: ['student_id'], cols: ['route', 'route_id', 'stop_id'], rows: rows.map((r) => ({
+        student_id: l.students.get(lc(r.admission_no!))!.id, route: r.route!.trim(), route_id: id(r.route!), stop_id: r.stop ? stopId(r.route!, r.stop) : null,
+      })) },
     ];
   },
   totals: (rows) => [{ label: 'Students on a bus', value: String(rows.length) }, { label: 'Routes', value: String(new Set(rows.map((r) => lc(r.route!))).size) }],
-  async export(db) { return (await db.query<Row>('select s.admission_no, t.route from transport_assignments t join students s on s.id = t.student_id order by t.route, s.admission_no')).rows; },
+  async export(db) {
+    return (await db.query<Row>(`select s.admission_no, t.route, coalesce(st.name, '') stop from transport_assignments t join students s on s.id = t.student_id
+      left join transport_stops st on st.id = t.stop_id order by t.route, s.admission_no`)).rows;
+  },
 });
 
 // ── staff leave balances and pick-up people ────────────────────────────────
@@ -942,5 +988,5 @@ function matchFamily(r: Row, waiting: Waiting[]): Waiting[] {
 }
 
 export const KINDS: Record<string, Impl<never>> = {
-  years, terms, reporting_periods: reportingPeriods, holidays, subjects, classes, periods, staff, students, admissions, fee_heads: feeHeads, fee_structures: feeStructures, fee_dues: feeDues, payments, attendance, marks, timetable, library_loans: libraryLoans, library_books: libraryBooks, transport, contacts, leave_balances: leaveBalances, pickup_people: pickupPeople,
+  years, terms, reporting_periods: reportingPeriods, holidays, subjects, classes, periods, staff, students, admissions, fee_heads: feeHeads, fee_structures: feeStructures, fee_dues: feeDues, payments, attendance, marks, timetable, library_loans: libraryLoans, library_books: libraryBooks, transport_routes: transportRoutes, transport, contacts, leave_balances: leaveBalances, pickup_people: pickupPeople,
 } as unknown as Record<string, Impl<never>>;
