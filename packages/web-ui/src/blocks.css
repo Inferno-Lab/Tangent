@@ -52,7 +52,7 @@
 .nest .frow>.fld>label,.nest .frow>*>.fld:only-child>label{grid-row:1;align-self:end;margin-bottom:8px}
 .nest .frow>.fld>label+*,.nest .frow>*>.fld:only-child>label+*{grid-row:2}
 .nest .frow>.fld>label+*+*,.nest .frow>*>.fld:only-child>label+*+*{grid-row:3;margin-top:8px}
-@media (max-width:640px){.nest .frow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.nest .frow>.fld,.nest .frow>:has(>.fld:only-child)>.fld{display:flex;flex:1 1 100%;order:-1;gap:8px}.nest .frow>:not(.fld):has(>.fld:only-child){display:block;flex:1 1 100%;order:-1}.nest .frow>.fld>*,.nest .frow>.fld>label,.nest .frow>.fld>label+*+*{margin:0}}
+@media (max-width:640px){.nest .frow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.nest .frow>.fld,.nest .frow>:has(>.fld:only-child)>.fld{display:flex;flex:1 1 100%;order:-1;gap:8px}.nest .frow>:not(.fld):has(>.fld:only-child){display:block;flex:1 1 100%;order:-1}.nest .frow>.fld>*,.nest .frow>.fld>label,.nest .frow>.fld>label+*+*{margin:0}.nest .frow>.fld>label,.nest .frow>*>.fld:only-child>label{align-self:auto}}
 /* A row of fields and controls that wraps (the settings' lists): every field's box ends on the row's line, and each control
    beside them sits level with the 42px boxes: a small button (34px), a chip (26px) or a tick (22px) by its margins, anything
    else (a group of buttons, a row number) in a box of the field's height. For rows whose fields show no message under them;

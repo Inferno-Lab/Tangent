@@ -323,53 +323,6 @@ export const empty = () => {
 };
 
 /**
- * Corners: something inside a card that paints (a list, a table, a banner) and reaches one of the card's rounded corners
- * without rounding there too, so a square of it covers the card's curve, border and shadow. A part inside a rounded ancestor
- * that clips (overflow) is covered by that ancestor.
- */
-export const corners = () => {
-  const out = [];
-  const root = window.__scanRoot ?? document.querySelector('.mn') ?? document.body;
-  const paints = (s) => { const m = s.backgroundColor.match(/[\d.]+/g); return (m && (m.length < 4 || Number(m[3]) > 0)) || s.backgroundImage !== 'none'; };
-  const px = (v) => parseFloat(v) || 0;
-  for (const card of root.querySelectorAll('.card')) {
-    const cs = getComputedStyle(card);
-    if (cs.overflow !== 'visible') continue;
-    const c = card.getBoundingClientRect();
-    if (!c.width || !c.height) continue;
-    const corner = { tl: px(cs.borderTopLeftRadius), tr: px(cs.borderTopRightRadius), bl: px(cs.borderBottomLeftRadius), br: px(cs.borderBottomRightRadius) };
-    for (const el of card.querySelectorAll('*')) {
-      const s = getComputedStyle(el);
-      if (!paints(s) || s.visibility === 'hidden') continue;
-      const r = el.getBoundingClientRect();
-      if (!r.width || !r.height) continue;
-      // The radius that shapes this corner: its own, or a clipping ancestor's below the card.
-      const shape = (key) => {
-        for (let a = el; a && a !== card; a = a.parentElement) {
-          const as = getComputedStyle(a);
-          if (a === el || as.overflow !== 'visible') { const v = px(as[key]); if (v) return v; }
-        }
-        return 0;
-      };
-      const at = (edgeX, edgeY) => Math.abs(edgeX) <= 2 && Math.abs(edgeY) <= 2;
-      const checks = [
-        ['top left', at(r.left - c.left, r.top - c.top), corner.tl, 'borderTopLeftRadius'],
-        ['top right', at(c.right - r.right, r.top - c.top), corner.tr, 'borderTopRightRadius'],
-        ['bottom left', at(r.left - c.left, c.bottom - r.bottom), corner.bl, 'borderBottomLeftRadius'],
-        ['bottom right', at(c.right - r.right, c.bottom - r.bottom), corner.br, 'borderBottomRightRadius'],
-      ];
-      for (const [where, touches, want, key] of checks) {
-        if (touches && want > 4 && shape(key) < want - 4) {
-          out.push(`${(card.querySelector('h2,h3')?.textContent ?? 'a card').trim().slice(0, 30)}: ${el.className || el.tagName.toLowerCase()} squares its ${where} corner`);
-          break;
-        }
-      }
-    }
-  }
-  return [...new Set(out)];
-};
-
-/**
  * --scans tips (always run, failing): hovers the page's tooltip targets and checks each bubble sits on what it is about: its middle
  * within the element's visible width (a chart column's bar, number and day, not its empty cell), or beside it for a side tip,
  * and inside the window. A tip that landed over the next column read as that column's.
@@ -416,7 +369,7 @@ export const tips = async () => {
 /**
  * Fields side by side (always run, failing): the boxes of fields that share a row start and end on one line, and a button
  * beside them lines up with them. A label that wraps to two lines, or a field with no label beside one with a label, pushed
- * one box lower than its neighbour (seen in dialogs and on settings pages).
+ * one box lower than its neighbour (seen in dialogs and on settings pages). A label starts where its box starts.
  */
 export const fields = () => {
   const out = [];
@@ -428,6 +381,14 @@ export const fields = () => {
   // A control beside a field: a button, a tick, or a row number, also inside a group of its own (a span of buttons).
   const CONTROL = 'button.btn, button.cb, [role="checkbox"], .rn';
   for (const f of root.querySelectorAll('.fld')) {
+    // A label over its box never starts right of the box (a stacked row on a phone once pushed it to the right edge); a box
+    // indented under its label (a list of rows) is fine.
+    const lab = [...f.children].find((x) => x.tagName === 'LABEL' && shown(x)), b0 = box(f);
+    if (lab && b0 && !lab.contains(b0) && getComputedStyle(f).direction !== 'rtl') {
+      const rg = document.createRange(); rg.selectNodeContents(lab);
+      const t = rg.getBoundingClientRect(), q = b0.getBoundingClientRect();
+      if (t.width && t.bottom <= q.top + 2 && t.left - q.left > 2) out.push(`label ${name(f)} starts ${Math.round(t.left - q.left)}px off its box`);
+    }
     // A field in a wrapper of its own (a div that only sizes it) is lined up with the wrapper's neighbours.
     let unit = f;
     while (unit.parentElement && unit.parentElement !== root && [...unit.parentElement.children].filter(shown).length === 1) unit = unit.parentElement;
@@ -465,6 +426,53 @@ export const fields = () => {
         out.push(`fields side by side end ${Math.round(spread(boxes.map((x) => x.b.getBoundingClientRect().bottom)))}px apart: ${boxes.map((x) => name(x.k)).join(' | ')}`);
       } else if (off.length) {
         out.push(`${off.map((x) => `“${(x.k.getAttribute('aria-label') ?? (x.k.closest('label')?.textContent || x.k.textContent) ?? '').trim().slice(0, 24)}”`).join(', ')} beside ${name(boxes[0].k)} ${off.length === 1 ? 'is' : 'are'} not level with its box (${Math.round(Math.max(...off.map((x) => Math.abs(mid(x.b) - mid(boxes[0].b)))))}px)`);
+      }
+    }
+  }
+  return [...new Set(out)];
+};
+
+/**
+ * Corners: something inside a card that paints (a list, a table, a banner) and reaches one of the card's rounded corners
+ * without rounding there too, so a square of it covers the card's curve, border and shadow. A part inside a rounded ancestor
+ * that clips (overflow) is covered by that ancestor.
+ */
+export const corners = () => {
+  const out = [];
+  const root = window.__scanRoot ?? document.querySelector('.mn') ?? document.body;
+  const paints = (s) => { const m = s.backgroundColor.match(/[\d.]+/g); return (m && (m.length < 4 || Number(m[3]) > 0)) || s.backgroundImage !== 'none'; };
+  const px = (v) => parseFloat(v) || 0;
+  for (const card of root.querySelectorAll('.card')) {
+    const cs = getComputedStyle(card);
+    if (cs.overflow !== 'visible') continue;
+    const c = card.getBoundingClientRect();
+    if (!c.width || !c.height) continue;
+    const corner = { tl: px(cs.borderTopLeftRadius), tr: px(cs.borderTopRightRadius), bl: px(cs.borderBottomLeftRadius), br: px(cs.borderBottomRightRadius) };
+    for (const el of card.querySelectorAll('*')) {
+      const s = getComputedStyle(el);
+      if (!paints(s) || s.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      // The radius that shapes this corner: its own, or a clipping ancestor's below the card.
+      const shape = (key) => {
+        for (let a = el; a && a !== card; a = a.parentElement) {
+          const as = getComputedStyle(a);
+          if (a === el || as.overflow !== 'visible') { const v = px(as[key]); if (v) return v; }
+        }
+        return 0;
+      };
+      const at = (edgeX, edgeY) => Math.abs(edgeX) <= 2 && Math.abs(edgeY) <= 2;
+      const checks = [
+        ['top left', at(r.left - c.left, r.top - c.top), corner.tl, 'borderTopLeftRadius'],
+        ['top right', at(c.right - r.right, r.top - c.top), corner.tr, 'borderTopRightRadius'],
+        ['bottom left', at(r.left - c.left, c.bottom - r.bottom), corner.bl, 'borderBottomLeftRadius'],
+        ['bottom right', at(c.right - r.right, c.bottom - r.bottom), corner.br, 'borderBottomRightRadius'],
+      ];
+      for (const [where, touches, want, key] of checks) {
+        if (touches && want > 4 && shape(key) < want - 4) {
+          out.push(`${(card.querySelector('h2,h3')?.textContent ?? 'a card').trim().slice(0, 30)}: ${el.className || el.tagName.toLowerCase()} squares its ${where} corner`);
+          break;
+        }
       }
     }
   }
