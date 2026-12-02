@@ -245,6 +245,8 @@ let textSource: TextSource = () => undefined;
 export function setTextSource(fn: TextSource): void {
   textSource = fn;
 }
+/** The language `tx` reads in for this request: a cache of translated text keeps one copy per language. */
+export const textLang = (): string => textSource()?.lang ?? 'en';
 let englishWords: Record<string, string> | null = null;
 export function tx(english: string, params?: Params): string {
   const s = textSource();
