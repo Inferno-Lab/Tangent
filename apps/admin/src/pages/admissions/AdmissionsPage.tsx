@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdmissionStages, DEFAULT_ADMISSION_STAGES, addDays, schoolToday, stageName, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage } from '@tangent/contracts';
-import { EmptyNote, Checkbox, DateField, Dialog, Field, PhoneField, SelectField, currentLanguage, useShake, EmptyState, t, useUnsaved, busyFor } from '@tangent/web-ui';
+import { EmptyNote, Checkbox, DateField, Dialog, Field, PhoneField, SelectField, currentLanguage, useShake, EmptyState, t, useUnsaved, busyFor, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, Avatar, dateLabel, problem, useCountry, useGrades, useSetting } from '../../app/kit';
@@ -55,6 +55,8 @@ export function AdmissionsPage() {
   const act = (r: EnquiryRow, to: EnquiryStage) => {
     if (stages.find((d) => d.key === to)?.needsDate) setDlg({ kind: 'day', row: r, to });
     else if (to === 'enrolled') setDlg({ kind: 'enrol', row: r });
+    // A stage that messages the family is asked about first: a message sent cannot be taken back.
+    else if (stages.find((d) => d.key === to)?.tellFamily) confirmFirst({ title: t('admin.admissions_page.tell_family_q', { label: label(to) }), body: t('admin.admissions_page.tell_family_body', { guardianName: r.guardianName, childName: r.childName }), yes: t('admin.admissions_page.tell_family_yes') }, () => move.mutate({ id: r.id, stage: to }));
     else move.mutate({ id: r.id, stage: to });
   };
   const declined = rows.filter((r) => r.stage === 'declined');

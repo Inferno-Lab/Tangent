@@ -235,7 +235,7 @@ function Month({ say }: { say: Say }) { const app = useApp();
   const rows = (q.data ?? []).filter((r) => !paidOnly || r.leaveUnpaid > 0 || r.absent > 0);
   return (
     <Card style={{ padding: 0 }} chip={<div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-      <div style={{ width: 180 }}><MonthField label={t('admin.staff_time.month')} value={month} onChange={setMonth} /></div>
+      <div style={{ width: 180 }}><MonthField label={t('admin.staff_time.month')} value={month} onChange={setMonth} max={schoolToday().slice(0, 7)} /></div>
       <Checkbox checked={paidOnly} onChange={setPaidOnly} label={t('admin.staff_time.only_absence_or_unpaid')} />
       <button className="btn sm" onClick={() => void download()}>{t('admin.staff_time.download_for_payroll')}</button>
     </div>} title={t('admin.staff_time.the_month')}>

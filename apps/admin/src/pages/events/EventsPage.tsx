@@ -21,7 +21,8 @@ const when = (e: EventRow) => {
   const s = new Date(e.startsAt);
   const day = fmtDate(s, 'weekday');
   const t = (d: Date) => fmtDate(d, 'time');
-  if (e.kind === 'holiday' || e.kind === 'exam') return e.endsAt ? tr('admin.events_page.to', { day, fmtDate: fmtDate(e.endsAt, 'day') }) : day;
+  // A one-day holiday or exam is its day, not "26 Jan to 26 Jan".
+  if (e.kind === 'holiday' || e.kind === 'exam') return e.endsAt && dayOf(e.endsAt) !== dayOf(e.startsAt) ? tr('admin.events_page.to', { day, fmtDate: fmtDate(e.endsAt, 'day') }) : day;
   return tr('admin.events_page.text', { day, t: t(s), p2: e.endsAt ? tr('admin.events_page.to_time', { time: t(new Date(e.endsAt)) }) : '' });
 };
 /** Exams shown on the calendar as the weeks they run (opened in Exams, not edited here). */
@@ -133,6 +134,8 @@ function EventDialog({ event, defaultDay, onClose, onDone }: { event: EventRow |
   const en = event?.endsAt ? local(event.endsAt) : { date: s.date, time: '12:00' };
   const cats = useSetting<Category[]>('events.categories', []);
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000, enabled: canWrite });
+  // The school's holidays (already on the calendar): an event on one is asked about before it is saved.
+  const all = useQuery({ queryKey: ['events'], queryFn: app.api.events.list, enabled: canWrite });
   const replies = useQuery({ queryKey: ['events', event?.id, 'replies'], queryFn: () => app.api.events.replies(event!.id), enabled: !!event && event.going + event.maybe + event.cant > 0 });
   const [showReplies, setShowReplies] = useState(false);
   const [f, setF] = useState({ title: event?.title ?? '', kind: (event?.kind ?? 'event') as EventKind, date: s.date, time: s.time, endDate: en.date, endTime: en.time, venue: event?.venue ?? '', note: event?.note ?? '', audience: event?.audience ?? 'everyone', classId: event?.classId ?? '',
@@ -201,6 +204,8 @@ function EventDialog({ event, defaultDay, onClose, onDone }: { event: EventRow |
           <DateField label={holiday ? tr('admin.events_page.from') : tr('admin.events_page.day')} value={f.date} onChange={(v) => setF((x) => ({ ...x, date: v, endDate: x.endDate < v ? v : x.endDate }))} error={err.date} />
           {holiday ? <DateField label={tr('admin.events_page.to_2')} value={f.endDate} min={f.date} onChange={set('endDate')} error={err.endDate} /> : <TimeField label={tr('admin.events_page.starts_at')} value={f.time} onChange={set('time')} />}
         </div>
+        {!holiday && (() => { const closed = (all.data ?? []).find((x) => x.kind === 'holiday' && dayOf(x.startsAt) <= f.date && dayOf(x.endsAt ?? x.startsAt) >= f.date);
+          return closed ? <div className="help" role="status">{tr('admin.events_page.on_a_holiday', { name: closed.title })}</div> : null; })()}
         {!holiday && <div className="two"><DateField label={tr('admin.events_page.ends_on')} value={f.endDate} min={f.date} onChange={set('endDate')} error={err.endDate} /><TimeField label={tr('admin.events_page.ends_at')} value={f.endTime} onChange={set('endTime')} /></div>}
         {!holiday && cats.length > 0 && <SelectField label={tr('admin.events_page.category')} value={f.category} onChange={set('category')} options={cats.map((c) => ({ value: c.key, label: c.name }))} />}
         <Field placeholder={tr('admin.events_page.where_optional_example')} label={tr('admin.events_page.where_optional')} value={f.venue} onChange={set('venue')} maxLength={80} />

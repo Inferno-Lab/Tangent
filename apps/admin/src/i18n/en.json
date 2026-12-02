@@ -90,6 +90,9 @@
  "admin.admissions_page.move_to": "Move to {label}",
  "admin.admissions_page.moved_and_told": "{childName} moved to {label}. {guardianName} is told.",
  "admin.admissions_page.moved_to": "{childName} moved to {label}.",
+ "admin.admissions_page.tell_family_q": "Move to {label}?",
+ "admin.admissions_page.tell_family_body": "{guardianName} gets a message about {childName} as soon as you move it.",
+ "admin.admissions_page.tell_family_yes": "Move and tell the family",
  "admin.admissions_page.new_enquiry": "New enquiry",
  "admin.admissions_page.no_longer_a_stage": "No longer one of your stages: move these on",
  "admin.admissions_page.no_phone_yet": "no phone yet",
@@ -1514,7 +1517,7 @@
  "admin.phone_dashboard.you": "{left} {left, plural, one {thing needs} other {things need}} you",
  "admin.phone_dashboard.you_re_all_caught_up": "You’re all caught up",
  "admin.plan_gate.ask_tangent_to_add_it": "Ask Tangent to add it",
- "admin.plan_gate.ask_your_principal_if_you": "Ask your {@principal} if you need it; they can ask Tangent to change your role.",
+ "admin.plan_gate.ask_your_principal_if_you": "Ask your {@principal} if you need it: the school gives roles on Staff.",
  "admin.plan_gate.go_to_the_dashboard": "Go to the dashboard",
  "admin.plan_gate.moving_in": "Moving in",
  "admin.plan_gate.moving_in_closes_once_the": "Moving in closes once the school is live. Records are added from each page now, and Tangent’s team can still import a file for you.",
@@ -2851,5 +2854,11 @@
  "admin.staff_page.looks_after_help": "Classes this person oversees without teaching every lesson, like a coordinator’s stage. Their work then reaches these classes too.",
  "admin.staff_page.close": "Close",
  "admin.attendance_page.class_teacher_takes_it": "{name} takes this class’s roll call; you can look at it here.",
- "admin.attendance_page.the_class_teacher": "The class teacher"
+ "admin.attendance_page.the_class_teacher": "The class teacher",
+ "admin.setup_sections.class_teacher": "Class teacher",
+ "admin.events_page.on_a_holiday": "The school is closed that day ({name}). Families still see the event, so check the day is right.",
+ "admin.timetable.view.draft": "draft",
+ "admin.timetable.view.published": "published",
+ "admin.dashboard_page.no_admin_work": "Your work is in the school’s app",
+ "admin.dashboard_page.no_admin_work_body": "Your role does not use the admin. If you need something here, ask the office to give you a role."
 }

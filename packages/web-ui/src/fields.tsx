@@ -189,9 +189,10 @@ export function TimeField({ label, value, onChange, error, hint, disabled, place
 
 // ── months ──────────────────────────────────────────────────────────────────
 /** A month (YYYY-MM) from the last two years and the next one. */
-export function MonthField({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+export function MonthField({ value, onChange, label, max }: { value: string; onChange: (v: string) => void; label: string; /** The last month offered ('YYYY-MM'), for months that have happened. */ max?: string }) {
   const now = schoolToday();
-  const options = Array.from({ length: 36 }, (_, i) => addMonths(now, 12 - i).slice(0, 7)).map((m) => ({ value: m, label: monthLabel(m) }));
+  const top = max ? `${max}-01` : addMonths(now, 12);
+  const options = Array.from({ length: 36 }, (_, i) => addMonths(top, -i).slice(0, 7)).map((m) => ({ value: m, label: monthLabel(m) }));
   return <Select value={value} onChange={onChange} options={options} aria-label={label} compact />;
 }
 

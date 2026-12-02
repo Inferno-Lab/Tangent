@@ -20,13 +20,14 @@ export function TimetableView({ v }: { v: any }) {
             {v.tabs && <div style={{ margin: '8px 0' } as CSSProperties}>{v.tabs}</div>}
             <p>
               {t('admin.timetable.view.class')}{' '}{v.className} · {v.term} {t('admin.timetable.view.version')}{' '}{v.version},{" "}
-              <span style={{ color: v.isDraft ? "var(--warn-i)" : "var(--ok-i)", fontWeight: "700" } as CSSProperties}>{v.isDraft ? "draft" : "published"}</span>
+              <span style={{ color: v.isDraft ? "var(--warn-i)" : "var(--ok-i)", fontWeight: "700" } as CSSProperties}>{v.isDraft ? t('admin.timetable.view.draft') : t('admin.timetable.view.published')}</span>
             </p>
           </div>
           <div className="ha">
           <button className="btn" onClick={v.openWeek}>{t('admin.timetable.view.a_teacher_s_or_room')}</button>
           <button className="btn" onClick={v.print}>{t('admin.timetable.view.print')}</button>
-          {v.canPublish && (
+          {/* Publishing tells every family and teacher: only when there is something new to publish. */}
+          {v.canPublish && v.isDraft && (
           <button className="btn pri" onClick={v.publish}>
             <Icon name="send" />
             {t('admin.timetable.view.publish')}</button>
