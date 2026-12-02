@@ -2332,5 +2332,6 @@
  "console.cockpit_page.amount_example": "For example, 250",
  "console.billing_page.all_that_is_left": "All that is left",
  "console.cockpit_page.nothing_added_on_top": "Nothing added on top",
- "console.cockpit_page.nothing_added_on_top_body": "A module a school takes on top of its plan shows here, with what it brings in."
+ "console.cockpit_page.nothing_added_on_top_body": "A module a school takes on top of its plan shows here, with what it brings in.",
+ "console.roles_tab.several_roles": "Holds several roles: the school changes them on its Staff page."
 }

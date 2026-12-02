@@ -123,8 +123,10 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
             <span style={{ minWidth: 0 }}>{s.name}<small style={{ display: 'block', color: 'var(--ink3)' }}>{s.designation}</small></span>
             <b style={{ minWidth: 200, maxWidth: '100%', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               {can && <button type="button" className="btn sm" disabled={busyFor(renew, s.id)} onClick={() => renew.mutate(s.id)} data-tip={tr('console.roles_tab.lost_phone_tip')}>{tr('console.roles_tab.new_authenticator')}</button>}
-              <Select value={s.roleId ?? ''} onChange={(roleId) => setMoving({ userId: s.id, name: s.name, roleId })} disabled={!can || busyFor(assign, s.id)} aria-label={tr('console.roles_tab.role_for', { name: s.name })}
-                options={[...(s.roleId ? [] : [{ value: '', label: tr('console.roles_tab.no_role_yet') }]), ...options]} />
+              {s.roleIds.length > 1
+                ? <span className="tgrow" style={{ gap: 6, justifyContent: 'flex-end' }} data-tip={tr('console.roles_tab.several_roles')}>{s.roleIds.map((r) => <span key={r} className="chip v">{roles.find((x) => x.id === r)?.name ?? r}</span>)}</span>
+                : <Select value={s.roleId ?? ''} onChange={(roleId) => setMoving({ userId: s.id, name: s.name, roleId })} disabled={!can || busyFor(assign, s.id)} aria-label={tr('console.roles_tab.role_for', { name: s.name })}
+                  options={[...(s.roleId ? [] : [{ value: '', label: tr('console.roles_tab.no_role_yet') }]), ...options]} />}
             </b>
           </div>
         ))}
