@@ -50,7 +50,7 @@ describe('classes and calendar', () => {
   }, 30_000);
 
   it('bills a fee structure to its grade once', async () => {
-    const all = (await send('PUT', '/v1/setup/fee_structures', { row: { grade: '8', head: 'activities', title: 'Science fair', amount: '750', due_on: '2026-12-15' } })).json;
+    const all = (await send('PUT', '/v1/setup/fee_structures', { row: { grade: '8', head: 'tuition', title: 'Science fair', amount: '750', due_on: '2026-12-15' } })).json;
     const fee = section(all, 'fee_structures').rows.find((r: any) => r.title === 'Science fair');
     const grade8 = Number((await db.query("select count(*) n from students s join classes c on c.id = s.class_id where c.grade = 8 and s.status = 'active'")).rows[0].n);
     const first = await send('POST', `/v1/setup/fee_structures/${fee.id}/apply`);
