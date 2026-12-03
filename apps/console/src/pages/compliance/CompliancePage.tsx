@@ -62,7 +62,7 @@ export function CompliancePage() {
         <Card title={t('console.compliance_page.who_else_handles_the_data')} chip={<span className="chip">{q.data?.subprocessors.length ?? 0}</span>}>
           <div className="help" style={{ marginTop: 0 }}>{t('console.compliance_page.every_provider_with_a_live')}</div>
           {(q.data?.subprocessors ?? []).length === 0 && <EmptyState scene="processors" onAction={() => app.go('/integrations')} />}
-          {(q.data?.subprocessors ?? []).map((x, i) => <div className="kv" key={`${x.name}${i}`}><span><b style={{ color: 'var(--ink)', textAlign: 'start' }}>{x.name}</b><br /><small style={{ color: 'var(--ink3)' }}>{x.purpose} · {x.serves}</small></span><b style={{ whiteSpace: 'nowrap' }}>{x.region}</b></div>)}
+          {(q.data?.subprocessors ?? []).map((x, i) => <div className="kv" key={`${x.name}${i}`}><span><b style={{ color: 'var(--ink)', textAlign: 'start' }}>{x.name}</b><br /><small style={{ color: 'var(--ink3)' }}>{x.purpose} · {x.serves}</small></span><b style={{ whiteSpace: 'nowrap', flex: 'none' }}>{x.region}</b></div>)}
         </Card>
       )}
       {tab === 'requests' && (
