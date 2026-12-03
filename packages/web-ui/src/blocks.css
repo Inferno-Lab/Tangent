@@ -75,6 +75,12 @@
 .nest [data-even]{align-items:start!important}
 .nest .tgrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 /* A list and the action that ends it (roles and "New role"): the list scrolls in its row, the action never wraps away from it. */
+/* A setting that is a whole structure, folded to one line (SettingRow): its value in words, Change at the end. */
+.nest .sset{display:flex;align-items:center;gap:16px;margin-top:12px;padding:14px 16px;border:1px solid var(--line);border-radius:16px}
+.nest .sset-t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+.nest .sset-t>span{color:var(--ink2);overflow-wrap:anywhere}
+.nest .sset-t>.help{margin:0}
+.nest .sset>.btn{flex:none}
 .nest .lact{display:flex;gap:10px;align-items:center}
 .nest .lact>:first-child{flex:1 1 auto;min-width:0}
 .nest .lact>:not(:first-child){flex:none}

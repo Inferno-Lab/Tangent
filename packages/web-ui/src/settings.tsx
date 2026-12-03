@@ -46,13 +46,45 @@ function savedKeys(meta: SettingMeta, ctx: SettingCtx, fallback: readonly { key:
   return new Set((Array.isArray(saved) && saved.length ? (saved as { key: string }[]) : fallback).map((x) => x.key));
 }
 
-export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, onChange, note, after }: {
+type RowProps = {
   meta: SettingMeta; value: unknown; error?: string; disabled: boolean; ctx: SettingCtx; logo?: File | null; onLogo?: (f: File | null) => void; onChange: (v: unknown) => void;
   /** Why it is read-only (a Tangent lock), or anything else to say under it. */
   note?: ReactNode;
   /** Shown under the control (the console's colour card under the brand colour). */
   after?: ReactNode;
-}) {
+};
+
+/** Settings that are a whole structure (a list, the school's words, steps, letters' parts): long to read, rarely changed. */
+const FOLDED = new Set<SettingMeta['kind']>([
+  'vocabulary', 'list', 'customFields', 'workflows', 'taxSplit', 'addressFormat', 'gradingSchemes', 'gradingScale', 'documentTemplates',
+  'admissionStages', 'leaveTypes', 'certificateTypes', 'libraryTypes', 'libraryMembers', 'tripSessions', 'attendanceMarks', 'paymentMethods',
+  'houses', 'categories', 'notifyRules', 'templates', 'weights', 'appLayout', 'strings',
+]);
+
+/**
+ * One setting. A simple one (a switch, a choice, a number, a line) is its control; a whole structure is one line, its value in
+ * words, until Change opens its editor, so a page of settings reads at a glance. One with an error stays open.
+ */
+export function SettingRow(props: RowProps) {
+  const [open, setOpen] = useState(false);
+  const { meta, value, error, disabled, note } = props;
+  if (!FOLDED.has(meta.kind)) return <SettingControl {...props} />;
+  if (open || error) return <SettingControl {...props} onDone={error ? undefined : () => setOpen(false)} />;
+  const help = note ?? meta.help;
+  const said = settingText(meta, value);
+  return (
+    <div className="sset">
+      <div className="sset-t">
+        <b>{meta.label}{meta.risky && <span className="chip a" style={{ marginInlineStart: 8 }}>{tr('ui.settings.needs_a_second_person')}</span>}</b>
+        <span>{said === tr('ui.settings.not_set') ? (meta.kind === 'vocabulary' ? tr('ui.settings.the_usual_words') : tr('ui.settings.none_yet')) : said}</span>
+        {help && <small className="help">{help}</small>}
+      </div>
+      <button type="button" className="btn sm" aria-expanded={false} onClick={() => setOpen(true)}>{disabled ? tr('ui.settings.see') : tr('ui.settings.change')}</button>
+    </div>
+  );
+}
+
+function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onChange, note, after, onDone }: RowProps & { onDone?: () => void }) {
   const label = <>{meta.label}{meta.risky && <span className="chip a" style={{ marginInlineStart: 8 }}>{tr('ui.settings.needs_a_second_person')}</span>}</>;
   const help = note ?? meta.help;
   const str = typeof value === 'string' ? value : '';
@@ -63,6 +95,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
       <label>{label}</label>
       {body}
       {error ? <ErrorLine>{error}</ErrorLine> : help ? <div className="help">{help}</div> : null}
+      {onDone && <button type="button" className="btn sm" aria-expanded style={{ alignSelf: 'flex-start', marginTop: 8 }} onClick={onDone}>{tr('ui.settings.done')}</button>}
     </div>
   );
   const pick = (options: { key: string; label: string }[], max?: number) => box(
@@ -597,8 +630,8 @@ function ListItemsEditor({ value, saved, languages, max, disabled, onChange }: {
         return (
           <div key={it.key} style={{ marginTop: 6 }}>
             <div className="fend" style={{ opacity: off ? 0.6 : 1 }}>
-              <div style={{ flex: '1 1 240px', minWidth: 0 }}><Field placeholder={tr('ui.settings.item_example')} label={tr('ui.settings.item', { p0: i + 1 })} value={it.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
-              <div style={{ width: 100 }}><Field placeholder={tr('ui.settings.code_example')} label={tr('ui.settings.code')} value={it.code ?? ''} maxLength={8} disabled={disabled} onChange={(v) => put(i, { code: v || undefined })} /></div>
+              <div style={{ flex: '1 1 240px', minWidth: 0 }}><Field placeholder={tr('ui.settings.item_example')} label={i === 0 ? tr('ui.settings.name') : ''} aria-label={tr('ui.settings.item', { p0: i + 1 })} value={it.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
+              <div style={{ width: 100 }}><Field placeholder={tr('ui.settings.code_example')} label={i === 0 ? tr('ui.settings.code') : ''} aria-label={`${tr('ui.settings.code')} ${i + 1}`} value={it.code ?? ''} maxLength={8} disabled={disabled} onChange={(v) => put(i, { code: v || undefined })} /></div>
               {languages.length > 0 && <button type="button" className="btn sm" aria-expanded={open === i} disabled={disabled} onClick={() => setOpen(open === i ? null : i)}>{tr('ui.settings.other_languages')}</button>}
               {saved && !saved.has(it.key)
                 ? <button type="button" className="btn sm" disabled={disabled || value.length <= 1} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
@@ -1079,8 +1112,11 @@ export function settingText(meta: SettingMeta | undefined, v: unknown): string {
   if (typeof v === 'number') return fmtNumber(v);
   if (typeof v === 'string') return meta?.options || meta?.kind === 'language' ? opt(v) : v;
   if (Array.isArray(v)) return v.map((x) => (typeof x === 'string' ? opt(x) : nameOf(x))).filter(Boolean).join(', ') || tr('ui.settings.n_items', { n: v.length });
+  // A structure of named lists (the school's own fields, steps): their names; otherwise how many parts it has.
+  const named = Object.values(v as Record<string, unknown>).flatMap((x) => (Array.isArray(x) ? x.map(nameOf) : [])).filter(Boolean);
+  if (named.length) return named.join(', ');
   const parts = Object.values(v as Record<string, unknown>).reduce<number>((n, x) => n + (Array.isArray(x) ? x.length : 1), 0);
-  return tr('ui.settings.n_items', { n: parts });
+  return parts ? tr('ui.settings.n_items', { n: parts }) : tr('ui.settings.not_set');
 }
 
 /** Settings as they are now and as a change would make them, one under the other in words, for whoever approves it. */
