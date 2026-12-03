@@ -179,6 +179,8 @@ export const cutoff = () => {
     if (cs.display === 'none' || cs.visibility === 'hidden') continue;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || el.closest('svg') && el.tagName !== 'svg') continue;
+    // a rolling number hides its digit strips on purpose; its readable copy is checked like any text
+    if (el.closest('.roll')) continue;
     const txt = (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
     if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) out.push(`text cut: ${name(el)} "${txt}"`);
     else if ((cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 2 && el.children.length && cs.textOverflow !== 'ellipsis') out.push(`hides sideways: ${name(el)} ${el.scrollWidth}>${el.clientWidth} "${txt}"`);

@@ -154,7 +154,7 @@ font-family:var(--fb);color:var(--ink);background:var(--bd);-webkit-font-smoothi
 /* rolling digits */
 .nest .roll{display:inline-flex;height:1.1em;overflow:hidden;line-height:1.1}
 .nest .dg{position:relative;display:inline-block;height:1.1em;overflow:hidden;text-align:center}
-.nest .dg>.dgw{visibility:hidden}
+.nest .dg>.dgw{color:transparent}
 .nest .strip{position:absolute;inset-inline:-.2em;top:0;display:flex;flex-direction:column;transition:transform var(--t3) var(--e)}
 .nest .strip span{display:block;height:1.1em;text-align:center}
 /* motion helpers */
