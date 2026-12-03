@@ -69,13 +69,13 @@ export function LibraryPage() { const app = useApp();
           ))}
         </section>
         {/* A hand scanner types the code and presses Enter: Enter on a search that matches no title looks the code up. */}
-        {tab === 'books' && v.books.length > 0 && <div className="rise" style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        {tab === 'books' && v.books.length > 0 && <div className="rise fend">
           <div style={{ width: 360, maxWidth: '100%' }} onKeyDown={(e) => { if (e.key !== 'Enter' || !q.trim()) return; const one = books.length === 1 ? books[0]! : null; if (one && canWrite && one.copies - one.out > 0) setDlg({ kind: 'issue', book: one }); else if (!books.length) found.mutate(q.trim()); }}>
             <Field label={tr('admin.library_page.search_the_catalogue')} value={q} onChange={(x) => { setQ(x); setPage(1); }} icon={SEARCH} placeholder={tr('admin.library_page.title_author_isbn_or_barcode')} />
           </div>
           {canScan() && <button className="btn" onClick={() => setScanning(true)}>{tr('admin.library_page.scan')}</button>}
         </div>}
-        {tab === 'loans' && <div className="rise" style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        {tab === 'loans' && <div className="rise fend" style={{ gap: 12 }}>
           <Segmented label={tr('admin.library_page.show')} value={lview} onChange={setLview} options={[{ value: 'out', label: tr('admin.library_page.out_now') }, { value: 'history', label: tr('admin.library_page.history') }]} />
           <div style={{ width: 360, maxWidth: '100%' }}><Field label={tr('admin.library_page.search_loans')} value={lq} onChange={setLq} icon={SEARCH} placeholder={tr('admin.library_page.book_or_borrower')} /></div>
         </div>}

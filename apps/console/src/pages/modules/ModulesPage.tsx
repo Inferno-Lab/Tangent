@@ -145,10 +145,10 @@ function Schools({ say }: { say: Say }) { const app = useApp();
       {pausing && <PauseDialog mod={pausing} onClose={() => setPausing(null)} onDone={(m) => { setPausing(null); void qc.invalidateQueries({ queryKey: ['flags'] }); say(m); }} />}
       {can && (
         <Card title={t('console.modules_page.change_many_schools')} chip={<span className="chip">{picked.size} {t('console.modules_page.chosen')}</span>}>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div className="fend" style={{ gap: 12 }}>
             <div style={{ flex: '2 1 240px' }}><SelectField label={t('console.modules_page.module_or_feature')} value={target} onChange={setTarget} options={[{ value: '', label: t('console.modules_page.choose') }, ...options]} /></div>
             <div style={{ flex: '1 1 160px' }}><DateField label={t('console.modules_page.until_optional_a_trial')} value={until} onChange={setUntil} disabled={target.includes('.')} /></div>
-            <div style={{ display: 'flex', gap: 10, paddingBottom: 2 }}>
+            <div style={{ display: 'flex', gap: 10 }}>
               <button className="btn pri" disabled={!picked.size} onClick={() => open(true)}>{t('console.modules_page.give')}</button>
               <button className="btn dng" disabled={!picked.size} onClick={() => open(false)}>{t('console.modules_page.take_away')}</button>
             </div>

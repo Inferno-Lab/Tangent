@@ -234,6 +234,14 @@ describe('money', () => {
     expect(['good', 'watch', 'risk']).toContain(me.state);
     expect(me.score).toBeGreaterThanOrEqual(0);
     expect(me.signals.schoolDays).toBeGreaterThan(0);
+    // School days follow the school's own week as its servers read it, a setting Tangent fixed for it included: open only on
+    // Saturdays, the two weeks before today hold two of them (less any holiday).
+    const ent = (await h.registry.query<{ entitlement: { overrides?: Record<string, unknown> } }>('select entitlement from schools where id = $1', [id])).rows[0]!.entitlement;
+    await h.registry.query('update schools set entitlement = $2 where id = $1', [id, JSON.stringify({ ...ent, overrides: { ...ent.overrides, 'calendar.weeklyOff': ['sun', 'mon', 'tue', 'wed', 'thu', 'fri'] } })]);
+    const saturdays = (await h.c('GET', '/console/v1/cockpit/health?fresh=1', { token: t })).json.find((r: { schoolId: string }) => r.schoolId === id).signals.schoolDays;
+    expect(saturdays).toBeLessThanOrEqual(2);
+    expect(saturdays).toBeLessThan(me.signals.schoolDays);
+    await h.registry.query('update schools set entitlement = $2 where id = $1', [id, JSON.stringify(ent)]);
     await h.registry.query("update schools set went_live_at = now() where id = $1", [id]);
     expect((await h.c('GET', '/console/v1/cockpit/health?fresh=1', { token: t })).json.find((r: { schoolId: string }) => r.schoolId === id).state).toBe('settling');
     // The cached answer ends as soon as a school is paused (and comes back when it is live again), without ?fresh.

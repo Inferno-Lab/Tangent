@@ -171,7 +171,7 @@ function RouteDialog({ route, onClose, onDone }: { route: BusRouteRow | null; on
           <div className="lbl" style={{ marginBottom: 8 }}>{tr('admin.transport_page.stops_in_order')}</div>
           {stops.map((s, i) => (
             <div key={s.id ?? `n${i}`} className="card" style={{ padding: 12, marginBottom: 8, boxShadow: 'none', background: 'var(--s2)' }}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+              <div className="fend">
                 <div style={{ flex: 1, minWidth: 0 }}><Field label={tr('admin.transport_page.stop_2', { p0: i + 1 })} value={s.name} onChange={setStop(i, 'name')} placeholder={tr('admin.transport_page.baner_gaon')} /></div>
                 <button type="button" className="btn sm" aria-label={tr('admin.transport_page.move_up')} disabled={i === 0} onClick={() => move(i, -1)}><Ico d={UP} /></button>
                 <button type="button" className="btn sm" aria-label={tr('admin.transport_page.move_down')} disabled={i === stops.length - 1} onClick={() => move(i, 1)}><Ico d={DOWN} /></button>

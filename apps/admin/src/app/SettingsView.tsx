@@ -69,7 +69,7 @@ export function SettingsEditor({ keys: asked, title = t('admin.settings_view.set
         {can && keys.length > 0 && (
           <div style={{ marginTop: 16 }}>
             {err._ && <ErrorLine>{err._}</ErrorLine>}
-            <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <div className="fend" style={{ gap: 10 }}>
               <div style={{ flex: 1, minWidth: 220 }}><Field label={t('admin.settings_view.why_optional_kept_in_the')} value={note} onChange={setNote} maxLength={200} placeholder={t('admin.settings_view.for_example_the_board_changed')} /></div>
               <button className="btn" disabled={!changed.length || save.isPending} onClick={() => { setEdits({}); setErr({}); }}>{t('admin.settings_view.discard')}</button>
               <button className="btn pri" disabled={!changed.length || save.isPending} onClick={() => save.mutate()}>{save.isPending ? t('admin.settings_view.saving') : changed.length > 1 ? t('admin.settings_view.save_changes', { length: changed.length }) : t('admin.settings_view.save')}</button>

@@ -224,10 +224,10 @@ function CostEditor({ settings, currency, onSaved }: { settings: CostSettings; c
       <NumberField label={t('console.cockpit_page.monthly_budget')} value={f.budget} onChange={(budget) => setF({ ...f, budget })} min={0} decimals placeholder={t('console.cockpit_page.amount_example')} hint={t('console.cockpit_page.monthly_budget_hint')} />
       <div className="lbl" style={{ margin: '8px 0' }}>{t('console.cockpit_page.for_every_school')}</div>
       {f.platform.map((p, i) => (
-        <div key={i} className="two" style={{ alignItems: 'end' }}>
+        <div key={i} className="frow" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) auto', marginBottom: 12 }}>
           <Field label={t('console.cockpit_page.what')} value={p.label} onChange={(label) => setF({ ...f, platform: f.platform.map((x, j) => (j === i ? { ...x, label } : x)) })} maxLength={60} placeholder={t('console.cockpit_page.what_example')} />
-          <span className="tgrow" style={{ alignItems: 'flex-end' }}><span style={{ flex: 1 }}><NumberField label={t('console.cockpit_page.a_month')} value={p.amount} onChange={(amount) => setF({ ...f, platform: f.platform.map((x, j) => (j === i ? { ...x, amount } : x)) })} min={0} decimals placeholder={t('console.cockpit_page.amount_example')} /></span>
-            <button className="btn" onClick={() => setF({ ...f, platform: f.platform.filter((_, j) => j !== i) })}>{t('console.cockpit_page.take_off')}</button></span>
+          <NumberField label={t('console.cockpit_page.a_month')} value={p.amount} onChange={(amount) => setF({ ...f, platform: f.platform.map((x, j) => (j === i ? { ...x, amount } : x)) })} min={0} decimals placeholder={t('console.cockpit_page.amount_example')} />
+          <button className="btn" onClick={() => setF({ ...f, platform: f.platform.filter((_, j) => j !== i) })}>{t('console.cockpit_page.take_off')}</button>
         </div>
       ))}
       <div className="tgrow" style={{ marginTop: 8 }}>

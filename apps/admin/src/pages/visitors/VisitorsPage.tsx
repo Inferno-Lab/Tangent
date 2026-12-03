@@ -216,7 +216,7 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
   return <>
     {desk && (
       <Card title={t('admin.visitors.check_a_code')}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div className="fend">
           <div style={{ width: 200 }}><Field placeholder={t('admin.visitors.family_code_example')} label={t('admin.visitors.family_code')} value={code} onChange={setCode} maxLength={64} /></div>
           <button className="btn pri" disabled={code.trim().length < 4 || check.isPending} onClick={() => check.mutate()}>{t('admin.visitors.check')}</button>
         </div>
@@ -224,7 +224,7 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
           <div className="stack" style={{ marginTop: 12 }}>
             <div className="help" style={{ margin: 0 }}>{t('admin.visitors.code_of', { name: found.parent })}</div>
             {found.students.map((s) => (
-              <div key={s.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <div key={s.id} className="fend">
                 <b style={{ flex: '0 0 200px' }}>{s.name} · {s.className}</b>
                 <div style={{ width: 220 }}><Field placeholder={t('admin.visitors.collected_by_name_example')} label={t('admin.visitors.collected_by_name')} value={who[s.id] ?? ''} onChange={(v) => setWho({ ...who, [s.id]: v })} maxLength={80} /></div>
                 <button className="btn sm pri" disabled={(who[s.id] ?? '').trim().length < 2 || busyFor(record, s.id)} onClick={() => record.mutate({ studentId: s.id, pickupId: null, name: who[s.id]!, code })}>{t('admin.visitors.collected')}</button>

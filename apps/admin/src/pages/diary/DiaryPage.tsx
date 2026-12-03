@@ -28,7 +28,7 @@ export function DiaryPage() { const app = useApp();
     <Page title={t('admin.diary.diary')} sub={t('admin.diary.sub')} toast={toast} loading={list.isLoading && !list.data}
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       actions={writes && classes.length ? <AddBtn onClick={() => setEditing('new')}>{t('admin.diary.write_an_entry')}</AddBtn> : undefined}
-      filters={<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+      filters={<div className="fend">
         <div style={{ width: 200 }}><Select compact aria-label={t('admin.diary.class')} value={classId} onChange={setClassId} options={[{ value: '', label: t('admin.diary.every_class') }, ...classes.map((c) => ({ value: c.id, label: c.name }))]} /></div>
         <div style={{ width: 190 }}><DateField compact label={t('admin.diary.from')} value={from} onChange={(v) => v && setFrom(v)} /></div>
       </div>}

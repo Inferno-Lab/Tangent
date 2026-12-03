@@ -598,7 +598,7 @@ function Webhooks({ v, say }: { v: IntegrationsView; say: (m: string, tone?: 'ba
                   : (events.data ?? []).slice(0, 10).map((e) => (
                     <div key={e.id} className="kv" style={{ alignItems: 'center' }}>
                       <span style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}><span className={`chip ${e.ok ? 'g' : 'c'}`}>{e.ok ? tr('console.integrations_page.accepted') : tr('console.integrations_page.refused')}</span><span style={{ minWidth: 0, overflowWrap: 'anywhere' }} data-tip={e.summary}>{e.summary}</span></span>
-                      <b style={{ whiteSpace: 'nowrap' }}>{ago(e.at)}</b>
+                      <b style={{ whiteSpace: 'nowrap', flex: 'none' }}>{ago(e.at)}</b>
                     </div>
                   ))}
               </div>
@@ -659,7 +659,7 @@ function TestInbox({ schools }: { schools: SchoolRow[] }) {
                   <small style={{ color: 'var(--ink3)' }}>{CAPABILITY_LABELS[m.channel as Capability] ?? m.channel} {tr('console.integrations_page.to_2')}{' '}{m.to} · {m.schoolSlug}</small>
                 </span>
               </span>
-              <b style={{ whiteSpace: 'nowrap', color: 'var(--ink3)' }}>{ago(m.createdAt)}</b>
+              <b style={{ whiteSpace: 'nowrap', flex: 'none', color: 'var(--ink3)' }}>{ago(m.createdAt)}</b>
             </div>
           ))}{more}</>}
     </Card>

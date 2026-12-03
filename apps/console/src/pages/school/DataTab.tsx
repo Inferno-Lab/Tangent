@@ -99,7 +99,7 @@ export function DataTab({ d, say, danger }: { d: SchoolDetail; say: Say; danger:
       {can && kind && (
         <div className="card s12 rise">
           <div className="ch" style={{ flexWrap: 'wrap', gap: 10 }}><h2>{tr('console.data_tab.import')}</h2><span className="grow"></span><button className="btn sm" disabled={tpl.isPending} onClick={() => tpl.mutate(kind.key)}>{tr('console.data_tab.blank_template')}</button></div>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap' }}>
+          <div className="fend" style={{ gap: 10 }}>
             <div className="fld" style={{ flex: '1 1 240px', maxWidth: 360 }}><label htmlFor="imp-kind">{tr('console.data_tab.what_to_import')}</label><Select id="imp-kind" value={kind.key} onChange={pickKind} options={v.kinds.map((k, i) => ({ value: k.key, label: `${i + 1}. ${k.label}` }))} /></div>
             <FilePick accept=".csv,.txt,.xlsx,.xml,.mrc" onPick={(f) => void readFile(f).then((content) => change({ kind: 'file', fileName: f.name, content }), fail)}>{tr('console.data_tab.choose_a_file')}</FilePick>
             <button className="btn" onClick={() => change({ kind: 'rows', fileName: tr('console.data_tab.typed_in_the_console'), rows: Array.from({ length: 5 }, () => blank(kind)) })}>{tr('console.data_tab.type_rows')}</button>
@@ -141,7 +141,7 @@ export function DataTab({ d, say, danger }: { d: SchoolDetail; say: Say; danger:
             <span style={{ minWidth: 0, flex: '1 1 220px' }}><b style={{ font: '700 14px var(--fb)', display: 'block', overflowWrap: 'anywhere' }} data-tip={u.fileName}>{u.fileName}</b><small style={{ color: 'var(--ink3)', font: '600 12px var(--fb)' }}>{u.note || (u.rows ? tr('console.data_tab.rows_2', { rows: u.rows }) : tr('console.data_tab.read_by_eye'))}</small></span>
             <span style={{ color: 'var(--ink2)', font: '600 13px var(--fb)' }}>{u.uploadedBy} · {when(u.at)}{u.status === 'set_aside' && u.setAsideReason ? tr('console.data_tab.set_aside', { setAsideReason: u.setAsideReason }) : ''}</span>
             {asideFor === u.id && (
-              <span style={{ flex: '1 1 100%', display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <span className="fend" style={{ flex: '1 1 100%' }}>
                 <span style={{ flex: '1 1 260px' }}><Field label={tr('console.data_tab.why_the_school_reads_this')} value={why} onChange={setWhy} maxLength={200} placeholder={tr('console.data_tab.this_is_last_year_s')} /></span>
                 <button className="btn sm pri" disabled={busyFor(aside, u.id) || why.trim().length < 3} onClick={() => aside.mutate({ id: u.id, reason: why.trim() })}>{tr('console.data_tab.set_aside_2')}</button>
                 <button className="btn sm" onClick={() => setAsideFor(null)}>{tr('console.data_tab.cancel')}</button>

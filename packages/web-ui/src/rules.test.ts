@@ -54,6 +54,11 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(tsx, /<[a-z][a-z0-9]*\b(?:[^<>]|=>)*?\stitle=/), 'use data-tip="…" (the shared tooltip)').toEqual([]);
   });
 
+  it('lines controls up beside a field through the shared rows, never a row aligned by hand', () => {
+    // A field's label and message move its box: only .fend and .frow keep the controls beside it level (charts' bars excepted).
+    expect(hits(allTsx, /alignItems:\s*'(flex-)?end'/, (l) => !/className="fx"/.test(l)), 'put the row in className="fend" (or "frow" when a message shows under a field), blocks.css').toEqual([]);
+  });
+
   it('cuts no text with an ellipsis or a line clamp', () => {
     expect(hits([...css, ...allTsx], /text-overflow\s*:\s*ellipsis|textOverflow\s*:\s*["']ellipsis|line-clamp|lineClamp/i, (l) => !comment(l)), 'let the text wrap (overflow-wrap:anywhere)').toEqual([]);
   });

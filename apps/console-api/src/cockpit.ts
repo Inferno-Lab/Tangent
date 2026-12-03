@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Injectable, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
-import { MODULES, PRICE_CURRENCY } from '@tangent/config-engine';
-import { CostSettings, fmtMoney, roundToCurrency, type CostRow, type CostsView, type OwedView, type RevenueView, type SchoolHealthRow, type Split, type WeeklySummary } from '@tangent/contracts';
+import { MODULES, PRICE_CURRENCY, resolveConfig } from '@tangent/config-engine';
+import { CostSettings, fmtMoney, roundToCurrency, textLang, tx, type CostRow, type CostsView, type OwedView, type RevenueView, type SchoolHealthRow, type Split, type WeeklySummary } from '@tangent/contracts';
 import { scheduleJob } from '@tangent/db';
 import { ApiError, ZodPipe, alert } from '@tangent/nest-kit';
 import { unseal } from '@tangent/security';
@@ -217,7 +217,7 @@ export class Cockpit implements OnModuleInit {
   async health(fresh = false): Promise<SchoolHealthRow[]> {
     const list = await this.schools();
     // Kept ten minutes, but never past a school added, removed, paused or taken live (the start-up job runs before any exists).
-    const key = list.map((s) => `${s.id}:${s.status}:${s.went_live_at ? 1 : 0}`).join();
+    const key = `${textLang()}|${list.map((s) => `${s.id}:${s.status}:${s.went_live_at ? 1 : 0}`).join()}`;
     if (!fresh && this.healthCache?.key === key && Date.now() - this.healthCache.at < HEALTH_MS) return this.healthCache.rows;
     const today = dayOf(new Date());
     const owed = await this.owed();
@@ -240,14 +240,17 @@ export class Cockpit implements OnModuleInit {
       const signals: SchoolHealthRow['signals'] = { staffActive: 0, staffTotal: 0, familiesActive: 0, familiesTotal: 0, familiesOnApp: true, markedDays: 0, schoolDays: 0,
         openRequests: requests.get(s.id) ?? 0, overdueInvoices: owed.rows.filter((r) => r.schoolId === s.id && r.late > 0 && !r.dispute).length, health: s.health, incidents: incidents.get(s.id) ?? 0 };
       const row = (state: SchoolHealthRow['state'], reasons: string[] = [], todo: string[] = [], score: number | null = null): SchoolHealthRow => ({ schoolId: s.id, name: s.name, slug: s.slug, state, score, reasons, todo, signals });
-      if (s.status === 'suspended') return row('paused', ['Paused: its apps show a pause message.']);
+      if (s.status === 'suspended') return row('paused', [tx('Paused: its apps show a pause message.')]);
       const d = data.get(s.id);
-      if (!d || d instanceof Error) return row('unreadable', ['Its database did not answer just now.'], ['Check the school on Health.']);
+      if (!d || d instanceof Error) return row('unreadable', [tx('Its database did not answer just now.')], [tx('Check the school on Health.')]);
       for (const p of d.people) { if (p.staff) { signals.staffTotal = p.total; signals.staffActive = p.active; } else { signals.familiesTotal = p.total; signals.familiesActive = p.active; } }
-      const roles = d.settings['app.roles'];
+      // Read as the school's own servers read them: its defaults, and anything Tangent set or locked for it.
+      const ent = { ...s.entitlement, plan: s.plan, overrides: s.entitlement.overrides ?? {}, locks: s.entitlement.locks ?? [], lockNotes: s.entitlement.lockNotes ?? {} };
+      const set = resolveConfig({ settings: { version: 1, values: d.settings, locked: [], updatedAt: null }, entitlement: ent }).settings;
+      const roles = set['app.roles'];
       signals.familiesOnApp = !Array.isArray(roles) || roles.includes('parent');
       // School days: not a weekly off day, not a holiday, in the last two weeks before today.
-      const off = (Array.isArray(d.settings['calendar.weeklyOff']) ? d.settings['calendar.weeklyOff'] : ['sat', 'sun']) as string[];
+      const off = set['calendar.weeklyOff'] as string[];
       for (let day = from; day < today; day = addDays(day, 1)) {
         const wd = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(`${day}T00:00:00Z`).getUTCDay()]!;
         if (off.includes(wd) || d.holidays.some((h) => h.s <= day && day <= h.e)) continue;
@@ -255,7 +258,7 @@ export class Cockpit implements OnModuleInit {
         if (d.marked.has(day)) signals.markedDays++;
       }
       if (!s.went_live_at || daysBetween(dayOf(s.went_live_at), today) < 28) {
-        return row('settling', [s.went_live_at ? 'Went live less than four weeks ago: too soon to score.' : 'Still moving in: go-live is not marked yet.'], s.went_live_at ? [] : ['Mark go-live on its Data tab once moving in is done.']);
+        return row('settling', [s.went_live_at ? tx('Went live less than four weeks ago: too soon to score.') : tx('Still moving in: go-live is not marked yet.')], s.went_live_at ? [] : [tx('Mark go-live on its Data tab once moving in is done.')]);
       }
       const reasons: [number, string, string][] = [];
       const ratio = (a: number, b: number) => (b ? a / b : 1);
@@ -267,14 +270,14 @@ export class Cockpit implements OnModuleInit {
       const rel = Math.max(0, (s.health === 'down' ? 0 : s.health === 'degraded' ? 0.5 : 1) - signals.incidents * 0.2);
       const sup = signals.openRequests === 0 ? 1 : signals.openRequests <= 2 ? 0.6 : 0.2;
       const score = Math.round(use * 40 + att * 20 + pay * 15 + rel * 15 + sup * 10);
-      if (staffR < 0.6) reasons.push([staffR, `${signals.staffActive} of ${signals.staffTotal} staff signed in this week.`, 'Ask the principal which staff have not started, and send them their invitation again (Students and Staff in the admin).']);
-      if (famR !== null && famR < 0.5) reasons.push([famR, `${signals.familiesActive} of ${signals.familiesTotal} families signed in this week.`, 'Families are not signing in: send the invitation reminder from Students → On the app.']);
-      if (att < 0.8) reasons.push([att, `Attendance marked on ${signals.markedDays} of ${signals.schoolDays} school days.`, 'Ask the office who marks attendance, and whether the classes are set up.']);
-      if (pay < 1) reasons.push([pay, `${signals.overdueInvoices} invoice${signals.overdueInvoices === 1 ? '' : 's'} overdue.`, 'Look at Money owed and send a reminder.']);
-      if (rel < 1) reasons.push([rel, `Tangent was ${s.health === 'ok' ? 'down' : s.health} for them${signals.incidents ? ` (${signals.incidents} incident${signals.incidents === 1 ? '' : 's'} in 30 days)` : ''}.`, 'Look at the school on Health.']);
-      if (sup < 1) reasons.push([sup, `${signals.openRequests} request${signals.openRequests === 1 ? '' : 's'} waiting for an answer.`, 'Answer them under Requests.']);
+      if (staffR < 0.6) reasons.push([staffR, tx('{n} of {total} staff signed in this week.', { n: signals.staffActive, total: signals.staffTotal }), tx('Ask the principal which staff have not started, and send them their invitation again (Students and Staff in the admin).')]);
+      if (famR !== null && famR < 0.5) reasons.push([famR, tx('{n} of {total} families signed in this week.', { n: signals.familiesActive, total: signals.familiesTotal }), tx('Families are not signing in: send the invitation reminder from Students → On the app.')]);
+      if (att < 0.8) reasons.push([att, tx('Attendance marked on {n} of {total} school days.', { n: signals.markedDays, total: signals.schoolDays }), tx('Ask the office who marks attendance, and whether the classes are set up.')]);
+      if (pay < 1) reasons.push([pay, tx('{n, plural, one {# invoice} other {# invoices}} overdue.', { n: signals.overdueInvoices }), tx('Look at Money owed and send a reminder.')]);
+      if (rel < 1) reasons.push([rel, signals.incidents ? tx('Tangent was {state} for them ({n, plural, one {# incident} other {# incidents}} in 30 days).', { state: s.health === 'degraded' ? tx('slow') : tx('down'), n: signals.incidents }) : tx('Tangent was {state} for them.', { state: s.health === 'degraded' ? tx('slow') : tx('down') }), tx('Look at the school on Health.')]);
+      if (sup < 1) reasons.push([sup, tx('{n, plural, one {# request} other {# requests}} waiting for an answer.', { n: signals.openRequests }), tx('Answer them under Requests.')]);
       reasons.sort((a, b) => a[0] - b[0]);
-      return row(score >= 70 ? 'good' : score >= 45 ? 'watch' : 'risk', reasons.length ? reasons.map((r) => r[1]) : ['Staff and families use it, attendance is marked and invoices are paid.'], reasons.map((r) => r[2]), score);
+      return row(score >= 70 ? 'good' : score >= 45 ? 'watch' : 'risk', reasons.length ? reasons.map((r) => r[1]) : [tx('Staff and families use it, attendance is marked and invoices are paid.')], reasons.map((r) => r[2]), score);
     });
     const order = { risk: 0, watch: 1, unreadable: 2, good: 3, settling: 4, paused: 5 };
     rows.sort((a, b) => order[a.state] - order[b.state] || (a.score ?? 101) - (b.score ?? 101));

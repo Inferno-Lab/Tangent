@@ -21,6 +21,8 @@ export class HttpError extends Error {
 export interface Tokens {
   accessToken: string;
   refreshToken?: string;
+  /** Who the person is now (roles, permissions), as sign-in and every refresh say, so a changed role shows without signing out. */
+  user?: unknown;
 }
 
 export interface HttpOptions {
@@ -99,7 +101,7 @@ export function createHttp(opts: HttpOptions): Http {
         }
         if (!res?.ok) return false;
         const next = (await res.json()) as Tokens;
-        write({ accessToken: next.accessToken, refreshToken: next.refreshToken ?? t?.refreshToken });
+        write({ accessToken: next.accessToken, refreshToken: next.refreshToken ?? t?.refreshToken, user: next.user });
         return true;
       } catch {
         return false;
@@ -157,11 +159,11 @@ export function createHttp(opts: HttpOptions): Http {
     const data = (await res.json()) as T;
     if (data && typeof data === 'object' && 'accessToken' in data) {
       const pair = data as Tokens;
-      write({ accessToken: pair.accessToken, refreshToken: pair.refreshToken ?? opts.tokens.get()?.refreshToken });
+      write({ accessToken: pair.accessToken, refreshToken: pair.refreshToken ?? opts.tokens.get()?.refreshToken, user: pair.user });
     }
     if (data && typeof data === 'object' && 'step' in data && (data as { step?: string }).step === 'done' && 'tokens' in data) {
       const pair = (data as { tokens: Tokens }).tokens;
-      write({ accessToken: pair.accessToken, refreshToken: pair.refreshToken ?? opts.tokens.get()?.refreshToken });
+      write({ accessToken: pair.accessToken, refreshToken: pair.refreshToken ?? opts.tokens.get()?.refreshToken, user: pair.user });
     }
     return data;
   };

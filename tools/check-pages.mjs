@@ -155,7 +155,7 @@ async function worker() {
     await page.goto(it.url, { waitUntil: 'networkidle' }).catch((e) => errors.push(`goto ${e.message}`));
     // Settled: no request in flight for half a second (networkidle), no loading skeleton left (on a busy machine a page can still
     // be drawing its skeleton then, and the layout scan read its blank boxes as holes), then a frame for late layout.
-    await page.waitForFunction(() => !document.querySelector('.skc'), null, { timeout: 5000 }).catch(() => undefined);
+    await page.waitForFunction(() => !document.querySelector('.skc'), null, { timeout: 15000 }).catch(() => undefined);
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => undefined);
     const over = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })).catch(() => ({ sw: 0, cw: 0 }));
     const found = await auditPage(page).catch(() => []);
@@ -163,12 +163,14 @@ async function worker() {
     const noted = [];
     for (const s of SCANS) for (const f of await page.evaluate(scans[s]).catch(() => [])) noted.push(`${s}: ${f}`);
     // Enforced on every run, CI's too: a row of cards left half empty, page columns ending apart, a blank card, a tooltip off its
-    // element. Each was "fixed" page by page and came back on another; now any page that has one fails. (A short page that ends
+    // element, a list squaring a card's rounded corner. Each was "fixed" page by page and came back on another; now any page that has one fails. (A short page that ends
     // above the window is still only a note.)
     if (!SCANS.includes('gaps')) for (const f of await page.evaluate(scans.gaps).catch(() => [])) if (!f.startsWith('hole under the last card')) found.push(`layout: ${f}`);
     if (SCANS.includes('gaps')) for (const f of noted.filter((x) => x.startsWith('gaps: ') && !x.startsWith('gaps: hole under the last card'))) found.push(`layout: ${f.slice(6)}`);
     for (const f of await page.evaluate(scans.tips).catch(() => [])) found.push(`tooltip: ${f}`);
     for (const f of await page.evaluate(scans.fields).catch(() => [])) found.push(`fields: ${f}`);
+    for (const f of await page.evaluate(scans.corners).catch(() => [])) found.push(`corners: ${f}`);
+    for (const f of await page.evaluate(scans.longdata).catch((e) => [`scan failed: ${e.message}`])) found.push(`long data: ${f}`);
     if (has('--popups')) for (const f of await popups(page, it.url)) found.push(f);
     if (shots) await page.screenshot({ fullPage: true, path: `${shots}/${it.name.replace(/[/?&=%:*"<>|]/g, '_')}-${w}-${it.dark ? 'dark' : 'light'}.png` });
     const all = [...errors.map((e) => `error: ${e.slice(0, 160)}`), ...found];

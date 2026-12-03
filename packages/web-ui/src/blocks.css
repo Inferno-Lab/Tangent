@@ -52,7 +52,7 @@
 .nest .frow>.fld>label,.nest .frow>*>.fld:only-child>label{grid-row:1;align-self:end;margin-bottom:8px}
 .nest .frow>.fld>label+*,.nest .frow>*>.fld:only-child>label+*{grid-row:2}
 .nest .frow>.fld>label+*+*,.nest .frow>*>.fld:only-child>label+*+*{grid-row:3;margin-top:8px}
-@media (max-width:640px){.nest .frow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.nest .frow>.fld,.nest .frow>:has(>.fld:only-child)>.fld{display:flex;flex:1 1 100%;order:-1;gap:8px}.nest .frow>:not(.fld):has(>.fld:only-child){display:block;flex:1 1 100%;order:-1}.nest .frow>.fld>*,.nest .frow>.fld>label,.nest .frow>.fld>label+*+*{margin:0}}
+@media (max-width:640px){.nest .frow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.nest .frow>.fld,.nest .frow>:has(>.fld:only-child)>.fld{display:flex;flex:1 1 100%;order:-1;gap:8px}.nest .frow>:not(.fld):has(>.fld:only-child){display:block;flex:1 1 100%;order:-1}.nest .frow>.fld>*,.nest .frow>.fld>label,.nest .frow>.fld>label+*+*{margin:0}.nest .frow>.fld>label,.nest .frow>*>.fld:only-child>label{align-self:auto}}
 /* A row of fields and controls that wraps (the settings' lists): every field's box ends on the row's line, and each control
    beside them sits level with the 42px boxes: a small button (34px), a chip (26px) or a tick (22px) by its margins, anything
    else (a group of buttons, a row number) in a box of the field's height. For rows whose fields show no message under them;
@@ -67,11 +67,15 @@
 /* A key-value row's value sits at the end; bold words inside its label (a name over its description) stay where the label starts. */
 .nest .kv>:first-child:not(:only-child) b,.nest .hb .kv>:first-child:not(:only-child) b{text-align:start;margin-inline-start:0}
 .nest .kv b{color:var(--ink);font-weight:700;text-align:end;min-width:0;overflow-wrap:anywhere}
+/* A row's plain text wrapper shrinks with the row, so a long address or link in it breaks instead of widening it. */
+.nest .kv>:is(span,div):not([class]){min-width:0}
 .nest .mono{font:600 12px/1.6 ui-monospace,Consolas,monospace}
 .nest .tile.t-i .lbl{color:color-mix(in srgb,var(--on-deep) 70%,transparent)}
 /* Columns that EvenRows lines up keep their own heights; it trims the taller list instead of stretching anything. */
 .nest [data-even]{align-items:start!important}
 .nest .tgrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* A chip wider than its whole row wraps its words, never runs out of the card (which clips it). */
+.nest .tgrow>.chip{max-width:100%;height:auto;min-height:26px;padding-block:4px;white-space:normal;overflow-wrap:anywhere}
 .nest .opt{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:18px;border:1.5px solid var(--line2);background:var(--s1);cursor:pointer;text-align:start;width:100%;transition:border-color var(--t2),background var(--t2),transform var(--t3) var(--e)}
 .nest .opt:hover{transform:translateY(-2px)}
 .nest .opt.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--s1))}

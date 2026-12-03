@@ -87,7 +87,7 @@ export function VaultPage() {
       </>}>
       {tab === 'items' && (items.length === 0 ? <div><EmptyState scene="vault" onAction={() => setAdding(true)} /></div> : (
         <Card title={t('console.vault_page.items')} chip={<span className="chip">{shown.length}</span>} style={{ padding: 0 }}>
-          <div className="tgrow" style={{ padding: '0 20px 12px', alignItems: 'flex-end' }}>
+          <div className="fend" style={{ padding: '0 20px 12px', gap: 12 }}>
             <div style={{ flex: '1 1 220px' }}><Field type="search" label={t('console.vault_page.find')} value={find} onChange={setFind} placeholder={t('console.vault_page.find_example')} /></div>
             <Select compact aria-label={t('console.vault_page.folder')} value={folder} onChange={setFolder} options={[{ value: '', label: t('console.vault_page.every_folder') }, ...(v?.folders ?? []).map((f) => ({ value: f, label: f }))]} />
             <Select compact aria-label={t('console.vault_page.kind')} value={kind} onChange={setKind} options={[{ value: '', label: t('console.vault_page.every_kind') }, ...KIND_OPTIONS]} />
@@ -99,7 +99,7 @@ export function VaultPage() {
                 <div key={r.id} className="rw" style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 20px', minHeight: 64, height: 'auto', flexWrap: 'wrap' }}>
                   <button className="btn sm ghost" aria-pressed={r.favorite} aria-label={r.favorite ? t('console.vault_page.unstar') : t('console.vault_page.star')} data-tip={r.favorite ? t('console.vault_page.unstar') : t('console.vault_page.star')}
                     disabled={busyFor(star, r)} onClick={() => star.mutate(r)} style={{ color: r.favorite ? 'var(--a)' : undefined }}><Icon name="star" /></button>
-                  <span style={{ flex: '1 1 240px', minWidth: 0 }}>
+                  <span style={{ flex: '1 1 160px', minWidth: 0 }}>
                     <b style={{ display: 'block', font: '700 14px var(--fb)', overflowWrap: 'anywhere' }}>{r.title}</b>
                     <small style={{ color: 'var(--ink3)', overflowWrap: 'anywhere' }}>{[VAULT_KIND_INFO[r.kind].label, r.username, r.url].filter(Boolean).join(' · ')}</small>
                   </span>
