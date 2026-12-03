@@ -751,14 +751,17 @@ const timetable = kind<SlotLookups>({
   },
 });
 
-type LoanLookups = { students: Map<string, { id: string }>; loans: Map<string, string>; books: Map<string, string | null> };
+type LoanLookups = { students: Map<string, { id: string }>; loans: Map<string, string>; books: Map<string, string | null>; copies: Map<string, number>; open: { key: string; book: string }[] };
 const libraryLoans = kind<LoanLookups>({
   async load(db) {
     const { rows } = await db.query<{ id: string; student_id: string; title: string; due_on: string }>('select id, student_id, title, due_on::text from library_loans');
     // A loan names its title: it holds a copy of that title when the catalogue has exactly one by that name (two: neither).
     const books = new Map<string, string | null>();
-    for (const b of (await db.query<{ id: string; title: string }>('select id, title from library_books')).rows) books.set(lc(b.title.trim()), books.has(lc(b.title.trim())) ? null : b.id);
-    return { students: await studentMap(db), loans: new Map(rows.map((r) => [`${r.student_id}|${lc(r.title)}|${r.due_on}`, r.id])), books };
+    const copies = new Map<string, number>();
+    for (const b of (await db.query<{ id: string; title: string; copies: number }>('select id, title, copies from library_books')).rows) { books.set(lc(b.title.trim()), books.has(lc(b.title.trim())) ? null : b.id); copies.set(b.id, b.copies); }
+    const open = (await db.query<{ student_id: string; title: string; due_on: string; book_id: string }>('select student_id, title, due_on::text, book_id from library_loans where returned_on is null and book_id is not null')).rows
+      .map((r) => ({ key: `${r.student_id}|${lc(r.title)}|${r.due_on}`, book: r.book_id }));
+    return { students: await studentMap(db), loans: new Map(rows.map((r) => [`${r.student_id}|${lc(r.title)}|${r.due_on}`, r.id])), books, copies, open };
   },
   check(r, l) {
     const s = l.students.get(lc(r.admission_no!));
@@ -766,12 +769,21 @@ const libraryLoans = kind<LoanLookups>({
     const errors = [...needStudent(l.students, r.admission_no!), ...(!due ? ['Write the due date as 2026-11-20 or 20/11/2026.'] : []), ...(r.returned_on && !isoDay(r.returned_on) ? ['Write the return date as 2026-11-18 or 18/11/2026.'] : [])];
     return ok(`${s?.id}|${lc(r.title!)}|${due}`, errors, !!s && l.loans.has(`${s.id}|${lc(r.title!)}|${due}`));
   },
-  writes: (rows, l) => [{ table: 'library_loans', pk: ['id'], cols: ['returned_on', 'book_id'], rows: rows.map((r) => {
-    const sid = l.students.get(lc(r.admission_no!))!.id;
-    const due = isoDay(r.due_on!)!;
-    return { id: l.loans.get(`${sid}|${lc(r.title!)}|${due}`) ?? newId('lon'), student_id: sid, title: r.title, due_on: due, returned_on: r.returned_on ? isoDay(r.returned_on) : null,
-      book_id: l.books.get(lc(r.title!.trim())) ?? null };
-  }) }],
+  writes: (rows, l) => {
+    const loans = rows.map((r) => {
+      const sid = l.students.get(lc(r.admission_no!))!.id;
+      const due = isoDay(r.due_on!)!;
+      return { id: l.loans.get(`${sid}|${lc(r.title!)}|${due}`) ?? newId('lon'), student_id: sid, title: r.title, due_on: due, returned_on: r.returned_on ? isoDay(r.returned_on) : null,
+        book_id: l.books.get(lc(r.title!.trim())) ?? null };
+    });
+    // A copy out on loan is a copy the library has: a title with more loans out than the catalogue counts has at least that many.
+    const keys = new Set(loans.map((x) => `${x.student_id}|${lc(x.title!)}|${x.due_on}`));
+    const out = new Map<string, number>();
+    for (const o of l.open) if (!keys.has(o.key)) out.set(o.book, (out.get(o.book) ?? 0) + 1);
+    for (const x of loans) if (x.book_id && !x.returned_on) out.set(x.book_id, (out.get(x.book_id) ?? 0) + 1);
+    const more = [...out].filter(([id, n]) => n > (l.copies.get(id) ?? n)).map(([id, copies]) => ({ id, copies }));
+    return [{ table: 'library_loans', pk: ['id'], cols: ['returned_on', 'book_id'], rows: loans }, { table: 'library_books', pk: ['id'], cols: ['copies'], rows: more }];
+  },
   totals: (rows) => [{ label: 'Loans', value: String(rows.length) }, { label: 'Still out', value: String(rows.filter((r) => !r.returned_on).length) }],
   async export(db) {
     return (await db.query<Row>("select s.admission_no, l.title, l.due_on::text, coalesce(l.returned_on::text, '') as returned_on from library_loans l join students s on s.id = l.student_id order by l.due_on")).rows;

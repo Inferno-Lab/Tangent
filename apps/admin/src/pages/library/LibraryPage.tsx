@@ -88,11 +88,11 @@ export function LibraryPage() { const app = useApp();
               <div className="tbl scroll-x"><div style={{ minWidth: 760 }} className="lscroll">
                 <div className="grd th" style={{ '--cols': 'minmax(0,2.4fr) minmax(0,1fr) 90px 110px 250px' } as React.CSSProperties}><span>{tr('admin.library_page.book')}</span><span>{tr('admin.library_page.category')}</span><span>{tr('admin.library_page.shelf')}</span><span>{tr('admin.library_page.on_the_shelf')}</span><span></span></div>
                 {books.slice((page - 1) * 50, page * 50).map((b) => (
-                  <div key={b.id} className="grd rw" style={{ '--cols': 'minmax(0,2.4fr) minmax(0,1fr) 90px 110px 250px', height: 'auto', minHeight: 56, padding: '8px 20px' } as React.CSSProperties}>
+                  <div key={b.id} className="grd rw" style={{ '--cols': 'minmax(0,2.4fr) minmax(0,1fr) 90px 110px 250px', height: 'auto', minHeight: 56, paddingBlock: 8 } as React.CSSProperties}>
                     <span style={{ minWidth: 0 }}><b style={{ font: '700 14px/1.3 var(--fb)', overflowWrap: 'anywhere' }} data-tip={b.title}>{b.title}</b><small className="help">{types.length > 1 && b.itemType !== 'book' ? `${listLabel(types, b.itemType, currentLanguage())} · ` : ''}{b.author || tr('admin.library_page.author_not_given')}{b.isbn ? ` · ${b.isbn}` : ''}{b.barcode ? ` · ${b.barcode}` : ''}</small></span>
                     <span className="help" style={{ margin: 0 }}>{b.category}</span>
                     <span className="help" style={{ margin: 0 }}>{b.shelf || '–'}</span>
-                    <span><span className={`chip ${b.copies - b.out > 0 ? 'g' : 'a'}`}>{b.copies - b.out} {tr('admin.library_page.of')}{' '}{b.copies}</span>{b.waiting > 0 && <span className="chip v" style={{ marginInlineStart: 4 }} data-tip={tr('admin.library_page.families_waiting')}>{b.waiting} {tr('admin.library_page.waiting')}</span>}</span>
+                    <span className="tgrow" style={{ gap: 4 }}><span className={`chip ${b.copies - b.out > 0 ? 'g' : 'a'}`}>{b.copies - b.out} {tr('admin.library_page.of')}{' '}{b.copies}</span>{b.waiting > 0 && <span className="chip v" data-tip={tr('admin.library_page.families_waiting')}>{b.waiting} {tr('admin.library_page.waiting')}</span>}</span>
                     <span style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                       {canWrite && <button className="btn sm" disabled={b.copies - b.out <= 0} onClick={() => setDlg({ kind: 'issue', book: b })}>{tr('admin.library_page.issue')}</button>}
                       <button className="btn sm" onClick={() => setDlg({ kind: 'history', book: b })}>{tr('admin.library_page.history')}</button>
@@ -118,7 +118,7 @@ export function LibraryPage() { const app = useApp();
                 <div className="grd th" style={{ '--cols': 'minmax(0,2fr) minmax(0,1.4fr) 110px 150px 190px' } as React.CSSProperties}><span>{tr('admin.library_page.book')}</span><span>{tr('admin.library_page.borrower')}</span><span>{tr('admin.library_page.due')}</span><span>{tr('admin.library_page.status')}</span><span></span></div>
                 {!loans.length && <div style={{ padding: '4px 20px 20px' }}><EmptyNote icon="search" title={tr('admin.library_page.no_loan_matches', { p0: lq.trim() })} body={tr('admin.library_page.search_by_the_book_or')} /></div>}
                 {loans.map((l) => (
-                  <div key={l.id} className="grd rw" style={{ '--cols': 'minmax(0,2fr) minmax(0,1.4fr) 110px 150px 190px', height: 'auto', minHeight: 56, padding: '8px 20px' } as React.CSSProperties}>
+                  <div key={l.id} className="grd rw" style={{ '--cols': 'minmax(0,2fr) minmax(0,1.4fr) 110px 150px 190px', height: 'auto', minHeight: 56, paddingBlock: 8 } as React.CSSProperties}>
                     <b style={{ font: '700 14px/1.3 var(--fb)', minWidth: 0, overflowWrap: 'anywhere' }} data-tip={l.title}>{l.title}</b>
                     <span style={{ minWidth: 0 }}><b style={{ font: '600 13px var(--fb)' }}>{l.student}</b><small className="help" style={{ display: 'block' }}>{l.className}</small></span>
                     <span className="num">{dateLabel(l.dueOn)}</span>
@@ -343,7 +343,7 @@ function LoanRows({ rows, withTitle = true }: { rows: LoanRow[]; withTitle?: boo
   return <>
     <div className="grd th" style={{ '--cols': cols } as React.CSSProperties}>{withTitle && <span>{tr('admin.library_page.book')}</span>}<span>{tr('admin.library_page.borrower')}</span><span>{tr('admin.library_page.out_and_back')}</span><span>{tr('admin.library_page.how_it_ended')}</span></div>
     {rows.map((l) => (
-      <div key={l.id} className="grd rw" style={{ '--cols': cols, height: 'auto', minHeight: 56, padding: '8px 20px' } as React.CSSProperties}>
+      <div key={l.id} className="grd rw" style={{ '--cols': cols, height: 'auto', minHeight: 56, paddingBlock: 8 } as React.CSSProperties}>
         {withTitle && <b style={{ font: '700 14px/1.3 var(--fb)', minWidth: 0, overflowWrap: 'anywhere' }}>{l.title}</b>}
         <span style={{ minWidth: 0 }}><b style={{ font: '600 13px var(--fb)' }}>{l.student}</b><small className="help" style={{ display: 'block' }}>{l.className}</small></span>
         <span className="help" style={{ margin: 0 }}>{l.issuedOn ? dateLabel(l.issuedOn) : tr('admin.library_page.moved_in')} → {l.returnedOn ? dateLabel(l.returnedOn) : tr('admin.library_page.due_on', { date: dateLabel(l.dueOn) })}</span>
