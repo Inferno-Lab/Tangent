@@ -208,7 +208,7 @@ function Promote({ years, onClose, onDone }: { years: YearRow[]; onClose: () => 
       {/* A last look at the numbers before anything moves. */}
       {checking && (() => { const tops = moves.filter((m) => m.toClassId === null).reduce((n, m) => n + m.students, 0);
         const out = tops + leaving.length;
-        return <div className="card" style={{ padding: 16, marginTop: 16 }}><b style={{ font: '700 15px var(--fb)' }}>{Math.max(0, total - out - held.length)} {t('admin.year_page.move_up')}{' '}{held.length} {t('admin.year_page.stay_in_their_class')}{' '}{out} {t('admin.year_page.leave_the_school')}</b><p className="help" style={{ margin: '6px 0 0' }}>{t('admin.year_page.into_2')}{' '}{target?.label}{t('admin.year_page.undo_stays_on_this_page')}</p></div>;
+        return <div className="card" style={{ padding: 16, marginTop: 16 }}><b style={{ font: '700 15px var(--fb)' }}>{t('admin.year_page.move_stay_leave', { up: Math.max(0, total - out - held.length), held: held.length, out })}</b><p className="help" style={{ margin: '6px 0 0' }}>{t('admin.year_page.into_2')}{' '}{target?.label}{t('admin.year_page.undo_stays_on_this_page')}</p></div>;
       })()}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={checking ? () => setChecking(false) : onClose}>{checking ? t('admin.year_page.back') : t('admin.year_page.cancel')}</button>

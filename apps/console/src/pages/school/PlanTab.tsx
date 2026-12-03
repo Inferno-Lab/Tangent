@@ -61,7 +61,7 @@ export function PlanTab({ d, say }: { d: SchoolDetail; say: Say }) {
       {review && <ReviewDialog list={[{ schoolId: d.id, name: d.name, cur, change }]} onClose={() => setReview(false)} onDone={(m) => { setReview(false); say(m); }} />}
       {next && (
         <Dialog title={t('console.plan_tab.move_to', { name: next.name })} tag={{ text: t('console.plan_tab.resets_modules_and_limits'), tone: 'a' }} onClose={() => setAsking(null)} width={480}>
-          <p style={{ marginTop: 0 }}>{t('console.plan_tab.the_modules_features_and_limits')}{' '}{next.name} {t('console.plan_tab.plan_s')}{' '}{next.modules.length} {t('console.plan_tab.modules_up_to')}{' '}{count(next.limits.students)} {t('console.plan_tab.students_you_can_change_them')}</p>
+          <p style={{ marginTop: 0 }}>{t('console.plan_tab.the_modules_features_and_limits')}{' '}{next.name} {t('console.plan_tab.plan_s')}{' '}{t('console.plan_tab.n_modules_up_to', { n: next.modules.length })}{' '}{count(next.limits.students)} {t('console.plan_tab.students_you_can_change_them')}</p>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
             <button className="btn" onClick={() => setAsking(null)}>{t('console.plan_tab.keep')}{' '}{plans.data?.find((p) => p.key === plan)?.name ?? t('console.plan_tab.this_plan')}</button>
             <button className="btn pri" onClick={() => takePlan(next.key)}>{t('console.plan_tab.use')}{' '}{next.name}</button>
@@ -78,7 +78,7 @@ export function PlanTab({ d, say }: { d: SchoolDetail; say: Say }) {
           <DateField label={t('console.plan_tab.free_until_trial')} value={trial} onChange={setTrial} disabled={!can} hint={t('console.plan_tab.no_invoice_until_this_day')} />
         </div>
       </Card>
-      <Card title={t('console.plan_tab.modules_and_features')} span="s12" chip={<span className="chip">{e.active.length} {t('console.plan_tab.on_today')}</span>}>
+      <Card title={t('console.plan_tab.modules_and_features')} span="s12" chip={<span className="chip">{t('console.plan_tab.n_on_today', { n: e.active.length })}</span>}>
         <div className="help" style={{ marginTop: 0 }}>{t('console.plan_tab.a_module_outside_its_dates')}</div>
         {list.filter((m) => m.state !== 'planned').map((m) => {
           const on = m.core || mods.has(m.key);

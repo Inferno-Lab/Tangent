@@ -136,7 +136,7 @@ export function MessageDialog({ ids, label, onClose, onDone }: { ids: string[]; 
           <div className={`inp ${err ? 'err shake' : ''}`} style={{ height: 'auto', padding: 12, alignItems: 'stretch' }}>
             <textarea id="msg" placeholder={tr('admin.student_dialogs.message_example')} value={body} maxLength={500} rows={4} onChange={(e) => { setBody(e.target.value); setErr(''); }} style={{ width: '100%', resize: 'vertical', font: '600 15px/1.5 var(--fb)' }} />
           </div>
-          {err ? <ErrorLine>{err}</ErrorLine> : <div className="help">{500 - body.length} {tr('admin.student_dialogs.characters_left')}</div>}
+          {err ? <ErrorLine>{err}</ErrorLine> : <div className="help">{tr('admin.student_dialogs.n_characters_left', { n: 500 - body.length })}</div>}
         </div>
         <Actions onClose={onClose} busy={busy} label={tr('admin.student_dialogs.send')} />
       </form>

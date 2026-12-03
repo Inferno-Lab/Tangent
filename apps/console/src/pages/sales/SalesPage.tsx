@@ -79,7 +79,7 @@ export function SalesPage() {
         </Card>
       </>)}
       {tab === 'renewals' && (renewals.isLoading ? <Skeleton kind="rows" rows={4} /> : renewals.isError ? null : !(renewals.data ?? []).length ? <div><EmptyState scene="renewals" onAction={() => app.go('/onboarding/new')} /></div> : (
-        <Card title={t('console.sales_page.renewals')} chip={<span className="chip">{(renewals.data ?? []).filter((r) => r.state === 'soon' || r.state === 'notice').length} {t('console.sales_page.coming_up')}</span>} style={{ padding: 0 }}>
+        <Card title={t('console.sales_page.renewals')} chip={<span className="chip">{t('console.sales_page.n_coming_up', { n: (renewals.data ?? []).filter((r) => r.state === 'soon' || r.state === 'notice').length })}</span>} style={{ padding: 0 }}>
           <div className="help" style={{ padding: '0 20px', margin: '0 0 12px' }}>{t('console.sales_page.renewals_help')}</div>
           <div className="lscroll">
             {renewals.data!.map((r) => (

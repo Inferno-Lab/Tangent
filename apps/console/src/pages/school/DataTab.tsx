@@ -134,7 +134,7 @@ export function DataTab({ d, say, danger }: { d: SchoolDetail; say: Say; danger:
       </div>
 
       <div className="card s12 rise">
-        <div className="ch"><h2>{tr('console.data_tab.files_from_the_school')}</h2><span className="chip">{v.uploads.filter((u) => u.status === 'new').length} {tr('console.data_tab.waiting')}</span></div>
+        <div className="ch"><h2>{tr('console.data_tab.files_from_the_school')}</h2><span className="chip">{tr('console.data_tab.n_waiting', { n: v.uploads.filter((u) => u.status === 'new').length })}</span></div>
         <div className="help">{tr('console.data_tab.what_the_school_sent_from')}</div>
         {v.uploads.length === 0 ? <div style={{ marginTop: 10 }}><EmptyNote icon="file" title={tr('console.data_tab.no_files_yet')} body={tr('console.data_tab.spreadsheets_the_school_sends_for')} /></div> : v.uploads.map((u) => (
           <div key={u.id} className="rw" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 8, height: 'auto', padding: '10px 0', cursor: 'default' }}>
@@ -238,7 +238,7 @@ function PreviewPanel({ kind: base, src, preview: p, loading, error, onMap, onVa
             <>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 12, flexWrap: 'wrap' }}>
                 {bad.length > 0 && <button className="btn sm" onClick={() => setOnlyBad(!onlyBad)}>{onlyBad ? tr('console.data_tab.show_every_row') : tr('console.data_tab.show_only_the_with_problems', { length: badTotal })}</button>}
-                {listTotal > shown.length && <span className="help">{tr('console.data_tab.showing')}{' '}{shown.length} {tr('console.data_tab.of')}{' '}{listTotal}.</span>}
+                {listTotal > shown.length && <span className="help">{tr('console.data_tab.showing_n_of', { n: shown.length, total: listTotal })}</span>}
                 {src.kind === 'rows' && <button className="btn sm" onClick={addRow}>{tr('console.data_tab.add_a_row')}</button>}
               </div>
               {p.partial && <div className="help" style={{ marginTop: 8 }}>{tr('console.data_tab.big_file_fix_in_file', { total: p.counts.total })}</div>}

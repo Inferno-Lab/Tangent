@@ -89,7 +89,7 @@ export function SchoolsPage() {
           {pages > 1 && (
             <div className="tgrow" style={{ padding: '12px 20px 20px', alignItems: 'center' }}>
               <button className="btn sm" disabled={at === 0} onClick={() => setPage(at - 1)}>{tr('console.schools_page.previous')}</button>
-              <span className="help" style={{ margin: 0 }}>{at * PAGE + 1}–{Math.min(rows.length, at * PAGE + PAGE)} {tr('console.schools_page.of')}{' '}{count(rows.length)}</span>
+              <span className="help" style={{ margin: 0 }}>{tr('console.schools_page.range_of', { from: at * PAGE + 1, to: Math.min(rows.length, at * PAGE + PAGE), total: count(rows.length) })}</span>
               <button className="btn sm" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>{tr('console.schools_page.next')}</button>
             </div>
           )}

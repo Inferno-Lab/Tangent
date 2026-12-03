@@ -148,7 +148,7 @@ function History({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: str
     onError: (e) => say((e as Error).message, 'bad') });
   return (
     <div className="card s12 rise">
-      <div className="ch"><h2>{tr('console.config_tab.history')}</h2><span className="chip">{cfg.versions.length} {tr('console.config_tab.changes')}</span></div>
+      <div className="ch"><h2>{tr('console.config_tab.history')}</h2><span className="chip">{tr('console.config_tab.n_changes', { n: cfg.versions.length })}</span></div>
       {!cfg.versions.length && <EmptyNote icon="layers" title={tr('console.config_tab.no_changes_yet')} body={tr('console.config_tab.every_change_made_here_is')} />}
       {cfg.versions.map((v) => (
         <div key={v.id} className="rw" style={{ height: 'auto', padding: '10px 0', display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>

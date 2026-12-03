@@ -242,7 +242,7 @@ function Technical({ d, onAct, busy }: { d: SchoolDetail; onAct: (a: ActionKey, 
           </div>
         ))}
       </Card>
-      <Card title={tr('console.school_page.backups')} span="s12" chip={<span className="chip">{(backups.data ?? []).length} {tr('console.school_page.kept')}</span>}>
+      <Card title={tr('console.school_page.backups')} span="s12" chip={<span className="chip">{tr('console.school_page.n_kept', { n: (backups.data ?? []).length })}</span>}>
         <div className="help">{tr('console.school_page.the_whole_database_is_backed')}</div>
         {(backups.data ?? []).map((b) => (
           <div key={b.id} className="kv">{when(b.takenAt)} · {b.kind === 'daily' ? 'daily' : tr('console.school_page.by', { takenBy: b.takenBy })}
@@ -327,7 +327,7 @@ function GoLive({ d, say, onDone }: { d: SchoolDetail; say: (m: string, tone?: '
   const open = v.readiness.filter((r) => !r.done);
   return (
     <div className="card s12 rise">
-      <div className="ch"><h2>{tr('console.school_page.ready_to_go_live')}</h2><span className={`chip ${open.length ? 'a' : 'g'}`}>{v.readiness.length - open.length} {tr('console.school_page.of_2')}{' '}{v.readiness.length}</span></div>
+      <div className="ch"><h2>{tr('console.school_page.ready_to_go_live')}</h2><span className={`chip ${open.length ? 'a' : 'g'}`}>{tr('console.school_page.n_of', { n: v.readiness.length - open.length, total: v.readiness.length })}</span></div>
       <div className="help">{tr('console.school_page.worked_out_from_the_school')}</div>
       <div style={{ marginTop: 10 }}>
         {v.readiness.map((r) => (

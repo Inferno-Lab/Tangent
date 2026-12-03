@@ -91,7 +91,7 @@ export function IntegrationsPage() {
           onAct={(c, what) => act.mutate({ c, what })} onAdd={() => setDlg({ kind: 'add' })} />}
         {/* What still stands between the school and real messages, under the connections it is about. */}
         {tab === 'connections' && v.mode === 'sandbox' && !!gaps.data?.gaps.length && (
-          <Card title={tr('console.integrations_page.before_live_messages')} chip={<span className="chip a">{gaps.data.gaps.length} {tr('console.integrations_page.to_do')}</span>} style={{ padding: 0 }}>
+          <Card title={tr('console.integrations_page.before_live_messages')} chip={<span className="chip a">{tr('console.integrations_page.n_to_do', { n: gaps.data.gaps.length })}</span>} style={{ padding: 0 }}>
             <div className="cxg">
               {gaps.data.gaps.map((g) => <div key={g}><Icon name="alert" /><span>{g}</span></div>)}
             </div>
@@ -307,7 +307,7 @@ function ConnectionDialog({ c: initial, schools, onClose, onDone }: { c?: Connec
             {scope === 'school' && <SelectField label={tr('console.integrations_page.school')} value={schoolId} onChange={setSchoolId} error={err.schoolId} options={schools.map((s) => ({ value: s.id, label: s.name }))} />}
           </>}
           {platformOnly && <div className="help">{tr('console.integrations_page.tangent_itself_uses_this_so')}</div>}
-          {def && <div className="help">{tr('console.integrations_page.next_the')}{' '}{def.steps.length} {tr('console.integrations_page.steps_to_get_each_value')}{' '}{def.name}{tr('console.integrations_page.beside_the_form')}</div>}
+          {def && <div className="help">{tr('console.integrations_page.next_the_steps', { n: def.steps.length, name: def.name })}</div>}
           {err._ && <div className="emsg" role="alert">{err._}</div>}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
@@ -477,7 +477,7 @@ function Templates({ v, write, say, onEdit }: { v: IntegrationsView; write: bool
       {conns.map((c) => {
         const mapped = v.templates.filter((t) => t.connectionId === c.id);
         return (
-          <Card key={c.id} title={c.name} chip={<><span className={`chip ${mapped.length === MESSAGE_KEYS.length ? 'g' : 'a'}`}>{mapped.length} {tr('console.integrations_page.of')}{' '}{MESSAGE_KEYS.length} {tr('console.integrations_page.mapped')}</span>
+          <Card key={c.id} title={c.name} chip={<><span className={`chip ${mapped.length === MESSAGE_KEYS.length ? 'g' : 'a'}`}>{tr('console.integrations_page.n_of_mapped', { n: mapped.length, total: MESSAGE_KEYS.length })}</span>
             {write && IMPORTABLE.has(c.provider) && <button className="btn sm" disabled={busyFor(imp, c.id)} onClick={() => imp.mutate(c.id)}>{imp.isPending ? tr('console.integrations_page.importing') : tr('console.integrations_page.import_from_provider')}</button>}</>} style={{ padding: 0 }}>
             <div className="tbl scroll-x"><div style={{ minWidth: 600 }}>
               <div className="grd th" style={{ '--cols': 'minmax(0,1.2fr) minmax(0,2fr) 200px' } as React.CSSProperties}><span>{tr('console.integrations_page.message')}</span><span>{tr('console.integrations_page.approved_template')}</span><span></span></div>
@@ -550,7 +550,7 @@ function Activity({ schools, write, say }: { schools: SchoolRow[]; write: boolea
         <Select compact aria-label={tr('console.integrations_page.channel')} value={channel} onChange={setChannel} options={[{ value: '', label: tr('console.integrations_page.every_channel') }, ...(['sms', 'whatsapp', 'email', 'push'] as const).map((k) => ({ value: k, label: CAPABILITY_LABELS[k] }))]} />
         <Select compact aria-label={tr('console.integrations_page.status')} value={status} onChange={setStatus} options={[{ value: '', label: tr('console.integrations_page.any_status') }, ...DELIVERY_STATUSES.map((s) => ({ value: s, label: s[0]!.toUpperCase() + s.slice(1) }))]} />
       </div>
-      <Card title={tr('console.integrations_page.every_message_s_fate')} chip={<span className="chip">{rows.length} {tr('console.integrations_page.shown')}</span>} style={{ padding: 0 }}>
+      <Card title={tr('console.integrations_page.every_message_s_fate')} chip={<span className="chip">{tr('console.integrations_page.n_shown', { n: rows.length })}</span>} style={{ padding: 0 }}>
         {q.isError ? <div className="help" style={{ padding: 20 }}>{(q.error as Error).message}</div>
           : !rows.length ? <div style={{ padding: 20 }}>{q.isLoading ? <Skeleton kind="rows" rows={3} /> : school || channel || status ? <EmptyNote icon="search" title={tr('console.integrations_page.no_messages_match')} body={tr('console.integrations_page.try_another_school_channel_or')} /> : <EmptyState scene="activity" onAction={() => app.go('/integrations/inbox')} />}</div> : (
             <div className="tbl scroll-x"><div style={{ minWidth: 760 }} className="lscroll">

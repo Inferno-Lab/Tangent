@@ -56,7 +56,7 @@ export function MovingInPage() { const app = useApp();
       error={uploads.isError && !uploads.data ? { message: (uploads.error as Error).message, retry: () => void uploads.refetch() } : null}>
       <div className="stack" style={{ gap: 16 }}>
         {uploads.data?.length === 0 && !batches.data?.length && <EmptyState scene="moving" onAction={() => document.querySelector<HTMLInputElement>('main input[type=file]')?.click()} onLink={template} />}
-        <Card title={tr('admin.moving_in_page.send_us_your_files')} chip={<span className="chip">{uploads.data?.length ?? 0} {tr('admin.moving_in_page.sent')}</span>}>
+        <Card title={tr('admin.moving_in_page.send_us_your_files')} chip={<span className="chip">{tr('admin.moving_in_page.n_sent', { n: uploads.data?.length ?? 0 })}</span>}>
           <p className="help" style={{ marginTop: 0 }}>{tr('admin.moving_in_page.excel_sheets_exports_from_your')}</p>
           <div className="stack">
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>

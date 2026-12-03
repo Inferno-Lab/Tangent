@@ -185,7 +185,7 @@ export function WizardPage() {
             {(plans.data ?? []).map((p) => (
               <button key={p.key} type="button" role="radio" aria-checked={p.key === data.plan.plan} className={`opt ${p.key === data.plan.plan ? 'on' : ''}`} onClick={() => { if (p.key === data.plan.plan) return; set('plan', 'plan', p.key); set('plan', 'modules', p.modules); setPlanNote(tr('console.wizard_page.modules_reset_to_the_plan', { name: p.name, length: p.modules.length })); }}>
                 <span className="rd"><Icon name="check" /></span>
-                <span style={{ flex: 1 }}><b>{p.name} · {price(p.perStudentYear)} {tr('console.wizard_page.per_student_a_year')}</b><small>{p.modules.length} {tr('console.wizard_page.modules_up_to')}{' '}{count(p.limits.students)} {tr('console.wizard_page.students')}{' '}{p.limits.storageGb} {tr('console.wizard_page.gb_files')}{' '}{count(p.limits.smsPerMonth)} {tr('console.wizard_page.texts_a_month')}</small></span>
+                <span style={{ flex: 1 }}><b>{p.name} · {price(p.perStudentYear)} {tr('console.wizard_page.per_student_a_year')}</b><small>{tr('console.wizard_page.n_modules_up_to', { n: p.modules.length })}{' '}{count(p.limits.students)} {tr('console.wizard_page.students')}{' '}{p.limits.storageGb} {tr('console.wizard_page.gb_files')}{' '}{count(p.limits.smsPerMonth)} {tr('console.wizard_page.texts_a_month')}</small></span>
               </button>
             ))}
           </div>

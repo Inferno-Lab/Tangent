@@ -64,7 +64,7 @@ function ExamCard({ e, onOpen }: { e: ExamRow; onOpen: () => void }) { const p =
     <button className="exc" onClick={onOpen} aria-label={t('admin.exams_page.open_class', { name: e.name, className: e.className })}>
       <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><span className="chip v">{t('admin.exams_page.class')}{' '}{e.className}</span><span className={`st ${TONE[e.status]}`}><i></i>{LABEL[e.status]}</span></span>
       <b className="fd" style={{ fontSize: 17, letterSpacing: '-.02em', lineHeight: 1.2 }}>{e.name}</b>
-      <small style={{ color: 'var(--ink3)', font: '600 12px var(--fb)' }}>{dateLabel(e.startsOn)}{e.endsOn !== e.startsOn ? t('admin.exams_page.to', { dateLabel: dateLabel(e.endsOn) }) : ''} · {e.subjects.length} {t('admin.exams_page.subjects')}</small>
+      <small style={{ color: 'var(--ink3)', font: '600 12px var(--fb)' }}>{dateLabel(e.startsOn)}{e.endsOn !== e.startsOn ? t('admin.exams_page.to', { dateLabel: dateLabel(e.endsOn) }) : ''} · {t('admin.exams_page.n_subjects', { n: e.subjects.length })}</small>
       <span className="us" style={{ gap: 6, marginTop: 4 }}>
         <span className="r"><span>{t('admin.exams_page.marks_entered')}</span><b>{e.entered} {t('admin.exams_page.of')}{' '}{e.expected}</b></span>
         <span className="bar" style={{ height: 14 }}><i style={{ width: `${p}%` }}></i></span>
@@ -289,7 +289,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
           ) : (
             !results.data ? <Skeleton kind="table" rows={5} /> : results.data.rows.length === 0 ? <div style={{ padding: 16 }}><EmptyNote icon="exams" title={t('admin.exams_page.no_results_yet')} body={t('admin.exams_page.results_appear_here_as_marks')} /></div> : (
               <>
-                <div className="tgrow" style={{ marginBottom: 10 }}><span className="chip v">{t('admin.exams_page.average')}{' '}{results.data.average}%</span><span className="chip g">{results.data.passPct}{t('admin.exams_page.passed')}</span><span className="chip">{results.data.rows.length} {t('admin.exams_page.students')}</span></div>
+                <div className="tgrow" style={{ marginBottom: 10 }}><span className="chip v">{t('admin.exams_page.average')}{' '}{results.data.average}%</span><span className="chip g">{results.data.passPct}{t('admin.exams_page.passed')}</span><span className="chip">{t('admin.exams_page.n_students', { n: results.data.rows.length })}</span></div>
                 <div className="lscroll" style={{ maxHeight: 'min(46dvh,400px)', border: '1px solid var(--line)', borderRadius: 16 }}>
                   <div style={{ minWidth: 520 }}>
                     {results.data.rows.map((r) => (

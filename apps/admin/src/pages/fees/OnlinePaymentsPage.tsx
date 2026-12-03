@@ -76,7 +76,7 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
           </div></div>
           {found.length > 25 && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 20px 16px', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
-              <span className="help">{(page - 1) * 25 + 1}–{(page - 1) * 25 + list.length} {t('admin.online_payments_page.of')}{' '}{found.length}</span>
+              <span className="help">{t('admin.online_payments_page.range_of', { from: (page - 1) * 25 + 1, to: (page - 1) * 25 + list.length, total: found.length })}</span>
               <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('admin.online_payments_page.previous')}</button><button className="btn sm" disabled={page * 25 >= found.length} onClick={() => setPage(page + 1)}>{t('admin.online_payments_page.next')}</button></span>
             </div>
           )}

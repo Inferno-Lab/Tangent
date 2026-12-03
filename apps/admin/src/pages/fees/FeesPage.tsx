@@ -140,7 +140,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
             )}
             {(overdue.data?.total ?? 0) > 25 && (
               <div className="fx" style={{ justifyContent: 'space-between', padding: '12px 20px 20px', gap: 10 }}>
-                <span className="t2" style={{ fontSize: 13 }}>{(page - 1) * 25 + 1}–{(page - 1) * 25 + rows.length} {t('admin.fees_page.of_2')}{' '}{overdue.data!.total}</span>
+                <span className="t2" style={{ fontSize: 13 }}>{t('admin.fees_page.range_of', { from: (page - 1) * 25 + 1, to: (page - 1) * 25 + rows.length, total: overdue.data!.total })}</span>
                 <span className="fx" style={{ gap: 8 }}><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('admin.fees_page.previous')}</button><button className="btn sm" disabled={page * 25 >= overdue.data!.total} onClick={() => setPage(page + 1)}>{t('admin.fees_page.next')}</button></span>
               </div>
             )}

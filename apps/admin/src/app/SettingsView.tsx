@@ -58,7 +58,7 @@ export function SettingsEditor({ keys: asked, title = t('admin.settings_view.set
   if (!v) return null;
   return (
     <div className={shake.cls}>
-      <Card title={title} chip={changed.length ? <span className="chip a">{changed.length} {t('admin.settings_view.unsaved')}</span> : undefined}>
+      <Card title={title} chip={changed.length ? <span className="chip a">{t('admin.settings_view.n_unsaved', { n: changed.length })}</span> : undefined}>
         {!keys.length && <EmptyNote icon="setup" title={t('admin.settings_view.nothing_to_set_here')} body={t('admin.settings_view.this_part_of_the_school')} />}
         {!can && keys.length > 0 && <div className="help" style={{ marginTop: 0 }}>{t('admin.settings_view.you_can_see_these_settings')}</div>}
         {keys.map((k) => {

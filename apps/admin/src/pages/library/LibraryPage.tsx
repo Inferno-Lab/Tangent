@@ -104,7 +104,7 @@ export function LibraryPage() { const app = useApp();
             )}
             {books.length > 50 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 20px 16px', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
-                <span className="help">{(page - 1) * 50 + 1}–{Math.min(page * 50, books.length)} {tr('admin.library_page.of')}{' '}{books.length} {tr('admin.library_page.titles_2')}</span>
+                <span className="help">{tr('admin.library_page.range_of_titles', { from: (page - 1) * 50 + 1, to: Math.min(page * 50, books.length), total: books.length })}</span>
                 <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{tr('admin.library_page.previous')}</button><button className="btn sm" disabled={page * 50 >= books.length} onClick={() => setPage(page + 1)}>{tr('admin.library_page.next')}</button></span>
               </div>
             )}

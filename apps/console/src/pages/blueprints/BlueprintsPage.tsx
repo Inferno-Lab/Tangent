@@ -49,7 +49,7 @@ export function BlueprintsPage() { const app = useApp();
             const isOpen = open === bp.id;
             return (
               <Card key={k} title={bp.name} chip={<span className={`chip ${on ? 'v' : 'a'}`}>{TARGET[bp.target] ?? bp.target} · {on ? tr('console.blueprints_page.v_on', { version: on.version }) : tr('console.blueprints_page.not_on')}</span>}>
-                <div className="help">{bp.plan ? tr('console.blueprints_page.only_for_the_plan', { plan: bp.plan }) : ''}{tr('console.blueprints_page.by')}{' '}{bp.createdBy} · {ago(bp.createdAt)}. {steps.filter((s) => s.enabled).length} {tr('console.blueprints_page.of')}{' '}{steps.length} {tr('console.blueprints_page.steps_on')}</div>
+                <div className="help">{bp.plan ? tr('console.blueprints_page.only_for_the_plan', { plan: bp.plan }) : ''}{tr('console.blueprints_page.by')}{' '}{bp.createdBy} · {ago(bp.createdAt)}. {tr('console.blueprints_page.n_of_steps_on', { on: steps.filter((s) => s.enabled).length, n: steps.length })}</div>
                 {waiting && (
                   <div className="kv" style={{ marginTop: 8 }}>
                     <span>{tr('console.blueprints_page.version')}{' '}{waiting.version} {tr('console.blueprints_page.saved')}{' '}{ago(waiting.createdAt)} {tr('console.blueprints_page.by_2')}{' '}{waiting.createdBy}{tr('console.blueprints_page.not_on_yet')}</span>

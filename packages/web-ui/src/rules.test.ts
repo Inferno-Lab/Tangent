@@ -218,6 +218,12 @@ describe('every word in a language catalogue', () => {
     expect(found, 'put the words in the area’s i18n/en.json and show t(\'area.key\') (node tools/i18n-extract.mjs does it)').toEqual([]);
   });
 
+  it('puts a count inside its message, never beside it ("1 subjects", "1 changes")', () => {
+    // {list.length} {t('x.subjects')} reads "1 subjects", and other languages cannot make the word agree with the number
+    const found = hits(allTsx, /\{[^{}]*(\.length|\.size)[^{}]*\}\s*(\{' '\})?\s*\{(t|tr)\('/);
+    expect(found, "pass the count to the message: t('x.n_subjects', { n }) with {n, plural, one {# subject} other {# subjects}}").toEqual([]);
+  });
+
   it('leaves no English chosen in code (photo/photos, " and ", "it"/"them")', async () => {
     // @ts-expect-error a plain .mjs tool
     const { englishInCode } = (await import('../../../tools/i18n-english.mjs')) as { englishInCode: () => string[] };

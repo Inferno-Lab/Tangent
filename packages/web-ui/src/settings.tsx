@@ -59,7 +59,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
     <div className="tgrow">{options.map((o) => {
       const at = list.indexOf(o.key);
       return <button key={o.key} type="button" className={`chip ${at >= 0 ? 'v' : ''}`} aria-pressed={at >= 0} disabled={disabled} onClick={() => toggle(o.key, max)} style={{ cursor: disabled ? 'default' : 'pointer' }}>{at >= 0 && meta.kind !== 'classes' && meta.kind !== 'multi' && meta.kind !== 'appRoles' ? `${at + 1}. ` : ''}{o.label}</button>;
-    })}{max && <span className="help">{list.length} {tr('ui.settings.of')}{' '}{max}</span>}</div>,
+    })}{max && <span className="help">{tr('ui.settings.n_of_max', { n: list.length, max })}</span>}</div>,
   );
   switch (meta.kind) {
     case 'bool':
@@ -455,7 +455,7 @@ function AppLayoutEditor({ value, has, disabled, onChange }: { value: Record<App
         const offered = APP_CATALOG[slot].filter((c) => c.roles.includes(role) && has.modules.includes(c.module) && hasKey(has, c.feature));
         return (
           <div key={slot} style={{ marginTop: 10 }}>
-            <div className="help" style={{ margin: '0 0 4px' }}><b>{title}</b> · {cur[slot].length} {tr('ui.settings.of')}{' '}{max}{slot === 'dock' ? tr('ui.settings.profile_is_always_last') : ''}</div>
+            <div className="help" style={{ margin: '0 0 4px' }}><b>{title}</b> · {tr('ui.settings.n_of_max', { n: cur[slot].length, max })}{slot === 'dock' ? tr('ui.settings.profile_is_always_last') : ''}</div>
             <div className="tgrow">{offered.length ? offered.map((o) => {
               const at = cur[slot].indexOf(o.key);
               return <button key={o.key} type="button" className={`chip ${at >= 0 ? 'v' : ''}`} aria-pressed={at >= 0} disabled={disabled} onClick={() => set(slot, o.key, max)}>{at >= 0 ? `${at + 1}. ` : ''}{o.label}</button>;

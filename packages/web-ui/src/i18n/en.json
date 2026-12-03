@@ -211,7 +211,6 @@
  "ui.settings.no_other_schemes": "Every mark uses the scale above. Add a scheme where some year groups or subjects are graded differently.",
  "ui.settings.none_ticked_every_fee": "None ticked: every fee.",
  "ui.settings.not_saved_yet": "{name}: not saved yet",
- "ui.settings.of": "of",
  "ui.settings.off": "Off",
  "ui.settings.offered": "Offered",
  "ui.settings.offered_from": "Offered from",
@@ -452,5 +451,6 @@
  "ui.confirm.keep": "Keep it",
  "ui.settings.who_uses_it": "Who uses {name}",
  "ui.settings.only_these_roles": "Only these roles:",
- "ui.settings.every_role": "Every role (or choose some):"
+ "ui.settings.every_role": "Every role (or choose some):",
+ "ui.settings.n_of_max": "{n} of {max}"
 }

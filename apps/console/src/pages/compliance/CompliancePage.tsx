@@ -47,13 +47,13 @@ export function CompliancePage() {
         {telling && <Tell r={telling} onClose={() => setTelling(null)} onDone={(m) => { setTelling(null); refresh(); say(m); }} />}
       </>}>
       {tab === 'breaches' && (
-        <Card title={t('console.compliance_page.breaches')} chip={<span className={`chip ${breaches.some((b) => b.status !== 'closed') ? 'c' : 'g'}`}>{breaches.filter((b) => b.status !== 'closed').length} {t('console.compliance_page.open')}</span>}>
+        <Card title={t('console.compliance_page.breaches')} chip={<span className={`chip ${breaches.some((b) => b.status !== 'closed') ? 'c' : 'g'}`}>{t('console.compliance_page.n_open', { n: breaches.filter((b) => b.status !== 'closed').length })}</span>}>
           {breaches.length === 0 ? <EmptyState scene="breaches" onAction={canWrite ? () => setAdding('breach') : undefined} />
             : breaches.map((b) => <Row key={b.id} r={b} canWrite={canWrite} busy={close.isPending} onTell={() => setTelling(b)} onClose={() => close.mutate(b.id)} />)}
         </Card>
       )}
       {tab === 'agreements' && (
-        <Card title={t('console.compliance_page.agreements')} chip={<span className="chip">{agreements.filter((x) => x.status === 'open').length} {t('console.compliance_page.to_sign')}</span>}>
+        <Card title={t('console.compliance_page.agreements')} chip={<span className="chip">{t('console.compliance_page.n_to_sign', { n: agreements.filter((x) => x.status === 'open').length })}</span>}>
           {agreements.length === 0 ? <EmptyState scene="compliance" label={t('console.compliance_page.add_an_agreement')} onAction={canWrite ? () => setAdding('dpa') : undefined} />
             : agreements.map((x) => <Row key={x.id} r={x} canWrite={canWrite} busy={false} onSign={() => setSigning(x)} onFile={() => download(x)} />)}
         </Card>
@@ -66,7 +66,7 @@ export function CompliancePage() {
         </Card>
       )}
       {tab === 'requests' && (
-        <Card title={t('console.compliance_page.data_requests_at_every_school')} chip={<span className="chip">{requests.data?.length ?? 0} {t('console.compliance_page.open')}</span>}>
+        <Card title={t('console.compliance_page.data_requests_at_every_school')} chip={<span className="chip">{t('console.compliance_page.n_open', { n: requests.data?.length ?? 0 })}</span>}>
           <div className="help" style={{ marginTop: 0 }}>{t('console.compliance_page.asked_for_by_families_and')}</div>
           {!app.can('audit.read') ? <div className="help">{t('console.compliance_page.your_role_does_not_include')}</div>
             : requests.isLoading ? <Skeleton kind="rows" rows={3} />

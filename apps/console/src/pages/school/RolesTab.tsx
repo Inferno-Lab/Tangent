@@ -113,7 +113,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
       </div>
 
       <div className="card s12 rise">
-        <div className="ch" style={{ flexWrap: 'wrap', gap: 10 }}><h2>{tr('console.roles_tab.who_has_which_role')}</h2><span className="chip">{q.data.staff.length} {tr('console.roles_tab.staff')}</span><span className="grow"></span>
+        <div className="ch" style={{ flexWrap: 'wrap', gap: 10 }}><h2>{tr('console.roles_tab.who_has_which_role')}</h2><span className="chip">{tr('console.roles_tab.n_staff', { n: q.data.staff.length })}</span><span className="grow"></span>
           <div className="srch" style={{ minWidth: 200, height: 38 }}><Icon name="search" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder={tr('console.roles_tab.find_a_person')} aria-label={tr('console.roles_tab.find_a_person')} style={{ border: 0, outline: 0, background: 'none', font: '600 13px var(--fb)', color: 'var(--ink)', flex: 1, minWidth: 0 }} /></div>
         </div>
         <div className="help">{tr('console.roles_tab.whether_the_school_may_also')}</div>
