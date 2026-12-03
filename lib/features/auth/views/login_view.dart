@@ -256,18 +256,25 @@ class _PasswordFieldState extends State<_PasswordField> {
                 child: Text('auth.password'.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
               ),
             ),
-            Pressable(
-              onTap: () => unawaited(showForgotPassword(widget.controller.email.text)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                child: Text('auth.forgot'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
-              ),),
-            Pressable(
-              onTap: () => unawaited(widget.controller.requestCode()),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text('auth.use_code'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
-              ),),
+            // Flexible: with large text or a longer language the links wrap instead of running off the row.
+            Flexible(
+              child: Pressable(
+                onTap: () => unawaited(showForgotPassword(widget.controller.email.text)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                  child: Text('auth.forgot'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
+                ),
+              ),
+            ),
+            Flexible(
+              child: Pressable(
+                onTap: () => unawaited(widget.controller.requestCode()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text('auth.use_code'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
+                ),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 8),
