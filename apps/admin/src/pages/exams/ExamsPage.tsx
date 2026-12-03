@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, listLabel, listOptions, schoolToday, type ExamRow, type ListItem } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, TimeField, currentLanguage, useShake, useMore, EmptyState, t, EmptyNote, useUnsaved, Skeleton } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, TimeField, currentLanguage, useShake, useMore, EmptyState, t, EmptyNote, useUnsaved, Skeleton } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, Avatar, dateLabel, problem, useOpenParam, useSetting } from '../../app/kit';
@@ -280,7 +280,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
               {m.students.map((s) => (
                 <div key={s.studentId} className="kv fend" style={{ gap: 12 }}>
                   <span style={{ minWidth: 160 }}>{s.name}</span>
-                  <span style={{ flex: 1, minWidth: 220 }}><Field placeholder={t('admin.exams_page.remark_for_example')} label={t('admin.exams_page.remark_for', { name: s.name })} value={remarkOf(s.studentId)} disabled={!editable} maxLength={400} onChange={(v) => setSaid({ ...said, [s.studentId]: v })} /></span>
+                  <span style={{ flex: 1, minWidth: 220 }}><AreaField rows={2} placeholder={t('admin.exams_page.remark_for_example')} label={t('admin.exams_page.remark_for', { name: s.name })} value={remarkOf(s.studentId)} disabled={!editable} maxLength={400} onChange={(v) => setSaid({ ...said, [s.studentId]: v })} /></span>
                   {editable && listOptions(bank).length > 0 && <Select compact aria-label={t('admin.exams_page.pick_a_remark', { name: s.name })} value="" onChange={(k) => k && setSaid({ ...said, [s.studentId]: listLabel(bank, k, currentLanguage()) })}
                     options={[{ value: '', label: t('admin.exams_page.pick_a_remark_short') }, ...listOptions(bank).map((i) => ({ value: i.key, label: listLabel(bank, i.key, currentLanguage()) }))]} />}
                 </div>

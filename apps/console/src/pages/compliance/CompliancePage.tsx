@@ -185,7 +185,7 @@ function Add({ kind, onClose, onDone }: { kind: 'dpa' | 'breach'; onClose: () =>
       <div className="stack">
         <SelectField label={t('console.compliance_page.school')} value={f.schoolId} onChange={set('schoolId')} error={err.schoolId} options={[{ value: '', label: t('console.compliance_page.choose_a_school_2') }, ...(schools.data ?? []).map((s) => ({ value: s.id, label: s.name }))]} />
         <Field label={kind === 'dpa' ? t('console.compliance_page.agreement') : t('console.compliance_page.what_happened')} placeholder={kind === 'dpa' ? t('console.compliance_page.agreement_example') : t('console.compliance_page.what_happened_example')} value={f.title} onChange={set('title')} error={err.title} maxLength={120} />
-        <Field placeholder={t('console.compliance_page.details_optional_example')} label={t('console.compliance_page.details_optional')} value={f.note} onChange={set('note')} maxLength={600} />
+        <AreaField rows={3} placeholder={t('console.compliance_page.details_optional_example')} label={t('console.compliance_page.details_optional')} value={f.note} onChange={set('note')} maxLength={600} />
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

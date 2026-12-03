@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { CAPABILITY_LABELS, fmtMoney, schoolToday, type Capability, type InvoiceRowC } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, MonthField, NumberField, Select, useShake, EmptyState, EmptyNote, t as tr, confirmFirst } from '@tangent/web-ui';
+import { AreaField, DateField, Dialog, EmptyCard, Field, MonthField, NumberField, Select, useShake, EmptyState, EmptyNote, t as tr, confirmFirst } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -155,7 +155,7 @@ function InvoiceDialog({ r, can, onClose, onDone }: { r: InvoiceRowC; can: boole
           </div>
           <Field label={tr('console.billing_page.payment_reference')} value={f.reference} onChange={(v) => set({ reference: v })} error={err.reference} maxLength={80} placeholder={tr('console.billing_page.bank_transfer_reference')} />
         </>}
-        {(mode === 'cancel' || mode === 'dispute') && <Field label={mode === 'cancel' ? tr('console.billing_page.why_cancel') : tr('console.billing_page.what_they_dispute')} value={f.note} onChange={(note) => set({ note })} error={err.note} maxLength={300} placeholder={mode === 'cancel' ? tr('console.billing_page.why_cancel_example') : tr('console.billing_page.what_they_dispute_example')} />}
+        {(mode === 'cancel' || mode === 'dispute') && <AreaField rows={2} label={mode === 'cancel' ? tr('console.billing_page.why_cancel') : tr('console.billing_page.what_they_dispute')} value={f.note} onChange={(note) => set({ note })} error={err.note} maxLength={300} placeholder={mode === 'cancel' ? tr('console.billing_page.why_cancel_example') : tr('console.billing_page.what_they_dispute_example')} />}
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>

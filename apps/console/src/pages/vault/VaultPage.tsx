@@ -378,7 +378,7 @@ function Editor({ view, item, onClose, onDone }: { view: VaultView; item?: Vault
             </div>
           </div>
         )}
-        {info.totp && <Field label={t('console.vault_page.authenticator_key')} value={f.totp ?? ''} onChange={(totp) => set({ totp })} error={err.totp} maxLength={300} placeholder={t('console.vault_page.authenticator_key_example')} hint={t('console.vault_page.authenticator_key_hint')} autoComplete="off" />}
+        {info.totp && <Field spellCheck={false} label={t('console.vault_page.authenticator_key')} value={f.totp ?? ''} onChange={(totp) => set({ totp })} error={err.totp} maxLength={300} placeholder={t('console.vault_page.authenticator_key_example')} hint={t('console.vault_page.authenticator_key_hint')} autoComplete="off" />}
         {(f.fields ?? []).map((x, i) => (
           <div key={i} className="card" style={{ padding: 12, boxShadow: 'none', background: 'var(--sunk)' }}>
             <div className="two">

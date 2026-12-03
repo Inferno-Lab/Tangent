@@ -119,6 +119,15 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(unasked, 'ask first with confirmFirst({ title, body, yes }, () => …) from @tangent/web-ui').toEqual([]);
   });
 
+  it('takes a few sentences in a box that grows, never a one-line field', () => {
+    // A one-line field scrolls what does not fit out of sight; a remark, a reason or a description wraps in an AreaField.
+    // A link, or a key or code (spellCheck={false}), stays on one line.
+    const prose = allTsx.flatMap((f) => [...read(f).matchAll(/<Field\b((?:=>|[^<>])*?)\/>/g)]
+      .filter((m) => Number(/maxLength=\{(\d+)\}/.exec(m[1]!)?.[1] ?? 0) > 200 && !/type="url"|spellCheck=\{false\}/.test(m[1]!))
+      .map((m) => `${rel(f)}:${read(f).slice(0, m.index).split('\n').length}`));
+    expect(prose, 'use AreaField (rows={2} or more) for text longer than a line').toEqual([]);
+  });
+
   it('lets every row an editor adds be taken out again', () => {
     // An editor that appends a row (a step, a stop, a leave type) also drops one, in the same component or setting kind; a
     // row that records may already use is retired instead, and one added since the last save is removed (settings.tsx).

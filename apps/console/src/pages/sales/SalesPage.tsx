@@ -152,7 +152,7 @@ function DealDialog({ deal, onClose, onDone }: { deal: DealRow | null; onClose: 
           <Field label={t('console.sales_page.school')} value={f.schoolName} onChange={(schoolName) => set({ schoolName })} error={err.schoolName} maxLength={120} placeholder={t('console.sales_page.school_example')} />
           <SelectField label={t('console.sales_page.stage')} value={f.stage} onChange={(s) => set({ stage: s as DealStage })} options={DEAL_STAGES.map((s) => ({ value: s, label: DEAL_STAGE_LABELS[s] }))} />
         </div>
-        {f.stage === 'lost' && <Field label={t('console.sales_page.why_lost')} value={f.lostReason} onChange={(lostReason) => set({ lostReason })} error={err.lostReason} maxLength={300} placeholder={t('console.sales_page.why_lost_example')} />}
+        {f.stage === 'lost' && <AreaField rows={2} label={t('console.sales_page.why_lost')} value={f.lostReason} onChange={(lostReason) => set({ lostReason })} error={err.lostReason} maxLength={300} placeholder={t('console.sales_page.why_lost_example')} />}
         <div className="two">
           <Field label={t('console.sales_page.contact')} value={f.contactName} onChange={(contactName) => set({ contactName })} maxLength={80} placeholder={t('console.sales_page.contact_example')} />
           <Field type="email" label={t('console.sales_page.email')} value={f.contactEmail} onChange={(contactEmail) => set({ contactEmail })} error={err.contactEmail} maxLength={160} placeholder={t('console.sales_page.email_example')} />

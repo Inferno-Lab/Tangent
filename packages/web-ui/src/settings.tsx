@@ -3,7 +3,7 @@ import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, hasKey, type AppRole } from '@
 import { AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, formatExample } from '@tangent/contracts';
 import { Checkbox, DateField, FilePick, NumberField, TimeField } from './fields';
 import { ColourField } from './ColourPicker';
-import { ErrorLine, Field, PhoneField, SelectField } from './forms';
+import { AreaField, ErrorLine, Field, PhoneField, SelectField } from './forms';
 import { Select } from './Select';
 import { Icon } from './Icon';
 import { EmptyNote } from './EmptyCard';
@@ -308,7 +308,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
           {types.map((x, i) => (
             <div key={x.key} className="stack" style={{ gap: 6 }}>
               <div className="fend">
-                <div style={{ width: 220 }}><Field placeholder={tr('ui.settings.certificate_type_example')} label={tr('ui.settings.name')} value={x.name} disabled={disabled} maxLength={60} onChange={(v) => put(i, { name: v })} /></div>
+                <div style={{ flex: '1 1 260px', minWidth: 0 }}><Field placeholder={tr('ui.settings.certificate_type_example')} label={tr('ui.settings.name')} value={x.name} disabled={disabled} maxLength={60} onChange={(v) => put(i, { name: v })} /></div>
                 <div style={{ width: 190 }}><Field placeholder={tr('ui.settings.own_numbering_example', { yyyy: '{yyyy}', 'seq:4': '{seq:4}' })} label={tr('ui.settings.own_numbering')} value={x.series} disabled={disabled} maxLength={40} onChange={(v) => put(i, { series: v })} /></div>
                 <div style={{ width: 120 }}><NumberField label={tr('ui.settings.fee')} min={0} max={1000000} decimals value={String(x.fee)} disabled={disabled} onChange={(v) => put(i, { fee: Math.max(0, Number(v) || 0) })} /></div>
                 <Checkbox checked={x.noDues} disabled={disabled} label={tr('ui.settings.only_when_nothing_is_owed')} onChange={(on) => put(i, { noDues: on })} />
@@ -597,7 +597,7 @@ function ListItemsEditor({ value, saved, languages, max, disabled, onChange }: {
         return (
           <div key={it.key} style={{ marginTop: 6 }}>
             <div className="fend" style={{ opacity: off ? 0.6 : 1 }}>
-              <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.item_example')} label={tr('ui.settings.item', { p0: i + 1 })} value={it.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
+              <div style={{ flex: '1 1 240px', minWidth: 0 }}><Field placeholder={tr('ui.settings.item_example')} label={tr('ui.settings.item', { p0: i + 1 })} value={it.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
               <div style={{ width: 100 }}><Field placeholder={tr('ui.settings.code_example')} label={tr('ui.settings.code')} value={it.code ?? ''} maxLength={8} disabled={disabled} onChange={(v) => put(i, { code: v || undefined })} /></div>
               {languages.length > 0 && <button type="button" className="btn sm" aria-expanded={open === i} disabled={disabled} onClick={() => setOpen(open === i ? null : i)}>{tr('ui.settings.other_languages')}</button>}
               {saved && !saved.has(it.key)
@@ -831,7 +831,7 @@ function AdmissionStagesEditor({ value, languages, disabled, onChange }: { value
           <div className="fend">
             <span className="chip">{i + 1}</span>
             <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.stage_example')} label={tr('ui.settings.stage')} value={s.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
-            <div style={{ flex: 2, minWidth: 200 }}><Field placeholder={tr('ui.settings.stage_hint_example')} label={tr('ui.settings.stage_hint')} value={s.hint} maxLength={80} disabled={disabled} onChange={(v) => put(i, { hint: v })} /></div>
+            <div style={{ flex: '2 1 260px', minWidth: 0 }}><Field placeholder={tr('ui.settings.stage_hint_example')} label={tr('ui.settings.stage_hint')} value={s.hint} maxLength={80} disabled={disabled} onChange={(v) => put(i, { hint: v })} /></div>
           </div>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
             <Checkbox checked={s.needsDate} disabled={disabled} label={tr('ui.settings.stage_on_a_day')} onChange={(on) => put(i, { needsDate: on })} />
@@ -944,9 +944,10 @@ function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange
                     options={[{ value: '', label: tr('ui.settings.always') }, ...DOC_PLACEHOLDERS[kind].map((p) => ({ value: p, label: `{${p}}` }))]} /></div>
                   {['heading', 'text', 'fact', 'signatures'].includes(b.kind) && <div style={{ height: 42, display: 'flex', alignItems: 'center' }}><Checkbox checked={!!b.bold} disabled={disabled} label={tr('ui.settings.bold')} onChange={(on) => put(i, { bold: on || undefined })} /></div>}
                 </div>
-                {['heading', 'text', 'fact'].includes(b.kind) && <div style={{ marginTop: 10 }}><Field label={b.kind === 'fact' ? tr('ui.settings.label') : tr('ui.settings.words')} placeholder={b.kind === 'fact' ? tr('ui.settings.fact_example') : b.kind === 'heading' ? tr('ui.settings.heading_example') : tr('ui.settings.text_example')} value={b.text ?? ''} maxLength={2000} disabled={disabled} onChange={(v) => put(i, { text: v })} /></div>}
+                {['heading', 'fact'].includes(b.kind) && <div style={{ marginTop: 10 }}><Field label={b.kind === 'fact' ? tr('ui.settings.label') : tr('ui.settings.words')} placeholder={b.kind === 'fact' ? tr('ui.settings.fact_example') : tr('ui.settings.heading_example')} value={b.text ?? ''} maxLength={200} disabled={disabled} onChange={(v) => put(i, { text: v })} /></div>}
+                {b.kind === 'text' && <div style={{ marginTop: 10 }}><AreaField rows={3} label={tr('ui.settings.words')} placeholder={tr('ui.settings.text_example')} value={b.text ?? ''} maxLength={2000} disabled={disabled} onChange={(v) => put(i, { text: v })} /></div>}
                 {langs && ['heading', 'text', 'fact'].includes(b.kind) && words(b, 'text')}
-                {b.kind === 'fact' && <div style={{ marginTop: 10 }}><Field placeholder={tr('ui.settings.value_at_the_end_example', { amount: '{amount}' })} label={tr('ui.settings.value_at_the_end')} value={b.value ?? ''} maxLength={400} disabled={disabled} onChange={(v) => put(i, { value: v })} /></div>}
+                {b.kind === 'fact' && <div style={{ marginTop: 10 }}><Field placeholder={tr('ui.settings.value_at_the_end_example', { amount: '{amount}' })} label={tr('ui.settings.value_at_the_end')} value={b.value ?? ''} maxLength={200} disabled={disabled} onChange={(v) => put(i, { value: v })} /></div>}
                 {b.kind === 'signatures' && <div className="fld" style={{ marginTop: 10 }}><label>{tr('ui.settings.who_signs')}</label>
                   <div className="inp" style={{ height: 'auto' }}><textarea style={ta} placeholder={tr('ui.settings.who_signs_example')} value={b.value ?? ''} disabled={disabled} maxLength={400} onChange={(e) => put(i, { value: e.target.value })} aria-label={tr('ui.settings.who_signs')} /></div></div>}
                 {langs && (b.kind === 'fact' || b.kind === 'signatures') && words(b, 'value')}
@@ -1042,7 +1043,7 @@ function AttendanceMarksEditor({ value, max, disabled, onChange }: { value: Atte
     <div>
       {value.map((m, i) => (
         <div key={m.key} className="fend" style={{ marginTop: 6 }}>
-          <div style={{ flex: 1, minWidth: 150 }}><Field placeholder={tr('ui.settings.mark_example')} label={tr('ui.settings.mark')} value={m.name} maxLength={30} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
+          <div style={{ flex: '1 1 200px', minWidth: 0 }}><Field placeholder={tr('ui.settings.mark_example')} label={tr('ui.settings.mark')} value={m.name} maxLength={30} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
           <div style={{ width: 90 }}><Field placeholder={tr('ui.settings.letter_example')} label={tr('ui.settings.letter')} value={m.code} maxLength={3} disabled={disabled} onChange={(v) => put(i, { code: v })} /></div>
           <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.means')} value={m.meaning} disabled={disabled} onChange={(k) => put(i, { meaning: k as AttendanceMarkDef['meaning'] })} options={ATTENDANCE_MARKS.map((k) => ({ value: k, label: MARK_MEANING_LABELS[k] }))} /></div>
           <button type="button" className="btn sm" disabled={disabled || value.length <= 2} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>

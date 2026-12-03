@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, permissionAvailable, type RoleDef } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, useShake, Icon, useMore, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
+import { AreaField, Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, useShake, Icon, useMore, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
 import { url } from '../../app/base';
 import { useApp } from '../../app/context';
 
@@ -81,7 +81,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
           <>
             <div className="two" style={{ marginTop: 12 }}>
               <Field placeholder={tr('console.roles_tab.role_name_example')} label={tr('console.roles_tab.role_name')} value={name} onChange={(v) => { setName(v); setErr({}); }} error={err.name} disabled={readOnly} maxLength={40} />
-              <Field placeholder={tr('console.roles_tab.what_it_is_for_example')} label={tr('console.roles_tab.what_it_is_for')} value={desc} onChange={setDesc} disabled={readOnly} maxLength={160} />
+              <AreaField rows={2} placeholder={tr('console.roles_tab.what_it_is_for_example')} label={tr('console.roles_tab.what_it_is_for')} value={desc} onChange={setDesc} disabled={readOnly} maxLength={160} />
             </div>
             {cur?.locked && <div className="help">{tr('console.roles_tab.the_principal_role_always_has')}</div>}
             <div className="rolh2" style={{ marginTop: 12 }}>

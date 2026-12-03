@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_LEAVE_TYPES, DEFAULT_STAFF_MARKS, addDays, schoolToday, type AttendanceMarkDef, type LeaveType, type StaffDayRow, type StaffLeaveRow, type LessonOn } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, MonthField, NumberField, Presence, Segmented, Select, SelectField, useShake, t } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, MonthField, NumberField, Presence, Segmented, Select, SelectField, useShake, t } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
@@ -159,7 +159,7 @@ function RecordLeave({ onClose, onDone }: { onClose: () => void; onDone: (m: str
         </div>
         {type?.halfDays && <Segmented label={t('admin.staff_time.how_long')} value={f.half} onChange={(v) => setF({ ...f, half: v })}
           options={[{ value: '', label: t('admin.staff_time.whole_days') }, { value: 'am', label: t('admin.staff_time.morning') }, { value: 'pm', label: t('admin.staff_time.afternoon') }]} />}
-        <Field placeholder={t('admin.staff_time.reason_optional_example')} label={t('admin.staff_time.reason_optional')} value={f.reason} onChange={(v) => setF({ ...f, reason: v })} maxLength={500} />
+        <AreaField rows={2} placeholder={t('admin.staff_time.reason_optional_example')} label={t('admin.staff_time.reason_optional')} value={f.reason} onChange={(v) => setF({ ...f, reason: v })} maxLength={500} />
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

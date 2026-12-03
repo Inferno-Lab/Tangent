@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, STEP_LABELS, type BlueprintRow, type RoleTemplate, DEPLOY_TARGET_LABELS } from '@tangent/contracts';
-import { Checkbox, Dialog, ErrorLine, Field, SelectField, useShake, Icon, EmptyState, EmptyNote, t as tr, useUnsaved, Skeleton } from '@tangent/web-ui';
+import { AreaField, Checkbox, Dialog, ErrorLine, Field, SelectField, useShake, Icon, EmptyState, EmptyNote, t as tr, useUnsaved, Skeleton } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
@@ -131,7 +131,7 @@ function StartingRoles({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void 
         <div style={{ marginTop: 12 }}>
           <div className="two">
             <Field placeholder={tr('console.blueprints_page.role_name_example')} label={tr('console.blueprints_page.role_name')} value={cur.name} onChange={(v) => put({ ...cur, name: v })} disabled={!can} maxLength={40} />
-            <Field placeholder={tr('console.blueprints_page.what_it_is_for_example')} label={tr('console.blueprints_page.what_it_is_for')} value={cur.description} onChange={(v) => put({ ...cur, description: v })} disabled={!can} maxLength={160} />
+            <AreaField rows={2} placeholder={tr('console.blueprints_page.what_it_is_for_example')} label={tr('console.blueprints_page.what_it_is_for')} value={cur.description} onChange={(v) => put({ ...cur, description: v })} disabled={!can} maxLength={160} />
           </div>
           {cur.key === 'principal' && <div className="help">{tr('console.blueprints_page.the_principal_always_has_everything')}</div>}
           {(
