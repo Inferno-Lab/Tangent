@@ -98,7 +98,7 @@ export function PlanTab({ d, say }: { d: SchoolDetail; say: Say }) {
               {on && m.features.length > 0 && (
                 <div className="tgrow" style={{ marginTop: 10, paddingInlineStart: 56 }}>
                   {m.features.map((f) => f.state === 'planned'
-                    ? <span key={f.key} className="chip" style={{ maxWidth: '100%' }} data-tip={t('console.plan_tab.planned_not_built_yet', { name: f.name })}><span style={{ overflowWrap: 'anywhere' }}>{f.name} {t('console.plan_tab.planned')}</span></span>
+                    ? <span key={f.key} className="chip" data-tip={t('console.plan_tab.planned_not_built_yet', { name: f.name })}>{f.name} {t('console.plan_tab.planned')}</span>
                     : (
                       <Fragment key={f.key}>
                         <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', font: '600 13px var(--fb)' }}>

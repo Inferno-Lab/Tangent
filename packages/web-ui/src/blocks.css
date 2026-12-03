@@ -72,6 +72,8 @@
 /* Columns that EvenRows lines up keep their own heights; it trims the taller list instead of stretching anything. */
 .nest [data-even]{align-items:start!important}
 .nest .tgrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* A chip wider than its whole row wraps its words, never runs out of the card (which clips it). */
+.nest .tgrow>.chip{max-width:100%;height:auto;min-height:26px;padding-block:4px;white-space:normal;overflow-wrap:anywhere}
 .nest .opt{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:18px;border:1.5px solid var(--line2);background:var(--s1);cursor:pointer;text-align:start;width:100%;transition:border-color var(--t2),background var(--t2),transform var(--t3) var(--e)}
 .nest .opt:hover{transform:translateY(-2px)}
 .nest .opt.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--s1))}
