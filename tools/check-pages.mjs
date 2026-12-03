@@ -155,7 +155,7 @@ async function worker() {
     await page.goto(it.url, { waitUntil: 'networkidle' }).catch((e) => errors.push(`goto ${e.message}`));
     // Settled: no request in flight for half a second (networkidle), no loading skeleton left (on a busy machine a page can still
     // be drawing its skeleton then, and the layout scan read its blank boxes as holes), then a frame for late layout.
-    await page.waitForFunction(() => !document.querySelector('.skc'), null, { timeout: 5000 }).catch(() => undefined);
+    await page.waitForFunction(() => !document.querySelector('.skc'), null, { timeout: 15000 }).catch(() => undefined);
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => undefined);
     const over = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })).catch(() => ({ sw: 0, cw: 0 }));
     const found = await auditPage(page).catch(() => []);
