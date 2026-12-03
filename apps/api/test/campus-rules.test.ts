@@ -122,10 +122,8 @@ describe('birthdays', () => {
     expect(JSON.stringify(teacherSees)).not.toContain('2014-');
     const familySees = (await f(parent, '/birthdays')).json;
     expect(familySees.map((b: any) => b.studentId)).toEqual([mine.id]);
-    // The office sees the whole school's on its dashboard.
-    const dash = (await call(admin, 'GET', '/v1/dashboard')).json.birthdays.map((b: any) => b.studentId);
-    expect(dash).toEqual(expect.arrayContaining([inTaught, elsewhere, mine.id]));
-    expect(dash).not.toContain(other.id);
+    // The dashboard lists no birthdays (the owner's call, 4 December 2026): the people who teach a child see theirs in the app.
+    expect((await call(admin, 'GET', '/v1/dashboard')).json).not.toHaveProperty('birthdays');
     // The morning's wish reaches the birthday child's family and no one else's.
     const before = Number((await h.registry.query("select count(*) n from sandbox_messages where school_slug = $1 and body like 'Happy birthday%'", [h.slug])).rows[0].n);
     const svc = h.app.get((await import('../src/school/birthdays.service.js')).BirthdaysService);

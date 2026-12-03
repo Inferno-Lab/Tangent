@@ -5,7 +5,6 @@ import { ApprovalsService } from './approvals.service.js';
 import { AttendanceService } from './attendance.service.js';
 import { FeesService } from './fees.service.js';
 import { FilesService } from './files.service.js';
-import { BirthdaysService } from './birthdays.service.js';
 import { SettingsService, classScope } from './support.js';
 
 /** The run-up to exams that the sidebar card counts down through. */
@@ -24,7 +23,6 @@ export class DashboardService {
     private readonly attendance: AttendanceService,
     private readonly fees: FeesService,
     private readonly files: FilesService,
-    private readonly birthdays: BirthdaysService,
   ) {}
 
   async get(t: TenantCtx, user: { id: string; name: string; permissions: readonly string[] }, count = 6): Promise<DashboardData> {
@@ -108,7 +106,6 @@ export class DashboardService {
       feeHeads: feeSummary.byHead,
       classRolls: rolls,
       needsYou: needs,
-      birthdays: await this.birthdays.upcoming(t, user, 7, today).catch(() => []),
       timeline: timeline.map((e, i) => ({ id: e.id, time: e.time, title: e.title, subtitle: e.subtitle, state: !isToday ? 'done' : i < nowIdx ? 'done' : i === nowIdx ? 'now' : 'next' })),
       timelineProgress: progress,
       badges: { attendance: unmarked.length, admissions: counts.admissions, messages: counts.messages },

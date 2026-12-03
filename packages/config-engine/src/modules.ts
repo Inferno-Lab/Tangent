@@ -208,7 +208,6 @@ export const MODULES: ModuleManifest[] = localized([
     ],
     blocks: { workflows: ['admission', 'photo'], templates: [], series: ['people.admissionNumber'], entities: ['student', 'staff'], vocabulary: ['student', 'guardian', 'teacher', 'class', 'section', 'house', 'rollNumber', 'admissionNumber'] },
     dashboard: [
-      { kind: 'widget', key: 'birthdays', label: 'Birthdays', blurb: 'Whose birthday it is today and this week' },
       { kind: 'new', key: 'addStudent', label: 'Add student', blurb: 'A new student and their family', to: '/students?add=1', keys: 'N S', icon: 'students', anyOf: ['students.write'] },
     ],
   },
