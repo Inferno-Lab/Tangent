@@ -189,7 +189,7 @@ Future<void> _popups(WidgetTester tester, UserRole role) async {
 /// With SHOOT_SCROLL, the screen again after a long swipe up from its middle.
 Future<void> _scrolled(WidgetTester tester, String name) async {
   if (!_scroll) return;
-  await tester.dragFrom(Offset(_width / 2, _height * .7), const Offset(0, -480));
+  await tester.dragFrom(const Offset(_width / 2, _height * .7), const Offset(0, -480));
   await _settle(tester);
   await _save(tester, name);
 }
