@@ -82,7 +82,7 @@ void main() {
   test('glass is tinted with a solid colour or not at all', () {
     // Glass is a solid fill: a see-through tint is ignored and the theme's paper shows instead, so content coloured for
     // the tint (a light glass with dark ink) turned black on black in dark mode.
-    expect(_hits(_ui, RegExp(r'tint:[^,]*withValues\(alpha:\s*(0?\.\d+)'), (m) => double.parse(m[1]!) < .95), isEmpty,
+    expect(_hits(_ui, RegExp(r'\btint:[^,]*withValues\(alpha:\s*(0?\.\d+)'), (m) => double.parse(m[1]!) < .95), isEmpty,
         reason: 'pass an opaque tint (context.app.brand, AppColors.light.paper) or none, and colour the content for that fill');
   });
 

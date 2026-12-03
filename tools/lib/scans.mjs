@@ -165,10 +165,10 @@ export const fit = () => {
   }
   // 4. words that only appear when a value is missing
   const tw = document.createTreeWalker((window.__scanRoot ?? document.querySelector('.mn') ?? document.body), NodeFilter.SHOW_TEXT);
-  // The Languages page shows catalogue texts as written, and some start with a separator.
-  for (let t = location.pathname.endsWith('/languages') ? null : tw.nextNode(); t; t = tw.nextNode()) {
+  // The Languages page shows catalogue texts as written, and some start with a separator; Health lists errors as they came.
+  for (let t = /\/(languages|health)$/.test(location.pathname) ? null : tw.nextNode(); t; t = tw.nextNode()) {
     const s = t.parentElement.textContent.trim();
-    if (/undefined|NaN|\[object |null/.test(s) || /^·\s/.test(s)) out.push(`a missing value shows as text: "${s.slice(0, 40)}" in ${nm(t.parentElement)}`);
+    if (/\bundefined\b|\bNaN\b|\[object |\bnull\b/.test(s) || /^·\s/.test(s)) out.push(`a missing value shows as text: "${s.slice(0, 40)}" in ${nm(t.parentElement)}`);
   }
   return [...new Set(out)].slice(0, 30);
 };
