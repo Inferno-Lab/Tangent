@@ -119,6 +119,16 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(unasked, 'ask first with confirmFirst({ title, body, yes }, () => …) from @tangent/web-ui').toEqual([]);
   });
 
+  it('lets every row an editor adds be taken out again', () => {
+    // An editor that appends a row (a step, a stop, a leave type) also drops one, in the same component or setting kind; a
+    // row that records may already use is retired instead, and one added since the last save is removed (settings.tsx).
+    const stuck = allTsx.flatMap((f) => read(f).split(/\n(?=(?:export )?function |\s{4}case ')/).flatMap((chunk) =>
+      /^(?!\s*return\b).*\[\.\.\.[\w.]+, \{/m.test(chunk) && !/\.filter\(\([^)]*\) => [^)]*!==/.test(chunk)
+        ? [`${rel(f)}:${read(f).indexOf(chunk) === -1 ? '?' : read(f).slice(0, read(f).indexOf(chunk)).split('\n').length}  ${chunk.trim().split('\n')[0]!.slice(0, 80)}`]
+        : []));
+    expect(stuck, 'give each row a Remove (or Retire, for a row records point to) beside its Add').toEqual([]);
+  });
+
   it('has one shell per app, mounted by its signed-in layout', () => {
     expect(hits(tsx, /<Shell\b|useChrome\(/, (_, f) => !/app[\\/](Layout|useChrome)\.tsx$/.test(f)), 'render pages in PageScope; read the shell with useShellChrome()').toEqual([]);
   });

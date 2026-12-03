@@ -36,6 +36,16 @@ const ta = { width: '100%', minHeight: 90, resize: 'vertical', border: 0, outlin
  * One setting's editor, built from its SETTINGS_META entry: the console (Tangent) and the school's admin draw every setting
  * with this, so a new setting needs no new screen in either.
  */
+/**
+ * The keys of a list setting as saved. A row records may already point to is retired (Offered off, Retire); a row added
+ * since the last save never reached a record, so it can be removed outright.
+ */
+function savedKeys(meta: SettingMeta, ctx: SettingCtx, fallback: readonly { key: string }[] = []): Set<string> {
+  const key = Object.keys(SETTINGS_META).find((k) => (SETTINGS_META as Record<string, SettingMeta>)[k] === meta);
+  const saved = key ? ctx.values?.[key] : undefined;
+  return new Set((Array.isArray(saved) && saved.length ? (saved as { key: string }[]) : fallback).map((x) => x.key));
+}
+
 export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, onChange, note, after }: {
   meta: SettingMeta; value: unknown; error?: string; disabled: boolean; ctx: SettingCtx; logo?: File | null; onLogo?: (f: File | null) => void; onChange: (v: unknown) => void;
   /** Why it is read-only (a Tangent lock), or anything else to say under it. */
@@ -101,7 +111,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
     case 'list': {
       const v = ctx.values ?? {};
       const others = (Array.isArray(v['app.languages']) ? (v['app.languages'] as string[]) : []).filter((l) => l !== String(v['school.language'] ?? 'en'));
-      return box(<ListItemsEditor value={(Array.isArray(value) ? value : []) as ListItem[]} languages={others} max={meta.max ?? 40} disabled={disabled} onChange={onChange} />);
+      return box(<ListItemsEditor value={(Array.isArray(value) ? value : []) as ListItem[]} saved={savedKeys(meta, ctx)} languages={others} max={meta.max ?? 40} disabled={disabled} onChange={onChange} />);
     }
     case 'customFields': {
       const v = ctx.values ?? {};
@@ -266,6 +276,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
       const put = (i: number, p: Partial<LeaveType>) => onChange(types.map((x, j) => (j === i ? { ...x, ...p } : x)));
       // A key nobody sees, made once, so leave already taken keeps its type when the name changes.
       const add = () => onChange([...types, { key: `lt${Date.now().toString(36).slice(-6)}`, name: '', days: 0, accrual: 'year', carry: 0, halfDays: true, paid: true }]);
+      const saved = savedKeys(meta, ctx, DEFAULT_LEAVE_TYPES);
       return box(
         <div className="stack" style={{ gap: 10 }}>
           {types.map((x, i) => (
@@ -277,7 +288,9 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
               <div style={{ width: 120 }}><NumberField label={tr('ui.settings.carries_over')} min={0} max={366} value={String(x.carry)} disabled={disabled} onChange={(v) => put(i, { carry: Math.max(0, Number(v) || 0) })} /></div>
               <Checkbox checked={x.halfDays} disabled={disabled} label={tr('ui.settings.half_days')} onChange={(on) => put(i, { halfDays: on })} />
               <Checkbox checked={x.paid} disabled={disabled} label={tr('ui.settings.paid')} onChange={(on) => put(i, { paid: on })} />
-              <Checkbox checked={x.active !== false} disabled={disabled} label={tr('ui.settings.offered')} onChange={(on) => put(i, { active: on ? undefined : false })} />
+              {saved.has(x.key)
+                ? <Checkbox checked={x.active !== false} disabled={disabled} label={tr('ui.settings.offered')} onChange={(on) => put(i, { active: on ? undefined : false })} />
+                : <button type="button" className="btn sm" disabled={disabled || types.length <= 1} onClick={() => onChange(types.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>}
             </div>
           ))}
           {types.length < 20 && <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} disabled={disabled} onClick={add}><Icon name="plus" />{tr('ui.settings.add_a_leave_type')}</button>}
@@ -288,6 +301,7 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
       const types = (Array.isArray(value) && value.length ? value : DEFAULT_CERTIFICATE_TYPES) as CertificateType[];
       const put = (i: number, p: Partial<CertificateType>) => onChange(types.map((x, j) => (j === i ? { ...x, ...p } : x)));
       const add = () => onChange([...types, { key: `ct${Date.now().toString(36).slice(-6)}`, name: '', text: '', series: '', fee: 0, noDues: false, families: true }]);
+      const saved = savedKeys(meta, ctx, DEFAULT_CERTIFICATE_TYPES);
       return box(
         <div className="stack" style={{ gap: 14 }}>
           <small className="help">{tr('ui.settings.certificate_words_help', { names: CERTIFICATE_PLACEHOLDERS.map((p) => `{${p}}`).join(' ') })}</small>
@@ -299,7 +313,9 @@ export function SettingRow({ meta, value, error, disabled, ctx, logo, onLogo, on
                 <div style={{ width: 120 }}><NumberField label={tr('ui.settings.fee')} min={0} max={1000000} decimals value={String(x.fee)} disabled={disabled} onChange={(v) => put(i, { fee: Math.max(0, Number(v) || 0) })} /></div>
                 <Checkbox checked={x.noDues} disabled={disabled} label={tr('ui.settings.only_when_nothing_is_owed')} onChange={(on) => put(i, { noDues: on })} />
                 <Checkbox checked={x.families} disabled={disabled} label={tr('ui.settings.families_ask_in_the_app')} onChange={(on) => put(i, { families: on })} />
-                <Checkbox checked={x.active !== false} disabled={disabled} label={tr('ui.settings.offered')} onChange={(on) => put(i, { active: on ? undefined : false })} />
+                {saved.has(x.key)
+                  ? <Checkbox checked={x.active !== false} disabled={disabled} label={tr('ui.settings.offered')} onChange={(on) => put(i, { active: on ? undefined : false })} />
+                  : <button type="button" className="btn sm" disabled={disabled || types.length <= 1} onClick={() => onChange(types.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>}
               </div>
               <div className="inp" style={{ height: 'auto' }}><textarea style={ta} value={x.text} disabled={disabled} maxLength={3000} aria-label={tr('ui.settings.words')} placeholder={tr('ui.settings.words')}
                 onChange={(e) => put(i, { text: e.target.value })} /></div>
@@ -571,7 +587,7 @@ function GradingEditor({ value, max, disabled, onChange, points }: { value: Grad
 
 /** The ways the school takes money: the name the office uses, and what kind of money it is (reports group by the kind). */
 /** A school list (§3.6.5): rename, add, retire or bring back an item, and name it in the school's other languages. */
-function ListItemsEditor({ value, languages, max, disabled, onChange }: { value: ListItem[]; languages: string[]; max: number; disabled: boolean; onChange: (v: unknown) => void }) {
+function ListItemsEditor({ value, saved, languages, max, disabled, onChange }: { value: ListItem[]; saved?: Set<string>; languages: string[]; max: number; disabled: boolean; onChange: (v: unknown) => void }) {
   const put = (i: number, patch: Partial<ListItem>) => onChange(value.map((it, j) => (j === i ? { ...it, ...patch } : it)));
   const [open, setOpen] = useState<number | null>(null);
   return (
@@ -584,7 +600,9 @@ function ListItemsEditor({ value, languages, max, disabled, onChange }: { value:
               <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.item_example')} label={tr('ui.settings.item', { p0: i + 1 })} value={it.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
               <div style={{ width: 100 }}><Field placeholder={tr('ui.settings.code_example')} label={tr('ui.settings.code')} value={it.code ?? ''} maxLength={8} disabled={disabled} onChange={(v) => put(i, { code: v || undefined })} /></div>
               {languages.length > 0 && <button type="button" className="btn sm" aria-expanded={open === i} disabled={disabled} onClick={() => setOpen(open === i ? null : i)}>{tr('ui.settings.other_languages')}</button>}
-              <button type="button" className="btn sm" disabled={disabled || (!off && value.filter((x) => x.active !== false).length <= 1)} onClick={() => put(i, { active: off ? undefined : false })}>{off ? tr('ui.settings.bring_back') : tr('ui.settings.retire')}</button>
+              {saved && !saved.has(it.key)
+                ? <button type="button" className="btn sm" disabled={disabled || value.length <= 1} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
+                : <button type="button" className="btn sm" disabled={disabled || (!off && value.filter((x) => x.active !== false).length <= 1)} onClick={() => put(i, { active: off ? undefined : false })}>{off ? tr('ui.settings.bring_back') : tr('ui.settings.retire')}</button>}
             </div>
             {open === i && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{languages.map((l) => (
               <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} placeholder={it.name} value={it.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
