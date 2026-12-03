@@ -67,6 +67,8 @@
 /* A key-value row's value sits at the end; bold words inside its label (a name over its description) stay where the label starts. */
 .nest .kv>:first-child:not(:only-child) b,.nest .hb .kv>:first-child:not(:only-child) b{text-align:start;margin-inline-start:0}
 .nest .kv b{color:var(--ink);font-weight:700;text-align:end;min-width:0;overflow-wrap:anywhere}
+/* A row's plain text wrapper shrinks with the row, so a long address or link in it breaks instead of widening it. */
+.nest .kv>:is(span,div):not([class]){min-width:0}
 .nest .mono{font:600 12px/1.6 ui-monospace,Consolas,monospace}
 .nest .tile.t-i .lbl{color:color-mix(in srgb,var(--on-deep) 70%,transparent)}
 /* Columns that EvenRows lines up keep their own heights; it trims the taller list instead of stretching anything. */

@@ -478,3 +478,32 @@ export const corners = () => {
   }
   return [...new Set(out)];
 };
+
+/**
+ * Long data: an email address or a web link is as long as whoever typed it, and the test school's may be short. Every one shown
+ * in a card is stretched to a long one for a moment; text that then runs out of its card (which clips it) fails.
+ */
+export const longdata = () => {
+  const out = [];
+  const main = window.__scanRoot ?? document.querySelector('.mn') ?? document.body;
+  const DATA = /[^\s@]+@[^\s@]+\.[^\s@]+|https?:\/\/\S+/;
+  const LONG = 'venkataraghavan.subramaniam.2011batch@students.greenfieldinternational.school.example';
+  const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+  const hits = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const el = n.parentElement, card = el?.closest('.card');
+    if (!card || !DATA.test(n.nodeValue) || el.closest('.popm,.toast,textarea,option,svg') || !el.getClientRects().length) continue;
+    let scrolls = false;
+    for (let a = el; a && a !== card; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX)) scrolls = true;
+    if (!scrolls) hits.push({ n, el, card, was: n.nodeValue });
+  }
+  for (const h of hits) h.n.nodeValue = h.was.replace(DATA, LONG);
+  for (const h of hits) {
+    const range = document.createRange(); range.selectNodeContents(h.n);
+    const t = range.getBoundingClientRect(), c = h.card.getBoundingClientRect();
+    const over = Math.max(t.right - c.right, c.left - t.left);
+    if (over > 1) out.push(`${h.el.tagName.toLowerCase()} “${h.was.trim().slice(0, 40)}” runs ${Math.round(over)}px out of its card when the address is long`);
+  }
+  for (const h of hits) h.n.nodeValue = h.was;
+  return out.slice(0, 6);
+};

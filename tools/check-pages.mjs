@@ -170,6 +170,7 @@ async function worker() {
     for (const f of await page.evaluate(scans.tips).catch(() => [])) found.push(`tooltip: ${f}`);
     for (const f of await page.evaluate(scans.fields).catch(() => [])) found.push(`fields: ${f}`);
     for (const f of await page.evaluate(scans.corners).catch(() => [])) found.push(`corners: ${f}`);
+    for (const f of await page.evaluate(scans.longdata).catch((e) => [`scan failed: ${e.message}`])) found.push(`long data: ${f}`);
     if (has('--popups')) for (const f of await popups(page, it.url)) found.push(f);
     if (shots) await page.screenshot({ fullPage: true, path: `${shots}/${it.name.replace(/[/?&=%:*"<>|]/g, '_')}-${w}-${it.dark ? 'dark' : 'light'}.png` });
     const all = [...errors.map((e) => `error: ${e.slice(0, 160)}`), ...found];
