@@ -54,6 +54,15 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(tsx, /<[a-z][a-z0-9]*\b(?:[^<>]|=>)*?\stitle=/), 'use data-tip="…" (the shared tooltip)').toEqual([]);
   });
 
+  it('sets every digit in the figure face, each at its own width', () => {
+    // Tabular figures give "1" the width of "0" and spaced numbers apart (₹71,662.50); a fixed box per rolling digit did the same.
+    const every = [...apps, ...ui].filter((f) => /\.(css|tsx?)$/.test(f) && !/\.test\./.test(f));
+    expect(hits(every, /tabular-nums|tnum|fontVariantNumeric/), 'leave figures proportional: the figure face sets digits at their own widths').toEqual([]);
+    const nest = read(path.join(root, 'packages/web-ui/src/nest.css'));
+    expect(/--fb:'Tangent figures',/.test(nest) && /--fd:'Tangent figures',/.test(nest), 'every font stack starts with the figure face, so every digit is set in it').toBe(true);
+    expect(hits(css, /\.dg\{[^}]*width:/), 'a rolling digit sizes to its digit (Roll.tsx), never a fixed width').toEqual([]);
+  });
+
   it('lines controls up beside a field through the shared rows, never a row aligned by hand', () => {
     // A field's label and message move its box: only .fend and .frow keep the controls beside it level (charts' bars excepted).
     expect(hits(allTsx, /alignItems:\s*'(flex-)?end'/, (l) => !/className="fx"/.test(l)), 'put the row in className="fend" (or "frow" when a message shows under a field), blocks.css').toEqual([]);
@@ -164,7 +173,8 @@ describe('the design system', { timeout: 30_000 }, () => {
     const size = /(?:\bfont\s*:\s*['"`]?[1-9]00\s+|font-size\s*:\s*|fontSize\s*:\s*['"`]?)(\d+(?:\.\d+)?)/g;
     expect(hits(files, /font/i, (l) => !art(l) && [...l.matchAll(size)].some((m) => Number(m[1]) !== 0 && !SIZES.includes(Number(m[1])))), `font sizes are ${SIZES.join(', ')} px`).toEqual([]);
     const weight = /(?:\bfont\s*:\s*['"`]?|font-weight\s*:\s*|fontWeight\s*:\s*['"`]?)([1-9]00)\b/g;
-    expect(hits(files, /font/i, (l) => [...l.matchAll(weight)].some((m) => !WEIGHTS.includes(Number(m[1])))), `font weights are ${WEIGHTS.join(', ')}`).toEqual([]);
+    // A @font-face declares the weights its file covers, not a weight in use.
+    expect(hits(files, /font/i, (l) => !/@font-face/.test(l) && [...l.matchAll(weight)].some((m) => !WEIGHTS.includes(Number(m[1])))), `font weights are ${WEIGHTS.join(', ')}`).toEqual([]);
   });
 
   it('rounds corners from the scale', () => {

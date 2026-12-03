@@ -1,6 +1,9 @@
 /* The admin and console stylesheet: the Nest look (the owner's choice, 14 November 2026) in Tangent Hue's tokens and layouts. */
+/* Every digit, in every font stack below, is set in Geist (the owner's call, 4 December 2026): one figure face whose digits sit
+   at their own widths, so "1" never stands apart from its neighbours. Letters fall through to Manrope and Bricolage. */
+@font-face{font-family:'Tangent figures';font-style:normal;font-weight:100 900;font-display:swap;src:url(https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2) format('woff2');unicode-range:U+0030-0039,U+0025}
 .nest{--sh1:0 1px 2px color-mix(in srgb,var(--ink) 5%,transparent);--sh2:0 8px 20px -12px color-mix(in srgb,var(--ink) 22%,transparent);--sh3:0 18px 44px -20px color-mix(in srgb,var(--ink) 34%,transparent);
---fb:'Manrope',var(--fs,'Noto Sans Devanagari'),system-ui,sans-serif;--fd:'Bricolage Grotesque','Manrope',var(--fs,'Noto Sans Devanagari'),sans-serif;--fm:ui-monospace,'SF Mono',Consolas,monospace;--e:cubic-bezier(.22,1,.36,1);--ei:cubic-bezier(.4,0,1,1);
+--fb:'Tangent figures','Manrope',var(--fs,'Noto Sans Devanagari'),system-ui,sans-serif;--fd:'Tangent figures','Bricolage Grotesque','Manrope',var(--fs,'Noto Sans Devanagari'),sans-serif;--fm:ui-monospace,'SF Mono',Consolas,monospace;--e:cubic-bezier(.22,1,.36,1);--ei:cubic-bezier(.4,0,1,1);
 /* Every timing in the admin and console: press and toggle, popups and menus, dialogs and page changes. Leaving uses the next one down. */
 --t1:120ms;--t2:200ms;--t3:300ms;
 font-family:var(--fb);color:var(--ink);background:var(--bd);-webkit-font-smoothing:antialiased;letter-spacing:-.005em;position:relative;box-sizing:border-box}
@@ -11,7 +14,7 @@ font-family:var(--fb);color:var(--ink);background:var(--bd);-webkit-font-smoothi
 .nest button{font-family:var(--fb)}
 .nest .fd{font-family:var(--fd)}
 .nest .i{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.nest .num{font-variant-numeric:tabular-nums}
+.nest .num{font-variant-numeric:lining-nums proportional-nums}
 /* frame, sidebar, page */
 .nest .fr{background:var(--bg);border-radius:28px;box-shadow:var(--sh3);overflow:hidden;position:relative;border:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .nest .app{display:grid;grid-template-columns:auto minmax(0,1fr)}
@@ -150,8 +153,9 @@ font-family:var(--fb);color:var(--ink);background:var(--bd);-webkit-font-smoothi
 .nest .rw.sel::before{content:'';position:absolute;inset-inline-start:0;top:14px;bottom:14px;width:4px;border-radius:0 6px 6px 0;background:var(--brand)}
 /* rolling digits */
 .nest .roll{display:inline-flex;height:1.1em;overflow:hidden;line-height:1.1}
-.nest .dg{display:inline-block;height:1.1em;width:.62em;overflow:hidden;text-align:center}
-.nest .strip{display:flex;flex-direction:column;transition:transform var(--t3) var(--e)}
+.nest .dg{position:relative;display:inline-block;height:1.1em;overflow:hidden;text-align:center}
+.nest .dg>.dgw{visibility:hidden}
+.nest .strip{position:absolute;inset-inline:-.2em;top:0;display:flex;flex-direction:column;transition:transform var(--t3) var(--e)}
 .nest .strip span{display:block;height:1.1em;text-align:center}
 /* motion helpers */
 /* Content arriving: a short rise, the stagger capped so a long page is never kept waiting. */

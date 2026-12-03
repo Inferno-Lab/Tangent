@@ -1,5 +1,6 @@
 /* Tangent Hue: tokens above this line are generated from each school's seed colour. */
-.hue{--fd:'Bricolage Grotesque','Manrope',var(--fs,'Noto Sans Devanagari'),sans-serif;--ft:'Manrope',var(--fs,'Noto Sans Devanagari'),system-ui,sans-serif;
+@font-face{font-family:'Tangent figures';font-style:normal;font-weight:100 900;font-display:swap;src:url(https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2) format('woff2');unicode-range:U+0030-0039,U+0025}
+.hue{--fd:'Tangent figures','Bricolage Grotesque','Manrope',var(--fs,'Noto Sans Devanagari'),sans-serif;--ft:'Tangent figures','Manrope',var(--fs,'Noto Sans Devanagari'),system-ui,sans-serif;
   font:400 15px/22px var(--ft);color:var(--t1);background:var(--bg);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;box-sizing:border-box}
 .hue *,.hue *::before,.hue *::after{box-sizing:border-box}
 .hue h1,.hue h2,.hue h3,.hue p{margin:0}
@@ -7,13 +8,13 @@
 .hue a{color:inherit;text-decoration:none}
 .hue b{font-weight:650}
 .hue .i{width:20px;height:20px;fill:currentColor;flex:none;display:block}
-.hue .num{font-variant-numeric:tabular-nums}
+.hue .num{font-variant-numeric:lining-nums proportional-nums}
 .hue .sp{flex:1}
 .hue .grow{flex:1;min-width:0}
 .hue .t2{color:var(--t2)} .hue .t3{color:var(--t3)}
 .hue .col{display:flex;flex-direction:column;min-width:0}
 .hue .rw{display:flex;align-items:center;min-width:0}
-.hue .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hue .cut{overflow-wrap:anywhere}
 
 /* the display voice: same family, wider and heavier */
 .hue .d,.hue .fig,.hue .top h1,.hue .ch h2,.hue .ws b{font-family:var(--fd);font-weight:700;letter-spacing:-0.03em}
@@ -128,7 +129,7 @@
 .hue .bar>i{background:var(--brand);border-radius:5px;display:block;min-width:6px}
 .hue .card.deep .bar{background:none}
 .hue .heat{display:grid;gap:3px}
-.hue .heat span{height:28px;border-radius:7px;display:grid;place-items:center;font:600 11px/1 var(--ft);font-variant-numeric:tabular-nums}
+.hue .heat span{height:28px;border-radius:7px;display:grid;place-items:center;font:600 11px/1 var(--ft)}
 .hue .h1{background:var(--heat1);color:var(--heat-lo-t)} .hue .h2{background:var(--heat2);color:var(--heat-lo-t)} .hue .h3{background:var(--heat3);color:var(--heat-lo-t)}
 .hue .h4{background:var(--heat4);color:var(--heat-hi-t)} .hue .h5{background:var(--heat5);color:var(--heat-hi-t)}
 .hue .h0{box-shadow:inset 0 0 0 1.5px var(--line2);color:var(--t3)}
