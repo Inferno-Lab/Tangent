@@ -28,7 +28,6 @@ class PageFrame extends StatelessWidget {
     this.underlay,
     this.topPadding,
     this.padContent = true,
-    this.topFade = true,
     this.controller,
     this.formKey,
     super.key,
@@ -56,8 +55,6 @@ class PageFrame extends StatelessWidget {
   final double? topPadding;
   final bool padContent;
 
-  /// Thin status-bar scrim; off where art already fills the top edge.
-  final bool topFade;
   final ScrollController? controller;
 
   /// Makes the page a form: its fields' validators show under them, checked with `formKey.currentState?.validate() ?? true`.
@@ -113,36 +110,17 @@ class PageFrame extends StatelessWidget {
     return Scaffold(
       backgroundColor: background ?? c.chalk,
       resizeToAvoidBottomInset: false,
-      body: Stack(
+      // Art at the top edge (a hero from y 0) shows under the clock until the list moves it away.
+      body: StatusCover(
+        color: background ?? c.chalk,
+        art: topPadding == 0 || underlay != null,
+        child: Stack(
         children: [
           if (onRefresh == null)
             Positioned.fill(child: body)
           else
             Positioned.fill(
               child: PullToRefresh(onRefresh: onRefresh!, top: top + 10, child: body),
-            ),
-          // A thin scrim keeps the clock readable over text. Nothing else covers content: page-coloured bands read as
-          // dark shadows in dark themes.
-          if (underlay == null && topFade)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: inset.top + 10,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        (background ?? c.chalk).withValues(alpha: .96),
-                        (background ?? c.chalk).withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
             ),
           if (hasTopRow)
             Positioned(
@@ -183,6 +161,7 @@ class PageFrame extends StatelessWidget {
               ),
             ),
         ],
+      ),
       ),
     );
   }
@@ -274,6 +253,54 @@ class SectionLabel extends StatelessWidget {
 
 /// Flutter's pull-to-refresh logic with our own indicator: a whole circle parked in the empty middle of
 /// the top control row, so it never lands on lectures or cards and is never clipped mid-pull.
+/// Keeps the status bar clear: a solid strip of the page's colour, exactly the status bar's height, over the clock and battery,
+/// so nothing scrolls under them. With [art] the screen's art fills the top edge at rest, and the strip fades in as the list
+/// moves it away. Every screen that draws its own frame wraps its body in one (`test/design_rules_test.dart`).
+class StatusCover extends StatefulWidget {
+  const StatusCover({required this.child, this.color, this.art = false, super.key});
+
+  final Widget child;
+  final Color? color;
+  final bool art;
+
+  @override
+  State<StatusCover> createState() => _StatusCoverState();
+}
+
+class _StatusCoverState extends State<StatusCover> {
+  var _shown = 0.0;
+
+  bool _scrolled(ScrollNotification n) {
+    if (!widget.art || n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final top = MediaQuery.paddingOf(context).top;
+    final shown = top <= 0 ? 0.0 : (n.metrics.extentBefore / top).clamp(0.0, 1.0);
+    if (shown != _shown) setState(() => _shown = shown);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final shown = widget.art ? _shown : 1.0;
+    return NotificationListener<ScrollNotification>(
+      onNotification: _scrolled,
+      child: Stack(
+        children: [
+          Positioned.fill(child: widget.child),
+          if (top > 0 && shown > 0)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: top,
+              child: IgnorePointer(child: ColoredBox(color: (widget.color ?? context.app.chalk).withValues(alpha: shown))),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class PullToRefresh extends StatefulWidget {
   const PullToRefresh({required this.onRefresh, required this.top, required this.child, super.key});
 

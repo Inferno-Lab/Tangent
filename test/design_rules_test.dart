@@ -86,6 +86,25 @@ void main() {
         reason: 'pass an opaque tint (context.app.brand, AppColors.light.paper) or none, and colour the content for that fill');
   });
 
+  test('nothing scrolls under the status bar', () {
+    // A screen that draws its own frame (PageFrame has one) wraps its body in StatusCover: a list from the top edge otherwise
+    // carries cards and text under the clock and battery. These start their lists below the bar, where the list clips.
+    const below = {
+      'lib/features/fees/views/receipt_view.dart': 'the receipt list starts under the header (inset.top + 96)',
+      'lib/features/gallery/views/gallery_view.dart': "the viewer's only list is the row of thumbnails at the foot",
+      'lib/features/search/search_view.dart': 'results scroll inside the sheet that starts at inset.top + 84',
+      'lib/features/teacher_tools/views/grading_view.dart': 'the feedback list scrolls in the sheet under the paper',
+    };
+    final open = <String>[
+      for (final f in _ui.where((p) => !p.endsWith('core/widgets/page.dart') && !below.containsKey(p)))
+        for (final m in RegExp(r'\bScaffold\(').allMatches(File(f).readAsStringSync()))
+          if (_call(File(f).readAsStringSync(), m.end - 1) case final call
+              when RegExp(r'\b(ListView|CustomScrollView|SingleChildScrollView)\b').hasMatch(call) && !call.contains('StatusCover('))
+            f,
+    ];
+    expect(open, isEmpty, reason: 'wrap the body in StatusCover (art: true where art fills the top edge at rest)');
+  });
+
   test('screens take taps through Pressable', () {
     // Swipes and long presses keep their GestureDetector; a tap does not.
     final taps = <String>[

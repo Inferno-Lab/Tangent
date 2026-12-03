@@ -62,7 +62,7 @@ class _DashboardViewState extends State<DashboardView> {
       // as a strip and the cards the console chose.
       return Scaffold(
         backgroundColor: c.chalk,
-        body: Stack(
+        body: StatusCover(child: Stack(
           children: [
             PullToRefresh(
               onRefresh: controller.load,
@@ -157,7 +157,7 @@ class _DashboardViewState extends State<DashboardView> {
               ),
             ),
           ],
-        ),
+        )),
       );
     });
   }

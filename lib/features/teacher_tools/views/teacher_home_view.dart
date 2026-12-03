@@ -54,7 +54,7 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
       // then the greeting, the lesson on now, the check-in, the quick buttons and what needs the teacher.
       return Scaffold(
         backgroundColor: c.chalk,
-        body: PullToRefresh(
+        body: StatusCover(art: true, child: PullToRefresh(
           onRefresh: controller.load,
           top: inset.top + 14,
           child: ListView(
@@ -168,7 +168,7 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
             ),
           ],
           ),
-        ),
+        )),
       );
     });
   }
