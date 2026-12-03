@@ -125,7 +125,7 @@ page background (flat)
 | **Usage bar** `.bar` | **14 px tall**, full radius, `--sunk` track, flat blue fill; `warn` variant flat amber; label left, value right. **Bars are never thin** (owner rule). Segmented tick bars (`tk3`, 20 ticks, 24 px tall) for SMS credits; release progress is 60 ticks. |
 | **Charts** | Columns: wide, rounded tops, today highlighted in blue, other days in `--v2`, previous period as a ghost behind, hover bubble. Lines: 3 px blue, drawn once, flat `--vS` area below, dashed previous line, follow-pointer tooltip. Roll bars: segmented present/late/absent, filled. Fee bars: filled, labelled with percent. No pencils, jars or dot rows. Goal line dashed with a chip. Empty chart: columns hidden, one sentence ("Attendance appears here after the first roll call is marked."). |
 | **Ticket** `.tkt` | The plan card: flat dark fill, notched sides (CSS mask), dashed perforation, plan name display 23 px, two icon lines, a white pill button, status chip and counts on the right. |
-| **Dialog** `Dialog` | Centered card over a blurred scrim, tag chip above the title, focus trapped, Esc and scrim close, focus returns where it was. Dark variant for dangerous actions (erase). Typed-confirmation input for irreversible actions. Search is the same layer (`SearchDialog`), 18% from the top. |
+| **Dialog** `Dialog` | Centered card over a dimmed scrim (no blur: a blur repaints the page on every scroll), tag chip above the title, focus trapped, Esc and scrim close, focus returns where it was. Dark variant for dangerous actions (erase). Typed-confirmation input for irreversible actions. Search is the same layer (`SearchDialog`), 18% from the top. |
 | **Panel** `Panel` | A record opened beside its list (student detail): slides in from the right; Esc and scrim close it. |
 | **Toast** `ToastSlot` + `useToast()` | Dark pill, bottom centre (above the dock on a phone), green check or red cross circle + one sentence, optionally one button (Undo). `useToast` times every toast: 4 s, 6 s with an action, held while the pointer is over it; an error 8 s, with its close button. No page keeps its own toast timer (the guard fails on `setToast(`). |
 | **Save bar** | Floating dark pill "You have unsaved changes · Discard · Save" when a form is dirty. |
@@ -158,7 +158,7 @@ Animate transform and opacity only; never animate layout properties in lists.
 - Every scroll area has a visible, themed bar (thin, neutral grey, a pill) and a plain background (`polish.css`; add `.lscroll` to a list that can grow long, `.scl` to any other box).
 - A list longer than about 12 rows scrolls inside its card (`max-height: min(66dvh, 680px)`); the page never grows with the data.
 - The menu fits a short window: tighter rows under 900 px high, no context card under 780 px, and the account block stays pinned at the bottom.
-- Text that names a person or thing wraps to two lines before it is cut; a one-line ellipsis is for previews only, and the full text is in the `title`.
+- Text that names a person or thing wraps (`overflow-wrap:anywhere`); nothing is cut with an ellipsis or a line clamp, and no tooltip stands in for cut text (`rules.test.ts` and `--scans cutoff` fail on both).
 - A scroll area keeps a plain background and chains to the page at its ends: painted-in edge shadows and `overscroll-behavior: contain` made scrolling feel stuck and slow.
 - No glow anywhere: no soft coloured shadows, halo gradients, pulsing rings or blurred focus rings. Focus and hover change a border or a fill; the only ring is a crisp 1 px line.
 - Empty space is fixed by arranging content, never by stretching cards: put short and tall things in one full-width column, give a short block siblings of equal weight (a row of tiles, a 2- or 3-column grid), make lists scroll inside a capped card, and add real information (a summary, a guide) before adding height. `node tools/check-pages.mjs --scans gaps` measures holes, unequal side-by-side cards and blank insides.
@@ -174,12 +174,12 @@ Animate transform and opacity only; never animate layout properties in lists.
 1. **Loading:** skeletons shaped like the final page (`aria-busy`). Spinners only inside buttons.
 2. **Empty (brand-new school):** `EmptyCard` with what will appear here and what to do; never a blank table or a lone "No data".
 3. **Error:** `EmptyCard error` with the server's honest sentence and "Try again".
-4. **Partial/forbidden:** if a permission is missing, show the page read-only with a plain sentence ("You can look at attendance but not change it."), disabled controls with a title, not a hidden page.
+4. **Partial/forbidden:** a screen offers only what the person can do (`docs/roles-and-flows.md`, rule 6): no Add, Edit, Publish or Approve button the server would refuse, a form they may not change is read-only with a plain sentence ("You can look at attendance but not change it."), and a page or tab not on their menu does not open by its address.
 5. **Conflict/locked:** a stale settings save explains who changed it; locked settings are disabled with a note.
 6. **Success:** toast + the page already updated (optimistic where safe, with Undo for approvals).
 7. **Waking server (free hosting):** skeletons stay until the first answer.
 
-Copy rules: say what happened and what to do, in the person's words ("That didn't load", "Nothing has been posted yet"); no codes or stack traces; numbers formatted for India (`1,49,800`, `₹22L`, IST dates "Sat 17 Oct").
+Copy rules: say what happened and what to do, in the person's words ("That didn't load", "Nothing has been posted yet"); no codes or stack traces; numbers, money, dates and times written the school's way: its locale, currency and clock (`packages/contracts/src/locale.ts`), never assuming India.
 
 ## 7. Page recipes
 
@@ -204,8 +204,8 @@ Copy rules: say what happened and what to do, in the person's words ("That didn'
 7. Empty/loading/error states exist and use the shared components.
 8. No horizontal page scroll at 360 px; tables scroll inside their card; nothing clipped (`tools/check-pages.mjs --full` proves it).
 9. Reduced motion respected.
-10. No mascots, faces, pencils, jars, dot rows, glass blur, emoji icons; icons are the 24 px 1.7 px-stroke set in `icons.ts`.
-11. Copy is plain, sentence case, India-formatted.
+10. No mascots, faces, pencils, jars, dot rows, glass blur, emoji icons; icons are Phosphor through `<Icon>`, one meaning one icon (`design/hue/icon-map.mjs`).
+11. Copy is plain, sentence case, and written the school's way (its locale, currency and clock).
 12. New class names do not collide with `nest.css` (search first) and page CSS is scoped `.pg-<page>`.
 
 ## 9. Anti-patterns (do not)
@@ -215,7 +215,7 @@ Copy rules: say what happened and what to do, in the person's words ("That didn'
 - Cartoon characters or animals for empty states.
 - Colour-only status.
 - Modals for things a menu or panel can do; a hand-built popup, list or picker where a shared part (`Menu`, `Pop`, `Select`, the fields) fits.
-- Hiding a page because of permissions (show it read-only).
+- Offering a button, tab or page the person cannot use (the server refuses it; show only what they can do).
 - Fake data presented as real (placeholder numbers belong only on the sign-in panel).
 - Different looks for admin vs console.
 
