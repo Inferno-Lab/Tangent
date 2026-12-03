@@ -547,6 +547,18 @@ export const lines = () => {
       if (Math.abs(off) > 3) out.push(`column title “${txt(hc)}” is ${Math.round(off)}px off its values' ${side} in ${nm(h)}`);
     });
   }
+  // 1b. a person shown by their email in a column that is not about email (Classes listed every class teacher's address):
+  // the page knows the name, and a list of addresses reads as data, not people
+  const mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/, whole = (el) => (el?.textContent || '').trim();
+  for (const h of [...root.querySelectorAll('.th'), ...root.querySelectorAll('thead tr')]) {
+    if (!seen(h)) continue;
+    const rows = [...(h.closest('table')?.querySelectorAll('tbody tr') ?? h.parentElement?.querySelectorAll(':scope > .rw, :scope > * > .rw') ?? [])].filter((r) => r.children.length === h.children.length);
+    [...h.children].forEach((hc, j) => {
+      if (!txt(hc) || /mail|login|user ?name|sign/i.test(txt(hc))) return;
+      const hit = rows.find((r) => mail.test(whole(r.children[j])));
+      if (hit) out.push(`column “${txt(hc)}” shows an email (${whole(hit.children[j])}) where a name belongs in ${nm(h)}`);
+    });
+  }
   // 2. text touching text: the last letter of one piece and the first of the next on one line with no space between
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let prev = null;
