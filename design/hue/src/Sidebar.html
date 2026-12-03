@@ -18,20 +18,30 @@ renderVals() {
     ['Teach', [['Dashboard', '[[p:@dashboard]]', '[[pf:@dashboard]]'], ['Attendance', '[[p:@attendance]]', '[[pf:@attendance]]', '4'], ['Timetable', '[[p:@timetable]]', '[[pf:@timetable]]'], ['Homework', '[[p:@homework]]', '[[pf:@homework]]'], ['Exams', '[[p:@exams]]', '[[pf:@exams]]']]],
     ['People', [['Students', '[[p:@students]]', '[[pf:@students]]'], ['Staff', '[[p:@staff]]', '[[pf:@staff]]'], ['Admissions', '[[p:@admissions]]', '[[pf:@admissions]]', '6']]],
     ['Money', [['Fees', '[[p:@fees]]', '[[pf:@fees]]'], ['Invoices', '[[p:@invoices]]', '[[pf:@invoices]]'], ['Reports', '[[p:@reports]]', '[[pf:@reports]]']]],
-    ['Reach', [['Notices', '[[p:@notices]]', '[[pf:@notices]]'], ['Messages', '[[p:@messages]]', '[[pf:@messages]]', '4'], ['Events', '[[p:@events]]', '[[pf:@events]]'], ['Gallery', '[[p:@gallery]]', '[[pf:@gallery]]']]],
-    ['School', [['Classes and calendar', '[[p:@year]]', '[[pf:@year]]'], ['Moving in', '[[p:@moving]]', '[[pf:@moving]]'], ['Library', '[[p:@library]]', '[[pf:@library]]'], ['Transport', '[[p:@transport]]', '[[pf:@transport]]'], ['School setup', '[[p:@setup]]', '[[pf:@setup]]']]],
+    ['Reach', [['Notices', '[[p:@notices]]', '[[pf:@notices]]'], ['Messages', '[[p:@messages]]', '[[pf:@messages]]', '4'], ['Events', '[[p:@events]]', '[[pf:@events]]'], ['Meetings', '[[p:@meetings]]', '[[pf:@meetings]]']]],
+    ['School', [['Academic year', '[[p:@year]]', '[[pf:@year]]'], ['Moving in', '[[p:@moving]]', '[[pf:@moving]]'], ['Library', '[[p:@library]]', '[[pf:@library]]'], ['Transport', '[[p:@transport]]', '[[pf:@transport]]'], ['School setup', '[[p:@setup]]', '[[pf:@setup]]']]],
+  ];
+  // the product's menu (apps/admin's modules, grouped as the admin shows them), for the boards drawn in its own surfaces
+  const W = [
+    ['Home', [['Dashboard', '[[p:@dashboard]]', '[[pf:@dashboard]]'], ['Approvals', '[[p:@approvals]]', '[[pf:@approvals]]', '3'], ['Reports', '[[p:@reports]]', '[[pf:@reports]]']]],
+    ['People', [['Students', '[[p:@students]]', '[[pf:@students]]'], ['Staff', '[[p:@staff]]', '[[pf:@staff]]'], ['Admissions', '[[p:@admissions]]', '[[pf:@admissions]]', '22'], ['Certificates', '[[p:@certificates]]', '[[pf:@certificates]]']]],
+    ['Teach', [['Attendance', '[[p:@attendance]]', '[[pf:@attendance]]', '24'], ['Timetable', '[[p:@timetable]]', '[[pf:@timetable]]'], ['Homework', '[[p:@homework]]', '[[pf:@homework]]'], ['Exams', '[[p:@exams]]', '[[pf:@exams]]']]],
+    ['Money', [['Fees', '[[p:@fees]]', '[[pf:@fees]]']]],
+    ['Reach', [['Notices', '[[p:@notices]]', '[[pf:@notices]]'], ['Events', '[[p:@events]]', '[[pf:@events]]'], ['Gallery', '[[p:@gallery]]', '[[pf:@gallery]]'], ['Meetings', '[[p:@meetings]]', '[[pf:@meetings]]']]],
+    ['School', [['Academic year', '[[p:@year]]', '[[pf:@year]]'], ['Library', '[[p:@library]]', '[[pf:@library]]'], ['Transport', '[[p:@transport]]', '[[pf:@transport]]']]],
   ];
   const C = [
-    ['Operate', [['Fleet', '[[p:@fleet]]', '[[pf:@fleet]]'], ['Onboarding', '[[p:@onboarding]]', '[[pf:@onboarding]]'], ['Modules', '[[p:@modules]]', '[[pf:@modules]]'], ['Cells', '[[p:@cells]]', '[[pf:@cells]]'], ['Releases', '[[p:@releases]]', '[[pf:@releases]]'], ['Migrations', '[[p:@migrations]]', '[[pf:@migrations]]']]],
-    ['Ship', [['Mobile builds', '[[p:@builds]]', '[[pf:@builds]]'], ['Flags', '[[p:@flags]]', '[[pf:@flags]]'], ['Blueprints', '[[p:@blueprints]]', '[[pf:@blueprints]]'], ['Integrations', '[[p:@integrations]]', '[[pf:@integrations]]']]],
-    ['Care', [['Health', '[[p:@health]]', '[[pf:@health]]'], ['Approvals', '[[p:@approvals]]', '[[pf:@approvals]]', '2'], ['Requests', '[[p:@requests]]', '[[pf:@requests]]'], ['Support', '[[p:@support]]', '[[pf:@support]]'], ['Billing', '[[p:@billing]]', '[[pf:@billing]]'], ['Compliance', '[[p:@compliance]]', '[[pf:@compliance]]'], ['Team', '[[p:@team]]', '[[pf:@team]]']]],
+    ['Operate', [['Fleet', '[[p:@fleet]]', '[[pf:@fleet]]'], ['Onboarding', '[[p:@onboarding]]', '[[pf:@onboarding]]'], ['Modules', '[[p:@modules]]', '[[pf:@modules]]'], ['Cells', '[[p:@cells]]', '[[pf:@cells]]'], ['Health', '[[p:@health]]', '[[pf:@health]]']]],
+    ['Ship', [['Mobile builds', '[[p:@builds]]', '[[pf:@builds]]'], ['Releases', '[[p:@releases]]', '[[pf:@releases]]'], ['Flags', '[[p:@flags]]', '[[pf:@flags]]'], ['Integrations', '[[p:@integrations]]', '[[pf:@integrations]]']]],
+    ['Business', [['Billing', '[[p:@billing]]', '[[pf:@billing]]'], ['Cockpit', '[[p:@cockpit]]', '[[pf:@cockpit]]'], ['Sales', '[[p:@sales]]', '[[pf:@sales]]'], ['Compliance', '[[p:@compliance]]', '[[pf:@compliance]]']]],
+    ['Console', [['Approvals', '[[p:@approvals]]', '[[pf:@approvals]]', '2'], ['Team', '[[p:@team]]', '[[pf:@team]]'], ['Vault', '[[p:@vault]]', '[[pf:@vault]]']]],
   ];
   const con = app === 'console';
   return {
-    cls: `hue s-${seed} ${dark ? 'dark ' : ''}side`,
-    crest: 'G', wsName: con ? 'Tangent' : 'Greenfield International', wsSub: con ? 'Console · Mumbai cell' : 'Pune · 2026–27',
+    cls: `hue s-${seed} ${dark ? 'dark ' : ''}${this.props.web ? 'nestd ' : ''}side`,
+    crest: con ? 'T' : 'G', wsName: con ? 'Tangent' : 'Greenfield International', wsSub: con ? 'Console · Mumbai cell' : 'Pune · 2026–27',
     meI: con ? 'KB' : 'NM', meName: con ? 'Kaushal Bhatt' : 'Neha Menon', meRole: con ? 'Super admin' : 'Principal',
-    groups: (con ? C : A).map(([t, items]) => ({ t, items: items.map(([t, o, f, n]) => ({ t, n: n ?? '', d: t === active ? f : o, k: t === active ? 'f' : 'r', cls: t === active ? 'nv on' : 'nv' })) })),
+    groups: (con ? C : this.props.web ? W : A).map(([t, items]) => ({ t, items: items.map(([t, o, f, n]) => ({ t, n: n ?? '', d: t === active ? f : o, k: t === active ? 'f' : 'r', cls: t === active ? 'nv on' : 'nv' })) })),
   };
 }
 </script>

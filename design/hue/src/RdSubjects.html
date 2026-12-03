@@ -1,0 +1,29 @@
+<div class="hue dark nestd s-emerald shell">
+  <div class="sidew"><dc-import name="Sidebar" app="admin" active="Academic year" theme="dark" seed="emerald" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Academic year</h1><p>What is taught, in which grades, and its colour in the timetable and the app</p></div>
+      <span class="sp"></span>
+      <button class="btn pri">[[ib:plus]]Add a subject</button>
+    </header>
+    <nav class="seg" aria-label="Academic year"><span>Years and terms</span><span>Holidays</span><span>Classes</span><span class="on">Subjects <em>12</em></span><span>Bell times</span><span>Year-end</span><span>Settings</span></nav>
+
+    <section class="cards" style="--cn:3">
+      <sc-for list="{{subjects}}" as="s" hint-placeholder-count="12">
+        <div class="cc" style="flex-direction:row;align-items:center;gap:14px">
+          <span class="{{s.cls}}" style="width:44px;height:44px;border-radius:14px">{{s.i}}</span>
+          <span class="grow"><b style="display:block;font-weight:650">{{s.n}}</b><small class="t2" style="display:block;font-size:13px;line-height:18px">{{s.g}}</small></span>
+          <span class="col" style="align-items:flex-end;gap:2px"><b class="num">{{s.p}}</b><small class="t3" style="font-size:12px">a week</small></span>
+        </div>
+      </sc-for>
+    </section>
+    <p class="note">Periods a week as the timetable has them now; each grade can differ.</p>
+  </main>
+</div>
+<script>
+renderVals() {
+  const S = [['English', 'EN', 'blue', 'Grades 1–12 · 9 teachers', 6], ['Mathematics', 'MA', 'violet', 'Grades 1–12 · 8 teachers', 6], ['Science', 'SC', 'green', 'Grades 1–8 · 5 teachers', 5], ['Physics', 'PH', 'cyan', 'Grades 9–12 · 2 teachers', 3], ['Chemistry', 'CH', 'teal', 'Grades 9–12 · 2 teachers', 3], ['Biology', 'BI', 'lime', 'Grades 9–12 · 2 teachers', 3],
+    ['Social studies', 'SS', 'amber', 'Grades 1–10 · 4 teachers', 4], ['French', 'FR', 'orange', 'Grades 1–10 · 3 teachers', 4], ['Computing', 'CO', 'indigo', 'Grades 3–12 · 2 teachers', 2], ['Art', 'AR', 'pink', 'Grades 1–8 · 1 teacher', 2], ['Music', 'MU', 'rose', 'Grades 1–8 · 1 teacher', 1], ['Physical education', 'PE', 'red', 'Grades 1–12 · 2 teachers', 3]];
+  return { subjects: S.map(([n, i, c, g, p]) => ({ n, i, cls: `tile sp sp-${c}`, g, p: p === 1 ? "1 period" : `${p} periods` })) };
+}
+</script>

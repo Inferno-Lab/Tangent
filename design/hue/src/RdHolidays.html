@@ -1,0 +1,58 @@
+<div class="hue dark nestd s-emerald shell">
+  <div class="sidew"><dc-import name="Sidebar" app="admin" active="Academic year" theme="dark" seed="emerald" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Academic year</h1><p>Days the school is closed: no roll call, and the app shows them.</p></div>
+      <span class="sp"></span>
+      <button class="btn">[[i:download-simple]]Bring in public holidays</button>
+      <button class="btn pri">[[ib:plus]]Add a holiday</button>
+    </header>
+    <nav class="seg" aria-label="Academic year"><span>Years and terms</span><span class="on">Holidays <em>10</em></span><span>Classes</span><span>Subjects</span><span>Bell times</span><span>Year-end</span><span>Settings</span></nav>
+
+    <div class="g" style="grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)" data-even>
+      <section class="card" style="gap:20px">
+        <div class="ch"><h2>2026–27 at a glance</h2><small>66 days closed · 55 of them school days</small></div>
+        <div class="months">
+          <sc-for list="{{months}}" as="mo" hint-placeholder-count="12">
+            <div class="mon"><b>{{mo.n}}</b><div class="dg"><span class="o">M</span><span class="o">T</span><span class="o">W</span><span class="o">T</span><span class="o">F</span><span class="o">S</span><span class="o">S</span><sc-for list="{{mo.days}}" as="d"><span class="{{d.c}}">{{d.t}}</span></sc-for></div></div>
+          </sc-for>
+        </div>
+        <div class="rw" style="gap:18px;font-size:13px;color:var(--t2);flex-wrap:wrap;margin-top:auto"><span class="rw" style="gap:8px"><i class="hk" style="background:color-mix(in srgb,var(--warn) 34%,transparent)"></i>Holiday</span><span class="rw" style="gap:8px"><i class="hk" style="box-shadow:inset 0 0 0 1.5px var(--brand)"></i>Today</span><span class="rw" style="gap:8px"><b class="t3" style="font-size:12px">S</b>Sunday, the weekly day off, in grey</span></div>
+      </section>
+      <section class="card" style="gap:4px">
+        <div class="ch" style="padding-bottom:8px"><h2>Holidays</h2><small class="num">10</small></div>
+        <div class="gh"><span>Coming up</span></div>
+        <div class="sr" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="tile date warn">24<small>Dec</small></span><span><b>Winter break</b><small>24 Dec – 1 Jan</small></span><span class="tag xs num">9 days</span></div>
+        <div class="sr" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="tile date warn">26<small>Jan</small></span><span><b>Constitution Day</b><small>Tuesday</small></span><span class="tag xs num">1 day</span></div>
+        <div class="sr" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="tile date warn">19<small>Mar</small></span><span><b>New Year festival</b><small>Friday</small></span><span class="tag xs num">1 day</span></div>
+        <div class="gh" style="padding-top:18px"><span>Gone by</span></div>
+        <div class="sr" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="tile date" style="background:var(--s2);color:var(--t2)">7<small>Nov</small></span><span><b>Festival of lights</b><small>7 – 10 Nov</small></span><span class="tag xs num">4 days</span></div>
+        <div class="sr" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="tile date" style="background:var(--s2);color:var(--t2)">1<small>Nov</small></span><span><b>State Day</b><small>Sunday, already a day off</small></span><span class="tag xs num">1 day</span></div>
+        <div class="sr" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="tile date" style="background:var(--s2);color:var(--t2)">17<small>Oct</small></span><span><b>Autumn break</b><small>17 – 25 Oct</small></span><span class="tag xs num">9 days</span></div>
+        <div class="sr" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="tile date" style="background:var(--s2);color:var(--t2)">2<small>Oct</small></span><span><b>Founders' Day</b><small>Friday</small></span><span class="tag xs num">1 day</span></div>
+        <div class="sr" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="tile date" style="background:var(--s2);color:var(--t2)">14<small>Sep</small></span><span><b>Harvest festival</b><small>Monday</small></span><span class="tag xs num">1 day</span></div>
+        <div class="sr" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="tile date" style="background:var(--s2);color:var(--t2)">15<small>Aug</small></span><span><b>National Day</b><small>Saturday</small></span><span class="tag xs num">1 day</span></div>
+        <div class="sr" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="tile date" style="background:var(--s2);color:var(--t2)">1<small>May</small></span><span><b>Summer break</b><small>1 May – 7 Jun</small></span><span class="tag xs num">38 days</span></div>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+renderVals() {
+  const H = [['2026-05-01', '2026-06-07'], ['2026-08-15'], ['2026-09-14'], ['2026-10-02'], ['2026-10-17', '2026-10-25'], ['2026-11-01'], ['2026-11-07', '2026-11-10'], ['2026-12-24', '2027-01-01'], ['2027-01-26'], ['2027-03-19']];
+  const off = new Set();
+  for (const [a, b = a] of H) for (let d = new Date(a + 'T12:00:00Z'); d <= new Date(b + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) off.add(d.toISOString().slice(0, 10));
+  const N = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const months = [];
+  for (let i = 0; i < 12; i++) {
+    const m = (3 + i) % 12, y = i >= 9 ? 2027 : 2026, lead = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7, n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const days = Array.from({ length: lead }, () => ({ t: '', c: '' }));
+    for (let d = 1; d <= n; d++) {
+      const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      days.push({ t: d, c: off.has(iso) ? 'x' : iso === '2026-12-04' ? 't' : (lead + d - 1) % 7 === 6 ? 'su' : '' });
+    }
+    months.push({ n: N[m] + (i === 0 || i === 9 ? ` ${y}` : ''), days });
+  }
+  return { months };
+}
+</script>

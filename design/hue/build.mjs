@@ -47,6 +47,20 @@ export const BOARDS = [
   ['EmptyConsole4', 'empty-console', 3 * G, 0, W, 1300, 'Console · Billing, compliance, team'],
   ['EmptyConsole5', 'empty-console', 5 * G, 0, W, 3000, 'Console · every tab: compliance, integrations, modules, requests'],
   ['EmptyConsole6', 'empty-console', 6 * G, 0, W, 2900, 'Console · the vault, the cockpit and sales'],
+  // redesigns waiting for the owner (December 2026): dark, as the owner works
+  ['RdCockpit', 'redesign', 0, 0, W, 960, 'Cockpit · Revenue'],
+  ['RdCockpitOwed', 'redesign', G, 0, W, 960, 'Cockpit · Money owed'],
+  ['RdSales', 'redesign', 2 * G, 0, W, 960, 'Sales · Deals'],
+  ['RdVault', 'redesign', 3 * G, 0, W, 960, 'Vault · Items'],
+  ['RdAdmissions', 'redesign', 0, 1900, W, 960, 'Admissions'],
+  ['RdNotices', 'redesign', G, 1900, W, 960, 'Notices'],
+  ['RdMeetings', 'redesign', 2 * G, 1900, W, 960, 'Meetings'],
+  ['RdYear', 'redesign', 0, 3600, W, 960, 'Academic year · Years and terms'],
+  ['RdHolidays', 'redesign', G, 3600, W, 960, 'Academic year · Holidays'],
+  ['RdClasses', 'redesign', 2 * G, 3600, W, 960, 'Academic year · Classes'],
+  ['RdSubjects', 'redesign', 5 * G, 3600, W, 960, 'Academic year · Subjects'],
+  ['RdBells', 'redesign', 3 * G, 3600, W, 960, 'Academic year · Bell times'],
+  ['RdYearEnd', 'redesign', 4 * G, 3600, W, 960, 'Academic year · Year-end'],
   ['EmptyApp1', 'empty-app', 0, 0, EW, 964, 'Parent · every day', { dark: ['EmptyApp1Dark', 4 * EG, 0, 'Parent · every day, dark'] }],
   ['EmptyApp2', 'empty-app', EG, 0, EW, 964, 'Parent · school life'],
   ['EmptyApp3', 'empty-app', 2 * EG, 0, EW, 964, 'Parent · bus, books, leave, alerts, search'],
@@ -58,6 +72,8 @@ const NOTES = {
   t_console: [0, -260, 'Tangent console', 4480, 'console'], t_console2: [0, 1040, 'Modules', 4480, 'console'],
   t_parents: [0, -260, 'Parents', 1800, 'app'], t_teachers: [0, 924, 'Teachers, and a brand-new school', 1800, 'app'],
   t_ea: [0, -260, 'Empty states · school admin', 9000, 'empty-admin'], t_ec: [0, -260, 'Empty states · Tangent console', 7000, 'empty-console'],
+  t_rd1: [0, -260, 'Console: the cockpit, sales and the vault', 5920, 'redesign'], t_rd2: [0, 1640, 'Admin: admissions, notices and meetings', 4400, 'redesign'],
+  t_rd3: [0, 3340, 'Admin: the academic year and its tabs', 9040, 'redesign'],
   t_ep: [0, -260, 'Empty states · parent and teacher app', 11000, 'empty-app'],
 };
 
@@ -137,10 +153,10 @@ for (const [name, page, x, y, w, h0, title, o = {}] of BOARDS) {
   add(name, page, x, y, w, h, title, o.live, board(name, w, h, title, src));
   if (o.dark) { const [dn, dx, dy, dt] = o.dark; add(dn, page, dx, dy, w, h, dt, o.live, board(dn, w, h, dt, src.replace(/class="hue /g, 'class="hue dark ').replace(/theme="light"/g, 'theme="dark"'))); }
 }
-files['hue.css'] = tokensCss() + fs.readFileSync(`${HERE}base.css`, 'utf8') + fs.readFileSync(`${HERE}base2.css`, 'utf8') + fs.readFileSync(`${HERE}empty.css`, 'utf8');
+files['hue.css'] = tokensCss() + fs.readFileSync(`${HERE}base.css`, 'utf8') + fs.readFileSync(`${HERE}base2.css`, 'utf8') + fs.readFileSync(`${HERE}empty.css`, 'utf8') + fs.readFileSync(`${HERE}redesign.css`, 'utf8');
 files['canvas.json'] = JSON.stringify({
   v: 3, createdOnFiles: { v: 1, at: '2026-11-09T19:30:00Z' }, title: 'Tangent design system', launch: { view: 'canvas', page: 'system' },
-  pages: [{ id: 'system', name: 'The system' }, { id: 'admin', name: 'School admin' }, { id: 'console', name: 'Tangent console' }, { id: 'app', name: 'Parent and teacher app' }, { id: 'empty-admin', name: 'Empty states · admin' }, { id: 'empty-console', name: 'Empty states · console' }, { id: 'empty-app', name: 'Empty states · app' }],
+  pages: [{ id: 'system', name: 'The system' }, { id: 'admin', name: 'School admin' }, { id: 'console', name: 'Tangent console' }, { id: 'app', name: 'Parent and teacher app' }, { id: 'empty-admin', name: 'Empty states · admin' }, { id: 'empty-console', name: 'Empty states · console' }, { id: 'empty-app', name: 'Empty states · app' }, { id: 'redesign', name: 'Redesigns · December 2026' }],
   boards: cv.boards, order: cv.order,
   notes: Object.fromEntries(Object.entries(NOTES).map(([k, [x, y, text, maxW, page]]) => [k, { x, y, text, kind: 'title1', maxW, page }])),
   designSystems: [],

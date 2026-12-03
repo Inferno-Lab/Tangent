@@ -1,0 +1,45 @@
+<div class="hue dark nestd s-emerald shell">
+  <div class="sidew"><dc-import name="Sidebar" app="admin" active="Academic year" theme="dark" seed="emerald" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Academic year</h1><p>When each period, break and lunch starts. The timetable and the roll call follow them.</p></div>
+      <span class="sp"></span>
+      <button class="btn">[[ib:plus]]A day with its own times</button>
+    </header>
+    <nav class="seg" aria-label="Academic year"><span>Years and terms</span><span>Holidays</span><span>Classes</span><span>Subjects</span><span class="on">Bell times</span><span>Year-end</span><span>Settings</span></nav>
+
+    <div class="g" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)">
+      <section class="card" style="gap:18px">
+        <div class="ch"><h2>The usual day</h2><small>Monday to Friday · 8:00 to 14:25</small><span class="sp"></span><button class="btn sm">Change</button></div>
+        <div class="day">
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+            <span class="tm">{{r.at}}</span><div class="{{r.cls}}" style="min-height:{{r.h}}px"><b>{{r.n}}</b><small>{{r.len}}</small></div>
+          </sc-for>
+          <span class="tm">14:25</span><span class="note" style="padding-top:6px">Home time · buses leave at 14:35</span>
+        </div>
+      </section>
+      <div class="col" style="gap:20px">
+        <section class="card">
+          <div class="ch"><h2>Days with their own times</h2><small class="num">2</small></div>
+          <div class="col">
+            <div class="sr" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="tile">[[i:calendar-blank]]</span><span><b>Saturday</b><small>5 periods of 40 minutes · home at 12:20</small></span><button class="btn sm">Open</button></div>
+            <div class="sr" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="tile date">12<small>Dec</small></span><span><b>Annual Day</b><small>Grades 1–5 only · home at 11:00</small></span><button class="btn sm">Open</button></div>
+          </div>
+        </section>
+        <section class="card">
+          <div class="ch"><h2>The day in numbers</h2></div>
+          <div class="kpis">
+            <div class="kpi"><span class="lbl">Periods</span><b class="num">7</b><small>45 minutes each</small></div>
+            <div class="kpi"><span class="lbl">Teaching</span><b class="num">5 h 15</b><small>of 6 h 25 at school</small></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+renderVals() {
+  const D = [['8:00', 'Assembly', 15, 'p'], ['8:15', 'Period 1', 45, 'p'], ['9:00', 'Period 2', 45, 'p'], ['9:45', 'Short break', 15, 'br'], ['10:00', 'Period 3', 45, 'p'], ['10:45', 'Period 4', 45, 'p'], ['11:30', 'Lunch', 40, 'br'], ['12:10', 'Period 5', 45, 'p'], ['12:55', 'Period 6', 45, 'p'], ['13:40', 'Period 7', 45, 'p']];
+  return { rows: D.map(([at, n, m, k]) => ({ at, n, len: `${m} min`, h: Math.round(m * 1.25), cls: `blk ${k}` })) };
+}
+</script>

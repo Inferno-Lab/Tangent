@@ -1,0 +1,37 @@
+<div class="hue dark nestd s-emerald shell">
+  <div class="sidew"><dc-import name="Sidebar" app="admin" active="Academic year" theme="dark" seed="emerald" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Academic year</h1><p>Every class and its class teacher</p></div>
+      <span class="sp"></span>
+      <button class="btn pri">[[ib:plus]]Add a class</button>
+    </header>
+    <nav class="seg" aria-label="Academic year"><span>Years and terms</span><span>Holidays</span><span class="on">Classes <em>24</em></span><span>Subjects</span><span>Bell times</span><span>Year-end</span><span>Settings</span></nav>
+
+    <div class="fend"><span class="inp ph" style="width:300px">[[i:magnifying-glass]]Find a class or a teacher</span><span class="note"><b class="num" style="color:var(--t1)">812</b> students in 24 classes · <span class="down">1 class has no class teacher</span></span></div>
+
+    <section class="cards" style="--cn:4">
+      <sc-for list="{{grades}}" as="g" hint-placeholder-count="12">
+        <div class="cc">
+          <div class="rw" style="gap:8px"><b class="d" style="font-size:17px;line-height:22px">{{g.n}}</b><span class="sp"></span><small class="t3 num" style="font-size:12px">{{g.total}} students</small></div>
+          <div class="col">
+            <sc-for list="{{g.s}}" as="s">
+              <div class="sr"><span class="lt">{{s.l}}</span><span class="cut"><b style="font-weight:600">{{s.t}}</b><small class="num">{{s.c}} students</small></span><span class="{{s.tag}}">{{s.w}}</span></div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </section>
+  </main>
+</div>
+<script>
+renderVals() {
+  const T = ['Rashmi Prasad', 'Jane Bennett', 'Keira Adams', 'Kris Holm', 'Dana Achter', 'Rosa Murphy', 'Zaid Saleh', 'Isla Pike', 'Pedro Kamara', 'Sonia Thomas', 'Mila Horvat', 'Owen Price', 'Lara Duarte', 'Ben Asante', 'Clara Voss', 'Tom Ricci', 'Nina Berg', 'Hugo Lind', 'Eva Marin', 'Ivo Kral', '', 'Ada Brennan', 'Femi Ade', 'Yara Haddad'];
+  const C = [34, 33, 35, 34, 36, 35, 34, 33, 35, 36, 34, 35, 33, 34, 35, 34, 32, 33, 34, 35, 33, 34, 32, 31];
+  const grades = Array.from({ length: 12 }, (_, i) => {
+    const s = ['A', 'B'].map((l, k) => { const j = i * 2 + k, t = T[j]; return { l, t: t || 'No class teacher', c: C[j], w: t ? '' : 'Choose', tag: t ? 'e0' : 'tag xs warn' }; });
+    return { n: `Grade ${i + 1}`, total: s[0].c + s[1].c, s };
+  });
+  return { grades };
+}
+</script>

@@ -1,0 +1,64 @@
+<div class="hue dark nestd s-cobalt shell">
+  <div class="sidew"><dc-import name="Sidebar" app="console" active="Cockpit" theme="dark" seed="cobalt" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Cockpit</h1><p>For founders and finance · today's prices, in US dollars</p></div>
+      <span class="sp"></span>
+      <button class="btn">[[i:sliders-horizontal]]Prices and budget</button>
+      <button class="btn pri">[[i:envelope-simple]]Email it to me</button>
+    </header>
+    <nav class="seg" aria-label="Cockpit"><span>Revenue</span><span class="on">Money owed <em>7</em></span><span>Costs</span><span>School health <em>3</em></span><span>Weekly summary</span></nav>
+
+    <section class="card deep" style="gap:22px;padding:28px">
+      <div class="rw" style="gap:40px;align-items:flex-end;flex-wrap:wrap">
+        <div class="col" style="gap:8px"><span class="lbl">Still to pay</span><div class="fig" style="font-size:64px">$12,400</div><span class="note">7 invoices from 6 schools · <b style="color:var(--on-deep)" class="num">$3,860</b> paid this week</span></div>
+        <span class="sp"></span>
+        <div class="kpis" style="min-width:560px">
+          <div class="kpi"><span class="lbl">Not due yet</span><b class="num">$4,180</b><small>3 invoices</small></div>
+          <div class="kpi"><span class="lbl">1–30 days late</span><b class="num">$3,920</b><small>2 invoices</small></div>
+          <div class="kpi"><span class="lbl">Over 30 days</span><b class="num down">$4,300</b><small>2 invoices · 1 disputed</small></div>
+        </div>
+      </div>
+      <div class="col" style="gap:10px">
+        <div class="bar" style="height:14px;border-radius:7px"><i style="flex:4180;background:var(--deep3)"></i><i style="flex:3920;background:var(--warn-d)"></i><i style="flex:4300;background:var(--bad-d)"></i></div>
+      </div>
+    </section>
+
+    <div class="g" style="grid-template-columns:minmax(0,1fr) 300px">
+      <section class="card flush" style="--cols:minmax(0,1fr) 72px 84px 92px 100px 104px">
+        <div class="ch" style="padding:22px 24px 10px"><h2>Invoices not paid</h2><small>the latest first</small>
+          <span class="sp"></span>
+          <div class="fend"><span class="inp sel" style="width:170px">Every school[[ib:caret-down]]</span><span class="inp sel" style="width:150px">Any age[[ib:caret-down]]</span></div>
+        </div>
+        <div class="tr h"><span>School</span><span>Due</span><span class="r">Days late</span><span class="r">Amount</span><span class="r">Still to pay</span><span></span></div>
+        <div class="tr"><span class="col"><b>Lakeview School</b><small>INV-2026-1184 · final invoice</small></span><span class="num">4 Oct</span><span class="r"><span class="tag bad xs num">61</span></span><span class="r num">$2,430</span><span class="r num"><b>$2,430</b></span><span class="r"><span class="tag warn xs">Disputed</span></span></div>
+        <div class="tr"><span class="col"><b>Maple Grove</b><small>INV-2026-1201 · reminded 2 Dec</small></span><span class="num">29 Oct</span><span class="r"><span class="tag bad xs num">36</span></span><span class="r num">$1,870</span><span class="r num"><b>$1,870</b></span><span class="r"><button class="btn sm">Remind</button></span></div>
+        <div class="tr sel"><span class="col"><b>Hillcrest Academy</b><small>INV-2026-1240 · $820 paid</small></span><span class="num">14 Nov</span><span class="r"><span class="tag warn xs num">20</span></span><span class="r num">$3,280</span><span class="r num"><b>$2,460</b></span><span class="r"><button class="btn sm">Remind</button></span></div>
+        <div class="tr"><span class="col"><b>Northgate High</b><small>INV-2026-1262</small></span><span class="num">28 Nov</span><span class="r"><span class="tag warn xs num">6</span></span><span class="r num">$1,460</span><span class="r num"><b>$1,460</b></span><span class="r"><button class="btn sm">Remind</button></span></div>
+        <div class="tr"><span class="col"><b>Riverside School</b><small>INV-2026-1280</small></span><span class="num">10 Dec</span><span class="r"><span class="t3">In 6 days</span></span><span class="r num">$1,480</span><span class="r num"><b>$1,480</b></span><span class="r"><span class="t3" style="font-size:13px">Not due</span></span></div>
+        <div class="tr"><span class="col"><b>Westbrook College</b><small>INV-2026-1283 · set-up fee</small></span><span class="num">15 Dec</span><span class="r"><span class="t3">In 11 days</span></span><span class="r num">$1,900</span><span class="r num"><b>$1,900</b></span><span class="r"><span class="t3" style="font-size:13px">Not due</span></span></div>
+        <div class="tr"><span class="col"><b>Northgate High</b><small>INV-2026-1290 · Transport added</small></span><span class="num">20 Dec</span><span class="r"><span class="t3">In 16 days</span></span><span class="r num">$800</span><span class="r num"><b>$800</b></span><span class="r"><span class="t3" style="font-size:13px">Not due</span></span></div>
+        <div class="tr" style="min-height:56px;border-top:1.5px solid var(--line2)"><b>7 invoices</b><span></span><span></span><span class="r num">$13,220</span><span class="r num"><b>$12,400</b></span><span></span></div>
+      </section>
+      <div class="col" style="gap:20px">
+        <section class="card">
+          <div class="ch"><h2>Hillcrest Academy</h2><span class="tag warn">20 days late</span></div>
+          <div class="col">
+            <div class="kv"><span class="t2">Invoice</span><b class="num">$3,280</b></div>
+            <div class="kv"><span class="t2">Paid on 22 Nov</span><b class="num up">−$820</b></div>
+            <div class="kv"><span class="t2">Still to pay</span><b class="num">$2,460</b></div>
+            <div class="kv"><span class="t2">Last reminded</span><b>Never</b></div>
+          </div>
+          <div class="rw" style="gap:8px;flex-wrap:wrap"><button class="btn pri">Remind the school</button><button class="btn">Open invoice</button></div>
+        </section>
+        <section class="card">
+          <div class="ch"><h2>Paid this week</h2><small class="num">$3,860</small></div>
+          <div class="rows">
+            <div class="row"><span class="grow"><b>Sunbeam School</b><small>2 Dec · bank transfer</small></span><b class="num">$2,140</b></div>
+            <div class="row"><span class="grow"><b>Oakridge Primary</b><small>1 Dec · card</small></span><b class="num">$1,720</b></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>

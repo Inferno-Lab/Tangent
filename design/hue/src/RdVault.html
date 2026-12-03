@@ -1,0 +1,80 @@
+<div class="hue dark nestd s-cobalt shell">
+  <div class="sidew"><dc-import name="Sidebar" app="console" active="Vault" theme="dark" seed="cobalt" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Vault</h1><p>Every secret Tangent keeps, sealed · super admins only</p></div>
+      <span class="sp"></span>
+      <button class="btn">[[i:upload-simple]]Import</button>
+      <button class="btn pri">[[ib:plus]]Add an item</button>
+    </header>
+    <nav class="seg" aria-label="Vault"><span class="on">Items <em>42</em></span><span>Health <em>6</em></span><span>Bin <em>3</em></span></nav>
+
+    <section class="cards" style="--cn:5">
+      <div class="cc"><span class="rw" style="gap:10px"><span class="tile bad" style="width:32px;height:32px;border-radius:10px">[[ib:warning]]</span><b class="d num" style="font-size:26px;line-height:30px">2</b></span><span class="col"><b>Weak</b><small class="t2" style="font-size:12px;line-height:16px">Easy to guess. Make a strong one.</small></span></div>
+      <div class="cc"><span class="rw" style="gap:10px"><span class="tile bad" style="width:32px;height:32px;border-radius:10px">[[ib:copy]]</span><b class="d num" style="font-size:26px;line-height:30px">1</b></span><span class="col"><b>Used twice</b><small class="t2" style="font-size:12px;line-height:16px">The same secret in two places.</small></span></div>
+      <div class="cc"><span class="rw" style="gap:10px"><span class="tile warn" style="width:32px;height:32px;border-radius:10px">[[ib:clock]]</span><b class="d num" style="font-size:26px;line-height:30px">2</b></span><span class="col"><b>Due to change</b><small class="t2" style="font-size:12px;line-height:16px">Past the days set for them.</small></span></div>
+      <div class="cc"><span class="rw" style="gap:10px"><span class="tile warn" style="width:32px;height:32px;border-radius:10px">[[ib:calendar-x]]</span><b class="d num" style="font-size:26px;line-height:30px">1</b></span><span class="col"><b>Expiring soon</b><small class="t2" style="font-size:12px;line-height:16px">A key or certificate within 30 days.</small></span></div>
+      <div class="cc"><span class="rw" style="gap:10px"><span class="tile info" style="width:32px;height:32px;border-radius:10px">[[ib:user]]</span><b class="d num" style="font-size:26px;line-height:30px">0</b></span><span class="col"><b>Nobody looks after</b><small class="t2" style="font-size:12px;line-height:16px">Every item has an owner.</small></span></div>
+    </section>
+
+    <div class="split" style="--sc:400px minmax(0,1fr)">
+      <section class="card" style="padding:16px;gap:12px">
+        <span class="inp ph">[[i:magnifying-glass]]Find by name, folder or username</span>
+        <div class="fend"><span class="inp sel" style="flex:1">Every folder[[ib:caret-down]]</span><span class="inp sel" style="flex:1">Every kind[[ib:caret-down]]</span><button class="ib" aria-label="Starred only" data-tip="Starred only">[[i:star]]</button></div>
+        <div class="col lscroll" style="max-height:640px">
+          <div class="gh"><span>Cloud</span><span class="num">· 4</span></div>
+          <div class="li on"><span class="tile" style="width:36px;height:36px;border-radius:12px">[[i:database]]</span><span class="grow"><b>Database · admin</b><small>ops-admin · Login</small></span>[[if:star]]</div>
+          <div class="li"><span class="tile" style="width:36px;height:36px;border-radius:12px">[[i:cloud]]</span><span class="grow"><b>Storage keys · Mumbai</b><small>Key · changed 12 days ago</small></span></div>
+          <div class="li"><span class="tile" style="width:36px;height:36px;border-radius:12px">[[i:hard-drives]]</span><span class="grow"><b>Backups · encryption</b><small>Secret · 2 files</small></span><span class="tag xs warn">Due</span></div>
+          <div class="li"><span class="tile" style="width:36px;height:36px;border-radius:12px">[[i:globe]]</span><span class="grow"><b>Domain registrar</b><small>finance@ · Login</small></span><span class="tag xs bad">Weak</span></div>
+          <div class="gh"><span>Payments</span><span class="num">· 3</span></div>
+          <div class="li"><span class="tile" style="width:36px;height:36px;border-radius:12px">[[i:credit-card]]</span><span class="grow"><b>Payment gateway · live</b><small>Key · expires 28 Dec</small></span><span class="tag xs warn">24 days</span></div>
+          <div class="li"><span class="tile" style="width:36px;height:36px;border-radius:12px">[[i:credit-card]]</span><span class="grow"><b>Payment gateway · test</b><small>Key</small></span></div>
+          <div class="li"><span class="tile" style="width:36px;height:36px;border-radius:12px">[[i:bank]]</span><span class="grow"><b>Bank portal</b><small>Login · 2 people look after it</small></span></div>
+          <div class="gh"><span>Messaging</span><span class="num">· 3</span></div>
+          <div class="li"><span class="tile" style="width:36px;height:36px;border-radius:12px">[[i:chat-circle-text]]</span><span class="grow"><b>SMS provider</b><small>Key · used by every cell</small></span><span class="tag xs bad">Used twice</span></div>
+          <div class="li"><span class="tile" style="width:36px;height:36px;border-radius:12px">[[i:envelope-simple]]</span><span class="grow"><b>Email sending</b><small>Key</small></span></div>
+        </div>
+      </section>
+
+      <div class="col" style="gap:20px">
+        <section class="card" style="gap:6px">
+          <div class="rw" style="gap:14px;padding-bottom:10px">
+            <span class="tile" style="width:48px;height:48px;border-radius:16px">[[i:database]]</span>
+            <span class="grow"><b class="d" style="font-size:22px;line-height:28px;display:block">Database · admin</b><span class="meta"><span>Cloud</span><span>Login</span><span>Changed 41 days ago by <b>Kaushal Bhatt</b></span></span></span>
+            <button class="ib" aria-label="Unstar" data-tip="Unstar">[[if:star]]</button>
+            <button class="btn">Change</button>
+            <button class="ib" aria-label="More" data-tip="More">[[i:dots-three]]</button>
+          </div>
+          <div class="col">
+            <div class="vf"><span>Username</span><span class="mono">ops-admin</span><span class="acts"><button class="ib sm" aria-label="Copy" data-tip="Copy">[[ib:copy]]</button></span></div>
+            <div class="vf"><span>Password</span><span class="col" style="gap:6px"><span class="mono" style="letter-spacing:.18em">••••••••••••••••</span><span class="rw" style="gap:8px"><span class="track" style="width:120px"><i style="width:100%;background:var(--ok)"></i></span><small class="t2" style="font-size:12px">Strong · change every 90 days, due in 49</small></span></span><span class="acts"><button class="ib sm" aria-label="Show" data-tip="Show">[[ib:eye]]</button><button class="ib sm" aria-label="Copy" data-tip="Copy">[[ib:copy]]</button></span></div>
+            <div class="vf"><span>Address</span><span class="mono cut">db-admin.mumbai.tangent.internal:5432</span><span class="acts"><button class="ib sm" aria-label="Copy" data-tip="Copy">[[ib:copy]]</button></span></div>
+            <div class="vf"><span>Authenticator</span><span class="rw" style="gap:12px"><span class="mono d" style="font-size:24px;letter-spacing:.12em">482 913</span><span class="ring" aria-label="18 seconds left"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" fill="none" stroke="var(--s3)" stroke-width="3"></circle><circle cx="17" cy="17" r="14" fill="none" stroke="var(--brand)" stroke-width="3" stroke-linecap="round" stroke-dasharray="52.8 88"></circle></svg>18</span></span><span class="acts"><button class="ib sm" aria-label="Copy" data-tip="Copy">[[ib:copy]]</button></span></div>
+            <div class="vf"><span>Notes</span><span class="note-c">Read-only replica is in the same folder. Rotate after anyone leaves the team.</span><span></span></div>
+            <div class="vf"><span>Files</span><span class="rw" style="gap:8px;flex-wrap:wrap"><span class="att">[[i:file-text]]recovery-codes.txt<small class="num">2 KB</small></span><button class="btn sm quiet">[[ib:plus]]Add a file</button></span><span></span></div>
+          </div>
+          <div class="meta" style="padding-top:12px;border-top:1px solid var(--line)"><span>Looked after by <b>Kaushal Bhatt</b></span><span>Version <b class="num">6</b></span><span>Opened <b class="num">14</b> times this month</span></div>
+        </section>
+        <div class="g" style="grid-template-columns:repeat(2,minmax(0,1fr))" data-even>
+          <section class="card">
+            <div class="ch"><h2>Who looked</h2><a href="#">All 14[[ib:arrow-right]]</a></div>
+            <div class="rows">
+              <div class="row"><span class="av sm">KB</span><span class="grow"><b>Kaushal Bhatt copied the password</b><small>Today, 10:42</small></span></div>
+              <div class="row"><span class="av sm sp sp-teal">AN</span><span class="grow"><b>Ana Novak opened it</b><small>Yesterday, 18:05</small></span></div>
+              <div class="row"><span class="av sm">KB</span><span class="grow"><b>Kaushal Bhatt changed the address</b><small>24 Oct</small></span></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="ch"><h2>Earlier versions</h2><small class="num">5</small></div>
+            <div class="rows">
+              <div class="row"><span class="grow"><b>Version 5</b><small>24 Oct · Kaushal Bhatt</small></span><button class="btn sm">Look</button></div>
+              <div class="row"><span class="grow"><b>Version 4</b><small>2 Aug · Ana Novak</small></span><button class="btn sm">Look</button></div>
+              <div class="row"><span class="grow"><b>Version 3</b><small>11 May · Ana Novak</small></span><button class="btn sm">Look</button></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
