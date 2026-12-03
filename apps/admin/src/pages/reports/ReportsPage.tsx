@@ -76,7 +76,7 @@ export function ReportsPage() {
             {!d ? <Skeleton kind="cards" rows={4} /> : (
               <>
                 <div className="ch" style={{ padding: '24px 24px 6px', flexWrap: 'wrap', gap: 10 }}>
-                  <h2 style={{ whiteSpace: 'nowrap' }}>{d.title}</h2><span className="chip v">{d.scope}</span>
+                  <h2 style={{ whiteSpace: 'nowrap' }}>{d.title}</h2>{!info?.filters.includes('class') && <span className="chip v">{d.scope}</span>}
                   <span className="grow"></span>
                   {info?.filters.includes('class') && <Select compact aria-label={t('admin.reports_page.class')} value={q.classId ?? ''} onChange={(v) => setQ({ ...q, classId: v || undefined })} options={[{ value: '', label: t('admin.reports_page.whole_school') }, ...(classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.reports_page.class_2', { name: c.name }) }))]} />}
                   {info?.filters.includes('dates') && <>
@@ -93,7 +93,7 @@ export function ReportsPage() {
                     <div style={{ minWidth: Math.max(480, d.columns.length * 96) }}>
                       <div className="grd th" style={{ '--cols': cols } as React.CSSProperties}>
                         {d.columns.map((c) => (
-                          <button key={c.key} type="button" className="sortb" style={{ textAlign: c.align, justifyContent: c.align === 'right' ? 'flex-end' : undefined, border: 0, background: 'none', font: 'inherit', color: 'inherit', cursor: 'pointer', padding: 0 }}
+                          <button key={c.key} type="button" className="sortb" style={{ textAlign: c.align ?? 'left', justifyContent: c.align === 'right' ? 'flex-end' : 'flex-start', border: 0, background: 'none', font: 'inherit', color: 'inherit', cursor: 'pointer', padding: 0 }}
                             aria-sort={sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'} onClick={() => setSort(sort?.key === c.key ? { key: c.key, dir: sort.dir === 1 ? -1 : 1 } : { key: c.key, dir: c.align === 'right' ? -1 : 1 })}>
                             {c.label}{sort?.key === c.key ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
                           </button>
