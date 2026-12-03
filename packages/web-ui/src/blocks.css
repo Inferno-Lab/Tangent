@@ -305,3 +305,12 @@
    and the tiles of a short last row share it, so no row ends in an empty slot. */
 .nest .flow{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
 .nest .flow>*{flex:1 1 var(--min,240px);min-width:min(100%,var(--min,240px))}
+/* A side panel (Panel): its header (title, detail, the round close button, actions), then a body that scrolls. Shared by every
+   panel, so none is left with a bare close button or a title against the rounded edge. */
+.nest .drw .dh{padding:24px 24px 20px;display:flex;flex-direction:column;gap:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--brand-soft) 55%,var(--s1)),transparent)}
+.nest .drw .dtop{display:flex;gap:16px;align-items:center}
+.nest .drw .dtop>:not(.xbtn){min-width:0;overflow-wrap:anywhere}
+.nest .drw .xbtn{margin-inline-start:auto;align-self:flex-start;flex:none;width:38px;height:38px;border-radius:50%;border:1.5px solid var(--line2);background:var(--s1);color:var(--ink2);display:grid;place-items:center;cursor:pointer;transition:transform var(--t3) var(--e),background var(--t2)}
+.nest .drw .xbtn:hover{transform:rotate(90deg);background:var(--s2)}
+.nest .drw .db{flex:1;overflow:auto;padding:4px 24px 24px;display:flex;flex-direction:column;gap:20px}
+.nest .drw .db h3{margin:0 0 10px;font:700 15px var(--fd);letter-spacing:-.01em}
