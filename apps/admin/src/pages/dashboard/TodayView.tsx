@@ -11,9 +11,9 @@ const NEED_ICON: Record<string, IconName> = { attendance: 'warning', leave: 'cal
 
 export function TodayView({ v, d }: { v: V; d: DashboardData }) {
   const rolls = d.classRolls;
-  const sum = (k: 'present' | 'late' | 'absent' | 'unmarked') => rolls.reduce((n, r) => n + r[k], 0);
-  const onTime = sum('present'), late = sum('late'), absent = sum('absent'), unmarked = sum('unmarked');
-  const marked = onTime + late + absent, total = marked + unmarked;
+  // The headline counts everyone the person sees; the grid beside it shows only the classes chosen for it.
+  const { onTime, late, absent, marked, total } = d.present;
+  const unmarked = Math.max(0, total - marked);
   const pct = marked ? Math.round(((onTime + late) / marked) * 1000) / 10 : 0;
   const notTaken = rolls.filter((r) => r.unmarked === r.size && r.size > 0).map((r) => r.name);
   // The grid shows the classes chosen for it; the reminder goes to every class in the school that has not marked.
@@ -105,10 +105,10 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
           {v.has.fees && shown('fees') && (
             <section className="card">
               <div className="ch"><h2>{tr('admin.today_view.fees_in')}{' '}{d.fees.monthLabel}</h2><a href="#" onClick={(e) => { e.preventDefault(); v.goto('/fees'); }}>{tr('admin.today_view.open_fees')}<Icon name="next" size={14} className="i" /></a></div>
-              <div className="fig" style={{ fontSize: 44 }}><Roll digits={rollDigits(v.money(d.fees.collected))} /><small>{tr('admin.today_view.of')}{' '}{v.money(d.fees.due)} {tr('admin.today_view.due')}</small></div>
-              <div className="vc" style={{ gap: 8 }}><div className="bar"><i style={{ width: `${d.fees.pct}%` }} /></div><span className="cap">{d.fees.pct}{tr('admin.today_view.collected')}</span></div>
+              <div className="fig" style={{ fontSize: 44 }}><Roll digits={rollDigits(v.money(d.fees.collected))} /><small>{tr('admin.today_view.came_in')}</small></div>
+              <div className="vc" style={{ gap: 8 }}><div className="bar"><i style={{ width: `${d.fees.pct}%` }} /></div><span className="cap">{d.fees.due ? tr('admin.today_view.of_the_month_paid', { pct: d.fees.pct, due: v.money(d.fees.due) }) : tr('admin.today_view.nothing_falls_due')}</span></div>
               <div className="fx" style={{ gap: 10, marginTop: 'auto' }}>
-                <div className="mcard grow"><span className="lbl">{tr('admin.today_view.still_to_come')}</span><b className="d">{v.money(Math.max(0, d.fees.due - d.fees.collected))}</b><small>{tr('admin.today_view.this_month')}</small></div>
+                <div className="mcard grow"><span className="lbl">{tr('admin.today_view.still_to_come')}</span><b className="d">{v.money(d.fees.pending)}</b><small>{tr('admin.today_view.this_month')}</small></div>
                 <div className="mcard grow"><span className="lbl">{tr('admin.today_view.overdue')}</span><b className="d" style={{ color: 'var(--bad-i)' }}>{d.fees.overdueFamilies}</b><small>{tr('admin.today_view.families', { n: d.fees.overdueFamilies })}</small></div>
               </div>
             </section>

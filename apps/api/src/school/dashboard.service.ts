@@ -51,7 +51,12 @@ export class DashboardService {
       this.approvals.needsYou(t, user),
       this.approvals.counts(t, user),
       on('attendance', async () => (await this.attendance.unmarked(t)).filter((c) => !scope || scope.includes(c.id)), []),
-      on('attendance', () => t.pool.query<{ present: string }>("select count(*) filter (where d.status in ('present','late','half_day')) present from attendance_days d where d.date = $1 and ($2::text[] is null or d.class_id = any($2::text[]))", [last, scope]), { rows: [{ present: '0' }] }),
+      // The whole school's day (or the person's classes), never only the classes the roll-call grid shows.
+      on('attendance', () => t.pool.query<{ present: string; on_time: string; late: string; absent: string; marked: string }>(
+        `select count(*) filter (where d.status in ('present','late','half_day')) present, count(*) filter (where d.status in ('present','half_day')) on_time,
+           count(*) filter (where d.status = 'late') late, count(*) filter (where d.status in ('absent','leave')) absent, count(d.status) marked
+         from attendance_days d join students s on s.id = d.student_id and s.status = 'active' where d.date = $1 and ($2::text[] is null or d.class_id = any($2::text[]))`, [last, scope]),
+        { rows: [{ present: '0', on_time: '0', late: '0', absent: '0', marked: '0' }] }),
       on('attendance', () => t.pool.query<{ pct: number | null }>("select avg(case when m.status in ('present','late','half_day') then 1.0 else 0.0 end) pct from attendance_sessions s join attendance_marks m on m.session_id = s.id where s.date = $1 and ($2::text[] is null or s.class_id = any($2::text[]))", [addDays(last, -7), scope]), { rows: [{ pct: null }] }),
       on('homework', () => this.homeworkWeek(t, days, scope), days.map(() => 0)),
       on('attendance', () => this.classRolls(t, last, rollIds, scope), []),
@@ -62,7 +67,10 @@ export class DashboardService {
     const total = Number(studentTotal.rows[0]!.n);
     const presentNow = Number(present.rows[0]!.present);
     const lastWeekPct = prevPresent.rows[0]?.pct ?? null;
-    const nowPct = total ? presentNow / total : 0;
+    const roll = present.rows[0]!;
+    const markedNow = Number(roll.marked);
+    // Against what was marked, as last week's figure is: before the roll call the day is not 0% present.
+    const nowPct = markedNow ? presentNow / markedNow : 0;
     const term = await this.term(t, today, modules.includes('exams'));
     const stamp = schoolNow();
     const clock = `${String(stamp.getUTCHours()).padStart(2, '0')}:${String(stamp.getUTCMinutes()).padStart(2, '0')}`;
@@ -86,10 +94,11 @@ export class DashboardService {
       term,
       subtitle: { marked: Number(classCount.rows[0]!.n) - unmarked.length, classes: Number(classCount.rows[0]!.n) },
       present: {
-        value: presentNow, total, deltaPct: lastWeekPct === null ? 0 : Math.round((nowPct - lastWeekPct) * 1000) / 10,
+        value: presentNow, total, onTime: Number(roll.on_time), late: Number(roll.late), absent: Number(roll.absent), marked: markedNow,
+        deltaPct: lastWeekPct === null || !markedNow ? 0 : Math.round((nowPct - lastWeekPct) * 1000) / 10,
         versus: `vs last ${dayName(addDays(last, -7))}`,
       },
-      fees: { collected: feeSummary.collected, due: feeSummary.due, pct: feeSummary.pct, deltaPct: feeSummary.collectedDelta, overdueFamilies: feeSummary.overdueFamilies, monthLabel: feeSummary.monthLabel },
+      fees: { collected: feeSummary.collected, due: feeSummary.due, pct: feeSummary.pct, pending: feeSummary.pending, deltaPct: feeSummary.collectedDelta, overdueFamilies: feeSummary.overdueFamilies, monthLabel: feeSummary.monthLabel },
       approvals: { count: needs.length, avatars: needs.slice(0, 3).map((n) => ({ initials: n.initials, tone: n.tone })) },
       charts: {
         attendance: { goal: goalA, points: week },

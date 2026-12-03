@@ -569,8 +569,10 @@ export interface DashboardData {
   /** The term today is in (empty when the calendar has none) and the next exam (empty label and null days when none is scheduled). */
   term: { name: string; examsLabel: string; daysToGo: number | null; progress: number };
   subtitle: { marked: number; classes: number };
-  present: { value: number; total: number; deltaPct: number; versus: string };
-  fees: { collected: number; due: number; pct: number; deltaPct: number; overdueFamilies: number; monthLabel: string };
+  /** The day's register across everyone the person sees (the whole school with `classes.all`): `total` active students, `marked` of them marked. */
+  present: { value: number; total: number; onTime: number; late: number; absent: number; marked: number; deltaPct: number; versus: string };
+  /** `collected`: everything that came in this month; `due`: billed for this month; `pct`: of that, paid; `pending`: of that, still owed. */
+  fees: { collected: number; due: number; pct: number; pending: number; deltaPct: number; overdueFamilies: number; monthLabel: string };
   approvals: { count: number; avatars: { initials: string; tone: ApprovalRow['tone'] }[] };
   charts: {
     attendance: { goal: number; points: AttendanceWeekPoint[] };
