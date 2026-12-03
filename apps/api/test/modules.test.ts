@@ -290,6 +290,9 @@ describe('money lists and reports', () => {
     const low = await get(`/v1/reports/attendance-class?classId=${cls}&from=${addDays(schoolToday(), -10)}&to=${schoolToday()}`);
     expect(low.json.rows).toHaveLength(1);
     expect(low.json.scope).toMatch(/^8 A, /);
+    // A class's marks are student-days, so they show as shares of its marks, never as counts beside its head count.
+    for (const k of ['present', 'late', 'absent', 'leave']) expect(String(low.json.rows[0][k])).toMatch(/^\d+%$/);
+    expect(low.json.rows[0].students).toBeLessThanOrEqual(60);
     expect((await get(`/v1/reports/attendance-low/csv?classId=${cls}`)).headers['content-disposition']).toMatch(/Low attendance - 8 A/);
     expect((await get('/v1/reports/nope')).status).toBe(404);
   });

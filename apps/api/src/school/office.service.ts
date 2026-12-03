@@ -115,7 +115,7 @@ export class OfficeService {
       const p = period([addDays(last, -42), last]);
       // Each mark is one student on one day, so the marks are shown as shares of the class's marks, never beside the head count.
       const { rows } = await t.pool.query<{ name: string; students: string; days: string; p: string; l: string; a: string; v: string }>(
-        `select c.name, count(distinct s.id) students, count(distinct x.date) filter (where m.id is not null) days, count(*) filter (where m.status in ('present','half_day')) p, count(*) filter (where m.status = 'late') l, count(*) filter (where m.status = 'absent') a, count(*) filter (where m.status = 'leave') v
+        `select c.name, count(distinct s.id) students, count(distinct x.date) filter (where m.status is not null) days, count(*) filter (where m.status in ('present','half_day')) p, count(*) filter (where m.status = 'late') l, count(*) filter (where m.status = 'absent') a, count(*) filter (where m.status = 'leave') v
          from classes c join students s on s.class_id = c.id and s.status = 'active' left join attendance_sessions x on x.class_id = c.id and x.date between $1 and $2 left join attendance_marks m on m.session_id = x.id and m.student_id = s.id
          where ($3::text is null or c.id = $3) group by c.id, c.name, c.grade, c.section order by c.grade, c.section`, [p[0], p[1], q.classId ?? null]);
       const marks = (r: (typeof rows)[number]) => Number(r.p) + Number(r.l) + Number(r.a) + Number(r.v);
