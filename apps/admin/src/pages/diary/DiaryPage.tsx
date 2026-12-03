@@ -29,8 +29,8 @@ export function DiaryPage() { const app = useApp();
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       actions={writes && classes.length ? <AddBtn onClick={() => setEditing('new')}>{t('admin.diary.write_an_entry')}</AddBtn> : undefined}
       filters={<div className="fend">
-        <div style={{ width: 200 }}><Select compact aria-label={t('admin.diary.class')} value={classId} onChange={setClassId} options={[{ value: '', label: t('admin.diary.every_class') }, ...classes.map((c) => ({ value: c.id, label: c.name }))]} /></div>
-        <div style={{ width: 190 }}><DateField compact label={t('admin.diary.from')} value={from} onChange={(v) => v && setFrom(v)} /></div>
+        <Select compact aria-label={t('admin.diary.class')} value={classId} onChange={setClassId} options={[{ value: '', label: t('admin.diary.every_class') }, ...classes.map((c) => ({ value: c.id, label: c.name }))]} />
+        <DateField compact label={t('admin.diary.from')} value={from} onChange={(v) => v && setFrom(v)} />
       </div>}
       overlays={<>
         {editing && <EntryDialog entry={editing === 'new' ? null : editing} classes={reads ? classes.map((c) => ({ ...c, subjects: null })) : (mine.data ?? []).map((c) => ({ id: c.classId, name: c.className, subjects: c.classTeacher ? null : c.subjects }))}

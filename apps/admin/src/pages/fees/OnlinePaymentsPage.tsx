@@ -61,7 +61,7 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
           <div className="tbl scroll-x"><div style={{ minWidth: 720 }} className="lscroll">
             <div className="grd th" style={{ '--cols': '140px minmax(0,1.4fr) minmax(0,1.4fr) 110px 100px 190px' } as React.CSSProperties}><span>{t('admin.online_payments_page.receipt')}</span><span>{t('admin.online_payments_page.student')}</span><span>{t('admin.online_payments_page.fee')}</span><span>{t('admin.online_payments_page.amount')}</span><span>{t('admin.online_payments_page.paid')}</span><span></span></div>
             {list.map((p) => (
-              <div key={p.id} className="grd rw" style={{ '--cols': '140px minmax(0,1.4fr) minmax(0,1.4fr) 110px 100px 190px', height: 'auto', minHeight: 52, padding: '8px 20px' } as React.CSSProperties}>
+              <div key={p.id} className="grd rw" style={{ '--cols': '140px minmax(0,1.4fr) minmax(0,1.4fr) 110px 100px 190px', height: 'auto', minHeight: 52, paddingBlock: 8 } as React.CSSProperties}>
                 <b className="num" style={{ font: '700 13px var(--fb)' }} data-tip={p.providerPaymentId}>{p.receiptNo}</b>
                 <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{p.student}</span>
                 <span className="help" style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }} data-tip={p.title}>{p.title}</span>

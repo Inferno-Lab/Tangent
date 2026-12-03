@@ -62,7 +62,7 @@ function Day({ canManage, say }: { canManage: boolean; say: Say }) { const app =
       ].map((x, i) => <div key={x.label} className={`tile t-${x.tone} s3 rise`} style={{ '--d': `${i * 0.05}s` } as React.CSSProperties}><span className="lbl">{x.label}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{x.value}</div></div>)}
     </section>
     <Card style={{ padding: 0 }} title={dateLabel(day)} chip={<div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-      <div style={{ width: 170 }}><DateField compact label={t('admin.staff_time.day')} value={day} max={schoolToday()} onChange={(v) => v && setDay(v)} /></div>
+      <DateField compact label={t('admin.staff_time.day')} value={day} max={schoolToday()} onChange={(v) => v && setDay(v)} />
       {canManage && <button className="btn sm pri" disabled={!changed || save.isPending} onClick={() => save.mutate()}>{changed ? t('admin.staff_time.save_n', { n: changed }) : t('admin.staff_time.save')}</button>}
     </div>}>
       {q.isLoading ? null : !rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="staff" title={t('admin.staff_time.no_staff')} body={t('admin.staff_time.no_staff_body')} /></div> : <div className="lscroll">{rows.map((r) => (

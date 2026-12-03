@@ -404,7 +404,7 @@ function Routing({ v, schools, write, onEdit }: { v: IntegrationsView; schools: 
           const def = v.routes.find((r) => r.capability === k && !r.schoolId);
           const own = v.routes.filter((r) => r.capability === k && r.schoolId);
           return (
-            <div key={k} className="grd rw" style={{ '--cols': '160px minmax(0,1fr) minmax(0,1.4fr)', height: 'auto', minHeight: 56, padding: '10px 20px' } as React.CSSProperties}>
+            <div key={k} className="grd rw" style={{ '--cols': '160px minmax(0,1fr) minmax(0,1.4fr)', height: 'auto', minHeight: 56, paddingBlock: 10 } as React.CSSProperties}>
               <b style={{ font: '700 14px var(--fb)' }}>{CAPABILITY_LABELS[k]}</b>
               <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
                 {def ? <span className="chip v">{name(def.connectionId)}{def.fallbackId ? ` → ${name(def.fallbackId)}` : ''}</span> : <span className="help">{tr('console.integrations_page.test_inbox')}</span>}
@@ -484,7 +484,7 @@ function Templates({ v, write, say, onEdit }: { v: IntegrationsView; write: bool
               {MESSAGE_KEYS.map((m) => {
                 const t = mapped.find((x) => x.messageKey === m.key);
                 return (
-                  <div key={m.key} className="grd rw" style={{ '--cols': 'minmax(0,1.2fr) minmax(0,2fr) 200px', height: 'auto', minHeight: 52, padding: '10px 20px' } as React.CSSProperties}>
+                  <div key={m.key} className="grd rw" style={{ '--cols': 'minmax(0,1.2fr) minmax(0,2fr) 200px', height: 'auto', minHeight: 52, paddingBlock: 10 } as React.CSSProperties}>
                     <b style={{ font: '700 13px/1.35 var(--fb)' }}>{m.label}</b>
                     <span style={{ minWidth: 0, font: '400 13px/1.45 var(--fb)', color: t ? 'var(--ink2)' : 'var(--ink3)', overflowWrap: 'anywhere' }}>{t ? <><span className="chip">{t.providerTemplateId}{t.dltTemplateId ? tr('console.integrations_page.dlt', { dltTemplateId: t.dltTemplateId }) : ''}</span> {t.approvedText}</> : tr('console.integrations_page.not_mapped_this_message_cannot')}</span>
                     <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>{!t && <CopyButton text={forDlt(m.text)} label={tr('console.integrations_page.copy_for_dlt')} />}{write && <button className="btn sm" onClick={() => onEdit(c.id, m.key, t)}>{t ? tr('console.integrations_page.change') : tr('console.integrations_page.map')}</button>}</span>
@@ -556,7 +556,7 @@ function Activity({ schools, write, say }: { schools: SchoolRow[]; write: boolea
             <div className="tbl scroll-x"><div style={{ minWidth: 760 }} className="lscroll">
               <div className="grd th" style={{ '--cols': '96px 110px minmax(0,1fr) minmax(0,2fr) 120px 90px' } as React.CSSProperties}><span>{tr('console.integrations_page.status')}</span><span>{tr('console.integrations_page.school')}</span><span>{tr('console.integrations_page.to')}</span><span>{tr('console.integrations_page.message')}</span><span>{tr('console.integrations_page.through')}</span><span></span></div>
               {rows.map((m) => (
-                <div key={m.id} className="grd rw" style={{ '--cols': '96px 110px minmax(0,1fr) minmax(0,2fr) 120px 90px', height: 'auto', minHeight: 52, padding: '8px 20px' } as React.CSSProperties}>
+                <div key={m.id} className="grd rw" style={{ '--cols': '96px 110px minmax(0,1fr) minmax(0,2fr) 120px 90px', height: 'auto', minHeight: 52, paddingBlock: 8 } as React.CSSProperties}>
                   <span className={`chip ${DELIVERY[m.status]}`} data-tip={m.error ?? (m.sendAfter ? tr('console.integrations_page.held_until', { when: when(m.sendAfter) }) : undefined)}>{m.status}</span>
                   <span className="help" style={{ margin: 0 }}>{m.schoolSlug}</span>
                   <span style={{ minWidth: 0 }}><b className="num" style={{ font: '700 13px var(--fb)' }}>{m.to}</b><div className="help" style={{ margin: 0 }}>{CAPABILITY_LABELS[m.channel as Capability] ?? m.channel} · {ago(m.createdAt)}</div></span>

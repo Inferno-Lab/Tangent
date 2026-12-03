@@ -74,6 +74,10 @@
 /* Columns that EvenRows lines up keep their own heights; it trims the taller list instead of stretching anything. */
 .nest [data-even]{align-items:start!important}
 .nest .tgrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* A list and the action that ends it (roles and "New role"): the list scrolls in its row, the action never wraps away from it. */
+.nest .lact{display:flex;gap:10px;align-items:center}
+.nest .lact>:first-child{flex:1 1 auto;min-width:0}
+.nest .lact>:not(:first-child){flex:none}
 /* A chip wider than its whole row wraps its words, never runs out of the card (which clips it). */
 .nest .tgrow>.chip{max-width:100%;height:auto;min-height:26px;padding-block:4px;white-space:normal;overflow-wrap:anywhere}
 .nest .opt{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:18px;border:1.5px solid var(--line2);background:var(--s1);cursor:pointer;text-align:start;width:100%;transition:border-color var(--t2),background var(--t2),transform var(--t3) var(--e)}

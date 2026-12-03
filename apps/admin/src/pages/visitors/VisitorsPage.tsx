@@ -146,7 +146,7 @@ function Passes({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
   const rows = list.data ?? [];
   if (list.data && !rows.length && day === schoolToday()) return <EmptyState scene="passes" />;
   return (
-    <Card style={{ padding: 0 }} title={dateLabel(day)} chip={<div style={{ width: 180 }}><DateField compact label={t('admin.visitors.day')} value={day} onChange={(v) => v && setDay(v)} /></div>}>
+    <Card style={{ padding: 0 }} title={dateLabel(day)} chip={<DateField compact label={t('admin.visitors.day')} value={day} onChange={(v) => v && setDay(v)} />}>
       {!rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="shield" title={t('admin.visitors.no_gate_passes')} body={t('admin.visitors.no_gate_passes_body')} /></div> : rows.map((g) => (
         <div key={g.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '10px 20px', flexWrap: 'wrap' }}>
           <span style={{ flex: 1, minWidth: 220 }}>

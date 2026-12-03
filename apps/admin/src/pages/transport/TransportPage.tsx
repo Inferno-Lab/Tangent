@@ -104,7 +104,7 @@ function Riders({ routes, riders, canWrite, say }: { routes: BusRouteRow[]; ride
         {shown.map((r) => {
           const route = routes.find((x) => x.id === r.routeId);
           return (
-            <div key={r.studentId} className="grd rw" style={{ '--cols': 'minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.2fr)', height: 'auto', minHeight: 56, padding: '8px 20px' } as React.CSSProperties}>
+            <div key={r.studentId} className="grd rw" style={{ '--cols': 'minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.2fr)', height: 'auto', minHeight: 56, paddingBlock: 8 } as React.CSSProperties}>
               <b style={{ font: '700 13px var(--fb)', minWidth: 0, overflowWrap: 'anywhere' }}>{r.student}{term && <small className="help" style={{ display: 'block', margin: 0 }}>{r.className}</small>}</b>
               <Select compact aria-label={tr('admin.transport_page.route_for', { student: r.student })} disabled={!canWrite || busyFor(set, r.studentId)} value={r.routeId ?? ''} onChange={(x) => set.mutate({ studentId: r.studentId, routeId: x || null, stopId: null })}
                 options={[{ value: '', label: tr('admin.transport_page.does_not_ride') }, ...routes.map((x) => ({ value: x.id, label: x.name }))]} />

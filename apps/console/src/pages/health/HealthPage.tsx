@@ -128,7 +128,7 @@ function Jobs({ say }: { say: (m: string, tone?: 'bad') => void }) { const app =
           <div className="tbl scroll-x"><div style={{ minWidth: 640 }} className="lscroll">
             <div className="grd th" style={{ '--cols': '100px minmax(0,1.2fr) minmax(0,1fr) minmax(0,2fr) 90px' } as React.CSSProperties}><span>{tr('console.health_page.status')}</span><span>{tr('console.health_page.job')}</span><span>{tr('console.health_page.school')}</span><span>{tr('console.health_page.result')}</span><span></span></div>
             {rows.map((j) => (
-              <div key={j.id} className="grd rw" style={{ '--cols': '100px minmax(0,1.2fr) minmax(0,1fr) minmax(0,2fr) 90px', height: 'auto', minHeight: 52, padding: '8px 20px' } as React.CSSProperties}>
+              <div key={j.id} className="grd rw" style={{ '--cols': '100px minmax(0,1.2fr) minmax(0,1fr) minmax(0,2fr) 90px', height: 'auto', minHeight: 52, paddingBlock: 8 } as React.CSSProperties}>
                 <span className={`chip ${JOB_TONE[j.status]}`}>{JOB_WORDS[j.status]}</span>
                 <span style={{ minWidth: 0 }}><b style={{ font: '700 13px var(--fb)' }}>{JOB_LABELS[j.kind] ?? j.kind}</b><div className="help" style={{ margin: 0 }}>{ago(j.finishedAt ?? j.runAt)}{j.attempts > 1 ? tr('console.health_page.try', { attempts: j.attempts }) : ''}</div></span>
                 <span className="help" style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }}>{j.schoolName ?? tr('console.health_page.every_school')}</span>

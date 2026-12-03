@@ -69,12 +69,13 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
   return (
     <section className="grid">
       <div className={`card s12 rise ${shake.cls}`}>
-        <div className="ch"><h2>{tr('console.roles_tab.roles')}</h2><span className="chip">{roles.length}</span></div>
+        <div className="ch"><h2>{tr('console.roles_tab.roles')}</h2><span className="chip">{roles.length}</span><span className="grow"></span>
+          {can && sel !== 'new' && <Select compact aria-label={tr('console.roles_tab.new_role')} value="" onChange={startNew} options={[{ value: '', label: tr('console.roles_tab.new_role_from') }, ...(templates.data ?? []).map((t) => ({ value: t.key, label: t.name })), { value: '_blank', label: tr('console.roles_tab.nothing_start_empty') }]} />}
+        </div>
         <div className="help">{tr('console.roles_tab.a_role_decides_which_modules')}{' '}<a href={url(`/schools/${schoolId}/configuration`)} onClick={(e) => { e.preventDefault(); app.go(`/schools/${schoolId}/configuration?group=app`); }}>{tr('console.roles_tab.configuration_the_app')}</a>.</div>
         <div className="tgrow" style={{ marginTop: 12 }}>
           {roles.map((r) => <button key={r.id} type="button" className={`chip ${r.id === sel ? 'v' : ''}`} aria-pressed={r.id === sel} onClick={() => setSel(r.id)} style={{ cursor: 'pointer' }}>{r.name} · {r.people}</button>)}
           {sel === 'new' && <span className="chip v">{name.trim() || tr('console.roles_tab.new_role')}</span>}
-          {can && sel !== 'new' && <Select compact aria-label={tr('console.roles_tab.new_role')} value="" onChange={startNew} options={[{ value: '', label: tr('console.roles_tab.new_role_from') }, ...(templates.data ?? []).map((t) => ({ value: t.key, label: t.name })), { value: '_blank', label: tr('console.roles_tab.nothing_start_empty') }]} />}
         </div>
         {(cur || sel === 'new') && (
           <>
