@@ -37,6 +37,9 @@ export const UI = {
 };
 
 // Small symbols and statuses: always bold, 14 or 16 px.
+/** Marks drawn filled, for a state that is on: a starred item. */
+export const FILLED = { starred: 'star' };
+
 export const GLYPHS = {
   check: 'check', close: 'x', plus: 'plus', minus: 'minus', more: 'dots-three', next: 'arrow-right',
   caretDown: 'caret-down', caretUp: 'caret-up', caretLeft: 'caret-left', caretRight: 'caret-right', caretUpDown: 'caret-up-down',

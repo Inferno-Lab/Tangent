@@ -201,6 +201,7 @@ abstract final class AppIcons {
   static const IconData downRight = PhosphorIconsBold.arrowDownRight;
   static const IconData alert = PhosphorIconsBold.exclamationMark;
   static const IconData back = PhosphorIconsBold.arrowLeft;
+  static const IconData starred = PhosphorIconsFill.star;
 
   static const double sizeXs = 14;
   static const double sizeS = 16;

@@ -1,7 +1,7 @@
 // src/*.html (markup + optional <script> class body) -> canvas boards, hue.css, canvas.json. node build.mjs
 import fs from 'node:fs';
 import { iconPath } from './icons.mjs';
-import { PAGES, UI, GLYPHS, SIZES } from './icon-map.mjs';
+import { PAGES, UI, GLYPHS, FILLED, SIZES } from './icon-map.mjs';
 import { tokensCss } from './palette.mjs';
 const HERE = new URL('.', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
 const OUTS = [HERE + 'canvas/', HERE + 'preview/'];
@@ -216,6 +216,7 @@ ${tsRows(UI, ['r', 'b'])}
 /** Small symbols and statuses: bold, 14 or 16 px. */
 export const GLYPH = {
 ${tsRows(GLYPHS, ['b'])}
+${tsRows(FILLED, ['f'])}
 } as const;
 export const ICON_SIZE = { ${Object.entries(SIZES).map(([k, v]) => `${k}: ${v}`).join(', ')} } as const;
 `);
@@ -233,6 +234,7 @@ ${dart(PAGES, 'PhosphorIconsFill', 'On')}
 ${dart(UI, 'PhosphorIconsRegular')}
 
 ${dart(GLYPHS, 'PhosphorIconsBold')}
+${dart(FILLED, 'PhosphorIconsFill')}
 
 ${Object.entries(SIZES).map(([k, v]) => `  static const double size${k[0].toUpperCase()}${k.slice(1)} = ${v};`).join('\n')}
 }
