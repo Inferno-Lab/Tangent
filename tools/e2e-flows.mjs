@@ -837,9 +837,9 @@ await flow('admin: a dropdown lists every option above the cards and a bar has a
 
 await flow('admin: academic year adds a holiday, refuses a bad one, and shows the classes', { storage: adminStore }, async (p) => {
   await p.goto(A('/year'), { waitUntil: 'networkidle' });
-  await expectVisible(p.getByRole('heading', { name: 'Academic years' }), 'the years card');
+  await expectVisible(p.getByRole('heading', { name: 'Years', exact: true }), 'the years card');
   await p.getByRole('tab', { name: 'Holidays' }).click();
-  await p.locator('section', { has: p.getByRole('heading', { name: 'Holidays' }) }).getByRole('button', { name: 'Add' }).click();
+  await p.getByRole('button', { name: 'Add a holiday' }).click();
   await p.getByLabel('Holiday', { exact: true }).fill('E2E founders day');
   await p.getByLabel('From', { exact: true }).fill('2027-01-12');
   await p.getByLabel('To (optional)').fill('2027-01-10');
@@ -848,7 +848,7 @@ await flow('admin: academic year adds a holiday, refuses a bad one, and shows th
   await p.getByLabel('To (optional)').fill('');
   await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expectVisible(p.getByText('E2E founders day was saved.'), 'the saved toast');
-  await p.getByRole('button', { name: 'Open E2E founders day' }).click();
+  await p.getByRole('button', { name: /E2E founders day/ }).click();
   await p.getByRole('button', { name: 'Remove', exact: true }).click();
   // Removing asks first; keeping it leaves it, and yes removes it.
   await expectVisible(p.getByRole('dialog', { name: 'Remove this?' }), 'the question before removing');
@@ -1124,7 +1124,8 @@ await flow('admin: year-end drafts the next year and previews promotion', { stor
     await p.keyboard.press('Tab');
     await p.getByRole('dialog').getByRole('button', { name: 'Draft year' }).click();
   }
-  await p.getByRole('button', { name: 'Promote students' }).click();
+  await expectVisible(p.getByRole('heading', { name: 'Where each class goes' }), 'where each class goes');
+  await p.getByRole('button', { name: 'Check the numbers' }).click();
   await expectVisible(p.getByRole('dialog').getByText(/Leaves the school|Each class moves/), 'the promotion preview');
   await p.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await p.goto(A('/fees/online'), { waitUntil: 'networkidle' });

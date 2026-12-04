@@ -2,100 +2,73 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PromotionPreview, YearRow } from '@tangent/contracts';
 import { fmtMoney, schoolToday } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyCard, Field, Select, useShake, EmptyNote, t, busyFor, Skeleton } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, Field, Icon, Select, useShake, EmptyNote, t, busyFor, Skeleton } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
-import { Card, Page, useToast } from '../../app/Page';
-import { StudentPick, dateLabel, problem, stamp } from '../../app/kit';
+import { Page, useToast } from '../../app/Page';
+import { StudentPick, dateLabel, problem } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 import { useShellChrome } from '../../app/Layout';
-import { BellDays } from './BellDays';
-import { useSetupSections } from './SetupSections';
+import { BellsTab, ClassesTab, HolidaysTab, SubjectsTab, TermsTab } from './YearTabs';
+import { useSetupEditor } from './SetupSections';
 
-const STATUS: Record<YearRow['status'], { text: string; tone: string }> = { current: { text: t('admin.year_page.current'), tone: 'g' }, draft: { text: t('admin.year_page.draft'), tone: 'a' }, archived: { text: t('admin.year_page.archived'), tone: '' } };
 type Kid = { id: string; name: string; className: string };
 
-/** Which of the school's setup records each tab of Academic year lists (config-engine: the school module's year page). */
-const KINDS: Record<string, string[]> = { terms: ['years', 'terms', 'reporting_periods'], holidays: ['holidays'], classes: ['classes'], subjects: ['subjects'], bells: ['periods'] };
-const SUBS: Record<string, string> = { terms: t('admin.year_page.the_school_s_years_and'), holidays: t('admin.year_page.days_the_school_is_closed'),
-  classes: t('admin.year_page.every_class_and_its_class'), subjects: t('admin.year_page.what_is_taught_and_how'), bells: t('admin.year_page.when_each_period_break_and') };
-
+/** Academic year: each tab draws its own part of the school's year (YearTabs), Year-end moves the school into the next one. */
 export function YearPage() { const { tab, tabs } = usePageTabs('/year');
   const chrome = useShellChrome();
-  const { toast, say } = useToast();
-  const setup = useSetupSections(KINDS[tab] ?? [], say);
-  const app = useApp();
-  const [bringing, setBringing] = useState(false);
-  const holidaysLocked = !!useQuery({ queryKey: ['setup'], queryFn: app.api.setup.sections }).data?.find((s) => s.kind === 'holidays')?.locked;
   if (tab === 'year-end') return <YearEnd tabs={tabs} />;
+  if (tab === 'holidays') return <HolidaysTab tabs={tabs} />;
+  if (tab === 'classes') return <ClassesTab tabs={tabs} />;
+  if (tab === 'subjects') return <SubjectsTab tabs={tabs} />;
   // Bell times: the usual ones, and (with the timetable) days that keep their own.
-  const timed = tab === 'bells' && !!chrome.shell?.modules.includes('timetable');
-  const bring = tab === 'holidays' && app.user.permissions.includes('setup.write') && !holidaysLocked;
-  return <Page title={t('admin.year_page.academic_year')} sub={SUBS[tab] ?? ''} toast={toast} tabs={tabs}
-    actions={bring ? <button className="btn" onClick={() => setBringing(true)}>{t('admin.year_page.bring_in_public_holidays')}</button> : undefined}
-    overlays={<>{setup.overlay}{bringing && <PublicHolidays onClose={() => setBringing(false)} onDone={(m) => { setBringing(false); say(m); }} />}</>}>{setup.view}{timed && <BellDays say={say} />}</Page>;
+  if (tab === 'bells') return <BellsTab tabs={tabs} timed={!!chrome.shell?.modules.includes('timetable')} />;
+  return <TermsTab tabs={tabs} />;
 }
 
-/** The country's public holidays this school year, from Tangent's holidays connection: the school ticks the ones it closes for. */
-function PublicHolidays({ onClose, onDone }: { onClose: () => void; onDone: (m: string) => void }) { const app = useApp();
-  const qc = useQueryClient();
-  const list = useQuery({ queryKey: ['setup', 'publicHolidays'], queryFn: app.api.setup.publicHolidays, retry: false });
-  const [off, setOff] = useState<Set<string>>(new Set());
-  const [err, setErr] = useState('');
-  const key = (h: { date: string; name: string }) => `${h.date}|${h.name}`;
-  // Days the school already keeps as a holiday start unticked, so nothing is added twice.
-  const picked = (list.data ?? []).filter((h) => !h.have && !off.has(key(h)));
-  const add = useMutation({
-    mutationFn: async () => { for (const h of picked) await app.api.setup.save('holidays', { name: h.name, starts_on: h.date, ends_on: h.date }); return picked.length; },
-    onSuccess: (n) => { void qc.invalidateQueries({ predicate: (q) => ['setup', 'events', 'shell'].includes(String(q.queryKey[0])) }); onDone(t('admin.year_page.public_holidays_added', { n })); },
-    onError: (e) => { setErr((e as Error).message); void qc.invalidateQueries({ queryKey: ['setup'] }); },
-  });
-  return (
-    <Dialog title={t('admin.year_page.bring_in_public_holidays')} onClose={onClose} width={520}>
-      <div className="stack">
-        {list.isLoading ? <Skeleton kind="rows" rows={3} />
-          : list.isError ? <div className="emsg" role="alert">{(list.error as Error).message}</div>
-          : !list.data!.length ? <EmptyNote icon="calendar" title={t('admin.year_page.no_public_holidays_came_back')} body={t('admin.year_page.the_connection_has_none_for')} />
-          : <div className="lscroll" style={{ maxHeight: 360 }}>{list.data!.map((h) => (
-              <div key={key(h)} className="kv" style={{ alignItems: 'center' }}>
-                <Checkbox label={h.name} checked={!h.have && !off.has(key(h))} disabled={h.have} onChange={(on) => { const n = new Set(off); if (on) n.delete(key(h)); else n.add(key(h)); setOff(n); }} />
-                <b className="num">{h.have ? t('admin.year_page.already_a_holiday', { day: dateLabel(h.date) }) : dateLabel(h.date)}</b>
-              </div>
-            ))}</div>}
-        {err && <div className="emsg" role="alert">{err}</div>}
-        <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
-          <button className="btn" onClick={onClose}>{t('admin.year_page.not_now')}</button>
-          <button className="btn pri" disabled={add.isPending || !picked.length} onClick={() => add.mutate()}>{add.isPending ? t('admin.year_page.adding') : t('admin.year_page.add_n_holidays', { n: picked.length })}</button>
-        </div>
-      </div>
-    </Dialog>
-  );
-}
-
-/** Drafting the next year, promoting students into it, and starting it. */
+/** Year-end: draft the next year, promote students into it, then start it; where each class goes, and what to know before promoting. */
 function YearEnd({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
   const qc = useQueryClient();
   const { toast, say } = useToast();
+  const ed = useSetupEditor(say);
   const [dlg, setDlg] = useState<'year' | 'promote' | null>(null);
-  // Starting a year, removing a draft, undoing a promotion and bringing a leaver back each ask first.
-  const [sure, setSure] = useState<{ what: 'start' | 'remove' | 'undo' | 'rejoin'; id: string; text: string } | null>(null);
+  const [grade, setGrade] = useState('');
+  // Starting a year, removing a draft and undoing a promotion each ask first.
+  const [sure, setSure] = useState<{ what: 'start' | 'remove' | 'undo'; id: string; text: string } | null>(null);
   const view = useQuery({ queryKey: ['year'], queryFn: app.api.year.view });
   const can = app.user.permissions.includes('year.manage');
-  const refresh = () => void qc.invalidateQueries({ predicate: (q) => ['year', 'students', 'classes', 'shell'].includes(String(q.queryKey[0])) });
+  const preview = useQuery({ queryKey: ['year', 'preview'], queryFn: app.api.year.preview, enabled: can });
+  const refresh = () => void qc.invalidateQueries({ predicate: (q) => ['year', 'students', 'classes', 'shell', 'setup'].includes(String(q.queryKey[0])) });
   const done = (m: string) => { setDlg(null); refresh(); say(m); };
-  const act = useMutation({ mutationFn: async (a: { what: 'start' | 'remove' | 'undo' | 'rejoin'; id: string }) => { if (a.what === 'start') { await app.api.year.start(a.id); return t('admin.year_page.the_new_year_has_started'); }
+  const act = useMutation({ mutationFn: async (a: { what: 'start' | 'remove' | 'undo'; id: string }) => { if (a.what === 'start') { await app.api.year.start(a.id); return t('admin.year_page.the_new_year_has_started'); }
       if (a.what === 'remove') { await app.api.year.remove(a.id); return t('admin.year_page.the_draft_year_was_removed'); }
-      if (a.what === 'undo') { await app.api.year.undo(a.id); return t('admin.year_page.every_student_is_back_where'); }
-      await app.api.year.rejoin(a.id); return t('admin.year_page.the_student_is_back_on');
+      await app.api.year.undo(a.id); return t('admin.year_page.every_student_is_back_where');
     },
     onSuccess: (m) => { refresh(); say(m); }, onError: (e) => say((e as Error).message, 'bad') });
   const v = view.data;
+  const cur = v?.years.find((y) => y.status === 'current');
   const draft = v?.years.find((y) => y.status === 'draft');
-  const latestRun = v?.runs[0];
+  const run = draft && v?.runs.find((r) => r.toYear === draft.id && !r.undoneAt);
+  const nextLabel = draft?.label ?? (cur ? `${Number(cur.label.slice(0, 4)) + 1}-${String(Number(cur.label.slice(0, 4)) + 2).slice(2)}` : '');
+  const yl = (x: string) => x.replace('-', '–');
+  const draftRow = draft && ed.rows('years').find((r) => r.label === draft.label);
+  const classes = preview.data?.classes ?? [];
+  const gradeOf = (name: string) => name.split(' ')[0] ?? '';
+  const grades = [...new Set(classes.map((c) => gradeOf(c.fromName)))];
+  const shown = classes.filter((c) => !grade || gradeOf(c.fromName) === grade);
+  const up = shown.reduce((n, c) => n + (c.toClassId ? c.students : 0), 0), out = shown.reduce((n, c) => n + (c.toClassId ? 0 : c.students), 0);
+  const leaving = classes.filter((c) => !c.toClassId);
+  // A class below the top grade with nowhere to go would send its students out of the school.
+  const top = Math.max(0, ...classes.map((c) => Number(gradeOf(c.fromName)) || 0));
+  const stuck = leaving.filter((c) => (Number(gradeOf(c.fromName)) || 0) < top);
+  const step = (state: 'done' | 'on' | '', n: number, title: string, body: string, actions: React.ReactNode) => (
+    <div className={`ystep ${state}`}><span className="fx" style={{ gap: 10 }}><span className="n">{state === 'done' ? <Icon name="check" size={16} /> : n}</span><b>{title}</b></span><p>{body}</p><span className="fx" style={{ gap: 8, marginTop: 'auto', flexWrap: 'wrap' }}>{actions}</span></div>
+  );
+  const off = (text: string) => <button className="btn sm" disabled>{text}</button>;
   return (
     <Page title={t('admin.year_page.academic_year')} sub={t('admin.year_page.promote_students_start_the_new')} toast={toast} loading={view.isLoading && !v}
-      error={view.isError && !v ? { message: (view.error as Error).message, retry: () => void view.refetch() } : null}
-      tabs={tabs} actions={<>{can && <button className="btn pri" disabled={!draft} data-tip={draft ? undefined : t('admin.year_page.draft_the_next_year_first')} onClick={() => setDlg('promote')}>{t('admin.year_page.promote_students')}</button>}</>}
+      error={view.isError && !v ? { message: (view.error as Error).message, retry: () => void view.refetch() } : null} tabs={tabs}
       overlays={v && <>
+        {ed.overlay}
         {dlg === 'year' && <NewYear years={v.years} onClose={() => setDlg(null)} onDone={done} />}
         {dlg === 'promote' && <Promote years={v.years} onClose={() => setDlg(null)} onDone={done} />}
         {sure && (
@@ -108,36 +81,46 @@ function YearEnd({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
           </Dialog>
         )}
       </>}>
-      {v && <>
-        <section className="grid" data-even="">
-          <Card span="s6" title={t('admin.year_page.academic_years')} chip={can && !draft ? <button className="btn sm" onClick={() => setDlg('year')}>{t('admin.year_page.draft_next_year')}</button> : undefined}>
-            {!v.years.length && <EmptyNote icon="year" title={t('admin.year_page.no_year_is_set_up')} body={t('admin.year_page.tangent_adds_the_first_one')} />}
-            {v.years.map((y) => (
-              <div key={y.id} className="kv" style={{ alignItems: 'center' }}>
-                <span style={{ minWidth: 0 }}><b style={{ color: 'var(--ink)' }}>{y.label}</b><br /><small className="help">{dateLabel(y.startsOn)} {y.startsOn.slice(0, 4)} {t('admin.year_page.to')}{' '}{dateLabel(y.endsOn)} {y.endsOn.slice(0, 4)}{y.status === 'current' ? t('admin.year_page.classes_students', { classes: y.classes, students: y.students }) : ''}</small></span>
-                <b style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
-                  <span className={`chip ${STATUS[y.status].tone}`}>{STATUS[y.status].text}</span>
-                  {can && y.status === 'draft' && <><button className="btn sm pri" disabled={busyFor(act, y.id) || !v.runs.some((r) => r.toYear === y.id && !r.undoneAt)} data-tip={v.runs.some((r) => r.toYear === y.id && !r.undoneAt) ? undefined : t('admin.year_page.promote_students_into_it_first')} onClick={() => setSure({ what: 'start', id: y.id, text: t('admin.year_page.start_the_year_now_running', { label: y.label }) })}>{t('admin.year_page.start')}</button><button className="btn sm" disabled={busyFor(act, y.id)} onClick={() => setSure({ what: 'remove', id: y.id, text: t('admin.year_page.remove_the_draft', { label: y.label }) })}>{t('admin.year_page.remove')}</button></>}
-                </b>
-              </div>
-            ))}
-            <div className="help" style={{ marginTop: 10 }}>{t('admin.year_page.order_of_things_draft_the')}</div>
-          </Card>
-          <Card span="s6" title={t('admin.year_page.promotions')} chip={latestRun && !latestRun.undoneAt && can ? <button className="btn sm" disabled={act.isPending} onClick={() => setSure({ what: 'undo', id: latestRun.id, text: t('admin.year_page.undo_the_latest_promotion_students', { students: latestRun.students }) })}>{t('admin.year_page.undo_the_latest')}</button> : undefined}>
-            {!v.runs.length ? <EmptyNote icon="up" title={t('admin.year_page.no_promotion_has_run_yet')} body={t('admin.year_page.promote_students_shows_where_each')} />
-              : v.runs.map((r) => (
-                <div key={r.id} className="kv" style={{ alignItems: 'center' }}>
-                  <span>{r.students} {t('admin.year_page.students_to')}{' '}{r.toYear}<br /><small className="help">{stamp(r.createdAt)}</small></span>
-                  <b>{r.undoneAt ? <span className="chip">{t('admin.year_page.undone')}</span> : <span className="chip g">{t('admin.year_page.applied')}</span>}</b>
-                </div>
-              ))}
-          </Card>
+      {v && <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <section className="steps">
+          {draft
+            ? step('done', 1, t('admin.year_page.draft_label', { label: yl(draft.label) }), t('admin.year_page.drafted_body', { from: dateLabel(draft.startsOn), to: dateLabel(draft.endsOn) }), can && !run && <>
+                {draftRow && ed.can('years') && <button className="btn sm" onClick={() => ed.open('years', draftRow)}>{t('admin.year_page.change_dates')}</button>}
+                <button className="btn sm quiet" disabled={busyFor(act, draft.id)} onClick={() => setSure({ what: 'remove', id: draft.id, text: t('admin.year_page.remove_the_draft', { label: draft.label }) })}>{t('admin.year_page.remove_the_draft_btn')}</button></>)
+            : step('on', 1, t('admin.year_page.draft_label', { label: yl(nextLabel) }), t('admin.year_page.draft_body'), can && <button className="btn sm pri" onClick={() => setDlg('year')}>{t('admin.year_page.draft_next_year')}</button>)}
+          {run
+            ? step('done', 2, t('admin.year_page.promote_students'), t('admin.year_page.promoted_body', { n: run.students }), can && <button className="btn sm" disabled={act.isPending} onClick={() => setSure({ what: 'undo', id: run.id, text: t('admin.year_page.undo_the_latest_promotion_students', { students: run.students }) })}>{t('admin.year_page.undo_the_promotion')}</button>)
+            : step(draft ? 'on' : '', 2, t('admin.year_page.promote_students'), t('admin.year_page.promote_body'), can && (draft ? <button className="btn sm pri" onClick={() => setDlg('promote')}>{t('admin.year_page.check_the_numbers')}</button> : off(t('admin.year_page.after_the_draft'))))}
+          {step(run ? 'on' : '', 3, t('admin.year_page.start_the_year'), t('admin.year_page.start_body', { label: yl(nextLabel) }),
+            can && (run && draft ? <button className="btn sm pri" disabled={busyFor(act, draft.id)} onClick={() => setSure({ what: 'start', id: draft.id, text: t('admin.year_page.start_the_year_now_running', { label: draft.label }) })}>{t('admin.year_page.start_label', { label: yl(draft.label) })}</button> : off(t('admin.year_page.after_promotion'))))}
         </section>
-        <Card title={t('admin.year_page.students_who_left')}>
-          <p className="help" style={{ margin: 0 }}>{v.leavers.length ? t('admin.year_page.left', { length: v.leavers.length }) : t('admin.year_page.nobody_has_left_yet')} {t('admin.year_page.their_records_are_kept_for')}{' '}{Math.round(v.retentionMonths / 12)} {v.retentionMonths === 12 ? 'year' : 'years'}{t('admin.year_page.then_erased_they_are_listed')}</p>
-          {v.leavers.length > 0 && <button className="btn sm" style={{ marginTop: 10 }} onClick={() => app.go('/students')}>{t('admin.year_page.open_students')}</button>}
-        </Card>
-      </>}
+        {can && <div className="g" style={{ gridTemplateColumns: 'minmax(0,1.5fr) minmax(0,1fr)' }} data-even="">
+          <section className="card flush" style={{ ['--cols' as string]: 'minmax(0,1fr) 92px 80px 80px 80px' }}>
+            <div className="ch" style={{ padding: '22px 24px 10px', flexWrap: 'wrap' }}><h2>{t('admin.year_page.where_each_class_goes')}</h2><small>{t('admin.year_page.before_you_promote_small')}</small><span className="sp" />
+              {grades.length > 1 && <Select style={{ width: 160 }} aria-label={t('admin.year_page.grade')} value={grade} onChange={setGrade} options={[{ value: '', label: t('admin.year_page.every_grade') }, ...grades.map((g) => ({ value: g, label: g }))]} />}</div>
+            {preview.isLoading ? <div style={{ padding: '0 24px 24px' }}><Skeleton kind="table" rows={5} /></div> : !classes.length ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="people" title={t('admin.year_page.no_classes_to_promote')} body={t('admin.year_page.classes_come_from_academic_year')} /></div> : <div className="scroll-x"><div style={{ minWidth: 520 }}>
+              <div className="trow h"><span>{t('admin.year_page.class')}</span><span>{t('admin.year_page.into_col')}</span><span className="r">{t('admin.year_page.move_up')}</span><span className="r">{t('admin.year_page.stay')}</span><span className="r">{t('admin.year_page.leave')}</span></div>
+              <div className="lscroll" style={{ maxHeight: 320 }}>
+                {shown.map((c) => <div key={c.fromClassId} className="trow"><b>{c.fromName}</b>{c.toName ? <span>{c.toName}</span> : <span className="t3">{t('admin.year_page.leaves_school')}</span>}
+                  <span className="r num">{c.toClassId ? c.students : 0}</span><span className="r num">0</span><span className="r num">{c.toClassId ? 0 : c.students}</span></div>)}
+              </div>
+              <div className="trow" style={{ minHeight: 56, borderTop: '1.5px solid var(--line2)' }}><b>{t('admin.year_page.n_classes', { n: shown.length })}</b><span /><b className="r num">{up}</b><b className="r num">0</b><b className="r num">{out}</b></div>
+            </div></div>}
+          </section>
+          <section className="card">
+            <div className="ch"><h2>{t('admin.year_page.before_you_promote')}</h2></div>
+            <div className="rows">
+              {!!preview.data?.dues && <div className="row"><span className="ht warn"><Icon name="fees" /></span><span className="grow"><b>{t('admin.year_page.still_owe', { n: preview.data.duesStudents })}</b><small>{t('admin.year_page.still_owe_small', { amount: fmtMoney(preview.data.dues) })}</small></span></div>}
+              <div className="row"><span className="ht info"><Icon name="people" /></span><span className="grow"><b>{t('admin.year_page.who_stays')}</b><small>{t('admin.year_page.who_stays_small')}</small></span></div>
+              {classes.length > 0 && (stuck.length
+                ? <div className="row"><span className="ht warn"><Icon name="warning" /></span><span className="grow"><b>{t('admin.year_page.no_class_next', { n: stuck.length })}</b><small>{t('admin.year_page.no_class_next_small', { classes: stuck.map((c) => c.fromName).join(', ') })}</small></span></div>
+                : <div className="row"><span className="ht ok"><Icon name="check" /></span><span className="grow"><b>{t('admin.year_page.every_class_has_next')}</b>
+                  <small>{leaving.length ? t('admin.year_page.leave_the_school', { classes: leaving.map((c) => c.fromName).join(', ') }) : t('admin.year_page.nobody_leaves')}</small></span></div>)}
+            </div>
+            <p className="note" style={{ marginTop: 'auto' }}>{t('admin.year_page.undo_until_start')}</p>
+          </section>
+        </div>}
+      </div>}
     </Page>
   );
 }

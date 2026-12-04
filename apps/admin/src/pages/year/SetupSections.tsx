@@ -31,20 +31,33 @@ function shown(col: ImportColumn, v: string): string {
  */
 export function useSetupSections(kinds: readonly string[], say: (text: string, tone?: 'bad') => void): { view: React.ReactNode; overlay: React.ReactNode } {
   const app = useApp();
-  const qc = useQueryClient();
-  const [editing, setEditing] = useState<{ section: SetupSection; row: Row | null } | null>(null);
-  const list = useQuery({ queryKey: ['setup'], queryFn: app.api.setup.sections });
+  const { list, overlay, open } = useSetupEditor(say);
   const sections = list.data ?? [];
-  const overlay = editing && <RowDialog section={editing.section} row={editing.row} all={sections} onClose={() => setEditing(null)}
-    onDone={(msg, next) => { setEditing(null); if (next) qc.setQueryData(['setup'], next); void qc.invalidateQueries({ predicate: (q) => ['classes', 'subjects', 'timetable', 'events', 'shell'].includes(String(q.queryKey[0])) }); say(msg); }} />;
   if (list.isLoading) return { view: <Skeleton kind="rows" rows={4} />, overlay: null };
   if (list.isError) return { view: <EmptyCard error title={t('admin.setup_sections.setup')} chip={{ text: t('admin.setup_sections.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.setup_sections.that_didn_t_load')} body={(list.error as Error).message} actions={<button className="btn pri" onClick={() => void list.refetch()}>{t('admin.setup_sections.try_again')}</button>} />, overlay: null };
   const view = (
     <div className="stack" style={{ gap: 16 }}>
-      {sections.filter((s) => kinds.includes(s.kind)).map((s) => <SectionCard key={s.kind} section={s} canWrite={maySetUp(s.kind, app.user.permissions)} onOpen={(row) => setEditing({ section: s, row })} />)}
+      {sections.filter((s) => kinds.includes(s.kind)).map((s) => <SectionCard key={s.kind} section={s} canWrite={maySetUp(s.kind, app.user.permissions)} onOpen={(row) => open(s.kind, row)} />)}
     </div>
   );
   return { view, overlay };
+}
+
+/** The school's setup rows, for a tab that draws them in its own way, and the one dialog that adds or changes a row. */
+export function useSetupEditor(say: (text: string, tone?: 'bad') => void) {
+  const app = useApp();
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState<{ section: SetupSection; row: Row | null } | null>(null);
+  const list = useQuery({ queryKey: ['setup'], queryFn: app.api.setup.sections });
+  const sections = list.data ?? [];
+  const section = (kind: string) => sections.find((x) => x.kind === kind);
+  const rows = (kind: string) => section(kind)?.rows ?? [];
+  // Whether this person may add or change a kind of row here (Tangent can lock an area for the school).
+  const can = (kind: string) => { const x = section(kind); return !!x && !x.locked && maySetUp(kind, app.user.permissions); };
+  const open = (kind: string, row: Row | null = null) => { const x = section(kind); if (x && can(kind)) setEditing({ section: x, row }); };
+  const overlay = editing && <RowDialog section={editing.section} row={editing.row} all={sections} onClose={() => setEditing(null)}
+    onDone={(msg, next) => { setEditing(null); if (next) qc.setQueryData(['setup'], next); void qc.invalidateQueries({ predicate: (q) => ['classes', 'subjects', 'timetable', 'events', 'shell', 'year'].includes(String(q.queryKey[0])) }); say(msg); }} />;
+  return { list, section, rows, can, open, overlay };
 }
 
 function SectionCard({ section: s, canWrite, onOpen }: { section: SetupSection; canWrite: boolean; onOpen: (row: Row | null) => void }) {
