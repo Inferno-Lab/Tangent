@@ -1,15 +1,14 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError, uploadFile } from '@tangent/api-client';
-import { schoolToday, type Category, type NoticeRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, SelectField, TimeField, TypeInField, useShake, Icon, EmptyState, t } from '@tangent/web-ui';
+import { addDays, fmtNumber, schoolToday, type Category, type NoticeRow } from '@tangent/contracts';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, Select, SelectField, Skeleton, TimeField, TypeInField, useShake, Icon, EmptyState, t, tintFor } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { Attach, Photo, useGrades, useSetting } from '../../app/kit';
+import { Attach, useGrades, useSetting } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 import { fmtDate, schoolInstant, schoolNow, type NoticeTargets } from '@tangent/contracts';
 
-const TONE: Record<NoticeRow['status'], string> = { draft: 'n', pending: 'a', scheduled: 'v', published: 'g' };
 const LABEL: Record<NoticeRow['status'], string> = { draft: t('admin.notices_page.draft'), pending: t('admin.notices_page.waiting_for_approval'), scheduled: t('admin.notices_page.scheduled'), published: t('admin.notices_page.sent') };
 const AUDIENCE: Record<string, string> = { everyone: t('admin.notices_page.everyone'), parents: t('admin.notices_page.parents'), students: t('admin.notices_page.students'), staff: t('admin.notices_page.staff'), class: t('admin.notices_page.one_class') };
 const when = (iso: string | null) => (iso ? fmtDate(iso, 'stamp') : '');
@@ -19,6 +18,11 @@ const when = (iso: string | null) => (iso ? fmtDate(iso, 'stamp') : '');
  * approved where the school asks, corrected or taken down later. Each sent notice shows how many opened it and, when it asked,
  * who has not acknowledged it yet.
  */
+type Show = 'all' | 'published' | 'scheduled' | 'draft' | 'pending';
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+/** The first two sentences of a notice, for the list: the whole of it shows when it is opened. */
+const lead = (body: string) => body.split(/\n/)[0]!.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
+
 export function NoticesPage() {
   const { tabs } = usePageTabs('/notices');
   const app = useApp();
@@ -26,12 +30,44 @@ export function NoticesPage() {
   const { toast, say } = useToast();
   const [dlg, setDlg] = useState<{ kind: 'new' } | { kind: 'edit'; n: NoticeRow } | { kind: 'down'; n: NoticeRow } | { kind: 'acks'; n: NoticeRow } | null>(() =>
     new URLSearchParams(window.location.search).get('new') ? { kind: 'new' } : null);
+  const [show, setShow] = useState<Show>('all');
+  const [find, setFind] = useState('');
+  const [kind, setKind] = useState('');
+  const [picked, setPicked] = useState<string | null>(null);
+  const [allClasses, setAllClasses] = useState(false);
   const list = useQuery({ queryKey: ['notices'], queryFn: app.api.notices.list });
   const cats = useSetting<Category[]>('notices.categories', []);
   const rows = list.data ?? [];
   const canWrite = app.user.permissions.includes('notices.write');
+  const canPin = app.user.permissions.includes('notices.pin');
   const mayChange = (n: NoticeRow) => canWrite && (n.authorId === app.user.id || app.user.permissions.includes('notices.publish'));
-  const done = (msg: string) => { setDlg(null); void qc.invalidateQueries({ predicate: (q) => ['notices', 'dashboard', 'shell'].includes(String(q.queryKey[0])) }); say(msg); };
+  const done = (msg: string) => { setDlg(null); void qc.invalidateQueries({ predicate: (q) => ['notices', 'dashboard', 'shell', 'notice-classes'].includes(String(q.queryKey[0])) }); say(msg); };
+  const words = find.trim().toLowerCase();
+  const shown = rows.filter((n) => (show === 'all' || n.status === show) && (!kind || n.category === kind) && (!words || `${n.title} ${n.body}`.toLowerCase().includes(words)));
+  const n = shown.find((x) => x.id === picked) ?? shown[0];
+  const byClass = useQuery({ queryKey: ['notice-classes', n?.id], queryFn: () => app.api.notices.byClass(n!.id), enabled: n?.status === 'published' && n.audience !== 'staff' && n.audience !== 'students' });
+  const pin = useMutation({
+    mutationFn: (x: NoticeRow) => app.api.notices.update(x.id, { title: x.title, body: x.body, audience: x.audience as 'everyone', classId: x.classId ?? undefined, category: x.category, pinned: !x.pinned, needsAck: x.needsAck, publish: true, publishAt: null, fileIds: [], targets: x.targets, tellAgain: false }),
+    onSuccess: (x) => done(x.pinned ? t('admin.notices_page.pinned_to_the_top') : t('admin.notices_page.unpinned')), onError: (e) => say((e as Error).message, 'bad'),
+  });
+  // The list in groups: pinned first, then this week, then month by month.
+  const weekAgo = addDays(schoolToday(), -6);
+  const groupOf = (x: NoticeRow) => {
+    if (x.pinned) return t('admin.notices_page.pinned');
+    const day = (x.publishedAt ?? x.publishAt ?? x.createdAt).slice(0, 10);
+    return day >= weekAgo ? t('admin.notices_page.this_week') : fmtDate(day, 'month');
+  };
+  const groups = [...new Set(shown.map(groupOf))].map((g) => ({ name: g, rows: shown.filter((x) => groupOf(x) === g) }));
+  const count = (st: NoticeRow['status']) => rows.filter((x) => x.status === st).length || undefined;
+  const catOf = (x: NoticeRow) => cats.find((c) => c.key === x.category);
+  const tint = (name: string) => { const c = tintFor(name); return { background: c.bg, color: c.fg }; };
+  const whom = (x: NoticeRow) => (x.audience === 'class' ? t('admin.notices_page.class', { p0: x.className ?? '' }) : AUDIENCE[x.audience] ?? x.audience);
+  const state = (x: NoticeRow) => x.status === 'published' ? <small className="num">{t('admin.notices_page.n_of_m_opened', { read: fmtNumber(x.reach.read), of: fmtNumber(x.reach.audience) })}</small>
+    : x.status === 'scheduled' ? <span className="tag xs info">{t('admin.notices_page.later_at', { when: when(x.publishAt) })}</span>
+    : x.status === 'pending' ? <span className="tag xs warn">{LABEL.pending}</span> : <span className="tag xs">{LABEL.draft}</span>;
+  const classes = byClass.data ?? [];
+  const classRows = allClasses ? classes : [...classes].sort((a, b) => pct(b.read, b.families) - pct(a.read, a.families)).filter((_, i, all) => i < 4 || i === all.length - 1);
+  const left = n ? n.reach.audience - n.reach.acked : 0;
   return (
     <Page title={t('admin.notices_page.notices')} sub={t('admin.notices_page.what_the_school_tells_families')} tabs={tabs} toast={toast} loading={list.isLoading}
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
@@ -44,33 +80,91 @@ export function NoticesPage() {
       {rows.length === 0 ? (
         <div><EmptyState scene="notices" onAction={canWrite ? () => setDlg({ kind: 'new' }) : undefined} /></div>
       ) : (
-        <section className="card rise">
-          {rows.map((n) => {
-            const cat = cats.find((c) => c.key === n.category);
-            return (
-              <article className="ntc" key={n.id}>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                  {n.pinned && <span className="chip k">{t('admin.notices_page.pinned')}</span>}
-                  <b>{n.title}</b>
-                  <span className={`st ${TONE[n.status]}`}><i></i>{LABEL[n.status]}{n.status === 'scheduled' ? ` · ${when(n.publishAt)}` : ''}</span>
-                  {cat && <span className={`chip ${cat.tone}`}>{cat.name}</span>}
-                  <span className="chip">{n.audience === 'class' ? t('admin.notices_page.class', { p0: n.className ?? '' }) : AUDIENCE[n.audience] ?? n.audience}</span>
-                  <span style={{ marginInlineStart: 'auto', font: '600 12px var(--fb)', color: 'var(--ink3)' }}>{n.author} · {when(n.publishedAt ?? n.createdAt)}{n.editedAt ? t('admin.notices_page.edited') : ''}</span>
+        <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div className="split" style={{ '--sc': '480px minmax(0,1fr)', alignItems: 'stretch' } as CSSProperties}>
+            <section className="card" style={{ padding: 16, gap: 12 }}>
+              <Segmented label={t('admin.notices_page.show')} value={show} onChange={(v) => { setShow(v); setPicked(null); }} options={[
+                { value: 'all', label: t('admin.notices_page.all'), count: rows.length },
+                { value: 'published', label: t('admin.notices_page.sent') },
+                { value: 'scheduled', label: t('admin.notices_page.later'), count: count('scheduled') },
+                { value: 'draft', label: t('admin.notices_page.drafts'), count: count('draft') },
+                { value: 'pending', label: t('admin.notices_page.waiting'), count: count('pending'), countTone: 'a' },
+              ]} />
+              <div className="fbar">
+                <div style={{ flex: 1, minWidth: 0 }}><Field label="" icon="search" type="search" aria-label={t('admin.notices_page.find')} placeholder={t('admin.notices_page.find_a_notice')} value={find} onChange={setFind} /></div>
+                <Select style={{ width: 150 }} aria-label={t('admin.notices_page.category')} value={kind} onChange={setKind} options={[{ value: '', label: t('admin.notices_page.every_kind') }, ...cats.map((c) => ({ value: c.key, label: c.name }))]} />
+              </div>
+              {!shown.length ? <EmptyNote icon="search" title={t('admin.notices_page.nothing_matches')} body={t('admin.notices_page.nothing_matches_body')} /> : (
+                <div className="vc lscroll" style={{ flex: '1 1 300px', minHeight: 240, maxHeight: 'none', gap: 2 }}>
+                  {groups.map((g) => (
+                    <div key={g.name} className="vc" style={{ gap: 2 }}>
+                      <div className="gh">{g.name === t('admin.notices_page.pinned') && <Icon name="pin" size={14} />}<span>{g.name}</span></div>
+                      {g.rows.map((x) => (
+                        <div key={x.id} className={`li ${n?.id === x.id ? 'on' : ''}`} role="button" tabIndex={0} aria-current={n?.id === x.id || undefined} style={{ cursor: 'pointer' }}
+                          onClick={() => setPicked(x.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked(x.id); } }}>
+                          <span className="grow"><b style={{ overflowWrap: 'anywhere' }}>{x.title}</b><small style={{ overflowWrap: 'anywhere' }}>{lead(x.body)}</small>
+                            <span className="fx" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                              {catOf(x) && <span className="tag xs" style={tint(catOf(x)!.name)}>{catOf(x)!.name}</span>}
+                              <span className="tag xs">{whom(x)}</span><span className="sp"></span>{state(x)}
+                            </span></span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
                 </div>
-                <p>{n.body}</p>
-                {n.files.some((f) => f.mime.startsWith('image/')) && <div className="tgrow">{n.files.filter((f) => f.mime.startsWith('image/')).map((f) => <Photo key={f.id} id={f.id} alt={f.name} size={72} />)}</div>}
-                {n.files.some((f) => !f.mime.startsWith('image/')) && <div className="help" style={{ margin: 0 }}>{t('admin.notices_page.attached')}{' '}{n.files.filter((f) => !f.mime.startsWith('image/')).map((f) => f.name).join(', ')}</div>}
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-                  {n.status === 'published' && <span className="help" style={{ margin: 0 }}>{t('admin.notices_page.opened_by')}{' '}{n.reach.read} {t('admin.notices_page.of')}{' '}{n.reach.audience}{n.needsAck ? t('admin.notices_page.acknowledged_by', { acked: n.reach.acked }) : ''}</span>}
-                  <span style={{ flex: 1 }} />
-                  {n.status === 'published' && n.needsAck && n.reach.acked < n.reach.audience && <button className="btn sm" onClick={() => setDlg({ kind: 'acks', n })}>{t('admin.notices_page.who_has_not_acknowledged')}</button>}
-                  {mayChange(n) && <button className="btn sm" onClick={() => setDlg({ kind: 'edit', n })}>{n.status === 'published' ? t('admin.notices_page.correct') : t('admin.notices_page.change')}</button>}
-                  {mayChange(n) && <button className="btn sm" onClick={() => setDlg({ kind: 'down', n })}>{n.status === 'published' ? t('admin.notices_page.take_down') : t('admin.notices_page.delete')}</button>}
+              )}
+            </section>
+
+            {n ? (
+              <div className="vc" style={{ gap: 20 }}>
+                <section className="card" style={{ gap: 18 }}>
+                  <div className="fx" style={{ gap: 10, flexWrap: 'wrap' }}>
+                    <span className={`tag ${n.status === 'published' ? 'ok' : n.status === 'pending' ? 'warn' : n.status === 'scheduled' ? 'info' : ''}`}>{n.status === 'published' && <Icon name="check" size={14} />}{LABEL[n.status]}</span>
+                    {catOf(n) && <span className="tag" style={tint(catOf(n)!.name)}>{catOf(n)!.name}</span>}
+                    <span className="tag">{whom(n)}</span>
+                    <span className="fx" style={{ gap: 8, flexWrap: 'wrap', marginInlineStart: 'auto' }}>
+                    {canPin && n.status === 'published' && <button className="btn sm" disabled={pin.isPending} onClick={() => pin.mutate(n)}><Icon name="pin" size={16} />{n.pinned ? t('admin.notices_page.unpin') : t('admin.notices_page.pin')}</button>}
+                    {mayChange(n) && <button className="btn sm" onClick={() => setDlg({ kind: 'edit', n })}>{n.status === 'published' ? t('admin.notices_page.correct') : t('admin.notices_page.change')}</button>}
+                    {mayChange(n) && <button className="btn sm" onClick={() => setDlg({ kind: 'down', n })}>{n.status === 'published' ? t('admin.notices_page.take_down') : t('admin.notices_page.delete')}</button>}
+                    </span>
+                  </div>
+                  <div className="vc" style={{ gap: 6 }}><h2 className="d" style={{ fontSize: 30, lineHeight: '36px', overflowWrap: 'anywhere' }}>{n.title}</h2>
+                    <span className="meta"><span>{t('admin.notices_page.by')} <b>{n.author}</b></span><span>{n.status === 'scheduled' ? t('admin.notices_page.goes_out', { when: when(n.publishAt) }) : when(n.publishedAt ?? n.createdAt)}{n.editedAt ? t('admin.notices_page.edited') : ''}</span>{n.needsAck && <span>{t('admin.notices_page.asked_to_say_read')}</span>}</span></div>
+                  <p className="body" style={{ maxWidth: '68ch', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: 0 }} dir="auto">{n.body}</p>
+                  {n.files.length > 0 && <div className="fx" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    {n.files.map((f) => <button key={f.id} type="button" className="att" onClick={() => void app.api.files.url(f.id, true).then((u) => window.open(u.url, '_blank', 'noopener'), (e: Error) => say(e.message, 'bad'))}><Icon name={f.mime.startsWith('image/') ? 'image' : f.mime === 'application/pdf' ? 'pdf' : 'file'} />{f.name}</button>)}
+                  </div>}
+                </section>
+                <div className="g" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }} data-even>
+                  <section className="card">
+                    <div className="ch"><h2>{t('admin.notices_page.who_has_seen_it')}</h2>{n.status === 'published' && n.needsAck && left > 0 && <a href="#who" onClick={(e) => { e.preventDefault(); setDlg({ kind: 'acks', n }); }}>{t('admin.notices_page.see_who')}<Icon name="next" size={14} /></a>}</div>
+                    {n.status !== 'published' ? <EmptyNote icon="send" title={t('admin.notices_page.not_sent_yet')} body={t('admin.notices_page.not_sent_yet_body')} /> : <>
+                      <div className="vc" style={{ gap: 14 }}>
+                        <div className="vc" style={{ gap: 8 }}><div className="vc" style={{ gap: 2 }}><b className="d num" style={{ fontSize: 40, lineHeight: '44px' }}>{pct(n.reach.read, n.reach.audience)}%</b><span className="note">{t('admin.notices_page.opened_it_n_of', { read: fmtNumber(n.reach.read), of: fmtNumber(n.reach.audience) })}</span></div><span className="track"><i style={{ width: `${pct(n.reach.read, n.reach.audience)}%` }}></i></span></div>
+                        {n.needsAck ? <div className="vc" style={{ gap: 8 }}><div className="vc" style={{ gap: 2 }}><b className="d num" style={{ fontSize: 40, lineHeight: '44px' }}>{pct(n.reach.acked, n.reach.audience)}%</b><span className="note">{t('admin.notices_page.said_read_n_of', { acked: fmtNumber(n.reach.acked), of: fmtNumber(n.reach.audience) })}</span></div><span className="track"><i style={{ width: `${pct(n.reach.acked, n.reach.audience)}%`, background: 'var(--ok)' }}></i></span></div>
+                          // a notice that asks nobody to say they read it: who has not opened it yet is the figure that matters
+                          : <div className="vc" style={{ gap: 8 }}><div className="vc" style={{ gap: 2 }}><b className="d num" style={{ fontSize: 40, lineHeight: '44px' }}>{pct(n.reach.audience - n.reach.read, n.reach.audience)}%</b><span className="note">{t('admin.notices_page.not_opened_n_of', { n: fmtNumber(n.reach.audience - n.reach.read), of: fmtNumber(n.reach.audience) })}</span></div><span className="track"><i style={{ width: `${pct(n.reach.audience - n.reach.read, n.reach.audience)}%`, background: 'var(--warn)' }}></i></span></div>}
+                      </div>
+                      {n.needsAck && left > 0 && canWrite && <div className="fx" style={{ gap: 10, marginTop: 'auto' }}><button className="btn pri" onClick={() => setDlg({ kind: 'acks', n })}><Icon name="remind" />{t('admin.notices_page.remind_n', { n: fmtNumber(left) })}</button></div>}
+                    </>}
+                  </section>
+                  <section className="card">
+                    <div className="ch"><h2>{t('admin.notices_page.opened_by_class')}</h2><small>{t('admin.notices_page.families')}</small></div>
+                    {n.status !== 'published' ? <EmptyNote icon="send" title={t('admin.notices_page.not_sent_yet')} body={t('admin.notices_page.by_class_after')} />
+                      : n.audience === 'staff' || n.audience === 'students' ? <EmptyNote icon="people" title={t('admin.notices_page.no_families')} body={t('admin.notices_page.no_families_body')} />
+                      : byClass.isLoading ? <Skeleton kind="rows" rows={4} />
+                      : !classes.length ? <EmptyNote icon="people" title={t('admin.notices_page.no_families')} body={t('admin.notices_page.no_families_body')} /> : <>
+                        <div className={`vc ${allClasses ? 'lscroll' : ''}`} style={{ '--mc': '52px minmax(0,1fr) 44px' } as CSSProperties}>
+                          {classRows.map((c) => { const p = pct(c.read, c.families); return <div key={c.classId} className="mrow"><b>{c.className}</b><span className="track"><i style={{ width: `${p}%`, ...(p < 30 ? { background: 'var(--warn)' } : {}) }}></i></span><span className="r num">{p}%</span></div>; })}
+                        </div>
+                        {classes.length > classRows.length || allClasses ? <a href="#classes" className="note" style={{ fontWeight: 700, color: 'var(--brand-ink)' }} onClick={(e) => { e.preventDefault(); setAllClasses(!allClasses); }}>{allClasses ? t('admin.notices_page.fewer_classes') : t('admin.notices_page.every_class')}</a> : null}
+                      </>}
+                  </section>
                 </div>
-              </article>
-            );
-          })}
-        </section>
+              </div>
+            ) : <div><EmptyNote icon="search" title={t('admin.notices_page.nothing_matches')} body={t('admin.notices_page.nothing_matches_body')} /></div>}
+          </div>
+        </div>
       )}
     </Page>
   );
