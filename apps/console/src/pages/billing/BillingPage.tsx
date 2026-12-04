@@ -142,11 +142,11 @@ function InvoiceDialog({ r, can, onClose, onDone }: { r: InvoiceRowC; can: boole
       <div className="stack">
         {r.lines.map((l) => <div key={l.label} className="kv">{l.label}<b className="num">{fmtMoney(l.amount, r.currency)}</b></div>)}
         <div className="kv"><b style={{ color: 'var(--ink)' }}>{tr('console.billing_page.total')}</b><b className="num">{fmtMoney(r.amount, r.currency)}</b></div>
-        {r.payments.map((p) => <div key={p.id} className="kv"><span>{tr('console.billing_page.paid_on_ref', { on: p.paidOn, ref: p.reference })}<br /><small style={{ color: 'var(--ink3)' }}>{p.by}</small></span><b className="num" style={{ color: 'var(--g)' }}>{fmtMoney(p.amount, r.currency)}</b></div>)}
+        {r.payments.map((p) => <div key={p.id} className="kv"><span>{tr('console.billing_page.paid_on_ref', { on: p.paidOn, ref: p.reference })}<br /><small style={{ color: 'var(--ink3)' }}>{p.by}</small></span><b className="num" style={{ color: 'var(--ok-i)' }}>{fmtMoney(p.amount, r.currency)}</b></div>)}
         {r.payments.length > 0 && <div className="kv"><b style={{ color: 'var(--ink)' }}>{r.paid > r.amount ? tr('console.billing_page.paid_more_by') : tr('console.billing_page.left_to_pay')}</b><b className="num">{fmtMoney(r.paid > r.amount ? r.paid - r.amount : r.left, r.currency)}</b></div>}
         <div className="help">{tr('console.billing_page.due_by')}{' '}{r.dueOn}.{r.sentAt ? tr('console.billing_page.sent_to_on', { sentTo: r.sentTo, when: when(r.sentAt) }) : tr('console.billing_page.not_sent_yet')}</div>
         {r.reminders.length > 0 && <div className="help">{tr('console.billing_page.reminders_sent', { list: r.reminders.map((x) => `${STAGE[x.stage] ?? x.stage} (${when(x.at)})`).join(', ') })}</div>}
-        {r.dispute && <div className="help" style={{ color: 'var(--aD)' }}>{tr('console.billing_page.disputed_note', { note: r.dispute })}</div>}
+        {r.dispute && <div className="help" style={{ color: 'var(--warn-i)' }}>{tr('console.billing_page.disputed_note', { note: r.dispute })}</div>}
         {r.status === 'cancelled' && <div className="help">{tr('console.billing_page.cancelled_note', { note: r.cancelNote ?? '' })}</div>}
         {mode === 'pay' && <>
           <div className="two">

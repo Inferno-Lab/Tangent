@@ -320,7 +320,7 @@ function Costs({ say }: { say: Say }) {
                   <span className="num" data-tip={bytes(r.storageBytes)}>{v.settings.storagePerGb ? m(r.storage) : bytes(r.storageBytes)}</span>
                   <span className="num" data-tip={bytes(r.databaseBytes)}>{v.settings.databasePerGb ? m(r.database) : bytes(r.databaseBytes)}</span>
                   <span className="num">{m(r.revenue)}</span>
-                  <b className="num" style={{ color: r.margin < 0 ? 'var(--cD)' : undefined }}>{m(r.margin)}</b>
+                  <b className="num" style={{ color: r.margin < 0 ? 'var(--bad-i)' : undefined }}>{m(r.margin)}</b>
                 </div>
               ))}
             </div>
@@ -447,8 +447,8 @@ function Summary() {
         <Card title={t('console.cockpit_page.the_platform')} span="s6">
           <div className="kv"><span>{t('console.cockpit_page.incidents')}</span><b className="num">{s.incidents}</b></div>
           <div className="kv"><span>{t('console.cockpit_page.new_errors')}</span><b className="num">{s.errors}</b></div>
-          <div className="kv"><span>{t('console.cockpit_page.missed_backups')}</span><b className="num" style={{ color: s.missedBackups ? 'var(--cD)' : undefined }}>{s.missedBackups}</b></div>
-          <div className="kv"><span>{t('console.cockpit_page.failed_drills')}</span><b className="num" style={{ color: s.failedDrills ? 'var(--cD)' : undefined }}>{s.failedDrills}</b></div>
+          <div className="kv"><span>{t('console.cockpit_page.missed_backups')}</span><b className="num" style={{ color: s.missedBackups ? 'var(--bad-i)' : undefined }}>{s.missedBackups}</b></div>
+          <div className="kv"><span>{t('console.cockpit_page.failed_drills')}</span><b className="num" style={{ color: s.failedDrills ? 'var(--bad-i)' : undefined }}>{s.failedDrills}</b></div>
         </Card>
         <Card title={t('console.cockpit_page.next_30_days')} span="s6">
           {s.renewals.map((r) => <div key={r.name} className="kv"><span style={{ overflowWrap: 'anywhere' }}>{t('console.cockpit_page.contract_ends', { name: r.name })}</span><b>{r.endsOn}</b></div>)}

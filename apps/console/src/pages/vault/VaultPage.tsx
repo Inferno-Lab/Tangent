@@ -434,7 +434,7 @@ function Editor({ view, item, onClose, onDone }: { view: VaultView; item?: Vault
         )}
         {info.totp && <Field spellCheck={false} label={t('console.vault_page.authenticator_key')} value={f.totp ?? ''} onChange={(totp) => set({ totp })} error={err.totp} maxLength={300} placeholder={t('console.vault_page.authenticator_key_example')} hint={t('console.vault_page.authenticator_key_hint')} autoComplete="off" />}
         {(f.fields ?? []).map((x, i) => (
-          <div key={i} className="card" style={{ padding: 12, boxShadow: 'none', background: 'var(--sunk)' }}>
+          <div key={i} className="card" style={{ padding: 12, boxShadow: 'none', background: 'var(--s2)' }}>
             <div className="two">
               <Field label={t('console.vault_page.field_name')} value={x.label} onChange={(label) => setField(i, { label })} maxLength={60} placeholder={t('console.vault_page.field_name_example')} error={err[`fields.${i}.label`]} />
               {x.multiline ? <AreaField label={x.label || t('console.vault_page.value')} value={x.value ?? ''} onChange={(value) => setField(i, { value })} rows={3} maxLength={8_000} placeholder={t('console.vault_page.value_example')} />
