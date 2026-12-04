@@ -439,22 +439,25 @@ export class StaffTimeService implements OnModuleInit {
   /**
    * The school's attendance machine: each punch names a member of staff by their number on it. The first punch of a day is the
    * check-in (late after lateAfter), a later one the check-out (early before earlyBefore) where staff check out. A punch for no
-   * one, or a day the office marked absent, is counted and left. Returns how many punches were applied.
+   * one, or a day the office marked absent, is counted and left; so is a punch timed after now (a machine's clock set wrong),
+   * past a few minutes of drift. Returns how many punches were applied.
    */
-  async punches(t: TenantCtx, list: { person: string; at: string }[]): Promise<{ applied: number; unknown: string[] }> {
+  async punches(t: TenantCtx, list: { person: string; at: string }[]): Promise<{ applied: number; unknown: string[]; future: number }> {
     const r = await this.rules(t);
-    if (r.mode !== 'device' && r.mode !== 'both') return { applied: 0, unknown: [] };
+    if (r.mode !== 'device' && r.mode !== 'both') return { applied: 0, unknown: [], future: 0 };
     const staff = new Map((await t.pool.query<{ user_id: string; machine_id: string }>(
       "select s.user_id, lower(s.machine_id) machine_id from staff s join users u on u.id = s.user_id where s.machine_id is not null and u.status = 'active'")).rows.map((x) => [x.machine_id, x.user_id]));
     const marks = await this.marks(t);
     const unknown = new Set<string>();
     let applied = 0;
+    let future = 0;
     for (const p of list) {
       const uid = staff.get(p.person.toLowerCase());
       if (!uid) { unknown.add(p.person); continue; }
       // A time with its zone is that instant; the machine's own clock time is the school's.
       const at = /[zZ]|[+-]\d{2}:?\d{2}$/.test(p.at) ? new Date(p.at) : schoolInstant(p.at.slice(0, 10), p.at.slice(11, 16));
       if (Number.isNaN(at.getTime())) continue;
+      if (at.getTime() > Date.now() + 5 * 60_000) { future++; continue; }
       const day = schoolToday(at);
       const minute = schoolMinutes(at);
       const late = minute > mins(r.lateAfter);
@@ -475,7 +478,7 @@ export class StaffTimeService implements OnModuleInit {
         [uid, day, schoolZone(), r.earlyBefore]);
       applied++;
     }
-    return { applied, unknown: [...unknown].slice(0, 20) };
+    return { applied, unknown: [...unknown].slice(0, 20), future };
   }
 
   /** Today in numbers, for the dashboard: in, late, away on leave, not yet in. */

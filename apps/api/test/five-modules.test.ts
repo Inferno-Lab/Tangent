@@ -110,7 +110,8 @@ describe('staff attendance', () => {
   });
 
   it('takes the school’s attendance machine’s punches through its connection, by each person’s number on it', async () => {
-    const day = today();
+    // Yesterday's punches, so the day's times are all past whatever time the test runs.
+    const day = addDays(today(), -1);
     const other = (await call(admin, 'GET', '/v1/staff')).json.find((s: any) => s.id !== kavita && s.status === 'active');
     expect((await call(admin, 'PATCH', `/v1/staff/${kavita}`, { machineId: '1042' })).status).toBe(200);
     // Two people never share a number.
@@ -134,17 +135,21 @@ describe('staff attendance', () => {
     await punch(['1042', '07:50:00']);
     r = await row();
     expect([time(r.checkIn), time(r.checkOut)]).toEqual(['07:50', '17:30']);
+    // A punch timed after now (the machine's clock set wrong) is left, and the connection's log says so.
+    await h.call('POST', '/hooks/con_machine/tok_machine', { body: { punches: [{ id: '1042', time: `${addDays(today(), 1)} 08:00:00` }] } });
+    expect((await call(admin, 'GET', `/v1/staff-attendance?date=${addDays(today(), 1)}`)).json.find((x: any) => x.userId === kavita)?.checkIn ?? null).toBeNull();
+    const last = (await h.registry.query("select summary from integration_hook_events where connection_id = 'con_machine' order by at desc limit 1")).rows[0].summary;
+    expect(last).toMatch(/0 applied · 1 timed after now/);
     // In the app, the machine records the day: no button.
     expect((await call(teacher, 'GET', '/v1/f/staff/me')).json).toMatchObject({ mode: 'device', canCheckIn: false, canCheckOut: false });
-    await h.schoolSql('delete from staff_attendance where user_id = $1 and date = $2', [kavita, day]);
+    await h.schoolSql('delete from staff_attendance where user_id = $1 and date = $2', [kavita, today()]);
     expect((await call(teacher, 'POST', '/v1/f/staff/check-in', {})).status).toBe(409);
     // Where the app records days, the machine's punches are not taken.
     await h.setSettings({ 'staffAttendance.checkIn': 'app' });
     await h.schoolSql('delete from staff_attendance where user_id = $1 and date = $2', [kavita, day]);
     await punch(['1042', '08:00:00']);
     expect((await row()).checkIn).toBeNull();
-    const hook = (await h.registry.query("select summary from integration_hook_events where connection_id = 'con_machine' order by at desc limit 3")).rows.map((x: any) => x.summary);
-    expect(hook.some((s: string) => s.includes('not on the machine list: 9999'))).toBe(true);
+    expect((await h.registry.query("select 1 from integration_hook_events where connection_id = 'con_machine' and summary like '%not on the machine list: 9999%'")).rowCount).toBeGreaterThan(0);
     // The day ends checked in on the app, as the next test reads it.
     expect((await call(teacher, 'POST', '/v1/f/staff/check-in', {})).status).toBe(200);
   });

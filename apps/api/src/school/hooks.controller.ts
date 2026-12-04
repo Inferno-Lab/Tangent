@@ -152,7 +152,7 @@ export class HooksController {
     const s = schoolId ? await this.hubs.schoolPool(schoolId) : null;
     if (!s) return 'An attendance machine is connected for one school: connect it for the school.';
     const r = await this.staffTime.punches(await this.tenants.resolve(s.slug), list);
-    return `${r.applied} applied${r.unknown.length ? ` · not on the machine list: ${r.unknown.join(', ')}` : ''}`;
+    return `${r.applied} applied${r.unknown.length ? ` · not on the machine list: ${r.unknown.join(', ')}` : ''}${r.future ? ` · ${r.future} timed after now, left: check the machine's clock` : ''}`;
   }
 
   // ── Provider webhooks ──────────────────────────────────────────────────────
