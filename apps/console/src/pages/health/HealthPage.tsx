@@ -134,7 +134,7 @@ export function HealthPage() { const app = useApp();
             <div className="ch" style={{ flexWrap: 'wrap', gap: 10 }}><h2>{tr('console.health_page.restore_drills')}</h2><small>{tr('console.health_page.once_a_week_a_fresh')}</small><span className="sp"></span>
               <button className="btn sm" onClick={() => drill.mutate()} disabled={drill.isPending}>{drill.isPending ? tr('console.health_page.restoring') : tr('console.health_page.run_a_drill_now')}</button></div>
             {!(drills.data ?? []).length ? <EmptyNote icon="refresh" title={tr('console.health_page.no_drill_has_run_yet')} body={tr('console.health_page.a_restore_drill_brings_a')} /> : (
-              <div className="ccs" style={{ '--cn': 4 } as React.CSSProperties}>
+              <div className="ccs" style={{ '--cn': Math.min(4, (drills.data ?? []).length) } as React.CSSProperties}>
                 {(drills.data ?? []).slice(0, 4).map((d) => (
                   <div key={d.id} className="cc" style={{ gap: 6 }}>
                     <span className={`tag xs ${d.ok ? 'ok' : 'bad'}`} style={{ alignSelf: 'flex-start' }}>{d.ok ? tr('console.health_page.restored') : tr('console.health_page.failed')}</span>
