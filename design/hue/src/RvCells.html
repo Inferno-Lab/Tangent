@@ -1,0 +1,69 @@
+<div class="hue dark nestd s-cobalt shell">
+  <div class="sidew"><dc-import name="Sidebar" app="console" active="Cells" theme="dark" seed="cobalt" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Cells</h1><p>Where schools run: each cell is a server in one region, with its schools’ databases</p></div>
+      <span class="sp"></span>
+      <button class="btn pri">[[ib:plus]]Add a cell</button>
+    </header>
+
+    <section class="card deep" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:40px;padding:28px">
+      <div class="col" style="gap:10px">
+        <span class="lbl">Room for new schools</span>
+        <div class="fig" style="font-size:56px;line-height:60px">22 places</div>
+        <span class="note">in the 2 cells that take new schools · <b style="color:var(--on-deep)">34 of 75</b> places used</span>
+      </div>
+      <div class="col" style="gap:14px;justify-content:center">
+        <div class="mrow" style="--mc:150px minmax(0,1fr) 110px;border-color:var(--deep3)"><span style="color:var(--on-deep)"><b>mumbai-1</b><small style="color:var(--on-deep2)">Mumbai</small></span><span class="bar" style="height:10px;background:var(--deep3)"><i style="width:88%;background:var(--warn-d)"></i></span><span class="r num" style="color:var(--on-deep)">22 of 25</span></div>
+        <div class="mrow" style="--mc:150px minmax(0,1fr) 110px;border-color:var(--deep3)"><span style="color:var(--on-deep)"><b>mumbai-2</b><small style="color:var(--on-deep2)">Mumbai</small></span><span class="bar" style="height:10px;background:var(--deep3)"><i style="width:24%;background:var(--bright)"></i></span><span class="r num" style="color:var(--on-deep)">6 of 25</span></div>
+        <div class="mrow" style="--mc:150px minmax(0,1fr) 110px;border-color:var(--deep3)"><span style="color:var(--on-deep)"><b>eu-west-1</b><small style="color:var(--on-deep2)">Frankfurt</small></span><span class="bar" style="height:10px;background:var(--deep3)"><i style="width:24%;background:var(--bright)"></i></span><span class="r num" style="color:var(--on-deep)">6 of 25</span></div>
+      </div>
+    </section>
+
+    <section class="card" style="gap:12px">
+      <div class="ch"><span class="tile info">[[i:arrows-left-right]]</span><h2>Moving now</h2><small>a school keeps working while it moves; its families notice nothing</small></div>
+      <div class="rows" style="margin:0">
+        <div class="row"><span class="av sp sp-teal">RS</span><span class="grow"><b>Riverside School · mumbai-1 to mumbai-2</b><small>The rehearsal copied 412,880 rows in 38 seconds with nothing missing · waiting for a second person to approve</small></span><span class="tag warn">Waiting for approval</span><button class="btn sm">Open in Approvals</button></div>
+      </div>
+    </section>
+
+    <section class="cards" style="--cn:3" data-even>
+      <div class="cc">
+        <div class="rw" style="gap:10px"><span class="tile">[[i:@cells]]</span><span class="grow"><b style="font:700 17px/22px var(--fd)">mumbai-1</b><small class="t2" style="display:block;font-size:13px">Cloud cell · Mumbai</small></span><button class="btn sm">Manage</button></div>
+        <div class="col" style="gap:8px"><div class="rw" style="gap:8px;font-size:14px"><b class="num">22</b><span class="t2">of 25 schools</span><span class="sp"></span><span class="tag xs warn">Nearly full</span></div><div class="bar"><i style="width:88%;background:var(--warn)"></i></div></div>
+        <div class="lbl" style="margin-top:4px">Schools here</div>
+        <div class="col">
+          <div class="sr"><span class="av sm sp sp-amber">HA</span><span><b>Hillcrest Academy</b><small>3,120 students</small></span><span class="rw" style="gap:6px"><span class="tag xs ok">Live</span><button class="btn sm">Move</button></span></div>
+          <div class="sr"><span class="av sm sp sp-teal">RS</span><span><b>Riverside School</b><small>2,640 students</small></span><span class="rw" style="gap:6px"><span class="tag xs info">Moving</span></span></div>
+          <div class="sr"><span class="av sm sp sp-rose">SV</span><span><b>Sunrise Valley School</b><small>1,498 students</small></span><span class="rw" style="gap:6px"><span class="tag xs ok">Live</span><button class="btn sm">Move</button></span></div>
+          <div class="sr"><span class="av sm sp sp-violet">HM</span><span><b>Highmoor School</b><small>540 students</small></span><span class="rw" style="gap:6px"><span class="tag xs warn">Slow</span><button class="btn sm">Move</button></span></div>
+        </div>
+        <a href="#" style="color:var(--brand-ink);font:600 13px/18px var(--ft);margin-top:auto">All 22 schools</a>
+      </div>
+      <div class="cc">
+        <div class="rw" style="gap:10px"><span class="tile">[[i:@cells]]</span><span class="grow"><b style="font:700 17px/22px var(--fd)">mumbai-2</b><small class="t2" style="display:block;font-size:13px">Cloud cell · Mumbai</small></span><button class="btn sm">Manage</button></div>
+        <div class="col" style="gap:8px"><div class="rw" style="gap:8px;font-size:14px"><b class="num">6</b><span class="t2">of 25 schools</span><span class="sp"></span><span class="tag xs ok">Open</span></div><div class="bar"><i style="width:24%"></i></div></div>
+        <div class="lbl" style="margin-top:4px">Schools here</div>
+        <div class="col">
+          <div class="sr"><span class="av sm sp sp-blue">NH</span><span><b>Northgate High</b><small>1,870 students</small></span><span class="rw" style="gap:6px"><span class="tag xs ok">Live</span><button class="btn sm">Move</button></span></div>
+          <div class="sr"><span class="av sm sp sp-indigo">NV</span><span><b>New Vista School</b><small>1,100 students</small></span><span class="rw" style="gap:6px"><span class="tag xs">Setting up</span></span></div>
+          <div class="sr"><span class="av sm sp sp-lime">OR</span><span><b>Oak Ridge International</b><small>2,300 students</small></span><span class="rw" style="gap:6px"><span class="tag xs ok">Live</span><button class="btn sm">Move</button></span></div>
+          <div class="sr"><span class="av sm sp sp-pink">RH</span><span><b>Rosehill School</b><small>640 students</small></span><span class="rw" style="gap:6px"><span class="tag xs ok">Live</span><button class="btn sm">Move</button></span></div>
+        </div>
+        <a href="#" style="color:var(--brand-ink);font:600 13px/18px var(--ft);margin-top:auto">All 6 schools</a>
+      </div>
+      <div class="cc">
+        <div class="rw" style="gap:10px"><span class="tile">[[i:@cells]]</span><span class="grow"><b style="font:700 17px/22px var(--fd)">eu-west-1</b><small class="t2" style="display:block;font-size:13px">Cloud cell · Frankfurt</small></span><button class="btn sm">Manage</button></div>
+        <div class="col" style="gap:8px"><div class="rw" style="gap:8px;font-size:14px"><b class="num">6</b><span class="t2">of 25 schools</span><span class="sp"></span><span class="tag xs">Closed to new schools</span></div><div class="bar"><i style="width:24%;background:var(--t3)"></i></div></div>
+        <div class="lbl" style="margin-top:4px">Schools here</div>
+        <div class="col">
+          <div class="sr"><span class="av sm sp sp-cyan">BA</span><span><b>Bayside Academy</b><small>1,240 students</small></span><span class="rw" style="gap:6px"><span class="tag xs ok">Live</span><button class="btn sm">Move</button></span></div>
+          <div class="sr"><span class="av sm sp sp-orange">AG</span><span><b>Ashgrove Academy</b><small>700 students</small></span><span class="rw" style="gap:6px"><span class="tag xs ok">Live</span><button class="btn sm">Move</button></span></div>
+          <div class="sr"><span class="av sm sp sp-green">CW</span><span><b>Cedarwood Primary</b><small>420 students</small></span><span class="rw" style="gap:6px"><span class="tag xs ok">Live</span><button class="btn sm">Move</button></span></div>
+          <div class="sr"><span class="av sm sp sp-amber">LS</span><span><b>Lighthouse School</b><small>1,320 students</small></span><span class="rw" style="gap:6px"><span class="tag xs ok">Live</span><button class="btn sm">Move</button></span></div>
+        </div>
+        <p class="note-c" style="margin-top:auto">Closed to new schools, so it can be emptied and removed: move its schools out first.</p>
+      </div>
+    </section>
+  </main>
+</div>

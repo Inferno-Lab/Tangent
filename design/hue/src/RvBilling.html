@@ -1,0 +1,67 @@
+<div class="hue dark nestd s-cobalt shell">
+  <div class="sidew"><dc-import name="Sidebar" app="console" active="Billing" theme="dark" seed="cobalt" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Billing</h1><p>One invoice per live school each month: its students at the plan’s yearly price, a twelfth of it, and the modules added on top</p></div>
+      <span class="sp"></span>
+      <span class="inp sel" style="width:200px">December 2026[[ib:calendar-blank]]</span>
+      <button class="btn pri">Create December’s invoices</button>
+    </header>
+
+    <section class="card deep" style="padding:24px 28px;gap:20px">
+      <div class="kpis">
+        <div class="kpi"><span class="lbl">Invoiced in December</span><b class="num">$48,260</b><small>34 invoices · $412,900 all time</small></div>
+        <div class="kpi"><span class="lbl">Paid</span><b class="num">$35,860</b><small>27 paid in full, 2 in part</small></div>
+        <div class="kpi"><span class="lbl">Still to collect</span><b class="num">$12,400</b><small>7 invoices · <span class="down">2 overdue</span></small></div>
+        <div class="kpi"><span class="lbl">Not sent yet</span><b class="num">3</b><small>made today, send them</small></div>
+      </div>
+      <div class="col" style="gap:10px">
+        <div class="bar" style="height:12px"><i style="width:74%;background:var(--ok-d)"></i><i style="width:6%;background:color-mix(in srgb,var(--ok-d) 50%,var(--deep3))"></i><i style="width:9%;background:var(--bright)"></i><i style="width:5%;background:var(--deep3)"></i><i style="width:6%;background:var(--bad-d)"></i></div>
+        <div class="meta" style="color:var(--on-deep2)"><span><span class="dot" style="--c:var(--ok-d)"></span> Paid</span><span><span class="dot" style="--c:color-mix(in srgb,var(--ok-d) 50%,var(--deep3))"></span> Partly paid</span><span><span class="dot" style="--c:var(--bright)"></span> Sent, not due</span><span><span class="dot" style="--c:var(--deep3)"></span> Not sent</span><span><span class="dot" style="--c:var(--bad-d)"></span> Overdue</span></div>
+      </div>
+    </section>
+
+    <div class="split" style="--sc:minmax(0,1fr) 460px">
+      <section class="card flush">
+        <div class="ch" style="padding:16px 20px 12px;flex-wrap:wrap;gap:10px"><nav class="seg wide" style="height:38px"><span>All <em>34</em></span><span class="on">To collect <em>7</em></span><span>Not sent <em>3</em></span><span>Paid <em>27</em></span><span>Disputed <em>1</em></span></nav><span class="sp"></span><span class="inp sel" style="width:160px;height:38px">Every school[[ib:caret-down]]</span></div>
+        <div style="--cols:minmax(0,1.4fr) 110px minmax(0,1fr)">
+          <div class="tr h"><span>School</span><span class="r">Amount</span><span>Where it stands</span></div>
+          <div class="tr"><span><b>Hillcrest Academy</b><small>November</small></span><b class="r num">$3,260</b><span class="col" style="gap:4px"><span class="tag xs bad" style="align-self:flex-start">Overdue · 24 days</span><small>Call them: three reminders went</small></span></div>
+          <div class="tr sel"><span><b>Bayside Academy</b><small>November</small></span><b class="r num">$1,640</b><span class="col" style="gap:4px"><span class="tag xs bad" style="align-self:flex-start">Overdue · 12 days</span><small>Second reminder went on Tuesday</small></span></div>
+          <div class="tr"><span><b>Riverside School</b><small>December</small></span><b class="r num">$1,480</b><span class="col" style="gap:4px"><span class="tag xs warn" style="align-self:flex-start">Partly paid</span><small>$740 of $1,480</small></span></div>
+          <div class="tr"><span><b>Sunrise Valley School</b><small>December</small></span><b class="r num">$1,190</b><span class="col" style="gap:4px"><span class="tag xs info" style="align-self:flex-start">Sent</span><small>Due 10 December</small></span></div>
+          <div class="tr"><span><b>Northgate High</b><small>December</small></span><b class="r num">$1,420</b><span class="col" style="gap:4px"><span class="tag xs" style="align-self:flex-start">Disputed</span><small>“We have 1,790 students, not 1,870”</small></span></div>
+          <div class="tr"><span><b>New Vista School</b><small>December</small></span><b class="r num">$880</b><span class="col" style="gap:4px"><span class="tag xs" style="align-self:flex-start">Not sent</span><small>Made today</small></span></div>
+          <div class="tr" style="border-radius:0 0 24px 24px"><span><b>Highmoor School</b><small>December</small></span><b class="r num">$410</b><span class="col" style="gap:4px"><span class="tag xs" style="align-self:flex-start">Not sent</span><small>Made today</small></span></div>
+        </div>
+      </section>
+
+      <section class="card" style="gap:16px">
+        <div class="ch"><span class="col" style="gap:2px"><h2>Bayside Academy · November</h2><small>Due 22 November · sent to accounts@bayside.example</small></span><span class="sp"></span><span class="tag bad">Overdue</span></div>
+        <div class="col">
+          <div class="vf" style="grid-template-columns:minmax(0,1fr) auto;min-height:48px"><span style="font:500 14px/20px var(--ft);color:var(--t1)">Plus plan · 1,240 students at $14.40 a year, a twelfth</span><b class="num">$1,488</b></div>
+          <div class="vf" style="grid-template-columns:minmax(0,1fr) auto;min-height:48px"><span style="font:500 14px/20px var(--ft);color:var(--t1)">Transport, added on top</span><b class="num">$120</b></div>
+          <div class="vf" style="grid-template-columns:minmax(0,1fr) auto;min-height:48px"><span style="font:500 14px/20px var(--ft);color:var(--t1)">Messages past the plan’s allowance</span><b class="num">$32</b></div>
+          <div class="vf" style="grid-template-columns:minmax(0,1fr) auto;min-height:52px;border-top:1.5px solid var(--line2)"><b style="font-size:15px;color:var(--t1)">Left to pay</b><b class="num" style="font:700 22px/26px var(--fd)">$1,640</b></div>
+        </div>
+        <div class="col" style="gap:8px">
+          <span class="lbl">Reminders</span>
+          <div class="rw" style="gap:8px;flex-wrap:wrap"><span class="tag xs ok">[[ib:check]]3 days before</span><span class="tag xs ok">[[ib:check]]3 days after</span><span class="tag xs ok">[[ib:check]]10 days after</span><span class="tag xs">A call at 20 days · 2 Dec</span></div>
+        </div>
+        <div class="rw" style="gap:8px;flex-wrap:wrap;margin-top:4px"><button class="btn sm pri">Record a payment</button><button class="btn sm">Send again</button><button class="btn sm">Disputed</button><span class="sp"></span><button class="btn sm">[[ib:printer]]Print</button></div>
+        <p class="note-c">A credit note cancels an invoice nobody has paid into; it stays in the list, crossed out of every total.</p>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="ch"><h2>Messages each school sent</h2><small>December · texts and WhatsApp are billed past the plan’s allowance</small></div>
+      <div class="col" style="--mc:220px minmax(0,1fr) 110px 90px">
+        <div class="mrow" style="min-height:28px;border:0;font:600 12px/16px var(--ft);color:var(--t3)"><span>School</span><span>Texts · WhatsApp · email</span><span class="r">Messages</span><span class="r">Cost</span></div>
+        <div class="mrow"><b>Hillcrest Academy</b><span class="track" style="gap:2px"><i style="width:46%"></i><i style="width:30%;background:var(--ok)"></i><i style="width:8%;background:var(--t3)"></i></span><span class="r num">9,420</span><span class="r num">$61</span></div>
+        <div class="mrow"><b>Riverside School</b><span class="track" style="gap:2px"><i style="width:38%"></i><i style="width:22%;background:var(--ok)"></i><i style="width:6%;background:var(--t3)"></i></span><span class="r num">7,180</span><span class="r num">$47</span></div>
+        <div class="mrow"><b>Sunrise Valley School</b><span class="track" style="gap:2px"><i style="width:30%"></i><i style="width:18%;background:var(--ok)"></i><i style="width:9%;background:var(--t3)"></i></span><span class="r num">5,960</span><span class="r num">$38</span></div>
+        <div class="mrow"><b>Bayside Academy</b><span class="track" style="gap:2px"><i style="width:21%"></i><i style="width:9%;background:var(--ok)"></i><i style="width:3%;background:var(--t3)"></i></span><span class="r num">3,310</span><span class="r num">$32</span></div>
+      </div>
+    </section>
+  </main>
+</div>

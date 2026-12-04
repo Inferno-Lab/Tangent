@@ -1,0 +1,44 @@
+<div class="hue dark nestd s-cobalt shell">
+  <div class="sidew"><dc-import name="Sidebar" app="console" active="Integrations" theme="dark" seed="cobalt" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Integrations</h1><p>Every outside service the platform uses: what it does, whether it works, and what it costs</p></div>
+      <span class="sp"></span>
+      <button class="btn pri">[[ib:plus]]Add a connection</button>
+    </header>
+    <nav class="seg wide" aria-label="Integrations"><span>Connections <em>14</em></span><span>Routing <em>9</em></span><span>Templates <em>22</em></span><span>Activity</span><span class="on">Webhooks <em>6</em></span><span>Test inbox <em>18</em></span></nav>
+
+    <div class="split" style="--sc:380px minmax(0,1fr)">
+      <section class="card" style="gap:4px;padding:16px">
+        <p class="note-c" style="padding:4px 12px 10px">Addresses each provider calls to tell us what happened: a payment made, a message delivered, a staff member at the gate.</p>
+        <div class="li on"><span class="tile">[[i:credit-card]]</span><span class="grow"><b>Razorpay · Sunrise Valley</b><small>Payments · last call 9:14</small></span><span class="tag xs ok">All taken</span></div>
+        <div class="li"><span class="tile">[[i:whatsapp-logo]]</span><span class="grow"><b>Meta Cloud · WhatsApp</b><small>Delivery reports · last call 9:16</small></span><span class="tag xs ok">All taken</span></div>
+        <div class="li"><span class="tile">[[i:chat-text]]</span><span class="grow"><b>MSG91 · texts</b><small>Delivery reports · last call 9:15</small></span><span class="tag xs ok">All taken</span></div>
+        <div class="li"><span class="tile bad">[[i:credit-card]]</span><span class="grow"><b>Stripe · Northgate High</b><small>Payments · last call yesterday</small></span><span class="tag xs bad">3 refused</span></div>
+        <div class="li"><span class="tile">[[i:@staffTime]]</span><span class="grow"><b>Front gate machine · Highmoor</b><small>Punches · last call 8:14</small></span><span class="tag xs ok">All taken</span></div>
+        <div class="li"><span class="tile" style="background:var(--s2);color:var(--t3)">[[i:bell]]</span><span class="grow"><b>Firebase · app alerts</b><small>Never called yet</small></span></div>
+      </section>
+
+      <div class="col" style="gap:20px">
+        <section class="card">
+          <div class="ch"><span class="tile">[[i:credit-card]]</span><span class="col" style="gap:2px"><h2>Razorpay · Sunrise Valley</h2><small>Sends: payments made, failed and refunded</small></span></div>
+          <div class="col" style="gap:8px">
+            <span class="lbl">Paste this into Razorpay’s webhook settings</span>
+            <div class="rw" style="gap:10px;padding:6px 6px 6px 16px;border-radius:14px;background:var(--s2)"><span class="mono grow cut" style="font-size:14px;color:var(--t1)">https://api.tangent.example/hooks/con_8f2a1c/tok_Q3vX9kLm2Ra7</span><button class="btn sm">[[ib:copy]]Copy</button></div>
+          </div>
+          <div class="meta"><span>Checked by <b>its signature, with the webhook secret</b></span><span>Secret <b class="mono">••0b5c</b></span><span>Mode <b>Testing</b></span></div>
+        </section>
+        <section class="card flush">
+          <div class="ch" style="padding:20px 24px 8px"><h2>Its last calls</h2><small>newest first</small></div>
+          <div style="--cols:110px minmax(0,1fr) 110px">
+            <div class="tr" style="min-height:56px"><span><span class="tag xs ok">Taken</span></span><span><b>Payment of 18,400 for Leo Mensah</b><small>payment_link.paid · order ord_7Hk2</small></span><span class="r t2">9:14</span></div>
+            <div class="tr" style="min-height:56px"><span><span class="tag xs ok">Taken</span></span><span><b>Payment of 6,200 for Aiko Tanaka</b><small>payment_link.paid · order ord_7Hj9</small></span><span class="r t2">8:52</span></div>
+            <div class="tr" style="min-height:56px"><span><span class="tag xs ok">Taken</span></span><span><b>A payment failed for Maya Okafor</b><small>payment.failed · the bank declined it</small></span><span class="r t2">Yesterday</span></div>
+            <div class="tr" style="min-height:56px"><span><span class="tag xs bad">Refused</span></span><span><b>The signature did not match</b><small>Someone called the address without the secret, or the secret changed at Razorpay</small></span><span class="r t2">2 Dec</span></div>
+            <div class="tr" style="min-height:56px;border-radius:0 0 24px 24px"><span><span class="tag xs ok">Taken</span></span><span><b>Refund of 1,200 for Leo Mensah</b><small>refund.processed · order ord_6Zp1</small></span><span class="r t2">1 Dec</span></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>

@@ -1,0 +1,47 @@
+<div class="hue dark nestd s-cobalt shell">
+  <div class="sidew"><dc-import name="Sidebar" app="console" active="Releases" theme="dark" seed="cobalt" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Releases</h1><p>Each school has its own database: a change reaches them one school at a time</p></div>
+    </header>
+    <nav class="seg" aria-label="Releases"><span>Releases <em>12</em></span><span class="on">Database changes <em>86</em></span></nav>
+
+    <section class="card deep" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:40px;padding:28px">
+      <div class="col" style="gap:10px">
+        <span class="lbl">Where the schools are</span>
+        <div class="fig" style="font-size:56px;line-height:60px">31 of 34</div>
+        <span class="note">schools have every change, up to <b class="mono" style="color:var(--on-deep)">0086_staff_machine_id</b></span>
+        <div class="bar" style="height:12px;margin-top:6px"><i style="width:91%;background:var(--ok-d)"></i><i style="width:6%;background:var(--bright)"></i><i style="width:3%;background:var(--bad-d)"></i></div>
+        <div class="meta" style="color:var(--on-deep2)"><span><span class="dot" style="--c:var(--ok-d)"></span> Up to date 31</span><span><span class="dot" style="--c:var(--bright)"></span> Taking it now 2</span><span><span class="dot" style="--c:var(--bad-d)"></span> Stopped 1</span></div>
+      </div>
+      <div class="col" style="gap:14px">
+        <span class="lbl">The order a change runs in, for every school</span>
+        <div class="steps" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <div class="stp" style="box-shadow:inset 0 0 0 1px var(--deep3)"><span class="tag xs ok" style="align-self:flex-start">Adds</span><b style="color:var(--on-deep)">New tables and columns</b><p style="color:var(--on-deep2)">Safe at any time: the running app does not use them yet.</p></div>
+          <div class="stp" style="box-shadow:inset 0 0 0 1px var(--deep3)"><span class="tag xs info" style="align-self:flex-start">Fills in</span><b style="color:var(--on-deep)">Old rows get the new values</b><p style="color:var(--on-deep2)">Runs in small batches while the school works.</p></div>
+          <div class="stp" style="box-shadow:inset 0 0 0 1px var(--deep3)"><span class="tag xs warn" style="align-self:flex-start">Removes</span><b style="color:var(--on-deep)">What nothing uses any more</b><p style="color:var(--on-deep2)">Last, once every school runs the release that stopped using it.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" style="gap:12px;box-shadow:inset 0 0 0 1.5px var(--bad)">
+      <div class="ch"><span class="tile bad">[[i:warning]]</span><h2>One school stopped on a change</h2><small>it keeps running on the change before; nothing is lost</small></div>
+      <div class="rows" style="margin:0">
+        <div class="row"><span class="av sp sp-amber">HM</span><span class="grow"><b>Highmoor School · <span class="mono">0086_staff_machine_id</span></b><small>Two staff share the number 104 on the attendance machine, so the rule that each number is one person’s could not be added. Change one of them in the school’s Staff page, then try again.</small></span><button class="btn sm">Open the school</button><button class="btn sm pri">Try again</button></div>
+      </div>
+    </section>
+
+    <section class="card flush">
+      <div class="ch" style="padding:20px 24px 12px"><h2>Changes, newest first</h2><span class="sp"></span><span class="inp ph" style="width:260px;height:38px">[[i:magnifying-glass]]Find a change</span></div>
+      <div style="--cols:minmax(0,1.4fr) 110px minmax(0,1.6fr) 240px">
+        <div class="tr h"><span>Change</span><span>Kind</span><span>What that kind of change does</span><span>Schools with it</span></div>
+        <div class="tr"><span><b>Staff machine id</b><small class="mono">0086_staff_machine_id</small></span><span><span class="tag xs ok">Adds</span></span><span class="note-c">Adds something new: safe to run while schools work</span><span class="col" style="gap:6px"><span class="rw" style="gap:8px;font-size:13px"><b class="num">31</b><span class="t2">of 34</span><span class="sp"></span><span class="tag xs bad">1 stopped</span></span><span class="track"><i style="width:91%"></i></span></span></div>
+        <div class="tr"><span><b>Class medium</b><small class="mono">0085_class_medium</small></span><span><span class="tag xs ok">Adds</span></span><span class="note-c">Adds something new: safe to run while schools work</span><span class="col" style="gap:6px"><span class="rw" style="gap:8px;font-size:13px"><b class="num">32</b><span class="t2">of 34</span><span class="sp"></span><span class="tag xs info">2 now</span></span><span class="track"><i style="width:94%"></i></span></span></div>
+        <div class="tr"><span><b>Sign in by role</b><small class="mono">0084_sign_in_by_role</small></span><span><span class="tag xs info">Fills in</span></span><span class="note-c">Fills in old rows, in small batches</span><span class="col" style="gap:6px"><span class="rw" style="gap:8px;font-size:13px"><b class="num">34</b><span class="t2">of 34</span><span class="sp"></span><span class="tag xs ok">Everywhere</span></span><span class="track"><i style="width:100%;background:var(--ok)"></i></span></span></div>
+        <div class="tr"><span><b>Drop old fee heads</b><small class="mono">0083_drop_old_fee_heads</small></span><span><span class="tag xs warn">Removes</span></span><span class="note-c">Removes something old: runs last</span><span class="col" style="gap:6px"><span class="rw" style="gap:8px;font-size:13px"><b class="num">34</b><span class="t2">of 34</span><span class="sp"></span><span class="tag xs ok">Everywhere</span></span><span class="track"><i style="width:100%;background:var(--ok)"></i></span></span></div>
+        <div class="tr"><span><b>Meeting slots</b><small class="mono">0082_meeting_slots</small></span><span><span class="tag xs ok">Adds</span></span><span class="note-c">Adds something new: safe to run while schools work</span><span class="col" style="gap:6px"><span class="rw" style="gap:8px;font-size:13px"><b class="num">34</b><span class="t2">of 34</span><span class="sp"></span><span class="tag xs ok">Everywhere</span></span><span class="track"><i style="width:100%;background:var(--ok)"></i></span></span></div>
+        <div class="tr" style="min-height:56px;background:var(--s2);border-radius:0 0 24px 24px"><span class="rw" style="gap:10px"><span class="tile" style="width:32px;height:32px;border-radius:10px;background:var(--ok-s);color:var(--ok-i)">[[ib:check]]</span><b>0001 to 0081</b></span><span></span><span class="note-c">81 earlier changes, on every school</span><span class="r"><a href="#" style="color:var(--brand-ink);font:600 13px/18px var(--ft)">Show them</a></span></div>
+      </div>
+    </section>
+  </main>
+</div>

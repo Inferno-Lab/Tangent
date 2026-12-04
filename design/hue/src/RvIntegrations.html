@@ -1,0 +1,53 @@
+<div class="hue dark nestd s-cobalt shell">
+  <div class="sidew"><dc-import name="Sidebar" app="console" active="Integrations" theme="dark" seed="cobalt" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Integrations</h1><p>Every outside service the platform uses: what it does, whether it works, and what it costs</p></div>
+      <span class="sp"></span>
+      <button class="btn pri">[[ib:plus]]Add a connection</button>
+    </header>
+    <nav class="seg wide" aria-label="Integrations"><span class="on">Connections <em>14</em></span><span>Routing <em>9</em></span><span>Templates <em>22</em></span><span>Activity</span><span>Webhooks <em>6</em></span><span>Test inbox <em>18</em></span></nav>
+
+    <section class="card deep" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:36px;padding:28px">
+      <div class="col" style="gap:12px">
+        <span class="rw" style="gap:10px"><span class="tag warn">[[ib:flask]]Sandbox</span><span class="lbl">How messages go out</span></span>
+        <b style="font:700 24px/30px var(--fd);letter-spacing:-0.02em;color:var(--on-deep)">Families get nothing yet. Every message lands in the Test inbox.</b>
+        <span class="note">Except the 3 numbers on the allow list, which get the real thing, for trying a provider end to end.</span>
+        <span class="rw" style="gap:10px;margin-top:4px"><button class="btn ond">[[i:list-checks]]Allow list · 3</button><button class="btn bri">Switch to live</button><span class="note">a second person approves it</span></span>
+      </div>
+      <div class="kpis" style="align-self:center">
+        <div class="kpi"><span class="lbl">Connections</span><b class="num">14</b><small>11 live · <span class="down">1 failing</span></small></div>
+        <div class="kpi"><span class="lbl">Sent this month</span><b class="num">48,210</b><small>through real providers</small></div>
+        <div class="kpi"><span class="lbl">Cost this month</span><b class="num">$412</b><small>at each connection’s price</small></div>
+      </div>
+    </section>
+
+    <section class="card" style="gap:10px">
+      <div class="ch"><h2>Before families get real messages</h2><span class="tag xs warn">2 to do</span></div>
+      <div class="rows" style="margin:0">
+        <div class="row" style="min-height:52px"><span class="tile warn">[[i:file-text]]</span><span class="grow"><b>MSG91 has 10 messages with no approved template</b><small>Fee reminder, payment received and 8 more cannot go out as texts until they are mapped</small></span><button class="btn sm">Map them</button></div>
+        <div class="row" style="min-height:52px"><span class="tile warn">[[i:arrows-split]]</span><span class="grow"><b>WhatsApp has nothing to fall back on</b><small>If Meta Cloud fails, messages wait and try again later</small></span><button class="btn sm">Set a fallback</button></div>
+      </div>
+    </section>
+
+    <section class="card flush">
+      <div class="ch" style="padding:20px 24px 8px"><h2>Connections</h2><small>by what they do</small><span class="sp"></span><span class="inp ph" style="width:240px;height:38px">[[i:magnifying-glass]]Find a connection</span></div>
+      <div style="--cols:minmax(0,1.7fr) 150px minmax(0,1.2fr) 120px 150px">
+        <div class="tr h"><span>Connection</span><span>For</span><span>State</span><span class="r">This month</span><span></span></div>
+        <div class="gh" style="padding:14px 20px 6px">Messages</div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:chat-text]]</span><span><b>MSG91 · texts</b><small>MSG91 · key ••4f2a · sender ID SUNVAL</small></span></span><span class="t2">Tangent-wide</span><span class="col" style="gap:4px"><span class="rw" style="gap:8px"><span class="tag xs ok">Live</span><span class="note-c">Healthy · 4 min ago</span></span></span><span class="r"><b class="num">31,480</b><small>$188</small></span><span class="rw r" style="gap:6px"><button class="btn sm">Test</button><button class="ib sm" aria-label="More for MSG91" data-tip="More">[[ib:dots-three]]</button></span></div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:whatsapp-logo]]</span><span><b>Meta Cloud · WhatsApp</b><small>Meta Cloud · token ••91c0 · app secret ••a7e1</small></span></span><span class="t2">Tangent-wide</span><span class="col" style="gap:4px"><span class="rw" style="gap:8px"><span class="tag xs ok">Live</span><span class="note-c">Healthy · 4 min ago</span></span></span><span class="r"><b class="num">12,960</b><small>$171</small></span><span class="rw r" style="gap:6px"><button class="btn sm">Test</button><button class="ib sm" aria-label="More for Meta Cloud" data-tip="More">[[ib:dots-three]]</button></span></div>
+        <div class="tr" style="background:color-mix(in srgb,var(--bad) 8%,transparent)"><span class="rw" style="gap:12px"><span class="tile bad">[[i:envelope-simple]]</span><span><b>Brevo · email</b><small>Brevo · key ••c3d9 · from office@tangent.example</small></span></span><span class="t2">Tangent-wide</span><span class="col" style="gap:4px"><span class="rw" style="gap:8px"><span class="tag xs ok">Live</span><span class="tag xs bad">Failing · 12 min</span></span><small style="color:var(--bad-i)">401: the key was turned off at Brevo</small></span><span class="r"><b class="num">3,710</b><small>$22</small></span><span class="rw r" style="gap:6px"><button class="btn sm pri">Change key</button><button class="ib sm" aria-label="More for Brevo" data-tip="More">[[ib:dots-three]]</button></span></div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:bell]]</span><span><b>Firebase · app alerts</b><small>Firebase · service account ••b210</small></span></span><span class="t2">Tangent-wide</span><span class="col" style="gap:4px"><span class="rw" style="gap:8px"><span class="tag xs ok">Live</span><span class="note-c">Healthy · 1 h ago</span></span></span><span class="r"><b class="num">60</b><small>free</small></span><span class="rw r" style="gap:6px"><button class="btn sm">Test</button><button class="ib sm" aria-label="More for Firebase" data-tip="More">[[ib:dots-three]]</button></span></div>
+        <div class="gh" style="padding:14px 20px 6px">Money</div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:credit-card]]</span><span><b>Razorpay · Sunrise Valley</b><small>Razorpay · key ••8e44 · webhook secret ••0b5c</small></span></span><span class="t2">Sunrise Valley</span><span class="col" style="gap:4px"><span class="rw" style="gap:8px"><span class="tag xs info">Testing</span><span class="note-c">Passed a test · yesterday</span></span></span><span class="r"><b class="num">0</b><small>payments</small></span><span class="rw r" style="gap:6px"><button class="btn sm pri">Go live</button><button class="ib sm" aria-label="More for Razorpay" data-tip="More">[[ib:dots-three]]</button></span></div>
+        <div class="gh" style="padding:14px 20px 6px">The school day</div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:@staffTime]]</span><span><b>Front gate attendance machine</b><small>Attendance machine · sends JSON · 2 punches today</small></span></span><span class="t2">Highmoor School</span><span class="col" style="gap:4px"><span class="rw" style="gap:8px"><span class="tag xs ok">Live</span><span class="note-c">Last punch 8:14</span></span></span><span class="r"><b class="num">212</b><small>punches</small></span><span class="rw r" style="gap:6px"><button class="btn sm">Test</button><button class="ib sm" aria-label="More for the attendance machine" data-tip="More">[[ib:dots-three]]</button></span></div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:calendar-blank]]</span><span><b>Nager.Date · public holidays</b><small>Nager.Date · no key needed</small></span></span><span class="t2">Tangent-wide</span><span class="col" style="gap:4px"><span class="rw" style="gap:8px"><span class="tag xs ok">Live</span><span class="note-c">Healthy · today</span></span></span><span class="r"><b class="num">9</b><small>lookups</small></span><span class="rw r" style="gap:6px"><button class="btn sm">Test</button><button class="ib sm" aria-label="More for Nager.Date" data-tip="More">[[ib:dots-three]]</button></span></div>
+        <div class="gh" style="padding:14px 20px 6px">Platform</div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:database]]</span><span><b>Neon · school databases</b><small>Neon · API key ••77aa · project tangent-eu</small></span></span><span class="t2">Tangent-wide</span><span class="col" style="gap:4px"><span class="rw" style="gap:8px"><span class="tag xs">Paused</span><span class="note-c">Its routes use the fallback</span></span></span><span class="r"><b class="num">–</b><small></small></span><span class="rw r" style="gap:6px"><button class="btn sm">Back to test</button><button class="ib sm" aria-label="More for Neon" data-tip="More">[[ib:dots-three]]</button></span></div>
+        <div class="tr" style="min-height:52px;border-radius:0 0 24px 24px"><span class="note-c" style="grid-column:1/5">and 6 more: storage, maps, virus checks, builds, app stores, hosting</span><span class="r"><a href="#" style="color:var(--brand-ink);font:600 13px/18px var(--ft)">Show all 14</a></span></div>
+      </div>
+    </section>
+  </main>
+</div>

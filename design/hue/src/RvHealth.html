@@ -1,0 +1,65 @@
+<div class="hue dark nestd s-cobalt shell">
+  <div class="sidew"><dc-import name="Sidebar" app="console" active="Health" theme="dark" seed="cobalt" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Health</h1><p>Each school’s server answers a heartbeat every minute; errors, background work and restore drills below</p></div>
+      <span class="sp"></span>
+      <button class="btn pri">[[i:arrow-clockwise]]Check every school now</button>
+    </header>
+
+    <section class="card deep" style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:40px;padding:28px">
+      <div class="col" style="gap:14px">
+        <span class="lbl">Right now · checked 40 seconds ago</span>
+        <div class="fig" style="font-size:56px;line-height:60px">33 of 34</div>
+        <span class="note">schools answering normally. <b style="color:var(--on-deep)">Highmoor School</b> is slow.</span>
+        <div style="display:grid;grid-template-columns:repeat(17,minmax(0,1fr));gap:5px;margin-top:4px"><i data-tip="Hillcrest Academy" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Riverside School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Northgate High" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Sunrise Valley School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Highmoor School" style="display:block;height:26px;border-radius:7px;background:var(--warn-d)"></i><i data-tip="Bayside Academy" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Oak Ridge International" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Rosehill School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="New Vista School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Ashgrove Academy" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Cedarwood Primary" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Lighthouse School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Westbrook College" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Elmhurst School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Pinehurst High" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Green Valley School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Silver Oak School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="St Mark’s College" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Maple Grove" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Lakeside Prep" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Kingsbridge School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Fairview Academy" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Brookfield High" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Willow Park School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Summit International" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Harbour View School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Meadowbank Primary" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Redwood Academy" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Ivy Lane School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Crescent School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Stonebridge High" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Clearwater Academy" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Juniper School" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i><i data-tip="Orchard House" style="display:block;height:26px;border-radius:7px;background:var(--ok-d)"></i></div>
+        <div class="meta" style="color:var(--on-deep2)"><span><span class="dot" style="--c:var(--ok-d)"></span> Normal</span><span><span class="dot" style="--c:var(--warn-d)"></span> Slow</span><span><span class="dot" style="--c:var(--bad-d)"></span> Not answering</span><span>Each square is a school</span></div>
+      </div>
+      <div class="col" style="gap:0;justify-content:center">
+        <div class="rw" style="gap:14px;padding:4px 0 18px;border-bottom:1px solid var(--deep3)"><span class="col grow"><span class="lbl">Slowest answer</span><span class="kpi" style="padding:0"><b class="num">1,840 ms</b></span></span><span class="note" style="text-align:end">Highmoor School<br>the rest under 300 ms</span></div>
+        <div class="rw" style="gap:14px;padding:18px 0;border-bottom:1px solid var(--deep3)"><span class="col grow"><span class="lbl">Last restore drill</span><span class="kpi" style="padding:0"><b class="num">Passed</b></span></span><span class="note" style="text-align:end">Tuesday · Northgate High<br>286,410 rows in 41 s</span></div>
+        <div class="rw" style="gap:14px;padding:18px 0 4px"><span class="col grow"><span class="lbl">Console history</span><span class="kpi" style="padding:0"><b class="num">Whole</b></span></span><span class="note" style="text-align:end">18,204 entries checked<br>line by line, today</span></div>
+      </div>
+    </section>
+
+    <section class="card" style="gap:12px;box-shadow:inset 0 0 0 1.5px var(--warn)">
+      <div class="ch"><span class="tile warn">[[i:warning]]</span><h2>Needs a look</h2></div>
+      <div class="rows" style="margin:0">
+        <div class="row"><span class="av sp sp-violet">HM</span><span class="grow"><b>Highmoor School is slow · 1,840 ms</b><small>mumbai-1 · slow since 8:05 · its last incident was on 14 November</small></span><span class="tag warn">Slow</span><button class="btn sm">Open its technical page</button></div>
+      </div>
+    </section>
+
+    <div class="g" style="grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start" data-even>
+      <section class="card flush">
+        <div class="ch" style="padding:20px 24px 12px"><h2>Errors</h2><span class="tag xs bad">4 not handled</span><span class="sp"></span><nav class="seg" style="height:38px"><span>Day</span><span class="on">Week</span><span>Month</span></nav></div>
+        <div style="--cols:minmax(0,1fr) 64px 90px">
+          <div class="tr" style="padding-block:12px"><span><b>Brevo answered 401 Unauthorized</b><small>server · every school</small></span><b class="r num">52×</b><span class="r t2">9:02</span></div>
+          <div class="tr" style="padding-block:12px"><span><b>Cannot read properties of undefined (reading ‘medium’)</b><small>admin · sunrise-valley · /s/sunrise-valley/students</small></span><b class="r num">7×</b><span class="r t2">8:47</span></div>
+          <div class="tr" style="padding-block:12px"><span><b>Statement timeout on the attendance report</b><small>server · hillcrest · 3,120 students, a whole term</small></span><b class="r num">3×</b><span class="r t2">Yesterday</span></div>
+          <div class="tr" style="padding-block:12px"><span><b>Image too large to make a thumbnail</b><small>job · riverside · gallery upload of 48 MB</small></span><b class="r num">1×</b><span class="r t2">Tuesday</span></div>
+          <div class="tr" style="min-height:52px;border-radius:0 0 24px 24px"><span class="note-c">Open one to see where it happened and mark it handled</span><span></span><span class="r"><a href="#" style="color:var(--brand-ink);font:600 13px/18px var(--ft)">Handled</a></span></div>
+        </div>
+      </section>
+      <section class="card flush">
+        <div class="ch" style="padding:20px 24px 12px"><h2>Background work</h2><span class="sp"></span><span class="tag xs">58 waiting</span><span class="tag xs info">3 running</span><span class="tag xs bad">2 failed</span></div>
+        <div style="--cols:minmax(0,1fr) auto">
+          <div class="tr" style="padding-block:12px"><span><b>Fee reminders · Bayside Academy</b><small style="color:var(--bad-i)">Failed on try 3: no text template mapped on MSG91</small></span><button class="btn sm">Retry</button></div>
+          <div class="tr" style="padding-block:12px"><span><b>Thumbnails · Riverside School</b><small style="color:var(--bad-i)">Failed on try 3: the image is larger than 40 MB</small></span><button class="btn sm">Retry</button></div>
+          <div class="tr" style="padding-block:12px"><span><b>Payment reconciliation · every school</b><small>Running · started 9:00 · 21 of 34 schools</small></span><span class="tag xs info">Running</span></div>
+          <div class="tr" style="padding-block:12px"><span><b>Erase leavers · Hillcrest Academy</b><small>Done at 2:00 · 14 leavers past their keep date</small></span><span class="tag xs ok">Done</span></div>
+          <div class="tr" style="min-height:52px;border-radius:0 0 24px 24px"><span class="note-c">Failed first, then running, then the newest</span><a class="r" href="#" style="color:var(--brand-ink);font:600 13px/18px var(--ft)">All of it</a></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card" style="gap:14px">
+      <div class="ch"><h2>Restore drills</h2><small>once a week a fresh backup is restored into a scratch database and counted</small><span class="sp"></span><button class="btn sm">Run a drill now</button></div>
+      <div class="g" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+        <div class="cc" style="gap:6px"><span class="tag xs ok" style="align-self:flex-start">Restored</span><b>Northgate High</b><small class="t2" style="font-size:13px">286,410 rows · 1,870 students · 41 s</small><small class="t2" style="font-size:12px">Tuesday</small></div>
+        <div class="cc" style="gap:6px"><span class="tag xs ok" style="align-self:flex-start">Restored</span><b>Sunrise Valley School</b><small class="t2" style="font-size:13px">231,064 rows · 1,498 students · 33 s</small><small class="t2" style="font-size:12px">24 Nov</small></div>
+        <div class="cc" style="gap:6px"><span class="tag xs bad" style="align-self:flex-start">Failed</span><b>Bayside Academy</b><small class="t2" style="font-size:13px">The backup was empty: its nightly copy had not run</small><small class="t2" style="font-size:12px">17 Nov</small></div>
+        <div class="cc" style="gap:6px"><span class="tag xs ok" style="align-self:flex-start">Restored</span><b>Bayside Academy</b><small class="t2" style="font-size:13px">188,902 rows · 1,240 students · 29 s</small><small class="t2" style="font-size:12px">18 Nov, after the fix</small></div>
+      </div>
+    </section>
+  </main>
+</div>
