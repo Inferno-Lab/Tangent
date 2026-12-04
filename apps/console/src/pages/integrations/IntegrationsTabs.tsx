@@ -127,7 +127,7 @@ export function Templates({ v, write, say, onEdit }: { v: IntegrationsView; writ
   const who = (to: string) => tr(`console.integrations_hb.to_${to}`);
   return (
     <div className="split" style={css({ '--sc': '340px minmax(0,1fr)' })}>
-      <section className="card" style={{ gap: 6, padding: 16 }}>
+      <nav className="card" style={{ gap: 6, padding: 16 }} aria-label={tr('console.integrations_hb.texts_and_whatsapp')}>
         <div className="gh">{tr('console.integrations_hb.texts_and_whatsapp')}</div>
         {conns.map((x) => {
           const n = mappedOf(x).length;
@@ -140,7 +140,7 @@ export function Templates({ v, write, say, onEdit }: { v: IntegrationsView; writ
           );
         })}
         <div className="note-c" style={{ padding: '14px 12px 4px', borderTop: '1px solid var(--line)', marginTop: 8 }}>{tr('console.integrations_hb.dlt_note')}</div>
-      </section>
+      </nav>
 
       <section className="card flush">
         <div className="ch" style={{ padding: '20px 24px 4px', flexWrap: 'wrap', gap: 10 }}>
@@ -277,7 +277,7 @@ export function Webhooks({ v, say }: { v: IntegrationsView; say: Say }) {
   const calls = (events.data ?? []).slice(0, 10);
   return (
     <div className="split" style={css({ '--sc': '380px minmax(0,1fr)' })}>
-      <section className="card" style={{ gap: 4, padding: 16 }}>
+      <nav className="card" style={{ gap: 4, padding: 16 }} aria-label={tr('console.integrations_hb.hooks_intro')}>
         <p className="note-c" style={{ padding: '4px 12px 10px', margin: 0 }}>{tr('console.integrations_hb.hooks_intro')}</p>
         {hooked.map((x) => {
           const d = providerDef(x.provider);
@@ -289,7 +289,7 @@ export function Webhooks({ v, say }: { v: IntegrationsView; say: Say }) {
             </button>
           );
         })}
-      </section>
+      </nav>
 
       <div className="vc" style={{ gap: 20, minWidth: 0 }}>
         <section className="card">
@@ -367,9 +367,9 @@ export function TestInbox({ schools, write, onAllow }: { schools: SchoolRow[]; w
       {msgs.isLoading ? <section className="card"><Skeleton kind="rows" rows={4} /></section>
         : !rows.length ? (school || channel || words ? <section className="card"><EmptyNote icon="inbox" title={tr('console.integrations_page.nothing_for_this_school_yet')} body={tr('console.integrations_page.its_sign_in_codes_receipts')} /></section>
           : <div><EmptyState scene="inbox" onAction={() => app.go('/integrations')} /></div>) : (
-          <div className="split" style={css({ '--sc': '440px minmax(0,1fr)' })}>
+          <div className="split" data-even style={css({ '--sc': '440px minmax(0,1fr)' })}>
             <section className="card" style={{ gap: 2, padding: 12 }}>
-              <div className={rows.length > 25 ? 'lscroll' : undefined} style={rows.length > 25 ? { maxHeight: 640 } : undefined}>
+              <div className={rows.length > 25 ? 'lscroll' : undefined} data-even-scroll={rows.length > 25 ? '' : undefined} style={rows.length > 25 ? { maxHeight: 640 } : undefined}>
                 {groups.map((g) => (
                   <Fragment key={g.key}>
                     <div className="gh">{tr(`console.integrations_hb.${g.key}`)}</div>

@@ -86,14 +86,16 @@ export function BillingPage() { const app = useApp();
             )}
           </section>
 
-          <div className="split" style={{ '--sc': 'minmax(0,1fr) 460px' } as React.CSSProperties}>
+          <div className="split" data-even style={{ '--sc': 'minmax(0,1fr) 460px' } as React.CSSProperties}>
             <section className="card flush">
-              <div className="ch" style={{ padding: '16px 20px 12px', flexWrap: 'wrap', gap: 10 }}>
+              <div className="ch" style={{ padding: '16px 20px 12px' }}>
                 <nav className="seg wide" aria-label={tr('console.billing_page.invoices_2')}>{LISTS.map((l) => <button key={l.key} type="button" aria-pressed={l.key === list.key} onClick={() => { setTab(l.key); setOpen(''); }}>{tr(`console.billing_page.list_${l.key}`)} <em>{counts[l.key]}</em></button>)}</nav>
-                <span className="sp"></span>
+              </div>
+              {/* The filters on a line of their own: beside five tabs they would wrap under them on most screens. */}
+              {(schools.length > 1 || months.length > 1) && <div className="fx" style={{ padding: '0 20px 12px', gap: 10, flexWrap: 'wrap' }}>
                 {schools.length > 1 && <Select style={{ width: 180 }} aria-label={tr('console.billing_page.school')} value={school} onChange={(v) => { setSchool(v); setOpen(''); }} options={[{ value: '', label: tr('console.billing_page.every_school') }, ...schools.map(([value, label]) => ({ value, label }))]} />}
                 {months.length > 1 && <Select style={{ width: 170 }} aria-label={tr('console.billing_page.month')} value={month} onChange={(v) => { setMonth(v); setOpen(''); }} options={[{ value: '', label: tr('console.billing_page.every_month') }, ...months.map((m) => ({ value: m, label: monthName(m) }))]} />}
-              </div>
+              </div>}
               {rows.length === 0 ? <div style={{ padding: '0 20px 20px' }}><EmptyNote icon="search" title={tr('console.billing_page.no_invoice_matches')} body={tr('console.billing_page.try_another_month_or_school')} /></div> : (
                 <div className="tscroll"><div style={{ '--cols': 'minmax(0,1.4fr) 110px minmax(0,1fr)', minWidth: 520 } as React.CSSProperties} className={rows.length > 25 ? 'lscroll' : undefined}>
                   <div className="trow h"><span>{tr('console.billing_page.school')}</span><span className="r">{tr('console.billing_page.amount')}</span><span>{tr('console.billing_page.where_it_stands')}</span></div>

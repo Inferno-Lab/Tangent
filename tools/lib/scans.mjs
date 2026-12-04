@@ -365,7 +365,8 @@ export const tips = async () => {
     const side = el.dataset.tipSide === 'right';
     const mid = (t.left + t.right) / 2;
     const name = `${el.tagName.toLowerCase()} “${String(el.dataset.tip).split('\n')[0].slice(0, 40)}”`;
-    if (!side && (mid < k.left - 2 || mid > k.right + 2) && t.left > 8 && t.right < innerWidth - 8) out.push(`tip off its element: ${name} centred at ${Math.round(mid)}, element ${Math.round(k.left)}–${Math.round(k.right)}`);
+    // A tip the window's edge pushed in (Tip keeps 8px clear) sits off-centre on purpose; a pixel spare for sub-pixel layout.
+    if (!side && (mid < k.left - 2 || mid > k.right + 2) && t.left > 9 && t.right < innerWidth - 9) out.push(`tip off its element: ${name} centred at ${Math.round(mid)}, element ${Math.round(k.left)}–${Math.round(k.right)}`);
     if (side && Math.abs(t.left - k.right) > 24) out.push(`side tip away from its element: ${name}`);
     if (t.left < 0 || t.right > innerWidth || t.top < 0 || t.bottom > innerHeight) out.push(`tip outside the window: ${name}`);
   }
