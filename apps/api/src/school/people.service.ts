@@ -246,14 +246,16 @@ export class PeopleService {
 
   // Admissions
 
-  private enquiryRow(r: { id: string; child_name: string; grade_sought: number; guardian_name: string; phone: string; email: string | null; source: string; stage: EnquiryStage; test_on: string | null; note: string; student_id: string | null; created_at: Date; scores: Record<string, string> | null; docs: Record<string, string> | null; dob: string | null }): EnquiryRow {
+  private enquiryRow(r: { id: string; child_name: string; grade_sought: number; guardian_name: string; phone: string; email: string | null; source: string; stage: EnquiryStage; test_on: string | null; note: string; student_id: string | null; created_at: Date; scores: Record<string, string> | null; docs: Record<string, string> | null; dob: string | null; stage_at: Date; admission_no: string | null }): EnquiryRow {
     return {
       id: r.id, childName: r.child_name, initials: initials(r.child_name), gradeSought: r.grade_sought, guardianName: r.guardian_name, phone: r.phone, email: r.email, source: r.source,
       stage: r.stage, stageOn: r.test_on, scores: r.scores ?? {}, docs: r.docs ?? {}, dob: r.dob, note: r.note, studentId: r.student_id, createdAt: r.created_at.toISOString(),
+      stageAt: r.stage_at.toISOString(), admissionNo: r.admission_no,
     };
   }
 
-  private readonly enquirySql = 'select id, child_name, grade_sought, guardian_name, phone, email, source, stage, test_on::text, note, student_id, created_at, scores, docs, dob::text from enquiries';
+  private readonly enquirySql = `select e.id, e.child_name, e.grade_sought, e.guardian_name, e.phone, e.email, e.source, e.stage, e.test_on::text, e.note, e.student_id, e.created_at, e.scores, e.docs, e.dob::text,
+      e.stage_at, s.admission_no from enquiries e left join students s on s.id = e.student_id`;
 
   /** The school's stages, read through the same rules as its settings (a list saved before stages were its own reads as the old three). */
   private async stagesOf(t: TenantCtx): Promise<AdmissionStage[]> {
@@ -262,12 +264,12 @@ export class PeopleService {
   }
 
   async enquiries(t: TenantCtx): Promise<EnquiryRow[]> {
-    const { rows } = await t.pool.query(`${this.enquirySql} order by created_at desc, id limit 300`);
+    const { rows } = await t.pool.query(`${this.enquirySql} order by e.created_at desc, e.id limit 300`);
     return rows.map((r) => this.enquiryRow(r));
   }
 
   private async enquiry(t: TenantCtx, id: string): Promise<EnquiryRow> {
-    const { rows } = await t.pool.query(`${this.enquirySql} where id = $1`, [id]);
+    const { rows } = await t.pool.query(`${this.enquirySql} where e.id = $1`, [id]);
     if (!rows[0]) throw notFound('That application');
     return this.enquiryRow(rows[0]);
   }
@@ -312,9 +314,10 @@ export class PeopleService {
     }
     await t.pool.query(
       `update enquiries set stage = $2, test_on = $3, note = $4, child_name = coalesce($5, child_name), grade_sought = coalesce($6, grade_sought), guardian_name = coalesce($7, guardian_name),
-         phone = coalesce($8, phone), email = case when $9::text is null then email else nullif($9, '') end, source = coalesce($10, source), scores = $11, docs = $12, updated_at = now() where id = $1`,
+         phone = coalesce($8, phone), email = case when $9::text is null then email else nullif($9, '') end, source = coalesce($10, source), scores = $11, docs = $12, updated_at = now(),
+         stage_at = case when $13 then now() else stage_at end where id = $1`,
       [id, stage, stageOn, body.note ?? cur.note, body.childName ?? null, body.gradeSought ?? null, body.guardianName ?? null, body.phone ? this.settings.phone(t, body.phone) : null, body.email ?? null, body.source ?? null,
-        JSON.stringify(scores), JSON.stringify(docs)]);
+        JSON.stringify(scores), JSON.stringify(docs), moving]);
     if (moving && def?.tellFamily && (cur.phone || cur.email)) {
       const school = (await this.settings.effective(t)).school.name;
       await this.messenger.notify(t, stage === 'offer' ? 'admissions.offer' : 'admissions.stage',
@@ -330,7 +333,7 @@ export class PeopleService {
     if (e.stage === 'declined') throw new ApiError('conflict', tx('This application was declined. Move it back to a stage first.'));
     if (e.phone.trim().length < 8) throw new ApiError('validation', tx('Add the guardian’s phone number to the application first.'));
     const student = await this.students.create(t, { name: e.childName, classId: body.classId, dob: body.dob, guardianName: e.guardianName, guardianPhone: e.phone, guardianEmail: e.email ?? '' }, { ...user, permissions: user.permissions ?? [] });
-    await t.pool.query("update enquiries set stage = 'enrolled', student_id = $2, updated_at = now() where id = $1", [id, student.id]);
+    await t.pool.query("update enquiries set stage = 'enrolled', student_id = $2, updated_at = now(), stage_at = now() where id = $1", [id, student.id]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'admission.enrolled', entity: 'enquiry', entityId: id, detail: { child: e.childName, admissionNo: student.admissionNo } });
     return student;
   }

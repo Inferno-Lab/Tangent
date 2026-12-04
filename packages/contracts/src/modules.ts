@@ -211,6 +211,10 @@ export interface EnquiryRow {
   note: string;
   studentId: string | null;
   createdAt: string;
+  /** When it entered the stage it is in. */
+  stageAt: string;
+  /** The student's admission number, once enrolled. */
+  admissionNo: string | null;
 }
 
 export const EnquiryCreate = z.object({
