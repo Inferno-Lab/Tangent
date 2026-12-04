@@ -14,6 +14,7 @@ import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/widgets/app_icons.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
@@ -160,6 +161,20 @@ class MoreView extends GetView<MoreController> {
               line: [DateFormat('EEE d MMM', lang).format(e.date), if (e.venue.isNotEmpty) e.venue].join(' · '),
               q: q,
               onTap: () => Get.toNamed<void>(AppRoutes.eventDetail.replaceFirst(':id', e.id)),
+            ),
+        ]),
+      if (s.fees.isNotEmpty)
+        ('nav.fees', [
+          for (final f in s.fees)
+            _Found(
+              leading: _Tile(AppIcons.fees, c.spectrumFor('green')),
+              title: f.title,
+              line: f.paid
+                  ? [Formatters.money(f.amount), if (f.paidOn != null) 'more.paid_date'.trp({'date': DateFormat('d MMMM', lang).format(f.paidOn!)})].join(' · ')
+                  : [Formatters.money(f.due), 'fees.due_on'.trp({'date': DateFormat('d MMMM', lang).format(f.dueDate)})].join(' · '),
+              trailing: f.paid ? Stamp('fees.paid'.tr, color: c.okText) : null,
+              q: q,
+              onTap: () => Get.toNamed<void>(AppRoutes.fees),
             ),
         ]),
       if (SchoolConfig.has('chat') && (threads.isNotEmpty || people.isNotEmpty))

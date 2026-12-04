@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
@@ -37,6 +38,7 @@ class AppSearchController extends GetxController {
   List<Notice> _notices = [];
   List<Teacher> _people = [];
   List<SchoolEvent> _events = [];
+  final List<Installment> _fees = [];
   final Map<String, SchoolClass> _classes = {};
   String? studentId;
 
@@ -80,6 +82,8 @@ class AppSearchController extends GetxController {
     _notices = await soft(() => Get.find<NoticeRepository>().all()) ?? [];
     _people = await soft(directory.teachers) ?? [];
     _events = await soft(() => Get.find<EventRepository>().all()) ?? [];
+    // A child's fees, where the school bills through Tangent (staff have none of their own here).
+    if (studentId != null && SchoolConfig.has('fees')) _fees.addAll((await soft(() => Get.find<FeeRepository>().forStudent(studentId!)))?.installments ?? []);
     ready.value = true;
   }
 
@@ -99,6 +103,8 @@ class AppSearchController extends GetxController {
   List<SchoolEvent> get events => query.value.trim().isEmpty
       ? []
       : _events.where((e) => _has(e.title) || _has(e.description) || _has(e.venue)).toList();
+
+  List<Installment> get fees => query.value.trim().isEmpty ? [] : _fees.where((f) => _has(f.title)).toList();
 
   String? classLabel(String classId) {
     final c = _classes[classId];

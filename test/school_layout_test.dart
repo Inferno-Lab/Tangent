@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/data/models/user.dart';
+import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/features/notifications/controllers/notifications_controller.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:tangent/features/dashboard/views/dashboard_view.dart';
@@ -97,6 +98,13 @@ void main() {
     await settle(tester);
     expect(find.text('PAGES'), findsOneWidget);
     expect(find.text('LEARNING'), findsNothing);
+    // The child's fees are found by their name, under Fees.
+    final fees = await real(tester, () => Get.find<FeeRepository>().forStudent(Get.find<AuthService>().activeStudentId.value!));
+    final first = fees!.installments.first;
+    await tester.enterText(find.byType(TextField), first.title);
+    await settle(tester);
+    expect(find.text('FEES'), findsOneWidget);
+    expect(find.text(first.title), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));
   });

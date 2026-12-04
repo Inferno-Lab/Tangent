@@ -58,6 +58,7 @@ const enRedesign = <String, String>{
   'more.settings_line': 'Language, theme, alerts, PIN',
   'more.help_line': 'Ask the school office',
   'more.found_pages': 'Pages',
+  'more.paid_date': 'paid @date',
   'more.not_found': 'Not what you were looking for?',
   'more.ask_office': 'Ask the school office in Chat',
   // common
