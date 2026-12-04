@@ -1,14 +1,33 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 // What is open with unsaved work: a page's edits, a popup someone typed in. Closing or reloading the tab asks first.
-let open = 0;
+const open = new Set<object>();
+// Of those, the popups: a change saved from one means what was typed in it is no longer at risk.
+const bySave = new Set<object>();
 const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+
+/** Counts [key] as holding unsaved work; [releasedBySave]: any change saved releases it (a popup). */
+export function holdUnsaved(key: object, releasedBySave: boolean): void {
+  if (!open.size && typeof window !== 'undefined') window.addEventListener('beforeunload', warn);
+  open.add(key);
+  if (releasedBySave) bySave.add(key);
+}
+
+/** [key] holds no unsaved work any more; releasing it again does nothing. */
+export function releaseUnsaved(key: object): void {
+  bySave.delete(key);
+  if (open.delete(key) && !open.size && typeof window !== 'undefined') window.removeEventListener('beforeunload', warn);
+}
 
 // Popups that hear when a change was saved (what was typed in them is no longer at risk).
 const savers = new Set<() => void>();
 
-/** A change was saved (MutationCache onSuccess): popups stop counting what was typed before it as unsaved. */
+/**
+ * A change was saved (MutationCache onSuccess, which runs before the change's own onSuccess): popups stop counting as
+ * unsaved now, not at their next render, so a save that moves the page on is not stopped by the popup it was made in.
+ */
 export function markSaved(): void {
+  for (const k of [...bySave]) releaseUnsaved(k);
   for (const f of savers) f();
 }
 
@@ -21,13 +40,14 @@ export function useOnSaved(f: () => void): void {
 }
 
 /** Whether anything on the page holds work that is not saved (the app's router asks before it leaves the page). */
-export const hasUnsaved = (): boolean => open > 0;
+export const hasUnsaved = (): boolean => open.size > 0;
 
-/** Marks this page or popup as holding unsaved work while [dirty] is true. */
-export function useUnsaved(dirty: boolean): void {
+/** Marks this page or popup as holding unsaved work while [dirty] is true; [releasedBySave]: a popup, which any save releases. */
+export function useUnsaved(dirty: boolean, releasedBySave = false): void {
+  const [key] = useState(() => ({}));
   useEffect(() => {
     if (!dirty) return;
-    if (open++ === 0) window.addEventListener('beforeunload', warn);
-    return () => { if (--open === 0) window.removeEventListener('beforeunload', warn); };
-  }, [dirty]);
+    holdUnsaved(key, releasedBySave);
+    return () => releaseUnsaved(key);
+  }, [dirty, key, releasedBySave]);
 }
