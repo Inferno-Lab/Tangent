@@ -43,9 +43,9 @@ class ProfileView extends GetView<ProfileController> {
       // Reloading keeps what is shown (a child switch reloads): the skeleton is for the first load only.
       final shown = student != null || teacher != null;
       final view = state == ViewState.loading && shown ? ViewState.success : state;
+      // Opened from More's card (and Home's), so it has its own way back.
       return PageFrame(
-        dockPage: true,
-        topPadding: MediaQuery.paddingOf(context).top + 16,
+        leading: const BackGlass(),
         onRefresh: controller.load,
         children: [
           _Header(user: user, controller: controller),

@@ -18,7 +18,6 @@ import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:tangent/features/dashboard/views/dashboard_view.dart';
-import 'package:tangent/features/dashboard/widgets/around_school_sheet.dart';
 import 'package:tangent/features/dashboard/widgets/parent_home.dart' show QuickTiles;
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -45,18 +44,14 @@ class QuickRow extends StatelessWidget {
 
   static List<String> get _keys => SchoolConfig.quick.where(_buttons.containsKey).toList();
 
-  /// One row of four on a phone: with "Around school" last, three of the console's buttons fit beside it.
-  static int get _shown => AroundSchoolSheet.hasAny() && _keys.length > 3 ? 3 : 4;
-
-  /// The console's buttons that did not fit on Home; "Around school" shows them first.
-  static List<(IconData, String, VoidCallback?, String)> get overflow => [for (final k in _keys.skip(_shown)) _item(k)];
+  /// One row of four on a phone; every page is also in More, so a button that does not fit is still a tap away.
+  static const _shown = 4;
 
   @override
   Widget build(BuildContext context) => Obx(
     () => QuickTiles(
       items: [
         for (final k in _keys.take(_shown)) _item(k),
-        if (AroundSchoolSheet.hasAny()) (PhosphorIconsRegular.squaresFour, 'quick.around_school', () => unawaited(openAroundSchool()), 'brand'),
       ],
     ),
   );

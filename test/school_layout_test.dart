@@ -13,6 +13,10 @@ import 'package:tangent/features/dashboard/views/dashboard_view.dart';
 import 'package:tangent/features/dashboard/widgets/live_strip.dart';
 import 'package:tangent/features/dashboard/widgets/parent_home.dart';
 import 'package:tangent/features/settings/views/settings_view.dart';
+import 'package:tangent/features/chat/controllers/chat_controller.dart';
+import 'package:tangent/features/dashboard/controllers/around_school_controller.dart';
+import 'package:tangent/features/more/controllers/more_controller.dart';
+import 'package:tangent/features/more/views/more_view.dart';
 
 import 'support/harness.dart';
 
@@ -49,23 +53,52 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('home shows the quick buttons the school chose, in its order, then Around school', (tester) async {
+  testWidgets('home shows the quick buttons the school chose, in its order (every other page is in More)', (tester) async {
     SchoolConfig.quick.assignAll(['timetable', 'payFees']);
     await home(tester);
     expect(find.text('Apply for leave'), findsNothing);
     final quick = find.byType(QuickTiles);
     Finder inQuick(String t) => find.descendant(of: quick, matching: find.text(t));
     expect(tester.getTopLeft(inQuick('Pay fees')).dx, greaterThan(tester.getTopLeft(inQuick('Timetable')).dx));
-    expect(tester.getTopLeft(inQuick('Around school')).dx, greaterThan(tester.getTopLeft(inQuick('Pay fees')).dx));
+    expect(inQuick('Around school'), findsNothing);
   });
 
   testWidgets('more quick buttons than fit keep Home to one row of four', (tester) async {
     SchoolConfig.quick.assignAll(['payFees', 'applyLeave', 'timetable', 'bookMeeting', 'events']);
     await home(tester);
     final quick = find.byType(QuickTiles);
-    final tops = {for (final t in ['Pay fees', 'Apply for leave', 'Timetable', 'Around school']) tester.getTopLeft(find.descendant(of: quick, matching: find.text(t))).dy};
+    final tops = {for (final t in ['Pay fees', 'Apply for leave', 'Timetable', 'Book a meeting']) tester.getTopLeft(find.descendant(of: quick, matching: find.text(t))).dy};
     expect(tops, hasLength(1), reason: 'one row');
-    expect(find.descendant(of: quick, matching: find.text('Book a meeting')), findsNothing);
+    expect(find.descendant(of: quick, matching: find.text('Events')), findsNothing);
+  });
+
+  testWidgets('More lists the pages the dock leaves out, never one the dock has, then You', (tester) async {
+    await home(tester);
+    SchoolConfig.dock.assignAll(['home', 'timetable', 'fees']);
+    await put(tester, ChatListController.new);
+    await put(tester, AroundSchoolController.new);
+    final more = await put(tester, MoreController.new);
+    await real(tester, more.glance.load);
+    await tester.pumpWidget(testApp(home: const MoreView()));
+    await settle(tester);
+    expect(find.text('More'), findsOneWidget);
+    expect(find.text('LEARNING'), findsOneWidget);
+    expect(find.text('Homework'), findsOneWidget, reason: 'not in the dock, so in More');
+    expect(find.text('Timetable'), findsNothing, reason: 'in the dock, so not repeated');
+    await tester.scrollUntilVisible(find.text('Sign out'), 300, scrollable: find.byType(Scrollable).last);
+    expect(find.text('YOU'), findsOneWidget);
+    // Searching keeps the page's own rows that match, its words marked. (The search reads the school in real time.)
+    await real(tester, () async {
+      while (!more.search.ready.value) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    });
+    await tester.enterText(find.byType(TextField), 'homew');
+    await settle(tester);
+    expect(find.text('PAGES'), findsOneWidget);
+    expect(find.text('LEARNING'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('the live strip follows the Home cards the console set', (tester) async {

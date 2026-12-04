@@ -18,11 +18,9 @@ import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/features/dashboard/views/dashboard_view.dart' show todayLine;
-import 'package:tangent/features/dashboard/widgets/around_school_sheet.dart';
 import 'package:tangent/features/dashboard/widgets/parent_home.dart' show HomeHeading, QuickTiles;
 import 'package:tangent/features/teacher_tools/widgets/day_ribbon.dart';
 import 'package:tangent/features/dashboard/widgets/home_cards.dart' show SchoolLinks;
-import 'package:tangent/features/shell/shell_controller.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 import 'package:tangent/features/school_life/views/staff_time_view.dart';
 import 'package:tangent/core/services/school_config.dart';
@@ -86,7 +84,7 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
                             : Align(
                                 alignment: AlignmentDirectional.centerStart,
                                 child: Pressable(
-                            onTap: () => ShellController.showTab('profile'),
+                            onTap: () => Get.toNamed<void>(AppRoutes.profile),
                             label: t.name,
                             child: Container(
                               height: 48,
@@ -346,7 +344,6 @@ class _Body extends StatelessWidget {
             return QuickTiles(
               items: [
                 for (final k in SchoolConfig.quick) ?buttons[k],
-                if (AroundSchoolSheet.hasAny()) (PhosphorIconsRegular.squaresFour, 'teacher.more_school', () => unawaited(openAroundSchool()), 'brand'),
               ],
             );
           }),

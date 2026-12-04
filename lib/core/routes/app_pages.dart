@@ -52,6 +52,9 @@ import 'package:tangent/features/notifications/controllers/notifications_control
 import 'package:tangent/features/notifications/views/notifications_view.dart';
 import 'package:tangent/features/profile/controllers/profile_controller.dart';
 import 'package:tangent/features/search/search_view.dart';
+import 'package:tangent/features/dashboard/controllers/around_school_controller.dart';
+import 'package:tangent/features/more/controllers/more_controller.dart';
+import 'package:tangent/features/profile/views/profile_view.dart';
 import 'package:tangent/features/settings/views/design_system_view.dart';
 import 'package:tangent/features/settings/views/settings_view.dart';
 import 'package:tangent/features/shell/shell_controller.dart';
@@ -73,6 +76,8 @@ class ShellBinding extends Bindings {
       // Home's bell reads the unread count; the notifications page shares the same list.
       ..lazyPut(NotificationsController.new, fenix: true)
       ..lazyPut(ProfileController.new, fenix: true)
+      ..lazyPut(MoreController.new, fenix: true)
+      ..lazyPut(AroundSchoolController.new, fenix: true)
       ..lazyPut(NoticesController.new, fenix: true)
       ..lazyPut(TeacherHomeController.new, fenix: true)
       ..lazyPut(DashboardController.new, fenix: true)
@@ -158,6 +163,7 @@ class AppPages {
       transitionDuration: AppMotion.t2,
     ),
     _page(AppRoutes.notifications, const NotificationsView(), NotificationsController.new),
+    _page(AppRoutes.profile, const ProfileView(), ProfileController.new),
     GetPage(name: AppRoutes.settings, page: () => const SettingsView(), middlewares: [AuthMiddleware()], transition: Transition.cupertino, transitionDuration: AppMotion.t3),
     GetPage(name: AppRoutes.about, page: () => const AboutView(), middlewares: [AuthMiddleware()], transition: Transition.cupertino),
     GetPage(name: AppRoutes.help, page: () => const HelpView(), middlewares: [AuthMiddleware(signedOut: true)], transition: Transition.cupertino),

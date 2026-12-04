@@ -46,7 +46,10 @@ String classLine(String label) => SchoolConfig.classWord.isEmpty ? 'home.class_l
 /// Glass capsule with stacked child avatars. Tap to open the switcher,
 /// swipe sideways to switch straight away.
 class ChildCapsule extends StatefulWidget {
-  const ChildCapsule({super.key});
+  const ChildCapsule({this.onDeep = false, super.key});
+
+  /// On the deep head (More): the deep colour's own well, the first name alone.
+  final bool onDeep;
 
   @override
   State<ChildCapsule> createState() => _ChildCapsuleState();
@@ -101,6 +104,8 @@ class _ChildCapsuleState extends State<ChildCapsule> {
       final current = _kids.where((k) => k.$1.id == active).firstOrNull ?? _kids.firstOrNull;
       final family = [for (final k in _kids) k.$1.name];
       final label = current == null ? '' : '${current.$1.name.split(' ').first} · ${shortClass(current.$2)}';
+      final deep = widget.onDeep;
+      final c = deep ? context.app.onDeepSide : context.app;
       return Semantics(
         button: true,
         label: 'home.viewing_child'.trp({'name': label}),
@@ -111,34 +116,34 @@ class _ChildCapsuleState extends State<ChildCapsule> {
             onTap: _kids.length < 2 ? null : () => _open(context),
             child: Container(
               key: _anchor,
-              height: 48,
+              height: deep ? 44 : 48,
               padding: const EdgeInsetsDirectional.only(start: 6, end: 16),
-              decoration: BoxDecoration(color: context.app.paper, borderRadius: BorderRadius.circular(AppRadius.pill), border: Border.all(color: context.app.line)),
+              decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.pill), border: deep ? null : Border.all(color: c.line)),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (current != null)
-                    Avatar(current.$1.name, initials: Avatar.siblingInitials(current.$1.name, family), size: 36, background: childColour(current.$1.name, family)),
-                  const SizedBox(width: 10),
+                    Avatar(current.$1.name, initials: Avatar.siblingInitials(current.$1.name, family), size: deep ? 32 : 36, background: childColour(current.$1.name, family)),
+                  SizedBox(width: deep ? 8 : 10),
                   Flexible(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(current?.$1.name.split(' ').first ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.t(color: context.app.ink, height: 1.1)),
-                        if (current != null)
+                        Text(current?.$1.name.split(' ').first ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.t(color: c.ink, height: 1.1)),
+                        if (current != null && !deep)
                           Text(
                             classLine(shortClass(current.$2)),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppText.tiny(color: context.app.ink3, height: 1.2),
+                            style: AppText.tiny(color: c.ink3, height: 1.2),
                           ),
                       ],
                     ),
                   ),
                   if (_kids.length > 1) ...[
                     const SizedBox(width: 10),
-                    Icon(PhosphorIconsBold.caretDown, size: 13, color: context.app.ink3),
+                    Icon(PhosphorIconsBold.caretDown, size: 13, color: c.ink3),
                   ],
                 ],
               ),

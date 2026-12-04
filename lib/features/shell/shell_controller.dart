@@ -18,7 +18,7 @@ class ShellController extends GetxController {
   final index = 0.obs;
 
   /// The tab keys in dock order, set by the shell: the console chooses each role's tabs.
-  List<String> tabs = const ['home', 'academics', 'fees', 'chat', 'profile'];
+  List<String> tabs = const ['home', 'academics', 'fees', 'chat', 'more'];
 
   bool get isTeacher => Get.find<AuthService>().role == UserRole.teacher;
   bool get isDriver => Get.find<AuthService>().role == UserRole.driver;
