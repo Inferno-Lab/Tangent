@@ -316,5 +316,14 @@ describe('sales and renewals', () => {
     const cockpit = h.console.get(Cockpit);
     expect(await cockpit.remindRenewals()).toBe(1);
     expect(await cockpit.remindRenewals()).toBe(0);
+    // A renewal deal belongs to its school: the school's own name is no twin, the cockpit finds it, and it is never set up.
+    const renewal = await h.c('POST', '/console/v1/sales/deals', { token: t, body: { schoolName: det.name, renews: id, stage: 'proposal', nextStep: 'Renewal call', nextOn: ends } });
+    expect(renewal.status).toBe(200);
+    expect(renewal.json).toMatchObject({ schoolId: id, renews: id, draftId: null });
+    expect((await h.c('GET', '/console/v1/cockpit/revenue', { token: t })).json.ending.find((e: { schoolId: string }) => e.schoolId === id)).toMatchObject({ dealId: renewal.json.id, nextOn: ends });
+    await h.c('PUT', `/console/v1/sales/deals/${renewal.json.id}`, { token: t, body: { schoolName: det.name, stage: 'agreed' } });
+    expect((await h.c('POST', `/console/v1/sales/deals/${renewal.json.id}/setup`, { token: t })).status).toBe(409);
+    expect((await h.c('POST', '/console/v1/sales/deals', { token: t, body: { schoolName: 'Nowhere', renews: 'sch_missing' } })).status).toBe(404);
+    await h.c('DELETE', `/console/v1/sales/deals/${renewal.json.id}`, { token: t });
   });
 });

@@ -158,6 +158,8 @@ export const DealInput = z.object({
   discountPct: z.number().min(0).max(100).default(0),
   notes: z.string().max(5000).default(''),
   lostReason: z.string().trim().max(300).default(''),
+  /** A renewal: the school whose contract it renews (its own name is not taken for a second school). Set when the deal is added. */
+  renews: z.string().max(40).nullable().default(null),
   /** Saved even when it looks like a school already on the list. */
   force: z.boolean().default(false),
 }).refine((d) => d.stage !== 'lost' || d.lostReason.length >= 3, { path: ['lostReason'], message: 'Say why it was lost' });
