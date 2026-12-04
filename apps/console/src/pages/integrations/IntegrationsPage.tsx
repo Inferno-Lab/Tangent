@@ -110,7 +110,7 @@ export function IntegrationsPage() {
 /** The picture each kind of connection gets in its row. */
 const CAP_ICON: Record<Capability, IconName> = {
   sms: 'messages', whatsapp: 'messages', email: 'mail', push: 'notifications', payments: 'payments', storage: 'archive', maps: 'map', holidays: 'calendar',
-  scanning: 'shield', alerts: 'alert', tracking: 'route', webhook: 'link', builds: 'builds', stores: 'mobile', databases: 'layers', hosting: 'globe', translation: 'languages',
+  scanning: 'shield', alerts: 'alert', tracking: 'route', webhook: 'link', builds: 'builds', stores: 'mobile', databases: 'layers', hosting: 'globe', translation: 'languages', clocks: 'staffTime',
 };
 
 /**

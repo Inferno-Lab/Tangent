@@ -57,6 +57,7 @@ class MyStaffDay {
   const MyStaffDay({
     required this.closed, required this.checkIn, required this.checkOut, required this.late, required this.early, required this.leave, required this.canCheckIn,
     required this.why, required this.opens, required this.closes, required this.needsPlace, required this.balances, required this.requests, required this.types,
+    this.canCheckOut = false, this.outWhy = '', this.needsPlaceOut = false,
   });
 
   factory MyStaffDay.fromJson(Map<String, dynamic> j) {
@@ -74,6 +75,9 @@ class MyStaffDay {
       opens: w['from'] as String? ?? '',
       closes: w['until'] as String? ?? '',
       needsPlace: j['needsPlace'] == true,
+      canCheckOut: j['canCheckOut'] == true,
+      outWhy: j['outWhy'] as String? ?? '',
+      needsPlaceOut: j['needsPlaceOut'] == true,
       balances: [for (final b in _list(j['balances'])) LeaveBalanceRow.fromJson(b)],
       requests: [for (final r in _list(j['requests'])) StaffLeaveRequest.fromJson(r)],
       types: [for (final t in _list(j['types'])) (key: '${t['key']}', name: '${t['name']}', halfDays: t['halfDays'] == true)],
@@ -91,6 +95,10 @@ class MyStaffDay {
   final String opens;
   final String closes;
   final bool needsPlace;
+  /// Whether the check-out button works now (the school asks staff to check out, they are in, and it has not closed), and if not why.
+  final bool canCheckOut;
+  final String outWhy;
+  final bool needsPlaceOut;
   final List<LeaveBalanceRow> balances;
   final List<StaffLeaveRequest> requests;
   final List<({String key, String name, bool halfDays})> types;

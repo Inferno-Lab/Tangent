@@ -46,6 +46,9 @@ function Day({ canManage, say }: { canManage: boolean; say: Say }) { const app =
     onError: (e) => say((e as Error).message, 'bad'),
   });
   const rows = q.data ?? [];
+  // Where staff do not check out, a check-in is the whole day; a day from the attendance machine says so.
+  const checksOut = useSetting<boolean>('staffAttendance.checkOut', true);
+  const times = (r: StaffDayRow) => `${time(r.checkIn!)}${checksOut ? ` – ${r.checkOut ? time(r.checkOut) : '…'}` : ''}${r.source === 'device' ? ` · ${t('admin.staff_time.by_machine')}` : ''}`;
   const status = (r: StaffDayRow) => (r.userId in edits ? edits[r.userId]! : r.status);
   const counts = { in: rows.filter((r) => r.checkIn).length, late: rows.filter((r) => r.late).length, away: rows.filter((r) => r.leave && !r.leave.half).length, none: rows.filter((r) => !status(r) && !r.leave).length };
   const changed = Object.keys(edits).length;
@@ -74,7 +77,7 @@ function Day({ canManage, say }: { canManage: boolean; say: Say }) { const app =
           {r.leave && <span className="chip v">{r.leave.typeName}{r.leave.half ? ` · ${r.leave.half === 'am' ? t('admin.staff_time.morning') : t('admin.staff_time.afternoon')}` : ''}</span>}
           {r.late && <span className="chip a">{t('admin.staff_time.late')}</span>}
           {r.early && <span className="chip c">{t('admin.staff_time.left_early')}</span>}
-          <small className="help" style={{ margin: 0, minWidth: 110 }}>{r.checkIn ? `${time(r.checkIn)} – ${r.checkOut ? time(r.checkOut) : '…'}` : t('admin.staff_time.no_check_in')}</small>
+          <small className="help" style={{ margin: 0, minWidth: 110 }}>{r.checkIn ? times(r) : t('admin.staff_time.no_check_in')}</small>
           {r.leave && r.lessons > 0 && canCover && <button className="btn sm" onClick={() => setCovering(r)}>{t('admin.staff_time.arrange_cover')}</button>}
           <div style={{ width: 170 }}>
             <Select compact aria-label={t('admin.staff_time.mark_for', { name: r.name })} disabled={!canManage || save.isPending} value={status(r) ?? ''}

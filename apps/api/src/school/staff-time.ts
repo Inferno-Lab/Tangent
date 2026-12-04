@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Injectable, Param, Post, Put, Query, R
 import type { FastifyReply } from 'fastify';
 import {
   CheckInInput, DEFAULT_LEAVE_TYPES, DEFAULT_STAFF_MARKS, LeaveAdjustInput, StaffLeaveInput, StaffMarksPut, addDays, fmtDate, leaveBalance, leaveDays, metresBetween, readPlace,
-  schoolMinutes, schoolToday, tx, type AttendanceMarkDef, type LeaveBalance, type LeaveType, type MyStaffDay, type StaffDayRow, type StaffLeaveRow, type StaffMonthRow,
+  schoolInstant, schoolMinutes, schoolToday, schoolZone, tx, type AttendanceMarkDef, type StaffCheckIn, type LeaveBalance, type LeaveType, type MyStaffDay, type StaffDayRow, type StaffLeaveRow, type StaffMonthRow,
 } from '@tangent/contracts';
 import { newId, toCsv } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
@@ -362,23 +362,44 @@ export class StaffTimeService implements OnModuleInit {
 
   // ── The app: check in and out, my leave ─────────────────────────────────────
 
+  /** How the school records a day, and its times and place (staffAttendance.*). */
+  private async rules(t: TenantCtx) {
+    const v = <T>(k: string, d: T) => this.settings.value<T>(t, `staffAttendance.${k}`, d);
+    const [mode, from, until, lateAfter, earlyBefore, checksOut, outUntil, place, radius, outAtSchool] = await Promise.all([
+      v<StaffCheckIn>('checkIn', 'app'), v('from', '07:00'), v('until', '11:00'), v('lateAfter', '08:15'), v('earlyBefore', '14:00'), v('checkOut', true), v('outUntil', '20:00'),
+      v('place', ''), v('radius', 0), v('outAtSchool', true),
+    ]);
+    const at = radius > 0 ? readPlace(place) : null;
+    return { mode, app: mode === 'app' || mode === 'both', from, until, lateAfter, earlyBefore, checksOut, outUntil, at, radius, outAtSchool };
+  }
+
+  /** Refused unless the phone is within the school's distance of its grounds (a phone's own uncertainty, up to 100 m, counts for them). */
+  private near(r: { at: { lat: number; lng: number } | null; radius: number }, b: CheckInInput): void {
+    if (!r.at) return;
+    if (b.lat === undefined || b.lng === undefined) throw new ApiError('validation', tx('Turn on location: the school checks you are there.'));
+    const away = metresBetween(r.at, { lat: b.lat, lng: b.lng }) - Math.min(b.accuracy ?? 0, 100);
+    if (away > r.radius) throw new ApiError('conflict', tx('You are about {m} m from school. Try again when you are there.', { m: Math.round(away) }));
+  }
+
   async me(t: TenantCtx, user: User): Promise<MyStaffDay> {
     const today = schoolToday();
-    const [mode, from, until, lateAfter, place, radius] = await Promise.all([
-      this.settings.value<string>(t, 'staffAttendance.checkIn', 'app'), this.settings.value<string>(t, 'staffAttendance.from', '07:00'), this.settings.value<string>(t, 'staffAttendance.until', '11:00'),
-      this.settings.value<string>(t, 'staffAttendance.lateAfter', '08:15'), this.settings.value<string>(t, 'staffAttendance.place', ''), this.settings.value<number>(t, 'staffAttendance.radius', 0),
-    ]);
+    const r = await this.rules(t);
+    const { mode, from, until, lateAfter } = r;
     const closed = (await this.settings.closed(t))(today);
     const m = (await t.pool.query<{ status: string | null; check_in: Date | null; check_out: Date | null; late: boolean; early: boolean }>('select * from staff_attendance where user_id = $1 and date = $2', [user.id, today])).rows[0];
     const leave = (await this.leaveOn(t, today, [user.id])).get(user.id) ?? null;
     const now = schoolMinutes();
-    const why = mode !== 'app' ? tx('The office marks staff attendance at this school.') : closed ? tx('The school is closed today.') : leave && !leave.half ? tx('You are on leave today.')
+    const why = mode === 'device' ? tx('The school’s attendance machine records your day.') : mode === 'office' ? tx('The office marks staff attendance at this school.') : closed ? tx('The school is closed today.')
+      : leave && !leave.half ? tx('You are on leave today.')
       : m?.check_in ? '' : now < mins(from) ? tx('Check-in opens at {time}.', { time: from }) : now > mins(until) ? tx('Check-in closed at {time}. Ask the office to mark you.', { time: until }) : '';
+    // Checking out: where the school asks for it, once in and not yet out, until check-out closes.
+    const outWhy = !r.app || !r.checksOut || !m?.check_in || m.check_out ? '' : now > mins(r.outUntil) ? tx('Check-out closed at {time}. Ask the office to add it.', { time: r.outUntil }) : '';
     const y = await this.yearOf(t, today);
     const types = await this.types(t);
     return {
       today, closed, checkIn: m?.check_in?.toISOString() ?? null, checkOut: m?.check_out?.toISOString() ?? null, late: m?.late ?? false, early: m?.early ?? false, status: m?.status ?? null, leave,
-      canCheckIn: !why && !m?.check_in, why, window: { from, until, lateAfter }, needsPlace: radius > 0 && !!readPlace(place),
+      mode, canCheckIn: !why && !m?.check_in, why, canCheckOut: r.app && r.checksOut && !!m?.check_in && !m.check_out && !outWhy, outWhy, checksOut: r.checksOut,
+      window: { from, until, lateAfter, earlyBefore: r.earlyBefore, outUntil: r.outUntil }, needsPlace: !!r.at, needsPlaceOut: !!r.at && r.outAtSchool,
       balances: (await this.balances(t, y, [user.id])).get(user.id) ?? [], requests: (await this.requests(t, { userId: user.id })).slice(0, 30),
       types: types.filter((x) => x.active !== false).map((x) => ({ key: x.key, name: x.name, halfDays: x.halfDays })),
     };
@@ -388,14 +409,7 @@ export class StaffTimeService implements OnModuleInit {
     const me = await this.me(t, user);
     if (me.checkIn) return me;
     if (!me.canCheckIn) throw new ApiError('conflict', me.why);
-    if (me.needsPlace) {
-      if (b.lat === undefined || b.lng === undefined) throw new ApiError('validation', tx('Turn on location to check in: the school checks you are there.'));
-      const at = readPlace(await this.settings.value<string>(t, 'staffAttendance.place', ''))!;
-      const radius = await this.settings.value<number>(t, 'staffAttendance.radius', 0);
-      // A phone's own uncertainty (up to 100 m) is given the benefit of the doubt.
-      const away = metresBetween(at, { lat: b.lat, lng: b.lng }) - Math.min(b.accuracy ?? 0, 100);
-      if (away > radius) throw new ApiError('conflict', tx('You are about {m} m from school. Check in when you are there.', { m: Math.round(away) }));
-    }
+    this.near(await this.rules(t), b);
     const late = schoolMinutes() > mins(me.window.lateAfter);
     const marks = await this.marks(t);
     const status = this.markFor(marks, late ? 'late' : 'present');
@@ -410,12 +424,58 @@ export class StaffTimeService implements OnModuleInit {
     return this.me(t, user);
   }
 
-  async checkOut(t: TenantCtx, user: User): Promise<MyStaffDay> {
+  async checkOut(t: TenantCtx, user: User, b: CheckInInput = {}): Promise<MyStaffDay> {
     const me = await this.me(t, user);
     if (!me.checkIn) throw new ApiError('conflict', tx('Check in first.'));
-    const early = schoolMinutes() < mins(await this.settings.value<string>(t, 'staffAttendance.earlyBefore', '14:00'));
+    if (me.checkOut) return me;
+    if (!me.canCheckOut) throw new ApiError('conflict', me.outWhy || (me.checksOut ? me.why : tx('Staff do not check out at this school.')));
+    const r = await this.rules(t);
+    if (r.outAtSchool) this.near(r, b);
+    const early = schoolMinutes() < mins(me.window.earlyBefore);
     await t.pool.query('update staff_attendance set check_out = now(), early = $3, updated_at = now() where user_id = $1 and date = $2', [user.id, me.today, early]);
     return this.me(t, user);
+  }
+
+  /**
+   * The school's attendance machine: each punch names a member of staff by their number on it. The first punch of a day is the
+   * check-in (late after lateAfter), a later one the check-out (early before earlyBefore) where staff check out. A punch for no
+   * one, or a day the office marked absent, is counted and left. Returns how many punches were applied.
+   */
+  async punches(t: TenantCtx, list: { person: string; at: string }[]): Promise<{ applied: number; unknown: string[] }> {
+    const r = await this.rules(t);
+    if (r.mode !== 'device' && r.mode !== 'both') return { applied: 0, unknown: [] };
+    const staff = new Map((await t.pool.query<{ user_id: string; machine_id: string }>(
+      "select s.user_id, lower(s.machine_id) machine_id from staff s join users u on u.id = s.user_id where s.machine_id is not null and u.status = 'active'")).rows.map((x) => [x.machine_id, x.user_id]));
+    const marks = await this.marks(t);
+    const unknown = new Set<string>();
+    let applied = 0;
+    for (const p of list) {
+      const uid = staff.get(p.person.toLowerCase());
+      if (!uid) { unknown.add(p.person); continue; }
+      // A time with its zone is that instant; the machine's own clock time is the school's.
+      const at = /[zZ]|[+-]\d{2}:?\d{2}$/.test(p.at) ? new Date(p.at) : schoolInstant(p.at.slice(0, 10), p.at.slice(11, 16));
+      if (Number.isNaN(at.getTime())) continue;
+      const day = schoolToday(at);
+      const minute = schoolMinutes(at);
+      const late = minute > mins(r.lateAfter);
+      await t.pool.query(
+        `insert into staff_attendance (user_id, date, status, check_in, late, source) values ($1,$2,$3,$4,$5,'device')
+         on conflict (user_id, date) do update set
+           check_in = least(coalesce(staff_attendance.check_in, excluded.check_in), excluded.check_in),
+           check_out = case when not $6 then staff_attendance.check_out
+             when staff_attendance.check_in is not null and excluded.check_in > staff_attendance.check_in then greatest(coalesce(staff_attendance.check_out, excluded.check_in), excluded.check_in)
+             when staff_attendance.check_in is not null and excluded.check_in < staff_attendance.check_in then greatest(staff_attendance.check_out, staff_attendance.check_in)
+             else staff_attendance.check_out end,
+           late = case when excluded.check_in < coalesce(staff_attendance.check_in, excluded.check_in) or staff_attendance.check_in is null then excluded.late else staff_attendance.late end,
+           status = coalesce(staff_attendance.status, excluded.status), source = case when staff_attendance.status is null then 'device' else staff_attendance.source end, updated_at = now()`,
+        [uid, day, this.markFor(marks, late ? 'late' : 'present'), at, late, r.checksOut]);
+      // Early is read from the check-out the day keeps now, in the school's clock.
+      await t.pool.query(
+        `update staff_attendance set early = check_out is not null and to_char(check_out at time zone $3, 'HH24:MI') < $4 where user_id = $1 and date = $2`,
+        [uid, day, schoolZone(), r.earlyBefore]);
+      applied++;
+    }
+    return { applied, unknown: [...unknown].slice(0, 20) };
   }
 
   /** Today in numbers, for the dashboard: in, late, away on leave, not yet in. */
@@ -492,7 +552,7 @@ export class FamilyStaffTimeController {
   async checkIn(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(CheckInInput)) b: CheckInInput) { return this.s.checkIn(t, await this.staff(t, u), b); }
 
   @Post('check-out') @HttpCode(200)
-  async checkOut(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.s.checkOut(t, await this.staff(t, u)); }
+  async checkOut(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(CheckInInput.optional())) b: CheckInInput | undefined) { return this.s.checkOut(t, await this.staff(t, u), b ?? {}); }
 
   @Post('leave') @HttpCode(200)
   async ask(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(StaffLeaveInput)) b: StaffLeaveInput) {

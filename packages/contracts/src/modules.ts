@@ -149,6 +149,8 @@ export interface StaffRow {
   managerName: string | null;
   /** Classes they look after without teaching every lesson (a coordinator's stage): their work reaches these classes too. */
   looksAfter: string[];
+  /** Their number on the school's attendance machine: the machine's punches name them by it. */
+  machineId: string | null;
   /** invited: sent a first password, not signed in yet; none: never invited (brought in by an import). */
   access: 'none' | 'invited' | 'signed_in';
   /** The school's own fields (fields.custom.staff), by key. */
@@ -166,6 +168,7 @@ export const StaffCreate = z.object({
   roleIds: z.array(z.string().min(1)).min(1, 'Choose a role').max(5),
   managerId: z.string().min(1).nullable().optional(),
   looksAfter: z.array(z.string().min(1)).max(60).default([]),
+  machineId: z.string().trim().max(24).regex(/^[\w.-]*$/, 'Letters and digits, as the machine shows it').nullable().optional(),
   custom: CustomValues.optional(),
 });
 export type StaffCreate = z.infer<typeof StaffCreate>;
@@ -181,6 +184,7 @@ export const StaffPatch = z.object({
   status: z.enum(['active', 'inactive']).optional(),
   managerId: z.string().min(1).nullable().optional(),
   looksAfter: z.array(z.string().min(1)).max(60).optional(),
+  machineId: z.string().trim().max(24).regex(/^[\w.-]*$/, 'Letters and digits, as the machine shows it').nullable().optional(),
   custom: CustomValues.optional(),
   /** Their phone was lost: the authenticator is dropped and they add a new one at their next sign-in. */
   resetAuthenticator: z.literal(true).optional(),

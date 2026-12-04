@@ -451,14 +451,14 @@ export const MODULES: ModuleManifest[] = localized([
   },
   {
     key: 'staffAttendance', state: 'live', addOnPerStudentYear: 20, requires: ['people'], backend: true,
-    name: 'Staff attendance and leave', blurb: 'Staff check in from the app or are marked by the office; leave types, balances and requests.',
+    name: 'Staff attendance and leave', blurb: 'Staff check in and out on the app or on the school’s attendance machine, or the office marks them; leave types, balances and requests.',
     features: [],
     pages: [P('sat', 'Staff attendance', 'staffTime', 'G .', '/staff-attendance', 'People', ['staffAttendance.read'], {
       tabs: [{ key: 'today', label: 'Today' }, { key: 'leave', label: 'Leave' }, { key: 'balances', label: 'Balances' }, { key: 'month', label: 'Month' }],
     })],
     app: [A('home', 'checkIn', 'Check in', ['teacher', 'driver']), A('quick', 'staffLeave', 'Ask for leave', ['teacher', 'driver'])],
-    settings: ['staffAttendance.checkIn', 'staffAttendance.from', 'staffAttendance.lateAfter', 'staffAttendance.until', 'staffAttendance.earlyBefore', 'staffAttendance.place', 'staffAttendance.radius',
-      'staffAttendance.marks', 'staffLeave.types', 'staffLeave.year'],
+    settings: ['staffAttendance.checkIn', 'staffAttendance.from', 'staffAttendance.lateAfter', 'staffAttendance.until', 'staffAttendance.checkOut', 'staffAttendance.earlyBefore', 'staffAttendance.outUntil',
+      'staffAttendance.place', 'staffAttendance.radius', 'staffAttendance.outAtSchool', 'staffAttendance.marks', 'staffLeave.types', 'staffLeave.year'],
     permissions: ['staffAttendance.read', 'staffAttendance.manage'],
     messages: ['staffLeave.decided'],
     imports: ['leave_balances'],

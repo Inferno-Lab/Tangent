@@ -8,6 +8,7 @@ import { Public } from '../auth/guards.js';
 import { ENV, type Env } from '../env.js';
 import { NoTenant, TenantService } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
+import { StaffTimeService } from './staff-time.js';
 import { PaymentsService } from './payments.service.js';
 import { DocumentsService } from './documents.service.js';
 import { FamilyService } from './family.service.js';
@@ -50,6 +51,7 @@ export class HooksController {
     private readonly docs: DocumentsService,
     private readonly family: FamilyService,
     private readonly certificates: CertificatesService,
+    private readonly staffTime: StaffTimeService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -145,6 +147,14 @@ export class HooksController {
     return { ok: true };
   }
 
+  /** An attendance machine is one school's: its connection names the school, and the punches go into its staff attendance. */
+  private async punches(schoolId: string | null, list: { person: string; at: string }[]): Promise<string> {
+    const s = schoolId ? await this.hubs.schoolPool(schoolId) : null;
+    if (!s) return 'An attendance machine is connected for one school: connect it for the school.';
+    const r = await this.staffTime.punches(await this.tenants.resolve(s.slug), list);
+    return `${r.applied} applied${r.unknown.length ? ` · not on the machine list: ${r.unknown.join(', ')}` : ''}`;
+  }
+
   // ── Provider webhooks ──────────────────────────────────────────────────────
 
   @All(':connection/:token')
@@ -153,6 +163,7 @@ export class HooksController {
     const res = await this.hubs.hub.inbound(conn, token, { headers: req.headers, raw, query });
     const notes: string[] = [];
     for (const ev of res.payments ?? []) notes.push(await this.payments.apply(ev, res.connection?.schoolId ?? null).catch((e: Error) => `Could not apply: ${e.message}`));
+    if (res.punches?.length) notes.push(await this.punches(res.connection?.schoolId ?? null, res.punches).catch((e: Error) => `Could not apply: ${e.message}`));
     if (notes.length) await this.hubs.hub.o.pool.query("update integration_hook_events set summary = left(summary || ' · ' || $2, 300) where id = (select id from integration_hook_events where connection_id = $1 order by at desc limit 1)", [conn, notes.join(' · ')]);
     if (res.reply) { void reply.code(res.reply.status).type('text/plain').send(res.reply.body); return; }
     void reply.code(res.ok ? 200 : 400).send({ ok: res.ok });

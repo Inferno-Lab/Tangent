@@ -61,24 +61,29 @@ class StaffTimeController extends GetxController with Loadable {
     return Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
   }
 
+  /// Where the phone is when the school asks for it (`needed`): ok false when it was needed and could not be read.
+  Future<({bool ok, Position? at})> _place(bool needed) async {
+    if (!needed) return (ok: true, at: null);
+    final at = await _where().catchError((Object _) {
+      ToastHelper.show('staff.location_failed', kind: ToastKind.error);
+      return null;
+    });
+    if (at == null) return (ok: false, at: null);
+    // A location from a mock-location app would let anyone check in from home.
+    if (at.isMocked) {
+      ToastHelper.show('staff.location_mocked', kind: ToastKind.error);
+      return (ok: false, at: null);
+    }
+    return (ok: true, at: at);
+  }
+
   Future<void> checkIn() async {
     if (busy.value) return;
     busy.value = true;
     try {
-      Position? at;
-      if (day.value?.needsPlace ?? false) {
-        at = await _where().catchError((Object _) {
-          ToastHelper.show('staff.location_failed', kind: ToastKind.error);
-          return null;
-        });
-        if (at == null) return;
-        // A location from a mock-location app would let anyone check in from home.
-        if (at.isMocked) {
-          ToastHelper.show('staff.location_mocked', kind: ToastKind.error);
-          return;
-        }
-      }
-      await _act(() async => day.value = await _repo.checkIn(lat: at?.latitude, lng: at?.longitude, accuracy: at?.accuracy), done: 'staff.checked_in');
+      final p = await _place(day.value?.needsPlace ?? false);
+      if (!p.ok) return;
+      await _act(() async => day.value = await _repo.checkIn(lat: p.at?.latitude, lng: p.at?.longitude, accuracy: p.at?.accuracy), done: 'staff.checked_in');
     } finally {
       busy.value = false;
     }
@@ -87,8 +92,13 @@ class StaffTimeController extends GetxController with Loadable {
   Future<void> checkOut() async {
     if (busy.value) return;
     busy.value = true;
-    await _act(() async => day.value = await _repo.checkOut(), done: 'staff.checked_out');
-    busy.value = false;
+    try {
+      final p = await _place(day.value?.needsPlaceOut ?? false);
+      if (!p.ok) return;
+      await _act(() async => day.value = await _repo.checkOut(lat: p.at?.latitude, lng: p.at?.longitude, accuracy: p.at?.accuracy), done: 'staff.checked_out');
+    } finally {
+      busy.value = false;
+    }
   }
 
   Future<bool> askLeave({required String type, required DateTime from, required DateTime to, String? halfDay, String reason = ''}) async {

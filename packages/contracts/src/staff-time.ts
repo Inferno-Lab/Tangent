@@ -30,8 +30,12 @@ export const DEFAULT_LEAVE_TYPES: LeaveType[] = [
   { key: 'unpaid', name: 'Unpaid leave', days: 0, accrual: 'year', carry: 0, halfDays: true, paid: false },
 ];
 
-/** Staff check in from the app, or only the office marks the day. */
-export const STAFF_CHECK_IN = ['app', 'office'] as const;
+/**
+ * How a member of staff's day is recorded: checking in and out on the app; the school's attendance machine (its punches reach
+ * Tangent through a connection the console sets up); either of the two; or only the office's marks.
+ */
+export const STAFF_CHECK_IN = ['app', 'device', 'both', 'office'] as const;
+export type StaffCheckIn = (typeof STAFF_CHECK_IN)[number];
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a day');
 export const StaffLeaveInput = z.object({
@@ -135,11 +139,20 @@ export interface MyStaffDay {
   early: boolean;
   status: string | null;
   leave: StaffDayRow['leave'];
+  /** How the school records the day (staffAttendance.checkIn). */
+  mode: StaffCheckIn;
   /** Whether the check-in button works now, and if not why. */
   canCheckIn: boolean;
   why: string;
-  window: { from: string; until: string; lateAfter: string };
+  /** Whether the check-out button works now, and if not why ('' where staff do not check out, or have not checked in). */
+  canCheckOut: boolean;
+  outWhy: string;
+  /** Whether staff check out at all (staffAttendance.checkOut). */
+  checksOut: boolean;
+  window: { from: string; until: string; lateAfter: string; earlyBefore: string; outUntil: string };
+  /** Whether the app sends where the phone is: to check in, and to check out. */
   needsPlace: boolean;
+  needsPlaceOut: boolean;
   balances: LeaveBalance[];
   requests: StaffLeaveRow[];
   types: { key: string; name: string; halfDays: boolean }[];

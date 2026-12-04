@@ -8,7 +8,7 @@ import { localized, localizedLabels } from './i18n.js';
  */
 export const CAPABILITIES = [
   'sms', 'whatsapp', 'email', 'push', 'payments', 'storage', 'maps', 'tracking', 'scanning', 'webhook',
-  'alerts', 'builds', 'stores', 'databases', 'hosting', 'translation', 'holidays',
+  'alerts', 'builds', 'stores', 'databases', 'hosting', 'translation', 'holidays', 'clocks',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -16,7 +16,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = localizedLabels({
   sms: 'Text messages', whatsapp: 'WhatsApp', email: 'Email', push: 'Phone notifications', payments: 'Payments', storage: 'File storage',
   maps: 'Maps', tracking: 'Bus trackers', scanning: 'Virus scanning', webhook: 'Events to other systems',
   alerts: 'Alerts to the Tangent team', builds: 'App builds', stores: 'App stores', databases: 'School databases', hosting: 'Hosting and domains',
-  translation: 'Translation drafts', holidays: 'Public holidays',
+  translation: 'Translation drafts', holidays: 'Public holidays', clocks: 'Staff attendance machines',
 });
 
 /** Capabilities Tangent itself uses (never a school's own connection). */
@@ -234,6 +234,14 @@ export const INTEGRATION_PROVIDERS: ProviderDef[] = localized([
     fields: [f('url', 'Positions address', 'url', { placeholder: 'https://api.tracker.example/v1/positions' }), opt(f('headers', 'Headers (JSON; {secret.apiKey} reads the key)', 'json', { placeholder: '{"Authorization": "Bearer {secret.apiKey}"}' })),
       opt(f('apiKey', 'API key', 'secret')), f('listPath', 'Where the list of vehicles is', 'text', { placeholder: 'data.vehicles' }), f('vehiclePath', 'In each: the vehicle number', 'text', { placeholder: 'registration' }),
       f('latPath', 'In each: latitude', 'text', { placeholder: 'lat' }), f('lngPath', 'In each: longitude', 'text', { placeholder: 'lng' }), opt(f('atPath', 'In each: when it was read', 'text', { placeholder: 'timestamp' }))] },
+  // Staff attendance machines
+  { key: 'attendance-machine', name: 'Attendance machine (pushes punches)', capabilities: ['clocks'], testAction: 'Reads the sample punches below as the machine would send them and shows whom they name.', docs: '',
+    steps: ['Connect it for the school, then copy the webhook address shown here.', 'In the machine’s software (its cloud or push settings, or the middleware the vendor gives), send each punch to that address: as JSON, or as lines of the person’s number and the time.', 'Say where each punch’s number and time are, and Test.', 'Under Staff, give each member of staff their number on the machine. The school chooses “The school’s attendance machine” under Staff attendance → Settings.'],
+    fields: [f('format', 'What the machine sends', 'select', { options: [['json', 'JSON'], ['lines', 'Lines: number, then time (tab or comma between)']] }),
+      opt(f('listPath', 'JSON: where the list of punches is (empty: the reply itself)', 'text', { placeholder: 'data.punches' })), opt(f('personPath', 'JSON: in each, the person’s number', 'text', { placeholder: 'user_id' })),
+      opt(f('timePath', 'JSON: in each, the time', 'text', { placeholder: 'timestamp' })),
+      opt(f('sample', 'A sample of what it sends, to Test with', 'text', { placeholder: '1042\t2026-11-20 08:02:11' }))],
+    webhooks: { events: 'Punches', verifies: 'The secret token in the webhook address' } },
   // Virus scanning
   { key: 'clamav', name: 'ClamAV', capabilities: ['scanning'], testAction: 'Sends the standard EICAR test file and expects ClamAV to flag it.', docs: 'https://docs.clamav.net/manual/Usage/Scanning.html',
     steps: ['Run a ClamAV daemon (clamd) reachable from the school servers, listening on TCP (TCPSocket 3310 in clamd.conf).', 'Fill in its host and port and Test. In live mode, uploads from families are refused while no scanner is live.'],

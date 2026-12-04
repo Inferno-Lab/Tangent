@@ -131,6 +131,7 @@ class CheckInCard extends StatelessWidget {
           ? 'staff.on_leave_today'.trp({'type': d.leave!.name})
           : d.checkIn != null
           ? 'staff.in_at'.trp({'time': _time(d.checkIn)}) + (d.checkOut != null ? ' · ${'staff.out_at'.trp({'time': _time(d.checkOut)})}' : '') + (d.late ? ' · ${'staff.late'.tr}' : '')
+              + (d.outWhy.isNotEmpty ? ' · ${d.outWhy.tr}' : '')
           : d.why.isNotEmpty
           ? d.why.tr
           : d.needsPlace
@@ -154,7 +155,7 @@ class CheckInCard extends StatelessWidget {
             const SizedBox(width: 12),
             if (d.canCheckIn)
               Btn('staff.check_in', small: true, icon: PhosphorIconsRegular.signIn, loading: c.busy.value, action: () => c.checkIn())
-            else if (d.checkIn != null && d.checkOut == null)
+            else if (d.canCheckOut)
               Btn('staff.check_out', small: true, kind: BtnKind.quiet, icon: PhosphorIconsRegular.signOut, loading: c.busy.value, action: () => c.checkOut()),
           ],
         ),

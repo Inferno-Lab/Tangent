@@ -32,7 +32,7 @@ const SENSITIVE = new Set<string>(PERMISSION_CATALOG.filter((p) => p.sensitive).
 
 interface StaffSql {
   id: string; name: string; email: string | null; phone: string | null; status: string; designation: string; department: string | null; joined_on: string | null; max_periods: number; periods: string;
-  invited: boolean; signed_in: boolean; custom: StaffRow['custom'] | null; manager_id: string | null; manager_name: string | null; looks_after: string[] | null;
+  invited: boolean; signed_in: boolean; custom: StaffRow['custom'] | null; manager_id: string | null; manager_name: string | null; looks_after: string[] | null; machine_id: string | null;
 }
 
 /** Staff, the admissions pipeline and the roles that decide what each person may do. */
@@ -73,7 +73,7 @@ export class PeopleService {
 
   async staff(t: TenantCtx, q: { query?: string; id?: string } = {}): Promise<StaffRow[]> {
     const { rows } = await t.pool.query<StaffSql>(
-      `select u.id, u.name, u.email, u.phone, u.status, s.designation, s.department, s.joined_on::text, s.max_periods_per_week max_periods, s.custom, s.looks_after,
+      `select u.id, u.name, u.email, u.phone, u.status, s.designation, s.department, s.joined_on::text, s.max_periods_per_week max_periods, s.custom, s.looks_after, s.machine_id,
          u.invited_at is not null or u.password_hash is not null invited, u.last_login_at is not null signed_in, s.manager_id, m.name manager_name,
          (select count(*) from draft_slots ts where ts.teacher_id = u.id) periods
        from users u join staff s on s.user_id = u.id left join users m on m.id = s.manager_id
@@ -90,7 +90,7 @@ export class PeopleService {
       subjects: subs.rows.filter((s) => s.user_id === r.id).map((s) => ({ id: s.id, name: s.name })),
       roles: roles.rows.filter((x) => x.user_id === r.id).map((x) => ({ id: x.id, name: x.name })),
       periodsPerWeek: Number(r.periods), maxPeriods: r.max_periods, status: r.status === 'active' ? 'active' : 'inactive', joinedOn: r.joined_on,
-      access: r.signed_in ? 'signed_in' : r.invited ? 'invited' : 'none', custom: r.custom ?? {}, managerId: r.manager_id, managerName: r.manager_name, looksAfter: r.looks_after ?? [],
+      access: r.signed_in ? 'signed_in' : r.invited ? 'invited' : 'none', custom: r.custom ?? {}, managerId: r.manager_id, managerName: r.manager_name, looksAfter: r.looks_after ?? [], machineId: r.machine_id,
     }));
   }
 
@@ -124,12 +124,14 @@ export class PeopleService {
     try {
       await client.query('begin');
       await client.query("insert into users (id, kind, name, email, phone, password_hash, invited_at) values ($1,'staff',$2,$3,$4,$5,now())", [id, body.name, body.email, this.settings.phone(t, body.phone), await hashPassword(temp)]);
-      await client.query('insert into staff (user_id, designation, department, joined_on, custom, manager_id, looks_after) values ($1,$2,$3,current_date,$4,$5,$6)', [id, body.designation, body.department ?? null, JSON.stringify(custom), body.managerId ?? null, body.looksAfter]);
+      await client.query('insert into staff (user_id, designation, department, joined_on, custom, manager_id, looks_after, machine_id) values ($1,$2,$3,current_date,$4,$5,$6,$7)',
+        [id, body.designation, body.department ?? null, JSON.stringify(custom), body.managerId ?? null, body.looksAfter, body.machineId || null]);
       for (const s of known) await client.query('insert into staff_subjects (user_id, subject_id) values ($1,$2)', [id, s]);
       for (const r of picked) await client.query('insert into user_roles (user_id, role_id) values ($1,$2)', [id, r.id]);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
+      if ((err as { constraint?: string }).constraint === 'staff_machine_id') throw new ApiError('validation', tx('Someone else has this number on the attendance machine.'), { fields: { machineId: tx('Someone else has this number on the attendance machine.') } });
       if ((err as { code?: string }).code === '23505') throw new ApiError('validation', 'Someone already uses that email or phone number.', { fields: { email: 'Someone already uses that email or phone number.' } });
       throw err;
     } finally {
@@ -164,6 +166,7 @@ export class PeopleService {
       await client.query('begin');
       if (body.managerId !== undefined) await client.query('update staff set manager_id = $2 where user_id = $1', [id, body.managerId]);
       if (body.looksAfter) await client.query('update staff set looks_after = $2 where user_id = $1', [id, body.looksAfter]);
+      if (body.machineId !== undefined) await client.query('update staff set machine_id = $2 where user_id = $1', [id, body.machineId || null]);
       if (body.name || body.email || body.phone) {
         // A changed email is how they sign in from now on.
         await client.query('update users set name = coalesce($2, name), email = coalesce($3, email), phone = coalesce($4, phone) where id = $1', [id, body.name ?? null, body.email ?? null, body.phone ? this.settings.phone(t, body.phone) : null]);
@@ -188,6 +191,7 @@ export class PeopleService {
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
+      if ((err as { constraint?: string }).constraint === 'staff_machine_id') throw new ApiError('validation', tx('Someone else has this number on the attendance machine.'), { fields: { machineId: tx('Someone else has this number on the attendance machine.') } });
       if ((err as { code?: string }).code === '23505') throw new ApiError('validation', 'Someone already uses that email or phone number.', { fields: { email: 'Someone already uses that email or phone number.' } });
       throw err;
     } finally {

@@ -234,11 +234,15 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'transport.familyCalls': { group: 'transport', label: 'Families call about the bus', kind: 'enum', options: [['office', 'The office'], ['attendant', 'The bus attendant'], ['none', 'Nobody: messages only']], help: 'Never the driver, who is driving.' },
 
   // Staff attendance and leave
-  'staffAttendance.checkIn': { group: 'staffAttendance', label: 'How staff attendance is taken', kind: 'enum', options: [['app', 'Staff check in from the app'], ['office', 'Only the office marks staff']] },
+  'staffAttendance.checkIn': { group: 'staffAttendance', label: 'How staff attendance is taken', kind: 'enum', options: [['app', 'Staff check in and out on the app'], ['device', 'The school’s attendance machine'], ['both', 'The machine or the app'], ['office', 'Only the office marks staff']],
+    help: 'A machine (fingerprint, face or card) sends each punch to Tangent once Tangent connects it: ask Tangent, then give each member of staff their number on the machine under Staff.' },
   'staffAttendance.from': { group: 'staffAttendance', label: 'Check-in opens at', kind: 'time' },
   'staffAttendance.lateAfter': { group: 'staffAttendance', label: 'Late after', kind: 'time', help: 'A check-in after this time is marked late.' },
   'staffAttendance.until': { group: 'staffAttendance', label: 'Check-in closes at', kind: 'time', help: 'After this, the office marks anyone who did not check in.' },
   'staffAttendance.earlyBefore': { group: 'staffAttendance', label: 'Leaving before this is early', kind: 'time' },
+  'staffAttendance.checkOut': { group: 'staffAttendance', label: 'Staff check out at the end of the day', kind: 'bool', help: 'Off: a check-in is the whole day, and no one is asked to check out.' },
+  'staffAttendance.outUntil': { group: 'staffAttendance', label: 'Check-out closes at', kind: 'time', help: 'After this, the day keeps no check-out time; the office can add one.' },
+  'staffAttendance.outAtSchool': { group: 'staffAttendance', label: 'Check out at school too', kind: 'bool', help: 'Staff are as close to school to check out as to check in. Off: they check out from anywhere.' },
   'staffAttendance.place': { group: 'staffAttendance', label: 'The middle of the school grounds (latitude, longitude)', kind: 'place', help: 'Stand there and use where you are, or copy it from a map, like 51.5074, -0.1278. With a distance below, staff check in only inside that circle.' },
   'staffAttendance.radius': { group: 'staffAttendance', label: 'Staff check in within this many metres of it (0: anywhere)', kind: 'number', min: 0, max: 5000, help: 'Wide enough for the whole grounds and the gate, like 150. Phones are given up to 100 m for their own uncertainty.' },
   'staffAttendance.marks': { group: 'staffAttendance', label: 'Marks for staff', kind: 'attendanceMarks', max: 20, help: 'Each with its name, letter and what it means. Approved leave shows as the first mark that means authorised absence.' },

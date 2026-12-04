@@ -2,7 +2,7 @@ import { createSign } from 'node:crypto';
 import { connect } from 'node:net';
 import pg from 'pg';
 import { call, callPublic } from '../http.js';
-import { ProviderError, at, fill, type Adapter, type Ctx } from '../types.js';
+import { ProviderError, at, fill, type Adapter, type Ctx, type Punch } from '../types.js';
 import { fileText, googleToken } from './fcm.js';
 
 // The services the console itself runs on: alerts to the team, virus scanning, app builds and stores, databases, hosting, bus trackers.
@@ -238,6 +238,37 @@ export const render: Adapter = {
     try {
       const r = await call(`https://api.render.com/v1/services/${String(c.settings.serviceId)}/custom-domains?limit=100`, { headers: renderHeaders(c), retries: 0 });
       return { ok: true, detail: `Render answered: ${(r.json ?? []).length} custom domains on the service.` };
+    } catch (e) { return fail(e); }
+  },
+};
+
+// ── Staff attendance machines ──────────────────────────────────────────────────
+
+/** Punches in what a machine sends: JSON at the paths the console was given, or one punch a line (number, then time). */
+export function readPunches(settings: Record<string, unknown>, text: string): Punch[] {
+  const clean = (p: { person: unknown; at: unknown }) => ({ person: String(p.person ?? '').trim(), at: String(p.at ?? '').trim() });
+  const good = (p: Punch) => /^[\w.-]{1,24}$/.test(p.person) && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(p.at);
+  if (settings.format === 'lines') {
+    return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const [person, at] = l.split(/\t|,|;/); return clean({ person, at }); }).filter(good);
+  }
+  let json: unknown;
+  try { json = JSON.parse(text); } catch { throw new ProviderError('What the machine sent is not JSON.', true); }
+  const list = settings.listPath ? at(json, String(settings.listPath)) : json;
+  if (!Array.isArray(list)) throw new ProviderError(`Nothing at “${String(settings.listPath ?? '')}” is a list of punches.`, true);
+  return list.map((p) => clean({ person: at(p, String(settings.personPath || 'user_id')), at: at(p, String(settings.timePath || 'timestamp')) })).filter(good);
+}
+
+/** A school's attendance machine, or its vendor's software, pushing each punch to the connection's webhook address. */
+export const attendanceMachine: Adapter = {
+  async inbound(c, req) {
+    const punches = readPunches(c.settings, req.raw.toString('utf8'));
+    return { ok: true, summary: `${punches.length} ${punches.length === 1 ? 'punch' : 'punches'}`, punches, reply: { status: 200, body: 'OK' } };
+  },
+  async test(c) {
+    if (!c.settings.sample) return { ok: true, detail: 'Saved. Paste a sample of what the machine sends to check where each number and time are.' };
+    try {
+      const got = readPunches(c.settings, String(c.settings.sample).replace(/\\t/g, '\t').replace(/\\n/g, '\n'));
+      return got.length ? { ok: true, detail: `Read ${got.length}, for example number ${got[0]!.person} at ${got[0]!.at}.` } : { ok: false, detail: 'Nothing in the sample had a number and a time at the places given.' };
     } catch (e) { return fail(e); }
   },
 };
