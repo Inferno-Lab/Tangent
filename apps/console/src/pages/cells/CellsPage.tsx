@@ -2,13 +2,19 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError, type CellRow } from '@tangent/api-client';
 import { DEPLOY_TARGET_LABELS, type SchoolRow } from '@tangent/contracts';
-import { Dialog, Field, NumberField, SelectField, useShake, Icon, EmptyState, EmptyNote, t as tr } from '@tangent/web-ui';
-import { Card, Page, Tiles, useToast } from '../../app/Page';
+import { Dialog, Field, NumberField, SelectField, useShake, Icon, EmptyState, EmptyNote, t as tr, tintFor } from '@tangent/web-ui';
+import { Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
 import { statusOf } from '../../app/format';
 
 const TARGET: Record<string, string> = DEPLOY_TARGET_LABELS;
+/** The old chip tones as the board's tags. */
+const TONE: Record<string, string> = { g: 'ok', a: 'warn', c: 'bad', v: 'info', n: '' };
+/** Schools a cell's card lists before "All N schools". */
+const SHOWN = 6;
+const pct = (c: CellRow) => (c.maxSchools ? Math.min(100, Math.round((c.schools / c.maxSchools) * 100)) : 0);
+const initials = (name: string) => name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const fields = (e: unknown): Record<string, string> => (e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message });
 
 export function CellsPage() {
@@ -21,6 +27,13 @@ export function CellsPage() {
   const list = cells.data ?? [];
   const canCells = app.can('policy.write');
   const canMove = app.can('schools.write');
+  const [all, setAll] = useState<string[]>([]);
+  const actions = useQuery({ queryKey: ['actions'], queryFn: app.api.actions.list, retry: false });
+  const moving = (actions.data ?? []).filter((a) => a.action === 'school.move' && !a.dryRun && (a.status === 'pending_approval' || a.status === 'running'));
+  const places = list.reduce((n, c) => n + c.maxSchools, 0);
+  const placed = list.reduce((n, c) => n + c.schools, 0);
+  const open = list.filter((c) => c.accepting);
+  const room = open.reduce((n, c) => n + Math.max(0, c.maxSchools - c.schools), 0);
   const refresh = () => void qc.invalidateQueries({ predicate: (q) => ['cells', 'schools', 'fleet', 'actions'].includes(String(q.queryKey[0])) });
   return (
     <Page title={tr('console.cells_page.cells')} sub={tr('console.cells_page.where_schools_run_each_cell')} toast={toast} loading={cells.isLoading}
@@ -36,41 +49,83 @@ export function CellsPage() {
           <EmptyState scene="cells" onAction={canCells ? () => setDlg({ kind: 'add' }) : undefined} />
         </div>
       ) : (
-        <>
-        <Tiles items={[
-          { label: tr('console.cells_page.cells'), value: list.length, note: tr('console.cells_page.open_to_new_schools', { length: list.filter((c) => c.accepting).length }), tone: 'v' },
-          { label: tr('console.cells_page.schools_placed'), value: list.reduce((n, c) => n + c.schools, 0), note: tr('console.cells_page.room_for', { p0: list.reduce((n, c) => n + c.maxSchools, 0) }), tone: 'a' },
-          { label: tr('console.cells_page.space_used'), value: `${Math.round((list.reduce((n, c) => n + c.schools, 0) / Math.max(1, list.reduce((n, c) => n + c.maxSchools, 0))) * 100)}%`, note: tr('console.cells_page.across_every_cell'), tone: 'i' },
-        ]} />
-        <section className="cards" data-even="">
-          {list.map((c) => {
-            const here = (schools.data ?? []).filter((s) => s.cell === c.key);
-            const full = c.maxSchools ? Math.round((c.schools / c.maxSchools) * 100) : 0;
-            return (
-              <Card key={c.key} title={tr('console.cells_page.cell', { key: c.key })} chip={<><span className="chip v">{TARGET[c.target] ?? c.target}</span>{!c.accepting && <span className="chip a">{tr('console.cells_page.closed_to_new_schools')}</span>}{canCells && <button className="btn sm" onClick={() => setDlg({ kind: 'manage', cell: c })}>{tr('console.cells_page.manage')}</button>}</>}>
-                <div className="us">
-                  <div className="r">{tr('console.cells_page.schools')}<b>{c.schools} {tr('console.cells_page.of')}{' '}{c.maxSchools}</b></div>
-                  <div className={`bar ${full > 80 ? 'warn' : ''}`}><i style={{ width: `${full}%` }}></i></div>
+        <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <section className="card deep" style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 40, padding: 28 }}>
+            <div className="vc" style={{ gap: 10, flex: '1 1 300px', minWidth: 0 }}>
+              <span className="lbl">{tr('console.cells_page.room_for_new_schools')}</span>
+              <div className="fig" style={{ fontSize: 56, lineHeight: '60px' }}>{tr('console.cells_page.n_places', { n: room })}</div>
+              <span className="note">{tr('console.cells_page.in_the_open_cells', { n: open.length })} · <b style={{ color: 'var(--on-deep)' }}>{tr('console.cells_page.n_of_m_used', { n: placed, m: places })}</b></span>
+            </div>
+            <div className="vc" style={{ gap: 14, justifyContent: 'center', flex: '1.4 1 380px', minWidth: 0 }}>
+              {list.map((c) => (
+                <div key={c.key} className="mrow" style={{ '--mc': 'minmax(0,150px) minmax(60px,1fr) auto', borderColor: 'var(--deep3)' } as React.CSSProperties}>
+                  <span style={{ color: 'var(--on-deep)', minWidth: 0 }}><b style={{ overflowWrap: 'anywhere' }}>{c.key}</b><small style={{ color: 'var(--on-deep2)' }}>{c.region}</small></span>
+                  <span className="bar" style={{ height: 10, background: 'var(--deep3)' }}><i style={{ width: `${pct(c)}%`, background: !c.accepting ? 'var(--on-deep2)' : pct(c) > 80 ? 'var(--warn-d)' : 'var(--bright)' }}></i></span>
+                  <span className="r num" style={{ color: 'var(--on-deep)' }}>{tr('console.cells_page.n_of_m', { n: c.schools, m: c.maxSchools })}</span>
                 </div>
-                <div className="kv" style={{ marginTop: 12 }}>{tr('console.cells_page.region')}<b>{c.region}</b></div>
-                <div className="lbl" style={{ margin: '12px 0 4px' }}>{tr('console.cells_page.schools_here')}</div>
-                {here.length === 0 && <EmptyNote icon="cells" title={tr('console.cells_page.no_schools_here_yet')} body={tr('console.cells_page.schools_placed_in_this_cell')} />}
-                <div className="lscroll" data-even-scroll="" style={{ maxHeight: 260 }}>
-                  {here.map((s) => {
-                    const st = statusOf(s);
-                    return (
-                      <div key={s.id} className="kv" style={{ alignItems: 'center' }}>
-                        <a href={url(`/schools/${s.id}`)} onClick={(e) => { e.preventDefault(); app.go(`/schools/${s.id}`); }} style={{ color: 'inherit', textDecoration: 'none', minWidth: 0, overflowWrap: 'anywhere' }}>{s.name}</a>
-                        <b style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className={`st ${st.tone}`}><i></i>{st.text}</span>{canMove && list.length > 1 && s.status === 'live' && <button className="btn sm" onClick={() => setDlg({ kind: 'move', school: s })}>{tr('console.cells_page.move')}</button>}</b>
-                      </div>
-                    );
-                  })}
+              ))}
+            </div>
+          </section>
+
+          {moving.length > 0 && (
+            <section className="card" style={{ gap: 12 }}>
+              <div className="ch" style={{ flexWrap: 'wrap' }}><span className="ht info" aria-hidden="true"><Icon name="route" /></span><h2>{tr('console.cells_page.moving_now')}</h2><small>{tr('console.cells_page.moving_note')}</small></div>
+              <div className="rows" style={{ margin: 0 }}>
+                {moving.map((a) => {
+                  const tint = tintFor(a.schoolName ?? '');
+                  return (
+                    <div key={a.id} className="row" style={{ flexWrap: 'wrap' }}>
+                      <span className="av" style={{ background: tint.bg, color: tint.fg }} aria-hidden="true">{initials(a.schoolName ?? '')}</span>
+                      <span className="grow" style={{ flex: '1 1 260px' }}><b>{a.schoolName}</b><small>{a.status === 'pending_approval' ? tr('console.cells_page.move_waiting', { asked: a.asked }) : a.asked}</small></span>
+                      <span className={`tag ${a.status === 'pending_approval' ? 'warn' : 'info'}`}>{a.status === 'pending_approval' ? tr('console.cells_page.waiting_for_approval') : tr('console.format.moving')}</span>
+                      {a.status === 'pending_approval' && <a className="btn sm" href={url('/approvals')} onClick={(e) => { e.preventDefault(); app.go('/approvals'); }}>{tr('console.cells_page.open_in_approvals')}</a>}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <section className="ccs" style={{ '--cn': Math.min(3, list.length) } as React.CSSProperties} data-even="">
+            {list.map((c) => {
+              const here = (schools.data ?? []).filter((s) => s.cell === c.key);
+              const shown = all.includes(c.key) ? here : here.slice(0, SHOWN);
+              const full = pct(c);
+              return (
+                <div key={c.key} className="cc">
+                  <div className="fx" style={{ gap: 10 }}>
+                    <span className="ht" aria-hidden="true"><Icon name="cells" /></span>
+                    <span className="grow"><b style={{ font: '700 17px/22px var(--fd)', overflowWrap: 'anywhere' }}>{c.key}</b><small className="t2" style={{ display: 'block', fontSize: 13 }}>{[...new Set([TARGET[c.target] ?? c.target, c.region].map((x) => x.trim()).filter(Boolean).map((x) => x.charAt(0).toUpperCase() + x.slice(1)))].join(' · ')}</small></span>
+                    {canCells && <button className="btn sm" onClick={() => setDlg({ kind: 'manage', cell: c })}>{tr('console.cells_page.manage')}</button>}
+                  </div>
+                  <div className="vc" style={{ gap: 8 }}>
+                    <div className="fx" style={{ gap: 8, fontSize: 14, flexWrap: 'wrap' }}><b className="num">{c.schools}</b><span className="t2">{tr('console.cells_page.of_n_schools', { n: c.maxSchools })}</span><span className="sp"></span>
+                      {!c.accepting ? <span className="tag xs">{tr('console.cells_page.closed_to_new_schools')}</span> : full > 80 ? <span className="tag xs warn">{tr('console.cells_page.nearly_full')}</span> : <span className="tag xs ok">{tr('console.cells_page.open')}</span>}</div>
+                    <div className="bar"><i style={{ width: `${full}%`, ...(!c.accepting ? { background: 'var(--t3)' } : full > 80 ? { background: 'var(--warn)' } : {}) }}></i></div>
+                  </div>
+                  <div className="lbl" style={{ marginTop: 4 }}>{tr('console.cells_page.schools_here')}</div>
+                  {here.length === 0 ? <EmptyNote icon="cells" title={tr('console.cells_page.no_schools_here_yet')} body={tr('console.cells_page.schools_placed_in_this_cell')} /> : (
+                    <div className={`vc ${shown.length > 25 ? 'lscroll' : ''}`} data-even-scroll="">
+                      {shown.map((s) => {
+                        const st = statusOf(s);
+                        const tint = tintFor(s.name);
+                        return (
+                          <div key={s.id} className="sr">
+                            <span className="av sm" style={{ background: tint.bg, color: tint.fg }} aria-hidden="true">{initials(s.name)}</span>
+                            <span style={{ minWidth: 0 }}><a href={url(`/schools/${s.id}`)} onClick={(e) => { e.preventDefault(); app.go(`/schools/${s.id}`); }} style={{ color: 'inherit', overflowWrap: 'anywhere' }}><b>{s.name}</b></a><small>{tr('console.cells_page.n_students', { n: s.students })}</small></span>
+                            <span className="fx" style={{ gap: 6 }}><span className={`tag xs ${TONE[st.tone] ?? ''}`}>{st.text}</span>{canMove && list.length > 1 && s.status === 'live' && <button className="btn sm" onClick={() => setDlg({ kind: 'move', school: s })}>{tr('console.cells_page.move')}</button>}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {here.length > SHOWN && !all.includes(c.key) && <a href={`#${c.key}`} onClick={(e) => { e.preventDefault(); setAll([...all, c.key]); }} style={{ color: 'var(--brand-ink)', font: '600 13px/18px var(--fb)', marginTop: 'auto' }}>{tr('console.cells_page.all_n_schools', { n: here.length })}</a>}
+                  {!c.accepting && here.length > 0 && <p className="note-c" style={{ marginTop: 'auto' }}>{tr('console.cells_page.closed_note')}</p>}
                 </div>
-              </Card>
-            );
-          })}
-        </section>
-        </>
+              );
+            })}
+          </section>
+        </div>
       )}
     </Page>
   );
