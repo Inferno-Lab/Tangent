@@ -32,8 +32,10 @@ async function flow(name, ctxOpts, fn) {
     passed++;
     console.log(`✓ ${name}`);
   } catch (e) {
-    errors.push(`${name}: ${e.message.split('\n')[0]}`);
-    console.log(`✗ ${name}: ${e.message.split('\n')[0]}`);
+    // A timeout's first line names no element: the call log's "waiting for" line says which one never came.
+    const why = [e.message.split('\n')[0], e.message.match(/waiting for (.+)/)?.[1]].filter(Boolean).join(' · waiting for ').replace(/\x1b\[[0-9;]*m|\[\d+m/g, '');
+    errors.push(`${name}: ${why}`);
+    console.log(`✗ ${name}: ${why}`);
     await page.screenshot({ path: `${out}/FAIL-${name.replace(/\W+/g, '_')}.png` }).catch(() => undefined);
   }
   await ctx.close();
@@ -401,29 +403,35 @@ await flow('support: a session shows the banner and cannot change anything', {},
 
 await flow('console: billing generates invoices once', { storage: consoleStore }, async (p) => {
   await p.goto(`${CONSOLE}/billing`, { waitUntil: 'networkidle' });
-  await p.getByRole('button', { name: 'Create invoices' }).click();
+  const create = p.getByRole('button', { name: /^Create .* invoices$/ });
+  await create.click();
   await expectVisible(p.getByRole('status'), 'the result toast');
-  await p.getByRole('button', { name: 'Create invoices' }).click();
+  await create.click();
   await expectVisible(p.getByText(/already have an invoice|invoice/), 'the repeat message');
 });
 
 await flow('console: billing records part of a payment, then takes it back', { storage: consoleStore }, async (p) => {
   await p.goto(`${CONSOLE}/billing`, { waitUntil: 'networkidle' });
-  if (!(await p.getByRole('button', { name: 'Open', exact: true }).count())) {
-    await p.getByRole('button', { name: 'Create invoices' }).click();
-    await expectVisible(p.getByRole('button', { name: 'Open', exact: true }), 'the month’s invoice');
+  // The invoice opens in the panel beside the list: an unpaid one is under To collect, or Not sent while it is a draft.
+  const inv = p.locator('#invoice');
+  const record = inv.getByRole('button', { name: 'Record a payment' });
+  if (!(await p.locator('.trow:not(.h)').count())) {
+    await p.getByRole('button', { name: /^Create .* invoices$/ }).click();
+    await expectVisible(p.getByRole('status'), 'the result toast');
   }
-  await p.getByRole('button', { name: 'Open', exact: true }).first().click();
-  const d = p.getByRole('dialog');
-  await d.getByRole('button', { name: 'Record a payment' }).click();
-  await d.getByLabel('Amount paid').fill('1');
-  await d.getByLabel('Payment reference').fill('E2E-PART');
-  await d.getByRole('button', { name: 'Record the payment' }).click();
+  const tabs = p.getByRole('navigation', { name: 'Invoices' });
+  for (const tab of ['To collect', 'Not sent']) {
+    await tabs.getByRole('button', { name: new RegExp(`^${tab}`) }).click();
+    if (await record.count()) break;
+  }
+  await record.click();
+  await inv.getByLabel('Amount paid').fill('1');
+  await inv.getByLabel('Payment reference').fill('E2E-PART');
+  await inv.getByRole('button', { name: 'Record the payment' }).click();
   await expectVisible(p.getByText('Payment recorded.'), 'the payment toast');
-  await p.getByRole('button', { name: 'Open', exact: true }).first().click();
-  await expectVisible(d.getByText(/Paid on .*E2E-PART/), 'the payment line');
-  await d.getByRole('button', { name: 'Take back the last payment' }).click();
-  await p.getByRole('dialog').getByRole('button', { name: /^Yes|Take it back|Mark/ }).last().click();
+  await expectVisible(inv.getByText(/Paid on .*E2E-PART/), 'the payment line');
+  await inv.getByRole('button', { name: 'Take back the last payment' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Mark not paid' }).click();
   await expectVisible(p.getByText('Payment taken back.'), 'the taken-back toast');
 });
 
@@ -480,7 +488,7 @@ await flow('console: the cockpit opens every tab, saves its prices and emails th
   await p.getByRole('button', { name: 'Save', exact: true }).click();
   await expectVisible(p.getByText('Prices saved.'), 'the saved toast');
   await p.goto(`${CONSOLE}/cockpit/summary`, { waitUntil: 'networkidle' });
-  await p.getByRole('button', { name: 'Email it to me now' }).click();
+  await p.getByRole('button', { name: 'Email it to me', exact: true }).click();
   await expectVisible(p.getByText(/Summary sent to/), 'the sent toast');
 });
 
@@ -692,7 +700,7 @@ await flow('console: a cell is added and managed, a school can be moved', { stor
   await p.getByLabel('Region').fill('this computer');
   await p.getByRole('dialog').getByRole('button', { name: 'Add cell' }).click();
   await expectVisible(p.getByText(/Cell e2e-cell added/), 'the added toast');
-  const cell = p.locator('.card', { has: p.getByRole('heading', { name: 'Cell e2e-cell' }) });
+  const cell = p.getByRole('group', { name: 'e2e-cell', exact: true });
   await cell.getByRole('button', { name: 'Manage' }).click();
   await p.getByRole('switch', { name: 'Accept new schools' }).click();
   await p.getByRole('button', { name: 'Save', exact: true }).click();
@@ -929,7 +937,7 @@ await flow('console: go-live reconciles the dues with the old system, and a rest
   await p.goto(`${CONSOLE}/health`, { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Run a drill now' }).click();
   await expectVisible(p.getByText(/^Restored [\d,]+ rows of /), 'the drill’s result', 90000);
-  await expectVisible(p.locator('.rw', { hasText: /rows · [\d,]+ students/ }), 'the drill listed');
+  await expectVisible(p.getByText(/rows · [\d,]+ students/).first(), 'the drill listed');
 });
 
 await flow('admin: the sign-in page shows the school’s mark and its privacy notice', {}, async (p) => {
@@ -1047,7 +1055,7 @@ await flow('design system: every overlay opens and closes from the keyboard, and
 // ── Phase 3B and 4 ───────────────────────────────────────────────────────
 await flow('console: integrations add a custom connection, test it and route texts to it', { storage: consoleStore }, async (p) => {
   await p.goto(`${CONSOLE}/integrations`, { waitUntil: 'networkidle' });
-  await expectVisible(p.getByText('Sandbox mode'), 'the mode banner');
+  await expectVisible(p.getByText('Sandbox', { exact: true }).first(), 'the mode tag');
   await p.getByRole('button', { name: 'Add a connection' }).first().click();
   const d = p.getByRole('dialog');
   await pick(p, d, 'Provider', 'Custom HTTP');
@@ -1064,7 +1072,7 @@ await flow('console: integrations add a custom connection, test it and route tex
   await expectVisible(td.getByRole('status'), 'the test result', 20000);
   await td.getByRole('button', { name: 'Close' }).click();
   await p.getByRole('tab', { name: /Routing/ }).click();
-  await p.locator('.rw', { hasText: 'Text messages' }).getByRole('button', { name: /^(Set|Change)$/ }).click();
+  await p.getByRole('group', { name: 'Text messages', exact: true }).getByRole('button', { name: /^(Set|Change)$/ }).click();
   await p.getByRole('dialog').getByLabel('Connection').click();
   await p.getByRole('option', { name: /^E2E texts · Test/ }).last().click();
   await p.getByRole('dialog').getByRole('button', { name: 'Save route' }).click();
