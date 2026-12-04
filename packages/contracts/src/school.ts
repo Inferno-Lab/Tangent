@@ -23,6 +23,17 @@ export interface ClassInfo {
   classTeacherName: string | null;
 }
 
+/** A subject: its colour, the periods a week the school gives it, how many teachers teach it, and the grades the timetable has it in (null until it does). */
+export interface SubjectRow {
+  id: string;
+  name: string;
+  color: string;
+  perWeek: number;
+  teachers: number;
+  gradeFrom: number | null;
+  gradeTo: number | null;
+}
+
 export interface StudentRow {
   id: string;
   admissionNo: string;

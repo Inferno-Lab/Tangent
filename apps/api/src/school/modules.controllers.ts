@@ -4,7 +4,7 @@ import {
   DataRequestCreate, DataRequestDecision, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EventSave, ExamCreate, ExamMarksPut, HomeworkCreate, HomeworkMarks, InvoiceListQuery, StaffCreate, StaffPatch,
   ThreadCreate, ThreadPatch, ThreadReply, ReportQuery, StudentImport, schoolToday,
   type DataRequestRow, type EnquiryRow, type EventReply, type EventRow, type ExamMarksView, type ImportResult, type ExamResults, type ExamRow, type HomeworkDetail, type HomeworkRow, type InvoiceListRow, type InvoiceListSummary, type Paged,
-  type ReceiptRow, type ReportData, type ReportInfo, RoleDefSave, type RoleRow, type StaffRow, EnquiryApply, type ApplyInfo, ExamRemarksPut, type StudentDetail, type ThreadDetail, type ThreadRow,
+  type ReceiptRow, type ReportData, type ReportInfo, RoleDefSave, type RoleRow, type StaffRow, type SubjectRow, EnquiryApply, type ApplyInfo, ExamRemarksPut, type StudentDetail, type ThreadDetail, type ThreadRow,
 } from '@tangent/contracts';
 import { z } from 'zod';
 import { ZodPipe } from '@tangent/nest-kit';
@@ -30,8 +30,13 @@ export class LearningController {
   constructor(private readonly learning: LearningService) {}
 
   @Get('subjects') @Require('students.read')
-  async subjects(@Tenant() t: TenantCtx): Promise<{ id: string; name: string; color: string }[]> {
-    return (await t.pool.query<{ id: string; name: string; color: string }>('select id, name, color from subjects order by name')).rows;
+  async subjects(@Tenant() t: TenantCtx): Promise<SubjectRow[]> {
+    // Who teaches it and in which grades, from the staff's subjects and the timetable as it is now.
+    return (await t.pool.query<SubjectRow>(`select s.id, s.name, s.color, s.per_week as "perWeek",
+        (select count(*) from (select user_id from staff_subjects where subject_id = s.id union select teacher_id from timetable_slots where subject_id = s.id) x)::int as teachers,
+        g.lo as "gradeFrom", g.hi as "gradeTo"
+      from subjects s left join lateral (select min(c.grade) lo, max(c.grade) hi from timetable_slots ts join classes c on c.id = ts.class_id where ts.subject_id = s.id) g on true
+      order by s.name`)).rows;
   }
 
   @Get('homework') @RequireModule('homework') @Require('homework.read')

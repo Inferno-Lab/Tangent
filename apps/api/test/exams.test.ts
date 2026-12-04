@@ -15,6 +15,15 @@ afterAll(async () => {
 const call = (method: string, path: string, body?: unknown) => h.call(method, path, { token, body });
 const subjects = async () => (await call('GET', '/v1/subjects')).json.map((s: any) => s.id) as string[];
 
+describe('subjects', () => {
+  it('say how many periods a week, how many teachers and which grades the timetable has them in', async () => {
+    const all = (await call('GET', '/v1/subjects')).json as { name: string; perWeek: number; teachers: number; gradeFrom: number | null; gradeTo: number | null }[];
+    const taught = all.filter((s) => s.gradeFrom !== null);
+    expect(taught.length).toBeGreaterThan(0);
+    for (const s of taught) { expect(s.teachers).toBeGreaterThan(0); expect(s.gradeTo!).toBeGreaterThanOrEqual(s.gradeFrom!); expect(s.perWeek).toBeGreaterThan(0); }
+  });
+});
+
 describe('exams the school’s way', () => {
   it('takes its kind from the school’s list and keeps an invigilator to one room at a time', async () => {
     const [a, b] = await subjects();
