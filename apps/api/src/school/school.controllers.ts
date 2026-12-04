@@ -274,6 +274,12 @@ export class NoticesController {
     await this.notices.remove(t, u, id);
   }
 
+  /** How many families opened it, class by class (the classes this person sees). */
+  @Get(':id/by-class') @Require('notices.read')
+  async byClass(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) {
+    return this.notices.byClass(t, id, await classScope(t, u));
+  }
+
   /** Who has not acknowledged a notice that asked for it, to remind them. */
   @Get(':id/not-acknowledged') @Require('notices.read')
   async notAcked(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) {

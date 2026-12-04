@@ -410,6 +410,8 @@ export interface NoticeRow {
   /** For a published notice: how many it reached, how many opened it, and (when asked) acknowledged it. */
   reach: { audience: number; read: number; acked: number };
 }
+/** A sent notice's families in one class: how many it reached and how many opened it. */
+export interface NoticeClassReach { classId: string; className: string; families: number; read: number }
 
 // Approvals
 /** Every kind of request the approvals queue holds: the type and the API's filter read this one list. */

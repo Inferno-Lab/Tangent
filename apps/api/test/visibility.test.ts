@@ -97,8 +97,11 @@ describe('a teacher sees only the classes they teach', () => {
   });
 
   it('who has not acknowledged a notice and who replied to an event are their classes’ families only', async () => {
-    const notice = (await h.schoolSql<{ id: string }>("select id from notices where audience = 'all' limit 1"))[0];
-    if (notice) {
+    // a notice to everyone that asks to be acknowledged, sent here so the check never passes having checked nothing
+    const sent = await h.call('POST', '/v1/notices', { token: principal, body: { title: 'Sports day', body: 'Sports day is on Friday.', audience: 'everyone', needsAck: true, publish: true } });
+    expect(sent.status, sent.text).toBe(201);
+    const notice = sent.json as { id: string };
+    {
       const families = (await get(teacher, `/v1/notices/${notice.id}/not-acknowledged`)).json as { id: string }[];
       const everyone = (await get(principal, `/v1/notices/${notice.id}/not-acknowledged`)).json as { id: string }[];
       expect(families.length).toBeLessThanOrEqual(everyone.length);
@@ -107,6 +110,12 @@ describe('a teacher sees only the classes they teach', () => {
          where g.user_id = any($1) and not exists (select 1 from student_guardians sg2 join students s2 on s2.id = sg2.student_id where sg2.guardian_id = g.id and s2.class_id = any($2))`,
         [families.map((f) => f.id), mine]);
       expect(outside).toEqual([]);
+      // the families who opened it, class by class: a teacher's classes only, and never more opened than reached
+      const theirs = (await get(teacher, `/v1/notices/${notice.id}/by-class`)).json as { classId: string; families: number; read: number }[];
+      const all = (await get(principal, `/v1/notices/${notice.id}/by-class`)).json as { classId: string; families: number; read: number }[];
+      expect(theirs.every((c) => mine.includes(c.classId))).toBe(true);
+      expect(all.length).toBeGreaterThanOrEqual(theirs.length);
+      expect(all.every((c) => c.read <= c.families)).toBe(true);
     }
     const event = (await h.schoolSql<{ event_id: string }>('select event_id from event_rsvps limit 1'))[0];
     if (event) {
