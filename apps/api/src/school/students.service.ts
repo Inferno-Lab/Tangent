@@ -81,6 +81,7 @@ export class StudentsService {
     if (q.classId) where.push(`s.class_id = ${add(q.classId)}`);
     if (scope) where.push(`s.class_id = any(${add(scope)}::text[])`);
     if (q.house) where.push(`s.house = ${add(q.house)}`);
+    if (q.medium) where.push(`s.class_id in (select id from classes where medium = ${add(q.medium)})`);
     if (q.feeStatus === 'overdue') where.push('coalesce(fee.overdue, 0) > 0');
     else if (q.feeStatus === 'due') where.push('coalesce(fee.overdue, 0) = 0 and coalesce(fee.due, 0) > 0');
     else if (q.feeStatus === 'paid') where.push('coalesce(fee.overdue, 0) = 0 and coalesce(fee.due, 0) = 0');
@@ -129,12 +130,13 @@ export class StudentsService {
     return out;
   }
 
-  async summary(t: TenantCtx, q: Pick<StudentQuery, 'classId' | 'house'>, scope: string[] | null, perms: readonly string[]): Promise<StudentSummary> {
+  async summary(t: TenantCtx, q: Pick<StudentQuery, 'classId' | 'house' | 'medium'>, scope: string[] | null, perms: readonly string[]): Promise<StudentSummary> {
     const { today, last } = await this.days(t);
     const params: unknown[] = [today, last];
     const where: string[] = [];
     if (q.classId) { params.push(q.classId); where.push(`s.class_id = $${params.length}`); }
     if (q.house) { params.push(q.house); where.push(`s.house = $${params.length}`); }
+    if (q.medium) { params.push(q.medium); where.push(`s.class_id in (select id from classes where medium = $${params.length})`); }
     if (scope) { params.push(scope); where.push(`s.class_id = any($${params.length}::text[])`); }
     where.push("s.status = 'active'");
     const w = where.length ? `where ${where.join(' and ')}` : '';

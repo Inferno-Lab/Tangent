@@ -32,6 +32,7 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
   ],
   school: [
     { key: 'week', title: 'The school week', help: 'The days the school is closed every week and the day a week starts.', keys: ['calendar.weeklyOff', 'calendar.weekStarts'] },
+    { key: 'mediums', title: 'Mediums', help: 'The languages the school teaches in, where it has more than one. Each class is taught in one.', keys: ['classes.mediums'] },
     { key: 'requests', title: 'Requests and who decides them', help: 'The steps each request goes through, and whether staff answer them in the app.', keys: ['workflows.steps', 'approvals.inApp'] },
     { key: 'dashboard', title: 'The dashboard', help: 'What the dashboard shows the office.', keys: ['dashboard.rollClasses'] },
     { key: 'tangent', title: 'What the school changes itself', help: 'Parts of the school’s data that Tangent keeps for it, or lets it change.', keys: ['roles.schoolEdits', 'classes.schoolEdits', 'calendar.schoolEdits'] },

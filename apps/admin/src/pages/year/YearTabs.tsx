@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, fmtDate, parseDay, schoolToday, subjectColour, weekday } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyNote, EmptyState, Field, Icon, Skeleton, rowFill, t } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyNote, EmptyState, Field, Icon, Segmented, Skeleton, rowFill, t } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, dateLabel, useSetting } from '../../app/kit';
+import { AddBtn, dateLabel, useMediums, useSetting } from '../../app/kit';
 import { BellDays, type BellDay } from './BellDays';
 import { useSetupEditor } from './SetupSections';
 
@@ -224,12 +224,15 @@ export function ClassesTab({ tabs }: Tab) { const app = useApp();
   const ed = useSetupEditor(say);
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes });
   const [q, setQ] = useState('');
+  // The languages the school teaches in, where it has more than one: each class names its medium, and the list can show one.
+  const mediums = useMediums();
+  const [medium, setMedium] = useState('');
   const frame = (body: React.ReactNode) => <Frame tabs={tabs} toast={toast} sub={t('admin.year_tabs.sub_classes')} overlays={ed.overlay}
     actions={ed.can('classes') && <AddBtn onClick={() => ed.open('classes')}>{t('admin.year_tabs.add_class')}</AddBtn>}>{body}</Frame>;
   if (!ed.list.data || !classes.data) return frame(classes.isError ? <EmptyNote icon="warning" title={t('admin.year_tabs.didnt_load')} /> : <Loading ed={ed} />);
   if (!classes.data.length) return frame(<EmptyState scene="year" label={t('admin.setup_sections.add_the_first_class')} onAction={ed.can('classes') ? () => ed.open('classes') : undefined} />);
   const find = q.trim().toLowerCase();
-  const shown = classes.data.filter((c) => !find || `${c.name} ${c.classTeacherName ?? ''}`.toLowerCase().includes(find));
+  const shown = classes.data.filter((c) => (!medium || c.medium === medium) && (!find || `${c.name} ${c.classTeacherName ?? ''} ${mediums.name(c.medium)}`.toLowerCase().includes(find)));
   const grades = [...new Set(shown.map((c) => c.grade))].sort((a, b) => a - b).map((g) => ({ g, rows: shown.filter((c) => c.grade === g).sort((a, b) => a.section.localeCompare(b.section)) }));
   const students = classes.data.reduce((n, c) => n + c.studentCount, 0);
   const none = classes.data.filter((c) => !c.classTeacherName).length;
@@ -238,6 +241,7 @@ export function ClassesTab({ tabs }: Tab) { const app = useApp();
     <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div className="fbar">
         <div style={{ width: 300, maxWidth: '100%' }}><Field label="" icon="search" type="search" aria-label={t('admin.year_tabs.find')} placeholder={t('admin.year_tabs.find_class')} value={q} onChange={setQ} /></div>
+        {mediums.list.length > 0 && <Segmented label={t('admin.year_tabs.medium')} value={medium} onChange={setMedium} options={[{ value: '', label: t('admin.year_tabs.every_medium') }, ...mediums.list.map((m) => ({ value: m.key, label: mediums.name(m.key), count: classes.data.filter((c) => c.medium === m.key).length }))]} />}
         <span className="note"><b className="num" style={{ color: 'var(--t1)' }}>{students}</b> {t('admin.year_tabs.students_in_classes', { n: classes.data.length })}{none > 0 && <> · <span className="down">{t('admin.year_tabs.no_teacher_n', { n: none })}</span></>}</span>
       </div>
       {!grades.length ? <EmptyNote icon="search" title={t('admin.year_tabs.nothing_matches')} /> : (
@@ -249,7 +253,7 @@ export function ClassesTab({ tabs }: Tab) { const app = useApp();
                 {rows.map((c) => { const r = rowOf(c.name);
                   return <Row key={c.id} name={c.name} cols="32px minmax(0,1fr) auto" onOpen={r && ed.can('classes') ? () => ed.open('classes', r) : undefined}>
                     <span className="lt">{c.section}</span>
-                    <span className="cut"><b style={{ fontWeight: 600 }}>{c.classTeacherName ?? t('admin.year_tabs.no_class_teacher')}</b><small className="num">{t('admin.year_tabs.n_students', { n: c.studentCount })}</small></span>
+                    <span className="cut"><b style={{ fontWeight: 600 }}>{c.classTeacherName ?? t('admin.year_tabs.no_class_teacher')}</b><small className="num">{t('admin.year_tabs.n_students', { n: c.studentCount })}{mediums.list.length > 0 && ` · ${mediums.name(c.medium) || t('admin.year_tabs.no_medium')}`}</small></span>
                     {c.classTeacherName ? <span /> : <span className="tag xs warn">{t('admin.year_tabs.choose')}</span>}
                   </Row>; })}
               </div>

@@ -13,6 +13,39 @@ afterAll(async () => {
   await h?.close();
 });
 
+describe('mediums', () => {
+  it('names each class’s medium from the school’s list, keeps it a year on, and finds its students', async () => {
+    const settings = (await h.call('GET', '/v1/settings', { token })).json;
+    const mediums = [{ key: 'english', name: 'English' }, { key: 'gujarati', name: 'Gujarati' }];
+    expect((await h.call('PATCH', '/v1/settings', { token, body: { expectedVersion: settings.version, changes: { 'classes.mediums': mediums } } })).status).toBe(200);
+    const classes = (await h.call('GET', '/v1/classes', { token })).json as { id: string; name: string; grade: number; section: string; medium: string | null; studentCount: number }[];
+    expect(classes.every((c) => c.medium === null)).toBe(true);
+    // A class with students whose next grade exists: it moves to Gujarati, and the next grade gains a Gujarati class of its own.
+    const from = classes.find((c) => c.studentCount > 0 && classes.some((x) => x.grade === c.grade + 1))!;
+    const put = (row: Record<string, string>) => h.call('PUT', '/v1/setup/classes', { token, body: { row } });
+    expect((await put({ class: from.name, grade: String(from.grade), section: from.section, medium: 'Gujarati' })).status).toBe(200);
+    for (const c of classes.filter((x) => x.grade === from.grade + 1)) expect((await put({ class: c.name, grade: String(c.grade), section: c.section, medium: 'english' })).status).toBe(200);
+    expect((await put({ class: `${from.grade + 1} G`, grade: String(from.grade + 1), section: 'G', medium: 'Gujarati' })).status).toBe(200);
+    // A medium the school does not teach in is refused, by name.
+    const odd = await put({ class: from.name, grade: String(from.grade), section: from.section, medium: 'Hindi' });
+    expect(odd.status).toBe(400);
+    expect(JSON.stringify(odd.json)).toContain('Gujarati');
+
+    const after = (await h.call('GET', '/v1/classes', { token })).json as typeof classes;
+    expect(after.find((c) => c.id === from.id)!.medium).toBe('gujarati');
+    const gujarati = after.find((c) => c.name === `${from.grade + 1} G`)!;
+    expect(gujarati.medium).toBe('gujarati');
+    // A year on, the class goes to the next grade's class in its own medium, not the one with its letter.
+    const preview = (await h.call('GET', '/v1/year/promotion', { token })).json;
+    expect(preview.classes.find((c: any) => c.fromClassId === from.id).toClassId).toBe(gujarati.id);
+
+    const list = (await h.call('GET', '/v1/students?medium=gujarati&limit=100', { token })).json;
+    expect(list.total).toBe(from.studentCount);
+    expect(list.items.every((s: any) => s.classId === from.id)).toBe(true);
+    expect((await h.call('GET', '/v1/students/summary?medium=gujarati', { token })).status).toBe(200);
+  }, 120_000);
+});
+
 describe('year-end', () => {
   it('promotes only into a drafted year, and starts the year only after a promotion into it', async () => {
     const view = (await h.call('GET', '/v1/year', { token })).json;

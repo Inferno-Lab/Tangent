@@ -2228,6 +2228,8 @@
  "admin.students_page.try_a_first_name_or": "Try a first name, or an {@admissionNumber} like 2019/0412.",
  "admin.students_page.try_again": "Try again",
  "admin.students_page.uses_the_app": "uses the app",
+ "admin.students_page.medium": "Medium",
+ "admin.students_page.any_medium": "Any medium",
  "admin.support_banner.end_session": "End session",
  "admin.support_banner.left": "left",
  "admin.support_banner.read_only": "· read-only",
@@ -2882,6 +2884,7 @@
  "admin.attendance_page.class_teacher_takes_it": "{name} takes this class’s roll call; you can look at it here.",
  "admin.attendance_page.the_class_teacher": "The class teacher",
  "admin.setup_sections.class_teacher": "Class teacher",
+ "admin.setup_sections.none": "None",
  "admin.events_page.on_a_holiday": "The school is closed that day ({name}). Families still see the event, so check the day is right.",
  "admin.timetable.view.draft": "draft",
  "admin.timetable.view.published": "published",
@@ -3027,5 +3030,8 @@
  "admin.year_tabs.school_day": "School day",
  "admin.year_tabs.part_teaching": "Teaching {pct}%",
  "admin.year_tabs.part_breaks": "Breaks {pct}%",
- "admin.year_tabs.part_other": "Assembly and the rest {pct}%"
+ "admin.year_tabs.part_other": "Assembly and the rest {pct}%",
+ "admin.year_tabs.medium": "Medium",
+ "admin.year_tabs.every_medium": "Every medium",
+ "admin.year_tabs.no_medium": "No medium set"
 }

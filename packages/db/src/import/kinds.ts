@@ -102,9 +102,9 @@ const ok = (key: string, errors: string[], exists: boolean) => ({ key, errors, e
 const kind = <L>(impl: Impl<L>) => impl;
 
 // ── what most kinds look up ────────────────────────────────────────────────
-type ClassRow = { id: string; name: string; grade: number; section: string; class_teacher_id: string | null; year_id: string };
+type ClassRow = { id: string; name: string; grade: number; section: string; class_teacher_id: string | null; year_id: string; medium: string | null };
 async function classMap(db: Q) {
-  const { rows } = await db.query<ClassRow>('select id, name, grade, section, class_teacher_id, year_id from classes');
+  const { rows } = await db.query<ClassRow>('select id, name, grade, section, class_teacher_id, year_id, medium from classes');
   return new Map(rows.map((r) => [classKey(r.name), r]));
 }
 async function studentMap(db: Q) {
@@ -237,11 +237,11 @@ const subjects = kind<Map<string, SubjectRow>>({
   async export(db) { return (await db.query<Row>('select id, name, per_week::text from subjects order by name')).rows; },
 });
 
-type ClassLookups = { year: string | null; classes: Map<string, ClassRow>; staff: Map<string, string> };
+type ClassLookups = { year: string | null; classes: Map<string, ClassRow>; staff: Map<string, string>; mediums: ListItem[] };
 const classes = kind<ClassLookups>({
   async load(db) {
     const year = (await db.query<{ id: string }>('select id from academic_years order by current desc, starts_on desc limit 1')).rows[0]?.id ?? null;
-    return { year, classes: await classMap(db), staff: await staffMap(db) };
+    return { year, classes: await classMap(db), staff: await staffMap(db), mediums: await savedSetting(db, 'classes.mediums') };
   },
   check(r, l) {
     const gs = gradeSection(r.grade && r.section ? `${r.grade} ${r.section}` : r.class!);
@@ -249,17 +249,20 @@ const classes = kind<ClassLookups>({
       ...(!l.year ? ['Add the academic year first (Academic years, or School setup).'] : []),
       ...(!gs ? [`“${r.class}” does not read as a class: write it like 8 A, VIII-A or LKG B.`] : []),
       ...(r.class_teacher && !l.staff.has(lc(r.class_teacher)) ? [`No staff member has the email ${r.class_teacher}: import staff first.`] : []),
+      // A medium is one of the school's (Academic year → Settings → Mediums); a school of one medium has none to give.
+      ...(r.medium?.trim() && !listKey(l.mediums, r.medium) ? [l.mediums.length ? tx('Medium is one of the school’s: {names}.', { names: l.mediums.map((m) => m.name).join(', ') }) : tx('Add the school’s mediums first (Academic year → Settings), or leave Medium empty.')] : []),
     ];
     return ok(classKey(r.class!), errors, l.classes.has(classKey(r.class!)));
   },
-  writes: (rows, l) => [{ table: 'classes', pk: ['id'], cols: ['grade', 'section', 'class_teacher_id'], rows: rows.map((r) => {
+  writes: (rows, l) => [{ table: 'classes', pk: ['id'], cols: ['grade', 'section', 'class_teacher_id', 'medium'], rows: rows.map((r) => {
     const gs = gradeSection(r.grade && r.section ? `${r.grade} ${r.section}` : r.class!)!;
     const was = l.classes.get(classKey(r.class!));
-    return { id: was?.id ?? newId('cls'), year_id: was?.year_id ?? l.year, name: was?.name ?? gs.label, grade: gs.grade, section: gs.section, class_teacher_id: r.class_teacher ? l.staff.get(lc(r.class_teacher)) : was?.class_teacher_id ?? null };
+    return { id: was?.id ?? newId('cls'), year_id: was?.year_id ?? l.year, name: was?.name ?? gs.label, grade: gs.grade, section: gs.section, class_teacher_id: r.class_teacher ? l.staff.get(lc(r.class_teacher)) : was?.class_teacher_id ?? null,
+      medium: r.medium === undefined ? was?.medium ?? null : (r.medium.trim() ? listKey(l.mediums, r.medium) : null) };
   }) }],
   totals: (rows) => [{ label: 'Classes', value: String(rows.length) }, { label: 'With a class teacher', value: String(rows.filter((r) => r.class_teacher).length) }],
   async export(db) {
-    return (await db.query<Row>("select c.id, c.name as class, c.grade::text, c.section, coalesce(u.email, '') as class_teacher from classes c left join users u on u.id = c.class_teacher_id order by c.grade, c.section")).rows;
+    return (await db.query<Row>("select c.id, c.name as class, c.grade::text, c.section, coalesce(u.email, '') as class_teacher, coalesce(c.medium, '') as medium from classes c left join users u on u.id = c.class_teacher_id order by c.grade, c.section")).rows;
   },
 });
 

@@ -333,6 +333,9 @@ export const SchoolSettingsSchema = z.object({
   'lists.genders': schoolList(DEFAULT_GENDERS),
   'lists.relationships': schoolList(DEFAULT_RELATIONSHIPS),
   'lists.bloodGroups': schoolList(DEFAULT_BLOOD_GROUPS),
+  // The languages the school teaches in, where it has more than one (English, Gujarati, Hindi…): each class is taught in one. None:
+  // a school of one medium, which is never asked for one.
+  'classes.mediums': schoolList([], 0, 12),
   // The school's own fields on its records (§3.6.3), per kind of record.
   'fields.custom': CustomFieldsSetting.default({}),
   // How addresses are written in the school's country (§3.3.5): its parts, names and postal code format.
