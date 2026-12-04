@@ -52,6 +52,8 @@ type RowProps = {
   note?: ReactNode;
   /** Shown under the control (the console's colour card under the brand colour). */
   after?: ReactNode;
+  /** A structure shows its editor straight away (its part of a settings page is open to change), not folded behind Change. */
+  open?: boolean;
 };
 
 /** Settings that are a whole structure (a list, the school's words, steps, letters' parts): long to read, rarely changed. */
@@ -68,7 +70,7 @@ const FOLDED = new Set<SettingMeta['kind']>([
 export function SettingRow(props: RowProps) {
   const [open, setOpen] = useState(false);
   const { meta, value, error, disabled, note } = props;
-  if (!FOLDED.has(meta.kind)) return <SettingControl {...props} />;
+  if (!FOLDED.has(meta.kind) || props.open) return <SettingControl {...props} />;
   if (open || error) return <SettingControl {...props} onDone={error ? undefined : () => setOpen(false)} />;
   const help = note ?? meta.help;
   const said = settingText(meta, value);

@@ -209,11 +209,13 @@ await flow('admin: the school edits its own profile, sees none of what Tangent s
   await expectVisible(p.getByRole('heading', { name: 'School profile' }), 'the School profile page');
   // The school's own setting: changed, saved with a note, and still there after a reload.
   const tagline = `Learning together, ${Date.now() % 1000}`;
+  // Settings read in words, a part at a time: Change opens one part to edit.
+  await p.getByRole('region', { name: 'Name and contact' }).getByRole('button', { name: 'Change', exact: true }).click();
   await p.getByLabel('Tagline').fill(tagline);
   await p.getByRole('button', { name: 'Save', exact: true }).click();
   await expectVisible(p.getByText(/^Saved\. The admin and the app follow/), 'the saved toast');
   await p.reload({ waitUntil: 'networkidle' });
-  if ((await p.getByLabel('Tagline').inputValue()) !== tagline) throw new Error('the tagline was not kept');
+  await expectVisible(p.getByRole('region', { name: 'Name and contact' }).getByText(tagline, { exact: true }), 'the kept tagline');
   // What Tangent sets (the brand colour, the country, how people sign in) is not shown at all: the school asks Tangent.
   if (await p.getByLabel('Brand colour').count()) throw new Error('a setting Tangent owns is shown to the school');
   for (const gone of ['Sign-in and security', 'The app', 'Messages']) {

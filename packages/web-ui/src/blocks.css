@@ -358,3 +358,16 @@
   .nest .hb .vf{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0}
   .nest .hb .vf>span:first-child{grid-column:1/-1}
 }
+
+/* A part of a settings page (SettingsEditor): its settings read as lines, name on the left and the value in words on the right;
+   open to change, its controls take the card. */
+.nest .setpart{gap:18px}
+.nest .setpart.on{box-shadow:inset 0 0 0 2px var(--brand)}
+.nest .setread{display:flex;flex-direction:column}
+.nest .setline{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px 24px;align-items:baseline;padding:12px 0;border-top:1px solid var(--line)}
+.nest .setline:first-child{border-top:0;padding-top:4px}
+.nest .setl{font:600 14px/20px var(--fb);color:var(--ink2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;overflow-wrap:anywhere}
+.nest .setv{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.nest .setwas{flex-basis:100%;font:400 13px/18px var(--fb);color:var(--ink3);overflow-wrap:anywhere}
+.nest .setv b{font:650 14px/20px var(--fb);color:var(--ink);overflow-wrap:anywhere}
+@media (max-width:600px){.nest .setline{grid-template-columns:minmax(0,1fr);gap:4px}}

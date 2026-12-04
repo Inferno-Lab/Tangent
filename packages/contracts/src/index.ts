@@ -21,6 +21,7 @@ export * from './packs.js';
 export * from './phones.js';
 export * from './i18n.js';
 export * from './settings-meta.js';
+export * from './settings-topics.js';
 export * from './import.js';
 export * from './theme.js';
 export * from './hue.js';
