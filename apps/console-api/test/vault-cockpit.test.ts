@@ -66,6 +66,9 @@ describe('the vault', () => {
     expect(stale.status).toBe(409);
     const open = (await h.c('GET', `/console/v1/vault/items/${item}`, { token: t })).json;
     expect(open.password).toBe('a-second-long-password-77');
+    expect(open.openedThisMonth).toBe(2);
+    // shown by name, not by email
+    expect(open.versions[0].changedBy).not.toContain('@');
     expect(open.versions.map((v: { version: number }) => v.version)).toEqual([1]);
     const back = await h.c('POST', `/console/v1/vault/items/${item}/versions/${open.versions[0].id}/restore`, { token: t, body: { expectedVersion: 2 } });
     expect(back.json.version).toBe(3);
