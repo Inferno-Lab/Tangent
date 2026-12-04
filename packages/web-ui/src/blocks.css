@@ -338,6 +338,8 @@
   .nest .hb .g,.nest .hb .split,.nest .hb .steps{grid-template-columns:minmax(0,1fr)!important}
   .nest .hb .funnel{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
   .nest .hb .months{grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* a list beside its detail fills the detail's height; stacked above it, it keeps a height of its own */
+  .nest .hb .split>.card>.lscroll{flex:none!important;max-height:440px!important}
 }
 @media (max-width:600px){
   .nest .hb .ccs,.nest .hb .months{grid-template-columns:minmax(0,1fr)}
@@ -348,4 +350,7 @@
   .nest .hb .kpis .kpi:first-child{border-top:0;padding-top:0}
   .nest .hb .kpis .kpi b{font-size:26px}
   .nest .hb .fig{font-size:clamp(40px,13vw,64px)!important}
+  /* a field's name goes above its value, so the value has the row */
+  .nest .hb .vf{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0}
+  .nest .hb .vf>span:first-child{grid-column:1/-1}
 }

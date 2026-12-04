@@ -439,16 +439,19 @@ await flow('console: the vault keeps an item sealed, shows its code, keeps its v
   await d.getByLabel('Authenticator key').fill('JBSWY3DPEHPK3PXP');
   await d.getByRole('button', { name: 'Save', exact: true }).click();
   await expectVisible(p.getByText('Saved and sealed.'), 'the saved toast');
-  await expectVisible(d.getByText(/^\d{3} \d{3}$/), 'the authenticator code');
-  await expectVisible(d.getByText('••••••••••••'), 'the hidden password');
-  await d.getByRole('button', { name: 'Show' }).first().click();
-  if (await d.getByText('••••••••••••').count()) throw new Error('the password should show');
-  await d.getByRole('button', { name: 'Change' }).click();
+  // the saved item opens beside the list
+  const m = p.locator('main');
+  await expectVisible(m.getByText(/^\d{3} \d{3}$/), 'the authenticator code');
+  await expectVisible(m.getByText('••••••••••••'), 'the hidden password');
+  await m.getByRole('button', { name: 'Show' }).first().click();
+  if (await m.getByText('••••••••••••').count()) throw new Error('the password should show');
+  await m.getByRole('button', { name: 'Change', exact: true }).click();
   await d.getByLabel('Username').fill('founder@example.com');
   await d.getByRole('button', { name: 'Save', exact: true }).click();
-  await expectVisible(d.getByText('Earlier versions'), 'the earlier versions');
-  await expectVisible(d.getByText('Who looked and changed it'), 'the activity');
-  await d.getByRole('button', { name: 'Move to the bin' }).click();
+  await expectVisible(m.getByText('Version 1', { exact: true }), 'the earlier version');
+  await expectVisible(m.getByText('Who looked', { exact: true }), 'the activity');
+  await m.getByRole('button', { name: 'More', exact: true }).click();
+  await p.getByRole('menuitem', { name: 'Move to the bin' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Move to the bin', exact: true }).last().click();
   await expectVisible(p.getByText(/Moved to the bin/), 'the binned toast');
   await p.goto(`${CONSOLE}/vault/bin`, { waitUntil: 'networkidle' });

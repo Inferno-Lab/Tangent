@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
-import { VAULT_FILE_MAX, VAULT_KINDS, VAULT_KIND_INFO, type VaultField, type VaultItem, type VaultItemInput, type VaultKind, type VaultRow, type VaultView } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyState, Field, FilePick, Icon, MenuButton, NumberField, Select, SelectField, Skeleton, busyFor, confirmFirst, t, useShake } from '@tangent/web-ui';
+import { VAULT_FILE_MAX, VAULT_KINDS, VAULT_KIND_INFO, fmtDate, type VaultField, type VaultItem, type VaultItemInput, type VaultKind, type VaultRow, type VaultView } from '@tangent/contracts';
+import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyState, Field, FilePick, Icon, Menu, NumberField, Select, SelectField, Skeleton, busyFor, confirmFirst, t, useShake, type IconName } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago, when } from '../../app/format';
@@ -33,6 +33,11 @@ const readAs = (f: File, text: boolean) => new Promise<string>((ok, no) => {
 const saveBlob = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 const size = (n: number) => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 ** 2).toFixed(1)} MB`);
 
+const KIND_ICON: Record<VaultKind, IconName> = {
+  login: 'person', key: 'key', database: 'database', server: 'layers', certificate: 'shield', signing: 'mobile', bank: 'card', recovery: 'lock', bundle: 'columns', document: 'file', note: 'edit',
+};
+const initials = (who: string) => who.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
 /**
  * The vault: every password, key, code and secret file Tangent depends on. Every super admin opens it as any page (nothing more
  * to type); each item is sealed before it is stored, every look and copy is recorded, earlier versions are kept, and a deleted
@@ -41,7 +46,6 @@ const size = (n: number) => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${Math.round
 export function VaultPage() {
   const app = useApp();
   const qc = useQueryClient();
-  const { tab, tabs } = usePageTabs('/vault');
   const { toast, say } = useToast();
   const [find, setFind] = useState('');
   const [folder, setFolder] = useState('');
@@ -49,11 +53,18 @@ export function VaultPage() {
   const [starred, setStarred] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [menu, setMenu] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [older, setOlder] = useState<string | null>(null);
   const [dlg, setDlg] = useState<'import' | 'export' | 'restore' | null>(null);
   const q = useQuery({ queryKey: ['vault'], queryFn: app.api.vault.view, enabled: app.can('vault.use') });
+  // Opening an item is a look the vault records, so nothing opens until someone picks it, and it is read again only after a change.
+  const item = useQuery({ queryKey: ['vault-item', open], queryFn: () => app.api.vault.get(open!), enabled: !!open && app.can('vault.use'), staleTime: Infinity, refetchOnWindowFocus: false });
   const refresh = () => void qc.invalidateQueries({ queryKey: ['vault'] });
-  const star = useMutation({ mutationFn: (r: VaultRow) => app.api.vault.favorite(r.id, !r.favorite), onSuccess: refresh, onError: (e) => say((e as Error).message, 'bad') });
+  const reload = () => { void qc.invalidateQueries({ queryKey: ['vault-item', open] }); refresh(); };
+  const v = q.data;
+  const h = v?.health;
+  const flagged = h ? new Set([...h.weak, ...h.reused.flat(), ...h.due, ...h.expiring, ...h.expired, ...h.old, ...h.noOwner, ...h.noAuthenticator]).size : undefined;
+  const { tab, tabs } = usePageTabs('/vault', { items: v?.items.length, health: flagged, bin: v?.bin.length });
   if (!app.can('vault.use')) {
     return (
       <Page title={t('console.vault_page.vault')} sub={t('console.vault_page.sub')}>
@@ -61,81 +72,100 @@ export function VaultPage() {
       </Page>
     );
   }
-  const v = q.data;
   const items = v?.items ?? [];
   const needle = find.trim().toLowerCase();
   const shown = items.filter((r) => (!folder || r.folder === folder) && (!kind || r.kind === kind) && (!starred || r.favorite)
     && (!needle || [r.title, r.url, r.username, r.folder, VAULT_KIND_INFO[r.kind].label].some((x) => x.toLowerCase().includes(needle))))
-    .sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.title.localeCompare(b.title));
+    .sort((a, b) => Number(!a.folder) - Number(!b.folder) || a.folder.localeCompare(b.folder) || Number(b.favorite) - Number(a.favorite) || a.title.localeCompare(b.title));
+  const groups = [...new Set(shown.map((r) => r.folder))].map((f) => ({ folder: f, rows: shown.filter((r) => r.folder === f) }));
+  const reused = new Set(h?.reused.flat() ?? []);
+  const tag = (r: VaultRow) => {
+    if (h?.expired.includes(r.id)) return <span className="tag xs bad">{t('console.vault_page.expired')}</span>;
+    if (h?.weak.includes(r.id)) return <span className="tag xs bad">{t('console.vault_page.weak')}</span>;
+    if (reused.has(r.id)) return <span className="tag xs bad">{t('console.vault_page.used_twice')}</span>;
+    if (r.expiresOn && h?.expiring.includes(r.id)) return <span className="tag xs warn">{t('console.vault_page.n_days', { n: daysTo(r.expiresOn) })}</span>;
+    if (h?.due.includes(r.id)) return <span className="tag xs warn">{t('console.vault_page.due')}</span>;
+    return null;
+  };
+  const sub = (r: VaultRow) => [r.username, VAULT_KIND_INFO[r.kind].label, r.expiresOn ? t('console.vault_page.expires_day', { day: fmtDate(r.expiresOn, 'day') }) : r.files ? t('console.vault_page.n_files', { n: r.files }) : t('console.vault_page.changed_ago', { ago: ago(r.updatedAt) })].filter(Boolean).join(' · ');
+  const cards: { key: string; icon: IconName; bad: boolean; n: number; title: string; help: string; none: string }[] = h ? [
+    { key: 'weak', icon: 'warning', bad: true, n: h.weak.length, title: t('console.vault_page.weak'), help: t('console.vault_page.weak_card'), none: t('console.vault_page.weak_none') },
+    { key: 'reused', icon: 'copy', bad: true, n: h.reused.length, title: t('console.vault_page.used_twice'), help: t('console.vault_page.used_twice_card'), none: t('console.vault_page.used_twice_none') },
+    { key: 'due', icon: 'time', bad: false, n: h.due.length, title: t('console.vault_page.due_to_change_2'), help: t('console.vault_page.due_card'), none: t('console.vault_page.due_none') },
+    { key: 'expiring', icon: 'calendarEnd', bad: false, n: h.expiring.length + h.expired.length, title: t('console.vault_page.expiring_soon'), help: t('console.vault_page.expiring_card'), none: t('console.vault_page.expiring_none') },
+    { key: 'noOwner', icon: 'person', bad: false, n: h.noOwner.length, title: t('console.vault_page.nobody_looks_after'), help: t('console.vault_page.nobody_card'), none: t('console.vault_page.nobody_none') },
+  ] : [];
+  const r = open ? item.data : undefined;
   return (
     <Page title={t('console.vault_page.vault')} sub={t('console.vault_page.sub')} toast={toast} tabs={tabs} loading={q.isLoading}
       error={q.isError ? { message: (q.error as Error).message, retry: () => void q.refetch() } : null}
       actions={<span className="tgrow">
-        <MenuButton label={t('console.vault_page.more')} open={menu} onOpenChange={setMenu} chevron menuLabel={t('console.vault_page.more')}>
-          <button role="menuitem" onClick={() => { setMenu(false); setDlg('import'); }}>{t('console.vault_page.import_a_list')}</button>
-          <button role="menuitem" onClick={() => { setMenu(false); setDlg('export'); }}>{t('console.vault_page.download_a_locked_copy')}</button>
-          <button role="menuitem" onClick={() => { setMenu(false); setDlg('restore'); }}>{t('console.vault_page.restore_a_locked_copy')}</button>
-        </MenuButton>
+        <button className="btn" onClick={() => setDlg('import')}><Icon name="upload" />{t('console.vault_page.import')}</button>
         <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />{t('console.vault_page.add_an_item')}</button>
       </span>}
       overlays={<>
-        {adding && v && <Editor view={v} onClose={() => setAdding(false)} onDone={(id) => { setAdding(false); refresh(); say(t('console.vault_page.saved_sealed')); setOpen(id); }} />}
-        {open && v && <ItemDialog id={open} view={v} say={say} onClose={() => setOpen(null)} onChanged={refresh} />}
+        {adding && v && <Editor view={v} onClose={() => setAdding(false)} onDone={(id) => { setAdding(false); refresh(); say(t('console.vault_page.saved_sealed')); setOpen(id); app.go('/vault'); }} />}
+        {editing && v && r && <Editor view={v} item={r} onClose={() => setEditing(false)} onDone={() => { setEditing(false); reload(); say(t('console.vault_page.saved_sealed')); }} />}
+        {older && r && <VersionDialog item={r} versionId={older} onClose={() => setOlder(null)} onDone={() => { setOlder(null); reload(); say(t('console.vault_page.earlier_version_back')); }} />}
         {dlg === 'import' && <ImportDialog folders={v?.folders ?? []} onClose={() => setDlg(null)} onDone={(m) => { setDlg(null); refresh(); say(m); }} />}
         {dlg === 'export' && <ExportDialog onClose={() => setDlg(null)} onDone={(m) => { setDlg(null); say(m); }} />}
         {dlg === 'restore' && <RestoreDialog onClose={() => setDlg(null)} onDone={(m) => { setDlg(null); refresh(); say(m); }} />}
       </>}>
       {tab === 'items' && (items.length === 0 ? <div><EmptyState scene="vault" onAction={() => setAdding(true)} /></div> : (
-        <Card title={t('console.vault_page.items')} chip={<span className="chip">{shown.length}</span>} style={{ padding: 0 }}>
-          <div className="fend" style={{ padding: '0 20px 12px', gap: 12 }}>
-            <div style={{ flex: '1 1 220px' }}><Field type="search" label={t('console.vault_page.find')} value={find} onChange={setFind} placeholder={t('console.vault_page.find_example')} /></div>
-            <Select compact aria-label={t('console.vault_page.folder')} value={folder} onChange={setFolder} options={[{ value: '', label: t('console.vault_page.every_folder') }, ...(v?.folders ?? []).map((f) => ({ value: f, label: f }))]} />
-            <Select compact aria-label={t('console.vault_page.kind')} value={kind} onChange={setKind} options={[{ value: '', label: t('console.vault_page.every_kind') }, ...KIND_OPTIONS]} />
-            <Checkbox checked={starred} onChange={setStarred} label={t('console.vault_page.starred_only')} />
-          </div>
-          {shown.length === 0 ? <div style={{ padding: '0 20px 20px' }}><EmptyNote icon="search" title={t('console.vault_page.nothing_matches')} body={t('console.vault_page.try_another_word')} /></div> : (
-            <div className="lscroll">
-              {shown.map((r) => (
-                <div key={r.id} className="rw" style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 20px', minHeight: 64, height: 'auto', flexWrap: 'wrap' }}>
-                  <button className="btn sm ghost" aria-pressed={r.favorite} aria-label={r.favorite ? t('console.vault_page.unstar') : t('console.vault_page.star')} data-tip={r.favorite ? t('console.vault_page.unstar') : t('console.vault_page.star')}
-                    disabled={busyFor(star, r)} onClick={() => star.mutate(r)} style={{ color: r.favorite ? 'var(--a)' : undefined }}><Icon name="star" /></button>
-                  <span style={{ flex: '1 1 160px', minWidth: 0 }}>
-                    <b style={{ display: 'block', font: '700 14px var(--fb)', overflowWrap: 'anywhere' }}>{r.title}</b>
-                    <small style={{ color: 'var(--ink3)', overflowWrap: 'anywhere' }}>{[VAULT_KIND_INFO[r.kind].label, r.username, r.url].filter(Boolean).join(' · ')}</small>
-                  </span>
-                  <span className="tgrow" style={{ gap: 6 }}>
-                    {r.folder && <span className="chip">{r.folder}</span>}
-                    <Due r={r} />
-                    {r.files > 0 && <span className="chip"><Icon name="attach" />{r.files}</span>}
-                    {r.hasTotp && <span className="chip v">{t('console.vault_page.authenticator')}</span>}
-                  </span>
-                  <button className="btn sm" onClick={() => setOpen(r.id)}>{t('console.vault_page.open')}</button>
+        <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <section className="ccs" style={{ '--cn': 5 } as CSSProperties}>
+            {cards.map((c) => (
+              <button key={c.key} type="button" className="cc" style={{ textAlign: 'start', cursor: 'pointer' }} onClick={() => app.go('/vault/health')}>
+                <span className="fx" style={{ gap: 10 }}><span className={`ht ${!c.n ? 'info' : c.bad ? 'bad' : 'warn'}`} style={{ width: 32, height: 32, borderRadius: 10 }}><Icon name={c.icon} size={16} /></span><b className="d num" style={{ fontSize: 26, lineHeight: '30px' }}>{c.n}</b></span>
+                <span className="vc"><b>{c.title}</b><small className="t2" style={{ fontSize: 12, lineHeight: '16px' }}>{c.n ? c.help : c.none}</small></span>
+              </button>
+            ))}
+          </section>
+
+          <div className="split" style={{ '--sc': '400px minmax(0,1fr)', alignItems: 'stretch' } as CSSProperties}>
+            <section className="card" style={{ padding: 16, gap: 12 }}>
+              <Field label="" icon="search" type="search" aria-label={t('console.vault_page.find')} placeholder={t('console.vault_page.find_example')} value={find} onChange={setFind} />
+              <div className="fbar">
+                <div style={{ flex: 1, minWidth: 0 }}><Select aria-label={t('console.vault_page.folder')} value={folder} onChange={setFolder} options={[{ value: '', label: t('console.vault_page.every_folder') }, ...(v?.folders ?? []).map((f) => ({ value: f, label: f }))]} /></div>
+                <div style={{ flex: 1, minWidth: 0 }}><Select aria-label={t('console.vault_page.kind')} value={kind} onChange={setKind} options={[{ value: '', label: t('console.vault_page.every_kind') }, ...KIND_OPTIONS]} /></div>
+                <button type="button" className="ib" aria-pressed={starred} aria-label={t('console.vault_page.starred_only')} data-tip={t('console.vault_page.starred_only')} onClick={() => setStarred(!starred)} style={starred ? { color: 'var(--brand-ink)' } : undefined}><Icon name={starred ? 'starred' : 'star'} /></button>
+              </div>
+              {shown.length === 0 ? <EmptyNote icon="search" title={t('console.vault_page.nothing_matches')} body={t('console.vault_page.try_another_word')} /> : (
+                <div className="vc lscroll" style={{ flex: '1 1 200px', minHeight: 200, maxHeight: 'none' }}>
+                  {groups.map((g) => (
+                    <div key={g.folder} className="vc">
+                      <div className="gh"><span>{g.folder || t('console.vault_page.no_folder')}</span><span className="num">· {g.rows.length}</span></div>
+                      {g.rows.map((x) => (
+                        <div key={x.id} className={`li ${open === x.id ? 'on' : ''}`} role="button" tabIndex={0} aria-current={open === x.id || undefined} style={{ cursor: 'pointer' }}
+                          onClick={() => setOpen(x.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(x.id); } }}>
+                          <span className="ht" style={{ width: 36, height: 36, borderRadius: 12 }}><Icon name={KIND_ICON[x.kind]} /></span>
+                          <span className="grow"><b>{x.title}</b><small>{sub(x)}</small></span>
+                          {x.favorite && <Icon name="starred" size={16} style={{ color: 'var(--brand-ink)' }} />}
+                          {tag(x)}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
+            </section>
+
+            <div className="vc" style={{ gap: 20 }}>
+              {!open ? <EmptyCard title={t('console.vault_page.nothing_open')} icon="lock" heading={t('console.vault_page.pick_an_item')} body={t('console.vault_page.pick_an_item_body')} />
+                : item.isLoading ? <section className="card"><Skeleton kind="form" rows={5} /></section>
+                : item.isError || !r ? <section className="card"><EmptyNote icon="warning" title={t('console.vault_page.it_did_not_open')} body={(item.error as Error)?.message ?? ''} /></section>
+                : <ItemPanel r={r} view={v!} say={say} onEdit={() => setEditing(true)} onOlder={setOlder} onChanged={reload} onBinned={() => { setOpen(null); refresh(); say(t('console.vault_page.moved_to_the_bin')); }} />}
             </div>
-          )}
-        </Card>
+          </div>
+        </div>
       ))}
-      {tab === 'health' && v && <Health view={v} onOpen={setOpen} />}
+      {tab === 'health' && v && <Health view={v} onOpen={(id) => { setOpen(id); app.go('/vault'); }} onCopy={setDlg} />}
       {tab === 'bin' && v && <Bin rows={v.bin} say={say} onChanged={refresh} />}
     </Page>
   );
 }
 
-/** When an item expires or is due to change, as a chip: only when it is within thirty days or past. */
-function Due({ r }: { r: VaultRow }) {
-  const dates = [r.expiresOn && { d: r.expiresOn, what: 'expires' as const }, r.rotateDue && { d: r.rotateDue, what: 'due' as const }].filter(Boolean) as { d: string; what: 'expires' | 'due' }[];
-  const next = dates.sort((a, b) => a.d.localeCompare(b.d))[0];
-  if (!next) return null;
-  const n = daysTo(next.d);
-  if (n > 30) return null;
-  const text = next.what === 'expires'
-    ? (n < 0 ? t('console.vault_page.expired_days_ago', { n: -n }) : n === 0 ? t('console.vault_page.expires_today') : t('console.vault_page.expires_in_days', { n }))
-    : (n <= 0 ? t('console.vault_page.due_to_change') : t('console.vault_page.change_in_days', { n }));
-  return <span className={`chip ${n <= 0 ? 'c' : 'a'}`}>{text}</span>;
-}
-
-function Health({ view, onOpen }: { view: VaultView; onOpen: (id: string) => void }) {
+function Health({ view, onOpen, onCopy }: { view: VaultView; onOpen: (id: string) => void; onCopy: (d: 'export' | 'restore') => void }) {
   const byId = new Map(view.items.map((i) => [i.id, i]));
   const h = view.health;
   const groups: { key: string; title: string; help: string; ids: string[] }[] = [
@@ -151,10 +181,14 @@ function Health({ view, onOpen }: { view: VaultView; onOpen: (id: string) => voi
   const any = groups.some((g) => g.ids.length);
   if (!view.items.length) return <div><EmptyState scene="vault" /></div>;
   return (
-    <section className="grid cards">
+    <section className="grid">
+      <Card title={t('console.vault_page.a_locked_copy')} span="s12">
+        <div className="help" style={{ marginTop: 0 }}>{t('console.vault_page.a_locked_copy_help')}</div>
+        <div className="tgrow"><button className="btn" onClick={() => onCopy('export')}><Icon name="download" />{t('console.vault_page.download_a_locked_copy')}</button><button className="btn" onClick={() => onCopy('restore')}><Icon name="upload" />{t('console.vault_page.restore_a_locked_copy')}</button></div>
+      </Card>
       {!any && <div className="card s12 rise"><EmptyNote icon="checkCircle" title={t('console.vault_page.nothing_needs_a_look')} body={t('console.vault_page.nothing_needs_a_look_body')} /></div>}
       {groups.filter((g) => g.ids.length).map((g) => (
-        <Card key={g.key} title={g.title} chip={<span className={`chip ${['expired', 'reused', 'weak'].includes(g.key) ? 'c' : 'a'}`}>{g.ids.length}</span>} span="s6">
+        <Card key={g.key} title={g.title} chip={<span className={`chip ${['expired', 'reused', 'weak'].includes(g.key) ? 'c' : 'a'}`}>{g.ids.length}</span>} span="s12">
           <div className="help" style={{ marginTop: 0 }}>{g.help}</div>
           {g.ids.map((id, i) => {
             const r = byId.get(id);
@@ -190,108 +224,130 @@ function Bin({ rows, say, onChanged }: { rows: VaultRow[]; say: Say; onChanged: 
   );
 }
 
-/** One item opened: each value hidden until shown, copied with one click, its live code, files, earlier versions and who looked. */
-function ItemDialog({ id, view, say, onClose, onChanged }: { id: string; view: VaultView; say: Say; onClose: () => void; onChanged: () => void }) {
+/** One item opened beside the list: each value hidden until shown, copied with one click, its live code, files, who looked and earlier versions. */
+function ItemPanel({ r, view, say, onEdit, onOlder, onChanged, onBinned }: { r: VaultItem; view: VaultView; say: Say; onEdit: () => void; onOlder: (id: string) => void; onChanged: () => void; onBinned: () => void }) {
   const app = useApp();
-  const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['vault-item', id], queryFn: () => app.api.vault.get(id) });
-  const [editing, setEditing] = useState(false);
   const [shown, setShown] = useState<Record<string, boolean>>({});
-  const [older, setOlder] = useState<string | null>(null);
-  const reload = () => { void qc.invalidateQueries({ queryKey: ['vault-item', id] }); onChanged(); };
-  const bin = useMutation({ mutationFn: () => app.api.vault.bin(id), onSuccess: () => { onChanged(); onClose(); say(t('console.vault_page.moved_to_the_bin')); }, onError: (e) => say((e as Error).message, 'bad') });
+  const [menu, setMenu] = useState(false);
+  const [allLooks, setAllLooks] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
+  const star = useMutation({ mutationFn: () => app.api.vault.favorite(r.id, !r.favorite), onSuccess: onChanged, onError: (e) => say((e as Error).message, 'bad') });
+  const bin = useMutation({ mutationFn: () => app.api.vault.bin(r.id), onSuccess: onBinned, onError: (e) => say((e as Error).message, 'bad') });
   const upload = useMutation({
     mutationFn: async (f: File) => {
       if (f.size > VAULT_FILE_MAX) throw new Error(t('console.vault_page.a_file_can_be_at_most', { mb: VAULT_FILE_MAX / 1024 / 1024 }));
-      return app.api.vault.addFile(id, { name: f.name, mime: f.type || 'application/octet-stream', data: await readAs(f, false) });
+      return app.api.vault.addFile(r.id, { name: f.name, mime: f.type || 'application/octet-stream', data: await readAs(f, false) });
     },
-    onSuccess: () => { reload(); say(t('console.vault_page.file_kept')); }, onError: (e) => say((e as Error).message, 'bad'),
+    onSuccess: () => { onChanged(); say(t('console.vault_page.file_kept')); }, onError: (e) => say((e as Error).message, 'bad'),
   });
-  const dropFile = useMutation({ mutationFn: (fid: string) => app.api.vault.removeFile(fid), onSuccess: () => { reload(); say(t('console.vault_page.file_removed')); }, onError: (e) => say((e as Error).message, 'bad') });
+  const dropFile = useMutation({ mutationFn: (fid: string) => app.api.vault.removeFile(fid), onSuccess: () => { onChanged(); say(t('console.vault_page.file_removed')); }, onError: (e) => say((e as Error).message, 'bad') });
   const copy = async (field: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value);
       say(t('console.vault_page.copied_cleared_in_30'));
-      void app.api.vault.copied(id, field).catch(() => undefined);
+      void app.api.vault.copied(r.id, field).catch(() => undefined);
       // The clipboard is cleared after half a minute, unless something else was copied since.
       setTimeout(() => void navigator.clipboard.readText().then((now) => (now === value ? navigator.clipboard.writeText('') : undefined)).catch(() => undefined), 30_000);
     } catch { say(t('console.vault_page.the_browser_did_not_copy'), 'bad'); }
   };
   const download = (f: VaultItem['attachments'][number]) => void app.api.vault.file(f.id).then((b) => saveBlob(b, f.name), (e: Error) => say(e.message, 'bad'));
-  const r = q.data;
-  if (editing && r) return <Editor view={view} item={r} onClose={() => setEditing(false)} onDone={() => { setEditing(false); reload(); say(t('console.vault_page.saved_sealed')); }} />;
-  if (older && r) return <VersionDialog item={r} versionId={older} onClose={() => setOlder(null)} onDone={() => { setOlder(null); reload(); say(t('console.vault_page.earlier_version_back')); }} />;
-  const info = r ? VAULT_KIND_INFO[r.kind] : null;
-  const secret = (key: string, label: string, value: string, multiline = false) => (
-    <div key={key} className="kv" style={{ alignItems: 'flex-start', gap: 10 }}>
-      <span style={{ minWidth: 0, flex: 1 }}>
-        <small className="lbl" style={{ display: 'block' }}>{label}</small>
-        <span className="num" style={{ display: 'block', overflowWrap: 'anywhere', whiteSpace: multiline && shown[key] ? 'pre-wrap' : undefined, color: 'var(--ink)', font: '600 14px var(--fb)' }}>{shown[key] ? value : '••••••••••••'}</span>
-      </span>
-      <span className="tgrow" style={{ gap: 6 }}>
-        <button className="btn sm ghost" aria-label={shown[key] ? t('console.vault_page.hide') : t('console.vault_page.show')} data-tip={shown[key] ? t('console.vault_page.hide') : t('console.vault_page.show')} onClick={() => setShown((s) => ({ ...s, [key]: !s[key] }))}><Icon name={shown[key] ? 'hide' : 'show'} /></button>
-        <button className="btn sm ghost" aria-label={t('console.vault_page.copy')} data-tip={t('console.vault_page.copy')} onClick={() => void copy(label, value)}><Icon name="copy" /></button>
-      </span>
-    </div>
+  const info = VAULT_KIND_INFO[r.kind];
+  const weak = view.health.weak.includes(r.id), old = view.health.old.includes(r.id);
+  const copyBtn = (label: string, value: string) => <button className="ib sm" aria-label={t('console.vault_page.copy')} data-tip={t('console.vault_page.copy')} onClick={() => void copy(label, value)}><Icon name="copy" size={16} /></button>;
+  const showBtn = (key: string) => <button className="ib sm" aria-label={shown[key] ? t('console.vault_page.hide') : t('console.vault_page.show')} data-tip={shown[key] ? t('console.vault_page.hide') : t('console.vault_page.show')} onClick={() => setShown((s) => ({ ...s, [key]: !s[key] }))}><Icon name={shown[key] ? 'hide' : 'show'} size={16} /></button>;
+  const secret = (key: string, label: string, value: string, multiline = false, extra?: ReactNode) => (
+    <div key={key} className="vf"><span>{label}</span>
+      <span className="vc" style={{ gap: 6, padding: '8px 0' }}><span className="mono" style={{ overflowWrap: 'anywhere', whiteSpace: multiline && shown[key] ? 'pre-wrap' : undefined, ...(shown[key] ? {} : { letterSpacing: '.18em' }) }}>{shown[key] ? value : '••••••••••••••••'}</span>{extra}</span>
+      <span className="acts">{showBtn(key)}{copyBtn(label, value)}</span></div>
   );
-  const plain = (label: string, value: string) => (
-    <div key={label} className="kv" style={{ alignItems: 'flex-start', gap: 10 }}>
-      <span style={{ minWidth: 0, flex: 1 }}><small className="lbl" style={{ display: 'block' }}>{label}</small><span style={{ display: 'block', overflowWrap: 'anywhere', color: 'var(--ink)', whiteSpace: 'pre-wrap' }}>{value}</span></span>
-      <button className="btn sm ghost" aria-label={t('console.vault_page.copy')} data-tip={t('console.vault_page.copy')} onClick={() => void copy(label, value)}><Icon name="copy" /></button>
-    </div>
+  const plain = (label: string, value: string) => <div key={label} className="vf"><span>{label}</span><span className="mono" style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', padding: '8px 0' }}>{value}</span><span className="acts">{copyBtn(label, value)}</span></div>;
+  const strength = r.password && (
+    <span className="fx" style={{ gap: 8, flexWrap: 'wrap' }}>
+      <span className="track" style={{ width: 120 }}><i style={{ width: weak ? '30%' : old ? '70%' : '100%', background: weak ? 'var(--bad)' : old ? 'var(--warn)' : 'var(--ok)' }}></i></span>
+      <small className="t2" style={{ fontSize: 12 }}>{[weak ? t('console.vault_page.weak') : t('console.vault_page.strong'), r.rotateDays && r.rotateDue ? (daysTo(r.rotateDue) > 0 ? t('console.vault_page.change_every_due_in', { n: r.rotateDays, d: daysTo(r.rotateDue) }) : t('console.vault_page.change_every_due_now', { n: r.rotateDays })) : ''].filter(Boolean).join(' · ')}</small>
+    </span>
   );
+  const looks = allLooks ? r.activity : r.activity.slice(0, 3);
   return (
-    <Dialog title={r?.title ?? t('console.vault_page.opening')} tag={info ? { text: info.label, tone: 'v' } : undefined} onClose={onClose} width={680}>
-      {q.isLoading ? <Skeleton kind="form" rows={4} /> : q.isError || !r ? <EmptyNote icon="warning" title={t('console.vault_page.it_did_not_open')} body={(q.error as Error)?.message ?? ''} /> : (
-        <div className="stack">
-          <div className="help" style={{ marginTop: 0 }}>{[r.folder, r.ownerName ? t('console.vault_page.looked_after_by', { name: r.ownerName }) : '', t('console.vault_page.changed_by_when', { by: r.updatedBy, when: ago(r.updatedAt) })].filter(Boolean).join(' · ')}</div>
-          {r.url && plain(t('console.vault_page.address'), r.url)}
+    <>
+      <section className="card" style={{ gap: 6 }}>
+        <div className="fx" style={{ gap: 14, paddingBottom: 10, flexWrap: 'wrap' }}>
+          <span className="ht" style={{ width: 48, height: 48, borderRadius: 16 }}><Icon name={KIND_ICON[r.kind]} /></span>
+          <span className="grow" style={{ minWidth: 200 }}><b className="d" style={{ fontSize: 22, lineHeight: '28px', display: 'block', overflowWrap: 'anywhere' }}>{r.title}</b>
+            <span className="meta">{r.folder && <span>{r.folder}</span>}<span>{info.label}</span><span>{t('console.vault_page.changed_ago_by', { ago: ago(r.updatedAt) })} <b>{r.updatedBy}</b></span></span></span>
+          <button className="ib" aria-pressed={r.favorite} aria-label={r.favorite ? t('console.vault_page.unstar') : t('console.vault_page.star')} data-tip={r.favorite ? t('console.vault_page.unstar') : t('console.vault_page.star')} disabled={star.isPending} onClick={() => star.mutate()} style={r.favorite ? { color: 'var(--brand-ink)' } : undefined}><Icon name={r.favorite ? 'starred' : 'star'} /></button>
+          <button className="btn" onClick={onEdit}>{t('console.vault_page.change')}</button>
+          <button ref={more} className="ib" aria-haspopup="menu" aria-expanded={menu} aria-label={t('console.vault_page.more')} data-tip={t('console.vault_page.more')} onClick={() => setMenu(!menu)}><Icon name="more" /></button>
+          <Menu open={menu} anchor={more} onClose={() => setMenu(false)} label={t('console.vault_page.more')}>
+            <button role="menuitem" className="dng" onClick={() => { setMenu(false); confirmFirst({ title: t('console.vault_page.move_to_bin_q'), body: t('console.vault_page.move_to_bin_q_body'), yes: t('console.vault_page.move_to_bin_q_yes') }, () => bin.mutate()); }}>{t('console.vault_page.move_to_the_bin')}</button>
+          </Menu>
+        </div>
+        <div className="vc">
           {r.username && plain(t('console.vault_page.username'), r.username)}
-          {r.password && secret('password', info?.secret ?? t('console.vault_page.secret'), r.password)}
+          {r.password && secret('password', info.secret ?? t('console.vault_page.secret'), r.password, false, strength)}
+          {r.url && plain(t('console.vault_page.address'), r.url)}
           {r.totp && <TotpRow id={r.id} onCopy={(c) => void copy(t('console.vault_page.authenticator_code'), c)} />}
           {r.fields.map((f, i) => (f.secret ? secret(`f${i}`, f.label, f.value, f.multiline) : f.value ? plain(f.label, f.value) : null))}
-          {r.notes && plain(t('console.vault_page.notes'), r.notes)}
-          {(r.expiresOn || r.rotateDays) && <div className="help">{[r.expiresOn && t('console.vault_page.expires_on', { day: r.expiresOn }), r.rotateDays && t('console.vault_page.change_every_days', { n: r.rotateDays, due: r.rotateDue })].filter(Boolean).join(' · ')}</div>}
-          <h3 style={{ margin: '16px 0 0' }}>{t('console.vault_page.files')}</h3>
-          {!r.attachments.length && <EmptyNote icon="attach" title={t('console.vault_page.no_file_kept')} body={t('console.vault_page.no_file_kept_body', { mb: VAULT_FILE_MAX / 1024 / 1024 })} />}
-          {r.attachments.map((f) => (
-            <div key={f.id} className="kv" style={{ gap: 10 }}>
-              <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{f.name}<br /><small style={{ color: 'var(--ink3)' }}>{size(f.size)} · {f.createdBy} · {ago(f.createdAt)}</small></span>
-              <span className="tgrow">
-                <button className="btn sm" onClick={() => download(f)}><Icon name="download" />{t('console.vault_page.download')}</button>
-                <button className="btn sm dng" disabled={busyFor(dropFile, f.id)} onClick={() => confirmFirst({ title: t('console.vault_page.remove_file_q'), body: t('console.vault_page.remove_file_q_body'), yes: t('console.vault_page.remove_file_q_yes') }, () => dropFile.mutate(f.id))}>{t('console.vault_page.remove')}</button>
-              </span>
-            </div>
-          ))}
-          <div><FilePick className="btn sm" disabled={upload.isPending} onPick={(f) => upload.mutate(f)}><Icon name="upload" />{upload.isPending ? t('console.vault_page.keeping') : t('console.vault_page.add_a_file')}</FilePick></div>
-          {r.versions.length > 0 && <>
-            <h3 style={{ margin: '16px 0 0' }}>{t('console.vault_page.earlier_versions')}</h3>
-            <div className="lscroll" style={{ maxHeight: 200 }}>
-              {r.versions.map((x) => <div key={x.id} className="kv"><span>{t('console.vault_page.version_by', { n: x.version, by: x.changedBy })}<br /><small style={{ color: 'var(--ink3)' }}>{when(x.at)}</small></span><button className="btn sm" onClick={() => setOlder(x.id)}>{t('console.vault_page.look')}</button></div>)}
-            </div>
-          </>}
-          {r.activity.length > 0 && <>
-            <h3 style={{ margin: '16px 0 0' }}>{t('console.vault_page.who_looked')}</h3>
-            <div className="lscroll" style={{ maxHeight: 200 }}>
-              {r.activity.map((a, i) => <div key={i} className="kv"><span style={{ overflowWrap: 'anywhere' }}>{a.actor}<br /><small style={{ color: 'var(--ink3)' }}>{ACTIVITY[a.action] ?? a.action}{a.detail ? ` · ${a.detail}` : ''}</small></span><small style={{ color: 'var(--ink3)' }}>{ago(a.at)}</small></div>)}
-            </div>
-          </>}
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
-            <button className="btn dng" disabled={bin.isPending} onClick={() => confirmFirst({ title: t('console.vault_page.move_to_bin_q'), body: t('console.vault_page.move_to_bin_q_body'), yes: t('console.vault_page.move_to_bin_q_yes') }, () => bin.mutate())}>{t('console.vault_page.move_to_the_bin')}</button>
-            <span className="tgrow"><button className="btn" onClick={onClose}>{t('console.vault_page.close')}</button><button className="btn pri" onClick={() => setEditing(true)}><Icon name="edit" />{t('console.vault_page.change')}</button></span>
-          </div>
+          {r.expiresOn && <div className="vf"><span>{t('console.vault_page.expires')}</span><span>{fmtDate(r.expiresOn, 'day')}</span><span></span></div>}
+          {r.notes && <div className="vf"><span>{t('console.vault_page.notes')}</span><span className="note-c" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', padding: '8px 0' }}>{r.notes}</span><span></span></div>}
+          <div className="vf"><span>{t('console.vault_page.files')}</span>
+            <span className="fx" style={{ gap: 8, flexWrap: 'wrap', padding: '8px 0' }}>
+              {r.attachments.map((f) => (
+                <span key={f.id} className="att"><Icon name="file" size={16} /><button type="button" className="lnk" style={{ font: 'inherit', overflowWrap: 'anywhere' }} onClick={() => download(f)} data-tip={t('console.vault_page.download')}>{f.name}</button><small className="num">{size(f.size)}</small>
+                  <button type="button" className="ib sm" style={{ width: 26, height: 26, boxShadow: 'none', background: 'transparent' }} aria-label={t('console.vault_page.remove_file', { name: f.name })} data-tip={t('console.vault_page.remove')} disabled={busyFor(dropFile, f.id)}
+                    onClick={() => confirmFirst({ title: t('console.vault_page.remove_file_q'), body: t('console.vault_page.remove_file_q_body'), yes: t('console.vault_page.remove_file_q_yes') }, () => dropFile.mutate(f.id))}><Icon name="close" size={14} /></button></span>
+              ))}
+              <FilePick className="btn sm quiet" disabled={upload.isPending} onPick={(f) => upload.mutate(f)}><Icon name="plus" size={16} />{upload.isPending ? t('console.vault_page.keeping') : t('console.vault_page.add_a_file')}</FilePick>
+            </span><span></span></div>
         </div>
-      )}
-    </Dialog>
+        <div className="meta" style={{ paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+          <span>{r.ownerName ? <>{t('console.vault_page.looked_after_by_label')} <b>{r.ownerName}</b></> : t('console.vault_page.nobody_looks_after_it')}</span>
+          <span>{t('console.vault_page.version')} <b className="num">{r.version}</b></span>
+          <span>{t('console.vault_page.opened_this_month', { n: r.openedThisMonth })}</span>
+        </div>
+      </section>
+      <div className="g" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }} data-even>
+        <section className="card">
+          <div className="ch"><h2>{t('console.vault_page.who_looked')}</h2>{r.activity.length > 3 && <a href="#looks" onClick={(e) => { e.preventDefault(); setAllLooks(!allLooks); }}>{allLooks ? t('console.vault_page.fewer') : t('console.vault_page.all_n', { n: r.activity.length })}<Icon name={allLooks ? 'caretUp' : 'next'} size={16} /></a>}</div>
+          {!r.activity.length ? <EmptyNote icon="show" title={t('console.vault_page.first_look')} body={t('console.vault_page.first_look_body')} /> : (
+            <div className={`rows ${allLooks ? 'lscroll' : ''}`}>
+              {looks.map((a, i) => <div key={i} className="row"><span className="av sm" aria-hidden="true">{initials(a.actor)}</span><span className="grow"><b style={{ overflowWrap: 'anywhere' }}>{did(a)}</b><small>{when(a.at)}</small></span></div>)}
+            </div>
+          )}
+        </section>
+        <section className="card">
+          <div className="ch"><h2>{t('console.vault_page.earlier_versions')}</h2><small className="num">{r.versions.length}</small></div>
+          {!r.versions.length ? <EmptyNote icon="layers" title={t('console.vault_page.no_earlier_version')} body={t('console.vault_page.no_earlier_version_body')} /> : (
+            <div className="rows lscroll">
+              {r.versions.map((x) => <div key={x.id} className="row"><span className="grow"><b>{t('console.vault_page.version_n', { n: x.version })}</b><small>{fmtDate(x.at.slice(0, 10), 'day')} · {x.changedBy}</small></span><button className="btn sm" onClick={() => onOlder(x.id)}>{t('console.vault_page.look')}</button></div>)}
+            </div>
+          )}
+        </section>
+      </div>
+    </>
   );
 }
 
-const ACTIVITY: Record<string, string> = {
-  'vault.opened': t('console.vault_page.act_opened'), 'vault.copied': t('console.vault_page.act_copied'), 'vault.added': t('console.vault_page.act_added'), 'vault.changed': t('console.vault_page.act_changed'),
-  'vault.imported': t('console.vault_page.act_imported'), 'vault.binned': t('console.vault_page.act_binned'), 'vault.restored': t('console.vault_page.act_restored'), 'vault.file_added': t('console.vault_page.act_file_added'),
-  'vault.file_opened': t('console.vault_page.act_file_opened'), 'vault.file_removed': t('console.vault_page.act_file_removed'), 'vault.version_opened': t('console.vault_page.act_version_opened'),
-  'vault.version_restored': t('console.vault_page.act_version_restored'), 'vault.restored_from_copy': t('console.vault_page.act_restored_from_copy'),
-};
+/** One line of an item's history as a sentence: who did what. */
+function did(a: VaultItem['activity'][number]): string {
+  const who = a.actor, what = a.detail;
+  switch (a.action) {
+    case 'vault.opened': return t('console.vault_page.did_opened', { who });
+    case 'vault.copied': return t('console.vault_page.did_copied', { who, what });
+    case 'vault.added': return t('console.vault_page.did_added', { who });
+    case 'vault.changed': return t('console.vault_page.did_changed', { who });
+    case 'vault.imported': return t('console.vault_page.did_imported', { who });
+    case 'vault.binned': return t('console.vault_page.did_binned', { who });
+    case 'vault.restored': return t('console.vault_page.did_restored', { who });
+    case 'vault.file_added': return t('console.vault_page.did_file_added', { who, what });
+    case 'vault.file_opened': return t('console.vault_page.did_file_opened', { who, what });
+    case 'vault.file_removed': return t('console.vault_page.did_file_removed', { who, what });
+    case 'vault.version_opened': return t('console.vault_page.did_version_opened', { who });
+    case 'vault.version_restored': return t('console.vault_page.did_version_restored', { who });
+    case 'vault.restored_from_copy': return t('console.vault_page.did_restored_from_copy', { who });
+    default: return `${who} · ${a.action}`;
+  }
+}
 
 /** The account's six-digit code, worked out by the server each half minute, with the seconds it has left. */
 function TotpRow({ id, onCopy }: { id: string; onCopy: (code: string) => void }) {
@@ -304,12 +360,10 @@ function TotpRow({ id, onCopy }: { id: string; onCopy: (code: string) => void })
     return () => clearInterval(timer);
   }, [q.refetch]);
   return (
-    <div className="kv" style={{ alignItems: 'center', gap: 10 }}>
-      <span style={{ minWidth: 0, flex: 1 }}><small className="lbl" style={{ display: 'block' }}>{t('console.vault_page.authenticator_code')}</small>
-        <b className="num" style={{ font: '700 22px var(--fd)', letterSpacing: '.08em', color: 'var(--ink)' }}>{q.data ? `${q.data.code.slice(0, 3)} ${q.data.code.slice(3)}` : '··· ···'}</b>
-        <small style={{ color: 'var(--ink3)', marginInlineStart: 10 }}>{t('console.vault_page.seconds_left', { n: left })}</small></span>
-      <button className="btn sm ghost" aria-label={t('console.vault_page.copy')} data-tip={t('console.vault_page.copy')} disabled={!q.data} onClick={() => q.data && onCopy(q.data.code)}><Icon name="copy" /></button>
-    </div>
+    <div className="vf"><span>{t('console.vault_page.authenticator')}</span>
+      <span className="fx" style={{ gap: 12 }}><span className="mono d" style={{ fontSize: 24, letterSpacing: '.12em' }}>{q.data ? `${q.data.code.slice(0, 3)} ${q.data.code.slice(3)}` : '··· ···'}</span>
+        <span className="ring" role="img" aria-label={t('console.vault_page.seconds_left', { n: left })}><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" fill="none" stroke="var(--s3)" strokeWidth="3"></circle><circle cx="17" cy="17" r="14" fill="none" stroke="var(--brand)" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${(left / 30) * 88} 88`}></circle></svg>{left}</span></span>
+      <span className="acts"><button className="ib sm" aria-label={t('console.vault_page.copy')} data-tip={t('console.vault_page.copy')} disabled={!q.data} onClick={() => q.data && onCopy(q.data.code)}><Icon name="copy" size={16} /></button></span></div>
   );
 }
 
