@@ -356,10 +356,18 @@ export const tips = async () => {
     // Brought into view first, as a person scrolls a wide table or the page to what they point at.
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     await frame();
-    el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    // Pointed at until its own tip shows: a tooltip ignores the pointer for a moment after a scroll, and on a busy machine it
+    // draws a frame or two late, so one try measured nothing (skipped) or the last element's tip.
+    const first = String(el.dataset.tip).split('\n')[0].trim();
+    let tip = null;
+    for (let i = 0; i < 40 && !tip; i++) {
+      el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      await frame();
+      tip = [...document.querySelectorAll('.tipx')].find((t) => t.textContent?.includes(first)) ?? null;
+    }
+    if (!tip) { out.push(`tip never showed: ${el.tagName.toLowerCase()} “${first.slice(0, 40)}”`); continue; }
+    // Its fit to the window is a second pass.
     await frame();
-    const tip = document.querySelector('.tipx');
-    if (!tip) continue;
     const t = tip.getBoundingClientRect();
     const k = ink(el);
     const side = el.dataset.tipSide === 'right';
