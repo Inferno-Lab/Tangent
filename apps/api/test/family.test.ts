@@ -74,6 +74,18 @@ describe('who is signed in', () => {
     expect(mine.map((c: any) => c.id)).toContain(cls);
     expect((await f(parent, '/teachers')).json.some((t: any) => t.name === h.people.classTeacher.name && t.subject === sci.key)).toBe(true);
   });
+  it('names the medium a class is taught in, only where the school lists mediums', async () => {
+    const [before] = await h.schoolSql('select medium from classes where id = $1', [cls]);
+    await h.schoolSql("update classes set medium = 'gu' where id = $1", [cls]);
+    try {
+      expect((await f(parent, `/classes/${cls}`)).json.medium).toBe('');
+      await h.setSettings({ 'classes.mediums': [{ key: 'en', name: 'English' }, { key: 'gu', name: 'Gujarati' }] });
+      expect((await f(parent, `/classes/${cls}`)).json.medium).toBe('Gujarati');
+    } finally {
+      await h.setSettings({ 'classes.mediums': [] });
+      await h.schoolSql('update classes set medium = $2 where id = $1', [cls, before.medium]);
+    }
+  });
 });
 
 describe('learning', () => {

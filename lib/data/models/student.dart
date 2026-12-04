@@ -61,6 +61,7 @@ class SchoolClass {
     required this.classTeacherId,
     required this.room,
     required this.studentIds,
+    this.medium = '',
   });
 
   factory SchoolClass.fromJson(Map<String, dynamic> json) =>
@@ -72,6 +73,9 @@ class SchoolClass {
   final String classTeacherId;
   final String room;
   final List<String> studentIds;
+
+  /// The language the class is taught in, by its name; empty where the school lists no mediums.
+  final String medium;
 
   /// A class as the school writes it: "8 A", "Year 7 Blue", "Grade 3 – Rose". The section is added only when the name does not
   /// end with it already ("8 A" with section A stays "8 A"); nothing is stripped from the school's own name.

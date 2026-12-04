@@ -101,6 +101,7 @@ class ProfileView extends GetView<ProfileController> {
           if (controller.pickups.isNotEmpty) ('profile.pickup'.tr, controller.pickups.map((p) => p.name).join(', ')),
           ('profile.guardian'.tr, [student.guardianName, student.guardianPhone].where((x) => x.isNotEmpty).join(' · ')),
           if (student.house.isNotEmpty) ('profile.house'.tr, student.house),
+          if ((controller.schoolClass?.medium ?? '').isNotEmpty) ('profile.medium'.tr, controller.schoolClass!.medium),
         ],
         photo: role == UserRole.student ? user?.avatarUrl : null,
       );

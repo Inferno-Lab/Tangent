@@ -670,6 +670,7 @@ const enRedesign = <String, String>{
   'teacher.grade_one_of': 'Type one of the grades: @grades',
   'teacher.graded_chip': 'Graded',
   'profile.blood': 'Blood',
+  'profile.medium': 'Medium',
   'profile.subject': 'Subject',
   'profile.classes': 'Classes',
   'profile.phone': 'Phone',
