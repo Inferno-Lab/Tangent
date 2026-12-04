@@ -329,9 +329,13 @@
    boards are drawn at desktop width, so here rows of cards stack (their columns are set on the page, hence !important), a
    table scrolls sideways inside its card, a row of figures stacks, and stage columns scroll. */
 .nest .hb .tscroll{overflow-x:auto;scrollbar-width:thin}
+/* the last card of a row of cards spans what its row leaves empty (rowFill); two to a row, an odd last one takes the row */
+.nest .hb .ccs>*{grid-column:var(--fill,auto)}
 .nest .hb .tscroll>*{min-width:var(--tmin,680px)}
 @media (max-width:1100px){
   .nest .hb .ccs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nest .hb .ccs>*{grid-column:auto}
+  .nest .hb .ccs>:last-child:nth-child(odd){grid-column:1/-1}
   .nest .hb .board{grid-template-columns:repeat(var(--cn,5),minmax(240px,1fr));overflow-x:auto;scrollbar-width:thin;padding-bottom:4px}
 }
 @media (max-width:900px){

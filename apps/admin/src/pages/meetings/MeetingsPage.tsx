@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MEETING_MODES, MeetingInput, fmtDate, schoolToday, type MeetingRow, type MeetingSlotRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, Field, NumberField, Segmented, SelectField, TimeField, useShake, t, EmptyState, busyFor, confirmFirst, tintFor } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, NumberField, Segmented, SelectField, TimeField, useShake, t, EmptyState, busyFor, confirmFirst, rowFill, tintFor } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, problem, stamp } from '../../app/kit';
@@ -43,10 +43,10 @@ export function MeetingsPage() { const app = useApp();
       {!rows.length || !open ? <EmptyState scene="meetings" onAction={canManage ? () => setEditing('new') : undefined} /> : (
         <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <section className="ccs" style={{ ['--cn' as string]: Math.min(3, rows.length) }}>
-            {rows.map((m) => { const over = m.date < today; const pct = m.slots ? Math.round((m.booked / m.slots) * 100) : 0; const n = teachersOf(m);
+            {rows.map((m, i) => { const over = m.date < today; const pct = m.slots ? Math.round((m.booked / m.slots) * 100) : 0; const n = teachersOf(m);
               const [day, month] = [fmtDate(m.date, 'day').match(/\d+/)?.[0] ?? '', fmtDate(`${m.date.slice(0, 8)}01`, 'day').replace(/\d+/, '').trim()];
               return (
-                <button key={m.id} type="button" className={`cc${m.id === open.id ? ' on' : ''}`} aria-pressed={m.id === open.id} onClick={() => setPick(m.id)} style={{ textAlign: 'start', font: 'inherit', color: 'inherit', cursor: 'pointer', border: 0 }}>
+                <button key={m.id} type="button" className={`cc${m.id === open.id ? ' on' : ''}`} aria-pressed={m.id === open.id} onClick={() => setPick(m.id)} style={{ textAlign: 'start', font: 'inherit', color: 'inherit', cursor: 'pointer', border: 0, ...rowFill(i, rows.length, Math.min(3, rows.length)) }}>
                   <div className="fx" style={{ gap: 12 }}>
                     <span className="ht date" style={over ? { background: 'var(--s2)', color: 'var(--t2)' } : undefined}>{day}<small>{month}</small></span>
                     <span className="grow"><b style={{ display: 'block', fontWeight: 650, overflowWrap: 'anywhere' }}>{m.title}</b>
