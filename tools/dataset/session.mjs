@@ -16,7 +16,12 @@ const DATA = fileURLToPath(new URL('../../.tangent-data/', import.meta.url));
 const CACHE = `${DATA}sessions.json`;
 /** The school the tools work on: the dataset's, unless SCHOOL names another. */
 export const SCHOOL = process.env.SCHOOL ?? 'sunrise-valley';
-const KEEP_MS = 10 * 60_000;
+/** Access tokens last 15 minutes (ACCESS_SECONDS in both APIs): a session is used until it is 10 minutes old, then signed in anew. */
+const RENEW_MS = 10 * 60_000;
+/** When each session was signed in, so a long run (every page at four widths, every flow) renews it before it ends. */
+const born = new WeakMap();
+const stamp = (session, at = Date.now()) => { born.set(session, at); return session; };
+const old = (session) => Date.now() - (born.get(session) ?? 0) > RENEW_MS;
 
 export async function call(path, { method, body, token, school } = {}) {
   const res = await fetch(`${API}${path}`, {
@@ -34,8 +39,8 @@ const cached = () => { try { return JSON.parse(readFileSync(CACHE, 'utf8')); } c
 async function remember(key, make, still) {
   const all = cached();
   const hit = all[key];
-  if (hit && Date.now() - hit.at < KEEP_MS && (await still(hit.session).then(() => true, () => false))) return hit.session;
-  const session = await make();
+  if (hit && Date.now() - hit.at < RENEW_MS && (await still(hit.session).then(() => true, () => false))) return stamp(hit.session, hit.at);
+  const session = stamp(await make());
   mkdirSync(DATA, { recursive: true });
   writeFileSync(CACHE, JSON.stringify({ ...cached(), [key]: { at: Date.now(), session } }));
   return session;
@@ -79,6 +84,8 @@ export async function authenticatorCode(id, challenge, secret) {
 let consoleSession;
 /** The console's session: `{ accessToken, user }`. */
 export async function consoleSignIn() {
+  const cur = consoleSession;
+  if (cur && old(await cur) && consoleSession === cur) consoleSession = undefined;
   consoleSession ??= remember(`${API}|console|${CONSOLE_LOGIN.email}`, async () => {
     const step = await call('/console/v1/auth/login', { body: { identifier: CONSOLE_LOGIN.email, password: CONSOLE_LOGIN.password } });
     const done = await call('/console/v1/auth/verify', { body: { challengeId: step.challenge.challengeId, code: await consoleCode(step.challenge) } });
@@ -116,7 +123,7 @@ export async function staffSignIn(slug, person, { password = STAFF_PASSWORD, cli
     const t = await call('/v1/auth/verify', { body: { challengeId: result.challenge.challengeId, code, ...(client ? { client } : {}) }, school: slug });
     return { accessToken: t.accessToken, user: t.user };
   };
-  return fresh ? make() : remember(`${API}|${slug}|${person.email}|${client ?? 'web'}`, make, (x) => call('/v1/me', { token: x.accessToken, school: slug }));
+  return fresh ? stamp(await make()) : remember(`${API}|${slug}|${person.email}|${client ?? 'web'}`, make, (x) => call('/v1/me', { token: x.accessToken, school: slug }));
 }
 
 /** The PIN the tools give a family whose role signs in to the app with one (app.signIn). */
@@ -163,12 +170,37 @@ export const saveManifest = (m) => { mkdirSync(DATA, { recursive: true }); write
 
 /** The principal's admin session as the admin keeps it in the browser: [storage key, stored user, access token]. */
 export async function adminKey(slug = SCHOOL, person = manifest().people.principal) {
-  const t = await staffSignIn(slug, person);
-  return [`tangent.admin.${slug}`, JSON.stringify({ user: t.user }), t.accessToken];
+  let t = await staffSignIn(slug, person), next = null;
+  const key = [`tangent.admin.${slug}`, JSON.stringify({ user: t.user }), t.accessToken];
+  renewers.set(key, () => (old(t) ? (next ??= staffSignIn(slug, person, { fresh: true }).then((s) => (t = s)).finally(() => { next = null; })) : t));
+  return key;
 }
 /** The console's session as the console keeps it, and the school's id there. */
 export async function consoleKey(slug = SCHOOL) {
   const t = await consoleSignIn();
   const list = await call('/console/v1/schools', { token: t.accessToken });
-  return { key: ['tangent.console', JSON.stringify({ user: t.user }), t.accessToken], school: list.find((s) => s.slug === slug)?.id };
+  const key = ['tangent.console', JSON.stringify({ user: t.user }), t.accessToken];
+  renewers.set(key, consoleSignIn);
+  return { key, school: list.find((s) => s.slug === slug)?.id };
+}
+
+/** How each key from adminKey or consoleKey gets its session now (signed in anew once the one it has is old). */
+const renewers = new WeakMap();
+/** A key's token as it is now: a key held for a long run is signed in anew before its token ends. */
+export async function liveToken(key) {
+  const renew = renewers.get(key);
+  if (renew) key[2] = (await renew()).accessToken;
+  return key[2];
+}
+/**
+ * Signs a browser context in with keys from adminKey and consoleKey: each session is in place before any page script runs,
+ * and every token refresh is answered with the key's live token (the console's for a console address).
+ */
+export async function signInContext(ctx, ...keys) {
+  await ctx.addInitScript((kv) => { try { for (const [k, v] of kv) localStorage.setItem(k, v); } catch {} }, keys.map(([k, v]) => [k, v]));
+  const console_ = keys.find((k) => k[0] === 'tangent.console'), admin = keys.find((k) => k[0] !== 'tangent.console');
+  await ctx.route(/\/auth\/refresh$/, async (r) => {
+    const key = (r.request().url().includes('/console/') ? console_ : admin) ?? keys[0];
+    await r.fulfill({ json: { accessToken: await liveToken(key), expiresInSeconds: 900 } });
+  });
 }

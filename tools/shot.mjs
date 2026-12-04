@@ -3,7 +3,7 @@
 // Usage: node tools/shot.mjs <url> <out.png> [width] [height] [--dark] [--school slug] [--console] [--full] [--audit] [--do '[{"click":"text=Modules"},{"fill":["sel","text"]},{"wait":300}]']
 import { chromium } from '@playwright/test';
 import { auditPage } from './lib/audit.mjs';
-import { SCHOOL, adminKey, consoleKey } from './dataset/session.mjs';
+import { SCHOOL, adminKey, consoleKey, signInContext } from './dataset/session.mjs';
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -11,17 +11,11 @@ const val = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
 const [url, out, w = '1440', h = '900'] = args.filter((a, i) => !a.startsWith('--') && !['--school', '--do', '--wait'].includes(args[i - 1]));
 const slug = val('--school') ?? SCHOOL;
 
-async function tokens() {
-  const [key, value, token] = flag('--console') ? (await consoleKey(slug)).key : await adminKey(slug);
-  return { key, value, token };
-}
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: Number(w), height: Number(h) }, colorScheme: flag('--dark') ? 'dark' : 'light', reducedMotion: flag('--motion') ? 'no-preference' : 'reduce' });
 if (!flag('--anon')) {
-  const t = await tokens();
-  await ctx.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch {} }, [t.key, t.value]);
-  await ctx.route(/\/auth\/refresh$/, (r) => r.fulfill({ json: { accessToken: t.token, expiresInSeconds: 900 } }));
+  await signInContext(ctx, flag('--console') ? (await consoleKey(slug)).key : await adminKey(slug));
 }
 const page = await ctx.newPage();
 const errors = [];

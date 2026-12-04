@@ -5,7 +5,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { consolePaths } from './lib/pages.mjs';
-import { CONSOLE_LOGIN, SCHOOL, STAFF_PASSWORD, adminKey, authenticatorCode, call, codeIn, consoleKey, familySignIn, manifest, newMessage, staffSignIn } from './dataset/session.mjs';
+import { CONSOLE_LOGIN, SCHOOL, STAFF_PASSWORD, adminKey, liveToken, signInContext, authenticatorCode, call, codeIn, consoleKey, familySignIn, manifest, newMessage, staffSignIn } from './dataset/session.mjs';
 
 const out = process.argv[2] ?? 'e2e-shots';
 mkdirSync(out, { recursive: true });
@@ -21,7 +21,7 @@ let passed = 0;
 async function flow(name, ctxOpts, fn) {
   if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', ...ctxOpts.context });
-  if (ctxOpts.storage) await ctx.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch {} }, ctxOpts.storage); if (ctxOpts.storage?.[2]) await ctx.route(/\/auth\/refresh$/, (r) => r.fulfill({ json: { accessToken: ctxOpts.storage[2], expiresInSeconds: 900 } }));
+  if (ctxOpts.storage) await signInContext(ctx, ctxOpts.storage);
   const page = await ctx.newPage();
   const seen = [];
   page.on('pageerror', (e) => seen.push(`pageerror ${e.message}`));
@@ -53,9 +53,9 @@ const t = { accessToken: adminStore[2] };
 // Each flow is done by the person whose job it is (docs/roles-and-flows.md): the principal oversees and decides, the others work.
 const staffAs = {};
 for (const k of ['office', 'accountant', 'classTeacher', 'examsOfficer', 'librarian', 'transport', 'frontDesk', 'vicePrincipal']) staffAs[k] = await adminKey(slug, people[k]);
-const tokenOf = (k) => ({ accessToken: staffAs[k][2] });
+// Live tokens: a flow late in the run would otherwise hold one past its 15 minutes.
+const tokenOf = async (k) => ({ accessToken: await liveToken(staffAs[k]) });
 const { key: consoleStore, school: schoolId } = await consoleKey();
-const ct = { accessToken: consoleStore[2] };
 const school = { id: schoolId };
 const child = people.parentOfTwo.children[0];
 
@@ -76,9 +76,9 @@ const child = people.parentOfTwo.children[0];
   const classes = await call('/v1/classes', as(t));
   const subjects = await call('/v1/subjects', as(t));
   const science = subjects.find((x) => x.name === 'Science');
-  await call('/v1/exams', { body: { name: 'Unit test 2', classId: classes.find((c) => c.name === '8 B').id, startsOn: day(-1), endsOn: day(-1), subjects: [{ subjectId: science.id, maxMarks: 40 }] }, ...as(tokenOf('examsOfficer')) });
+  await call('/v1/exams', { body: { name: 'Unit test 2', classId: classes.find((c) => c.name === '8 B').id, startsOn: day(-1), endsOn: day(-1), subjects: [{ subjectId: science.id, maxMarks: 40 }] }, ...as(await tokenOf('examsOfficer')) });
   // The Annual Day circular, as an event families reply to.
-  await call('/v1/events', { body: { title: 'Annual Day', startsAt: `${day(23)}T11:30:00.000Z`, kind: 'event', venue: 'School auditorium', audience: 'everyone', needsRsvp: true }, ...as(tokenOf('office')) });
+  await call('/v1/events', { body: { title: 'Annual Day', startsAt: `${day(23)}T11:30:00.000Z`, kind: 'event', venue: 'School auditorium', audience: 'everyone', needsRsvp: true }, ...as(await tokenOf('office')) });
   // A bonafide certificate a family asked for and the school issued, and a character certificate waiting.
   const stu = (await call(`/v1/students?query=${encodeURIComponent(child.admissionNo)}`, as(t))).items[0].id;
   const asked = await call('/v1/f/certificates', { body: { type: 'bonafide', studentId: stu, purpose: 'a bank account' }, ...as(parent) }).catch(() => null);
@@ -86,7 +86,7 @@ const child = people.parentOfTwo.children[0];
     const it = (await call('/v1/approvals', as(t))).find((x) => x.kind === 'certificate');
     if (it) await call(`/v1/approvals/${it.id}/decision`, { body: { decision: 'approve', note: '' }, ...as(t) });
   }
-  await call('/v1/certificates', { body: { type: 'character', studentId: stu, purpose: '' }, ...as(tokenOf('frontDesk')) }).catch(() => undefined);
+  await call('/v1/certificates', { body: { type: 'character', studentId: stu, purpose: '' }, ...as(await tokenOf('frontDesk')) }).catch(() => undefined);
 }
 
 // ── admin ────────────────────────────────────────────────────────────────
@@ -388,7 +388,7 @@ await flow('console: support needs a reason; erase needs the school code', { sto
 });
 
 await flow('support: a session shows the banner and cannot change anything', {}, async (p) => {
-  const r = await (await fetch(`${API}/console/v1/support`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${ct.accessToken}` }, body: JSON.stringify({ schoolId: school.id, reason: 'End to end check of the support banner' }) })).json();
+  const r = await (await fetch(`${API}/console/v1/support`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${await liveToken(consoleStore)}` }, body: JSON.stringify({ schoolId: school.id, reason: 'End to end check of the support banner' }) })).json();
   if (!r.token) throw new Error(`no token: ${JSON.stringify(r)}`);
   await p.goto(`${ADMIN}/s/${slug}/profile#support=${r.token}`, { waitUntil: 'networkidle' });
   await expectVisible(p.getByText(/read-only/), 'the support banner');
@@ -396,7 +396,7 @@ await flow('support: a session shows the banner and cannot change anything', {},
   if (refused.status !== 403) throw new Error(`the API should refuse support writes, got ${refused.status}`);
   await p.getByRole('button', { name: 'End session' }).click();
   await p.waitForURL(/\/login/);
-  await fetch(`${API}/console/v1/support/${r.session.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${ct.accessToken}` } });
+  await fetch(`${API}/console/v1/support/${r.session.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${await liveToken(consoleStore)}` } });
 });
 
 await flow('console: billing generates invoices once', { storage: consoleStore }, async (p) => {
@@ -610,17 +610,17 @@ await flow('admin: reports open and offer a download', { storage: adminStore }, 
 
 await flow('admin: a family message is read and answered', { storage: staffAs.classTeacher }, async (p) => {
   // Chat is paused for every school (registry migration 0024); the flow lifts the pause for its run and puts it back.
-  const flag = (method, body) => fetch(`${API}/console/v1/flags/kill.chat`, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), authorization: `Bearer ${ct.accessToken}` }, body: body && JSON.stringify(body) });
+  const flag = async (method, body) => fetch(`${API}/console/v1/flags/kill.chat`, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), authorization: `Bearer ${await liveToken(consoleStore)}` }, body: body && JSON.stringify(body) });
   await flag('DELETE');
   // The school's server keeps the console's flags a little while: wait until the admin's menu has Messages again.
   for (let i = 0; i < 60; i++) {
-    const shell = await (await fetch(`${API}/v1/shell`, { headers: { 'x-school': slug, authorization: `Bearer ${tokenOf('classTeacher').accessToken}` } })).json();
+    const shell = await (await fetch(`${API}/v1/shell`, { headers: { 'x-school': slug, authorization: `Bearer ${(await tokenOf('classTeacher')).accessToken}` } })).json();
     if (shell.menu?.some((g) => g.pages.some((x) => x.id === 'msg'))) break;
     await p.waitForTimeout(1000);
   }
   try {
     const as = (token) => ({ token, school: slug });
-    const ct8 = tokenOf('classTeacher').accessToken;
+    const ct8 = (await tokenOf('classTeacher')).accessToken;
     const stu = (await call(`/v1/students?query=${encodeURIComponent(child.admissionNo)}`, as(ct8))).items[0].id;
     const thread = await call('/v1/messages', { body: { studentId: stu, subject: 'Science project', body: 'Please send the project file by Friday.' }, ...as(ct8) });
     await call(`/v1/f/threads/${thread.id}/messages`, { body: { text: 'Sorry, it was late. We will send it tomorrow.' }, ...as((await familySignIn(slug, people.parentOfTwo)).accessToken) });
