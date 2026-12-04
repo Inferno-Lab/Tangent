@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Injectable, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
 import { MODULES, PRICE_CURRENCY, resolveConfig } from '@tangent/config-engine';
 import { CostSettings, fmtMoney, roundToCurrency, textLang, tx, type CostRow, type CostsView, type OwedView, type RevenueView, type SchoolHealthRow, type Split, type WeeklySummary } from '@tangent/contracts';
 import { scheduleJob } from '@tangent/db';
@@ -66,15 +66,19 @@ export class Cockpit implements OnModuleInit {
     const add = (m: Map<string, Split>, key: string, label: string, amount: number) => { const x = m.get(key) ?? { key, label, amount: 0, schools: 0 }; x.amount = base(x.amount + amount); x.schools++; m.set(key, x); };
     const byPlan = split(), byModule = split(), byCountry = split();
     const byCurrency = new Map<string, { currency: string; amount: number; schools: number }>();
-    const v: RevenueView = { currency: PRICE_CURRENCY, mrr: 0, arr: 0, paying: 0, apart: [], change: null, kept: null, byPlan: [], byModule: [], byCountry: [], byCurrency: [], top: [], trials: [], forecast: [] };
+    const v: RevenueView = { currency: PRICE_CURRENCY, mrr: 0, arr: 0, paying: 0, apart: [], change: null, kept: null, history: [], liveThisMonth: 0, ending: [], byPlan: [], byModule: [], byCountry: [], byCurrency: [], top: [], trials: [], forecast: [] };
     const top: RevenueView['top'] = [];
+    const horizon = lastDayOf(addMonths(monthOf(today), 3));
     for (const s of await this.schools("s.status = 'live'")) {
+      if (s.went_live_at && monthOf(dayOf(s.went_live_at)) === monthOf(today)) v.liveThisMonth++;
       const p = priceMonth(s, end);
       if (inTrial(s, today)) { v.trials.push({ schoolId: s.id, name: s.name, until: s.entitlement.trialUntil!, wouldPay: p?.base ?? 0 }); continue; }
       if (!p || p.base === null) { v.apart.push({ schoolId: s.id, name: s.name, currency: p?.currency ?? s.contract?.currency ?? '', amount: p?.total ?? 0 }); continue; }
       v.paying++;
       v.mrr = base(v.mrr + p.base);
-      top.push({ schoolId: s.id, name: s.name, amount: p.base });
+      top.push({ schoolId: s.id, name: s.name, amount: p.base, students: s.students_count });
+      const ends = s.contract?.endsOn;
+      if (ends && ends >= today && ends <= horizon) v.ending.push({ schoolId: s.id, name: s.name, endsOn: ends, amount: p.base, dealId: null, nextOn: null });
       add(byPlan, s.plan, plans.get(s.plan) ?? s.plan, p.lines[0] && p.total ? base((p.lines[0].amount * p.base) / p.total) : 0);
       for (const l of p.lines.slice(1)) add(byModule, l.key.slice(7), MODULES.find((m) => m.key === l.key.slice(7))?.name ?? l.key, p.total ? base((l.amount * p.base) / p.total) : 0);
       add(byCountry, s.country || '–', s.country || '–', p.base);
@@ -87,31 +91,59 @@ export class Cockpit implements OnModuleInit {
     v.byCurrency = [...byCurrency.values()].sort((a, b) => b.schools - a.schools);
     v.top = top.sort((a, b) => b.amount - a.amount).slice(0, 10);
     v.trials.sort((a, b) => a.until.localeCompare(b.until));
-    // The next three months as they stand, and with each trial converting on its last day.
+    v.ending.sort((a, b) => a.endsOn.localeCompare(b.endsOn));
+    // A renewal is the latest deal still open for the school.
+    if (v.ending.length) {
+      const deals = (await this.db.pool.query<{ id: string; school_id: string; next_on: string | null }>(
+        "select id, school_id, next_on::text next_on from deals where school_id = any($1) and stage not in ('lost', 'agreed') order by updated_at desc", [v.ending.map((e) => e.schoolId)])).rows;
+      for (const e of v.ending) { const d = deals.find((x) => x.school_id === e.schoolId); if (d) { e.dealId = d.id; e.nextOn = d.next_on; } }
+    }
+    // The next three months as they stand: a contract pays its last month and stops after it; with each trial converting on its last day.
     for (let i = 1; i <= 3; i++) {
       const month = addMonths(monthOf(today), i);
-      v.forecast.push({ month, steady: v.mrr, withTrials: base(v.mrr + v.trials.filter((t) => t.until <= lastDayOf(month)).reduce((a, t) => a + t.wouldPay, 0)) });
+      const gone = v.ending.filter((e) => e.endsOn < `${month}-01`).reduce((a, e) => a + e.amount, 0);
+      const steady = base(v.mrr - gone);
+      v.forecast.push({ month, steady, withTrials: base(steady + v.trials.filter((t) => t.until <= lastDayOf(month)).reduce((a, t) => a + t.wouldPay, 0)),
+        live: v.trials.filter((t) => monthOf(t.until) === month).map((t) => t.name), ending: v.ending.filter((e) => monthOf(e.endsOn) === month).map((e) => e.name) });
     }
-    // Change and kept revenue from what was invoiced (cancelled invoices aside), each school at its own contract's rate.
+    // Change and kept revenue from what was invoiced (cancelled invoices aside), each school at its own contract's rate. An
+    // invoice's first line is its plan and the rest are modules added on top (priceMonth), so modules are told apart from size.
     const all = await this.schools('true');
     const contract = new Map(all.map((s) => [s.id, s.contract]));
-    const inv = (await this.db.pool.query<{ school_id: string; period: string; amount: string; currency: string }>('select school_id, period, amount, currency from invoices where cancelled_at is null')).rows;
-    const at = new Map<string, Map<string, number>>();
+    const named = new Map(all.map((s) => [s.id, s.name]));
+    const inv = (await this.db.pool.query<{ school_id: string; period: string; amount: string; currency: string; lines: { amount: number }[] }>('select school_id, period, amount, currency, lines from invoices where cancelled_at is null')).rows;
+    const at = new Map<string, Map<string, number>>(), mods = new Map<string, Map<string, number>>();
     for (const r of inv) {
       const b = toBase(Number(r.amount), r.currency, contract.get(r.school_id));
       if (b === null) continue;
       const m = at.get(r.period) ?? new Map<string, number>();
       m.set(r.school_id, base((m.get(r.school_id) ?? 0) + b)); at.set(r.period, m);
+      const extra = toBase(r.lines.slice(1).reduce((a, l) => a + Number(l.amount), 0), r.currency, contract.get(r.school_id)) ?? 0;
+      const x = mods.get(r.period) ?? new Map<string, number>();
+      x.set(r.school_id, base((x.get(r.school_id) ?? 0) + extra)); mods.set(r.period, x);
     }
     const periods = [...at.keys()].sort().reverse();
+    v.history = periods.slice(0, 12).reverse().map((period) => ({ period, amount: base([...at.get(period)!.values()].reduce((a, b) => a + b, 0)) }));
     if (periods.length >= 2) {
       const [last, prev] = [at.get(periods[0]!)!, at.get(periods[1]!)!];
-      const ch = { period: periods[0]!, previous: periods[1]!, added: 0, grew: 0, shrank: 0, left: 0, net: 0 };
+      const [mLast, mPrev] = [mods.get(periods[0]!)!, mods.get(periods[1]!)!];
+      const ch: NonNullable<RevenueView['change']> = { period: periods[0]!, previous: periods[1]!, added: 0, modules: 0, grew: 0, shrank: 0, left: 0, net: 0, who: { added: [], modules: [], grew: [], shrank: [], left: [] } };
+      const by: Record<keyof typeof ch.who, [string, number][]> = { added: [], modules: [], grew: [], shrank: [], left: [] };
       for (const id of new Set([...last.keys(), ...prev.keys()])) {
-        const a = prev.get(id) ?? 0, b = last.get(id) ?? 0;
-        if (!a && b) ch.added = base(ch.added + b); else if (a && !b) ch.left = base(ch.left + a); else if (b > a) ch.grew = base(ch.grew + b - a); else if (b < a) ch.shrank = base(ch.shrank + a - b);
+        const a = prev.get(id) ?? 0, b = last.get(id) ?? 0, name = named.get(id) ?? id;
+        if (!a && b) by.added.push([name, b]);
+        else if (a && !b) by.left.push([name, a]);
+        else if (b > a) {
+          const m = Math.min(b - a, Math.max(0, (mLast.get(id) ?? 0) - (mPrev.get(id) ?? 0)));
+          if (m) by.modules.push([name, m]);
+          if (b - a - m > 0) by.grew.push([name, b - a - m]);
+        } else if (b < a) by.shrank.push([name, a - b]);
       }
-      ch.net = base(ch.added + ch.grew - ch.shrank - ch.left);
+      for (const k of Object.keys(by) as (keyof typeof by)[]) {
+        ch[k] = base(by[k].reduce((x, [, n]) => x + n, 0));
+        ch.who[k] = by[k].sort((x, y) => y[1] - x[1]).map(([n]) => n);
+      }
+      ch.net = base(ch.added + ch.modules + ch.grew - ch.shrank - ch.left);
       v.change = ch;
       const then = at.get(addMonths(periods[0]!, -12));
       if (then?.size) {
@@ -130,7 +162,7 @@ export class Cockpit implements OnModuleInit {
     const invoices = await this.admin.invoices();
     const rows = invoices.filter((r) => r.status !== 'cancelled' && r.status !== 'draft' && r.left > 0)
       .map((r) => ({ invoiceId: r.id, schoolId: r.schoolId, schoolName: r.schoolName, period: r.period, currency: r.currency, amount: r.amount, paid: r.paid, left: r.left, dueOn: r.dueOn,
-        late: daysBetween(r.dueOn, today), dispute: r.dispute, reminders: r.reminders }))
+        late: daysBetween(r.dueOn, today), dispute: r.dispute, reminders: r.reminders, payments: r.payments.map((p) => ({ amount: p.amount, paidOn: p.paidOn, reference: p.reference })) }))
       .sort((a, b) => b.late - a.late);
     const buckets = new Map<string, OwedView['buckets'][number]>();
     for (const r of rows) {
@@ -146,7 +178,22 @@ export class Cockpit implements OnModuleInit {
       const c = credit.get(key) ?? { schoolId: r.schoolId, name: r.schoolName, currency: r.currency, amount: 0 };
       c.amount = roundToCurrency(c.amount + r.paid - r.amount, r.currency); credit.set(key, c);
     }
-    return { rows, buckets: [...buckets.values()], credits: [...credit.values()] };
+    const week = addDays(today, -7);
+    const paidWeek = invoices.filter((r) => r.status !== 'cancelled').flatMap((r) => r.payments.filter((p) => p.paidOn > week && p.paidOn <= today)
+      .map((p) => ({ invoiceId: r.id, schoolId: r.schoolId, name: r.schoolName, currency: r.currency, amount: p.amount, paidOn: p.paidOn, reference: p.reference }))).sort((a, b) => b.paidOn.localeCompare(a.paidOn));
+    return { rows, paidWeek, buckets: [...buckets.values()], credits: [...credit.values()] };
+  }
+
+  /** A founder reminds a school of one invoice now, in the words the daily reminders use; it counts as a reminder sent. */
+  async remind(me: ConsoleUser, id: string): Promise<{ to: string }> {
+    const r = (await this.admin.invoices()).find((x) => x.id === id);
+    if (!r || r.status === 'cancelled' || r.status === 'draft' || r.left <= 0) throw new ApiError('conflict', tx('Only an invoice that was sent and is not paid can be reminded.'));
+    if (r.dispute) throw new ApiError('conflict', tx('That invoice is disputed: settle the dispute before reminding.'));
+    const today = dayOf(new Date());
+    const words = daysBetween(r.dueOn, today) < 0 ? `A reminder that this invoice is due on ${r.dueOn}.` : `This invoice was due on ${r.dueOn} and ${fmtMoney(r.left, r.currency)} is still to pay.`;
+    const to = await this.admin.sendInvoice(me.email, r.id, this.platform.hub, words);
+    await this.db.pool.query('update invoices set reminders = reminders || $2::jsonb where id = $1', [r.id, JSON.stringify([{ stage: 'manual', at: new Date().toISOString() }])]);
+    return { to };
   }
 
   // What each school costs
@@ -423,6 +470,9 @@ export class CockpitController {
 
   @Get('owed') @Needs('billing.read')
   owed(): Promise<OwedView> { return this.cockpit.owed(); }
+
+  @Post('owed/:id/remind') @HttpCode(200) @Needs('billing.write')
+  remind(@Me() me: ConsoleUser, @Param('id') id: string): Promise<{ to: string }> { return this.cockpit.remind(me, id); }
 
   @Get('costs') @Needs('billing.read')
   costs(@Query('month') month?: string): Promise<CostsView> { return this.cockpit.costs(month); }

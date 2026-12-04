@@ -185,6 +185,7 @@ export function consoleApi(h: Http) {
     cockpit: {
       revenue: () => h.get<RevenueView>(`${base}/cockpit/revenue`),
       owed: () => h.get<OwedView>(`${base}/cockpit/owed`),
+      remind: (id: string) => h.post<{ to: string }>(`${base}/cockpit/owed/${id}/remind`),
       costs: (month?: string) => h.get<CostsView>(`${base}/cockpit/costs`, { month }),
       setCosts: (b: CostSettings) => h.put<CostSettings>(`${base}/cockpit/costs/settings`, b),
       health: (fresh = false) => h.get<SchoolHealthRow[]>(`${base}/cockpit/health`, { fresh: fresh ? '1' : undefined }),
