@@ -75,6 +75,7 @@ export const BOARDS = [
   ['RvCells', 'review', 2 * G, 3900, W, 960, 'Cells'],
   ['RvHealth', 'review', 3 * G, 3900, W, 960, 'Health'],
   ['RvBilling', 'review', 4 * G, 3900, W, 960, 'Billing'],
+  ['RvRepAttendance', 'review', 0, 5700, W, 960, 'Reports · Attendance'],
   ['EmptyApp1', 'empty-app', 0, 0, EW, 964, 'Parent · every day', { dark: ['EmptyApp1Dark', 4 * EG, 0, 'Parent · every day, dark'] }],
   ['EmptyApp2', 'empty-app', EG, 0, EW, 964, 'Parent · school life'],
   ['EmptyApp3', 'empty-app', 2 * EG, 0, EW, 964, 'Parent · bus, books, leave, alerts, search'],
@@ -90,6 +91,7 @@ const NOTES = {
   t_rd3: [0, 3340, 'Admin: the academic year and its tabs', 9040, 'redesign'],
   t_rv1: [0, -260, 'App: More, its own tab in the dock', 1800, 'review'],
   t_rv2: [0, 1740, 'Console: database changes and every integrations tab', 7520, 'review'],
+  t_rv4: [0, 5440, 'Admin: reports', 7520, 'review'],
   t_rv3: [0, 3640, 'Console: webhooks, test inbox, cells, health and billing', 7520, 'review'],
   t_ep: [0, -260, 'Empty states · parent and teacher app', 11000, 'empty-app'],
 };
