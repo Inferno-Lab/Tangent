@@ -81,6 +81,7 @@
 .hue .seg-y small{font-weight:500;opacity:.8}
 .hue .hol{position:relative;height:22px}
 .hue .hol>i{position:absolute;top:3px;height:16px;border-radius:5px;background:var(--warn-d);min-width:5px}
+.hue .hol>.hn{position:absolute;font:600 12px/16px var(--fb);color:var(--on-deep2);white-space:nowrap;z-index:1;background:var(--hero);padding:0 4px;border-radius:4px}
 .hue .now{position:absolute;top:26px;bottom:-6px;pointer-events:none;width:2px;background:var(--bright);border-radius:1px}
 .hue .now>span{position:absolute;bottom:-26px;transform:translateX(-50%);white-space:nowrap;font:700 11px/1 var(--ft);color:var(--on-bright);background:var(--bright);padding:5px 8px;border-radius:999px}
 

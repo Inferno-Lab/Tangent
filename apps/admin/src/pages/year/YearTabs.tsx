@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, fmtDate, parseDay, schoolToday, subjectColour, weekday } from '@tangent/contracts';
 import { Checkbox, Dialog, EmptyNote, EmptyState, Field, Icon, Segmented, Skeleton, rowFill, t } from '@tangent/web-ui';
@@ -64,6 +64,29 @@ function Ribbon({ year, bands, holidays }: { year: SetupRow; bands: { name: stri
   const months = Array.from({ length: 12 }, (_, i) => { const m = m0 + i; return `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}-01`; });
   const today = schoolToday();
   const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+  const hols = [...holidays].sort((x, y) => (x.starts_on ?? '').localeCompare(y.starts_on ?? ''));
+  // Each holiday's name under its mark, in the first lane where it clears the one before (measured, so it never overlaps).
+  const band = useRef<HTMLSpanElement>(null);
+  const [names, setNames] = useState<{ x: number; lane: number }[]>([]);
+  useLayoutEffect(() => {
+    const el = band.current;
+    if (!el) return;
+    const place = () => {
+      const w = el.clientWidth, ends: number[] = [];
+      setNames([...el.querySelectorAll<HTMLElement>('.hn')].map((n) => {
+        const x = Math.max(0, Math.min(Number(n.dataset.at) * w, w - n.offsetWidth));
+        let lane = ends.findIndex((e) => e <= x);
+        if (lane < 0) lane = ends.length;
+        ends[lane] = x + n.offsetWidth + 8;
+        return { x, lane };
+      }));
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [holidays, start]);
+  const lanes = names.length ? Math.max(...names.map((n) => n.lane)) + 1 : hols.length ? 1 : 0;
   return (
     <div className="scroll-x" style={{ paddingBottom: 32 }}>
       <div className="yr" style={{ minWidth: 760 }}>
@@ -77,10 +100,12 @@ function Ribbon({ year, bands, holidays }: { year: SetupRow; bands: { name: stri
             return <span key={r.id} className="seg-y" data-tip={`${r.name} · ${span(r.starts_on ?? '', r.ends_on ?? '')}`} style={{ gridColumn: `${2 + col(r.starts_on ?? start)}/${3 + col(r.ends_on ?? end)}`, ...look }}>
               {r.name} {b.tone === 'term' ? <small>{span(r.starts_on ?? '', r.ends_on ?? '')}</small> : now ? <small>{t('admin.year_tabs.now_small')}</small> : null}</span>; }),
         ])}
-        <span className="rl">{t('admin.year_tabs.holidays')}</span>
-        <span className="hol" style={{ gridColumn: '2/14' }}>
-          {holidays.map((h) => { const a = at(h.starts_on ?? start); const n = daysIn(h.starts_on ?? '', h.ends_on ?? '');
+        <span className="rl" style={{ alignSelf: 'start', paddingTop: 2 }}>{t('admin.year_tabs.holidays')}</span>
+        <span ref={band} className="hol" style={{ gridColumn: '2/14', height: 22 + lanes * 18 }}>
+          {hols.map((h) => { const a = at(h.starts_on ?? start); const n = daysIn(h.starts_on ?? '', h.ends_on ?? '');
             return <i key={h.id} data-tip={`${h.name} · ${span(h.starts_on ?? '', h.ends_on ?? '')}`} style={{ insetInlineStart: pct(a), ...(n > 1 ? { width: pct(n / total) } : {}) }} />; })}
+          {hols.map((h, i) => <span key={`${h.id}-n`} className="hn" data-at={at(h.starts_on ?? start)}
+            style={names[i] ? { insetInlineStart: names[i]!.x, top: 24 + names[i]!.lane * 18 } : { visibility: 'hidden' }}>{h.name}</span>)}
         </span>
         {today >= start && today <= end && <span className="now" style={{ insetInlineStart: `calc(120px + (100% - 120px) * ${at(today).toFixed(3)})` }}><span>{t('admin.year_tabs.today', { day: day(today) })}</span></span>}
       </div>

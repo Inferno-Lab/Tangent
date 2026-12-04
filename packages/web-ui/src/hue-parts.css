@@ -292,7 +292,7 @@
 .nest .hb .icc small{grid-column:1/-1;color:var(--ink3);font-size:12px;line-height:16px}
 .nest .hb .num,.nest .hb .fig,.nest .hb .tn{font-variant-numeric:lining-nums proportional-nums}
 .nest .hb .mono{font-family:ui-monospace,'SF Mono',Consolas,monospace;letter-spacing:.02em}
-.nest .hb .seg.wide{flex-wrap:wrap;row-gap:4px}
+.nest .hb .seg.wide{flex-wrap:wrap}
 .nest .hb .seg.wide span{padding:0 13px}
 .nest .hb .seg em{font:700 11px/1 var(--fb);font-style:normal;min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:var(--s3);color:var(--ink2);display:inline-grid;place-items:center}
 .nest .hb .seg .on em{background:var(--brand-soft);color:var(--brand-ink)}
@@ -360,6 +360,7 @@
 .nest .hb .seg-y small{font-weight:500;opacity:.8}
 .nest .hb .hol{position:relative;height:22px}
 .nest .hb .hol>i{position:absolute;top:3px;height:16px;border-radius:5px;background:var(--warn-d);min-width:5px}
+.nest .hb .hol>.hn{position:absolute;font:600 12px/16px var(--fb);color:var(--on-deep2);white-space:nowrap;z-index:1;background:var(--hero);padding:0 4px;border-radius:4px}
 .nest .hb .now{position:absolute;top:26px;bottom:-6px;pointer-events:none;width:2px;background:var(--bright);border-radius:1px}
 .nest .hb .now>span{position:absolute;bottom:-26px;transform:translateX(-50%);white-space:nowrap;font:700 11px/1 var(--fb);color:var(--on-bright);background:var(--bright);padding:5px 8px;border-radius:999px}
 .nest .hb .months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 28px}
