@@ -458,7 +458,7 @@ export const MODULES: ModuleManifest[] = localized([
     })],
     app: [A('home', 'checkIn', 'Check in', ['teacher', 'driver']), A('quick', 'staffLeave', 'Ask for leave', ['teacher', 'driver'])],
     settings: ['staffAttendance.checkIn', 'staffAttendance.from', 'staffAttendance.lateAfter', 'staffAttendance.until', 'staffAttendance.checkOut', 'staffAttendance.earlyBefore', 'staffAttendance.outUntil',
-      'staffAttendance.place', 'staffAttendance.radius', 'staffAttendance.outAtSchool', 'staffAttendance.marks', 'staffLeave.types', 'staffLeave.year'],
+      'staffAttendance.place', 'staffAttendance.radius', 'staffAttendance.accuracy', 'staffAttendance.outAtSchool', 'staffAttendance.marks', 'staffLeave.types', 'staffLeave.year'],
     permissions: ['staffAttendance.read', 'staffAttendance.manage'],
     messages: ['staffLeave.decided'],
     imports: ['leave_balances'],

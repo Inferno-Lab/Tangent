@@ -64,6 +64,13 @@ describe('staff attendance', () => {
     const far = await call(teacher, 'POST', '/v1/f/staff/check-in', { lat: 18.6, lng: 73.79 });
     expect(far.status).toBe(409);
     expect(far.json.message).toMatch(/m from school/);
+    // About 280 m out with a phone unsure by 100 m: inside the default allowance, refused where the school counts none.
+    const rough = { lat: 18.5615, lng: 73.7868, accuracy: 100 };
+    await h.setSettings({ 'staffAttendance.accuracy': 0 });
+    expect((await call(teacher, 'POST', '/v1/f/staff/check-in', rough)).status).toBe(409);
+    await h.setSettings({ 'staffAttendance.accuracy': 100 });
+    expect((await call(teacher, 'POST', '/v1/f/staff/check-in', rough)).status).toBe(200);
+    await h.schoolSql('delete from staff_attendance where user_id = $1 and date = $2', [kavita, today()]);
     expect((await call(teacher, 'POST', '/v1/f/staff/check-in', { lat: 18.5595, lng: 73.7870, accuracy: 30 })).status).toBe(200);
     await h.setSettings({ 'staffAttendance.radius': 0 });
   });

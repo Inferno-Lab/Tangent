@@ -76,7 +76,7 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'how', title: 'How staff mark their day', help: 'Through the school’s attendance machine, by checking in on the app, or by the office.', keys: ['staffAttendance.checkIn'] },
     { key: 'in', title: 'Checking in', help: 'When checking in opens, when it is late, and when it closes.', keys: ['staffAttendance.from', 'staffAttendance.lateAfter', 'staffAttendance.until'] },
     { key: 'out', title: 'Checking out', help: 'Whether staff check out, when leaving is early, and until when they can.', keys: ['staffAttendance.checkOut', 'staffAttendance.earlyBefore', 'staffAttendance.outUntil'] },
-    { key: 'where', title: 'At school', help: 'Where the school is, and how close staff are to check in and out on the app.', keys: ['staffAttendance.place', 'staffAttendance.radius', 'staffAttendance.outAtSchool'] },
+    { key: 'where', title: 'At school', help: 'Where the school is, and how close staff are to check in and out on the app.', keys: ['staffAttendance.place', 'staffAttendance.radius', 'staffAttendance.accuracy', 'staffAttendance.outAtSchool'] },
     { key: 'marks', title: 'Marks', help: 'The marks the office gives a day.', keys: ['staffAttendance.marks'] },
     { key: 'leave', title: 'Leave', help: 'The kinds of leave, how many days each, and when the leave year starts.', keys: ['staffLeave.types', 'staffLeave.year'] },
   ],

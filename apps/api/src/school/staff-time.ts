@@ -365,19 +365,19 @@ export class StaffTimeService implements OnModuleInit {
   /** How the school records a day, and its times and place (staffAttendance.*). */
   private async rules(t: TenantCtx) {
     const v = <T>(k: string, d: T) => this.settings.value<T>(t, `staffAttendance.${k}`, d);
-    const [mode, from, until, lateAfter, earlyBefore, checksOut, outUntil, place, radius, outAtSchool] = await Promise.all([
+    const [mode, from, until, lateAfter, earlyBefore, checksOut, outUntil, place, radius, accuracy, outAtSchool] = await Promise.all([
       v<StaffCheckIn>('checkIn', 'app'), v('from', '07:00'), v('until', '11:00'), v('lateAfter', '08:15'), v('earlyBefore', '14:00'), v('checkOut', true), v('outUntil', '20:00'),
-      v('place', ''), v('radius', 0), v('outAtSchool', true),
+      v('place', ''), v('radius', 0), v('accuracy', 100), v('outAtSchool', true),
     ]);
     const at = radius > 0 ? readPlace(place) : null;
-    return { mode, app: mode === 'app' || mode === 'both', from, until, lateAfter, earlyBefore, checksOut, outUntil, at, radius, outAtSchool };
+    return { mode, app: mode === 'app' || mode === 'both', from, until, lateAfter, earlyBefore, checksOut, outUntil, at, radius, accuracy, outAtSchool };
   }
 
-  /** Refused unless the phone is within the school's distance of its grounds (a phone's own uncertainty, up to 100 m, counts for them). */
-  private near(r: { at: { lat: number; lng: number } | null; radius: number }, b: CheckInInput): void {
+  /** Refused unless the phone is within the school's distance of its grounds (its own uncertainty, up to staffAttendance.accuracy, counts for them). */
+  private near(r: { at: { lat: number; lng: number } | null; radius: number; accuracy: number }, b: CheckInInput): void {
     if (!r.at) return;
     if (b.lat === undefined || b.lng === undefined) throw new ApiError('validation', tx('Turn on location: the school checks you are there.'));
-    const away = metresBetween(r.at, { lat: b.lat, lng: b.lng }) - Math.min(b.accuracy ?? 0, 100);
+    const away = metresBetween(r.at, { lat: b.lat, lng: b.lng }) - Math.min(b.accuracy ?? 0, r.accuracy);
     if (away > r.radius) throw new ApiError('conflict', tx('You are about {m} m from school. Try again when you are there.', { m: Math.round(away) }));
   }
 

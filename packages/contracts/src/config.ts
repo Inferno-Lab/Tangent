@@ -397,6 +397,7 @@ export const SchoolSettingsSchema = z.object({
   'staffAttendance.outAtSchool': z.boolean().default(true),
   'staffAttendance.place': z.string().trim().max(60).refine((v) => !v || !!readPlace(v), 'Write the latitude and longitude, like 51.5074, -0.1278').default(''),
   'staffAttendance.radius': z.number().int().min(0).max(5000).default(0),
+  'staffAttendance.accuracy': z.number().int().min(0).max(500).default(100),
   'staffAttendance.marks': AttendanceMarks.default(DEFAULT_STAFF_MARKS),
   'staffLeave.types': LeaveTypes.default(DEFAULT_LEAVE_TYPES),
   'staffLeave.year': z.enum(['academic', 'calendar']).default('academic'),
