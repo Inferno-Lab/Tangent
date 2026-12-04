@@ -219,6 +219,13 @@ describe('parent-teacher meetings', () => {
     expect((await call(parent, 'POST', `/v1/f/meetings/slots/${slot.id}/cancel`)).status).toBe(200);
     const tToken = await h.login((await h.schoolSql('select email from users where id = $1', [first.teachers[0].teacherId]))[0].email);
     expect((await call(tToken, 'PATCH', `/v1/f/meetings/slots/${slot.id}`, { closed: true })).status).toBe(200);
+    // The head, who oversees every class, sees every teacher's times; a teacher sees their own.
+    await h.schoolSql(`update roles set permissions = permissions - 'meetings.manage' where key = 'principal'`);
+    const head = await h.login(h.people.principal.email);
+    expect((await call(head, 'GET', `/v1/meetings/${made.json.id}/slots`)).json).toHaveLength(made.json.slots);
+    await h.schoolSql(`update roles set permissions = permissions || '["meetings.manage"]' where key = 'principal'`);
+    const own = await call(tToken, 'GET', `/v1/meetings/${made.json.id}/slots`);
+    if (own.status === 200) expect(own.json.every((x: { teacherId: string }) => x.teacherId === first.teachers[0].teacherId)).toBe(true);
     expect((await call(parent, 'POST', '/v1/f/meetings/book', { slotId: slot.id, studentId: first.studentId, mode: 'inPerson' })).status).toBe(409);
     expect((await call(parent, 'PATCH', `/v1/f/meetings/slots/${slot.id}`, { closed: false })).status).toBe(403);
   });

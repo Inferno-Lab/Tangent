@@ -315,7 +315,8 @@ export class MeetingsController {
   remove(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.m.remove(t, u, id); }
 
   @Get(':id/slots') @Require('meetings.read')
-  slots(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.m.slots(t, id, u.permissions.includes('meetings.manage') || u.id.startsWith('support:') ? null : u.id); }
+  /** Every teacher's times for whoever runs meetings or oversees every class (the head); a teacher sees their own. */
+  slots(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.m.slots(t, id, u.permissions.includes('meetings.manage') || u.permissions.includes('classes.all') || u.id.startsWith('support:') ? null : u.id); }
 
   @Post('slots/:id/cancel') @HttpCode(200) @Require('meetings.manage')
   cancel(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.m.cancel(t, u, id, 'office'); }
