@@ -18,16 +18,25 @@ export interface RevenueView {
   /** Paying schools whose money cannot be put in the price-list currency (no rate in their contract). */
   apart: { schoolId: string; name: string; currency: string; amount: number }[];
   /** The last invoiced month against the one before it, by cause. */
-  change: { period: string; previous: string; added: number; grew: number; shrank: number; left: number; net: number } | null;
+  change: { period: string; previous: string; added: number; modules: number; grew: number; shrank: number; left: number; net: number;
+    /** The schools behind each cause, largest first. */
+    who: { added: string[]; modules: string[]; grew: string[]; shrank: string[]; left: string[] } } | null;
+  /** What was invoiced each month, the last twelve invoiced months, oldest first. */
+  history: { period: string; amount: number }[];
+  /** Schools that went live this calendar month. */
+  liveThisMonth: number;
+  /** Paying schools whose contract ends in the next three months, and the renewal deal if one is open. */
+  ending: { schoolId: string; name: string; endsOn: string; amount: number; dealId: string | null; nextOn: string | null }[];
   /** What schools invoiced a year earlier pay now, against then (percent), or null without a year of invoices. */
   kept: number | null;
   byPlan: Split[];
   byModule: Split[];
   byCountry: Split[];
   byCurrency: { currency: string; amount: number; schools: number }[];
-  top: { schoolId: string; name: string; amount: number }[];
+  top: { schoolId: string; name: string; amount: number; students: number }[];
   trials: { schoolId: string; name: string; until: string; wouldPay: number }[];
-  forecast: { month: string; steady: number; withTrials: number }[];
+  /** Each month: as contracts stand (trials converting, contracts ending), and the schools going live or ending in it. */
+  forecast: { month: string; steady: number; withTrials: number; live: string[]; ending: string[] }[];
 }
 
 export interface OwedRow {
@@ -44,9 +53,12 @@ export interface OwedRow {
   late: number;
   dispute: string | null;
   reminders: { stage: string; at: string }[];
+  payments: { amount: number; paidOn: string; reference: string }[];
 }
 export interface OwedView {
   rows: OwedRow[];
+  /** Payments received in the last seven days, the latest first. */
+  paidWeek: { invoiceId: string; schoolId: string; name: string; currency: string; amount: number; paidOn: string; reference: string }[];
   buckets: { currency: string; notDue: number; upTo30: number; upTo60: number; over60: number; total: number }[];
   /** Paid more than they were invoiced: to refund or carry. */
   credits: { schoolId: string; name: string; currency: string; amount: number }[];
@@ -146,6 +158,8 @@ export const DealInput = z.object({
   discountPct: z.number().min(0).max(100).default(0),
   notes: z.string().max(5000).default(''),
   lostReason: z.string().trim().max(300).default(''),
+  /** A renewal: the school whose contract it renews (its own name is not taken for a second school). Set when the deal is added. */
+  renews: z.string().max(40).nullable().default(null),
   /** Saved even when it looks like a school already on the list. */
   force: z.boolean().default(false),
 }).refine((d) => d.stage !== 'lost' || d.lostReason.length >= 3, { path: ['lostReason'], message: 'Say why it was lost' });

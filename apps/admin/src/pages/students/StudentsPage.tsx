@@ -5,7 +5,7 @@ import { EmptyCard, Menu, PageScope, Select, ToastSlot, rollDigits, tintFor, use
 import type { StudentListQuery } from '@tangent/api-client';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
-import { useSetting } from '../../app/kit';
+import { useMediums, useSetting } from '../../app/kit';
 import { AddStudentDialog, AssignFeeDialog, ImportDialog, MessageDialog } from './StudentDialogs';
 import { StudentsView } from './students.view';
 import { OnTheApp } from './OnTheApp';
@@ -19,6 +19,7 @@ const IC_CLK = 'time';
 const IC_AL = 'warning';
 const PILL_ICON = { cls: 'columns',
   house: 'star',
+  medium: 'languages',
   fee: 'fees',
   add: 'plus' } as const;
 const fmtFee = (s: StudentRow) => (s.feeStatus === 'paid' ? tr('admin.students_page.paid') : s.feeStatus === 'due' ? tr('admin.students_page.due', { fmtMoney: fmtMoney(s.amountDue) }) : tr('admin.students_page.overdue', { fmtMoney: fmtMoney(s.amountDue) }));
@@ -49,6 +50,9 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
   const [view, setView] = useState<number | null>(null);
   const [classId, setClassId] = useState<string | null>(null);
   const [house, setHouse] = useState('');
+  // The language a class is taught in, where the school teaches in more than one.
+  const mediums = useMediums();
+  const [medium, setMedium] = useState('');
   const houses = useSetting<{ key: string; name: string }[]>('people.houses', []);
   const rels = useSetting<ListItem[]>('lists.relationships', []);
   const own = useSetting<CustomFieldsSetting>('fields.custom', {}).student ?? [];
@@ -85,15 +89,16 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
 
   const filter = useMemo<StudentListQuery>(() => ({ query: dq || undefined,
     classId: classId ?? (active === 1 ? pinned?.classId : undefined) ?? undefined,
+    medium: medium || undefined,
     house: house || undefined,
     feeStatus: fee || (active === 2 ? 'overdue' : undefined),
     attendance: att || undefined,
     newThisYear: active === 3 || undefined,
     left: active === 4 || undefined,
-    sort: 'name', dir, page, limit: per }), [dq, classId, active, pinned, house, fee, att, page, per, dir]);
+    sort: 'name', dir, page, limit: per }), [dq, classId, active, pinned, medium, house, fee, att, page, per, dir]);
 
   const list = useQuery({ queryKey: ['students', filter], queryFn: () => app.api.students.list(filter), placeholderData: keepPreviousData });
-  const sum = useQuery({ queryKey: ['student-summary', filter.classId, filter.house], queryFn: () => app.api.students.summary({ classId: filter.classId, house: filter.house }), placeholderData: keepPreviousData, refetchInterval: 30_000 });
+  const sum = useQuery({ queryKey: ['student-summary', filter.classId, filter.medium, filter.house], queryFn: () => app.api.students.summary({ classId: filter.classId, medium: filter.medium, house: filter.house }), placeholderData: keepPreviousData, refetchInterval: 30_000 });
   const detail = useQuery({ queryKey: ['student', openId], queryFn: () => app.api.students.detail(openId!), enabled: !!openId });
 
   const refreshAll = () => void qc.invalidateQueries({ predicate: (qq) => ['students', 'student-summary', 'student-views', 'student', 'dashboard', 'shell', 'invoices'].includes(String(qq.queryKey[0])) });
@@ -118,11 +123,11 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
   const allCount = views.data?.all ?? 0;
   const className = classes.data?.find((c) => c.id === filter.classId)?.name;
   const title = className ? tr('admin.students_page.class', { className }) : active === 2 ? tr('admin.students_page.fees_overdue') : active === 3 ? tr('admin.students_page.new_this_year') : active === 4 ? tr('admin.students_page.left_the_school') : tr('admin.students_page.all_students');
-  const anyFilter = !!(dq || classId || house || fee || att || active !== 0);
+  const anyFilter = !!(dq || classId || medium || house || fee || att || active !== 0);
 
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const allOnPage = rows.length > 0 && rows.every((r) => sel.has(r.id));
-  const reset = () => { setQ(''); setClassId(null); setHouse(''); setFee(''); setAtt(''); setView(0); setPage(1); };
+  const reset = () => { setQ(''); setClassId(null); setMedium(''); setHouse(''); setFee(''); setAtt(''); setView(0); setPage(1); };
 
   // Fee and attendance columns, filters and actions show only when the school has those modules.
   const mods = chrome.shell?.modules ?? [];
@@ -140,13 +145,17 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     heading: tr('admin.students_page.students'),
     subtitle: tr('admin.students_page.enrolled_across_sections', { fmtNumber: fmtNumber(allCount), p1: classes.data?.length ?? 0 }),
     openImport: () => setDialog({ kind: 'import' }), exportAll: () => void download(), openAdd: () => setDialog({ kind: 'add' }), canAdd: write,
-    views: shownViews.map((x) => ({ ...x, on: x.i === active ? 'on' : '', sel: x.i === active ? 'true' : 'false', pick: () => { setView(x.i); setClassId(null); setHouse(''); setFee(''); setAtt(''); setPage(1); } })),
+    views: shownViews.map((x) => ({ ...x, on: x.i === active ? 'on' : '', sel: x.i === active ? 'true' : 'false', pick: () => { setView(x.i); setClassId(null); setMedium(''); setHouse(''); setFee(''); setAtt(''); setPage(1); } })),
     pills: (
       <>
         <Pill id="cls" open={pop} setOpen={setPop} on={!!className} icon={PILL_ICON.cls} menu={<>
           <button className={!className ? 'on' : ''} onClick={() => { setClassId(null); setView(0); setPop(''); setPage(1); }}>{tr('admin.students_page.all_classes')}</button><hr />
           {(classes.data ?? []).map((c) => <button key={c.id} className={c.id === filter.classId ? 'on' : ''} onClick={() => { setClassId(c.id); setPop(''); setPage(1); }}>{c.name}<small>{c.studentCount}</small></button>)}
         </>}>{tr('admin.students_page.class_2')}{' '}{className && <b>{className}</b>}</Pill>
+        {mediums.list.length > 0 && <Pill id="medium" open={pop} setOpen={setPop} on={!!medium} icon={PILL_ICON.medium} menu={<>
+          <button className={!medium ? 'on' : ''} onClick={() => { setMedium(''); setPop(''); setPage(1); }}>{tr('admin.students_page.any_medium')}</button><hr />
+          {mediums.list.map((m) => <button key={m.key} className={m.key === medium ? 'on' : ''} onClick={() => { setMedium(m.key); setClassId(null); setPop(''); setPage(1); }}>{mediums.name(m.key)}</button>)}
+        </>}>{tr('admin.students_page.medium')}{' '}{medium && <b>{mediums.name(medium)}</b>}</Pill>}
         {houses.length > 0 && <Pill id="house" open={pop} setOpen={setPop} on={!!house} icon={PILL_ICON.house} menu={<>
           <button className={!house ? 'on' : ''} onClick={() => { setHouse(''); setPop(''); setPage(1); }}>{tr('admin.students_page.any_house')}</button><hr />
           {houses.map((h) => <button key={h.key} className={h.name === house ? 'on' : ''} onClick={() => { setHouse(h.name); setPop(''); setPage(1); }}>{h.name}</button>)}

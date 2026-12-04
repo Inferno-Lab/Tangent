@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { brevo } from './providers/email.js';
 import { customHttp } from './providers/generic.js';
 import { razorpay } from './providers/payments.js';
+import { readPunches } from './providers/platform.js';
 import { checkoutCom, gocardless, nagerDate, stripe, vonage } from './providers/regional.js';
 import { keepsValues } from './providers/translation.js';
 import { metaCloud } from './providers/whatsapp.js';
@@ -127,5 +128,16 @@ describe('Brevo', () => {
     expect((init!.headers as Record<string, string>)['api-key']).toBe('xkeysib-abc');
     expect(JSON.parse(String(init!.body))).toMatchObject({ sender: { name: 'Sunrise Valley', email: 'office@sunrisevalley.example' }, to: [{ email: 'parent@example.org' }], subject: 'Fees', textContent: 'A fee is due.' });
     vi.unstubAllGlobals();
+  });
+});
+
+describe('attendance machines', () => {
+  it('reads punches as lines or JSON, and leaves out what names no one or no time', () => {
+    const lines = readPunches({ format: 'lines' }, '1042\t2026-11-20 08:02:11\r\nE-7,2026-11-20T17:30:00+05:30\n\n\t2026-11-20 08:00\nbad id!\t2026-11-20 08:00\n1043\tyesterday');
+    expect(lines).toEqual([{ person: '1042', at: '2026-11-20 08:02:11' }, { person: 'E-7', at: '2026-11-20T17:30:00+05:30' }]);
+    const json = readPunches({ format: 'json', listPath: 'data.logs', personPath: 'pin', timePath: 'at' }, JSON.stringify({ data: { logs: [{ pin: 7, at: '2026-11-20 08:00:00' }, { pin: 8 }] } }));
+    expect(json).toEqual([{ person: '7', at: '2026-11-20 08:00:00' }]);
+    expect(() => readPunches({ format: 'json', listPath: 'nope' }, '{}')).toThrow(/list of punches/);
+    expect(() => readPunches({ format: 'json' }, 'not json')).toThrow(/not JSON/);
   });
 });

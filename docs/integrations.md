@@ -104,6 +104,10 @@ Any **S3-compatible** bucket (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces)
 
 **Google Maps** (an API key with the Distance Matrix and Static Maps APIs) or **Mapbox** (an access token). Used for the bus's arrival time and the "bus is near" message. Without one the sandbox estimates from the distance (a town bus at 18 km/h).
 
+### Staff attendance machines
+
+**Attendance machine (pushes punches)** (`clocks`): a fingerprint, face or card machine, or its vendor's software, posts each punch to the connection's webhook address, as JSON (where the list, each person's number and each time are) or as lines of number then time. A connection is one school's. Each member of staff has their number on the machine (Staff, or the staff import's column); the first punch of a day is the check-in, the last the check-out, read in the school's own time zone when the time has none. Punches count only while the school's Staff attendance → Settings → How staff attendance is taken is the machine (or the machine or the app); the hook's activity line names numbers that match no one.
+
 ### Anything else
 
 - **Custom HTTP** sends texts, WhatsApp or email through any provider with an HTTP API: an address, a method, headers (`{secret.apiKey}` reads a sealed secret), a body template with `{to}`, `{text}`, `{subject}`, `{templateId}`, `{vars.name}`, where the reply's message ID is, and how its delivery reports read.

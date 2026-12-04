@@ -149,6 +149,8 @@ export interface StaffRow {
   managerName: string | null;
   /** Classes they look after without teaching every lesson (a coordinator's stage): their work reaches these classes too. */
   looksAfter: string[];
+  /** Their number on the school's attendance machine: the machine's punches name them by it. */
+  machineId: string | null;
   /** invited: sent a first password, not signed in yet; none: never invited (brought in by an import). */
   access: 'none' | 'invited' | 'signed_in';
   /** The school's own fields (fields.custom.staff), by key. */
@@ -166,6 +168,7 @@ export const StaffCreate = z.object({
   roleIds: z.array(z.string().min(1)).min(1, 'Choose a role').max(5),
   managerId: z.string().min(1).nullable().optional(),
   looksAfter: z.array(z.string().min(1)).max(60).default([]),
+  machineId: z.string().trim().max(24).regex(/^[\w.-]*$/, 'Letters and digits, as the machine shows it').nullable().optional(),
   custom: CustomValues.optional(),
 });
 export type StaffCreate = z.infer<typeof StaffCreate>;
@@ -181,6 +184,7 @@ export const StaffPatch = z.object({
   status: z.enum(['active', 'inactive']).optional(),
   managerId: z.string().min(1).nullable().optional(),
   looksAfter: z.array(z.string().min(1)).max(60).optional(),
+  machineId: z.string().trim().max(24).regex(/^[\w.-]*$/, 'Letters and digits, as the machine shows it').nullable().optional(),
   custom: CustomValues.optional(),
   /** Their phone was lost: the authenticator is dropped and they add a new one at their next sign-in. */
   resetAuthenticator: z.literal(true).optional(),
@@ -211,6 +215,10 @@ export interface EnquiryRow {
   note: string;
   studentId: string | null;
   createdAt: string;
+  /** When it entered the stage it is in. */
+  stageAt: string;
+  /** The student's admission number, once enrolled. */
+  admissionNo: string | null;
 }
 
 export const EnquiryCreate = z.object({
@@ -342,6 +350,8 @@ export interface ReportInfo {
   needs: string | null;
   /** What a person needs to read it, besides reports.read: money is for those who see fees, a class's marks for those who see exams. */
   see: string;
+  /** What a dated report covers when no dates are chosen ("Last six weeks"). */
+  period?: string;
 }
 /** A report's filters; a period left out is the report's own default (said in its summary). */
 export const ReportQuery = z.object({ from: IsoDate.optional(), to: IsoDate.optional(), classId: z.string().optional() });
@@ -352,10 +362,18 @@ export interface ReportData {
   title: string;
   /** What the rows are, for the download's name and the printed heading ("Class 8 A, 1 Oct to 31 Oct"). */
   scope: string;
-  summary: { label: string; value: string }[];
-  columns: { key: string; label: string; align?: 'right' }[];
-  /** Each row by column key; `_student` (not a column) is the student a row is about, to open their record. */
+  /** The figures above the table; the first is the report's headline, shown in the list of reports too. `bad` needs a look. */
+  summary: { label: string; value: string; note?: string; tone?: 'bad' }[];
+  /** `screen: false` is in the download and the email only (the page shows it under the first cell); `strong` is the row's main
+   *  figure; `w` a fixed width in px. */
+  columns: { key: string; label: string; align?: 'right'; screen?: false; strong?: true; w?: number }[];
+  /** A bar after the first column: each key's value is a segment, a share of 100 when it ends in %, else of the largest row. */
+  bar?: { label: string; keys: { key: string; tone?: 'ok' | 'warn' | 'bad' | 'info' }[] };
+  /** Each row by column key; `_student` (not a column) is the student a row is about, to open their record, and `_sub` the
+   *  small line under its first cell. */
   rows: Record<string, string | number>[];
+  /** What each row is, for "19 more classes". */
+  rowsAre: 'class' | 'student' | 'exam' | 'fee';
 }
 
 // Messages

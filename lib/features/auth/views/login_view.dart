@@ -12,6 +12,7 @@ import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/validators.dart';
 import 'package:tangent/core/widgets/glass.dart';
+import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
@@ -123,22 +124,28 @@ class _PasswordScreen extends StatelessWidget {
                   children: [
                     Rise(child: Text('auth.sign_in'.tr, style: context.type.h1)),
                     const SizedBox(height: 20),
+                    // Who is signing in, only where the school's roles sign in differently (console: The app).
+                    if (controller.roles.isNotEmpty) ...[
+                      Rise(
+                        index: 1,
+                        child: Obx(
+                          () => GlassSegmented(
+                            labels: [for (final r in controller.roles) 'auth.as_$r'.tr],
+                            index: controller.roles.indexOf(controller.role.value).clamp(0, controller.roles.length - 1),
+                            height: 44,
+                            semanticLabel: 'auth.i_am'.tr,
+                            onChanged: (i) => controller.role.value = controller.roles[i],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     Rise(
                       index: 2,
-                      child: Field(
-                        controller: controller.email,
-                        label: 'auth.email_or_phone',
-                        hint: 'field.email_or_phone_example',
-                        help: 'field.sign_in_id',
-                        icon: PhosphorIconsRegular.envelopeSimple,
-                        keyboard: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email, AutofillHints.username],
-                        textInputAction: TextInputAction.next,
-                        validator: Validators.emailOrPhone,
-                      ),
+                      child: Obx(() => signInIdField(controller.email, controller.rule.by, action: TextInputAction.next)),
                     ),
                     const SizedBox(height: 12),
-                    Rise(index: 3, child: _PasswordField(controller: controller)),
+                    Rise(index: 3, child: Obx(() => _PasswordField(key: ValueKey(controller.rule.pin), controller: controller))),
                     const SizedBox(height: 20),
                     Rise(
                       index: 4,
@@ -152,7 +159,27 @@ class _PasswordScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 16),
+                    // A family's first sign-in: no password or PIN yet, so a code to their phone sets one.
+                    Center(
+                      child: Pressable(
+                        onTap: () => unawaited(controller.forgot()),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Obx(
+                            () => Text.rich(
+                              TextSpan(
+                                text: '${'auth.first_time'.tr} ',
+                                children: [TextSpan(text: (controller.rule.pin ? 'auth.set_your_pin' : 'auth.set_your_password').tr, style: AppText.capB(color: c.mariText))],
+                              ),
+                              style: context.type.cap,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     Center(
                       child: Pressable(
                         onTap: () => Get.toNamed<void>(AppRoutes.help),
@@ -182,7 +209,7 @@ class _PasswordScreen extends StatelessWidget {
 }
 
 class _PasswordField extends StatefulWidget {
-  const _PasswordField({required this.controller});
+  const _PasswordField({required this.controller, super.key});
 
   final LoginController controller;
 
@@ -196,8 +223,9 @@ class _PasswordFieldState extends State<_PasswordField> {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    // The school's app signs in with a PIN: six digits on the number pad; a forgotten one is replaced after a one-time code.
-    if (AppConfig.signInWithPin) {
+    // The role signs in with a PIN: six digits on the number pad; a forgotten one is set again with a one-time code.
+    final rule = widget.controller.rule;
+    if (rule.pin) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -209,13 +237,25 @@ class _PasswordFieldState extends State<_PasswordField> {
                   child: Text('auth.pin'.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
                 ),
               ),
-              Pressable(
-                onTap: () => unawaited(widget.controller.forgotPin()),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text('auth.forgot_pin'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
+              Flexible(
+                child: Pressable(
+                  onTap: () => unawaited(widget.controller.forgot()),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                    child: Text('auth.forgot_pin'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
+                  ),
                 ),
               ),
+              if (rule.codeInstead)
+                Flexible(
+                  child: Pressable(
+                    onTap: () => unawaited(widget.controller.requestCode()),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text('auth.use_code'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -260,22 +300,24 @@ class _PasswordFieldState extends State<_PasswordField> {
             // Flexible: with large text or a longer language the links wrap instead of running off the row.
             Flexible(
               child: Pressable(
-                onTap: () => unawaited(showForgotPassword(widget.controller.email.text)),
+                onTap: () => unawaited(widget.controller.forgot()),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
                   child: Text('auth.forgot'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
                 ),
               ),
             ),
-            Flexible(
-              child: Pressable(
-                onTap: () => unawaited(widget.controller.requestCode()),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text('auth.use_code'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
+            // A code instead of the password, only where the role may use one.
+            if (rule.codeInstead)
+              Flexible(
+                child: Pressable(
+                  onTap: () => unawaited(widget.controller.requestCode()),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text('auth.use_code'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 8),

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, hasKey, type AppRole } from '@tangent/config-engine';
-import { AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, formatExample } from '@tangent/contracts';
+import { AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, formatExample, AppSignIn, DEFAULT_APP_SIGN_IN, type AppSignInRule } from '@tangent/contracts';
 import { Checkbox, DateField, FilePick, NumberField, TimeField } from './fields';
 import { ColourField } from './ColourPicker';
 import { AreaField, ErrorLine, Field, PhoneField, SelectField } from './forms';
@@ -52,13 +52,15 @@ type RowProps = {
   note?: ReactNode;
   /** Shown under the control (the console's colour card under the brand colour). */
   after?: ReactNode;
+  /** A structure shows its editor straight away (its part of a settings page is open to change), not folded behind Change. */
+  open?: boolean;
 };
 
 /** Settings that are a whole structure (a list, the school's words, steps, letters' parts): long to read, rarely changed. */
 const FOLDED = new Set<SettingMeta['kind']>([
   'vocabulary', 'list', 'customFields', 'workflows', 'taxSplit', 'addressFormat', 'gradingSchemes', 'gradingScale', 'documentTemplates',
   'admissionStages', 'leaveTypes', 'certificateTypes', 'libraryTypes', 'libraryMembers', 'tripSessions', 'attendanceMarks', 'paymentMethods',
-  'houses', 'categories', 'notifyRules', 'templates', 'weights', 'appLayout', 'strings',
+  'houses', 'categories', 'notifyRules', 'templates', 'weights', 'appLayout', 'appSignIn', 'strings',
 ]);
 
 /**
@@ -68,7 +70,7 @@ const FOLDED = new Set<SettingMeta['kind']>([
 export function SettingRow(props: RowProps) {
   const [open, setOpen] = useState(false);
   const { meta, value, error, disabled, note } = props;
-  if (!FOLDED.has(meta.kind)) return <SettingControl {...props} />;
+  if (!FOLDED.has(meta.kind) || props.open) return <SettingControl {...props} />;
   if (open || error) return <SettingControl {...props} onDone={error ? undefined : () => setOpen(false)} />;
   const help = note ?? meta.help;
   const said = settingText(meta, value);
@@ -123,6 +125,8 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
       // `tax.heads` names the school's own fee heads; every other list names its options.
       return pick(meta.options ? meta.options.map(([key, l]) => ({ key, label: l })) : ctx.feeHeads.map((h) => ({ key: h.key, label: h.name })));
     case 'appRoles': return pick(APP_ROLES.map((r) => ({ key: r, label: APP_ROLE_LABELS[r] })));
+    case 'appSignIn':
+      return box(<AppSignInEditor value={AppSignIn.safeParse(value).data ?? DEFAULT_APP_SIGN_IN} on={Array.isArray(ctx.values?.['app.roles']) ? (ctx.values['app.roles'] as string[]) : APP_ROLES} disabled={disabled} onChange={onChange} />);
     case 'appLayout':
       return box(<AppLayoutEditor value={(value ?? {}) as Record<AppRole, AppLayout>} has={{ modules: ctx.entitled, features: ctx.features }} disabled={disabled} onChange={onChange} />);
     case 'classes': return pick(ctx.classes.map((c) => ({ key: c.id, label: c.name })), meta.max);
@@ -514,6 +518,38 @@ function AppLayoutEditor({ value, has, disabled, onChange }: { value: Record<App
       })}
     </div>
   );
+}
+
+const WITH_LABELS = (): Record<AppSignInRule['with'], string> => ({ phone: tr('ui.settings.sign_in_phone'), email: tr('ui.settings.sign_in_email'), both: tr('ui.settings.sign_in_either') });
+const SECRET_LABELS = (): Record<AppSignInRule['secret'], string> => ({ password: tr('ui.settings.a_password'), pin: tr('ui.settings.a_pin') });
+
+/** How each app role signs in: phone, email or either; a password or a PIN; a code after it, or instead of it. */
+function AppSignInEditor({ value, on, disabled, onChange }: { value: Record<AppRole, AppSignInRule>; on: readonly string[]; disabled: boolean; onChange: (v: unknown) => void }) {
+  const set = (role: AppRole, patch: Partial<AppSignInRule>) => onChange({ ...value, [role]: { ...value[role], ...patch } });
+  const opts = <K extends string>(labels: Record<K, string>) => (Object.keys(labels) as K[]).map((k) => ({ value: k, label: labels[k] }));
+  return (
+    <div className="signin-roles">
+      {APP_ROLES.map((role) => { const r = value[role];
+        return (
+          <div key={role} className="signin-role">
+            <b>{APP_ROLE_LABELS[role]}{!on.includes(role) && <span className="chip" style={{ marginInlineStart: 8 }}>{tr('ui.settings.not_on_the_app')}</span>}</b>
+            <div className="two">
+              <SelectField label={tr('ui.settings.signs_in_with')} value={r.with} disabled={disabled} onChange={(v) => set(role, { with: v as AppSignInRule['with'] })} options={opts(WITH_LABELS())} />
+              <SelectField label={tr('ui.settings.and')} value={r.secret} disabled={disabled} onChange={(v) => set(role, { secret: v as AppSignInRule['secret'] })} options={opts(SECRET_LABELS())} />
+            </div>
+            <div className="tgrow">
+              <Checkbox checked={r.codeAfter} disabled={disabled} onChange={(v) => set(role, { codeAfter: v })} label={tr('ui.settings.code_after')} />
+              <Checkbox checked={r.codeInstead} disabled={disabled} onChange={(v) => set(role, { codeInstead: v })} label={tr('ui.settings.code_instead')} />
+            </div>
+          </div>
+        ); })}
+    </div>
+  );
+}
+
+/** One role's sign-in in words: "Phone or email · A 6-digit PIN · then a code". */
+export function signInText(r: AppSignInRule): string {
+  return [`${WITH_LABELS()[r.with]} · ${SECRET_LABELS()[r.secret]}`, r.codeAfter && tr('ui.settings.code_after_short'), r.codeInstead && tr('ui.settings.code_instead_short')].filter(Boolean).join(' · ');
 }
 
 /** A short list of words (leave reasons): add, rename in place, remove. */
@@ -1107,6 +1143,7 @@ const nameOf = (x: unknown): string => {
  */
 export function settingText(meta: SettingMeta | undefined, v: unknown): string {
   if (isEmpty(v)) return tr('ui.settings.not_set');
+  if (meta?.kind === 'appSignIn') { const all = AppSignIn.safeParse(v).data ?? DEFAULT_APP_SIGN_IN; return APP_ROLES.map((r) => `${APP_ROLE_LABELS[r]}: ${signInText(all[r])}`).join('; '); }
   const opt = (x: string) => meta?.options?.find((o) => o[0] === x)?.[1] ?? (meta?.kind === 'language' ? languageLabel(x) : x);
   if (typeof v === 'boolean') return v ? tr('ui.settings.on') : tr('ui.settings.off');
   if (typeof v === 'number') return fmtNumber(v);

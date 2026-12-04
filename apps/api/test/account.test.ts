@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startHarness, type Harness } from './harness.js';
+import { STAFF_PASSWORD, startHarness, type Harness } from './harness.js';
 import { deviceOf, easyPin } from '@tangent/contracts';
 
 let h: Harness;
@@ -22,37 +22,99 @@ describe('signing in to the app with a PIN', () => {
     for (const p of ['482915', '730264', '135790']) expect(easyPin(p), p).toBe(false);
   });
 
-  it('is set once after a code, signs a family straight in, stops after ten wrong tries, and never works on the web', async () => {
+  it('is set with the reset code, signs a family straight in, stops after ten wrong tries, and never works on the web', async () => {
     const phone = h.people.parentOfOne.phone;
     const login = (pin: string, client = 'mobile') => h.call('POST', '/v1/auth/login', { body: { identifier: phone, pin, client } });
-    // The school's app signs in with passwords until Tangent sets PINs.
-    expect((await h.call('GET', '/v1/brand')).json.signIn).toBe('password');
-    expect((await login('482915')).status).toBe(400);
-    await h.setSettings({ 'app.signIn': 'pin' });
-    expect((await h.call('GET', '/v1/brand')).json.signIn).toBe('pin');
-    // No PIN yet: sign in with a code and set one.
+    const setWithCode = async (pin: string) => {
+      const reset = (await h.call('POST', '/v1/auth/reset/start', { body: { identifier: phone } })).json;
+      return h.call('POST', '/v1/auth/reset/finish', { body: { challengeId: reset.challengeId, code: await h.codeSentTo(phone), pin } });
+    };
+    // Families sign in with a password until Tangent gives their role PINs; a PIN then is a wrong sign-in, said the same way.
+    expect((await h.call('GET', '/v1/brand')).json.signIn.parent.secret).toBe('password');
+    expect((await login('482915')).status).toBe(401);
+    await h.setSettings({ 'app.signIn': { parent: { secret: 'pin' } } });
+    expect((await h.call('GET', '/v1/brand')).json.signIn.parent).toEqual({ with: 'both', secret: 'pin', codeAfter: false, codeInstead: false });
+    // No PIN yet: set one with the code.
+    await h.schoolSql('update users set pin_hash = null, pin_failed = 0 where phone = $1', [phone]);
     expect((await login('482915')).status).toBe(409);
-    expect((await call(parent, 'GET', '/v1/f/me')).json.hasPin).toBe(false);
-    expect((await call(parent, 'PUT', '/v1/f/me/pin', { pin: '123456' })).status).toBe(400);
-    expect((await call(parent, 'PUT', '/v1/f/me/pin', { pin: '482915' })).status).toBe(204);
-    expect((await call(parent, 'GET', '/v1/f/me')).json.hasPin).toBe(true);
-    // A family is in with the PIN alone; the web never takes one.
+    expect((await setWithCode('123456')).status).toBe(400);
+    expect((await setWithCode('482915')).status).toBe(204);
+    // A family is in with the PIN alone; the web never takes one; a password is not this role's way in.
     const ok = await login('482915');
     expect(ok.status, ok.text).toBe(200);
     expect(ok.json.step).toBe('done');
     expect((await login('482915', 'web')).status).toBe(400);
     expect((await login('482916')).status).toBe(401);
-    // Ten wrong PINs and it must be set again after a one-time code.
+    expect((await h.call('POST', '/v1/auth/login', { body: { identifier: phone, password: STAFF_PASSWORD, client: 'mobile' } })).status).toBe(401);
+    // Ten wrong PINs and it must be set again with a code.
     await h.schoolSql('update users set pin_failed = 10 where phone = $1', [phone]);
     expect((await login('482915')).status).toBe(409);
-    const fresh = await h.login(phone);
-    expect((await call(fresh, 'PUT', '/v1/f/me/pin', { pin: '730264' })).status).toBe(204);
+    expect((await setWithCode('730264')).status).toBe(204);
     expect((await login('730264')).json.step).toBe('done');
-    // Long after signing in, changing it asks for the one it replaces.
+    // Signed in, the app can change it; long after signing in, it asks for the one it replaces.
+    const fresh = (await login('730264')).json.tokens.accessToken as string;
     await h.schoolSql("update sessions set created_at = now() - interval '1 hour' where user_id = (select id from users where phone = $1)", [phone]);
     expect((await call(fresh, 'PUT', '/v1/f/me/pin', { pin: '135790' })).status).toBe(400);
     expect((await call(fresh, 'PUT', '/v1/f/me/pin', { pin: '135790', current: '730264' })).status).toBe(204);
-    await h.setSettings({ 'app.signIn': 'password' });
+    // A choice saved before each role had its own reads as that choice for every role.
+    await h.setSettings({ 'app.signIn': 'pin' });
+    expect(Object.values((await h.call('GET', '/v1/brand')).json.signIn).map((r) => (r as { secret: string }).secret)).toEqual(['pin', 'pin', 'pin', 'pin']);
+    await h.setSettings({ 'app.signIn': {} });
+    // The codes above signed this family out everywhere: the tests after this one sign in again.
+    parent = await h.login(phone);
+  });
+});
+
+describe('each role signs in to the app as the console sets', () => {
+  const parentPhone = () => h.people.parentOfTwo.phone;
+  const parentLogin = (identifier = parentPhone()) => h.call('POST', '/v1/auth/login', { body: { identifier, password: STAFF_PASSWORD, client: 'mobile' } });
+  beforeAll(async () => { await h.login(parentPhone()); }, 60_000);
+  afterAll(async () => { await h.setSettings({ 'app.signIn': {} }); });
+
+  it('lets a right password straight in, with no code after it, unless the role asks for one', async () => {
+    expect((await parentLogin()).json.step).toBe('done');
+    // Staff in the app too, even where the admin on the web asks them for a code.
+    await h.setSettings({ 'security.twoFactor': true });
+    const t = await h.call('POST', '/v1/auth/login', { body: { identifier: h.people.classTeacher.email, password: STAFF_PASSWORD, client: 'mobile' } });
+    expect(t.json.step).toBe('done');
+    expect((await h.call('POST', '/v1/auth/login', { body: { identifier: h.people.classTeacher.email, password: STAFF_PASSWORD, client: 'web' } })).json.step).toBe('otp');
+    await h.setSettings({ 'app.signIn': { parent: { codeAfter: true } } });
+    const after = await parentLogin();
+    expect(after.json.step).toBe('otp');
+    const done = await h.call('POST', '/v1/auth/verify', { body: { challengeId: after.json.challenge.challengeId, code: await h.codeSentTo(parentPhone()), client: 'mobile' } });
+    expect(done.status, done.text).toBe(200);
+  });
+
+  it('takes only the identifier the role signs in with, saying no more than for a wrong password', async () => {
+    // A family with no email on its account still signs in with its phone where the role uses email: no one is locked out.
+    await h.setSettings({ 'app.signIn': { parent: { with: 'email' } } });
+    expect((await parentLogin()).json.step).toBe('done');
+    const email = 'manoj.family@example.org';
+    await h.schoolSql('update users set email = $2 where phone = $1', [parentPhone(), email]);
+    await h.setSettings({ 'app.signIn': { parent: { with: 'phone' } } });
+    const byPhone = await parentLogin();
+    expect(byPhone.json.step, byPhone.text).toBe('done');
+    const byEmail = await parentLogin(email);
+    expect(byEmail.status).toBe(401);
+    expect(byEmail.json.message).toBe((await h.call('POST', '/v1/auth/login', { body: { identifier: parentPhone(), password: 'not-it-at-all', client: 'mobile' } })).json.message);
+    await h.setSettings({ 'app.signIn': { parent: { with: 'email' } } });
+    expect((await parentLogin()).status).toBe(401);
+    const byEmail2 = await parentLogin(email);
+    expect(byEmail2.json.step, byEmail2.text).toBe('done');
+    await h.schoolSql('update users set email = null where phone = $1', [parentPhone()]);
+  });
+
+  it('sends a code instead of the password only where the role may use one', async () => {
+    await h.setSettings({ 'app.signIn': {} });
+    const before = await h.lastMessage(parentPhone());
+    const none = await h.call('POST', '/v1/auth/code', { body: { identifier: parentPhone() } });
+    // The same answer as for a phone nobody has, and nothing sent.
+    expect(none.status).toBe(200);
+    expect(await h.lastMessage(parentPhone())).toEqual(before);
+    await h.setSettings({ 'app.signIn': { parent: { codeInstead: true } } });
+    const sent = (await h.call('POST', '/v1/auth/code', { body: { identifier: parentPhone() } })).json;
+    const done = await h.call('POST', '/v1/auth/verify', { body: { challengeId: sent.challengeId, code: await h.codeSentTo(parentPhone()), client: 'mobile' } });
+    expect(done.status, done.text).toBe(200);
   });
 });
 

@@ -55,6 +55,7 @@ SchoolClass _$SchoolClassFromJson(Map<String, dynamic> json) => SchoolClass(
   studentIds: (json['studentIds'] as List<dynamic>)
       .map((e) => e as String)
       .toList(),
+  medium: json['medium'] as String? ?? '',
 );
 
 Map<String, dynamic> _$SchoolClassToJson(SchoolClass instance) =>
@@ -65,6 +66,7 @@ Map<String, dynamic> _$SchoolClassToJson(SchoolClass instance) =>
       'classTeacherId': instance.classTeacherId,
       'room': instance.room,
       'studentIds': instance.studentIds,
+      'medium': instance.medium,
     };
 
 Teacher _$TeacherFromJson(Map<String, dynamic> json) => Teacher(

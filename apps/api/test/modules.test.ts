@@ -180,13 +180,17 @@ describe('admissions', () => {
     const offer = await send('PATCH', `/v1/admissions/${made.json.id}`, { stage: 'offer' });
     expect(offer.json).toMatchObject({ stage: 'offer', stageOn: null, scores: { test: '72%' } });
     expect((await send('PATCH', `/v1/admissions/${made.json.id}`, { score: 'A' })).status).toBe(400);
+    expect((await send('PATCH', `/v1/admissions/${made.json.id}`, { note: 'Called back' })).json.stageAt).toBe(offer.json.stageAt);
     expect((await send('PATCH', `/v1/admissions/${made.json.id}`, { stage: 'enrolled' })).status).toBe(400);
     const before = (await get('/v1/students/summary')).json.total;
     const enrolled = await send('POST', `/v1/admissions/${made.json.id}/enrol`, { classId: await h.classId('4 A'), dob: '2016-05-12' });
     expect(enrolled.status).toBe(200);
     expect(enrolled.json.name).toBe('Anvi Kulkarni');
     expect((await get('/v1/students/summary')).json.total).toBe(before + 1);
-    expect((await get('/v1/admissions')).json.find((e: any) => e.id === made.json.id)).toMatchObject({ stage: 'enrolled', studentId: enrolled.json.id });
+    const done = (await get('/v1/admissions')).json.find((e: any) => e.id === made.json.id);
+    expect(done).toMatchObject({ stage: 'enrolled', studentId: enrolled.json.id, admissionNo: enrolled.json.admissionNo });
+    // entering a stage is dated; changing a card within its stage is not
+    expect(Date.parse(done.stageAt)).toBeGreaterThanOrEqual(Date.parse(offer.json.stageAt));
     expect((await send('POST', `/v1/admissions/${made.json.id}/enrol`, { classId: await h.classId('4 A'), dob: '2016-05-12' })).status).toBe(409);
   });
   it('edits an enquiry, steps it back, and keeps to the stages the console switched on', async () => {
@@ -281,9 +285,17 @@ describe('money lists and reports', () => {
       const data = await get(`/v1/reports/${r.id}`);
       expect(data.status).toBe(200);
       expect(data.json.columns.length).toBeGreaterThan(1);
+      // The headline the list of reports shows, a first column the page always shows, and a bar drawn only from real columns.
+      expect(data.json.summary[0].value).toBeTruthy();
+      expect(data.json.columns[0].screen).toBeUndefined();
+      for (const k of data.json.bar?.keys ?? []) expect(data.json.columns.map((c: any) => c.key)).toContain(k.key);
       const csv = await get(`/v1/reports/${r.id}/csv`);
       expect(csv.text.split('\n')[0]).toContain(data.json.columns[0].label);
     }
+    // A family's number on the overdue list is masked as everywhere else; the whole one is an audited reveal away.
+    const owed = (await get('/v1/reports/fees-defaulters')).json;
+    expect(owed.rows.some((r: any) => r.phone)).toBe(true);
+    for (const r of owed.rows) if (r.phone) expect(r.phone).toContain('•');
     const strength = (await get('/v1/reports/strength')).json;
     expect(strength.rows).toHaveLength(h.manifest.expect.classes);
     // Narrowed to a class and a period, and named after them.

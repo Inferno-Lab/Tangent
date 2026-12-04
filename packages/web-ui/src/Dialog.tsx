@@ -31,7 +31,7 @@ function trapTab(e: KeyboardEvent, box: HTMLElement) {
 function useGuardedClose(onClose: () => void) {
   const [dirty, setDirty] = useState(false);
   const [asking, setAsking] = useState(false);
-  useUnsaved(dirty);
+  useUnsaved(dirty, true);
   // Saved from inside the popup (a mark, then another): what was typed so far is kept, so closing need not ask.
   useOnSaved(useCallback(() => setDirty(false), []));
   const dismiss = () => (dirty ? setAsking(true) : onClose());

@@ -1,21 +1,23 @@
-/* Redesigns, December 2026 (Vault, Cockpit, Sales, Admissions, Notices, Meetings, Academic year). Boards only: build.mjs adds
-   this file to the canvas's hue.css and never to the product's hue-parts.css; a part the owner approves moves into blocks.css. */
+/* Redesigns, December 2026 (Vault, Cockpit, Sales, Admissions, Notices, Meetings, Academic year), approved by the owner.
+   build.mjs adds them to the canvas's hue.css and to the product's hue-parts.css (pages built from a board, inside .hb). */
 /* the product's dark surfaces (WEB_NEUTRALS.dark in packages/contracts/src/hue.ts): the seed never tints them, ink marks "you are here" */
 .hue.nestd.dark,.hue.nestd.dark .dark{--bg:#111113;--s1:#19191C;--s2:#1E1E22;--s3:#26262A;--line:#2A2A2E;--line2:#34343A;--field:#6B6B72;--t1:#F2F2F3;--t2:#B8B8BE;--t3:#8E8E96;
   --deep:#0A0A0B;--deep2:#1E1E22;--deep3:#34343A;--hero:#1E1E22;--hero2:#26262A;--on-deep:#FFFFFF;--on-deep2:#B8B8BE;--bright:#F2F2F3;--on-bright:#111113}
 .hue.nestd .card.deep{box-shadow:inset 0 0 0 1px var(--line2)}
-.hue .num,.hue .fig,.hue .tn{font-variant-numeric:tabular-nums lining-nums}
+.hue .num,.hue .fig,.hue .tn{font-variant-numeric:lining-nums proportional-nums}
 .hue .mono{font-family:ui-monospace,'SF Mono',Consolas,monospace;letter-spacing:.02em}
 .hue .seg.wide{flex-wrap:wrap} .hue .seg.wide span{padding:0 13px}
 .hue .seg em{font:700 11px/1 var(--ft);font-style:normal;min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:var(--s3);color:var(--t2);display:inline-grid;place-items:center}
 .hue .seg .on em{background:var(--brand-soft);color:var(--brand-ink)}
 
 /* figures in a row, split by hairlines */
-.hue .kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.hue .kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);container-type:inline-size}
 .hue .kpi{display:flex;flex-direction:column;gap:6px;padding:2px 24px;border-inline-start:1px solid var(--line);min-width:0}
 .hue .kpi:first-child{border:0;padding-inline-start:0}
 .hue .card.deep .kpi{border-color:var(--deep3)}
-.hue .kpi b{font:700 30px/34px var(--fd);letter-spacing:-0.03em;font-variant-numeric:tabular-nums}
+.hue .kpi b{font:700 30px/34px var(--fd);letter-spacing:-0.03em;white-space:nowrap}
+/* a figure never breaks inside: in a row of figures it shrinks with the row (the board's 30px at the board's width) */
+.hue .kpis .kpi b{font-size:clamp(20px,5.4cqi,30px)}
 .hue .kpi small{font-size:13px;line-height:18px;color:var(--t2)}
 .hue .card.deep .kpi small{color:var(--on-deep2)}
 .hue .up{color:var(--ok-i);font-weight:700} .hue .down{color:var(--bad-i);font-weight:700}
@@ -68,7 +70,7 @@
 .hue .funnel{display:grid;grid-template-columns:repeat(var(--cn,5),minmax(0,1fr));gap:14px}
 .hue .fs{display:flex;flex-direction:column;gap:8px;min-width:0}
 .hue .fs .bar{height:8px}
-.hue .fs b{font:700 26px/30px var(--fd);letter-spacing:-0.03em;font-variant-numeric:tabular-nums}
+.hue .fs b{font:700 26px/30px var(--fd);letter-spacing:-0.03em}
 .hue .fs small{font-size:12px;line-height:16px;color:var(--on-deep2)}
 
 /* one school year in a band: months across, terms, periods and holidays in rows */
@@ -79,6 +81,7 @@
 .hue .seg-y small{font-weight:500;opacity:.8}
 .hue .hol{position:relative;height:22px}
 .hue .hol>i{position:absolute;top:3px;height:16px;border-radius:5px;background:var(--warn-d);min-width:5px}
+.hue .hol>.hn{position:absolute;font:600 12px/16px var(--fb);color:var(--on-deep2);white-space:nowrap;z-index:1;background:var(--hero);padding:0 4px;border-radius:4px}
 .hue .now{position:absolute;top:26px;bottom:-6px;pointer-events:none;width:2px;background:var(--bright);border-radius:1px}
 .hue .now>span{position:absolute;bottom:-26px;transform:translateX(-50%);white-space:nowrap;font:700 11px/1 var(--ft);color:var(--on-bright);background:var(--bright);padding:5px 8px;border-radius:999px}
 
@@ -86,7 +89,7 @@
 .hue .months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 28px}
 .hue .mon b{display:block;font:700 13px/18px var(--ft);margin-bottom:6px}
 .hue .mon .dg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.hue .mon .dg span{height:26px;border-radius:7px;display:grid;place-items:center;font:600 12px/1 var(--ft);color:var(--t2);font-variant-numeric:tabular-nums}
+.hue .mon .dg span{height:26px;border-radius:7px;display:grid;place-items:center;font:600 12px/1 var(--ft);color:var(--t2)}
 .hue .mon .dg .o{color:var(--t3);opacity:.55}
 .hue .mon .dg .x{background:color-mix(in srgb,var(--warn) 34%,transparent);color:var(--t1)}
 .hue .mon .dg .su{color:var(--t3)}
@@ -94,7 +97,7 @@
 
 /* a meeting day: teachers down, times across */
 .hue .slots{display:grid;grid-template-columns:200px repeat(var(--cn,12),minmax(58px,1fr));gap:4px;align-items:stretch}
-.hue .slots>.th{font:600 12px/16px var(--ft);color:var(--t3);padding:0 2px 6px;font-variant-numeric:tabular-nums}
+.hue .slots>.th{font:600 12px/16px var(--ft);color:var(--t3);padding:0 2px 6px}
 .hue .slots>.who{display:flex;align-items:center;gap:10px;min-height:48px;padding-inline-end:8px}
 .hue .slots>.who b{display:block;font-weight:600;font-size:14px;line-height:18px} .hue .slots>.who small{display:block;font-size:12px;line-height:16px;color:var(--t3)}
 .hue .sl{border-radius:10px;min-height:48px;padding:6px 8px;display:flex;flex-direction:column;justify-content:center;font:600 12px/16px var(--ft);min-width:0;overflow-wrap:break-word}
@@ -105,10 +108,10 @@
 
 /* the school day, drawn to scale */
 .hue .day{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 14px}
-.hue .day>.tm{font:600 12px/16px var(--ft);color:var(--t3);font-variant-numeric:tabular-nums;padding-top:6px}
+.hue .day>.tm{font:600 12px/16px var(--ft);color:var(--t3);padding-top:6px}
 .hue .blk{border-radius:12px;padding:8px 14px;display:flex;align-items:center;gap:10px;font-size:14px;line-height:18px;margin-bottom:6px}
 .hue .blk b{font-weight:650}
-.hue .blk small{margin-inline-start:auto;color:var(--t3);font:600 12px/16px var(--ft);font-variant-numeric:tabular-nums}
+.hue .blk small{margin-inline-start:auto;color:var(--t3);font:600 12px/16px var(--ft)}
 .hue .blk.p{background:var(--s2)}
 .hue .blk.br{background:var(--warn-s);color:var(--warn-i)} .hue .blk.br small{color:var(--warn-i)}
 

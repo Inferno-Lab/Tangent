@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Signs the app's people in once, as the app does (client "mobile"; families with a code, staff with the password and a code,
+// Signs the app's people in once, as the app does (client "mobile", as each role signs in: app.signIn;
 // every code from the Test inbox), and writes their sessions for the app's tests: .tangent-data/app-sessions.json.
 // The app's tests then share these sessions instead of each sending codes (five a person in fifteen minutes). Only the access
 // token is kept: a refresh token shared by test files running side by side would be replayed, and the school ends all of them.

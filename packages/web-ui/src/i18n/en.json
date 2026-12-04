@@ -457,5 +457,17 @@
  "ui.settings.who_uses_it": "Who uses {name}",
  "ui.settings.only_these_roles": "Only these roles:",
  "ui.settings.every_role": "Every role (or choose some):",
- "ui.settings.n_of_max": "{n} of {max}"
+ "ui.settings.n_of_max": "{n} of {max}",
+ "ui.settings.sign_in_phone": "Their phone number",
+ "ui.settings.sign_in_email": "Their email",
+ "ui.settings.sign_in_either": "Phone or email",
+ "ui.settings.a_password": "A password",
+ "ui.settings.a_pin": "A 6-digit PIN",
+ "ui.settings.not_on_the_app": "Not on the app",
+ "ui.settings.signs_in_with": "Signs in with",
+ "ui.settings.and": "And",
+ "ui.settings.code_after": "Then a one-time code",
+ "ui.settings.code_instead": "May use a one-time code instead",
+ "ui.settings.code_after_short": "then a code",
+ "ui.settings.code_instead_short": "or a code instead"
 }

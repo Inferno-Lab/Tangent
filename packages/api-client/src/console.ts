@@ -2,7 +2,7 @@ import type {
   ActionRequest, ActionRow, LoginChallenge, AuditRow, BackupRow, RestoreDrillRow, ChangeRequestRow, ConfigPatch, ConfigTemplateRow, EffectiveConfig, RoleDef, RoleDefSave, SchoolConfig, BlueprintInput, BlueprintRow, BuildRow, ConsoleLoginResponse, ConsoleTokens, ConsoleUserRow, ErrorGroup, FleetSummary, FlagRow, InvoiceRowC, LoginRequest,
   CellCreate, CellPatch, PackPart, ImportRunRow, ComplianceCreate, ComplianceRow, ComplianceUpdate, DataRequestAcross, MigrationRow, PlanRow, PlanSave, SubprocessorRow, RoleTemplate, SchoolDetailsPatch, PolicyDoc, VaultView, VaultItem, VaultItemInput, VaultItemSave, VaultRow, VaultField, RevenueView, OwedView, CostsView, CostSettings, SchoolHealthRow, WeeklySummary, DealRow, DealInput, RenewalRow, InvoicePayment, PolicySaved, TeamAnswer, SessionRow, AuditCheck, ProvisionRunRow, ReleaseRow, SandboxMessage, SchoolDetail, SchoolRow, StepKey, SupportSessionRow, SupportToken, VerifyRequest, WizardDraftRow,
   WizardPayload, WizardReview, EntitlementRow, ImportBatchRow, ImportInput, ImportPreview, MigrationView, ReadinessMark, UploadRow,
-  DraftResult, I18nSurface, LanguageSummary, TranslationPut, TranslationRow, ActivityQuery, ActivityView, ConnectionInput, ConnectionPatch, HookEventRow, IntegrationsView, JobRow, RouteInput as IntRouteInput, TemplateInput } from '@tangent/contracts';
+  DraftResult, I18nSurface, LanguageSummary, TranslationPut, TranslationRow, ActivityQuery, ActivityView, ConnectionInput, ConnectionPatch, HookEventRow, IntegrationsView, JobRow, LiveGap, RouteInput as IntRouteInput, TemplateInput } from '@tangent/contracts';
 import type { Http } from './http';
 
 /** An earlier version of a vault item, as it was. */
@@ -185,6 +185,7 @@ export function consoleApi(h: Http) {
     cockpit: {
       revenue: () => h.get<RevenueView>(`${base}/cockpit/revenue`),
       owed: () => h.get<OwedView>(`${base}/cockpit/owed`),
+      remind: (id: string) => h.post<{ to: string }>(`${base}/cockpit/owed/${id}/remind`),
       costs: (month?: string) => h.get<CostsView>(`${base}/cockpit/costs`, { month }),
       setCosts: (b: CostSettings) => h.put<CostSettings>(`${base}/cockpit/costs/settings`, b),
       health: (fresh = false) => h.get<SchoolHealthRow[]>(`${base}/cockpit/health`, { fresh: fresh ? '1' : undefined }),
@@ -225,7 +226,7 @@ export function consoleApi(h: Http) {
       retry: (id: string) => h.post<void>(`${base}/integrations/activity/${id}/retry`),
       allowList: (allowList: string[]) => h.put<{ allowList: string[] }>(`${base}/integrations/allow-list`, { allowList }),
       mode: (mode: 'sandbox' | 'live') => h.put<{ mode: 'sandbox' | 'live'; action?: ActionRow }>(`${base}/integrations/mode`, { mode }),
-      gaps: () => h.get<{ gaps: string[] }>(`${base}/integrations/live-gaps`),
+      gaps: () => h.get<{ gaps: LiveGap[] }>(`${base}/integrations/live-gaps`),
       importTemplates: (id: string) => h.post<{ imported: number; found: number }>(`${base}/integrations/connections/${id}/import-templates`),
       missingTemplates: (id: string) => h.get<{ keys: string[] }>(`${base}/integrations/connections/${id}/missing-templates`),
     },

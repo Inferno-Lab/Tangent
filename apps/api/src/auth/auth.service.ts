@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { newId } from '@tangent/db';
-import { toE164, initials, type AppRoleKey, type ClientKind, type LoginChallenge, type LoginRequest, type LoginResponse, type Permission, type SessionUser, type TokenPair, tx, type ContactFinish, type ContactStart, type SessionRow, deviceOf } from '@tangent/contracts';
+import { toE164, initials, AppSignIn, DEFAULT_APP_SIGN_IN, signInTakes, type AppSignInRule, type AppRoleKey, type ClientKind, type LoginChallenge, type LoginRequest, type LoginResponse, type Permission, type SessionUser, type TokenPair, tx, type ContactFinish, type ContactStart, type SessionRow, deviceOf } from '@tangent/contracts';
 import { hashPassword, maskEmail, maskPhone, newTotpSecret, passwordNeedsRehash, randomCode, randomToken, seal, sha256, signJwt, totpUri, unseal, verifyPassword, verifyTotp, constantTimeEqual } from '@tangent/security';
 import qrcode from 'qrcode-generator';
 import { ENV, type Env } from '../env.js';
@@ -70,6 +70,10 @@ export function qrRows(text: string): string[] {
   return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (__, c) => (q.isDark(r, c) ? '1' : '0')).join(''));
 }
 
+/** A wrong sign-in, said the same way whatever was wrong, so the page tells no one who has an account. */
+const wrong = () => new ApiError('unauthenticated', 'That email, phone or password isn’t right.', { fields: { password: 'Check your email or phone and your password.' } });
+const wrongPin = () => new ApiError('unauthenticated', tx('That phone, email or PIN isn’t right.'), { fields: { pin: tx('Check your PIN.') } });
+
 @Injectable()
 export class AuthService {
   private readonly live = new Map<string, { at: number; ok: boolean }>();
@@ -114,24 +118,42 @@ export class AuthService {
         if (lock) this.warn(t, `lock:${user.id}`, `Sign-in: ${ACCOUNT_LOCK_AFTER} wrong passwords for one account at ${t.info.slug} from several addresses; it is locked for ${LOCK_MINUTES} minutes.`);
       }
       // One answer whether or not the account exists, so the sign-in page does not tell anyone who has one.
-      throw new ApiError('unauthenticated', 'That email, phone or password isn’t right.', { fields: { password: 'Check your email or phone and your password.' } });
+      throw wrong();
     }
     await t.pool.query('update users set failed_logins = 0, locked_until = null where id = $1', [user.id]);
-    if (clientOf(body.client) === 'mobile') await this.mayUseApp(t, user);
+    const client = clientOf(body.client);
+    // In the app the person's role says how they sign in; a password where their role uses a PIN (or the wrong kind of
+    // identifier) gets the same answer as a wrong one, so nobody learns from it who has an account.
+    const rule = client === 'mobile' ? await this.appRule(t, user) : null;
+    if (rule && (rule.secret !== 'password' || !signInTakes(rule, body.identifier, user))) throw wrong();
     if (passwordNeedsRehash(user.password_hash)) {
       await t.pool.query('update users set password_hash = $2 where id = $1', [user.id, await hashPassword(body.password ?? '')]);
     }
-    return this.secondStep(t, user, userAgent, clientOf(body.client), reply);
+    return this.secondStep(t, user, userAgent, client, reply, rule);
   }
 
-  /** After the password or the PIN: the staff authenticator, the school's sign-in code, or straight in. */
-  private async secondStep(t: TenantCtx, user: UserRow & { kind: string }, userAgent: string | undefined, client: ClientKind, reply?: FastifyReply): Promise<LoginResponse> {
+  /**
+   * How this person signs in to the app: their role's rule (app.signIn). Refuses a role the school does not use the app for.
+   * A rule saved before each role had its own reads as that rule for every role.
+   */
+  private async appRule(t: TenantCtx, user: { id: string; kind: string }): Promise<AppSignInRule> {
+    return this.ruleOf(t, await this.mayUseApp(t, user));
+  }
+
+  private async ruleOf(t: TenantCtx, role: AppRoleKey): Promise<AppSignInRule> {
+    return (AppSignIn.safeParse(await this.settings.value<unknown>(t, 'app.signIn', undefined)).data ?? DEFAULT_APP_SIGN_IN)[role];
+  }
+
+  /**
+   * After the password or the PIN. Staff who run the school give their authenticator's code, in the app too: a session from the
+   * app reaches what the admin does, so it must not be an easier way in (security.staffAuthenticator turns that off). Then, in
+   * the app, the role's rule: a code after (codeAfter) or straight in; on the web, the school's sign-in code (security.twoFactor).
+   */
+  private async secondStep(t: TenantCtx, user: UserRow & { kind: string }, userAgent: string | undefined, client: ClientKind, reply?: FastifyReply, rule?: AppSignInRule | null): Promise<LoginResponse> {
     const app = await this.authenticatorStep(t, user);
     if (app) return { step: 'otp', challenge: app };
-    const doc = await this.settings.doc(t);
-    if (doc.values['security.twoFactor'] === false) {
-      return { step: 'done', tokens: await this.issue(t, user.id, userAgent, client, reply) };
-    }
+    const code = rule ? rule.codeAfter : (await this.settings.doc(t)).values['security.twoFactor'] !== false;
+    if (!code) return { step: 'done', tokens: await this.issue(t, user.id, userAgent, client, reply) };
     return { step: 'otp', challenge: await this.sendCode(t, user, 'sign_in') };
   }
 
@@ -141,25 +163,22 @@ export class AuthService {
    * PIN yet is told to sign in with a code and set one.
    */
   private async loginPin(t: TenantCtx, body: LoginRequest, user: (UserRow & { kind: string }) | undefined, device: string, userAgent?: string, reply?: FastifyReply): Promise<LoginResponse> {
-    if (clientOf(body.client) !== 'mobile' || (await this.settings.value<string>(t, 'app.signIn', 'password')) !== 'pin') {
-      throw new ApiError('validation', tx('Sign in with your password.'), { fields: { password: tx('Enter your password.') } });
-    }
-    if (user && user.status === 'active' && (!user.pin_hash || user.pin_failed >= PIN_TRIES)) {
-      throw new ApiError('conflict', tx('Set up your PIN: sign in with a one-time code first, then choose your PIN.'), { fields: { pin: tx('Use a one-time code.') } });
+    if (clientOf(body.client) !== 'mobile') throw new ApiError('validation', tx('Sign in with your password.'), { fields: { password: tx('Enter your password.') } });
+    const rule = user && user.status === 'active' ? await this.appRule(t, user) : null;
+    // A role that signs in with a password, or the wrong kind of identifier: the same answer as a wrong PIN.
+    if (rule && (rule.secret !== 'pin' || !signInTakes(rule, body.identifier, user!))) throw wrongPin();
+    if (user && rule && (!user.pin_hash || user.pin_failed >= PIN_TRIES)) {
+      throw new ApiError('conflict', tx('Set up your PIN: we send a code to your phone or email, then you choose your PIN.'), { fields: { pin: tx('Set up your PIN.') } });
     }
     dummyHash ??= hashPassword('not-a-real-password');
     const ok = await verifyPassword(body.pin ?? '', user?.pin_hash ?? (await dummyHash));
     if (!user || !ok || user.status !== 'active') {
       deviceFails.hit(device);
       if (user?.pin_hash) await t.pool.query('update users set pin_failed = pin_failed + 1 where id = $1', [user.id]);
-      throw new ApiError('unauthenticated', tx('That phone, email or PIN isn’t right.'), { fields: { pin: tx('Check your PIN.') } });
+      throw wrongPin();
     }
     await t.pool.query('update users set pin_failed = 0 where id = $1', [user.id]);
-    await this.mayUseApp(t, user);
-    // A family or a student is in with the PIN (it stands for the code they would otherwise wait for); staff still give their
-    // second step, as with a password.
-    if (user.kind !== 'staff') return { step: 'done', tokens: await this.issue(t, user.id, userAgent, 'mobile', reply) };
-    return this.secondStep(t, user, userAgent, 'mobile', reply);
+    return this.secondStep(t, user, userAgent, 'mobile', reply, rule);
   }
 
   /**
@@ -220,11 +239,15 @@ export class AuthService {
     return { sends: 50 + Math.ceil(n / 2), fails: 30 + Math.ceil(n / 10) };
   }
 
-  /** Families sign in with a code to their phone (or email). Staff are sent back to their password. */
+  /**
+   * A code instead of the password or PIN, in the app, where the person's role may use one (app.signIn). Anyone else gets the
+   * decoy answer and no code, so nobody learns who has an account or how they sign in.
+   */
   async requestCode(t: TenantCtx, identifier: string): Promise<LoginChallenge> {
     const user = await this.findUser(t, identifier);
     if (!user || user.status !== 'active') return this.decoy(identifier);
-    if (user.kind === 'staff') throw new ApiError('validation', 'Staff sign in with their password, then a code.', { fields: { identifier: 'Staff sign in with their password.' } });
+    const rule = await this.ruleOf(t, await this.appRole(t, user));
+    if (!rule.codeInstead || !signInTakes(rule, identifier, user)) return this.decoy(identifier);
     // Whether the school lets this person use the app is said once the code proves the phone is theirs (verify).
     return this.sendCode(t, user, 'sign_in');
   }
@@ -238,10 +261,10 @@ export class AuthService {
   }
 
   /** The console chooses which roles use the app (`app.roles`); anyone else is told plainly where to go instead. */
-  private async mayUseApp(t: TenantCtx, user: { id: string; kind: string }): Promise<void> {
+  private async mayUseApp(t: TenantCtx, user: { id: string; kind: string }): Promise<AppRoleKey> {
     const role = await this.appRole(t, user);
     const roles = (await this.settings.doc(t)).values['app.roles'];
-    if (Array.isArray(roles) && roles.includes(role)) return;
+    if (Array.isArray(roles) && roles.includes(role)) return role;
     throw new ApiError('forbidden', role === 'teacher' || role === 'driver'
       ? 'Your school does not use the app for staff yet. Sign in to the school’s admin on the web instead.'
       : role === 'student' ? 'Your school does not use the app for students. A parent can sign in instead.' : 'Your school does not use the app for families yet. The school office can tell you when it does.');
@@ -266,11 +289,13 @@ export class AuthService {
     await this.bumpVersion(t, user.id);
   }
 
-  async resetFinish(t: TenantCtx, challengeId: string, code: string, password: string): Promise<void> {
+  /** A forgotten (or first) password, or app PIN, set with the code sent to the person. */
+  async resetFinish(t: TenantCtx, challengeId: string, code: string, secret: { password?: string; pin?: string }): Promise<void> {
     const min = Number((await this.settings.doc(t)).values['security.passwordMinLength'] ?? 8);
-    if (password.length < min) throw new ApiError('validation', tx('Use at least {min} characters.', { min }), { fields: { password: tx('At least {min} characters.', { min }) } });
+    if (secret.password !== undefined && secret.password.length < min) throw new ApiError('validation', tx('Use at least {min} characters.', { min }), { fields: { password: tx('At least {min} characters.', { min }) } });
     const userId = await this.useCode(t, challengeId, code, 'reset');
-    await t.pool.query('update users set password_hash = $2, failed_logins = 0, locked_until = null where id = $1', [userId, await hashPassword(password)]);
+    if (secret.pin) await t.pool.query('update users set pin_hash = $2, pin_failed = 0 where id = $1', [userId, await hashPassword(secret.pin)]);
+    else await t.pool.query('update users set password_hash = $2, failed_logins = 0, locked_until = null where id = $1', [userId, await hashPassword(secret.password ?? '')]);
     // A new password ends every session, on every device.
     await t.pool.query('update sessions set revoked_at = now() where user_id = $1 and revoked_at is null', [userId]);
     await this.bumpVersion(t, userId);

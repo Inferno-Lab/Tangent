@@ -186,6 +186,21 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits([...css, ...allTsx], /var\(--(b|bS|r|rS|rF|sbg)\)|\.btn\.v\b|\bbtn v\b/), 'retired: use --v, --vS, --c, --cS, --cF, --frame; the blue button is gone (btn pri)').toEqual([]);
   });
 
+  it('uses only tokens a stylesheet defines', () => {
+    // A board's own token (var(--ft)) or a retired one silently falls back to nothing: the font or colour is simply lost.
+    const sources = [...apps, ...ui].filter((f) => /\.(css|tsx?)$/.test(f) && !/\.test\.|scenes\.ts$/.test(f));
+    const defined = new Set(sources.flatMap((f) => [...read(f).matchAll(/(--[\w-]+)\s*['"`]?\s*:|setProperty\(\s*['"`](--[\w-]+)|['"`](--[\w-]+)['"`]\s*[,\]]/g)].map((m) => m[1] ?? m[2] ?? m[3]!)));
+    // A token with a fallback (var(--x, …)) or built from a name (var(--sp-${c}-cs)) is not a fixed name to check.
+    expect(hits(sources, /var\(--/, (line) => [...line.matchAll(/var\((--[\w-]+?)(-?\$\{|\s*,|\))/g)].some((m) => m[2] === ')' && !defined.has(m[1]!))),
+      'every var(--token) a page uses is defined in a stylesheet (hue.css, hue-parts.css, nest.css…): use var(--fb), var(--s2), var(--bad-i)…').toEqual([]);
+  });
+
+  it('names every kind of background work on the console’s Health page', () => {
+    const kinds = [...read(path.join(root, 'packages/db/src/queue.ts')).match(/JOB_KINDS = \[([^\]]+)\]/)![1]!.matchAll(/'([\w.]+)'/g)].map((m) => m[1]!);
+    const page = read(path.join(root, 'apps/console/src/pages/health/HealthPage.tsx'));
+    expect(kinds.filter((k) => !page.includes(`'${k}': tr(`)), 'give each job kind in JOB_KINDS a name in JOB_LABELS, or Health shows its code name').toEqual([]);
+  });
+
   const files = [...css, ...allTsx].filter((f) => !fixed(f));
 
   it('sets type from the scale', () => {

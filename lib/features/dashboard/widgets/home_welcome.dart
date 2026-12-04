@@ -11,7 +11,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 List<(IconData, String, String, VoidCallback)> _firstSteps() => [
   if (SchoolConfig.has('chat')) (PhosphorIconsRegular.chatCircle, 'home.step_chat', 'home.step_chat_sub', () => ShellController.showTab('chat')),
-  (PhosphorIconsRegular.identificationCard, 'home.step_profile', 'home.step_profile_sub', () => ShellController.showTab('profile')),
+  (PhosphorIconsRegular.identificationCard, 'home.step_profile', 'home.step_profile_sub', () => Get.toNamed<void>(AppRoutes.profile)),
   (PhosphorIconsRegular.bellRinging, 'home.step_alerts', 'home.step_alerts_sub', () => Get.toNamed<void>(AppRoutes.settings)),
 ];
 

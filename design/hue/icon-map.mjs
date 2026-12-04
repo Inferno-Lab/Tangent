@@ -32,9 +32,14 @@ export const UI = {
   shield: 'shield', copy: 'copy', link: 'link', trash: 'trash', filter: 'funnel', sort: 'sort-ascending', open: 'arrow-square-out',
   signOut: 'sign-out', light: 'sun', dark: 'moon', breakTime: 'coffee', checkCircle: 'check-circle', file: 'file-text', attach: 'paperclip',
   image: 'image', camera: 'camera', map: 'map-pin', route: 'path', globe: 'globe', key: 'key', archive: 'archive', refresh: 'arrows-clockwise',
+  calendarEnd: 'calendar-x', adjust: 'sliders-horizontal', pin: 'push-pin', database: 'database', pdf: 'file-pdf', cloud: 'cloud',
+  comment: 'chat-circle-text', remind: 'bell-ringing',
 };
 
 // Small symbols and statuses: always bold, 14 or 16 px.
+/** Marks drawn filled, for a state that is on: a starred item. */
+export const FILLED = { starred: 'star' };
+
 export const GLYPHS = {
   check: 'check', close: 'x', plus: 'plus', minus: 'minus', more: 'dots-three', next: 'arrow-right',
   caretDown: 'caret-down', caretUp: 'caret-up', caretLeft: 'caret-left', caretRight: 'caret-right', caretUpDown: 'caret-up-down',

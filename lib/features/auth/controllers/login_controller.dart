@@ -9,20 +9,28 @@ import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/auth_repository.dart';
+import 'package:tangent/features/auth/views/password_sheets.dart';
 
 class LoginController extends GetxController {
   final email = TextEditingController();
   final password = TextEditingController();
 
-  /// The app PIN, where the school's app signs in with PINs.
+  /// The app PIN, where the person's role signs in with one.
   final pin = TextEditingController();
-
-  /// Signing in to set a PIN: none yet, or a forgotten one (the one-time code leads to the Set PIN screen).
-  var _needPin = false;
   final otp = TextEditingController();
   final formKey = GlobalKey<FormState>();
   final loading = false.obs;
   final useOtp = false.obs;
+
+  /// Who is signing in, where the school's roles sign in differently (console: The app → How each role signs in). The
+  /// school's first role on the app until the person picks another.
+  final role = (AppConfig.appRoles.isEmpty ? 'parent' : AppConfig.appRoles.first).obs;
+
+  /// How the chosen role signs in: phone, email or either; a password or a PIN; a code instead.
+  SignInRule get rule => AppConfig.signInFor(role.value);
+
+  /// The roles to choose between: only where they sign in differently, so most schools show no choice at all.
+  List<String> get roles => AppConfig.appRoles.map(AppConfig.signInFor).toSet().length > 1 ? AppConfig.appRoles : const [];
 
   /// Seconds before another code may be asked for (the school's answer).
   final resendIn = 30.obs;
@@ -32,10 +40,11 @@ class LoginController extends GetxController {
   final setupKey = RxnString();
   String? setupUri;
   List<String>? setupQr;
-  /// True when the person asked for a code instead of typing a password (families have no password).
+
+  /// True when the person asked for a code instead of their password or PIN (where their role may).
   var _codeOnly = false;
 
-  /// "Use a code instead" and "Resend": a fresh code, by the same route the person started on.
+  /// "Use a one-time code instead" and "Resend": a fresh code, by the same route the person started on.
   Future<void> requestCode() {
     if (email.text.trim().isEmpty) {
       ToastHelper.show('validation.email_or_phone_required'.tr, kind: ToastKind.error);
@@ -45,37 +54,34 @@ class LoginController extends GetxController {
     return _enter(() => Get.find<AuthRepository>().requestCode(email.text));
   }
 
-  Future<void> resend() => _codeOnly ? requestCode() : _enter(() => Get.find<AuthRepository>().login(email: email.text, password: password.text));
+  Future<void> resend() => _codeOnly
+      ? requestCode()
+      : rule.pin
+          ? _enter(() => Get.find<AuthRepository>().loginWithPin(email: email.text, pin: pin.text))
+          : _enter(() => Get.find<AuthRepository>().login(email: email.text, password: password.text));
 
   Future<void> submit() async {
     // The code screen has no form (the password screen's is gone once it shows); its Verify waits for six digits.
     if (useOtp.value) {
-      await _enter(
-        () => Get.find<AuthRepository>().loginWithOtp(
-          email: email.text,
-          otp: otp.text,
-        ),
-      );
+      await _enter(() => Get.find<AuthRepository>().loginWithOtp(email: email.text, otp: otp.text));
       return;
     }
     if (formKey.currentState?.validate() != true) return;
     _codeOnly = false;
-    if (AppConfig.signInWithPin) {
+    if (rule.pin) {
       await _enter(() => Get.find<AuthRepository>().loginWithPin(email: email.text, pin: pin.text));
       return;
     }
-    await _enter(
-      () => Get.find<AuthRepository>().login(
-        email: email.text,
-        password: password.text,
-      ),
-    );
+    await _enter(() => Get.find<AuthRepository>().login(email: email.text, password: password.text));
   }
 
-  /// "Forgot your PIN?": a one-time code signs the person in, then they choose a new PIN.
-  Future<void> forgotPin() {
-    _needPin = true;
-    return requestCode();
+  /// "Forgot?" or a first sign-in: a code to the person's phone or email sets their password or PIN, then they sign in with it.
+  Future<void> forgot() async {
+    final set = await showForgotPassword(email.text, pin: rule.pin);
+    if (set == null) return;
+    if (set.identifier.isNotEmpty) email.text = set.identifier;
+    (rule.pin ? pin : password).text = set.secret;
+    await submit();
   }
 
   Future<void> _enter(Future<AppUser> Function() action) async {
@@ -84,15 +90,14 @@ class LoginController extends GetxController {
     try {
       final user = await action();
       await Get.find<AuthService>().setSession(user);
-      // Where the school's app uses PINs, one who has none (or forgot theirs) sets it before Home.
-      final pinFirst = AppConfig.signInWithPin && (!user.hasPin || _needPin);
-      _needPin = false;
+      // Signed in with a code where the role uses a PIN, and none set yet: the PIN comes before Home.
+      final pinFirst = AppConfig.signInFor(user.role.name).pin && !user.hasPin;
       unawaited(Get.offAllNamed<void>(pinFirst ? AppRoutes.setPin : AppRoutes.shell, arguments: pinFirst ? {'afterSignIn': true} : null));
     } on PinNotSet catch (none) {
-      // No PIN yet: the code signs them in, then they choose one.
+      // No PIN yet (or its tries are used up): a code sets one, then they are signed in with it.
       ToastHelper.show(none.message);
       loading.value = false;
-      await forgotPin();
+      await forgot();
       return;
     } on OtpRequired catch (sent) {
       // The password was right. The school sent a code; the code screen takes over.

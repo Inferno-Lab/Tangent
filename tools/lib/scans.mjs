@@ -11,7 +11,9 @@ export const gaps = () => {
     const bg = cs.backgroundColor;
     const hasBg = bg && !/rgba\(0, 0, 0, 0\)|transparent/.test(bg);
     const hasBorder = parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none';
-    return (hasBg || hasBorder) && parseFloat(cs.borderTopLeftRadius) >= 12;
+    // A ring drawn with an inset shadow (the boards' outlined cards) is a box as much as a border is.
+    const ring = /inset/.test(cs.boxShadow);
+    return (hasBg || hasBorder || ring) && parseFloat(cs.borderTopLeftRadius) >= 12;
   };
   const main = document.querySelector('.mn');
   // A page without the app's frame (sign-in, the public form, not found) has no cards to arrange.
@@ -30,7 +32,8 @@ export const gaps = () => {
   for (const p of parents) {
     // A navigation rail (a report list, settings sections) is a menu beside its page, not a column that should end with it.
     const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.tagName !== 'NAV' && getComputedStyle(k).position !== 'sticky');
-    if (kids.length < 2) continue;
+    // a board's lanes (.adm, .board) are as long as the data in them
+    if (kids.length < 2 || p.closest('.adm,.board')) continue;
     const rows = new Map();
     for (const k of kids) { const t = Math.round(k.getBoundingClientRect().top / 8); rows.set(t, [...(rows.get(t) ?? []), k]); }
     for (const row of rows.values()) {
@@ -61,7 +64,7 @@ export const gaps = () => {
     // Columns inside one card (a ticket's two halves) are that card's own design, not page columns ending apart.
     if (boxes.includes(p) || boxes.some((b) => b.contains(p))) continue;
     // boards (admissions, exams) are lanes of cards, whose lengths are the data
-    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm')) continue;
+    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm,.board')) continue;
     // a navigation rail (settings sections, wizard steps) is a menu, not a column of content
     const kids = [...p.children].filter((k) => vis(k) && k.getBoundingClientRect().height > 60 && k.tagName !== 'NAV' && getComputedStyle(k).position !== 'sticky');
     const rows = new Map();
@@ -78,7 +81,7 @@ export const gaps = () => {
   for (const p of main.querySelectorAll('*')) {
     const cs = getComputedStyle(p);
     if (!cs.display.includes('grid') || cs.gridTemplateColumns.split(' ').length < 2) continue;
-    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm')) continue;
+    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm,.board')) continue;
     const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.getBoundingClientRect().height > 60);
     if (!kids.length) continue;
     const pr = p.getBoundingClientRect();
@@ -353,16 +356,25 @@ export const tips = async () => {
     // Brought into view first, as a person scrolls a wide table or the page to what they point at.
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     await frame();
-    el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    // Pointed at until its own tip shows: a tooltip ignores the pointer for a moment after a scroll, and on a busy machine it
+    // draws a frame or two late, so one try measured nothing (skipped) or the last element's tip.
+    const first = String(el.dataset.tip).split('\n')[0].trim();
+    let tip = null;
+    for (let i = 0; i < 40 && !tip; i++) {
+      el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      await frame();
+      tip = [...document.querySelectorAll('.tipx')].find((t) => t.textContent?.includes(first)) ?? null;
+    }
+    if (!tip) { out.push(`tip never showed: ${el.tagName.toLowerCase()} “${first.slice(0, 40)}”`); continue; }
+    // Its fit to the window is a second pass.
     await frame();
-    const tip = document.querySelector('.tipx');
-    if (!tip) continue;
     const t = tip.getBoundingClientRect();
     const k = ink(el);
     const side = el.dataset.tipSide === 'right';
     const mid = (t.left + t.right) / 2;
     const name = `${el.tagName.toLowerCase()} “${String(el.dataset.tip).split('\n')[0].slice(0, 40)}”`;
-    if (!side && (mid < k.left - 2 || mid > k.right + 2) && t.left > 8 && t.right < innerWidth - 8) out.push(`tip off its element: ${name} centred at ${Math.round(mid)}, element ${Math.round(k.left)}–${Math.round(k.right)}`);
+    // A tip the window's edge pushed in (Tip keeps 8px clear) sits off-centre on purpose; a pixel spare for sub-pixel layout.
+    if (!side && (mid < k.left - 2 || mid > k.right + 2) && t.left > 9 && t.right < innerWidth - 9) out.push(`tip off its element: ${name} centred at ${Math.round(mid)}, element ${Math.round(k.left)}–${Math.round(k.right)}`);
     if (side && Math.abs(t.left - k.right) > 24) out.push(`side tip away from its element: ${name}`);
     if (t.left < 0 || t.right > innerWidth || t.top < 0 || t.bottom > innerHeight) out.push(`tip outside the window: ${name}`);
   }

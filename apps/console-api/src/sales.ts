@@ -37,7 +37,9 @@ export class Sales {
 
   private async row(r: Raw): Promise<DealRow> {
     const d = { schoolName: r.school_name, contactName: r.contact_name, contactEmail: r.contact_email, contactPhone: r.contact_phone, country: r.country, source: r.source, students: r.students,
-      stage: r.stage, nextStep: r.next_step, nextOn: r.next_on, plan: r.plan, modules: r.modules ?? [], discountPct: Number(r.discount_pct), notes: r.notes, lostReason: r.lost_reason };
+      stage: r.stage, nextStep: r.next_step, nextOn: r.next_on, plan: r.plan, modules: r.modules ?? [], discountPct: Number(r.discount_pct), notes: r.notes, lostReason: r.lost_reason,
+      // a deal set up as a new school has a draft; one with a school and no draft renews that school's contract
+      renews: r.draft_id ? null : r.school_id };
     return { ...d, ...(await this.price(d)), id: r.id, draftId: r.draft_id, schoolId: r.school_id, createdBy: r.created_by, createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString() };
   }
 
@@ -69,12 +71,14 @@ export class Sales {
   }
 
   async create(me: ConsoleUser, d: Deal): Promise<DealRow> {
-    await this.check(d);
+    const renews = d.renews ? (await this.db.pool.query<{ id: string; name: string }>('select id, name from schools where id = $1 and deleted_at is null', [d.renews])).rows[0] : null;
+    if (d.renews && !renews) throw notFound('That school');
+    await this.check({ ...d, force: d.force || (!!renews && plain(renews.name) === plain(d.schoolName)) });
     const id = newId('del');
     await this.db.pool.query(
-      `insert into deals (id, school_name, contact_name, contact_email, contact_phone, country, source, students, stage, next_step, next_on, plan, modules, discount_pct, notes, lost_reason, created_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
-      [id, d.schoolName, d.contactName, d.contactEmail, d.contactPhone, d.country.toUpperCase(), d.source, d.students, d.stage, d.nextStep, d.nextOn, d.plan, JSON.stringify(d.modules), d.discountPct, d.notes, d.stage === 'lost' ? d.lostReason : '', me.email]);
+      `insert into deals (id, school_name, contact_name, contact_email, contact_phone, country, source, students, stage, next_step, next_on, plan, modules, discount_pct, notes, lost_reason, created_by, school_id)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+      [id, d.schoolName, d.contactName, d.contactEmail, d.contactPhone, d.country.toUpperCase(), d.source, d.students, d.stage, d.nextStep, d.nextOn, d.plan, JSON.stringify(d.modules), d.discountPct, d.notes, d.stage === 'lost' ? d.lostReason : '', me.email, renews?.id ?? null]);
     await this.db.audit(me.email, 'deal.added', 'deal', id, { stage: d.stage });
     return this.get(id);
   }
@@ -109,6 +113,7 @@ export class Sales {
   async setUp(me: ConsoleUser, id: string): Promise<{ draftId: string }> {
     const d = await this.get(id);
     if (d.stage !== 'agreed') throw new ApiError('conflict', tx('Mark the deal agreed first.'));
+    if (d.renews) throw new ApiError('conflict', tx('This deal renews a school that is already set up.'));
     if (d.draftId && (await this.db.pool.query('select 1 from wizard_drafts where id = $1', [d.draftId])).rowCount) return { draftId: d.draftId };
     const draft = await this.wizard.saveDraft(me.email, null, {
       name: d.schoolName, step: 0,

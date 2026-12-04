@@ -17,7 +17,8 @@ class SchoolLifeRepository {
   Future<MyStaffDay> checkIn({double? lat, double? lng, double? accuracy}) async =>
       MyStaffDay.fromJson(_map(await _r.post('/staff/check-in', {'lat': ?lat, 'lng': ?lng, 'accuracy': ?accuracy})));
 
-  Future<MyStaffDay> checkOut() async => MyStaffDay.fromJson(_map(await _r.post('/staff/check-out', const {})));
+  Future<MyStaffDay> checkOut({double? lat, double? lng, double? accuracy}) async =>
+      MyStaffDay.fromJson(_map(await _r.post('/staff/check-out', {'lat': ?lat, 'lng': ?lng, 'accuracy': ?accuracy})));
 
   Future<void> askLeave({required String type, required String from, required String to, String? halfDay, String reason = ''}) =>
       _r.post('/staff/leave', {'type': type, 'from': from, 'to': to, 'halfDay': halfDay, 'reason': reason});

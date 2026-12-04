@@ -28,7 +28,7 @@ const ClassQuery = z.object({ classId: z.string().min(1) });
 const DashQuery = z.object({ days: z.coerce.number().int().min(1).max(30).default(6) });
 const SearchQuery = z.object({ q: z.string().max(80).default('') });
 const IdsQuery = z.object({ ids: z.string().optional() });
-const Summ = StudentQuery.pick({ classId: true, house: true });
+const Summ = StudentQuery.pick({ classId: true, house: true, medium: true });
 const CoverDay = z.object({ slotId: z.string().min(1), date: IsoDate });
 const CoversQuery = z.object({ teacherId: z.string().optional(), date: IsoDate.optional() });
 const LessonsOnQuery = z.object({ teacherId: z.string().min(1), date: IsoDate });
@@ -272,6 +272,12 @@ export class NoticesController {
   @Delete(':id') @HttpCode(204) @Require('notices.write')
   async remove(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<void> {
     await this.notices.remove(t, u, id);
+  }
+
+  /** How many families opened it, class by class (the classes this person sees). */
+  @Get(':id/by-class') @Require('notices.read')
+  async byClass(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) {
+    return this.notices.byClass(t, id, await classScope(t, u));
   }
 
   /** Who has not acknowledged a notice that asked for it, to remind them. */

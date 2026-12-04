@@ -310,12 +310,15 @@ export class FamilyService {
   }
 
   private async classJson(t: TenantCtx, id: string) {
-    const c = (await t.pool.query<{ id: string; name: string; grade: number; section: string; class_teacher_id: string | null; room: string | null }>(
-      `select c.id, c.name, c.grade, c.section, c.class_teacher_id, (select room from live_slots ts where ts.class_id = c.id and room is not null limit 1) room from classes c where c.id = $1`, [id])).rows[0];
+    const c = (await t.pool.query<{ id: string; name: string; grade: number; section: string; class_teacher_id: string | null; room: string | null; medium: string | null }>(
+      `select c.id, c.name, c.grade, c.section, c.class_teacher_id, c.medium, (select room from live_slots ts where ts.class_id = c.id and room is not null limit 1) room from classes c where c.id = $1`, [id])).rows[0];
     if (!c) throw notFound('That class');
     const ids = (await t.pool.query<{ id: string }>("select id from students where class_id = $1 and status = 'active' order by roll_no", [id])).rows.map((r) => r.id);
     // The school's own name for the class ("8 A", "Year 7 Blue"); the app adds the section only when the name lacks it.
-    return { id: c.id, name: c.name, section: c.section, classTeacherId: c.class_teacher_id ?? '', room: c.room ?? '', studentIds: ids };
+    // A medium shows only where the school lists more than none (classes.mediums), in the reader's language.
+    const mediums = (await this.settings.value<ListItem[]>(t, 'classes.mediums', [])).filter((m) => m.active !== false);
+    const medium = c.medium && mediums.some((m) => m.key === c.medium) ? listLabel(mediums, c.medium, schoolContext.getStore()?.lang ?? 'en') : '';
+    return { id: c.id, name: c.name, section: c.section, classTeacherId: c.class_teacher_id ?? '', room: c.room ?? '', medium, studentIds: ids };
   }
 
   async schoolClass(t: TenantCtx, user: AuthedUser, id: string) {
@@ -716,7 +719,7 @@ export class FamilyService {
     const w = await this.who(t, user);
     const list = await this.noticesSvc.forReader(t, w.id, w.children, w.kind);
     // A photo comes with its address (a few minutes long, like the gallery's), so the app shows it in the notice.
-    const shown = async (f: { id: string; name: string; mime: string }) =>
+    const shown = async (f: { id: string; name: string; mime: string; bytes: number }) =>
       f.mime.startsWith('image/') ? { ...f, url: await this.files.url(t, user, f.id).catch(() => '') } : f;
     for (const n of list) n.files = await Promise.all(n.files.map(shown));
     return list.map((n) => ({

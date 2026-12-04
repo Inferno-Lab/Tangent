@@ -115,6 +115,8 @@ export interface VaultItem extends VaultRow {
   versions: { id: string; version: number; changedBy: string; at: string }[];
   /** Who opened, copied or changed it, newest first. */
   activity: { at: string; actor: string; action: string; detail: string }[];
+  /** How often it was opened this calendar month, this opening included. */
+  openedThisMonth: number;
 }
 
 /** What needs a look: weak, reused or old secrets, what expires or is due to change, what nobody looks after. */

@@ -115,10 +115,10 @@ describe('the school changes its own settings', () => {
       expect(short.status).toBe(400);
       expect(short.json.fields.guardianPhone).toContain('+971');
       expect((await add('050 123 4567')).status).toBe(201);
-      // The family signs in with the number in international form; it is the same person.
-      const code = (await h.call('POST', '/v1/auth/code', { body: { identifier: '+971 50 123 4567' } })).json;
+      // The family sets its password with the number in international form or the local way; it is the same person.
+      const code = (await h.call('POST', '/v1/auth/reset/start', { body: { identifier: '+971 50 123 4567' } })).json;
       expect(code.maskedTo).toBeTruthy();
-      const again = (await h.call('POST', '/v1/auth/code', { body: { identifier: '0501234567' } })).json;
+      const again = (await h.call('POST', '/v1/auth/reset/start', { body: { identifier: '0501234567' } })).json;
       expect(again.maskedTo).toBe(code.maskedTo);
     } finally {
       await h.registry.query("update schools set country = 'IN' where slug = $1", [h.slug]);

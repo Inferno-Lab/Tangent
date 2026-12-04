@@ -1,7 +1,7 @@
 // src/*.html (markup + optional <script> class body) -> canvas boards, hue.css, canvas.json. node build.mjs
 import fs from 'node:fs';
 import { iconPath } from './icons.mjs';
-import { PAGES, UI, GLYPHS, SIZES } from './icon-map.mjs';
+import { PAGES, UI, GLYPHS, FILLED, SIZES } from './icon-map.mjs';
 import { tokensCss } from './palette.mjs';
 const HERE = new URL('.', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
 const OUTS = [HERE + 'canvas/', HERE + 'preview/'];
@@ -61,6 +61,24 @@ export const BOARDS = [
   ['RdSubjects', 'redesign', 5 * G, 3600, W, 960, 'Academic year · Subjects'],
   ['RdBells', 'redesign', 3 * G, 3600, W, 960, 'Academic year · Bell times'],
   ['RdYearEnd', 'redesign', 4 * G, 3600, W, 960, 'Academic year · Year-end'],
+  // for review (December 2026): the app's More as its own tab, then the console and admin pages the owner asked for
+  ['ParentMore', 'review', 0, 0, 390, 844, 'Parent · More, its own tab', { dark: ['ParentMoreDark', P, 0, 'Parent · More, dark'] }],
+  ['TeacherMore', 'review', 2 * P, 0, 390, 844, 'Teacher · More, dark'],
+  ['MoreSearch', 'review', 3 * P, 0, 390, 844, 'More · searching for “bus”, dark'],
+  ['RvMigrations', 'review', 0, 2000, W, 960, 'Releases · Database changes'],
+  ['RvIntegrations', 'review', G, 2000, W, 960, 'Integrations · Connections'],
+  ['RvRouting', 'review', 2 * G, 2000, W, 960, 'Integrations · Routing'],
+  ['RvTemplates', 'review', 3 * G, 2000, W, 960, 'Integrations · Templates'],
+  ['RvActivity', 'review', 4 * G, 2000, W, 960, 'Integrations · Activity'],
+  ['RvWebhooks', 'review', 0, 3900, W, 960, 'Integrations · Webhooks'],
+  ['RvInbox', 'review', G, 3900, W, 960, 'Integrations · Test inbox'],
+  ['RvCells', 'review', 2 * G, 3900, W, 960, 'Cells'],
+  ['RvHealth', 'review', 3 * G, 3900, W, 960, 'Health'],
+  ['RvBilling', 'review', 4 * G, 3900, W, 960, 'Billing'],
+  ['RvRepAttendance', 'review', 0, 5700, W, 960, 'Reports · Attendance'],
+  ['RvRepFees', 'review', G, 5700, W, 960, 'Reports · Fees'],
+  ['RvRepLearning', 'review', 2 * G, 5700, W, 960, 'Reports · Learning'],
+  ['RvRepPeople', 'review', 3 * G, 5700, W, 960, 'Reports · People'],
   ['EmptyApp1', 'empty-app', 0, 0, EW, 964, 'Parent · every day', { dark: ['EmptyApp1Dark', 4 * EG, 0, 'Parent · every day, dark'] }],
   ['EmptyApp2', 'empty-app', EG, 0, EW, 964, 'Parent · school life'],
   ['EmptyApp3', 'empty-app', 2 * EG, 0, EW, 964, 'Parent · bus, books, leave, alerts, search'],
@@ -74,6 +92,10 @@ const NOTES = {
   t_ea: [0, -260, 'Empty states · school admin', 9000, 'empty-admin'], t_ec: [0, -260, 'Empty states · Tangent console', 7000, 'empty-console'],
   t_rd1: [0, -260, 'Console: the cockpit, sales and the vault', 5920, 'redesign'], t_rd2: [0, 1640, 'Admin: admissions, notices and meetings', 4400, 'redesign'],
   t_rd3: [0, 3340, 'Admin: the academic year and its tabs', 9040, 'redesign'],
+  t_rv1: [0, -260, 'App: More, its own tab in the dock', 1800, 'review'],
+  t_rv2: [0, 1740, 'Console: database changes and every integrations tab', 7520, 'review'],
+  t_rv4: [0, 5440, 'Admin: reports', 7520, 'review'],
+  t_rv3: [0, 3640, 'Console: webhooks, test inbox, cells, health and billing', 7520, 'review'],
   t_ep: [0, -260, 'Empty states · parent and teacher app', 11000, 'empty-app'],
 };
 
@@ -156,7 +178,7 @@ for (const [name, page, x, y, w, h0, title, o = {}] of BOARDS) {
 files['hue.css'] = tokensCss() + fs.readFileSync(`${HERE}base.css`, 'utf8') + fs.readFileSync(`${HERE}base2.css`, 'utf8') + fs.readFileSync(`${HERE}empty.css`, 'utf8') + fs.readFileSync(`${HERE}redesign.css`, 'utf8');
 files['canvas.json'] = JSON.stringify({
   v: 3, createdOnFiles: { v: 1, at: '2026-11-09T19:30:00Z' }, title: 'Tangent design system', launch: { view: 'canvas', page: 'system' },
-  pages: [{ id: 'system', name: 'The system' }, { id: 'admin', name: 'School admin' }, { id: 'console', name: 'Tangent console' }, { id: 'app', name: 'Parent and teacher app' }, { id: 'empty-admin', name: 'Empty states · admin' }, { id: 'empty-console', name: 'Empty states · console' }, { id: 'empty-app', name: 'Empty states · app' }, { id: 'redesign', name: 'Redesigns · December 2026' }],
+  pages: [{ id: 'system', name: 'The system' }, { id: 'admin', name: 'School admin' }, { id: 'console', name: 'Tangent console' }, { id: 'app', name: 'Parent and teacher app' }, { id: 'empty-admin', name: 'Empty states · admin' }, { id: 'empty-console', name: 'Empty states · console' }, { id: 'empty-app', name: 'Empty states · app' }, { id: 'redesign', name: 'Redesigns · December 2026' }, { id: 'review', name: 'For review · More, console, reports' }],
   boards: cv.boards, order: cv.order,
   notes: Object.fromEntries(Object.entries(NOTES).map(([k, [x, y, text, maxW, page]]) => [k, { x, y, text, kind: 'title1', maxW, page }])),
   designSystems: [],
@@ -182,20 +204,24 @@ ${Object.entries(scenes).map(([k, v]) => `  ${k}: ${JSON.stringify(v)},`).join('
 `);
 // the boards' component CSS for pages rebuilt from a board (`<main className="mn hb">`): `.hue X` becomes `.nest .hb X`, the text
 // colours --t1..3 become --ink..ink3 (on the web --t1..3 are motion timings), and classes Nest uses for something else are renamed
-const RENAME = { rw: 'fx', tr: 'trow', tile: 'ht', mini: 'mcard', st: 'stb', float: 'flt', sheet: 'psheet', col: 'vc' };
-const parts = ['base.css', 'base2.css'].map((n) => fs.readFileSync(`${HERE}${n}`, 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
+const RENAME = { rw: 'fx', tr: 'trow', tile: 'ht', mini: 'mcard', st: 'stb', float: 'flt', sheet: 'psheet', col: 'vc', dg: 'mdg', sl: 'slot', stp: 'ystep', cards: 'ccs', fend: 'fbar' };
+const parts = ['base.css', 'base2.css', 'redesign.css'].map((n) => fs.readFileSync(`${HERE}${n}`, 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/([^{}]+)\{([^{}]*)\}/g, (all, sel, body) => {
     const s = sel.split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
       if (!x.startsWith('.hue')) return null;
       if (x === '.hue') return null;
+      // the canvas wears the product's dark neutrals through .nestd; the product has them already
+      if (x.includes('.nestd')) return null;
       // the product's own tooltip (Tip.tsx) shows every data-tip; the board's CSS one would draw a second
       if (x.includes('[data-tip]')) return null;
-      return x.replace(/^\.hue\.([\w-]+)/, '.nest .hb .$1, .nest .hb.$1').replace(/^\.hue /, '.nest .hb ').replace(/\.(rw|tr|tile|mini|st|float|sheet|col)(?![\w-])/g, (m, c) => `.${RENAME[c]}`);
+      // a bare element reset (\`.hue button\`) weighs nothing, so the product's own controls inside a board page (Select, fields) keep their look
+      if (/^\.hue( [a-z0-9*]+(::?[\w-]+)?)+$/.test(x)) return x.replace(/^\.hue /, ':where(.nest .hb) ');
+      return x.replace(/^\.hue\.([\w-]+)/, '.nest .hb .$1, .nest .hb.$1').replace(/^\.hue /, '.nest .hb ').replace(/\.(rw|tr|tile|mini|st|float|sheet|col|dg|sl|stp|cards|fend)(?![\w-])/g, (m, c) => `.${RENAME[c]}`);
     }).filter(Boolean);
     // Hue's text font is --ft; on the web it is --fb (--fd is the same name in both)
     return s.length ? `${s.join(',')}{${body.replace(/var\(--t([123])\)/g, (m, n) => `var(--ink${n === '1' ? '' : n})`).replace(/var\(--ft\)/g, 'var(--fb)').trim()}}\n` : '';
   });
-fs.writeFileSync(`${HERE}../../packages/web-ui/src/hue-parts.css`, `/* Generated by design/hue/build.mjs from design/hue/base.css and base2.css (the canvas's components). Do not edit. */\n${parts}`);
+fs.writeFileSync(`${HERE}../../packages/web-ui/src/hue-parts.css`, `/* Generated by design/hue/build.mjs from design/hue/base.css, base2.css and redesign.css (the canvas's components). Do not edit. */\n${parts}`);
 // the product's icon sets, written straight into packages/web-ui and lib/core/widgets so there is no copy to go stale
 const camel = (n) => n.replace(/-(\w)/g, (_, c) => c.toUpperCase()), gen = 'Generated by design/hue/build.mjs from design/hue/icon-map.mjs. Do not edit.';
 const tsRows = (o, ks) => Object.entries(o).map(([k, n]) => `  ${k}: ${ks.length > 1 ? `{ ${ks.map((q) => `${q}: '${iconPath(n, q)}'`).join(', ')} }` : `'${iconPath(n, ks[0])}'`},`).join('\n');
@@ -212,6 +238,7 @@ ${tsRows(UI, ['r', 'b'])}
 /** Small symbols and statuses: bold, 14 or 16 px. */
 export const GLYPH = {
 ${tsRows(GLYPHS, ['b'])}
+${tsRows(FILLED, ['f'])}
 } as const;
 export const ICON_SIZE = { ${Object.entries(SIZES).map(([k, v]) => `${k}: ${v}`).join(', ')} } as const;
 `);
@@ -229,6 +256,7 @@ ${dart(PAGES, 'PhosphorIconsFill', 'On')}
 ${dart(UI, 'PhosphorIconsRegular')}
 
 ${dart(GLYPHS, 'PhosphorIconsBold')}
+${dart(FILLED, 'PhosphorIconsFill')}
 
 ${Object.entries(SIZES).map(([k, v]) => `  static const double size${k[0].toUpperCase()}${k.slice(1)} = ${v};`).join('\n')}
 }

@@ -64,8 +64,94 @@ describe('staff attendance', () => {
     const far = await call(teacher, 'POST', '/v1/f/staff/check-in', { lat: 18.6, lng: 73.79 });
     expect(far.status).toBe(409);
     expect(far.json.message).toMatch(/m from school/);
+    // About 280 m out with a phone unsure by 100 m: inside the default allowance, refused where the school counts none.
+    const rough = { lat: 18.5615, lng: 73.7868, accuracy: 100 };
+    await h.setSettings({ 'staffAttendance.accuracy': 0 });
+    expect((await call(teacher, 'POST', '/v1/f/staff/check-in', rough)).status).toBe(409);
+    await h.setSettings({ 'staffAttendance.accuracy': 100 });
+    expect((await call(teacher, 'POST', '/v1/f/staff/check-in', rough)).status).toBe(200);
+    await h.schoolSql('delete from staff_attendance where user_id = $1 and date = $2', [kavita, today()]);
     expect((await call(teacher, 'POST', '/v1/f/staff/check-in', { lat: 18.5595, lng: 73.7870, accuracy: 30 })).status).toBe(200);
     await h.setSettings({ 'staffAttendance.radius': 0 });
+  });
+
+  it('checks out at school where it asks, until check-out closes, and not at all where staff do not check out', async () => {
+    const near = { lat: 18.5595, lng: 73.7870, accuracy: 30 };
+    const fresh = async () => {
+      await h.schoolSql('delete from staff_attendance where user_id = $1 and date = $2', [kavita, today()]);
+      expect((await call(teacher, 'POST', '/v1/f/staff/check-in', near)).status).toBe(200);
+    };
+    await h.setSettings({ 'staffAttendance.checkIn': 'app', 'staffAttendance.from': '00:00', 'staffAttendance.until': '23:59', 'staffAttendance.outUntil': '23:59',
+      'staffAttendance.place': '18.5590, 73.7868', 'staffAttendance.radius': 200, 'staffAttendance.outAtSchool': true, 'staffAttendance.checkOut': true });
+    await fresh();
+    const me = (await call(teacher, 'GET', '/v1/f/staff/me')).json;
+    expect(me).toMatchObject({ mode: 'app', canCheckOut: true, checksOut: true, needsPlaceOut: true });
+    expect((await call(teacher, 'POST', '/v1/f/staff/check-out', {})).status).toBe(400);
+    expect((await call(teacher, 'POST', '/v1/f/staff/check-out', { lat: 18.6, lng: 73.79 })).status).toBe(409);
+    const out = await call(teacher, 'POST', '/v1/f/staff/check-out', near);
+    expect(out.status).toBe(200);
+    expect(out.json.checkOut).toBeTruthy();
+    expect(out.json.canCheckOut).toBe(false);
+    // From anywhere, where the school does not ask for it.
+    await h.setSettings({ 'staffAttendance.outAtSchool': false });
+    await fresh();
+    expect((await call(teacher, 'POST', '/v1/f/staff/check-out', { lat: 18.6, lng: 73.79 })).status).toBe(200);
+    // After check-out closes: refused, and the app says why.
+    await h.setSettings({ 'staffAttendance.outUntil': '00:00' });
+    await fresh();
+    const late = await call(teacher, 'POST', '/v1/f/staff/check-out', {});
+    expect(late.status).toBe(409);
+    expect(late.json.message).toMatch(/Check-out closed at 00:00/);
+    // A school where a check-in is the whole day: no check-out.
+    await h.setSettings({ 'staffAttendance.outUntil': '23:59', 'staffAttendance.checkOut': false });
+    expect((await call(teacher, 'GET', '/v1/f/staff/me')).json).toMatchObject({ canCheckOut: false, checksOut: false, outWhy: '' });
+    expect((await call(teacher, 'POST', '/v1/f/staff/check-out', {})).status).toBe(409);
+    await h.setSettings({ 'staffAttendance.checkOut': true, 'staffAttendance.radius': 0, 'staffAttendance.outAtSchool': true });
+  });
+
+  it('takes the school’s attendance machine’s punches through its connection, by each person’s number on it', async () => {
+    // Yesterday's punches, so the day's times are all past whatever time the test runs.
+    const day = addDays(today(), -1);
+    const other = (await call(admin, 'GET', '/v1/staff')).json.find((s: any) => s.id !== kavita && s.status === 'active');
+    expect((await call(admin, 'PATCH', `/v1/staff/${kavita}`, { machineId: '1042' })).status).toBe(200);
+    // Two people never share a number.
+    const taken = await call(admin, 'PATCH', `/v1/staff/${other.id}`, { machineId: '1042' });
+    expect(taken.status).toBe(400);
+    expect(taken.json.message).toMatch(/attendance machine/);
+    const school = (await h.registry.query('select id from schools where slug = $1', [h.slug])).rows[0].id;
+    await h.registry.query(`insert into integration_connections (id, provider, name, scope, school_id, state, settings, hook_token, created_by)
+      values ('con_machine', 'attendance-machine', 'Front gate machine', 'school', $1, 'live', $2, 'tok_machine', 'test') on conflict (id) do nothing`,
+      [school, JSON.stringify({ format: 'json', listPath: 'punches', personPath: 'id', timePath: 'time' })]);
+    const punch = (...p: [string, string][]) => h.call('POST', '/hooks/con_machine/tok_machine', { body: { punches: p.map(([id, time]) => ({ id, time: `${day} ${time}` })) } });
+    await h.schoolSql('delete from staff_attendance where user_id = $1 and date = $2', [kavita, day]);
+    await h.setSettings({ 'staffAttendance.checkIn': 'device', 'staffAttendance.lateAfter': '08:15', 'staffAttendance.earlyBefore': '14:00', 'staffAttendance.checkOut': true });
+    expect((await h.call('POST', '/hooks/con_machine/wrong', { body: { punches: [] } })).status).toBe(404);
+    expect((await punch(['1042', '08:02:11'], ['1042', '17:30:00'], ['9999', '08:00:00'])).status).toBe(200);
+    const row = async () => (await call(admin, 'GET', `/v1/staff-attendance?date=${day}`)).json.find((r: any) => r.userId === kavita);
+    const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+    let r = await row();
+    expect([time(r.checkIn), time(r.checkOut), r.late, r.early, r.source]).toEqual(['08:02', '17:30', false, false, 'device']);
+    // An earlier punch moves the check-in; the day's last stays the check-out.
+    await punch(['1042', '07:50:00']);
+    r = await row();
+    expect([time(r.checkIn), time(r.checkOut)]).toEqual(['07:50', '17:30']);
+    // A punch timed after now (the machine's clock set wrong) is left, and the connection's log says so.
+    await h.call('POST', '/hooks/con_machine/tok_machine', { body: { punches: [{ id: '1042', time: `${addDays(today(), 1)} 08:00:00` }] } });
+    expect((await call(admin, 'GET', `/v1/staff-attendance?date=${addDays(today(), 1)}`)).json.find((x: any) => x.userId === kavita)?.checkIn ?? null).toBeNull();
+    const last = (await h.registry.query("select summary from integration_hook_events where connection_id = 'con_machine' order by at desc limit 1")).rows[0].summary;
+    expect(last).toMatch(/0 applied · 1 timed after now/);
+    // In the app, the machine records the day: no button.
+    expect((await call(teacher, 'GET', '/v1/f/staff/me')).json).toMatchObject({ mode: 'device', canCheckIn: false, canCheckOut: false });
+    await h.schoolSql('delete from staff_attendance where user_id = $1 and date = $2', [kavita, today()]);
+    expect((await call(teacher, 'POST', '/v1/f/staff/check-in', {})).status).toBe(409);
+    // Where the app records days, the machine's punches are not taken.
+    await h.setSettings({ 'staffAttendance.checkIn': 'app' });
+    await h.schoolSql('delete from staff_attendance where user_id = $1 and date = $2', [kavita, day]);
+    await punch(['1042', '08:00:00']);
+    expect((await row()).checkIn).toBeNull();
+    expect((await h.registry.query("select 1 from integration_hook_events where connection_id = 'con_machine' and summary like '%not on the machine list: 9999%'")).rowCount).toBeGreaterThan(0);
+    // The day ends checked in on the app, as the next test reads it.
+    expect((await call(teacher, 'POST', '/v1/f/staff/check-in', {})).status).toBe(200);
   });
 
   it('the office marks a day with the school’s marks, never a day to come, and the month counts it', async () => {
@@ -219,6 +305,13 @@ describe('parent-teacher meetings', () => {
     expect((await call(parent, 'POST', `/v1/f/meetings/slots/${slot.id}/cancel`)).status).toBe(200);
     const tToken = await h.login((await h.schoolSql('select email from users where id = $1', [first.teachers[0].teacherId]))[0].email);
     expect((await call(tToken, 'PATCH', `/v1/f/meetings/slots/${slot.id}`, { closed: true })).status).toBe(200);
+    // The head, who oversees every class, sees every teacher's times; a teacher sees their own.
+    await h.schoolSql(`update roles set permissions = permissions - 'meetings.manage' where key = 'principal'`);
+    const head = await h.login(h.people.principal.email);
+    expect((await call(head, 'GET', `/v1/meetings/${made.json.id}/slots`)).json).toHaveLength(made.json.slots);
+    await h.schoolSql(`update roles set permissions = permissions || '["meetings.manage"]' where key = 'principal'`);
+    const own = await call(tToken, 'GET', `/v1/meetings/${made.json.id}/slots`);
+    if (own.status === 200) expect(own.json.every((x: { teacherId: string }) => x.teacherId === first.teachers[0].teacherId)).toBe(true);
     expect((await call(parent, 'POST', '/v1/f/meetings/book', { slotId: slot.id, studentId: first.studentId, mode: 'inPerson' })).status).toBe(409);
     expect((await call(parent, 'PATCH', `/v1/f/meetings/slots/${slot.id}`, { closed: false })).status).toBe(403);
   });

@@ -92,16 +92,22 @@ export class YearService implements OnModuleInit {
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'year.draft.deleted', entity: 'year', entityId: id });
   }
 
-  /** Each class and where its students go by default: the next grade's section with the same letter, or out of the school. */
+  /**
+   * Each class and where its students go by default: the next grade's class in the same medium (classes.mediums), with the same
+   * letter where there is one; another medium only where the next grade has none in this one; else out of the school.
+   */
   async preview(t: TenantCtx): Promise<PromotionPreview> {
-    const { rows } = await t.pool.query<{ id: string; name: string; grade: number; section: string; n: number }>(
-      "select c.id, c.name, c.grade, c.section, (select count(*) from students s where s.class_id = c.id and s.status = 'active')::int n from classes c order by c.grade, c.section");
+    const { rows } = await t.pool.query<{ id: string; name: string; grade: number; section: string; medium: string | null; n: number }>(
+      "select c.id, c.name, c.grade, c.section, c.medium, (select count(*) from students s where s.class_id = c.id and s.status = 'active')::int n from classes c order by c.grade, c.section");
     const dues = (await t.pool.query<{ total: string; n: string }>(
       `select coalesce(sum(owed), 0) total, count(distinct student_id) n from (select i.student_id, i.amount - i.waived_amount - coalesce((select sum(amount - refunded) from payments where invoice_id = i.id), 0) owed
        from fee_invoices i join students s on s.id = i.student_id and s.status = 'active') x where owed > 0`)).rows[0]!;
     return {
       classes: rows.map((c) => {
-        const to = rows.find((x) => x.grade === c.grade + 1 && x.section === c.section) ?? rows.find((x) => x.grade === c.grade + 1);
+        const next = rows.filter((x) => x.grade === c.grade + 1);
+        const same = next.filter((x) => x.medium === c.medium);
+        const pool = same.length ? same : next;
+        const to = pool.find((x) => x.section === c.section) ?? pool[0];
         return { fromClassId: c.id, fromName: c.name, toClassId: to?.id ?? null, toName: to?.name ?? null, students: c.n };
       }),
       dues: Number(dues.total), duesStudents: Number(dues.n),

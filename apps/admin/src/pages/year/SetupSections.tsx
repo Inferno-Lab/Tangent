@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fmtMoney, fmtDate, importKind, listLabel, type ImportColumn, type ListItem, type SetupSection } from '@tangent/contracts';
+import { fmtMoney, fmtDate, importKind, listLabel, listOptions, type ImportColumn, type ListItem, type SetupSection } from '@tangent/contracts';
 import { DateField, Dialog, EmptyCard, Field, SelectField, TimeField, useShake, EmptyState, EmptyNote, type EmptyScene, type IconName, t, Skeleton, confirmFirst, currentLanguage } from '@tangent/web-ui';
 
 // The lists that have a scene of their own; the rest show an EmptyNote.
@@ -16,6 +16,8 @@ const PERIOD_KINDS = ['period', 'break', 'lunch', 'recess', 'assembly'];
 const nameOf = (r: Record<string, string>) => r.title || r.name || r.class || r.label || t('admin.setup_sections.it');
 const isDay = (key: string) => /_on$/.test(key);
 const isTime = (key: string) => /_at$/.test(key);
+/** Whether a column is shown: one from a list the school left empty (a school of one medium, no fee categories) is not. */
+const hasList = (c: ImportColumn, settings: Record<string, unknown>) => !c.list || (Array.isArray(settings[c.list]) && (settings[c.list] as unknown[]).length > 0);
 
 function shown(col: ImportColumn, v: string): string {
   if (!v) return '–';
@@ -31,20 +33,33 @@ function shown(col: ImportColumn, v: string): string {
  */
 export function useSetupSections(kinds: readonly string[], say: (text: string, tone?: 'bad') => void): { view: React.ReactNode; overlay: React.ReactNode } {
   const app = useApp();
-  const qc = useQueryClient();
-  const [editing, setEditing] = useState<{ section: SetupSection; row: Row | null } | null>(null);
-  const list = useQuery({ queryKey: ['setup'], queryFn: app.api.setup.sections });
+  const { list, overlay, open } = useSetupEditor(say);
   const sections = list.data ?? [];
-  const overlay = editing && <RowDialog section={editing.section} row={editing.row} all={sections} onClose={() => setEditing(null)}
-    onDone={(msg, next) => { setEditing(null); if (next) qc.setQueryData(['setup'], next); void qc.invalidateQueries({ predicate: (q) => ['classes', 'subjects', 'timetable', 'events', 'shell'].includes(String(q.queryKey[0])) }); say(msg); }} />;
   if (list.isLoading) return { view: <Skeleton kind="rows" rows={4} />, overlay: null };
   if (list.isError) return { view: <EmptyCard error title={t('admin.setup_sections.setup')} chip={{ text: t('admin.setup_sections.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.setup_sections.that_didn_t_load')} body={(list.error as Error).message} actions={<button className="btn pri" onClick={() => void list.refetch()}>{t('admin.setup_sections.try_again')}</button>} />, overlay: null };
   const view = (
     <div className="stack" style={{ gap: 16 }}>
-      {sections.filter((s) => kinds.includes(s.kind)).map((s) => <SectionCard key={s.kind} section={s} canWrite={maySetUp(s.kind, app.user.permissions)} onOpen={(row) => setEditing({ section: s, row })} />)}
+      {sections.filter((s) => kinds.includes(s.kind)).map((s) => <SectionCard key={s.kind} section={s} canWrite={maySetUp(s.kind, app.user.permissions)} onOpen={(row) => open(s.kind, row)} />)}
     </div>
   );
   return { view, overlay };
+}
+
+/** The school's setup rows, for a tab that draws them in its own way, and the one dialog that adds or changes a row. */
+export function useSetupEditor(say: (text: string, tone?: 'bad') => void) {
+  const app = useApp();
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState<{ section: SetupSection; row: Row | null } | null>(null);
+  const list = useQuery({ queryKey: ['setup'], queryFn: app.api.setup.sections });
+  const sections = list.data ?? [];
+  const section = (kind: string) => sections.find((x) => x.kind === kind);
+  const rows = (kind: string) => section(kind)?.rows ?? [];
+  // Whether this person may add or change a kind of row here (Tangent can lock an area for the school).
+  const can = (kind: string) => { const x = section(kind); return !!x && !x.locked && maySetUp(kind, app.user.permissions); };
+  const open = (kind: string, row: Row | null = null) => { const x = section(kind); if (x && can(kind)) setEditing({ section: x, row }); };
+  const overlay = editing && <RowDialog section={editing.section} row={editing.row} all={sections} onClose={() => setEditing(null)}
+    onDone={(msg, next) => { setEditing(null); if (next) qc.setQueryData(['setup'], next); void qc.invalidateQueries({ predicate: (q) => ['classes', 'subjects', 'timetable', 'events', 'shell', 'year'].includes(String(q.queryKey[0])) }); say(msg); }} />;
+  return { list, section, rows, can, open, overlay };
 }
 
 function SectionCard({ section: s, canWrite, onOpen }: { section: SetupSection; canWrite: boolean; onOpen: (row: Row | null) => void }) {
@@ -55,10 +70,11 @@ function SectionCard({ section: s, canWrite, onOpen }: { section: SetupSection; 
   // A setup row names its class in `class` (the import's column), not `name`.
   const teacherOf = (r: Row) => classes.data?.find((c) => c.name === r.class)?.classTeacherName;
   // A class's grade and section come from its name (8 A), so the list shows the name only.
-  const cols = s.columns.filter((c) => s.kind !== 'classes' || (c.key !== 'grade' && c.key !== 'section'));
   // A fee head and a choice from one of the school's lists are kept by key and shown by name; a fee with no grade is every grade's.
   const heads = useFeeHeads();
   const settings = useSchoolConfig()?.settings ?? {};
+  // A column from a list the school left empty (a school of one medium) is not shown.
+  const cols = s.columns.filter((c) => (s.kind !== 'classes' || (c.key !== 'grade' && c.key !== 'section')) && hasList(c, settings));
   const cell = (c: ImportColumn, r: Row): string => {
     const v = r[c.key] ?? '';
     if (c.key === 'class_teacher') return teacherOf(r) ?? shown(c, v);
@@ -109,6 +125,7 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
   const [f, setF] = useState<Record<string, string>>(() => Object.fromEntries(s.columns.map((c) => [c.key, row?.[c.key] ?? start[c.key] ?? ''])));
   const [err, setErr] = useState('');
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list(), enabled: s.kind === 'classes' });
+  const settings = useSchoolConfig()?.settings ?? {};
   const set = (k: string) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr(''); };
   const fail = (e: unknown) => { setErr(problem(e)._ ?? Object.values(problem(e))[0] ?? ''); shake.hit(); };
   const save = useMutation({ mutationFn: () => app.api.setup.save(s.kind, f), onSuccess: (next) => onDone(t('admin.setup_sections.was_saved', { nameOf: nameOf(f) }), next), onError: fail });
@@ -122,6 +139,8 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
     if (c.key === 'class_teacher') return pick([{ value: '', label: t('admin.setup_sections.no_class_teacher') }, ...(staff.data ?? []).filter((p) => p.status === 'active' && p.email).map((p) => ({ value: p.email!, label: p.name }))]);
     if (c.key === 'year' && (s.kind === 'terms' || s.kind === 'reporting_periods')) return pick(years.map((y) => ({ value: y.label!, label: y.label! })));
     if (c.key === 'head') return pick(heads);
+    // A choice from one of the school's lists (a class's medium, a fee's category): picked from it, kept by its key.
+    if (c.list) return pick([{ value: '', label: t('admin.setup_sections.none') }, ...listOptions(settings[c.list] as ListItem[] | undefined, f[c.key]).map((i) => ({ value: i.key, label: listLabel(settings[c.list!] as ListItem[], i.key, currentLanguage()) }))]);
     if (c.key === 'kind') return pick(PERIOD_KINDS.map((k) => ({ value: k, label: k[0]!.toUpperCase() + k.slice(1) })));
     if (c.key === 'current') return pick([{ value: '', label: t('admin.setup_sections.no') }, { value: 'yes', label: t('admin.setup_sections.yes_the_year_the_school') }]);
     if (isDay(c.key)) return <DateField key={c.key} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} disabled={fixed} />;
@@ -132,7 +151,7 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
   return (
     <Dialog title={row ? nameOf(row) : t('admin.setup_sections.add_to', { p0: kind.label.toLowerCase() })} onClose={onClose} width={560} shake={shake.cls}>
       <div className="stack">
-        {s.columns.map(field)}
+        {s.columns.filter((c) => hasList(c, settings)).map(field)}
         {row && kind.matchOn.length > 0 && <div className="help">{t('admin.setup_sections.to_rename_it_remove_it')}</div>}
         {err && <div className="emsg" role="alert">{err}</div>}
       </div>

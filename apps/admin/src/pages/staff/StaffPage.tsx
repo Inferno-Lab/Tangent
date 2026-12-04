@@ -6,6 +6,7 @@ import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Avatar, Ico, problem, useCountry, useSchoolConfig, useSetting } from '../../app/kit';
 import { ImportDialog } from '../students/StudentDialogs';
+import { useShellChrome } from '../../app/Layout';
 
 const refresh = (qc: ReturnType<typeof useQueryClient>) => void qc.invalidateQueries({ predicate: (q) => ['staff', 'dashboard', 'shell', 'roles', 'activation'].includes(String(q.queryKey[0])) });
 const SEARCH = 'search';
@@ -123,7 +124,11 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
   // Someone who may only see staff reads the record; changing it is for staff.write.
   const ro = !app.user.permissions.includes('staff.write');
   const country = useCountry();
-  const [f, setF] = useState({ name: person?.name ?? '', email: person?.email ?? '', phone: person?.phone ?? '', designation: person?.designation ?? tr('admin.staff_page.teacher'), department: person?.department ?? '', managerId: person?.managerId ?? '' });
+  const [f, setF] = useState({ name: person?.name ?? '', email: person?.email ?? '', phone: person?.phone ?? '', designation: person?.designation ?? tr('admin.staff_page.teacher'), department: person?.department ?? '', managerId: person?.managerId ?? '', machineId: person?.machineId ?? '' });
+  // Where the school's attendance machine records staff days, each person has their number on it (its punches name them by it).
+  const checkIn = useSetting<string>('staffAttendance.checkIn', 'app');
+  const mods = useShellChrome().shell?.modules ?? [];
+  const machine = (checkIn === 'device' || checkIn === 'both') && mods.includes('staffAttendance');
   // A person may hold several roles (a teacher who also runs the library). A new one starts as a teacher where the school has
   // that role, else in the first.
   const [picked, setPicked] = useState<string[] | null>(person ? person.roles.map((r) => r.id) : null);
@@ -136,12 +141,12 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
   const shake = useShake();
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const fail = (e: unknown) => { setErr(problem(e)); shake.hit(); };
-  const save = useMutation({ mutationFn: () => { if (!person) return app.api.staff.create({ name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), designation: f.designation.trim() || tr('admin.staff_page.teacher'), department: f.department.trim() || undefined, subjectIds: subs, roleIds, looksAfter: looks, custom, managerId: f.managerId || null });
+  const save = useMutation({ mutationFn: () => { if (!person) return app.api.staff.create({ name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), designation: f.designation.trim() || tr('admin.staff_page.teacher'), department: f.department.trim() || undefined, subjectIds: subs, roleIds, looksAfter: looks, custom, managerId: f.managerId || null, ...(machine && f.machineId.trim() ? { machineId: f.machineId.trim() } : {}) });
       // Only what changed, so a save never touches roles nobody changed here.
       const changed = <T,>(now: T, was: T) => (now !== was ? now : undefined);
       const sameRoles = [...roleIds].sort().join() === person.roles.map((r) => r.id).sort().join();
       return app.api.staff.patch(person.id, { name: changed(f.name.trim(), person.name), email: changed(f.email.trim().toLowerCase(), person.email ?? ''), phone: changed(f.phone.trim(), person.phone ?? ''),
-        designation: f.designation.trim(), department: f.department.trim() || null, subjectIds: subs, custom, managerId: changed(f.managerId || null, person.managerId), ...(me || sameRoles ? {} : { roleIds }),
+        designation: f.designation.trim(), department: f.department.trim() || null, subjectIds: subs, custom, managerId: changed(f.managerId || null, person.managerId), ...(me || sameRoles ? {} : { roleIds }), machineId: machine ? changed(f.machineId.trim() || null, person.machineId) : undefined,
         ...([...looks].sort().join() === [...person.looksAfter].sort().join() ? {} : { looksAfter: looks }) });
     },
     onSuccess: (r) => onDone(person ? tr('admin.staff_page.was_updated', { name: r.name }) : tr('admin.staff_page.was_added_invite_sent_to', { name: r.name, email: r.email })),
@@ -174,8 +179,11 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
           <Field placeholder={tr('admin.staff_page.designation_example')} label={tr('admin.staff_page.designation')} value={f.designation} onChange={set('designation')} error={err.designation} maxLength={60} disabled={ro} />
           <Field placeholder={tr('admin.staff_page.department_optional_example')} label={tr('admin.staff_page.department_optional')} value={f.department} onChange={set('department')} maxLength={60} disabled={ro} />
         </div>
-        <SelectField label={tr('admin.staff_page.line_manager')} value={f.managerId} onChange={set('managerId')} error={err.managerId} disabled={ro}
-          options={[{ value: '', label: tr('admin.staff_page.no_line_manager') }, ...(staff.data ?? []).filter((x) => x.id !== person?.id && (x.status === 'active' || x.id === f.managerId)).map((x) => ({ value: x.id, label: `${x.name} · ${x.designation}` }))]} />
+        <div className={machine ? 'two' : undefined}>
+          <SelectField label={tr('admin.staff_page.line_manager')} value={f.managerId} onChange={set('managerId')} error={err.managerId} disabled={ro}
+            options={[{ value: '', label: tr('admin.staff_page.no_line_manager') }, ...(staff.data ?? []).filter((x) => x.id !== person?.id && (x.status === 'active' || x.id === f.managerId)).map((x) => ({ value: x.id, label: `${x.name} · ${x.designation}` }))]} />
+          {machine && <Field label={tr('admin.staff_page.machine_number')} placeholder={tr('admin.staff_page.machine_number_example')} hint={tr('admin.staff_page.machine_number_hint')} value={f.machineId} onChange={set('machineId')} error={err.machineId} maxLength={24} disabled={ro} />}
+        </div>
         <div className="fld">
           <label>{tr('admin.staff_page.roles')}</label>
           <div className="tgrow">

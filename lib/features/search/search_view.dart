@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
@@ -37,6 +38,7 @@ class AppSearchController extends GetxController {
   List<Notice> _notices = [];
   List<Teacher> _people = [];
   List<SchoolEvent> _events = [];
+  final List<Installment> _fees = [];
   final Map<String, SchoolClass> _classes = {};
   String? studentId;
 
@@ -80,6 +82,8 @@ class AppSearchController extends GetxController {
     _notices = await soft(() => Get.find<NoticeRepository>().all()) ?? [];
     _people = await soft(directory.teachers) ?? [];
     _events = await soft(() => Get.find<EventRepository>().all()) ?? [];
+    // A child's fees, where the school bills through Tangent (staff have none of their own here).
+    if (studentId != null && SchoolConfig.has('fees')) _fees.addAll((await soft(() => Get.find<FeeRepository>().forStudent(studentId!)))?.installments ?? []);
     ready.value = true;
   }
 
@@ -99,6 +103,8 @@ class AppSearchController extends GetxController {
   List<SchoolEvent> get events => query.value.trim().isEmpty
       ? []
       : _events.where((e) => _has(e.title) || _has(e.description) || _has(e.venue)).toList();
+
+  List<Installment> get fees => query.value.trim().isEmpty ? [] : _fees.where((f) => _has(f.title)).toList();
 
   String? classLabel(String classId) {
     final c = _classes[classId];
@@ -229,7 +235,7 @@ class _SearchViewState extends State<SearchView> {
                         for (final h in hw)
                           _Result(
                             leading: Cover(subject: h.subject),
-                            title: _mark(context, h.title, q),
+                            title: markMatch(context, h.title, q),
                             sub: _homeworkLine(h),
                             onTap: () => _go(AppRoutes.homeworkDetail.replaceFirst(':id', h.id)),
                           ),
@@ -243,7 +249,7 @@ class _SearchViewState extends State<SearchView> {
                               fill: app.mariSoft,
                               on: app.mariText,
                             ),
-                            title: _mark(context, n.title, q),
+                            title: markMatch(context, n.title, q),
                             subSpan: _snippet(context, n.body, q),
                             onTap: () => _go('/notices/${n.id}'),
                           ),
@@ -257,7 +263,7 @@ class _SearchViewState extends State<SearchView> {
                               background: AppColors.subject(t.subject).fill,
                               foreground: AppColors.subject(t.subject).on,
                             ),
-                            title: _mark(context, t.name, q),
+                            title: markMatch(context, t.name, q),
                             sub: [
                               subjectName(t.subject),
                               ...t.classIds.map(c.classLabel).whereType<String>(),
@@ -280,7 +286,7 @@ class _SearchViewState extends State<SearchView> {
                               fill: AppColors.subject('science').fill,
                               on: AppColors.white,
                             ),
-                            title: _mark(context, e.title, q),
+                            title: markMatch(context, e.title, q),
                             sub: tidySeparators('${DateFormat('EEE d MMM').format(e.date)} · ${e.venue}'),
                             onTap: () => _go('/events/${e.id}'),
                           ),
@@ -383,9 +389,9 @@ class _SearchViewState extends State<SearchView> {
   ];
 }
 
-/// Highlights every match of [q] in [text] with a marigold wash.
-TextSpan _mark(BuildContext context, String text, String q) {
-  final style = TextStyle(backgroundColor: context.app.mariSoft);
+/// Highlights every match of [q] in [text]: a marigold wash, or [style] (More marks the words in the school's colour).
+TextSpan markMatch(BuildContext context, String text, String q, {TextStyle? style}) {
+  style ??= TextStyle(backgroundColor: context.app.mariSoft);
   final lower = text.toLowerCase();
   final needle = q.toLowerCase();
   final spans = <TextSpan>[];
@@ -411,7 +417,7 @@ TextSpan _snippet(BuildContext context, String body, String q) {
   return TextSpan(
     children: [
       TextSpan(text: from > 0 ? '“…' : '“'),
-      _mark(context, cut, q),
+      markMatch(context, cut, q),
       TextSpan(text: to < body.length ? '…”' : '”'),
     ],
   );

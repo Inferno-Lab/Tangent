@@ -8,7 +8,7 @@ import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
 import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
 import { forStaff, forStudent, reachSql } from './notice-reach.js';
-import { fmtDate, tx } from '@tangent/contracts';
+import { fmtDate, tx, type NoticeClassReach } from '@tangent/contracts';
 
 type User = { id: string; name: string; permissions: readonly string[] };
 type Row = {
@@ -55,7 +55,7 @@ export class NoticesService implements OnModuleInit {
         id: r.id, title: r.title, body: r.body, audience: r.audience, classId: r.class_id, className: r.class_name, targets: r.targets ?? {}, category: r.category, pinned: r.pinned, needsAck: r.needs_ack,
         status: r.status !== 'published' && r.publish_at ? 'scheduled' : r.status, author: r.author ?? 'School office', authorId: r.author_id,
         publishedAt: r.published_at?.toISOString() ?? null, publishAt: r.publish_at?.toISOString() ?? null, editedAt: r.edited_at?.toISOString() ?? null, createdAt: r.created_at.toISOString(),
-        files: files.filter((f) => f.ownerId === r.id && f.status === 'clean').map((f) => ({ id: f.id, name: f.name, mime: f.mime })),
+        files: files.filter((f) => f.ownerId === r.id && f.status === 'clean').map((f) => ({ id: f.id, name: f.name, mime: f.mime, bytes: f.bytes })),
         reach: { audience: Number(c?.audience ?? 0), read: Number(c?.read ?? 0), acked: Number(c?.acked ?? 0) },
       };
     });
@@ -261,6 +261,21 @@ export class NoticesService implements OnModuleInit {
 
   /** For the office: the people a notice that asks for acknowledgement has not been acknowledged by yet. */
   /** `scope`: the classes this person sees (null: every one); families of other classes are left out, as everywhere else. */
+  /** The families a notice reached in each class (the classes this person sees), and how many of them opened it. */
+  async byClass(t: TenantCtx, id: string, scope: string[] | null = null): Promise<NoticeClassReach[]> {
+    const { rows } = await t.pool.query<{ class_id: string; class_name: string; families: number; read: number }>(
+      `select cl.id class_id, cl.name class_name, count(distinct g.user_id)::int families, count(distinct r.user_id)::int read
+         from notices n
+         join students s on s.status = 'active' and ${forStudent('n.class_id', 'n.targets')}
+         join classes cl on cl.id = s.class_id
+         join student_guardians sg on sg.student_id = s.id join guardians g on g.id = sg.guardian_id
+         join users u on u.id = g.user_id and u.status = 'active'
+         left join notice_reads r on r.notice_id = n.id and r.user_id = g.user_id
+        where n.id = $1 and n.deleted_at is null and n.audience in ('everyone', 'parents', 'class') and ($2::text[] is null or cl.id = any($2::text[]))
+        group by cl.id, cl.name, cl.grade order by cl.grade, cl.name`, [id, scope]);
+    return rows.map((r) => ({ classId: r.class_id, className: r.class_name, families: r.families, read: r.read }));
+  }
+
   async notAcked(t: TenantCtx, id: string, scope: string[] | null = null): Promise<{ id: string; name: string; phone: string | null }[]> {
     const n = (await t.pool.query<{ audience: string; class_id: string | null; targets: unknown }>('select audience, class_id, targets from notices where id = $1', [id])).rows[0];
     if (!n) throw notFound('That notice');

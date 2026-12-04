@@ -75,6 +75,8 @@ export interface InboundResult {
   summary: string;
   deliveries?: { providerId: string; status: DeliveryStatus; error?: string }[];
   payments?: PaymentEvent[];
+  /** Staff attendance machines: who punched (their number on the machine) and when, as the machine wrote it. */
+  punches?: Punch[];
   /** Some providers want a particular answer (Meta's verify challenge). */
   reply?: { status: number; body: string };
 }
@@ -95,6 +97,8 @@ export interface BuildsAdapter {
   dispatch(c: Ctx, inputs: Record<string, string>): Promise<void>;
   commit(c: Ctx, path: string, content: string, message: string): Promise<void>;
 }
+/** A time with a zone, or the school's own clock time ("2026-11-20 08:02:11"), read in the school's zone when it arrives. */
+export interface Punch { person: string; at: string }
 export interface TrackingAdapter { positions(c: Ctx): Promise<{ vehicle: string; lat: number; lng: number; at: Date }[]> }
 /** A template as the provider lists it, for importing into the console's Templates. */
 export interface ProviderTemplate { id: string; name: string; language: string; text: string; status: string }

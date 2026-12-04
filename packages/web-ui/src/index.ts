@@ -15,6 +15,7 @@ export * from './shell/Sidebar';
 export * from './TangentIcon';
 export * from './login/LoginPage';
 export * from './tints';
+export * from './rowFill';
 export * from './Palette';
 export * from './EmptyCard';
 export * from './ImportBatch';

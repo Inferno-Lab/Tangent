@@ -156,7 +156,7 @@ export const MODULES: ModuleManifest[] = localized([
       P('forms', 'Forms', 'forms', 'G K', '/forms', 'Home', ['forms.manage']),
       P('rep', 'Reports', 'reports', 'G R', '/reports', 'Home', ['reports.read'], { tabs: [{ key: 'attendance', label: 'Attendance', feature: 'attendance', anyOf: ['attendance.read'] }, { key: 'money', label: 'Money', feature: 'fees', anyOf: ['fees.read'] }, { key: 'learning', label: 'Learning', anyOf: ['exams.read', 'homework.read'] }, { key: 'people', label: 'People', anyOf: ['students.read'] }] }),
       P('year', 'Academic year', 'year', 'G Y', '/year', 'School', ['settings.read', 'setup.write', 'year.manage'], {
-        settings: ['calendar.weeklyOff', 'calendar.weekStarts', 'dashboard.rollClasses', 'classes.schoolEdits', 'calendar.schoolEdits'],
+        settings: ['calendar.weeklyOff', 'calendar.weekStarts', 'classes.mediums', 'dashboard.rollClasses', 'classes.schoolEdits', 'calendar.schoolEdits'],
         tabs: [{ key: 'terms', label: 'Years and terms' }, { key: 'holidays', label: 'Holidays' }, { key: 'classes', label: 'Classes' }, { key: 'subjects', label: 'Subjects' }, { key: 'bells', label: 'Bell times' }, { key: 'year-end', label: 'Year-end', anyOf: ['year.manage'] }],
       }),
       P('profile', 'School profile', 'setup', 'G ,', '/profile', 'School', ['settings.read'], {
@@ -168,7 +168,7 @@ export const MODULES: ModuleManifest[] = localized([
       P('move', 'Moving in', 'moving', 'G U', '/moving-in', 'School', ['setup.write'], { untilLive: true }),
     ],
     app: [A('dock', 'home', 'Home', EVERYONE)],
-    settings: ['classes.schoolEdits', 'calendar.weeklyOff', 'calendar.weekStarts', 'calendar.schoolEdits', 'dashboard.rollClasses', 'workflows.steps', 'approvals.inApp', 'roles.schoolEdits'],
+    settings: ['classes.schoolEdits', 'classes.mediums', 'calendar.weeklyOff', 'calendar.weekStarts', 'calendar.schoolEdits', 'dashboard.rollClasses', 'workflows.steps', 'approvals.inApp', 'roles.schoolEdits'],
     permissions: ['approvals.read', 'approvals.decide', 'settings.read', 'settings.manage', 'privacy.manage', 'audit.read', 'reports.read', 'setup.write', 'year.manage', 'forms.manage'],
     messages: ['privacy.answered', 'approval.waiting', 'approval.new', 'form.open'],
     imports: ['years', 'terms', 'reporting_periods', 'holidays', 'subjects', 'periods', 'classes'],
@@ -451,14 +451,14 @@ export const MODULES: ModuleManifest[] = localized([
   },
   {
     key: 'staffAttendance', state: 'live', addOnPerStudentYear: 20, requires: ['people'], backend: true,
-    name: 'Staff attendance and leave', blurb: 'Staff check in from the app or are marked by the office; leave types, balances and requests.',
+    name: 'Staff attendance and leave', blurb: 'Staff check in and out on the app or on the school’s attendance machine, or the office marks them; leave types, balances and requests.',
     features: [],
     pages: [P('sat', 'Staff attendance', 'staffTime', 'G .', '/staff-attendance', 'People', ['staffAttendance.read'], {
       tabs: [{ key: 'today', label: 'Today' }, { key: 'leave', label: 'Leave' }, { key: 'balances', label: 'Balances' }, { key: 'month', label: 'Month' }],
     })],
     app: [A('home', 'checkIn', 'Check in', ['teacher', 'driver']), A('quick', 'staffLeave', 'Ask for leave', ['teacher', 'driver'])],
-    settings: ['staffAttendance.checkIn', 'staffAttendance.from', 'staffAttendance.lateAfter', 'staffAttendance.until', 'staffAttendance.earlyBefore', 'staffAttendance.place', 'staffAttendance.radius',
-      'staffAttendance.marks', 'staffLeave.types', 'staffLeave.year'],
+    settings: ['staffAttendance.checkIn', 'staffAttendance.from', 'staffAttendance.lateAfter', 'staffAttendance.until', 'staffAttendance.checkOut', 'staffAttendance.earlyBefore', 'staffAttendance.outUntil',
+      'staffAttendance.place', 'staffAttendance.radius', 'staffAttendance.accuracy', 'staffAttendance.outAtSchool', 'staffAttendance.marks', 'staffLeave.types', 'staffLeave.year'],
     permissions: ['staffAttendance.read', 'staffAttendance.manage'],
     messages: ['staffLeave.decided'],
     imports: ['leave_balances'],

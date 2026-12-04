@@ -1,0 +1,37 @@
+<div class="hue dark nestd s-cobalt shell">
+  <div class="sidew"><dc-import name="Sidebar" app="console" active="Integrations" theme="dark" seed="cobalt" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Integrations</h1><p>Every outside service the platform uses: what it does, whether it works, and what it costs</p></div>
+      <span class="sp"></span>
+      <button class="btn pri">[[ib:plus]]Add a connection</button>
+    </header>
+    <nav class="seg wide" aria-label="Integrations"><span>Connections <em>14</em></span><span class="on">Routing <em>9</em></span><span>Templates <em>22</em></span><span>Activity</span><span>Webhooks <em>6</em></span><span>Test inbox <em>18</em></span></nav>
+
+    <section class="card deep" style="padding:24px 28px;gap:16px">
+      <span class="lbl">How a message finds its way out</span>
+      <div class="g" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch">
+        <div class="stp" style="box-shadow:inset 0 0 0 1px var(--deep3)"><span class="n" style="background:var(--deep3);color:var(--on-deep)">1</span><b style="color:var(--on-deep)">The school’s own</b><p style="color:var(--on-deep2)">A school with its own route (its own WhatsApp number, its own payment account) uses it.</p></div>
+        <div class="stp" style="box-shadow:inset 0 0 0 1px var(--deep3)"><span class="n" style="background:var(--deep3);color:var(--on-deep)">2</span><b style="color:var(--on-deep)">Tangent’s default</b><p style="color:var(--on-deep2)">Every other school uses the default for that kind of work.</p></div>
+        <div class="stp" style="box-shadow:inset 0 0 0 1px var(--deep3)"><span class="n" style="background:var(--deep3);color:var(--on-deep)">3</span><b style="color:var(--on-deep)">The fallback</b><p style="color:var(--on-deep2)">When the first fails, the message goes through its fallback.</p></div>
+        <div class="stp" style="box-shadow:inset 0 0 0 1px var(--deep3)"><span class="n" style="background:var(--deep3);color:var(--on-deep)">4</span><b style="color:var(--on-deep)">Or it waits</b><p style="color:var(--on-deep2)">With nothing set, it waits in the Test inbox in sandbox, or tries again later.</p></div>
+      </div>
+    </section>
+
+    <section class="card flush">
+      <div class="ch" style="padding:20px 24px 12px"><h2>Which connection serves what</h2><span class="sp"></span><span class="inp sel" style="width:300px;height:38px">Give a school its own route…[[ib:caret-down]]</span></div>
+      <div style="--cols:220px minmax(0,1.5fr) minmax(0,1.3fr)">
+        <div class="tr h"><span>Work</span><span>Tangent’s default, then its fallback</span><span>Schools with their own</span></div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:chat-text]]</span><b>Text messages</b></span><span class="rw" style="gap:8px;flex-wrap:wrap"><span class="tag br">MSG91</span>[[ib:arrow-right]]<span class="tag">Twilio · if it fails</span><span class="sp"></span><button class="btn sm">Change</button></span><span class="rw" style="gap:6px;flex-wrap:wrap"><span class="tag">Hillcrest Academy: Gupshup</span></span></div>
+        <div class="tr" style="background:color-mix(in srgb,var(--warn) 7%,transparent)"><span class="rw" style="gap:12px"><span class="tile">[[i:whatsapp-logo]]</span><b>WhatsApp</b></span><span class="rw" style="gap:8px;flex-wrap:wrap"><span class="tag br">Meta Cloud</span>[[ib:arrow-right]]<span class="tag warn">No fallback</span><span class="sp"></span><button class="btn sm">Change</button></span><span class="rw" style="gap:6px;flex-wrap:wrap"><span class="tag">Sunrise Valley: Meta Cloud, own number</span><span class="tag">Riverside: Gupshup</span></span></div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:envelope-simple]]</span><b>Email</b></span><span class="rw" style="gap:8px;flex-wrap:wrap"><span class="tag bad">Brevo · failing</span>[[ib:arrow-right]]<span class="tag">Amazon SES · if it fails</span><span class="sp"></span><button class="btn sm">Change</button></span><span class="note-c">None</span></div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:bell]]</span><b>Phone notifications</b></span><span class="rw" style="gap:8px;flex-wrap:wrap"><span class="tag br">Firebase</span><span class="sp"></span><button class="btn sm">Change</button></span><span class="note-c">None</span></div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:credit-card]]</span><b>Payments</b></span><span class="rw" style="gap:8px;flex-wrap:wrap"><span class="note-c">Each school uses its own account</span><span class="sp"></span><button class="btn sm">Set</button></span><span class="rw" style="gap:6px;flex-wrap:wrap"><span class="tag">Sunrise Valley: Razorpay</span><span class="tag">Northgate High: Stripe</span><span class="tag">Bayside: Checkout.com</span><span class="tag">+ 9</span></span></div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:archive]]</span><b>File storage</b></span><span class="rw" style="gap:8px;flex-wrap:wrap"><span class="tag br">Cloudflare R2</span>[[ib:arrow-right]]<span class="tag">Amazon S3 · if it fails</span><span class="sp"></span><button class="btn sm">Change</button></span><span class="note-c">None</span></div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:map-trifold]]</span><b>Maps</b></span><span class="rw" style="gap:8px;flex-wrap:wrap"><span class="tag br">OpenStreetMap</span><span class="sp"></span><button class="btn sm">Change</button></span><span class="note-c">None</span></div>
+        <div class="tr"><span class="rw" style="gap:12px"><span class="tile">[[i:calendar-blank]]</span><b>Public holidays</b></span><span class="rw" style="gap:8px;flex-wrap:wrap"><span class="tag br">Nager.Date</span><span class="sp"></span><button class="btn sm">Change</button></span><span class="note-c">None</span></div>
+        <div class="tr" style="border-radius:0 0 24px 24px"><span class="rw" style="gap:12px"><span class="tile">[[i:@staffTime]]</span><b>Staff attendance machines</b></span><span class="rw" style="gap:8px;flex-wrap:wrap"><span class="note-c">A machine belongs to its school</span></span><span class="rw" style="gap:6px;flex-wrap:wrap"><span class="tag">Highmoor School: Front gate machine</span></span></div>
+      </div>
+    </section>
+  </main>
+</div>

@@ -102,9 +102,9 @@ const ok = (key: string, errors: string[], exists: boolean) => ({ key, errors, e
 const kind = <L>(impl: Impl<L>) => impl;
 
 // ── what most kinds look up ────────────────────────────────────────────────
-type ClassRow = { id: string; name: string; grade: number; section: string; class_teacher_id: string | null; year_id: string };
+type ClassRow = { id: string; name: string; grade: number; section: string; class_teacher_id: string | null; year_id: string; medium: string | null };
 async function classMap(db: Q) {
-  const { rows } = await db.query<ClassRow>('select id, name, grade, section, class_teacher_id, year_id from classes');
+  const { rows } = await db.query<ClassRow>('select id, name, grade, section, class_teacher_id, year_id, medium from classes');
   return new Map(rows.map((r) => [classKey(r.name), r]));
 }
 async function studentMap(db: Q) {
@@ -237,11 +237,11 @@ const subjects = kind<Map<string, SubjectRow>>({
   async export(db) { return (await db.query<Row>('select id, name, per_week::text from subjects order by name')).rows; },
 });
 
-type ClassLookups = { year: string | null; classes: Map<string, ClassRow>; staff: Map<string, string> };
+type ClassLookups = { year: string | null; classes: Map<string, ClassRow>; staff: Map<string, string>; mediums: ListItem[] };
 const classes = kind<ClassLookups>({
   async load(db) {
     const year = (await db.query<{ id: string }>('select id from academic_years order by current desc, starts_on desc limit 1')).rows[0]?.id ?? null;
-    return { year, classes: await classMap(db), staff: await staffMap(db) };
+    return { year, classes: await classMap(db), staff: await staffMap(db), mediums: await savedSetting(db, 'classes.mediums') };
   },
   check(r, l) {
     const gs = gradeSection(r.grade && r.section ? `${r.grade} ${r.section}` : r.class!);
@@ -249,17 +249,20 @@ const classes = kind<ClassLookups>({
       ...(!l.year ? ['Add the academic year first (Academic years, or School setup).'] : []),
       ...(!gs ? [`“${r.class}” does not read as a class: write it like 8 A, VIII-A or LKG B.`] : []),
       ...(r.class_teacher && !l.staff.has(lc(r.class_teacher)) ? [`No staff member has the email ${r.class_teacher}: import staff first.`] : []),
+      // A medium is one of the school's (Academic year → Settings → Mediums); a school of one medium has none to give.
+      ...(r.medium?.trim() && !listKey(l.mediums, r.medium) ? [l.mediums.length ? tx('Medium is one of the school’s: {names}.', { names: l.mediums.map((m) => m.name).join(', ') }) : tx('Add the school’s mediums first (Academic year → Settings), or leave Medium empty.')] : []),
     ];
     return ok(classKey(r.class!), errors, l.classes.has(classKey(r.class!)));
   },
-  writes: (rows, l) => [{ table: 'classes', pk: ['id'], cols: ['grade', 'section', 'class_teacher_id'], rows: rows.map((r) => {
+  writes: (rows, l) => [{ table: 'classes', pk: ['id'], cols: ['grade', 'section', 'class_teacher_id', 'medium'], rows: rows.map((r) => {
     const gs = gradeSection(r.grade && r.section ? `${r.grade} ${r.section}` : r.class!)!;
     const was = l.classes.get(classKey(r.class!));
-    return { id: was?.id ?? newId('cls'), year_id: was?.year_id ?? l.year, name: was?.name ?? gs.label, grade: gs.grade, section: gs.section, class_teacher_id: r.class_teacher ? l.staff.get(lc(r.class_teacher)) : was?.class_teacher_id ?? null };
+    return { id: was?.id ?? newId('cls'), year_id: was?.year_id ?? l.year, name: was?.name ?? gs.label, grade: gs.grade, section: gs.section, class_teacher_id: r.class_teacher ? l.staff.get(lc(r.class_teacher)) : was?.class_teacher_id ?? null,
+      medium: r.medium === undefined ? was?.medium ?? null : (r.medium.trim() ? listKey(l.mediums, r.medium) : null) };
   }) }],
   totals: (rows) => [{ label: 'Classes', value: String(rows.length) }, { label: 'With a class teacher', value: String(rows.filter((r) => r.class_teacher).length) }],
   async export(db) {
-    return (await db.query<Row>("select c.id, c.name as class, c.grade::text, c.section, coalesce(u.email, '') as class_teacher from classes c left join users u on u.id = c.class_teacher_id order by c.grade, c.section")).rows;
+    return (await db.query<Row>("select c.id, c.name as class, c.grade::text, c.section, coalesce(u.email, '') as class_teacher, coalesce(c.medium, '') as medium from classes c left join users u on u.id = c.class_teacher_id order by c.grade, c.section")).rows;
   },
 });
 
@@ -279,12 +282,12 @@ const periods = kind<Set<number>>({
 type UserRow = { id: string; kind: string; name: string; phone: string | null; email: string | null };
 const staffRoles = (v: string | undefined): string[] => [...new Set((v ?? '').split(/[;|]/).map((x) => x.trim()).filter(Boolean))];
 const SENSITIVE = new Set<string>(PERMISSION_CATALOG.filter((p) => p.sensitive).map((p) => p.key));
-type StaffLookups = { byEmail: Map<string, UserRow>; byPhone: Map<string, string>; roles: Map<string, string>; subjects: Map<string, SubjectRow>; staff: Map<string, Rec>; tooHigh: Set<string>; above: Set<string> };
+type StaffLookups = { byEmail: Map<string, UserRow>; byPhone: Map<string, string>; roles: Map<string, string>; subjects: Map<string, SubjectRow>; staff: Map<string, Rec>; tooHigh: Set<string>; above: Set<string>; machine: Map<string, string> };
 const staff = kind<StaffLookups>({
   async load(db, _rows, by) {
     const users = (await db.query<UserRow>('select id, kind, name, phone, email from users')).rows;
     const roles = (await db.query<{ id: string; key: string; name: string; permissions: string[] }>('select id, key, name, permissions from roles')).rows;
-    const st = (await db.query<Rec & { user_id: string }>('select user_id, designation, department, joined_on::text from staff')).rows;
+    const st = (await db.query<Rec & { user_id: string }>('select user_id, designation, department, joined_on::text, machine_id from staff')).rows;
     // A school's own staff import gives no role with more access than the person importing has, and changes no one who has more.
     // Only sensitive permissions count, as when a person is given a role by hand (people.service `above`).
     const beyond = (perms: string[]) => !!by.grants && perms.some((p) => SENSITIVE.has(p) && !by.grants!.includes(p));
@@ -294,6 +297,7 @@ const staff = kind<StaffLookups>({
       tooHigh: new Set(roles.filter((r) => beyond(r.permissions)).map((r) => r.id)), above: new Set(held.filter((h) => beyond(h.perms)).map((h) => h.user_id)),
       byEmail: new Map(users.filter((u) => u.email).map((u) => [lc(u.email!), u])), byPhone: new Map(users.filter((u) => u.phone).map((u) => [digits(u.phone!), u.id])),
       roles: new Map(roles.flatMap((r) => [[lc(r.name), r.id], [lc(r.key), r.id]] as [string, string][])), subjects: await subjectMap(db), staff: new Map(st.map((s) => [s.user_id, s])),
+      machine: new Map(st.filter((s) => s.machine_id).map((s) => [lc(String(s.machine_id)), s.user_id])),
     };
   },
   check(r, l) {
@@ -314,6 +318,9 @@ const staff = kind<StaffLookups>({
       ...(was && l.above.has(was.id) ? ['This person has more access than you: someone with at least as much changes them.'] : []),
       ...(unknown.length ? [`Subjects not set up yet: ${unknown.join(', ')}. Import subjects first.`] : []),
       ...(r.joined_on && !isoDay(r.joined_on) ? ['Write the joining date as 2019-06-10 or 10/06/2019.'] : []),
+      // The attendance machine's punches name a person by this number, so two people never share one.
+      ...(r.machine_id?.trim() && !/^[\w.-]{1,24}$/.test(r.machine_id.trim()) ? ['Write the number on the attendance machine as the machine shows it: letters and digits.'] : []),
+      ...(r.machine_id?.trim() && l.machine.has(lc(r.machine_id.trim())) && l.machine.get(lc(r.machine_id.trim())) !== was?.id ? [`Someone else has the number ${r.machine_id.trim()} on the attendance machine.`] : []),
     ];
     return ok(lc(r.email!), errors, !!was);
   },
@@ -324,13 +331,14 @@ const staff = kind<StaffLookups>({
       const id = was?.id ?? newId('usr');
       const old = l.staff.get(id);
       users.push({ id, kind: 'staff', name: r.name, email: r.email!.trim().toLowerCase(), phone: (r.phone && digits(r.phone)) || was?.phone || null });
-      st.push({ user_id: id, designation: r.designation || old?.designation || 'Teacher', department: r.department || old?.department || null, joined_on: r.joined_on ? isoDay(r.joined_on) : old?.joined_on ?? null });
+      st.push({ user_id: id, designation: r.designation || old?.designation || 'Teacher', department: r.department || old?.department || null, joined_on: r.joined_on ? isoDay(r.joined_on) : old?.joined_on ?? null,
+        machine_id: r.machine_id === undefined ? old?.machine_id ?? null : r.machine_id.trim() || null });
       for (const x of staffRoles(r.role)) roles.push({ user_id: id, role_id: l.roles.get(lc(x)) });
       for (const s of (r.subjects ?? '').split(/[;|]/).map((x) => x.trim()).filter(Boolean)) subs.push({ user_id: id, subject_id: l.subjects.get(norm(s))!.id });
     }
     return [
       { table: 'users', pk: ['id'], cols: ['name', 'phone'], rows: users },
-      { table: 'staff', pk: ['user_id'], cols: ['designation', 'department', 'joined_on'], rows: st },
+      { table: 'staff', pk: ['user_id'], cols: ['designation', 'department', 'joined_on', 'machine_id'], rows: st },
       { table: 'user_roles', pk: ['user_id', 'role_id'], cols: [], rows: roles },
       { table: 'staff_subjects', pk: ['user_id', 'subject_id'], cols: [], rows: subs },
     ];
@@ -342,6 +350,7 @@ const staff = kind<StaffLookups>({
   },
   async export(db) {
     return (await db.query<Row>(`select u.name, u.email, coalesce(u.phone, '') as phone, s.designation, coalesce(s.department, '') as department, coalesce(s.joined_on::text, '') as joined_on,
+      coalesce(s.machine_id, '') as machine_id,
       coalesce((select string_agg(r.name, '; ') from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = u.id), '') as role,
       coalesce((select string_agg(sb.name, '; ' order by sb.name) from staff_subjects ss join subjects sb on sb.id = ss.subject_id where ss.user_id = u.id), '') as subjects
       from users u join staff s on s.user_id = u.id where u.kind = 'staff' order by u.name`)).rows;

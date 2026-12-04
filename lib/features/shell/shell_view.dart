@@ -20,7 +20,7 @@ import 'package:tangent/features/gallery/views/gallery_view.dart';
 import 'package:tangent/features/homework/views/homework_view.dart';
 import 'package:tangent/features/library/views/library_view.dart';
 import 'package:tangent/features/notices/views/notices_view.dart';
-import 'package:tangent/features/profile/views/profile_view.dart';
+import 'package:tangent/features/more/views/more_view.dart';
 import 'package:tangent/features/school_life/views/diary_view.dart';
 import 'package:tangent/features/shell/shell_controller.dart';
 import 'package:tangent/features/teacher_tools/views/teacher_home_view.dart';
@@ -45,8 +45,9 @@ class _ShellViewState extends State<ShellView> {
     return Obx(() {
       final unread = chat.unread.value;
       final tabs = _tabsFor(controller.isTeacher, driver: controller.isDriver);
-      // Each role gets the tabs Tangent set for it at this school (console → The app → What each role sees), Profile always last.
-      final keys = [...SchoolConfig.dock.where((k) => k != 'profile' && tabs.containsKey(k)), 'profile'];
+      // Each role gets the tabs Tangent set for it at this school (console → The app → What each role sees), More always last:
+      // every page the dock leaves out, and the person's own profile, settings and help.
+      final keys = [...SchoolConfig.dock.where((k) => k != 'more' && tabs.containsKey(k)), 'more'];
       controller.tabs = keys;
       final items = [
         for (final k in keys)
@@ -145,7 +146,7 @@ class _ShellViewState extends State<ShellView> {
   }
 }
 
-/// Every tab the console can put in a role's dock (config-engine APP_CATALOG.dock), keyed as there; Profile is always last.
+/// Every tab the console can put in a role's dock (config-engine APP_CATALOG.dock), keyed as there; More is always last.
 Map<String, (DockItem, Widget)> _tabsFor(bool teacher, {bool driver = false}) => {
   'home': (
     const DockItem(icon: PhosphorIconsRegular.house, activeIcon: PhosphorIconsBold.house, label: 'nav.home'),
@@ -170,5 +171,5 @@ Map<String, (DockItem, Widget)> _tabsFor(bool teacher, {bool driver = false}) =>
   'library': (const DockItem(icon: PhosphorIconsRegular.books, activeIcon: PhosphorIconsBold.books, label: 'nav.library'), const LibraryView()),
   'gallery': (const DockItem(icon: PhosphorIconsRegular.images, activeIcon: PhosphorIconsBold.images, label: 'nav.gallery'), const GalleryView()),
   'diary': (const DockItem(icon: PhosphorIconsRegular.notePencil, activeIcon: PhosphorIconsBold.notePencil, label: 'nav.diary'), const DiaryView()),
-  'profile': (const DockItem(icon: PhosphorIconsRegular.user, activeIcon: PhosphorIconsBold.user, label: 'nav.profile'), const ProfileView()),
+  'more': (const DockItem(icon: PhosphorIconsRegular.squaresFour, activeIcon: PhosphorIconsFill.squaresFour, label: 'nav.more'), const MoreView()),
 };

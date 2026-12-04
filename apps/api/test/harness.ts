@@ -18,6 +18,8 @@ import { SettingsService } from '../src/school/support.js';
 export const SECRET = 'test-secret-key-for-sealing-0123456789';
 /** The password every staff member of the test school has (tools/dataset/load.mjs gives the same one on a dev server). */
 export const STAFF_PASSWORD = 'sunrise-valley-26';
+/** The PIN the harness gives a family whose role signs in to the app with one (app.signIn). */
+export const FAMILY_PIN = '482915';
 
 /** Someone of the test school a test signs in as (the dataset's manifest, tools/dataset/school.mjs). */
 export interface Person { name: string; email: string; phone?: string; class?: string; classes?: string[]; route?: string; admissionNo?: string; children?: { name: string; admissionNo: string; class: string }[] }
@@ -177,12 +179,32 @@ export async function startHarness(): Promise<Harness> {
     return code;
   };
   const login = async (identifier = people.principal.email, password = STAFF_PASSWORD) => {
-    const [u] = await schoolSql<{ kind: string; email: string | null; phone: string | null }>('select kind, email, phone from users where lower(email) = lower($1) or phone = $1 limit 1', [identifier]);
+    const [u] = await schoolSql<{ kind: string; email: string | null; phone: string | null; has_pw: boolean; has_pin: boolean }>(
+      'select kind, email, phone, password_hash is not null has_pw, pin_hash is not null and pin_failed < 10 has_pin from users where lower(email) = lower($1) or phone = $1 limit 1', [identifier]);
     if (u && u.kind !== 'staff') {
-      const challenge = await call('POST', '/v1/auth/code', { body: { identifier } });
-      if (challenge.status !== 200) throw new Error(`No code for ${identifier}: ${challenge.text}`);
-      const sentTo = challenge.json.channel === 'email' ? u.email! : u.phone!;
-      const done = await call('POST', '/v1/auth/verify', { body: { challengeId: challenge.json.challengeId, code: await codeSentTo(sentTo), client: 'mobile' } });
+      // A family signs in to the app as its role does (app.signIn): a code where it may use one instead, otherwise the password or
+      // PIN it first sets with the reset code, and a code after it where the role asks for one.
+      const rule = (await call('GET', '/v1/brand')).json.signIn?.[u.kind === 'student' ? 'student' : 'parent'] ?? {};
+      const to = (c: { channel: string }) => (c.channel === 'email' ? u.email! : u.phone!);
+      let challenge;
+      if (rule.codeInstead) {
+        challenge = await call('POST', '/v1/auth/code', { body: { identifier } });
+        if (challenge.status !== 200) throw new Error(`No code for ${identifier}: ${challenge.text}`);
+        challenge = challenge.json;
+      } else {
+        const secret = rule.secret === 'pin' ? { pin: FAMILY_PIN } : { password };
+        // Set once: a reset signs the person out everywhere, which would end the sessions a test already holds.
+        if (rule.secret === 'pin' ? !u.has_pin : !u.has_pw) {
+          const reset = (await call('POST', '/v1/auth/reset/start', { body: { identifier } })).json;
+          const set = await call('POST', '/v1/auth/reset/finish', { body: { challengeId: reset.challengeId, code: await codeSentTo(to(reset)), ...secret } });
+          if (set.status !== 204) throw new Error(`${identifier} could not set a password: ${set.text}`);
+        }
+        const step1 = await call('POST', '/v1/auth/login', { body: { identifier, ...secret, client: 'mobile' } });
+        if (step1.status !== 200) throw new Error(`${identifier} could not sign in: ${step1.text}`);
+        if (step1.json.step === 'done') return step1.json.tokens.accessToken as string;
+        challenge = step1.json.challenge;
+      }
+      const done = await call('POST', '/v1/auth/verify', { body: { challengeId: challenge.challengeId, code: await codeSentTo(to(challenge)), client: 'mobile' } });
       return done.json.accessToken as string;
     }
     const step1 = await call('POST', '/v1/auth/login', { body: { identifier, password } });

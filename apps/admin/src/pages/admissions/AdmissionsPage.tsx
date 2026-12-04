@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdmissionStages, DEFAULT_ADMISSION_STAGES, addDays, schoolToday, stageName, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage } from '@tangent/contracts';
-import { EmptyNote, Checkbox, DateField, Dialog, Field, PhoneField, SelectField, currentLanguage, useShake, EmptyState, t, useUnsaved, busyFor, confirmFirst } from '@tangent/web-ui';
+import { EmptyNote, Checkbox, DateField, Dialog, Field, Icon, PhoneField, Select, SelectField, currentLanguage, useShake, EmptyState, t, tintFor, useUnsaved, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, AreaField, Avatar, dateLabel, problem, useCountry, useGrades, useSetting } from '../../app/kit';
+import { AddBtn, AreaField, dateLabel, problem, useCountry, useGrades, useSetting } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 
 type Column = { stage: EnquiryStage; label: string; hint: string; def?: AdmissionStage };
@@ -28,7 +28,11 @@ export function AdmissionsPage() {
   const { toast, say } = useToast();
   const [adding, setAdding] = useState(false);
   const [dlg, setDlg] = useState<{ kind: 'day' | 'enrol' | 'view'; row: EnquiryRow; to?: EnquiryStage } | null>(null);
-  const [showDeclined, setShowDeclined] = useState(false);
+  const [find, setFind] = useState('');
+  const [gradeOf, setGradeOf] = useState('');
+  const [sourceOf, setSourceOf] = useState('');
+  const [longer, setLonger] = useState<Record<string, boolean>>({});
+  const [declinedOpen, setDeclinedOpen] = useState(false);
   const list = useQuery({ queryKey: ['admissions'], queryFn: app.api.admissions.list });
   const grades = useGrades();
   const grade = (g: number) => grades.find((x) => x.value === String(g))?.label ?? t('admin.admissions_page.grade', { g });
@@ -61,56 +65,104 @@ export function AdmissionsPage() {
   };
   const declined = rows.filter((r) => r.stage === 'declined');
   const open = rows.filter((r) => r.stage !== 'enrolled' && r.stage !== 'declined').length;
+  const enrolled = rows.filter((r) => r.stage === 'enrolled');
+  const today = schoolToday();
+  const inStage = (s: EnquiryStage) => rows.filter((r) => r.stage === s);
+  const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+  // The funnel: each stage's cards, and what is worth knowing about it.
+  const live = rows.filter((r) => r.stage !== 'declined');
+  const reach = (i: number) => live.filter((r) => { const at = flow.indexOf(r.stage); return at < 0 ? i <= 1 : at >= i; }).length;
+  const most = Math.max(1, ...flow.map((s) => inStage(s).length));
+  const note = (s: EnquiryStage, i: number) => {
+    if (s === 'enquiry') return t('admin.admissions_page.asked_about_a_seat');
+    if (s === 'enrolled') {
+      if (!enrolled.length) return t('admin.admissions_page.now_a_student');
+      return t('admin.admissions_page.days_on_average', { n: Math.round(enrolled.reduce((a, r) => a + days(r.createdAt, r.stageAt), 0) / enrolled.length) });
+    }
+    const def = stages.find((d) => d.key === s);
+    if (def?.needsDate) return t('admin.admissions_page.n_this_week', { n: inStage(s).filter((r) => r.stageOn && r.stageOn >= today && r.stageOn <= addDays(today, 6)).length });
+    if (def?.tellFamily) return t('admin.admissions_page.n_waiting_over_a_week', { n: inStage(s).filter((r) => days(r.stageAt, new Date().toISOString()) > 7).length });
+    return t('admin.admissions_page.pct_reach_it', { pct: live.length ? Math.round((reach(i) / live.length) * 100) : 0 });
+  };
+  const sources = [...new Set(rows.map((r) => r.source))].sort();
+  const words = find.trim().toLowerCase();
+  const shown = rows.filter((r) => (!words || r.childName.toLowerCase().includes(words) || r.guardianName.toLowerCase().includes(words)) && (!gradeOf || String(r.gradeSought) === gradeOf) && (!sourceOf || r.source === sourceOf));
+  const tags = (r: EnquiryRow) => {
+    const def = stages.find((d) => d.key === r.stage);
+    const missing = (def?.documents ?? []).filter((d) => !r.docs[d]);
+    const out: { text: string; tone: string; done?: boolean }[] = [];
+    if (r.stage === 'enrolled') return [{ text: dateLabel(r.stageAt.slice(0, 10)), tone: 'ok', done: true }];
+    out.push({ text: sourceLabel(r.source), tone: '' });
+    if (missing.length === 1) out.push({ text: t('admin.admissions_page.doc_missing', { doc: missing[0] }), tone: 'warn' });
+    if (missing.length > 1) out.push({ text: t('admin.admissions_page.docs_missing', { n: missing.length }), tone: 'warn' });
+    if (r.scores[r.stage]) out.push({ text: t('admin.admissions_page.scored', { score: r.scores[r.stage] }), tone: 'ok' });
+    else if (r.stageOn) out.push({ text: `${label(r.stage)} · ${dateLabel(r.stageOn)}`, tone: 'info' });
+    if (def?.tellFamily && days(r.stageAt, new Date().toISOString()) > 7) out.push({ text: t('admin.admissions_page.waiting_days', { n: days(r.stageAt, new Date().toISOString()) }), tone: 'warn' });
+    return out;
+  };
   return (
-    <Page title={t('admin.admissions_page.admissions')} sub={rows.length ? t('admin.admissions_page.open_enrolled', { open, length: rows.filter((r) => r.stage === 'enrolled').length }) : t('admin.admissions_page.from_first_enquiry_to_first')} tabs={tabs} toast={toast} loading={list.isLoading && !list.data}
+    <Page title={t('admin.admissions_page.admissions')} sub={rows.length ? t('admin.admissions_page.open_enrolled', { open, length: enrolled.length }) : t('admin.admissions_page.from_first_enquiry_to_first')} tabs={tabs} toast={toast} loading={list.isLoading && !list.data}
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
-      actions={<>{online && <a className="btn" href={`${app.base}/apply`} target="_blank" rel="noreferrer" data-tip={t('admin.admissions_page.the_page_families_apply_from')}>{t('admin.admissions_page.application_page')}</a>}{canWrite && <AddBtn onClick={() => setAdding(true)}>{t('admin.admissions_page.new_enquiry')}</AddBtn>}</>}
+      actions={<>{online && <a className="btn" href={`${app.base}/apply`} target="_blank" rel="noreferrer"><Icon name="link" />{t('admin.admissions_page.the_page_families_apply_from')}</a>}{canWrite && <AddBtn onClick={() => setAdding(true)}>{t('admin.admissions_page.new_enquiry')}</AddBtn>}</>}
       overlays={<>
         {adding && <NewEnquiry onClose={() => setAdding(false)} onDone={() => { setAdding(false); refresh(qc); say(t('admin.admissions_page.enquiry_added')); }} />}
         {dlg?.kind === 'day' && dlg.to && <StageDay row={dlg.row} stage={label(dlg.to)} onClose={() => setDlg(null)} onPick={(d) => move.mutate({ id: dlg.row.id, stage: dlg.to!, stageOn: d })} busy={move.isPending} />}
         {dlg?.kind === 'enrol' && <Enrol row={dlg.row} onClose={() => setDlg(null)} onDone={(name, adm) => { setDlg(null); refresh(qc); say(t('admin.admissions_page.is_enrolled_admission_number', { name, adm })); }} />}
-        {dlg?.kind === 'view' && <Details row={dlg.row} stages={stages} canWrite={canWrite} back={dlg.row.stage === 'declined' ? undefined : step(dlg.row.stage, -1)} onClose={() => setDlg(null)} onMove={(stage) => act(dlg.row, stage)} onSaved={() => { refresh(qc); setDlg(null); say(t('admin.admissions_page.saved')); }} />}
+        {dlg?.kind === 'view' && <Details row={dlg.row} stages={stages} canWrite={canWrite} back={dlg.row.stage === 'declined' ? undefined : step(dlg.row.stage, -1)} next={dlg.row.stage === 'declined' ? undefined : step(dlg.row.stage, 1)} onClose={() => setDlg(null)} onMove={(stage) => act(dlg.row, stage)} onSaved={() => { refresh(qc); setDlg(null); say(t('admin.admissions_page.saved')); }} />}
+        {declinedOpen && <Dialog title={t('admin.admissions_page.declined_n', { n: declined.length })} onClose={() => setDeclinedOpen(false)} width={520}>
+          <div className="rows">{declined.map((r) => <div key={r.id} className="row"><span className="grow"><b>{r.childName}</b><small>{grade(r.gradeSought)} · {r.guardianName}</small></span><button className="btn sm" onClick={() => { setDeclinedOpen(false); setDlg({ kind: 'view', row: r }); }}>{t('admin.admissions_page.open_it')}</button></div>)}</div>
+        </Dialog>}
       </>}>
       {rows.length === 0 ? (
         <div><EmptyState scene="admissions" onAction={canWrite ? () => setAdding(true) : undefined} /></div>
       ) : (
-        <>
-          <div className="adm" role="list">
+        <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <section className="card deep" style={{ padding: '24px 28px', gap: 18 }}>
+            <div className="funnel" style={{ '--cn': flow.length } as CSSProperties}>
+              {flow.map((s, i) => (
+                <div key={s} className="fs"><span className="lbl">{label(s)}</span><b className="num">{inStage(s).length}</b>
+                  <span className="bar"><i style={{ width: `${Math.round((inStage(s).length / most) * 100)}%`, background: s === 'enrolled' ? 'var(--ok-d)' : 'var(--bright)' }}></i></span>
+                  <small>{note(s, i)}</small></div>
+              ))}
+            </div>
+          </section>
+
+          <div className="fbar">
+            <div style={{ width: 300, maxWidth: '100%' }}><Field label="" icon="search" type="search" aria-label={t('admin.admissions_page.find')} placeholder={t('admin.admissions_page.find_a_child_or_guardian')} value={find} onChange={setFind} /></div>
+            <Select style={{ width: 160 }} aria-label={t('admin.admissions_page.grade_3')} value={gradeOf} onChange={setGradeOf} options={[{ value: '', label: t('admin.admissions_page.every_grade') }, ...grades]} />
+            <Select style={{ width: 240 }} aria-label={t('admin.admissions_page.how_they_found_us')} value={sourceOf} onChange={setSourceOf} options={[{ value: '', label: t('admin.admissions_page.however_they_found_us') }, ...sources.map((x) => ({ value: x, label: sourceLabel(x) }))]} />
+            <span className="sp"></span>
+            {declined.length > 0 && <a href="#declined" className="note" style={{ fontWeight: 700, color: 'var(--ink)' }} onClick={(e) => { e.preventDefault(); setDeclinedOpen(true); }}>{t('admin.admissions_page.declined_n', { n: declined.length })}</a>}
+          </div>
+
+          <div className="board" style={{ '--cn': columns.length, '--kh': '500px' } as CSSProperties}>
             {columns.map((c) => {
-              const items = rows.filter((r) => r.stage === c.stage);
+              const all = shown.filter((r) => r.stage === c.stage);
+              const items = longer[c.stage] ? all : all.slice(0, 5);
               return (
-                <section className="admc rise" key={c.stage} role="listitem" aria-label={c.label}>
-                  <header><b>{c.label}</b><span className="chip">{items.length}</span></header>
-                  <small>{c.hint || '\u00a0'}</small>
-                  <div className="lscroll admcl">
-                    {items.length === 0 && <EmptyNote icon="waiting" title={t('admin.admissions_page.nothing_here')} />}
-                    {items.map((r) => (
-                      <article className="admk" key={r.id}>
-                        <button className="admo" onClick={() => setDlg({ kind: 'view', row: r })} aria-label={t('admin.admissions_page.open', { childName: r.childName })}>
-                          <Avatar name={r.childName} size={32} />
-                          <span style={{ minWidth: 0 }}><b data-tip={r.childName}>{r.childName}</b><small>{grade(r.gradeSought)} · {r.guardianName}</small></span>
-                        </button>
-                        <div className="tgrow" style={{ gap: 6 }}>
-                          <span className="chip">{sourceLabel(r.source)}</span>
-                          {r.stageOn && <span className="chip a">{dateLabel(r.stageOn)}</span>}
-                          {r.scores[r.stage] && <span className="chip v">{r.scores[r.stage]}</span>}
-                          {r.studentId && <span className="chip g">{t('admin.admissions_page.student')}</span>}
+                <section key={c.stage} className="kcol" aria-label={c.label}>
+                  <div className="kh"><div className="fx"><b>{c.label}</b><span className="sp"></span><span className={`tag xs num ${c.stage === 'enrolled' ? 'ok' : ''}`}>{all.length}</span></div><small>{c.hint || ' '}</small></div>
+                  <div className="kb">
+                    {all.length === 0 && <EmptyNote icon="waiting" title={t('admin.admissions_page.nothing_here')} />}
+                    {items.map((r) => {
+                      const tint = tintFor(r.childName);
+                      return (
+                        <div key={r.id} className={`kc ${dlg?.row.id === r.id ? 'on' : ''}`} role="button" tabIndex={0} style={{ cursor: 'pointer' }} aria-label={t('admin.admissions_page.open', { childName: r.childName })}
+                          onClick={() => setDlg({ kind: 'view', row: r })} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDlg({ kind: 'view', row: r }); } }}>
+                          <span className="av sm" style={{ background: tint.bg, color: tint.fg }} aria-hidden="true">{r.initials}</span>
+                          <span className="grow"><b>{r.childName}</b><small>{grade(r.gradeSought)} · {r.stage === 'enrolled' && r.admissionNo ? r.admissionNo : r.guardianName}</small>
+                            <span className="tags">{tags(r).map((x, i) => <span key={i} className={`tag xs ${x.tone}`}>{x.done && <Icon name="check" size={14} />}{x.text}</span>)}</span></span>
                         </div>
-                        {canWrite && (() => { const to = step(r.stage, 1); return to && <button className="btn sm" disabled={busyFor(move, r.id)} onClick={() => act(r, to)}>{to === 'enrolled' ? t('admin.admissions_page.enrol') : t('admin.admissions_page.move_to', { label: label(to) })}</button>; })()}
-                      </article>
-                    ))}
+                      );
+                    })}
                   </div>
+                  {c.stage === 'enrolled' && all.length > 0 ? <a className="kf" href={`${app.base}/students`} onClick={(e) => { e.preventDefault(); app.go('/students'); }}>{t('admin.admissions_page.open_in_students')}<Icon name="next" size={14} /></a>
+                    : all.length > 5 && <a className="kf" href={`#${c.stage}`} onClick={(e) => { e.preventDefault(); setLonger({ ...longer, [c.stage]: !longer[c.stage] }); }}>{longer[c.stage] ? t('admin.admissions_page.fewer') : t('admin.admissions_page.n_more', { n: all.length - 5 })}<Icon name={longer[c.stage] ? 'caretUp' : 'caretDown'} size={14} /></a>}
                 </section>
               );
             })}
           </div>
-          {declined.length > 0 && (
-            <section className="card rise">
-              <div className="ch"><h2>{t('admin.admissions_page.declined')}</h2><span className="chip">{declined.length}</span><button className="btn sm" onClick={() => setShowDeclined(!showDeclined)}>{showDeclined ? t('admin.admissions_page.hide') : t('admin.admissions_page.show')}</button></div>
-              {showDeclined && <div className="tgrow" style={{ marginTop: 12 }}>{declined.map((r) => <button key={r.id} className="fp" onClick={() => setDlg({ kind: 'view', row: r })}>{r.childName} · {grade(r.gradeSought)}</button>)}</div>}
-            </section>
-          )}
-        </>
+        </div>
       )}
     </Page>
   );
@@ -210,7 +262,7 @@ function Enrol({ row, onClose, onDone }: { row: EnquiryRow; onClose: () => void;
   );
 }
 
-function Details({ row, stages, canWrite, back, onClose, onMove, onSaved }: { row: EnquiryRow; stages: AdmissionStage[]; canWrite: boolean; back?: EnquiryStage; onClose: () => void; onMove: (s: EnquiryStage) => void; onSaved: () => void }) {
+function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }: { row: EnquiryRow; stages: AdmissionStage[]; canWrite: boolean; back?: EnquiryStage; next?: EnquiryStage; onClose: () => void; onMove: (s: EnquiryStage) => void; onSaved: () => void }) {
   const app = useApp();
   const label = (s: EnquiryStage) => labelOf(stages, s);
   const here = stages.find((d) => d.key === row.stage);
@@ -303,6 +355,7 @@ function Details({ row, stages, canWrite, back, onClose, onMove, onSaved }: { ro
         </span>
         <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <button className="btn" onClick={onClose}>{locked ? t('admin.admissions_page.close') : t('admin.admissions_page.cancel')}</button>
+          {!locked && next && <button className="btn" disabled={dirty} data-tip={dirty ? t('admin.admissions_page.save_first') : undefined} onClick={() => onMove(next)}>{next === 'enrolled' ? t('admin.admissions_page.enrol') : t('admin.admissions_page.move_to', { label: label(next) })}</button>}
           {!locked && <button className="btn pri" disabled={!dirty || save.isPending} onClick={go}>{save.isPending ? t('admin.admissions_page.saving') : t('admin.admissions_page.save')}</button>}
         </span>
       </div>

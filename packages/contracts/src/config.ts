@@ -79,6 +79,34 @@ export const DEFAULT_APP_LAYOUT: Record<AppRoleKey, AppLayout> = {
   driver: { dock: ['home', 'trips', 'chat'], home: ['checkIn'], quick: [] },
 };
 
+/**
+ * How one role signs in to the app (app.signIn): with its phone, its email or either; with a password or a 6-digit PIN; whether a
+ * one-time code is asked after a right password or PIN; and whether a code can be used instead of them. A code that sets a
+ * forgotten (or first) password or PIN is always there: it sets the secret, it never signs anyone in by itself.
+ */
+export const SIGN_IN_WITH = ['phone', 'email', 'both'] as const;
+export const SIGN_IN_SECRETS = ['password', 'pin'] as const;
+export const AppSignInRule = z.object({
+  with: z.enum(SIGN_IN_WITH).default('both'),
+  secret: z.enum(SIGN_IN_SECRETS).default('password'),
+  codeAfter: z.boolean().default(false),
+  codeInstead: z.boolean().default(false),
+});
+export type AppSignInRule = z.infer<typeof AppSignInRule>;
+export const DEFAULT_SIGN_IN_RULE: AppSignInRule = { with: 'both', secret: 'password', codeAfter: false, codeInstead: false };
+export const DEFAULT_APP_SIGN_IN: Record<AppRoleKey, AppSignInRule> = Object.fromEntries(APP_ROLE_KEYS.map((r) => [r, DEFAULT_SIGN_IN_RULE])) as Record<AppRoleKey, AppSignInRule>;
+// One choice for the whole app ('password' or 'pin') was saved before each role had its own: it reads as that for every role.
+export const AppSignIn = z.preprocess(
+  (v) => (typeof v === 'string' ? Object.fromEntries(APP_ROLE_KEYS.map((r) => [r, { ...DEFAULT_SIGN_IN_RULE, secret: v }])) : v),
+  z.object({ parent: AppSignInRule.prefault({}), student: AppSignInRule.prefault({}), teacher: AppSignInRule.prefault({}), driver: AppSignInRule.prefault({}) }),
+);
+/**
+ * Whether `identifier` (an email has an @) is one the rule takes for this person. Someone with no email on their account still
+ * signs in with their phone where the role uses email (and the other way round), so no one is locked out by what they lack.
+ */
+export const signInTakes = (rule: AppSignInRule, identifier: string, has: { email: string | null; phone: string | null }): boolean =>
+  rule.with === 'both' || (rule.with === 'email') === identifier.includes('@') || (rule.with === 'email' ? !has.email : !has.phone);
+
 /** Every setting a school can change (config layer 4). Defaults here are the platform defaults (layer 1). */
 /** Whether a number-series pattern is one a school may use: some text, at most one {seq}, only known tokens, short enough to print. */
 export function seriesProblem(pattern: string): string | null {
@@ -305,6 +333,9 @@ export const SchoolSettingsSchema = z.object({
   'lists.genders': schoolList(DEFAULT_GENDERS),
   'lists.relationships': schoolList(DEFAULT_RELATIONSHIPS),
   'lists.bloodGroups': schoolList(DEFAULT_BLOOD_GROUPS),
+  // The languages the school teaches in, where it has more than one (English, Gujarati, Hindi…): each class is taught in one. None:
+  // a school of one medium, which is never asked for one.
+  'classes.mediums': schoolList([], 0, 12),
   // The school's own fields on its records (§3.6.3), per kind of record.
   'fields.custom': CustomFieldsSetting.default({}),
   // How addresses are written in the school's country (§3.3.5): its parts, names and postal code format.
@@ -361,8 +392,12 @@ export const SchoolSettingsSchema = z.object({
   'staffAttendance.lateAfter': z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('08:15'),
   'staffAttendance.until': z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('11:00'),
   'staffAttendance.earlyBefore': z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('14:00'),
+  'staffAttendance.checkOut': z.boolean().default(true),
+  'staffAttendance.outUntil': z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('20:00'),
+  'staffAttendance.outAtSchool': z.boolean().default(true),
   'staffAttendance.place': z.string().trim().max(60).refine((v) => !v || !!readPlace(v), 'Write the latitude and longitude, like 51.5074, -0.1278').default(''),
   'staffAttendance.radius': z.number().int().min(0).max(5000).default(0),
+  'staffAttendance.accuracy': z.number().int().min(0).max(500).default(100),
   'staffAttendance.marks': AttendanceMarks.default(DEFAULT_STAFF_MARKS),
   'staffLeave.types': LeaveTypes.default(DEFAULT_LEAVE_TYPES),
   'staffLeave.year': z.enum(['academic', 'calendar']).default('academic'),
@@ -388,8 +423,8 @@ export const SchoolSettingsSchema = z.object({
   'app.roles': z.array(z.enum(APP_ROLE_KEYS)).default(['parent', 'teacher']),
   'app.layout': z.object({ parent: APP_LAYOUT, student: APP_LAYOUT, teacher: APP_LAYOUT, driver: APP_LAYOUT }).default(DEFAULT_APP_LAYOUT),
   // Which languages the app offers; the school's default language comes first.
-  // How people sign in to the app: their password, or a 6-digit PIN they set once (Tangent chooses, per school).
-  'app.signIn': z.enum(['password', 'pin']).default('password'),
+  // How each role signs in to the app (Tangent chooses, per school): see AppSignInRule.
+  'app.signIn': AppSignIn.default(DEFAULT_APP_SIGN_IN),
   'app.languages': z.array(z.string().refine(isLanguage, 'Pick languages from the list')).min(1).max(12).default(['en']),
   // Notifications: which message goes out on which channel, and when families are left in peace.
   'notify.rules': z.record(z.string(), z.object({ push: z.boolean(), sms: z.boolean(), email: z.boolean(), whatsapp: z.boolean().default(false) })).default({}),
@@ -474,8 +509,9 @@ export interface SchoolBrand {
   /** The app's full palette for each of its themes (hue.ts `hueTokens`), so the app needs no colour arithmetic. */
   palette: Record<AppMode, Record<string, string>>;
   privacy: { notice: string; officerName: string; officerEmail: string; officerPhone: string };
-  /** How the app signs people in (app.signIn): a password, or the 6-digit PIN each person sets. */
-  signIn: 'password' | 'pin';
+  /** How each role signs in to the app (app.signIn), and the roles that use the app (app.roles), so the sign-in page asks right. */
+  signIn: Record<AppRoleKey, AppSignInRule>;
+  roles: AppRoleKey[];
 }
 
 export interface MenuGroup {

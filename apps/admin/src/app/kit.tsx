@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Field, FilePick, tintFor, Icon, type IconName, t as tr, EmptyNote } from '@tangent/web-ui';
+import { Field, FilePick, tintFor, Icon, type IconName, t as tr, EmptyNote, currentLanguage } from '@tangent/web-ui';
 import { useApp } from './context';
 import { HttpError } from '@tangent/api-client';
-import { fmtDate, gradeChoices } from '@tangent/contracts';
+import { fmtDate, gradeChoices, listLabel, type ListItem } from '@tangent/contracts';
 
 export const Ico = ({ d }: { d: IconName }) => <Icon name={d} />;
 export const PLUS = 'plus';
@@ -110,6 +110,15 @@ export function useFeeHeads(): { value: string; label: string }[] {
 export function useSchoolConfig() {
   const { api } = useApp();
   return useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: 60_000 }).data;
+}
+
+/**
+ * The languages the school teaches in (classes.mediums), where it has more than one, and a medium's name in the reader's
+ * language. An empty list is a school of one medium: nothing asks for or shows one.
+ */
+export function useMediums(): { list: ListItem[]; name: (key: string | null | undefined) => string } {
+  const list = useSetting<ListItem[]>('classes.mediums', []).filter((m) => m.active !== false);
+  return { list, name: (key) => (key ? listLabel(list, key, currentLanguage()) : '') };
 }
 
 /** The school's country (ISO 3166-1), for phone numbers typed without their country code. */

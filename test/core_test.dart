@@ -49,7 +49,7 @@ void main() {
     await expectLater(auth.login(email: person('classTeacher')['email'] as String, password: 'nope'), throwsA(isA<AppException>()));
     // No code was asked for, so there is none to type.
     await expectLater(auth.loginWithOtp(email: person('classTeacher')['email'] as String, otp: '000000'), throwsA(isA<AppException>()));
-    // Staff sign in with their password; a code alone is for families.
+    // A code instead of the password is only for roles the console allows (by default none): the same answer, and no code.
     await expectLater(auth.requestCode(person('classTeacher')['email'] as String), throwsA(isA<AppException>()));
   });
 

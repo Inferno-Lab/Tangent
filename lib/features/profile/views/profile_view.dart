@@ -43,9 +43,9 @@ class ProfileView extends GetView<ProfileController> {
       // Reloading keeps what is shown (a child switch reloads): the skeleton is for the first load only.
       final shown = student != null || teacher != null;
       final view = state == ViewState.loading && shown ? ViewState.success : state;
+      // Opened from More's card (and Home's), so it has its own way back.
       return PageFrame(
-        dockPage: true,
-        topPadding: MediaQuery.paddingOf(context).top + 16,
+        leading: const BackGlass(),
         onRefresh: controller.load,
         children: [
           _Header(user: user, controller: controller),
@@ -101,6 +101,7 @@ class ProfileView extends GetView<ProfileController> {
           if (controller.pickups.isNotEmpty) ('profile.pickup'.tr, controller.pickups.map((p) => p.name).join(', ')),
           ('profile.guardian'.tr, [student.guardianName, student.guardianPhone].where((x) => x.isNotEmpty).join(' · ')),
           if (student.house.isNotEmpty) ('profile.house'.tr, student.house),
+          if ((controller.schoolClass?.medium ?? '').isNotEmpty) ('profile.medium'.tr, controller.schoolClass!.medium),
         ],
         photo: role == UserRole.student ? user?.avatarUrl : null,
       );

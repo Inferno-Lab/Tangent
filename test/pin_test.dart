@@ -21,23 +21,46 @@ void main() {
   });
 
   tearDown(() {
-    AppConfig.signInWithPin = false;
+    AppConfig.signIn = const {};
+    AppConfig.appRoles = const ['parent', 'teacher'];
     Get.reset();
   });
 
-  testWidgets('sign-in asks for the PIN where the school uses PINs, and the password where it does not', (tester) async {
+  testWidgets('sign-in asks each role as the console set it: PIN or password, phone or email, a code instead or not', (tester) async {
     await bootApp();
-    AppConfig.signInWithPin = true;
-    Get.put(LoginController());
+    // Parents: their phone and a PIN. Staff: their email, a password, and a code instead allowed.
+    AppConfig.appRoles = const ['parent', 'teacher'];
+    AppConfig.signIn = const {'parent': SignInRule(by: 'phone', pin: true), 'teacher': SignInRule(by: 'email', codeInstead: true)};
+    final login = Get.put(LoginController());
     await tester.pumpWidget(testApp(home: const LoginView()));
     await tester.pump(const Duration(milliseconds: 600));
+    // The roles sign in differently, so the page asks who is signing in.
+    expect(find.text('Parent'), findsOneWidget);
+    expect(find.text('Staff'), findsOneWidget);
+    expect(find.text('Mobile number'), findsOneWidget);
     expect(find.text('PIN'), findsOneWidget);
     expect(find.text('Forgot your PIN?'), findsOneWidget);
     expect(find.text('Password'), findsNothing);
+    expect(find.text('Use a one-time code'), findsNothing);
 
-    AppConfig.signInWithPin = false;
+    login.role.value = 'teacher';
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Forgot your PIN?'), findsNothing);
+    expect(find.text('Use a one-time code'), findsOneWidget);
+  });
+
+  testWidgets('one way for every role: no question of who is signing in', (tester) async {
+    await bootApp();
+    AppConfig.signIn = const {'parent': SignInRule(), 'teacher': SignInRule()};
+    Get.put(LoginController());
     await tester.pumpWidget(testApp(home: const LoginView()));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Forgot your PIN?'), findsNothing);
+    expect(find.text('Staff'), findsNothing);
+    expect(find.text('Email or phone number'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Use a one-time code'), findsNothing);
+    expect(find.textContaining('Set your password', findRichText: true), findsOneWidget);
   });
 }

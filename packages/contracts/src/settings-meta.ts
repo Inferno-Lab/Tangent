@@ -14,7 +14,7 @@ const regionName = (c: string): string => {
 /** How the console edits a setting. The console builds its Configuration forms from this list, so a new setting needs no new screen. */
 export type SettingKind =
   | 'text' | 'textarea' | 'number' | 'place' | 'bool' | 'enum' | 'color' | 'time' | 'date' | 'language'
-  | 'multi' | 'appRoles' | 'appLayout' | 'notifyRules' | 'templates' | 'classes' | 'logo'
+  | 'multi' | 'appRoles' | 'appLayout' | 'appSignIn' | 'notifyRules' | 'templates' | 'classes' | 'logo'
   | 'houses' | 'categories' | 'strings' | 'gradingScale' | 'paymentMethods' | 'attendanceMarks' | 'vocabulary' | 'list' | 'customFields' | 'workflows' | 'taxSplit' | 'addressFormat' | 'gradingSchemes' | 'documentTemplates' | 'admissionStages' | 'timetableCycle' | 'weights' | 'lateRule' | 'reminderDays' | 'hours' | 'libraryTypes' | 'libraryMembers' | 'tripSessions' | 'leaveTypes' | 'certificateTypes';
 
 export interface SettingMeta {
@@ -90,7 +90,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'brand.color': { group: 'Look', label: 'Brand colour', kind: 'color', help: 'Every colour of the school’s admin, sign-in pages and app is worked out from this colour’s hue (Tangent Hue), in light, dark and AMOLED. Any colour reads well: the contrast is checked for every hue.' },
   'app.roles': { group: 'The app', label: 'Who uses the app', kind: 'appRoles', help: 'A role that is off cannot sign in to the app and is told to ask the school. Staff always have the admin.' },
   'app.layout': { group: 'The app', label: 'What each role sees', kind: 'appLayout', help: 'For each role: up to four bottom tabs (Profile is always added last), the Home cards and the quick buttons, in order. Only what the school’s modules offer that role can be chosen.' },
-  'app.signIn': { group: 'The app', label: 'Sign in to the app with', kind: 'enum', options: [['password', 'A password'], ['pin', 'A 6-digit PIN']], help: 'PIN: each person sets a PIN once, after signing in with a one-time code, and signs in with it on any phone. Easy PINs are refused; ten wrong tries and the PIN must be set again. Staff still give their second step. The admin always uses passwords.' },
+  'app.signIn': { group: 'The app', label: 'How each role signs in to the app', kind: 'appSignIn', help: 'For each role: its phone, its email or either; a password or a 6-digit PIN; and whether a one-time code is asked after them, or can be used instead. A forgotten or first password or PIN is always set with a code to the phone or email. Easy PINs are refused; ten wrong tries and it must be set again. Staff who run the school still give their authenticator app’s code, as in the admin; the admin on the web keeps its own sign-in (Sign-in and security).' },
   'app.languages': { group: 'The app', label: 'Languages offered', kind: 'multi', options: LANGUAGES, help: 'The app’s language choices. Someone who picked one taken away gets the school’s default.' },
   'security.twoFactor': { group: 'Sign-in and security', label: 'Staff confirm sign-in with a code', kind: 'bool', risky: true, help: 'Turning this off weakens every staff account.' },
   'security.staffAuthenticator': { group: 'Sign-in and security', label: 'Staff who run the school use an authenticator app', kind: 'bool', risky: true, help: 'Anyone who can change settings, staff or refunds confirms sign-in with a code from an authenticator app, which someone holding their phone number cannot pass. Turning this off lets a text message do instead.' },
@@ -134,6 +134,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'lists.genders': { group: 'people', label: 'Genders', kind: 'list', max: 40, help: 'What the office can choose on a student’s record and in an import. Retire one rather than remove it, so records that use it keep their word.' },
   'lists.relationships': { group: 'people', label: 'How guardians are related', kind: 'list', max: 40, help: 'Mother, grandparent, carer…: chosen on each guardian of a student.' },
   'lists.bloodGroups': { group: 'people', label: 'Blood groups', kind: 'list', max: 40 },
+  'classes.mediums': { group: 'school', label: 'Mediums of instruction', kind: 'list', max: 12, help: 'The languages the school teaches in, where it has more than one (English, Gujarati, Hindi…). Each class is taught in one: set it on the class. With none, no medium is asked for or shown.' },
   'people.houses': { group: 'people', label: 'Houses', kind: 'houses', max: 12, help: 'The school’s houses and their colours, if it has them: on student profiles, the roll-call grid and the app. Students are put in a house by import or on their profile.' },
   'admissions.sources': { group: 'people', label: 'Where enquiries come from', kind: 'strings', max: 16, help: 'The choices on a new enquiry, and how Admissions counts them.' },
   'admissions.stages': { group: 'people', label: 'Admission stages', kind: 'admissionStages', help: 'The steps between an enquiry and enrolment, in order, each with what it needs: a day (a test or an interview), a score, documents to collect, and whether the family is told. Enquiry, Enrolled and Declined are always there.' },
@@ -233,13 +234,18 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'transport.familyCalls': { group: 'transport', label: 'Families call about the bus', kind: 'enum', options: [['office', 'The office'], ['attendant', 'The bus attendant'], ['none', 'Nobody: messages only']], help: 'Never the driver, who is driving.' },
 
   // Staff attendance and leave
-  'staffAttendance.checkIn': { group: 'staffAttendance', label: 'How staff attendance is taken', kind: 'enum', options: [['app', 'Staff check in from the app'], ['office', 'Only the office marks staff']] },
+  'staffAttendance.checkIn': { group: 'staffAttendance', label: 'How staff attendance is taken', kind: 'enum', options: [['app', 'Staff check in and out on the app'], ['device', 'The school’s attendance machine'], ['both', 'The machine or the app'], ['office', 'Only the office marks staff']],
+    help: 'A machine (fingerprint, face or card) sends each punch to Tangent once Tangent connects it: ask Tangent, then give each member of staff their number on the machine under Staff.' },
   'staffAttendance.from': { group: 'staffAttendance', label: 'Check-in opens at', kind: 'time' },
   'staffAttendance.lateAfter': { group: 'staffAttendance', label: 'Late after', kind: 'time', help: 'A check-in after this time is marked late.' },
   'staffAttendance.until': { group: 'staffAttendance', label: 'Check-in closes at', kind: 'time', help: 'After this, the office marks anyone who did not check in.' },
   'staffAttendance.earlyBefore': { group: 'staffAttendance', label: 'Leaving before this is early', kind: 'time' },
+  'staffAttendance.checkOut': { group: 'staffAttendance', label: 'Staff check out at the end of the day', kind: 'bool', help: 'Off: a check-in is the whole day, and no one is asked to check out.' },
+  'staffAttendance.outUntil': { group: 'staffAttendance', label: 'Check-out closes at', kind: 'time', help: 'After this, the day keeps no check-out time; the office can add one.' },
+  'staffAttendance.outAtSchool': { group: 'staffAttendance', label: 'Check out at school too', kind: 'bool', help: 'Staff are as close to school to check out as to check in. Off: they check out from anywhere.' },
   'staffAttendance.place': { group: 'staffAttendance', label: 'The middle of the school grounds (latitude, longitude)', kind: 'place', help: 'Stand there and use where you are, or copy it from a map, like 51.5074, -0.1278. With a distance below, staff check in only inside that circle.' },
-  'staffAttendance.radius': { group: 'staffAttendance', label: 'Staff check in within this many metres of it (0: anywhere)', kind: 'number', min: 0, max: 5000, help: 'Wide enough for the whole grounds and the gate, like 150. Phones are given up to 100 m for their own uncertainty.' },
+  'staffAttendance.radius': { group: 'staffAttendance', label: 'Staff check in within this many metres of it (0: anywhere)', kind: 'number', min: 0, max: 5000, help: 'Wide enough for the whole grounds and the gate, like 150.' },
+  'staffAttendance.accuracy': { group: 'staffAttendance', label: 'Allowance for a phone’s uncertain location, in metres', kind: 'number', min: 0, max: 500, help: 'A phone knows where it is only roughly, indoors most of all: up to this much of its own uncertainty is added to the distance. 0 counts none.' },
   'staffAttendance.marks': { group: 'staffAttendance', label: 'Marks for staff', kind: 'attendanceMarks', max: 20, help: 'Each with its name, letter and what it means. Approved leave shows as the first mark that means authorised absence.' },
   'staffLeave.types': { group: 'staffAttendance', label: 'Leave types', kind: 'leaveTypes', help: 'Days a year (0 keeps no balance, like unpaid leave), given at the start of the year or a twelfth a month, what carries over, and whether half days and pay apply.' },
   'staffLeave.year': { group: 'staffAttendance', label: 'The leave year', kind: 'enum', options: [['academic', 'The academic year'], ['calendar', 'The calendar year']] },

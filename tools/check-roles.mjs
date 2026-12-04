@@ -12,7 +12,7 @@
 //   node tools/check-roles.mjs office,teacher   only those people (manifest keys)
 import { chromium } from '@playwright/test';
 import { ADMIN_PAGES } from '../packages/config-engine/dist/index.js';
-import { SCHOOL, call, manifest, staffSignIn } from './dataset/session.mjs';
+import { SCHOOL, adminKey, call, manifest, signInContext } from './dataset/session.mjs';
 import { fields } from './lib/scans.mjs';
 
 const ADMIN = process.env.ADMIN ?? 'http://127.0.0.1:5173';
@@ -25,12 +25,11 @@ let failed = 0;
 // A few people at a time: twelve browsers at once on a dev server measured pages before they had decided.
 const queue = [...people];
 const walk = async ([key, person]) => {
-  const t = await staffSignIn(SCHOOL, person);
-  const shell = await call('/v1/shell', { token: t.accessToken, school: SCHOOL });
+  const signed = await adminKey(SCHOOL, person);
+  const shell = await call('/v1/shell', { token: signed[2], school: SCHOOL });
   const mine = [...new Set(shell.menu.flatMap((g) => g.pages.flatMap((p) => [p.href, ...(p.tabs ?? []).map((x) => x.href)])))];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-  await ctx.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch {} }, [`tangent.admin.${SCHOOL}`, JSON.stringify({ user: t.user })]);
-  await ctx.route(/\/auth\/refresh$/, (r) => r.fulfill({ json: { accessToken: t.accessToken, expiresInSeconds: 900 } }));
+  await signInContext(ctx, signed);
   const page = await ctx.newPage();
   let errors = [];
   page.on('pageerror', (e) => errors.push(`error in the page: ${e.message}`));

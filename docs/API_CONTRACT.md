@@ -54,7 +54,7 @@ Remote parsers currently expect the raw array (or a single object). When a backe
 | --- | --- |
 | `student` | `GET /students/:id` → student |
 | `studentsIn` | `GET /classes/:classId/students` → student[] |
-| `schoolClass` | `GET /classes/:id` → class |
+| `schoolClass` | `GET /classes/:id` → class `{ id, name, section, classTeacherId, room, medium, studentIds }` (`medium` is the medium's name, `''` where the school lists none) |
 | `classesForTeacher` | `GET /teachers/:teacherId/classes` → class[] |
 | `teacher` / `teacherOrNull` | `GET /teachers/:id` → teacher |
 | `teachers` | `GET /teachers` → teacher[] |

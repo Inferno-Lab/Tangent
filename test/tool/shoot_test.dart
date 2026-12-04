@@ -52,6 +52,7 @@ const _family = [
   AppRoutes.certificates,
   AppRoutes.notifications,
   AppRoutes.search,
+  AppRoutes.profile,
   AppRoutes.settings,
   AppRoutes.about,
   AppRoutes.help,
@@ -68,6 +69,7 @@ const _teacher = [
   AppRoutes.inviteVisitor,
   AppRoutes.notifications,
   AppRoutes.search,
+  AppRoutes.profile,
   AppRoutes.events,
   AppRoutes.gallery,
   AppRoutes.settings,
@@ -146,19 +148,13 @@ Future<void> _popups(WidgetTester tester, UserRole role) async {
     shell.go(0);
     await _settle(tester);
     await on(AppRoutes.shell, [('requests', text('teacher.requests_one'), false)]);
-    // "More" ends the row of quick pills, which scrolls sideways: bring it in first.
-    if (text('teacher.qa_attendance').evaluate().isNotEmpty) await tester.drag(text('teacher.qa_attendance').first, const Offset(-900, 0));
-    await _settle(tester);
-    await on(AppRoutes.shell, [('around_school', text('teacher.more_school'), false)]);
     await on(AppRoutes.staffMe, [('staff_leave', text('staff.ask_for_leave'), true)]);
     await on(AppRoutes.teacherDiary, [('diary_write', text('diary.write'), true)]);
     await on(AppRoutes.inviteVisitor, [('invite', text('visitors.invite'), true)]);
     await on(AppRoutes.teacherNotice, [('notice_keyboard', find.byType(EditableText), true)]);
     await on(AppRoutes.teacherAssign, [('assign_keyboard', find.byType(EditableText), true)]);
     await on(AppRoutes.teacherGrade, [('grade_keyboard', find.byType(EditableText), true)]);
-    shell.go(shell.tabs.indexOf('profile'));
-    await _settle(tester);
-    await on(AppRoutes.shell, [
+    await on(AppRoutes.profile, [
       ('password', text('auth.change_password'), true),
       ('contact', text('account.phone_email'), true),
       ('devices', text('account.devices'), false),
@@ -168,16 +164,14 @@ Future<void> _popups(WidgetTester tester, UserRole role) async {
   } else {
     shell.go(0);
     await _settle(tester);
-    await on(AppRoutes.shell, [('child_switcher', find.byType(ChildCapsule), false), ('around_school', text('quick.around_school'), false)]);
+    await on(AppRoutes.shell, [('child_switcher', find.byType(ChildCapsule), false)]);
     await on(AppRoutes.gatePass, [('gate_pass', text('gate.leave_early'), true), ('pickup_person', text('gate.add_person'), true)]);
     await on(AppRoutes.certificates, [('certificate', text('certificates.ask'), true)]);
     await on(AppRoutes.leaveApply, [('leave_note', find.byType(EditableText), true)]);
     await on(AppRoutes.events, [('month', label('events.month'), false)]);
     await on(AppRoutes.fees, [('pay', find.textContaining(RegExp('^Pay ')), false)]);
     await on(AppRoutes.attendance, [('explain', text('attendance.explain'), true)]);
-    shell.go(shell.tabs.indexOf('profile'));
-    await _settle(tester);
-    await on(AppRoutes.shell, [
+    await on(AppRoutes.profile, [
       ('contact', text('account.phone_email'), true),
       ('devices', text('account.devices'), false),
       ('privacy', text('privacy.title'), false),
@@ -261,12 +255,20 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
       return;
     }
-    for (var tab = 1; tab < 5; tab++) {
+    final tabs = Get.find<ShellController>().tabs.length;
+    for (var tab = 1; tab < tabs; tab++) {
       Get.find<ShellController>().go(tab);
       await _settle(tester);
       await _save(tester, '${_roleName}_tab$tab');
       await _scrolled(tester, '${_roleName}_tab${tab}_scrolled');
     }
+    // More (the last tab) searching, as the board MoreSearch.html: a word that finds a page, a notice and a chat.
+    await tester.enterText(find.byType(TextField).last, 'bus');
+    await _settle(tester);
+    await _save(tester, '${_roleName}_more_search');
+    await tester.enterText(find.byType(TextField).last, '');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _settle(tester);
     var i = 0;
     for (final route in role == UserRole.teacher ? _teacher : _family) {
       Get.toNamed<void>(route)?.ignore();

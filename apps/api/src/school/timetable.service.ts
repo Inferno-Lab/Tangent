@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { slotDays, tx, type Clash, type CoverRequest, type CoverRow, type LessonOn, type PeriodDef, type PeriodTimesPut, type PeriodTimesRow, type RoomBookingCreate, type RoomDay, type RoomRow, type RoomSave, type SlotCreate, type SlotPatch, type SlotRow, type TeacherLoad, type TeacherOption, type TimetableDay, type TimetableView, type WeekOf } from '@tangent/contracts';
+import { slotDays, tx, type Clash, type CoverRequest, type CoverRow, type LessonOn, type PeriodDef, type PeriodTimesPut, type PeriodTimesRow, type RoomBookingCreate, type RoomDay, type RoomRow, type RoomSave, type SlotCreate, type SlotPatch, type SlotRow, type TeacherLoad, type TeacherOption, type TimetableDay, type TimetableView, type WeekOf , type ClassInfo } from '@tangent/contracts';
 import { newId } from '@tangent/db';
 import { fmtDate, schoolToday } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
@@ -453,10 +453,10 @@ export class TimetableService {
     return rows.map((r) => ({ teacherId: r.id, name: r.name, periodsPerWeek: Number(r.load), max: r.max, subjects: r.subjects }));
   }
 
-  async classes(t: TenantCtx): Promise<{ id: string; name: string; grade: number; section: string; studentCount: number; classTeacherId: string | null; classTeacherName: string | null }[]> {
-    const { rows } = await t.pool.query<{ id: string; name: string; grade: number; section: string; n: string; tid: string | null; tname: string | null }>(
-      `select c.id, c.name, c.grade, c.section, (select count(*) from students s where s.class_id = c.id and s.status = 'active') n, c.class_teacher_id tid, u.name tname
+  async classes(t: TenantCtx): Promise<ClassInfo[]> {
+    const { rows } = await t.pool.query<{ id: string; name: string; grade: number; section: string; n: string; tid: string | null; tname: string | null; medium: string | null }>(
+      `select c.id, c.name, c.grade, c.section, (select count(*) from students s where s.class_id = c.id and s.status = 'active') n, c.class_teacher_id tid, u.name tname, c.medium
        from classes c left join users u on u.id = c.class_teacher_id order by c.grade, c.section`);
-    return rows.map((r) => ({ id: r.id, name: r.name, grade: r.grade, section: r.section, studentCount: Number(r.n), classTeacherId: r.tid, classTeacherName: r.tname }));
+    return rows.map((r) => ({ id: r.id, name: r.name, grade: r.grade, section: r.section, studentCount: Number(r.n), classTeacherId: r.tid, classTeacherName: r.tname, medium: r.medium }));
   }
 }

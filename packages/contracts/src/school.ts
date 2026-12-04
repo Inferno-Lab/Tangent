@@ -21,6 +21,19 @@ export interface ClassInfo {
   studentCount: number;
   classTeacherId: string | null;
   classTeacherName: string | null;
+  /** The language it is taught in (a key of classes.mediums), where the school has more than one medium. */
+  medium: string | null;
+}
+
+/** A subject: its colour, the periods a week the school gives it, how many teachers teach it, and the grades the timetable has it in (null until it does). */
+export interface SubjectRow {
+  id: string;
+  name: string;
+  color: string;
+  perWeek: number;
+  teachers: number;
+  gradeFrom: number | null;
+  gradeTo: number | null;
 }
 
 export interface StudentRow {
@@ -75,6 +88,8 @@ export interface StudentDetail extends StudentRow {
 export const StudentQuery = z.object({
   query: z.string().trim().max(80).optional(),
   classId: z.string().optional(),
+  /** Students of the classes taught in this medium (a key of classes.mediums). */
+  medium: z.string().max(24).optional(),
   house: z.string().max(20).optional(),
   feeStatus: z.enum(['paid', 'due', 'overdue']).optional(),
   attendance: z.enum(['low', 'perfect']).optional(),
@@ -406,10 +421,12 @@ export interface NoticeRow {
   publishAt: string | null;
   editedAt: string | null;
   createdAt: string;
-  files: { id: string; name: string; mime: string }[];
+  files: { id: string; name: string; mime: string; bytes: number }[];
   /** For a published notice: how many it reached, how many opened it, and (when asked) acknowledged it. */
   reach: { audience: number; read: number; acked: number };
 }
+/** A sent notice's families in one class: how many it reached and how many opened it. */
+export interface NoticeClassReach { classId: string; className: string; families: number; read: number }
 
 // Approvals
 /** Every kind of request the approvals queue holds: the type and the API's filter read this one list. */

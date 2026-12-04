@@ -5,7 +5,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { consolePaths } from './lib/pages.mjs';
-import { CONSOLE_LOGIN, SCHOOL, STAFF_PASSWORD, adminKey, authenticatorCode, call, codeIn, consoleKey, familySignIn, manifest, newMessage, staffSignIn } from './dataset/session.mjs';
+import { CONSOLE_LOGIN, SCHOOL, STAFF_PASSWORD, adminKey, liveToken, signInContext, authenticatorCode, call, codeIn, consoleKey, familySignIn, manifest, newMessage, staffSignIn } from './dataset/session.mjs';
 
 const out = process.argv[2] ?? 'e2e-shots';
 mkdirSync(out, { recursive: true });
@@ -21,7 +21,7 @@ let passed = 0;
 async function flow(name, ctxOpts, fn) {
   if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', ...ctxOpts.context });
-  if (ctxOpts.storage) await ctx.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch {} }, ctxOpts.storage); if (ctxOpts.storage?.[2]) await ctx.route(/\/auth\/refresh$/, (r) => r.fulfill({ json: { accessToken: ctxOpts.storage[2], expiresInSeconds: 900 } }));
+  if (ctxOpts.storage) await signInContext(ctx, ctxOpts.storage);
   const page = await ctx.newPage();
   const seen = [];
   page.on('pageerror', (e) => seen.push(`pageerror ${e.message}`));
@@ -32,8 +32,10 @@ async function flow(name, ctxOpts, fn) {
     passed++;
     console.log(`✓ ${name}`);
   } catch (e) {
-    errors.push(`${name}: ${e.message.split('\n')[0]}`);
-    console.log(`✗ ${name}: ${e.message.split('\n')[0]}`);
+    // A timeout's first line names no element: the call log's "waiting for" line says which one never came.
+    const why = [e.message.split('\n')[0], e.message.match(/waiting for (.+)/)?.[1]].filter(Boolean).join(' · waiting for ').replace(/\x1b\[[0-9;]*m|\[\d+m/g, '');
+    errors.push(`${name}: ${why}`);
+    console.log(`✗ ${name}: ${why}`);
     await page.screenshot({ path: `${out}/FAIL-${name.replace(/\W+/g, '_')}.png` }).catch(() => undefined);
   }
   await ctx.close();
@@ -53,9 +55,9 @@ const t = { accessToken: adminStore[2] };
 // Each flow is done by the person whose job it is (docs/roles-and-flows.md): the principal oversees and decides, the others work.
 const staffAs = {};
 for (const k of ['office', 'accountant', 'classTeacher', 'examsOfficer', 'librarian', 'transport', 'frontDesk', 'vicePrincipal']) staffAs[k] = await adminKey(slug, people[k]);
-const tokenOf = (k) => ({ accessToken: staffAs[k][2] });
+// Live tokens: a flow late in the run would otherwise hold one past its 15 minutes.
+const tokenOf = async (k) => ({ accessToken: await liveToken(staffAs[k]) });
 const { key: consoleStore, school: schoolId } = await consoleKey();
-const ct = { accessToken: consoleStore[2] };
 const school = { id: schoolId };
 const child = people.parentOfTwo.children[0];
 
@@ -76,9 +78,9 @@ const child = people.parentOfTwo.children[0];
   const classes = await call('/v1/classes', as(t));
   const subjects = await call('/v1/subjects', as(t));
   const science = subjects.find((x) => x.name === 'Science');
-  await call('/v1/exams', { body: { name: 'Unit test 2', classId: classes.find((c) => c.name === '8 B').id, startsOn: day(-1), endsOn: day(-1), subjects: [{ subjectId: science.id, maxMarks: 40 }] }, ...as(tokenOf('examsOfficer')) });
+  await call('/v1/exams', { body: { name: 'Unit test 2', classId: classes.find((c) => c.name === '8 B').id, startsOn: day(-1), endsOn: day(-1), subjects: [{ subjectId: science.id, maxMarks: 40 }] }, ...as(await tokenOf('examsOfficer')) });
   // The Annual Day circular, as an event families reply to.
-  await call('/v1/events', { body: { title: 'Annual Day', startsAt: `${day(23)}T11:30:00.000Z`, kind: 'event', venue: 'School auditorium', audience: 'everyone', needsRsvp: true }, ...as(tokenOf('office')) });
+  await call('/v1/events', { body: { title: 'Annual Day', startsAt: `${day(23)}T11:30:00.000Z`, kind: 'event', venue: 'School auditorium', audience: 'everyone', needsRsvp: true }, ...as(await tokenOf('office')) });
   // A bonafide certificate a family asked for and the school issued, and a character certificate waiting.
   const stu = (await call(`/v1/students?query=${encodeURIComponent(child.admissionNo)}`, as(t))).items[0].id;
   const asked = await call('/v1/f/certificates', { body: { type: 'bonafide', studentId: stu, purpose: 'a bank account' }, ...as(parent) }).catch(() => null);
@@ -86,7 +88,7 @@ const child = people.parentOfTwo.children[0];
     const it = (await call('/v1/approvals', as(t))).find((x) => x.kind === 'certificate');
     if (it) await call(`/v1/approvals/${it.id}/decision`, { body: { decision: 'approve', note: '' }, ...as(t) });
   }
-  await call('/v1/certificates', { body: { type: 'character', studentId: stu, purpose: '' }, ...as(tokenOf('frontDesk')) }).catch(() => undefined);
+  await call('/v1/certificates', { body: { type: 'character', studentId: stu, purpose: '' }, ...as(await tokenOf('frontDesk')) }).catch(() => undefined);
 }
 
 // ── admin ────────────────────────────────────────────────────────────────
@@ -209,11 +211,13 @@ await flow('admin: the school edits its own profile, sees none of what Tangent s
   await expectVisible(p.getByRole('heading', { name: 'School profile' }), 'the School profile page');
   // The school's own setting: changed, saved with a note, and still there after a reload.
   const tagline = `Learning together, ${Date.now() % 1000}`;
+  // Settings read in words, a part at a time: Change opens one part to edit.
+  await p.getByRole('region', { name: 'Name and contact' }).getByRole('button', { name: 'Change', exact: true }).click();
   await p.getByLabel('Tagline').fill(tagline);
   await p.getByRole('button', { name: 'Save', exact: true }).click();
   await expectVisible(p.getByText(/^Saved\. The admin and the app follow/), 'the saved toast');
   await p.reload({ waitUntil: 'networkidle' });
-  if ((await p.getByLabel('Tagline').inputValue()) !== tagline) throw new Error('the tagline was not kept');
+  await expectVisible(p.getByRole('region', { name: 'Name and contact' }).getByText(tagline, { exact: true }), 'the kept tagline');
   // What Tangent sets (the brand colour, the country, how people sign in) is not shown at all: the school asks Tangent.
   if (await p.getByLabel('Brand colour').count()) throw new Error('a setting Tangent owns is shown to the school');
   for (const gone of ['Sign-in and security', 'The app', 'Messages']) {
@@ -386,7 +390,7 @@ await flow('console: support needs a reason; erase needs the school code', { sto
 });
 
 await flow('support: a session shows the banner and cannot change anything', {}, async (p) => {
-  const r = await (await fetch(`${API}/console/v1/support`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${ct.accessToken}` }, body: JSON.stringify({ schoolId: school.id, reason: 'End to end check of the support banner' }) })).json();
+  const r = await (await fetch(`${API}/console/v1/support`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${await liveToken(consoleStore)}` }, body: JSON.stringify({ schoolId: school.id, reason: 'End to end check of the support banner' }) })).json();
   if (!r.token) throw new Error(`no token: ${JSON.stringify(r)}`);
   await p.goto(`${ADMIN}/s/${slug}/profile#support=${r.token}`, { waitUntil: 'networkidle' });
   await expectVisible(p.getByText(/read-only/), 'the support banner');
@@ -394,34 +398,40 @@ await flow('support: a session shows the banner and cannot change anything', {},
   if (refused.status !== 403) throw new Error(`the API should refuse support writes, got ${refused.status}`);
   await p.getByRole('button', { name: 'End session' }).click();
   await p.waitForURL(/\/login/);
-  await fetch(`${API}/console/v1/support/${r.session.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${ct.accessToken}` } });
+  await fetch(`${API}/console/v1/support/${r.session.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${await liveToken(consoleStore)}` } });
 });
 
 await flow('console: billing generates invoices once', { storage: consoleStore }, async (p) => {
   await p.goto(`${CONSOLE}/billing`, { waitUntil: 'networkidle' });
-  await p.getByRole('button', { name: 'Create invoices' }).click();
+  const create = p.getByRole('button', { name: /^Create .* invoices$/ });
+  await create.click();
   await expectVisible(p.getByRole('status'), 'the result toast');
-  await p.getByRole('button', { name: 'Create invoices' }).click();
+  await create.click();
   await expectVisible(p.getByText(/already have an invoice|invoice/), 'the repeat message');
 });
 
 await flow('console: billing records part of a payment, then takes it back', { storage: consoleStore }, async (p) => {
   await p.goto(`${CONSOLE}/billing`, { waitUntil: 'networkidle' });
-  if (!(await p.getByRole('button', { name: 'Open', exact: true }).count())) {
-    await p.getByRole('button', { name: 'Create invoices' }).click();
-    await expectVisible(p.getByRole('button', { name: 'Open', exact: true }), 'the month’s invoice');
+  // The invoice opens in the panel beside the list: an unpaid one is under To collect, or Not sent while it is a draft.
+  const inv = p.locator('#invoice');
+  const record = inv.getByRole('button', { name: 'Record a payment' });
+  if (!(await p.locator('.trow:not(.h)').count())) {
+    await p.getByRole('button', { name: /^Create .* invoices$/ }).click();
+    await expectVisible(p.getByRole('status'), 'the result toast');
   }
-  await p.getByRole('button', { name: 'Open', exact: true }).first().click();
-  const d = p.getByRole('dialog');
-  await d.getByRole('button', { name: 'Record a payment' }).click();
-  await d.getByLabel('Amount paid').fill('1');
-  await d.getByLabel('Payment reference').fill('E2E-PART');
-  await d.getByRole('button', { name: 'Record the payment' }).click();
+  const tabs = p.getByRole('navigation', { name: 'Invoices' });
+  for (const tab of ['To collect', 'Not sent']) {
+    await tabs.getByRole('button', { name: new RegExp(`^${tab}`) }).click();
+    if (await record.count()) break;
+  }
+  await record.click();
+  await inv.getByLabel('Amount paid').fill('1');
+  await inv.getByLabel('Payment reference').fill('E2E-PART');
+  await inv.getByRole('button', { name: 'Record the payment' }).click();
   await expectVisible(p.getByText('Payment recorded.'), 'the payment toast');
-  await p.getByRole('button', { name: 'Open', exact: true }).first().click();
-  await expectVisible(d.getByText(/Paid on .*E2E-PART/), 'the payment line');
-  await d.getByRole('button', { name: 'Take back the last payment' }).click();
-  await p.getByRole('dialog').getByRole('button', { name: /^Yes|Take it back|Mark/ }).last().click();
+  await expectVisible(inv.getByText(/Paid on .*E2E-PART/), 'the payment line');
+  await inv.getByRole('button', { name: 'Take back the last payment' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Mark not paid' }).click();
   await expectVisible(p.getByText('Payment taken back.'), 'the taken-back toast');
 });
 
@@ -439,16 +449,19 @@ await flow('console: the vault keeps an item sealed, shows its code, keeps its v
   await d.getByLabel('Authenticator key').fill('JBSWY3DPEHPK3PXP');
   await d.getByRole('button', { name: 'Save', exact: true }).click();
   await expectVisible(p.getByText('Saved and sealed.'), 'the saved toast');
-  await expectVisible(d.getByText(/^\d{3} \d{3}$/), 'the authenticator code');
-  await expectVisible(d.getByText('••••••••••••'), 'the hidden password');
-  await d.getByRole('button', { name: 'Show' }).first().click();
-  if (await d.getByText('••••••••••••').count()) throw new Error('the password should show');
-  await d.getByRole('button', { name: 'Change' }).click();
+  // the saved item opens beside the list
+  const m = p.locator('main');
+  await expectVisible(m.getByText(/^\d{3} \d{3}$/), 'the authenticator code');
+  await expectVisible(m.getByText('••••••••••••'), 'the hidden password');
+  await m.getByRole('button', { name: 'Show' }).first().click();
+  if (await m.getByText('••••••••••••').count()) throw new Error('the password should show');
+  await m.getByRole('button', { name: 'Change', exact: true }).click();
   await d.getByLabel('Username').fill('founder@example.com');
   await d.getByRole('button', { name: 'Save', exact: true }).click();
-  await expectVisible(d.getByText('Earlier versions'), 'the earlier versions');
-  await expectVisible(d.getByText('Who looked and changed it'), 'the activity');
-  await d.getByRole('button', { name: 'Move to the bin' }).click();
+  await expectVisible(m.getByText('Version 1', { exact: true }), 'the earlier version');
+  await expectVisible(m.getByText('Who looked', { exact: true }), 'the activity');
+  await m.getByRole('button', { name: 'More', exact: true }).click();
+  await p.getByRole('menuitem', { name: 'Move to the bin' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Move to the bin', exact: true }).last().click();
   await expectVisible(p.getByText(/Moved to the bin/), 'the binned toast');
   await p.goto(`${CONSOLE}/vault/bin`, { waitUntil: 'networkidle' });
@@ -475,7 +488,7 @@ await flow('console: the cockpit opens every tab, saves its prices and emails th
   await p.getByRole('button', { name: 'Save', exact: true }).click();
   await expectVisible(p.getByText('Prices saved.'), 'the saved toast');
   await p.goto(`${CONSOLE}/cockpit/summary`, { waitUntil: 'networkidle' });
-  await p.getByRole('button', { name: 'Email it to me now' }).click();
+  await p.getByRole('button', { name: 'Email it to me', exact: true }).click();
   await expectVisible(p.getByText(/Summary sent to/), 'the sent toast');
 });
 
@@ -563,15 +576,20 @@ await flow('admin: an enquiry moves along the admissions board', { storage: staf
   await p.getByLabel('Phone').fill('+91 98000 55555');
   await p.getByRole('button', { name: 'Add enquiry' }).click();
   await expectVisible(p.getByText('Enquiry added.'), 'the added toast');
-  const card = p.locator('.admk', { hasText: 'E2E Child' });
-  await card.getByRole('button', { name: 'Move to Applied' }).click();
+  // A card opens; the move is in it. Found by name, as a lane shows its first five.
+  await p.getByLabel('Find').fill('E2E Child');
+  const open = () => p.getByRole('button', { name: 'Open E2E Child' }).first().click();
+  await open();
+  await p.getByRole('dialog').getByRole('button', { name: 'Move to Applied' }).click();
   await expectVisible(p.getByText(/E2E Child moved to Applied/), 'the moved toast');
   // A stage that happens on a day asks for the day.
-  await p.locator('.admk', { hasText: 'E2E Child' }).getByRole('button', { name: 'Move to Entrance test' }).click();
+  await open();
+  await p.getByRole('dialog').getByRole('button', { name: 'Move to Entrance test' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Move on that day' }).click();
   await expectVisible(p.getByText(/E2E Child moved to Entrance test/), 'the test toast');
   // A stage that messages the family asks first.
-  await p.locator('.admk', { hasText: 'E2E Child' }).getByRole('button', { name: 'Move to Offer' }).click();
+  await open();
+  await p.getByRole('dialog').getByRole('button', { name: 'Move to Offer' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Move and tell the family' }).click();
   await expectVisible(p.getByText(/E2E Child moved to Offer\. E2E Guardian is told/), 'the told toast');
   // The application page says it is closed until the school turns it on.
@@ -594,23 +612,23 @@ await flow('admin: reports open and offer a download', { storage: adminStore }, 
   await expectVisible(p.getByRole('heading', { name: 'Attendance by class' }), 'the first report');
   await p.getByRole('tab', { name: 'Money' }).click();
   await p.getByRole('button', { name: /Fees by type/ }).click();
-  await expectVisible(p.getByText(/^Billed:/), 'the fees summary');
-  await expectVisible(p.getByRole('button', { name: 'Download CSV' }), 'the download button');
+  await expectVisible(p.getByText('Still due', { exact: true }), 'the fees figures');
+  await expectVisible(p.getByRole('button', { name: 'Download', exact: true }), 'the download button');
 });
 
 await flow('admin: a family message is read and answered', { storage: staffAs.classTeacher }, async (p) => {
   // Chat is paused for every school (registry migration 0024); the flow lifts the pause for its run and puts it back.
-  const flag = (method, body) => fetch(`${API}/console/v1/flags/kill.chat`, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), authorization: `Bearer ${ct.accessToken}` }, body: body && JSON.stringify(body) });
+  const flag = async (method, body) => fetch(`${API}/console/v1/flags/kill.chat`, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), authorization: `Bearer ${await liveToken(consoleStore)}` }, body: body && JSON.stringify(body) });
   await flag('DELETE');
   // The school's server keeps the console's flags a little while: wait until the admin's menu has Messages again.
   for (let i = 0; i < 60; i++) {
-    const shell = await (await fetch(`${API}/v1/shell`, { headers: { 'x-school': slug, authorization: `Bearer ${tokenOf('classTeacher').accessToken}` } })).json();
+    const shell = await (await fetch(`${API}/v1/shell`, { headers: { 'x-school': slug, authorization: `Bearer ${(await tokenOf('classTeacher')).accessToken}` } })).json();
     if (shell.menu?.some((g) => g.pages.some((x) => x.id === 'msg'))) break;
     await p.waitForTimeout(1000);
   }
   try {
     const as = (token) => ({ token, school: slug });
-    const ct8 = tokenOf('classTeacher').accessToken;
+    const ct8 = (await tokenOf('classTeacher')).accessToken;
     const stu = (await call(`/v1/students?query=${encodeURIComponent(child.admissionNo)}`, as(ct8))).items[0].id;
     const thread = await call('/v1/messages', { body: { studentId: stu, subject: 'Science project', body: 'Please send the project file by Friday.' }, ...as(ct8) });
     await call(`/v1/f/threads/${thread.id}/messages`, { body: { text: 'Sorry, it was late. We will send it tomorrow.' }, ...as((await familySignIn(slug, people.parentOfTwo)).accessToken) });
@@ -682,7 +700,7 @@ await flow('console: a cell is added and managed, a school can be moved', { stor
   await p.getByLabel('Region').fill('this computer');
   await p.getByRole('dialog').getByRole('button', { name: 'Add cell' }).click();
   await expectVisible(p.getByText(/Cell e2e-cell added/), 'the added toast');
-  const cell = p.locator('.card', { has: p.getByRole('heading', { name: 'Cell e2e-cell' }) });
+  const cell = p.getByRole('group', { name: 'e2e-cell', exact: true });
   await cell.getByRole('button', { name: 'Manage' }).click();
   await p.getByRole('switch', { name: 'Accept new schools' }).click();
   await p.getByRole('button', { name: 'Save', exact: true }).click();
@@ -829,9 +847,9 @@ await flow('admin: a dropdown lists every option above the cards and a bar has a
 
 await flow('admin: academic year adds a holiday, refuses a bad one, and shows the classes', { storage: adminStore }, async (p) => {
   await p.goto(A('/year'), { waitUntil: 'networkidle' });
-  await expectVisible(p.getByRole('heading', { name: 'Academic years' }), 'the years card');
+  await expectVisible(p.getByRole('heading', { name: 'Years', exact: true }), 'the years card');
   await p.getByRole('tab', { name: 'Holidays' }).click();
-  await p.locator('section', { has: p.getByRole('heading', { name: 'Holidays' }) }).getByRole('button', { name: 'Add' }).click();
+  await p.getByRole('button', { name: 'Add a holiday' }).click();
   await p.getByLabel('Holiday', { exact: true }).fill('E2E founders day');
   await p.getByLabel('From', { exact: true }).fill('2027-01-12');
   await p.getByLabel('To (optional)').fill('2027-01-10');
@@ -840,7 +858,7 @@ await flow('admin: academic year adds a holiday, refuses a bad one, and shows th
   await p.getByLabel('To (optional)').fill('');
   await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expectVisible(p.getByText('E2E founders day was saved.'), 'the saved toast');
-  await p.getByRole('button', { name: 'Open E2E founders day' }).click();
+  await p.getByRole('button', { name: /E2E founders day/ }).click();
   await p.getByRole('button', { name: 'Remove', exact: true }).click();
   // Removing asks first; keeping it leaves it, and yes removes it.
   await expectVisible(p.getByRole('dialog', { name: 'Remove this?' }), 'the question before removing');
@@ -919,7 +937,7 @@ await flow('console: go-live reconciles the dues with the old system, and a rest
   await p.goto(`${CONSOLE}/health`, { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Run a drill now' }).click();
   await expectVisible(p.getByText(/^Restored [\d,]+ rows of /), 'the drill’s result', 90000);
-  await expectVisible(p.locator('.rw', { hasText: /rows · [\d,]+ students/ }), 'the drill listed');
+  await expectVisible(p.getByText(/rows · [\d,]+ students/).first(), 'the drill listed');
 });
 
 await flow('admin: the sign-in page shows the school’s mark and its privacy notice', {}, async (p) => {
@@ -1037,7 +1055,7 @@ await flow('design system: every overlay opens and closes from the keyboard, and
 // ── Phase 3B and 4 ───────────────────────────────────────────────────────
 await flow('console: integrations add a custom connection, test it and route texts to it', { storage: consoleStore }, async (p) => {
   await p.goto(`${CONSOLE}/integrations`, { waitUntil: 'networkidle' });
-  await expectVisible(p.getByText('Sandbox mode'), 'the mode banner');
+  await expectVisible(p.getByText('Sandbox', { exact: true }).first(), 'the mode tag');
   await p.getByRole('button', { name: 'Add a connection' }).first().click();
   const d = p.getByRole('dialog');
   await pick(p, d, 'Provider', 'Custom HTTP');
@@ -1054,7 +1072,7 @@ await flow('console: integrations add a custom connection, test it and route tex
   await expectVisible(td.getByRole('status'), 'the test result', 20000);
   await td.getByRole('button', { name: 'Close' }).click();
   await p.getByRole('tab', { name: /Routing/ }).click();
-  await p.locator('.rw', { hasText: 'Text messages' }).getByRole('button', { name: /^(Set|Change)$/ }).click();
+  await p.getByRole('group', { name: 'Text messages', exact: true }).getByRole('button', { name: /^(Set|Change)$/ }).click();
   await p.getByRole('dialog').getByLabel('Connection').click();
   await p.getByRole('option', { name: /^E2E texts · Test/ }).last().click();
   await p.getByRole('dialog').getByRole('button', { name: 'Save route' }).click();
@@ -1116,7 +1134,8 @@ await flow('admin: year-end drafts the next year and previews promotion', { stor
     await p.keyboard.press('Tab');
     await p.getByRole('dialog').getByRole('button', { name: 'Draft year' }).click();
   }
-  await p.getByRole('button', { name: 'Promote students' }).click();
+  await expectVisible(p.getByRole('heading', { name: 'Where each class goes' }), 'where each class goes');
+  await p.getByRole('button', { name: 'Check the numbers' }).click();
   await expectVisible(p.getByRole('dialog').getByText(/Leaves the school|Each class moves/), 'the promotion preview');
   await p.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await p.goto(A('/fees/online'), { waitUntil: 'networkidle' });
@@ -1148,10 +1167,9 @@ await flow('admin: a parent-teacher meeting is planned with its times', { storag
   await p.getByRole('dialog').getByLabel('Title').fill('E2E meeting');
   await p.getByRole('dialog').getByRole('checkbox').first().click();
   await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-  await expectVisible(p.getByText('E2E meeting'), 'the meeting in the list');
-  await p.getByRole('button', { name: /booked$/ }).first().click();
-  await expectVisible(p.getByRole('dialog'), 'the times');
-  await p.keyboard.press('Escape');
+  await p.getByRole('button', { name: /E2E meeting/ }).first().click();
+  await expectVisible(p.getByRole('heading', { name: 'E2E meeting', exact: true }), 'the meeting open beside its card');
+  await expectVisible(p.getByText('Closed by the teacher', { exact: true }), 'its times by teacher');
 });
 
 await flow('admin: a visitor is signed in with a badge and shows on the roll call', { storage: staffAs.frontDesk }, async (p) => {

@@ -1,0 +1,37 @@
+<div class="hue dark nestd s-cobalt shell">
+  <div class="sidew"><dc-import name="Sidebar" app="console" active="Integrations" theme="dark" seed="cobalt" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Integrations</h1><p>Every outside service the platform uses: what it does, whether it works, and what it costs</p></div>
+      <span class="sp"></span>
+      <button class="btn pri">[[ib:plus]]Add a connection</button>
+    </header>
+    <nav class="seg wide" aria-label="Integrations"><span>Connections <em>14</em></span><span>Routing <em>9</em></span><span class="on">Templates <em>22</em></span><span>Activity</span><span>Webhooks <em>6</em></span><span>Test inbox <em>18</em></span></nav>
+
+    <div class="split" style="--sc:340px minmax(0,1fr)">
+      <section class="card" style="gap:6px;padding:16px">
+        <div class="gh">Texts and WhatsApp</div>
+        <div class="li on"><span class="ring"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="none" stroke="var(--s3)" stroke-width="4"></circle><circle cx="17" cy="17" r="14" fill="none" stroke="var(--warn)" stroke-width="4" stroke-dasharray="65 88" stroke-linecap="round"></circle></svg></span><span class="grow"><b>MSG91 · texts</b><small>28 of 38 messages mapped</small></span><span class="tag xs warn">10</span></div>
+        <div class="li"><span class="ring"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="none" stroke="var(--s3)" stroke-width="4"></circle><circle cx="17" cy="17" r="14" fill="none" stroke="var(--ok)" stroke-width="4" stroke-dasharray="88 88" stroke-linecap="round"></circle></svg></span><span class="grow"><b>Meta Cloud · WhatsApp</b><small>Every message mapped</small></span><span class="tag xs ok">[[ib:check]]</span></div>
+        <div class="li"><span class="ring"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="none" stroke="var(--s3)" stroke-width="4"></circle><circle cx="17" cy="17" r="14" fill="none" stroke="var(--warn)" stroke-width="4" stroke-dasharray="21 88" stroke-linecap="round"></circle></svg></span><span class="grow"><b>Gupshup · Riverside</b><small>9 of 38 messages mapped</small></span><span class="tag xs warn">29</span></div>
+        <div class="li"><span class="ring"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="none" stroke="var(--s3)" stroke-width="4"></circle><circle cx="17" cy="17" r="14" fill="none" stroke="var(--s3)" stroke-width="4"></circle></svg></span><span class="grow"><b>Twilio · texts, fallback</b><small>Sends the words as written: no template needed</small></span></div>
+        <div class="note-c" style="padding:14px 12px 4px;border-top:1px solid var(--line);margin-top:8px">In India a text goes out only through a template approved on the DLT portal, and WhatsApp only through one Meta approved. A message with no template here is not sent on that connection: its fallback is tried.</div>
+      </section>
+
+      <section class="card flush">
+        <div class="ch" style="padding:20px 24px 4px"><h2>MSG91 · texts</h2><span class="tag xs warn">10 to map</span><span class="sp"></span><span class="inp sel" style="width:180px;height:38px">Not mapped first[[ib:caret-down]]</span></div>
+        <p class="note-c" style="padding:0 24px 12px">Copy a message as DLT wants it ({#var#} where the values go), have it approved, then map it with its template ID.</p>
+        <div style="--cols:minmax(0,0.9fr) minmax(0,1.6fr) 190px">
+          <div class="tr h"><span>Message</span><span>Approved template</span><span></span></div>
+          <div class="tr" style="padding-block:12px;background:color-mix(in srgb,var(--warn) 7%,transparent)"><span><b>Fee reminder</b><small>Families · fees</small></span><span class="note-c">Not mapped: <span class="mono" style="color:var(--t1)">Dear parent, {#var#} of {#var#} is due on {#var#}. Pay in the app.</span></span><span class="rw r" style="gap:6px"><button class="btn sm">[[ib:copy]]Copy for DLT</button><button class="btn sm pri">Map</button></span></div>
+          <div class="tr" style="padding-block:12px;background:color-mix(in srgb,var(--warn) 7%,transparent)"><span><b>Payment received</b><small>Families · fees</small></span><span class="note-c">Not mapped: <span class="mono" style="color:var(--t1)">Received {#var#} for {#var#}. Receipt {#var#}. Thank you.</span></span><span class="rw r" style="gap:6px"><button class="btn sm">[[ib:copy]]Copy for DLT</button><button class="btn sm pri">Map</button></span></div>
+          <div class="tr" style="padding-block:12px;background:color-mix(in srgb,var(--warn) 7%,transparent)"><span><b>Fee overdue</b><small>Families · fees</small></span><span class="note-c">Not mapped: <span class="mono" style="color:var(--t1)">{#var#} of {#var#} was due on {#var#} and is still to pay.</span></span><span class="rw r" style="gap:6px"><button class="btn sm">[[ib:copy]]Copy for DLT</button><button class="btn sm pri">Map</button></span></div>
+          <div class="tr" style="padding-block:12px"><span><b>Sign-in code</b><small>Everyone · sign in</small></span><span class="col" style="gap:6px"><span class="rw" style="gap:6px"><span class="tag xs">1107170012345678901</span><span class="tag xs">DLT 1207170012345678</span></span><span class="note-c">Your Tangent sign-in code for {#var#} is {#var#}. It expires in {#var#} minutes.</span></span><span class="rw r" style="gap:6px"><button class="btn sm">Change</button></span></div>
+          <div class="tr" style="padding-block:12px"><span><b>Child marked absent or late</b><small>Families · attendance</small></span><span class="col" style="gap:6px"><span class="rw" style="gap:6px"><span class="tag xs">1107170012345678902</span><span class="tag xs">DLT 1207170012345679</span></span><span class="note-c">{#var#} was marked {#var#} at {#var#} today. Reply to the class teacher in the app.</span></span><span class="rw r" style="gap:6px"><button class="btn sm">Change</button></span></div>
+          <div class="tr" style="padding-block:12px"><span><b>New notice</b><small>Families, staff · notices</small></span><span class="col" style="gap:6px"><span class="rw" style="gap:6px"><span class="tag xs">1107170012345678903</span></span><span class="note-c">New notice from {#var#}: {#var#}. Read it in the app.</span></span><span class="rw r" style="gap:6px"><button class="btn sm">Change</button></span></div>
+          <div class="tr" style="min-height:52px;border-radius:0 0 24px 24px"><span class="note-c" style="grid-column:1/3">25 more mapped</span><span class="r"><a href="#" style="color:var(--brand-ink);font:600 13px/18px var(--ft)">Show all 38</a></span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>

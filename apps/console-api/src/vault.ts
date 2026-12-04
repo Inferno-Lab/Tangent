@@ -109,19 +109,25 @@ export class Vault implements OnModuleInit {
   async get(me: ConsoleUser, id: string): Promise<VaultItem> {
     const r = await this.raw(id);
     const s = this.open(r.sealed);
-    const [files, versions, activity] = await Promise.all([
+    const [files, versions, activity, opened, team] = await Promise.all([
       this.db.pool.query<{ id: string; name: string; mime: string; size: number; created_at: Date; created_by: string }>('select id, name, mime, size, created_at, created_by from vault_files where item_id = $1 order by created_at', [id]),
       this.db.pool.query<{ id: string; version: number; changed_by: string; at: Date }>('select id, version, changed_by, at from vault_versions where item_id = $1 order by version desc', [id]),
       this.db.pool.query<{ at: Date; actor: string; action: string; detail: Record<string, unknown> }>("select at, actor, action, detail from console_audit where entity = 'vault' and entity_id = $1 order by seq desc limit 40", [id]),
+      this.db.pool.query<{ n: number }>("select count(*)::int n from console_audit where entity = 'vault' and entity_id = $1 and action = 'vault.opened' and at >= date_trunc('month', now())", [id]),
+      this.db.pool.query<{ email: string; name: string }>("select lower(email) email, name from console_users where name <> ''"),
     ]);
+    // the history keeps who by email; the vault shows each by their name on the team
+    const names = new Map(team.rows.map((u) => [u.email, u.name]));
+    const who = (email: string) => names.get(email.toLowerCase()) ?? email;
     await this.db.audit(me.email, 'vault.opened', 'vault', id);
     return {
-      ...this.row(r, s), password: s.password, totp: s.totp, notes: s.notes, fields: s.fields, rotateDays: r.rotate_days, secretChangedAt: r.secret_changed_at.toISOString(),
-      createdAt: r.created_at.toISOString(), createdBy: r.created_by,
-      attachments: files.rows.map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, createdAt: f.created_at.toISOString(), createdBy: f.created_by })),
-      versions: versions.rows.map((v) => ({ id: v.id, version: v.version, changedBy: v.changed_by, at: v.at.toISOString() })),
+      ...this.row(r, s), updatedBy: who(r.updated_by), password: s.password, totp: s.totp, notes: s.notes, fields: s.fields, rotateDays: r.rotate_days, secretChangedAt: r.secret_changed_at.toISOString(),
+      createdAt: r.created_at.toISOString(), createdBy: who(r.created_by),
+      attachments: files.rows.map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, createdAt: f.created_at.toISOString(), createdBy: who(f.created_by) })),
+      versions: versions.rows.map((v) => ({ id: v.id, version: v.version, changedBy: who(v.changed_by), at: v.at.toISOString() })),
       // This opening is in the history too; it is shown from the next one.
-      activity: activity.rows.map((a) => ({ at: a.at.toISOString(), actor: a.actor, action: a.action, detail: String(a.detail?.field ?? a.detail?.name ?? '') })),
+      activity: activity.rows.map((a) => ({ at: a.at.toISOString(), actor: who(a.actor), action: a.action, detail: String(a.detail?.field ?? a.detail?.name ?? '') })),
+      openedThisMonth: opened.rows[0]!.n + 1,
     };
   }
 

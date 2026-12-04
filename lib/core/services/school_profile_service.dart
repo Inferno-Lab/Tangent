@@ -50,7 +50,13 @@ class SchoolProfileService {
     }
     final logo = json['logoText'];
     if (logo is String && logo.trim().isNotEmpty) AppConfig.schoolMark = logo.trim().toUpperCase();
-    AppConfig.signInWithPin = json['signIn'] == 'pin';
+    final signIn = json['signIn'];
+    // A school still on one choice for the whole app ('password' or 'pin') reads as that choice for every role.
+    AppConfig.signIn = signIn is Map
+        ? {for (final e in signIn.entries) '${e.key}': SignInRule.from(e.value)}
+        : {for (final r in const ['parent', 'student', 'teacher', 'driver']) r: SignInRule(pin: signIn == 'pin')};
+    final roles = json['roles'];
+    if (roles is List && roles.isNotEmpty) AppConfig.appRoles = roles.map((r) => '$r').toList();
     AppConfig.schoolPhone = '${json['phone'] ?? ''}'.trim();
     AppConfig.schoolEmail = '${json['email'] ?? ''}'.trim();
     final privacy = json['privacy'];

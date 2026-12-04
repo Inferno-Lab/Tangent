@@ -16,7 +16,7 @@ import { cpus } from 'node:os';
 import { auditPage } from './lib/audit.mjs';
 import { adminPaths as pages, consolePaths } from './lib/pages.mjs';
 import * as scans from './lib/scans.mjs';
-import { SCHOOL, adminKey, consoleKey } from './dataset/session.mjs';
+import { SCHOOL, adminKey, consoleKey, signInContext } from './dataset/session.mjs';
 
 const args = process.argv.slice(2);
 const has = (n) => args.includes(n);
@@ -136,10 +136,9 @@ const browser = await chromium.launch();
 let problems = 0, scanned = 0, next = 0;
 async function worker() {
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
-  // Both apps' sign-ins are in place before any page script runs; a token refresh answers with the same token.
-  await ctx.addInitScript((keys) => { try { for (const [k, v] of keys) localStorage.setItem(k, v); } catch {} }, sessions.map(([k, v]) => [k, v]));
+  // Both apps' sign-ins are in place before any page script runs; a token refresh answers with a live token.
+  await signInContext(ctx, ...sessions);
   if (rtl) await ctx.addInitScript(() => { try { localStorage.setItem('tangent.language', JSON.stringify({ lang: 'ar', chosen: true })); } catch {} });
-  await ctx.route(/\/auth\/refresh$/, (r) => r.fulfill({ json: { accessToken: (r.request().url().includes('/console/') ? sessions.at(-1) : sessions[0])[2], expiresInSeconds: 900 } }));
   const page = await ctx.newPage();
   let errors = [];
   let current = '';

@@ -2,8 +2,8 @@ import type {
   FormInput, SessionRow, FormRow, FormResponseRow, ChangeRequestCreate, ChangeRequestRow, PasswordChange, ReportQuery, EventReply, InvoiceDetail, WaiverRequest, ReceiptCancel, SlotCreate, WeekOf, StudentPatch, GuardiansPut, GuardianRow, DataRequestCreate, DataRequestDecision, DataRequestRow, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EnquiryRow, EventRow, EventSave, ExamCreate, ExamMarksPut, ExamMarksView, ExamResults, ExamRow,
   HomeworkCreate, HomeworkDetail, HomeworkMarks, HomeworkRow, InvoiceListQuery, InvoiceListRow, InvoiceListSummary, ReceiptRow, ReportData, ReportInfo, RoleDefSave, RoleRow, StudentLeaveInput, ApplyInfo, EnquiryApply, RegisterPart, RoomRow, RoomSave, RoomDay, RoomBookingCreate, PeriodTimesRow, PeriodTimesPut, ExamRemarksPut, StaffCreate, StaffPatch, StaffRow,
   ThreadCreate, ThreadDetail, ThreadPatch, ThreadReply, ThreadRow,
-  AttendanceDayPut, PeriodMarksPut, PeriodRoll, GalleryReportRow, ApprovalDecision, ApprovalKind, ApprovalRow, AssignFee, AttendanceDay, AuditRow, ClassInfo, ContactReveal, CoverRequest, CoverRow, LessonOn, DashboardData, EffectiveConfig, FeeHead, FeeHeadsPut, FeeSummary, ImportResult, InvoiceRow,
-  LoginChallenge, LoginRequest, LoginResponse, MessageRequest, NoticeCreate, NoticeRow, Paged, PaymentCreate, SearchHit, SchoolSettingsPatch, SchoolSettingsView, SessionUser, SettingsResponse, ShellData, SlotPatch, StudentCreate, StudentDetail,
+  AttendanceDayPut, PeriodMarksPut, PeriodRoll, GalleryReportRow, ApprovalDecision, ApprovalKind, ApprovalRow, AssignFee, AttendanceDay, AuditRow, ClassInfo, SubjectRow, ContactReveal, CoverRequest, CoverRow, LessonOn, DashboardData, EffectiveConfig, FeeHead, FeeHeadsPut, FeeSummary, ImportResult, InvoiceRow,
+  LoginChallenge, LoginRequest, LoginResponse, MessageRequest, NoticeClassReach, NoticeCreate, NoticeRow, Paged, PaymentCreate, SearchHit, SchoolSettingsPatch, SchoolSettingsView, SessionUser, SettingsResponse, ShellData, SlotPatch, StudentCreate, StudentDetail,
   StudentRow, StudentSummary, StudentViews, TeacherLoad, TeacherOption, TimetableView, TokenPair, VerifyRequest,
   Activation, ImportBatchRow, SetupSection, UploadCreate, UploadRow,
   AlbumInput, AlbumRow, BookInput, BookRow, BusRouteInput, BusRouteRow, FileKind, FileRow, FileStart, FileUpload, GiveBack, IssueInput, LeaverInput, LibraryView, LoanRow, NewYearInput, OnlinePaymentRow, PhotoRow,
@@ -17,7 +17,7 @@ import type { SchoolBrand } from '@tangent/contracts';
 export type BrandInfo = SchoolBrand;
 
 export type StudentListQuery = {
-  query?: string; classId?: string; house?: string; feeStatus?: 'paid' | 'due' | 'overdue'; attendance?: 'low' | 'perfect'; newThisYear?: boolean;
+  query?: string; classId?: string; medium?: string; house?: string; feeStatus?: 'paid' | 'due' | 'overdue'; attendance?: 'low' | 'perfect'; newThisYear?: boolean;
   sort?: 'name' | 'class' | 'attendance' | 'due'; dir?: 'asc' | 'desc'; page?: number; limit?: number;
 };
 
@@ -28,7 +28,7 @@ export function schoolApi(h: Http) {
     login: (b: LoginRequest) => h.post<LoginResponse>('/v1/auth/login', b),
     verify: (b: VerifyRequest) => h.post<TokenPair>('/v1/auth/verify', b),
     resetStart: (identifier: string) => h.post<LoginChallenge>('/v1/auth/reset/start', { identifier }),
-    resetFinish: (b: { challengeId: string; code: string; password: string }) => h.post<void>('/v1/auth/reset/finish', b),
+    resetFinish: (b: { challengeId: string; code: string; password?: string; pin?: string }) => h.post<void>('/v1/auth/reset/finish', b),
     logout: () => h.post<void>('/v1/auth/logout'),
     logoutAll: () => h.post<void>('/v1/auth/logout-all'),
     changePassword: (b: PasswordChange) => h.post<void>('/v1/auth/password', b),
@@ -52,7 +52,7 @@ export function schoolApi(h: Http) {
       setGuardians: (id: string, b: GuardiansPut) => h.put<GuardianRow[]>(`/v1/students/${id}/guardians`, b),
       recordLeave: (id: string, b: StudentLeaveInput) => h.post<{ id: string }>(`/v1/students/${id}/leave`, b),
       list: (q: StudentListQuery) => h.get<Paged<StudentRow>>('/v1/students', q as Query),
-      summary: (q: Pick<StudentListQuery, 'classId' | 'house'>) => h.get<StudentSummary>('/v1/students/summary', q as Query),
+      summary: (q: Pick<StudentListQuery, 'classId' | 'medium' | 'house'>) => h.get<StudentSummary>('/v1/students/summary', q as Query),
       views: () => h.get<StudentViews>('/v1/students/views'),
       detail: (id: string) => h.get<StudentDetail>(`/v1/students/${id}`),
       reveal: (id: string) => h.post<ContactReveal>(`/v1/students/${id}/reveal`),
@@ -90,6 +90,7 @@ export function schoolApi(h: Http) {
       create: (b: NoticeCreate) => h.post<NoticeRow>('/v1/notices', b),
       update: (id: string, b: NoticeCreate & { tellAgain?: boolean }) => h.put<NoticeRow>(`/v1/notices/${id}`, b),
       remove: (id: string) => h.del<void>(`/v1/notices/${id}`),
+      byClass: (id: string) => h.get<NoticeClassReach[]>(`/v1/notices/${id}/by-class`),
       notAcknowledged: (id: string) => h.get<{ id: string; name: string; phone: string | null }[]>(`/v1/notices/${id}/not-acknowledged`),
       remind: (id: string) => h.post<{ sent: number }>(`/v1/notices/${id}/remind`),
     },
@@ -118,7 +119,7 @@ export function schoolApi(h: Http) {
       times: () => h.get<PeriodTimesRow[]>('/v1/timetable/times'),
       putTimes: (b: PeriodTimesPut) => h.put<PeriodTimesRow[]>('/v1/timetable/times', b),
     },
-    subjects: () => h.get<{ id: string; name: string; color: string }[]>('/v1/subjects'),
+    subjects: () => h.get<SubjectRow[]>('/v1/subjects'),
     homework: {
       list: (q: { classId?: string; subjectId?: string } = {}) => h.get<HomeworkRow[]>('/v1/homework', q as Query),
       detail: (id: string) => h.get<HomeworkDetail>(`/v1/homework/${id}`),

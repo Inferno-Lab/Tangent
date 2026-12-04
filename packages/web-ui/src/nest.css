@@ -113,8 +113,6 @@ font-family:var(--fb);color:var(--ink);background:var(--bd);-webkit-font-smoothi
 .nest .t-i{background:var(--deep);color:var(--on-deep)}
 .nest .ch{display:flex;align-items:center;gap:12px}
 .nest .ch h2{margin:0;font:700 17px var(--fd);letter-spacing:-.02em;flex:1}
-/* a header that places its own spacer keeps its title at its width, so what follows the title sits beside it, not mid-row */
-.nest .ch:has(>.grow) h2{flex:0 1 auto}
 .nest .mini{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line2);background:var(--s1);color:var(--ink2);display:grid;place-items:center;cursor:pointer;flex:none;transition:transform var(--t2) var(--e),background var(--t2)}
 .nest .mini:hover{background:var(--s2);border-color:var(--ink3)}
 .nest .mini svg{width:15px;height:15px}

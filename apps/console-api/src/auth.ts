@@ -381,6 +381,8 @@ export class AuthController {
   @Public() @Post('reset/finish') @HttpCode(204)
   async resetFinish(@Body(new ZodPipe(ResetFinish)) body: ResetFinish, @Req() req: FastifyRequest): Promise<void> {
     limiter.check(`r|${req.ip}`);
+    // The console signs in with a password only (a PIN is a school's app sign-in).
+    if (!body.password) throw new ApiError('validation', tx('Choose a new password.'), { fields: { password: tx('Choose a new password.') } });
     await this.auth.resetFinish(body.challengeId, body.code, body.password);
   }
 

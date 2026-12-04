@@ -66,6 +66,9 @@ describe('the vault', () => {
     expect(stale.status).toBe(409);
     const open = (await h.c('GET', `/console/v1/vault/items/${item}`, { token: t })).json;
     expect(open.password).toBe('a-second-long-password-77');
+    expect(open.openedThisMonth).toBe(2);
+    // shown by name, not by email
+    expect(open.versions[0].changedBy).not.toContain('@');
     expect(open.versions.map((v: { version: number }) => v.version)).toEqual([1]);
     const back = await h.c('POST', `/console/v1/vault/items/${item}/versions/${open.versions[0].id}/restore`, { token: t, body: { expectedVersion: 2 } });
     expect(back.json.version).toBe(3);
@@ -199,6 +202,20 @@ describe('money', () => {
     const reminded = (await h.c('GET', '/console/v1/billing/invoices', { token: t })).json.find((x: { id: string }) => x.id === fresh.id).reminders;
     // Months late: only the latest stage is due, and earlier ones are never sent after it.
     expect(reminded.map((r: { stage: string }) => r.stage)).toEqual(['call20']);
+    // A founder can remind now: it goes to the school's contact and counts as a reminder; never while disputed.
+    const now = await h.c('POST', `/console/v1/cockpit/owed/${fresh.id}/remind`, { token: t });
+    expect(now.status).toBe(200);
+    expect(now.json.to).toContain('@');
+    const owed = (await h.c('GET', '/console/v1/cockpit/owed', { token: t })).json;
+    expect(owed.rows.find((r: { invoiceId: string }) => r.invoiceId === fresh.id).reminders.map((r: { stage: string }) => r.stage)).toEqual(['call20', 'manual']);
+    await h.c('PUT', `/console/v1/billing/invoices/${fresh.id}/dispute`, { token: t, body: { note: 'Count' } });
+    expect((await h.c('POST', `/console/v1/cockpit/owed/${fresh.id}/remind`, { token: t })).status).toBe(409);
+    await h.c('DELETE', `/console/v1/billing/invoices/${fresh.id}/dispute`, { token: t });
+    // A payment in the last week is listed as paid this week.
+    const today = new Date().toISOString().slice(0, 10);
+    await h.c('POST', `/console/v1/billing/invoices/${fresh.id}/paid`, { token: t, body: { amount: 1, paidOn: today, reference: 'NEFT 9' } });
+    expect((await h.c('GET', '/console/v1/cockpit/owed', { token: t })).json.paidWeek).toEqual([expect.objectContaining({ invoiceId: fresh.id, amount: 1, paidOn: today, reference: 'NEFT 9' })]);
+    await h.c('DELETE', `/console/v1/billing/invoices/${fresh.id}/paid`, { token: t });
   });
 
   it('works out recurring revenue from the price list, and the same as billing', async () => {
@@ -208,6 +225,24 @@ describe('money', () => {
     expect(rev.arr).toBeCloseTo(rev.mrr * 12, 1);
     expect(rev.byPlan[0]).toMatchObject({ key: 'standard', schools: 1 });
     expect(rev.forecast).toHaveLength(3);
+    expect(rev.top[0]).toMatchObject({ schoolId: id, students: expect.any(Number) });
+    // A contract that ends next month is named in that month, pays it, and is gone from the month after.
+    const next = rev.forecast[0].month;
+    await h.registry.query(`update schools set contract = jsonb_set(contract, '{endsOn}', to_jsonb($2::text)) where id = $1`, [id, `${next}-15`]);
+    const ending = (await h.c('GET', '/console/v1/cockpit/revenue', { token: t })).json;
+    expect(ending.ending).toEqual([expect.objectContaining({ schoolId: id, endsOn: `${next}-15`, amount: rev.mrr, dealId: null })]);
+    expect(ending.forecast[0]).toMatchObject({ steady: rev.mrr, ending: [expect.any(String)] });
+    expect(ending.forecast[1].steady).toBe(0);
+    await h.registry.query("update schools set contract = jsonb_set(contract, '{endsOn}', 'null') where id = $1", [id]);
+    // What was invoiced, month by month, oldest first; and a module added on top is told apart from more students.
+    expect(rev.history.map((x: { period: string }) => x.period)).toEqual([...rev.history.map((x: { period: string }) => x.period)].sort());
+    const [prev, last] = ['2031-01', '2031-02'];
+    await h.registry.query("insert into invoices (id, school_id, school_name, period, amount, status, lines, currency) values ('inv_t1', $1, 'T', $2, 100, 'sent', $3, 'INR'), ('inv_t2', $1, 'T', $4, 160, 'sent', $5, 'INR')",
+      [id, prev, JSON.stringify([{ label: 'Plan', amount: 100 }]), last, JSON.stringify([{ label: 'Plan', amount: 130 }, { label: 'Library (added)', amount: 30 }])]);
+    const grown = (await h.c('GET', '/console/v1/cockpit/revenue', { token: t })).json.change;
+    expect(grown).toMatchObject({ period: last, previous: prev, modules: 30, grew: 30, who: { modules: [expect.any(String)], grew: [expect.any(String)] } });
+    expect(grown.net).toBe(grown.added + grown.modules + grown.grew - grown.shrank - grown.left);
+    await h.registry.query("delete from invoices where id in ('inv_t1', 'inv_t2')");
     // In a trial it pays nothing yet, and shows what it would.
     await h.registry.query(`update schools set entitlement = jsonb_set(entitlement, '{trialUntil}', to_jsonb((current_date + 20)::text)) where id = $1`, [id]);
     const trial = (await h.c('GET', '/console/v1/cockpit/revenue', { token: t })).json;
@@ -284,5 +319,14 @@ describe('sales and renewals', () => {
     const cockpit = h.console.get(Cockpit);
     expect(await cockpit.remindRenewals()).toBe(1);
     expect(await cockpit.remindRenewals()).toBe(0);
+    // A renewal deal belongs to its school: the school's own name is no twin, the cockpit finds it, and it is never set up.
+    const renewal = await h.c('POST', '/console/v1/sales/deals', { token: t, body: { schoolName: det.name, renews: id, stage: 'proposal', nextStep: 'Renewal call', nextOn: ends } });
+    expect(renewal.status).toBe(200);
+    expect(renewal.json).toMatchObject({ schoolId: id, renews: id, draftId: null });
+    expect((await h.c('GET', '/console/v1/cockpit/revenue', { token: t })).json.ending.find((e: { schoolId: string }) => e.schoolId === id)).toMatchObject({ dealId: renewal.json.id, nextOn: ends });
+    await h.c('PUT', `/console/v1/sales/deals/${renewal.json.id}`, { token: t, body: { schoolName: det.name, stage: 'agreed' } });
+    expect((await h.c('POST', `/console/v1/sales/deals/${renewal.json.id}/setup`, { token: t })).status).toBe(409);
+    expect((await h.c('POST', '/console/v1/sales/deals', { token: t, body: { schoolName: 'Nowhere', renews: 'sch_missing' } })).status).toBe(404);
+    await h.c('DELETE', `/console/v1/sales/deals/${renewal.json.id}`, { token: t });
   });
 });
