@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Inject, Injectable, Param, Po
 import { POOLS, REGISTRY } from './tokens.js';
 import { catalogueName, changeEntitlement, type EntitlementChange } from '@tangent/config-engine';
 import { ALWAYS_SECOND_PERSON, ActionRequest, FLEET_ACTIONS, OWN_PAGE_ACTIONS, appIdFor, approverRoles, type ActionRow, type BuildRow, type EntitlementDoc, tx } from '@tangent/contracts';
-import { migrate, newId, pg, pendingMigrations } from '@tangent/db';
+import { loadMigrations, migrate, newId, pg, pendingMigrations } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
 import { constantTimeEqual, randomToken, sha256, unseal } from '@tangent/security';
 import { PlatformHub } from './platform-hub.js';
@@ -352,10 +352,14 @@ export class Actions {
       case 'migration.run': {
         if (!school.dbUrlSealed) throw new Error('This school has no database yet.');
         const pool = new pg.Pool({ connectionString: unseal(school.dbUrlSealed, this.env.SECRETS_KEY), max: 2 });
+        const started = Date.now();
         try {
           const applied = await migrate(pool, 'school');
           for (const m of applied) await this.recordMigration(m.tag, m.kind, school.id, 'applied', m.ms, null);
           return applied.length ? `Applied ${applied.map((m) => m.tag).join(', ')}.` : 'Nothing was pending. The school is up to date.';
+        } catch (err) {
+          await this.recordMigrationFailure(school.id, err as Error, Date.now() - started);
+          throw err;
         } finally {
           await pool.end();
         }
@@ -415,6 +419,13 @@ export class Actions {
     return (await this.db.pool.query<{ id: string }>(
       "select id from actions where action = 'school.export' and school_id = $1 and requested_by = $2 and status = 'done' and not dry_run and finished_at > now() - interval '1 day' order by finished_at desc limit 1",
       [schoolId, email])).rows[0]?.id ?? null;
+  }
+
+  /** A school that stopped on a change: kept against that change (Releases → Database changes shows which one, and why). */
+  async recordMigrationFailure(schoolId: string, err: Error, ms: number): Promise<void> {
+    const m = /^Migration (\S+) failed: ([\s\S]*)$/.exec(err.message);
+    const kind = m ? ((await loadMigrations('school')).find((f) => f.tag === m[1])?.kind ?? 'expand') : 'expand';
+    await this.recordMigration(m?.[1] ?? 'release', kind, schoolId, 'failed', ms, m?.[2] ?? err.message);
   }
 
   async recordMigration(tag: string, kind: string, schoolId: string, state: string, ms: number | null, error: string | null): Promise<void> {

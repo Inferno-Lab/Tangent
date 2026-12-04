@@ -208,7 +208,7 @@ export class Releases implements OnApplicationBootstrap {
         for (const m of applied) await this.actions.recordMigration(m.tag, m.kind, s.id, 'applied', m.ms, null);
       } catch (err) {
         const msg = (err as Error).message;
-        await this.actions.recordMigration('release', 'expand', s.id, 'failed', Date.now() - started, msg);
+        await this.actions.recordMigrationFailure(s.id, err as Error, Date.now() - started);
         return `the migration failed (${msg.slice(0, 120)})`;
       }
       await this.db.pool.query('update schools set api_version = $2, admin_version = $2, config_version = config_version + 1 where id = $1', [s.id, version]);
