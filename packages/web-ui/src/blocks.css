@@ -117,7 +117,11 @@
 .nest :is([style*="display: grid"],[style*="display: flex"],[style*="display:grid"],[style*="display:flex"],.grid,.tgrow,.fx,.g)>:is(.fld,.two)+:is(.fld,.two){margin-top:0}
 /* A card's title row wraps on a narrow screen instead of pushing its buttons out of the card. */
 .nest .card>.ch{flex-wrap:wrap;row-gap:10px}
-.nest .card>.ch h2{min-width:min(100%,max-content)}
+.nest .card>.ch h2{flex:1 0 auto;max-width:100%}
+/* a card's title keeps its width (what follows it wraps to a line of its own first); a header that places its own spacer
+   (.grow, or a board's .sp) keeps the title at its width too, so what follows sits beside it, not mid-row */
+.nest .ch:has(>.grow,>.sp) h2{flex:0 1 auto}
+.nest .card>.ch:has(>.grow,>.sp) h2{flex:0 0 auto;max-width:100%}
 /* The red frame and pill that say a support person is looking inside a school, read-only. */
 .nest .sbar{left:50%;top:18px;z-index:60;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding-block:8px 8px;padding-inline:20px 8px;border-radius:999px;background:var(--bad);color:var(--on-bad);font:700 13px var(--fb);box-shadow:none;animation:sbIn var(--t3) var(--e);max-width:calc(100vw - 24px)}
 @keyframes sbIn{from{opacity:0;transform:translate(-50%,-24px)}to{opacity:1;transform:translateX(-50%)}}
@@ -320,3 +324,28 @@
 .nest .drw .xbtn:hover{transform:rotate(90deg);background:var(--s2)}
 .nest .drw .db{flex:1;overflow:auto;padding:4px 24px 24px;display:flex;flex-direction:column;gap:20px}
 .nest .drw .db h3{margin:0 0 10px;font:700 15px var(--fd);letter-spacing:-.01em}
+
+/* Board pages on a narrow window. A page rebuilt from an approved board (inside .hb) keeps the board's layout where it fits; the
+   boards are drawn at desktop width, so here rows of cards stack (their columns are set on the page, hence !important), a
+   table scrolls sideways inside its card, a row of figures stacks, and stage columns scroll. */
+.nest .hb .tscroll{overflow-x:auto;scrollbar-width:thin}
+.nest .hb .tscroll>*{min-width:var(--tmin,680px)}
+@media (max-width:1100px){
+  .nest .hb .ccs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nest .hb .board{grid-template-columns:repeat(var(--cn,5),minmax(240px,1fr));overflow-x:auto;scrollbar-width:thin;padding-bottom:4px}
+}
+@media (max-width:900px){
+  .nest .hb .g,.nest .hb .split,.nest .hb .steps{grid-template-columns:minmax(0,1fr)!important}
+  .nest .hb .funnel{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+  .nest .hb .months{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:600px){
+  .nest .hb .ccs,.nest .hb .months{grid-template-columns:minmax(0,1fr)}
+  .nest .hb .months{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .nest .hb .kpis{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}
+  .nest .hb .kpis .kpi{border-inline-start:0;border-top:1px solid var(--line);padding:12px 0}
+  .nest .hb .card.deep .kpis .kpi{border-color:var(--deep3)}
+  .nest .hb .kpis .kpi:first-child{border-top:0;padding-top:0}
+  .nest .hb .kpis .kpi b{font-size:26px}
+  .nest .hb .fig{font-size:clamp(40px,13vw,64px)!important}
+}

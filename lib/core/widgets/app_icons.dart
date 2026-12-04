@@ -171,6 +171,14 @@ abstract final class AppIcons {
   static const IconData key = PhosphorIconsRegular.key;
   static const IconData archive = PhosphorIconsRegular.archive;
   static const IconData refresh = PhosphorIconsRegular.arrowsClockwise;
+  static const IconData calendarEnd = PhosphorIconsRegular.calendarX;
+  static const IconData adjust = PhosphorIconsRegular.slidersHorizontal;
+  static const IconData pin = PhosphorIconsRegular.pushPin;
+  static const IconData database = PhosphorIconsRegular.database;
+  static const IconData pdf = PhosphorIconsRegular.filePdf;
+  static const IconData cloud = PhosphorIconsRegular.cloud;
+  static const IconData comment = PhosphorIconsRegular.chatCircleText;
+  static const IconData remind = PhosphorIconsRegular.bellRinging;
 
   static const IconData check = PhosphorIconsBold.check;
   static const IconData close = PhosphorIconsBold.x;
