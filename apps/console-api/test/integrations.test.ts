@@ -83,6 +83,10 @@ describe('connections', () => {
     expect((await h.c('PUT', '/console/v1/integrations/allow-list', { token: t, body: { allowList: [' 9822011002 ', 'you@tangent.app', '9822011002'] } })).json.allowList).toEqual(['9822011002', 'you@tangent.app']);
     const act = await h.c('GET', '/console/v1/integrations/activity?status=delivered', { token: t });
     expect(act.json.rows.some((r: any) => r.id === 'msg_t1')).toBe(true);
+    // Today's failures name where most of them went.
+    const conn = (await h.registry.query("select id, name from integration_connections where id <> 'sandbox' order by created_at limit 1")).rows[0];
+    await h.registry.query("insert into message_log (id, school_slug, channel, to_addr, body, status, connection_id) values ('msg_f1','demo','sms','9822011003','Hi','failed',$1), ('msg_f2','demo','sms','9822011004','Hi','failed',$1)", [conn.id]);
+    expect((await h.c('GET', '/console/v1/integrations/activity', { token: t })).json.failedMost).toEqual({ name: conn.name, n: 2 });
     expect((await h.c('GET', '/console/v1/integrations', {})).status).toBe(401);
   });
 });

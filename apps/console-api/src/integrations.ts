@@ -211,12 +211,16 @@ export class Integrations implements OnModuleInit {
        order by m.created_at desc limit $6`,
       [q.school || null, q.channel || null, q.status || null, q.from || null, q.before || null, q.limit]);
     const today = await this.db.pool.query<{ status: DeliveryRow['status']; n: number }>("select status, count(*)::int n from message_log where created_at >= date_trunc('day', now()) group by status");
+    const failed = (await this.db.pool.query<{ name: string | null; id: string | null; n: number }>(
+      `select c.name, m.connection_id id, count(*)::int n from message_log m left join integration_connections c on c.id = m.connection_id
+       where m.created_at >= date_trunc('day', now()) and m.status = 'failed' group by 1, 2 order by 3 desc limit 1`)).rows[0];
     const totals = await this.db.pool.query(
       `select school_slug, channel, to_char(date_trunc('month', created_at), 'YYYY-MM') mon, count(*)::int n, coalesce(sum(cost_paise), 0)::int cost
        from message_log where created_at >= date_trunc('month', now()) - interval '2 months' and status not in ('refused')
        group by 1, 2, 3 order by 3 desc, 1, 2`);
     return {
       today: Object.fromEntries(today.rows.map((r) => [r.status, r.n])),
+      failedMost: failed && (failed.name || failed.id === 'sandbox') ? { name: failed.id === 'sandbox' ? 'Test inbox' : failed.name!, n: failed.n } : null,
       rows: rows.map((m): DeliveryRow => ({
         id: m.id, schoolSlug: m.school_slug, channel: m.channel, to: m.to_addr, messageKey: m.message_key, subject: m.subject, body: m.body, connectionId: m.connection_id,
         connectionName: m.connection_id === 'sandbox' ? 'Test inbox' : m.connection_name, providerMessageId: m.provider_message_id, status: m.status, error: m.error, attempts: m.attempts,

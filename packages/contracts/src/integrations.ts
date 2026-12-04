@@ -472,7 +472,7 @@ export type ActivityQuery = z.infer<typeof ActivityQuery>;
  * messages a text or WhatsApp connection has no approved template for. `text` is the sentence the refusal to go live quotes. */
 export interface LiveGap { kind: 'route' | 'live' | 'templates'; capability: Capability; connectionId: string | null; name: string | null; missing: string[]; text: string }
 
-export interface ActivityView { /** Today's messages, everywhere, by what became of them. */ today: Partial<Record<DeliveryRow['status'], number>>; rows: DeliveryRow[]; totals: { schoolSlug: string; channel: string; month: string; count: number; costPaise: number }[] }
+export interface ActivityView { /** Today's messages, everywhere, by what became of them. */ today: Partial<Record<DeliveryRow['status'], number>>; /** Where most of today's failures went: its name and how many. */ failedMost: { name: string; n: number } | null; rows: DeliveryRow[]; totals: { schoolSlug: string; channel: string; month: string; count: number; costPaise: number }[] }
 
 /** What a school sees, read-only, about its channels (the admin's School setup). */
 export interface SchoolChannels { channels: { capability: Capability; label: string; provider: string | null; state: 'on' | 'test' | 'sandbox' }[] }

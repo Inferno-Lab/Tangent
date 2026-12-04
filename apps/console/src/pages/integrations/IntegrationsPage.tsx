@@ -126,7 +126,7 @@ function Gaps({ write }: { write: boolean }) {
   if (!list.length) return null;
   const line = (g: LiveGap) => {
     if (g.kind === 'route') return { icon: 'route' as IconName, title: tr('console.integrations_hb.gap_route', { cap: CAPABILITY_LABELS[g.capability] }), small: tr('console.integrations_hb.gap_route_small'), act: tr('console.integrations_hb.set_one'), go: '/integrations/routing' };
-    if (g.kind === 'live') return { icon: 'bolt' as IconName, title: tr('console.integrations_hb.gap_live', { name: g.name ?? '' }), small: tr('console.integrations_hb.gap_live_small', { cap: CAPABILITY_LABELS[g.capability].toLowerCase() }), act: '', go: '' };
+    if (g.kind === 'live') return { icon: 'bolt' as IconName, title: tr('console.integrations_hb.gap_live', { name: g.name ?? '' }), small: tr('console.integrations_hb.gap_live_small', { cap: CAPABILITY_LABELS[g.capability].toLowerCase() }), act: tr('console.integrations_hb.show_it'), go: '' };
     const names = g.missing.map((k) => MESSAGE_KEYS.find((m) => m.key === k)?.label ?? k);
     return {
       icon: 'file' as IconName, title: tr('console.integrations_hb.gap_templates', { name: g.name ?? '', n: g.missing.length }),
@@ -145,6 +145,8 @@ function Gaps({ write }: { write: boolean }) {
               <span className="ht warn" aria-hidden="true"><Icon name={l.icon} /></span>
               <span className="grow" style={{ flex: '1 1 220px' }}><b>{l.title}</b><small>{l.small}</small></span>
               {write && l.go && <button className="btn sm" onClick={() => app.go(l.go)}>{l.act}</button>}
+              {/* Going live is on the connection's own row (a test, then a second person): this brings that row into view. */}
+              {write && g.kind === 'live' && g.connectionId && <button className="btn sm" onClick={() => { const row = document.getElementById(`con-${g.connectionId}`); row?.scrollIntoView({ block: 'center', behavior: 'smooth' }); row?.focus({ preventScroll: true }); }}>{l.act}</button>}
             </div>
           );
         })}
@@ -197,7 +199,7 @@ function Connections({ v, write, busy, onEdit, onTest, onDelete, onAct, onAdd }:
             return (
               <Fragment key={c.id}>
                 {first && <div className="gh" style={{ padding: '14px 20px 6px' }}>{tr(`console.integrations_hb.group_${groupOf(c)}`)}</div>}
-                <div className="trow" style={{ ...(failing ? { background: 'color-mix(in srgb,var(--bad) 8%,transparent)' } : {}), ...(last ? { borderRadius: '0 0 24px 24px' } : {}) }}>
+                <div id={`con-${c.id}`} tabIndex={-1} className="trow" style={{ ...(failing ? { background: 'color-mix(in srgb,var(--bad) 8%,transparent)' } : {}), ...(last ? { borderRadius: '0 0 24px 24px' } : {}) }}>
                   <span className="fx" style={{ gap: 12 }}><span className={`ht ${failing ? 'bad' : ''}`} aria-hidden="true"><Icon name={CAP_ICON[capOf(c)] ?? 'integrations'} /></span>
                     <span style={{ minWidth: 0 }}><b>{c.name}</b><small style={{ overflowWrap: 'anywhere' }}>{[def?.name ?? c.provider, ...(c.secretsSet.length ? c.secretsSet.map((x) => `${x.key} ••${x.ending}`) : [tr('console.integrations_page.no_keys_yet')])].join(' · ')}</small></span></span>
                   <span className="t2">{c.scope === 'platform' ? tr('console.integrations_page.tangent_wide') : c.schoolName ?? ''}</span>

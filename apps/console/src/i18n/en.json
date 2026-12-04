@@ -2581,5 +2581,8 @@
  "console.integrations_hb.work": "Work",
  "console.integrations_hb.nothing_set_waits": "Nothing set: it waits in the Test inbox",
  "console.integrations_hb.n_more_to_map": "{n} more to map",
- "console.integrations_hb.n_more_mixed": "{n} more, {u} of them still to map"
+ "console.integrations_hb.n_more_mixed": "{n} more, {u} of them still to map",
+ "console.integrations_hb.show_it": "Show it",
+ "console.integrations_hb.failed_through": "{n} of them through {name}",
+ "console.integrations_hb.signature_note": "Someone called the address without the secret, or the secret changed at the provider"
 }

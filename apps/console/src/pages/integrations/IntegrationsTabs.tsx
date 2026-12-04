@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CAPABILITIES, CAPABILITY_LABELS, DELIVERY_STATUSES, INTEGRATION_PROVIDERS, providerDef, type Capability, type ConnectionRow, type DeliveryRow, type IntegrationsView, type RouteRow, type SchoolRow, type TemplateRow } from '@tangent/contracts';
+import { CAPABILITIES, CAPABILITY_LABELS, DELIVERY_STATUSES, INTEGRATION_PROVIDERS, providerDef, type Capability, type ConnectionRow, type DeliveryRow, type HookEventRow, type IntegrationsView, type RouteRow, type SchoolRow, type TemplateRow } from '@tangent/contracts';
 import { Field, Select, Icon, type IconName, EmptyState, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago, count } from '../../app/format';
@@ -193,6 +193,16 @@ const TODAY: { key: string; c: string; of: DeliveryRow['status'][] }[] = [
 ];
 /** Messages shown before Show all; all of them scroll inside the card. */
 const SHOWN = 10;
+/**
+ * A webhook call on two lines, as the board draws it: what was done with it first (the handler adds it after ' · '), then
+ * what the provider sent; a refused signature says what usually causes it.
+ */
+function callLines(e: HookEventRow): { title: string; detail: string } {
+  const [head = '', ...rest] = e.summary.split(' · ');
+  if (rest.length) return { title: rest.join(' · '), detail: head };
+  return { title: head, detail: !e.ok && /signature/i.test(head) ? tr('console.integrations_hb.signature_note') : '' };
+}
+
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 /** Activity (design/hue/src/RvActivity.html): every message today and what became of it, then each message, filtered. */
@@ -222,7 +232,7 @@ export function Activity({ schools, write, say }: { schools: SchoolRow[]; write:
         <div className="kpis">
           {TODAY.map((p) => (
             <div key={p.key} className="kpi"><span className="lbl"><span className="dot" style={css({ '--c': p.c })}></span> {tr(`console.integrations_hb.fate_${p.key}`)}</span>
-              <b className={`num ${p.key === 'failed' && sum(p.of) > 0 ? 'down' : ''}`}>{count(sum(p.of))}</b><small>{tr(`console.integrations_hb.fate_${p.key}_note`)}</small></div>
+              <b className={`num ${p.key === 'failed' && sum(p.of) > 0 ? 'down' : ''}`}>{count(sum(p.of))}</b><small>{p.key === 'failed' && q.data?.failedMost ? tr('console.integrations_hb.failed_through', { n: count(q.data.failedMost.n), name: q.data.failedMost.name }) : tr(`console.integrations_hb.fate_${p.key}_note`)}</small></div>
           ))}
         </div>
       </section>
@@ -315,7 +325,7 @@ export function Webhooks({ v, say }: { v: IntegrationsView; say: Say }) {
                 {calls.map((e, i) => (
                   <div key={e.id} className="trow" style={css({ minHeight: 56, ...(i === calls.length - 1 ? { borderRadius: '0 0 24px 24px' } : {}) })}>
                     <span><span className={`tag xs ${e.ok ? 'ok' : 'bad'}`}>{e.ok ? tr('console.integrations_hb.taken') : tr('console.integrations_page.refused')}</span></span>
-                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><b>{e.summary}</b></span>
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><b>{callLines(e).title}</b>{callLines(e).detail && <small>{callLines(e).detail}</small>}</span>
                     <span className="r t2">{ago(e.at)}</span>
                   </div>
                 ))}
