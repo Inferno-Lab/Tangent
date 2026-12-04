@@ -5,7 +5,7 @@ const HERE = new URL('.', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'), d
 const all = fs.readdirSync(dir).filter((f) => f.endsWith('.dc.html')).map((f) => f.slice(0, -8));
 const args = process.argv.slice(2), tag = args[0]?.startsWith('@') ? args.shift().slice(1) : 'sheet';
 const names = args.length ? args : all;
-const width = (n) => n.startsWith('Sidebar') ? 248 : n.startsWith('EmptyApp') ? 2190 : /^(Parent|Teacher|RollCall|EmptyHome)/.test(n) ? 390 : 1440;
+const width = (n) => n.startsWith('Sidebar') ? 248 : n.startsWith('EmptyApp') ? 2190 : /^(Parent|Teacher|RollCall|EmptyHome|More)/.test(n) ? 390 : 1440;
 const types = { '.css': 'text/css', '.html': 'text/html', '.png': 'image/png' };
 const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); const f = path.join(u.startsWith('/shots/') ? out : dir, u.replace('/shots/', '')); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/html' }); r.end(d); }); }).listen(8125);
 const HF = HERE + 'heights.json', heights = fs.existsSync(HF) ? JSON.parse(fs.readFileSync(HF, 'utf8')) : {};

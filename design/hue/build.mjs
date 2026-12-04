@@ -61,6 +61,10 @@ export const BOARDS = [
   ['RdSubjects', 'redesign', 5 * G, 3600, W, 960, 'Academic year · Subjects'],
   ['RdBells', 'redesign', 3 * G, 3600, W, 960, 'Academic year · Bell times'],
   ['RdYearEnd', 'redesign', 4 * G, 3600, W, 960, 'Academic year · Year-end'],
+  // for review (December 2026): the app's More as its own tab, then the console and admin pages the owner asked for
+  ['ParentMore', 'review', 0, 0, 390, 844, 'Parent · More, its own tab', { dark: ['ParentMoreDark', P, 0, 'Parent · More, dark'] }],
+  ['TeacherMore', 'review', 2 * P, 0, 390, 844, 'Teacher · More, dark'],
+  ['MoreSearch', 'review', 3 * P, 0, 390, 844, 'More · searching for “bus”, dark'],
   ['EmptyApp1', 'empty-app', 0, 0, EW, 964, 'Parent · every day', { dark: ['EmptyApp1Dark', 4 * EG, 0, 'Parent · every day, dark'] }],
   ['EmptyApp2', 'empty-app', EG, 0, EW, 964, 'Parent · school life'],
   ['EmptyApp3', 'empty-app', 2 * EG, 0, EW, 964, 'Parent · bus, books, leave, alerts, search'],
@@ -74,6 +78,7 @@ const NOTES = {
   t_ea: [0, -260, 'Empty states · school admin', 9000, 'empty-admin'], t_ec: [0, -260, 'Empty states · Tangent console', 7000, 'empty-console'],
   t_rd1: [0, -260, 'Console: the cockpit, sales and the vault', 5920, 'redesign'], t_rd2: [0, 1640, 'Admin: admissions, notices and meetings', 4400, 'redesign'],
   t_rd3: [0, 3340, 'Admin: the academic year and its tabs', 9040, 'redesign'],
+  t_rv1: [0, -260, 'App: More, its own tab in the dock', 1800, 'review'],
   t_ep: [0, -260, 'Empty states · parent and teacher app', 11000, 'empty-app'],
 };
 
@@ -156,7 +161,7 @@ for (const [name, page, x, y, w, h0, title, o = {}] of BOARDS) {
 files['hue.css'] = tokensCss() + fs.readFileSync(`${HERE}base.css`, 'utf8') + fs.readFileSync(`${HERE}base2.css`, 'utf8') + fs.readFileSync(`${HERE}empty.css`, 'utf8') + fs.readFileSync(`${HERE}redesign.css`, 'utf8');
 files['canvas.json'] = JSON.stringify({
   v: 3, createdOnFiles: { v: 1, at: '2026-11-09T19:30:00Z' }, title: 'Tangent design system', launch: { view: 'canvas', page: 'system' },
-  pages: [{ id: 'system', name: 'The system' }, { id: 'admin', name: 'School admin' }, { id: 'console', name: 'Tangent console' }, { id: 'app', name: 'Parent and teacher app' }, { id: 'empty-admin', name: 'Empty states · admin' }, { id: 'empty-console', name: 'Empty states · console' }, { id: 'empty-app', name: 'Empty states · app' }, { id: 'redesign', name: 'Redesigns · December 2026' }],
+  pages: [{ id: 'system', name: 'The system' }, { id: 'admin', name: 'School admin' }, { id: 'console', name: 'Tangent console' }, { id: 'app', name: 'Parent and teacher app' }, { id: 'empty-admin', name: 'Empty states · admin' }, { id: 'empty-console', name: 'Empty states · console' }, { id: 'empty-app', name: 'Empty states · app' }, { id: 'redesign', name: 'Redesigns · December 2026' }, { id: 'review', name: 'For review · More, console, reports' }],
   boards: cv.boards, order: cv.order,
   notes: Object.fromEntries(Object.entries(NOTES).map(([k, [x, y, text, maxW, page]]) => [k, { x, y, text, kind: 'title1', maxW, page }])),
   designSystems: [],
