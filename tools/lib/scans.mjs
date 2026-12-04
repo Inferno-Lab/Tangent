@@ -30,7 +30,8 @@ export const gaps = () => {
   for (const p of parents) {
     // A navigation rail (a report list, settings sections) is a menu beside its page, not a column that should end with it.
     const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.tagName !== 'NAV' && getComputedStyle(k).position !== 'sticky');
-    if (kids.length < 2) continue;
+    // a board's lanes (.adm, .board) are as long as the data in them
+    if (kids.length < 2 || p.closest('.adm,.board')) continue;
     const rows = new Map();
     for (const k of kids) { const t = Math.round(k.getBoundingClientRect().top / 8); rows.set(t, [...(rows.get(t) ?? []), k]); }
     for (const row of rows.values()) {
@@ -61,7 +62,7 @@ export const gaps = () => {
     // Columns inside one card (a ticket's two halves) are that card's own design, not page columns ending apart.
     if (boxes.includes(p) || boxes.some((b) => b.contains(p))) continue;
     // boards (admissions, exams) are lanes of cards, whose lengths are the data
-    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm')) continue;
+    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm,.board')) continue;
     // a navigation rail (settings sections, wizard steps) is a menu, not a column of content
     const kids = [...p.children].filter((k) => vis(k) && k.getBoundingClientRect().height > 60 && k.tagName !== 'NAV' && getComputedStyle(k).position !== 'sticky');
     const rows = new Map();
@@ -78,7 +79,7 @@ export const gaps = () => {
   for (const p of main.querySelectorAll('*')) {
     const cs = getComputedStyle(p);
     if (!cs.display.includes('grid') || cs.gridTemplateColumns.split(' ').length < 2) continue;
-    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm')) continue;
+    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm,.board')) continue;
     const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.getBoundingClientRect().height > 60);
     if (!kids.length) continue;
     const pr = p.getBoundingClientRect();
