@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
 import {
   ActivityQuery, CAPABILITY_LABELS, ConnectionInput, ConnectionPatch, MESSAGE_EVENTS, PLATFORM_CAPABILITIES, RouteInput, SYSTEM_MESSAGES, TemplateInput, fieldProblem, providerDef, type Capability, type ActionRow, type ActivityView, type ConnectionRow, type DeliveryRow, type HookEventRow,
-  type IntegrationsView, type RouteRow, type TemplateRow, tx } from '@tangent/contracts';
+  type IntegrationsView, type LiveGap, type RouteRow, type TemplateRow, tx } from '@tangent/contracts';
 import { newId, scheduleJob } from '@tangent/db';
 import { Hub } from '@tangent/integrations';
 import { ApiError, ZodPipe, alert, notFound } from '@tangent/nest-kit';
@@ -35,7 +35,7 @@ export class Integrations implements OnModuleInit {
   onModuleInit(): void {
     this.actions.handle('integration.mode', async (_school, _params, by) => {
       const gaps = await this.liveGaps();
-      if (gaps.length) throw new Error(`Not ready for live messages: ${gaps.join(' ')}`);
+      if (gaps.length) throw new Error(`Not ready for live messages: ${gaps.map((g) => g.text).join(' ')}`);
       await this.saveSettings({ mode: 'live' }, by);
       return 'Live: every school’s messages, files and payments now go through live connections only.';
     });
@@ -55,12 +55,14 @@ export class Integrations implements OnModuleInit {
   }
 
   async view(): Promise<IntegrationsView> {
-    const [conns, usage, routes, templates] = await Promise.all([
+    const [conns, usage, routes, templates, hooks] = await Promise.all([
       this.db.pool.query('select c.*, s.name school_name from integration_connections c left join schools s on s.id = c.school_id order by c.scope, c.name'),
       this.db.pool.query("select connection_id, count(*)::int n, coalesce(sum(cost_paise), 0)::int cost from message_log where created_at >= date_trunc('month', now()) and status not in ('refused','queued','held') group by connection_id"),
       this.db.pool.query('select r.*, s.name school_name from integration_routes r left join schools s on s.id = r.school_id order by r.capability, r.school_id nulls first'),
       this.db.pool.query('select * from integration_templates order by message_key, language'),
+      this.db.pool.query("select connection_id, max(at) last_at, (count(*) filter (where not ok))::int refused from integration_hook_events where at >= now() - interval '7 days' group by connection_id"),
     ]);
+    const called = new Map(hooks.rows.map((h) => [h.connection_id, h]));
     const used = new Map(usage.rows.map((u) => [u.connection_id, u]));
     const month = new Date().toISOString().slice(0, 7);
     const connections: ConnectionRow[] = conns.rows.map((c) => ({
@@ -69,6 +71,7 @@ export class Integrations implements OnModuleInit {
       health: { ok: c.health_ok, checkedAt: iso(c.health_checked_at), error: c.health_error },
       usage: { month, count: used.get(c.id)?.n ?? 0, costPaise: used.get(c.id)?.cost ?? 0 },
       webhookUrl: providerDef(c.provider)?.webhooks ? this.hub.webhookUrl({ id: c.id, hookToken: c.hook_token }) : null,
+      hook: { lastAt: iso(called.get(c.id)?.last_at), refused: called.get(c.id)?.refused ?? 0 },
       createdBy: c.created_by, updatedAt: iso(c.updated_at)!,
     }));
     return {
@@ -207,11 +210,13 @@ export class Integrations implements OnModuleInit {
          and ($4::timestamptz is null or m.created_at >= $4) and ($5::timestamptz is null or m.created_at < $5)
        order by m.created_at desc limit $6`,
       [q.school || null, q.channel || null, q.status || null, q.from || null, q.before || null, q.limit]);
+    const today = await this.db.pool.query<{ status: DeliveryRow['status']; n: number }>("select status, count(*)::int n from message_log where created_at >= date_trunc('day', now()) group by status");
     const totals = await this.db.pool.query(
       `select school_slug, channel, to_char(date_trunc('month', created_at), 'YYYY-MM') mon, count(*)::int n, coalesce(sum(cost_paise), 0)::int cost
        from message_log where created_at >= date_trunc('month', now()) - interval '2 months' and status not in ('refused')
        group by 1, 2, 3 order by 3 desc, 1, 2`);
     return {
+      today: Object.fromEntries(today.rows.map((r) => [r.status, r.n])),
       rows: rows.map((m): DeliveryRow => ({
         id: m.id, schoolSlug: m.school_slug, channel: m.channel, to: m.to_addr, messageKey: m.message_key, subject: m.subject, body: m.body, connectionId: m.connection_id,
         connectionName: m.connection_id === 'sandbox' ? 'Test inbox' : m.connection_name, providerMessageId: m.provider_message_id, status: m.status, error: m.error, attempts: m.attempts,
@@ -253,18 +258,18 @@ export class Integrations implements OnModuleInit {
    * What stands between the test track and live messages: each family-facing capability needs a live Tangent-wide route, SMS and
    * WhatsApp connections need every message's approved template, and uploads need a virus scanner. Empty when ready.
    */
-  async liveGaps(): Promise<string[]> {
-    const gaps: string[] = [];
+  async liveGaps(): Promise<LiveGap[]> {
+    const gaps: LiveGap[] = [];
     const routes = (await this.db.pool.query<{ capability: string; state: string; provider: string; connection_id: string; name: string }>(
       'select r.capability, c.state, c.provider, c.id connection_id, c.name from integration_routes r join integration_connections c on c.id = r.connection_id where r.school_id is null')).rows;
     for (const cap of ['sms', 'email', 'push', 'storage', 'payments', 'scanning'] as Capability[]) {
       const r = routes.find((x) => x.capability === cap);
-      if (!r) gaps.push(`${CAPABILITY_LABELS[cap]} has no Tangent-wide connection.`);
-      else if (r.state !== 'live') gaps.push(`${r.name} (${CAPABILITY_LABELS[cap]}) is not live yet.`);
+      if (!r) gaps.push({ kind: 'route', capability: cap, connectionId: null, name: null, missing: [], text: `${CAPABILITY_LABELS[cap]} has no Tangent-wide connection.` });
+      else if (r.state !== 'live') gaps.push({ kind: 'live', capability: cap, connectionId: r.connection_id, name: r.name, missing: [], text: `${r.name} (${CAPABILITY_LABELS[cap]}) is not live yet.` });
     }
     for (const r of routes.filter((x) => x.capability === 'sms' || x.capability === 'whatsapp')) {
       const missing = await this.missingTemplates(r.connection_id);
-      if (missing.length) gaps.push(`${r.name} has no approved template for ${missing.length} ${missing.length === 1 ? 'message' : 'messages'}.`);
+      if (missing.length) gaps.push({ kind: 'templates', capability: r.capability as Capability, connectionId: r.connection_id, name: r.name, missing, text: `${r.name} has no approved template for ${missing.length} ${missing.length === 1 ? 'message' : 'messages'}.` });
     }
     return gaps;
   }
@@ -283,7 +288,7 @@ export class Integrations implements OnModuleInit {
       return { mode };
     }
     const gaps = await this.liveGaps();
-    if (gaps.length) throw new ApiError('validation', tx('Not ready for live messages: {p0}', { p0: gaps.join(' ') }));
+    if (gaps.length) throw new ApiError('validation', tx('Not ready for live messages: {p0}', { p0: gaps.map((g) => g.text).join(' ') }));
     return { mode: await this.hub.mode(), action: await this.actions.request(me, { action: 'integration.mode', params: {}, dryRun: false }) };
   }
 
@@ -379,7 +384,7 @@ export class IntegrationsController {
   mode(@Me() me: ConsoleUser, @Body(new ZodPipe(ModeBody)) b: z.infer<typeof ModeBody>) { return this.integrations.setMode(me, b.mode); }
 
   @Get('live-gaps') @Needs('integrations.read')
-  async gaps(): Promise<{ gaps: string[] }> { return { gaps: await this.integrations.liveGaps() }; }
+  async gaps(): Promise<{ gaps: LiveGap[] }> { return { gaps: await this.integrations.liveGaps() }; }
 
   @Post('connections/:id/import-templates') @HttpCode(200) @Needs('integrations.write')
   importTemplates(@Me() me: ConsoleUser, @Param('id') id: string) { return this.integrations.importTemplates(me, id); }

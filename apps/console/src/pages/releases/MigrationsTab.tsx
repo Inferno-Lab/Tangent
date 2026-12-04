@@ -140,7 +140,7 @@ export function MigrationsTab({ tabs }: { tabs: React.ReactNode }) {
                     <span className="fx" style={{ gap: 10 }}><span className="ht" style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--ok-s)', color: 'var(--ok-i)' }}><Icon name="check" /></span><b>{t('console.migrations_tab.a_to_b', { a: number(folded.at(-1)!.tag), b: number(folded[0]!.tag) })}</b></span>
                     <span></span>
                     <span className="note-c">{t('console.migrations_tab.n_earlier', { n: folded.length })}</span>
-                    <span className="r"><a href="#all" onClick={(e) => { e.preventDefault(); setAll(true); }} style={{ color: 'var(--brand-ink)', font: '600 13px/18px var(--ft)' }}>{t('console.migrations_tab.show_them')}</a></span>
+                    <span className="r"><a href="#all" onClick={(e) => { e.preventDefault(); setAll(true); }} style={{ color: 'var(--brand-ink)', font: '600 13px/18px var(--fb)' }}>{t('console.migrations_tab.show_them')}</a></span>
                   </div>
                 )}
               </div></div>

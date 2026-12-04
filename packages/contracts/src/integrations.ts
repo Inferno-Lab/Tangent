@@ -402,6 +402,8 @@ export interface ConnectionRow {
   usage: { month: string; count: number; costPaise: number };
   /** The webhook address to paste into the provider's dashboard. */
   webhookUrl: string | null;
+  /** The provider's calls to that address over the last week: when it last called, and how many were refused. */
+  hook: { lastAt: string | null; refused: number };
   createdBy: string;
   updatedAt: string;
 }
@@ -466,7 +468,11 @@ export const ActivityQuery = z.object({
 });
 export type ActivityQuery = z.infer<typeof ActivityQuery>;
 
-export interface ActivityView { rows: DeliveryRow[]; totals: { schoolSlug: string; channel: string; month: string; count: number; costPaise: number }[] }
+/** One thing that keeps the platform from live messages: a capability with no Tangent-wide connection, a connection not live yet, or
+ * messages a text or WhatsApp connection has no approved template for. `text` is the sentence the refusal to go live quotes. */
+export interface LiveGap { kind: 'route' | 'live' | 'templates'; capability: Capability; connectionId: string | null; name: string | null; missing: string[]; text: string }
+
+export interface ActivityView { /** Today's messages, everywhere, by what became of them. */ today: Partial<Record<DeliveryRow['status'], number>>; rows: DeliveryRow[]; totals: { schoolSlug: string; channel: string; month: string; count: number; costPaise: number }[] }
 
 /** What a school sees, read-only, about its channels (the admin's School setup). */
 export interface SchoolChannels { channels: { capability: Capability; label: string; provider: string | null; state: 'on' | 'test' | 'sandbox' }[] }
