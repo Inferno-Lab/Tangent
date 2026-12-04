@@ -54,7 +54,7 @@ export function Routing({ v, schools, write, onEdit }: { v: IntegrationsView; sc
             const first = conn(def?.connectionId ?? null);
             const shownOwn = open === k ? own : own.slice(0, 3);
             return (
-              <div key={k} className="trow" style={css({ ...(noFallback ? { background: 'color-mix(in srgb,var(--warn) 7%,transparent)' } : {}), ...(i === caps.length - 1 ? { borderRadius: '0 0 24px 24px' } : {}) })}>
+              <div key={k} className="trow" role="group" aria-label={CAPABILITY_LABELS[k]} style={css({ ...(noFallback ? { background: 'color-mix(in srgb,var(--warn) 7%,transparent)' } : {}), ...(i === caps.length - 1 ? { borderRadius: '0 0 24px 24px' } : {}) })}>
                 <span className="fx" style={{ gap: 12 }}><span className="ht" aria-hidden="true"><Icon name={CAP_ICON[k]} /></span><b>{CAPABILITY_LABELS[k]}</b></span>
                 <span className="fx" style={{ gap: 8, flexWrap: 'wrap' }}>
                   {def ? <>

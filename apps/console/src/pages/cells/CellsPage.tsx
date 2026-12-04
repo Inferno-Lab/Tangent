@@ -92,7 +92,7 @@ export function CellsPage() {
               const shown = all.includes(c.key) ? here : here.slice(0, SHOWN);
               const full = pct(c);
               return (
-                <div key={c.key} className="cc">
+                <div key={c.key} className="cc" role="group" aria-label={c.key}>
                   <div className="fx" style={{ gap: 10 }}>
                     <span className="ht" aria-hidden="true"><Icon name="cells" /></span>
                     <span className="grow"><b style={{ font: '700 17px/22px var(--fd)', overflowWrap: 'anywhere' }}>{c.key}</b><small className="t2" style={{ display: 'block', fontSize: 13 }}>{[...new Set([TARGET[c.target] ?? c.target, c.region].map((x) => x.trim()).filter(Boolean).map((x) => x.charAt(0).toUpperCase() + x.slice(1)))].join(' · ')}</small></span>

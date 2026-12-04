@@ -36,7 +36,8 @@ export function CockpitPage() {
   return (
     <Page title={t('console.cockpit_page.cockpit')} sub={t('console.cockpit_page.sub', { currency: new Intl.DisplayNames(undefined, { type: 'currency' }).of(PRICE_CURRENCY) ?? PRICE_CURRENCY })} toast={toast} tabs={tabs}
       actions={<>
-        {app.can('billing.write') && <button className="btn" onClick={() => app.go('/cockpit/costs?prices=1')}><Icon name="adjust" />{t('console.cockpit_page.prices_and_budget')}</button>}
+        {/* On Costs the prices open from its own card: there this would only change the address. */}
+        {app.can('billing.write') && tab !== 'costs' && <button className="btn" onClick={() => app.go('/cockpit/costs?prices=1')}><Icon name="adjust" />{t('console.cockpit_page.prices_and_budget')}</button>}
         <button className="btn pri" disabled={send.isPending} onClick={() => send.mutate()}><Icon name="mail" />{t('console.cockpit_page.email_it_to_me')}</button>
       </>}>
       {tab === 'revenue' && <Revenue />}
