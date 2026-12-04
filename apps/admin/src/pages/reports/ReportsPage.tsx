@@ -1,40 +1,56 @@
 import { useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReportQuery } from '@tangent/contracts';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ReportData, ReportQuery } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, Select, SelectField, EmptyState, EmptyNote, currentLanguage, t, busyFor, Skeleton, useStartsAtTop, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { Ico, useOpenParam } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 
-const DOWNLOAD = 'download';
-const PRINT = 'print';
 /** Which reports each tab of the page (config-engine: the school module's reports page) holds, by the server's report areas. */
-const AREAS: Record<string, string> = { attendance: t('admin.reports_page.attendance'), money: t('admin.reports_page.fees'), learning: t('admin.reports_page.learning'), people: t('admin.reports_page.people') };
+const AREAS: Record<string, string> = { attendance: 'Attendance', money: 'Fees', learning: 'Learning', people: 'People' };
 /** A number in a cell ("88%", "₹1,200", 12) as a number, so columns sort by value. */
-const num = (v: string | number) => (typeof v === 'number' ? v : Number(String(v).replace(/[^\d.-]/g, '')) || 0);
+const num = (v: string | number | undefined) => (typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0);
+/** Rows shown before "Show all", as on the boards (design/hue/src/RvRep*.html). */
+const FOLD = 5;
+const CUSTOM = 'custom';
+const TONE: Record<string, string> = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--bad)', info: 'var(--info)' };
+const LINK = { color: 'var(--brand-ink)', font: '600 13px/18px var(--fb)' };
+const MORE: Record<ReportData['rowsAre'], (n: number) => string> = {
+  class: (n) => t('admin.reports_page.more_class', { n }), student: (n) => t('admin.reports_page.more_student', { n }),
+  exam: (n) => t('admin.reports_page.more_exam', { n }), fee: (n) => t('admin.reports_page.more_fee', { n }),
+};
+const weekday = (n: number) => new Intl.DateTimeFormat(currentLanguage(), { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 10, 15 + n)));
+const names = (xs: string[]) => new Intl.ListFormat(currentLanguage(), { type: 'conjunction' }).format(xs);
 
 export function ReportsPage() {
   const app = useApp();
   const { toast, say } = useToast();
-  const { tab, tabs } = usePageTabs('/reports');
+  const all = useQuery({ queryKey: ['reports'], queryFn: app.api.reports.list, staleTime: 10 * 60_000 });
+  const { tab, tabs } = usePageTabs('/reports', Object.fromEntries(Object.entries(AREAS).map(([k, a]) => [k, all.data?.filter((r) => r.area === a).length ?? 0])));
   // The open report is in the address (?open=<report>), with its filters kept while it is open.
   const [id, setId] = useOpenParam();
   const [q, setQ] = useState<ReportQuery>({});
+  const [custom, setCustom] = useState(false);
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
+  const [full, setFull] = useState(false);
   const [busy, setBusy] = useState(false);
   const [scheduling, setScheduling] = useState(false);
-  const all = useQuery({ queryKey: ['reports'], queryFn: app.api.reports.list, staleTime: 10 * 60_000 });
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
   const periods = useQuery({ queryKey: ['reports', 'periods'], queryFn: app.api.reports.periods, staleTime: 10 * 60_000 });
+  const schedules = useQuery({ queryKey: ['report-schedules'], queryFn: app.api.reports.schedules });
   const span = (periods.data ?? []).find((p) => p.from === q.from && p.to === q.to);
   const list = all.data?.filter((r) => r.area === AREAS[tab]);
   const pick = (list?.some((r) => r.id === id) ? id : '') || list?.[0]?.id || '';
   const info = list?.find((r) => r.id === pick);
   const data = useQuery({ queryKey: ['reports', pick, q], queryFn: () => app.api.reports.get(pick, q), enabled: !!pick, placeholderData: (p) => p });
+  // Each report's headline for the list, as it reads with no filters (the same answer the open report starts from).
+  const heads = useQueries({ queries: (list ?? []).map((r) => ({ queryKey: ['reports', r.id, {}], queryFn: () => app.api.reports.get(r.id, {}), staleTime: 5 * 60_000 })) });
   const view = useRef<HTMLDivElement>(null);
   useStartsAtTop(view, pick);
-  const open = (next: string) => { setId(next); setQ({}); setSort(null); };
+  const open = (next: string) => { setId(next); setQ({}); setCustom(false); setSort(null); setFull(false); };
+  const narrow = (next: ReportQuery) => { setQ(next); setFull(false); };
+  const d = data.data?.id === pick ? data.data : undefined;
   const download = async () => {
     setBusy(true);
     try {
@@ -47,74 +63,106 @@ export function ReportsPage() {
       say(t('admin.reports_page.report_downloaded'));
     } catch (e) { say((e as Error).message, 'bad'); } finally { setBusy(false); }
   };
-  const d = data.data;
+  const shown = d?.columns.filter((c) => c.screen !== false) ?? [];
   const rows = d && sort ? [...d.rows].sort((a, b) => {
     const x = a[sort.key] ?? '', y = b[sort.key] ?? '';
     const right = d.columns.find((c) => c.key === sort.key)?.align === 'right';
     return (right ? num(x) - num(y) : String(x).localeCompare(String(y))) * sort.dir;
   }) : d?.rows ?? [];
-  const cols = d ? `minmax(0,1.5fr) ${d.columns.slice(1).map(() => 'minmax(64px,1fr)').join(' ')}` : '';
+  const visible = full ? rows : rows.slice(0, FOLD);
+  const cols = d ? ['minmax(0,1.3fr)', ...(d.bar ? ['minmax(0,1.6fr)'] : []), ...shown.slice(1).map((c) => (c.w ? `${c.w}px` : 'minmax(0,1fr)'))].join(' ') : '';
+  // Wide enough that a phone scrolls the table sideways instead of squeezing its figures.
+  const minWidth = d ? shown.reduce((a, c, i) => a + (i && c.w ? c.w : 100), d.bar ? 160 : 0) + 16 * (shown.length + (d.bar ? 1 : 0)) + 24 : 0;
+  // A bar's segments: shares of 100 when they are percentages, else of the largest row.
+  const most = d?.bar ? Math.max(1, ...d.rows.map((r) => d.bar!.keys.reduce((a, k) => a + num(r[k.key]), 0))) : 1;
+  const width = (r: ReportData['rows'][number], key: string) => (String(r[key]).endsWith('%') ? num(r[key]) : (num(r[key]) / most) * 100);
+  const head = (c: ReportData['columns'][number]) => (
+    <button key={c.key} type="button" className={c.align === 'right' ? 'r' : undefined} style={{ border: 0, background: 'none', font: 'inherit', color: 'inherit', cursor: 'pointer', padding: 0, textAlign: c.align ?? 'start' }}
+      aria-sort={sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'} onClick={() => setSort(sort?.key === c.key ? { key: c.key, dir: sort.dir === 1 ? -1 : 1 } : { key: c.key, dir: c.align === 'right' ? -1 : 1 })}>
+      {c.label}{sort?.key === c.key ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
+    </button>
+  );
+  const sent = (schedules.data ?? []).filter((s) => s.reportId === pick)
+    .map((s) => s.every === 'week' ? t('admin.reports_page.sent_weekly', { day: weekday(s.day), to: names(s.toNames) }) : t('admin.reports_page.sent_monthly', { day: s.day, to: names(s.toNames) }));
   return (
     <Page title={t('admin.reports_page.reports')} sub={t('admin.reports_page.numbers_you_can_read_download')} toast={toast} loading={all.isLoading && !all.data}
       error={all.isError && !all.data ? { message: (all.error as Error).message, retry: () => void all.refetch() } : null}
       tabs={tabs} overlays={scheduling && pick ? <Schedules reportId={pick} title={info?.title ?? ''} classId={q.classId ?? null} onClose={() => setScheduling(false)} say={say} /> : undefined}
       actions={<>{d && <>
-        <button className="btn" onClick={() => setScheduling(true)}>{t('admin.reports_page.send_regularly')}</button>
-        <button className="btn" onClick={() => window.print()}><Ico d={PRINT} />{t('admin.reports_page.print')}</button>
-        <button className="btn" disabled={busy} onClick={() => void download()}><Ico d={DOWNLOAD} />{busy ? t('admin.reports_page.preparing') : t('admin.reports_page.download_csv')}</button>
+        <button className="btn" onClick={() => window.print()}><Ico d="print" />{t('admin.reports_page.print')}</button>
+        <button className="btn" disabled={busy} onClick={() => void download()}><Ico d="download" />{busy ? t('admin.reports_page.preparing') : t('admin.reports_page.download')}</button>
+        <button className="btn pri" onClick={() => setScheduling(true)}><Ico d="mail" />{t('admin.reports_page.send_regularly')}</button>
       </>}</>}>
       {(list?.length ?? 0) === 0 ? (
         <div><EmptyState scene="reports" onAction={() => app.go('/attendance')} onLink={() => app.go('/fees')} /></div>
       ) : (
-        <section className="rpg">
-          <nav className="card rpl rise" aria-label={t('admin.reports_page.reports')}>
-            {list!.map((r) => (
-              <button key={r.id} className={`rpb ${r.id === pick ? 'on' : ''}`} aria-current={r.id === pick} onClick={() => open(r.id)}><b>{r.title}</b><small>{r.blurb}</small></button>
-            ))}
-          </nav>
-          <div ref={view} className="card tbl rise" style={{ padding: 0, minWidth: 0, scrollMarginTop: 12 }}>
-            {!d ? <Skeleton kind="cards" rows={4} /> : (
-              <>
-                <div className="ch" style={{ padding: '24px 24px 6px', flexWrap: 'wrap', gap: 10 }}>
-                  <h2 style={{ whiteSpace: 'nowrap' }}>{d.title}</h2>{!info?.filters.includes('class') && <span className="chip v">{d.scope}</span>}
-                  <span className="grow"></span>
-                  {info?.filters.includes('class') && <Select compact aria-label={t('admin.reports_page.class')} value={q.classId ?? ''} onChange={(v) => setQ({ ...q, classId: v || undefined })} options={[{ value: '', label: t('admin.reports_page.whole_school') }, ...(classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.reports_page.class_2', { name: c.name }) }))]} />}
-                  {info?.filters.includes('dates') && <>
-                    {(periods.data?.length ?? 0) > 0 && <Select compact aria-label={t('admin.reports_page.period')} value={span ? `${span.from}|${span.to}` : ''}
-                      onChange={(v) => { const [from, to] = v.split('|'); setQ({ ...q, from: from || undefined, to: to || undefined }); }}
-                      options={[{ value: '', label: t('admin.reports_page.any_dates') }, ...periods.data!.map((p) => ({ value: `${p.from}|${p.to}`, label: p.name }))]} />}
-                    <DateField compact label={t('admin.reports_page.from')} value={q.from ?? ''} onChange={(v) => setQ({ ...q, from: v || undefined })} max={q.to} />
-                    <DateField compact label={t('admin.reports_page.to')} value={q.to ?? ''} onChange={(v) => setQ({ ...q, to: v || undefined })} min={q.from} />
-                  </>}
-                </div>
-                <div className="tgrow" style={{ padding: '10px 24px 16px', gap: 8 }}>{d.summary.map((s) => <span className="chip" key={s.label}>{s.label}: <b style={{ color: 'var(--ink)' }}>{s.value}</b></span>)}</div>
-                {d.rows.length === 0 ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="reports" title={t('admin.reports_page.nothing_to_report_for_this')} body={t('admin.reports_page.it_fills_in_as_the')} /></div> : (
-                  <div className="scroll-x">
-                    <div style={{ minWidth: Math.max(480, d.columns.length * 96) }}>
-                      <div className="grd th" style={{ '--cols': cols } as React.CSSProperties}>
-                        {d.columns.map((c) => (
-                          <button key={c.key} type="button" className="sortb" style={{ textAlign: c.align ?? 'left', justifyContent: c.align === 'right' ? 'flex-end' : 'flex-start', border: 0, background: 'none', font: 'inherit', color: 'inherit', cursor: 'pointer', padding: 0 }}
-                            aria-sort={sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'} onClick={() => setSort(sort?.key === c.key ? { key: c.key, dir: sort.dir === 1 ? -1 : 1 } : { key: c.key, dir: c.align === 'right' ? -1 : 1 })}>
-                            {c.label}{sort?.key === c.key ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
-                          </button>
-                        ))}
-                      </div>
-                      {rows.map((r, i) => {
+        // As the report boards (design/hue/src/RvRepAttendance.html and its siblings): the reports with their headline, the open one's figures on the deep colour, its rows.
+        <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div className="split" style={{ '--sc': '320px minmax(0,1fr)' } as React.CSSProperties}>
+            <nav className="card" style={{ gap: 4, padding: 12 }} aria-label={t('admin.reports_page.reports')}>
+              {list!.map((r, i) => {
+                const h = (r.id === pick && d ? d : heads[i]?.data)?.summary[0];
+                return (
+                  <button key={r.id} type="button" className={`li ${r.id === pick ? 'on' : ''}`} aria-current={r.id === pick} data-tip={r.blurb} onClick={() => open(r.id)}
+                    style={{ width: '100%', textAlign: 'start', border: 0, font: 'inherit', color: 'inherit', cursor: 'pointer', ...(r.id === pick ? {} : { background: 'none' }) }}>
+                    <span className="grow"><b>{r.title}</b><small>{h?.label ?? ''}</small></span>
+                    <b className={`num ${h?.tone === 'bad' ? 'down' : ''}`} style={{ font: '700 20px/24px var(--fd)' }}>{h?.value ?? '–'}</b>
+                  </button>
+                );
+              })}
+              {sent.length > 0 && <p className="note-c" style={{ padding: 12, borderTop: '1px solid var(--line)', marginTop: 8 }}>{sent.join(' · ')}</p>}
+            </nav>
+
+            <div ref={view} className="vc" style={{ gap: 20, minWidth: 0, scrollMarginTop: 12 }}>
+              {!d ? <section className="card"><Skeleton kind="cards" rows={4} /></section> : <>
+                <section className="card deep" style={{ padding: '24px 28px', gap: 18 }}>
+                  <div className="fx" style={{ gap: 10, flexWrap: 'wrap' }}>
+                    <h2 style={{ font: '700 22px/28px var(--fd)', color: 'var(--on-deep)', margin: 0 }}>{d.title}</h2>
+                    <span className="sp"></span>
+                    {info?.filters.includes('class') && <Select compact style={{ width: 170 }} aria-label={t('admin.reports_page.class')} value={q.classId ?? ''} onChange={(v) => narrow({ ...q, classId: v || undefined })}
+                      options={[{ value: '', label: t('admin.reports_page.whole_school') }, ...(classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.reports_page.class_2', { name: c.name }) }))]} />}
+                    {info?.filters.includes('dates') && <Select compact style={{ width: 190 }} aria-label={t('admin.reports_page.period')} value={custom ? CUSTOM : span ? `${span.from}|${span.to}` : ''}
+                      onChange={(v) => { setCustom(v === CUSTOM); if (v === CUSTOM) return; const [from, to] = v.split('|'); narrow({ ...q, from: from || undefined, to: to || undefined }); }}
+                      options={[{ value: '', label: info.period ?? t('admin.reports_page.any_dates') }, ...(periods.data ?? []).map((p) => ({ value: `${p.from}|${p.to}`, label: p.name })), { value: CUSTOM, label: t('admin.reports_page.choose_dates') }]} />}
+                  </div>
+                  {custom && <div className="two">
+                    <DateField label={t('admin.reports_page.from')} value={q.from ?? ''} onChange={(v) => narrow({ ...q, from: v || undefined })} max={q.to} />
+                    <DateField label={t('admin.reports_page.to')} value={q.to ?? ''} onChange={(v) => narrow({ ...q, to: v || undefined })} min={q.from} />
+                  </div>}
+                  <div className="kpis">{d.summary.map((s) => (
+                    <div className="kpi" key={s.label}><span className="lbl">{s.label}</span><b className={`num ${s.tone === 'bad' ? 'down' : ''}`}>{s.value}</b>{s.note && <small>{s.note}</small>}</div>
+                  ))}</div>
+                </section>
+                <section className="card flush">
+                  {d.rows.length === 0 ? <div style={{ padding: 20 }}><EmptyNote icon="reports" title={t('admin.reports_page.nothing_to_report_for_this')} body={t('admin.reports_page.it_fills_in_as_the')} /></div> : (
+                    <div className="tscroll"><div className={full && rows.length > 25 ? 'lscroll' : undefined} style={{ '--cols': cols, minWidth } as React.CSSProperties}>
+                      <div className="trow h">{head(shown[0]!)}{d.bar && <span>{d.bar.label}</span>}{shown.slice(1).map(head)}</div>
+                      {visible.map((r, i) => {
                         const sid = r._student ? String(r._student) : null;
+                        const last = i === visible.length - 1 && rows.length <= FOLD;
                         return (
-                          <div className="grd rw" key={i} role={sid ? 'button' : undefined} tabIndex={sid ? 0 : undefined} onClick={sid ? () => app.go(`/students?open=${sid}`) : undefined}
-                            onKeyDown={sid ? (e) => { if (e.key === 'Enter') app.go(`/students?open=${sid}`); } : undefined} style={{ '--cols': cols, cursor: sid ? 'pointer' : undefined } as React.CSSProperties}>
-                            {d.columns.map((c, j) => <span key={c.key} className={j ? 'num' : ''} style={{ textAlign: c.align, font: j ? '600 13px var(--fb)' : '700 14px var(--fb)', overflowWrap: 'anywhere' }} data-tip={String(r[c.key] ?? '')}>{r[c.key]}</span>)}
+                          <div className="trow" key={i} role={sid ? 'button' : undefined} tabIndex={sid ? 0 : undefined} onClick={sid ? () => app.go(`/students?open=${sid}`) : undefined}
+                            onKeyDown={sid ? (e) => { if (e.key === 'Enter') app.go(`/students?open=${sid}`); } : undefined} style={{ cursor: sid ? 'pointer' : undefined, ...(last ? { borderRadius: '0 0 24px 24px' } : {}) }}>
+                            <span style={{ minWidth: 0 }}><b style={{ overflowWrap: 'anywhere' }}>{r[shown[0]!.key]}</b>{r._sub && <small>{r._sub}</small>}</span>
+                            {d.bar && <span className="track" style={{ height: 10, gap: 2 }}>{d.bar.keys.map((k) => <i key={k.key} style={{ width: `${width(r, k.key)}%`, background: TONE[k.tone ?? ''] ?? 'var(--brand)' }}></i>)}</span>}
+                            {shown.slice(1).map((c) => c.strong
+                              ? <b key={c.key} className={`num ${c.align === 'right' ? 'r' : ''}`}>{r[c.key]}</b>
+                              : <span key={c.key} className={c.align === 'right' ? 'r num' : undefined} style={{ overflowWrap: 'anywhere' }}>{r[c.key]}</span>)}
                           </div>
                         );
                       })}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
+                    </div></div>
+                  )}
+                  {/* Outside the sideways scroll, so a phone reaches Show all without scrolling the table. */}
+                  {rows.length > FOLD && <div className="fx" style={{ minHeight: 52, padding: '0 20px', gap: 12, borderTop: '1px solid var(--line)' }}>
+                    <span className="note-c grow">{full ? t('admin.reports_page.all_shown', { n: rows.length }) : MORE[d.rowsAre](rows.length - FOLD)}</span>
+                    <a href="#all" onClick={(e) => { e.preventDefault(); setFull(!full); }} style={LINK}>{full ? t('admin.reports_page.show_fewer') : t('admin.reports_page.show_all')}</a>
+                  </div>}
+                </section>
+              </>}
+            </div>
           </div>
-        </section>
+        </div>
       )}
     </Page>
   );
@@ -134,7 +182,6 @@ function Schedules({ reportId, title, classId, onClose, say }: { reportId: strin
   const add = useMutation({ mutationFn: () => app.api.reports.schedule({ reportId, classId, every, day: Number(day), to }),
     onSuccess: (rows) => { qc.setQueryData(['report-schedules'], rows); setTo([]); setErr(''); say(t('admin.reports_page.scheduled')); }, onError: (e) => setErr((e as Error).message) });
   const drop = useMutation({ mutationFn: (id: string) => app.api.reports.unschedule(id), onSuccess: (rows) => qc.setQueryData(['report-schedules'], rows), onError: (e) => setErr((e as Error).message) });
-  const weekday = (n: number) => new Intl.DateTimeFormat(currentLanguage(), { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 10, 15 + n)));
   return (
     <Dialog title={t('admin.reports_page.send_title_regularly', { title })} onClose={onClose} width={560}>
       <div className="stack">

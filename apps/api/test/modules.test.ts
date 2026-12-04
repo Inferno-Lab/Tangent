@@ -285,9 +285,17 @@ describe('money lists and reports', () => {
       const data = await get(`/v1/reports/${r.id}`);
       expect(data.status).toBe(200);
       expect(data.json.columns.length).toBeGreaterThan(1);
+      // The headline the list of reports shows, a first column the page always shows, and a bar drawn only from real columns.
+      expect(data.json.summary[0].value).toBeTruthy();
+      expect(data.json.columns[0].screen).toBeUndefined();
+      for (const k of data.json.bar?.keys ?? []) expect(data.json.columns.map((c: any) => c.key)).toContain(k.key);
       const csv = await get(`/v1/reports/${r.id}/csv`);
       expect(csv.text.split('\n')[0]).toContain(data.json.columns[0].label);
     }
+    // A family's number on the overdue list is masked as everywhere else; the whole one is an audited reveal away.
+    const owed = (await get('/v1/reports/fees-defaulters')).json;
+    expect(owed.rows.some((r: any) => r.phone)).toBe(true);
+    for (const r of owed.rows) if (r.phone) expect(r.phone).toContain('•');
     const strength = (await get('/v1/reports/strength')).json;
     expect(strength.rows).toHaveLength(h.manifest.expect.classes);
     // Narrowed to a class and a period, and named after them.

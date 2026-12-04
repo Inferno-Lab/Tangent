@@ -604,8 +604,8 @@ await flow('admin: reports open and offer a download', { storage: adminStore }, 
   await expectVisible(p.getByRole('heading', { name: 'Attendance by class' }), 'the first report');
   await p.getByRole('tab', { name: 'Money' }).click();
   await p.getByRole('button', { name: /Fees by type/ }).click();
-  await expectVisible(p.getByText(/^Billed:/), 'the fees summary');
-  await expectVisible(p.getByRole('button', { name: 'Download CSV' }), 'the download button');
+  await expectVisible(p.getByText('Still due', { exact: true }), 'the fees figures');
+  await expectVisible(p.getByRole('button', { name: 'Download', exact: true }), 'the download button');
 });
 
 await flow('admin: a family message is read and answered', { storage: staffAs.classTeacher }, async (p) => {

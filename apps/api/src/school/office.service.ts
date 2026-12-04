@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { newId, toCsv, zip } from '@tangent/db';
 import { bestOf, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
+import { maskPhone } from '@tangent/security';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
 import { ChatService } from './chat.service.js';
@@ -89,7 +90,9 @@ export class OfficeService {
     // Reports count the whole school, so they are for people who see every class (a role kept to some classes reads its own pages).
     // shortcut: no report narrowed to a person's own classes; add one with classScope if a school asks for it.
     if (!perms.includes('classes.all')) return [];
-    return REPORTS.filter((r) => (!r.needs || modules.includes(r.needs)) && perms.includes(r.see));
+    // What a dated report covers when no dates are chosen, as its own query reads it.
+    const period: Record<string, string> = { 'attendance-class': tx('Last six weeks'), 'attendance-low': tx('This month'), 'fees-collection': tx('Every due date'), homework: tx('Any time') };
+    return REPORTS.filter((r) => (!r.needs || modules.includes(r.needs)) && perms.includes(r.see)).map((r) => (period[r.id] ? { ...r, period: period[r.id] } : r));
   }
 
   async reportPeriods(t: TenantCtx): Promise<{ name: string; from: string; to: string; kind: 'term' | 'period' }[]> {
@@ -111,18 +114,34 @@ export class OfficeService {
     const period = (dflt: [string, string]): [string, string] => [q.from ?? dflt[0], q.to ?? dflt[1]];
     const scope = (p?: [string, string]) => [cls ?? tx('Whole school'), p ? tx('{from} to {to}', { from: dayMonth(p[0]), to: dayMonth(p[1]) }) : ''].filter(Boolean).join(', ');
     const base = { id, title: info.title };
+    const between = (x: [string, string]) => tx('{from} to {to}', { from: dayMonth(x[0]), to: dayMonth(x[1]) });
+    const fig = (label: string, value: string, note?: string | null, bad?: boolean) => ({ label, value, ...(note ? { note } : {}), ...(bad ? { tone: 'bad' as const } : {}) });
+    const lowest = <R>(rows: R[], rate: (r: R) => number) => rows.reduce<R | null>((a, r) => (!a || rate(r) < rate(a) ? r : a), null);
     if (id === 'attendance-class') {
       const p = period([addDays(last, -42), last]);
+      const goal = await this.settings.value<number>(t, 'attendance.goalPct', 95);
       // Each mark is one student on one day, so the marks are shown as shares of the class's marks, never beside the head count.
       const { rows } = await t.pool.query<{ name: string; students: string; days: string; p: string; l: string; a: string; v: string }>(
         `select c.name, count(distinct s.id) students, count(distinct x.date) filter (where m.status is not null) days, count(*) filter (where m.status in ('present','half_day')) p, count(*) filter (where m.status = 'late') l, count(*) filter (where m.status = 'absent') a, count(*) filter (where m.status = 'leave') v
          from classes c join students s on s.class_id = c.id and s.status = 'active' left join attendance_sessions x on x.class_id = c.id and x.date between $1 and $2 left join attendance_marks m on m.session_id = x.id and m.student_id = s.id
          where ($3::text is null or c.id = $3) group by c.id, c.name, c.grade, c.section order by c.grade, c.section`, [p[0], p[1], q.classId ?? null]);
       const marks = (r: (typeof rows)[number]) => Number(r.p) + Number(r.l) + Number(r.a) + Number(r.v);
+      const rate = (r: (typeof rows)[number]) => pct(Number(r.p) + Number(r.l), marks(r));
       const tot = rows.reduce((a, r) => ({ s: a.s + Number(r.students), in: a.in + Number(r.p) + Number(r.l), n: a.n + marks(r) }), { s: 0, in: 0, n: 0 });
-      return { ...base, scope: scope(p), summary: [{ label: 'Classes', value: String(rows.length) }, { label: 'Students', value: String(tot.s) }, { label: 'Present or late', value: `${pct(tot.in, tot.n)}%` }],
-        columns: [{ key: 'class', label: 'Class' }, { key: 'students', label: 'Students', align: 'right' }, { key: 'days', label: 'Days marked', align: 'right' }, { key: 'present', label: 'Present', align: 'right' }, { key: 'late', label: 'Late', align: 'right' }, { key: 'absent', label: 'Absent', align: 'right' }, { key: 'leave', label: 'On leave', align: 'right' }, { key: 'rate', label: 'Present or late', align: 'right' }],
-        rows: rows.map((r) => { const n = marks(r), share = (v: string) => `${pct(Number(v), n)}%`; return { class: r.name, students: Number(r.students), days: Number(r.days), present: share(r.p), late: share(r.l), absent: share(r.a), leave: share(r.v), rate: `${pct(Number(r.p) + Number(r.l), n)}%` }; }) };
+      const kept = rows.filter((r) => marks(r) > 0);
+      const low = lowest(kept, rate);
+      return { ...base, scope: scope(p), rowsAre: 'class',
+        summary: [fig(tx('Present or late'), `${pct(tot.in, tot.n)}%`, between(p)), fig(tx('Lowest class'), low ? `${rate(low)}%` : '–', low?.name, !!low && rate(low) < goal),
+          fig(tx('Classes'), String(kept.length), tx('with a register')), fig(tx('Students'), fmtNumber(tot.s), tx('on the roll'))],
+        bar: { label: tx('Present · late · absent · on leave'), keys: [{ key: 'present', tone: 'ok' }, { key: 'late', tone: 'warn' }, { key: 'absent', tone: 'bad' }, { key: 'leave', tone: 'info' }] },
+        columns: [{ key: 'class', label: tx('Class') }, { key: 'students', label: tx('Students'), align: 'right', screen: false }, { key: 'days', label: tx('Days marked'), align: 'right', screen: false },
+          { key: 'present', label: tx('Present'), align: 'right', strong: true, w: 80 }, { key: 'late', label: tx('Late'), align: 'right', w: 80 }, { key: 'absent', label: tx('Absent'), align: 'right', w: 80 },
+          { key: 'leave', label: tx('Leave'), align: 'right', w: 80 }, { key: 'rate', label: tx('Present or late'), align: 'right', screen: false }],
+        rows: rows.map((r) => {
+          const n = marks(r), share = (v: string) => `${pct(Number(v), n)}%`;
+          return { _sub: tx('{s, plural, one {# student} other {# students}} · {d, plural, one {# day} other {# days}}', { s: Number(r.students), d: Number(r.days) }),
+            class: r.name, students: Number(r.students), days: Number(r.days), present: share(r.p), late: share(r.l), absent: share(r.a), leave: share(r.v), rate: `${rate(r)}%` };
+        }) };
     }
     if (id === 'attendance-low') {
       const p = period([`${last.slice(0, 7)}-01`, last]);
@@ -132,9 +151,14 @@ export class OfficeService {
          from attendance_marks m join attendance_sessions x on x.id = m.session_id join students s on s.id = m.student_id and s.status = 'active' join classes c on c.id = s.class_id
          where x.date between $1 and $2 and m.status <> 'leave' and ($4::text is null or c.id = $4) group by s.id, s.name, c.name, c.grade, c.section
          having count(*) filter (where m.status in ('present','late','half_day'))::float / count(*) < $3 order by 4 asc, s.name limit 500`, [p[0], p[1], goal / 100, q.classId ?? null]);
-      return { ...base, scope: scope(p), summary: [{ label: `Students below ${goal}%`, value: String(rows.length) }, { label: 'Period', value: `${dayMonth(p[0])} to ${dayMonth(p[1])}` }],
-        columns: [{ key: 'student', label: 'Student' }, { key: 'class', label: 'Class' }, { key: 'days', label: 'School days', align: 'right' }, { key: 'absent', label: 'Absent', align: 'right' }, { key: 'rate', label: 'Present', align: 'right' }],
-        rows: rows.map((r) => ({ _student: r.id, student: r.name, class: r.class_name, days: Number(r.days), absent: Number(r.absent), rate: `${pct(Number(r.present), Number(r.days))}%` })) };
+      const rate = (r: (typeof rows)[number]) => pct(Number(r.present), Number(r.days));
+      const low = lowest(rows, rate);
+      return { ...base, scope: scope(p), rowsAre: 'student',
+        summary: [fig(tx('Students below {goal}%', { goal }), String(rows.length), between(p)), fig(tx('Lowest'), low ? `${rate(low)}%` : '–', low && `${low.name}, ${low.class_name}`, !!low),
+          fig(tx('Days absent'), fmtNumber(rows.reduce((a, r) => a + Number(r.absent), 0)), tx('between these students'))],
+        columns: [{ key: 'student', label: tx('Student') }, { key: 'class', label: tx('Class'), screen: false }, { key: 'days', label: tx('School days'), align: 'right', w: 110 },
+          { key: 'absent', label: tx('Absent'), align: 'right', w: 90 }, { key: 'rate', label: tx('Present'), align: 'right', strong: true, w: 90 }],
+        rows: rows.map((r) => ({ _student: r.id, _sub: r.class_name, student: r.name, class: r.class_name, days: Number(r.days), absent: Number(r.absent), rate: `${rate(r)}%` })) };
     }
     if (id === 'attendance-persistent') {
       // From the first day of the school year; every register counts (two a day where the school keeps two), leave included.
@@ -148,9 +172,14 @@ export class OfficeService {
          having count(*) filter (where m.status in ('present','late','half_day'))::float / count(*) < $3
          order by count(*) filter (where m.status in ('present','late','half_day'))::float / count(*), s.name limit 500`, [p[0], p[1], below / 100, q.classId ?? null]);
       const two = (await this.settings.value<string>(t, 'attendance.registers', 'day')) === 'ampm';
-      return { ...base, scope: scope(p), summary: [{ label: tx('Below {below}%', { below }), value: String(rows.length) }],
-        columns: [{ key: 'student', label: tx('Student') }, { key: 'class', label: tx('Class') }, { key: 'n', label: two ? tx('Sessions') : tx('School days'), align: 'right' }, { key: 'missed', label: tx('Missed'), align: 'right' }, { key: 'rate', label: tx('Present'), align: 'right' }],
-        rows: rows.map((r) => ({ _student: r.id, student: r.name, class: r.class_name, n: Number(r.n), missed: Number(r.n) - Number(r.present), rate: `${pct(Number(r.present), Number(r.n))}%` })) };
+      const rate = (r: (typeof rows)[number]) => pct(Number(r.present), Number(r.n));
+      const low = lowest(rows, rate);
+      return { ...base, scope: scope(p), rowsAre: 'student',
+        summary: [fig(tx('Below {below}%', { below }), String(rows.length), tx('since {day}', { day: dayMonth(p[0]) }), rows.length > 0), fig(tx('Lowest'), low ? `${rate(low)}%` : '–', low && `${low.name}, ${low.class_name}`, !!low),
+          fig(two ? tx('Sessions missed') : tx('Days missed'), fmtNumber(rows.reduce((a, r) => a + Number(r.n) - Number(r.present), 0)), tx('between these students'))],
+        columns: [{ key: 'student', label: tx('Student') }, { key: 'class', label: tx('Class'), screen: false }, { key: 'n', label: two ? tx('Sessions') : tx('School days'), align: 'right', w: 110 },
+          { key: 'missed', label: tx('Missed'), align: 'right', w: 90 }, { key: 'rate', label: tx('Present'), align: 'right', strong: true, w: 90 }],
+        rows: rows.map((r) => ({ _student: r.id, _sub: r.class_name, student: r.name, class: r.class_name, n: Number(r.n), missed: Number(r.n) - Number(r.present), rate: `${rate(r)}%` })) };
     }
     if (id === 'fees-collection') {
       const { rows } = await t.pool.query<{ head: string; head_name: string; billed: string; collected: string }>(
@@ -161,27 +190,41 @@ export class OfficeService {
          group by i.head, h.name, h.sort order by h.sort nulls last, i.head`, [q.from ?? null, q.to ?? null, q.classId ?? null]);
       const billed = rows.reduce((a, r) => a + Number(r.billed), 0);
       const col = rows.reduce((a, r) => a + Number(r.collected), 0);
-      return { ...base, scope: scope(dated ? period([q.from ?? q.to!, q.to ?? q.from!]) : undefined), summary: [{ label: 'Billed', value: money(billed) }, { label: 'Collected', value: money(col) }, { label: 'Still due', value: money(billed - col) }],
-        columns: [{ key: 'head', label: 'Fee' }, { key: 'billed', label: 'Billed', align: 'right' }, { key: 'collected', label: 'Collected', align: 'right' }, { key: 'due', label: 'Still due', align: 'right' }, { key: 'rate', label: 'Share collected', align: 'right' }],
+      return { ...base, scope: scope(dated ? period([q.from ?? q.to!, q.to ?? q.from!]) : undefined), rowsAre: 'fee',
+        summary: [fig(tx('Collected'), `${pct(col, billed)}%`, tx('{col} of {billed}', { col: money(col), billed: money(billed) })), fig(tx('Still due'), money(billed - col), tx('billed and not paid yet')),
+          fig(tx('Kinds of fee'), String(rows.length))],
+        bar: { label: tx('Collected'), keys: [{ key: 'rate', tone: 'ok' }] },
+        columns: [{ key: 'head', label: tx('Fee') }, { key: 'billed', label: tx('Billed'), align: 'right', w: 120 }, { key: 'collected', label: tx('Collected'), align: 'right', w: 120 },
+          { key: 'due', label: tx('Still due'), align: 'right', w: 120 }, { key: 'rate', label: tx('Share collected'), align: 'right', strong: true, w: 90 }],
         rows: rows.map((r) => ({ head: r.head_name, billed: money(Number(r.billed)), collected: money(Number(r.collected)), due: money(Number(r.billed) - Number(r.collected)), rate: `${pct(Number(r.collected), Number(r.billed))}%` })) };
     }
     if (id === 'fees-defaulters') {
-      const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; guardian: string | null; amount: string; oldest: string }>(
+      const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; guardian: string | null; phone: string | null; amount: string; oldest: string }>(
         `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id)
-         select s.id, s.name, c.name class_name, g.name guardian, sum(i.amount - i.waived_amount - coalesce(paid.p, 0)) amount, min(i.due_on)::text oldest
+         select s.id, s.name, c.name class_name, g.name guardian, g.phone, sum(i.amount - i.waived_amount - coalesce(paid.p, 0)) amount, min(i.due_on)::text oldest
          from fee_invoices i join students s on s.id = i.student_id join classes c on c.id = s.class_id left join paid on paid.invoice_id = i.id
            left join student_guardians sg on sg.student_id = s.id and sg.is_primary left join guardians g on g.id = sg.guardian_id
-         where i.due_on < $1 and i.amount - i.waived_amount - coalesce(paid.p, 0) > 0 and s.status = 'active' and ($2::text is null or c.id = $2) group by s.id, s.name, c.name, g.name order by 5 desc, s.name limit 1000`, [today, q.classId ?? null]);
-      return { ...base, scope: scope(), summary: [{ label: 'Students', value: String(rows.length) }, { label: 'Overdue', value: money(rows.reduce((a, r) => a + Number(r.amount), 0)) }],
-        columns: [{ key: 'student', label: 'Student' }, { key: 'class', label: 'Class' }, { key: 'guardian', label: 'Guardian' }, { key: 'since', label: 'Oldest due date' }, { key: 'amount', label: 'Overdue', align: 'right' }],
-        rows: rows.map((r) => ({ _student: r.id, student: r.name, class: r.class_name, guardian: r.guardian ?? '', since: dayMonth(r.oldest), amount: money(Number(r.amount)) })) };
+         where i.due_on < $1 and i.amount - i.waived_amount - coalesce(paid.p, 0) > 0 and s.status = 'active' and ($2::text is null or c.id = $2) group by s.id, s.name, c.name, g.name, g.phone order by 6 desc, s.name limit 1000`, [today, q.classId ?? null]);
+      // A family's number only for those who see contacts, and masked as everywhere else: the whole number is one audited reveal away.
+      const contacts = perms.includes('students.contacts');
+      const total = rows.reduce((a, r) => a + Number(r.amount), 0);
+      const first = rows.reduce<(typeof rows)[number] | null>((a, r) => (!a || r.oldest < a.oldest ? r : a), null);
+      return { ...base, scope: scope(), rowsAre: 'student',
+        summary: [fig(tx('Overdue'), money(total), tx('past their due date'), total > 0), fig(tx('Students'), String(rows.length), tx('with a fee overdue')),
+          fig(tx('Oldest due date'), first ? dayMonth(first.oldest) : '–', first && `${first.name}, ${first.class_name}`)],
+        columns: [{ key: 'student', label: tx('Student') }, { key: 'class', label: tx('Class'), screen: false }, { key: 'guardian', label: tx('Guardian') },
+          ...(contacts ? [{ key: 'phone', label: tx('Phone'), w: 150 }] : []), { key: 'since', label: tx('Oldest due date'), w: 130 }, { key: 'amount', label: tx('Overdue'), align: 'right' as const, w: 110 }],
+        rows: rows.map((r) => ({ _student: r.id, _sub: r.class_name, student: r.name, class: r.class_name, guardian: r.guardian ?? '', ...(contacts ? { phone: r.phone ? maskPhone(r.phone) : '' } : {}), since: dayMonth(r.oldest), amount: money(Number(r.amount)) })) };
     }
     if (id === 'strength') {
       const { rows } = await t.pool.query<{ name: string; teacher: string | null; n: string }>(
         `select c.name, u.name teacher, count(s.id) n from classes c left join users u on u.id = c.class_teacher_id left join students s on s.class_id = c.id and s.status = 'active' group by c.id, c.name, u.name, c.grade, c.section order by c.grade, c.section`);
-      return { ...base, scope: scope(), summary: [{ label: 'Classes', value: String(rows.length) }, { label: 'Students', value: fmtNumber(rows.reduce((a, r) => a + Number(r.n), 0)) }],
-        columns: [{ key: 'class', label: 'Class' }, { key: 'teacher', label: 'Class teacher' }, { key: 'students', label: 'Students', align: 'right' }],
-        rows: rows.map((r) => ({ class: r.name, teacher: r.teacher ?? 'Not assigned', students: Number(r.n) })) };
+      const big = rows.reduce<(typeof rows)[number] | null>((a, r) => (!a || Number(r.n) > Number(a.n) ? r : a), null);
+      return { ...base, scope: scope(), rowsAre: 'class',
+        summary: [fig(tx('Students'), fmtNumber(rows.reduce((a, r) => a + Number(r.n), 0)), tx('on the roll')), fig(tx('Classes'), String(rows.length)), fig(tx('Largest class'), big ? fmtNumber(Number(big.n)) : '–', big?.name)],
+        bar: { label: tx('Students'), keys: [{ key: 'students' }] },
+        columns: [{ key: 'class', label: tx('Class') }, { key: 'teacher', label: tx('Class teacher') }, { key: 'students', label: tx('Students'), align: 'right', w: 90 }],
+        rows: rows.map((r) => ({ class: r.name, teacher: r.teacher ?? tx('Not assigned'), students: Number(r.n) })) };
     }
     if (id === 'results-year') {
       // Published exams of this school year; each kind of exam counts as its weight (exams.weights), or every exam alike when none are set.
@@ -210,12 +253,17 @@ export class OfficeService {
         }
       }
       const out = [];
+      let sum = 0, counted = 0;
       for (const [studentId, v] of [...by].sort((a, b) => a[1].cls.localeCompare(b[1].cls) || a[1].name.localeCompare(b[1].name))) {
         const pct = v.w ? roundPct(v.sum / v.w, mode, decimals) : null;
-        out.push({ _student: studentId, student: v.name, class: v.cls, exams: v.n, pct: pct === null ? '–' : `${pct}%`, grade: pct === null ? '–' : (await this.settings.grading(t, { grade: v.grade })).grade(pct) });
+        if (pct !== null) { sum += pct; counted++; }
+        out.push({ _student: studentId, _sub: v.cls, student: v.name, class: v.cls, exams: v.n, pct: pct === null ? '–' : `${pct}%`, grade: pct === null ? '–' : (await this.settings.grading(t, { grade: v.grade })).grade(pct) });
       }
-      return { ...base, scope: scope(), summary: [{ label: tx('Students'), value: String(out.length) }, { label: tx('Counted'), value: weighted ? tx('By kind of exam') : tx('Every exam alike') }],
-        columns: [{ key: 'student', label: tx('Student') }, { key: 'class', label: tx('Class') }, { key: 'exams', label: tx('Exams'), align: 'right' }, { key: 'pct', label: tx('Result'), align: 'right' }, { key: 'grade', label: tx('Grade'), align: 'right' }],
+      return { ...base, scope: scope(), rowsAre: 'student',
+        summary: [fig(tx('Students'), fmtNumber(out.length), tx('with a published result')), fig(tx('Average'), counted ? `${roundPct(sum / counted, mode, decimals)}%` : '–'),
+          fig(tx('Counted'), weighted ? tx('By kind of exam') : tx('Every exam alike'))],
+        columns: [{ key: 'student', label: tx('Student') }, { key: 'class', label: tx('Class'), screen: false }, { key: 'exams', label: tx('Exams'), align: 'right', w: 90 },
+          { key: 'pct', label: tx('Result'), align: 'right', strong: true, w: 90 }, { key: 'grade', label: tx('Grade'), align: 'right', w: 80 }],
         rows: out };
     }
     if (id === 'results') {
@@ -224,16 +272,26 @@ export class OfficeService {
         `select e.name exam, c.name class_name, round(avg(r.pct)) avg, round(100.0 * count(*) filter (where r.pct >= ${Number(grading.pass)}) / count(*)) pass, count(*) n
          from exams e join classes c on c.id = e.class_id join students s on s.class_id = c.id join exam_results r on r.student_id = s.id and (r.exam_id = e.id or (r.exam_id is null and r.exam = e.name)) where e.status = 'published' and ($1::text is null or c.id = $1)
          group by e.id, e.name, c.name, c.grade, c.section order by c.grade, c.section`, [q.classId ?? null]);
-      return { ...base, scope: scope(), summary: [{ label: 'Published exams', value: String(rows.length) }],
-        columns: [{ key: 'exam', label: 'Exam' }, { key: 'class', label: 'Class' }, { key: 'students', label: 'Students', align: 'right' }, { key: 'average', label: 'Average', align: 'right' }, { key: 'grade', label: 'Grade', align: 'right' }, { key: 'pass', label: 'Passed', align: 'right' }],
-        rows: rows.map((r) => ({ exam: r.exam, class: r.class_name, students: Number(r.n), average: `${r.avg}%`, grade: grading.grade(Number(r.avg)), pass: `${r.pass}%` })) };
+      // Across every result, so a large class counts as many results as it has.
+      const n = rows.reduce((a, r) => a + Number(r.n), 0);
+      const across = (k: 'avg' | 'pass') => (n ? `${Math.round(rows.reduce((a, r) => a + Number(r[k]) * Number(r.n), 0) / n)}%` : '–');
+      return { ...base, scope: scope(), rowsAre: 'exam',
+        summary: [fig(tx('Average'), across('avg'), tx('across {n, plural, one {# published exam} other {# published exams}}', { n: rows.length })),
+          fig(tx('Passed'), across('pass'), tx('at {pass}% or more', { pass: Number(grading.pass) })), fig(tx('Published exams'), String(rows.length))],
+        bar: { label: tx('Average'), keys: [{ key: 'average' }] },
+        columns: [{ key: 'exam', label: tx('Exam') }, { key: 'class', label: tx('Class'), screen: false }, { key: 'students', label: tx('Students'), align: 'right', screen: false },
+          { key: 'average', label: tx('Average'), align: 'right', strong: true, w: 90 }, { key: 'grade', label: tx('Grade'), align: 'right', w: 80 }, { key: 'pass', label: tx('Passed'), align: 'right', w: 90 }],
+        rows: rows.map((r) => ({ _sub: tx('{cls} · {n, plural, one {# student} other {# students}}', { cls: r.class_name, n: Number(r.n) }), exam: r.exam, class: r.class_name, students: Number(r.n), average: `${r.avg}%`, grade: grading.grade(Number(r.avg)), pass: `${r.pass}%` })) };
     }
     const { rows } = await t.pool.query<{ name: string; set: string; handed: string; ontime: string; total: string }>(
       `select c.name, count(distinct h.id) set, count(*) filter (where s.handed_at is not null) handed, count(*) filter (where s.on_time) ontime, count(s.student_id) total
        from classes c join homework h on h.class_id = c.id and h.status = 'set' and ($1::date is null or h.assigned_on >= $1) and ($2::date is null or h.assigned_on <= $2)
          left join homework_submissions s on s.homework_id = h.id where ($3::text is null or c.id = $3) group by c.id, c.name, c.grade, c.section order by c.grade, c.section`, [q.from ?? null, q.to ?? null, q.classId ?? null]);
-    return { ...base, scope: scope(dated ? period([q.from ?? q.to!, q.to ?? q.from!]) : undefined), summary: [{ label: 'On time', value: `${pct(rows.reduce((a, r) => a + Number(r.ontime), 0), rows.reduce((a, r) => a + Number(r.total), 0))}%` }],
-      columns: [{ key: 'class', label: 'Class' }, { key: 'set', label: 'Homework set', align: 'right' }, { key: 'handed', label: 'Handed in', align: 'right' }, { key: 'ontime', label: 'On time', align: 'right' }],
+    const sum = (k: 'set' | 'handed' | 'ontime' | 'total') => rows.reduce((a, r) => a + Number(r[k]), 0);
+    return { ...base, scope: scope(dated ? period([q.from ?? q.to!, q.to ?? q.from!]) : undefined), rowsAre: 'class',
+      summary: [fig(tx('On time'), `${pct(sum('ontime'), sum('total'))}%`, tx('of what was due')), fig(tx('Handed in'), `${pct(sum('handed'), sum('total'))}%`, tx('late included')), fig(tx('Homework set'), fmtNumber(sum('set')))],
+      bar: { label: tx('On time'), keys: [{ key: 'ontime' }] },
+      columns: [{ key: 'class', label: tx('Class') }, { key: 'set', label: tx('Homework set'), align: 'right', w: 120 }, { key: 'handed', label: tx('Handed in'), align: 'right', w: 100 }, { key: 'ontime', label: tx('On time'), align: 'right', strong: true, w: 90 }],
       rows: rows.map((r) => ({ class: r.name, set: Number(r.set), handed: `${pct(Number(r.handed), Number(r.total))}%`, ontime: `${pct(Number(r.ontime), Number(r.total))}%` })) };
   }
 
