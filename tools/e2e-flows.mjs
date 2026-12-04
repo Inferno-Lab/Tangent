@@ -566,15 +566,20 @@ await flow('admin: an enquiry moves along the admissions board', { storage: staf
   await p.getByLabel('Phone').fill('+91 98000 55555');
   await p.getByRole('button', { name: 'Add enquiry' }).click();
   await expectVisible(p.getByText('Enquiry added.'), 'the added toast');
-  const card = p.locator('.admk', { hasText: 'E2E Child' });
-  await card.getByRole('button', { name: 'Move to Applied' }).click();
+  // A card opens; the move is in it. Found by name, as a lane shows its first five.
+  await p.getByLabel('Find').fill('E2E Child');
+  const open = () => p.getByRole('button', { name: 'Open E2E Child' }).first().click();
+  await open();
+  await p.getByRole('dialog').getByRole('button', { name: 'Move to Applied' }).click();
   await expectVisible(p.getByText(/E2E Child moved to Applied/), 'the moved toast');
   // A stage that happens on a day asks for the day.
-  await p.locator('.admk', { hasText: 'E2E Child' }).getByRole('button', { name: 'Move to Entrance test' }).click();
+  await open();
+  await p.getByRole('dialog').getByRole('button', { name: 'Move to Entrance test' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Move on that day' }).click();
   await expectVisible(p.getByText(/E2E Child moved to Entrance test/), 'the test toast');
   // A stage that messages the family asks first.
-  await p.locator('.admk', { hasText: 'E2E Child' }).getByRole('button', { name: 'Move to Offer' }).click();
+  await open();
+  await p.getByRole('dialog').getByRole('button', { name: 'Move to Offer' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Move and tell the family' }).click();
   await expectVisible(p.getByText(/E2E Child moved to Offer\. E2E Guardian is told/), 'the told toast');
   // The application page says it is closed until the school turns it on.
