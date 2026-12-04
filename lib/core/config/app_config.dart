@@ -39,12 +39,44 @@ class AppConfig {
   static String schoolPhone = '';
   static String schoolEmail = '';
 
-  /// The school's app signs in with a 6-digit PIN each person sets (console: The app → Sign in to the app with), not a password.
-  static bool signInWithPin = false;
+  /// How each role signs in to the app (console: The app → How each role signs in), by role key ('parent', 'teacher'…).
+  static Map<String, SignInRule> signIn = const {};
+
+  /// The roles the school uses the app for (console: The app → Who uses the app), in the console's order.
+  static List<String> appRoles = const ['parent', 'teacher'];
+
+  static SignInRule signInFor(String role) => signIn[role] ?? const SignInRule();
   static const version = '2.0.6';
   static const build = 216;
 
   /// Feature switches. Off until the screen and the backend for it exist, so unfinished work
   /// never reaches families. A school's build profile can turn them on with --dart-define.
   static const assistantEnabled = bool.fromEnvironment('ASSISTANT');
+}
+
+/// How one role signs in to the app: its phone, its email or either; a password or a 6-digit PIN; a code after it, or instead.
+class SignInRule {
+  const SignInRule({this.by = 'both', this.pin = false, this.codeAfter = false, this.codeInstead = false});
+
+  factory SignInRule.from(Object? json) {
+    final m = json is Map ? json : const <String, dynamic>{};
+    return SignInRule(
+      by: switch (m['with']) { 'phone' => 'phone', 'email' => 'email', _ => 'both' },
+      pin: m['secret'] == 'pin',
+      codeAfter: m['codeAfter'] == true,
+      codeInstead: m['codeInstead'] == true,
+    );
+  }
+
+  /// 'phone', 'email' or 'both'.
+  final String by;
+  final bool pin;
+  final bool codeAfter;
+  final bool codeInstead;
+
+  @override
+  bool operator ==(Object other) => other is SignInRule && other.by == by && other.pin == pin && other.codeAfter == codeAfter && other.codeInstead == codeInstead;
+
+  @override
+  int get hashCode => Object.hash(by, pin, codeAfter, codeInstead);
 }

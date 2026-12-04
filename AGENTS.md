@@ -124,7 +124,7 @@ Details: `docs/architecture.md`. How to add a screen, a repository, or an AI fea
 - Controllers live in `controllers/`, never inside a view file. Shared helpers that two files need become public and move next to the controller or into `core/utils`.
 - Comments say *why*, one line. Mark a deliberate limit with `// shortcut: <the limit>, <when to upgrade>`.
 - Visual changes: look at them (a headless shot at minimum). Light, dark, AMOLED; small phone (360×640), phone (390×844), tablet (≥ 840 wide).
-- Test accounts: no demo accounts exist. Sunrise Valley's staff sign in with `TEST_PASSWORD` and the code from the console's Test inbox; families with their phone and that code (`docs/test-school.md`, people in `.tangent-data/manifest.json`). Students and drivers sign in only when the console turns their role on (`app.roles`); the admin invites them (Students → On the app; a staff member set as a route's driver).
+- Test accounts: no demo accounts exist. Sunrise Valley's staff sign in with `TEST_PASSWORD` (and, on the web, the code from the console's Test inbox); in the app each role signs in as the console sets (`app.signIn`: phone or email, password or PIN, a code after or instead), and a family first sets its password or PIN with “Forgot it?” and the code from the Test inbox (`docs/test-school.md`, people in `.tangent-data/manifest.json`). Students and drivers sign in only when the console turns their role on (`app.roles`); the admin invites them (Students → On the app; a staff member set as a route's driver).
 
 ## Where things are
 

@@ -28,7 +28,7 @@ export function schoolApi(h: Http) {
     login: (b: LoginRequest) => h.post<LoginResponse>('/v1/auth/login', b),
     verify: (b: VerifyRequest) => h.post<TokenPair>('/v1/auth/verify', b),
     resetStart: (identifier: string) => h.post<LoginChallenge>('/v1/auth/reset/start', { identifier }),
-    resetFinish: (b: { challengeId: string; code: string; password: string }) => h.post<void>('/v1/auth/reset/finish', b),
+    resetFinish: (b: { challengeId: string; code: string; password?: string; pin?: string }) => h.post<void>('/v1/auth/reset/finish', b),
     logout: () => h.post<void>('/v1/auth/logout'),
     logoutAll: () => h.post<void>('/v1/auth/logout-all'),
     changePassword: (b: PasswordChange) => h.post<void>('/v1/auth/password', b),

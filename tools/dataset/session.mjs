@@ -1,6 +1,6 @@
 // Signs people of a running Tangent in the way they really do: the console with its password and its authenticator (on a
 // developer's machine its fixed DEMO_CODE),
-// staff with a password and the code that lands in the Test inbox, families with a code alone. Sessions are kept for a few
+// staff with a password (and a code where asked) from the Test inbox, families as their role signs in to the app. Sessions are kept for a few
 // minutes in .tangent-data/sessions.json, so the tools that run one after another (page checks, flows) stay under the
 // school's limit of five codes a person in fifteen minutes.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -110,7 +110,7 @@ export const codeIn = (m) => /\b(\d{6})\b/.exec(m.body)[1];
 export async function staffSignIn(slug, person, { password = STAFF_PASSWORD, client, fresh = false } = {}) {
   const make = async () => {
     const { message, result } = await newMessage(slug, [person.email, person.phone], /sign-in code/, () =>
-      call('/v1/auth/login', { body: { identifier: person.email, password, ...(client ? { client } : {}) }, school: slug }));
+      call('/v1/auth/login', { body: { identifier: person.email, password, ...(client ? { client } : {}) }, school: slug }), straightIn);
     if (result.step === 'done') return { accessToken: result.tokens.accessToken, user: result.tokens.user };
     const code = fromApp(result) ? await authenticatorCode(`${API}|${slug}|${person.email}`, result.challenge) : codeIn(message);
     const t = await call('/v1/auth/verify', { body: { challengeId: result.challenge.challengeId, code, ...(client ? { client } : {}) }, school: slug });
@@ -119,12 +119,32 @@ export async function staffSignIn(slug, person, { password = STAFF_PASSWORD, cli
   return fresh ? make() : remember(`${API}|${slug}|${person.email}|${client ?? 'web'}`, make, (x) => call('/v1/me', { token: x.accessToken, school: slug }));
 }
 
-/** A parent's or student's session: a code to their phone or email, from the Test inbox. */
-export async function familySignIn(slug, person, client = 'mobile') {
-  const identifier = person.phone ?? person.email;
-  return remember(`${API}|${slug}|${identifier}|${client}`, async () => {
-    const { message, result } = await newMessage(slug, [person.email, person.phone], /sign-in code/, () => call('/v1/auth/code', { body: { identifier }, school: slug }));
-    const t = await call('/v1/auth/verify', { body: { challengeId: result.challengeId ?? result.challenge?.challengeId, code: codeIn(message), client }, school: slug });
+/** The PIN the tools give a family whose role signs in to the app with one (app.signIn). */
+export const FAMILY_PIN = '482915';
+/** A sign-in that needs no message: straight in, or a code from the person's authenticator. */
+const straightIn = (r) => r?.step === 'done' || fromApp(r);
+
+/**
+ * A parent's or student's session, as their role signs in to the app (app.signIn, from the school's brand): a code where the role
+ * may use one instead; otherwise their password (or PIN), set first through "Forgot it?" with the code from the Test inbox, and a
+ * code after it where the role asks for one.
+ */
+export async function familySignIn(slug, person, client = 'mobile', role = 'parent') {
+  return remember(`${API}|${slug}|${person.phone ?? person.email}|${client}`, async () => {
+    const rule = (await call('/v1/brand', { school: slug })).signIn?.[role] ?? {};
+    const identifier = rule.with === 'email' ? person.email : person.phone ?? person.email;
+    let sent;
+    if (rule.codeInstead) {
+      sent = await newMessage(slug, [person.email, person.phone], /sign-in code/, () => call('/v1/auth/code', { body: { identifier }, school: slug }));
+    } else {
+      const secret = rule.secret === 'pin' ? { pin: FAMILY_PIN } : { password: STAFF_PASSWORD };
+      const reset = await newMessage(slug, [person.email, person.phone], /new password/, () => call('/v1/auth/reset/start', { body: { identifier }, school: slug }));
+      await call('/v1/auth/reset/finish', { body: { challengeId: reset.result.challengeId, code: codeIn(reset.message), ...secret }, school: slug });
+      sent = await newMessage(slug, [person.email, person.phone], /sign-in code/, () => call('/v1/auth/login', { body: { identifier, ...secret, client }, school: slug }), straightIn);
+      if (sent.result.step === 'done') return { accessToken: sent.result.tokens.accessToken, user: sent.result.tokens.user };
+    }
+    const challengeId = sent.result.challengeId ?? sent.result.challenge?.challengeId;
+    const t = await call('/v1/auth/verify', { body: { challengeId, code: codeIn(sent.message), client }, school: slug });
     return { accessToken: t.accessToken, user: t.user };
   }, (x) => call('/v1/f/me', { token: x.accessToken, school: slug }));
 }

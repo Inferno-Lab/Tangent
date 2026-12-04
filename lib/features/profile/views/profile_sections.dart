@@ -17,7 +17,6 @@ import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
-import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/auth/views/account_sheets.dart';
 import 'package:tangent/features/auth/views/password_sheets.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
@@ -229,11 +228,11 @@ class AccountCard extends StatelessWidget {
             detail: (user?.phone.isNotEmpty ?? false) ? user!.phone : user?.email,
             onTap: () => unawaited(showContactChange()),
           ),
-          // Staff sign in with a password; families sign in with a code and have none to change.
-          if (user?.role == UserRole.teacher)
+          // The person's role signs in with a password or a PIN (console: The app → How each role signs in): change that one.
+          if (user != null && !AppConfig.signInFor(user.role.name).pin)
             LinkRow(icon: PhosphorIconsRegular.password, label: 'auth.change_password', onTap: () => unawaited(showChangePassword())),
           LinkRow(icon: PhosphorIconsRegular.bell, label: 'menu.notifications', onTap: () => Get.toNamed<void>(AppRoutes.notifications)),
-          if (AppConfig.signInWithPin)
+          if (user != null && AppConfig.signInFor(user.role.name).pin)
             LinkRow(icon: PhosphorIconsRegular.password, label: 'pin.change', onTap: () => Get.toNamed<void>(AppRoutes.setPin)),
           LinkRow(icon: PhosphorIconsRegular.devices, label: 'account.devices', onTap: () => unawaited(showDevices())),
           LinkRow(icon: PhosphorIconsRegular.shieldCheck, label: 'privacy.title', onTap: () => unawaited(showPrivacy())),

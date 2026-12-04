@@ -13,9 +13,10 @@ afterAll(async () => {
 });
 
 describe('sign-in', () => {
-  // The school asks for a code after the password (the test school starts with it off, so other tests sign in in one call).
-  beforeAll(() => h.setSettings({ 'security.twoFactor': true }));
-  afterAll(() => h.setSettings({ 'security.twoFactor': false }));
+  // The school asks for a code after the password, on the web and in the app (the test school starts with both off, so other
+  // tests sign in in one call).
+  beforeAll(() => h.setSettings({ 'security.twoFactor': true, 'app.signIn': { teacher: { codeAfter: true } } }));
+  afterAll(() => h.setSettings({ 'security.twoFactor': false, 'app.signIn': {} }));
   /** The password, then the code that reached the person's phone, as they would. */
   const signIn = async (p: Person, client?: 'web') => {
     const step1 = await h.call('POST', '/v1/auth/login', { body: { identifier: p.email, password: STAFF_PASSWORD, client } });

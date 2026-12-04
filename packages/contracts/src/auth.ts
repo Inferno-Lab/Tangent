@@ -88,11 +88,13 @@ export type ResetStart = z.infer<typeof ResetStart>;
 export const PasswordChange = z.object({ current: z.string().min(1, 'Type your current password').max(200), next: z.string().min(8, 'Use at least 8 characters').max(200) });
 export type PasswordChange = z.infer<typeof PasswordChange>;
 
+/** A forgotten (or a first) password, or app PIN, set with the code that was sent: one of the two. */
 export const ResetFinish = z.object({
   challengeId: z.string().min(1),
   code: z.string().regex(/^\d{6}$/, 'The code is 6 digits'),
-  password: z.string().min(8, 'Use at least 8 characters').max(200),
-});
+  password: z.string().min(8, 'Use at least 8 characters').max(200).optional(),
+  pin: PinSet.shape.pin.optional(),
+}).refine((b) => !!b.password !== !!b.pin, { message: 'Choose a new password', path: ['password'] });
 export type ResetFinish = z.infer<typeof ResetFinish>;
 
 export const RefreshRequest = z.object({

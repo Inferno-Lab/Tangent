@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/services/push_service.dart';
 import 'package:tangent/core/services/school_config.dart';
@@ -13,9 +14,28 @@ import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
+import 'package:tangent/features/auth/controllers/pin_controller.dart';
 
 /// "Forgot password?" on the sign-in screen: a code to the person's email or phone, then a new password (§5.1.3).
-Future<void> showForgotPassword(String identifier) => showSheet<void>(_ForgotSheet(identifier: identifier));
+/// What a reset set: who, and the new password or PIN, so the sign-in goes on with it.
+typedef SecretSet = ({String identifier, String secret});
+
+/// "Forgot?" or a first sign-in: a code to the person's phone or email, then the new password (or the app PIN, [pin]).
+Future<SecretSet?> showForgotPassword(String identifier, {bool pin = false}) => showSheet<SecretSet>(_ForgotSheet(identifier: identifier, pin: pin));
+
+/// The sign-in identifier as the role signs in (console: The app → How each role signs in): phone, email or either.
+Widget signInIdField(TextEditingController controller, String by, {IconData? icon, TextInputAction? action}) => Field(
+      controller: controller,
+      label: switch (by) { 'phone' => 'auth.phone', 'email' => 'auth.email', _ => 'auth.email_or_phone' },
+      hint: switch (by) { 'phone' => 'field.phone_example', 'email' => 'field.email_example', _ => 'field.email_or_phone_example' },
+      help: switch (by) { 'phone' => 'field.sign_in_phone', 'email' => 'field.sign_in_email', _ => 'field.sign_in_id' },
+      icon: icon ?? (by == 'phone' ? PhosphorIconsRegular.phone : PhosphorIconsRegular.envelopeSimple),
+      keyboard: by == 'phone' ? TextInputType.phone : TextInputType.emailAddress,
+      autofillHints: by == 'phone' ? const [AutofillHints.telephoneNumber, AutofillHints.username] : const [AutofillHints.email, AutofillHints.username],
+      textInputAction: action,
+      maxLength: 254,
+      validator: switch (by) { 'phone' => Validators.phone, 'email' => Validators.email, _ => Validators.emailOrPhone },
+    );
 
 /// Profile → Change password, for staff who sign in with one.
 Future<void> showChangePassword() => showSheet<void>(const _ChangeSheet());
@@ -46,9 +66,12 @@ Future<bool> _send(String path, Map<String, dynamic> body, {void Function(dynami
 }
 
 class _ForgotSheet extends StatefulWidget {
-  const _ForgotSheet({required this.identifier});
+  const _ForgotSheet({required this.identifier, required this.pin});
 
   final String identifier;
+
+  /// Sets the app PIN instead of a password (the person's role signs in with one).
+  final bool pin;
 
   @override
   State<_ForgotSheet> createState() => _ForgotSheetState();
@@ -76,33 +99,38 @@ class _ForgotSheetState extends State<_ForgotSheet> {
   Future<void> _finish() async {
     if (!SheetBody.valid()) return;
     setState(() => _busy = true);
-    final ok = await _send('/v1/auth/reset/finish', {'challengeId': _challenge, 'code': _code.text.trim(), 'password': _password.text});
+    final ok = await _send('/v1/auth/reset/finish', {'challengeId': _challenge, 'code': _code.text.trim(), if (widget.pin) 'pin': _password.text else 'password': _password.text});
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
-      Get.back<void>();
-      ToastHelper.show('auth.password_reset_done', kind: ToastKind.success);
+      Get.back<SecretSet>(result: (identifier: _who.text.trim(), secret: _password.text));
+      ToastHelper.show(widget.pin ? 'pin.saved' : 'auth.password_saved', kind: ToastKind.success);
     }
   }
 
   @override
   Widget build(BuildContext context) => SheetBody(
     padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-    footer: Btn(_challenge == null ? 'auth.send_code' : 'auth.save_password', expand: true, loading: _busy, onPressed: _challenge == null ? _start : _finish),
+    footer: Btn(_challenge == null ? 'auth.send_code' : widget.pin ? 'pin.save' : 'auth.save_password', expand: true, loading: _busy, onPressed: _challenge == null ? _start : _finish),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-      Text('auth.forgot_title'.tr, style: context.type.h2),
+      Text(widget.pin ? 'auth.forgot_pin_title'.tr : 'auth.forgot_title'.tr, style: context.type.h2),
       const SizedBox(height: 6),
-      Text(_challenge == null ? 'auth.forgot_body'.tr : 'auth.code_sent_to'.trp({'to': _sentTo}), style: context.type.s),
+      Text(_challenge == null ? (widget.pin ? 'auth.forgot_pin_body'.tr : 'auth.forgot_body'.tr) : 'auth.code_sent_to'.trp({'to': _sentTo}), style: context.type.s),
       const SizedBox(height: 16),
       if (_challenge == null)
-        Field(controller: _who, label: 'auth.email_or_phone'.tr, hint: 'field.email_or_phone_example', icon: PhosphorIconsRegular.at, keyboard: TextInputType.emailAddress, maxLength: 254, help: 'field.sign_in_id', validator: Validators.emailOrPhone)
+        signInIdField(_who, 'both', icon: PhosphorIconsRegular.at)
       else ...[
         Field(controller: _code, label: 'auth.code'.tr, hint: '123456', icon: PhosphorIconsRegular.hash, keyboard: TextInputType.number, maxLength: 6, help: 'field.code', validator: Validators.otp),
         const SizedBox(height: 12),
-        Field(controller: _password, label: 'auth.new_password'.tr, icon: PhosphorIconsRegular.lockSimple, obscure: true, help: 'auth.password_rule'.trp({'n': '${SchoolConfig.passwordMinLength}'}), validator: Validators.newPassword),
+        if (widget.pin)
+          Field(controller: _password, label: 'pin.title_new'.tr, hint: 'pin.hint', icon: PhosphorIconsRegular.lockSimple, obscure: true, keyboard: TextInputType.number, maxLength: 6,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly], help: 'pin.private',
+              validator: (v) => !RegExp(r'^\d{6}$').hasMatch(v ?? '') ? 'pin.six_digits' : easyPin(v!) ? 'pin.too_easy' : null)
+        else
+          Field(controller: _password, label: 'auth.new_password'.tr, icon: PhosphorIconsRegular.lockSimple, obscure: true, help: 'auth.password_rule'.trp({'n': '${SchoolConfig.passwordMinLength}'}), validator: Validators.newPassword),
       ],
       ],
     ),

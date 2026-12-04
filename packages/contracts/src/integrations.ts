@@ -317,7 +317,7 @@ export function fieldProblem(field: ProviderField, value: unknown): string | nul
 /** Messages the platform sends itself, besides the school's own (MESSAGE_EVENTS): they need DLT templates too. */
 export const SYSTEM_MESSAGES = [
   { key: 'auth.code', label: 'Sign-in code', vars: ['code', 'school', 'minutes'], text: 'Your Tangent sign-in code for {school} is {code}. It expires in {minutes} minutes.' },
-  { key: 'auth.reset', label: 'Code to set a new password', vars: ['code', 'school', 'minutes'], text: 'Your Tangent code to set a new password for {school} is {code}. It expires in {minutes} minutes.' },
+  { key: 'auth.reset', label: 'Code to set a new password or PIN', vars: ['code', 'school', 'minutes'], text: 'Your Tangent code to set a new password or PIN for {school} is {code}. It expires in {minutes} minutes.' },
 ] as const;
 
 export const providerDef = (key: string): ProviderDef | undefined => INTEGRATION_PROVIDERS.find((p) => p.key === key);

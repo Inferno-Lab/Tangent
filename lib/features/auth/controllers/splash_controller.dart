@@ -21,8 +21,9 @@ class SplashController extends GetxController {
     DeepLinks.booted = true;
     final auth = Get.find<AuthService>();
     if (auth.isLoggedIn) {
-      // A school that moved its app to PINs: one signed in before it sets their PIN once, then goes on as usual.
-      final pinFirst = AppConfig.signInWithPin && auth.user.value?.hasPin == false;
+      // A role the school moved to PINs: one signed in before it sets their PIN once, then goes on as usual.
+      final user = auth.user.value;
+      final pinFirst = user != null && AppConfig.signInFor(user.role.name).pin && !user.hasPin;
       unawaited(Get.offAllNamed<void>(pinFirst ? AppRoutes.setPin : AppRoutes.shell, arguments: pinFirst ? {'afterSignIn': true} : null));
       return;
     }

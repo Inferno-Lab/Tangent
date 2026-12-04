@@ -131,4 +131,4 @@ const done = [];
   if (await tryDays(1, 10, (d) => call('/v1/visitors', { body: { name: 'Ruth Okafor', phone: '', purpose: 'meeting', hostId: host, expectedOn: d }, ...as(desk) }))) done.push('a visitor expected');
 }
 console.log(`  School life: ${done.join(', ') || 'nothing (the school is closed these days)'}`);
-console.log(`${s.name} has moved in (run ${run.id}): ${manifest.expect.students} students, ${manifest.expect.staff} staff. Staff a tester signs in as use TEST_PASSWORD; families sign in with a code from the console's Test inbox.`);
+console.log(`${s.name} has moved in (run ${run.id}): ${manifest.expect.students} students, ${manifest.expect.staff} staff. Staff a tester signs in as use TEST_PASSWORD; families set a password with “Forgot it?” and the code from the console's Test inbox.`);

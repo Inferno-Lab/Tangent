@@ -19,6 +19,8 @@ const post = (token: string, url: string, body?: unknown) => h.call('POST', `/v1
 
 beforeAll(async () => {
   h = await startHarness();
+  // These tests follow families who sign in to the app with a code (app.signIn: a code instead of the password).
+  await h.setSettings({ 'app.signIn': { parent: { codeInstead: true }, student: { codeInstead: true } } });
   parent = await h.login(h.people.parentOfTwo.phone);
   teacher = await h.login(h.people.classTeacher.email);
   admin = await h.login();
@@ -404,7 +406,10 @@ describe('family accounts', () => {
   });
   it('keeps staff on their password, and a reset code only resets', async () => {
     const me = h.people.classTeacher;
-    expect((await h.call('POST', '/v1/auth/code', { body: { identifier: me.email } })).status).toBe(400);
+    // Teachers may not use a code instead (app.signIn): the answer is the one anyone gets, and no code is sent.
+    const before = await h.lastMessage(me.phone!);
+    expect((await h.call('POST', '/v1/auth/code', { body: { identifier: me.email } })).status).toBe(200);
+    expect(await h.lastMessage(me.phone!)).toEqual(before);
     const reset = (await h.call('POST', '/v1/auth/reset/start', { body: { identifier: me.email } })).json;
     expect((await h.call('POST', '/v1/auth/verify', { body: { challengeId: reset.challengeId, code: await h.codeSentTo(me.phone!) } })).status).toBe(401);
     const again = (await h.call('POST', '/v1/auth/reset/start', { body: { identifier: me.email } })).json;

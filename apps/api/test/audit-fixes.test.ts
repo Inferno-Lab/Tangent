@@ -115,6 +115,9 @@ describe('notices', () => {
 });
 
 describe('sign-in codes', () => {
+  // Families who may sign in with a code instead of their password (app.signIn).
+  beforeAll(() => h.setSettings({ 'app.signIn': { parent: { codeInstead: true } } }));
+  afterAll(() => h.setSettings({ 'app.signIn': {} }));
   it('many wrong codes sent at once still get three tries between them', async () => {
     const phone = h.people.parentOfOne.phone!;
     const ch = (await h.call('POST', '/v1/auth/code', { body: { identifier: phone } })).json;

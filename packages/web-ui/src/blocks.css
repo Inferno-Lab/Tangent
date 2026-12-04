@@ -371,3 +371,6 @@
 .nest .setwas{flex-basis:100%;font:400 13px/18px var(--fb);color:var(--ink3);overflow-wrap:anywhere}
 .nest .setv b{font:650 14px/20px var(--fb);color:var(--ink);overflow-wrap:anywhere}
 @media (max-width:600px){.nest .setline{grid-template-columns:minmax(0,1fr);gap:4px}}
+.nest .signin-roles{display:flex;flex-direction:column}
+.nest .signin-role{display:flex;flex-direction:column;gap:12px;padding:16px 0;border-top:1px solid var(--line)}
+.nest .signin-role:first-child{border-top:0;padding-top:4px}

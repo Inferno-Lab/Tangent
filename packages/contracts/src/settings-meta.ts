@@ -14,7 +14,7 @@ const regionName = (c: string): string => {
 /** How the console edits a setting. The console builds its Configuration forms from this list, so a new setting needs no new screen. */
 export type SettingKind =
   | 'text' | 'textarea' | 'number' | 'place' | 'bool' | 'enum' | 'color' | 'time' | 'date' | 'language'
-  | 'multi' | 'appRoles' | 'appLayout' | 'notifyRules' | 'templates' | 'classes' | 'logo'
+  | 'multi' | 'appRoles' | 'appLayout' | 'appSignIn' | 'notifyRules' | 'templates' | 'classes' | 'logo'
   | 'houses' | 'categories' | 'strings' | 'gradingScale' | 'paymentMethods' | 'attendanceMarks' | 'vocabulary' | 'list' | 'customFields' | 'workflows' | 'taxSplit' | 'addressFormat' | 'gradingSchemes' | 'documentTemplates' | 'admissionStages' | 'timetableCycle' | 'weights' | 'lateRule' | 'reminderDays' | 'hours' | 'libraryTypes' | 'libraryMembers' | 'tripSessions' | 'leaveTypes' | 'certificateTypes';
 
 export interface SettingMeta {
@@ -90,7 +90,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'brand.color': { group: 'Look', label: 'Brand colour', kind: 'color', help: 'Every colour of the school’s admin, sign-in pages and app is worked out from this colour’s hue (Tangent Hue), in light, dark and AMOLED. Any colour reads well: the contrast is checked for every hue.' },
   'app.roles': { group: 'The app', label: 'Who uses the app', kind: 'appRoles', help: 'A role that is off cannot sign in to the app and is told to ask the school. Staff always have the admin.' },
   'app.layout': { group: 'The app', label: 'What each role sees', kind: 'appLayout', help: 'For each role: up to four bottom tabs (Profile is always added last), the Home cards and the quick buttons, in order. Only what the school’s modules offer that role can be chosen.' },
-  'app.signIn': { group: 'The app', label: 'Sign in to the app with', kind: 'enum', options: [['password', 'A password'], ['pin', 'A 6-digit PIN']], help: 'PIN: each person sets a PIN once, after signing in with a one-time code, and signs in with it on any phone. Easy PINs are refused; ten wrong tries and the PIN must be set again. Staff still give their second step. The admin always uses passwords.' },
+  'app.signIn': { group: 'The app', label: 'How each role signs in to the app', kind: 'appSignIn', help: 'For each role: its phone, its email or either; a password or a 6-digit PIN; and whether a one-time code is asked after them, or can be used instead. A forgotten or first password or PIN is always set with a code to the phone or email. Easy PINs are refused; ten wrong tries and it must be set again. Staff who run the school still give their authenticator app’s code, as in the admin; the admin on the web keeps its own sign-in (Sign-in and security).' },
   'app.languages': { group: 'The app', label: 'Languages offered', kind: 'multi', options: LANGUAGES, help: 'The app’s language choices. Someone who picked one taken away gets the school’s default.' },
   'security.twoFactor': { group: 'Sign-in and security', label: 'Staff confirm sign-in with a code', kind: 'bool', risky: true, help: 'Turning this off weakens every staff account.' },
   'security.staffAuthenticator': { group: 'Sign-in and security', label: 'Staff who run the school use an authenticator app', kind: 'bool', risky: true, help: 'Anyone who can change settings, staff or refunds confirms sign-in with a code from an authenticator app, which someone holding their phone number cannot pass. Turning this off lets a text message do instead.' },
