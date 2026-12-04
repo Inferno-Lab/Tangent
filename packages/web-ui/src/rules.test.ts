@@ -195,6 +195,12 @@ describe('the design system', { timeout: 30_000 }, () => {
       'every var(--token) a page uses is defined in a stylesheet (hue.css, hue-parts.css, nest.css…): use var(--fb), var(--s2), var(--bad-i)…').toEqual([]);
   });
 
+  it('names every kind of background work on the console’s Health page', () => {
+    const kinds = [...read(path.join(root, 'packages/db/src/queue.ts')).match(/JOB_KINDS = \[([^\]]+)\]/)![1]!.matchAll(/'([\w.]+)'/g)].map((m) => m[1]!);
+    const page = read(path.join(root, 'apps/console/src/pages/health/HealthPage.tsx'));
+    expect(kinds.filter((k) => !page.includes(`'${k}': tr(`)), 'give each job kind in JOB_KINDS a name in JOB_LABELS, or Health shows its code name').toEqual([]);
+  });
+
   const files = [...css, ...allTsx].filter((f) => !fixed(f));
 
   it('sets type from the scale', () => {
