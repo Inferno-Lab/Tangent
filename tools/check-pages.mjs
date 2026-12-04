@@ -120,8 +120,9 @@ async function popups(page, url) {
       await page.evaluate((sel) => { window.__scanRoot = [...document.querySelectorAll(sel)].at(-1); }, POP);
       // The older popup scans read rolling counters and help lines as faults: they fail only with --strict.
       if (has('--strict')) for (const s of ['align', 'empty', 'cutoff']) for (const f of await page.evaluate(scans[s]).catch(() => [])) out.push(`popup from ${label}: ${s}: ${f}`);
-      // Enforced in popups too: their fields line up.
+      // Enforced in popups too: their fields line up, and their lines read cleanly.
       for (const f of await page.evaluate(scans.fields).catch(() => [])) out.push(`popup from ${label}: fields: ${f}`);
+      for (const f of await page.evaluate(scans.lines).catch(() => [])) out.push(`popup from ${label}: lines: ${f}`);
       await page.evaluate(() => { delete window.__scanRoot; });
     }
     await page.keyboard.press('Escape');
@@ -170,6 +171,10 @@ async function worker() {
     for (const f of await page.evaluate(scans.tips).catch(() => [])) found.push(`tooltip: ${f}`);
     for (const f of await page.evaluate(scans.fields).catch(() => [])) found.push(`fields: ${f}`);
     for (const f of await page.evaluate(scans.corners).catch(() => [])) found.push(`corners: ${f}`);
+    // The owner's line faults (December 2026): a column title off its values, text touching text, wrapped chips with no room
+    // between their lines, a part floating mid-row, an action pushed below its list, a box wider than its one control.
+    if (!SCANS.includes('lines')) for (const f of await page.evaluate(scans.lines).catch((e) => [`scan failed: ${e.message}`])) found.push(`lines: ${f}`);
+    else for (const f of noted.filter((x) => x.startsWith('lines: '))) found.push(f);
     for (const f of await page.evaluate(scans.longdata).catch((e) => [`scan failed: ${e.message}`])) found.push(`long data: ${f}`);
     if (has('--popups')) for (const f of await popups(page, it.url)) found.push(f);
     if (shots) await page.screenshot({ fullPage: true, path: `${shots}/${it.name.replace(/[/?&=%:*"<>|]/g, '_')}-${w}-${it.dark ? 'dark' : 'light'}.png` });

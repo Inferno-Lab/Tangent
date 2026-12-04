@@ -11,6 +11,17 @@ import { usePageTabs } from './tabs';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+// One box each, a line long: two of them in a row sit side by side, so a page of numbers and names reads in half the length.
+const SHORT = new Set(['text', 'number', 'enum', 'language', 'time', 'date', 'color']);
+function pairs(keys: SettingKey[]): SettingKey[][] {
+  const out: SettingKey[][] = [];
+  for (let i = 0; i < keys.length; i++) {
+    const [a, b] = [keys[i]!, keys[i + 1]];
+    if (b && SHORT.has(SETTINGS_META[a].kind) && SHORT.has(SETTINGS_META[b].kind)) { out.push([a, b]); i++; } else out.push([a]);
+  }
+  return out;
+}
+
 /**
  * Settings as the school changes them itself (docs/one-shot-plan.md §3.1): its own are editable for whoever may change each
  * (`maySetting`: `settings.manage` and sight of the module, or the module's own setup permission), saved together with an optional reason; a risky one goes to
@@ -58,13 +69,16 @@ export function SettingsEditor({ keys: asked, title = t('admin.settings_view.set
   if (!v) return null;
   return (
     <div className={shake.cls}>
-      <Card title={title} chip={changed.length ? <span className="chip a">{changed.length} {t('admin.settings_view.unsaved')}</span> : undefined}>
+      <Card title={title} chip={changed.length ? <span className="chip a">{t('admin.settings_view.n_unsaved', { n: changed.length })}</span> : undefined}>
         {!keys.length && <EmptyNote icon="setup" title={t('admin.settings_view.nothing_to_set_here')} body={t('admin.settings_view.this_part_of_the_school')} />}
         {!can && keys.length > 0 && <div className="help" style={{ marginTop: 0 }}>{t('admin.settings_view.you_can_see_these_settings')}</div>}
-        {keys.map((k) => {
-          // A floor (security, privacy) still lets the school be stricter, so it stays editable.
-          const readOnly = !may(k) || (!!locked(k) && !TIGHTEN[k]);
-          return <SettingRow key={k} meta={SETTINGS_META[k]} value={value(k)} error={err[k]} disabled={readOnly} ctx={{ ...v, previewDocument: app.api.settings.previewDocument }} note={why(k)} onChange={(x) => { setEdits((e) => ({ ...e, [k]: x })); setErr({}); }} />;
+        {pairs(keys).map((two) => {
+          const row = (k: SettingKey) => {
+            // A floor (security, privacy) still lets the school be stricter, so it stays editable.
+            const readOnly = !may(k) || (!!locked(k) && !TIGHTEN[k]);
+            return <SettingRow key={k} meta={SETTINGS_META[k]} value={value(k)} error={err[k]} disabled={readOnly} ctx={{ ...v, previewDocument: app.api.settings.previewDocument }} note={why(k)} onChange={(x) => { setEdits((e) => ({ ...e, [k]: x })); setErr({}); }} />;
+          };
+          return two.length > 1 ? <div key={two[0]} className="two">{two.map(row)}</div> : row(two[0]!);
         })}
         {can && keys.length > 0 && (
           <div style={{ marginTop: 16 }}>

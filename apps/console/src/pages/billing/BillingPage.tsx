@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { CAPABILITY_LABELS, fmtMoney, schoolToday, type Capability, type InvoiceRowC } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, MonthField, NumberField, Select, useShake, EmptyState, EmptyNote, t as tr, confirmFirst } from '@tangent/web-ui';
+import { AreaField, DateField, Dialog, EmptyCard, Field, MonthField, NumberField, Select, useShake, EmptyState, EmptyNote, t as tr, confirmFirst } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -62,9 +62,9 @@ export function BillingPage() { const app = useApp();
       overlays={open && <InvoiceDialog r={open} can={canWrite} onClose={() => setOpen(null)} onDone={(m) => { setOpen(null); refresh(); say(m); }} />}>
       {all.length > 0 && (
         <section className="grid">
-          <div className="tile t-v s4 rise"><span className="lbl">{tr('console.billing_page.invoiced')}{' '}{shownMonth}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{sum(live(inMonth))}</div><div style={{ opacity: .75, font: '600 13px var(--fb)' }}>{inMonth.length} {tr('console.billing_page.invoices')}{' '}{sum(live(all))} {tr('console.billing_page.all_time')}</div></div>
+          <div className="tile t-v s4 rise"><span className="lbl">{tr('console.billing_page.invoiced')}{' '}{shownMonth}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{sum(live(inMonth))}</div><div style={{ opacity: .75, font: '600 13px var(--fb)' }}>{tr('console.billing_page.n_invoices', { n: inMonth.length })}{' '}{sum(live(all))} {tr('console.billing_page.all_time')}</div></div>
           <div className="tile t-g s4 rise" style={{ '--d': '.05s' } as React.CSSProperties}><span className="lbl">{tr('console.billing_page.paid_2')}{' '}{shownMonth}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{sum(live(inMonth), (r) => r.paid)}</div><div style={{ opacity: .8, font: '600 13px var(--fb)' }}>{sum(live(all), (r) => r.paid)} {tr('console.billing_page.all_time')}</div></div>
-          <div className="tile t-a s4 rise" style={{ '--d': '.1s' } as React.CSSProperties}><span className="lbl">{tr('console.billing_page.still_to_collect')}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{sum(live(all), (r) => r.left)}</div><div style={{ opacity: .75, font: '600 13px var(--fb)' }}>{all.filter((r) => r.status === 'overdue').length} {tr('console.billing_page.overdue_all_time')}</div></div>
+          <div className="tile t-a s4 rise" style={{ '--d': '.1s' } as React.CSSProperties}><span className="lbl">{tr('console.billing_page.still_to_collect')}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{sum(live(all), (r) => r.left)}</div><div style={{ opacity: .75, font: '600 13px var(--fb)' }}>{tr('console.billing_page.n_overdue_all_time', { n: all.filter((r) => r.status === 'overdue').length })}</div></div>
         </section>
       )}
       {all.length === 0 ? (
@@ -155,7 +155,7 @@ function InvoiceDialog({ r, can, onClose, onDone }: { r: InvoiceRowC; can: boole
           </div>
           <Field label={tr('console.billing_page.payment_reference')} value={f.reference} onChange={(v) => set({ reference: v })} error={err.reference} maxLength={80} placeholder={tr('console.billing_page.bank_transfer_reference')} />
         </>}
-        {(mode === 'cancel' || mode === 'dispute') && <Field label={mode === 'cancel' ? tr('console.billing_page.why_cancel') : tr('console.billing_page.what_they_dispute')} value={f.note} onChange={(note) => set({ note })} error={err.note} maxLength={300} placeholder={mode === 'cancel' ? tr('console.billing_page.why_cancel_example') : tr('console.billing_page.what_they_dispute_example')} />}
+        {(mode === 'cancel' || mode === 'dispute') && <AreaField rows={2} label={mode === 'cancel' ? tr('console.billing_page.why_cancel') : tr('console.billing_page.what_they_dispute')} value={f.note} onChange={(note) => set({ note })} error={err.note} maxLength={300} placeholder={mode === 'cancel' ? tr('console.billing_page.why_cancel_example') : tr('console.billing_page.what_they_dispute_example')} />}
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>

@@ -12,11 +12,11 @@ const money = (n: number) => fmtMoney(n);
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
 const REPORTS: ReportInfo[] = [
-  { id: 'attendance-class', title: 'Attendance by class', blurb: 'Present, late, absent and leave for every class over a period (the last 30 school days unless chosen).', area: 'Attendance', filters: ['dates', 'class'], needs: 'attendance', see: 'attendance.read' },
+  { id: 'attendance-class', title: 'Attendance by class', blurb: 'How each class’s register read over a period (the last six weeks unless chosen): the share of its marks that were present, late, absent or on leave.', area: 'Attendance', filters: ['dates', 'class'], needs: 'attendance', see: 'attendance.read' },
   { id: 'attendance-low', title: 'Low attendance', blurb: 'Students present on fewer days than the school’s attendance goal over a period (this month unless chosen).', area: 'Attendance', filters: ['dates', 'class'], needs: 'attendance', see: 'attendance.read' },
   { id: 'attendance-persistent', title: 'Persistent absence', blurb: 'Students who missed more than the school’s limit of the year so far (Attendance → Settings), leave included, counted in registers.', area: 'Attendance', filters: ['class'], needs: 'attendance', see: 'attendance.read' },
   { id: 'fees-collection', title: 'Fees by type', blurb: 'What was billed, collected and is still due for each kind of fee (fees due in the period, if one is chosen).', area: 'Fees', filters: ['dates', 'class'], needs: 'fees', see: 'fees.read' },
-  { id: 'fees-defaulters', title: 'Overdue families', blurb: 'Families with an unpaid fee past its due date, largest first.', area: 'Fees', filters: ['class'], needs: 'fees', see: 'fees.read' },
+  { id: 'fees-defaulters', title: 'Overdue fees', blurb: 'Students with an unpaid fee past its due date, largest first, with the guardian to call.', area: 'Fees', filters: ['class'], needs: 'fees', see: 'fees.read' },
   { id: 'strength', title: 'Class strength', blurb: 'Students in every class, with the class teacher.', area: 'People', filters: [], needs: null, see: 'students.read' },
   { id: 'results', title: 'Exam results by class', blurb: 'Average and pass rate of every published exam.', area: 'Learning', filters: ['class'], needs: 'exams', see: 'exams.read' },
   { id: 'results-year', title: 'Year result', blurb: 'Each student’s result for the year so far: every published exam, each kind counting as much as Exams → Settings says.', area: 'Learning', filters: ['class'], needs: 'exams', see: 'exams.read' },
@@ -113,14 +113,16 @@ export class OfficeService {
     const base = { id, title: info.title };
     if (id === 'attendance-class') {
       const p = period([addDays(last, -42), last]);
-      const { rows } = await t.pool.query<{ name: string; students: string; p: string; l: string; a: string; v: string }>(
-        `select c.name, count(distinct s.id) students, count(*) filter (where m.status = 'present') p, count(*) filter (where m.status = 'late') l, count(*) filter (where m.status = 'absent') a, count(*) filter (where m.status = 'leave') v
+      // Each mark is one student on one day, so the marks are shown as shares of the class's marks, never beside the head count.
+      const { rows } = await t.pool.query<{ name: string; students: string; days: string; p: string; l: string; a: string; v: string }>(
+        `select c.name, count(distinct s.id) students, count(distinct x.date) filter (where m.status is not null) days, count(*) filter (where m.status in ('present','half_day')) p, count(*) filter (where m.status = 'late') l, count(*) filter (where m.status = 'absent') a, count(*) filter (where m.status = 'leave') v
          from classes c join students s on s.class_id = c.id and s.status = 'active' left join attendance_sessions x on x.class_id = c.id and x.date between $1 and $2 left join attendance_marks m on m.session_id = x.id and m.student_id = s.id
          where ($3::text is null or c.id = $3) group by c.id, c.name, c.grade, c.section order by c.grade, c.section`, [p[0], p[1], q.classId ?? null]);
-      const tot = rows.reduce((a, r) => ({ p: a.p + Number(r.p), n: a.n + Number(r.p) + Number(r.l) + Number(r.a) + Number(r.v) }), { p: 0, n: 0 });
-      return { ...base, scope: scope(p), summary: [{ label: 'Classes', value: String(rows.length) }, { label: 'Present or late', value: `${pct(tot.p + rows.reduce((a, r) => a + Number(r.l), 0), tot.n)}%` }],
-        columns: [{ key: 'class', label: 'Class' }, { key: 'students', label: 'Students', align: 'right' }, { key: 'present', label: 'Present', align: 'right' }, { key: 'late', label: 'Late', align: 'right' }, { key: 'absent', label: 'Absent', align: 'right' }, { key: 'leave', label: 'Leave', align: 'right' }, { key: 'rate', label: 'Rate', align: 'right' }],
-        rows: rows.map((r) => { const n = Number(r.p) + Number(r.l) + Number(r.a) + Number(r.v); return { class: r.name, students: Number(r.students), present: Number(r.p), late: Number(r.l), absent: Number(r.a), leave: Number(r.v), rate: `${pct(Number(r.p) + Number(r.l), n)}%` }; }) };
+      const marks = (r: (typeof rows)[number]) => Number(r.p) + Number(r.l) + Number(r.a) + Number(r.v);
+      const tot = rows.reduce((a, r) => ({ s: a.s + Number(r.students), in: a.in + Number(r.p) + Number(r.l), n: a.n + marks(r) }), { s: 0, in: 0, n: 0 });
+      return { ...base, scope: scope(p), summary: [{ label: 'Classes', value: String(rows.length) }, { label: 'Students', value: String(tot.s) }, { label: 'Present or late', value: `${pct(tot.in, tot.n)}%` }],
+        columns: [{ key: 'class', label: 'Class' }, { key: 'students', label: 'Students', align: 'right' }, { key: 'days', label: 'Days marked', align: 'right' }, { key: 'present', label: 'Present', align: 'right' }, { key: 'late', label: 'Late', align: 'right' }, { key: 'absent', label: 'Absent', align: 'right' }, { key: 'leave', label: 'On leave', align: 'right' }, { key: 'rate', label: 'Present or late', align: 'right' }],
+        rows: rows.map((r) => { const n = marks(r), share = (v: string) => `${pct(Number(v), n)}%`; return { class: r.name, students: Number(r.students), days: Number(r.days), present: share(r.p), late: share(r.l), absent: share(r.a), leave: share(r.v), rate: `${pct(Number(r.p) + Number(r.l), n)}%` }; }) };
     }
     if (id === 'attendance-low') {
       const p = period([`${last.slice(0, 7)}-01`, last]);
@@ -160,7 +162,7 @@ export class OfficeService {
       const billed = rows.reduce((a, r) => a + Number(r.billed), 0);
       const col = rows.reduce((a, r) => a + Number(r.collected), 0);
       return { ...base, scope: scope(dated ? period([q.from ?? q.to!, q.to ?? q.from!]) : undefined), summary: [{ label: 'Billed', value: money(billed) }, { label: 'Collected', value: money(col) }, { label: 'Still due', value: money(billed - col) }],
-        columns: [{ key: 'head', label: 'Fee' }, { key: 'billed', label: 'Billed', align: 'right' }, { key: 'collected', label: 'Collected', align: 'right' }, { key: 'due', label: 'Still due', align: 'right' }, { key: 'rate', label: 'Collected', align: 'right' }],
+        columns: [{ key: 'head', label: 'Fee' }, { key: 'billed', label: 'Billed', align: 'right' }, { key: 'collected', label: 'Collected', align: 'right' }, { key: 'due', label: 'Still due', align: 'right' }, { key: 'rate', label: 'Share collected', align: 'right' }],
         rows: rows.map((r) => ({ head: r.head_name, billed: money(Number(r.billed)), collected: money(Number(r.collected)), due: money(Number(r.billed) - Number(r.collected)), rate: `${pct(Number(r.collected), Number(r.billed))}%` })) };
     }
     if (id === 'fees-defaulters') {
@@ -170,7 +172,7 @@ export class OfficeService {
          from fee_invoices i join students s on s.id = i.student_id join classes c on c.id = s.class_id left join paid on paid.invoice_id = i.id
            left join student_guardians sg on sg.student_id = s.id and sg.is_primary left join guardians g on g.id = sg.guardian_id
          where i.due_on < $1 and i.amount - i.waived_amount - coalesce(paid.p, 0) > 0 and s.status = 'active' and ($2::text is null or c.id = $2) group by s.id, s.name, c.name, g.name order by 5 desc, s.name limit 1000`, [today, q.classId ?? null]);
-      return { ...base, scope: scope(), summary: [{ label: 'Families', value: String(rows.length) }, { label: 'Overdue', value: money(rows.reduce((a, r) => a + Number(r.amount), 0)) }],
+      return { ...base, scope: scope(), summary: [{ label: 'Students', value: String(rows.length) }, { label: 'Overdue', value: money(rows.reduce((a, r) => a + Number(r.amount), 0)) }],
         columns: [{ key: 'student', label: 'Student' }, { key: 'class', label: 'Class' }, { key: 'guardian', label: 'Guardian' }, { key: 'since', label: 'Oldest due date' }, { key: 'amount', label: 'Overdue', align: 'right' }],
         rows: rows.map((r) => ({ _student: r.id, student: r.name, class: r.class_name, guardian: r.guardian ?? '', since: dayMonth(r.oldest), amount: money(Number(r.amount)) })) };
     }

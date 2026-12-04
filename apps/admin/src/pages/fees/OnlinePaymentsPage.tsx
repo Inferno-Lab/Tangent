@@ -61,7 +61,7 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
           <div className="tbl scroll-x"><div style={{ minWidth: 720 }} className="lscroll">
             <div className="grd th" style={{ '--cols': '140px minmax(0,1.4fr) minmax(0,1.4fr) 110px 100px 190px' } as React.CSSProperties}><span>{t('admin.online_payments_page.receipt')}</span><span>{t('admin.online_payments_page.student')}</span><span>{t('admin.online_payments_page.fee')}</span><span>{t('admin.online_payments_page.amount')}</span><span>{t('admin.online_payments_page.paid')}</span><span></span></div>
             {list.map((p) => (
-              <div key={p.id} className="grd rw" style={{ '--cols': '140px minmax(0,1.4fr) minmax(0,1.4fr) 110px 100px 190px', height: 'auto', minHeight: 52, padding: '8px 20px' } as React.CSSProperties}>
+              <div key={p.id} className="grd rw" style={{ '--cols': '140px minmax(0,1.4fr) minmax(0,1.4fr) 110px 100px 190px', height: 'auto', minHeight: 52, paddingBlock: 8 } as React.CSSProperties}>
                 <b className="num" style={{ font: '700 13px var(--fb)' }} data-tip={p.providerPaymentId}>{p.receiptNo}</b>
                 <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{p.student}</span>
                 <span className="help" style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }} data-tip={p.title}>{p.title}</span>
@@ -76,7 +76,7 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
           </div></div>
           {found.length > 25 && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 20px 16px', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
-              <span className="help">{(page - 1) * 25 + 1}–{(page - 1) * 25 + list.length} {t('admin.online_payments_page.of')}{' '}{found.length}</span>
+              <span className="help">{t('admin.online_payments_page.range_of', { from: (page - 1) * 25 + 1, to: (page - 1) * 25 + list.length, total: found.length })}</span>
               <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('admin.online_payments_page.previous')}</button><button className="btn sm" disabled={page * 25 >= found.length} onClick={() => setPage(page + 1)}>{t('admin.online_payments_page.next')}</button></span>
             </div>
           )}

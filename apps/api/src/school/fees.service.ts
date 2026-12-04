@@ -43,9 +43,9 @@ export class FeesService {
         `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id)
          select (select coalesce(sum(amount - refunded),0) from payments where paid_on >= $1 and paid_on < $2) collected,
            coalesce(sum(greatest(i.amount - i.waived_amount - coalesce(paid.p,0),0)) filter (where i.due_on < $3::date),0) overdue,
-           count(distinct i.student_id) filter (where i.due_on < $3::date and i.amount - i.waived_amount - coalesce(paid.p,0) > 0) fam,
+           count(distinct i.student_id) filter (where i.due_on < $3::date and i.amount - i.waived_amount - coalesce(paid.p,0) > 0 and s.status = 'active') fam,
            coalesce(sum(greatest(i.amount - i.waived_amount - coalesce(paid.p,0),0)) filter (where i.due_on >= $1 and i.due_on < $2),0) pending
-         from fee_invoices i left join paid on paid.invoice_id = i.id`, [monthStart, nextMonth, today]),
+         from fee_invoices i left join paid on paid.invoice_id = i.id join students s on s.id = i.student_id`, [monthStart, nextMonth, today]),
       t.pool.query<{ d: string; amount: string }>(
         `select to_char(paid_on,'YYYY-MM-DD') d, sum(amount - refunded) amount from payments where paid_on = any($1::date[]) group by 1`, [days]),
       t.pool.query<{ collected: string }>('select coalesce(sum(amount - refunded),0) collected from payments where paid_on >= $1 and paid_on < $2', [prevStart, monthStart]),
@@ -67,7 +67,8 @@ export class FeesService {
     const prevCollected = Number(prev.rows[0]!.collected);
     return {
       monthLabel: label, due, collected, pending: Number(tt.pending), overdue: Number(tt.overdue), overdueFamilies: Number(tt.fam),
-      pct: due ? Math.round((collected / due) * 100) : 0, collectedDelta: prevCollected ? Math.round(((collected - prevCollected) / prevCollected) * 1000) / 10 : 0,
+      // Of what falls due in the period, how much is paid (money that came in for older bills is in `collected`, not here).
+      pct: due ? Math.round((heads.reduce((a, h) => a + h.collected, 0) / due) * 100) : 0, collectedDelta: prevCollected ? Math.round(((collected - prevCollected) / prevCollected) * 1000) / 10 : 0,
       byHead: heads,
       daily: days.map((d) => ({ date: d, label: dayName(d, true), full: `${dayName(d)} ${dayMonth(d)}${d === last ? ' · today' : ''}`, amount: amounts.get(d) ?? 0, isToday: d === last })),
       dailyTarget: target,

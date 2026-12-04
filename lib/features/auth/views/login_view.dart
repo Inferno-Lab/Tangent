@@ -12,6 +12,7 @@ import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/validators.dart';
 import 'package:tangent/core/widgets/glass.dart';
+import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/features/auth/controllers/login_controller.dart';
@@ -108,7 +109,7 @@ class _PasswordScreen extends StatelessWidget {
     final inset = MediaQuery.paddingOf(context);
     return Scaffold(
       backgroundColor: c.chalk,
-      body: ListView(
+      body: StatusCover(art: true, child: ListView(
         padding: EdgeInsets.only(bottom: inset.bottom + 24),
         children: [
           const SignInHead(),
@@ -175,7 +176,7 @@ class _PasswordScreen extends StatelessWidget {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }
@@ -256,18 +257,25 @@ class _PasswordFieldState extends State<_PasswordField> {
                 child: Text('auth.password'.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
               ),
             ),
-            Pressable(
-              onTap: () => unawaited(showForgotPassword(widget.controller.email.text)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                child: Text('auth.forgot'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
-              ),),
-            Pressable(
-              onTap: () => unawaited(widget.controller.requestCode()),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text('auth.use_code'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
-              ),),
+            // Flexible: with large text or a longer language the links wrap instead of running off the row.
+            Flexible(
+              child: Pressable(
+                onTap: () => unawaited(showForgotPassword(widget.controller.email.text)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                  child: Text('auth.forgot'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
+                ),
+              ),
+            ),
+            Flexible(
+              child: Pressable(
+                onTap: () => unawaited(widget.controller.requestCode()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text('auth.use_code'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
+                ),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -360,7 +368,7 @@ class _OtpScreenState extends State<_OtpScreen> {
         backgroundColor: c.chalk,
         resizeToAvoidBottomInset: true,
         // The list ends above Verify, which ends above the keyboard: nothing scrolls under the button.
-        body: Column(
+        body: StatusCover(child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
@@ -483,7 +491,7 @@ class _OtpScreenState extends State<_OtpScreen> {
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }

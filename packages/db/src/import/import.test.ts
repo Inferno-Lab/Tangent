@@ -153,6 +153,18 @@ describe('moving a school in', () => {
     expect(await n('select count(*) n from transport_assignments')).toBe(before);
   }, 60_000);
 
+  it('a title lent out more often than the catalogue lists has at least the copies that are out, until the loans are undone', async () => {
+    const kids = (await pool.query<{ admission_no: string }>('select admission_no from students order by admission_no limit 3')).rows.map((r) => r.admission_no);
+    const books = await commitImport(pool, { kind: 'library_books', csv: 'title,author,copies\nOne Copy Only,A. Writer,1\n', fileName: 'books.csv' }, 'Migration team');
+    const copies = async () => n("select copies n from library_books where title = 'One Copy Only'");
+    expect(await copies()).toBe(1);
+    const loans = await commitImport(pool, { kind: 'library_loans', csv: `admission_no,title,due_on\n${kids.map((k) => `${k},One Copy Only,2026-11-20`).join('\n')}\n`, fileName: 'loans.csv' }, 'Migration team');
+    expect(await copies()).toBe(3);
+    await undoBatch(pool, loans.id);
+    expect(await copies()).toBe(1);
+    await undoBatch(pool, books.id);
+  }, 60_000);
+
   it('exports everything in the same templates, and the export imports back cleanly', async () => {
     const zip = await exportAll(pool);
     expect(zip.subarray(0, 2).toString()).toBe('PK');

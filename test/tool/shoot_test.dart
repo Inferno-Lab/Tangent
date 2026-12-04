@@ -31,6 +31,8 @@ const _roleName = String.fromEnvironment('SHOOT_ROLE', defaultValue: 'parent');
 const _dark = bool.fromEnvironment('SHOOT_DARK');
 const _width = int.fromEnvironment('SHOOT_W', defaultValue: 390);
 const _height = int.fromEnvironment('SHOOT_H', defaultValue: 844);
+// SHOOT_SCROLL=true: each screen again, scrolled, to see that nothing runs under the status bar.
+const _scroll = bool.fromEnvironment('SHOOT_SCROLL');
 
 const _family = [
   AppRoutes.attendance,
@@ -184,6 +186,14 @@ Future<void> _popups(WidgetTester tester, UserRole role) async {
   }
 }
 
+/// With SHOOT_SCROLL, the screen again after a long swipe up from its middle.
+Future<void> _scrolled(WidgetTester tester, String name) async {
+  if (!_scroll) return;
+  await tester.dragFrom(const Offset(_width / 2, _height * .7), const Offset(0, -480));
+  await _settle(tester);
+  await _save(tester, name);
+}
+
 /// Lets the screen's calls to the school come back (real time) and draws its frames (the test's time).
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 14; i++) {
@@ -209,8 +219,9 @@ void main() {
     Get.testMode = false;
     tester.view.physicalSize = Size(_width * 1.5, _height * 1.5);
     tester.view.devicePixelRatio = 1.5;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    // A phone's status bar, as the screens meet it on a device.
+    tester.view.padding = const FakeViewPadding(top: 47 * 1.5);
+    addTearDown(tester.view.reset);
     if (!guest) await real(tester, () => signIn(role));
     // Home itself, not the one-time welcome or the privacy notice over it (the notice is shot from Profile).
     if (!guest) await real(tester, markWelcomeSeen);
@@ -233,6 +244,7 @@ void main() {
     );
     await _settle(tester);
     await _save(tester, '${_roleName}_tab0');
+    if (!guest) await _scrolled(tester, '${_roleName}_tab0_scrolled');
     if (guest) {
       // The first-run steps, one by one (each plays its drawing as it arrives).
       Get.offAllNamed<void>(AppRoutes.onboarding)?.ignore();
@@ -253,12 +265,15 @@ void main() {
       Get.find<ShellController>().go(tab);
       await _settle(tester);
       await _save(tester, '${_roleName}_tab$tab');
+      await _scrolled(tester, '${_roleName}_tab${tab}_scrolled');
     }
     var i = 0;
     for (final route in role == UserRole.teacher ? _teacher : _family) {
       Get.toNamed<void>(route)?.ignore();
       await _settle(tester);
-      await _save(tester, '${_roleName}_r${(i++).toString().padLeft(2, '0')}_${route.replaceAll(RegExp('[^a-z0-9]+'), '_')}');
+      final name = '${_roleName}_r${(i++).toString().padLeft(2, '0')}_${route.replaceAll(RegExp('[^a-z0-9]+'), '_')}';
+      await _save(tester, name);
+      await _scrolled(tester, '${name}_scrolled');
       Get.back<void>();
       await _settle(tester);
     }

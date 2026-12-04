@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_LEAVE_TYPES, DEFAULT_STAFF_MARKS, addDays, schoolToday, type AttendanceMarkDef, type LeaveType, type StaffDayRow, type StaffLeaveRow, type LessonOn } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, MonthField, NumberField, Presence, Segmented, Select, SelectField, useShake, t } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, MonthField, NumberField, Presence, Segmented, Select, SelectField, useShake, t } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
@@ -62,7 +62,7 @@ function Day({ canManage, say }: { canManage: boolean; say: Say }) { const app =
       ].map((x, i) => <div key={x.label} className={`tile t-${x.tone} s3 rise`} style={{ '--d': `${i * 0.05}s` } as React.CSSProperties}><span className="lbl">{x.label}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{x.value}</div></div>)}
     </section>
     <Card style={{ padding: 0 }} title={dateLabel(day)} chip={<div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-      <div style={{ width: 170 }}><DateField compact label={t('admin.staff_time.day')} value={day} max={schoolToday()} onChange={(v) => v && setDay(v)} /></div>
+      <DateField compact label={t('admin.staff_time.day')} value={day} max={schoolToday()} onChange={(v) => v && setDay(v)} />
       {canManage && <button className="btn sm pri" disabled={!changed || save.isPending} onClick={() => save.mutate()}>{changed ? t('admin.staff_time.save_n', { n: changed }) : t('admin.staff_time.save')}</button>}
     </div>}>
       {q.isLoading ? null : !rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="staff" title={t('admin.staff_time.no_staff')} body={t('admin.staff_time.no_staff_body')} /></div> : <div className="lscroll">{rows.map((r) => (
@@ -159,7 +159,7 @@ function RecordLeave({ onClose, onDone }: { onClose: () => void; onDone: (m: str
         </div>
         {type?.halfDays && <Segmented label={t('admin.staff_time.how_long')} value={f.half} onChange={(v) => setF({ ...f, half: v })}
           options={[{ value: '', label: t('admin.staff_time.whole_days') }, { value: 'am', label: t('admin.staff_time.morning') }, { value: 'pm', label: t('admin.staff_time.afternoon') }]} />}
-        <Field placeholder={t('admin.staff_time.reason_optional_example')} label={t('admin.staff_time.reason_optional')} value={f.reason} onChange={(v) => setF({ ...f, reason: v })} maxLength={500} />
+        <AreaField rows={2} placeholder={t('admin.staff_time.reason_optional_example')} label={t('admin.staff_time.reason_optional')} value={f.reason} onChange={(v) => setF({ ...f, reason: v })} maxLength={500} />
         {err._ && <div className="emsg" role="alert">{err._}</div>}
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { MODULES } from '@tangent/config-engine';
 import { fmtDate, fmtNumber, schoolToday, KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, SETTINGS_META, permissionAvailable, settingOwner, type EffectiveConfig, type RoleDefSave, type RoleRow, type SettingsResponse } from '@tangent/contracts';
-import { Checkbox, EmptyCard, ErrorLine, Field, Icon, Segmented, useShake, useToast, t, Skeleton } from '@tangent/web-ui';
+import { AreaField, Checkbox, EmptyCard, ErrorLine, Field, Icon, Segmented, useShake, useToast, t, Skeleton } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page } from '../../app/Page';
 import { SettingsEditor } from '../../app/SettingsView';
@@ -143,7 +143,7 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
   // The role the school was set up with is changed like any other, but always keeps the keys to the school.
   const kept = (k: string) => !!cur?.locked && (KEYS_TO_THE_SCHOOL as readonly string[]).includes(k);
   return <>
-    <div className="tgrow">
+    <div className="lact">
       <Segmented label={t('admin.profile_page.roles')} value={cur?.id ?? 'new'} onChange={setSel} options={[...list.map((r) => ({ value: r.id, label: r.name, count: r.people })), ...(sel === 'new' ? [{ value: 'new', label: name.trim() || t('admin.profile_page.new_role') }] : [])]} style={{ maxWidth: '100%', overflowX: 'auto' }} />
       {can && sel !== 'new' && <button className="btn" onClick={startNew}><Icon name="plus" />{t('admin.profile_page.new_role')}</button>}
     </div>
@@ -153,7 +153,7 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
         {cur?.locked && <p className="help" style={{ marginTop: 0 }}>{t('admin.profile_page.the_principal_role_has_everything')}</p>}
         <div className="two">
           <Field placeholder={t('admin.profile_page.role_name_example')} label={t('admin.profile_page.role_name')} value={name} onChange={(v) => { setName(v); setErr({}); }} error={err.name} disabled={readOnly} maxLength={40} />
-          <Field placeholder={t('admin.profile_page.what_it_is_for_example')} label={t('admin.profile_page.what_it_is_for')} value={desc} onChange={setDesc} disabled={readOnly} maxLength={160} />
+          <AreaField rows={2} placeholder={t('admin.profile_page.what_it_is_for_example')} label={t('admin.profile_page.what_it_is_for')} value={desc} onChange={setDesc} disabled={readOnly} maxLength={160} />
         </div>
         {areas.map((a) => (
           <fieldset key={a} style={{ border: 0, padding: 0, margin: '12px 0 0' }}>

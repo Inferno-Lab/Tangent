@@ -160,7 +160,7 @@ class AppPages {
     _page(AppRoutes.notifications, const NotificationsView(), NotificationsController.new),
     GetPage(name: AppRoutes.settings, page: () => const SettingsView(), middlewares: [AuthMiddleware()], transition: Transition.cupertino, transitionDuration: AppMotion.t3),
     GetPage(name: AppRoutes.about, page: () => const AboutView(), middlewares: [AuthMiddleware()], transition: Transition.cupertino),
-    GetPage(name: AppRoutes.help, page: () => const HelpView(), middlewares: [AuthMiddleware()], transition: Transition.cupertino),
+    GetPage(name: AppRoutes.help, page: () => const HelpView(), middlewares: [AuthMiddleware(signedOut: true)], transition: Transition.cupertino),
     GetPage(name: AppRoutes.designSystem, page: () => const DesignSystemView(), middlewares: [AuthMiddleware()], transition: Transition.fadeIn),
     _teacher(AppRoutes.teacherAttendance, const MarkAttendanceView(), MarkAttendanceController.new),
     _teacher(AppRoutes.teacherAssign, const AssignHomeworkView(), AssignHomeworkController.new),

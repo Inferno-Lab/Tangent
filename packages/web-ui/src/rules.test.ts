@@ -54,6 +54,15 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(tsx, /<[a-z][a-z0-9]*\b(?:[^<>]|=>)*?\stitle=/), 'use data-tip="…" (the shared tooltip)').toEqual([]);
   });
 
+  it('sets every digit in the figure face, each at its own width', () => {
+    // Tabular figures give "1" the width of "0" and spaced numbers apart (₹71,662.50); a fixed box per rolling digit did the same.
+    const every = [...apps, ...ui].filter((f) => /\.(css|tsx?)$/.test(f) && !/\.test\./.test(f));
+    expect(hits(every, /tabular-nums|tnum|fontVariantNumeric/), 'leave figures proportional: the figure face sets digits at their own widths').toEqual([]);
+    const nest = read(path.join(root, 'packages/web-ui/src/nest.css'));
+    expect(/--fb:'Tangent figures',/.test(nest) && /--fd:'Tangent figures',/.test(nest), 'every font stack starts with the figure face, so every digit is set in it').toBe(true);
+    expect(hits(css, /\.dg\{[^}]*width:/), 'a rolling digit sizes to its digit (Roll.tsx), never a fixed width').toEqual([]);
+  });
+
   it('lines controls up beside a field through the shared rows, never a row aligned by hand', () => {
     // A field's label and message move its box: only .fend and .frow keep the controls beside it level (charts' bars excepted).
     expect(hits(allTsx, /alignItems:\s*'(flex-)?end'/, (l) => !/className="fx"/.test(l)), 'put the row in className="fend" (or "frow" when a message shows under a field), blocks.css').toEqual([]);
@@ -110,6 +119,25 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(unasked, 'ask first with confirmFirst({ title, body, yes }, () => …) from @tangent/web-ui').toEqual([]);
   });
 
+  it('takes a few sentences in a box that grows, never a one-line field', () => {
+    // A one-line field scrolls what does not fit out of sight; a remark, a reason or a description wraps in an AreaField.
+    // A link, or a key or code (spellCheck={false}), stays on one line.
+    const prose = allTsx.flatMap((f) => [...read(f).matchAll(/<Field\b((?:=>|[^<>])*?)\/>/g)]
+      .filter((m) => Number(/maxLength=\{(\d+)\}/.exec(m[1]!)?.[1] ?? 0) > 200 && !/type="url"|spellCheck=\{false\}/.test(m[1]!))
+      .map((m) => `${rel(f)}:${read(f).slice(0, m.index).split('\n').length}`));
+    expect(prose, 'use AreaField (rows={2} or more) for text longer than a line').toEqual([]);
+  });
+
+  it('lets every row an editor adds be taken out again', () => {
+    // An editor that appends a row (a step, a stop, a leave type) also drops one, in the same component or setting kind; a
+    // row that records may already use is retired instead, and one added since the last save is removed (settings.tsx).
+    const stuck = allTsx.flatMap((f) => read(f).split(/\n(?=(?:export )?function |\s{4}case ')/).flatMap((chunk) =>
+      /^(?!\s*return\b).*\[\.\.\.[\w.]+, \{/m.test(chunk) && !/\.filter\(\([^)]*\) => [^)]*!==/.test(chunk)
+        ? [`${rel(f)}:${read(f).indexOf(chunk) === -1 ? '?' : read(f).slice(0, read(f).indexOf(chunk)).split('\n').length}  ${chunk.trim().split('\n')[0]!.slice(0, 80)}`]
+        : []));
+    expect(stuck, 'give each row a Remove (or Retire, for a row records point to) beside its Add').toEqual([]);
+  });
+
   it('has one shell per app, mounted by its signed-in layout', () => {
     expect(hits(tsx, /<Shell\b|useChrome\(/, (_, f) => !/app[\\/](Layout|useChrome)\.tsx$/.test(f)), 'render pages in PageScope; read the shell with useShellChrome()').toEqual([]);
   });
@@ -164,7 +192,8 @@ describe('the design system', { timeout: 30_000 }, () => {
     const size = /(?:\bfont\s*:\s*['"`]?[1-9]00\s+|font-size\s*:\s*|fontSize\s*:\s*['"`]?)(\d+(?:\.\d+)?)/g;
     expect(hits(files, /font/i, (l) => !art(l) && [...l.matchAll(size)].some((m) => Number(m[1]) !== 0 && !SIZES.includes(Number(m[1])))), `font sizes are ${SIZES.join(', ')} px`).toEqual([]);
     const weight = /(?:\bfont\s*:\s*['"`]?|font-weight\s*:\s*|fontWeight\s*:\s*['"`]?)([1-9]00)\b/g;
-    expect(hits(files, /font/i, (l) => [...l.matchAll(weight)].some((m) => !WEIGHTS.includes(Number(m[1])))), `font weights are ${WEIGHTS.join(', ')}`).toEqual([]);
+    // A @font-face declares the weights its file covers, not a weight in use.
+    expect(hits(files, /font/i, (l) => !/@font-face/.test(l) && [...l.matchAll(weight)].some((m) => !WEIGHTS.includes(Number(m[1])))), `font weights are ${WEIGHTS.join(', ')}`).toEqual([]);
   });
 
   it('rounds corners from the scale', () => {
@@ -206,6 +235,12 @@ describe('every word in a language catalogue', () => {
       return out;
     });
     expect(found, 'put the words in the area’s i18n/en.json and show t(\'area.key\') (node tools/i18n-extract.mjs does it)').toEqual([]);
+  });
+
+  it('puts a count inside its message, never beside it ("1 subjects", "1 changes")', () => {
+    // {list.length} {t('x.subjects')} reads "1 subjects", and other languages cannot make the word agree with the number
+    const found = hits(allTsx, /\{[^{}]*(\.length|\.size)[^{}]*\}\s*(\{' '\})?\s*\{(t|tr)\('/);
+    expect(found, "pass the count to the message: t('x.n_subjects', { n }) with {n, plural, one {# subject} other {# subjects}}").toEqual([]);
   });
 
   it('leaves no English chosen in code (photo/photos, " and ", "it"/"them")', async () => {

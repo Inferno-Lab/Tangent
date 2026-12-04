@@ -863,6 +863,7 @@ const enRedesign = <String, String>{
   'pin.change': 'Change your PIN',
   'home.birthday_title': 'Happy birthday, @name!',
   'home.birthday_body': 'Everyone at school wishes you a wonderful day.',
+  'home.birthday_again': 'Celebrate again',
   'teacher.birthday_today': 'Today',
   'teacher.aud_class': 'All of @class',
   'teacher.which_class': 'Which class',

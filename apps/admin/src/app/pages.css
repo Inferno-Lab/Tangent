@@ -26,9 +26,9 @@
 
 .nest .exg{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}.nest .exg>*{flex:1 1 260px;min-width:min(100%,260px)}
 /* Exams by stage sit side by side as open columns, with no panel behind them, so a short column leaves no empty box. */
-.nest .exb{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:24px 20px;align-items:start}
+/* the groups stack, each as wide as the page, so two exams being marked never stand as a column beside forty published */
+.nest .exb{display:flex;flex-direction:column;gap:28px}
 .nest .exbs{min-width:0;display:flex;flex-direction:column;gap:2px}
-.nest .exbs .exg{grid-template-columns:minmax(0,1fr)}
 .nest .exc{display:flex;flex-direction:column;gap:8px;text-align:start;padding:20px;border-radius:18px;border:1.5px solid var(--line);background:var(--s1);color:inherit;cursor:pointer;font:inherit;transition:transform var(--t3) var(--e),border-color var(--t2),box-shadow var(--t3)}
 .nest .exc:hover{transform:translateY(-3px);border-color:var(--brand-line);box-shadow:var(--sh2)}
 .nest .exs{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:18px;overflow:hidden}

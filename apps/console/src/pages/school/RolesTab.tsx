@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, permissionAvailable, type RoleDef } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, useShake, Icon, useMore, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
+import { AreaField, Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, useShake, Icon, useMore, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
 import { url } from '../../app/base';
 import { useApp } from '../../app/context';
 
@@ -69,18 +69,19 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
   return (
     <section className="grid">
       <div className={`card s12 rise ${shake.cls}`}>
-        <div className="ch"><h2>{tr('console.roles_tab.roles')}</h2><span className="chip">{roles.length}</span></div>
+        <div className="ch"><h2>{tr('console.roles_tab.roles')}</h2><span className="chip">{roles.length}</span><span className="grow"></span>
+          {can && sel !== 'new' && <Select compact aria-label={tr('console.roles_tab.new_role')} value="" onChange={startNew} options={[{ value: '', label: tr('console.roles_tab.new_role_from') }, ...(templates.data ?? []).map((t) => ({ value: t.key, label: t.name })), { value: '_blank', label: tr('console.roles_tab.nothing_start_empty') }]} />}
+        </div>
         <div className="help">{tr('console.roles_tab.a_role_decides_which_modules')}{' '}<a href={url(`/schools/${schoolId}/configuration`)} onClick={(e) => { e.preventDefault(); app.go(`/schools/${schoolId}/configuration?group=app`); }}>{tr('console.roles_tab.configuration_the_app')}</a>.</div>
         <div className="tgrow" style={{ marginTop: 12 }}>
           {roles.map((r) => <button key={r.id} type="button" className={`chip ${r.id === sel ? 'v' : ''}`} aria-pressed={r.id === sel} onClick={() => setSel(r.id)} style={{ cursor: 'pointer' }}>{r.name} · {r.people}</button>)}
           {sel === 'new' && <span className="chip v">{name.trim() || tr('console.roles_tab.new_role')}</span>}
-          {can && sel !== 'new' && <Select compact aria-label={tr('console.roles_tab.new_role')} value="" onChange={startNew} options={[{ value: '', label: tr('console.roles_tab.new_role_from') }, ...(templates.data ?? []).map((t) => ({ value: t.key, label: t.name })), { value: '_blank', label: tr('console.roles_tab.nothing_start_empty') }]} />}
         </div>
         {(cur || sel === 'new') && (
           <>
             <div className="two" style={{ marginTop: 12 }}>
               <Field placeholder={tr('console.roles_tab.role_name_example')} label={tr('console.roles_tab.role_name')} value={name} onChange={(v) => { setName(v); setErr({}); }} error={err.name} disabled={readOnly} maxLength={40} />
-              <Field placeholder={tr('console.roles_tab.what_it_is_for_example')} label={tr('console.roles_tab.what_it_is_for')} value={desc} onChange={setDesc} disabled={readOnly} maxLength={160} />
+              <AreaField rows={2} placeholder={tr('console.roles_tab.what_it_is_for_example')} label={tr('console.roles_tab.what_it_is_for')} value={desc} onChange={setDesc} disabled={readOnly} maxLength={160} />
             </div>
             {cur?.locked && <div className="help">{tr('console.roles_tab.the_principal_role_always_has')}</div>}
             <div className="rolh2" style={{ marginTop: 12 }}>
@@ -113,7 +114,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
       </div>
 
       <div className="card s12 rise">
-        <div className="ch" style={{ flexWrap: 'wrap', gap: 10 }}><h2>{tr('console.roles_tab.who_has_which_role')}</h2><span className="chip">{q.data.staff.length} {tr('console.roles_tab.staff')}</span><span className="grow"></span>
+        <div className="ch" style={{ flexWrap: 'wrap', gap: 10 }}><h2>{tr('console.roles_tab.who_has_which_role')}</h2><span className="chip">{tr('console.roles_tab.n_staff', { n: q.data.staff.length })}</span><span className="grow"></span>
           <div className="srch" style={{ minWidth: 200, height: 38 }}><Icon name="search" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder={tr('console.roles_tab.find_a_person')} aria-label={tr('console.roles_tab.find_a_person')} style={{ border: 0, outline: 0, background: 'none', font: '600 13px var(--fb)', color: 'var(--ink)', flex: 1, minWidth: 0 }} /></div>
         </div>
         <div className="help">{tr('console.roles_tab.whether_the_school_may_also')}</div>

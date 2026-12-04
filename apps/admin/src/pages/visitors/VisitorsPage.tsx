@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_ID_TYPES, DEFAULT_VISITOR_PURPOSES, listOptions, schoolInstant, schoolToday, type CustomFieldsSetting, type CustomValues, type GatePassRow, type ListItem, type VisitorInput, type VisitorRow } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
-import { CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor, confirmFirst } from '@tangent/web-ui';
+import { AreaField, CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor, confirmFirst } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, StudentPick, dateLabel, openPdf, problem, stamp, useCountry, useSetting } from '../../app/kit';
@@ -146,7 +146,7 @@ function Passes({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
   const rows = list.data ?? [];
   if (list.data && !rows.length && day === schoolToday()) return <EmptyState scene="passes" />;
   return (
-    <Card style={{ padding: 0 }} title={dateLabel(day)} chip={<div style={{ width: 180 }}><DateField compact label={t('admin.visitors.day')} value={day} onChange={(v) => v && setDay(v)} /></div>}>
+    <Card style={{ padding: 0 }} title={dateLabel(day)} chip={<DateField compact label={t('admin.visitors.day')} value={day} onChange={(v) => v && setDay(v)} />}>
       {!rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="shield" title={t('admin.visitors.no_gate_passes')} body={t('admin.visitors.no_gate_passes_body')} /></div> : rows.map((g) => (
         <div key={g.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '10px 20px', flexWrap: 'wrap' }}>
           <span style={{ flex: 1, minWidth: 220 }}>
@@ -184,7 +184,7 @@ function PassDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: stri
           <DateField label={t('admin.visitors.day')} value={f.day} min={schoolToday()} onChange={(v) => setF({ ...f, day: v })} />
           <TimeField label={t('admin.visitors.leaves_at')} value={f.at} error={err.leaveAt} onChange={(v) => setF({ ...f, at: v })} />
         </div>
-        <Field placeholder={t('admin.visitors.reason_example')} label={t('admin.visitors.reason')} value={f.reason} error={err.reason} maxLength={300} onChange={(v) => setF({ ...f, reason: v })} />
+        <AreaField rows={2} placeholder={t('admin.visitors.reason_example')} label={t('admin.visitors.reason')} value={f.reason} error={err.reason} maxLength={300} onChange={(v) => setF({ ...f, reason: v })} />
         {!!people.data?.length && <SelectField label={t('admin.visitors.collected_by_one_named')} value={f.pickupId} onChange={(v) => setF({ ...f, pickupId: v })}
           options={[{ value: '', label: t('admin.visitors.someone_else') }, ...people.data.map((p) => ({ value: p.id, label: `${p.name} (${p.relation})` }))]} />}
         {!f.pickupId && <Field placeholder={t('admin.visitors.who_collects_example')} label={t('admin.visitors.who_collects')} value={f.collector} error={err.collector} maxLength={80} onChange={(v) => setF({ ...f, collector: v })} />}

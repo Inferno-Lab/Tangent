@@ -50,7 +50,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const err = [summary, overdue].find((q) => q.isError && !q.data);
   return (
-    <Page title={t('admin.fees_page.fees')} sub={s ? t('admin.fees_page.of_what_is_due_has', { monthLabel: s.monthLabel, pct: s.pct }) : t('admin.fees_page.collections_and_dues')} toast={toast} loading={summary.isLoading}
+    <Page title={t('admin.fees_page.fees')} sub={s ? (s.due ? t('admin.fees_page.of_what_is_due_has', { monthLabel: s.monthLabel, pct: s.pct }) : t('admin.fees_page.nothing_due_in', { monthLabel: s.monthLabel })) : t('admin.fees_page.collections_and_dues')} toast={toast} loading={summary.isLoading}
       error={err ? { message: (err.error as Error).message, retry: () => void err.refetch() } : null}
       tabs={tabs} filters={<Select compact aria-label={t('admin.fees_page.period')} value={period} onChange={(v) => setPeriod(v as typeof period)} options={[{ value: 'month', label: t('admin.fees_page.this_month') }, { value: 'term', label: t('admin.fees_page.this_term') }, { value: 'year', label: t('admin.fees_page.this_year') }]} />} actions={<>{canPay && <button className="btn pri" onClick={() => setPicking(true)}>{t('admin.fees_page.collect_a_fee')}</button>}</>}
       overlays={<>
@@ -68,8 +68,8 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
             <section className="card deep">
               <span className="lbl">{t('admin.fees_page.collected_in')}{' '}{s.monthLabel}</span>
               <div className="fig" style={{ fontSize: 'clamp(34px, 11vw, 64px)' }}><Roll digits={rollDigits(money(s.collected))} /></div>
-              <div className="bar" style={{ height: 10, background: 'var(--deep3)' }}><i style={{ width: `${s.pct}%`, background: 'var(--bright)' }} /></div>
-              <span className="note">{s.pct}{t('admin.fees_page.of')}{' '}{money(s.due)} · {money(Math.max(0, s.due - s.collected))} {t('admin.fees_page.still_to_come')}</span>
+              {s.due > 0 && <div className="bar" style={{ height: 10, background: 'var(--deep3)' }}><i style={{ width: `${s.pct}%`, background: 'var(--bright)' }} /></div>}
+              <span className="note">{s.due ? t('admin.fees_page.paid_of_due', { pct: s.pct, due: money(s.due), left: money(s.pending) }) : t('admin.fees_page.nothing_falls_due')}</span>
             </section>
             <section className="card">
               <span className="lbl">{t('admin.fees_page.not_yet_due')}</span>
@@ -105,7 +105,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
             </section>
             <section className="card">
               <div className="ch"><h2>{t('admin.fees_page.by_kind_of_fee')}</h2><small>{s.monthLabel}</small></div>
-              {s.byHead.length ? (
+              {s.byHead.some((h) => h.due > 0) ? (
                 <>
                   <div className="bar" style={{ height: 14, borderRadius: 7, gap: 3 }} aria-hidden="true">
                     {s.byHead.map((h, i) => <i key={h.head} className={`sp-${HEAD_COLOURS[i % HEAD_COLOURS.length]}`} style={{ flex: Math.max(h.collected, 1), background: 'var(--c)' }} />)}
@@ -116,7 +116,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
                     ))}
                   </div>
                 </>
-              ) : <p className="t2" style={{ fontSize: 14 }}>{t('admin.fees_page.fees_by_kind_appear_once')}</p>}
+              ) : <EmptyNote icon="fees" title={t('admin.fees_page.nothing_billed_in', { monthLabel: s.monthLabel })} body={t('admin.fees_page.fees_by_kind_appear_once')} />}
             </section>
           </div>
           <section className="card flush">
@@ -140,7 +140,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
             )}
             {(overdue.data?.total ?? 0) > 25 && (
               <div className="fx" style={{ justifyContent: 'space-between', padding: '12px 20px 20px', gap: 10 }}>
-                <span className="t2" style={{ fontSize: 13 }}>{(page - 1) * 25 + 1}–{(page - 1) * 25 + rows.length} {t('admin.fees_page.of_2')}{' '}{overdue.data!.total}</span>
+                <span className="t2" style={{ fontSize: 13 }}>{t('admin.fees_page.range_of', { from: (page - 1) * 25 + 1, to: (page - 1) * 25 + rows.length, total: overdue.data!.total })}</span>
                 <span className="fx" style={{ gap: 8 }}><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('admin.fees_page.previous')}</button><button className="btn sm" disabled={page * 25 >= overdue.data!.total} onClick={() => setPage(page + 1)}>{t('admin.fees_page.next')}</button></span>
               </div>
             )}

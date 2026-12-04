@@ -84,7 +84,7 @@ Last full run, 19 November 2026, on `fix/one-shot-gate` (after the one shot was 
   1000 ms, app p95 under 62 ms against 300 ms).
 - Scans: `scan-scroll` and `scan-fit` clean. `scan-gaps` and `scan-cutoff` report what is so by design: space under the
   last card of a short list (cards are never stretched), the settings column's fixed reading width, counters whose
-  rolling digits sit inside a mask, long names shortened with an ellipsis; and findings on pages older than the one shot
+  rolling digits sit inside a mask, long names shortened with an ellipsis (no longer allowed since 2 December 2026: text wraps, and every page check fails a cut); and findings on pages older than the one shot
   (reports' side list, the console's school page). The ones in the one shot's own pages were fixed.
 - Fixed by this run: reports timing out right after a seed or an import (the tables' statistics were stale; they are
   refreshed now), the load script's invoice address, the roll call's columns, block names cut on a phone, and a

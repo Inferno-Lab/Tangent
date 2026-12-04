@@ -61,7 +61,7 @@ export const gaps = () => {
     // Columns inside one card (a ticket's two halves) are that card's own design, not page columns ending apart.
     if (boxes.includes(p) || boxes.some((b) => b.contains(p))) continue;
     // boards (admissions, exams) are lanes of cards, whose lengths are the data
-    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm,.exb')) continue;
+    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm')) continue;
     // a navigation rail (settings sections, wizard steps) is a menu, not a column of content
     const kids = [...p.children].filter((k) => vis(k) && k.getBoundingClientRect().height > 60 && k.tagName !== 'NAV' && getComputedStyle(k).position !== 'sticky');
     const rows = new Map();
@@ -78,7 +78,7 @@ export const gaps = () => {
   for (const p of main.querySelectorAll('*')) {
     const cs = getComputedStyle(p);
     if (!cs.display.includes('grid') || cs.gridTemplateColumns.split(' ').length < 2) continue;
-    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm,.exb')) continue;
+    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm')) continue;
     const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.getBoundingClientRect().height > 60);
     if (!kids.length) continue;
     const pr = p.getBoundingClientRect();
@@ -106,6 +106,9 @@ export const gaps = () => {
       const b = d.getBoundingClientRect().bottom;
       if (b <= r.bottom + 1) content = Math.max(content, b);
     }
+    // text set straight in the box (a stack trace in a pre) fills it too
+    const g = document.createRange(); g.selectNodeContents(el);
+    for (const t of g.getClientRects()) if (t.height && t.bottom <= r.bottom + 1) content = Math.max(content, t.bottom);
     const blank = Math.round(r.bottom - parseFloat(cs.paddingBottom) - content);
     if (blank > 150) out.push(`blank inside ${nm(el)} (${Math.round(r.width)}x${Math.round(r.height)}): ${blank}px`);
   }
@@ -162,10 +165,10 @@ export const fit = () => {
   }
   // 4. words that only appear when a value is missing
   const tw = document.createTreeWalker((window.__scanRoot ?? document.querySelector('.mn') ?? document.body), NodeFilter.SHOW_TEXT);
-  // The Languages page shows catalogue texts as written, and some start with a separator.
-  for (let t = location.pathname.endsWith('/languages') ? null : tw.nextNode(); t; t = tw.nextNode()) {
+  // The Languages page shows catalogue texts as written, and some start with a separator; Health lists errors as they came.
+  for (let t = /\/(languages|health)$/.test(location.pathname) ? null : tw.nextNode(); t; t = tw.nextNode()) {
     const s = t.parentElement.textContent.trim();
-    if (/undefined|NaN|\[object |null/.test(s) || /^·\s/.test(s)) out.push(`a missing value shows as text: "${s.slice(0, 40)}" in ${nm(t.parentElement)}`);
+    if (/\bundefined\b|\bNaN\b|\[object |\bnull\b/.test(s) || /^·\s/.test(s)) out.push(`a missing value shows as text: "${s.slice(0, 40)}" in ${nm(t.parentElement)}`);
   }
   return [...new Set(out)].slice(0, 30);
 };
@@ -179,6 +182,8 @@ export const cutoff = () => {
     if (cs.display === 'none' || cs.visibility === 'hidden') continue;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || el.closest('svg') && el.tagName !== 'svg') continue;
+    // a rolling number hides its digit strips on purpose; its readable copy is checked like any text
+    if (el.closest('.roll')) continue;
     const txt = (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
     if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) out.push(`text cut: ${name(el)} "${txt}"`);
     else if ((cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 2 && el.children.length && cs.textOverflow !== 'ellipsis') out.push(`hides sideways: ${name(el)} ${el.scrollWidth}>${el.clientWidth} "${txt}"`);
@@ -506,4 +511,106 @@ export const longdata = () => {
   }
   for (const h of hits) h.n.nodeValue = h.was;
   return out.slice(0, 6);
+};
+
+/**
+ * Lines: the small layout faults the owner kept finding one page at a time. A column title set apart from its values; two
+ * pieces of text touching ("Varun KumarDriver"); wrapped lines of chips with no room between them; a part floating in the
+ * middle of a row with space on both sides; an action pushed below the list it belongs to; a box wider than the one control
+ * in it, leaving a hole between filters.
+ */
+export const lines = () => {
+  const out = [];
+  const root = window.__scanRoot ?? document.querySelector('.mn') ?? document.body;
+  const nm = (el) => `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}`;
+  const txt = (el) => (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+  const seen = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !el.closest('[aria-hidden="true"],.roll,svg'); };
+  const textBox = (el) => { const g = document.createRange(); g.selectNodeContents(el); const rs = [...g.getClientRects()].filter((r) => r.width > 0); if (!rs.length) return null; return { left: Math.min(...rs.map((r) => r.left)), right: Math.max(...rs.map((r) => r.right)) }; };
+  const paints = (el) => { const s = getComputedStyle(el); const m = s.backgroundColor.match(/[\d.]+/g); return (m && (m.length < 4 || Number(m[3]) > 0)) || (parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== 'none'); };
+  // 1. column titles: each lines up with its column's values (left over left, right over right)
+  const heads = [...root.querySelectorAll('.th')].map((h) => [h, [...(h.parentElement?.children ?? [])].filter((r) => r !== h && r.classList.contains('rw') && r.children.length === h.children.length).slice(0, 6)]);
+  for (const t of root.querySelectorAll('table')) { const h = t.querySelector('thead tr'); if (h) heads.push([h, [...t.querySelectorAll('tbody tr')].filter((r) => r.children.length === h.children.length).slice(0, 6)]); }
+  // What a cell shows: a chip or a button by its box, plain text by its letters.
+  const shows = (c) => { if (paints(c) && c.getBoundingClientRect().width) { const r = c.getBoundingClientRect(); return { left: r.left, right: r.right }; } return textBox(c); };
+  for (const [h, rows] of heads) {
+    if (rows.length < 2 || !seen(h)) continue;
+    [...h.children].forEach((hc, j) => {
+      const hb = shows(hc); if (!hb || !txt(hc)) return;
+      const vs = rows.map((r) => r.children[j] && txt(r.children[j]) ? shows(r.children[j]) : null).filter(Boolean);
+      if (vs.length < 2) return;
+      const spread = (k) => Math.max(...vs.map((v) => v[k])) - Math.min(...vs.map((v) => v[k]));
+      // the edge the values share is the one their column title should share
+      const sides = [spread('left') <= 2 && ['start', hb.left - vs[0].left], spread('right') <= 2 && ['end', vs[0].right - hb.right]].filter(Boolean);
+      if (!sides.length) return;
+      // values all as wide as each other line up on both edges: the title may sit on either
+      const [side, off] = sides.sort((a, b) => Math.abs(a[1]) - Math.abs(b[1]))[0];
+      if (Math.abs(off) > 3) out.push(`column title “${txt(hc)}” is ${Math.round(off)}px off its values' ${side} in ${nm(h)}`);
+    });
+  }
+  // 1b. a person shown by their email in a column that is not about email (Classes listed every class teacher's address):
+  // the page knows the name, and a list of addresses reads as data, not people
+  const mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/, whole = (el) => (el?.textContent || '').trim();
+  for (const h of [...root.querySelectorAll('.th'), ...root.querySelectorAll('thead tr')]) {
+    if (!seen(h)) continue;
+    const rows = [...(h.closest('table')?.querySelectorAll('tbody tr') ?? h.parentElement?.querySelectorAll(':scope > .rw, :scope > * > .rw') ?? [])].filter((r) => r.children.length === h.children.length);
+    [...h.children].forEach((hc, j) => {
+      if (!txt(hc) || /mail|login|user ?name|sign/i.test(txt(hc))) return;
+      const hit = rows.find((r) => mail.test(whole(r.children[j])));
+      if (hit) out.push(`column “${txt(hc)}” shows an email (${whole(hit.children[j])}) where a name belongs in ${nm(h)}`);
+    });
+  }
+  // 2. text touching text: the last letter of one piece and the first of the next on one line with no space between
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let prev = null;
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const el = n.parentElement;
+    if (!el || !n.nodeValue.trim() || !seen(el) || el.closest('input,textarea,select,option,code,pre,.popm,.toast')) { if (n.nodeValue.trim()) prev = null; continue; }
+    const s = n.nodeValue, i0 = s.search(/\S/);
+    if (prev && prev.el !== el && !(/\d/.test(prev.ch) && /\d/.test(s[i0])) && /[\p{L}\p{N})]/u.test(prev.ch) && /[\p{L}\p{N}(₹$€£]/u.test(s[i0]) && !/\s/.test(prev.tail) && !/^\s/.test(s)) {
+      const a = document.createRange(); a.setStart(prev.n, prev.i); a.setEnd(prev.n, prev.i + 1);
+      const b = document.createRange(); b.setStart(n, i0); b.setEnd(n, i0 + 1);
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      const sameLine = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) > Math.min(ra.height, rb.height) / 2;
+      const gap = getComputedStyle(el).direction === 'rtl' ? ra.left - rb.right : rb.left - ra.right;
+      if (sameLine && gap < 2.5 && gap > -2) out.push(`text touches text: “${prev.n.nodeValue.trim().slice(-20)}” and “${s.trim().slice(0, 20)}” (${nm(el)})`);
+    }
+    const last = s.trimEnd().length - 1;
+    prev = { el, n, i: last, ch: s[last], tail: s.slice(last + 1) };
+  }
+  for (const el of root.querySelectorAll('*')) {
+    if (!seen(el)) continue;
+    const cs = getComputedStyle(el);
+    // every box takes room in the row, a decorative one too (a legend's swatches)
+    const kids = [...el.children].filter((k) => { const r = k.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(k).visibility !== 'hidden' && getComputedStyle(k).position !== 'absolute'; });
+    if (cs.display.includes('flex') && cs.flexDirection.startsWith('row') && kids.length > 1) {
+      const lines = [];
+      for (const k of kids) { const r = k.getBoundingClientRect(); const l = lines.find((x) => r.top < x.bottom - 2 && r.bottom > x.top + 2); if (l) { l.top = Math.min(l.top, r.top); l.bottom = Math.max(l.bottom, r.bottom); l.kids.push(k); } else lines.push({ top: r.top, bottom: r.bottom, kids: [k] }); }
+      lines.sort((a, b) => a.top - b.top);
+      // 3. wrapped lines of chips or buttons need room between them
+      if (cs.flexWrap === 'wrap' && lines.length > 1 && kids.some(paints)) for (let i = 1; i < lines.length; i++) { const g = lines[i].top - lines[i - 1].bottom; if (g < 4) { out.push(`wrapped lines ${Math.round(g)}px apart in ${nm(el)} “${txt(el)}”`); break; } }
+      // 4. a part floating mid-row: wide empty space on both sides of it, inside one line
+      for (const l of lines) {
+        if (l.kids.length < 3) continue;
+        l.kids.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+        for (let i = 1; i < l.kids.length - 1; i++) {
+          const k = l.kids[i]; if (k.classList.contains('grow') || !txt(k)) continue;
+          const r = k.getBoundingClientRect(), before = r.left - l.kids[i - 1].getBoundingClientRect().right, after = l.kids[i + 1].getBoundingClientRect().left - r.right;
+          if (before > 48 && after > 48) out.push(`${nm(k)} “${txt(k)}” floats mid-row (${Math.round(before)}px | ${Math.round(after)}px) in ${nm(el)}`);
+        }
+      }
+      // 5. an action that wrapped below the list of chips it ends
+      // (on a phone a row of filters goes under its tabs by design; on a wide screen an action that wraps has lost its place)
+      const last = kids[kids.length - 1];
+      if (innerWidth >= 1000 && lines.length > 1 && (kids.filter((k) => k.classList.contains('chip')).length >= 2 || kids.some((k) => k.matches('.seg') || k.querySelector('.seg'))) && last.matches('button:not(.chip),.btn,.sel,[role="combobox"]') && !lines[0].kids.includes(last))
+        out.push(`action ${nm(last)} “${txt(last)}” wrapped below its list in ${nm(el)}`);
+    }
+    // 6. a box set wider than the one control in it leaves a hole beside it
+    // (boxes of one width stacked in a column line up what follows them, and are meant)
+    const column = () => [...root.querySelectorAll('[style*="width"]')].filter((o) => o !== el && o.style.width === el.style.width && Math.abs(o.getBoundingClientRect().left - el.getBoundingClientRect().left) < 2).length > 0;
+    if (el.style.width.endsWith('px') && kids.length === 1 && getComputedStyle(el.parentElement).display.includes('flex') && !column()) {
+      const w = el.getBoundingClientRect().width, cw = kids[0].getBoundingClientRect().width;
+      if (w - cw > 16) out.push(`${nm(el)} is ${Math.round(w - cw)}px wider than the ${nm(kids[0])} in it`);
+    }
+  }
+  return [...new Set(out)].slice(0, 30);
 };

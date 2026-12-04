@@ -74,6 +74,16 @@
 /* Columns that EvenRows lines up keep their own heights; it trims the taller list instead of stretching anything. */
 .nest [data-even]{align-items:start!important}
 .nest .tgrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* A list and the action that ends it (roles and "New role"): the list scrolls in its row, the action never wraps away from it. */
+/* A setting that is a whole structure, folded to one line (SettingRow): its value in words, Change at the end. */
+.nest .sset{display:flex;align-items:center;gap:16px;margin-top:12px;padding:14px 16px;border:1px solid var(--line);border-radius:16px}
+.nest .sset-t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+.nest .sset-t>span{color:var(--ink2);overflow-wrap:anywhere}
+.nest .sset-t>.help{margin:0}
+.nest .sset>.btn{flex:none}
+.nest .lact{display:flex;gap:10px;align-items:center}
+.nest .lact>:first-child{flex:1 1 auto;min-width:0}
+.nest .lact>:not(:first-child){flex:none}
 /* A chip wider than its whole row wraps its words, never runs out of the card (which clips it). */
 .nest .tgrow>.chip{max-width:100%;height:auto;min-height:26px;padding-block:4px;white-space:normal;overflow-wrap:anywhere}
 .nest .opt{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:18px;border:1.5px solid var(--line2);background:var(--s1);cursor:pointer;text-align:start;width:100%;transition:border-color var(--t2),background var(--t2),transform var(--t3) var(--e)}
@@ -142,13 +152,13 @@
 .nest .cpk-hue:focus-visible,.nest .cpk-alpha:focus-visible,.nest .cpk-sv:focus-visible{outline:2.5px solid var(--ink);outline-offset:2px}
 .nest .cpk-row{display:flex;gap:8px;align-items:center}
 .nest .cpk-in{flex:1;width:auto;min-width:0}
-.nest .cpk-in input{font:600 13px var(--fb);font-variant-numeric:tabular-nums}
+.nest .cpk-in input{font:600 13px var(--fb)}
 .nest .cpk-chip{flex:none;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line2);background:linear-gradient(var(--cpk),var(--cpk)),conic-gradient(var(--line2) 25%,var(--s1) 0 50%,var(--line2) 0 75%,var(--s1) 0) 0 0/8px 8px}
 .nest .cpk-out{display:flex;flex-wrap:wrap;gap:4px 12px;font:600 12px var(--fb);color:var(--ink3)}
 .nest .cpk-btn{display:inline-flex;align-items:center;gap:8px;height:34px;padding-block:0 0;padding-inline:8px 12px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1);color:var(--ink);cursor:pointer;transition:background var(--t1),border-color var(--t1)}
 .nest .cpk-btn:hover:not(:disabled){background:var(--s2);border-color:var(--ink3)}
 .nest .cpk-btn:disabled{opacity:.4;cursor:not-allowed}
-.nest .cpk-btn code{font:600 12px var(--fb);font-variant-numeric:tabular-nums;background:none;border:0;padding:0}
+.nest .cpk-btn code{font:600 12px var(--fb);background:none;border:0;padding:0}
 
 /* Printing: the page's content only, without the menu, the dock, buttons or the search. An open dialog (a week to print) prints alone. */
 @media print {
@@ -301,3 +311,12 @@
    and the tiles of a short last row share it, so no row ends in an empty slot. */
 .nest .flow{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
 .nest .flow>*{flex:1 1 var(--min,240px);min-width:min(100%,var(--min,240px))}
+/* A side panel (Panel): its header (title, detail, the round close button, actions), then a body that scrolls. Shared by every
+   panel, so none is left with a bare close button or a title against the rounded edge. */
+.nest .drw .dh{padding:24px 24px 20px;display:flex;flex-direction:column;gap:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--brand-soft) 55%,var(--s1)),transparent)}
+.nest .drw .dtop{display:flex;gap:16px;align-items:center}
+.nest .drw .dtop>:not(.xbtn){min-width:0;overflow-wrap:anywhere}
+.nest .drw .xbtn{margin-inline-start:auto;align-self:flex-start;flex:none;width:38px;height:38px;border-radius:50%;border:1.5px solid var(--line2);background:var(--s1);color:var(--ink2);display:grid;place-items:center;cursor:pointer;transition:transform var(--t3) var(--e),background var(--t2)}
+.nest .drw .xbtn:hover{transform:rotate(90deg);background:var(--s2)}
+.nest .drw .db{flex:1;overflow:auto;padding:4px 24px 24px;display:flex;flex-direction:column;gap:20px}
+.nest .drw .db h3{margin:0 0 10px;font:700 15px var(--fd);letter-spacing:-.01em}

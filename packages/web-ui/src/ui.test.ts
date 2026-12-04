@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { rollDigits } from './digits';
 import { tintFor } from './tints';
 import { evenTarget, share } from './EvenRows';
+import { SETTINGS_META } from '@tangent/contracts';
+import { settingText } from './settings';
 
 describe('evenTarget', () => {
   it('shrinks the taller list to match a column that cannot shrink', () => {
@@ -45,5 +47,14 @@ describe('tintFor', () => {
     expect(tintFor('Neha Menon')).toEqual(tintFor('Neha Menon'));
     for (const name of ['', 'Neha Menon', '🙂']) expect(tintFor(name).bg).toMatch(/^var\(--sp-[a-z]+-cs\)$/);
     expect(new Set(['Ana', 'Ben', 'Chen', 'Dara', 'Eli', 'Femi'].map((n) => tintFor(n).bg)).size).toBeGreaterThan(1);
+  });
+});
+
+describe('settingText', () => {
+  it('names the parts of a structure instead of counting them', () => {
+    const custom = SETTINGS_META['fields.custom'];
+    expect(settingText(custom, { student: [{ key: 'aadhaar', label: 'Aadhaar number' }, { key: 'apaar', label: 'APAAR ID' }], staff: [] })).toBe('Aadhaar number, APAAR ID');
+    expect(settingText(custom, { student: [], staff: [] })).toBe('Not set');
+    expect(settingText(SETTINGS_META['lists.genders'], [{ key: 'f', name: 'Female' }, { key: 'm', name: 'Male' }])).toBe('Female, Male');
   });
 });

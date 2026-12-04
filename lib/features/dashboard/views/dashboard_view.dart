@@ -19,6 +19,7 @@ import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
+import 'package:tangent/features/dashboard/widgets/birthday.dart';
 import 'package:tangent/features/dashboard/widgets/child_switcher.dart';
 import 'package:tangent/features/dashboard/widgets/home_cards.dart';
 import 'package:tangent/features/dashboard/widgets/home_welcome.dart';
@@ -61,7 +62,7 @@ class _DashboardViewState extends State<DashboardView> {
       // as a strip and the cards the console chose.
       return Scaffold(
         backgroundColor: c.chalk,
-        body: Stack(
+        body: StatusCover(child: Stack(
           children: [
             PullToRefresh(
               onRefresh: controller.load,
@@ -156,7 +157,7 @@ class _DashboardViewState extends State<DashboardView> {
               ),
             ),
           ],
-        ),
+        )),
       );
     });
   }

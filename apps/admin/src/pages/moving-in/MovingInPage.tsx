@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { uploadFile } from '@tangent/api-client';
 import { IMPORT_KINDS } from '@tangent/contracts';
-import { Field, FilePick, ImportBatch, Select, EmptyState, t as tr, useMore } from '@tangent/web-ui';
+import { AreaField, FilePick, ImportBatch, Select, EmptyState, t as tr, useMore } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { problem, stamp, useSchoolConfig } from '../../app/kit';
@@ -56,14 +56,14 @@ export function MovingInPage() { const app = useApp();
       error={uploads.isError && !uploads.data ? { message: (uploads.error as Error).message, retry: () => void uploads.refetch() } : null}>
       <div className="stack" style={{ gap: 16 }}>
         {uploads.data?.length === 0 && !batches.data?.length && <EmptyState scene="moving" onAction={() => document.querySelector<HTMLInputElement>('main input[type=file]')?.click()} onLink={template} />}
-        <Card title={tr('admin.moving_in_page.send_us_your_files')} chip={<span className="chip">{uploads.data?.length ?? 0} {tr('admin.moving_in_page.sent')}</span>}>
+        <Card title={tr('admin.moving_in_page.send_us_your_files')} chip={<span className="chip">{tr('admin.moving_in_page.n_sent', { n: uploads.data?.length ?? 0 })}</span>}>
           <p className="help" style={{ marginTop: 0 }}>{tr('admin.moving_in_page.excel_sheets_exports_from_your')}</p>
           <div className="stack">
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <FilePick multiple onPickAll={(f) => { setPicked(f); setErr(''); }}>{picked.length ? tr('admin.moving_in_page.choose_other_files') : tr('admin.moving_in_page.choose_files')}</FilePick>
               {picked.length > 0 && <b style={{ font: '700 14px var(--fb)', minWidth: 0, overflowWrap: 'anywhere' }} data-tip={picked.map((f) => f.name).join(', ')}>{picked.length === 1 ? picked[0]!.name : tr('admin.moving_in_page.files', { length: picked.length, p1: picked.map((f) => f.name).join(', ') })}</b>}
             </div>
-            <Field label={tr('admin.moving_in_page.what_is_in_it_optional')} value={note} onChange={setNote} maxLength={500} placeholder={tr('admin.moving_in_page.for_example_fees_paid_this')} />
+            <AreaField rows={2} label={tr('admin.moving_in_page.what_is_in_it_optional')} value={note} onChange={setNote} maxLength={500} placeholder={tr('admin.moving_in_page.for_example_fees_paid_this')} />
             {err && <div className="emsg" role="alert">{err}</div>}
             <div><button className="btn pri" disabled={!picked.length || send.isPending} onClick={() => send.mutate()}>{send.isPending ? tr('admin.moving_in_page.sending') : tr('admin.moving_in_page.send_to_tangent')}</button></div>
           </div>

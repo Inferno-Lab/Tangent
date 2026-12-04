@@ -91,7 +91,7 @@ export function IntegrationsPage() {
           onAct={(c, what) => act.mutate({ c, what })} onAdd={() => setDlg({ kind: 'add' })} />}
         {/* What still stands between the school and real messages, under the connections it is about. */}
         {tab === 'connections' && v.mode === 'sandbox' && !!gaps.data?.gaps.length && (
-          <Card title={tr('console.integrations_page.before_live_messages')} chip={<span className="chip a">{gaps.data.gaps.length} {tr('console.integrations_page.to_do')}</span>} style={{ padding: 0 }}>
+          <Card title={tr('console.integrations_page.before_live_messages')} chip={<span className="chip a">{tr('console.integrations_page.n_to_do', { n: gaps.data.gaps.length })}</span>} style={{ padding: 0 }}>
             <div className="cxg">
               {gaps.data.gaps.map((g) => <div key={g}><Icon name="alert" /><span>{g}</span></div>)}
             </div>
@@ -307,7 +307,7 @@ function ConnectionDialog({ c: initial, schools, onClose, onDone }: { c?: Connec
             {scope === 'school' && <SelectField label={tr('console.integrations_page.school')} value={schoolId} onChange={setSchoolId} error={err.schoolId} options={schools.map((s) => ({ value: s.id, label: s.name }))} />}
           </>}
           {platformOnly && <div className="help">{tr('console.integrations_page.tangent_itself_uses_this_so')}</div>}
-          {def && <div className="help">{tr('console.integrations_page.next_the')}{' '}{def.steps.length} {tr('console.integrations_page.steps_to_get_each_value')}{' '}{def.name}{tr('console.integrations_page.beside_the_form')}</div>}
+          {def && <div className="help">{tr('console.integrations_page.next_the_steps', { n: def.steps.length, name: def.name })}</div>}
           {err._ && <div className="emsg" role="alert">{err._}</div>}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
@@ -404,7 +404,7 @@ function Routing({ v, schools, write, onEdit }: { v: IntegrationsView; schools: 
           const def = v.routes.find((r) => r.capability === k && !r.schoolId);
           const own = v.routes.filter((r) => r.capability === k && r.schoolId);
           return (
-            <div key={k} className="grd rw" style={{ '--cols': '160px minmax(0,1fr) minmax(0,1.4fr)', height: 'auto', minHeight: 56, padding: '10px 20px' } as React.CSSProperties}>
+            <div key={k} className="grd rw" style={{ '--cols': '160px minmax(0,1fr) minmax(0,1.4fr)', height: 'auto', minHeight: 56, paddingBlock: 10 } as React.CSSProperties}>
               <b style={{ font: '700 14px var(--fb)' }}>{CAPABILITY_LABELS[k]}</b>
               <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
                 {def ? <span className="chip v">{name(def.connectionId)}{def.fallbackId ? ` → ${name(def.fallbackId)}` : ''}</span> : <span className="help">{tr('console.integrations_page.test_inbox')}</span>}
@@ -477,14 +477,14 @@ function Templates({ v, write, say, onEdit }: { v: IntegrationsView; write: bool
       {conns.map((c) => {
         const mapped = v.templates.filter((t) => t.connectionId === c.id);
         return (
-          <Card key={c.id} title={c.name} chip={<><span className={`chip ${mapped.length === MESSAGE_KEYS.length ? 'g' : 'a'}`}>{mapped.length} {tr('console.integrations_page.of')}{' '}{MESSAGE_KEYS.length} {tr('console.integrations_page.mapped')}</span>
+          <Card key={c.id} title={c.name} chip={<><span className={`chip ${mapped.length === MESSAGE_KEYS.length ? 'g' : 'a'}`}>{tr('console.integrations_page.n_of_mapped', { n: mapped.length, total: MESSAGE_KEYS.length })}</span>
             {write && IMPORTABLE.has(c.provider) && <button className="btn sm" disabled={busyFor(imp, c.id)} onClick={() => imp.mutate(c.id)}>{imp.isPending ? tr('console.integrations_page.importing') : tr('console.integrations_page.import_from_provider')}</button>}</>} style={{ padding: 0 }}>
             <div className="tbl scroll-x"><div style={{ minWidth: 600 }}>
               <div className="grd th" style={{ '--cols': 'minmax(0,1.2fr) minmax(0,2fr) 200px' } as React.CSSProperties}><span>{tr('console.integrations_page.message')}</span><span>{tr('console.integrations_page.approved_template')}</span><span></span></div>
               {MESSAGE_KEYS.map((m) => {
                 const t = mapped.find((x) => x.messageKey === m.key);
                 return (
-                  <div key={m.key} className="grd rw" style={{ '--cols': 'minmax(0,1.2fr) minmax(0,2fr) 200px', height: 'auto', minHeight: 52, padding: '10px 20px' } as React.CSSProperties}>
+                  <div key={m.key} className="grd rw" style={{ '--cols': 'minmax(0,1.2fr) minmax(0,2fr) 200px', height: 'auto', minHeight: 52, paddingBlock: 10 } as React.CSSProperties}>
                     <b style={{ font: '700 13px/1.35 var(--fb)' }}>{m.label}</b>
                     <span style={{ minWidth: 0, font: '400 13px/1.45 var(--fb)', color: t ? 'var(--ink2)' : 'var(--ink3)', overflowWrap: 'anywhere' }}>{t ? <><span className="chip">{t.providerTemplateId}{t.dltTemplateId ? tr('console.integrations_page.dlt', { dltTemplateId: t.dltTemplateId }) : ''}</span> {t.approvedText}</> : tr('console.integrations_page.not_mapped_this_message_cannot')}</span>
                     <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>{!t && <CopyButton text={forDlt(m.text)} label={tr('console.integrations_page.copy_for_dlt')} />}{write && <button className="btn sm" onClick={() => onEdit(c.id, m.key, t)}>{t ? tr('console.integrations_page.change') : tr('console.integrations_page.map')}</button>}</span>
@@ -550,13 +550,13 @@ function Activity({ schools, write, say }: { schools: SchoolRow[]; write: boolea
         <Select compact aria-label={tr('console.integrations_page.channel')} value={channel} onChange={setChannel} options={[{ value: '', label: tr('console.integrations_page.every_channel') }, ...(['sms', 'whatsapp', 'email', 'push'] as const).map((k) => ({ value: k, label: CAPABILITY_LABELS[k] }))]} />
         <Select compact aria-label={tr('console.integrations_page.status')} value={status} onChange={setStatus} options={[{ value: '', label: tr('console.integrations_page.any_status') }, ...DELIVERY_STATUSES.map((s) => ({ value: s, label: s[0]!.toUpperCase() + s.slice(1) }))]} />
       </div>
-      <Card title={tr('console.integrations_page.every_message_s_fate')} chip={<span className="chip">{rows.length} {tr('console.integrations_page.shown')}</span>} style={{ padding: 0 }}>
+      <Card title={tr('console.integrations_page.every_message_s_fate')} chip={<span className="chip">{tr('console.integrations_page.n_shown', { n: rows.length })}</span>} style={{ padding: 0 }}>
         {q.isError ? <div className="help" style={{ padding: 20 }}>{(q.error as Error).message}</div>
           : !rows.length ? <div style={{ padding: 20 }}>{q.isLoading ? <Skeleton kind="rows" rows={3} /> : school || channel || status ? <EmptyNote icon="search" title={tr('console.integrations_page.no_messages_match')} body={tr('console.integrations_page.try_another_school_channel_or')} /> : <EmptyState scene="activity" onAction={() => app.go('/integrations/inbox')} />}</div> : (
             <div className="tbl scroll-x"><div style={{ minWidth: 760 }} className="lscroll">
               <div className="grd th" style={{ '--cols': '96px 110px minmax(0,1fr) minmax(0,2fr) 120px 90px' } as React.CSSProperties}><span>{tr('console.integrations_page.status')}</span><span>{tr('console.integrations_page.school')}</span><span>{tr('console.integrations_page.to')}</span><span>{tr('console.integrations_page.message')}</span><span>{tr('console.integrations_page.through')}</span><span></span></div>
               {rows.map((m) => (
-                <div key={m.id} className="grd rw" style={{ '--cols': '96px 110px minmax(0,1fr) minmax(0,2fr) 120px 90px', height: 'auto', minHeight: 52, padding: '8px 20px' } as React.CSSProperties}>
+                <div key={m.id} className="grd rw" style={{ '--cols': '96px 110px minmax(0,1fr) minmax(0,2fr) 120px 90px', height: 'auto', minHeight: 52, paddingBlock: 8 } as React.CSSProperties}>
                   <span className={`chip ${DELIVERY[m.status]}`} data-tip={m.error ?? (m.sendAfter ? tr('console.integrations_page.held_until', { when: when(m.sendAfter) }) : undefined)}>{m.status}</span>
                   <span className="help" style={{ margin: 0 }}>{m.schoolSlug}</span>
                   <span style={{ minWidth: 0 }}><b className="num" style={{ font: '700 13px var(--fb)' }}>{m.to}</b><div className="help" style={{ margin: 0 }}>{CAPABILITY_LABELS[m.channel as Capability] ?? m.channel} · {ago(m.createdAt)}</div></span>

@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "admin", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@tangent/admin", "dev"], "port": 5173 },
+    { "name": "console", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@tangent/console", "dev"], "port": 5174 }
+  ]
+}

@@ -52,7 +52,8 @@ function SectionCard({ section: s, canWrite, onOpen }: { section: SetupSection; 
   const edit = canWrite && !s.locked;
   // A class teacher is kept by email (as files bring them) and shown by name.
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000, enabled: s.kind === 'classes' });
-  const teacherOf = (r: Row) => classes.data?.find((c) => c.name === r.name)?.classTeacherName;
+  // A setup row names its class in `class` (the import's column), not `name`.
+  const teacherOf = (r: Row) => classes.data?.find((c) => c.name === r.class)?.classTeacherName;
   // A class's grade and section come from its name (8 A), so the list shows the name only.
   const cols = s.columns.filter((c) => s.kind !== 'classes' || (c.key !== 'grade' && c.key !== 'section'));
   // A fee head and a choice from one of the school's lists are kept by key and shown by name; a fee with no grade is every grade's.

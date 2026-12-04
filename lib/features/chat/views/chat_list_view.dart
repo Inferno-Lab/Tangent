@@ -414,7 +414,7 @@ class ChatThreadView extends GetView<ChatThreadController> {
       return Scaffold(
         backgroundColor: c.chalk,
         resizeToAvoidBottomInset: false,
-        body: Stack(
+        body: StatusCover(child: Stack(
           children: [
             Positioned.fill(
               child: thread == null || messages.isEmpty
@@ -668,7 +668,7 @@ class ChatThreadView extends GetView<ChatThreadController> {
               ),
             ],
           ],
-        ),
+        )),
       );
     });
   }

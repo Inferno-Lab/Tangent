@@ -35,6 +35,10 @@ class AppConfig {
   static String privacyNotice = '';
   static String privacyOfficer = '';
 
+  /// The office's phone and email, from the sign-in brand: Help reaches the school with them before anyone signs in.
+  static String schoolPhone = '';
+  static String schoolEmail = '';
+
   /// The school's app signs in with a 6-digit PIN each person sets (console: The app → Sign in to the app with), not a password.
   static bool signInWithPin = false;
   static const version = '2.0.6';

@@ -1,0 +1,137 @@
+/* Redesigns, December 2026 (Vault, Cockpit, Sales, Admissions, Notices, Meetings, Academic year). Boards only: build.mjs adds
+   this file to the canvas's hue.css and never to the product's hue-parts.css; a part the owner approves moves into blocks.css. */
+/* the product's dark surfaces (WEB_NEUTRALS.dark in packages/contracts/src/hue.ts): the seed never tints them, ink marks "you are here" */
+.hue.nestd.dark,.hue.nestd.dark .dark{--bg:#111113;--s1:#19191C;--s2:#1E1E22;--s3:#26262A;--line:#2A2A2E;--line2:#34343A;--field:#6B6B72;--t1:#F2F2F3;--t2:#B8B8BE;--t3:#8E8E96;
+  --deep:#0A0A0B;--deep2:#1E1E22;--deep3:#34343A;--hero:#1E1E22;--hero2:#26262A;--on-deep:#FFFFFF;--on-deep2:#B8B8BE;--bright:#F2F2F3;--on-bright:#111113}
+.hue.nestd .card.deep{box-shadow:inset 0 0 0 1px var(--line2)}
+.hue .num,.hue .fig,.hue .tn{font-variant-numeric:tabular-nums lining-nums}
+.hue .mono{font-family:ui-monospace,'SF Mono',Consolas,monospace;letter-spacing:.02em}
+.hue .seg.wide{flex-wrap:wrap} .hue .seg.wide span{padding:0 13px}
+.hue .seg em{font:700 11px/1 var(--ft);font-style:normal;min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:var(--s3);color:var(--t2);display:inline-grid;place-items:center}
+.hue .seg .on em{background:var(--brand-soft);color:var(--brand-ink)}
+
+/* figures in a row, split by hairlines */
+.hue .kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.hue .kpi{display:flex;flex-direction:column;gap:6px;padding:2px 24px;border-inline-start:1px solid var(--line);min-width:0}
+.hue .kpi:first-child{border:0;padding-inline-start:0}
+.hue .card.deep .kpi{border-color:var(--deep3)}
+.hue .kpi b{font:700 30px/34px var(--fd);letter-spacing:-0.03em;font-variant-numeric:tabular-nums}
+.hue .kpi small{font-size:13px;line-height:18px;color:var(--t2)}
+.hue .card.deep .kpi small{color:var(--on-deep2)}
+.hue .up{color:var(--ok-i);font-weight:700} .hue .down{color:var(--bad-i);font-weight:700}
+.hue .card.deep .up{color:var(--ok-d)} .hue .card.deep .down{color:var(--bad-d)}
+
+/* a measured row: label, track, figure (the figure column is fixed, so figures line up under their header) */
+.hue .mrow{display:grid;grid-template-columns:var(--mc,150px minmax(0,1fr) 96px);align-items:center;gap:16px;min-height:44px;border-top:1px solid var(--line);font-size:14px;line-height:20px}
+.hue .mrow:first-child{border-top:0}
+.hue .mrow small{display:block;color:var(--t3);font-size:12px;line-height:16px}
+.hue .track{height:8px;border-radius:4px;background:var(--s3);overflow:hidden;display:flex}
+.hue .track>i{display:block;height:100%;border-radius:4px;background:var(--brand)}
+.hue .wf{position:relative;height:14px}
+.hue .wf>i{position:absolute;top:0;height:14px;border-radius:4px}
+.hue .wf::before{content:'';position:absolute;top:-6px;bottom:-6px;inset-inline-start:50%;width:1px;background:var(--line2)}
+
+/* two panes: a list and what is open */
+.hue .split{display:grid;grid-template-columns:var(--sc,380px minmax(0,1fr));gap:20px;align-items:start}
+.hue .li{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 12px;border-radius:16px}
+.hue .li.on{background:var(--brand-soft)}
+.hue .li b{display:block;font-weight:600;font-size:14px;line-height:20px} .hue .li small{display:block;color:var(--t2);font-size:12px;line-height:16px}
+.hue .gh{font:700 11px/16px var(--ft);letter-spacing:.07em;text-transform:uppercase;color:var(--t3);padding:14px 12px 6px;display:flex;gap:8px}
+.hue .gh:first-child{padding-top:0}
+.hue .lscroll{overflow:auto;scrollbar-width:thin}
+.hue .vf{display:grid;grid-template-columns:132px minmax(0,1fr) auto;align-items:center;gap:16px;min-height:56px;border-top:1px solid var(--line)}
+.hue .vf:first-child{border-top:0}
+.hue .vf>span:first-child{font:600 13px/18px var(--ft);color:var(--t3)}
+.hue .vf .acts{display:flex;gap:6px}
+.hue .ib.sm{width:34px;height:34px}
+.hue .ib.sm .i{width:16px;height:16px}
+.hue .ring{position:relative;width:34px;height:34px;flex:none;display:grid;place-items:center;font:700 11px/1 var(--ft);color:var(--t2)}
+.hue .ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.hue .meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;line-height:18px;color:var(--t2)}
+.hue .meta b{color:var(--t1);font-weight:600}
+
+/* stage columns: each scrolls inside itself, so a long stage never pushes the page */
+.hue .board{display:grid;grid-template-columns:repeat(var(--cn,5),minmax(0,1fr));gap:14px;align-items:start}
+.hue .kcol{background:var(--s1);border-radius:24px;box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;min-width:0}
+.hue .kh{padding:16px 16px 12px;display:flex;flex-direction:column;gap:4px;border-bottom:1px solid var(--line)}
+.hue .kh .rw{gap:8px}
+.hue .kh b{font:700 15px/20px var(--fd);letter-spacing:-0.01em}
+.hue .kh small{font-size:12px;line-height:16px;color:var(--t3)}
+.hue .kb{display:flex;flex-direction:column;gap:2px;padding:8px;max-height:var(--kh,520px);overflow:auto}
+.hue .kc{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:14px}
+.hue .kc.on{background:var(--brand-soft)}
+.hue .kc b{display:block;font-weight:600;font-size:14px;line-height:19px}
+.hue .kc small{display:block;font-size:12px;line-height:16px;color:var(--t2)}
+.hue .kc .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.hue .tag.xs{height:22px;padding:0 8px;font-size:11px}
+.hue .kf{padding:10px 16px 14px;border-top:1px solid var(--line);font:600 13px/18px var(--ft);color:var(--brand-ink);display:flex;align-items:center;gap:6px}
+.hue .funnel{display:grid;grid-template-columns:repeat(var(--cn,5),minmax(0,1fr));gap:14px}
+.hue .fs{display:flex;flex-direction:column;gap:8px;min-width:0}
+.hue .fs .bar{height:8px}
+.hue .fs b{font:700 26px/30px var(--fd);letter-spacing:-0.03em;font-variant-numeric:tabular-nums}
+.hue .fs small{font-size:12px;line-height:16px;color:var(--on-deep2)}
+
+/* one school year in a band: months across, terms, periods and holidays in rows */
+.hue .yr{display:grid;grid-template-columns:120px repeat(12,minmax(0,1fr));row-gap:10px;position:relative}
+.hue .yr>.m{font:600 12px/16px var(--ft);color:var(--on-deep2);padding-inline-start:6px;border-inline-start:1px solid var(--deep3)}
+.hue .yr>.rl{font:600 13px/18px var(--ft);color:var(--on-deep2);align-self:center}
+.hue .seg-y{height:38px;border-radius:12px;display:flex;align-items:center;gap:8px;padding:0 12px;font:650 13px/1 var(--ft);min-width:0;white-space:nowrap;overflow:hidden}
+.hue .seg-y small{font-weight:500;opacity:.8}
+.hue .hol{position:relative;height:22px}
+.hue .hol>i{position:absolute;top:3px;height:16px;border-radius:5px;background:var(--warn-d);min-width:5px}
+.hue .now{position:absolute;top:26px;bottom:-6px;pointer-events:none;width:2px;background:var(--bright);border-radius:1px}
+.hue .now>span{position:absolute;bottom:-26px;transform:translateX(-50%);white-space:nowrap;font:700 11px/1 var(--ft);color:var(--on-bright);background:var(--bright);padding:5px 8px;border-radius:999px}
+
+/* a year of small months */
+.hue .months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 28px}
+.hue .mon b{display:block;font:700 13px/18px var(--ft);margin-bottom:6px}
+.hue .mon .dg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.hue .mon .dg span{height:26px;border-radius:7px;display:grid;place-items:center;font:600 12px/1 var(--ft);color:var(--t2);font-variant-numeric:tabular-nums}
+.hue .mon .dg .o{color:var(--t3);opacity:.55}
+.hue .mon .dg .x{background:color-mix(in srgb,var(--warn) 34%,transparent);color:var(--t1)}
+.hue .mon .dg .su{color:var(--t3)}
+.hue .mon .dg .t{box-shadow:inset 0 0 0 1.5px var(--brand);color:var(--t1)}
+
+/* a meeting day: teachers down, times across */
+.hue .slots{display:grid;grid-template-columns:200px repeat(var(--cn,12),minmax(58px,1fr));gap:4px;align-items:stretch}
+.hue .slots>.th{font:600 12px/16px var(--ft);color:var(--t3);padding:0 2px 6px;font-variant-numeric:tabular-nums}
+.hue .slots>.who{display:flex;align-items:center;gap:10px;min-height:48px;padding-inline-end:8px}
+.hue .slots>.who b{display:block;font-weight:600;font-size:14px;line-height:18px} .hue .slots>.who small{display:block;font-size:12px;line-height:16px;color:var(--t3)}
+.hue .sl{border-radius:10px;min-height:48px;padding:6px 8px;display:flex;flex-direction:column;justify-content:center;font:600 12px/16px var(--ft);min-width:0;overflow-wrap:break-word}
+.hue .sl.b{background:var(--brand-soft);color:var(--brand-ink)}
+.hue .sl.f{box-shadow:inset 0 0 0 1.5px var(--line2);color:var(--t3);font-weight:500}
+.hue .sl.c{background:var(--s2);color:var(--t3);font-weight:500}
+.hue .sl.me{background:var(--brand);color:var(--on-brand)}
+
+/* the school day, drawn to scale */
+.hue .day{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 14px}
+.hue .day>.tm{font:600 12px/16px var(--ft);color:var(--t3);font-variant-numeric:tabular-nums;padding-top:6px}
+.hue .blk{border-radius:12px;padding:8px 14px;display:flex;align-items:center;gap:10px;font-size:14px;line-height:18px;margin-bottom:6px}
+.hue .blk b{font-weight:650}
+.hue .blk small{margin-inline-start:auto;color:var(--t3);font:600 12px/16px var(--ft);font-variant-numeric:tabular-nums}
+.hue .blk.p{background:var(--s2)}
+.hue .blk.br{background:var(--warn-s);color:var(--warn-i)} .hue .blk.br small{color:var(--warn-i)}
+
+/* steps */
+.hue .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.hue .stp{border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 0 0 1px var(--line)}
+.hue .stp.on{box-shadow:inset 0 0 0 2px var(--brand);background:var(--s1)}
+.hue .stp .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 13px/1 var(--ft);background:var(--s3);color:var(--t2)}
+.hue .stp.done .n{background:var(--ok-s);color:var(--ok-i)} .hue .stp.on .n{background:var(--brand);color:var(--on-brand)}
+.hue .stp b{font:700 16px/20px var(--fd);letter-spacing:-0.01em}
+.hue .stp p{font-size:13px;line-height:18px;color:var(--t2)}
+
+/* cards a list makes */
+.hue .cards{display:grid;grid-template-columns:repeat(var(--cn,4),minmax(0,1fr));gap:14px}
+.hue .cc{background:var(--s1);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:inset 0 0 0 1px var(--line);min-width:0}
+.hue .cc.on{box-shadow:inset 0 0 0 2px var(--brand)}
+.hue .sr{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line);font-size:14px;line-height:18px}
+.hue .sr:first-of-type{border-top:0}
+.hue .sr small{display:block;color:var(--t3);font-size:12px;line-height:16px}
+.hue .lt{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--s2);font:700 13px/1 var(--fd)}
+.hue .fend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hue .inp.sel{justify-content:space-between;gap:12px;white-space:nowrap}
+.hue .note-c{font-size:13px;line-height:18px;color:var(--t2)}
+.hue .body{font-size:15px;line-height:24px;color:var(--t1)}
+.hue .att{display:inline-flex;align-items:center;gap:10px;height:44px;padding:0 14px 0 10px;border-radius:14px;background:var(--s2);font:600 13px/1 var(--ft)}
+.hue .att small{font-weight:500;color:var(--t3)}

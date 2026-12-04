@@ -79,7 +79,7 @@ function MeetingDialog({ meeting, onClose, onDone }: { meeting: MeetingRow | nul
           <div><NumberField label={t('admin.meetings.minutes_between')} min={0} max={30} value={String(f.gapMinutes)} onChange={(v) => put({ gapMinutes: Math.min(30, Math.max(0, Number(v) || 0)) })} /></div>
         </div>
         {f.mode !== 'online' && <Field placeholder={t('admin.meetings.where_example')} label={t('admin.meetings.where')} value={f.place} maxLength={100} onChange={(v) => put({ place: v })} />}
-        {f.mode !== 'inPerson' && <Field placeholder={t('admin.meetings.link_optional_example')} label={t('admin.meetings.link_optional')} value={f.link} error={err.link} maxLength={300} onChange={(v) => put({ link: v })} />}
+        {f.mode !== 'inPerson' && <Field placeholder={t('admin.meetings.link_optional_example')} label={t('admin.meetings.link_optional')} type="url" value={f.link} error={err.link} maxLength={300} onChange={(v) => put({ link: v })} />}
         <div className="fld"><label>{t('admin.meetings.whose_families_book')}</label>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{(classes.data ?? []).map((c) => <Checkbox key={c.id} checked={f.classIds.includes(c.id)} label={c.name} onChange={() => put({ classIds: toggle(f.classIds, c.id) })} />)}</div>
           {err.classIds && <div className="emsg">{err.classIds}</div>}

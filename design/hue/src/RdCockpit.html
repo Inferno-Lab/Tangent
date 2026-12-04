@@ -1,0 +1,90 @@
+<div class="hue dark nestd s-cobalt shell">
+  <div class="sidew"><dc-import name="Sidebar" app="console" active="Cockpit" theme="dark" seed="cobalt" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Cockpit</h1><p>For founders and finance · today's prices, in US dollars</p></div>
+      <span class="sp"></span>
+      <button class="btn">[[i:sliders-horizontal]]Prices and budget</button>
+      <button class="btn pri">[[i:envelope-simple]]Email it to me</button>
+    </header>
+    <nav class="seg" aria-label="Cockpit"><span class="on">Revenue</span><span>Money owed <em>7</em></span><span>Costs</span><span>School health <em>3</em></span><span>Weekly summary</span></nav>
+
+    <section class="card deep" style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:40px;padding:28px">
+      <div class="col" style="gap:18px">
+        <div class="col" style="gap:8px">
+          <span class="lbl">Schools pay a month</span>
+          <div class="fig" style="font-size:76px">$48,260</div>
+          <span class="note"><span class="up">+$3,140</span> since November · <b class="num" style="color:var(--on-deep)">$579,120</b> a year at today's prices</span>
+        </div>
+        <svg viewBox="0 0 480 132" style="width:100%;height:132px;display:block" role="img" aria-label="What schools pay a month, the last twelve months: from $31,200 in January to $48,260 in December">
+          <g stroke="var(--deep3)" stroke-width="1"><line x1="0" x2="480" y1="18.5" y2="18.5" stroke-dasharray="3 5"></line><line x1="0" x2="480" y1="110" y2="110"></line></g>
+          <path d="M0 104 L43.6 100 L87.3 93 L130.9 89.5 L174.5 81 L218.2 75 L261.8 65.5 L305.5 59 L349.1 47.5 L392.7 40.5 L436.4 34.5 L476 18.5" fill="none" stroke="var(--bright)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+          <circle cx="476" cy="18.5" r="6" fill="var(--bright)"></circle><circle cx="476" cy="18.5" r="11" fill="none" stroke="var(--bright)" stroke-opacity=".35" stroke-width="2"></circle>
+          <g font-size="11" font-weight="600" fill="var(--on-deep2)" font-family="Manrope,sans-serif"><text x="0" y="128">Jan</text><text x="218" y="128">Jun</text><text x="452" y="128">Dec</text></g>
+        </svg>
+      </div>
+      <div class="col" style="gap:0;justify-content:space-between">
+        <div class="rw" style="gap:14px;padding:4px 0 18px;border-bottom:1px solid var(--deep3)"><span class="col grow"><span class="lbl">Paying schools</span><span class="kpi" style="padding:0"><b class="num">34</b></span></span><span class="note" style="text-align:end">+ 3 in their trial<br>2 went live this month</span></div>
+        <div class="rw" style="gap:14px;padding:18px 0;border-bottom:1px solid var(--deep3)"><span class="col grow"><span class="lbl">Still to pay</span><span class="kpi" style="padding:0"><b class="num">$12,400</b></span></span><span class="note" style="text-align:end">7 invoices · 2 over 30 days<br><a href="#" style="color:var(--bright);font-weight:700">See money owed</a></span></div>
+        <div class="rw" style="gap:14px;padding:18px 0 4px"><span class="col grow"><span class="lbl">Margin this month</span><span class="kpi" style="padding:0"><b class="num">71%</b></span></span><span class="note" style="text-align:end">Costs $13,990 of a $15,000 budget<br>93% of budget used</span></div>
+      </div>
+    </section>
+
+    <div class="g" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)">
+      <section class="card">
+        <div class="ch"><h2>What changed this month</h2><small>December against November</small></div>
+        <div class="col" style="--mc:minmax(0,190px) minmax(0,1fr) 92px">
+          <div class="mrow" style="min-height:32px;border:0;font:600 12px/16px var(--ft);color:var(--t3)"><span>Why</span><span style="text-align:center">Less · More</span><span class="r">A month</span></div>
+          <div class="mrow"><span><b>New schools</b><small>Riverside, Northgate</small></span><span class="wf"><i style="inset-inline-start:50%;width:28%;background:var(--ok)"></i></span><span class="r num up">+$2,900</span></div>
+          <div class="mrow"><span><b>Modules added</b><small>Transport ×3, Library</small></span><span class="wf"><i style="inset-inline-start:50%;width:8.5%;background:var(--ok)"></i></span><span class="r num up">+$860</span></div>
+          <div class="mrow"><span><b>Schools that grew</b><small>More students on 4 plans</small></span><span class="wf"><i style="inset-inline-start:50%;width:4%;background:var(--ok)"></i></span><span class="r num up">+$410</span></div>
+          <div class="mrow"><span><b>Schools that shrank</b><small>Fewer students at 1</small></span><span class="wf"><i style="inset-inline-end:50%;width:2.2%;background:var(--bad)"></i></span><span class="r num down">−$220</span></div>
+          <div class="mrow"><span><b>Schools that left</b><small>Lakeview, contract ended</small></span><span class="wf"><i style="inset-inline-end:50%;width:8%;background:var(--bad)"></i></span><span class="r num down">−$810</span></div>
+          <div class="mrow" style="border-top:1.5px solid var(--line2)"><b>Net</b><span></span><b class="r num">+$3,140</b></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="ch"><h2>Next three months</h2><small>contracts as they stand</small></div>
+        <div class="kpis">
+          <div class="kpi"><span class="lbl">January</span><b class="num">$49,100</b><small>+ Westbrook goes live</small></div>
+          <div class="kpi"><span class="lbl">February</span><b class="num">$49,100</b><small>No change due</small></div>
+          <div class="kpi"><span class="lbl">March</span><b class="num">$46,700</b><small class="down">2 contracts end</small></div>
+        </div>
+        <div class="rows" style="margin-top:4px">
+          <div class="row"><span class="tile warn">[[i:calendar-x]]</span><span class="grow"><b>Hillcrest Academy ends 31 March</b><small>$1,640 a month · renewal call on 12 January</small></span><button class="btn sm">Open deal</button></div>
+          <div class="row"><span class="tile warn">[[i:calendar-x]]</span><span class="grow"><b>Maple Grove ends 31 March</b><small>$760 a month · no renewal deal yet</small></span><button class="btn sm">Add a deal</button></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="g" style="grid-template-columns:repeat(3,minmax(0,1fr))" data-even>
+      <section class="card">
+        <div class="ch"><h2>By plan</h2></div>
+        <div class="col" style="--mc:76px minmax(0,1fr) 84px">
+          <div class="mrow" style="min-height:28px;border:0;font:600 12px/16px var(--ft);color:var(--t3)"><span>Plan</span><span>Share</span><span class="r">A month</span></div>
+          <div class="mrow"><span><b>Plus</b><small>14 schools</small></span><span class="track"><i style="width:52%"></i></span><span class="r num">$25,100</span></div>
+          <div class="mrow"><span><b>Core</b><small>17 schools</small></span><span class="track"><i style="width:34%"></i></span><span class="r num">$16,420</span></div>
+          <div class="mrow"><span><b>Large</b><small>3 schools</small></span><span class="track"><i style="width:14%"></i></span><span class="r num">$6,740</span></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="ch"><h2>By country</h2></div>
+        <div class="col" style="--mc:96px minmax(0,1fr) 84px">
+          <div class="mrow" style="min-height:28px;border:0;font:600 12px/16px var(--ft);color:var(--t3)"><span>Country</span><span>Share</span><span class="r">A month</span></div>
+          <div class="mrow"><span><b>India</b><small>26 schools</small></span><span class="track"><i style="width:71%"></i></span><span class="r num">$34,260</span></div>
+          <div class="mrow"><span><b>Kenya</b><small>5 schools</small></span><span class="track"><i style="width:18%"></i></span><span class="r num">$8,700</span></div>
+          <div class="mrow"><span><b>UAE</b><small>3 schools</small></span><span class="track"><i style="width:11%"></i></span><span class="r num">$5,300</span></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="ch"><h2>Largest schools</h2></div>
+        <div class="col" style="--mc:minmax(0,1fr) 72px 76px">
+          <div class="mrow" style="min-height:28px;border:0;font:600 12px/16px var(--ft);color:var(--t3)"><span>School</span><span class="r">Students</span><span class="r">A month</span></div>
+          <div class="mrow"><b class="cut">Hillcrest Academy</b><span class="r num">3,120</span><span class="r num">$1,640</span></div>
+          <div class="mrow"><b class="cut">Riverside School</b><span class="r num">2,640</span><span class="r num">$1,480</span></div>
+          <div class="mrow"><b class="cut">Northgate High</b><span class="r num">1,870</span><span class="r num">$1,420</span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>

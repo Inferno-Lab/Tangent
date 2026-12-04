@@ -529,12 +529,18 @@ class _HelpViewState extends State<HelpView> {
   final _query = TextEditingController();
   var _expanded = 1;
   SchoolInfo? _school;
+  // Help also opens from the sign-in page: signed out it reaches the office with the phone and email the brand gave.
+  final _signedIn = Get.find<AuthService>().isLoggedIn;
 
   static const _faqs = 4;
+
+  String get _phone => _school?.phone ?? AppConfig.schoolPhone;
+  String get _email => _school?.email ?? AppConfig.schoolEmail;
 
   @override
   void initState() {
     super.initState();
+    if (!_signedIn) return;
     unawaited(
       Get.find<DirectoryRepository>()
           .school()
@@ -557,8 +563,8 @@ class _HelpViewState extends State<HelpView> {
     final thread = chat?.threads.where((t) => t.title.toLowerCase().contains('office')).firstOrNull;
     if (thread != null) {
       unawaited(Get.toNamed<void>('/chat/${thread.id}'));
-    } else if (_school != null) {
-      unawaited(_launch(Uri(scheme: 'tel', path: _school!.phone)));
+    } else if (_phone.isNotEmpty) {
+      unawaited(_launch(Uri(scheme: 'tel', path: _phone)));
     }
   }
 
@@ -571,7 +577,30 @@ class _HelpViewState extends State<HelpView> {
         if (q.isEmpty || 'help.faq${i}_q'.tr.toLowerCase().contains(q) || 'help.faq${i}_a'.tr.toLowerCase().contains(q))
           i,
     ];
-    final s = _school;
+    final phone = _phone;
+    final email = _email;
+    // Signed in, a tile waits for the school's answer; signed out, only the ways the brand gave.
+    final loading = _signedIn && _school == null;
+    final ways = [
+      if (_signedIn && SchoolConfig.has('chat'))
+        (PhosphorIconsRegular.chatCircle, 'help.chat_office', c.ink, c.chalk, _chatOffice),
+      if (phone.isNotEmpty || loading)
+        (
+          PhosphorIconsRegular.phone,
+          'help.call',
+          AppColors.subject('science').fill,
+          AppColors.white,
+          () => phone.isEmpty ? null : _launch(Uri(scheme: 'tel', path: phone)),
+        ),
+      if (email.isNotEmpty || loading)
+        (
+          PhosphorIconsRegular.envelopeSimple,
+          'help.email',
+          AppColors.subject('maths').fill,
+          AppColors.white,
+          () => email.isEmpty ? null : _launch(Uri(scheme: 'mailto', path: email)),
+        ),
+    ];
     return PageFrame(
       leading: const BackGlass(),
       children: [
@@ -586,36 +615,12 @@ class _HelpViewState extends State<HelpView> {
           borderless: true,
           onChanged: (_) => setState(() {}),
         ),
+        if (ways.isNotEmpty) ...[
         SectionLabel('help.talk'.tr, top: 20),
         Row(
           children: [
             // Only the ways the school can be reached: chat where it has chat, a phone and an email it has given.
-            for (final (i, t) in [
-              if (SchoolConfig.has('chat'))
-              (
-                PhosphorIconsRegular.chatCircle,
-                'help.chat_office',
-                c.ink,
-                c.chalk,
-                _chatOffice,
-              ),
-              if (s == null || s.phone.isNotEmpty)
-              (
-                PhosphorIconsRegular.phone,
-                'help.call',
-                AppColors.subject('science').fill,
-                AppColors.white,
-                () => s == null ? null : _launch(Uri(scheme: 'tel', path: s.phone)),
-              ),
-              if (s == null || s.email.isNotEmpty)
-              (
-                PhosphorIconsRegular.envelopeSimple,
-                'help.email',
-                AppColors.subject('maths').fill,
-                AppColors.white,
-                () => s == null ? null : _launch(Uri(scheme: 'mailto', path: s.email)),
-              ),
-            ].indexed) ...[
+            for (final (i, t) in ways.indexed) ...[
               if (i > 0) const SizedBox(width: 8),
               Expanded(
                 child: Semantics(
@@ -650,6 +655,7 @@ class _HelpViewState extends State<HelpView> {
             ],
           ],
         ),
+        ],
         SectionLabel('help.common'.tr, top: 20),
         if (faqs.isEmpty)
           Text('help.no_match'.tr, style: context.type.cap)
@@ -675,12 +681,12 @@ class _HelpViewState extends State<HelpView> {
           kind: BtnKind.quiet,
           icon: PhosphorIconsRegular.flag,
           expand: true,
-          onPressed: s == null
+          onPressed: email.isEmpty
               ? null
               : () => _launch(
                   Uri(
                     scheme: 'mailto',
-                    path: s.email,
+                    path: email,
                     query: 'subject=${Uri.encodeComponent('Tangent ${AppConfig.version}: problem report')}',
                   ),
                 ),

@@ -28,6 +28,11 @@ class DeepLinks {
 }
 
 class AuthMiddleware extends GetMiddleware {
+  /// [signedOut]: a page a family also needs before signing in (Help, reached from the sign-in page's "Contact the school").
+  AuthMiddleware({this.signedOut = false});
+
+  final bool signedOut;
+
   @override
   RouteSettings? redirect(String? route) {
     // Reaching the shell (through the splash, or directly in tests) means the app is up.
@@ -37,7 +42,7 @@ class AuthMiddleware extends GetMiddleware {
       DeepLinks.pending = route;
       return const RouteSettings(name: AppRoutes.splash);
     }
-    if (!Get.find<AuthService>().isLoggedIn) {
+    if (!signedOut && !Get.find<AuthService>().isLoggedIn) {
       if (route != AppRoutes.shell) DeepLinks.pending = route;
       return const RouteSettings(name: AppRoutes.login);
     }

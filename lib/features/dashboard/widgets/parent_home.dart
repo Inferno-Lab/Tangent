@@ -418,35 +418,3 @@ class _Dashed extends CustomPainter {
   @override
   bool shouldRepaint(_Dashed old) => old.color != color;
 }
-
-/// A child's birthday on Home: the school's wish, in the school's colour.
-class BirthdayCard extends StatelessWidget {
-  const BirthdayCard({required this.names, super.key});
-
-  final List<String> names;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.app;
-    return EduCard(
-      color: c.mariSoft,
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          Icon(PhosphorIconsFill.cake, size: 32, color: c.mariText),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('home.birthday_title'.trp({'name': names.join(' & ')}), style: context.type.t),
-                const SizedBox(height: 2),
-                Text('home.birthday_body'.tr, style: context.type.cap),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

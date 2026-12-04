@@ -144,7 +144,7 @@ function Schools({ say }: { say: Say }) { const app = useApp();
       {review && <ReviewDialog list={review} onClose={() => setReview(null)} onDone={(m) => { setReview(null); setPicked(new Set()); say(m); }} />}
       {pausing && <PauseDialog mod={pausing} onClose={() => setPausing(null)} onDone={(m) => { setPausing(null); void qc.invalidateQueries({ queryKey: ['flags'] }); say(m); }} />}
       {can && (
-        <Card title={t('console.modules_page.change_many_schools')} chip={<span className="chip">{picked.size} {t('console.modules_page.chosen')}</span>}>
+        <Card title={t('console.modules_page.change_many_schools')} chip={<span className="chip">{t('console.modules_page.n_chosen', { n: picked.size })}</span>}>
           <div className="fend" style={{ gap: 12 }}>
             <div style={{ flex: '2 1 240px' }}><SelectField label={t('console.modules_page.module_or_feature')} value={target} onChange={setTarget} options={[{ value: '', label: t('console.modules_page.choose') }, ...options]} /></div>
             <div style={{ flex: '1 1 160px' }}><DateField label={t('console.modules_page.until_optional_a_trial')} value={until} onChange={setUntil} disabled={target.includes('.')} /></div>
@@ -247,7 +247,7 @@ function Plans({ say }: { say: Say }) { const app = useApp();
           <div key={p.key} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '12px 0', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
             <span style={{ flex: '1 1 260px', minWidth: 0 }}>
               <b style={{ font: '700 15px var(--fb)' }}>{p.name}</b> <span className="chip">{t('console.modules_page.n_schools', { n: p.schools ?? 0 })}</span>
-              <small style={{ display: 'block', color: 'var(--ink3)' }}>{price(p.perStudentYear)} {t('console.modules_page.a_student_a_year')}{' '}{p.modules.length} {t('console.modules_page.modules_up_to')}{' '}{count(p.limits.students)} {t('console.modules_page.students')}{' '}{count(p.limits.storageGb)} {t('console.modules_page.gb')}{' '}{count(p.limits.smsPerMonth)} {t('console.modules_page.texts_a_month')}</small>
+              <small style={{ display: 'block', color: 'var(--ink3)' }}>{price(p.perStudentYear)} {t('console.modules_page.a_student_a_year')}{' '}{t('console.modules_page.n_modules_up_to', { n: p.modules.length })}{' '}{count(p.limits.students)} {t('console.modules_page.students')}{' '}{count(p.limits.storageGb)} {t('console.modules_page.gb')}{' '}{count(p.limits.smsPerMonth)} {t('console.modules_page.texts_a_month')}</small>
             </span>
             {can && <span className="tgrow"><button className="btn sm" onClick={() => setEditing(p)}>{t('console.modules_page.change')}</button><button className="btn sm dng" disabled={!!p.schools || busyFor(remove, p.key)} data-tip={p.schools ? t('console.modules_page.move_its_schools_to_another') : undefined} onClick={() => confirmFirst({ title: t('console.modules_page.remove_plan_q'), body: t('console.modules_page.remove_plan_q_body'), yes: t('console.modules_page.remove_plan_q_yes') }, () => remove.mutate(p.key))}>{t('console.modules_page.remove')}</button></span>}
           </div>

@@ -112,7 +112,7 @@ export function InvoicesPage({ view, tabs }: { view: 'invoices' | 'receipts'; ta
               </div>
               {rec.data!.total > 25 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '16px 24px 20px', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
-                  <span className="help">{(rpage - 1) * 25 + 1}–{(rpage - 1) * 25 + rec.data!.items.length} {tr('admin.invoices_page.of')}{' '}{fmtNumber(rec.data!.total)} {tr('admin.invoices_page.receipts_2')}</span>
+                  <span className="help">{tr('admin.invoices_page.range_of_receipts', { from: (rpage - 1) * 25 + 1, to: (rpage - 1) * 25 + rec.data!.items.length, total: rec.data!.total })}</span>
                   <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm" disabled={rpage <= 1} onClick={() => setRpage(rpage - 1)}>{tr('admin.invoices_page.previous')}</button><button className="btn sm" disabled={rpage * 25 >= rec.data!.total} onClick={() => setRpage(rpage + 1)}>{tr('admin.invoices_page.next')}</button></span>
                 </div>
               )}

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { firstName, fmtDate, type DashboardData } from '@tangent/contracts';
+import { firstName, type DashboardData } from '@tangent/contracts';
 import { EmptyNote, Icon, MenuButton, PageScope, Roll, Segmented, ToastSlot, rollDigits, type IconName, type PageIcon, t as tr, listOf } from '@tangent/web-ui';
 
 // The dashboard as the Today board (design/hue/src/Today.html): the day on the deep colour, what needs the person, fees and the
@@ -11,9 +11,9 @@ const NEED_ICON: Record<string, IconName> = { attendance: 'warning', leave: 'cal
 
 export function TodayView({ v, d }: { v: V; d: DashboardData }) {
   const rolls = d.classRolls;
-  const sum = (k: 'present' | 'late' | 'absent' | 'unmarked') => rolls.reduce((n, r) => n + r[k], 0);
-  const onTime = sum('present'), late = sum('late'), absent = sum('absent'), unmarked = sum('unmarked');
-  const marked = onTime + late + absent, total = marked + unmarked;
+  // The headline counts everyone the person sees; the grid beside it shows only the classes chosen for it.
+  const { onTime, late, absent, marked, total } = d.present;
+  const unmarked = Math.max(0, total - marked);
   const pct = marked ? Math.round(((onTime + late) / marked) * 1000) / 10 : 0;
   const notTaken = rolls.filter((r) => r.unmarked === r.size && r.size > 0).map((r) => r.name);
   // The grid shows the classes chosen for it; the reminder goes to every class in the school that has not marked.
@@ -105,10 +105,10 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
           {v.has.fees && shown('fees') && (
             <section className="card">
               <div className="ch"><h2>{tr('admin.today_view.fees_in')}{' '}{d.fees.monthLabel}</h2><a href="#" onClick={(e) => { e.preventDefault(); v.goto('/fees'); }}>{tr('admin.today_view.open_fees')}<Icon name="next" size={14} className="i" /></a></div>
-              <div className="fig" style={{ fontSize: 44 }}><Roll digits={rollDigits(v.money(d.fees.collected))} /><small>{tr('admin.today_view.of')}{' '}{v.money(d.fees.due)} {tr('admin.today_view.due')}</small></div>
-              <div className="vc" style={{ gap: 8 }}><div className="bar"><i style={{ width: `${d.fees.pct}%` }} /></div><span className="cap">{d.fees.pct}{tr('admin.today_view.collected')}</span></div>
+              <div className="fig" style={{ fontSize: 44 }}><Roll digits={rollDigits(v.money(d.fees.collected))} /><small>{tr('admin.today_view.came_in')}</small></div>
+              <div className="vc" style={{ gap: 8 }}><div className="bar"><i style={{ width: `${d.fees.pct}%` }} /></div><span className="cap">{d.fees.due ? tr('admin.today_view.of_the_month_paid', { pct: d.fees.pct, due: v.money(d.fees.due) }) : tr('admin.today_view.nothing_falls_due')}</span></div>
               <div className="fx" style={{ gap: 10, marginTop: 'auto' }}>
-                <div className="mcard grow"><span className="lbl">{tr('admin.today_view.still_to_come')}</span><b className="d">{v.money(Math.max(0, d.fees.due - d.fees.collected))}</b><small>{tr('admin.today_view.this_month')}</small></div>
+                <div className="mcard grow"><span className="lbl">{tr('admin.today_view.still_to_come')}</span><b className="d">{v.money(d.fees.pending)}</b><small>{tr('admin.today_view.this_month')}</small></div>
                 <div className="mcard grow"><span className="lbl">{tr('admin.today_view.overdue')}</span><b className="d" style={{ color: 'var(--bad-i)' }}>{d.fees.overdueFamilies}</b><small>{tr('admin.today_view.families', { n: d.fees.overdueFamilies })}</small></div>
               </div>
             </section>
@@ -126,23 +126,6 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
                 </div>
               ))}
             </div>
-          </section>
-        )}
-
-        {shown('birthdays') && (
-          <section className="card">
-            <div className="ch"><h2>{tr('admin.today_view.birthdays')}</h2>{d.birthdays.some((b) => b.today) && <span className="chip v">{tr('admin.today_view.birthdays_today', { n: d.birthdays.filter((b) => b.today).length })}</span>}</div>
-            {d.birthdays.length ? (
-              // Names and the day only: never a birth date or an age.
-              <div className="flow" style={{ '--min': '240px' } as CSSProperties}>
-                {d.birthdays.map((b) => (
-                  <div key={b.studentId} className="fx" style={{ gap: 12, alignItems: 'center', minWidth: 0 }}>
-                    <span className={`ht ${b.today ? 'warn' : ''}`}><Icon name={b.today ? 'events' : 'students'} className="i" /></span>
-                    <span className="grow" style={{ minWidth: 0 }}><b style={{ display: 'block', fontWeight: 600, overflowWrap: 'anywhere' }}>{b.name}</b><small className="t2" style={{ fontSize: 13 }}>{[b.className, b.today ? tr('admin.today_view.today') : fmtDate(b.date, 'weekday')].filter(Boolean).join(' · ')}</small></span>
-                  </div>
-                ))}
-              </div>
-            ) : <EmptyNote icon="students" title={tr('admin.today_view.no_birthdays')} body={tr('admin.today_view.no_birthdays_body')} />}
           </section>
         )}
 

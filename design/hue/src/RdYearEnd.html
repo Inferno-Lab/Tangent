@@ -1,0 +1,37 @@
+<div class="hue dark nestd s-emerald shell">
+  <div class="sidew"><dc-import name="Sidebar" app="admin" active="Academic year" theme="dark" seed="emerald" web="1" hint-size="248px,940px"></dc-import></div>
+  <main class="main">
+    <header class="top">
+      <div><h1>Academic year</h1><p>Moving the school into next year: draft it, promote students into it, then start it.</p></div>
+    </header>
+    <nav class="seg" aria-label="Academic year"><span>Years and terms</span><span>Holidays</span><span>Classes</span><span>Subjects</span><span>Bell times</span><span class="on">Year-end</span><span>Settings</span></nav>
+
+    <section class="steps">
+      <div class="stp done"><span class="rw" style="gap:10px"><span class="n">[[ib:check]]</span><b>Draft 2027–28</b></span><p>Drafted on 2 March with its terms. Classes carry over; nothing reaches families yet.</p><span class="rw" style="gap:8px;margin-top:auto"><button class="btn sm">Change dates</button><button class="btn sm quiet">Remove the draft</button></span></div>
+      <div class="stp on"><span class="rw" style="gap:10px"><span class="n">2</span><b>Promote students</b></span><p>Each class moves up to the next; you choose who stays and who leaves.</p><span class="rw" style="gap:8px;margin-top:auto"><button class="btn sm pri">Check the numbers</button></span></div>
+      <div class="stp"><span class="rw" style="gap:10px"><span class="n">3</span><b>Start the year</b></span><p>2027–28 becomes the current year. Fees still owed stay with each student.</p><span class="rw" style="gap:8px;margin-top:auto"><button class="btn sm off">After promotion</button></span></div>
+    </section>
+
+    <div class="g" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)" data-even>
+      <section class="card flush" style="--cols:minmax(0,1fr) 92px 80px 80px 80px">
+        <div class="ch" style="padding:22px 24px 10px"><h2>Where each class goes</h2><small>before you promote</small><span class="sp"></span><span class="inp sel" style="width:160px">Every grade[[ib:caret-down]]</span></div>
+        <div class="tr h"><span>Class</span><span>Into</span><span class="r">Move up</span><span class="r">Stay</span><span class="r">Leave</span></div>
+        <div class="tr"><b>1 A</b><span>2 A</span><span class="r num">34</span><span class="r num">0</span><span class="r num">0</span></div>
+        <div class="tr"><b>1 B</b><span>2 B</span><span class="r num">32</span><span class="r num">0</span><span class="r num">1</span></div>
+        <div class="tr"><b>9 A</b><span>10 A</span><span class="r num">33</span><span class="r num">1</span><span class="r num">0</span></div>
+        <div class="tr"><b>10 B</b><span>11 B</span><span class="r num">30</span><span class="r num">0</span><span class="r num">4</span></div>
+        <div class="tr"><b>12 A</b><span class="t3">Leaves school</span><span class="r num">0</span><span class="r num">0</span><span class="r num">33</span></div>
+        <div class="tr" style="min-height:56px;border-top:1.5px solid var(--line2)"><b>24 classes</b><span></span><b class="r num">741</b><b class="r num">6</b><b class="r num">65</b></div>
+      </section>
+      <section class="card">
+        <div class="ch"><h2>Before you promote</h2></div>
+        <div class="rows">
+          <div class="row"><span class="tile warn">[[i:wallet]]</span><span class="grow"><b>11 leaving students still owe fees</b><small>Their records are kept; the amount stays owed.</small></span></div>
+          <div class="row"><span class="tile info">[[i:users]]</span><span class="grow"><b>6 students stay in their class</b><small>Chosen by their class teachers</small></span></div>
+          <div class="row"><span class="tile ok">[[ib:check]]</span><span class="grow"><b>Every class has a class next year</b><small>Grade 12 leaves the school</small></span></div>
+        </div>
+        <p class="note" style="margin-top:auto">Promotion can be undone on this page until the new year starts.</p>
+      </section>
+    </div>
+  </main>
+</div>
