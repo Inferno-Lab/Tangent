@@ -11,7 +11,9 @@ export const gaps = () => {
     const bg = cs.backgroundColor;
     const hasBg = bg && !/rgba\(0, 0, 0, 0\)|transparent/.test(bg);
     const hasBorder = parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none';
-    return (hasBg || hasBorder) && parseFloat(cs.borderTopLeftRadius) >= 12;
+    // A ring drawn with an inset shadow (the boards' outlined cards) is a box as much as a border is.
+    const ring = /inset/.test(cs.boxShadow);
+    return (hasBg || hasBorder || ring) && parseFloat(cs.borderTopLeftRadius) >= 12;
   };
   const main = document.querySelector('.mn');
   // A page without the app's frame (sign-in, the public form, not found) has no cards to arrange.
