@@ -719,7 +719,7 @@ export class FamilyService {
     const w = await this.who(t, user);
     const list = await this.noticesSvc.forReader(t, w.id, w.children, w.kind);
     // A photo comes with its address (a few minutes long, like the gallery's), so the app shows it in the notice.
-    const shown = async (f: { id: string; name: string; mime: string }) =>
+    const shown = async (f: { id: string; name: string; mime: string; bytes: number }) =>
       f.mime.startsWith('image/') ? { ...f, url: await this.files.url(t, user, f.id).catch(() => '') } : f;
     for (const n of list) n.files = await Promise.all(n.files.map(shown));
     return list.map((n) => ({

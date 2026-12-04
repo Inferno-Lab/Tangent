@@ -421,7 +421,7 @@ export interface NoticeRow {
   publishAt: string | null;
   editedAt: string | null;
   createdAt: string;
-  files: { id: string; name: string; mime: string }[];
+  files: { id: string; name: string; mime: string; bytes: number }[];
   /** For a published notice: how many it reached, how many opened it, and (when asked) acknowledged it. */
   reach: { audience: number; read: number; acked: number };
 }

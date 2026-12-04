@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError, uploadFile } from '@tangent/api-client';
 import { addDays, fmtNumber, schoolToday, type Category, type NoticeRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, Select, SelectField, Skeleton, TimeField, TypeInField, useShake, Icon, EmptyState, t, tintFor } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, Select, SelectField, Skeleton, TimeField, TypeInField, useShake, Icon, EmptyState, t, tintFor, currentLanguage } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { Attach, useGrades, useSetting } from '../../app/kit';
@@ -132,7 +132,7 @@ export function NoticesPage() {
                     <span className="meta"><span>{t('admin.notices_page.by')} <b>{n.author}</b></span><span>{n.status === 'scheduled' ? t('admin.notices_page.goes_out', { when: when(n.publishAt) }) : when(n.publishedAt ?? n.createdAt)}{n.editedAt ? t('admin.notices_page.edited') : ''}</span>{n.needsAck && <span>{t('admin.notices_page.asked_to_say_read')}</span>}</span></div>
                   <p className="body" style={{ maxWidth: '68ch', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: 0 }} dir="auto">{n.body}</p>
                   {n.files.length > 0 && <div className="fx" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    {n.files.map((f) => <button key={f.id} type="button" className="att" onClick={() => void app.api.files.url(f.id, true).then((u) => window.open(u.url, '_blank', 'noopener'), (e: Error) => say(e.message, 'bad'))}><Icon name={f.mime.startsWith('image/') ? 'image' : f.mime === 'application/pdf' ? 'pdf' : 'file'} />{f.name}</button>)}
+                    {n.files.map((f) => <button key={f.id} type="button" className="att" onClick={() => void app.api.files.url(f.id, true).then((u) => window.open(u.url, '_blank', 'noopener'), (e: Error) => say(e.message, 'bad'))}><Icon name={f.mime.startsWith('image/') ? 'image' : f.mime === 'application/pdf' ? 'pdf' : 'file'} />{f.name}<small className="num">{fileSize(f.bytes)}</small></button>)}
                   </div>}
                 </section>
                 <div className="g" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }} data-even>
@@ -313,4 +313,10 @@ function NotAcked({ n, onClose, say }: { n: NoticeRow; onClose: () => void; say:
       </div>
     </Dialog>
   );
+}
+
+/** A file's size in the reader's language (180 KB, 1.2 MB). */
+function fileSize(bytes: number): string {
+  const mb = bytes >= 1024 * 1024;
+  return new Intl.NumberFormat(currentLanguage(), { style: 'unit', unit: mb ? 'megabyte' : 'kilobyte', unitDisplay: 'short', maximumFractionDigits: mb ? 1 : 0 }).format(mb ? bytes / (1024 * 1024) : Math.max(1, bytes / 1024));
 }
