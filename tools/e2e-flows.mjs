@@ -1156,10 +1156,9 @@ await flow('admin: a parent-teacher meeting is planned with its times', { storag
   await p.getByRole('dialog').getByLabel('Title').fill('E2E meeting');
   await p.getByRole('dialog').getByRole('checkbox').first().click();
   await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-  await expectVisible(p.getByText('E2E meeting'), 'the meeting in the list');
-  await p.getByRole('button', { name: /booked$/ }).first().click();
-  await expectVisible(p.getByRole('dialog'), 'the times');
-  await p.keyboard.press('Escape');
+  await p.getByRole('button', { name: /E2E meeting/ }).first().click();
+  await expectVisible(p.getByRole('heading', { name: 'E2E meeting', exact: true }), 'the meeting open beside its card');
+  await expectVisible(p.getByText('Closed by the teacher', { exact: true }), 'its times by teacher');
 });
 
 await flow('admin: a visitor is signed in with a badge and shows on the roll call', { storage: staffAs.frontDesk }, async (p) => {

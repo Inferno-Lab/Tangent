@@ -1,47 +1,126 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MEETING_MODES, MeetingInput, schoolToday, type MeetingRow, type MeetingSlotRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, Field, NumberField, Segmented, SelectField, TimeField, useShake, t, EmptyState, busyFor, confirmFirst } from '@tangent/web-ui';
+import { MEETING_MODES, MeetingInput, fmtDate, schoolToday, type MeetingRow, type MeetingSlotRow } from '@tangent/contracts';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, NumberField, Segmented, SelectField, TimeField, useShake, t, EmptyState, busyFor, confirmFirst, tintFor } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
-import { Card, Page, useToast } from '../../app/Page';
-import { AddBtn, dateLabel, problem, stamp } from '../../app/kit';
+import { Page, useToast } from '../../app/Page';
+import { AddBtn, problem, stamp } from '../../app/kit';
 
 const MODE = { inPerson: t('admin.meetings.in_person'), online: t('admin.meetings.online'), either: t('admin.meetings.in_person_or_online') } as const;
-const STATE = { draft: { label: t('admin.meetings.draft'), tone: '' }, open: { label: t('admin.meetings.open_to_book'), tone: 'g' }, closed: { label: t('admin.meetings.closed'), tone: 'a' } } as const;
+const STATE = { draft: { label: t('admin.meetings.draft'), tone: '' }, open: { label: t('admin.meetings.open_to_book'), tone: 'ok' }, closed: { label: t('admin.meetings.closed'), tone: 'warn' } } as const;
 const time = (iso: string) => stamp(iso).split(', ').pop();
+const mins = (hm: string) => { const [h, m] = hm.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
+/** How many teachers a day has: its times divided by the times one teacher's hours make. */
+const teachersOf = (m: MeetingRow) => { const each = Math.max(1, Math.floor((mins(m.to) - mins(m.from) + m.gapMinutes) / (m.slotMinutes + m.gapMinutes)));
+  return m.teacherIds.length || Math.round(m.slots / each); };
+const toInput = (m: MeetingRow): MeetingInput => ({ title: m.title, date: m.date, from: m.from, to: m.to, slotMinutes: m.slotMinutes, gapMinutes: m.gapMinutes, mode: m.mode, place: m.place, link: m.link,
+  classIds: m.classIds, teacherIds: m.teacherIds, closesAt: m.closesAt, status: m.status });
+const where = (m: MeetingRow) => (m.place ? `${MODE[m.mode]}, ${m.place}` : MODE[m.mode]);
+const initials = (name: string) => name.split(' ').map((w) => w[0]).slice(0, 2).join('');
+const surname = (name: string | null) => (name ?? '').trim().split(' ').pop() ?? '';
 
-/** Parent-teacher meetings: the day, its hours and its slots per teacher; families book in the app; the office sees and changes bookings. */
+/** Parent-teacher meetings: the days as cards, and the chosen day's times per teacher; families book in the app; the office sees and changes bookings. */
 export function MeetingsPage() { const app = useApp();
   const qc = useQueryClient();
   const { toast, say } = useToast();
   const canManage = app.user.permissions.includes('meetings.manage');
   const list = useQuery({ queryKey: ['meetings'], queryFn: app.api.meetings.list });
+  const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes });
   const [editing, setEditing] = useState<MeetingRow | 'new' | null>(null);
-  const [open, setOpen] = useState<MeetingRow | null>(null);
+  const [pick, setPick] = useState<string | null>(null);
   const done = (m: string) => { setEditing(null); void qc.invalidateQueries({ queryKey: ['meetings'] }); say(m); };
-  const rows = list.data ?? [];
+  const today = schoolToday();
+  // Days to come first, soonest first; then the ones that are over, latest first.
+  const rows = [...(list.data ?? [])].sort((x, y) => (x.date < today) !== (y.date < today) ? (x.date < today ? 1 : -1) : x.date < today ? y.date.localeCompare(x.date) : x.date.localeCompare(y.date));
+  // The day open: the one picked, else the next day to come (the first card).
+  const open = rows.find((m) => m.id === pick) ?? rows[0];
+  const className = (id: string) => (classes.data ?? []).find((c) => c.id === id)?.name ?? '';
   return (
     <Page title={t('admin.meetings.meetings')} sub={t('admin.meetings.sub')} toast={toast} loading={list.isLoading && !list.data}
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       actions={canManage ? <AddBtn onClick={() => setEditing('new')}>{t('admin.meetings.plan_a_meeting')}</AddBtn> : undefined}
-      overlays={<>
-        {editing && <MeetingDialog meeting={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDone={done} />}
-        {open && <SlotsDialog meeting={open} canManage={canManage} onClose={() => setOpen(null)} say={say} />}
-      </>}>
-      {!rows.length ? <EmptyState scene="meetings" onAction={canManage ? () => setEditing('new') : undefined} /> : <Card style={{ padding: 0 }}>
-        {rows.map((m) => (
-            <div key={m.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '10px 20px', flexWrap: 'wrap' }}>
-              <span style={{ flex: 1, minWidth: 220 }}>
-                <b style={{ font: '700 14px/1.3 var(--fb)' }}>{m.title}</b>
-                <small className="help" style={{ display: 'block', margin: 0 }}>{dateLabel(m.date)} · {m.from}–{m.to} · {MODE[m.mode]}{m.place ? ` · ${m.place}` : ''}</small>
-              </span>
-              <span className={`chip ${STATE[m.status].tone}`}>{m.date < schoolToday() ? t('admin.meetings.over') : STATE[m.status].label}</span>
-              <button className="btn sm" onClick={() => setOpen(m)}>{t('admin.meetings.booked_of', { n: m.booked, of: m.slots })}</button>
-              {canManage && <button className="btn sm" onClick={() => setEditing(m)}>{t('admin.meetings.edit')}</button>}
-            </div>
-          ))}
-      </Card>}
+      overlays={editing && <MeetingDialog meeting={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDone={done} />}>
+      {!rows.length || !open ? <EmptyState scene="meetings" onAction={canManage ? () => setEditing('new') : undefined} /> : (
+        <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <section className="ccs" style={{ ['--cn' as string]: Math.min(3, rows.length) }}>
+            {rows.map((m) => { const over = m.date < today; const pct = m.slots ? Math.round((m.booked / m.slots) * 100) : 0; const n = teachersOf(m);
+              const [day, month] = [fmtDate(m.date, 'day').match(/\d+/)?.[0] ?? '', fmtDate(`${m.date.slice(0, 8)}01`, 'day').replace(/\d+/, '').trim()];
+              return (
+                <button key={m.id} type="button" className={`cc${m.id === open.id ? ' on' : ''}`} aria-pressed={m.id === open.id} onClick={() => setPick(m.id)} style={{ textAlign: 'start', font: 'inherit', color: 'inherit', cursor: 'pointer', border: 0 }}>
+                  <div className="fx" style={{ gap: 12 }}>
+                    <span className="ht date" style={over ? { background: 'var(--s2)', color: 'var(--t2)' } : undefined}>{day}<small>{month}</small></span>
+                    <span className="grow"><b style={{ display: 'block', fontWeight: 650, overflowWrap: 'anywhere' }}>{m.title}</b>
+                      <small className="t2" style={{ fontSize: 13 }}>{fmtDate(m.date, 'weekday').split(/[ ,]/)[0]} · {m.from}–{m.to} · {where(m)}</small></span>
+                  </div>
+                  <span className={`tag ${over ? '' : STATE[m.status].tone}`} style={{ alignSelf: 'flex-start' }}>{over ? t('admin.meetings.over') : STATE[m.status].label}</span>
+                  <div className="vc" style={{ gap: 6 }}>
+                    <div className="fx note" style={{ flexWrap: 'wrap' }}>
+                      <span>{m.status === 'draft' && !over ? t('admin.meetings.book_once_open')
+                        : <><b className="num" style={{ color: 'var(--t1)' }}>{m.booked}</b> {over ? t('admin.meetings.of_were_booked', { of: m.slots }) : t('admin.meetings.of_booked', { of: m.slots })}</>}</span>
+                      <span className="sp" /><span>{t('admin.meetings.teachers', { n })}</span>
+                    </div>
+                    <span className="track"><i style={{ width: `${m.status === 'draft' && !over ? 0 : pct}%`, minWidth: 0, ...(over ? { background: 'var(--t3)' } : {}) }} /></span>
+                  </div>
+                </button>
+              ); })}
+          </section>
+          <Day key={open.id} meeting={open} canManage={canManage} classNames={open.classIds.map(className).filter(Boolean)} onEdit={() => setEditing(open)} say={say} />
+        </div>
+      )}
     </Page>
+  );
+}
+
+/** The chosen day: its hours, whose families book, and each teacher's times in a grid; the office closes booking or cancels a booking (the family is told). */
+function Day({ meeting: m, canManage, classNames, onEdit, say }: { meeting: MeetingRow; canManage: boolean; classNames: string[]; onEdit: () => void; say: (m: string, tone?: 'ok' | 'bad') => void }) { const app = useApp();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['meeting-slots', m.id], queryFn: () => app.api.meetings.slots(m.id) });
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['meeting-slots', m.id] }); void qc.invalidateQueries({ queryKey: ['meetings'] }); };
+  const cancel = useMutation({ mutationFn: (s: MeetingSlotRow) => app.api.meetings.cancel(s.id), onSuccess: () => { refresh(); say(t('admin.meetings.booking_cancelled')); },
+    onError: (e) => say((e as Error).message, 'bad') });
+  const status = useMutation({ mutationFn: (s: MeetingRow['status']) => app.api.meetings.save(m.id, MeetingInput.parse({ ...toInput(m), status: s })),
+    onSuccess: (r) => { refresh(); say(t('admin.meetings.saved', { title: r.title })); }, onError: (e) => say((e as Error).message, 'bad') });
+  const slots = q.data ?? [];
+  const times = [...new Set([...slots].sort((x, y) => x.startsAt.localeCompare(y.startsAt)).map((s) => time(s.startsAt) ?? ''))];
+  const teachers = [...new Map(slots.map((s) => [s.teacherId, s.teacherName])).entries()];
+  const over = m.date < schoolToday();
+  const gap = m.gapMinutes ? t('admin.meetings.minutes_gap', { n: m.gapMinutes }) : t('admin.meetings.no_gap');
+  const legend = [['b', t('admin.meetings.booked')], ['f', t('admin.meetings.free')], ['c', t('admin.meetings.closed_by_teacher')]] as const;
+  return (
+    <section className="card" style={{ gap: 18 }}>
+      <div className="fx" style={{ gap: 12, flexWrap: 'wrap' }}>
+        <div className="vc"><h2 className="d" style={{ fontSize: 22, lineHeight: '28px', overflowWrap: 'anywhere' }}>{m.title}</h2>
+          <span className="meta"><span>{fmtDate(m.date, 'weekdayLong')} · {m.from}–{m.to}</span><span>{t('admin.meetings.minutes_each_n', { n: m.slotMinutes })} · {gap}</span>
+            {classNames.length > 0 && <span>{t('admin.meetings.families_of', { classes: classNames.join(', ') })}</span>}</span></div>
+        <span className="sp" />
+        {canManage && !over && m.status === 'open' && <button className="btn" disabled={status.isPending} onClick={() => status.mutate('closed')}>{t('admin.meetings.close_booking')}</button>}
+        {canManage && !over && m.status !== 'open' && <button className="btn" disabled={status.isPending} onClick={() => status.mutate('open')}>{t('admin.meetings.open_booking')}</button>}
+        {canManage && <button className="btn" onClick={onEdit}>{t('admin.meetings.change')}</button>}
+      </div>
+      {!teachers.length ? <EmptyNote icon="calendarAdd" title={t('admin.meetings.no_times')} /> : <>
+        <div className="fx" style={{ gap: 18, fontSize: 13, color: 'var(--t2)', flexWrap: 'wrap' }}>
+          {legend.map(([k, label]) => <span key={k} className="fx" style={{ gap: 8 }}><i className={`slot ${k}`} style={{ minHeight: 14, width: 22, padding: 0, borderRadius: 5 }} />{label}</span>)}
+        </div>
+        <div className="lscroll" style={{ paddingBottom: 6 }}>
+          <div className="slots" style={{ ['--cn' as string]: times.length, minWidth: 200 + times.length * 66 }}>
+            <span className="th" />{times.map((tm) => <span key={tm} className="th">{tm}</span>)}
+            {teachers.map(([tid, name]) => { const mine = slots.filter((s) => s.teacherId === tid); const c = tintFor(name);
+              return [
+                <span key={tid} className="who"><span className="av sm" style={{ background: c.bg, color: c.fg }}>{initials(name)}</span>
+                  <span><b>{name}</b><small>{t('admin.meetings.booked_of', { n: mine.filter((s) => s.state === 'booked').length, of: mine.length })}</small></span></span>,
+                ...times.map((tm) => { const s = mine.find((x) => time(x.startsAt) === tm);
+                  if (!s) return <span key={`${tid}${tm}`} />;
+                  if (s.state === 'booked') return canManage && !over
+                    ? <button key={s.id} type="button" className="slot b" style={{ border: 0, textAlign: 'start', cursor: 'pointer' }} disabled={busyFor(cancel, s)}
+                      data-tip={`${s.studentName ?? ''}${s.bookedBy ? ` · ${s.bookedBy}` : ''}${s.mode ? ` · ${MODE[s.mode]}` : ''}`}
+                      onClick={() => confirmFirst({ title: t('admin.meetings.cancel_q'), body: t('admin.meetings.cancel_q_body'), yes: t('admin.meetings.cancel_q_yes') }, () => cancel.mutate(s))}>{surname(s.studentName)}</button>
+                    : <span key={s.id} className="slot b" data-tip={`${s.studentName ?? ''}${s.bookedBy ? ` · ${s.bookedBy}` : ''}`}>{surname(s.studentName)}</span>;
+                  return <span key={s.id} className={`slot ${s.state === 'closed' ? 'c' : 'f'}`}>{s.state === 'closed' ? t('admin.meetings.closed_short') : t('admin.meetings.free')}</span>; }),
+              ]; })}
+          </div>
+        </div>
+      </>}
+    </section>
   );
 }
 
@@ -99,31 +178,6 @@ function MeetingDialog({ meeting, onClose, onDone }: { meeting: MeetingRow | nul
         <button className="btn" onClick={onClose}>{t('admin.meetings.cancel')}</button>
         <button className="btn pri" disabled={save.isPending || f.title.trim().length < 3 || !f.classIds.length} onClick={() => save.mutate()}>{t('admin.meetings.save')}</button>
       </div>
-    </Dialog>
-  );
-}
-
-/** Each teacher's times: who booked which, how; the office can cancel a booking (the family is told). */
-function SlotsDialog({ meeting, canManage, onClose, say }: { meeting: MeetingRow; canManage: boolean; onClose: () => void; say: (m: string, tone?: 'ok' | 'bad') => void }) { const app = useApp();
-  const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['meeting-slots', meeting.id], queryFn: () => app.api.meetings.slots(meeting.id) });
-  const cancel = useMutation({ mutationFn: (s: MeetingSlotRow) => app.api.meetings.cancel(s.id), onSuccess: () => { void qc.invalidateQueries({ queryKey: ['meeting-slots', meeting.id] }); void qc.invalidateQueries({ queryKey: ['meetings'] }); say(t('admin.meetings.booking_cancelled')); },
-    onError: (e) => say((e as Error).message, 'bad') });
-  const teachers = [...new Map((q.data ?? []).map((s) => [s.teacherId, s.teacherName])).entries()];
-  return (
-    <Dialog title={meeting.title} tag={{ text: dateLabel(meeting.date), tone: 'v' }} onClose={onClose} width={760}>
-      {!teachers.length ? <EmptyNote icon="calendarAdd" title={t('admin.meetings.no_times')} /> : teachers.map(([tid, name]) => (
-        <div key={tid} style={{ marginBottom: 16 }}>
-          <div className="lbl">{name}</div>
-          {(q.data ?? []).filter((s) => s.teacherId === tid).map((s) => (
-            <div key={s.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 40, padding: '4px 0', flexWrap: 'wrap' }}>
-              <b style={{ flex: '0 0 70px' }}>{time(s.startsAt)}</b>
-              <span style={{ flex: 1 }}>{s.state === 'booked' ? `${s.studentName ?? ''}${s.bookedBy ? ` · ${s.bookedBy}` : ''}${s.mode ? ` · ${MODE[s.mode]}` : ''}` : s.state === 'closed' ? t('admin.meetings.closed_by_teacher') : t('admin.meetings.free')}</span>
-              {s.state === 'booked' && canManage && <button className="btn sm" disabled={busyFor(cancel, s)} onClick={() => confirmFirst({ title: t('admin.meetings.cancel_q'), body: t('admin.meetings.cancel_q_body'), yes: t('admin.meetings.cancel_q_yes') }, () => cancel.mutate(s))}>{t('admin.meetings.cancel_booking')}</button>}
-            </div>
-          ))}
-        </div>
-      ))}
     </Dialog>
   );
 }
