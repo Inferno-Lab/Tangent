@@ -61,12 +61,14 @@
 .nest .fend>.btn.sm{margin-block:4px}
 .nest .fend>.chip{margin-block:8px}
 .nest .fend>.cb{margin-block:10px}
+.nest .fend>.seg{height:42px;padding-block:3px}
+.nest .fend>.seg .kn{top:3px;bottom:3px}
 .nest .fend>:not(.fld,.btn,.chip,.cb):not(:has(.fld)){min-height:42px;display:flex;align-items:center;gap:8px}
-.nest .kv{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line);font:600 14px var(--fb);color:var(--ink2)}
+.nest .kv{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:12px 0;border-top:1px solid var(--line);font:600 14px var(--fb);color:var(--ink2)}
 .nest .kv:first-child{border-top:0}
 /* A key-value row's value sits at the end; bold words inside its label (a name over its description) stay where the label starts. */
 .nest .kv>:first-child:not(:only-child) b,.nest .hb .kv>:first-child:not(:only-child) b{text-align:start;margin-inline-start:0}
-.nest .kv b{color:var(--ink);font-weight:700;text-align:end;min-width:0;overflow-wrap:anywhere}
+.nest .kv b{color:var(--ink);font-weight:700;text-align:end;min-width:0;max-width:100%;margin-inline-start:auto;overflow-wrap:anywhere}
 /* A row's plain text wrapper shrinks with the row, so a long address or link in it breaks instead of widening it. */
 .nest .kv>:is(span,div):not([class]){min-width:0}
 .nest .mono{font:600 12px/1.6 ui-monospace,Consolas,monospace}
@@ -76,8 +78,8 @@
 .nest .tgrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 /* A list and the action that ends it (roles and "New role"): the list scrolls in its row, the action never wraps away from it. */
 /* A setting that is a whole structure, folded to one line (SettingRow): its value in words, Change at the end. */
-.nest .sset{display:flex;align-items:center;gap:16px;margin-top:12px;padding:14px 16px;border:1px solid var(--line);border-radius:16px}
-.nest .sset-t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+.nest .sset{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:12px;padding:14px 16px;border:1px solid var(--line);border-radius:16px}
+.nest .sset-t{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:4px}
 .nest .sset-t>span{color:var(--ink2);overflow-wrap:anywhere}
 .nest .sset-t>.help{margin:0}
 .nest .sset>.btn{flex:none}
@@ -149,7 +151,7 @@
 .nest .cpk{display:flex;flex-direction:column;gap:10px;width:256px;max-width:100%}
 .nest .cpk-sv{position:relative;height:160px;border-radius:10px;background-image:linear-gradient(to top,black,transparent),linear-gradient(to right,white,transparent);cursor:crosshair;touch-action:none}
 .nest .cpk-sv i{position:absolute;width:16px;height:16px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px color-mix(in srgb,black 35%,transparent);transform:translate(-50%,-50%);pointer-events:none}
-.nest .cpk-hue,.nest .cpk-alpha{appearance:none;-webkit-appearance:none;width:100%;height:12px;border-radius:999px;margin:0;cursor:pointer;background:linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red)}
+.nest .cpk-hue,.nest .cpk-alpha{appearance:none;-webkit-appearance:none;width:100%;height:12px;padding-block:6px;box-sizing:content-box;background-clip:content-box;border-radius:999px;margin:0;cursor:pointer;background:linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red)}
 .nest .cpk-alpha{background:linear-gradient(to right,transparent,var(--cpk)),conic-gradient(var(--line2) 25%,var(--s1) 0 50%,var(--line2) 0 75%,var(--s1) 0) 0 0/10px 10px}
 .nest .cpk-hue::-webkit-slider-thumb,.nest .cpk-alpha::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:white;border:0;box-shadow:0 0 0 1px color-mix(in srgb,black 35%,transparent),var(--sh1)}
 .nest .cpk-hue::-moz-range-thumb,.nest .cpk-alpha::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:white;border:0;box-shadow:0 0 0 1px color-mix(in srgb,black 35%,transparent)}
@@ -239,6 +241,9 @@
 .nest .audr .av{background:var(--brand-soft);color:var(--brand-ink);box-shadow:none}
 .nest .audr b{display:block;font:700 14px var(--fb);color:var(--ink)}
 .nest .audr small{display:block;font:500 13px/1.45 var(--fb);color:var(--ink3);overflow-wrap:anywhere;margin-top:2px}
+.nest .audr .adc{display:inline-block;margin:4px 6px 0 0;padding:2px 9px;border-radius:999px;background:var(--s2);color:var(--ink);font:600 12px/1.5 var(--fb)}
+.nest .audr .adc:first-of-type{margin-inline-start:8px}
+.nest .audr .adc i{margin-inline-end:5px;font-style:normal;font-weight:500;color:var(--ink3)}
 .nest .audr time{font:600 12px var(--fb);color:var(--ink3);white-space:nowrap}
 /* Key-value rows in two columns on a wide screen, so a long list of short rows does not run down one side of the page. */
 .nest .kvcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
@@ -374,3 +379,31 @@
 .nest .signin-roles{display:flex;flex-direction:column}
 .nest .signin-role{display:flex;flex-direction:column;gap:12px;padding:16px 0;border-top:1px solid var(--line)}
 .nest .signin-role:first-child{border-top:0;padding-top:4px}
+/* The hidden attribute always hides: a rule that sets display on a row's children (.fend) showed the browser's own file input. */
+.nest [hidden]{display:none!important}
+/* Hit areas (WCAG 2.5.8, 24px at least): a tick or a switch grows its area, never its look; a bare text button or link takes
+   padding and gives it back as margin, so the line it sits on does not move. */
+.nest .inp .eye{border:0;background:none;color:var(--ink3);cursor:pointer;width:34px;height:34px;margin-inline-end:-8px;border-radius:50%;display:grid;place-items:center;flex:none;transition:background var(--t2),color var(--t2)}
+.nest .inp .eye:hover{background:var(--s2);color:var(--ink)}
+.nest .inp .eye svg{width:19px;height:19px}
+.nest .cb{position:relative}
+.nest .cb::before,.nest .sw::before{content:'';position:absolute;inset:-6px}
+.nest .lnk{appearance:none;border:0;background:none;padding:4px 2px;margin:-4px -2px;color:var(--brand-ink);font:600 13px/18px var(--fb);cursor:pointer;text-align:start}
+.nest .lnk:hover{text-decoration:underline}
+.nest .lnk:focus-visible{outline:2px solid var(--ink);outline-offset:1px;border-radius:4px}
+.nest .hb .ch .lnk{margin-inline-start:auto;display:inline-flex;align-items:center;gap:4px}
+.nest .hb .ch .lnk .i{width:14px;height:14px}
+/* a link or a column title's button: 18px of text, 28px to press */
+.nest .mn a[href]:not(.btn,.kv,.nv,.chip,.tab),.nest .crumb a,.nest .trow.h button,.nest .sortb{padding-block:5px;margin-block:-5px}
+.nest .trow.h button,.nest .sortb{padding-inline:0}
+/* The offline notice: a pill at the top of the window, over the page, never in its flow. */
+.nest .offbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:140;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--s1);font:700 13px var(--fb);box-shadow:var(--sh2);animation:nFade var(--t2) var(--e) both}
+/* Pressed: every control that answers a press says so for 120ms (buttons, ticks and switches already did). Colour and a small
+   scale only, so a press never moves what is around it. */
+.nest .seg button:active{background:color-mix(in srgb,var(--ink) 7%,transparent);transition-duration:var(--t1)}
+.nest button.chip:active,.nest a.chip:active{transform:scale(.97);transition-duration:var(--t1)}
+.nest .rw:active,.nest .tbl .grd.rw:active{background:color-mix(in srgb,var(--brand) 9%,transparent);transition-duration:var(--t1)}
+.nest .popm button:active,.nest .sxp [role=option]:active{background:color-mix(in srgb,var(--ink) 9%,transparent);transition-duration:var(--t1)}
+.nest .lnk:active{opacity:.7}
+@media (prefers-reduced-motion:reduce){.nest button.chip:active,.nest a.chip:active{transform:none}}
+.nest .hwc{min-height:24px}

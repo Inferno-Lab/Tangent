@@ -37,7 +37,7 @@
 .nest .sxe{padding:12px;font:600 13px var(--fb);color:var(--ink3)}
 
 /* Tooltip */
-.nest .tipx{position:fixed;z-index:130;transform:translate(-50%,calc(-100% - 8px));max-width:260px;padding:8px 12px;border-radius:14px;background:var(--ink);color:var(--s1);font:600 12px/1.4 var(--fb);pointer-events:none;display:flex;flex-direction:column;gap:1px;animation:nFade var(--t1) var(--e);white-space:normal}
+.nest .tipx{position:fixed;z-index:130;transform:translate(-50%,calc(-100% - 8px));width:max-content;max-width:min(260px,calc(100vw - 16px));padding:8px 12px;border-radius:14px;background:var(--ink);color:var(--s1);font:600 12px/1.4 var(--fb);pointer-events:none;display:flex;flex-direction:column;gap:1px;animation:nFade var(--t1) var(--e);white-space:normal}
 .nest .tipx b{font-weight:700}
 .nest .tipx span{white-space:pre-line;font-weight:600;opacity:.8}
 .nest .tipx.bl{transform:translate(-50%,8px)}

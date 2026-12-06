@@ -68,6 +68,19 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(allTsx, /alignItems:\s*'(flex-)?end'/, (l) => !/className="fx"/.test(l)), 'put the row in className="fend" (or "frow" when a message shows under a field), blocks.css').toEqual([]);
   });
 
+  it('keeps an action a button and a hidden input hidden', () => {
+    // A link that goes nowhere (href="#…" with preventDefault) is a button to a screen reader, and its 18px line is a poor target.
+    expect(hits(allTsx, /<a[^>]*href="#/), 'use <button type="button" className="lnk">').toEqual([]);
+    // A greeting asked "good evening, Dr." on a phone and read the hour in one country's zone: the name is `firstName(...)` and the hour `schoolMinutes()`.
+    expect(hits(tsx, /[nN]ame\.split\(' '\)\[0\]|\+ 330/), 'use firstName(name) and schoolMinutes() from @tangent/contracts').toEqual([]);
+    // `.fend>:not(…){display:flex}` once showed the browser's own "Choose file" beside our button: `hidden` must always win.
+    expect(/\.nest \[hidden\]\{display:none!important\}/.test(read(path.join(root, 'packages/web-ui/src/blocks.css'))), 'blocks.css keeps `.nest [hidden]{display:none!important}`').toBe(true);
+    // The review's second round: a password can be looked at wherever it is typed, a scene's invented sample says so, and what is unsaved is named.
+    expect(/type === 'password' && <button type="button" className="eye"/.test(read(path.join(root, 'packages/web-ui/src/forms.tsx'))), 'Field shows a Show/Hide button on a password').toBe(true);
+    expect(/ui\.empty_state\.example/.test(read(path.join(root, 'packages/web-ui/src/empty/EmptyState.tsx'))), 'a scene carries its Example chip').toBe(true);
+    expect(/unsavedNames\(\)/.test(read(path.join(root, 'packages/web-ui/src/Dialog.tsx'))), 'the leave question names what is unsaved').toBe(true);
+  });
+
   it('cuts no text with an ellipsis or a line clamp', () => {
     expect(hits([...css, ...allTsx], /text-overflow\s*:\s*ellipsis|textOverflow\s*:\s*["']ellipsis|line-clamp|lineClamp/i, (l) => !comment(l)), 'let the text wrap (overflow-wrap:anywhere)').toEqual([]);
   });

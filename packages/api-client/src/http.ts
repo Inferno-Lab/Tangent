@@ -9,7 +9,8 @@ export class HttpError extends Error {
   readonly retryAfter?: number;
 
   constructor(status: number, body: Partial<ApiErrorBody>) {
-    super(body.message ?? 'Something went wrong. Try again in a moment.');
+    // The server's own words when it has them; a bare "Unauthorized" says what happened in a person's terms.
+    super(body.message && body.message !== 'Unauthorized' ? body.message : status === 401 ? 'Your session has ended. Sign in again.' : 'Something went wrong. Try again in a moment.');
     this.status = status;
     this.code = body.code ?? 'internal';
     this.fields = body.fields ?? {};
