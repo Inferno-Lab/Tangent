@@ -391,6 +391,8 @@ class _FieldState extends State<Field> with WidgetsBindingObserver {
                         border: InputBorder.none,
                         contentPadding: EdgeInsets.symmetric(vertical: widget.maxLines > 1 ? 16 : 16),
                         hintText: (widget.hint ?? _autoHint)?.tr,
+                        // A one-line field would cut a long hint with an ellipsis; it wraps to a second line instead.
+                        hintMaxLines: 2,
                         hintStyle: AppText.b(color: c.ink3, height: 1.35),
                       ),
                     ),

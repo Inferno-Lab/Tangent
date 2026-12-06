@@ -74,33 +74,37 @@ class _SheetBodyState extends State<SheetBody> {
       // Below the status bar (from the device itself: a bottom sheet is given a MediaQuery without the top safe area),
       // and never taller than nine tenths of the screen; what does not fit scrolls.
       final double room = math.max(0, math.min(screen * .9, box.maxHeight - lift - _statusBar(context) - 16));
-      return Padding(
-        padding: EdgeInsets.only(bottom: lift),
-        child: Container(
-          constraints: BoxConstraints(maxHeight: room),
-          decoration: BoxDecoration(
-            color: context.app.paper,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
-            boxShadow: [BoxShadow(color: AppColors.light.ink.withValues(alpha: 0.2), blurRadius: 40, offset: const Offset(0, -12))],
-          ),
-          child: Form(
-            key: _form,
-            child: SafeArea(
-              top: false,
-              minimum: EdgeInsets.only(bottom: safe > 0 ? 0 : 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Grab(),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      padding: padding,
-                      child: child,
+      // On a tablet every sheet is one width, centred at the foot: no stretched fields, none a card of its own width.
+      return Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: lift),
+          child: Container(
+            constraints: BoxConstraints(maxHeight: room, maxWidth: 560),
+            decoration: BoxDecoration(
+              color: context.app.paper,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+              boxShadow: [BoxShadow(color: AppColors.light.ink.withValues(alpha: 0.2), blurRadius: 40, offset: const Offset(0, -12))],
+            ),
+            child: Form(
+              key: _form,
+              child: SafeArea(
+                top: false,
+                minimum: EdgeInsets.only(bottom: safe > 0 ? 0 : 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Grab(),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: padding,
+                        child: child,
+                      ),
                     ),
-                  ),
-                  if (footer != null) Padding(padding: const EdgeInsets.fromLTRB(24, 12, 24, 16), child: footer),
-                ],
+                    if (footer != null) Padding(padding: const EdgeInsets.fromLTRB(24, 12, 24, 16), child: footer),
+                  ],
+                ),
               ),
             ),
           ),

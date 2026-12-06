@@ -192,8 +192,12 @@ class ErrorState extends StatelessWidget {
     final key = messageKey ?? 'errors.generic';
     final offline = Get.isRegistered<ConnectivityService>() && !Get.find<ConnectivityService>().isOnline.value;
     final unreachable = key == 'errors.network';
+    // The server said no (not your role, or switched off): the card says so, and a retry that cannot work is not offered.
+    final refused = !offline && (key == 'errors.forbidden' || key == 'errors.unavailable');
     final (icon, title) = offline
         ? (PhosphorIconsRegular.wifiSlash, 'errors.offline_title')
+        : refused
+        ? (PhosphorIconsRegular.lockSimple, '${key}_title')
         : unreachable
         ? (PhosphorIconsRegular.cloudSlash, 'errors.unreachable_title')
         : (PhosphorIconsRegular.warningCircle, 'errors.didnt_load');
@@ -218,8 +222,10 @@ class ErrorState extends StatelessWidget {
                   style: context.type.b.copyWith(color: c.ink2),
                 ),
               ),
-              const SizedBox(height: 20),
-              Rise(index: 3, child: Btn('common.retry', icon: PhosphorIconsRegular.arrowClockwise, onPressed: onRetry)),
+              if (!refused) ...[
+                const SizedBox(height: 20),
+                Rise(index: 3, child: Btn('common.retry', icon: PhosphorIconsRegular.arrowClockwise, onPressed: onRetry)),
+              ],
             ],
           ),
         ),

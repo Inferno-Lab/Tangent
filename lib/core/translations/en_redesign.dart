@@ -1523,6 +1523,11 @@ const enRedesign = <String, String>{
   'staff.leave_kind': 'Kind of leave',
   'errors.unreachable_title': "Can't reach the school",
   'errors.offline_title': "You're offline",
+  // A load the server refused: nothing broke and Try again cannot help, so these say whose it is and offer no retry.
+  'errors.forbidden_title': "This isn't part of your account",
+  'errors.forbidden': 'Your role does not include this screen. Ask the school office if you think it should.',
+  'errors.unavailable_title': 'Not available right now',
+  'errors.unavailable': "The school has paused this, or it is not part of the school's plan. It will show here once it is on.",
   'errors.offline_body': 'Connect to the internet, then try again. What you saw last stays on your other screens.',
   'events.all_day': 'All day',
   'school.bus_no_stops': 'Stops not set yet',

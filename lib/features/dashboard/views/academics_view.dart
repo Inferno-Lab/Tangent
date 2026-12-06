@@ -92,7 +92,7 @@ class _Shelf extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.app;
     return SizedBox(
-      height: 96,
+      height: 112,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
@@ -111,7 +111,7 @@ class _Shelf extends StatelessWidget {
               child: AnimatedContainer(
                 duration: AppMotion.t2,
                 curve: kEase,
-                width: 104,
+                width: 120,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: on ? c.bright : c.paper, borderRadius: BorderRadius.circular(AppRadius.field)),
                 child: Column(
@@ -122,7 +122,7 @@ class _Shelf extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(subjectName(item.subject), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.capB.copyWith(color: ink)),
+                        Text(subjectName(item.subject), maxLines: 2, style: context.type.capB.copyWith(color: ink)),
                         Text(
                           item.pending.isEmpty ? ' ' : 'academics.n_due'.trp({'n': '${item.pending.length}'}),
                           maxLines: 1,

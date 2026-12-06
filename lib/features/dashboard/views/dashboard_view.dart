@@ -57,7 +57,7 @@ class _DashboardViewState extends State<DashboardView> {
       final user = auth.user.value;
       final first = parent ? (user?.name ?? '').split(' ').first : (data?.student.name ?? '').split(' ').first;
       final hello = parent ? '${Formatters.greetingKey(Clock.now()).tr}, $first' : greeting(first);
-      final side = wide ? 130.0 : 20.0;
+      final side = wide ? 32.0 : 20.0;
       // Home as the ParentHome and TeacherHome boards (design/hue/src), on the chalk ground: the greeting, today's lessons
       // as a strip and the cards the console chose.
       return Scaffold(

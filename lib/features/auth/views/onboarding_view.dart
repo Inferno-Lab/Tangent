@@ -50,7 +50,11 @@ class OnboardingView extends GetView<OnboardingController> {
                       width: 28,
                       height: 28,
                       decoration: BoxDecoration(color: c.brand, borderRadius: BorderRadius.circular(AppRadius.sm)),
-                      child: Center(child: Text(school.isEmpty ? '' : school.characters.first.toUpperCase(), style: AppText.chip(color: c.onBrand, height: 1))),
+                      child: Center(
+                        child: SchoolMark.letters.isEmpty
+                            ? Icon(PhosphorIconsRegular.graduationCap, size: 16, color: c.onBrand)
+                            : Text(SchoolMark.letters, style: AppText.chip(color: c.onBrand, height: 1)),
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(child: Text(school, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.t(color: c.ink))),
