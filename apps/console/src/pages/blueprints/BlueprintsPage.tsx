@@ -38,7 +38,7 @@ export function BlueprintsPage() { const app = useApp();
       actions={canBp ? <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />{tr('console.blueprints_page.new_blueprint')}</button> : undefined}
       overlays={adding && <NewBlueprint from={all.filter((b) => b.active)} onClose={() => setAdding(false)} onDone={(m) => { setAdding(false); refresh(); say(m); }} />}>
       <section className="grid">
-        <div className="s12 flow" style={{ '--min': '320px', gap: 16, alignItems: 'start', minWidth: 0 } as React.CSSProperties}>
+        <div className="s12 flow" style={{ '--min': '320px', gap: 16, minWidth: 0 } as React.CSSProperties}>
           {keys.length === 0 && <EmptyState scene="blueprints" onAction={canBp ? () => setAdding(true) : undefined} />}
           {keys.map((k) => { const versions = all.filter((b) => b.key === k).sort((x, y) => y.version - x.version);
             const on = versions.find((b) => b.active);

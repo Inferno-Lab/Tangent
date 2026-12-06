@@ -28,6 +28,9 @@ import 'package:tangent/features/timetable/views/timetable_view.dart';
 import 'package:tangent/features/transport/views/transport_view.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+/// The rail's column on a tablet: its 20px gap and its 76px width.
+const _railRoom = 96.0;
+
 class ShellView extends StatefulWidget {
   const ShellView({super.key});
 
@@ -59,6 +62,9 @@ class _ShellViewState extends State<ShellView> {
       final pages = [for (final k in keys) tabs[k]!.$2];
       final index = controller.index.value.clamp(0, pages.length - 1);
       final wide = context.isWide;
+      // The rail takes its own column: every page lays out in what is left of the window, so none reaches under the rail.
+      final room = wide && !_welcome ? _railRoom : 0.0;
+      final screen = MediaQuery.of(context);
       return PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
@@ -75,7 +81,13 @@ class _ShellViewState extends State<ShellView> {
                   children: [
                     Expanded(
                       child: wide || _welcome
-                          ? LazyIndexedStack(index: index, children: pages)
+                          ? Padding(
+                              padding: EdgeInsets.only(left: room),
+                              child: MediaQuery(
+                                data: screen.copyWith(size: Size(screen.size.width - room, screen.size.height)),
+                                child: LazyIndexedStack(index: index, children: pages),
+                              ),
+                            )
                           : MediaQuery.removePadding(context: context, removeBottom: true, child: LazyIndexedStack(index: index, children: pages)),
                     ),
                     if (!wide && !_welcome)

@@ -16,6 +16,8 @@ export interface EmptyCardProps {
   body: string;
   actions?: ReactNode;
   error?: boolean;
+  /** The card is the whole page (a gate, a link that opened nothing): its title is the page's heading. */
+  page?: boolean;
   children?: ReactNode;
 }
 
@@ -29,10 +31,10 @@ const ART: Partial<Record<IconName, Scene>> = {
   homework: 'notebooks', checkCircle: 'checklist', calendar: 'calendar',
 };
 
-export function EmptyCard({ title, chip, icon, art, heading, body, actions, error, children }: EmptyCardProps) {
+export function EmptyCard({ title, chip, icon, art, heading, body, actions, error, page, children }: EmptyCardProps) {
   return (
     <article className={`es ${error ? 'es-err' : ''}`}>
-      <div className="eh"><b>{title}</b>{chip && <span className={`chip ${chip.tone}`}>{chip.text}</span>}</div>
+      <div className="eh"><b {...(page ? { role: 'heading', 'aria-level': 1 } : {})}>{title}</b>{chip && <span className={`chip ${chip.tone}`}>{chip.text}</span>}</div>
       <div className="eb">
         {(() => {
           const name = error ? 'warning' : icon ?? 'info';
@@ -54,7 +56,7 @@ export function NotFoundTile({ home, onHome, onSearch }: { home: string; onHome:
     <article className="es-nf" aria-label={t('ui.empty_card.page_not_found')}>
       <div style={{ position: 'relative' }}>
         <div className="n">4<span>0</span>4</div>
-        <h3>{t('ui.empty_card.this_page_isn_t_here')}</h3>
+        <h3 role="heading" aria-level={1}>{t('ui.empty_card.this_page_isn_t_here')}</h3>
         <p>{t('ui.empty_card.the_link_may_be_old')}</p>
         <div className="es-act">
           <a className="btn wht" href={home} onClick={(e) => { e.preventDefault(); onHome(); }}><Icon name="caretLeft" />{t('ui.empty_card.back_to_the_dashboard')}</a>

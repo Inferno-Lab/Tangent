@@ -36,7 +36,7 @@ function Closed({ title, heading, body }: { title: string; heading: string; body
   return (
     <PageScope page="dashboard">
       <main className="mn">
-        <div><EmptyCard title={title} chip={{ text: t('admin.plan_gate.not_here'), tone: 'a' }} icon="lock" heading={heading} body={body}
+        <div><EmptyCard page title={title} chip={{ text: t('admin.plan_gate.not_here'), tone: 'a' }} icon="lock" heading={heading} body={body}
           actions={<button className="btn pri" onClick={() => app.go('/')}>{t('admin.plan_gate.go_to_the_dashboard')}</button>} /></div>
       </main>
     </PageScope>
@@ -50,7 +50,7 @@ function NotInPlan({ area }: { area: string }) {
   return (
     <PageScope page="dashboard" overlays={<Presence>{asking && <AskTangent area={area} onClose={() => setAsking(false)} onDone={() => { setAsking(false); setSent(true); }} />}</Presence>}>
       <main className="mn">
-        <div><EmptyCard title={area} chip={{ text: t('admin.plan_gate.not_included'), tone: 'a' }} icon="lock" heading={t('admin.plan_gate.this_is_not_part_of')}
+        <div><EmptyCard page title={area} chip={{ text: t('admin.plan_gate.not_included'), tone: 'a' }} icon="lock" heading={t('admin.plan_gate.this_is_not_part_of')}
           body={sent ? t('admin.plan_gate.your_request_is_with_tangent') : t('admin.plan_gate.your_school_does_not_have')}
           actions={<>
             {!sent && <button className="btn pri" onClick={() => setAsking(true)}>{t('admin.plan_gate.ask_tangent_to_add_it')}</button>}

@@ -123,6 +123,7 @@ async function popups(page, url) {
       // Enforced in popups too: their fields line up, and their lines read cleanly.
       for (const f of await page.evaluate(scans.fields).catch(() => [])) out.push(`popup from ${label}: fields: ${f}`);
       for (const f of await page.evaluate(scans.lines).catch(() => [])) out.push(`popup from ${label}: lines: ${f}`);
+      for (const f of await page.evaluate(scans.ux).catch(() => [])) out.push(`popup from ${label}: ux: ${f}`);
       await page.evaluate(() => { delete window.__scanRoot; });
     }
     await page.keyboard.press('Escape');
@@ -167,6 +168,9 @@ async function worker() {
     // above the window is still only a note.)
     if (!SCANS.includes('gaps')) for (const f of await page.evaluate(scans.gaps).catch(() => [])) if (!f.startsWith('hole under the last card')) found.push(`layout: ${f}`);
     if (SCANS.includes('gaps')) for (const f of noted.filter((x) => x.startsWith('gaps: ') && !x.startsWith('gaps: hole under the last card'))) found.push(`layout: ${f.slice(6)}`);
+    // Before the tooltip scan, which leaves a tooltip over its last element; the review's findings (December 2026): a visible native file input, text one letter to a line, a control with no name or a hit under 24px, a page with no heading.
+    if (!SCANS.includes('ux')) for (const f of await page.evaluate(scans.ux).catch((e) => [`scan failed: ${e.message}`])) found.push(`ux: ${f}`);
+    else for (const f of noted.filter((x) => x.startsWith('ux: '))) found.push(f);
     for (const f of await page.evaluate(scans.tips).catch(() => [])) found.push(`tooltip: ${f}`);
     for (const f of await page.evaluate(scans.fields).catch(() => [])) found.push(`fields: ${f}`);
     for (const f of await page.evaluate(scans.corners).catch(() => [])) found.push(`corners: ${f}`);

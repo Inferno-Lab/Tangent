@@ -99,7 +99,7 @@ export function SalesPage() {
             <Select style={{ width: 170 }} aria-label={t('console.sales_page.country')} value={country} onChange={setCountry} options={[{ value: '', label: t('console.sales_page.every_country') }, ...countries.map((c) => ({ value: c, label: countryName(c) }))]} />
             <Select style={{ width: 150 }} aria-label={t('console.sales_page.plan')} value={plan} onChange={setPlan} options={[{ value: '', label: t('console.sales_page.any_plan') }, ...(plans.data ?? []).map((p) => ({ value: p.key, label: p.name }))]} />
             <span className="sp"></span>
-            {lost.length > 0 && <span className="note">{t('console.sales_page.lost_this_year')} <b className="num" style={{ color: 'var(--ink)' }}>{lost.length}</b> · <a href="#lost" onClick={(e) => { e.preventDefault(); setLostOpen(true); }} style={{ color: 'var(--brand-ink)', fontWeight: 700 }}>{t('console.sales_page.see_why')}</a></span>}
+            {lost.length > 0 && <span className="note">{t('console.sales_page.lost_this_year')} <b className="num" style={{ color: 'var(--ink)' }}>{lost.length}</b> · <button type="button" className="lnk" onClick={() => { setLostOpen(true); }}>{t('console.sales_page.see_why')}</button></span>}
           </div>
 
           <div className="board" style={{ '--cn': 4, '--kh': '560px' } as React.CSSProperties}>

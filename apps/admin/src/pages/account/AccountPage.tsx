@@ -23,6 +23,9 @@ export function AccountPage() {
   const end = useMutation({ mutationFn: (id: string) => app.api.endSession(id), onSuccess: () => void sessions.refetch(), onError: (e) => say((e as Error).message, 'bad') });
   const everywhere = useMutation({ mutationFn: app.api.logoutAll, onSuccess: app.signOut, onError: (e) => say((e as Error).message, 'bad') });
   const go = () => {
+    // The button stays pressable and says what is missing, then puts the cursor there (a greyed button said nothing).
+    const missing: Record<string, string> | null = !f.current ? { current: t('admin.account_page.enter_your_current_password') } : !f.next ? { next: t('admin.account_page.enter_a_new_password') } : null;
+    if (missing) { setErr(missing); shake.hit(); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.mn .fld .inp.err input')?.focus()); return; }
     if (f.next !== f.again) { setErr({ again: t('admin.account_page.the_two_new_passwords_are') }); shake.hit(); return; }
     change.mutate();
   };
@@ -52,7 +55,7 @@ export function AccountPage() {
             <Field label={t('admin.account_page.new_password_again')} type="password" value={f.again} onChange={set('again')} error={err.again} autoComplete="new-password" />
             {err._ && <div className="emsg" role="alert">{err._}</div>}
             <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn pri" disabled={change.isPending || !f.current || !f.next} onClick={go}>{change.isPending ? t('admin.account_page.changing') : t('admin.account_page.change_password')}</button>
+              <button className="btn pri" disabled={change.isPending} onClick={go}>{change.isPending ? t('admin.account_page.changing') : t('admin.account_page.change_password')}</button>
             </div>
           </div>
         </Card>

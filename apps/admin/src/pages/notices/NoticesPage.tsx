@@ -137,7 +137,7 @@ export function NoticesPage() {
                 </section>
                 <div className="g" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }} data-even>
                   <section className="card">
-                    <div className="ch"><h2>{t('admin.notices_page.who_has_seen_it')}</h2>{n.status === 'published' && n.needsAck && left > 0 && <a href="#who" onClick={(e) => { e.preventDefault(); setDlg({ kind: 'acks', n }); }}>{t('admin.notices_page.see_who')}<Icon name="next" size={14} /></a>}</div>
+                    <div className="ch"><h2>{t('admin.notices_page.who_has_seen_it')}</h2>{n.status === 'published' && n.needsAck && left > 0 && <button type="button" className="lnk" onClick={() => { setDlg({ kind: 'acks', n }); }}>{t('admin.notices_page.see_who')}<Icon name="next" size={14} /></button>}</div>
                     {n.status !== 'published' ? <EmptyNote icon="send" title={t('admin.notices_page.not_sent_yet')} body={t('admin.notices_page.not_sent_yet_body')} /> : <>
                       <div className="vc" style={{ gap: 14 }}>
                         <div className="vc" style={{ gap: 8 }}><div className="vc" style={{ gap: 2 }}><b className="d num" style={{ fontSize: 40, lineHeight: '44px' }}>{pct(n.reach.read, n.reach.audience)}%</b><span className="note">{t('admin.notices_page.opened_it_n_of', { read: fmtNumber(n.reach.read), of: fmtNumber(n.reach.audience) })}</span></div><span className="track"><i style={{ width: `${pct(n.reach.read, n.reach.audience)}%` }}></i></span></div>
@@ -157,7 +157,7 @@ export function NoticesPage() {
                         <div className={`vc ${allClasses ? 'lscroll' : ''}`} style={{ '--mc': '52px minmax(0,1fr) 44px' } as CSSProperties}>
                           {classRows.map((c) => { const p = pct(c.read, c.families); return <div key={c.classId} className="mrow"><b>{c.className}</b><span className="track"><i style={{ width: `${p}%`, ...(p < 30 ? { background: 'var(--warn)' } : {}) }}></i></span><span className="r num">{p}%</span></div>; })}
                         </div>
-                        {classes.length > classRows.length || allClasses ? <a href="#classes" className="note" style={{ fontWeight: 700, color: 'var(--brand-ink)' }} onClick={(e) => { e.preventDefault(); setAllClasses(!allClasses); }}>{allClasses ? t('admin.notices_page.fewer_classes') : t('admin.notices_page.every_class')}</a> : null}
+                        {classes.length > classRows.length || allClasses ? <button type="button" className="lnk" onClick={() => { setAllClasses(!allClasses); }}>{allClasses ? t('admin.notices_page.fewer_classes') : t('admin.notices_page.every_class')}</button> : null}
                       </>}
                   </section>
                 </div>

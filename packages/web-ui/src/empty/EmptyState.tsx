@@ -14,7 +14,11 @@ const SPECTRUM = SPECTRUM_COLOURS.map((c) => {
 }).join('');
 // The scene card in the Nest look: a hairline and the old 28px corners; it rises and lifts from the host (empty.css).
 const CARD = '.es{border-radius:28px;box-shadow:inset 0 0 0 1px var(--line)}';
-const HOST = SPECTRUM + CARD + '[style*="background:var(--s2)"]:not(.ring){background:none!important}' + ':host{display:block;--t1:var(--ink);--t2:var(--ink2);--t3:var(--ink3);--shadow:var(--sh2)}.hue{background:none;font-family:var(--fb)}.nolink .lk,.noact .acts .btn{display:none!important}' +
+const EXAMPLE = '.es{position:relative}.exch{position:absolute;top:5px;inset-inline-start:22px;z-index:3;font:700 11px/1 var(--fb);letter-spacing:.06em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:var(--s1);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}';
+const HOST = SPECTRUM + CARD + EXAMPLE + '[style*="background:var(--s2)"]:not(.ring){background:none!important}' + ':host{display:block;--t1:var(--ink);--t2:var(--ink2);--t3:var(--ink3);--shadow:var(--sh2)}.hue{background:none;font-family:var(--fb)}.nolink .lk,.noact .acts .btn{display:none!important}' +
+  // On a phone the picture stacks over the words and shrinks to the card (the boards drew only the wide layout; a four-column picture
+  // ran out of the card's right edge on Flags, Billing, Requests and Certificates).
+  '.lay,.lay>*{min-width:0}@media (max-width:760px){.lay{grid-template-columns:minmax(0,1fr)!important;padding:28px 20px!important;gap:24px!important}.sc{max-width:100%;overflow:hidden}.sc [style*="repeat(4,"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}.sc [style*="repeat(6,"]{grid-template-columns:repeat(3,minmax(0,1fr))!important}.sc .c b{overflow-wrap:anywhere}}' +
   // The close button sits on the words' own box (the popup when the scene floats one), never out on the far card corner.
   '.float{position:relative}.x{position:absolute;top:10px;inset-inline-end:10px;z-index:2;width:34px;height:34px;border-radius:999px;border:0;display:grid;place-items:center;cursor:pointer;background:var(--s2);color:var(--ink2);transition:background var(--t1),color var(--t1)}.x:hover{background:var(--line);color:var(--ink)}.x:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.float:has(.x) .ew{padding-inline-end:28px}';
 
@@ -32,6 +36,15 @@ export function EmptyState({ scene, onAction, onLink, label, onClose }: { scene:
     const el = host.current!;
     const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>${SCENE_CSS}${HOST}</style><div class="hue${el.closest('.dark') ? ' dark' : ''}${onLink ? '' : ' nolink'}${onAction ? '' : ' noact'}">${SCENES[scene]}</div>`;
+    // The picture shows invented names and figures: labelled so, and out of a screen reader's way (the words beside it say it all).
+    const pic = root.querySelector('.sc');
+    if (pic) {
+      pic.setAttribute('aria-hidden', 'true');
+      const tag = document.createElement('span');
+      tag.className = 'exch';
+      tag.textContent = t('ui.empty_state.example');
+      (root.querySelector('.es') ?? pic).prepend(tag);
+    }
     const btn = root.querySelector('.acts .btn');
     if (label && btn) btn.textContent = label;
     if (onClose) {

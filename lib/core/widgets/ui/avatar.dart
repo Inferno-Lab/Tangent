@@ -65,6 +65,14 @@ class SchoolMark extends StatelessWidget {
 
   final double size;
 
+  /// The letters of the school's mark: its logo letters, else its name's initials, else nothing (callers draw a cap):
+  /// a crest tile is never a blank square, before the profile arrives or when the school set no logo text.
+  static String get letters => AppConfig.schoolMark.isNotEmpty
+      ? AppConfig.schoolMark
+      : AppConfig.schoolName.trim().isEmpty
+      ? ''
+      : Avatar.initialsOf(AppConfig.schoolName);
+
   @override
   Widget build(BuildContext context) {
     final bg = AppConfig.schoolColor ?? context.app.ink;

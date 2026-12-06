@@ -98,7 +98,7 @@ function Riders({ routes, riders, canWrite, say }: { routes: BusRouteRow[]; ride
   const term = q.trim().toLowerCase();
   const shown = term ? riders.filter((r) => r.student.toLowerCase().includes(term)).slice(0, 60) : riders.filter((r) => r.className === cls);
   return (
-    <Card title={tr('admin.transport_page.who_rides_which_bus')} chip={<span className="tgrow"><Field label={tr('admin.transport_page.find_a_student')} value={q} onChange={setQ} placeholder={tr('admin.transport_page.name')} />{!term && <Select compact aria-label={tr('admin.transport_page.class')} value={cls} onChange={setCls} options={classes.map((c) => ({ value: c, label: c }))} />}</span>} style={{ padding: 0 }}>
+    <Card title={tr('admin.transport_page.who_rides_which_bus')} chip={<span className="fend"><Field label={tr('admin.transport_page.find_a_student')} value={q} onChange={setQ} placeholder={tr('admin.transport_page.name')} />{!term && <SelectField fit label={tr('admin.transport_page.class')} value={cls} onChange={setCls} options={classes.map((c) => ({ value: c, label: c }))} />}</span>} style={{ padding: 0 }}>
       <div className="tbl scroll-x"><div style={{ minWidth: 640 }} className="lscroll">
         <div className="grd th" style={{ '--cols': 'minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.2fr)' } as React.CSSProperties}><span>{tr('admin.transport_page.student')}</span><span>{tr('admin.transport_page.route')}</span><span>{tr('admin.transport_page.stop')}</span></div>
         {shown.map((r) => {

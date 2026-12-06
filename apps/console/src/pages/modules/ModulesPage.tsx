@@ -149,8 +149,8 @@ function Schools({ say }: { say: Say }) { const app = useApp();
             <div style={{ flex: '2 1 240px' }}><SelectField label={t('console.modules_page.module_or_feature')} value={target} onChange={setTarget} options={[{ value: '', label: t('console.modules_page.choose') }, ...options]} /></div>
             <div style={{ flex: '1 1 160px' }}><DateField label={t('console.modules_page.until_optional_a_trial')} value={until} onChange={setUntil} disabled={target.includes('.')} /></div>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button className="btn pri" disabled={!picked.size} onClick={() => open(true)}>{t('console.modules_page.give')}</button>
-              <button className="btn dng" disabled={!picked.size} onClick={() => open(false)}>{t('console.modules_page.take_away')}</button>
+              <button className="btn pri" disabled={!picked.size} data-tip={!picked.size ? t('console.modules_page.pick_a_school_first') : undefined} onClick={() => open(true)}>{t('console.modules_page.give')}</button>
+              <button className="btn dng" disabled={!picked.size} data-tip={!picked.size ? t('console.modules_page.pick_a_school_first') : undefined} onClick={() => open(false)}>{t('console.modules_page.take_away')}</button>
             </div>
           </div>
         </Card>

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 // What is open with unsaved work: a page's edits, a popup someone typed in. Closing or reloading the tab asks first.
 const open = new Set<object>();
+// What each holds, in words, for the question asked before leaving (the settings being edited).
+const what = new Map<object, string[]>();
 // Of those, the popups: a change saved from one means what was typed in it is no longer at risk.
 const bySave = new Set<object>();
 const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
@@ -16,6 +18,7 @@ export function holdUnsaved(key: object, releasedBySave: boolean): void {
 /** [key] holds no unsaved work any more; releasing it again does nothing. */
 export function releaseUnsaved(key: object): void {
   bySave.delete(key);
+  what.delete(key);
   if (open.delete(key) && !open.size && typeof window !== 'undefined') window.removeEventListener('beforeunload', warn);
 }
 
@@ -39,15 +42,20 @@ export function useOnSaved(f: () => void): void {
   }, [f]);
 }
 
+/** The names of what is unsaved, where the page gave them (the settings being edited). */
+export const unsavedNames = (): string[] => [...what.values()].flat();
+
 /** Whether anything on the page holds work that is not saved (the app's router asks before it leaves the page). */
 export const hasUnsaved = (): boolean => open.size > 0;
 
 /** Marks this page or popup as holding unsaved work while [dirty] is true; [releasedBySave]: a popup, which any save releases. */
-export function useUnsaved(dirty: boolean, releasedBySave = false): void {
+export function useUnsaved(dirty: boolean, releasedBySave = false, names: string[] = []): void {
   const [key] = useState(() => ({}));
+  const named = names.join('');
   useEffect(() => {
     if (!dirty) return;
     holdUnsaved(key, releasedBySave);
+    if (named) what.set(key, named.split(''));
     return () => releaseUnsaved(key);
-  }, [dirty, key, releasedBySave]);
+  }, [dirty, key, releasedBySave, named]);
 }

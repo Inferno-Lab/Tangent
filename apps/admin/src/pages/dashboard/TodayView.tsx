@@ -104,7 +104,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
           </section>
           {v.has.fees && shown('fees') && (
             <section className="card">
-              <div className="ch"><h2>{tr('admin.today_view.fees_in')}{' '}{d.fees.monthLabel}</h2><a href="#" onClick={(e) => { e.preventDefault(); v.goto('/fees'); }}>{tr('admin.today_view.open_fees')}<Icon name="next" size={14} className="i" /></a></div>
+              <div className="ch"><h2>{tr('admin.today_view.fees_in')}{' '}{d.fees.monthLabel}</h2><button type="button" className="lnk" onClick={() => { v.goto('/fees'); }}>{tr('admin.today_view.open_fees')}<Icon name="next" size={14} className="i" /></button></div>
               <div className="fig" style={{ fontSize: 44 }}><Roll digits={rollDigits(v.money(d.fees.collected))} /><small>{tr('admin.today_view.came_in')}</small></div>
               <div className="vc" style={{ gap: 8 }}><div className="bar"><i style={{ width: `${d.fees.pct}%` }} /></div><span className="cap">{d.fees.due ? tr('admin.today_view.of_the_month_paid', { pct: d.fees.pct, due: v.money(d.fees.due) }) : tr('admin.today_view.nothing_falls_due')}</span></div>
               <div className="fx" style={{ gap: 10, marginTop: 'auto' }}>
@@ -117,7 +117,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
 
         {shown('day') && d.timeline.length > 0 && (
           <section className="card">
-            <div className="ch"><h2>{d.day.isToday ? tr('admin.today_view.the_rest_of_today') : tr('admin.today_view.on', { label: d.day.label })}</h2><a href="#" onClick={(e) => { e.preventDefault(); v.goto('/events'); }}>{tr('admin.today_view.calendar')}<Icon name="next" size={14} className="i" /></a></div>
+            <div className="ch"><h2>{d.day.isToday ? tr('admin.today_view.the_rest_of_today') : tr('admin.today_view.on', { label: d.day.label })}</h2><button type="button" className="lnk" onClick={() => { v.goto('/events'); }}>{tr('admin.today_view.calendar')}<Icon name="next" size={14} className="i" /></button></div>
             <div className="g" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', gap: 24 }}>
               {d.timeline.map((e) => (
                 <div key={e.id} className="fx" style={{ gap: 12, opacity: e.state === 'done' ? 0.6 : 1 }}>

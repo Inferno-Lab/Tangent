@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fmtMoneyShort, type ApprovalRow } from '@tangent/contracts';
+import { firstName, fmtMoneyShort, schoolMinutes, type ApprovalRow } from '@tangent/contracts';
 import { EmptyCard, PageScope, TONES, useToast, t } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
@@ -8,7 +8,8 @@ import { PhoneView } from './phone.view';
 import { fewNames } from '../dashboard/DashboardPage';
 
 const money = (n: number) => fmtMoneyShort(n);
-const hello = () => { const h = ((new Date().getUTCHours() * 60 + new Date().getUTCMinutes() + 330) / 60) % 24; return h < 12 ? t('admin.phone_dashboard.good_morning') : h < 17 ? t('admin.phone_dashboard.good_afternoon') : t('admin.phone_dashboard.good_evening'); };
+// The hour at the school, in its own time zone.
+const hello = () => { const h = schoolMinutes() / 60; return h < 12 ? t('admin.phone_dashboard.good_morning') : h < 17 ? t('admin.phone_dashboard.good_afternoon') : t('admin.phone_dashboard.good_evening'); };
 
 /** The phone's home: the day at a glance and what needs you, from the same numbers as the desktop dashboard. */
 export function PhoneDashboard() { const app = useApp();
@@ -47,7 +48,7 @@ export function PhoneDashboard() { const app = useApp();
   const peak = pts.reduce((m, p) => (p.amount > m ? p.amount : m), 0);
   const absent = Math.max(0, d.present.total - d.present.value);
   const v = { ...chrome, has: { fees: d.modules.includes('fees') && app.user.permissions.includes('fees.read'), attendance: d.modules.includes('attendance') && app.user.permissions.includes('attendance.read') }, logo: chrome.shell?.school.logoText ?? '', dayLine: d.day.isToday ? d.day.label : t('admin.phone_dashboard.last_school_day', { label: d.day.label }),
-    greeting: `${hello()}, ${app.user.name.split(' ')[0]}`, pending: left, openApprovals: () => app.go('/approvals'), goto: app.go,
+    greeting: `${hello()}, ${firstName(d.greetingName)}`, pending: left, openApprovals: () => app.go('/approvals'), goto: app.go,
     present: d.present.value, total: d.present.total, feeMonth: d.fees.monthLabel, fees: money(d.fees.collected),
     headline: left ? t('admin.phone_dashboard.you', { left }) : t('admin.phone_dashboard.you_re_all_caught_up'),
     subline: d.modules.includes('attendance') ? t('admin.phone_dashboard.not_marked_present', { absent, examsLabel: d.term.examsLabel }) : d.term.examsLabel,

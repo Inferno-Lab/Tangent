@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ConfirmHost } from '../Confirm';
 import { EvenRows } from '../EvenRows';
 import { Tooltips } from '../Tip';
+import { OfflineBar } from './OfflineBar';
 
 export interface ShellProps {
   /** "dark" or "". */
@@ -26,6 +27,7 @@ export function Shell({ theme, aside, overlays, children }: ShellProps) {
         </div>
         {overlays}
       </div>
+      <OfflineBar />
       <Tooltips />
       <EvenRows />
       <ConfirmHost />

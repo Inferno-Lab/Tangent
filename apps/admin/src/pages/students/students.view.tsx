@@ -103,7 +103,7 @@ export function StudentsView({ v }: { v: any }) {
                 <button className={`cb ${v.allOn ?? ""}`} role="checkbox" aria-checked={v.allSel} aria-label={tr('admin.students.view.select_all')} onClick={v.toggleAll}>
                   <Icon name="check" />
                 </button>
-                <button type="button" className="sortb" aria-sort={v.dir === "asc" ? "ascending" : "descending"} data-tip={tr('admin.students.view.sort_by_name')} onClick={v.flipSort} style={{ border: "0", background: "none", font: "inherit", color: "inherit", cursor: "pointer", padding: "0" } as CSSProperties}>
+                <button type="button" className="sortb" aria-sort={v.dir === "asc" ? "ascending" : "descending"} data-tip={tr('admin.students.view.sort_by_name')} onClick={v.flipSort} style={{ border: "0", background: "none", font: "inherit", color: "inherit", cursor: "pointer" } as CSSProperties}>
                   {tr('admin.students.view.student')}<Icon name={v.dir === "asc" ? 'caretDown' : 'caretUp'} />
                 </button>
                 <span>{tr('admin.students.view.class')}</span>
@@ -287,7 +287,7 @@ export function StudentsView({ v }: { v: any }) {
                   <span className="av" style={{ background: "var(--s1)", color: "var(--ink2)", boxShadow: "none" } as CSSProperties}>
                     {g.ini}
                   </span>
-                  <div style={{ flex: "1", minWidth: "0" } as CSSProperties}>
+                  <div style={{ flex: "1 1 140px", minWidth: "0" } as CSSProperties}>
                     <b style={{ font: "700 14px var(--fb)" } as CSSProperties}>{g.n}</b>
                     <div style={{ font: "600 12px var(--fb)", color: "var(--ink3)" } as CSSProperties}>{g.line}</div>
                   </div>

@@ -356,6 +356,8 @@ export const tips = async () => {
     // Brought into view first, as a person scrolls a wide table or the page to what they point at.
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     await frame();
+    // ...and until it has stopped moving: a scroller still gliding put the tip where the element had been a frame ago.
+    for (let i = 0, last = ''; i < 30; i++) { const q = el.getBoundingClientRect(), now = `${Math.round(q.left)},${Math.round(q.top)}`; if (now === last) break; last = now; await frame(); }
     // Pointed at until its own tip shows: a tooltip ignores the pointer for a moment after a scroll, and on a busy machine it
     // draws a frame or two late, so one try measured nothing (skipped) or the last element's tip.
     const first = String(el.dataset.tip).split('\n')[0].trim();
@@ -366,15 +368,25 @@ export const tips = async () => {
       tip = [...document.querySelectorAll('.tipx')].find((t) => t.textContent?.includes(first)) ?? null;
     }
     if (!tip) { out.push(`tip never showed: ${el.tagName.toLowerCase()} “${first.slice(0, 40)}”`); continue; }
-    // Its fit to the window is a second pass.
-    await frame();
-    const t = tip.getBoundingClientRect();
-    const k = ink(el);
+    // Its fit to the window is a second pass, and it scales in: measured once it has stopped moving.
+    for (let i = 0, last = ''; i < 30; i++) { const q = tip.getBoundingClientRect(), now = `${Math.round(q.left)},${Math.round(q.top)},${Math.round(q.width)}`; if (now === last) break; last = now; await frame(); }
+    let t = tip.getBoundingClientRect();
+    let k = ink(el);
     const side = el.dataset.tipSide === 'right';
-    const mid = (t.left + t.right) / 2;
+    let mid = (t.left + t.right) / 2;
+    // A tip that looks off its element is asked for once more from rest: a scroller that settled after the first one drew it
+    // left the tip where the element had been.
+    if (!side && (mid < k.left - 2 || mid > k.right + 2)) {
+      document.body.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      for (let i = 0; i < 6; i++) await frame();
+      el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      for (let i = 0, last = ''; i < 30; i++) { const q = tip.getBoundingClientRect(), now = `${Math.round(q.left)},${Math.round(q.top)},${Math.round(q.width)}`; if (now === last && i > 3) break; last = now; await frame(); }
+      tip = [...document.querySelectorAll('.tipx')].find((x) => x.textContent?.includes(first)) ?? tip;
+      t = tip.getBoundingClientRect(); k = ink(el); mid = (t.left + t.right) / 2;
+    }
     const name = `${el.tagName.toLowerCase()} “${String(el.dataset.tip).split('\n')[0].slice(0, 40)}”`;
-    // A tip the window's edge pushed in (Tip keeps 8px clear) sits off-centre on purpose; a pixel spare for sub-pixel layout.
-    if (!side && (mid < k.left - 2 || mid > k.right + 2) && t.left > 9 && t.right < innerWidth - 9) out.push(`tip off its element: ${name} centred at ${Math.round(mid)}, element ${Math.round(k.left)}–${Math.round(k.right)}`);
+    // A tip the window's edge pushed in (Tip keeps 8px clear; the tip is still scaling in when measured, so a share of its width more) sits off-centre on purpose; a pixel spare for sub-pixel layout.
+    if (!side && (mid < k.left - 2 || mid > k.right + 2) && t.left > 8 + t.width * 0.06 && t.right < innerWidth - 8 - t.width * 0.06) out.push(`tip off its element: ${name} centred at ${Math.round(mid)}, element ${Math.round(k.left)}–${Math.round(k.right)}`);
     if (side && Math.abs(t.left - k.right) > 24) out.push(`side tip away from its element: ${name}`);
     if (t.left < 0 || t.right > innerWidth || t.top < 0 || t.bottom > innerHeight) out.push(`tip outside the window: ${name}`);
   }
@@ -416,7 +428,8 @@ export const fields = () => {
       const fld = k.matches('.fld') ? k : k.querySelectorAll('.fld').length === 1 && [...k.querySelectorAll('*')].every((x) => !x.matches(CONTROL) || x.closest('.fld')) ? k.querySelector('.fld') : null;
       if (fld) return [fld];
       if (k.querySelector('.fld')) return [];
-      return k.matches(CONTROL) ? [k] : [...k.querySelectorAll(CONTROL)].filter((x) => shown(x) && !x.parentElement.closest(CONTROL));
+      // (a table row's own buttons are never beside a field: a search field with no Scan button beside it climbed to the page and read them)
+      return k.matches(CONTROL) ? [k] : [...k.querySelectorAll(CONTROL)].filter((x) => shown(x) && !x.parentElement.closest(CONTROL) && !x.closest('.rw,.grd,.trow,tr'));
     });
     if (kids.filter((k) => k.matches('.fld')).length < 1 || kids.length < 2) continue;
     // Rows: things whose boxes overlap from top to bottom and sit apart from left to right.
@@ -625,4 +638,65 @@ export const lines = () => {
     }
   }
   return [...new Set(out)].slice(0, 30);
+};
+
+/**
+ * Ux: what the December 2026 review found by eye, now found by the build. A native file input showing beside our button; text
+ * set one letter to a line; a control with no name for a screen reader; a control with a hit area under 24px (WCAG 2.5.8; ours
+ * are 42px, and a switch or tick grows its area with padding, never its glyph); a page with no heading.
+ */
+export const ux = async () => {
+  const out = [];
+  const scoped = window.__scanRoot;
+  const root = scoped ?? document.body;
+  const nm = (el) => `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}`;
+  const txt = (el) => (el.textContent || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+  const seen = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('[aria-hidden="true"],[inert],svg'); };
+  // 1. native widgets
+  for (const el of root.querySelectorAll('input[type=file]')) if (seen(el)) out.push(`native file input shows (${nm(el.parentElement)}): the page's own button opens it; keep the input hidden`);
+  // 2. one letter to a line
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const el = n.parentElement, s = n.nodeValue.trim();
+    if (!el || s.length < 5 || !/\p{L}{3}/u.test(s) || !seen(el) || el.closest('.roll,.dg,textarea,input,select,option,script,style')) continue;
+    const g = document.createRange(); g.selectNodeContents(n);
+    const rs = [...g.getClientRects()].filter((r) => r.width > 0);
+    if (!rs.length) continue;
+    const lines = new Set(rs.map((r) => Math.round(r.top / 4))).size;
+    if (lines >= 4 && s.replace(/\s/g, '').length / lines <= 2.5) out.push(`text set one letter to a line: “${s.slice(0, 24)}” (${lines} lines, ${nm(el)})`);
+  }
+  // 2b. a column of words squeezed beside a button or badge: a block of 60+ characters under 130px wide that runs to 6 lines
+  for (const el of root.querySelectorAll('div,li,p,section')) {
+    if (el.closest('.roll,.dg,table,textarea,[data-even-scroll]') || !seen(el) || (el.textContent || '').trim().length < 60) continue;
+    const r = el.getBoundingClientRect(), lh = parseFloat(getComputedStyle(el).lineHeight) || 16;
+    if (r.width >= 40 && r.width < 130 && r.height / lh >= 6) out.push(`text squeezed into a column ${Math.round(r.width)}px wide (${Math.round(r.height / lh)} lines): ${nm(el)} “${txt(el)}”`);
+  }
+  // 3 and 4. controls: a name, and a hit area
+  const CONTROLS = 'button,a[href],input:not([type=hidden]),select,textarea,[role=button],[role=switch],[role=checkbox],[role=tab],[role=menuitem]';
+  for (const el of root.querySelectorAll(CONTROLS)) {
+    if (!seen(el) || el.disabled && el.tagName === 'BUTTON' && false) continue;
+    const named = (el.getAttribute('aria-label') || '').trim() || (el.getAttribute('aria-labelledby') || '') || (el.getAttribute('title') || '').trim() || (el.textContent || '').trim() || (el.labels?.length && [...el.labels].some((l) => (l.textContent || '').trim())) || (el.placeholder || '').trim() || (el.type === 'file') || el.querySelector('img[alt]:not([alt=""]),svg title');
+    if (!named) out.push(`control with no name: ${nm(el)}`);
+    // text links inside a sentence are exempt (WCAG's inline exception); so is a native input whose label is its hit area
+    if (el.tagName === 'A' && el.closest('p,li,.help,.note,.sub') && getComputedStyle(el).display === 'inline') continue;
+    // a text box, select or area is the 42px box its part draws around it
+    if (el.type === 'file' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit)$/.test(el.type))) continue;
+    // elementFromPoint sees only the window: bring a control below the fold into it
+    const owns = (p) => { const t = document.elementFromPoint(p[0], p[1]); return !!t && (t === el || el.contains(t) || (el.labels && [...el.labels].some((l) => l.contains(t)))); };
+    // ...and a control inside a card that scrolls (a long settings list) is out of sight until its own scroller brings it up
+    { const q = el.getBoundingClientRect(); if (q.bottom > innerHeight - 120 || q.top < 100 || !owns([q.left + q.width / 2, q.top + q.height / 2])) el.scrollIntoView({ block: 'center', inline: 'nearest' }); }
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const reach = (dx, dy) => { let d = 0; while (d < 30 && cx + dx * (r.width / 2 + d + 1) >= 0 && cy + dy * (r.height / 2 + d + 1) >= 0 && owns([cx + dx * (r.width / 2 + d + 1), cy + dy * (r.height / 2 + d + 1)])) d += 2; return d; };
+    // a tick inside its label: pressing the label's words presses it, so the label's box is its hit area too
+    const lab = el.closest('label')?.getBoundingClientRect();
+    const w = Math.max(r.width + reach(-1, 0) + reach(1, 0), lab?.width ?? 0), h = Math.max(r.height + reach(0, -1) + reach(0, 1), lab?.height ?? 0);
+    if (w < 24 || h < 24) out.push(`hit area ${Math.round(w)}×${Math.round(h)}px (under 24): ${nm(el)} “${txt(el)}” in ${nm(el.parentElement)}`);
+  }
+  if (!scoped) scrollTo(0, 0);
+  // 5. a heading: a page names itself (not checked inside a popup)
+  // (A busy machine can still be drawing the page: wait up to 3 s for it before calling it missing.)
+  const head = () => [...document.querySelectorAll('h1,[role=heading][aria-level="1"]')].some(seen);
+  for (let i = 0; i < 180 && !scoped && !head(); i++) await new Promise((r) => requestAnimationFrame(r));
+  if (!scoped && !head()) out.push('the page has no visible heading (h1)');
+  return [...new Set(out)].slice(0, 20);
 };

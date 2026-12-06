@@ -144,7 +144,7 @@ function Cards({ say, canPrint }: { say: Say; canPrint: boolean }) { const app =
         )}
         <div style={{ width: 220 }}><DateField label={t('admin.certificates.valid_until_optional')} value={until} onChange={setUntil} /></div>
         <small className="help" style={{ margin: 0 }}>{t('admin.certificates.cards_help')}</small>
-        <button className="btn pri" style={{ alignSelf: 'flex-start' }} disabled={busy || (who === 'students' && !picked.length)} onClick={() => void print()}>{busy ? t('admin.certificates.making') : t('admin.certificates.print_cards')}</button>
+        <button className="btn pri" style={{ alignSelf: 'flex-start' }} disabled={busy || (who === 'students' && !picked.length)} data-tip={who === 'students' && !picked.length ? t('admin.certificates.pick_a_student_first') : undefined} onClick={() => void print()}>{busy ? t('admin.certificates.making') : t('admin.certificates.print_cards')}</button>
       </div>
     </Card>
   );

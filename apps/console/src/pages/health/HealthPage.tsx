@@ -50,7 +50,7 @@ export function HealthPage() { const app = useApp();
               <span className="lbl">{tr('console.health_page.right_now')}</span>
               <div className="fig" style={{ fontSize: 56, lineHeight: '60px' }}>{tr('console.health_page.of', { length: ok, length1: rows.length })}</div>
               <span className="note">{tr('console.health_page.answering_normally_note')}{look.length > 0 && <> <b style={{ color: 'var(--on-deep)' }}>{look.map((s) => s.name).join(', ')}</b> {tr('console.health_page.need_a_look_short', { n: look.length })}</>}</span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(22px,1fr))', gap: 5, marginTop: 4 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(24px,1fr))', gap: 5, marginTop: 4 }}>
                 {rows.map((s) => (
                   <a key={s.id} href={url(tech(s.id))} onClick={(e) => { e.preventDefault(); app.go(tech(s.id)); }} aria-label={`${s.name}: ${statusOf(s).text}`} data-tip={`${s.name} · ${statusOf(s).text}`}
                     style={{ display: 'block', height: 26, borderRadius: 7, background: SQUARE[s.health] }}></a>
@@ -124,7 +124,7 @@ export function HealthPage() { const app = useApp();
                 )}
               <div className="trow" style={{ '--cols': 'minmax(0,1fr) auto', minHeight: 52, borderRadius: '0 0 24px 24px' } as React.CSSProperties}>
                 <span className="note-c">{tr('console.health_page.open_one')}</span>
-                <span className="r"><a href="#handled" onClick={(e) => { e.preventDefault(); setHandled(!handled); }} style={LINK}>{handled ? tr('console.health_page.not_handled') : tr('console.health_page.handled')}</a></span>
+                <span className="r"><button type="button" className="lnk" onClick={() => { setHandled(!handled); }}>{handled ? tr('console.health_page.not_handled') : tr('console.health_page.handled')}</button></span>
               </div>
             </section>
             <Jobs say={say} />
@@ -153,7 +153,6 @@ export function HealthPage() { const app = useApp();
 }
 
 const SQUARE: Record<string, string> = { ok: 'var(--ok-d)', degraded: 'var(--warn-d)', down: 'var(--bad-d)', unknown: 'var(--deep3)' };
-const LINK = { color: 'var(--brand-ink)', font: '600 13px/18px var(--fb)' } as const;
 
 /** One figure on the deep card's right: its label, the figure, and two short lines beside it. */
 function Fact({ label, value, note, bad, last }: { label: string; value: string; note: string[]; bad?: boolean; last?: boolean }) {
@@ -206,7 +205,7 @@ function Jobs({ say }: { say: (m: string, tone?: 'bad') => void }) { const app =
       {list.length > 0 && (
         <div className="trow" style={{ '--cols': 'minmax(0,1fr) auto', minHeight: 52, borderRadius: '0 0 24px 24px' } as React.CSSProperties}>
           <span className="note-c">{tr('console.health_page.jobs_order')}</span>
-          {sorted.length > shown.length && <a className="r" href="#all" onClick={(e) => { e.preventDefault(); setAll(true); }} style={LINK}>{tr('console.health_page.all_of_it', { n: sorted.length })}</a>}
+          {sorted.length > shown.length && <button type="button" className="lnk r" onClick={() => setAll(true)}>{tr('console.health_page.all_of_it', { n: sorted.length })}</button>}
         </div>
       )}
     </section>

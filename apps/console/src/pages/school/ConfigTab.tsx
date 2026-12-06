@@ -57,9 +57,12 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
     onError: (e) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message });
       if (e instanceof HttpError && e.code === 'conflict') refresh();
       shake.hit();
+      // The first message scrolls into view in a long list, and a toast says it wherever the person is looking.
+      say((e as Error).message, 'bad');
+      requestAnimationFrame(() => document.querySelector('.pane-body .emsg')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     } });
 
-  useUnsaved(changed.length > 0);
+  useUnsaved(changed.length > 0, false, changed.map((k) => (k in SETTINGS_META ? SETTINGS_META[k as keyof typeof SETTINGS_META].label : k)));
   if (q.isLoading) return <Skeleton kind="form" rows={6} />;
   if (q.isError || !cfg) return <EmptyCard error title={tr('console.config_tab.configuration')} chip={{ text: tr('console.config_tab.couldn_t_load'), tone: 'c' }} icon="warning" heading={tr('console.config_tab.the_school_s_configuration_didn')} body={(q.error as Error)?.message ?? ''} actions={<button className="btn pri" onClick={() => void q.refetch()}>{tr('console.config_tab.try_again')}</button>} />;
 

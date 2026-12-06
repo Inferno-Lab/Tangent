@@ -45,7 +45,8 @@ mixin Loadable on GetxController {
         state.value = next;
       }
     } on AppException catch (error) {
-      _failed(error.message, shown);
+      // A refusal (403) or a feature that is off (423) is the server saying no, not breaking: its own words, no Try again.
+      _failed(switch (error.status) { 403 => 'errors.forbidden', 423 => 'errors.unavailable', _ => error.message }, shown);
     } on Object catch (error, stack) {
       // A bug (bad data, a case nobody wrote for): the screen says it could not load and offers Retry, instead of
       // spinning for ever; the school's server hears of it.

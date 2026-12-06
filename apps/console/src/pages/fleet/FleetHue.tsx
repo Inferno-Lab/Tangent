@@ -52,7 +52,7 @@ export function FleetHue({ v, f, schools, actions }: { v: V; f: FleetSummary; sc
 
             {/* The schools across the page (a short list leaves no blank beside it), then what waits and the release side by side. */}
             <section className="card flush">
-                <div className="ch" style={{ padding: '20px 20px 8px' }}><h2>{tr('console.fleet_hue.schools')}</h2><small>{tr('console.fleet_hue.by_health_then_name')}</small><a href="#" onClick={(e) => { e.preventDefault(); v.openSchools(); }}>{tr('console.fleet_hue.all')}{' '}{schools.length}<Icon name="next" size={14} className="i" /></a></div>
+                <div className="ch" style={{ padding: '20px 20px 8px' }}><h2>{tr('console.fleet_hue.schools')}</h2><small>{tr('console.fleet_hue.by_health_then_name')}</small><button type="button" className="lnk" onClick={() => { v.openSchools(); }}>{tr('console.fleet_hue.all')}{' '}{schools.length}<Icon name="next" size={14} className="i" /></button></div>
                 <div className="scroll-x">
                   <div style={{ minWidth: 640 }}>
                     <div className="trow h" style={{ '--cols': 'minmax(0,1.8fr) 70px 90px 110px 70px' } as CSSProperties}><span>{tr('console.fleet_hue.school')}</span><span>{tr('console.fleet_hue.plan')}</span><span className="r">{tr('console.fleet_hue.students')}</span><span>{tr('console.fleet_hue.health')}</span><span>{tr('console.fleet_hue.app')}</span></div>

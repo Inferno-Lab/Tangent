@@ -256,7 +256,7 @@ class _Body extends StatelessWidget {
                       children: [
                         SizedBox(
                           width: 116,
-                          child: Text(subjectName(m.subject), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.b),
+                          child: Text(subjectName(m.subject), style: context.type.b),
                         ),
                         const SizedBox(width: 12),
                         Expanded(

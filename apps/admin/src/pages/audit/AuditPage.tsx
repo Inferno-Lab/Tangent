@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useToast, EmptyState, EmptyNote, Icon, Select, useMore, t } from '@tangent/web-ui';
+import { useToast, EmptyState, EmptyNote, AuditDetail, Icon, Select, useMore, t } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page } from '../../app/Page';
 import { auditLabel, fmtDate, fmtNumber, initials, schoolToday, addDays, type AuditRow } from '@tangent/contracts';
@@ -48,7 +48,7 @@ export function AuditPage() {
                 <span className="av" aria-hidden="true">{initials(r.actor)}</span>
                 <span style={{ minWidth: 0 }}>
                   <b>{auditLabel(r.action)}</b>
-                  <small>{r.actor}{r.detail ? ` · ${r.detail}` : ''}</small>
+                  <AuditDetail actor={r.actor} detail={r.detail} />
                 </span>
                 <time dateTime={r.at}>{fmtDate(r.at, 'time')}</time>
               </div>

@@ -52,7 +52,7 @@ function YearEnd({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
   const yl = (x: string) => x.replace('-', '–');
   const draftRow = draft && ed.rows('years').find((r) => r.label === draft.label);
   const classes = preview.data?.classes ?? [];
-  const gradeOf = (name: string) => name.split(' ')[0] ?? '';
+  const gradeOf = (name: string) => name.split(' ', 1)[0] ?? '';
   const grades = [...new Set(classes.map((c) => gradeOf(c.fromName)))];
   const shown = classes.filter((c) => !grade || gradeOf(c.fromName) === grade);
   const up = shown.reduce((n, c) => n + (c.toClassId ? c.students : 0), 0), out = shown.reduce((n, c) => n + (c.toClassId ? 0 : c.students), 0);

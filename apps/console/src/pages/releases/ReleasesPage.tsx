@@ -149,7 +149,7 @@ function RolloutRules({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void }
       {can && (
         <div className="tgrow" style={{ marginTop: 12 }}>
           <button className="btn" onClick={() => setPol({ ...pol, waves: [...pol.waves.slice(0, -1), { name: t('console.releases_page.next_group'), matches: 'pilot', batch: 5 }, pol.waves.at(-1)!] })}>{t('console.releases_page.add_a_wave')}</button>
-          <button className="btn pri" disabled={!dirty || !ok || save.isPending} onClick={() => save.mutate(pol)}>{t('console.releases_page.save_rollout_rules')}</button>
+          <button className="btn pri" disabled={!dirty || !ok || save.isPending} data-tip={!dirty ? t('console.releases_page.nothing_changed') : !ok ? t('console.releases_page.every_wave_needs_a_name') : undefined} onClick={() => save.mutate(pol)}>{t('console.releases_page.save_rollout_rules')}</button>
         </div>
       )}
     </Card>

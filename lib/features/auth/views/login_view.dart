@@ -68,7 +68,9 @@ class SignInHead extends StatelessWidget {
                       height: 36,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: c.bright, borderRadius: BorderRadius.circular(AppRadius.md)),
-                      child: Text(AppConfig.schoolMark, style: context.type.h3.copyWith(color: c.onBright)),
+                      child: SchoolMark.letters.isEmpty
+                          ? Icon(PhosphorIconsRegular.graduationCap, size: 20, color: c.onBright)
+                          : Text(SchoolMark.letters, style: context.type.h3.copyWith(color: c.onBright)),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

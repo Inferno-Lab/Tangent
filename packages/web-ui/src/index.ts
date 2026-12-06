@@ -18,6 +18,7 @@ export * from './tints';
 export * from './rowFill';
 export * from './Palette';
 export * from './EmptyCard';
+export * from './AuditDetail';
 export * from './ImportBatch';
 export * from './illustrations/Illustration';
 export * from './Roll';

@@ -217,7 +217,8 @@ class _GlassSwitchState extends State<GlassSwitch> {
               width: 64,
               height: 32,
               decoration: BoxDecoration(
-                color: on ? (widget.onColor ?? c.ink) : c.ink.withValues(alpha: .18),
+                // Off is a grey the white thumb stands out from (it was 18% ink, nearly the sheet's own white).
+                color: on ? (widget.onColor ?? c.ink) : c.ink.withValues(alpha: c.dark ? .3 : .42),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Stack(

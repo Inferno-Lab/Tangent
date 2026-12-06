@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { dashboardPieces } from '@tangent/config-engine';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fmtDate, fmtNumber, fmtMoneyShort, fmtMoney, type ApprovalRow, type DashboardData } from '@tangent/contracts';
+import { fmtDate, fmtNumber, fmtMoneyShort, fmtMoney, schoolMinutes, type ApprovalRow, type DashboardData } from '@tangent/contracts';
 import { Checkbox, Dialog, EmptyCard, IC, type PageIcon, PageScope, TONES, rollDigits, tintFor, useIsPhone, useToast, EmptyState, t as tr } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
@@ -35,7 +35,7 @@ function niceMax(v: number): number { const steps = [20000, 40000, 100000, 20000
   return steps.find((s) => s >= v) ?? Math.ceil(v / 1000000) * 1000000;
 }
 const trend = (pct: number) => ({ cls: pct >= 0 ? 'up' : 'dn', icon: pct >= 0 ? UP : DOWN, text: `${Math.abs(pct)}%` });
-const greeting = () => { const h = (new Date().getUTCHours() * 60 + new Date().getUTCMinutes() + 330) / 60 % 24; return h < 12 ? tr('admin.dashboard_page.good_morning') : h < 17 ? tr('admin.dashboard_page.good_afternoon') : tr('admin.dashboard_page.good_evening'); };
+const greeting = () => { const h = schoolMinutes() / 60; return h < 12 ? tr('admin.dashboard_page.good_morning') : h < 17 ? tr('admin.dashboard_page.good_afternoon') : tr('admin.dashboard_page.good_evening'); };
 
 /** A phone gets its own home screen; everything wider gets the dashboard. */
 export function DashboardPage() { return useIsPhone() ? <PhoneDashboard /> : <DashboardDesktop />;

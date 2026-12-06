@@ -109,6 +109,7 @@ export function BillingPage() { const app = useApp();
                   ))}
                 </div></div>
               )}
+              {rows.length > 0 && rows.length < 6 && <p className="help" style={{ padding: '16px 20px 20px', margin: 0 }}>{tr('console.billing_page.short_list_hint')}</p>}
             </section>
             {pick ? <InvoicePanel key={pick.id} r={pick} can={canWrite} onDone={(m) => { refresh(); say(m); }} /> : <section className="card"><EmptyNote icon="billing" title={tr('console.billing_page.no_invoice_open')} body={tr('console.billing_page.no_invoice_open_body')} /></section>}
           </div>
