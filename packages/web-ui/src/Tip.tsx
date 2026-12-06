@@ -54,23 +54,24 @@ export function Tooltips() {
   useEffect(() => {
     let wait = 0;
     let lastShown = 0;
-    const show = (el: HTMLElement) => {
+    let visible = false;
+    // A tip waits a moment before the first one shows (a mouse sweeping across a table would flash one on every cell), and
+    // follows at once from one element to the next. A tip that only repeats the element's own words is for text cut off by its
+    // cell: none when it all shows. Keyboard focus never waits.
+    const show = (el: HTMLElement, instant = false) => {
       const text = tipText(el);
       const root = el.closest<HTMLElement>('.nest');
       if (!text || !root) return;
-      // A tip that only repeats the element's own words is for text cut off by its cell: none when it all shows,
-      // and a short wait first (instant when moving between neighbours), so a table does not flicker under the mouse.
-      if (text === el.textContent?.trim()) {
-        if (el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1) return;
-        if (performance.now() - lastShown > 300 && !wait) {
-          cur.current = el;
-          wait = window.setTimeout(() => { wait = 0; if (cur.current === el) place(el, text, root); }, 400);
-          return;
-        }
+      clearTimeout(wait);
+      wait = 0;
+      if (text === el.textContent?.trim() && el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1) return;
+      if (!instant && !visible && performance.now() - lastShown > 300) {
+        cur.current = el;
+        wait = window.setTimeout(() => { wait = 0; if (cur.current === el) place(el, text, root); }, 350);
+        return;
       }
       place(el, text, root);
     };
-    let visible = false;
     const place = (el: HTMLElement, text: string, root: HTMLElement) => {
       cur.current = el;
       visible = true;
@@ -96,7 +97,7 @@ export function Tooltips() {
       if (el === cur.current) return;
       if (el) show(el); else hide();
     };
-    const focus = (e: FocusEvent) => { const el = (e.target as Element).closest?.<HTMLElement>('[data-tip], .us'); if (el) show(el); };
+    const focus = (e: FocusEvent) => { const el = (e.target as Element).closest?.<HTMLElement>('[data-tip], .us'); if (el) show(el, true); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') hide(); };
     document.addEventListener('pointerover', over);
     document.addEventListener('focusin', focus);

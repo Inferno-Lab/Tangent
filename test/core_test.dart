@@ -63,7 +63,9 @@ void main() {
     await Get.find<HomeworkRepository>().forClass(classId);
     // A circular the office sends reaches the family.
     final title = 'Sports day lanes ${DateTime.now().millisecondsSinceEpoch % 100000}';
-    await admin('POST', '/v1/notices', {'title': title, 'body': 'House lanes are posted outside the gym.', 'audience': 'parents', 'publish': true});
+    final posted = await admin('POST', '/v1/notices', {'title': title, 'body': 'House lanes are posted outside the gym.', 'audience': 'parents', 'publish': true});
+    // The test school is the one the owner looks at: take the circular back out, so a run leaves no "Sports day lanes 93792" behind.
+    addTearDown(() => admin('DELETE', '/v1/notices/${(posted as Map)['id']}'));
     expect((await Get.find<NoticeRepository>().all()).map((n) => n.title), contains(title));
     // The attendance register since April.
     expect(await Get.find<AttendanceRepository>().forStudent(childId), isNotEmpty);

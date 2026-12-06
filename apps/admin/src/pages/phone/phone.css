@@ -14,7 +14,7 @@
 .pg-phone .bt small{display:block;font:700 12px var(--fb);opacity:.75}
 .pg-phone .bt .n{font:700 38px/1 var(--fd);letter-spacing:-.04em;margin-top:6px}
 .pg-phone .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.pg-phone .ap{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);transition:opacity var(--t3),transform var(--t3) var(--e)}
+.pg-phone .ap{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);transition:opacity var(--t3) var(--e),transform var(--t3) var(--e)}
 .pg-phone .ap:first-of-type{border-top:0}
 .pg-phone .ap.gone{opacity:.35}
 .pg-phone .ap.gone b{text-decoration:line-through}

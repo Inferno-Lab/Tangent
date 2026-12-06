@@ -671,6 +671,20 @@ export const ux = async () => {
     const r = el.getBoundingClientRect(), lh = parseFloat(getComputedStyle(el).lineHeight) || 16;
     if (r.width >= 40 && r.width < 130 && r.height / lh >= 6) out.push(`text squeezed into a column ${Math.round(r.width)}px wide (${Math.round(r.height / lh)} lines): ${nm(el)} “${txt(el)}”`);
   }
+  // 2c. a word broken in the middle ("Environme/ntal", "Kausha/l"): its column is too narrow for it, so widen the column, the
+  // table's min-width or the cell; an email, address or id may break anywhere (it has no other place to)
+  const w2 = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w2.nextNode(); n; n = w2.nextNode()) {
+    const el = n.parentElement;
+    if (!el || n.nodeValue.trim().length < 6 || !seen(el) || el.closest('.roll,.dg,textarea,input,select,option,script,style,code,pre')) continue;
+    const s = n.nodeValue; const re = /\p{L}{6,}/gu; let m;
+    while ((m = re.exec(s))) {
+      if (/[@./:_\d-]/.test(s[m.index - 1] ?? ' ') || /[@./:_\d-]/.test(s[m.index + m[0].length] ?? ' ')) continue;
+      const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
+      const rs = [...g.getClientRects()].filter((q) => q.width > 0);
+      if (rs.length > 1 && new Set(rs.map((q) => Math.round(q.top / 6))).size > 1) { out.push(`word broken mid-word: “${m[0]}” (${nm(el)} ${Math.round(el.getBoundingClientRect().width)}px wide): give its column room`); break; }
+    }
+  }
   // 3 and 4. controls: a name, and a hit area
   const CONTROLS = 'button,a[href],input:not([type=hidden]),select,textarea,[role=button],[role=switch],[role=checkbox],[role=tab],[role=menuitem]';
   for (const el of root.querySelectorAll(CONTROLS)) {

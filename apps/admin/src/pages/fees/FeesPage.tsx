@@ -4,7 +4,7 @@ import { fmtMoneyShort, fmtMoney, type StudentDetail } from '@tangent/contracts'
 import { EmptyNote, Dialog, EmptyState, Icon, Roll, Select, rollDigits, t, busyFor } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { StudentPick } from '../../app/kit';
+import { StudentPick, paidOnEarlierBills } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 import { CollectFeeDialog } from './CollectFee';
 import { FeeStructure } from './FeeStructure';
@@ -43,6 +43,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
     onSuccess: (r) => { setConfirmRemind(false); say(r.sent ? t('admin.fees_page.reminder_sent_to', { sent: r.sent }) : t('admin.fees_page.no_overdue_family_has_a')); },
     onError: (e) => say((e as Error).message, 'bad') });
   const s = summary.data;
+  const earlier = s ? paidOnEarlierBills(s) : 0;
   const rows = overdue.data?.items ?? [];
   const canPay = app.user.permissions.includes('fees.collect');
   // From a student's record (?collect=<student>): their payment opens straight away.
@@ -69,13 +70,13 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
               <span className="lbl">{t('admin.fees_page.collected_in')}{' '}{s.monthLabel}</span>
               <div className="fig" style={{ fontSize: 'clamp(34px, 11vw, 64px)' }}><Roll digits={rollDigits(money(s.collected))} /></div>
               {s.due > 0 && <div className="bar" style={{ height: 10, background: 'var(--deep3)' }}><i style={{ width: `${s.pct}%`, background: 'var(--bright)' }} /></div>}
-              <span className="note">{s.due ? t('admin.fees_page.paid_of_due', { pct: s.pct, due: money(s.due), left: money(s.pending) }) : t('admin.fees_page.nothing_falls_due')}</span>
+              <span className="note">{s.due ? t('admin.fees_page.paid_of_due', { pct: s.pct, due: money(s.due), left: money(s.pending) }) : t('admin.fees_page.nothing_falls_due')}{earlier > 0 && ` · ${t('admin.fees_page.paid_earlier', { amount: money(earlier) })}`}</span>
+              {s.collectedDelta !== 0 && <span className={`tag ${s.collectedDelta > 0 ? 'ok' : 'bad'}`} style={{ alignSelf: 'flex-start' }}><Icon name={s.collectedDelta > 0 ? 'upRight' : 'downRight'} size={14} className="i" />{Math.abs(s.collectedDelta)}{t('admin.fees_page.on_last')}{' '}{period}</span>}
             </section>
             <section className="card">
               <span className="lbl">{t('admin.fees_page.not_yet_due')}</span>
               <b className="d" style={{ fontSize: 40, lineHeight: '44px' }}>{money(s.pending)}</b>
               <small className="t2" style={{ fontSize: 14 }}>{t('admin.fees_page.falls_due_later')}{' '}{period === 'month' ? t('admin.fees_page.this_month_2') : period === 'term' ? t('admin.fees_page.this_term_2') : t('admin.fees_page.this_year_2')}</small>
-              {s.collectedDelta !== 0 && <span className={`tag ${s.collectedDelta > 0 ? 'ok' : 'bad'}`} style={{ alignSelf: 'flex-start', marginTop: 'auto' }}><Icon name={s.collectedDelta > 0 ? 'upRight' : 'downRight'} size={14} className="i" />{Math.abs(s.collectedDelta)}{t('admin.fees_page.on_last')}{' '}{period}</span>}
             </section>
             <section className="card">
               <span className="lbl">{t('admin.fees_page.overdue')}</span>

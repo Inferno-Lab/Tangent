@@ -213,7 +213,8 @@ export class Admin {
     if (r.status === 'paid') throw new ApiError('conflict', 'That invoice is paid already.');
     const amount = roundToCurrency(b.amount ?? r.left, r.currency);
     if (amount <= 0) throw new ApiError('validation', tx('Enter the amount paid.'), { fields: { amount: tx('Enter the amount paid.') } });
-    if (b.paidOn > new Date().toISOString().slice(0, 10)) throw new ApiError('validation', tx('A payment cannot be in the future.'), { fields: { paidOn: tx('Pick today or a day before.') } });
+    // the console has no school zone: the day is "not in the future anywhere" (UTC+14 is the furthest ahead), so the page's own today is never refused
+    if (b.paidOn > new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10)) throw new ApiError('validation', tx('A payment cannot be in the future.'), { fields: { paidOn: tx('Pick today or a day before.') } });
     await this.db.pool.query('insert into invoice_payments (id, invoice_id, amount, paid_on, reference, created_by) values ($1,$2,$3,$4,$5,$6)', [newId('ipy'), id, amount, b.paidOn, b.reference, user]);
     const after = await this.invoice(id);
     if (after.status === 'paid') await this.db.pool.query("update invoices set status = 'paid', paid_on = $2, paid_ref = $3 where id = $1", [id, b.paidOn, b.reference]);

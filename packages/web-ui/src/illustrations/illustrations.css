@@ -18,7 +18,7 @@
 .il .il-fill-glass { fill: color-mix(in srgb, var(--brand) 14%, transparent); }
 .il .il-slot { fill: var(--deep); }
 /* Strokes draw in once, in order. Reduce Motion shows the finished picture. */
-.il .il-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation:ilDraw var(--t3) var(--e, cubic-bezier(.22, 1, .36, 1)) both; animation-delay: calc(var(--n, 0) * .14s + .1s); }
+.il .il-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation:ilDraw var(--t3) var(--e, cubic-bezier(.22, 1, .36, 1)) both; animation-delay: min(calc(var(--n, 0) * .08s + .1s), .5s); }
 @keyframes ilDraw { to { stroke-dashoffset: 0; } }
 .il > * { animation:ilRise var(--t3) var(--e, cubic-bezier(.22, 1, .36, 1)) both; }
 @keyframes ilRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

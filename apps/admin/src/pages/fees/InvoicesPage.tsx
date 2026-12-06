@@ -69,7 +69,7 @@ export function InvoicesPage({ view, tabs }: { view: 'invoices' | 'receipts'; ta
             ) : (
               <>
                 <div className="scroll-x lscroll" data-fill="">
-                  <div className="inw" style={{ minWidth: 820 }}>
+                  <div className="inw" style={{ minWidth: 960 }}>
                     <div className="grd th inv" style={{ '--cols': 'minmax(0,1.6fr) minmax(0,1.3fr) 90px 100px 100px 100px 90px' } as React.CSSProperties}><span>{tr('admin.invoices_page.student')}</span><span className="hs">{tr('admin.invoices_page.fee')}</span><span className="hs">{tr('admin.invoices_page.due')}</span><span style={{ textAlign: 'end' }}>{tr('admin.invoices_page.billed')}</span><span className="hs" style={{ textAlign: 'end' }}>{tr('admin.invoices_page.paid')}</span><span>{tr('admin.invoices_page.status')}</span><span></span></div>
                     {inv.data!.items.map((r) => (
                       <div className="grd rw inv" key={r.id} role="button" tabIndex={0} aria-label={tr('admin.invoices_page.open_for', { title: r.title, studentName: r.studentName })} onClick={() => setOpened(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpened(r.id); }}

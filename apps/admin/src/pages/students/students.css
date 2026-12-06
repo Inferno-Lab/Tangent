@@ -2,7 +2,7 @@
 
 
 .pg-students .fbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.pg-students .fp{display:inline-flex;align-items:center;gap:8px;height:40px;padding-block:0 0;padding-inline:12px 16px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1);font:700 13px var(--fb);color:var(--ink);cursor:pointer;transition:transform var(--t2) var(--e),border-color var(--t2),background var(--t2)}
+.pg-students .fp{display:inline-flex;align-items:center;gap:8px;height:40px;padding-block:0 0;padding-inline:12px 16px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1);font:700 13px var(--fb);color:var(--ink);cursor:pointer;transition:transform var(--t2) var(--e),border-color var(--t2) var(--e),background var(--t2) var(--e)}
 .pg-students .fp:hover{border-color:var(--brand);transform:translateY(-1px)}
 .pg-students .fp svg{width:17px;height:17px;color:var(--ink3)}
 .pg-students .fp b{font-weight:700;color:var(--brand-ink)}

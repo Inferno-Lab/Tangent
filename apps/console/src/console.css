@@ -22,7 +22,7 @@
 @media (max-width:1100px){.nest .wiz{grid-template-columns:minmax(0,1fr)}}
 .nest .wst{display:flex;flex-direction:column;gap:2px;position:sticky;top:24px}
 @media (max-width:1100px){.nest .wst{flex-direction:row;overflow-x:auto;position:static;padding-bottom:4px}}
-.nest .wst button{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 16px;border-radius:14px;border:0;background:none;color:var(--ink2);font:700 14px var(--fb);cursor:pointer;text-align:start;white-space:nowrap;transition:background var(--t2),color var(--t2)}
+.nest .wst button{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 16px;border-radius:14px;border:0;background:none;color:var(--ink2);font:700 14px var(--fb);cursor:pointer;text-align:start;white-space:nowrap;transition:background var(--t2) var(--e),color var(--t2) var(--e)}
 .nest .wst button:hover{background:var(--s2);color:var(--ink)}
 .nest .wst button.on{background:var(--deep);color:var(--on-deep)}
 .nest .wst button i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 12px var(--fb);font-style:normal;background:var(--s2);color:var(--ink3)}

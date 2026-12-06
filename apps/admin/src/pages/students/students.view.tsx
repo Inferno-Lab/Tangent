@@ -41,9 +41,9 @@ export function StudentsView({ v }: { v: any }) {
           {v.has.attendance && (
           <div className="sm">
             <span className="l">{tr('admin.students.view.present')}{' '}{v.sum.dayWord}</span>
+            {/* no roll taken yet: "0/0" reads as a fault, a dash says nothing is marked */}
             <div className="v">
-              <Roll digits={v.sum.presD} />
-              <em>/{v.sum.marked}</em>
+              {v.sum.marked ? <><Roll digits={v.sum.presD} /><em>/{v.sum.marked}</em></> : '–'}
             </div>
             <div className="s">
               <span className="tr">{v.sum.unmarked}</span>{tr('admin.students.view.not_marked_yet')}</div>

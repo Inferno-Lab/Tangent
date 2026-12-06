@@ -6,6 +6,16 @@ import { HttpError } from '@tangent/api-client';
 import { fmtDate, gradeChoices, listLabel, type ListItem } from '@tangent/contracts';
 
 export const Ico = ({ d }: { d: IconName }) => <Icon name={d} />;
+
+/**
+ * What came in this period for bills that fell due before it. `pct` is only the period's own bills that are paid, so a card
+ * that shows both "₹20.6L came in" and "0% paid" must say where the rest went (it paid older bills). 0 when the difference is
+ * only the rounding of `pct`.
+ */
+export const paidOnEarlierBills = (f: { collected: number; due: number; pct: number }) => {
+  const rest = f.collected - (f.due * f.pct) / 100;
+  return rest > f.due * 0.005 + 1 ? Math.round(rest) : 0;
+};
 export const PLUS = 'plus';
 
 /** The page's one dark action button, with a plus. */

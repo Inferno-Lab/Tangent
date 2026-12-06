@@ -193,7 +193,7 @@ function HomeworkSheet({ id, canWrite, onChange, onClose, onSaved, onRemoved }: 
               return (
                 <div key={s.studentId} className="hwr">
                   <span className="rn num">{s.rollNo || '–'}</span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><Avatar name={s.name} size={30} /><b style={{ font: '700 14px var(--fb)', overflowWrap: 'anywhere' }} data-tip={s.name}>{s.name}</b></span>
+                  <span className="hwn" style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><Avatar name={s.name} size={30} /><b style={{ font: '700 14px var(--fb)', overflowWrap: 'anywhere' }} data-tip={s.name}>{s.name}</b></span>
                   <Checkbox checked={x.handed} disabled={!canWrite} onChange={(handed) => setDraft({ ...draft, [s.studentId]: { ...x, handed } })} label={<span>{x.handed ? (s.onTime || !s.handedAt ? t('admin.homework_page.handed_in') : t('admin.homework_page.late')) : t('admin.homework_page.not_yet')}</span>} />
                   {d.graded ? <input className="hws" inputMode="numeric" aria-label={t('admin.homework_page.marks_for', { name: s.name })} placeholder="–" disabled={!canWrite || !x.handed} value={x.score} onChange={(e) => setDraft({ ...draft, [s.studentId]: { ...x, score: e.target.value.replace(/\D/g, '').slice(0, 3) } })} /> : <span />}
                   {(x.handed || s.files.length > 0 || !!s.answer) && (
