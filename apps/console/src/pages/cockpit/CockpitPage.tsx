@@ -116,7 +116,7 @@ function Revenue() {
   const goSales = (e: React.MouseEvent, to: string) => { e.preventDefault(); app.go(to); };
   return (
     <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <section className="card deep" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.25fr) minmax(0,1fr)', gap: 40, padding: 28 }}>
+      <section className="card deep g" style={{ gridTemplateColumns: 'minmax(0,1.25fr) minmax(0,1fr)', gap: 40, padding: 28 }}>
         <div className="vc" style={{ gap: 18 }}>
           <div className="vc" style={{ gap: 8 }}>
             <span className="lbl">{t('console.cockpit_page.schools_pay_a_month')}</span>

@@ -308,7 +308,7 @@ function ItemPanel({ r, view, say, onEdit, onOlder, onChanged, onBinned }: { r: 
       </section>
       <div className="g" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }} data-even>
         <section className="card">
-          <div className="ch"><h2>{t('console.vault_page.who_looked')}</h2>{r.activity.length > 3 && <a href="#looks" onClick={(e) => { e.preventDefault(); setAllLooks(!allLooks); }}>{allLooks ? t('console.vault_page.fewer') : t('console.vault_page.all_n', { n: r.activity.length })}<Icon name={allLooks ? 'caretUp' : 'next'} size={16} /></a>}</div>
+          <div className="ch"><h2>{t('console.vault_page.who_looked')}</h2>{r.activity.length > 3 && <button type="button" className="lnk" onClick={() => { setAllLooks(!allLooks); }}>{allLooks ? t('console.vault_page.fewer') : t('console.vault_page.all_n', { n: r.activity.length })}<Icon name={allLooks ? 'caretUp' : 'next'} size={16} /></button>}</div>
           {!r.activity.length ? <EmptyNote icon="show" title={t('console.vault_page.first_look')} body={t('console.vault_page.first_look_body')} /> : (
             <div className={`rows ${allLooks ? 'lscroll' : ''}`}>
               {looks.map((a, i) => <div key={i} className="row"><span className="av sm" aria-hidden="true">{initials(a.actor)}</span><span className="grow"><b style={{ overflowWrap: 'anywhere' }}>{did(a)}</b><small>{when(a.at)}</small></span></div>)}

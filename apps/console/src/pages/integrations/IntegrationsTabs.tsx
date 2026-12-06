@@ -7,7 +7,6 @@ import { ago, count } from '../../app/format';
 import { CAP_ICON, CopyButton, MESSAGE_KEYS, STATE_TAG, capOf, type Say } from './IntegrationsDialogs';
 
 const css = (o: Record<string, string | number>) => o as React.CSSProperties;
-const LINK = css({ color: 'var(--brand-ink)', font: '600 13px/18px var(--fb)' });
 /** A tag that wraps a long school or connection name onto a second line instead of running out of its column. */
 const WRAP = css({ whiteSpace: 'normal', height: 'auto', minHeight: 26, paddingBlock: 4, overflowWrap: 'anywhere' });
 /** Messages, the work whose failures families notice: each should have a fallback. */
@@ -171,7 +170,7 @@ export function Templates({ v, write, say, onEdit }: { v: IntegrationsView; writ
           {folded > 0 && (
             <div className="trow" style={{ minHeight: 52, borderRadius: '0 0 24px 24px' }}>
               <span className="note-c" style={{ gridColumn: '1/3' }}>{restUnmapped === 0 ? tr('console.integrations_hb.n_more_mapped', { n: folded }) : restUnmapped === folded ? tr('console.integrations_hb.n_more_to_map', { n: folded }) : tr('console.integrations_hb.n_more_mixed', { n: folded, u: restUnmapped })}</span>
-              <span className="r"><a href="#all" onClick={(e) => { e.preventDefault(); setAll(true); }} style={LINK}>{tr('console.integrations_hb.show_all_n', { n: total })}</a></span>
+              <span className="r"><button type="button" className="lnk" onClick={() => { setAll(true); }}>{tr('console.integrations_hb.show_all_n', { n: total })}</button></span>
             </div>
           )}
         </div></div>
@@ -264,7 +263,7 @@ export function Activity({ schools, write, say }: { schools: SchoolRow[]; write:
               {shown.length < rows.length && (
                 <div className="trow" style={{ minHeight: 52, borderRadius: '0 0 24px 24px' }}>
                   <span className="note-c" style={{ gridColumn: '1/6' }}>{tr('console.integrations_hb.n_more_messages', { n: rows.length - shown.length })}</span>
-                  <span className="r"><a href="#all" onClick={(e) => { e.preventDefault(); setAll(true); }} style={LINK}>{tr('console.integrations_hb.show_all_n', { n: rows.length })}</a></span>
+                  <span className="r"><button type="button" className="lnk" onClick={() => { setAll(true); }}>{tr('console.integrations_hb.show_all_n', { n: rows.length })}</button></span>
                 </div>
               )}
             </div></div>
@@ -422,7 +421,7 @@ export function TestInbox({ schools, write, onAllow }: { schools: SchoolRow[]; w
                   <p className="body" style={{ margin: 0 }}>{tr('console.integrations_hb.why_body')}</p>
                   <div className="fx" style={{ gap: 10, flexWrap: 'wrap' }}>
                     {write && <button className="btn sm" onClick={onAllow}>{tr('console.integrations_hb.see_the_allow_list')}</button>}
-                    <a href="#connections" onClick={(e) => { e.preventDefault(); app.go('/integrations'); }} style={LINK}>{tr('console.integrations_hb.switch_on_connections')}</a>
+                    <button type="button" className="lnk" onClick={() => { app.go('/integrations'); }}>{tr('console.integrations_hb.switch_on_connections')}</button>
                   </div>
                 </section>
               </div>

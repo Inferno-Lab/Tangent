@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { HttpError } from '@tangent/api-client';
 import { CURRICULA, SchoolDetailsPatch, STEP_LABELS, TAX_NUMBERS, auditLabel, formatExample, initials, type ActionKey, type ProvisionRunRow, type SchoolDetail } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, NumberField, PageScope, PhoneField, Select, SelectField, useShake, useToast, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, AuditDetail, Field, NumberField, PageScope, PhoneField, Select, SelectField, useShake, useToast, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
@@ -245,7 +245,7 @@ function Technical({ d, onAct, busy }: { d: SchoolDetail; onAct: (a: ActionKey, 
       <Card title={tr('console.school_page.backups')} span="s12" chip={<span className="chip">{tr('console.school_page.n_kept', { n: (backups.data ?? []).length })}</span>}>
         <div className="help">{tr('console.school_page.the_whole_database_is_backed')}</div>
         {(backups.data ?? []).map((b) => (
-          <div key={b.id} className="kv">{when(b.takenAt)} · {b.kind === 'daily' ? 'daily' : tr('console.school_page.by', { takenBy: b.takenBy })}
+          <div key={b.id} className="kv"><span style={{ overflowWrap: 'anywhere' }}>{when(b.takenAt)} · {b.kind === 'daily' ? 'daily' : tr('console.school_page.by', { takenBy: b.takenBy })}</span>
             <b style={{ display: 'flex', gap: 10, alignItems: 'center' }}>{Math.max(1, Math.round(b.bytes / 1024))} {tr('console.school_page.kb')}{app.can('schools.write') && (restoring === b.id
                 ? <><button className="btn sm dng" disabled={busy} onClick={() => { onAct('backup.restore', { backupId: b.id }); setRestoring(null); }}>{tr('console.school_page.ask_to_restore')}</button><button className="btn sm" onClick={() => setRestoring(null)}>{tr('console.school_page.keep')}</button></>
                 : <button className="btn sm" onClick={() => setRestoring(b.id)}>{tr('console.school_page.restore')}</button>)}
@@ -292,7 +292,7 @@ function Audit({ id }: { id: string }) {
       </div>
       {q.isLoading ? <Skeleton kind="rows" rows={4} style={{ margin: 20 }} />
         : !rows.length ? <div style={{ padding: '0 20px 20px' }}><EmptyNote icon={pages.length || Object.values(f).some(Boolean) ? 'search' : 'audit'} title={pages.length || Object.values(f).some(Boolean) ? tr('console.school_page.nothing_matches') : tr('console.school_page.nothing_has_happened_yet')} body={pages.length || Object.values(f).some(Boolean) ? tr('console.school_page.clear_a_filter_to_see') : tr('console.school_page.every_change_made_from_the')} /></div>
-          : <div className="lscroll" style={{ padding: '0 20px' }}>{rows.map((r) => <div key={r.id} className="audr"><span className="av" aria-hidden="true">{initials(r.actor)}</span><span style={{ minWidth: 0 }}><b>{auditLabel(r.action)}</b><small>{r.actor}{r.detail ? ` · ${r.detail}` : ''}</small></span><time dateTime={r.at}>{when(r.at)}</time></div>)}</div>}
+          : <div className="lscroll" style={{ padding: '0 20px' }}>{rows.map((r) => <div key={r.id} className="audr"><span className="av" aria-hidden="true">{initials(r.actor)}</span><span style={{ minWidth: 0 }}><b>{auditLabel(r.action)}</b><AuditDetail actor={r.actor} detail={r.detail} /></span><time dateTime={r.at}>{when(r.at)}</time></div>)}</div>}
       <div className="tgrow" style={{ padding: '12px 20px 20px' }}>
         <button className="btn sm" disabled={!pages.length} onClick={() => setPages(pages.slice(0, -1))}>{tr('console.school_page.newer')}</button>
         <button className="btn sm" disabled={rows.length < 50} onClick={() => setPages([...pages, rows.at(-1)!.at])}>{tr('console.school_page.older')}</button>

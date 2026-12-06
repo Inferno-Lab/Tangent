@@ -9,7 +9,7 @@ import { count, initials, statusOf } from '../../app/format';
 
 const SEARCH = 'search';
 const PAGE = 25;
-const COLS = 'minmax(0,2fr) 110px 70px 100px 90px 130px 80px';
+const COLS = 'minmax(220px,2fr) 110px 70px 100px 90px 130px 80px';
 type Sort = 'name' | 'newest' | 'students' | 'p95';
 
 /** Every school, the list every other page links to: search, filters by state, cell and plan, sorting and pages. */
@@ -62,7 +62,7 @@ export function SchoolsPage() {
           </div>
           {rows.length === 0 ? <div style={{ padding: '0 20px 20px' }}><EmptyNote icon="search" title={tr('console.schools_page.no_school_matches')} body={tr('console.schools_page.clear_a_filter_or_the')} /></div> : (
             <div className="scroll-x">
-              <div style={{ minWidth: 760 }}>
+              <div style={{ minWidth: 960 }}>
                 <div className="grd th" style={{ '--cols': COLS } as React.CSSProperties}><span>{tr('console.schools_page.school')}</span><span>{tr('console.schools_page.plan')}</span><span>{tr('console.schools_page.cell')}</span><span>{tr('console.schools_page.students')}</span><span>{tr('console.schools_page.version')}</span><span>{tr('console.schools_page.state')}</span><span>p95</span></div>
                 {shown.map((s) => {
                   const t = tintFor(s.name);

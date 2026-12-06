@@ -230,7 +230,7 @@ function Connections({ v, write, busy, onEdit, onTest, onDelete, onAct, onAdd }:
           {hidden.length > 0 && (
             <div className="trow" style={{ minHeight: 52, borderRadius: '0 0 24px 24px' }}>
               <span className="note-c" style={{ gridColumn: '1/5' }}>{tr('console.integrations_hb.and_n_more', { n: hidden.length, what: [...new Set(hidden.map((c) => CAPABILITY_LABELS[capOf(c)].toLowerCase()))].join(', ') })}</span>
-              <span className="r"><a href="#all" onClick={(e) => { e.preventDefault(); setAll(true); }} style={{ color: 'var(--brand-ink)', font: '600 13px/18px var(--fb)' }}>{tr('console.integrations_hb.show_all_n', { n: found.length })}</a></span>
+              <span className="r"><button type="button" className="lnk" onClick={() => { setAll(true); }}>{tr('console.integrations_hb.show_all_n', { n: found.length })}</button></span>
             </div>
           )}
         </div></div>
