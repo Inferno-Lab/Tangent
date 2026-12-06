@@ -53,7 +53,7 @@ export function TeamPage() {
       ]} />}
       {rows.length === 0 ? <div><EmptyState scene="team" onAction={canWrite ? () => setAdding(true) : undefined} /></div> : (
         <Card style={{ padding: 0 }}>
-          <div className="tbl scroll-x"><div style={{ minWidth: 620 }}>
+          <div className="tbl scroll-x"><div style={{ minWidth: 800 }}>
             <div className="grd th" style={{ '--cols': 'minmax(0,2fr) minmax(0,2fr) 120px 220px' } as React.CSSProperties}><span>{tr('console.team_page.person')}</span><span>{tr('console.team_page.roles')}</span><span>{tr('console.team_page.last_seen')}</span><span></span></div>
             {rows.map((r) => {
               const t = tintFor(r.name);

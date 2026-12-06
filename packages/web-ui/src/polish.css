@@ -78,7 +78,7 @@ html:has(.nest.dark){color-scheme:dark}
   .nest .hs{display:none!important}
   .nest .stfw,.nest .inw,.nest .hwlw{min-width:0!important}
   .nest .tbl .grd.stf,.nest .tbl .grd.inv,.nest .tbl .grd.hwl{min-width:0!important;gap:10px}
-  .nest .stf{grid-template-columns:minmax(0,1fr) minmax(0,.8fr)!important}
+  .nest .stf{grid-template-columns:minmax(0,1.3fr) minmax(96px,1fr)!important}
   .nest .inv,.nest .hwl{grid-template-columns:minmax(0,1fr) auto!important;row-gap:8px;align-items:center;padding-top:10px;padding-bottom:10px;height:auto!important}
   .nest .grd.th.inv{display:none}
   .nest .inv>:nth-child(even),.nest .hwl>:nth-child(even){justify-self:end}

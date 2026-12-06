@@ -114,7 +114,7 @@ export function LibraryPage() { const app = useApp();
         {tab === 'loans' && lview === 'out' && (
           <Card style={{ padding: 0 }}>
             {!v.loans.length ? <div style={{ padding: 20 }}><EmptyNote icon="library" title={tr('admin.library_page.no_book_is_out')} body={tr('admin.library_page.books_issued_from_the_catalogue')} /></div> : (
-              <div className="tbl scroll-x"><div style={{ minWidth: 660 }} className="lscroll">
+              <div className="tbl scroll-x"><div style={{ minWidth: 880 }} className="lscroll">
                 <div className="grd th" style={{ '--cols': 'minmax(0,2fr) minmax(0,1.4fr) 110px 150px 190px' } as React.CSSProperties}><span>{tr('admin.library_page.book')}</span><span>{tr('admin.library_page.borrower')}</span><span>{tr('admin.library_page.due')}</span><span>{tr('admin.library_page.status')}</span><span></span></div>
                 {!loans.length && <div style={{ padding: '4px 20px 20px' }}><EmptyNote icon="search" title={tr('admin.library_page.no_loan_matches', { p0: lq.trim() })} body={tr('admin.library_page.search_by_the_book_or')} /></div>}
                 {loans.map((l) => (
@@ -332,7 +332,7 @@ function LoanHistory({ rows, loading, error, q }: { rows?: LoanRow[]; loading: b
         : !list.length ? <div style={{ padding: 20 }}>{needle
           ? <EmptyNote icon="search" title={tr('admin.library_page.no_loan_matches', { p0: q.trim() })} body={tr('admin.library_page.search_by_the_book_or')} />
           : <EmptyNote icon="library" title={tr('admin.library_page.no_loans_yet')} body={tr('admin.library_page.every_loan_shows_here')} />}</div>
-        : <div className="tbl scroll-x"><div style={{ minWidth: 660 }} className="lscroll"><LoanRows rows={list} /></div></div>}
+        : <div className="tbl scroll-x"><div style={{ minWidth: 880 }} className="lscroll"><LoanRows rows={list} /></div></div>}
     </Card>
   );
 }

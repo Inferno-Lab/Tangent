@@ -4,17 +4,17 @@
 .pg-timetable .bd{display:grid;grid-template-columns:minmax(0,1fr) 308px;gap:20px;align-items:start}
 .pg-timetable .wk{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pg-timetable .wkp{display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 6px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1)}
-.pg-timetable .wkp button{width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--ink2);display:grid;place-items:center;cursor:pointer;transition:background var(--t2),transform var(--t3) var(--e)}
+.pg-timetable .wkp button{width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--ink2);display:grid;place-items:center;cursor:pointer;transition:background var(--t2) var(--e),transform var(--t3) var(--e)}
 .pg-timetable .wkp button:hover{background:var(--s2);transform:scale(1.1)}
 .pg-timetable .wkp span{font:700 13px var(--fb);padding:0 8px;display:flex;align-items:center;gap:8px;white-space:nowrap}
-.pg-timetable .tg{display:grid;grid-template-columns:78px repeat(var(--days,5),minmax(0,1fr));gap:8px;padding:16px 16px 20px;background:var(--s1);border:1px solid var(--line);border-radius:28px;box-shadow:var(--sh1)}
+.pg-timetable .tg{display:grid;overflow-x:auto;grid-template-columns:78px repeat(var(--days,5),minmax(130px,1fr));gap:8px;padding:16px 16px 20px;background:var(--s1);border:1px solid var(--line);border-radius:28px;box-shadow:var(--sh1)}
 .pg-timetable .trow{display:contents}
 .pg-timetable .dh{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 10px;font:700 12px var(--fb);color:var(--ink3)}
-.pg-timetable .dh b{font:700 22px var(--fd);letter-spacing:-.03em;color:var(--ink);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;transition:background var(--t3),color var(--t3)}
+.pg-timetable .dh b{font:700 22px var(--fd);letter-spacing:-.03em;color:var(--ink);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;transition:background var(--t3) var(--e),color var(--t3) var(--e)}
 .pg-timetable .dh.today b{background:var(--brand);color:var(--on-brand);box-shadow:none}
 .pg-timetable .tl{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;padding-inline-end:6px;font:700 12px var(--fb);color:var(--ink3)}
 .pg-timetable .tl small{font:700 11px var(--fb);opacity:.7}
-.pg-timetable .cl{position:relative;min-height:76px;border:0;border-radius:18px;text-align:start;padding:10px 12px;display:flex;flex-direction:column;gap:2px;cursor:pointer;font-family:var(--fb);color:var(--ink);transition:transform var(--t3) var(--e),box-shadow var(--t3),filter var(--t2);overflow:hidden}
+.pg-timetable .cl{position:relative;min-height:76px;border:0;border-radius:18px;text-align:start;padding:10px 12px;display:flex;flex-direction:column;gap:2px;cursor:pointer;font-family:var(--fb);color:var(--ink);transition:transform var(--t3) var(--e),box-shadow var(--t3) var(--e),filter var(--t2) var(--e);overflow:hidden}
 .pg-timetable .cl:hover{transform:translateY(-3px);box-shadow:var(--sh2);filter:brightness(1.02)}
 .pg-timetable .cl:active{transform:scale(.97)}
 .pg-timetable .cl b{font:700 14px var(--fb);letter-spacing:-.01em;overflow-wrap:break-word;hyphens:auto}
@@ -46,18 +46,18 @@
 .pg-timetable .ring{width:84px;height:84px;transform:rotate(-90deg);flex:none}
 .pg-timetable .ring circle{fill:none;stroke-width:9;stroke-linecap:round}
 .pg-timetable .ring .bg{stroke:var(--s2)}
-.pg-timetable .ring .fg{stroke:var(--brand);stroke-dasharray:226;transition:stroke-dashoffset var(--t3) var(--e),stroke var(--t3)}
-.pg-timetable .un{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1.5px dashed var(--line2);font:700 13px var(--fb);cursor:grab;transition:border-color var(--t2),background var(--t2),transform var(--t3) var(--e)}
+.pg-timetable .ring .fg{stroke:var(--brand);stroke-dasharray:226;transition:stroke-dashoffset var(--t3) var(--e),stroke var(--t3) var(--e)}
+.pg-timetable .un{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1.5px dashed var(--line2);font:700 13px var(--fb);cursor:grab;transition:border-color var(--t2) var(--e),background var(--t2) var(--e),transform var(--t3) var(--e)}
 .pg-timetable .un:hover{border-color:var(--brand);background:color-mix(in srgb,var(--brand-soft) 55%,var(--s1));transform:translateX(calc(4px * var(--dir,1)))}
 
 /* List view and small screens. */
 .pg-timetable .lst{display:flex;flex-direction:column;gap:6px}
-.pg-timetable .lrow{display:grid;grid-template-columns:70px minmax(0,1.2fr) minmax(0,1fr) 120px;gap:12px;align-items:center;min-height:52px;padding:6px 16px;border:0;border-radius:14px;font:600 14px var(--fb);text-align:start;cursor:pointer;color:var(--ink);transition:transform var(--t3) var(--e),filter var(--t2)}
+.pg-timetable .lrow{display:grid;grid-template-columns:70px minmax(0,1.2fr) minmax(0,1fr) 120px;gap:12px;align-items:center;min-height:52px;padding:6px 16px;border:0;border-radius:14px;font:600 14px var(--fb);text-align:start;cursor:pointer;color:var(--ink);transition:transform var(--t3) var(--e),filter var(--t2) var(--e)}
 .pg-timetable .lrow:hover{transform:translateX(calc(4px * var(--dir,1)));filter:brightness(1.03)}
 .pg-timetable .lrow .d{font:700 12px var(--fb);opacity:.7}
 .pg-timetable .lrow.v{background:var(--brand-soft);color:var(--brand-ink)}.pg-timetable .lrow.g{background:var(--ok-s);color:var(--ok-i)}.pg-timetable .lrow.c{background:var(--bad-s);color:var(--bad-i)}.pg-timetable .lrow.a{background:var(--warn-s);color:var(--warn-i)}.pg-timetable .lrow.b{background:var(--brand-soft);color:var(--brand)}.pg-timetable .lrow.n{background:var(--s2)}.pg-timetable .lrow.bad{background:var(--bad-s);color:var(--bad)}
 @media (max-width:760px){
-  .pg-timetable .tg{overflow-x:auto;grid-template-columns:56px repeat(var(--days,5),minmax(104px,1fr))}
+  .pg-timetable .tg{overflow-x:auto;grid-template-columns:56px repeat(var(--days,5),minmax(130px,1fr))}
   .pg-timetable .wk{flex-wrap:wrap}
   .pg-timetable .lrow{grid-template-columns:54px minmax(0,1fr);height:auto;padding:10px 16px}
   .pg-timetable .lrow .num,.pg-timetable .lrow span:nth-child(3){grid-column:2}
@@ -65,4 +65,4 @@
 /* Subject colours, as in the app: a 12% tint of the subject behind its name in light (22% in dark, name in ink). Art and PE are too light for text, so their names are ink. */
 .pg-timetable .sub{background:var(--cs);color:var(--ci)}
 /* Six or seven teaching days need about 750px; below that the side panel moves under the week, in columns. */
-@media (max-width:1400px){.pg-timetable .bd{grid-template-columns:minmax(0,1fr)}.pg-timetable .side{position:static;flex-direction:row;flex-wrap:wrap;align-items:flex-start}.pg-timetable .side>*{flex:1 1 280px;min-width:min(100%,280px)}}
+@media (max-width:1700px){.pg-timetable .bd{grid-template-columns:minmax(0,1fr)}.pg-timetable .side{position:static;flex-direction:row;flex-wrap:wrap;align-items:flex-start}.pg-timetable .side>*{flex:1 1 280px;min-width:min(100%,280px)}}
