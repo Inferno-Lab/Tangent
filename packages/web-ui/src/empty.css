@@ -1,5 +1,5 @@
 /* Empty, error and not-found states, from the Empties board. */
-.nest .es{position:relative;background:var(--s1);border:1px solid var(--line);border-radius:28px;box-shadow:var(--sh1);overflow:hidden;display:flex;flex-direction:column;transition:transform var(--t3) var(--e),box-shadow var(--t3);animation:nRise var(--t3) var(--e) both;animation-delay:var(--d)}
+.nest .es{position:relative;background:var(--s1);border:1px solid var(--line);border-radius:28px;box-shadow:var(--sh1);overflow:hidden;display:flex;flex-direction:column;transition:transform var(--t3) var(--e),box-shadow var(--t3) var(--e);animation:nRise var(--t3) var(--e) both;animation-delay:var(--d)}
 .nest .es:hover{transform:translateY(-5px);box-shadow:var(--sh2)}
 .nest .eh{display:flex;align-items:center;gap:10px;padding:20px 24px;border-bottom:1px solid var(--line)}
 .nest .eh b{font:700 15px var(--fd);letter-spacing:-.02em;flex:1}
@@ -25,7 +25,7 @@
 .nest .es-nf h3{margin:6px 0 8px;font:700 28px/1.1 var(--fd);letter-spacing:-.03em}
 .nest .es-nf p{margin:0;font:500 15px/1.55 var(--fb);color:color-mix(in srgb,var(--on-deep) 72%,transparent);max-width:400px}
 .nest .es-err{border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
-.nest .in3{display:flex;align-items:center;gap:10px;height:42px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1);width:300px;transition:border-color var(--t2),box-shadow var(--t3) var(--e)}
+.nest .in3{display:flex;align-items:center;gap:10px;height:42px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1);width:300px;transition:border-color var(--t2) var(--e),box-shadow var(--t3) var(--e)}
 .nest .in3:focus-within{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
 .nest .in3 input{flex:1;min-width:0;border:0;outline:0;background:none;font:700 14px var(--fb);color:var(--ink)}
 .nest .in3 svg{width:18px;height:18px;color:var(--ink3);flex:none}

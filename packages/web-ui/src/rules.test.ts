@@ -183,6 +183,24 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits([...css, ...tsx], /var\(--sp\)/), 'the overshoot curve is gone: use var(--e)').toEqual([]);
   });
 
+  it('moves everything on the one curve, entering and leaving alike', () => {
+    // A transition that names no curve runs on the browser's `ease`, which starts slow: it reads as lag on a hover. Leaving uses
+    // var(--e) too (the old ease-in made every popup close sluggish), so there is no second curve to reach for.
+    const noCurve = (line: string) => [...line.matchAll(/\btransition\s*:\s*['"`]?([^;}'"`]*)/g)].some((m) => !/^\s*(none|inherit|initial|unset)\b/.test(m[1]!)
+      && m[1]!.split(/,(?![^(]*\))/).some((part) => /var\(--t\d\)/.test(part) && !/var\(--e\)|linear|cubic-bezier|steps\(/.test(part)));
+    expect(hits([...css, ...tsx], /\btransition\s*:/, noCurve), 'add var(--e) after the duration').toEqual([]);
+    expect(hits([...css, ...tsx], /var\(--ei\)|--ei\s*:/), 'the ease-in curve is gone: use var(--e)').toEqual([]);
+  });
+
+  it('keeps the fixes of the December 2026 motion audit', () => {
+    // the tab pill is drawn where it belongs on load and glides only after (it used to grow from nothing on every page)
+    expect(read(path.join(root, 'packages/web-ui/src/Segmented.tsx')), 'Segmented: the knob must not animate on first paint').toMatch(/glide \? undefined : 'none'/);
+    // a lone KPI tile inside a board (Cockpit, Health) has no divider line: only a row of them (.kpis) shares one
+    expect(read(path.join(root, 'packages/web-ui/src/blocks.css')), 'a .kpi outside .kpis has no divider').toContain('.nest .hb :not(.kpis)>.kpi{border:0}');
+    // a decided approval folds its row away instead of vanishing
+    expect(read(path.join(root, 'apps/admin/src/pages/approvals/ApprovalList.tsx')), 'Approvals fold a decided row away').toContain('foldAway(');
+  });
+
   it('defines each keyframe once', () => {
     const seen = new Map<string, string>();
     const twice: string[] = [];

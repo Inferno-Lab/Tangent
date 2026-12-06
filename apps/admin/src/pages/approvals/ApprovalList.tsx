@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApprovalKind, ApprovalRow } from '@tangent/contracts';
-import { Dialog, EmptyCard, SettingChanges, useShake, EmptyState, t, busyFor, Skeleton, confirmFirst } from '@tangent/web-ui';
+import { Dialog, EmptyCard, SettingChanges, useShake, EmptyState, t, busyFor, Skeleton, confirmFirst, foldAway } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AreaField, Avatar, problem } from '../../app/kit';
 import { fmtDate } from '@tangent/contracts';
@@ -27,7 +27,9 @@ export function useApprovalList(view: ApprovalView, kind: ApprovalKind | undefin
     mutationFn: (a: { row: ApprovalRow; decision: 'approve' | 'reject' | 'undo'; note?: string }) => app.api.approvals.decide(a.row.id, { decision: a.decision, note: a.note }),
     onSuccess: (r, a) => {
       setDeclining(null);
-      void qc.invalidateQueries({ predicate: (q) => ['approvals', 'dashboard', 'shell', 'attendance-day'].includes(String(q.queryKey[0])) });
+      // The row folds away first, then the lists refresh and it is gone from them.
+      const row = document.getElementById(`apr-${a.row.id}`);
+      void (row ? foldAway(row) : Promise.resolve()).then(() => qc.invalidateQueries({ predicate: (q) => ['approvals', 'dashboard', 'shell', 'attendance-day'].includes(String(q.queryKey[0])) })).finally(() => { if (row?.isConnected) { row.classList.remove('folding'); row.style.height = ''; } });
       say(a.decision === 'undo' ? t('admin.approval_list.back_to_waiting') : r.doneText || (a.decision === 'approve' ? t('admin.approval_list.approved_2') : t('admin.approval_list.declined_they_are_told_why')));
     },
     onError: (e) => say(Object.values(problem(e))[0] ?? t('admin.approval_list.that_did_not_go_through'), 'bad'),
@@ -47,7 +49,7 @@ export function useApprovalList(view: ApprovalView, kind: ApprovalKind | undefin
   return { overlay, list: (
     <div className="card" style={{ padding: 0 }}>
       {rows.map((r) => (
-        <div key={r.id} className="exr" style={{ alignItems: 'flex-start', padding: '16px 20px' }}>
+        <div key={r.id} id={`apr-${r.id}`} className="exr" style={{ alignItems: 'flex-start', padding: '16px 20px' }}>
           <Avatar name={r.requesterName || r.title} size={36} />
           <div style={{ flex: '1 1 220px', minWidth: 0 }}>
             <b style={{ font: '700 15px var(--fb)', display: 'block', overflowWrap: 'anywhere' }}>{r.title}</b>

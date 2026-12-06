@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -15,6 +15,9 @@ export interface SegmentOption<T extends string> {
 export function Segmented<T extends string>({ value, onChange, options, label, className, style }: { value: T; onChange: (v: T) => void; options: SegmentOption<T>[]; label: string; className?: string; style?: CSSProperties }) {
   const ref = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState({ x: 4, w: 0 });
+  // The knob glides between tabs, never into its first place: it is drawn where it belongs, then allowed to move.
+  const [glide, setGlide] = useState(false);
+  useEffect(() => { const f = requestAnimationFrame(() => requestAnimationFrame(() => setGlide(true))); return () => cancelAnimationFrame(f); }, []);
   useLayoutEffect(() => {
     const measure = () => {
       const b = ref.current?.querySelector<HTMLElement>('button.on');
@@ -43,7 +46,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
   }, [value, options.length]);
   return (
     <div className={`seg ${className ?? ''}`} style={style} ref={ref} role="tablist" aria-label={label}>
-      <span className="kn" style={{ transform: `translateX(${knob.x}px)`, width: knob.w }} aria-hidden="true"></span>
+      <span className="kn" style={{ transform: `translateX(${knob.x}px)`, width: knob.w, transition: glide ? undefined : 'none' }} aria-hidden="true"></span>
       {options.map((o) => (
         <button key={o.value} type="button" role="tab" aria-selected={o.value === value} className={o.value === value ? 'on' : ''} onClick={() => onChange(o.value)}>
           {o.label}

@@ -18,6 +18,19 @@ export function useExit(open: boolean): { shown: boolean; leaving: boolean } {
   return { shown: open || kept, leaving: !open && kept };
 }
 
+/**
+ * A row that is done with (decided, put away) fades and folds shut over `--t2` instead of vanishing and pulling the page up.
+ * Resolves when it has gone; refresh the list then. No folding under reduced motion.
+ */
+export function foldAway(el: HTMLElement): Promise<void> {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  el.style.height = `${el.offsetHeight}px`;
+  void el.offsetHeight;
+  el.classList.add('folding');
+  el.style.height = '0px';
+  return new Promise((done) => setTimeout(done, LEAVE_MS));
+}
+
 const Leaving = createContext(false);
 /** True inside a Presence whose content has been closed: put `data-leaving` and `inert` on the overlay's own elements. */
 export const useLeaving = () => useContext(Leaving);

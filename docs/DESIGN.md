@@ -137,18 +137,18 @@ page background (flat)
 
 ## 5. Motion
 
-One timing scale, on `.nest` in `nest.css`: **`--t1` 120 ms** (press, toggle, a checkbox), **`--t2` 200 ms** (popups, menus, the tab knob, tooltips), **`--t3` 300 ms** (dialogs, panels, sheets, toasts, content arriving). Entering uses `--e` = `cubic-bezier(.22,1,.36,1)`; leaving uses the next step down with `--ei` = `cubic-bezier(.4,0,1,1)`. There is no overshoot curve: everyday controls never bounce. Endless loops (spinner, skeleton shimmer, the sign-in floats) keep their own lengths. The guard test (`packages/web-ui/src/rules.test.ts`) fails on any other literal duration.
+One timing scale, on `.nest` in `nest.css`: **`--t1` 120 ms** (press, toggle, a checkbox), **`--t2` 200 ms** (popups, menus, the tab knob, tooltips), **`--t3` 300 ms** (panels, sheets, toasts, content arriving; dialogs open in `--t2`). Entering and leaving both use `--e` = `cubic-bezier(.22,1,.36,1)`: there is no ease-in curve (it made every close feel sluggish) and no overshoot curve, and every `transition` names `--e` after its duration (`rules.test.ts` fails on one that does not). The one exception is a tick that must run at constant speed (shimmer, spinners: `linear`). everyday controls never bounce. Endless loops (spinner, skeleton shimmer, the sign-in floats) keep their own lengths. The guard test (`packages/web-ui/src/rules.test.ts`) fails on any other literal duration.
 
 | Pattern | Behaviour |
 | --- | --- |
 | **Rise** | Content arriving enters 6 px lower with a fade in `--t3`; the stagger is capped at 100 ms, so a form is usable within about 400 ms of the page opening. The menu, search and dock are mounted once per app, so changing page only brings in the new page. |
-| **Grow from the button** | Popups (menus, lists, calendar, the colour picker) scale from .96 at the edge they open from, in `--t2`. Dialogs and search do the same from the centre (or top) in `--t3`. |
-| **Leave** | Every overlay fades out instead of vanishing: `Presence` keeps it for 200 ms marked `data-leaving` (not clickable, not focusable) and gives focus back at once. |
+| **Grow from the button** | Popups (menus, lists, calendar, the colour picker) scale from .96 at the edge they open from, in `--t2`. Dialogs and search do the same from the centre (or top) in `--t2`. |
+| **Leave** | Every overlay fades out instead of vanishing: `Presence` keeps it for 200 ms marked `data-leaving` (not clickable, not focusable) and gives focus back at once. A row that a decision takes out of a list (an approval) folds away with `foldAway(row)`: its height, padding and opacity go to nothing in 200 ms, then the list reloads. |
 | **Roll digits** | Each digit scrolls on a vertical strip to its new value (`Roll`, 1.1 em per digit); separators stay still. |
 | **Vibrate (errors)** | `nShkA`/`nShkB`: ±9 px horizontal shake over .6 s. Two keyframe names alternate (`shk1`/`shk2` on a wrapper, `useShake().hit()`), so the same error can vibrate again and again. Used for wrong passwords, wrong codes, invalid fields. Shake the card or the field, never the frame. |
 | **Draw** | Chart lines and illustration strokes draw once (dash offset). |
 | **Sign-in** | A panel with floating sample cards, rolling digits, a toast that appears, and a padlock illustration that rocks when a credential is wrong; the form shakes. |
-| **Hover, focus, theme** | Hover is a colour change in `--t1`; the focus ring appears at once; switching light and dark swaps every colour in one frame. Tooltips wait 400 ms, then move between neighbours at once. |
+| **Hover, focus, theme** | Hover is a colour change in `--t1`; the focus ring appears at once; switching light and dark swaps every colour in one frame. The first tooltip waits 350 ms, then moves between neighbours at once; a focused control shows its tip with no wait. |
 | **Reduced motion** | `prefers-reduced-motion` (and the `rm` class) makes animations instant and turns transitions off (`transition: none`). Never rely on motion to convey meaning. |
 
 Animate transform and opacity only; never animate layout properties in lists.
