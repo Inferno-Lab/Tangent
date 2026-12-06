@@ -132,7 +132,7 @@ export function AdmissionsPage() {
             <Select style={{ width: 160 }} aria-label={t('admin.admissions_page.grade_3')} value={gradeOf} onChange={setGradeOf} options={[{ value: '', label: t('admin.admissions_page.every_grade') }, ...grades]} />
             <Select style={{ width: 240 }} aria-label={t('admin.admissions_page.how_they_found_us')} value={sourceOf} onChange={setSourceOf} options={[{ value: '', label: t('admin.admissions_page.however_they_found_us') }, ...sources.map((x) => ({ value: x, label: sourceLabel(x) }))]} />
             <span className="sp"></span>
-            {declined.length > 0 && <a href="#declined" className="note" style={{ fontWeight: 700, color: 'var(--ink)' }} onClick={(e) => { e.preventDefault(); setDeclinedOpen(true); }}>{t('admin.admissions_page.declined_n', { n: declined.length })}</a>}
+            {declined.length > 0 && <button type="button" className="lnk" style={{ color: 'var(--ink)' }} onClick={() => { setDeclinedOpen(true); }}>{t('admin.admissions_page.declined_n', { n: declined.length })}</button>}
           </div>
 
           <div className="board" style={{ '--cn': columns.length, '--kh': '500px' } as CSSProperties}>

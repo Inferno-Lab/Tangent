@@ -15,7 +15,6 @@ const num = (v: string | number | undefined) => (typeof v === 'number' ? v : Num
 const FOLD = 5;
 const CUSTOM = 'custom';
 const TONE: Record<string, string> = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--bad)', info: 'var(--info)' };
-const LINK = { color: 'var(--brand-ink)', font: '600 13px/18px var(--fb)' };
 const MORE: Record<ReportData['rowsAre'], (n: number) => string> = {
   class: (n) => t('admin.reports_page.more_class', { n }), student: (n) => t('admin.reports_page.more_student', { n }),
   exam: (n) => t('admin.reports_page.more_exam', { n }), fee: (n) => t('admin.reports_page.more_fee', { n }),
@@ -77,7 +76,7 @@ export function ReportsPage() {
   const most = d?.bar ? Math.max(1, ...d.rows.map((r) => d.bar!.keys.reduce((a, k) => a + num(r[k.key]), 0))) : 1;
   const width = (r: ReportData['rows'][number], key: string) => (String(r[key]).endsWith('%') ? num(r[key]) : (num(r[key]) / most) * 100);
   const head = (c: ReportData['columns'][number]) => (
-    <button key={c.key} type="button" className={c.align === 'right' ? 'r' : undefined} style={{ border: 0, background: 'none', font: 'inherit', color: 'inherit', cursor: 'pointer', padding: 0, textAlign: c.align ?? 'start' }}
+    <button key={c.key} type="button" className={c.align === 'right' ? 'r' : undefined} style={{ border: 0, background: 'none', font: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: c.align ?? 'start' }}
       aria-sort={sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'} onClick={() => setSort(sort?.key === c.key ? { key: c.key, dir: sort.dir === 1 ? -1 : 1 } : { key: c.key, dir: c.align === 'right' ? -1 : 1 })}>
       {c.label}{sort?.key === c.key ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
     </button>
@@ -156,7 +155,7 @@ export function ReportsPage() {
                   {/* Outside the sideways scroll, so a phone reaches Show all without scrolling the table. */}
                   {rows.length > FOLD && <div className="fx" style={{ minHeight: 52, padding: '0 20px', gap: 12, borderTop: '1px solid var(--line)' }}>
                     <span className="note-c grow">{full ? t('admin.reports_page.all_shown', { n: rows.length }) : MORE[d.rowsAre](rows.length - FOLD)}</span>
-                    <a href="#all" onClick={(e) => { e.preventDefault(); setFull(!full); }} style={LINK}>{full ? t('admin.reports_page.show_fewer') : t('admin.reports_page.show_all')}</a>
+                    <button type="button" className="lnk" onClick={() => { setFull(!full); }}>{full ? t('admin.reports_page.show_fewer') : t('admin.reports_page.show_all')}</button>
                   </div>}
                 </section>
               </>}

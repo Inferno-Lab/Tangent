@@ -49,7 +49,7 @@ export function useApprovalList(view: ApprovalView, kind: ApprovalKind | undefin
       {rows.map((r) => (
         <div key={r.id} className="exr" style={{ alignItems: 'flex-start', padding: '16px 20px' }}>
           <Avatar name={r.requesterName || r.title} size={36} />
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
             <b style={{ font: '700 15px var(--fb)', display: 'block', overflowWrap: 'anywhere' }}>{r.title}</b>
             <small style={{ display: 'block' }}>{r.subtitle}</small>
             {r.note && <small style={{ display: 'block', overflowWrap: 'anywhere' }}>“{r.note}”</small>}

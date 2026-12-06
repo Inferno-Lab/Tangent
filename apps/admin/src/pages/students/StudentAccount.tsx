@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { StudentDetail } from '@tangent/contracts';
+import { firstName, type StudentDetail } from '@tangent/contracts';
 import { Field, PhoneField, t, listOf } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { problem, stamp, useCountry, useSchoolConfig } from '../../app/kit';
@@ -19,7 +19,7 @@ export function StudentAccount({ s, say }: { s: StudentDetail; say: (m: string) 
   const [err, setErr] = useState<Record<string, string>>({});
   const send = useMutation({
     mutationFn: () => app.api.students.appAccount(s.id, { ...(f.phone.trim() ? { phone: f.phone.trim() } : {}), ...(f.email.trim() ? { email: f.email.trim() } : {}) }),
-    onSuccess: () => { setOpen(false); setF({ phone: '', email: '' }); void qc.invalidateQueries({ queryKey: ['student', s.id] }); say(t('admin.student_account.is_told_how_to_sign', { p0: s.name.split(' ')[0] })); },
+    onSuccess: () => { setOpen(false); setF({ phone: '', email: '' }); void qc.invalidateQueries({ queryKey: ['student', s.id] }); say(t('admin.student_account.is_told_how_to_sign', { p0: firstName(s.name) })); },
     onError: (e) => setErr(problem(e)),
   });
   if (!cfg?.app.roles.includes('student')) return null;
@@ -30,7 +30,7 @@ export function StudentAccount({ s, say }: { s: StudentDetail; say: (m: string) 
       <h3>{t('admin.student_account.the_student_s_own_app')}</h3>
       {a ? (
         <div className="kv"><span>{t('admin.student_account.signs_in_with', { how: listOf([a.phone, a.email].filter((x): x is string => !!x), true) })}</span><b>{a.lastSignIn ? t('admin.student_account.last_in', { stamp: stamp(a.lastSignIn) }) : t('admin.student_account.not_signed_in_yet')}</b></div>
-      ) : <p className="help" style={{ margin: 0 }}>{s.name.split(' ')[0]} {t('admin.student_account.has_no_account_of_their')}</p>}
+      ) : <p className="help" style={{ margin: 0 }}>{firstName(s.name)} {t('admin.student_account.has_no_account_of_their')}</p>}
       {canWrite && !open && <button className="btn sm" style={{ marginTop: 8 }} onClick={() => setOpen(true)}>{a ? t('admin.student_account.change_how_they_sign_in') : t('admin.student_account.give_them_the_app')}</button>}
       {open && (
         <div className="stack" style={{ marginTop: 8 }}>

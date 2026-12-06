@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { uploadFile } from '@tangent/api-client';
-import { fmtDate, type AlbumRow, type GalleryReportRow, type PhotoRow } from '@tangent/contracts';
+import { firstName, fmtDate, type AlbumRow, type GalleryReportRow, type PhotoRow } from '@tangent/contracts';
 import { Dialog, Field, FilePick, Panel, Presence, SelectField, useShake, Icon, EmptyState, EmptyNote, t, busyFor, Skeleton } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
@@ -87,7 +87,7 @@ function AlbumPanel({ album, canWrite, say, onEdit, onClose }: { album: AlbumRow
               <div key={p.id}>
                 <Photo id={p.id} alt={p.name} />
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
-                  {p.students.map((s) => <span key={s.id} className={`chip ${s.consent === true ? 'g' : 'c'}`} data-tip={s.consent === true ? t('admin.gallery_page.family_agreed') : s.consent === false ? t('admin.gallery_page.family_said_no') : t('admin.gallery_page.family_has_not_answered')}>{s.name.split(' ')[0]}</span>)}
+                  {p.students.map((s) => <span key={s.id} className={`chip ${s.consent === true ? 'g' : 'c'}`} data-tip={s.consent === true ? t('admin.gallery_page.family_agreed') : s.consent === false ? t('admin.gallery_page.family_said_no') : t('admin.gallery_page.family_has_not_answered')}>{firstName(s.name)}</span>)}
                 </div>
                 {canWrite && <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                   <button className="btn sm" onClick={() => setTagging(p)}>{t('admin.gallery_page.tag')}</button>

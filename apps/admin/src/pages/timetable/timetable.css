@@ -17,8 +17,8 @@
 .pg-timetable .cl{position:relative;min-height:76px;border:0;border-radius:18px;text-align:start;padding:10px 12px;display:flex;flex-direction:column;gap:2px;cursor:pointer;font-family:var(--fb);color:var(--ink);transition:transform var(--t3) var(--e),box-shadow var(--t3),filter var(--t2);overflow:hidden}
 .pg-timetable .cl:hover{transform:translateY(-3px);box-shadow:var(--sh2);filter:brightness(1.02)}
 .pg-timetable .cl:active{transform:scale(.97)}
-.pg-timetable .cl b{font:700 14px var(--fb);letter-spacing:-.01em;overflow-wrap:anywhere}
-.pg-timetable .cl small{font:600 12px var(--fb);opacity:.72;overflow-wrap:anywhere}
+.pg-timetable .cl b{font:700 14px var(--fb);letter-spacing:-.01em;overflow-wrap:break-word;hyphens:auto}
+.pg-timetable .cl small{font:600 12px var(--fb);opacity:.72;overflow-wrap:break-word;hyphens:auto}
 .pg-timetable .cl .rm{margin-top:auto;font:700 11px var(--fb);opacity:.55;overflow-wrap:anywhere}
 .pg-timetable .cl.v{background:var(--brand-soft);color:var(--brand-ink)}.pg-timetable .cl.g{background:var(--ok-s);color:var(--ok-i)}.pg-timetable .cl.c{background:var(--bad-s);color:var(--bad-i)}.pg-timetable .cl.a{background:var(--warn-s);color:var(--warn-i)}.pg-timetable .cl.b{background:var(--brand-soft);color:var(--brand)}.pg-timetable .cl.n{background:var(--s2);color:var(--ink2)}
 .pg-timetable .cl.sel{box-shadow:0 0 0 3px var(--s1),0 0 0 5.5px var(--brand);transform:translateY(-2px)}

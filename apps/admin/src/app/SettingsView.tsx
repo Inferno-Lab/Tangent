@@ -43,7 +43,7 @@ export function SettingsEditor({ keys: asked, title = t('admin.settings_view.set
   const parts = topicsFor(keys, title);
   const part = parts.find((p) => p.key === open);
   const changed = v && part ? part.keys.filter((k) => k in edits && !same(edits[k], v.values[k])) : [];
-  useUnsaved(changed.length > 0);
+  useUnsaved(changed.length > 0, false, changed.map((k) => SETTINGS_META[k].label));
   const close = () => { setOpen(null); setEdits({}); setNote(''); setErr({}); };
   const save = useMutation({
     mutationFn: () => app.api.settings.change({ expectedVersion: v!.version, changes: Object.fromEntries(changed.map((k) => [k, edits[k]])), note: note.trim() }),
@@ -58,6 +58,9 @@ export function SettingsEditor({ keys: asked, title = t('admin.settings_view.set
       setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message });
       if (e instanceof HttpError && e.code === 'conflict') void qc.invalidateQueries({ queryKey: ['settings-edit'] });
       shake.hit();
+      // A long editor scrolls its first message into view, and a toast says it wherever the person is looking.
+      say((e as Error).message, 'bad');
+      requestAnimationFrame(() => document.querySelector('.setpart.on .emsg')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     },
   });
   if (q.isLoading && !v) return <Skeleton kind="form" rows={4} />;
