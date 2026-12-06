@@ -378,7 +378,7 @@ export function TestInbox({ schools, write, onAllow }: { schools: SchoolRow[]; w
           : <div><EmptyState scene="inbox" onAction={() => app.go('/integrations')} /></div>) : (
           <div className="split" data-even style={css({ '--sc': '440px minmax(0,1fr)' })}>
             <section className="card" style={{ gap: 2, padding: 12 }}>
-              <div className={rows.length > 25 ? 'lscroll' : undefined} data-even-scroll={rows.length > 25 ? '' : undefined} style={rows.length > 25 ? { maxHeight: 640 } : undefined}>
+              <div className={rows.length > 8 ? 'lscroll' : undefined} data-even-scroll={rows.length > 8 ? '' : undefined} style={rows.length > 8 ? { maxHeight: 640 } : undefined}>
                 {groups.map((g) => (
                   <Fragment key={g.key}>
                     <div className="gh">{tr(`console.integrations_hb.${g.key}`)}</div>
