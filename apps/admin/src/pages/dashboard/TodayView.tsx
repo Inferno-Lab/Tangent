@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { firstName, type DashboardData } from '@tangent/contracts';
+import { paidOnEarlierBills } from '../../app/kit';
 import { EmptyNote, Icon, MenuButton, PageScope, Roll, Segmented, ToastSlot, rollDigits, type IconName, type PageIcon, t as tr, listOf } from '@tangent/web-ui';
 
 // The dashboard as the Today board (design/hue/src/Today.html): the day on the deep colour, what needs the person, fees and the
@@ -106,7 +107,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
             <section className="card">
               <div className="ch"><h2>{tr('admin.today_view.fees_in')}{' '}{d.fees.monthLabel}</h2><button type="button" className="lnk" onClick={() => { v.goto('/fees'); }}>{tr('admin.today_view.open_fees')}<Icon name="next" size={14} className="i" /></button></div>
               <div className="fig" style={{ fontSize: 44 }}><Roll digits={rollDigits(v.money(d.fees.collected))} /><small>{tr('admin.today_view.came_in')}</small></div>
-              <div className="vc" style={{ gap: 8 }}><div className="bar"><i style={{ width: `${d.fees.pct}%` }} /></div><span className="cap">{d.fees.due ? tr('admin.today_view.of_the_month_paid', { pct: d.fees.pct, due: v.money(d.fees.due) }) : tr('admin.today_view.nothing_falls_due')}</span></div>
+              <div className="vc" style={{ gap: 8 }}><div className="bar"><i style={{ width: `${d.fees.pct}%` }} /></div><span className="cap">{d.fees.due ? tr('admin.today_view.of_the_month_paid', { pct: d.fees.pct, due: v.money(d.fees.due) }) : tr('admin.today_view.nothing_falls_due')}{paidOnEarlierBills(d.fees) > 0 && ` · ${tr('admin.today_view.paid_earlier', { amount: v.money(paidOnEarlierBills(d.fees)) })}`}</span></div>
               <div className="fx" style={{ gap: 10, marginTop: 'auto' }}>
                 <div className="mcard grow"><span className="lbl">{tr('admin.today_view.still_to_come')}</span><b className="d">{v.money(d.fees.pending)}</b><small>{tr('admin.today_view.this_month')}</small></div>
                 <div className="mcard grow"><span className="lbl">{tr('admin.today_view.overdue')}</span><b className="d" style={{ color: 'var(--bad-i)' }}>{d.fees.overdueFamilies}</b><small>{tr('admin.today_view.families', { n: d.fees.overdueFamilies })}</small></div>
