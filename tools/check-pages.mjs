@@ -137,7 +137,7 @@ async function popups(page, url, deeper = false) {
     note(`popup from ${label}`, '', await auditPage(page).catch(() => []));
     await page.evaluate((sel) => { window.__scanRoot = [...document.querySelectorAll(sel)].at(-1); }, POP);
     // The older popup scans read rolling counters and help lines as faults: they fail only with --strict.
-    for (const s of [...(has('--strict') ? ['align', 'empty', 'cutoff'] : []), 'fields', 'level', 'looks', 'pops', 'lines', 'ux']) note(`popup from ${label}`, `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
+    for (const s of [...(has('--strict') ? ['align', 'empty', 'cutoff'] : []), 'fields', 'level', 'looks', 'pairs', 'twice', 'pops', 'lines', 'ux']) note(`popup from ${label}`, `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
     if (lang && url.startsWith(ADMIN)) note(`popup from ${label}`, 'english: ', await page.evaluate(scans.english, translated).catch(() => []));
     if (has('--errors') && /^(add|new|create|invite|record|book|issue|plan|log|request|ask)\b/i.test(op.t ?? '')) {
       await page.locator(POP).last().locator('.btn.pri:enabled').last().click({ timeout: 1500 }).catch(() => undefined);
@@ -167,7 +167,7 @@ async function popups(page, url, deeper = false) {
       if (has('--deep') && op.row !== undefined && !deeper) {
         await page.waitForLoadState('networkidle').catch(() => undefined);
         await page.waitForFunction(() => !document.querySelector('.skc'), null, { timeout: 15000 }).catch(() => undefined);
-        for (const s of ['fields', 'level', 'looks', 'pops', 'lines', 'ux']) note('the page its first row opens', `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
+        for (const s of ['fields', 'level', 'looks', 'pairs', 'twice', 'pops', 'lines', 'ux']) note('the page its first row opens', `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
         if (lang && url.startsWith(ADMIN)) note('the page its first row opens', 'english: ', await page.evaluate(scans.english, translated).catch(() => []));
         note('the page its first row opens', '', await popups(page, to, true));
       }
@@ -176,7 +176,7 @@ async function popups(page, url, deeper = false) {
     }
     if (!(await page.locator(POP).count())) {
       // An editor that opened in the page itself (a setting's Change): the page is read again with it open, then loaded afresh.
-      for (const s of ['fields', 'level', 'looks', 'lines']) note(`with ${label} open`, `${s}: `, await page.evaluate(scans[s]).catch(() => []));
+      for (const s of ['fields', 'level', 'looks', 'pairs', 'twice', 'lines']) note(`with ${label} open`, `${s}: `, await page.evaluate(scans[s]).catch(() => []));
       await fresh();
       continue;
     }
@@ -225,7 +225,16 @@ async function worker() {
     // Settled: no request in flight for half a second (networkidle), no loading skeleton left (on a busy machine a page can still
     // be drawing its skeleton then, and the layout scan read its blank boxes as holes), then a frame for late layout.
     await page.waitForFunction(() => !document.querySelector('.skc'), null, { timeout: 15000 }).catch(() => undefined);
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => undefined);
+    // …then the fonts, and the page at one height for 150 ms: cards side by side are evened out after their data arrives.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      for (let last = '', same = 0, n = 0; same < 3 && n < 60; n++) {
+        const now = [...document.querySelectorAll('.mn section,.mn .card')].map((e) => e.offsetHeight).join();
+        same = now === last ? same + 1 : 0;
+        last = now;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    }).catch(() => undefined);
     const over = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })).catch(() => ({ sw: 0, cw: 0 }));
     const found = await auditPage(page).catch(() => []);
     if (over.sw > over.cw + 1) found.unshift(`page scrolls sideways: ${over.sw} > ${over.cw}`);
@@ -243,7 +252,7 @@ async function worker() {
     for (const f of await page.evaluate(scans.fields).catch(() => [])) found.push(`fields: ${f}`);
     // The owner's December list: controls off one line or of two heights, things that look like they do something and do not, and
     // dropdowns and calendars that run out of the window.
-    for (const s of ['level', 'looks', 'pops']) for (const f of await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`])) found.push(`${s}: ${f}`);
+    for (const s of ['level', 'looks', 'pairs', 'twice', 'pops']) for (const f of await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`])) found.push(`${s}: ${f}`);
     if (lang && it.path !== undefined) for (const f of await page.evaluate(scans.english, translated).catch((e) => [`scan failed: ${e.message}`])) found.push(`english: ${f}`);
     for (const f of await page.evaluate(scans.corners).catch(() => [])) found.push(`corners: ${f}`);
     // The owner's line faults (December 2026): a column title off its values, text touching text, wrapped chips with no room
