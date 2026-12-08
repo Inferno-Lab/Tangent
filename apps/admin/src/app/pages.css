@@ -1,6 +1,6 @@
 /* Admin pages without a canvas board of their own: attendance, fees, notices. Built from the shared blocks and these few rules. */
 .pg-p .mk{display:inline-flex;gap:6px;padding:4px;border-radius:999px;background:var(--s2)}
-.pg-p .mk button{height:40px;min-width:92px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--ink3);font:700 13px var(--fb);cursor:pointer;transition:background var(--t2) var(--e),color var(--t2) var(--e),transform var(--t3) var(--e)}
+.pg-p .mk button{height:40px;min-width:92px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--ink3);font:700 13px var(--fb);cursor:pointer;transition:background var(--t2) var(--es),color var(--t2) var(--es),transform var(--t3) var(--e)}
 .pg-p .mk button:hover:not(:disabled){color:var(--ink)}
 .pg-p .mk button[aria-pressed=true].p{background:var(--ink);color:var(--s1)}
 .pg-p .mk button[aria-pressed=true].l{background:var(--warn-s);color:var(--warn-i)}
@@ -29,7 +29,7 @@
 /* the groups stack, each as wide as the page, so two exams being marked never stand as a column beside forty published */
 .nest .exb{display:flex;flex-direction:column;gap:28px}
 .nest .exbs{min-width:0;display:flex;flex-direction:column;gap:2px}
-.nest .exc{display:flex;flex-direction:column;gap:8px;text-align:start;padding:20px;border-radius:18px;border:1.5px solid var(--line);background:var(--s1);color:inherit;cursor:pointer;font:inherit;transition:transform var(--t3) var(--e),border-color var(--t2) var(--e),box-shadow var(--t3) var(--e)}
+.nest .exc{display:flex;flex-direction:column;gap:8px;text-align:start;padding:20px;border-radius:18px;border:1.5px solid var(--line);background:var(--s1);color:inherit;cursor:pointer;font:inherit;transition:transform var(--t3) var(--e),border-color var(--t2) var(--es),box-shadow var(--t3) var(--es)}
 .nest .exc:hover{transform:translateY(-3px);border-color:var(--brand-line);box-shadow:var(--sh2)}
 .nest .exs{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:18px;overflow:hidden}
 .nest .exr{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);min-height:52px}
@@ -44,7 +44,7 @@
 .nest .mkr:hover{background:var(--s2)}
 .nest .mkc{display:flex;align-items:center;gap:4px;justify-content:center}
 .nest .mkc .hws{width:58px}
-.nest .abs{width:24px;height:24px;border-radius:10px;border:0;background:var(--s2);color:var(--ink3);font:700 11px var(--fb);cursor:pointer;flex:none;transition:background var(--t2) var(--e),color var(--t2) var(--e)}
+.nest .abs{width:24px;height:24px;border-radius:10px;border:0;background:var(--s2);color:var(--ink3);font:700 11px var(--fb);cursor:pointer;flex:none;transition:background var(--t2) var(--es),color var(--t2) var(--es)}
 .nest .abs.on{background:var(--bad);color:var(--on-bad)}
 
 .nest .adm{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px;align-items:start}
@@ -56,7 +56,7 @@
 /* The column's cards sit straight on the page: no square scroll backing behind them. */
 .nest .lscroll.admcl{background:none}
 .nest .admn{padding:24px 8px;text-align:center;color:var(--ink3);font:600 13px var(--fb);border:2px dashed var(--line2);border-radius:14px}
-.nest .admk{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--sh1);transition:transform var(--t3) var(--e),box-shadow var(--t3) var(--e)}
+.nest .admk{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--sh1);transition:transform var(--t3) var(--e),box-shadow var(--t3) var(--es)}
 .nest .admk:hover{transform:translateY(-2px);box-shadow:var(--sh2)}
 .nest .admo{display:flex;align-items:center;gap:10px;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer;padding:0;min-width:0}
 .nest .admo>span{min-width:0}
@@ -65,10 +65,10 @@
 
 .nest .msg{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:16px;align-items:stretch}
 .nest .msl,.nest .mst{overflow:hidden}
-.nest .mti{display:flex;gap:12px;width:100%;text-align:start;padding:16px 16px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer;transition:background var(--t2) var(--e)}
+.nest .mti{display:flex;gap:12px;width:100%;text-align:start;padding:16px 16px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer;transition:background var(--t2) var(--es)}
 /* Hover and the open conversation are a rounded block inset from the list's edges, never a square band. */
 .nest .mti{position:relative;isolation:isolate}
-.nest .mti::before{content:'';position:absolute;inset:4px 8px;border-radius:16px;z-index:-1;transition:background var(--t1) var(--e)}
+.nest .mti::before{content:'';position:absolute;inset:4px 8px;border-radius:16px;z-index:-1;transition:background var(--t1) var(--es)}
 .nest .mti:hover::before{background:var(--s2)}
 .nest .mti.on::before{background:var(--brand-soft)}
 .nest .mti b{font:700 14px var(--fb);overflow-wrap:anywhere}
@@ -103,7 +103,7 @@
 .nest .evcol{display:flex;flex-direction:column;gap:16px;min-width:0}
 .nest .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:12px}
 .nest .calh{text-align:center;font:700 11px var(--fb);color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;padding:4px 0}
-.nest .calc{position:relative;aspect-ratio:1;min-height:42px;border:0;border-radius:14px;background:none;color:var(--ink);font:700 14px var(--fb);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background var(--t2) var(--e),transform var(--t3) var(--e)}
+.nest .calc{position:relative;aspect-ratio:1;min-height:42px;border:0;border-radius:14px;background:none;color:var(--ink);font:700 14px var(--fb);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background var(--t2) var(--es),transform var(--t3) var(--e)}
 .nest .calc:hover{background:var(--s2)}
 .nest .calc.now{box-shadow:inset 0 0 0 2px var(--brand)}
 .nest .calc.sel{background:var(--brand);color:var(--on-brand)}
@@ -112,7 +112,7 @@
 .nest .cald i{width:6px;height:6px}
 .nest .k-event{background:var(--brand)}.nest .k-ptm{background:var(--ink)}.nest .k-exam{background:var(--warn)}.nest .k-holiday{background:var(--ok)}.nest .k-routine{background:var(--ink3)}.nest .k-cover{background:var(--brand)}
 .nest .calc.sel .cald i{background:var(--on-brand)}
-.nest .evi{display:flex;gap:12px;align-items:flex-start;width:100%;padding:16px 4px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer;transition:background var(--t2) var(--e)}
+.nest .evi{display:flex;gap:12px;align-items:flex-start;width:100%;padding:16px 4px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer;transition:background var(--t2) var(--es)}
 .nest .evi:first-child{border-top:0}
 .nest .evi:hover{background:var(--s2)}
 .nest .evk{width:10px;height:10px;margin-top:6px;flex:none}
