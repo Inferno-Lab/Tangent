@@ -54,7 +54,7 @@ export async function setLanguage(next: string, vocab?: Vocabulary): Promise<voi
 /** The font that writes the language's script, loaded from Google Fonts like the design's own, and put first in the stacks (--fs). */
 function loadScriptFont(code: string): void {
   const family = scriptFont(code);
-  if (!family || family === 'Noto Sans Devanagari') return;
+  if (!family || family === 'Poppins' || family === 'Baloo Bhai 2') return; // the page loads these two itself: any language's page may hold a Hindi or Gujarati name
   const href = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:wght@400;500;600;700&display=swap`;
   if (!document.querySelector(`link[href="${href}"]`)) {
     const link = document.createElement('link');
@@ -62,7 +62,7 @@ function loadScriptFont(code: string): void {
     link.href = href;
     document.head.append(link);
   }
-  document.documentElement.style.setProperty('--fs', `'${family}','Noto Sans Devanagari'`);
+  document.documentElement.style.setProperty('--fs', `'${family}','Poppins','Baloo Bhai 2'`);
 }
 
 /** The languages this app has words in (English always), for the sign-in page's picker. */

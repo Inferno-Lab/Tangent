@@ -8,7 +8,7 @@ abstract final class AppLocale {
   static bool tracked = true;
 
   static void apply(String code) {
-    tracked = !kLanguageFonts.containsKey(code) && !const {'hi', 'mr', 'ne', 'ar', 'ur', 'fa', 'zh', 'ja', 'ko'}.contains(code);
+    tracked = !kLanguageFonts.containsKey(code) && !const {'hi', 'mr', 'ne', 'gu', 'ar', 'ur', 'fa', 'zh', 'ja', 'ko'}.contains(code);
     // intl throws on a language it has no dates for (Hausa, Yoruba): those read English dates.
     final known = DateFormat.localeExists(code) ? code : 'en';
     DateFormat.useNativeDigitsByDefaultFor(known, false);

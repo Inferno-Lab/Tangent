@@ -4,7 +4,7 @@ import { pdf, wholeFontkit } from '../src/school/pdf.js';
 
 describe('the letters a PDF keeps', () => {
   // A font cut down to a document's letters must still draw each one: receipts once printed with most letters missing.
-  it.each([['NotoSans_400Regular', 'Sunrise Valley School, ₹22,500'], ['NotoSans_700Bold', 'Fee receipt 2026-27'], ['NotoSansDevanagari_400Regular', 'स्कूल की फीस'], ['NotoSansGujarati_700Bold', 'શાળાની ફી']])('%s draws every letter it did before', (file, text) => {
+  it.each([['NotoSans_400Regular', 'Sunrise Valley School, ₹22,500'], ['NotoSans_700Bold', 'Fee receipt 2026-27'], ['Poppins_400Regular', 'स्कूल की फीस'], ['BalooBhai2_700Bold', 'શાળાની ફી']])('%s draws every letter it did before', (file, text) => {
     const whole = wholeFontkit.create(readFileSync(new URL(`../assets/fonts/${file}.ttf`, import.meta.url)));
     const sub = whole.createSubset();
     const glyphs = whole.layout(text).glyphs;
