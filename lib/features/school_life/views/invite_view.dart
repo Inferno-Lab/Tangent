@@ -55,7 +55,7 @@ class InviteView extends GetView<InviteController> {
                               children: [
                                 Text(v.name, style: context.type.ts),
                                 Text(
-                                  [v.purposeName, if (v.expectedOn != null) DateFormat.MMMd(Get.locale?.toLanguageTag()).format(DateTime.parse(v.expectedOn!)), if (v.code != null && v.state == 'invited') 'visitors.code_n'.trp({'code': v.code!})].join(' · '),
+                                  [v.purposeName, if (v.expectedOn != null) DateFormat.MMMd().format(DateTime.parse(v.expectedOn!)), if (v.code != null && v.state == 'invited') 'visitors.code_n'.trp({'code': v.code!})].join(' · '),
                                   style: context.type.cap,
                                 ),
                               ],
@@ -131,7 +131,7 @@ class _InviteSheetState extends State<_InviteSheet> {
           },
           child: EduCard(
             padding: const EdgeInsets.all(16),
-            child: Row(children: [Expanded(child: Text('visitors.day'.tr, style: context.type.ts)), Text(DateFormat.yMMMd(Get.locale?.toLanguageTag()).format(_on), style: context.type.cap)]),
+            child: Row(children: [Expanded(child: Text('visitors.day'.tr, style: context.type.ts)), Text(DateFormat.yMMMd().format(_on), style: context.type.cap)]),
           ),
         ),
       ],

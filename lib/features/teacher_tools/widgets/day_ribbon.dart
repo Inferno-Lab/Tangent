@@ -182,9 +182,8 @@ class _DayRibbonState extends State<DayRibbon> with SingleTickerProviderStateMix
 
   Widget _gap(BuildContext context, PeriodSlot? p) {
     final c = context.app;
-    // A break without a name of its own in the app's words reads as free time.
-    final named = p == null ? null : subjectName(p.subject);
-    final name = named == null || named.startsWith('subject.') ? 'teacher.free'.tr : named;
+    // The gap between two lessons is free time; a break has its own name.
+    final name = p == null || p.subject == 'free' ? 'teacher.free'.tr : subjectName(p.subject);
     return Semantics(
       label: name,
       child: ClipRRect(

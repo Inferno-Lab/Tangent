@@ -234,11 +234,11 @@ Widget _scene(BuildContext context, EmptyArt art) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Beat(1, _row(context, AppIcons.attendance, c.okSoft, c.okText, 'Maya is in school', 'Marked present at 8:02')),
+          Beat(1, _row(context, AppIcons.attendance, c.okSoft, c.okText, 'art.maya_in'.tr, 'art.marked_at'.tr)),
           const SizedBox(height: 8),
-          Beat(2, _row(context, AppIcons.fees, c.lateSoft, c.lateText, '2,900.00 due 15 Nov', 'Term 1 · one tap to pay')),
+          Beat(2, _row(context, AppIcons.fees, c.lateSoft, c.lateText, 'art.fee_due'.tr, 'art.one_tap'.tr)),
           const SizedBox(height: 8),
-          Beat(3, _row(context, AppIcons.homework, blue.soft, blue.ink, 'Maths: exercise 7', 'Due tomorrow')),
+          Beat(3, _row(context, AppIcons.homework, blue.soft, blue.ink, 'art.maths_7'.tr, 'art.due_tomorrow'.tr)),
         ],
       );
     // A fanned deck of notices.
@@ -272,9 +272,9 @@ Widget _scene(BuildContext context, EmptyArt art) {
       return Stack(
         alignment: Alignment.center,
         children: [
-          Positioned(left: 10, child: notice('Events', violet.soft, violet.ink, 'Sports day on Friday', -.12, 1)),
-          Positioned(right: 10, child: notice('Holiday', c.okSoft, c.okText, 'School shut on Monday', .12, 2)),
-          notice('Exams', c.lateSoft, c.lateText, 'Mid-term timetable is out', 0, 3),
+          Positioned(left: 10, child: notice('art.events'.tr, violet.soft, violet.ink, 'art.sports_day'.tr, -.12, 1)),
+          Positioned(right: 10, child: notice('art.holiday'.tr, c.okSoft, c.okText, 'art.shut'.tr, .12, 2)),
+          notice('art.exams'.tr, c.lateSoft, c.lateText, 'art.midterm'.tr, 0, 3),
         ],
       );
     // A receipt prints and is stamped paid.
@@ -292,9 +292,9 @@ Widget _scene(BuildContext context, EmptyArt art) {
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('Northfield School', style: t.chip),
+                      Text('art.school'.tr, style: t.chip),
                       const SizedBox(height: 8),
-                      for (final (i, l) in [('Tuition', '2,400.00'), ('Bus, north route', '320.00'), ('Lunch', '180.00')].indexed)
+                      for (final (i, l) in [('art.tuition'.tr, '2,400.00'), ('art.bus_fee'.tr, '320.00'), ('art.lunch'.tr, '180.00')].indexed)
                         Beat(
                           2 + i,
                           Padding(
@@ -304,7 +304,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
                           from: const Offset(-10, 0),
                         ),
                       Divider(color: c.line2, height: 12),
-                      Row(children: [Expanded(child: Text('Total', style: t.chip)), Text('2,900.00', style: t.chip)]),
+                      Row(children: [Expanded(child: Text('art.total'.tr, style: t.chip)), Text('2,900.00', style: t.chip)]),
                     ],
                   ),
                 ),
@@ -321,7 +321,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(border: Border.all(color: AppColors.ok, width: 2.5), borderRadius: BorderRadius.circular(AppRadius.sm)),
-                    child: Text('PAID', style: t.h3.copyWith(color: c.okText)),
+                    child: Text('art.paid'.tr, style: t.h3.copyWith(color: c.okText)),
                   ),
                 ),
                 pop: true,
@@ -344,7 +344,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(children: [_tile(context, AppIcons.homework, blue.soft, blue.ink, size: 32), const SizedBox(width: 8), Expanded(child: Text('Maths: exercise 7', style: t.chip))]),
+                  Row(children: [_tile(context, AppIcons.homework, blue.soft, blue.ink, size: 32), const SizedBox(width: 8), Expanded(child: Text('art.maths_7'.tr, style: t.chip))]),
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -359,11 +359,11 @@ Widget _scene(BuildContext context, EmptyArt art) {
                     children: [
                       if (art == EmptyArt.assign) ...[
                         _Count(4, 28, t.chip),
-                        Text(' of 32 handed in', style: t.cap),
+                        Text(' ${'art.of_handed'.tr}', style: t.cap),
                       ] else
-                        Text('Due Thursday', style: t.cap),
+                        Text('art.due_thursday'.tr, style: t.cap),
                       const Spacer(),
-                      Beat(5, _tag(context, 'Handed in', c.okSoft, c.okText), pop: true),
+                      Beat(5, _tag(context, 'art.handed_in'.tr, c.okSoft, c.okText), pop: true),
                     ],
                   ),
                 ],
@@ -394,17 +394,17 @@ Widget _scene(BuildContext context, EmptyArt art) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          bubble('Leo has a dentist visit on Thursday at 10.', true, 1),
+          bubble('art.chat_1'.tr, true, 1),
           const SizedBox(height: 8),
-          bubble('Thank you. I will send his homework home.', false, 2),
+          bubble('art.chat_2'.tr, false, 2),
           const SizedBox(height: 8),
-          bubble('Lovely, thank you, Ms Ortiz.', true, 3),
+          bubble('art.chat_3'.tr, true, 3),
         ],
       );
     // The day's lessons line up on a timeline.
     case EmptyArt.timetable:
     case EmptyArt.teacher:
-      final lessons = [('8:00', 'Science', green), ('8:45', 'English', pink), ('9:30', 'Maths', blue), ('10:35', 'Art', amber)];
+      final lessons = [('8:00', 'art.science'.tr, green), ('8:45', 'art.english'.tr, pink), ('9:30', 'art.maths'.tr, blue), ('10:35', 'art.art'.tr, amber)];
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -485,7 +485,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final (i, s) in [('Maths · A', blue), ('Science · A', green), ('English · B', pink), ('Art · A', amber)].indexed)
+              for (final (i, s) in [('${'art.maths'.tr} · A', blue), ('${'art.science'.tr} · A', green), ('${'art.english'.tr} · B', pink), ('${'art.art'.tr} · A', amber)].indexed)
                 Padding(padding: const EdgeInsets.only(bottom: 6), child: Beat(2 + i, _tag(context, s.$1, s.$2.soft, s.$2.ink), from: const Offset(12, 0))),
             ],
           ),
@@ -504,10 +504,10 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _tag(context, 'Sat 21 Nov · 10:00', violet.soft, violet.ink),
+                  _tag(context, 'art.fair_when'.tr, violet.soft, violet.ink),
                   const SizedBox(height: 8),
-                  Text('Science fair', style: t.h3),
-                  Text('Hall B · families welcome', style: t.cap),
+                  Text('art.fair'.tr, style: t.h3),
+                  Text('art.fair_where'.tr, style: t.cap),
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -518,7 +518,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
                             height: 34,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(color: c.brand, borderRadius: BorderRadius.circular(AppRadius.md)),
-                            child: Text("I'm coming", style: t.chip.copyWith(color: c.onBrand)),
+                            child: Text('art.coming'.tr, style: t.chip.copyWith(color: c.onBrand)),
                           ),
                           pop: true,
                           from: Offset.zero,
@@ -530,7 +530,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
                           height: 34,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(color: c.paper2, borderRadius: BorderRadius.circular(AppRadius.md)),
-                          child: Text("Can't make it", style: t.chip),
+                          child: Text('art.not_coming'.tr, style: t.chip),
                         ),
                       ),
                     ],
@@ -565,7 +565,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
       );
     // A route with its stops, and the bus moving along it.
     case EmptyArt.transport:
-      final stops = [('School gate', '7:10'), ('Harbor Road', '7:22'), ('Cedar Hill', '7:31'), ('Your stop', '7:38')];
+      final stops = [('art.gate'.tr, '7:10'), ('art.harbor'.tr, '7:22'), ('art.cedar'.tr, '7:31'), ('art.your_stop'.tr, '7:38')];
       return Center(
         child: SizedBox(
           width: 240,
@@ -619,7 +619,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
           ),
           Container(height: 6, width: 220, decoration: BoxDecoration(color: c.line2, borderRadius: BorderRadius.circular(AppRadius.hair))),
           const SizedBox(height: 10),
-          Beat(4, _tag(context, 'On loan · back by 21 Nov', c.lateSoft, c.lateText), pop: true),
+          Beat(4, _tag(context, 'art.on_loan'.tr, c.lateSoft, c.lateText), pop: true),
         ],
       );
     // A request is written, sent and approved.
@@ -635,15 +635,15 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Thu 19 – Fri 20 Nov', style: t.h3),
+                  Text('art.leave_when'.tr, style: t.h3),
                   const SizedBox(height: 4),
-                  Beat(2, Text('Family wedding in Cedar Hill', style: t.cap), from: const Offset(-10, 0)),
+                  Beat(2, Text('art.wedding'.tr, style: t.cap), from: const Offset(-10, 0)),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Beat(3, _tag(context, 'Sent to Ms Ortiz', c.infoSoft, c.infoText), pop: true),
+                      Beat(3, _tag(context, 'art.sent_to'.tr, c.infoSoft, c.infoText), pop: true),
                       const SizedBox(width: 6),
-                      Beat(4, _tag(context, 'Approved', c.okSoft, c.okText), pop: true),
+                      Beat(4, _tag(context, 'art.approved'.tr, c.okSoft, c.okText), pop: true),
                     ],
                   ),
                 ],
@@ -656,11 +656,11 @@ Widget _scene(BuildContext context, EmptyArt art) {
     case EmptyArt.notifications:
     case EmptyArt.grading:
       final rows = art == EmptyArt.grading
-          ? [('Ratios worksheet', 'Leo Martin'), ('Ratios worksheet', 'Ada Novak'), ('Ratios worksheet', 'Sam Okafor')]
+          ? [('art.worksheet'.tr, 'art.name_2'.tr), ('art.worksheet'.tr, 'art.name_3'.tr), ('art.worksheet'.tr, 'art.name_4'.tr)]
           // The alerts this person would get: a family's (a fee due), or a member of staff's (marks due, a request waiting).
           : Get.isRegistered<AuthService>() && const [UserRole.teacher, UserRole.driver].contains(Get.find<AuthService>().role)
-              ? [('Sports day on Friday', 'Notice'), ('Marks are due for 8 B', 'Exams'), ('A leave request is waiting', 'Requests')]
-              : [('Sports day on Friday', 'Notice'), ('Leo was marked present', 'Attendance'), ('2,900.00 is due', 'Fees')];
+              ? [('art.sports_day'.tr, 'art.notice'.tr), ('art.marks_due'.tr, 'art.exams'.tr), ('art.leave_waiting'.tr, 'art.requests'.tr)]
+              : [('art.sports_day'.tr, 'art.notice'.tr), ('art.leo_present'.tr, 'art.attendance'.tr), ('art.amount_due'.tr, 'art.fees'.tr)];
       return Stack(
         alignment: Alignment.center,
         children: [
@@ -680,7 +680,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('0', style: t.dl.copyWith(color: c.okText)),
-                Text(art == EmptyArt.grading ? 'left to check' : 'new alerts', style: t.capB),
+                Text(art == EmptyArt.grading ? 'art.left'.tr : 'art.alerts'.tr, style: t.capB),
               ],
             ),
             pop: true,
@@ -690,7 +690,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
       );
     // The roll: names are marked one by one.
     case EmptyArt.rollCall:
-      final names = ['Maya Torres', 'Leo Martin', 'Ada Novak', 'Sam Okafor'];
+      final names = ['art.name_1'.tr, 'art.name_2'.tr, 'art.name_3'.tr, 'art.name_4'.tr];
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -702,7 +702,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 Row(
                   children: [
                     Expanded(child: Text(n, style: t.chip)),
-                    Beat(1 + i, i == 2 ? _tag(context, 'Absent', c.badSoft, c.badText) : _tag(context, 'Present', c.okSoft, c.okText), pop: true, from: Offset.zero),
+                    Beat(1 + i, i == 2 ? _tag(context, 'art.absent'.tr, c.badSoft, c.badText) : _tag(context, 'art.present'.tr, c.okSoft, c.okText), pop: true, from: Offset.zero),
                   ],
                 ),
                 padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
@@ -712,7 +712,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
       );
     // A marks sheet types itself in.
     case EmptyArt.marks:
-      final rows = [('Maya Torres', 18), ('Leo Martin', 15), ('Ada Novak', 19), ('Sam Okafor', 12)];
+      final rows = [('art.name_1'.tr, 18), ('art.name_2'.tr, 15), ('art.name_3'.tr, 19), ('art.name_4'.tr, 12)];
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [

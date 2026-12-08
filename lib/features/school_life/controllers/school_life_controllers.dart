@@ -15,7 +15,7 @@ import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/data/repositories/school_life_repository.dart';
 
 SchoolLifeRepository get _repo => Get.find<SchoolLifeRepository>();
-String dayKey(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
+String dayKey(DateTime d) => DateFormat('yyyy-MM-dd', 'en').format(d);
 
 /// The family's children, each by name (for choosing which child a request is for).
 List<String> get _children => Get.find<AuthService>().user.value?.childIds ?? const [];

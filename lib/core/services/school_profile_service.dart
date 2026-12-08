@@ -18,7 +18,9 @@ class SchoolProfileService {
     try {
       final base = AppConfig.apiBase.replaceAll(RegExp(r'/$'), '');
       final req = await client.getUrl(Uri.parse('$base/v1/brand')).timeout(const Duration(seconds: 8));
-      req.headers.set('x-school', AppConfig.schoolSlug);
+      req.headers
+        ..set('x-school', AppConfig.schoolSlug)
+        ..set('accept-language', storage.read<String>(StorageKeys.locale) ?? 'en');
       final res = await req.close().timeout(const Duration(seconds: 20));
       if (res.statusCode != 200) throw const HttpException('brand');
       final json = jsonDecode(await res.transform(utf8.decoder).join()) as Map<String, dynamic>;

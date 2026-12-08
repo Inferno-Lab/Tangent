@@ -181,14 +181,14 @@ class _FormPageState extends State<_FormPage> {
           onTap: () async {
             final now = DateTime.now();
             final d = await showDatePicker(context: context, firstDate: DateTime(now.year - 100), lastDate: DateTime(now.year + 5), initialDate: v == null ? now : DateTime.parse(v));
-            if (d != null) setState(() => _answers[q.key] = DateFormat('yyyy-MM-dd').format(d));
+            if (d != null) setState(() => _answers[q.key] = DateFormat('yyyy-MM-dd', 'en').format(d));
           },
           child: EduCard(
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
                 Expanded(child: Text(label, style: context.type.ts)),
-                Text(v == null ? 'forms.pick_a_day'.tr : DateFormat.yMMMd(Get.locale?.toLanguageTag()).format(DateTime.parse(v)), style: context.type.cap),
+                Text(v == null ? 'forms.pick_a_day'.tr : DateFormat.yMMMd().format(DateTime.parse(v)), style: context.type.cap),
               ],
             ),
           ),

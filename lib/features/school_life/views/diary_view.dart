@@ -24,7 +24,7 @@ String _dayLabel(String d) {
   if (diff == 0) return 'diary.today'.tr;
   if (diff == 1) return 'diary.tomorrow'.tr;
   if (diff == -1) return 'diary.yesterday'.tr;
-  return DateFormat('EEEE, d MMM', Get.locale?.languageCode).format(day);
+  return DateFormat('EEEE, d MMM').format(day);
 }
 
 class _EntryCard extends StatelessWidget {

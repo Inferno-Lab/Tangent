@@ -8,6 +8,7 @@ import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
@@ -333,7 +334,7 @@ class _Calendar extends StatelessWidget {
     final cells = lead + daysIn;
     final rows = (cells / 7).ceil();
     final picked = controller.picked.value;
-    const weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final weekdays = Formatters.weekdayLetters();
     return LayoutBuilder(
       builder: (context, box) {
         const gap = 6.0;

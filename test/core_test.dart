@@ -4,10 +4,14 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/services/theme_service.dart';
 import 'package:tangent/core/theme/app_theme.dart';
+import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/utils/app_exception.dart';
+import 'package:tangent/core/utils/app_locale.dart';
+import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
@@ -35,6 +39,14 @@ void main() {
     expect(restored.mode.value, AppThemeMode.amoled);
     expect(restored.textScale.value, 1.15);
     expect(restored.locale.value.languageCode, 'hi');
+    // Dates follow the language, with Latin digits; a language intl has no dates for reads English ones.
+    expect(DateFormat('EEEE d').format(DateTime(2026, 12, 7)), 'सोमवार 7');
+    expect(AppText.o().letterSpacing, 0);
+    AppLocale.apply('mr');
+    expect(DateFormat('d').format(DateTime(2026, 12, 7)), '7');
+    AppLocale.apply('yo');
+    expect(Formatters.weekdayLetters().join(), 'MTWTFSS');
+    AppLocale.apply('en');
   });
 
   test('a class reads as the school writes it, its section added only when the name lacks it', () {

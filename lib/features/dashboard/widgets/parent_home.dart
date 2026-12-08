@@ -263,7 +263,6 @@ class ComingUp extends StatelessWidget {
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
     final c = context.app;
-    final lang = Get.locale?.languageCode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -288,7 +287,7 @@ class ComingUp extends StatelessWidget {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(DateFormat('EEE', lang).format(u.date).toUpperCase(), style: AppText.o(color: c.subjectFor(u.subject).ink)),
+                              Text(DateFormat('EEE').format(u.date).toUpperCase(), style: AppText.o(color: c.subjectFor(u.subject).ink)),
                               const SizedBox(height: 2),
                               Text('${u.date.day}', style: AppText.num(color: c.ink)),
                             ],

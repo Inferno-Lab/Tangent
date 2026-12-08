@@ -49,6 +49,9 @@ class ApiClient {
 
   Future<String?>? _refreshing;
 
+  /// The person's language: the server's own words (errors, list names, dates, PDFs) come back in it.
+  String get _language => _storage.read<String>(StorageKeys.locale) ?? 'en';
+
   bool get hasSession => _storage.read<String>(StorageKeys.accessToken) != null;
 
   Future<void> saveTokens(Map<String, dynamic> tokens) async {
@@ -179,6 +182,7 @@ class ApiClient {
       final req = await appHttpClient().getUrl(_uri('/stream', null)).timeout(_timeout);
       req.headers
         ..set('x-school', _school)
+        ..set('accept-language', _language)
         ..set('accept', 'text/event-stream');
       final token = _storage.read<String>(StorageKeys.accessToken);
       if (token != null) req.headers.set('authorization', 'Bearer $token');
@@ -212,6 +216,7 @@ class ApiClient {
       final req = await client.openUrl(method, uri).timeout(_timeout);
       req.headers
         ..set('x-school', _school)
+        ..set('accept-language', _language)
         ..set('accept', 'application/json');
       final token = _storage.read<String>(StorageKeys.accessToken);
       if (token != null && !open) req.headers.set('authorization', 'Bearer $token');

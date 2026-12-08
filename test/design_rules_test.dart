@@ -57,6 +57,17 @@ void main() {
         reason: 'pick another role instead of changing its size or weight');
   });
 
+  test('dates are in the person’s language, machine dates are not', () {
+    // AppLocale.apply sets the language of every DateFormat; a language passed by hand throws on one intl does not know.
+    expect(_hits(features, RegExp(r"DateFormat\('(?!yyyy-MM-dd)[^']*',|DateFormat\.\w+\([^)]")), isEmpty, reason: 'leave the locale out');
+    expect(_hits(_ui, RegExp(r"DateFormat\('yyyy-MM-dd'\)")), isEmpty, reason: "a date for the server is DateFormat('yyyy-MM-dd', 'en')");
+    expect(_hits(_ui, RegExp(r"\['M', 'T'|\['Mon', ")), isEmpty, reason: 'use Formatters.weekdayLetters');
+  });
+
+  test('nothing is written in English in a screen', () {
+    expect(_hits(_ui, RegExp(r"""\b(?:Text|_tag|_row)\((?:context, )?(?:'[A-Z][a-z][^'$]*'|"[A-Z][a-z][^"$]*")(?!\.tr)""")), isEmpty, reason: 'a key and .tr, with its Hindi and Gujarati');
+  });
+
   test('nothing pops the last screen (a black screen until the app is reopened)', () {
     final all = Directory('lib').listSync(recursive: true).whereType<File>().map((f) => f.path.replaceAll(r'\', '/')).where((p) => p.endsWith('.dart'));
     // Get.back and the system back keep the first screen; a raw pop, popUntil or a Get.until that can run past the first
