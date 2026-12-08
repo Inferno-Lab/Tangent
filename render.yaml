@@ -29,7 +29,7 @@ services:
         generateValue: true
       # How you sign in to the console. The password is generated; read it under Environment once the service exists.
       - key: BOOTSTRAP_EMAIL
-        value: kaushal@tangent.app
+        value: kaushal@tangent.uno
       - key: BOOTSTRAP_PASSWORD
         generateValue: true
       # The console's second step is an authenticator app: you add one at your first sign-in (a fixed DEMO_CODE works only on a
@@ -39,5 +39,14 @@ services:
       # Marks the service as the test track: the free test hosting target is allowed.
       - key: ALLOW_DEMO
         value: "true"
-      # No CORS_ORIGINS here: the server always allows its own Render address (RENDER_EXTERNAL_URL), whatever the service is called.
-      # Add CORS_ORIGINS in Render only for other origins, such as a custom domain.
+      # The site's own domain: links in emails, receipts' and certificates' QR codes and new app builds use it. The Render address keeps
+      # working, so apps built before it go on. On another domain, change these four.
+      - key: ADMIN_BASE_URL
+        value: https://tangent.uno
+      - key: API_BASE_URL
+        value: https://tangent.uno
+      - key: CONSOLE_URL
+        value: https://tangent.uno/console
+      - key: CORS_ORIGINS
+        value: https://tangent.uno,https://www.tangent.uno
+      # The server also always allows its own Render address (RENDER_EXTERNAL_URL) and whatever address a request came to.
