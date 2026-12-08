@@ -19,6 +19,10 @@ const ICON: Record<string, IconName> = {
   Actions: 'bolt',
   Schools: 'grid',
 };
+/** A group's heading in the reader's language (the server sends its English as the key). */
+const GROUP: Record<string, () => string> = {
+  People: () => t('ui.palette.people'), 'Go to': () => t('ui.palette.go_to'), Actions: () => t('ui.palette.actions'), Schools: () => t('ui.palette.schools'),
+};
 
 export interface PaletteProps {
   hits: PaletteHit[];
@@ -51,7 +55,7 @@ export function Palette({ hits, query, onQuery, onPick, onClose, placeholder = t
       </div>
       {hits.map((p, i) => (
         <div key={`${p.group}-${p.href}-${i}`} style={{ display: 'contents' }}>
-          {(i === 0 || hits[i - 1]!.group !== p.group) && <div className="pg">{p.group}</div>}
+          {(i === 0 || hits[i - 1]!.group !== p.group) && <div className="pg">{GROUP[p.group]?.() ?? p.group}</div>}
           <button className={`po ${i === at ? 'act' : ''}`} onMouseEnter={() => setAt(i)} onClick={() => onPick(p)}>
             <span className="pic"><Icon name={ICON[p.group] ?? ICON.Actions} /></span>
             {p.title}

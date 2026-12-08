@@ -1,6 +1,6 @@
 import { DEFAULT_BRAND, SPECTRUM_COLOURS } from '@tangent/contracts';
 import { useState } from 'react';
-import { Checkbox, ColourField, DateField, Dialog, EmptyCard, ErrorLine, Field, FilePick, MenuButton, NumberField, PageScope, Presence, Segmented, ColourPicker, SelectField, TimeField, ToastSlot, tintFor, useToast, useShake, EmptyState, IC, Icon, UI, type PageIcon, t as tr } from '@tangent/web-ui';
+import { Checkbox, ColourField, DateField, Dialog, EmptyCard, ErrorLine, Field, FilePick, MenuButton, NumberField, PageScope, Presence, Segmented, ColourPicker, SelectField, Switch, TimeField, ToastSlot, tintFor, useToast, useShake, EmptyState, IC, Icon, UI, type PageIcon, t as tr } from '@tangent/web-ui';
 import { useShellChrome } from '../app/Layout';
 
 // Surfaces and text are the fixed Nest neutrals; the school's seed (Tangent Hue) gives the accents, and status has its own colours.
@@ -70,7 +70,7 @@ export function DesignPage() {
           </div>
           <div className="tgrow" style={{ marginTop: 12 }}>
             <button className="btn" onClick={() => { setName('x'); shake.hit(); }}>{tr('admin.design_page.make_it_vibrate')}</button>
-            <button className={`sw ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={tr('admin.design_page.example_switch')} onClick={() => setOn(!on)}></button>
+            <Switch on={on} onChange={setOn} label={tr('admin.design_page.example_switch')} />
             <Segmented label={tr('admin.design_page.view')} value={String(seg)} onChange={(v) => setSeg(Number(v))} options={[tr('admin.design_page.week'), tr('admin.design_page.day'), tr('admin.design_page.list')].map((t, i) => ({ value: String(i), label: t }))} />
           </div>
           <div style={{ marginTop: 12 }}><ErrorLine>{tr('admin.design_page.this_is_what_an_error')}</ErrorLine></div>

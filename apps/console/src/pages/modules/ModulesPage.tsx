@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PRICE_CURRENCY, catalogueName, changeEntitlement, type EntitlementChange } from '@tangent/config-engine';
 import { PlanSave, type EntitlementDoc, type EntitlementRow, type PlanRow } from '@tangent/contracts';
 import { HttpError } from '@tangent/api-client';
-import { Checkbox, DateField, Dialog, EmptyCard, ErrorLine, Field, IC, Icon, NumberField, Select, SelectField, useShake, type PageIcon, EmptyNote, EmptyState, t, busyFor, Skeleton, confirmFirst } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyCard, ErrorLine, Field, IC, Icon, NumberField, Select, SelectField, Switch, useShake, type PageIcon, EmptyNote, EmptyState, t, busyFor, Skeleton, confirmFirst } from '@tangent/web-ui';
 import type { CatalogDoc } from '@tangent/api-client';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -157,7 +157,7 @@ function Schools({ say }: { say: Say }) { const app = useApp();
       )}
       <Card style={{ padding: 0 }}>
         <div className="ch" style={{ padding: '20px 20px 4px', flexWrap: 'wrap', gap: 10 }}>
-          <div className="srch" style={{ minWidth: 200, height: 38, flex: '1 1 200px', maxWidth: 320 }}>
+          <div className="srch" style={{ minWidth: 200, flex: '1 1 200px', maxWidth: 320 }}>
             <Icon name="search" />
             <input value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('console.modules_page.find_a_school')} aria-label={t('console.modules_page.find_a_school')} style={{ border: 0, outline: 0, background: 'none', font: '600 13px var(--fb)', color: 'var(--ink)', flex: 1, minWidth: 0 }} />
           </div>
@@ -298,7 +298,7 @@ function PlanDialog({ plan, onClose, onDone }: { plan: PlanRow | null; onClose: 
             return (
               <div key={m.key} style={{ padding: '8px 0', borderTop: '1px solid var(--line)' }}>
                 <label style={{ display: 'flex', gap: 10, alignItems: 'center', font: '700 14px var(--fb)' }}>
-                  <button type="button" className={`sw ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={m.name} onClick={() => { const n = new Set(mods); if (on) n.delete(m.key); else n.add(m.key); setMods(n); setErr((x) => ({ ...x, modules: '' })); }} />{m.name}
+                  <Switch on={on} label={m.name} onChange={() => { const n = new Set(mods); if (on) n.delete(m.key); else n.add(m.key); setMods(n); setErr((x) => ({ ...x, modules: '' })); }} />{m.name}
                 </label>
                 {on && m.features.some((x) => x.state !== 'planned') && (
                   <div className="tgrow" style={{ marginTop: 6, paddingInlineStart: 56 }}>

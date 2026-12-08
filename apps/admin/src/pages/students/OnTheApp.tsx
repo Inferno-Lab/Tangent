@@ -19,7 +19,7 @@ export function OnTheApp({ tabs }: { tabs: React.ReactNode }) {
   const may = app.user.permissions.includes('students.write');
   const invite = useMutation({
     mutationFn: (b: { classId?: string; remind: boolean }) => app.api.movingIn.inviteFamilies(b.classId, b.remind),
-    onSuccess: (r, b) => { void qc.invalidateQueries({ queryKey: ['activation'] }); say(r.sent ? `${b.remind ? t('admin.on_the_app.reminded') : t('admin.on_the_app.invited')} ${r.sent} ${r.sent === 1 ? 'family' : 'families'}.` : b.remind ? t('admin.on_the_app.everyone_invited_has_signed_in') : t('admin.on_the_app.no_family_is_left_to')); },
+    onSuccess: (r, b) => { void qc.invalidateQueries({ queryKey: ['activation'] }); say(r.sent ? t(b.remind ? 'admin.on_the_app.reminded_n' : 'admin.on_the_app.invited_n', { n: r.sent }) : b.remind ? t('admin.on_the_app.everyone_invited_has_signed_in') : t('admin.on_the_app.no_family_is_left_to')); },
     onError: (e) => say((e as Error).message, 'bad'),
   });
   // The letters are a PDF from the server, one page each, with the code that opens the school's app.

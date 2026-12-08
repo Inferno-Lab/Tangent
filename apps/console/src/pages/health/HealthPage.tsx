@@ -157,9 +157,9 @@ const SQUARE: Record<string, string> = { ok: 'var(--ok-d)', degraded: 'var(--war
 /** One figure on the deep card's right: its label, the figure, and two short lines beside it. */
 function Fact({ label, value, note, bad, last }: { label: string; value: string; note: string[]; bad?: boolean; last?: boolean }) {
   return (
-    <div className="fx" style={{ gap: 14, padding: last ? '18px 0 4px' : '18px 0', borderBottom: last ? 0 : '1px solid var(--deep3)', flexWrap: 'wrap' }}>
-      <span className="vc grow"><span className="lbl">{label}</span><span className="kpi" style={{ padding: 0 }}><b className={`num ${bad ? 'down' : ''}`}>{value}</b></span></span>
-      <span className="note" style={{ textAlign: 'end', overflowWrap: 'anywhere' }}>{note.filter(Boolean).map((n, i) => <Fragment key={i}>{i > 0 && <br />}{n}</Fragment>)}</span>
+    <div className="fx" style={{ gap: 14, padding: last ? '18px 0 4px' : '18px 0', borderBottom: last ? 0 : '1px solid var(--deep3)' }}>
+      <span className="vc grow" style={{ minWidth: 140 }}><span className="lbl">{label}</span><span className="kpi" style={{ padding: 0 }}><b className={`num ${bad ? 'down' : ''}`}>{value}</b></span></span>
+      <span className="note" style={{ textAlign: 'end', minWidth: 0, overflowWrap: 'anywhere' }}>{note.filter(Boolean).map((n, i) => <Fragment key={i}>{i > 0 && <br />}{n}</Fragment>)}</span>
     </div>
   );
 }

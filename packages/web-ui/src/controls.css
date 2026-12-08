@@ -6,7 +6,10 @@
 .nest .sx:hover:not(:disabled){border-color:var(--ink3)}
 .nest .sx:focus-visible,.nest .sx.open{outline:0;border-color:var(--brand)}
 .nest .sx.err{border-color:var(--bad)}
-.nest .sx:disabled{opacity:.5;cursor:not-allowed}
+/* A choice this person cannot change reads as its value: no box, no arrow (Select draws none), nothing that looks pressable. */
+.nest .sx:disabled{border-color:transparent;background:var(--s2);color:var(--ink2);padding-inline-end:16px;cursor:default;opacity:1}
+.nest .sx.sm:disabled{background:none;padding-inline:0;font-weight:600}
+.nest .sx[aria-busy=true]{cursor:progress}
 /* A long choice wraps onto more lines inside the field (the field grows) instead of being cut with an ellipsis or a clamp. */
 .nest .sxv{flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal;line-height:1.2}
 /* In a form a long choice (a fee with its amount and date) reads a little looser on its second line. */
@@ -16,8 +19,10 @@
 .nest .sx:hover:not(:disabled) .sxc{color:var(--ink)}
 .nest .sx.open .sxc{background:var(--brand-soft);color:var(--brand-ink)}
 .nest .sx.open .sxc svg{transform:rotate(180deg)}
-.nest .sx.sm{width:auto;min-width:150px;min-height:40px;border-radius:999px;padding-block:2px;padding-inline:16px 6px;font:700 14px var(--fb)}
+.nest .sx.sm{width:auto;min-width:150px;min-height:42px;border-radius:999px;padding-block:2px;padding-inline:16px 6px;font:700 14px var(--fb)}
 .nest .sx.sm .sxc{width:26px;height:26px}
+/* A box given a width for its select is filled by it. */
+.nest div[style^="width:"]>.sx.sm{width:100%}
 /* A dropdown inside a field box takes the box's place */
 .nest .inp>.sx{border:0;height:100%;background:none;padding:0}
 /* Dropdown list: fixed to the window, above everything, so nothing clips it */
@@ -29,7 +34,7 @@
 .nest .sxs svg{width:16px;height:16px;flex:none}
 .nest .sxs input{flex:1;min-width:0;border:0;outline:0;background:none;font:600 14px var(--fb);color:var(--ink)}
 .nest .sxs input::placeholder{color:var(--ink3);font-weight:500}
-.nest .sxl{overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;outline:0}
+.nest .sxl{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;outline:0}
 .nest .sxo{display:flex;align-items:center;gap:10px;min-height:38px;padding:0 12px;border-radius:14px;font:600 14px var(--fb);color:var(--ink);cursor:pointer;flex:none}
 .nest .sxo.act{background:var(--s2)}
 .nest .sxo.on{background:var(--brand-soft);color:var(--brand-ink)}
@@ -51,7 +56,9 @@
 .nest .sw.on::after{transform:translateX(calc(16px * var(--dir,1)))}
 .nest .sw:active::after,.nest .sw.on:active::after{width:16px}
 .nest .sw:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:999px}
-.nest .sw:disabled{opacity:.45;cursor:not-allowed}
+/* A switch this person cannot turn: the track goes, and On or Off is said in words (Switch). */
+.nest .swr{font:700 13px var(--fb);color:var(--ink3);min-width:38px;text-align:center;flex:none}
+.nest .swr.on{color:var(--ok-i)}
 
 /* A popover (calendar, swatches): the same card and motion as a menu. */
 .nest .pvr{overflow:auto;background:var(--s1);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh3);padding:12px;animation:nIn var(--t2) var(--e) both}
@@ -59,6 +66,13 @@
 /* The small icon button inside a field: calendar, clock, minus and plus. */
 .nest .fic{width:34px;height:34px;margin-inline-end:-8px;border-radius:50%;border:0;background:none;color:var(--ink3);display:grid;place-items:center;cursor:pointer;flex:none;transition:background var(--t1) var(--e),color var(--t1) var(--e)}
 .nest .fic:hover:not(:disabled),.nest .fic[aria-expanded=true]{background:var(--s2);color:var(--ink)}
+/* A field this person cannot change reads as its value, like a select: no box, and no calendar, clock or − + (the fields draw none). */
+.nest .inp:has(>:is(input,textarea):disabled){border-color:transparent;background:var(--s2)}
+.nest .inp>:is(input,textarea):disabled{color:var(--ink2);-webkit-text-fill-color:var(--ink2);cursor:default;opacity:1}
+/* In a form someone may only read (data-ro), what they could not press is not shown: add, remove and move, and choices not chosen. */
+.nest [data-ro] :is(.btn,.mini):disabled,.nest [data-ro] button[aria-pressed=false]:disabled{display:none}
+.nest [data-ro] button[aria-pressed=true]:disabled{opacity:1;cursor:default}
+.nest .tgrow[data-ro]:not(:has([aria-pressed=true]))::after{content:'–';color:var(--ink3)}
 .nest .fic:disabled{opacity:.4;cursor:not-allowed}
 .nest .fic svg{width:18px;height:18px}
 .nest .fic+.fic{margin-inline-start:-6px}
@@ -75,11 +89,13 @@
 .nest .dpkd button.on,.nest .dpkd button.on:hover{background:var(--brand);color:var(--on-brand)}
 .nest .dpkd button:disabled{opacity:.3;cursor:not-allowed}
 .nest .dpkd button:focus-visible{outline-offset:1px}
+/* The boards' segmented control, the same 42px as ours and as the fields beside it. */
+.nest .hb .seg{padding:3px}
 /* Colour swatches */
 /* A tick box beside its words */
 .nest .hwc .cb{width:20px;height:20px;border-radius:6px}
-/* A field box in a table row: smaller, same look. */
-.nest .inp.sm{height:34px;width:170px;border-radius:14px;padding-block:0 0;padding-inline:12px 4px;gap:4px}
+/* A field box in a table row or a card's head: narrower, the same 42px as everything beside it. */
+.nest .inp.sm{width:170px;padding-inline:14px 6px;gap:4px}
 .nest .inp.sm input{font-size:14px}
 .nest .inp.sm .fic{width:26px;height:26px;margin-inline-end:0}
 /* A long menu or list scrolls; its rows never squeeze to fit. */

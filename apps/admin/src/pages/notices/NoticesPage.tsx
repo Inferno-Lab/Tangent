@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError, uploadFile } from '@tangent/api-client';
-import { addDays, fmtNumber, schoolToday, type Category, type NoticeRow } from '@tangent/contracts';
+import { addDays, fmtNumber, schoolToday, tx, type Category, type NoticeRow } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, Select, SelectField, Skeleton, TimeField, TypeInField, useShake, Icon, EmptyState, t, tintFor, currentLanguage } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
@@ -257,7 +257,7 @@ function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; o
             <div className="help" style={{ marginTop: 0 }}>{t('admin.notices_page.none_ticked_everyone')}</div>
             {f.audience !== 'staff' && grades.length > 1 && <div className="tgrow">{grades.map((g) => <Checkbox key={g.value} label={g.label} checked={!!targets.grades?.includes(Number(g.value))} onChange={(on) => toggle('grades', Number(g.value), on)} />)}</div>}
             {f.audience !== 'staff' && houses.length > 0 && <div className="tgrow">{houses.map((h) => <Checkbox key={h.name} label={h.name} checked={!!targets.houses?.includes(h.name)} onChange={(on) => toggle('houses', h.name, on)} />)}</div>}
-            {(f.audience === 'staff' || f.audience === 'everyone') && (roles.data?.length ?? 0) > 0 && <div className="tgrow">{roles.data!.map((r) => <Checkbox key={r.key} label={r.name} checked={!!targets.roles?.includes(r.key)} onChange={(on) => toggle('roles', r.key, on)} />)}</div>}
+            {(f.audience === 'staff' || f.audience === 'everyone') && (roles.data?.length ?? 0) > 0 && <div className="tgrow">{roles.data!.map((r) => <Checkbox key={r.key} label={tx(r.name)} checked={!!targets.roles?.includes(r.key)} onChange={(on) => toggle('roles', r.key, on)} />)}</div>}
             {err.targets && <div className="emsg" role="alert">{err.targets}</div>}
           </div>
         )}

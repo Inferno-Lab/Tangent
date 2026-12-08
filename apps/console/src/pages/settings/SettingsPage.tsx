@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ACTIONS, ACTION_LABELS, ALWAYS_SECOND_PERSON, CONSOLE_ROLES, CONSOLE_ROLE_INFO, type ConsoleRole, type PolicyDoc } from '@tangent/contracts';
-import { AreaField, Dialog, useShake, t, useUnsaved, Skeleton } from '@tangent/web-ui';
+import { AreaField, Dialog, Switch, useShake, t, useUnsaved, Skeleton } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { usePageTabs } from '../../app/tabs';
@@ -60,14 +60,14 @@ function Rules({ say }: { say: Say }) {
             <div key={a} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
               <span style={{ flex: '1 1 220px', font: '600 14px var(--fb)' }}>{ACTION_LABELS[a]}{always && <small className="help" style={{ display: 'block', margin: 0 }}>{t('console.settings_page.always_a_second_super_admin')}</small>}</span>
               {r.needed && !always && (
-                <span className="tgrow" style={{ gap: 6 }} role="group" aria-label={t('console.settings_page.who_may_approve', { p0: ACTION_LABELS[a] })}>
+                <span className="tgrow" data-ro={!can || undefined} style={{ gap: 6 }} role="group" aria-label={t('console.settings_page.who_may_approve', { p0: ACTION_LABELS[a] })}>
                   {CONSOLE_ROLES.filter((x) => x !== 'auditor').map((x) => {
                     const on = r.roles.includes(x);
                     return <button key={x} type="button" className={`fp ${on ? 'on' : ''}`} aria-pressed={on} disabled={!can || (on && r.roles.length === 1)} onClick={() => setRule(a, { ...r, roles: on ? r.roles.filter((y) => y !== x) : [...r.roles, x] })}>{CONSOLE_ROLE_INFO[x].label}</button>;
                   })}
                 </span>
               )}
-              <button className={`sw ${r.needed ? 'on' : ''}`} role="switch" aria-checked={r.needed} aria-label={ACTION_LABELS[a]} disabled={!can || always} onClick={() => setRule(a, { ...r, needed: !r.needed })}></button>
+              <Switch on={r.needed} label={ACTION_LABELS[a]} disabled={!can || always} onChange={(needed) => setRule(a, { ...r, needed })} />
             </div>
           );
         })}

@@ -184,14 +184,14 @@ function Promote({ years, onClose, onDone }: { years: YearRow[]; onClose: () => 
             <StudentPick label={t('admin.year_page.leaving_the_school_besides_the')} value={null} onChange={(s) => s && setLeaving((l) => (l.some((x) => x.id === s.id) ? l : [...l, s]))} />
             {leaving.length > 0 && <div className="tgrow" style={{ marginTop: 8 }}>{leaving.map((k) => <button key={k.id} type="button" className="chip c" onClick={() => setLeaving((l) => l.filter((x) => x.id !== k.id))}>{k.name} ×</button>)}</div>}
           </div>
-          {!!preview.data?.dues && <div className="help">{fmtMoney(preview.data.dues)} {t('admin.year_page.is_still_owed_by')}{' '}{preview.data.duesStudents} {t('admin.year_page.students_it_carries_forward_nothing')}</div>}
+          {!!preview.data?.dues && <div className="help">{t('admin.year_page.still_owed', { amount: fmtMoney(preview.data.dues), n: preview.data.duesStudents })}</div>}
           {err && <div className="emsg" role="alert">{err}</div>}
         </div>
       )}
       {/* A last look at the numbers before anything moves. */}
       {checking && (() => { const tops = moves.filter((m) => m.toClassId === null).reduce((n, m) => n + m.students, 0);
         const out = tops + leaving.length;
-        return <div className="card" style={{ padding: 16, marginTop: 16 }}><b style={{ font: '700 15px var(--fb)' }}>{t('admin.year_page.move_stay_leave', { up: Math.max(0, total - out - held.length), held: held.length, out })}</b><p className="help" style={{ margin: '6px 0 0' }}>{t('admin.year_page.into_2')}{' '}{target?.label}{t('admin.year_page.undo_stays_on_this_page')}</p></div>;
+        return <div className="card" style={{ padding: 16, marginTop: 16 }}><b style={{ font: '700 15px var(--fb)' }}>{t('admin.year_page.move_stay_leave', { up: Math.max(0, total - out - held.length), held: held.length, out })}</b><p className="help" style={{ margin: '6px 0 0' }}>{t('admin.year_page.into_undo', { label: target?.label ?? '' })}</p></div>;
       })()}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={checking ? () => setChecking(false) : onClose}>{checking ? t('admin.year_page.back') : t('admin.year_page.cancel')}</button>

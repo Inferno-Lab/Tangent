@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { HttpError } from '@tangent/api-client';
 import { CURRICULA, SchoolDetailsPatch, STEP_LABELS, TAX_NUMBERS, auditLabel, formatExample, initials, type ActionKey, type ProvisionRunRow, type SchoolDetail } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, AuditDetail, Field, NumberField, PageScope, PhoneField, Select, SelectField, useShake, useToast, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, AuditDetail, Field, NumberField, PageScope, PhoneField, Select, SelectField, useShake, useToast, EmptyNote, t as tr, busyFor, Skeleton, saveFile } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
@@ -133,7 +133,7 @@ export function SchoolPage() {
         : tab === 'data' ? <DataTab d={d} say={say} danger={danger} />
           : tab === 'messaging' ? <IntegrationsTab d={d} />
             : tab === 'technical' ? <Technical d={d} onAct={(a, p, dry) => act.mutate({ action: a, params: p, dryRun: dry })} busy={act.isPending} />
-              : tab === 'audit' ? <Audit id={id} /> : null;
+              : tab === 'audit' ? <Audit say={say} id={id} /> : null;
 
   const v = {
     ...chrome, tab, extra, toast, golive: tab === 'overview' && (d.status === 'live' || d.status === 'onboarding') ? <GoLive d={d} say={say} onDone={refresh} /> : null,
@@ -268,7 +268,7 @@ function Technical({ d, onAct, busy }: { d: SchoolDetail; onAct: (a: ActionKey, 
 }
 
 /** Everything the console did to this school: who, what (in words) and when; filtered, a page at a time, and exported. */
-function Audit({ id }: { id: string }) {
+function Audit({ id, say }: { id: string; say: (m: string, tone?: 'bad') => void }) {
   const app = useApp();
   const [f, setF] = useState({ actor: '', action: '', from: '', to: '' });
   const [pages, setPages] = useState<string[]>([]);
@@ -278,7 +278,7 @@ function Audit({ id }: { id: string }) {
   if (!app.can('audit.read')) return <EmptyCard title={tr('console.school_page.audit')} chip={{ text: tr('console.school_page.not_for_your_role'), tone: 'a' }} icon="lock" heading={tr('console.school_page.the_audit_log_is_for')} body={tr('console.school_page.ask_a_super_admin_if')} />;
   const rows = q.data ?? [];
   const set = (k: keyof typeof f) => (v: string) => { setF({ ...f, [k]: v }); setPages([]); };
-  const download = () => void app.api.auditCsv(id, clean(f)).then((csv) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' })); a.download = 'audit.csv'; a.click(); URL.revokeObjectURL(a.href); });
+  const download = () => void app.api.auditSheet(id, clean(f)).then((b) => saveFile(b, 'audit.xlsx'), (e: Error) => say(e.message, 'bad'));
   return (
     <section className="card tbl rise" style={{ padding: 0 }}>
       <div className="ch" style={{ padding: '20px 20px 8px', flexWrap: 'wrap', gap: 10 }}>
@@ -288,7 +288,7 @@ function Audit({ id }: { id: string }) {
         <Select compact aria-label={tr('console.school_page.what')} value={f.action} onChange={set('action')} options={[{ value: '', label: tr('console.school_page.everything') }, { value: tr('console.school_page.config'), label: tr('console.school_page.settings') }, { value: 'role', label: tr('console.school_page.roles') }, { value: tr('console.school_page.import'), label: tr('console.school_page.imports') }, { value: tr('console.school_page.action'), label: tr('console.school_page.risky_changes') }, { value: tr('console.school_page.support'), label: tr('console.school_page.support_sessions') }, { value: tr('console.school_page.integration'), label: tr('console.school_page.messaging') }]} />
         <DateField compact label={tr('console.school_page.from')} value={f.from} onChange={set('from')} max={f.to || undefined} />
         <DateField compact label={tr('console.school_page.to')} value={f.to} onChange={set('to')} min={f.from || undefined} />
-        <button className="btn sm" onClick={download}>{tr('console.school_page.export')}</button>
+        <button className="btn" onClick={download}>{tr('console.school_page.export')}</button>
       </div>
       {q.isLoading ? <Skeleton kind="rows" rows={4} style={{ margin: 20 }} />
         : !rows.length ? <div style={{ padding: '0 20px 20px' }}><EmptyNote icon={pages.length || Object.values(f).some(Boolean) ? 'search' : 'audit'} title={pages.length || Object.values(f).some(Boolean) ? tr('console.school_page.nothing_matches') : tr('console.school_page.nothing_has_happened_yet')} body={pages.length || Object.values(f).some(Boolean) ? tr('console.school_page.clear_a_filter_to_see') : tr('console.school_page.every_change_made_from_the')} /></div>

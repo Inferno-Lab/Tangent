@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_LEAVE_TYPES, DEFAULT_STAFF_MARKS, addDays, schoolToday, type AttendanceMarkDef, type LeaveType, type StaffDayRow, type StaffLeaveRow, type LessonOn } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, MonthField, NumberField, Presence, Segmented, Select, SelectField, useShake, t } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, MonthField, NumberField, Presence, Segmented, Select, SelectField, useShake, t, saveFile } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
@@ -66,7 +66,7 @@ function Day({ canManage, say }: { canManage: boolean; say: Say }) { const app =
     </section>
     <Card style={{ padding: 0 }} title={dateLabel(day)} chip={<div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
       <DateField compact label={t('admin.staff_time.day')} value={day} max={schoolToday()} onChange={(v) => v && setDay(v)} />
-      {canManage && <button className="btn sm pri" disabled={!changed || save.isPending} onClick={() => save.mutate()}>{changed ? t('admin.staff_time.save_n', { n: changed }) : t('admin.staff_time.save')}</button>}
+      {canManage && <button className="btn pri" disabled={!changed || save.isPending} onClick={() => save.mutate()}>{changed ? t('admin.staff_time.save_n', { n: changed }) : t('admin.staff_time.save')}</button>}
     </div>}>
       {q.isLoading ? null : !rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="staff" title={t('admin.staff_time.no_staff')} body={t('admin.staff_time.no_staff_body')} /></div> : <div className="lscroll">{rows.map((r) => (
         <div key={r.userId} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '8px 20px', flexWrap: 'wrap' }}>
@@ -80,7 +80,7 @@ function Day({ canManage, say }: { canManage: boolean; say: Say }) { const app =
           <small className="help" style={{ margin: 0, minWidth: 110 }}>{r.checkIn ? times(r) : t('admin.staff_time.no_check_in')}</small>
           {r.leave && r.lessons > 0 && canCover && <button className="btn sm" onClick={() => setCovering(r)}>{t('admin.staff_time.arrange_cover')}</button>}
           <div style={{ width: 170 }}>
-            <Select compact aria-label={t('admin.staff_time.mark_for', { name: r.name })} disabled={!canManage || save.isPending} value={status(r) ?? ''}
+            <Select compact aria-label={t('admin.staff_time.mark_for', { name: r.name })} disabled={!canManage} busy={save.isPending} value={status(r) ?? ''}
               onChange={(v) => setEdits({ ...edits, [r.userId]: v || null })}
               options={[{ value: '', label: t('admin.staff_time.not_marked') }, ...marks.map((m) => ({ value: m.key, label: m.code ? `${m.name} (${m.code})` : m.name }))]} />
           </div>
@@ -227,18 +227,13 @@ function Month({ say }: { say: Say }) { const app = useApp();
   const q = useQuery({ queryKey: ['staff-month', month], queryFn: () => app.api.staffTime.month(month) });
   const download = async () => {
     try {
-      const csv = await app.api.staffTime.monthCsv(month);
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      a.download = `staff-attendance-${month}.csv`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      saveFile(await app.api.staffTime.monthSheet(month), `staff-attendance-${month}.xlsx`);
     } catch (e) { say((e as Error).message, 'bad'); }
   };
   const rows = (q.data ?? []).filter((r) => !paidOnly || r.leaveUnpaid > 0 || r.absent > 0);
   return (
     <Card style={{ padding: 0 }} chip={<div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-      <div style={{ width: 180 }}><MonthField label={t('admin.staff_time.month')} value={month} onChange={setMonth} max={schoolToday().slice(0, 7)} /></div>
+      <MonthField label={t('admin.staff_time.month')} value={month} onChange={setMonth} max={schoolToday().slice(0, 7)} />
       <Checkbox checked={paidOnly} onChange={setPaidOnly} label={t('admin.staff_time.only_absence_or_unpaid')} />
       <button className="btn sm" onClick={() => void download()}>{t('admin.staff_time.download_for_payroll')}</button>
     </div>} title={t('admin.staff_time.the_month')}>

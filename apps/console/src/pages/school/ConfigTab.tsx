@@ -82,7 +82,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
       <div className="card s12 rise">
         <div className="ch" style={{ flexWrap: 'wrap', gap: 10 }}>
           <h2>{tr('console.config_tab.configuration')}</h2><span className="chip">{tr('console.config_tab.version')}{' '}{cfg.version}</span><span className="grow"></span>
-          <div className="srch" style={{ minWidth: 220, height: 38 }}><Icon name="search" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder={tr('console.config_tab.find_a_setting')} aria-label={tr('console.config_tab.find_a_setting')} style={{ border: 0, outline: 0, background: 'none', font: '600 13px var(--fb)', color: 'var(--ink)', flex: 1, minWidth: 0 }} /></div>
+          <div className="srch" style={{ minWidth: 220 }}><Icon name="search" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder={tr('console.config_tab.find_a_setting')} aria-label={tr('console.config_tab.find_a_setting')} style={{ border: 0, outline: 0, background: 'none', font: '600 13px var(--fb)', color: 'var(--ink)', flex: 1, minWidth: 0 }} /></div>
         </div>
         <div className="help">{tr('console.config_tab.the_school_changes_its_own')}{off.length ? tr('console.config_tab.not_in_its_plan_so', { p0: off.map((m) => m.name).join(', ') }) : ''}</div>
         {dirtyGroups.length > 0 && (

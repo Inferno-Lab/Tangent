@@ -3,14 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { COUNTRIES, DEAL_STAGES, DEAL_STAGE_LABELS, countryName, fmtDate, fmtMoney, fmtNumber, type DealInput, type DealRow, type DealStage, type RenewalRow } from '@tangent/contracts';
 import { MODULES, PRICE_CURRENCY } from '@tangent/config-engine';
-import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyState, Field, Icon, NumberField, Select, SelectField, Skeleton, busyFor, confirmFirst, t, tintFor, useShake } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyState, Field, Icon, NumberField, Select, SelectField, Skeleton, busyFor, confirmFirst, printDoc, t, tintFor, useShake } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
 import { usePageTabs } from '../../app/tabs';
 
 const RENEW_TONE: Record<RenewalRow['state'], string> = { none: 'n', ok: 'g', soon: 'a', notice: 'c', ended: 'c' };
-const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
 const today = () => new Date().toISOString().slice(0, 10);
 
 const daysFrom = (day: string) => Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86_400_000);
@@ -164,25 +164,12 @@ export function SalesPage() {
   );
 }
 
-/** The proposal as a plain page in a new tab, to print or save as a PDF from the browser. */
+/** The proposal on paper, or as a PDF from the print window. */
 function printProposal(d: DealRow) {
-  const w = window.open('', '_blank');
-  if (!w) return;
   const m = (n: number) => fmtMoney(n, PRICE_CURRENCY);
-  const mods = d.modules.map((k) => MODULES.find((x) => x.key === k)?.name ?? k);
-  w.document.write(`<!doctype html><meta charset="utf-8"><title>Proposal · ${esc(d.schoolName)}</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px">
-    <h1 style="font-size:22px">Tangent proposal</h1><p>For ${esc(d.schoolName)}${d.contactName ? `<br>Attention: ${esc(d.contactName)}` : ''}<br>Date: ${today()}</p>
-    <table style="width:100%;border-collapse:collapse">
-      <tr><td style="padding:6px 0;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)">Plan</td><td style="text-align:right;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)">${esc(d.plan)}</td></tr>
-      <tr><td style="padding:6px 0;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)">Students</td><td style="text-align:right;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)">${d.students}</td></tr>
-      ${mods.length ? `<tr><td style="padding:6px 0;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)">Modules</td><td style="text-align:right;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)">${mods.map(esc).join(', ')}</td></tr>` : ''}
-      ${d.discountPct ? `<tr><td style="padding:6px 0;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)">Discount</td><td style="text-align:right;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)">${d.discountPct}%</td></tr>` : ''}
-      <tr><td style="padding:10px 0"><b>A year</b></td><td style="text-align:right"><b>${m(d.yearly)}</b></td></tr>
-      <tr><td style="padding:4px 0">A month</td><td style="text-align:right">${m(d.monthly)}</td></tr>
-    </table><p style="margin-top:24px">Prices are per student for the year, billed monthly by the number of students.</p></body>`);
-  w.document.close();
-  w.focus();
-  w.print();
+  printDoc({ title: 'Proposal', by: 'Tangent', notes: [`For ${d.schoolName}`, d.contactName ? `Attention: ${d.contactName}` : '', fmtDate(today(), 'long')], head: ['What it includes', ''], ends: [1],
+    rows: [['Plan', d.plan], ['Students', fmtNumber(d.students)], ...(d.modules.length ? [['Modules', d.modules.map((k) => MODULES.find((x) => x.key === k)?.name ?? k).join(', ')]] : []), ...(d.discountPct ? [['Discount', `${d.discountPct}%`]] : [])],
+    totals: [['A year', m(d.yearly)], ['A month', m(d.monthly)]], foot: ['Prices are per student for the year, billed monthly by the number of students.', 'tangent.uno'] });
 }
 
 function DealDialog({ deal, prefill, onClose, onDone }: { deal: DealRow | null; prefill?: Partial<DealInput>; onClose: () => void; onDone: (m: string) => void }) {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ImportInputIn } from '@tangent/api-client';
 import { IMPORT_KINDS, IMPORT_SOURCES, fmtNumber, type ImportBatchRow, type ImportColumn, type ImportKind, type ImportPreview, type MigrationView, type SchoolDetail } from '@tangent/contracts';
-import { Dialog, EmptyCard, Field, FilePick, Icon, ImportBatch, Select, EmptyNote, t as tr, busyFor, Skeleton, useMore } from '@tangent/web-ui';
+import { Dialog, EmptyCard, Field, FilePick, Icon, ImportBatch, Select, EmptyNote, t as tr, busyFor, Skeleton, useMore, saveFile } from '@tangent/web-ui';
 import { RecordsTab } from './IntegrationsTab';
 import { useApp } from '../../app/context';
 import { when } from '../../app/format';
@@ -14,8 +14,7 @@ type Source = { kind: 'file'; fileName: string; content: string; uploadId?: stri
 const SOURCES = IMPORT_SOURCES;
 const SHOWN = 100;
 const blank = (k: ImportKind) => Object.fromEntries(k.columns.map((c) => [c.key, '']));
-const readFile = (f: File) => (/\.(csv|txt)$/i.test(f.name) ? f.text() : new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error(tr('console.data_tab.that_file_could_not_be'))); r.readAsDataURL(f); }));
-const save = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+export const readFile = (f: File) => (/\.(csv|txt)$/i.test(f.name) ? f.text() : new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error(tr('console.data_tab.that_file_could_not_be'))); r.readAsDataURL(f); }));
 
 /**
  * A school's data: Tangent's onboarding team imports what the school sent, checks it adds up and undoes what was wrong; the
@@ -83,13 +82,13 @@ export function DataTab({ d, say, danger }: { d: SchoolDetail; say: Say; danger:
       return asked.status === 'done' ? app.api.migration.exportAll(schoolId) : asked;
     },
     onSuccess: (r) => {
-      if (r instanceof Blob) { save(r, `${schoolId}-export.zip`); return; }
+      if (r instanceof Blob) { saveFile(r, `${schoolId}-export.zip`); return; }
       void qc.invalidateQueries({ queryKey: ['actions'] });
       say(r.status === 'pending_approval' ? tr('console.data_tab.sent_for_a_second_person') : r.summary, r.status === 'pending_approval' ? 'ok' : 'bad');
     },
     onError: fail,
   });
-  const tpl = useMutation({ mutationFn: (k: string) => app.api.migration.template(schoolId, k), onSuccess: (blob, k) => save(blob, `${k}-template.xlsx`), onError: fail });
+  const tpl = useMutation({ mutationFn: (k: string) => app.api.migration.template(schoolId, k), onSuccess: (blob, k) => saveFile(blob, `${k}-template.xlsx`), onError: fail });
 
   if (q.isLoading) return <Skeleton kind="table" rows={6} />;
   if (q.isError || !v) return <EmptyCard error title={tr('console.data_tab.data')} chip={{ text: tr('console.data_tab.couldn_t_load'), tone: 'c' }} icon="warning" heading={tr('console.data_tab.the_school_s_data_didn')} body={(q.error as Error)?.message ?? ''} actions={<button className="btn pri" onClick={() => void q.refetch()}>{tr('console.data_tab.try_again')}</button>} />;
@@ -152,7 +151,7 @@ export function DataTab({ d, say, danger }: { d: SchoolDetail; say: Say; danger:
                 {can && /\.(csv|txt|xlsx)$/i.test(u.fileName) && <button className="btn sm" disabled={busyFor(open, u.id)} onClick={() => open.mutate(u.id)}>{tr('console.data_tab.open')}</button>}
                 {can && <button className="btn sm" disabled={busyFor(aside, u.id)} onClick={() => (u.status === 'set_aside' ? aside.mutate({ id: u.id, reason: '' }) : setAsideFor(u.id))}>{u.status === 'set_aside' ? tr('console.data_tab.bring_back') : tr('console.data_tab.set_aside_2')}</button>}
               </>}
-              <button className="btn sm" onClick={() => void app.api.migration.upload(schoolId, u.id).then((f) => save(f.content.startsWith('data:') ? dataBlob(f.content) : new Blob([f.content], { type: 'text/csv' }), f.fileName), fail)}>{tr('console.data_tab.download')}</button>
+              <button className="btn sm" onClick={() => void app.api.migration.upload(schoolId, u.id).then((f) => saveFile(f.content.startsWith('data:') ? dataBlob(f.content) : new Blob([f.content], { type: 'text/csv' }), f.fileName), fail)}>{tr('console.data_tab.download')}</button>
             </span>
           </div>
         ))}

@@ -402,18 +402,24 @@ export function TestInbox({ schools, write, onAllow }: { schools: SchoolRow[]; w
                       <small>{[schoolName(open.schoolSlug), open.subject, clock(open.createdAt)].filter(Boolean).join(' · ')}</small></span></div>
                   <div className="fx" style={{ gap: 24, alignItems: 'stretch', flexWrap: 'wrap' }}>
                     {code && (
-                      <div className="vc" style={{ gap: 8, padding: '22px 24px', borderRadius: 20, background: 'var(--brand-soft)', color: 'var(--brand-ink)', flex: 'none', minWidth: 260 }}>
+                      <div className="vc" style={{ gap: 8, padding: '22px 24px', borderRadius: 20, background: 'var(--brand-soft)', color: 'var(--brand-ink)', flex: open.html ? '1 1 100%' : 'none', minWidth: 260 }}>
                         <span className="lbl" style={{ color: 'inherit' }}>{tr('console.integrations_hb.the_code')}</span>
                         <b className="num" style={{ font: '700 52px/56px var(--fd)', letterSpacing: '.06em' }}>{code.slice(0, 3)} {code.slice(3)}</b>
                         <span className="note-c" style={{ color: 'inherit' }}>{tr('console.integrations_hb.read_from_the_message')}</span>
                         <button className="btn sm pri" style={{ alignSelf: 'flex-start', marginTop: 6 }} onClick={() => { void navigator.clipboard.writeText(code).then(() => setCopied(true)); }}><Icon name={copied ? 'check' : 'copy'} />{copied ? tr('console.integrations_page.copied') : tr('console.integrations_hb.copy_the_code')}</button>
                       </div>
                     )}
-                    <div className="vc grow" style={{ gap: 8, flex: '1 1 260px' }}>
+                    {open.html ? (
+                      <div className="vc grow" style={{ gap: 8, flex: '1 1 100%' }}>
+                        <span className="lbl">{tr('console.integrations_hb.as_the_mailbox')}</span>
+                        {/* Shown apart from the page: nothing in an email runs or reaches the console. */}
+                        <iframe aria-label={open.subject ?? open.to} srcDoc={open.html} sandbox="allow-popups" style={{ width: '100%', height: 640, border: '1px solid var(--line)', borderRadius: 18, background: 'var(--s2)' }} />
+                      </div>
+                    ) : <div className="vc grow" style={{ gap: 8, flex: '1 1 260px' }}>
                       <span className="lbl">{tr('console.integrations_hb.as_the_phone')}</span>
                       <div style={{ padding: '14px 16px', borderRadius: '18px 18px 18px 6px', background: 'var(--s2)', fontSize: 15, lineHeight: '22px', maxWidth: 420, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{open.body}</div>
                       <span className="note-c">{texts ? tr('console.integrations_hb.chars_texts', { n: open.body.length, t: texts }) : tr('console.integrations_hb.chars', { n: open.body.length })}</span>
-                    </div>
+                    </div>}
                   </div>
                 </section>
                 <section className="card" style={{ gap: 10 }}>

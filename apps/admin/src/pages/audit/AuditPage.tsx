@@ -33,7 +33,7 @@ export function AuditPage() {
       ) : (
         <Card title={t('admin.audit_page.changes')} chip={<span className="chip">{fmtNumber(rows.length)}</span>}>
           <div className="tgrow" style={{ marginBottom: 8 }}>
-            <div className="srch" style={{ flex: '1 1 240px', minWidth: 0, height: 42 }}>
+            <div className="srch" style={{ flex: '1 1 240px', minWidth: 0 }}>
               <Icon name="search" />
               <input value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('admin.audit_page.find_a_change')} aria-label={t('admin.audit_page.find_a_change')}
                 style={{ border: 0, outline: 0, background: 'none', font: '600 13px var(--fb)', color: 'var(--ink)', flex: 1, minWidth: 0 }} />

@@ -162,7 +162,7 @@ export function TimetableView({ v }: { v: any }) {
                   <div className="call" role="alert">
                     <Icon name="warning" />
                     <div>
-                      <b>{t('admin.timetable.view.clash_with')}{' '}{v.sel.other}.</b> {v.sel.t} {t('admin.timetable.view.is_also_teaching')}{' '}{v.sel.other} {t('admin.timetable.view.at_this_time_pick_a')}</div>
+                      <b>{t('admin.timetable.view.clash_with_class', { other: v.sel.other })}</b> {t('admin.timetable.view.also_teaching', { teacher: v.sel.t, other: v.sel.other })}</div>
                   </div>
                 </>
               )}
@@ -181,7 +181,7 @@ export function TimetableView({ v }: { v: any }) {
                     {v.sel.suggest && (
                       <button className="btn pri sm" onClick={v.fix}>
                         <Icon name="bolt" />
-                        {t('admin.timetable.view.ask')}{' '}{v.sel.suggest} {t('admin.timetable.view.to_cover')}</button>
+                        {t('admin.timetable.view.ask_to_cover', { name: v.sel.suggest })}</button>
                     )}
                     <button className="btn sm" onClick={v.change}>
                       {t('admin.timetable.view.choose_someone_else')}</button>

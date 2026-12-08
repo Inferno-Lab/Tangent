@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { fmtDate } from '@tangent/contracts';
+import { fmtDate, tx } from '@tangent/contracts';
 import { EmptyNote, Field, LanguageField, Segmented, confirmFirst, useShake, useTheme, useToast, t } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { problem } from '../../app/kit';
@@ -37,7 +37,7 @@ export function AccountPage() {
         <Card span="s6" title={t('admin.account_page.you_at_the_school')}>
           <div className="kv"><span>{t('admin.account_page.name')}</span><b>{app.user.name}</b></div>
           <div className="kv"><span>{t('admin.account_page.signs_in_with')}</span><b>{app.user.email || app.user.phone || '–'}</b></div>
-          <div className="kv" style={{ alignItems: 'flex-start' }}><span>{t('admin.account_page.roles', { n: app.user.roleNames.length })}</span><b style={{ textAlign: 'end' }}>{app.user.roleNames.join(' · ') || t('admin.account_page.staff')}</b></div>
+          <div className="kv" style={{ alignItems: 'flex-start' }}><span>{t('admin.account_page.roles', { n: app.user.roleNames.length })}</span><b style={{ textAlign: 'end' }}>{app.user.roleNames.map((r) => tx(r)).join(' · ') || t('admin.account_page.staff')}</b></div>
           <p className="help">{t('admin.account_page.the_office_changes_your_name')}</p>
           <div className="tgrow" style={{ alignItems: 'flex-start' }}>
             {/* The language is kept with the account too, so messages reach this person in it. */}

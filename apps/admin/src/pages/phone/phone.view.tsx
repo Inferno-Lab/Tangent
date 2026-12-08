@@ -36,7 +36,7 @@ export function PhoneView({ v }: { v: any }) {
             )}
             {v.has.fees && (
             <button type="button" className="bt v" aria-label={t('admin.phone.view.open_fees')} onClick={() => v.goto("/fees")} style={{ "--d": ".06s", border: "0", textAlign: 'start', font: "inherit", color: "inherit", cursor: "pointer", width: "100%" } as CSSProperties}>
-              <small>{t('admin.phone.view.fees_in')}{' '}{v.feeMonth}</small>
+              <small>{t('admin.today_view.fees_in_month', { month: v.feeMonth })}</small>
               <div className="n num">{v.fees}</div>
             </button>
             )}

@@ -34,7 +34,7 @@ export function TransportPage() {
       error={view.isError && !v ? { message: (view.error as Error).message, retry: () => void view.refetch() } : null}
       tabs={tabs} actions={<>{canWrite && <AddBtn onClick={() => setEdit('new')}>{tr('admin.transport_page.add_a_route')}</AddBtn>}</>}
       overlays={<>
-        {edit && <RouteDialog route={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onDone={done} />}
+        {edit && <RouteDialog route={edit === 'new' ? null : edit} maps={!!view.data?.maps} onClose={() => setEdit(null)} onDone={done} />}
         {billing && <BillDialog route={billing} onClose={() => setBilling(null)} onDone={(m) => { setBilling(null); say(m); }} />}
       </>}>
       {v && (!v.routes.length ? (
@@ -106,9 +106,9 @@ function Riders({ routes, riders, canWrite, say }: { routes: BusRouteRow[]; ride
           return (
             <div key={r.studentId} className="grd rw" style={{ '--cols': 'minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.2fr)', height: 'auto', minHeight: 56, paddingBlock: 8 } as React.CSSProperties}>
               <b style={{ font: '700 13px var(--fb)', minWidth: 0, overflowWrap: 'anywhere' }}>{r.student}{term && <small className="help" style={{ display: 'block', margin: 0 }}>{r.className}</small>}</b>
-              <Select compact aria-label={tr('admin.transport_page.route_for', { student: r.student })} disabled={!canWrite || busyFor(set, r.studentId)} value={r.routeId ?? ''} onChange={(x) => set.mutate({ studentId: r.studentId, routeId: x || null, stopId: null })}
+              <Select compact aria-label={tr('admin.transport_page.route_for', { student: r.student })} disabled={!canWrite} busy={busyFor(set, r.studentId)} value={r.routeId ?? ''} onChange={(x) => set.mutate({ studentId: r.studentId, routeId: x || null, stopId: null })}
                 options={[{ value: '', label: tr('admin.transport_page.does_not_ride') }, ...routes.map((x) => ({ value: x.id, label: x.name }))]} />
-              <Select compact aria-label={tr('admin.transport_page.stop_for', { student: r.student })} disabled={!canWrite || !route || busyFor(set, r.studentId)} value={r.stopId ?? ''} onChange={(x) => set.mutate({ studentId: r.studentId, routeId: r.routeId, stopId: x || null })}
+              <Select compact aria-label={tr('admin.transport_page.stop_for', { student: r.student })} disabled={!canWrite || !route} busy={busyFor(set, r.studentId)} value={r.stopId ?? ''} onChange={(x) => set.mutate({ studentId: r.studentId, routeId: r.routeId, stopId: x || null })}
                 options={[{ value: '', label: route ? tr('admin.transport_page.choose_a_stop') : '–' }, ...(route?.stops ?? []).map((s) => ({ value: s.id, label: `${s.name}${s.pickup ? ` · ${s.pickup}` : ''}` }))]} />
             </div>
           );
@@ -120,7 +120,7 @@ function Riders({ routes, riders, canWrite, say }: { routes: BusRouteRow[]; ride
 
 type StopDraft = { id?: string; name: string; pickup: string; dropTime: string; lat: string; lng: string };
 
-function RouteDialog({ route, onClose, onDone }: { route: BusRouteRow | null; onClose: () => void; onDone: (m: string) => void }) {
+function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | null; maps: boolean; onClose: () => void; onDone: (m: string) => void }) {
   const app = useApp();
   const shake = useShake();
   const [f, setF] = useState({ name: route?.name ?? '', vehicle: route?.vehicle ?? '', driverUserId: route?.driverUserId ?? '', attendantName: route?.attendantName ?? '', attendantPhone: route?.attendantPhone ?? '', trackerId: route?.trackerId ?? '', fee: String(route?.fee ?? 0),
@@ -138,8 +138,6 @@ function RouteDialog({ route, onClose, onDone }: { route: BusRouteRow | null; on
   const move = (i: number, by: -1 | 1) => setStops((list) => { const n = [...list]; [n[i + by], n[i]] = [n[i]!, n[i + by]!]; return n; });
   const [dropping, setDropping] = useState<number | null>(null);
   const ridersAt = (id?: string) => route?.stops.find((x) => x.id === id)?.riders ?? 0;
-  const channels = useQuery({ queryKey: ['settings', 'channels'], queryFn: app.api.settings.channels, staleTime: 5 * 60_000 });
-  const maps = channels.data?.channels.find((c) => c.capability === 'maps')?.state === 'on';
   const body = () => ({ ...f, name: f.name.trim(), driverUserId: f.driverUserId || null, attendantUserId: f.attendantUserId || null, sessions: runs, fee: Number(f.fee || 0), stops: stops.filter((s) => s.name.trim()).map((s): StopInput => ({ id: s.id, name: s.name.trim(), pickup: s.pickup, dropTime: s.dropTime, lat: s.lat ? Number(s.lat) : null, lng: s.lng ? Number(s.lng) : null })) });
   const save = useMutation({ mutationFn: () => (route ? app.api.transport.save(route.id, body()) : app.api.transport.add(body())), onSuccess: (r) => onDone(tr('admin.transport_page.was_saved_with_stops', { name: r.name, length: r.stops.length })), onError: (e) => { setErr(problem(e)); shake.hit(); } });
   const del = useMutation({ mutationFn: () => app.api.transport.remove(route!.id), onSuccess: () => onDone(tr('admin.transport_page.was_removed', { name: route!.name })), onError: (e) => { setErr(problem(e)); shake.hit(); } });
@@ -189,7 +187,7 @@ function RouteDialog({ route, onClose, onDone }: { route: BusRouteRow | null; on
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         {route && (sure
-          ? <button className="btn dng" style={{ marginInlineEnd: 'auto' }} disabled={del.isPending} onClick={() => confirmFirst({ title: tr('admin.transport_page.remove_q'), body: tr('admin.transport_page.remove_q_body'), yes: tr('admin.transport_page.remove_q_yes') }, () => del.mutate())}>{tr('admin.transport_page.remove')}{' '}{route.name} {tr('admin.transport_page.and_unassign_its')}{' '}{route.riders} {tr('admin.transport_page.riders_2')}</button>
+          ? <button className="btn dng" style={{ marginInlineEnd: 'auto' }} disabled={del.isPending} onClick={() => confirmFirst({ title: tr('admin.transport_page.remove_q'), body: tr('admin.transport_page.remove_q_body'), yes: tr('admin.transport_page.remove_q_yes') }, () => del.mutate())}>{tr('admin.transport_page.remove_and_unassign', { name: route.name, n: route.riders })}</button>
           : <button className="btn" style={{ marginInlineEnd: 'auto' }} onClick={() => setSure(true)}>{tr('admin.transport_page.remove_route')}</button>)}
         <button className="btn" onClick={onClose}>{tr('admin.transport_page.cancel')}</button>
         <button className="btn pri" disabled={save.isPending || !f.name.trim()} onClick={() => save.mutate()}>{save.isPending ? tr('admin.transport_page.saving') : tr('admin.transport_page.save_route')}</button>

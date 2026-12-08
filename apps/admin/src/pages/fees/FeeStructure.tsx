@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FeeHead } from '@tangent/contracts';
+import { tx, type FeeHead } from '@tangent/contracts';
 import { Checkbox, Field, useToast, t, Skeleton } from '@tangent/web-ui';
 import { maySetUp } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
@@ -51,7 +51,7 @@ function Heads({ say }: { say: (text: string, tone?: 'bad') => void }) { const a
         // A fixed slot for the number, so every row's field starts on one line (1 is narrower than 2).
         <div key={d.key ?? `new-${i}`} className="frow" style={{ gridTemplateColumns: '24px minmax(180px,1fr) auto auto', padding: '12px 0', borderTop: i ? '1px solid var(--line)' : 0 }}>
           <span className="rn num">{i + 1}</span>
-          {may ? <Field placeholder={t('admin.fee_structure.fee_head_example')} label={t('admin.fee_structure.fee_head', { p0: i + 1 })} value={d.name} onChange={(name) => set(i, { name })} error={err[`heads.${i}.name`]} maxLength={40} /> : <b style={{ font: '700 14px var(--fb)' }}>{d.name}</b>}
+          {may ? <Field placeholder={t('admin.fee_structure.fee_head_example')} label={t('admin.fee_structure.fee_head', { p0: i + 1 })} value={d.name} onChange={(name) => set(i, { name })} error={err[`heads.${i}.name`]} maxLength={40} /> : <b style={{ font: '700 14px var(--fb)' }}>{tx(d.name)}</b>}
           {may ? <Checkbox checked={d.concession} onChange={(concession) => set(i, { concession })} label={t('admin.fee_structure.concessions_apply')} /> : d.concession && <span className="chip v">{t('admin.fee_structure.concessions_apply')}</span>}
           {may && (
             <span className="tgrow">

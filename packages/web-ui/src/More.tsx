@@ -9,7 +9,7 @@ export function useMore<T>(items: readonly T[], step = 20): [T[], ReactNode] {
   const [n, setN] = useState(step);
   const left = items.length - n;
   const more = left > 0
-    ? <button type="button" className="more" onClick={() => setN(n + step)}>{t('ui.more.show')}{' '}{Math.min(step, left)} {t('ui.more.more')}<small>{left} {t('ui.more.not_shown')}</small></button>
+    ? <button type="button" className="more" onClick={() => setN(n + step)}>{t('ui.more.show_more', { n: Math.min(step, left) })}<small>{t('ui.more.n_not_shown', { n: left })}</small></button>
     : null;
   return [items.slice(0, n), more];
 }

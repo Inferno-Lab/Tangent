@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, hasKey, type AppRole } from '@tangent/config-engine';
-import { AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, formatExample, AppSignIn, DEFAULT_APP_SIGN_IN, type AppSignInRule } from '@tangent/contracts';
-import { Checkbox, DateField, FilePick, NumberField, TimeField } from './fields';
+import { ownText, AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, formatExample, AppSignIn, DEFAULT_APP_SIGN_IN, type AppSignInRule } from '@tangent/contracts';
+import { Checkbox, DateField, FilePick, NumberField, Switch, TimeField } from './fields';
 import { ColourField } from './ColourPicker';
 import { AreaField, ErrorLine, Field, PhoneField, SelectField } from './forms';
 import { Select } from './Select';
@@ -93,7 +93,7 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
   const list = Array.isArray(value) ? (value as string[]) : [];
   const toggle = (key: string, max?: number) => onChange(list.includes(key) ? list.filter((x) => x !== key) : max && list.length >= max ? list : [...list, key]);
   const box = (body: React.ReactNode) => (
-    <div className="fld" style={{ marginTop: 12 }}>
+    <div className="fld" data-ro={disabled || undefined} style={{ marginTop: 12 }}>
       <label>{label}</label>
       {body}
       {error ? <ErrorLine>{error}</ErrorLine> : help ? <div className="help">{help}</div> : null}
@@ -108,7 +108,7 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
   );
   switch (meta.kind) {
     case 'bool':
-      return box(<div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><button type="button" className={`sw ${value === true ? 'on' : ''}`} role="switch" aria-checked={value === true} aria-label={meta.label} disabled={disabled} onClick={() => onChange(value !== true)} /><span className="help" style={{ margin: 0 }}>{value === true ? tr('ui.settings.on') : tr('ui.settings.off')}</span></div>);
+      return box(<div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Switch on={value === true} onChange={onChange} label={meta.label} disabled={disabled} />{!disabled && <span className="help" style={{ margin: 0 }}>{value === true ? tr('ui.settings.on') : tr('ui.settings.off')}</span>}</div>);
     case 'enum': case 'language':
       return box(<Select value={str} onChange={onChange} disabled={disabled} aria-label={meta.label} options={(meta.options ?? []).map(([v, l]) => ({ value: v, label: l }))} />);
     case 'number':
@@ -118,7 +118,7 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
     case 'time': case 'date':
       return <div style={{ marginTop: 12 }}>{meta.kind === 'date' ? <DateField label={meta.label} value={str} onChange={(v) => onChange(v || null)} disabled={disabled} error={error} hint={typeof help === 'string' ? help || undefined : undefined} /> : <TimeField label={meta.label} value={str} onChange={(v) => onChange(v || null)} disabled={disabled} error={error} hint={typeof help === 'string' ? help || undefined : undefined} />}</div>;
     case 'textarea':
-      return box(<div className={`inp ${error ? 'err' : ''}`} style={{ height: 'auto' }}><textarea value={str} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={meta.label} placeholder={meta.example} style={ta} /></div>);
+      return box(<div className={`inp ${error ? 'err' : ''}`} style={{ height: 'auto' }}><textarea value={ownText(str)} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={meta.label} placeholder={meta.example} style={ta} /></div>);
     case 'logo':
       return box(<LogoPick has={!!str} url={ctx.logoUrl} picked={logo ?? null} disabled={disabled || !onLogo} onPick={(f) => onLogo?.(f)} />);
     case 'multi':
@@ -453,7 +453,7 @@ function PlaceField({ label, value, help, error, disabled, onChange }: { label: 
   return (
     <div className="fld" style={{ marginTop: 12 }}>
       <label>{label}</label>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="fend">
         <div style={{ flex: '1 1 220px', minWidth: 0 }}><Field label="" aria-label={typeof label === 'string' ? label : tr('ui.settings.place')} value={value} placeholder="51.5074, -0.1278" maxLength={60} disabled={disabled} onChange={onChange} /></div>
         <button type="button" className="btn sm" disabled={disabled || busy} onClick={here}><Icon name="map" />{busy ? tr('ui.settings.place_finding') : tr('ui.settings.place_here')}</button>
         {at && <a className="btn sm" href={`https://www.openstreetmap.org/?mlat=${at.lat}&mlon=${at.lng}#map=18/${at.lat}/${at.lng}`} target="_blank" rel="noreferrer">{tr('ui.settings.place_map')}</a>}
@@ -648,7 +648,7 @@ function GradingEditor({ value, max, disabled, onChange, points }: { value: Grad
         {value.length < max && <button type="button" className="btn sm" disabled={disabled} onClick={() => onChange([...value, { grade: '?', minPct: 0 }])}>{tr('ui.settings.add_a_grade')}</button>}
         <button type="button" className="btn sm" disabled={disabled} onClick={() => onChange(sorted(value))}>{tr('ui.settings.put_in_order')}</button>
       </div>
-      {lowest > 0 && <div className="help">{tr('ui.settings.no_grade_starts_at_0')}{' '}{lowest}{tr('ui.settings.would_get_no_grade_add')}</div>}
+      {lowest > 0 && <div className="help">{tr('ui.settings.no_grade_below', { lowest })}</div>}
     </div>
   );
 }
@@ -1134,7 +1134,7 @@ const nameOf = (x: unknown): string => {
   if (!x || typeof x !== 'object') return '';
   const o = x as Record<string, unknown>;
   const n = o.name ?? o.label ?? o.grade ?? o.key;
-  return typeof n === 'string' || typeof n === 'number' ? String(n) : '';
+  return typeof n === 'string' || typeof n === 'number' ? tx(String(n)) : '';
 };
 
 /**
@@ -1144,10 +1144,10 @@ const nameOf = (x: unknown): string => {
 export function settingText(meta: SettingMeta | undefined, v: unknown): string {
   if (isEmpty(v)) return tr('ui.settings.not_set');
   if (meta?.kind === 'appSignIn') { const all = AppSignIn.safeParse(v).data ?? DEFAULT_APP_SIGN_IN; return APP_ROLES.map((r) => `${APP_ROLE_LABELS[r]}: ${signInText(all[r])}`).join('; '); }
-  const opt = (x: string) => meta?.options?.find((o) => o[0] === x)?.[1] ?? (meta?.kind === 'language' ? languageLabel(x) : x);
+  const opt = (x: string) => meta?.options?.find((o) => o[0] === x)?.[1] ?? (meta?.kind === 'language' ? languageLabel(x) : tx(x));
   if (typeof v === 'boolean') return v ? tr('ui.settings.on') : tr('ui.settings.off');
   if (typeof v === 'number') return fmtNumber(v);
-  if (typeof v === 'string') return meta?.options || meta?.kind === 'language' ? opt(v) : v;
+  if (typeof v === 'string') return meta?.options || meta?.kind === 'language' ? opt(v) : ownText(v);
   if (Array.isArray(v)) return v.map((x) => (typeof x === 'string' ? opt(x) : nameOf(x))).filter(Boolean).join(', ') || tr('ui.settings.n_items', { n: v.length });
   // A structure of named lists (the school's own fields, steps): their names; otherwise how many parts it has.
   const named = Object.values(v as Record<string, unknown>).flatMap((x) => (Array.isArray(x) ? x.map(nameOf) : [])).filter(Boolean);

@@ -1,7 +1,8 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { SlotRow, WeekOf } from '@tangent/contracts';
-import { Dialog, ErrorLine, Field, Segmented, SelectField, useShake, t, Skeleton } from '@tangent/web-ui';
+import { Dialog, ErrorLine, Field, Segmented, SelectField, useShake, t, Skeleton, printDoc } from '@tangent/web-ui';
+import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { problem } from '../../app/kit';
 
@@ -86,6 +87,10 @@ export function WeekDialog({ days: shown, onClose }: { days: { day: number; name
   const rooms = useQuery({ queryKey: ['rooms'], queryFn: api.timetable.rooms, enabled: by === 'room' });
   const week = useQuery<WeekOf>({ queryKey: ['week-of', by, pick], queryFn: () => api.timetable.week(by === 'teacher' ? { teacherId: pick } : { room: pick }), enabled: !!pick });
   const w = week.data;
+  const { shell } = useShellChrome();
+  const under = (s: WeekOf['slots'][number]) => [s.className, by === 'room' ? s.substituteName ?? s.teacherName : s.room].filter(Boolean).join(' · ');
+  const print = () => { if (w) printDoc({ title: w.title, by: shell?.school.name ?? '', notes: [t('admin.timetable_page.timetable')], grid: true, landscape: true, head: ['', ...days.map((d) => nameOf(d) ?? '')],
+    rows: w.periods.filter((p) => p.kind === 'period').map((p) => [{ text: p.label, sub: p.starts }, ...days.map((d) => { const s = w.slots.find((x) => x.day === d && x.period === p.idx); return s ? { text: s.subjectName, sub: under(s) } : ''; })]) }); };
   return (
     <Dialog title={t('admin.timetable_tools.a_teacher_s_or_a')} onClose={onClose} width={860}>
       <div className="stack">
@@ -95,7 +100,7 @@ export function WeekDialog({ days: shown, onClose }: { days: { day: number; name
             <SelectField label={by === 'teacher' ? t('admin.timetable_tools.teacher') : t('admin.timetable_tools.room')} value={pick} onChange={setPick}
               options={[{ value: '', label: by === 'teacher' ? t('admin.timetable_tools.choose_a_teacher') : t('admin.timetable_tools.choose_a_room') }, ...(by === 'teacher' ? (staff.data ?? []).map((s) => ({ value: s.id, label: s.name })) : (rooms.data ?? []).map((r) => ({ value: r, label: r })))]} />
           </div>
-          {w && <button className="btn sm" onClick={() => window.print()}>{t('admin.timetable_tools.print')}</button>}
+          {w && <button className="btn sm" onClick={print}>{t('admin.timetable_tools.print')}</button>}
         </div>
         {week.isLoading && pick && <Skeleton kind="table" rows={5} />}
         {w && (
@@ -110,7 +115,7 @@ export function WeekDialog({ days: shown, onClose }: { days: { day: number; name
                     const s = w.slots.find((x) => x.day === d && x.period === p.idx);
                     return (
                       <span key={`${p.idx}-${d}`} style={{ padding: 8, borderRadius: 12, background: s ? 'var(--brand-soft)' : 'var(--s2)', minHeight: 44, font: '600 12px/1.3 var(--fb)' }}>
-                        {s ? <><b style={{ display: 'block' }}>{s.subjectName}</b>{s.className}{by === 'room' ? ` · ${s.substituteName ?? s.teacherName}` : s.room ? ` · ${s.room}` : ''}</> : ''}
+                        {s ? <><b style={{ display: 'block' }}>{s.subjectName}</b>{under(s)}</> : ''}
                       </span>
                     );
                   })}

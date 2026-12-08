@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { VAULT_FILE_MAX, VAULT_KINDS, VAULT_KIND_INFO, fmtDate, type VaultField, type VaultItem, type VaultItemInput, type VaultKind, type VaultRow, type VaultView } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyState, Field, FilePick, Icon, Menu, NumberField, Select, SelectField, Skeleton, busyFor, confirmFirst, t, useShake, type IconName } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyState, Field, FilePick, Icon, Menu, NumberField, Select, SelectField, Skeleton, busyFor, confirmFirst, t, useShake, type IconName, saveFile } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago, when } from '../../app/format';
@@ -30,7 +30,6 @@ const readAs = (f: File, text: boolean) => new Promise<string>((ok, no) => {
   r.onerror = () => no(new Error(t('console.vault_page.that_file_could_not_be_read')));
   if (text) r.readAsText(f); else r.readAsDataURL(f);
 });
-const saveBlob = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 const size = (n: number) => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 ** 2).toFixed(1)} MB`);
 
 const KIND_ICON: Record<VaultKind, IconName> = {
@@ -250,7 +249,7 @@ function ItemPanel({ r, view, say, onEdit, onOlder, onChanged, onBinned }: { r: 
       setTimeout(() => void navigator.clipboard.readText().then((now) => (now === value ? navigator.clipboard.writeText('') : undefined)).catch(() => undefined), 30_000);
     } catch { say(t('console.vault_page.the_browser_did_not_copy'), 'bad'); }
   };
-  const download = (f: VaultItem['attachments'][number]) => void app.api.vault.file(f.id).then((b) => saveBlob(b, f.name), (e: Error) => say(e.message, 'bad'));
+  const download = (f: VaultItem['attachments'][number]) => void app.api.vault.file(f.id).then((b) => saveFile(b, f.name), (e: Error) => say(e.message, 'bad'));
   const info = VAULT_KIND_INFO[r.kind];
   const weak = view.health.weak.includes(r.id), old = view.health.old.includes(r.id);
   const copyBtn = (label: string, value: string) => <button className="ib sm" aria-label={t('console.vault_page.copy')} data-tip={t('console.vault_page.copy')} onClick={() => void copy(label, value)}><Icon name="copy" size={16} /></button>;
@@ -497,7 +496,7 @@ function ExportDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: st
   const [err, setErr] = useState<Record<string, string>>({});
   const go = useMutation({
     mutationFn: () => app.api.vault.exportAll(p.a),
-    onSuccess: (r) => { saveBlob(new Blob([r.file], { type: 'application/json' }), r.name); onDone(t('console.vault_page.locked_copy_downloaded')); },
+    onSuccess: (r) => { saveFile(new Blob([r.file], { type: 'application/json' }), r.name); onDone(t('console.vault_page.locked_copy_downloaded')); },
     onError: (e) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? { a: Object.values(e.fields)[0]! } : { _: (e as Error).message }); shake.hit(); },
   });
   const check = () => {

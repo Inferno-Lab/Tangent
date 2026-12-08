@@ -170,7 +170,7 @@ function Reported({ say }: { say: (m: string, tone?: 'bad') => void }) { const a
       <section className="grid" style={{ marginTop: 12 }}>
         {rows.map((r) => (
           <div key={r.id} className="s4" style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-            <Photo id={r.fileId} alt={t('admin.gallery_page.reported_photo_in', { p0: r.album ?? 'an album' })} />
+            <Photo id={r.fileId} alt={t('admin.gallery_page.reported_photo_in', { p0: r.album ?? t('admin.gallery_page.an_album') })} />
             <b style={{ font: '700 14px var(--fb)', overflowWrap: 'anywhere' }}>“{r.reason}”</b>
             <small className="help">{r.by} · {r.album ?? t('admin.gallery_page.an_album')} · {stamp(r.createdAt)}</small>
             {canWrite && (

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { currencySymbol, readAmount, schoolToday, type ClassInfo, type AddressParts, type CustomValues } from '@tangent/contracts';
-import { DateField, Dialog, ErrorLine, Field, FilePick, PhoneField, SelectField, useShake, t as tr } from '@tangent/web-ui';
+import { DateField, Dialog, ErrorLine, Field, FilePick, PhoneField, SelectField, useShake, t as tr, saveFile } from '@tangent/web-ui';
 import { DialogActions as Actions, fieldsOf, messageOf, useFeeHeads } from '../../app/kit';
 import { useApp } from '../../app/context';
 import { NameFields, RecordFields, checkNames, emptyRec } from './StudentRecord';
@@ -58,14 +58,13 @@ export function AddStudentDialog({ classes, defaultClass, onClose, onDone }: { c
 }
 
 /** What the import dialog says and calls for each kind of record a page imports itself (the one import engine on the server). */
-const IMPORTS = { students: { one: 'student', many: 'students', columns: <><b>{tr('admin.student_dialogs.name_class_dob_guardian_phone')}</b> {tr('admin.student_dialogs.and')}{' '}<b>{tr('admin.student_dialogs.roll')}</b> {tr('admin.student_dialogs.or')}{' '}<b>{tr('admin.student_dialogs.admission_number')}</b> {tr('admin.student_dialogs.if_you_have_them')}</>, example: tr('admin.student_dialogs.name_class_dob_guardian_phone_2') },
-  staff: { one: 'person', many: 'staff', columns: <><b>{tr('admin.student_dialogs.name_email')}</b> {tr('admin.student_dialogs.and')}{' '}<b>{tr('admin.student_dialogs.phone_designation_department_role_subjects')}</b> {tr('admin.student_dialogs.if_you_have_them')}</>, example: tr('admin.student_dialogs.name_email_phone_designation_role') } };
+const IMPORTS = { students: { columns: <><b>{tr('admin.student_dialogs.name_class_dob_guardian_phone')}</b> {tr('admin.student_dialogs.and')}{' '}<b>{tr('admin.student_dialogs.roll')}</b> {tr('admin.student_dialogs.or')}{' '}<b>{tr('admin.student_dialogs.admission_number')}</b> {tr('admin.student_dialogs.if_you_have_them')}</>, example: tr('admin.student_dialogs.name_class_dob_guardian_phone_2') },
+  staff: { columns: <><b>{tr('admin.student_dialogs.name_email')}</b> {tr('admin.student_dialogs.and')}{' '}<b>{tr('admin.student_dialogs.phone_designation_department_role_subjects')}</b> {tr('admin.student_dialogs.if_you_have_them')}</>, example: tr('admin.student_dialogs.name_email_phone_designation_role') } };
 
 export function ImportDialog({ onClose, onDone, kind = 'students' }: { onClose: () => void; onDone: Done; kind?: keyof typeof IMPORTS }) { const { api } = useApp();
   const k = IMPORTS[kind];
   const run = kind === 'staff' ? api.staff.import : api.students.import;
   const template = kind === 'staff' ? api.staff.template : api.students.template;
-  const n = (x: number) => `${x} ${x === 1 ? k.one : k.many}`;
   const shake = useShake();
   const [csv, setCsv] = useState('');
   const [file, setFile] = useState('');
@@ -77,9 +76,9 @@ export function ImportDialog({ onClose, onDone, kind = 'students' }: { onClose: 
     setBusy(true);
     try { setResult(await run(csv)); setBusy(false); } catch (x) { setBusy(false); setErr(messageOf(x)); shake.hit(); }
   };
-  if (result) { const done = () => onDone(result.created || result.updated ? tr('admin.student_dialogs.imported', { n: n(result.created + result.updated) }) : '');
+  if (result) { const done = () => onDone(result.created || result.updated ? tr('admin.student_dialogs.imported', { kind, n: result.created + result.updated }) : '');
     return (
-      <Dialog title={result.created ? tr('admin.student_dialogs.added', { n: n(result.created), count: result.created }) : result.updated ? tr('admin.student_dialogs.updated', { n: n(result.updated), count: result.updated }) : tr('admin.student_dialogs.no_one_was_added')} onClose={done} width={520}>
+      <Dialog title={result.created ? tr('admin.student_dialogs.added', { kind, n: result.created }) : result.updated ? tr('admin.student_dialogs.updated', { kind, n: result.updated }) : tr('admin.student_dialogs.no_one_was_added')} onClose={done} width={520}>
         <p>{result.created && result.updated ? tr('admin.student_dialogs.already_here_updated', { updated: result.updated }) : ''}{result.skipped ? tr('admin.student_dialogs.skipped_fix_them_and_import', { skipped: result.skipped }) : tr('admin.student_dialogs.every_line_was_imported')}</p>
         {result.errors.length > 0 && (
           <ul style={{ margin: '0 0 8px', paddingInlineStart: 20, font: '600 13px/1.7 var(--fb)', color: 'var(--ink2)', maxHeight: 180, overflow: 'auto' }}>
@@ -91,13 +90,13 @@ export function ImportDialog({ onClose, onDone, kind = 'students' }: { onClose: 
     );
   }
   return (
-    <Dialog title={tr('admin.student_dialogs.import', { many: k.many })} onClose={onClose} shake={shake.cls} width={560}>
+    <Dialog title={tr('admin.student_dialogs.import', { kind })} onClose={onClose} shake={shake.cls} width={560}>
       <p>{tr('admin.student_dialogs.choose_an_excel_sheet_xlsx')}{' '}{k.columns}{tr('admin.student_dialogs.or_an_export_from_your')}{kind === 'staff' ? tr('admin.student_dialogs.they_are_invited_to_sign') : ''}</p>
       <form onSubmit={submit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="fld">
           <label htmlFor="csv">{tr('admin.student_dialogs.your_sheet')}</label>
           <div className={`inp ${err ? 'err shake' : ''}`} style={{ height: 'auto', padding: 12, alignItems: 'stretch' }}>
-            <textarea id="csv" value={file ? `${file} is ready to import.` : csv} readOnly={!!file} onChange={(e) => { setCsv(e.target.value); setErr(''); }} rows={7} placeholder={k.example} style={{ width: '100%', resize: 'vertical', font: '600 13px/1.5 ui-monospace,Consolas,monospace' }} />
+            <textarea id="csv" value={file ? tr('admin.student_dialogs.file_ready', { file }) : csv} readOnly={!!file} onChange={(e) => { setCsv(e.target.value); setErr(''); }} rows={7} placeholder={k.example} style={{ width: '100%', resize: 'vertical', font: '600 13px/1.5 ui-monospace,Consolas,monospace' }} />
           </div>
           {err && <ErrorLine>{err}</ErrorLine>}
         </div>
@@ -106,7 +105,7 @@ export function ImportDialog({ onClose, onDone, kind = 'students' }: { onClose: 
             if (/\.xlsx$/i.test(f.name)) { const r = new FileReader(); r.onload = () => { setCsv(String(r.result)); setFile(f.name); setErr(''); }; r.readAsDataURL(f); }
             else void f.text().then((t) => { setCsv(t); setFile(''); setErr(''); });
           }}>{tr('admin.student_dialogs.choose_a_file')}</FilePick>
-          <button type="button" className="btn sm" onClick={() => void template().then((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${kind}-template.xlsx`; a.click(); URL.revokeObjectURL(a.href); })}>{tr('admin.student_dialogs.download_the_template')}</button>
+          <button type="button" className="btn sm" onClick={() => void template().then((b) => saveFile(b, `${kind}-template.xlsx`))}>{tr('admin.student_dialogs.download_the_template')}</button>
           {file && <span className="chip v">{file}</span>}
         </div>
         <Actions onClose={onClose} busy={busy} label={tr('admin.student_dialogs.import_2')} />

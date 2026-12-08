@@ -50,3 +50,5 @@ export * from './settings';
 export * from './custom-fields';
 export * from './i18n';
 export * from './Qr';
+export * from './saveFile';
+export * from './printDoc';

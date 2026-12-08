@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtDate, DATA_REQUEST_KINDS, type DataRequestRow } from '@tangent/contracts';
-import { Dialog, EmptyNote, Field, SelectField, useShake, useToast, EmptyState, t } from '@tangent/web-ui';
+import { Dialog, EmptyNote, Field, SelectField, useShake, useToast, EmptyState, t, saveFile } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AddBtn, AreaField, problem } from '../../app/kit';
 import { Page } from '../../app/Page';
@@ -21,15 +21,10 @@ export function PrivacyPage() {
   const refresh = () => void qc.invalidateQueries({ queryKey: ['privacy'] });
   const rows = reqs.data ?? [];
   const open = rows.filter((r) => r.status === 'open').length;
-  // The copy an access request is answered with, saved as a zip of spreadsheets.
+  // The copy an access request is answered with, saved as one spreadsheet.
   const download = async (r: DataRequestRow) => {
     try {
-      const blob = await app.api.privacy.exportData(r.id);
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${r.subjectName || 'data'}.zip`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      saveFile(await app.api.privacy.exportData(r.id), `${r.subjectName || 'data'}.xlsx`);
     } catch (e) { say((e as Error).message, 'bad'); }
   };
   return (

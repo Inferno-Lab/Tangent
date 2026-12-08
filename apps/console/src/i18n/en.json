@@ -2465,6 +2465,7 @@
  "console.integrations_hb.and_n_more": "and {n} more: {what}",
  "console.integrations_hb.and_word": ", ",
  "console.integrations_hb.as_the_phone": "As the phone would show it",
+ "console.integrations_hb.as_the_mailbox": "As it arrives in their mailbox",
  "console.integrations_hb.at_each_price": "at each connection’s price",
  "console.integrations_hb.back_to_sandbox_note": "Going back to sandbox is immediate: every message lands in the Test inbox again.",
  "console.integrations_hb.before_families": "Before families get real messages",

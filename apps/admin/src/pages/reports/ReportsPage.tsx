@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReportData, ReportQuery } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Select, SelectField, EmptyState, EmptyNote, currentLanguage, t, busyFor, Skeleton, useStartsAtTop, confirmFirst } from '@tangent/web-ui';
+import { fmtDate, schoolToday, type ReportData, type ReportQuery } from '@tangent/contracts';
+import { Checkbox, DateField, Dialog, Select, SelectField, EmptyState, EmptyNote, currentLanguage, t, busyFor, Skeleton, useStartsAtTop, confirmFirst, saveFile, printDoc } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { Ico, useOpenParam } from '../../app/kit';
+import { useShellChrome } from '../../app/Layout';
 import { usePageTabs } from '../../app/tabs';
 
 /** Which reports each tab of the page (config-engine: the school module's reports page) holds, by the server's report areas. */
@@ -24,6 +25,7 @@ const names = (xs: string[]) => new Intl.ListFormat(currentLanguage(), { type: '
 
 export function ReportsPage() {
   const app = useApp();
+  const chrome = useShellChrome();
   const { toast, say } = useToast();
   const all = useQuery({ queryKey: ['reports'], queryFn: app.api.reports.list, staleTime: 10 * 60_000 });
   const { tab, tabs } = usePageTabs('/reports', Object.fromEntries(Object.entries(AREAS).map(([k, a]) => [k, all.data?.filter((r) => r.area === a).length ?? 0])));
@@ -53,12 +55,7 @@ export function ReportsPage() {
   const download = async () => {
     setBusy(true);
     try {
-      const csv = await app.api.reports.csv(pick, q);
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }));
-      a.download = t('admin.reports_page.csv', { p0: d?.title ?? 'Report', p1: d?.scope ?? '' });
-      a.click();
-      URL.revokeObjectURL(a.href);
+      saveFile(await app.api.reports.sheet(pick, q), `${[d?.title, d?.scope].filter(Boolean).join(' - ')}.xlsx`);
       say(t('admin.reports_page.report_downloaded'));
     } catch (e) { say((e as Error).message, 'bad'); } finally { setBusy(false); }
   };
@@ -81,6 +78,9 @@ export function ReportsPage() {
       {c.label}{sort?.key === c.key ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
     </button>
   );
+  // Every row and column on paper, in the order on screen, whatever is folded here.
+  const print = () => { if (d) printDoc({ title: d.title, by: chrome.shell?.school.name ?? '', notes: [`${d.scope} · ${fmtDate(schoolToday(), 'long')}`], figures: d.summary, head: d.columns.map((c) => c.label),
+    rows: rows.map((r) => d.columns.map((c) => r[c.key] ?? '')), ends: d.columns.flatMap((c, i) => (c.align === 'right' ? [i] : [])), landscape: d.columns.length > 8 }); };
   const sent = (schedules.data ?? []).filter((s) => s.reportId === pick)
     .map((s) => s.every === 'week' ? t('admin.reports_page.sent_weekly', { day: weekday(s.day), to: names(s.toNames) }) : t('admin.reports_page.sent_monthly', { day: s.day, to: names(s.toNames) }));
   return (
@@ -88,7 +88,7 @@ export function ReportsPage() {
       error={all.isError && !all.data ? { message: (all.error as Error).message, retry: () => void all.refetch() } : null}
       tabs={tabs} overlays={scheduling && pick ? <Schedules reportId={pick} title={info?.title ?? ''} classId={q.classId ?? null} onClose={() => setScheduling(false)} say={say} /> : undefined}
       actions={<>{d && <>
-        <button className="btn" onClick={() => window.print()}><Ico d="print" />{t('admin.reports_page.print')}</button>
+        <button className="btn" onClick={print}><Ico d="print" />{t('admin.reports_page.print')}</button>
         <button className="btn" disabled={busy} onClick={() => void download()}><Ico d="download" />{busy ? t('admin.reports_page.preparing') : t('admin.reports_page.download')}</button>
         <button className="btn pri" onClick={() => setScheduling(true)}><Ico d="mail" />{t('admin.reports_page.send_regularly')}</button>
       </>}</>}>

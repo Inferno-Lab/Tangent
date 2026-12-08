@@ -67,16 +67,16 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
         <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <div className="g" style={{ gridTemplateColumns: 'minmax(0,1.5fr) repeat(2,minmax(0,1fr))' }}>
             <section className="card deep">
-              <span className="lbl">{t('admin.fees_page.collected_in')}{' '}{s.monthLabel}</span>
+              <span className="lbl">{t('admin.fees_page.collected_in_period', { period: s.monthLabel })}</span>
               <div className="fig" style={{ fontSize: 'clamp(34px, 11vw, 64px)' }}><Roll digits={rollDigits(money(s.collected))} /></div>
               {s.due > 0 && <div className="bar" style={{ height: 10, background: 'var(--deep3)' }}><i style={{ width: `${s.pct}%`, background: 'var(--bright)' }} /></div>}
               <span className="note">{s.due ? t('admin.fees_page.paid_of_due', { pct: s.pct, due: money(s.due), left: money(s.pending) }) : t('admin.fees_page.nothing_falls_due')}{earlier > 0 && ` · ${t('admin.fees_page.paid_earlier', { amount: money(earlier) })}`}</span>
-              {s.collectedDelta !== 0 && <span className={`tag ${s.collectedDelta > 0 ? 'ok' : 'bad'}`} style={{ alignSelf: 'flex-start' }}><Icon name={s.collectedDelta > 0 ? 'upRight' : 'downRight'} size={14} className="i" />{Math.abs(s.collectedDelta)}{t('admin.fees_page.on_last')}{' '}{period}</span>}
+              {s.collectedDelta !== 0 && <span className={`tag ${s.collectedDelta > 0 ? 'ok' : 'bad'}`} style={{ alignSelf: 'flex-start' }}><Icon name={s.collectedDelta > 0 ? 'upRight' : 'downRight'} size={14} className="i" />{t('admin.fees_page.change_on_last', { n: Math.abs(s.collectedDelta), period })}</span>}
             </section>
             <section className="card">
               <span className="lbl">{t('admin.fees_page.not_yet_due')}</span>
               <b className="d" style={{ fontSize: 40, lineHeight: '44px' }}>{money(s.pending)}</b>
-              <small className="t2" style={{ fontSize: 14 }}>{t('admin.fees_page.falls_due_later')}{' '}{period === 'month' ? t('admin.fees_page.this_month_2') : period === 'term' ? t('admin.fees_page.this_term_2') : t('admin.fees_page.this_year_2')}</small>
+              <small className="t2" style={{ fontSize: 14 }}>{t('admin.fees_page.falls_due_later', { when: period === 'month' ? t('admin.fees_page.this_month_2') : period === 'term' ? t('admin.fees_page.this_term_2') : t('admin.fees_page.this_year_2') })}</small>
             </section>
             <section className="card">
               <span className="lbl">{t('admin.fees_page.overdue')}</span>

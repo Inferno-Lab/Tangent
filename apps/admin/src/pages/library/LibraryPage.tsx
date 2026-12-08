@@ -137,7 +137,7 @@ export function LibraryPage() { const app = useApp();
                 <div key={r.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 52, padding: '10px 20px', flexWrap: 'wrap' }}>
                   <span className={`chip ${r.status === 'ready' ? 'g' : 'v'}`}>{r.status === 'ready' ? tr('admin.library_page.ready_at_the_desk') : tr('admin.library_page.waiting_2')}</span>
                   <b style={{ flex: 1, minWidth: 160, font: '700 13px/1.35 var(--fb)' }}>{r.title}</b>
-                  <span className="help" style={{ margin: 0 }}>{r.student} {tr('admin.library_page.since')}{' '}{stamp(r.createdAt)}</span>
+                  <span className="help" style={{ margin: 0 }}>{tr('admin.library_page.waiting_since', { student: r.student, when: stamp(r.createdAt) })}</span>
                   {canWrite && r.status === 'ready' && (() => { const b = v.books.find((x) => x.id === r.bookId); return b && b.copies - b.out > 0
                     ? <button className="btn sm pri" onClick={() => setDlg({ kind: 'issue', book: b, to: { id: r.studentId, name: r.student, className: '' } })}>{tr('admin.library_page.lend_it')}</button> : null; })()}
                   {canWrite && <button className="btn sm" onClick={() => setCancelling(r)}>{tr('admin.library_page.cancel')}</button>}
@@ -240,7 +240,7 @@ function ReturnDialog({ loan, finesTo, onClose, onDone }: { loan: LoanRow; fines
   return (
     <Dialog title={tr('admin.library_page.take_back_2', { title: loan.title })} onClose={onClose} width={500} shake={shake.cls}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.from')}{' '}{loan.student}, {loan.className}. {loan.overdueDays > 0 ? tr('admin.library_page.it_is_days_late_the', { overdueDays: loan.overdueDays, amount: fmtMoney(loan.fine) }) : tr('admin.library_page.it_is_on_time')}</p>
+        <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.from_borrower', { student: loan.student, className: loan.className })} {loan.overdueDays > 0 ? tr('admin.library_page.it_is_days_late_the', { overdueDays: loan.overdueDays, amount: fmtMoney(loan.fine) }) : tr('admin.library_page.it_is_on_time')}</p>
         <Segmented label={tr('admin.library_page.how_it_came_back')} value={outcome} onChange={(o) => { setOutcome(o); setErr({}); }} options={[{ value: 'returned', label: tr('admin.library_page.returned') }, { value: 'damaged', label: tr('admin.library_page.damaged') }, { value: 'lost', label: tr('admin.library_page.lost') }]} />
         {outcome !== 'returned' && <NumberField label={outcome === 'lost' ? tr('admin.library_page.what_it_costs_to_replace') : tr('admin.library_page.what_the_damage_costs')} value={charge} onChange={setCharge} min={0} max={100000} />}
         {outcome === 'lost' && <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.one_copy_fewer_is_on')}</p>}

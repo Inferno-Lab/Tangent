@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { I18N_SURFACES, I18N_SURFACE_LABELS, languageLabel, type I18nSurface, type TranslationRow } from '@tangent/contracts';
-import { AreaField, Checkbox, FilePick, Field, Segmented, Select, EmptyNote, useMore } from '@tangent/web-ui';
+import { AreaField, Checkbox, FilePick, Field, Segmented, Select, EmptyNote, useMore, saveFile } from '@tangent/web-ui';
 import { Card, Page, Tiles, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { t } from '@tangent/web-ui';
+import { readFile } from '../school/DataTab';
 
 type Filter = 'missing' | 'review' | 'all';
 const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
@@ -34,17 +35,11 @@ export function LanguagesPage() {
     onError: (e) => say((e as Error).message, 'bad'),
   });
   const bring = useMutation({
-    mutationFn: (csv: string) => app.api.languages.importCsv(lang, surface, csv),
+    mutationFn: (csv: string) => app.api.languages.importSheet(lang, surface, csv),
     onSuccess: (r) => { refresh(); say(t('console.languages_page.texts_saved', { saved: r.saved, p1: r.refused.length ? t('console.languages_page.n_refused', { n: r.refused.length }) : '' })); },
     onError: (e) => say((e as Error).message, 'bad'),
   });
-  const download = () => void app.api.languages.exportCsv(lang, surface).then(({ csv }) => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = `tangent-${surface}-${lang}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }, (e: Error) => say(e.message, 'bad'));
+  const download = () => void app.api.languages.sheet(lang, surface).then((b) => saveFile(b, `tangent-${surface}-${lang}.xlsx`), (e: Error) => say(e.message, 'bad'));
   const mine = summary.data?.find((l) => l.code === lang);
   const total = mine ? I18N_SURFACES.reduce((n, s) => n + mine.surfaces[s].total, 0) : 0;
   const done = mine ? I18N_SURFACES.reduce((n, s) => n + mine.surfaces[s].translated, 0) : 0;
@@ -54,7 +49,7 @@ export function LanguagesPage() {
       loading={summary.isLoading} error={summary.isError ? { message: (summary.error as Error).message, retry: () => void summary.refetch() } : null}
       filters={<Select compact aria-label={t('console.languages_page.language')} value={lang} onChange={setLang} options={(summary.data ?? []).map((l) => ({ value: l.code, label: languageLabel(l.code) }))} />}
       actions={canWrite && <>
-        <FilePick accept=".csv,.txt" onPick={(f) => void f.text().then((csv) => bring.mutate(csv))} disabled={bring.isPending}>{t('console.languages_page.bring_in_a_sheet')}</FilePick>
+        <FilePick accept=".xlsx,.csv,.txt" onPick={(f) => void readFile(f).then((csv) => bring.mutate(csv), (e: Error) => say(e.message, 'bad'))} disabled={bring.isPending}>{t('console.languages_page.bring_in_a_sheet')}</FilePick>
         <button className="btn pri" disabled={draft.isPending} onClick={() => draft.mutate()}>{draft.isPending ? t('console.languages_page.drafting') : t('console.languages_page.draft_the_missing')}</button>
       </>}>
       <Tiles items={[
