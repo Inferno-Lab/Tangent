@@ -6,7 +6,7 @@ const id = (p: string) => `${p}_${randomBytes(9).toString('base64url')}`;
 
 async function inbox(c: Ctx, channel: string, m: OutMessage): Promise<{ providerId: string; delivered: true }> {
   const msgId = id('msg');
-  await c.pool.query('insert into sandbox_messages (id, school_slug, channel, to_addr, subject, body) values ($1,$2,$3,$4,$5,$6)', [msgId, c.schoolSlug, channel, m.to, m.subject ?? null, m.text]);
+  await c.pool.query('insert into sandbox_messages (id, school_slug, channel, to_addr, subject, body, mail) values ($1,$2,$3,$4,$5,$6,$7)', [msgId, c.schoolSlug, channel, m.to, m.subject ?? null, m.text, m.mail ? JSON.stringify(m.mail) : null]);
   return { providerId: msgId, delivered: true };
 }
 

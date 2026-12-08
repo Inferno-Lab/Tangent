@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { CAPABILITY_LABELS, providerDef, type Capability, type DeliveryStatus } from '@tangent/contracts';
 import { constantTimeEqual, seal, unseal } from '@tangent/security';
+import { emailHtml, type Mail } from './email-html.js';
 import { ADAPTERS } from './providers/index.js';
 import { ProviderError, segments, fill, type Adapter, type Ctx, type InboundRequest, type InboundResult, type MessageCapability } from './types.js';
 
@@ -42,7 +43,8 @@ export interface SendInput {
   to: string;
   body: string;
   subject?: string;
-  html?: string;
+  /** Who an email is from (a school's name, colour and contact), and the code or button it carries; without it, Tangent. */
+  mail?: Mail;
   messageKey?: string;
   vars?: Record<string, string>;
   language?: string;
@@ -190,7 +192,7 @@ export class Hub {
     p.ctx.route.sendEmail = async (to: string, subject: string, body: string) => {
       const r = await this.resolve('email', null, 'tangent', to);
       if (r.sandbox || !r.adapter.email) throw new ProviderError('The email connection is not live, so it cannot send alerts.', true);
-      await r.adapter.email(r.ctx, { to, subject, text: body, vars: {}, messageKey: 'alert' });
+      await r.adapter.email(r.ctx, { to, subject, text: body, html: emailHtml(subject, body, this.o.baseUrl), vars: {}, messageKey: 'alert' });
     };
     await p.adapter.alert(p.ctx, { title, text });
     return true;
@@ -220,7 +222,7 @@ export class Hub {
     await this.o.pool.query(
       `insert into message_log (id, school_slug, channel, to_addr, message_key, subject, body, vars, language, status, error, send_after)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-      [msgId, m.schoolSlug, m.channel, m.to, m.messageKey ?? null, m.subject ?? null, m.body, JSON.stringify({ ...(m.vars ?? {}), ...(m.html ? { __html: m.html } : {}) }), m.language ?? 'en', status, m.refuse ?? null, held]);
+      [msgId, m.schoolSlug, m.channel, m.to, m.messageKey ?? null, m.subject ?? null, m.body, JSON.stringify({ ...(m.vars ?? {}), ...(m.mail ? { __mail: JSON.stringify(m.mail) } : {}) }), m.language ?? 'en', status, m.refuse ?? null, held]);
     if (status !== 'queued') return msgId;
     // Sign-in codes go now; so does anything bound for the Test inbox, so the test track shows it at once. The rest is dispatched.
     let r: Resolved | null = null;
@@ -257,7 +259,7 @@ export class Hub {
       const msgId = id('msg');
       return {
         id: msgId, school_slug: m.schoolSlug, channel: m.channel, to_addr: m.to, message_key: m.messageKey ?? null, subject: m.subject ?? null, body: m.body,
-        vars: { ...(m.vars ?? {}), ...(m.html ? { __html: m.html } : {}) }, language: m.language ?? 'en', status,
+        vars: { ...(m.vars ?? {}), ...(m.mail ? { __mail: JSON.stringify(m.mail) } : {}) }, language: m.language ?? 'en', status,
         error: m.refuse ?? (r instanceof Error ? r.message.slice(0, 500) : null), send_after: held, attempts: inbox ? 1 : 0,
         connection_id: inbox ? 'sandbox' : null, provider_message_id: inbox ? msgId : null, sent_at: inbox ? now : null,
       };
@@ -272,8 +274,8 @@ export class Hub {
       const inbox = chunk.filter((r) => r.status === 'delivered');
       if (inbox.length) {
         await this.o.pool.query(
-          `insert into sandbox_messages (id, school_slug, channel, to_addr, subject, body)
-           select id, school_slug, channel, to_addr, subject, body from jsonb_to_recordset($1::jsonb) as x(id text, school_slug text, channel text, to_addr text, subject text, body text)`,
+          `insert into sandbox_messages (id, school_slug, channel, to_addr, subject, body, mail)
+           select id, school_slug, channel, to_addr, subject, body, (vars->>'__mail')::jsonb from jsonb_to_recordset($1::jsonb) as x(id text, school_slug text, channel text, to_addr text, subject text, body text, vars jsonb)`,
           [JSON.stringify(inbox)]);
       }
     }
@@ -321,8 +323,8 @@ export class Hub {
   private async sendVia(r: Resolved, row: Record<string, any>): Promise<{ providerId: string | null; segments?: number; delivered?: boolean }> {
     const channel = row.channel as MessageCapability | 'push';
     const vars: Record<string, string> = { ...(row.vars ?? {}) };
-    const html = vars.__html;
-    delete vars.__html;
+    const mail = JSON.parse(vars.__mail ?? '{}') as Mail;
+    delete vars.__mail;
     if (channel === 'push') {
       const tokens = r.sandbox ? [row.to_addr] : (await this.o.pushTokens?.(row.school_slug, row.to_addr)) ?? [];
       if (!tokens.length) throw new ProviderError('This person has no phone signed in to the app.', true);
@@ -338,8 +340,8 @@ export class Hub {
       "select provider_template_id, dlt_template_id, approved_text from integration_templates where connection_id = $1 and message_key = $2 and language in ($3, 'en') order by language = $3 desc limit 1",
       [r.conn!.id, row.message_key, row.language])).rows[0];
     const text = t ? fill(t.approved_text, vars) : row.body;
-    const res = await fn(r.ctx, { to: row.to_addr, text, subject: row.subject ?? undefined, html, messageKey: row.message_key ?? undefined, templateId: t?.provider_template_id,
-      dltTemplateId: t?.dlt_template_id ?? undefined, language: row.language, vars });
+    const res = await fn(r.ctx, { to: row.to_addr, text, subject: row.subject ?? undefined, html: channel === 'email' ? emailHtml(row.subject ?? 'Tangent', text, this.o.baseUrl, mail) : undefined, messageKey: row.message_key ?? undefined, templateId: t?.provider_template_id,
+      dltTemplateId: t?.dlt_template_id ?? undefined, language: row.language, vars, mail });
     return { ...res, segments: res.segments ?? (channel === 'sms' ? segments(text) : undefined) };
   }
 
