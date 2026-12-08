@@ -19,7 +19,7 @@ gestures, reduced motion) and micro-interaction specs (trigger, rules, feedback,
 - Haptics, TalkBack and VoiceOver, and a real device. Everything in the app was shot headlessly.
 - Motion was judged from the CSS and code and from still frames. Slide-to-pay and pull-to-refresh were not exercised as gestures.
 - Hindi and Marathi in the app: the packs load from the server and were not loaded in the harness, so the mixed-language
-  rendering (about 58 % of keys are translated) was not seen. Arabic (right-to-left) was not seen either.
+  rendering (about 58 % of keys were translated then; Hindi and Gujarati are whole since 8 December 2026) was not seen. Arabic (right-to-left) was not seen either.
 - Staff app roles other than the class teacher (no other staff role was shot in the app).
 - Offline and 401 only through the browser harness, not on a phone.
 - Each contact sheet shows the top of a page (the automated probes saw the whole page); long pages below the first screens were

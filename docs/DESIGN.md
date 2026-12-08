@@ -75,7 +75,7 @@ Colour rules:
 | caption | Manrope 600 · 12 | Chips, captions |
 | label | Manrope 700 · 11 uppercase +.08em | Group labels, table headers |
 
-- Numbers use `font-variant-numeric: tabular-nums` (class `num`). Devanagari: Noto Sans Devanagari.
+- Numbers use `font-variant-numeric: tabular-nums` (class `num`). Hindi and Marathi: Noto Sans Devanagari; Gujarati: Noto Sans Gujarati.
 - Sentence case everywhere. Plain words ("Waiting for approval", "Not marked"), never jargon in front of staff.
 
 ### Shape, depth, spacing

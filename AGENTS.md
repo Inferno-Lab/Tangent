@@ -2,7 +2,7 @@
 
 Tangent is a school platform: a TypeScript backend, a school admin, a console and the Flutter school app (parents, teachers, and students and bus drivers where the school turns them on from the console) in one design system, **Tangent Hue** (`design/hue/`). Admin and console wear it in the **Nest look** (the owner's choice, 14 November 2026): Hue's layouts, parts, icons and empty states, with Nest's warm neutral surfaces, Manrope and Bricolage Grotesque, pill controls, 24px cards, spot illustrations and motion. The Flutter app is always built for a school (`SCHOOL` and `API_BASE_URL`): it signs in and reads the school's data through the family API (`/v1/f/*`, see `docs/API_CONTRACT.md`). Read this file first. It is the single source of truth: `CLAUDE.md` only points here.
 
-Work reaches `main` only through a pull request whose CI is green (see **How work ships** below); the Render test deployment builds from `main`, so a change reaches `https://tangent-36wq.onrender.com` only after it is merged. Tangent Hue replaced the older Chalk & Glass (app) and Nest (admin, console) looks; `redesign/chalk-glass` and `apple_glass` remain on GitHub as history.
+Work reaches `main` only through a pull request whose CI is green (see **How work ships** below); the Render test deployment builds from `main`, so a change reaches `https://tangent.uno` only after it is merged. Tangent Hue replaced the older Chalk & Glass (app) and Nest (admin, console) looks; `redesign/chalk-glass` and `apple_glass` remain on GitHub as history.
 
 ## Work in depth (every task, whatever its size)
 
@@ -17,7 +17,7 @@ Enforced: Claude Code reads this section before every prompt (`.claude/settings.
 
 ## The platform (admin, console, backend) lives next to the app
 
-This repository is also a TypeScript monorepo: `apps/admin` (school admin), `apps/console` (Tangent control room), `apps/api` + `apps/console-api` + `apps/server` (NestJS backend, one PostgreSQL database per school), `packages/*` (contracts, config engine, db, security, tenancy, api-client, web-ui, integrations, nest-kit). **Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first for anything outside `lib/`**: what exists, why it is built that way, how to run and verify it, how it is deployed (`https://tangent-36wq.onrender.com`). What is planned and not built yet is in [`docs/one-shot-plan.md`](docs/one-shot-plan.md) and [`docs/one-shot-status.md`](docs/one-shot-status.md). The look of admin and console is in [`docs/DESIGN.md`](docs/DESIGN.md) and the approved boards in [`design/`](design/README.md); both follow [`design/hue/README.md`](design/hue/README.md).
+This repository is also a TypeScript monorepo: `apps/admin` (school admin), `apps/console` (Tangent control room), `apps/api` + `apps/console-api` + `apps/server` (NestJS backend, one PostgreSQL database per school), `packages/*` (contracts, config engine, db, security, tenancy, api-client, web-ui, integrations, nest-kit). **Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first for anything outside `lib/`**: what exists, why it is built that way, how to run and verify it, how it is deployed (`https://tangent.uno`). What is planned and not built yet is in [`docs/one-shot-plan.md`](docs/one-shot-plan.md) and [`docs/one-shot-status.md`](docs/one-shot-status.md). The look of admin and console is in [`docs/DESIGN.md`](docs/DESIGN.md) and the approved boards in [`design/`](design/README.md); both follow [`design/hue/README.md`](design/hue/README.md).
 
 Platform commands (Node 24, pnpm 10):
 
@@ -29,9 +29,10 @@ bash tools/dev-reset.sh &           # local PostgreSQL + server + Sunrise Valley
 pnpm --filter @tangent/admin dev    # http://localhost:5173/s/sunrise-valley
 pnpm --filter @tangent/console dev  # http://localhost:5174
 node tools/check-pages.mjs          # every page at 390 and 1440, in parallel: errors, overflow, clipping (--changed: what changed;
-                                    #   --full: 4 widths × light/dark, as CI; --scans all: gaps, fit, cutoff, scroll, tight, align, long, empty;
-                                    #   --popups: also opens each page's drawers and dialogs and checks inside them)
-node tools/e2e-flows.mjs            # 62 browser flows (re-run dev-reset first; it changes data; ONLY="text" runs some)
+                                    #   --full: 4 widths × light/dark, as CI; --scans all: gaps, fit, cutoff, scroll, tight, align, long, empty; --lang hi|gu: the admin in that language;
+                                    #   --popups: also opens each page's drawers and dialogs and checks inside them; --deep: every button, and what opens
+                                    #   inside those; --as all|librarian,…: as those people, whose forms the principal cannot open)
+node tools/e2e-flows.mjs            # 67 browser flows (re-run dev-reset first; it changes data; ONLY="text" runs some)
 node tools/check-roles.mjs          # the admin as every starting role: each menu opens cleanly, nothing else opens (read-only)
 ```
 
@@ -56,8 +57,19 @@ node tools/check-roles.mjs          # the admin as every starting role: each men
 - A welcome or tip that is not an empty list can be closed (`onClose`) and stays closed (`tips.hidden`). Toasts are timed by `useToast()` and every one closes itself (an error after 8 s).
 - A list that can grow past about 25 rows scrolls inside its card (`.lscroll`) or shows a page at a time (`useMore`); a server-paged list keeps Newer/Older under it. A table row (`.rw`) has a minimum height and grows with what wraps in it. Nothing is cut with an ellipsis or a line clamp: text wraps (`overflow-wrap:anywhere`), and a select's choice takes a second line. Never stretch a card to fill the window; put short cards side by side instead. Cards side by side end on one line (`data-even` rows and `.cards` grow the shorter one's last card to its row) and a row of cards a list makes never ends half empty (`.cards`, `.flow`).
 - A popup locks the page under it and its scrim dims without a blur (a blur repaints the page on every scroll). Wrap a conditionally shown overlay in `<Presence>` so it fades out. Time every motion with `--t1/2/3` (120/200/300 ms), never a literal duration.
-- Every field, select and button is 42px tall, so a row of them lines up; a select in a row fits its longest choice (`SelectField fit`). Fields side by side go in a `.two` row, whose subgrid keeps their boxes level however their labels wrap; a field with controls beside it (small buttons, ticks, a chip, a row number) goes in a `.fend` row, or a `.frow` when a message shows under the field (`blocks.css`), never a margin that nudges a control level. The `fields` scan fails any page or popup whose fields start or end apart or whose controls are not level with the field's box; CI opens every page's popups at 1440, 768 and 390, and `check-roles` runs it on every page as each role (a form only some roles edit).
+- A control the person cannot use looks like text, not like a control: a read-only `Select` has no arrow (`data-ro`), a switch is `Switch`. A popup is placed by `placeBy`, which keeps all of it in the window. Every field, select and button is 42px tall, so a row of them lines up; a select in a row fits its longest choice (`SelectField fit`). Fields side by side go in a `.two` row, whose subgrid keeps their boxes level however their labels wrap; a field with controls beside it (small buttons, ticks, a chip, a row number) goes in a `.fend` row, or a `.frow` when a message shows under the field (`blocks.css`), never a margin that nudges a control level. The `fields` scan fails any page or popup whose fields start or end apart or whose controls are not level with the field's box; CI opens every page's popups at 1440, 768 and 390, and `check-roles` runs it on every page as each role (a form only some roles edit).
 - Check the pages a change reaches (`node tools/check-pages.mjs --changed`, with `--scans cutoff` for text that is cut off) and the flows it touches. Every run (CI's `--full` too) fails a page with a layout hole (a half-empty row, columns ending more than 16px apart, a blank inside a card), a list or table that squares a card's rounded corner (cards clip what they hold), a field label that starts off its box, an email or link that runs out of its card when it is long (the scan stretches every one it finds; cards break long words), text clipped by its card (measured on the text, not its box), or a tooltip off its element or out of the window.
+
+**Words and languages** (the checks below fail the build)
+- **Hindi and Gujarati are whole** in the admin, the app and the server's text; the console is in English. A new text gets its English, its `hi` and its `gu` in the same commit: `apps/admin/src/i18n`, `packages/web-ui/src/i18n`, `assets/i18n` by key, and `packages/contracts/i18n` by its English (`tx('…')`, listed by `node tools/i18n-text.mjs`; build contracts and config-engine first). Checked by `rules.test.ts`, `test/i18n_assets_test.dart` and `i18n-text.mjs --check`. After a change, read the page itself: `check-pages.mjs --lang gu`, `SHOOT_LANG=gu`.
+- **The voice is how a school talks**, never officialese: everyday words, the familiar English ones in the local script (स्टूडेंट, फ़ीस, होमवर्क, एग्ज़ाम; સ્ટુડન્ટ, ફી, હોમવર્ક), polite forms (करें, કરો), Latin digits. Gujarati keeps its own everyday words: વાલી, હાજરી, ધોરણ, પરીક્ષા, રજા.
+- **Dates follow the language by themselves**: in the app `AppLocale.apply` sets it for every `DateFormat`, so none is given a locale (only a date for the server: `DateFormat('yyyy-MM-dd', 'en')`); letter spacing is off in joined scripts (`AppLocale.tracked`, `nest.css`).
+- **A sentence is one text with its values in it** (`'{name} leaves early'`), never pieces joined in code: the order differs in each language. Counts use a plural.
+- **What the server keeps is read in the reader's language, not the writer's**: a request's title is stored in English (`keep()`) and read by `approvalText()`; list names go through `itemName`; a message's value that depends on the language is a function; a log action has its words in `audit-words.ts`; a long text the school may rewrite goes through `ownText`.
+
+**Emails, files and print**
+- Every email is plain text laid out by `emailHtml` (`packages/integrations/src/email-html.ts`: the school's colour, lists, tables, a button, dark mode and the signature with the animated Tangent logo). Write good text; never write HTML for one email.
+- Every export is an .xlsx from `xlsx`/`asXlsx` (title, column widths, real numbers and dates, totals), never a bare CSV; PDFs use the line roles in `apps/api/src/school/pdf.ts`; the browser prints through `printDoc` and saves through `saveFile`.
 
 **Third parties and background work**
 - **Every third party goes through the Integrations Hub** (`packages/integrations`, `docs/integrations.md`): send messages with `Messenger.send`/`notify` (never insert into `sandbox_messages` or call a provider directly), reach storage, payments and maps with `hub.resolve(capability, schoolId, slug)`, and add a provider as a `ProviderDef` plus an adapter.
@@ -78,7 +90,7 @@ Headless screenshots (no emulator needed; they look the same as on a device, sin
 
 ```bash
 flutter test test/tool/shoot_test.dart --dart-define=SHOOT_DIR=D:/out --dart-define=SHOOT_ROLE=parent
-#   SHOOT_ROLE=parent|teacher|guest   SHOOT_DARK=true   SHOOT_W=390 SHOOT_H=844   (reads the local school: dev-reset, then app-sessions)
+#   SHOOT_ROLE=parent|teacher|guest   SHOOT_DARK=true   SHOOT_LANG=hi|gu   SHOOT_W=390 SHOOT_H=844   (reads the local school: dev-reset, then app-sessions)
 #   SHOOT_POPUPS=true: also opens every sheet, dialog and toast by its real button, and shoots each again with a keyboard up
 ```
 
@@ -155,7 +167,7 @@ request, and GitHub's branch rule on `main`.
   catalogues, `assets/i18n/en.json`) goes in the same commit as the source that changes it.
 - **Checks come in three tiers.** While working: the narrowest check for what you touched (one test file, `ONLY="…"` flows,
   `node tools/check-pages.mjs --changed`). Before every push: `pnpm check`, which the pre-push hook runs; it checks only what the
-  change reaches (minutes, not the hour the full suite used to take). On the pull request: CI runs everything, five jobs side
+  change reaches (minutes, not the hour the full suite used to take). On the pull request: CI runs everything, six jobs side
   by side. CI confirms; it is not where you find out whether something works.
 - **Push only what passed `pnpm check`.** `git push --no-verify` is for a docs-only change when the checks cannot run, never to
   get a red change out. Nothing is pushed to `main`: every change is a pull request.

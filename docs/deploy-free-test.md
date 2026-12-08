@@ -31,11 +31,15 @@ The repository already exists at `Inferno-Lab/Tangent`. Render builds from `main
 
 If `tangent` is already taken as a name, Render proposes another one. That is fine: nothing else depends on the name.
 
+### Your own address
+
+The owner's service answers at `https://tangent.uno` (Render → your service → Settings → Custom Domains; then the DNS records it shows). Four values in **Environment** say so: `ADMIN_BASE_URL`, `API_BASE_URL`, `CONSOLE_URL` and `CORS_ORIGINS`. `render.yaml` sets them for tangent.uno; a service not synced from the Blueprint gets them by hand, and another address needs its own. They are what links in emails and new app builds point to.
+
 ## 4. Sign in
 
 | Where | Address | Sign in with |
 | --- | --- | --- |
-| Console | `https://<service>.onrender.com/console/` | `kaushal@tangent.app`, the password from Render → your service → **Environment** → `BOOTSTRAP_PASSWORD`, then the code from your authenticator app |
+| Console | `https://<service>.onrender.com/console/` | `kaushal@tangent.uno`, the password from Render → your service → **Environment** → `BOOTSTRAP_PASSWORD`, then the code from your authenticator app |
 | Test school admin | `https://<service>.onrender.com/s/sunrise-valley` | `principal@sunrisevalley.example` and your `TEST_PASSWORD`, then the code from the console's Test inbox |
 | Phone app (a build for `sunrise-valley`) | the app | a parent's phone (in `.tangent-data/manifest.json` after the load), then the code from the Test inbox |
 
