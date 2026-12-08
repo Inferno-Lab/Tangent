@@ -5,7 +5,7 @@ import { FilesService } from './files.service.js';
 import { LearningService } from './learning.service.js';
 import { pdf, type PdfLine } from './pdf.js';
 import { SettingsService } from './support.js';
-import { DEFAULT_TEMPLATES, gradeIn, pctOfGrade, schoolToday, fmtDate, fmtMoney, fmtNumber, readReceiptTax, tx, type Block, type DocKind, type DocTemplate, type DocTemplates } from '@tangent/contracts';
+import { listLabel, DEFAULT_TEMPLATES, gradeIn, pctOfGrade, schoolToday, fmtDate, fmtMoney, fmtNumber, readReceiptTax, tx, type Block, type DocKind, type DocTemplate, type DocTemplates } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
 
 // A receipt or report card is written in the school's own way: its currency, its dates.
@@ -24,11 +24,8 @@ export class DocumentsService {
     const v = (await this.settings.doc(t)).values;
     const address = [v['school.address'], v['school.place']].filter(Boolean).map(String).join(', ');
     return [
-      { text: String(v['school.name'] ?? t.info.name), size: 18, bold: true },
-      ...(address ? [{ text: address, size: 10 }] : []),
-      ...(v['school.phone'] || v['school.email'] ? [{ text: [v['school.phone'], v['school.email']].filter(Boolean).join(' · '), size: 10 }] : []),
-      ...(v['fees.receiptNote'] ? String(v['fees.receiptNote']).split('\n').map((l) => ({ text: l, size: 9 })) : []),
-      { text: '', rule: true, gap: 14 },
+      { as: 'head', text: String(v['school.name'] ?? t.info.name), size: 18, bold: true },
+      ...[address, [v['school.phone'], v['school.email']].filter(Boolean).join(' · '), ...String(v['fees.receiptNote'] ?? '').split('\n')].filter(Boolean).map((text) => ({ as: 'head' as const, text, size: 10 })),
     ];
   }
 
@@ -47,9 +44,9 @@ export class DocumentsService {
       if (b.when && ['', '0', 'none'].includes(fill[b.when] ?? '')) continue;
       const style = { size: b.size, bold: b.bold, align: b.align };
       if (b.kind === 'school') lines.push(...(await this.header(t)));
-      else if (b.kind === 'heading') lines.push({ text: say(b, 'text'), size: b.size ?? 14, bold: b.bold ?? true, gap: 26, align: b.align });
+      else if (b.kind === 'heading') lines.push({ as: 'title', text: say(b, 'text'), size: b.size ?? 18, bold: b.bold ?? true, gap: tpl.size === 'Card' ? undefined : 34, align: b.align });
       else if (b.kind === 'text') lines.push({ text: say(b, 'text'), ...style });
-      else if (b.kind === 'fact') lines.push({ text: say(b, 'text'), right: say(b, 'value'), ...style });
+      else if (b.kind === 'fact') lines.push({ as: 'fact', text: say(b, 'text'), right: say(b, 'value'), ...style });
       else if (b.kind === 'items') lines.push(...items);
       else if (b.kind === 'rule') lines.push({ text: '', rule: true, gap: 18 });
       else if (b.kind === 'gap') lines.push({ text: '', gap: (b.size ?? 12) * 2 });
@@ -59,10 +56,10 @@ export class DocumentsService {
       else if (b.kind === 'signatures') {
         // Two places to sign a row, under room to sign.
         const names = say(b, 'value').split('\n').map((x) => x.trim()).filter(Boolean);
-        for (let i = 0; i < names.length; i += 2) lines.push({ text: names[i]!, right: names[i + 1], gap: 60, ...style });
+        for (let i = 0; i < names.length; i += 2) lines.push({ as: 'sign', text: names[i]!, right: names[i + 1], gap: 64, ...style });
       }
     }
-    return { data: await pdf(lines, { logo: await this.files.logoBytes(t), size: tpl.size }) };
+    return { data: await pdf(lines, { logo: await this.files.logoBytes(t), size: tpl.size, ...(await this.settings.look(t)) }) };
   }
 
   /** A receipt for one payment; `students` limits it to a family's own children. */
@@ -71,17 +68,17 @@ export class DocumentsService {
       `select p.receipt_no, p.amount, p.refunded, p.method, p.reference, p.paid_on::text, i.title, s.name student, s.id student_id, s.admission_no, c.name class, p.tax, p.cancelled_at, p.cancel_reason
        from payments p join fee_invoices i on i.id = p.invoice_id join students s on s.id = i.student_id join classes c on c.id = s.class_id where p.id = $1`, [paymentId])).rows[0];
     if (!p || (students && !students.includes(p.student_id))) throw notFound('That receipt');
-    const lines: PdfLine[] = [{ text: p.title, right: fmtMoney(p.amount), bold: true, gap: 22 }];
+    const lines: PdfLine[] = [{ as: 'th', text: tx('Fee'), right: tx('Amount'), bold: true }, { as: 'row', text: p.title, right: fmtMoney(p.amount), bold: true, size: 12 }];
     const methods = await this.settings.value<{ key: string; name: string }[]>(t, 'fees.paymentMethods', []);
     const tax = readReceiptTax(p.tax);
     if (tax) {
-      lines.push({ text: tax.code ? tx('Taxable value ({codeLabel} {code})', { codeLabel: tax.codeLabel, code: tax.code }) : tx('Taxable value'), right: fmtMoney(tax.taxable), size: 10 });
-      for (const part of tax.parts) lines.push({ text: `${part.name} ${fmtNumber(part.pct)}%`, right: fmtMoney(part.amount), size: 10 });
+      lines.push({ as: 'row', text: tax.code ? tx('Taxable value ({codeLabel} {code})', { codeLabel: tax.codeLabel, code: tax.code }) : tx('Taxable value'), right: fmtMoney(tax.taxable), size: 10 });
+      for (const part of tax.parts) lines.push({ as: 'row', text: `${part.name} ${fmtNumber(part.pct)}%`, right: fmtMoney(part.amount), size: 10 });
       lines.push({ text: `${tax.numberLabel} ${tax.number}`, size: 10 });
     }
     if (p.cancelled_at) lines.push({ text: tx('Cancelled on {day}: {reason}', { day: date(p.cancelled_at.toISOString().slice(0, 10)), reason: p.cancel_reason }), bold: true, size: 10 });
-    else if (p.refunded) lines.push({ text: tx('Refunded'), right: `- ${fmtMoney(p.refunded)}`, size: 10 });
-    const method = `${methods.find((m) => m.key === p.method)?.name ?? p.method}${p.reference ? ` · ${p.reference}` : ''}`;
+    else if (p.refunded) lines.push({ as: 'row', text: tx('Refunded'), right: `- ${fmtMoney(p.refunded)}`, size: 10 });
+    const method = `${listLabel(methods, p.method)}${p.reference ? ` · ${p.reference}` : ''}`;
     const fill = { school: String((await this.settings.doc(t)).values['school.name'] ?? t.info.name), student: p.student, class: p.class, admissionNo: p.admission_no, receiptNo: p.receipt_no,
       date: date(p.paid_on), title: p.title, amount: fmtMoney(p.amount), method, reference: p.reference ?? '', taxName: tax?.name ?? 'none', taxNumber: tax?.number ?? '' };
     return { name: `${p.receipt_no}.pdf`, ...(await this.render(t, 'receipt', fill, lines, draft)) };
@@ -108,8 +105,8 @@ export class DocumentsService {
       name: 'Alex Morgan', role: tx('Student'), bloodGroup: 'O+', phone: '', validUntil: date(schoolToday()), purpose: tx('Meeting a member of staff'), host: 'Sam Lee', time: '10:30',
       reason: tx('Unwell'), collector: tx('Mother'), approvedBy: tx('Class teacher'),
     };
-    const items: PdfLine[] = kind === 'receipt' ? [{ text: fill.title!, right: fill.amount, bold: true, gap: 22 }]
-      : kind === 'reportCard' ? [{ text: tx('Subject'), right: tx('Marks · grade'), bold: true, gap: 22 }, { text: tx('Mathematics'), right: '82 / 100 · A' }, { text: tx('Science'), right: '78 / 100 · B' }] : [];
+    const items: PdfLine[] = kind === 'receipt' ? [{ as: 'th', text: tx('Fee'), right: tx('Amount'), bold: true }, { as: 'row', text: fill.title!, right: fill.amount, bold: true, size: 12 }]
+      : kind === 'reportCard' ? [{ as: 'th', text: tx('Subject'), right: tx('Marks · grade'), bold: true }, { as: 'row', text: tx('Mathematics'), right: '82 / 100 · A' }, { as: 'row', text: tx('Science'), right: '78 / 100 · B' }] : [];
     return { name: 'preview.pdf', ...(await this.render(t, kind, fill, items, draft, { qr: 'https://example.org/verify' })) };
   }
 
@@ -129,13 +126,13 @@ export class DocumentsService {
       `select coalesce(sub.name, m.subject_id) subject, m.subject_id, m.score, m.absent, x.max_marks, m.grade from exam_marks m join exam_subjects x on x.exam_id = m.exam_id and x.subject_id = m.subject_id
        left join subjects sub on sub.id = m.subject_id where m.exam_id = $1 and m.student_id = $2 order by subject`, [examId, studentId])).rows;
     const lines: PdfLine[] = [
-      { text: tx('Subject'), right: tx('Marks · grade'), bold: true, gap: 22 },
-      ...marks.map((m) => {
+      { as: 'th', text: tx('Subject'), right: tx('Marks · grade'), bold: true },
+      ...marks.map((m): PdfLine => {
         // A grade given straight away stands as it is (with its descriptor); marks show as the school writes numbers, halves included.
         const scheme = grading.schemeOf(m.subject_id);
         const g = m.grade ? gradeIn(scheme, pctOfGrade(scheme, m.grade) ?? 0) : grading.of(Math.round((Number(m.score ?? 0) / m.max_marks) * 100), m.subject_id);
         const desc = g.descriptor ? ` (${g.descriptor})` : '';
-        return { text: m.subject, right: m.absent ? tx('Absent') : m.grade ? `${m.grade}${desc}` : `${fmtNumber(Number(m.score ?? 0))} / ${m.max_marks} · ${g.grade}${desc}` };
+        return { as: 'row', text: m.subject, right: m.absent ? tx('Absent') : m.grade ? `${m.grade}${desc}` : `${fmtNumber(Number(m.score ?? 0))} / ${m.max_marks} · ${g.grade}${desc}` };
       }),
     ];
     const fill = {

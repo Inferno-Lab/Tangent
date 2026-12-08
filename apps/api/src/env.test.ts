@@ -42,5 +42,7 @@ describe('CSRF helpers', () => {
     expect(() => assertOrigin(undefined, 'https://a.example')).not.toThrow();
     expect(() => assertOrigin('https://a.example', 'https://a.example,https://b.example')).not.toThrow();
     expect(() => assertOrigin('https://evil.example', 'https://a.example')).toThrow();
+    expect(() => assertOrigin('https://tangent.uno', 'https://a.example', 'tangent.uno')).not.toThrow();
+    expect(() => assertOrigin('https://evil.example', 'https://a.example', 'tangent.uno')).toThrow();
   });
 });

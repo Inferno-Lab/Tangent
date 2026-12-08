@@ -124,7 +124,7 @@ export class ConsoleAuth implements OnModuleInit {
     // Always a fresh random code, never the demo one: a reset is where a guessed fixed code would hand over the console.
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     await this.db.pool.query("insert into console_otp (id, user_id, code_hash, method, expires_at) values ($1,$2,$3,'reset',$4)", [id, u.id, sha256(`${id}:${code}`), new Date(Date.now() + 10 * 60_000)]);
-    await this.platform.hub.send({ schoolId: null, schoolSlug: 'console', channel: 'email', to: u.email, subject: 'Your Tangent console code', body: `Your code to choose a new console password is ${code}. It expires in 10 minutes. If you did not ask for it, ignore this email.`, now: true });
+    await this.platform.hub.send({ schoolId: null, schoolSlug: 'console', channel: 'email', to: u.email, subject: 'Your Tangent console code', body: `Your code to choose a new console password is ${code}. It expires in 10 minutes. If you did not ask for it, ignore this email.`, mail: { code }, now: true });
     return answer;
   }
 

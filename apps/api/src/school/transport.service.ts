@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { DEFAULT_TRIP_SESSIONS, fmtDate, schoolToday, type TripSession, type BusPosition, type BusRouteInput, type BusRouteRow, type RiderInput, type RiderRow, type TransportView, tx } from '@tangent/contracts';
+import { itemName, listLabel, DEFAULT_TRIP_SESSIONS, fmtDate, schoolToday, type TripSession, type BusPosition, type BusRouteInput, type BusRouteRow, type RiderInput, type RiderRow, type TransportView, tx } from '@tangent/contracts';
 import { enqueue, newId, type Job } from '@tangent/db';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
@@ -48,7 +48,7 @@ export class TransportService implements OnModuleInit {
   }
 
   async view(t: TenantCtx): Promise<TransportView> {
-    return { routes: await this.routes(t), riders: await this.riders(t) };
+    return { routes: await this.routes(t), riders: await this.riders(t), maps: !!(await this.maps(t)) };
   }
 
   async routes(t: TenantCtx, ids?: string[]): Promise<BusRouteRow[]> {
@@ -63,7 +63,7 @@ export class TransportService implements OnModuleInit {
         (select count(*) filter (where m.event = 'absent') from bus_trip_marks m where m.trip_id = b.id)::int absent from bus_trips b where b.day = $1 order by b.started_at`, [schoolToday()]),
       this.sessions(t),
     ]);
-    const tripName = (k: string) => sessions.find((s) => s.key === k)?.name ?? k;
+    const tripName = (k: string) => listLabel(sessions, k);
     const n = new Map(riders.rows.map((r) => [r.route_id, r.n]));
     const pos = new Map(bus.rows.map((b) => [b.route_id, b]));
     return routes.rows.map((r) => ({
@@ -155,20 +155,25 @@ export class TransportService implements OnModuleInit {
    * The bus's position, from the driver's phone (the teacher app, a staff member who drives the route or may manage transport).
    * Families at stops the bus is now near are told once a day.
    */
+  /** The school's maps connection, or null without one (the test track has no real places). */
+  private async maps(t: TenantCtx) {
+    const maps = await this.hubs.hub.resolve('maps', t.info.id, t.info.slug).catch(() => null);
+    return maps?.adapter.maps && !maps.sandbox ? { ctx: maps.ctx, api: maps.adapter.maps } : null;
+  }
+
   /** Places for a stop, from the school's maps connection; none on the test track (stops are placed once maps are set up). */
   async places(t: TenantCtx, q: string): Promise<{ label: string; lat: number; lng: number }[]> {
-    const maps = await this.hubs.hub.resolve('maps', t.info.id, t.info.slug).catch(() => null);
-    if (!maps?.adapter.maps || maps.sandbox) return [];
-    return maps.adapter.maps.geocode(maps.ctx, q);
+    const maps = await this.maps(t);
+    return maps ? maps.api.geocode(maps.ctx, q) : [];
   }
 
   /** A picture of a route: its stops and, while a trip runs, the bus. Null without a maps connection. */
   async routeMap(t: TenantCtx, routeId: string): Promise<{ url: string | null }> {
-    const maps = await this.hubs.hub.resolve('maps', t.info.id, t.info.slug).catch(() => null);
-    if (!maps?.adapter.maps || maps.sandbox) return { url: null };
+    const maps = await this.maps(t);
+    if (!maps) return { url: null };
     const stops = (await t.pool.query<{ lat: number; lng: number }>('select lat, lng from transport_stops where route_id = $1 and lat is not null order by position', [routeId])).rows;
     const bus = (await this.view(t)).routes.find((r) => r.id === routeId)?.bus;
-    return { url: await maps.adapter.maps.staticMap(maps.ctx, [...(bus ? [[bus.lat, bus.lng] as [number, number]] : []), ...stops.map((p) => [p.lat, p.lng] as [number, number])]) };
+    return { url: await maps.api.staticMap(maps.ctx, [...(bus ? [[bus.lat, bus.lng] as [number, number]] : []), ...stops.map((p) => [p.lat, p.lng] as [number, number])]) };
   }
 
   /**
@@ -217,7 +222,7 @@ export class TransportService implements OnModuleInit {
   async driverDay(t: TenantCtx, user: AuthedUser) {
     const routes = (await t.pool.query<{ id: string }>('select id from transport_routes where driver_user_id = $1 or attendant_user_id = $1 order by name', [user.id])).rows.map((r) => r.id);
     if (!routes.length) return { routes: [] };
-    const all = await this.sessions(t);
+    const all = (await this.sessions(t)).map((s) => ({ ...s, name: itemName(s) }));
     const [rows, riders, marks] = await Promise.all([
       this.routes(t, routes),
       t.pool.query<{ route_id: string; stop_id: string | null; id: string; name: string; class_name: string }>(
@@ -291,9 +296,9 @@ export class TransportService implements OnModuleInit {
     await t.pool.query('insert into bus_trip_marks (trip_id, student_id, event, stop_id) values ($1,$2,$3,$4) on conflict (trip_id, student_id) do update set event = excluded.event, stop_id = excluded.stop_id, at = now()',
       [tripId, m.studentId, m.event, m.stopId]);
     const fam = await this.families(t, trip.route_id, m.studentId);
-    const time = fmtDate(new Date(), 'time');
-    const event = m.event === 'boarded' ? tx('got on') : m.event === 'dropped' ? tx('got off') : tx('was not at');
-    await this.messenger.notify(t, 'bus.dropped', fam.filter((f) => f.told && (f.phone || f.email)).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: f.student, stop: f.stop ?? tx('the stop'), event, time } })));
+    const at = new Date();
+    const event = () => (m.event === 'boarded' ? tx('got on') : m.event === 'dropped' ? tx('got off') : tx('was not at'));
+    await this.messenger.notify(t, 'bus.dropped', fam.filter((f) => f.told && (f.phone || f.email)).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: f.student, stop: () => f.stop ?? tx('the stop'), event, time: () => fmtDate(at, 'time') } })));
     await this.stream.emit(t, fam.map((f) => f.user_id).filter((x): x is string => !!x), { type: 'bus.trip', data: { routeId: trip.route_id, tripId, studentId: m.studentId, event: m.event } });
     return { ok: true };
   }
@@ -403,7 +408,7 @@ export class TransportService implements OnModuleInit {
       bus: live ? route.bus : null,
       driverName: route.driverName,
       // Whom to call about the bus: the attendant or the office, as the school chose; never the driver, who is driving.
-      call: calls === 'attendant' && route.attendantPhone ? { name: route.attendantName || 'Bus attendant', phone: route.attendantPhone } : calls === 'none' || !office ? null : { name: 'School office', phone: office },
+      call: calls === 'attendant' && route.attendantPhone ? { name: route.attendantName || tx('Bus attendant'), phone: route.attendantPhone } : calls === 'none' || !office ? null : { name: tx('School office'), phone: office },
       stops: route.stops.map((s) => ({ id: s.id, name: s.name, time: s.pickup, lat: s.lat, lng: s.lng, isMine: s.id === mine?.id })),
     };
   }

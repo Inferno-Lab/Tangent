@@ -199,7 +199,7 @@ export class PaymentsService implements OnModuleInit {
       await t.pool.query("update payment_orders set status = case when (select amount - refunded from payments where id = $1) <= 0 then 'refunded' else 'partial_refund' end where payment_id = $1", [r.payment_id]);
       await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'refund.sent', entity: 'payment', entityId: r.payment_id, detail: { amount: r.amount, refundId: out.refundId } });
       const g = (await t.pool.query<{ phone: string | null; email: string | null }>('select g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.gets_bills', [r.student_id])).rows;
-      await this.messenger.notify(t, 'fees.refunded', g.filter((x) => x.phone).map((x) => ({ to: x.phone!, email: x.email, vars: { receipt: r.receipt_no, amount: fmtMoney(r.amount) } })));
+      await this.messenger.notify(t, 'fees.refunded', g.filter((x) => x.phone).map((x) => ({ to: x.phone!, email: x.email, vars: { receipt: r.receipt_no, amount: () => fmtMoney(r.amount) } })));
     } catch (e) {
       await t.pool.query("update refunds set status = 'failed', error = $2, approved_by = $3 where id = $1", [id, (e as Error).message.slice(0, 300), user.id]);
     }
@@ -210,7 +210,7 @@ export class PaymentsService implements OnModuleInit {
   async reconciliation(t: TenantCtx): Promise<ReconRow[]> {
     const { rows } = await t.pool.query('select id, day::text as day, provider_payment_id, provider_amount, receipt_amount, problem, resolved_at, note from reconciliation order by 2 desc, created_at desc limit 200');
     return rows.map((r) => ({ id: r.id, day: r.day, providerPaymentId: r.provider_payment_id, providerAmount: r.provider_amount,
-      receiptAmount: r.receipt_amount, problem: r.problem, resolved: !!r.resolved_at, note: r.note ?? '' }));
+      receiptAmount: r.receipt_amount, problem: tx(r.problem), resolved: !!r.resolved_at, note: r.note ?? '' }));
   }
 
   async resolveRecon(t: TenantCtx, user: AuthedUser, id: string, note: string): Promise<void> {

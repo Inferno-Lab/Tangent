@@ -9,7 +9,7 @@ let h: Harness;
 let t: string;
 let second: string;
 let id: string;
-const SECOND = { name: 'Second Admin', email: 'second@tangent.app', roles: ['super_admin'] };
+const SECOND = { name: 'Second Admin', email: 'second@tangent.uno', roles: ['super_admin'] };
 
 const rules = async () => (await h.c('GET', '/console/v1/policy', { token: t })).json;
 const approve = (actionId: string, token = second) => h.c('POST', `/console/v1/actions/${actionId}/approve`, { token });
@@ -25,7 +25,7 @@ beforeAll(async () => {
   expect(first.json.pending).toBeUndefined();
   expect(first.json.link).toContain('/join?token=');
   expect((await h.c('POST', '/console/v1/auth/join', { body: { token: new URL(first.json.link).searchParams.get('token'), password: 'another-long-pass' } })).status).toBe(200);
-  second = await h.signIn('second@tangent.app', 'another-long-pass');
+  second = await h.signIn('second@tangent.uno', 'another-long-pass');
   const r = await h.c('POST', '/console/v1/wizard/launch', { token: t, body: { payload: wizardPayload('guardschool') } });
   for (let i = 0; i < 400; i++) {
     const run = (await h.c('GET', `/console/v1/runs/${r.json.id}`, { token: t })).json;
@@ -90,10 +90,10 @@ describe('the rules for risky changes', () => {
     const now = await rules();
     const looser = await h.c('PUT', '/console/v1/policy', { token: t, body: { ...now, approvals: { ...now.approvals, 'school.move': { needed: true, roles: ['super_admin', 'implementation', 'auditor'] } } } });
     expect((await approve(looser.json.actionId)).json.status).toBe('done');
-    await h.invite(t, { name: 'Ivy Impl', email: 'ivy@tangent.app', roles: ['implementation'] }, 'ivy-long-password');
-    await h.invite(t, { name: 'Abe Audit', email: 'abe@tangent.app', roles: ['auditor'] }, 'abe-long-password');
-    const ivy = await h.signIn('ivy@tangent.app', 'ivy-long-password');
-    const abe = await h.signIn('abe@tangent.app', 'abe-long-password');
+    await h.invite(t, { name: 'Ivy Impl', email: 'ivy@tangent.uno', roles: ['implementation'] }, 'ivy-long-password');
+    await h.invite(t, { name: 'Abe Audit', email: 'abe@tangent.uno', roles: ['auditor'] }, 'abe-long-password');
+    const ivy = await h.signIn('ivy@tangent.uno', 'ivy-long-password');
+    const abe = await h.signIn('abe@tangent.uno', 'abe-long-password');
     const asked = await h.c('POST', '/console/v1/actions', { token: t, body: { action: 'school.move', schoolId: id, params: { cell: 'nowhere' } } });
     expect(asked.json.status).toBe('pending_approval');
     expect((await approve(asked.json.id, abe)).status).toBe(403);
@@ -104,28 +104,28 @@ describe('the rules for risky changes', () => {
 
 describe('who is a super admin', () => {
   it('waits for the other super admin to invite one, then sends the link only to the person', async () => {
-    const r = await h.c('POST', '/console/v1/team', { token: t, body: { name: 'Third Admin', email: 'third@tangent.app', roles: ['super_admin'] } });
+    const r = await h.c('POST', '/console/v1/team', { token: t, body: { name: 'Third Admin', email: 'third@tangent.uno', roles: ['super_admin'] } });
     expect(r.json).toMatchObject({ pending: true, sent: false });
     expect(r.json.link).toBeUndefined();
-    expect((await team()).some((m) => m.email === 'third@tangent.app')).toBe(false);
+    expect((await team()).some((m) => m.email === 'third@tangent.uno')).toBe(false);
     expect((await approve(r.json.actionId)).json.status).toBe('done');
-    expect((await team()).find((m) => m.email === 'third@tangent.app')?.status).toBe('invited');
-    expect(await inviteLink('third@tangent.app')).toBeTruthy();
+    expect((await team()).find((m) => m.email === 'third@tangent.uno')?.status).toBe('invited');
+    expect(await inviteLink('third@tangent.uno')).toBeTruthy();
   });
 
   it('waits to make someone a super admin, or to switch one off, and takes other changes at once', async () => {
-    await h.invite(t, { name: 'Sam Support', email: 'sam@tangent.app', roles: ['support'] }, 'sam-long-password');
-    const sam = (await team()).find((m) => m.email === 'sam@tangent.app')!;
+    await h.invite(t, { name: 'Sam Support', email: 'sam@tangent.uno', roles: ['support'] }, 'sam-long-password');
+    const sam = (await team()).find((m) => m.email === 'sam@tangent.uno')!;
     expect((await h.c('PUT', `/console/v1/team/${sam.id}`, { token: t, body: { roles: ['support', 'auditor'] } })).json).toEqual({});
     const up = await h.c('PUT', `/console/v1/team/${sam.id}`, { token: t, body: { roles: ['super_admin'] } });
     expect(up.json.pending).toBe(true);
-    expect((await team()).find((m) => m.email === 'sam@tangent.app')!.roles).toEqual(['support', 'auditor']);
-    const me = (await team()).find((m) => m.email === 'second@tangent.app')!;
+    expect((await team()).find((m) => m.email === 'sam@tangent.uno')!.roles).toEqual(['support', 'auditor']);
+    const me = (await team()).find((m) => m.email === 'second@tangent.uno')!;
     const off = await h.c('PUT', `/console/v1/team/${me.id}`, { token: t, body: { status: 'disabled' } });
     expect(off.json.pending).toBe(true);
     // The person it is about may say no.
     expect((await h.c('POST', `/console/v1/actions/${off.json.actionId}/reject`, { token: second, body: { note: 'Not without talking to me' } })).json.status).toBe('rejected');
-    expect((await team()).find((m) => m.email === 'second@tangent.app')!.status).toBe('active');
+    expect((await team()).find((m) => m.email === 'second@tangent.uno')!.status).toBe('active');
   });
 });
 
@@ -186,9 +186,9 @@ describe('a new SECRETS_KEY', () => {
     const key = 'test-secret-key-for-sealing-0123456789';
     const old = 'the-key-before-this-one-0123456789';
     rememberPreviousSealKey(old);
-    const user = (await h.registry.query<{ id: string }>("select id from console_users where email = 'sam@tangent.app'")).rows[0]!.id;
+    const user = (await h.registry.query<{ id: string }>("select id from console_users where email = 'sam@tangent.uno'")).rows[0]!.id;
     await h.registry.query('update console_users set totp_secret = $2 where id = $1', [user, seal('JBSWY3DPEHPK3PXP', old)]);
-    const lost = (await h.registry.query<{ id: string }>("select id from console_users where email = 'ivy@tangent.app'")).rows[0]!.id;
+    const lost = (await h.registry.query<{ id: string }>("select id from console_users where email = 'ivy@tangent.uno'")).rows[0]!.id;
     await h.registry.query('update console_users set totp_secret = $2 where id = $1', [lost, seal('JBSWY3DPEHPK3PXP', 'a-key-nobody-has-0123456789')]);
     const r = await h.console.get(Bootstrap).reseal();
     expect(r.failed).toEqual([expect.stringContaining(lost)]);

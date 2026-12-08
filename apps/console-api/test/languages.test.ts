@@ -1,3 +1,4 @@
+import { readXlsx } from '@tangent/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './harness.js';
 
@@ -43,9 +44,8 @@ describe('languages', () => {
   });
 
   it('takes a translator’s sheet back, keeping only texts that keep their values', async () => {
-    const sheet = (await h.c('GET', '/console/v1/languages/es/text/export', { token: t })).json.csv as string;
-    // Excel's way: a byte-order mark and Windows line ends, so accents open right.
-    expect(sheet.replace(/^﻿/, '').split(/\r?\n/)[0]).toBe('key,english,es,reviewed');
+    const sheet = await h.c('GET', '/console/v1/languages/es/text/export', { token: t });
+    expect(readXlsx(sheet.raw)[0]).toEqual(['key', 'english', 'es', 'reviewed']);
     const csv = ['key,english,es,reviewed', '"Same {columns} as line {line}.",x,"Mismas {columns} que la línea {line}.",yes', '"{column} is empty.",x,"Está vacío.",'].join('\n');
     expect((await h.c('POST', '/console/v1/languages/es/text/import', { token: t, body: { csv } })).json).toEqual({ saved: 1, refused: ['{column} is empty.'] });
   });

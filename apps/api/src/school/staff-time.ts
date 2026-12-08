@@ -1,16 +1,17 @@
 import { Body, Controller, Get, HttpCode, Injectable, Param, Post, Put, Query, Res, type OnModuleInit } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import {
+import { itemName, listLabel,
   CheckInInput, DEFAULT_LEAVE_TYPES, DEFAULT_STAFF_MARKS, LeaveAdjustInput, StaffLeaveInput, StaffMarksPut, addDays, fmtDate, leaveBalance, leaveDays, metresBetween, readPlace,
   schoolInstant, schoolMinutes, schoolToday, schoolZone, tx, type AttendanceMarkDef, type StaffCheckIn, type LeaveBalance, type LeaveType, type MyStaffDay, type StaffDayRow, type StaffLeaveRow, type StaffMonthRow,
 } from '@tangent/contracts';
-import { newId, toCsv } from '@tangent/db';
-import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
+import { fileName, newId, xlsx } from '@tangent/db';
+import { ApiError, ZodPipe, asXlsx, forbidden, notFound } from '@tangent/nest-kit';
+import { keep, leaveWhen } from './approval-text.js';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { ApprovalsService } from './approvals.service.js';
 import { FamilyService } from './family.service.js';
-import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
+import { AuditService, Messenger, SettingsService, announceApproval, statusWord } from './support.js';
 
 type User = { id: string; name: string };
 /** A leave year; `fallback` when the school counts by academic year but the day is in none of its years. */
@@ -35,7 +36,7 @@ export class StaffTimeService implements OnModuleInit {
 
   onModuleInit(): void {
     this.approvals.effect('staff_leave', {
-      done: tx('Leave answered'),
+      done: 'Leave answered',
       // Approving checks the balance again: other leave of the same type may have been approved since this was asked for.
       check: async (t, r, decision) => {
         if (decision !== 'approve') return;
@@ -44,7 +45,7 @@ export class StaffTimeService implements OnModuleInit {
         if (!type || !r.subject_ref) return;
         const b = await this.balance(t, r.subject_ref, type, await this.yearOf(t, p.from), p.from, r.id);
         if (b.available !== null && b.available < Number(p.days)) {
-          throw new ApiError('conflict', tx('Only {n, plural, one {# day} other {# days}} of {type} are left this year. Change the balance first, or decline.', { n: b.available, type: type.name }));
+          throw new ApiError('conflict', tx('Only {n, plural, one {# day} other {# days}} of {type} are left this year. Change the balance first, or decline.', { n: b.available, type: itemName(type) }));
         }
       },
       tell: async (t, r, status) => this.tell(t, r.subject_ref, r.payload as LeaveRaw['payload'], status),
@@ -129,7 +130,7 @@ export class StaffTimeService implements OnModuleInit {
         // ponytail: what was left last year counts last year's own days and adjustments, not what had carried into it.
         const lastYearLeft = prev ? type.days + (prevAdj.get(k) ?? 0) - (prevTaken.get(k)?.used ?? 0) : null;
         const b = leaveBalance(type, { monthsStarted: months, lastYearLeft, adjusted: adj.get(k) ?? 0, used: now.get(k)?.used ?? 0, pending: now.get(k)?.pending ?? 0 });
-        return { type: type.key, name: type.name, paid: type.paid, halfDays: type.halfDays, ...b };
+        return { type: type.key, name: itemName(type), paid: type.paid, halfDays: type.halfDays, ...b };
       }));
     }
     return out;
@@ -144,7 +145,7 @@ export class StaffTimeService implements OnModuleInit {
   private row(r: LeaveRaw, types: LeaveType[]): StaffLeaveRow {
     const p = r.payload;
     return {
-      id: r.id, userId: r.subject_ref, name: r.name, type: p.type, typeName: types.find((x) => x.key === p.type)?.name ?? p.type, from: p.from, to: p.to, halfDay: p.halfDay ?? null,
+      id: r.id, userId: r.subject_ref, name: r.name, type: p.type, typeName: listLabel(types, p.type), from: p.from, to: p.to, halfDay: p.halfDay ?? null,
       days: Number(p.days), reason: p.reason ?? '', status: r.status, decisionNote: r.decision_note ?? '', decidedBy: r.decided_by_name, createdAt: r.created_at.toISOString(),
     };
   }
@@ -172,7 +173,7 @@ export class StaffTimeService implements OnModuleInit {
     const from = b.from;
     const to = b.halfDay ? from : b.to;
     if (to < from) throw new ApiError('validation', tx('The last day cannot be before the first day.'), { fields: { to: tx('Pick a later day.') } });
-    if (b.halfDay && !type.halfDays) throw new ApiError('validation', tx('{type} is taken in whole days.', { type: type.name }), { fields: { halfDay: tx('Whole days only.') } });
+    if (b.halfDay && !type.halfDays) throw new ApiError('validation', tx('{type} is taken in whole days.', { type: itemName(type) }), { fields: { halfDay: tx('Whole days only.') } });
     const today = schoolToday();
     if (!office && from < addDays(today, -30)) throw new ApiError('validation', tx('Leave more than 30 days ago is recorded by the office.'), { fields: { from: tx('Ask the office.') } });
     if (to > addDays(today, 366)) throw new ApiError('validation', tx('Ask for leave within the next year.'), { fields: { to: tx('Too far ahead.') } });
@@ -187,15 +188,14 @@ export class StaffTimeService implements OnModuleInit {
     if (clash.rowCount) throw new ApiError('conflict', tx('There is already leave for some of these days.'), { fields: { from: tx('Overlaps other leave.') } });
     const bal = await this.balance(t, uid, type, y, from);
     if (bal.available !== null && days > bal.available) {
-      throw new ApiError('validation', tx('Only {n, plural, one {# day} other {# days}} of {type} are left this year.', { n: Math.max(0, bal.available), type: type.name }), { fields: { to: tx('More than is left.') } });
+      throw new ApiError('validation', tx('Only {n, plural, one {# day} other {# days}} of {type} are left this year.', { n: Math.max(0, bal.available), type: itemName(type) }), { fields: { to: tx('More than is left.') } });
     }
-    const when = b.halfDay ? `${fmtDate(from)}, ${b.halfDay === 'am' ? tx('morning') : tx('afternoon')}` : from === to ? fmtDate(from) : `${fmtDate(from)} – ${fmtDate(to)}`;
     const id = newId('apr');
     const payload = { type: type.key, from, to, halfDay: b.halfDay, days, reason: b.reason };
     await t.pool.query(
       `insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload, status, decided_by, decided_at, decision_note)
        values ($1,'staff_leave',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-      [id, tx('{name}: {type}', { name: person.name, type: type.name }), `${when} · ${tx('{n, plural, one {# day} other {# days}}', { n: days })}`, office ? by.name : person.name, by.id, uid, JSON.stringify(payload),
+      [id, keep('staffLeave', { name: person.name, type: type.name }), `${leaveWhen(from, to, b.halfDay)} · ${tx('{n, plural, one {# day} other {# days}}', { n: days })}`, office ? by.name : person.name, by.id, uid, JSON.stringify(payload),
         office ? 'approved' : 'pending', office ? by.id : null, office ? new Date() : null, office ? tx('Recorded by the office') : '']);
     if (!office) await announceApproval(t, id);
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: office ? 'staffLeave.recorded' : 'staffLeave.asked', entity: 'staff_leave', entityId: id, detail: { who: person.name, ...payload } });
@@ -243,8 +243,8 @@ export class StaffTimeService implements OnModuleInit {
     if (!uid) return;
     const u = (await t.pool.query<{ phone: string | null; email: string | null }>('select phone, email from users where id = $1', [uid])).rows[0];
     if (!u || (!u.phone && !u.email)) return;
-    const type = (await this.types(t)).find((x) => x.key === p.type)?.name ?? p.type;
-    await this.messenger.notify(t, 'staffLeave.decided', [{ to: u.phone ?? '', email: u.email, vars: { type, from: fmtDate(p.from), to: fmtDate(p.to), status: tx(status) } }]);
+    const types = await this.types(t);
+    await this.messenger.notify(t, 'staffLeave.decided', [{ to: u.phone ?? '', email: u.email, vars: { type: () => listLabel(types, p.type), from: () => fmtDate(p.from), to: () => fmtDate(p.to), status: () => statusWord(status) } }]);
   }
 
   // ── The day ──────────────────────────────────────────────────────────────────
@@ -254,7 +254,7 @@ export class StaffTimeService implements OnModuleInit {
     const { rows } = await t.pool.query<{ uid: string; payload: LeaveRaw['payload'] }>(
       "select subject_ref uid, payload from approvals where kind = 'staff_leave' and status = 'approved' and payload->>'from' <= $1 and payload->>'to' >= $1 and ($2::text[] is null or subject_ref = any($2))", [day, userIds]);
     const types = await this.types(t);
-    return new Map(rows.map((r) => [r.uid, { type: r.payload.type, typeName: types.find((x) => x.key === r.payload.type)?.name ?? r.payload.type, half: r.payload.halfDay ?? null }]));
+    return new Map(rows.map((r) => [r.uid, { type: r.payload.type, typeName: listLabel(types, r.payload.type), half: r.payload.halfDay ?? null }]));
   }
 
   async day(t: TenantCtx, day: string): Promise<StaffDayRow[]> {
@@ -354,10 +354,11 @@ export class StaffTimeService implements OnModuleInit {
     });
   }
 
-  async monthCsv(t: TenantCtx, month: string): Promise<{ name: string; text: string }> {
+  async monthSheet(t: TenantCtx, month: string): Promise<{ name: string; data: Buffer }> {
     const rows = await this.month(t, month);
     const head = [tx('Name'), tx('School days'), tx('Present'), tx('Late'), tx('Left early'), tx('Absent'), tx('Paid leave'), tx('Unpaid leave'), tx('Not marked')];
-    return { name: `${tx('Staff attendance')} ${month}.csv`, text: toCsv([head, ...rows.map((r) => [r.name, r.schoolDays, r.present, r.late, r.early, r.absent, r.leavePaid, r.leaveUnpaid, r.unmarked].map(String))]) };
+    const title = tx('Staff attendance');
+    return { name: fileName(title, month), data: xlsx([{ name: title, title, notes: [fmtDate(`${month}-01`, 'month')], rows: [head, ...rows.map((r) => [r.name, r.schoolDays, r.present, r.late, r.early, r.absent, r.leavePaid, r.leaveUnpaid, r.unmarked])] }], await this.settings.look(t)) };
   }
 
   // ── The app: check in and out, my leave ─────────────────────────────────────
@@ -401,7 +402,7 @@ export class StaffTimeService implements OnModuleInit {
       mode, canCheckIn: !why && !m?.check_in, why, canCheckOut: r.app && r.checksOut && !!m?.check_in && !m.check_out && !outWhy, outWhy, checksOut: r.checksOut,
       window: { from, until, lateAfter, earlyBefore: r.earlyBefore, outUntil: r.outUntil }, needsPlace: !!r.at, needsPlaceOut: !!r.at && r.outAtSchool,
       balances: (await this.balances(t, y, [user.id])).get(user.id) ?? [], requests: (await this.requests(t, { userId: user.id })).slice(0, 30),
-      types: types.filter((x) => x.active !== false).map((x) => ({ key: x.key, name: x.name, halfDays: x.halfDays })),
+      types: types.filter((x) => x.active !== false).map((x) => ({ key: x.key, name: itemName(x), halfDays: x.halfDays })),
     };
   }
 
@@ -510,11 +511,11 @@ export class StaffTimeController {
   @Get('staff-attendance/month') @Require('staffAttendance.read')
   month(@Tenant() t: TenantCtx, @Query('month') month: string): Promise<StaffMonthRow[]> { return this.s.month(t, month ?? schoolToday().slice(0, 7)); }
 
-  @Get('staff-attendance/month.csv') @Require('staffAttendance.read')
-  async monthCsv(@Tenant() t: TenantCtx, @Query('month') month: string, @Res({ passthrough: true }) reply: FastifyReply): Promise<string> {
-    const c = await this.s.monthCsv(t, month ?? schoolToday().slice(0, 7));
-    reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', `attachment; filename="${c.name}"`);
-    return c.text;
+  @Get('staff-attendance/month.xlsx') @Require('staffAttendance.read')
+  async monthSheet(@Tenant() t: TenantCtx, @Query('month') month: string, @Res({ passthrough: true }) reply: FastifyReply): Promise<Buffer> {
+    const c = await this.s.monthSheet(t, month ?? schoolToday().slice(0, 7));
+    asXlsx(reply, c.name);
+    return c.data;
   }
 
   @Get('staff-leave') @Require('staffAttendance.read')

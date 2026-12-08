@@ -119,6 +119,6 @@ describe('going live', () => {
     expect(r.statusCode).toBe(200);
     expect(r.headers['content-type']).toBe('application/zip');
     expect(r.rawPayload.subarray(0, 2).toString()).toBe('PK');
-    expect(r.rawPayload.toString('latin1')).toContain('09-students.csv');
+    expect(r.rawPayload.toString('latin1')).toContain('09-students.xlsx');
   }, 30_000);
 });

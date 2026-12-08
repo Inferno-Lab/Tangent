@@ -9,7 +9,7 @@ let h: Harness;
 let t: string;
 let id: string;
 const KEY = 'JBSWY3DPEHPK3PXP';
-const login = { kind: 'login', title: 'Render', folder: 'Platform', url: 'https://dashboard.render.com', username: 'ops@tangent.app', password: 'correct horse battery staple 9!', totp: '' };
+const login = { kind: 'login', title: 'Render', folder: 'Platform', url: 'https://dashboard.render.com', username: 'ops@tangent.uno', password: 'correct horse battery staple 9!', totp: '' };
 
 beforeAll(async () => {
   h = await startHarness();
@@ -33,8 +33,8 @@ describe('who opens the vault', () => {
   it('is every super admin, with nothing more to type; every other role is refused', async () => {
     expect((await h.c('GET', '/console/v1/vault', { token: t })).status).toBe(200);
     for (const role of ['support', 'implementation', 'finance', 'auditor', 'compliance', 'release_manager']) {
-      await h.invite(t, { name: `${role} person`, email: `${role}@tangent.app`, roles: [role] }, 'a-long-password-1');
-      const other = await h.signIn(`${role}@tangent.app`, 'a-long-password-1');
+      await h.invite(t, { name: `${role} person`, email: `${role}@tangent.uno`, roles: [role] }, 'a-long-password-1');
+      const other = await h.signIn(`${role}@tangent.uno`, 'a-long-password-1');
       expect((await h.c('GET', '/console/v1/vault', { token: other })).status).toBe(403);
       expect((await h.c('POST', '/console/v1/vault/items', { token: other, body: login })).status).toBe(403);
     }
@@ -127,7 +127,7 @@ describe('the vault', () => {
   });
 
   it('imports a Bitwarden list, and a locked copy comes back only with its passphrase', async () => {
-    const csv = 'folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\nStores,,login,Google Play,,,,https://play.google.com,dev@tangent.app,a-long-store-password-1,\n,,note,Wifi code,On the router,,,,,,\n,,login,Broken,,,,https://x.test,me,pw-long-enough-1234,not-a-key\n';
+    const csv = 'folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\nStores,,login,Google Play,,,,https://play.google.com,dev@tangent.uno,a-long-store-password-1,\n,,note,Wifi code,On the router,,,,,,\n,,login,Broken,,,,https://x.test,me,pw-long-enough-1234,not-a-key\n';
     const imp = (await h.c('POST', '/console/v1/vault/import', { token: t, body: { csv } })).json;
     expect(imp).toMatchObject({ added: 3, totpDropped: 1 });
     const before = (await h.c('GET', '/console/v1/vault', { token: t })).json.items.length;
@@ -143,10 +143,10 @@ describe('the vault', () => {
 
 describe('the console’s own messages', () => {
   it('are read only by super admins in the Test inbox and in Activity', async () => {
-    await h.invite(t, { name: 'Ivy Impl', email: 'ivy@tangent.app', roles: ['implementation'] }, 'ivy-long-password');
-    const ivy = await h.signIn('ivy@tangent.app', 'ivy-long-password');
+    await h.invite(t, { name: 'Ivy Impl', email: 'ivy@tangent.uno', roles: ['implementation'] }, 'ivy-long-password');
+    const ivy = await h.signIn('ivy@tangent.uno', 'ivy-long-password');
     // An invitation is waiting in the Test inbox.
-    await h.c('POST', '/console/v1/team', { token: t, body: { name: 'Pending One', email: 'pending@tangent.app', roles: ['support'] } });
+    await h.c('POST', '/console/v1/team', { token: t, body: { name: 'Pending One', email: 'pending@tangent.uno', roles: ['support'] } });
     const mine = (await h.c('GET', '/console/v1/sandbox', { token: t })).json as { schoolSlug: string }[];
     const theirs = (await h.c('GET', '/console/v1/sandbox', { token: ivy })).json as { schoolSlug: string }[];
     expect(mine.some((m) => m.schoolSlug === 'console')).toBe(true);
@@ -287,7 +287,7 @@ describe('money', () => {
     await h.registry.query("update schools set status = 'live' where id = $1", [id]);
     expect(await state()).toBe('settling');
     const sent = await h.c('POST', '/console/v1/cockpit/summary/send', { token: t });
-    expect(sent.json.to).toEqual(['kaushal@tangent.app']);
+    expect(sent.json.to).toEqual(['kaushal@tangent.uno']);
   });
 });
 

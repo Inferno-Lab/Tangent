@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Header, HttpCode, Inject, Injectable, Param, Post, Query, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { FamilyInvite, IMPORT_KINDS, UploadCreate, importKind, type Activation, type ImportBatchRow, type LetterRow, type UploadRow } from '@tangent/contracts';
+import { FamilyInvite, IMPORT_KINDS, UploadCreate, importKind, ownText, tx, type Activation, type ImportBatchRow, type LetterRow, type UploadRow } from '@tangent/contracts';
 import { exportAll, listBatches, newId, ownKind, readTable, templateXlsx } from '@tangent/db';
 import { hashPassword } from '@tangent/security';
 import { ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
@@ -119,16 +119,17 @@ export class MovingInService {
     const rows = await this.letters(t, classId);
     if (!rows.length) throw notFound('Students in that class');
     const school = String((await this.settings.doc(t)).values['school.name'] ?? t.info.name);
-    const words = await this.settings.value<string>(t, role === 'family' ? 'letters.family' : 'letters.student', '');
+    const words = ownText(await this.settings.value<string>(t, role === 'family' ? 'letters.family' : 'letters.student', ''));
     const link = `${base.replace(/\/$/, '')}/hooks/app/${t.info.slug}`;
     const lines: PdfLine[] = [];
     rows.forEach((r, i) => {
       const vars: Record<string, string> = { school, student: r.student, class: r.className, guardian: r.guardian, phoneEnd: r.phoneEnd, link };
       const text = words.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
-      lines.push({ text: school, size: 18, bold: true, gap: 0, page: i > 0 }, { text: `${role === 'family' ? 'For the family of ' : ''}${r.student} · ${r.className} · ${r.admissionNo}`, size: 10, gap: 18 }, { text: '', qr: link, gap: 0 });
+      const who = `${r.student} · ${r.className} · ${r.admissionNo}`;
+      lines.push({ as: 'head', text: school, size: 18, bold: true, page: i > 0 }, { as: 'head', text: role === 'family' ? tx('For the family of {who}', { who }) : who, size: 10 }, { text: '', qr: link, gap: 0 });
       for (const para of text.split('\n')) lines.push({ text: para, gap: para ? 16 : 8 });
     });
-    return { name: `${school} - letters${classId ? ` - ${rows[0]!.className}` : ''}.pdf`, data: await pdf(lines, { logo: null }) };
+    return { name: `${school} - letters${classId ? ` - ${rows[0]!.className}` : ''}.pdf`, data: await pdf(lines, await this.settings.look(t)) };
   }
 
   async letters(t: TenantCtx, classId: string | undefined): Promise<LetterRow[]> {

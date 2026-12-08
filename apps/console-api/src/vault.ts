@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Pos
 import { VAULT_FILE_MAX, VAULT_KIND_INFO, VaultFileUpload, VaultImport, VaultItemInput, VaultItemSave, VaultPassphrase, VaultRestore, totpSecretOf, weakPassword, tx,
   type VaultHealth, type VaultItem, type VaultItemData, type VaultKind, type VaultRow, type VaultView } from '@tangent/contracts';
 import { newId, parseCsv, scheduleJob } from '@tangent/db';
-import { ApiError, ZodPipe, alert, notFound } from '@tangent/nest-kit';
+import { ApiError, ZodPipe, alert, disposition, notFound } from '@tangent/nest-kit';
 import { seal, totp, unseal } from '@tangent/security';
 import type { FastifyReply } from 'fastify';
 import { createCipheriv, createDecipheriv, randomBytes, scrypt as scryptCb } from 'node:crypto';
@@ -402,7 +402,7 @@ export class VaultController {
   async file(@Me() me: ConsoleUser, @Param('id') id: string, @Res() reply: FastifyReply): Promise<void> {
     const f = await this.vault.file(me, id);
     // Always a download, never shown in the console's own page (a file could be a page that runs).
-    await reply.header('content-type', 'application/octet-stream').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`)
+    await reply.header('content-type', 'application/octet-stream').header('content-disposition', disposition(f.name))
       .header('x-content-type-options', 'nosniff').header('x-file-type', f.mime).send(f.bytes);
   }
 

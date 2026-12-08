@@ -22,7 +22,7 @@ export interface Impl<L> {
 
 // ── reading what people type ───────────────────────────────────────────────
 const lc = (s: string) => s.trim().toLowerCase();
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 // A phone in international form (E.164), a local number taking the school's country; empty when it cannot be one.
 const digits = (s: string) => toE164(s ?? '', schoolCountry()) ?? '';
 const badPhone = (s: string) => phoneProblem(s, schoolCountry()) ?? '';
@@ -119,7 +119,7 @@ async function staffMap(db: Q) {
   const { rows } = await db.query<{ id: string; email: string }>("select id, email from users where kind = 'staff' and email is not null");
   return new Map(rows.map((r) => [lc(r.email), r.id]));
 }
-const needStudent = (m: Map<string, unknown>, adm: string) => (m.has(lc(adm)) ? [] : [`No student has admission number ${adm}: import students first.`]);
+const needStudent = (m: Map<string, unknown>, adm: string) => (m.has(lc(adm)) ? [] : [tx('No student has admission number {adm}: import students first.', { adm })]);
 
 // ── the kinds ──────────────────────────────────────────────────────────────
 type YearRow = { id: string; label: string; starts_on: string; ends_on: string; current: boolean };
@@ -140,7 +140,7 @@ const years = kind({
   async load(db) { return new Map((await db.query<YearRow>('select id, label, starts_on::text, ends_on::text, current from academic_years')).rows.map((r) => [lc(r.label), r])); },
   check(r, l) {
     const [s, e] = [isoDay(r.starts_on!), isoDay(r.ends_on!)];
-    const errors = !s || !e ? ['Write the dates as 2026-04-01 or 01/04/2026.'] : s >= e ? ['The year ends before it starts.'] : [];
+    const errors = !s || !e ? [tx('Write the dates as 2026-04-01 or 01/04/2026.')] : s >= e ? [tx('The year ends before it starts.')] : [];
     return ok(lc(r.label!), errors, !!sameYear(r, l));
   },
   writes(rows, l) {
@@ -155,7 +155,7 @@ const years = kind({
     if (anyCurrent) for (const y of l.values()) if (y.current && !rows.some((r) => sameYear(r, l)?.id === y.id)) out.push({ ...y, current: false, status: yearStatus(false, y.ends_on) });
     return [{ table: 'academic_years', pk: ['id'], cols: ['label', 'starts_on', 'ends_on', 'current', 'status'], rows: out }];
   },
-  totals: (rows) => [{ label: 'Years', value: String(rows.length) }, { label: 'Current', value: rows.find((r) => yes(r.current!))?.label ?? 'unchanged' }],
+  totals: (rows) => [{ label: tx('Years'), value: String(rows.length) }, { label: tx('Current'), value: rows.find((r) => yes(r.current!))?.label ?? 'unchanged' }],
   async export(db) { return (await db.query<Row>("select id, label, starts_on::text, ends_on::text, case when current then 'yes' else '' end as current from academic_years order by starts_on")).rows; },
 });
 
@@ -169,14 +169,14 @@ const terms = kind<TermLookups>({
   check(r, l) {
     const year = l.years.get(dashless(r.year!));
     const [s, e] = [isoDay(r.starts_on!), isoDay(r.ends_on!)];
-    const errors = [...(!year ? [`Year “${r.year}” is not set up: import academic years first.`] : []), ...(!s || !e ? ['Write the dates as 2026-04-01 or 01/04/2026.'] : s > e ? ['The term ends before it starts.'] : [])];
+    const errors = [...(!year ? [tx('Year “{year}” is not set up: import academic years first.', { year: r.year })] : []), ...(!s || !e ? [tx('Write the dates as 2026-04-01 or 01/04/2026.')] : s > e ? [tx('The term ends before it starts.')] : [])];
     return ok(`${year}|${lc(r.name!)}`, errors, l.terms.has(`${year}|${lc(r.name!)}`));
   },
   writes: (rows, l) => [{ table: 'terms', pk: ['id'], cols: ['starts_on', 'ends_on'], rows: rows.map((r) => {
     const year = l.years.get(dashless(r.year!))!;
     return { id: l.terms.get(`${year}|${lc(r.name!)}`) ?? newId('trm'), year_id: year, name: r.name, starts_on: isoDay(r.starts_on!), ends_on: isoDay(r.ends_on!) };
   }) }],
-  totals: (rows) => [{ label: 'Terms', value: String(rows.length) }],
+  totals: (rows) => [{ label: tx('Terms'), value: String(rows.length) }],
   async export(db) { return (await db.query<Row>('select t.id, y.label as year, t.name, t.starts_on::text, t.ends_on::text from terms t join academic_years y on y.id = t.year_id order by t.starts_on')).rows; },
 });
 
@@ -190,14 +190,14 @@ const reportingPeriods = kind<TermLookups>({
   check(r, l) {
     const year = l.years.get(dashless(r.year!));
     const [s, e] = [isoDay(r.starts_on!), isoDay(r.ends_on!)];
-    const errors = [...(!year ? [`Year “${r.year}” is not set up: import academic years first.`] : []), ...(!s || !e ? ['Write the dates as 2026-04-01 or 01/04/2026.'] : s > e ? ['The period ends before it starts.'] : [])];
+    const errors = [...(!year ? [tx('Year “{year}” is not set up: import academic years first.', { year: r.year })] : []), ...(!s || !e ? [tx('Write the dates as 2026-04-01 or 01/04/2026.')] : s > e ? [tx('The period ends before it starts.')] : [])];
     return ok(`${year}|${lc(r.name!)}`, errors, l.terms.has(`${year}|${lc(r.name!)}`));
   },
   writes: (rows, l) => [{ table: 'reporting_periods', pk: ['id'], cols: ['starts_on', 'ends_on'], rows: rows.map((r) => {
     const year = l.years.get(dashless(r.year!))!;
     return { id: l.terms.get(`${year}|${lc(r.name!)}`) ?? newId('rpd'), year_id: year, name: r.name, starts_on: isoDay(r.starts_on!), ends_on: isoDay(r.ends_on!) };
   }) }],
-  totals: (rows) => [{ label: 'Reporting periods', value: String(rows.length) }],
+  totals: (rows) => [{ label: tx('Reporting periods'), value: String(rows.length) }],
   async export(db) { return (await db.query<Row>('select p.id, y.label as year, p.name, p.starts_on::text, p.ends_on::text from reporting_periods p join academic_years y on y.id = p.year_id order by p.starts_on')).rows; },
 });
 
@@ -209,13 +209,13 @@ const holidays = kind<Map<string, string>>({
   check(r, l) {
     const s = isoDay(r.starts_on!);
     const e = r.ends_on ? isoDay(r.ends_on) : s;
-    return ok(`${lc(r.name!)}|${s}`, !s || !e ? ['Write the dates as 2026-11-08 or 08/11/2026.'] : e < s ? ['The holiday ends before it starts.'] : [], l.has(`${lc(r.name!)}|${s}`));
+    return ok(`${lc(r.name!)}|${s}`, !s || !e ? [tx('Write the dates as 2026-11-08 or 08/11/2026.')] : e < s ? [tx('The holiday ends before it starts.')] : [], l.has(`${lc(r.name!)}|${s}`));
   },
   writes: (rows, l) => [{ table: 'events', pk: ['id'], cols: ['ends_at'], rows: rows.map((r) => {
     const s = isoDay(r.starts_on!)!;
     return { id: l.get(`${lc(r.name!)}|${s}`) ?? newId('evt'), title: r.name, starts_at: ist(s), ends_at: ist(r.ends_on ? isoDay(r.ends_on)! : s, '23:59'), kind: 'holiday', note: '', audience: 'everyone', venue: '' };
   }) }],
-  totals: (rows) => [{ label: 'Holidays', value: String(rows.length) }],
+  totals: (rows) => [{ label: tx('Holidays'), value: String(rows.length) }],
   async export(db) {
     return (await db.query<Row>("select id, title as name, (starts_at at time zone $1)::date::text as starts_on, (ends_at at time zone $1)::date::text as ends_on from events where kind = 'holiday' order by starts_at", [schoolZone()])).rows;
   },
@@ -225,7 +225,7 @@ type SubjectRow = { id: string; name: string; color: string; per_week: number };
 const TONES = ['v', 'g', 'a', 'b', 'c', 'n'];
 const subjects = kind<Map<string, SubjectRow>>({
   load: (db) => subjectMap(db),
-  check: (r, l) => ok(norm(r.name!), r.per_week && whole(r.per_week) === null ? ['Periods a week is a whole number.'] : [], l.has(norm(r.name!))),
+  check: (r, l) => ok(norm(r.name!), r.per_week && whole(r.per_week) === null ? [tx('Periods a week is a whole number.')] : [], l.has(norm(r.name!))),
   writes: (rows, l) => {
     let n = l.size;
     return [{ table: 'subjects', pk: ['id'], cols: ['per_week'], rows: rows.map((r) => {
@@ -233,7 +233,7 @@ const subjects = kind<Map<string, SubjectRow>>({
       return { id: was?.id ?? newId('sub'), name: was?.name ?? r.name, color: was?.color ?? TONES[n++ % TONES.length], per_week: r.per_week ? whole(r.per_week) : was?.per_week ?? 5 };
     }) }];
   },
-  totals: (rows) => [{ label: 'Subjects', value: String(rows.length) }],
+  totals: (rows) => [{ label: tx('Subjects'), value: String(rows.length) }],
   async export(db) { return (await db.query<Row>('select id, name, per_week::text from subjects order by name')).rows; },
 });
 
@@ -246,9 +246,9 @@ const classes = kind<ClassLookups>({
   check(r, l) {
     const gs = gradeSection(r.grade && r.section ? `${r.grade} ${r.section}` : r.class!);
     const errors = [
-      ...(!l.year ? ['Add the academic year first (Academic years, or School setup).'] : []),
-      ...(!gs ? [`“${r.class}” does not read as a class: write it like 8 A, VIII-A or LKG B.`] : []),
-      ...(r.class_teacher && !l.staff.has(lc(r.class_teacher)) ? [`No staff member has the email ${r.class_teacher}: import staff first.`] : []),
+      ...(!l.year ? [tx('Add the academic year first (Academic years, or School setup).')] : []),
+      ...(!gs ? [tx('“{class}” does not read as a class: write it like 8 A, VIII-A or LKG B.', { class: r.class })] : []),
+      ...(r.class_teacher && !l.staff.has(lc(r.class_teacher)) ? [tx('No staff member has the email {class_teacher}: import staff first.', { class_teacher: r.class_teacher })] : []),
       // A medium is one of the school's (Academic year → Settings → Mediums); a school of one medium has none to give.
       ...(r.medium?.trim() && !listKey(l.mediums, r.medium) ? [l.mediums.length ? tx('Medium is one of the school’s: {names}.', { names: l.mediums.map((m) => m.name).join(', ') }) : tx('Add the school’s mediums first (Academic year → Settings), or leave Medium empty.')] : []),
     ];
@@ -260,7 +260,7 @@ const classes = kind<ClassLookups>({
     return { id: was?.id ?? newId('cls'), year_id: was?.year_id ?? l.year, name: was?.name ?? gs.label, grade: gs.grade, section: gs.section, class_teacher_id: r.class_teacher ? l.staff.get(lc(r.class_teacher)) : was?.class_teacher_id ?? null,
       medium: r.medium === undefined ? was?.medium ?? null : (r.medium.trim() ? listKey(l.mediums, r.medium) : null) };
   }) }],
-  totals: (rows) => [{ label: 'Classes', value: String(rows.length) }, { label: 'With a class teacher', value: String(rows.filter((r) => r.class_teacher).length) }],
+  totals: (rows) => [{ label: tx('Classes'), value: String(rows.length) }, { label: tx('With a class teacher'), value: String(rows.filter((r) => r.class_teacher).length) }],
   async export(db) {
     return (await db.query<Row>("select c.id, c.name as class, c.grade::text, c.section, coalesce(u.email, '') as class_teacher, coalesce(c.medium, '') as medium from classes c left join users u on u.id = c.class_teacher_id order by c.grade, c.section")).rows;
   },
@@ -270,12 +270,12 @@ const periods = kind<Set<number>>({
   async load(db) { return new Set((await db.query<{ idx: number }>('select idx from periods')).rows.map((r) => r.idx)); },
   check(r, l) {
     const n = whole(r.number!);
-    const errors = [...(n === null || n < 0 ? ['Number is a whole number like 1.'] : []), ...(!hhmm(r.starts_at!) || !hhmm(r.ends_at!) ? ['Write times as 08:00.'] : hhmm(r.starts_at!)! >= hhmm(r.ends_at!)! ? ['The period ends before it starts.'] : []),
-      ...(r.kind && !(PERIOD_KINDS as readonly string[]).includes(lc(r.kind)) ? [`Kind is one of ${PERIOD_KINDS.join(', ')}.`] : [])];
+    const errors = [...(n === null || n < 0 ? [tx('Number is a whole number like 1.')] : []), ...(!hhmm(r.starts_at!) || !hhmm(r.ends_at!) ? [tx('Write times as 08:00.')] : hhmm(r.starts_at!)! >= hhmm(r.ends_at!)! ? [tx('The period ends before it starts.')] : []),
+      ...(r.kind && !(PERIOD_KINDS as readonly string[]).includes(lc(r.kind)) ? [tx('Kind is one of {p0}.', { p0: PERIOD_KINDS.join(', ') })] : [])];
     return ok(String(n), errors, n !== null && l.has(n));
   },
   writes: (rows) => [{ table: 'periods', pk: ['idx'], cols: ['label', 'starts_at', 'ends_at', 'kind'], rows: rows.map((r) => ({ idx: whole(r.number!), label: r.label, starts_at: hhmm(r.starts_at!), ends_at: hhmm(r.ends_at!), kind: r.kind ? lc(r.kind) : 'period' })) }],
-  totals: (rows) => [{ label: 'Periods', value: String(rows.filter((r) => !r.kind || lc(r.kind) === 'period').length) }, { label: 'Breaks', value: String(rows.filter((r) => r.kind && lc(r.kind) !== 'period').length) }],
+  totals: (rows) => [{ label: tx('Periods'), value: String(rows.filter((r) => !r.kind || lc(r.kind) === 'period').length) }, { label: tx('Breaks'), value: String(rows.filter((r) => r.kind && lc(r.kind) !== 'period').length) }],
   async export(db) { return (await db.query<Row>('select idx::text as id, idx::text as number, label, starts_at, ends_at, kind from periods order by idx')).rows; },
 });
 
@@ -309,18 +309,18 @@ const staff = kind<StaffLookups>({
     const noRole = roles.filter((x) => !l.roles.has(lc(x)));
     const high = roles.filter((x) => l.roles.has(lc(x)) && l.tooHigh.has(l.roles.get(lc(x))!));
     const errors = [
-      ...(!/^\S+@\S+\.\S+$/.test(r.email!) ? ['The email does not look right.'] : []),
-      ...(was && was.kind !== 'staff' ? ['This email belongs to a family’s account.'] : []),
+      ...(!/^\S+@\S+\.\S+$/.test(r.email!) ? [tx('The email does not look right.')] : []),
+      ...(was && was.kind !== 'staff' ? [tx('This email belongs to a family’s account.')] : []),
       ...(r.phone && !digits(r.phone) ? [badPhone(r.phone)] : []),
-      ...(phoneOwner && phoneOwner !== was?.id ? ['Someone else already has this phone number.'] : []),
-      ...noRole.map((x) => `There is no role “${x}”: make it on School profile → Roles, or ask Tangent.`),
-      ...high.map((x) => `The role “${x}” has more access than yours: someone with at least as much gives it.`),
-      ...(was && l.above.has(was.id) ? ['This person has more access than you: someone with at least as much changes them.'] : []),
-      ...(unknown.length ? [`Subjects not set up yet: ${unknown.join(', ')}. Import subjects first.`] : []),
-      ...(r.joined_on && !isoDay(r.joined_on) ? ['Write the joining date as 2019-06-10 or 10/06/2019.'] : []),
+      ...(phoneOwner && phoneOwner !== was?.id ? [tx('Someone else already has this phone number.')] : []),
+      ...noRole.map((x) => tx('There is no role “{x}”: make it on School profile → Roles, or ask Tangent.', { x })),
+      ...high.map((x) => tx('The role “{x}” has more access than yours: someone with at least as much gives it.', { x })),
+      ...(was && l.above.has(was.id) ? [tx('This person has more access than you: someone with at least as much changes them.')] : []),
+      ...(unknown.length ? [tx('Subjects not set up yet: {p0}. Import subjects first.', { p0: unknown.join(', ') })] : []),
+      ...(r.joined_on && !isoDay(r.joined_on) ? [tx('Write the joining date as 2019-06-10 or 10/06/2019.')] : []),
       // The attendance machine's punches name a person by this number, so two people never share one.
-      ...(r.machine_id?.trim() && !/^[\w.-]{1,24}$/.test(r.machine_id.trim()) ? ['Write the number on the attendance machine as the machine shows it: letters and digits.'] : []),
-      ...(r.machine_id?.trim() && l.machine.has(lc(r.machine_id.trim())) && l.machine.get(lc(r.machine_id.trim())) !== was?.id ? [`Someone else has the number ${r.machine_id.trim()} on the attendance machine.`] : []),
+      ...(r.machine_id?.trim() && !/^[\w.-]{1,24}$/.test(r.machine_id.trim()) ? [tx('Write the number on the attendance machine as the machine shows it: letters and digits.')] : []),
+      ...(r.machine_id?.trim() && l.machine.has(lc(r.machine_id.trim())) && l.machine.get(lc(r.machine_id.trim())) !== was?.id ? [tx('Someone else has the number {p0} on the attendance machine.', { p0: r.machine_id.trim() })] : []),
     ];
     return ok(lc(r.email!), errors, !!was);
   },
@@ -343,10 +343,10 @@ const staff = kind<StaffLookups>({
       { table: 'staff_subjects', pk: ['user_id', 'subject_id'], cols: [], rows: subs },
     ];
   },
-  totals: (rows) => [{ label: 'Staff', value: String(rows.length) }, { label: 'With a role', value: String(rows.filter((r) => r.role).length) }],
+  totals: (rows) => [{ label: tx('Staff'), value: String(rows.length) }, { label: tx('With a role'), value: String(rows.filter((r) => r.role).length) }],
   async notes(db) {
     const n = Number((await db.query<{ n: string }>("select count(*) n from users where kind = 'staff' and password_hash is null and invited_at is null")).rows[0]!.n);
-    return n ? [`${n} staff are not invited yet. Their invitations go out from Go live, when the school is ready.`] : [];
+    return n ? [tx('{n} staff are not invited yet. Their invitations go out from Go live, when the school is ready.', { n })] : [];
   },
   async export(db) {
     return (await db.query<Row>(`select u.name, u.email, coalesce(u.phone, '') as phone, s.designation, coalesce(s.department, '') as department, coalesce(s.joined_on::text, '') as joined_on,
@@ -386,14 +386,14 @@ const students = kind<StudentLookups>({
   check(r, l) {
     if (!r.name?.trim() && r.given_name?.trim() && r.family_name?.trim()) r.name = composeName(r.given_name, r.family_name, l.order);
     const errors = [
-      ...(!r.name?.trim() ? ['Give the student’s name, or their given and family names.'] : []),
-      ...(!!r.given_name?.trim() !== !!r.family_name?.trim() ? ['Give both the given and the family name, or neither.'] : []),
-      ...(!l.classes.has(classKey(r.class!)) ? [`Class “${r.class}” is not set up: import classes first.`] : []),
-      ...(!isoDay(r.dob!) ? ['Write the date of birth as 2012-04-18 or 18/04/2012.'] : []),
-      ...(r.admitted_on && !isoDay(r.admitted_on) ? ['Write the admission date as 2019-06-10 or 10/06/2019.'] : []),
-      ...(r.guardian_phone && !digits(r.guardian_phone) ? [`The guardian’s phone: ${badPhone(r.guardian_phone)} Families sign in with it.`] : []),
-      ...(r.guardian2_phone && !digits(r.guardian2_phone) ? [`The second guardian’s phone: ${badPhone(r.guardian2_phone)}`] : []),
-      ...(r.status && !STATUS[norm(r.status)] ? ['Status is active, left, transferred (or TC) or graduated (or passed out).'] : []),
+      ...(!r.name?.trim() ? [tx('Give the student’s name, or their given and family names.')] : []),
+      ...(!!r.given_name?.trim() !== !!r.family_name?.trim() ? [tx('Give both the given and the family name, or neither.')] : []),
+      ...(!l.classes.has(classKey(r.class!)) ? [tx('Class “{class}” is not set up: import classes first.', { class: r.class })] : []),
+      ...(!isoDay(r.dob!) ? [tx('Write the date of birth as 2012-04-18 or 18/04/2012.')] : []),
+      ...(r.admitted_on && !isoDay(r.admitted_on) ? [tx('Write the admission date as 2019-06-10 or 10/06/2019.')] : []),
+      ...(r.guardian_phone && !digits(r.guardian_phone) ? [tx('The guardian’s phone: {p0} Families sign in with it.', { p0: badPhone(r.guardian_phone) })] : []),
+      ...(r.guardian2_phone && !digits(r.guardian2_phone) ? [tx('The second guardian’s phone: {p0}', { p0: badPhone(r.guardian2_phone) })] : []),
+      ...(r.status && !STATUS[norm(r.status)] ? [tx('Status is active, left, transferred (or TC) or graduated (or passed out).')] : []),
       ...(r.gender && !listKey(l.lists.genders, r.gender) ? [tx('Gender is one of the school’s: {names}.', { names: l.lists.genders.filter((g) => g.active !== false).map((g) => g.name).join(', ') })] : []),
       ...(r.fee_category && !listKey(l.lists.fees, r.fee_category) ? [tx('Fee category is one of the school’s: {names}.', { names: l.lists.fees.map((g) => g.name).join(', ') || '—' })] : []),
       ...(r.blood_group && !listKey(l.lists.blood, r.blood_group) ? [tx('Blood group is one of the school’s: {names}.', { names: l.lists.blood.filter((g) => g.active !== false).map((g) => g.name).join(', ') })] : []),
@@ -462,12 +462,12 @@ const students = kind<StudentLookups>({
     const byClass = new Map<string, number>();
     for (const r of rows) byClass.set(classKey(r.class!), (byClass.get(classKey(r.class!)) ?? 0) + 1);
     const phones = rows.map((r) => digits(r.guardian_phone ?? '')).filter(Boolean);
-    return [{ label: 'Students', value: String(rows.length) }, { label: 'Classes', value: String(byClass.size) }, { label: 'Families (by phone)', value: String(new Set(phones).size) },
-      ...(phones.length < rows.length ? [{ label: 'Without a family phone', value: String(rows.length - phones.length) }] : [])];
+    return [{ label: tx('Students'), value: String(rows.length) }, { label: tx('Classes'), value: String(byClass.size) }, { label: tx('Families (by phone)'), value: String(new Set(phones).size) },
+      ...(phones.length < rows.length ? [{ label: tx('Without a family phone'), value: String(rows.length - phones.length) }] : [])];
   },
   async notes(db) {
     const n = await withoutPhone(db);
-    return n ? [`${n} students have no family phone yet, so their families cannot sign in. Import a class contact list as Family phone numbers, or add the phones.`] : [];
+    return n ? [tx('{n} students have no family phone yet, so their families cannot sign in. Import a class contact list as Family phone numbers, or add the phones.', { n })] : [];
   },
   async export(db) {
     return (await db.query<Row>(`select s.admission_no, s.name, c.name as class, s.roll_no, s.dob::text, coalesce(s.blood_group, '') as blood_group, coalesce(s.house, '') as house, coalesce(s.address, '') as address,
@@ -496,8 +496,8 @@ const admissions = kind<AdmissionLookups>({
   },
   check(r, l) {
     const grade = whole(r.grade_sought!) ?? gradeSection(r.grade_sought!)?.grade ?? null;
-    const errors = [...(grade === null ? ['Grade is a number like 3 (or LKG, UKG).'] : []), ...(r.stage && !l.stages.has(lc(r.stage)) ? [tx('Stage is one of {names}.', { names: l.names.join(', ') })] : []),
-      ...(r.test_on && !isoDay(r.test_on) ? ['Write the date as 2026-12-02 or 02/12/2026.'] : [])];
+    const errors = [...(grade === null ? [tx('Grade is a number like 3 (or LKG, UKG).')] : []), ...(r.stage && !l.stages.has(lc(r.stage)) ? [tx('Stage is one of {names}.', { names: l.names.join(', ') })] : []),
+      ...(r.test_on && !isoDay(r.test_on) ? [tx('Write the date as 2026-12-02 or 02/12/2026.')] : [])];
     const key = `${norm(r.child_name!)}|${digits(r.phone ?? '')}`;
     return ok(key, errors, l.known.has(key));
   },
@@ -522,7 +522,7 @@ async function headMap(db: Q): Promise<Map<string, string>> {
   const { rows } = await db.query<{ key: string; name: string }>('select key, name from fee_heads');
   return new Map(rows.flatMap((h) => [[h.key, h.key], [headKey(h.name), h.key]] as [string, string][]));
 }
-const needHead = (heads: Map<string, string>, v: string) => (heads.has(headKey(v)) ? [] : [`“${v}” is not one of the school’s fee heads. Bring in Fee heads first, or use one of: ${[...new Set(heads.values())].join(', ')}.`]);
+const needHead = (heads: Map<string, string>, v: string) => (heads.has(headKey(v)) ? [] : [tx('“{v}” is not one of the school’s fee heads. Bring in Fee heads first, or use one of: {p1}.', { v, p1: [...new Set(heads.values())].join(', ') })]);
 
 const feeHeads = kind<{ keys: Map<string, string>; names: { key: string; name: string }[] }>({
   async load(db) { return { keys: await headMap(db), names: (await db.query<{ key: string; name: string }>('select key, name from fee_heads')).rows }; },
@@ -530,12 +530,12 @@ const feeHeads = kind<{ keys: Map<string, string>; names: { key: string; name: s
     const key = headKey(r.name!);
     // A new head that is another spelling of one the school has ("Activities" beside "Activity") is the same kind of fee.
     const twin = !l.keys.has(key) && l.names.find((h) => feeHeadStem(h.name) === feeHeadStem(r.name!));
-    return ok(key, !key ? ['A fee head needs a name, like Tuition.'] : twin ? [tx('“{p0}” is the same kind of fee as the school’s “{p1}”. Use that name.', { p0: r.name!.trim(), p1: twin.name })] : [], l.keys.has(key));
+    return ok(key, !key ? [tx('A fee head needs a name, like Tuition.')] : twin ? [tx('“{p0}” is the same kind of fee as the school’s “{p1}”. Use that name.', { p0: r.name!.trim(), p1: twin.name })] : [], l.keys.has(key));
   },
   writes: (rows, l) => [{ table: 'fee_heads', pk: ['key'], cols: ['name', 'sort', 'concession'], rows: rows.map((r, i) => ({
     key: l.keys.get(headKey(r.name!)) ?? headKey(r.name!), name: r.name!.trim(), sort: r.order ? whole(r.order) ?? i + 1 : i + 1, concession: r.concession ? yes(r.concession) : false,
   })) }],
-  totals: (rows) => [{ label: 'Fee heads', value: String(rows.length) }],
+  totals: (rows) => [{ label: tx('Fee heads'), value: String(rows.length) }],
   async export(db) { return (await db.query<Row>("select key, name, sort::text as order, case when concession then 'yes' else 'no' end as concession from fee_heads order by sort, name")).rows; },
 });
 
@@ -550,8 +550,8 @@ const feeStructures = kind<FeeLookups>({
   },
   check(r, l) {
     const cat = catOf(l, r.fee_category);
-    const errors = [...(r.grade && whole(r.grade) === null ? ['Grade is a number like 8, or blank for every grade.'] : []), ...(money(r.amount!) === null || money(r.amount!)! < 0 ? ['Amount is a number, like 18500 or 18,500.50.'] : []),
-      ...(!isoDay(r.due_on!) ? ['Write the due date as 2026-11-10 or 10/11/2026.'] : []), ...needHead(l.heads, r.head!),
+    const errors = [...(r.grade && whole(r.grade) === null ? [tx('Grade is a number like 8, or blank for every grade.')] : []), ...(money(r.amount!) === null || money(r.amount!)! < 0 ? [tx('Amount is a number, like 18500 or 18,500.50.')] : []),
+      ...(!isoDay(r.due_on!) ? [tx('Write the due date as 2026-11-10 or 10/11/2026.')] : []), ...needHead(l.heads, r.head!),
       ...(cat === null ? [tx('Fee category is one of the school’s: {names}.', { names: l.cats.map((c) => c.name).join(', ') || '—' })] : [])];
     const key = `${feeKey(r.grade ?? '', r.title!)}|${cat ?? ''}`;
     return ok(key, errors, l.ids.has(key));
@@ -560,7 +560,7 @@ const feeStructures = kind<FeeLookups>({
     const cat = catOf(l, r.fee_category) || null;
     return { id: l.ids.get(`${feeKey(r.grade ?? '', r.title!)}|${cat ?? ''}`) ?? newId('fst'), grade: r.grade ? whole(r.grade) : null, head: l.heads.get(headKey(r.head!)), title: r.title, amount: money(r.amount!), due_on: isoDay(r.due_on!), category: cat };
   }) }],
-  totals: (rows) => [{ label: 'Fees', value: String(rows.length) }, { label: 'Grades', value: String(new Set(rows.map((r) => r.grade || 'all')).size) }],
+  totals: (rows) => [{ label: tx('Fees'), value: String(rows.length) }, { label: tx('Grades'), value: String(new Set(rows.map((r) => r.grade || 'all')).size) }],
   async export(db) { return (await db.query<Row>("select id, coalesce(grade::text, '') as grade, head, title, trim_scale(amount)::text as amount, due_on::text, coalesce(category, '') as fee_category from fee_structures order by grade nulls first, due_on, title")).rows; },
 });
 
@@ -580,8 +580,8 @@ const feeDues = kind<DueLookups>({
   check(r, l) {
     const s = l.students.get(lc(r.admission_no!));
     const [amount, waived] = [money(r.amount!), r.waived ? money(r.waived) : 0];
-    const errors = [...needStudent(l.students, r.admission_no!), ...(amount === null || amount < 0 ? ['Amount is a number, like 18500 or 18,500.50.'] : []),
-      ...(waived === null || waived < 0 || (amount !== null && waived > amount) ? ['Waived is a number, no more than the amount.'] : []), ...(!isoDay(r.due_on!) ? ['Write the due date as 2026-11-10 or 10/11/2026.'] : []), ...needHead(l.heads, r.head!)];
+    const errors = [...needStudent(l.students, r.admission_no!), ...(amount === null || amount < 0 ? [tx('Amount is a number, like 18500 or 18,500.50.')] : []),
+      ...(waived === null || waived < 0 || (amount !== null && waived > amount) ? [tx('Waived is a number, no more than the amount.')] : []), ...(!isoDay(r.due_on!) ? [tx('Write the due date as 2026-11-10 or 10/11/2026.')] : []), ...needHead(l.heads, r.head!)];
     return ok(`${s?.id}|${lc(r.title!)}`, errors, !!s && l.invoices.has(`${s.id}|${lc(r.title!)}`));
   },
   writes: (rows, l) => [{ table: 'fee_invoices', pk: ['id'], cols: ['head', 'amount', 'due_on', 'waived_amount'], rows: rows.map((r) => {
@@ -591,7 +591,7 @@ const feeDues = kind<DueLookups>({
   totals(rows) {
     const net = (r: Row) => money(r.amount!)! - (r.waived ? money(r.waived)! : 0);
     const heads = sumBy(rows, (r) => lc(r.head!), net);
-    return [{ label: 'Dues', value: String(rows.length) }, { label: 'Total due', value: amountText([...heads.values()].reduce((a, b) => a + b, 0)) }, ...[...heads].map(([h, v]) => ({ label: `Due: ${h}`, value: amountText(v) }))];
+    return [{ label: tx('Dues'), value: String(rows.length) }, { label: tx('Total due'), value: amountText([...heads.values()].reduce((a, b) => a + b, 0)) }, ...[...heads].map(([h, v]) => ({ label: tx('Due: {h}', { h }), value: amountText(v) }))];
   },
   async export(db) {
     return (await db.query<Row>('select s.admission_no, i.head, i.title, trim_scale(i.amount)::text as amount, i.due_on::text, trim_scale(i.waived_amount)::text as waived from fee_invoices i join students s on s.id = i.student_id order by s.admission_no, i.due_on')).rows;
@@ -613,9 +613,9 @@ const payments = kind<PayLookups>({
   check(r, l) {
     const s = l.students.get(lc(r.admission_no!));
     const amount = money(r.amount!);
-    const errors = [...needStudent(l.students, r.admission_no!), ...(s && !l.invoices.has(`${s.id}|${lc(r.fee_title!)}`) ? [`This student has no fee “${r.fee_title}”: import opening dues first.`] : []),
-      ...(amount === null || amount <= 0 ? ['Amount is a number more than 0, like 18500 or 18,500.50.'] : []), ...(!isoDay(r.paid_on!) ? ['Write the payment date as 2026-06-10 or 10/06/2026.'] : []),
-      ...(!method(r.method) ? [`Method is one of ${PAY_METHODS.join(', ')} (UPI apps, NEFT and DD are read too).`] : [])];
+    const errors = [...needStudent(l.students, r.admission_no!), ...(s && !l.invoices.has(`${s.id}|${lc(r.fee_title!)}`) ? [tx('This student has no fee “{fee_title}”: import opening dues first.', { fee_title: r.fee_title })] : []),
+      ...(amount === null || amount <= 0 ? [tx('Amount is a number more than 0, like 18500 or 18,500.50.')] : []), ...(!isoDay(r.paid_on!) ? [tx('Write the payment date as 2026-06-10 or 10/06/2026.')] : []),
+      ...(!method(r.method) ? [tx('Method is one of {p0} (UPI apps, NEFT and DD are read too).', { p0: PAY_METHODS.join(', ') })] : [])];
     return ok(r.receipt_no!.trim(), errors, l.payments.has(r.receipt_no!.trim()));
   },
   writes: (rows, l) => [{ table: 'payments', pk: ['id'], cols: ['invoice_id', 'amount', 'method', 'reference', 'paid_on'], rows: rows.map((r) => {
@@ -625,12 +625,12 @@ const payments = kind<PayLookups>({
   }) }],
   totals(rows) {
     const methods = sumBy(rows, (r) => method(r.method)!, (r) => money(r.amount!)!);
-    return [{ label: 'Payments', value: String(rows.length) }, { label: 'Total paid', value: amountText([...methods.values()].reduce((a, b) => a + b, 0)) }, ...[...methods].map(([m, v]) => ({ label: `Paid by ${m}`, value: amountText(v) }))];
+    return [{ label: tx('Payments'), value: String(rows.length) }, { label: tx('Total paid'), value: amountText([...methods.values()].reduce((a, b) => a + b, 0)) }, ...[...methods].map(([m, v]) => ({ label: tx('Paid by {m}', { m }), value: amountText(v) }))];
   },
   async notes(db) {
     const { rows } = await db.query<{ n: string }>(`select count(*) n from fee_invoices i where i.amount - i.waived_amount < (select coalesce(sum(p.amount - p.refunded), 0) from payments p where p.invoice_id = i.id)`);
     const over = Number(rows[0]!.n);
-    return over ? [`${over} fees now show more paid than due: check them against the old system before go-live.`] : [];
+    return over ? [tx('{over} fees now show more paid than due: check them against the old system before go-live.', { over })] : [];
   },
   async export(db) {
     return (await db.query<Row>(`select p.receipt_no, s.admission_no, i.title as fee_title, trim_scale(p.amount)::text as amount, p.paid_on::text, p.method, coalesce(p.reference, '') as reference
@@ -650,7 +650,7 @@ const attendance = kind<AttLookups>({
   check(r, l) {
     const s = l.students.get(lc(r.admission_no!));
     const day = isoDay(r.date!);
-    const errors = [...needStudent(l.students, r.admission_no!), ...(!day ? ['Write the date as 2026-10-14 or 14/10/2026.'] : day > l.today ? ['That date has not happened yet.'] : []), ...(!MARK[norm(r.status!)] ? ['Status is present, absent, late or leave (P, A, L also work).'] : [])];
+    const errors = [...needStudent(l.students, r.admission_no!), ...(!day ? [tx('Write the date as 2026-10-14 or 14/10/2026.')] : day > l.today ? [tx('That date has not happened yet.')] : []), ...(!MARK[norm(r.status!)] ? [tx('Status is present, absent, late or leave (P, A, L also work).')] : [])];
     const sess = s && day ? l.sessions.get(`${s.class_id}|${day}`) : undefined;
     return ok(`${day}|${lc(r.admission_no!)}`, errors, !!sess && l.marks.has(`${sess}|${s!.id}`));
   },
@@ -670,7 +670,7 @@ const attendance = kind<AttLookups>({
   },
   totals(rows) {
     const present = rows.filter((r) => ['present', 'late'].includes(MARK[norm(r.status!)]!)).length;
-    return [{ label: 'School days', value: String(new Set(rows.map((r) => isoDay(r.date!))).size) }, { label: 'Marks', value: String(rows.length) }, { label: 'Present or late', value: rows.length ? `${Math.round((present / rows.length) * 1000) / 10}%` : '–' }];
+    return [{ label: tx('School days'), value: String(new Set(rows.map((r) => isoDay(r.date!))).size) }, { label: tx('Marks'), value: String(rows.length) }, { label: tx('Present or late'), value: rows.length ? `${Math.round((present / rows.length) * 1000) / 10}%` : '–' }];
   },
   async export(db) {
     return (await db.query<Row>('select s.date::text, st.admission_no, m.status from attendance_marks m join attendance_sessions s on s.id = m.session_id join students st on st.id = m.student_id order by s.date, st.admission_no')).rows;
@@ -694,9 +694,9 @@ const marks = kind<MarkLookups>({
     const max = r.max_marks ? whole(r.max_marks) : 100;
     const absent = ABSENT.includes(lc(r.score!));
     const score = absent ? 0 : Number(r.score);
-    const errors = [...(!cls ? [`Class “${r.class}” is not set up: import classes first.`] : []), ...(!sub ? [`Subject “${r.subject}” is not set up: import subjects first.`] : []), ...needStudent(l.students, r.admission_no!),
-      ...(max === null || max <= 0 ? ['Out of is a whole number, like 100.'] : []), ...(!absent && (!Number.isFinite(score) || score < 0 || (max !== null && score > max)) ? [`Score is a number from 0 to ${max ?? 100}, or AB for absent.`] : []),
-      ...[r.starts_on, r.ends_on].filter((d) => d && !isoDay(d)).map(() => 'Write exam dates as 2026-07-20 or 20/07/2026.')];
+    const errors = [...(!cls ? [tx('Class “{class}” is not set up: import classes first.', { class: r.class })] : []), ...(!sub ? [tx('Subject “{subject}” is not set up: import subjects first.', { subject: r.subject })] : []), ...needStudent(l.students, r.admission_no!),
+      ...(max === null || max <= 0 ? [tx('Out of is a whole number, like 100.')] : []), ...(!absent && (!Number.isFinite(score) || score < 0 || (max !== null && score > max)) ? [tx('Score is a number from 0 to {p0}, or AB for absent.', { p0: max ?? 100 })] : []),
+      ...[r.starts_on, r.ends_on].filter((d) => d && !isoDay(d)).map(() => tx('Write exam dates as 2026-07-20 or 20/07/2026.'))];
     const exam = cls ? l.exams.get(`${lc(r.exam!)}|${cls.id}`) : undefined;
     return ok(`${lc(r.exam!)}|${classKey(r.class!)}|${norm(r.subject!)}|${lc(r.admission_no!)}`, errors, !!exam && !!st && !!sub && l.marks.has(`${exam}|${st.id}|${sub.id}`));
   },
@@ -721,7 +721,7 @@ const marks = kind<MarkLookups>({
       { table: 'exam_marks', pk: ['exam_id', 'student_id', 'subject_id'], cols: ['score', 'absent'], rows: mk },
     ];
   },
-  totals: (rows) => [{ label: 'Exams', value: String(new Set(rows.map((r) => `${lc(r.exam!)}|${classKey(r.class!)}`)).size) }, { label: 'Marks', value: String(rows.length) }, { label: 'Absent', value: String(rows.filter((r) => ABSENT.includes(lc(r.score!))).length) }],
+  totals: (rows) => [{ label: tx('Exams'), value: String(new Set(rows.map((r) => `${lc(r.exam!)}|${classKey(r.class!)}`)).size) }, { label: tx('Marks'), value: String(rows.length) }, { label: tx('Absent'), value: String(rows.filter((r) => ABSENT.includes(lc(r.score!))).length) }],
   async export(db) {
     return (await db.query<Row>(`select e.name as exam, c.name as class, sb.name as subject, s.admission_no, case when m.absent then 'AB' else coalesce(m.score::text, '') end as score, es.max_marks::text, e.starts_on::text, e.ends_on::text
       from exam_marks m join exams e on e.id = m.exam_id join classes c on c.id = e.class_id join subjects sb on sb.id = m.subject_id join students s on s.id = m.student_id
@@ -742,9 +742,9 @@ const timetable = kind<SlotLookups>({
   check(r, l) {
     const cls = l.classes.get(classKey(r.class!));
     const [day, period] = [dayNum(r.day!), periodOf(r.period!, l)];
-    const errors = [...(!cls ? [`Class “${r.class}” is not set up: import classes first.`] : []), ...(!day ? ['Day is a weekday name or 1 (Monday) to 7 (Sunday).'] : []),
-      ...(period === null || !l.periods.has(period) ? [`Period ${r.period} is not set up: import periods and bells first.`] : []), ...(!l.subjects.has(norm(r.subject!)) ? [`Subject “${r.subject}” is not set up: import subjects first.`] : []),
-      ...(!l.staff.has(lc(r.teacher!)) ? [`No staff member has the email ${r.teacher}: import staff first.`] : [])];
+    const errors = [...(!cls ? [tx('Class “{class}” is not set up: import classes first.', { class: r.class })] : []), ...(!day ? [tx('Day is a weekday name or 1 (Monday) to 7 (Sunday).')] : []),
+      ...(period === null || !l.periods.has(period) ? [tx('Period {period} is not set up: import periods and bells first.', { period: r.period })] : []), ...(!l.subjects.has(norm(r.subject!)) ? [tx('Subject “{subject}” is not set up: import subjects first.', { subject: r.subject })] : []),
+      ...(!l.staff.has(lc(r.teacher!)) ? [tx('No staff member has the email {teacher}: import staff first.', { teacher: r.teacher })] : [])];
     return ok(`${cls?.id}|${day}|${period}`, errors, !!cls && l.slots.has(`${cls.id}|${day}|${period}`));
   },
   writes: (rows, l) => [{ table: 'timetable_slots', pk: ['id'], cols: ['subject_id', 'teacher_id', 'room', 'published_teacher_id', 'published_subject_id', 'published_room', 'removed'], rows: rows.map((r) => {
@@ -753,7 +753,7 @@ const timetable = kind<SlotLookups>({
     const [subjectId, teacherId] = [l.subjects.get(norm(r.subject!))!.id, l.staff.get(lc(r.teacher!))!];
     return { id: l.slots.get(`${cls.id}|${day}|${period}`) ?? newId('slt'), class_id: cls.id, day, period, subject_id: subjectId, teacher_id: teacherId, room: r.room || null, published_teacher_id: teacherId, published_subject_id: subjectId, published_room: r.room || null, removed: false };
   }) }],
-  totals: (rows) => [{ label: 'Lessons', value: String(rows.length) }, { label: 'Classes', value: String(new Set(rows.map((r) => classKey(r.class!))).size) }, { label: 'Teachers', value: String(new Set(rows.map((r) => lc(r.teacher!))).size) }],
+  totals: (rows) => [{ label: tx('Lessons'), value: String(rows.length) }, { label: tx('Classes'), value: String(new Set(rows.map((r) => classKey(r.class!))).size) }, { label: tx('Teachers'), value: String(new Set(rows.map((r) => lc(r.teacher!))).size) }],
   async export(db) {
     return (await db.query<Row & { d: number }>(`select c.name as class, t.day as d, t.period::text, sb.name as subject, u.email as teacher, coalesce(t.room, '') as room
       from draft_slots t join classes c on c.id = t.class_id join subjects sb on sb.id = t.subject_id join users u on u.id = t.teacher_id order by c.grade, c.section, t.day, t.period`)).rows.map(({ d, ...r }) => ({ ...r, day: DAY_NAMES[d - 1] ?? String(d) }));
@@ -775,7 +775,7 @@ const libraryLoans = kind<LoanLookups>({
   check(r, l) {
     const s = l.students.get(lc(r.admission_no!));
     const due = isoDay(r.due_on!);
-    const errors = [...needStudent(l.students, r.admission_no!), ...(!due ? ['Write the due date as 2026-11-20 or 20/11/2026.'] : []), ...(r.returned_on && !isoDay(r.returned_on) ? ['Write the return date as 2026-11-18 or 18/11/2026.'] : [])];
+    const errors = [...needStudent(l.students, r.admission_no!), ...(!due ? [tx('Write the due date as 2026-11-20 or 20/11/2026.')] : []), ...(r.returned_on && !isoDay(r.returned_on) ? [tx('Write the return date as 2026-11-18 or 18/11/2026.')] : [])];
     return ok(`${s?.id}|${lc(r.title!)}|${due}`, errors, !!s && l.loans.has(`${s.id}|${lc(r.title!)}|${due}`));
   },
   writes: (rows, l) => {
@@ -793,7 +793,7 @@ const libraryLoans = kind<LoanLookups>({
     const more = [...out].filter(([id, n]) => n > (l.copies.get(id) ?? n)).map(([id, copies]) => ({ id, copies }));
     return [{ table: 'library_loans', pk: ['id'], cols: ['returned_on', 'book_id'], rows: loans }, { table: 'library_books', pk: ['id'], cols: ['copies'], rows: more }];
   },
-  totals: (rows) => [{ label: 'Loans', value: String(rows.length) }, { label: 'Still out', value: String(rows.filter((r) => !r.returned_on).length) }],
+  totals: (rows) => [{ label: tx('Loans'), value: String(rows.length) }, { label: tx('Still out'), value: String(rows.filter((r) => !r.returned_on).length) }],
   async export(db) {
     return (await db.query<Row>("select s.admission_no, l.title, l.due_on::text, coalesce(l.returned_on::text, '') as returned_on from library_loans l join students s on s.id = l.student_id order by l.due_on")).rows;
   },
@@ -809,7 +809,7 @@ const libraryBooks = kind<{ ids: Map<string, string>; types: ListItem[] }>({
   check(r, l) {
     const copies = r.copies ? whole(r.copies) : 1;
     const problems = [
-      ...(copies === null || copies < 0 ? ['Copies is a whole number, like 3.'] : []),
+      ...(copies === null || copies < 0 ? [tx('Copies is a whole number, like 3.')] : []),
       ...(r.item_type?.trim() && !listKey(l.types, r.item_type) ? [tx('Item type is one of the library’s: {names}.', { names: l.types.map((x) => x.name).join(', ') })] : []),
     ];
     return ok(`${lc(r.title!)}|${lc(r.author ?? '')}`, problems, l.ids.has(`${lc(r.title!)}|${lc(r.author ?? '')}`));
@@ -819,7 +819,7 @@ const libraryBooks = kind<{ ids: Map<string, string>; types: ListItem[] }>({
     category: (r.category ?? '').trim() || 'General', shelf: (r.shelf ?? '').trim(), copies: r.copies ? whole(r.copies) : 1,
     item_type: (r.item_type?.trim() && listKey(l.types, r.item_type)) || 'book', barcode: (r.barcode ?? '').trim().slice(0, 40),
   })) }],
-  totals: (rows) => [{ label: 'Titles', value: String(rows.length) }, { label: 'Copies', value: String(rows.reduce((n, r) => n + (r.copies ? whole(r.copies) ?? 0 : 1), 0)) }],
+  totals: (rows) => [{ label: tx('Titles'), value: String(rows.length) }, { label: tx('Copies'), value: String(rows.reduce((n, r) => n + (r.copies ? whole(r.copies) ?? 0 : 1), 0)) }],
   async export(db) { return (await db.query<Row>('select title, author, isbn, category, shelf, copies::text, item_type, barcode from library_books order by title')).rows; },
 });
 
@@ -837,9 +837,9 @@ const transportRoutes = kind<StopLookups>({
   async load(db) { return { staff: await staffMap(db), ...(await loadStops(db)) }; },
   check(r, l) {
     const errors = [
-      ...(r.order && whole(r.order) === null ? ['Write the stop’s order as a number, 1 for the first stop.'] : []),
-      ...[r.pickup, r.drop].filter((x) => x && !hhmm(x)).map((x) => `Write the time ${x} as 07:10.`),
-      ...(r.driver_email && !l.staff.has(lc(r.driver_email)) ? [`No member of staff has the email ${r.driver_email}: import staff first.`] : []),
+      ...(r.order && whole(r.order) === null ? [tx('Write the stop’s order as a number, 1 for the first stop.')] : []),
+      ...[r.pickup, r.drop].filter((x) => x && !hhmm(x)).map((x) => tx('Write the time {x} as 07:10.', { x })),
+      ...(r.driver_email && !l.staff.has(lc(r.driver_email)) ? [tx('No member of staff has the email {driver_email}: import staff first.', { driver_email: r.driver_email })] : []),
     ];
     return ok(stopId(r.route!, r.stop!), errors, l.stops.has(stopId(r.route!, r.stop!)));
   },
@@ -859,7 +859,7 @@ const transportRoutes = kind<StopLookups>({
       })) },
     ];
   },
-  totals: (rows) => [{ label: 'Routes', value: String(new Set(rows.map((r) => lc(r.route!))).size) }, { label: 'Stops', value: String(rows.length) }],
+  totals: (rows) => [{ label: tx('Routes'), value: String(new Set(rows.map((r) => lc(r.route!))).size) }, { label: tx('Stops'), value: String(rows.length) }],
   async export(db) {
     return (await db.query<Row>(`select r.name route, s.name stop, s.position::text "order", s.pickup, s.drop_time "drop", r.vehicle, coalesce(u.email, '') driver_email
       from transport_stops s join transport_routes r on r.id = s.route_id left join users u on u.id = r.driver_user_id order by r.name, s.position`)).rows;
@@ -874,7 +874,7 @@ const transport = kind<RouteLookups>({
   },
   check(r, l) {
     const s = l.students.get(lc(r.admission_no!));
-    const stop = r.stop && !l.stops.has(stopId(r.route!, r.stop)) ? [`${r.route} has no stop called ${r.stop}: import the routes and stops first.`] : [];
+    const stop = r.stop && !l.stops.has(stopId(r.route!, r.stop)) ? [tx('{route} has no stop called {stop}: import the routes and stops first.', { route: r.route, stop: r.stop })] : [];
     return ok(lc(r.admission_no!), [...needStudent(l.students, r.admission_no!), ...stop], !!s && l.routes.has(s.id));
   },
   writes: (rows, l) => {
@@ -887,7 +887,7 @@ const transport = kind<RouteLookups>({
       })) },
     ];
   },
-  totals: (rows) => [{ label: 'Students on a bus', value: String(rows.length) }, { label: 'Routes', value: String(new Set(rows.map((r) => lc(r.route!))).size) }],
+  totals: (rows) => [{ label: tx('Students on a bus'), value: String(rows.length) }, { label: tx('Routes'), value: String(new Set(rows.map((r) => lc(r.route!))).size) }],
   async export(db) {
     return (await db.query<Row>(`select s.admission_no, t.route, coalesce(st.name, '') stop from transport_assignments t join students s on s.id = t.student_id
       left join transport_stops st on st.id = t.stop_id order by t.route, s.admission_no`)).rows;
@@ -910,9 +910,9 @@ const leaveBalances = kind<BalanceLookups>({
     const uid = l.staff.get(lc(r.email!));
     const type = listKey(l.types, r.type!);
     const errors = [
-      ...(!uid ? [`No member of staff has the email ${r.email}: import staff first.`] : []),
+      ...(!uid ? [tx('No member of staff has the email {email}: import staff first.', { email: r.email })] : []),
       ...(!type ? [tx('Leave type is one of the school’s: {names}.', { names: l.types.map((x) => x.name).join(', ') })] : []),
-      ...(halfDays(r.days!) === null ? ['Days is a number of whole or half days, like 4 or 4.5.'] : []),
+      ...(halfDays(r.days!) === null ? [tx('Days is a number of whole or half days, like 4 or 4.5.')] : []),
     ];
     const year = r.year?.trim() || l.year;
     return ok(`${lc(r.email!)}|${type}|${year}`, errors, !!uid && !!type && l.had.has(balanceId(uid, type, year)));
@@ -923,7 +923,7 @@ const leaveBalances = kind<BalanceLookups>({
     const year = r.year?.trim() || l.year;
     return { id: balanceId(uid, type, year), user_id: uid, type, year_label: year, days: halfDays(r.days!), note: (r.note ?? '').trim() || 'Brought from the old system' };
   }) }],
-  totals: (rows) => [{ label: 'Balances', value: String(rows.length) }, { label: 'Staff', value: String(new Set(rows.map((r) => lc(r.email!))).size) }],
+  totals: (rows) => [{ label: tx('Balances'), value: String(rows.length) }, { label: tx('Staff'), value: String(new Set(rows.map((r) => lc(r.email!))).size) }],
   async export(db) {
     return (await db.query<Row>("select u.email, a.type, a.days::text days, a.year_label as year, a.note from staff_leave_adjustments a join users u on u.id = a.user_id where a.id like 'sla_imp_%' order by u.email, a.type")).rows;
   },
@@ -944,7 +944,7 @@ const pickupPeople = kind<{ students: Map<string, { id: string }>; had: Set<stri
     const sid = l.students.get(lc(r.admission_no!))!.id;
     return { id: pickupId(sid, r.name!), student_id: sid, name: r.name!.trim(), relation: r.relation!.trim(), phone: r.phone?.trim() ? digits(r.phone) : '', active: true };
   }) }],
-  totals: (rows) => [{ label: 'People', value: String(rows.length) }, { label: 'Children', value: String(new Set(rows.map((r) => lc(r.admission_no!))).size) }],
+  totals: (rows) => [{ label: tx('People'), value: String(rows.length) }, { label: tx('Children'), value: String(new Set(rows.map((r) => lc(r.admission_no!))).size) }],
   async export(db) {
     return (await db.query<Row>('select s.admission_no, p.name, p.relation, p.phone from pickup_people p join students s on s.id = p.student_id where p.active order by s.admission_no, p.name')).rows;
   },
@@ -967,8 +967,8 @@ const contacts = kind<ContactLookups>({
     if (l.known.has(d)) return ok(d, [], true);
     const found = matchFamily(r, l.waiting);
     const errors = found.length === 1 ? [] : found.length === 0
-      ? [`No family without a phone is called “${r.name!.trim()}”${r.student ? ` for ${r.student.trim()}` : ''}.`]
-      : [`${found.length} families without a phone are called “${r.name!.trim()}”: add the child’s name or class to tell them apart.`];
+      ? [r.student ? tx('No family without a phone is called “{name}” for {student}.', { name: r.name!.trim(), student: r.student.trim() }) : tx('No family without a phone is called “{name}”.', { name: r.name!.trim() })]
+      : [tx('{length} families without a phone are called “{p1}”: add the child’s name or class to tell them apart.', { length: found.length, p1: r.name!.trim() })];
     return ok(d, errors, false);
   },
   writes(rows, l) {
@@ -982,11 +982,11 @@ const contacts = kind<ContactLookups>({
   },
   totals(rows, l) {
     const matched = rows.filter((r) => !l.known.has(digits(r.phone!)) && matchFamily(r, l.waiting).length === 1).length;
-    return [{ label: 'Families given a phone', value: String(matched) }, { label: 'Already known', value: String(rows.filter((r) => l.known.has(digits(r.phone!))).length) }];
+    return [{ label: tx('Families given a phone'), value: String(matched) }, { label: tx('Already known'), value: String(rows.filter((r) => l.known.has(digits(r.phone!))).length) }];
   },
   async notes(db) {
     const n = await withoutPhone(db);
-    return n ? [`${n} students still have no family phone. Their families cannot sign in until one is added.`] : [];
+    return n ? [tx('{n} students still have no family phone. Their families cannot sign in until one is added.', { n })] : [];
   },
   async export(db) {
     return (await db.query<Row>(`select distinct on (g.id) g.name, g.phone, s.name as student, c.name as class from guardians g join student_guardians sg on sg.guardian_id = g.id

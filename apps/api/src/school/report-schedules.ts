@@ -105,11 +105,11 @@ export class ReportSchedules implements OnModuleInit {
         // The report's words in the reader's language: worked out once per language.
         const body = await schoolContext.run({ ...store, lang }, async () => {
           const r = await this.office.report(t, s.reportId, { ...(s.classId ? { classId: s.classId } : {}), from, to }, PERMISSIONS);
-          const lines = r.rows.slice(0, 30).map((row) => r.columns.map((c) => String(row[c.key] ?? '')).join(' · '));
-          return { subject: `${r.title}: ${r.scope}`, text: [r.title, r.scope, '', ...r.summary.map((x) => `${x.label}: ${x.value}`), '', ...lines, r.rows.length > 30 ? tx('… and {n} more in the admin, under Reports.', { n: r.rows.length - 30 }) : ''].join('\n') };
+          const lines = r.rows.slice(0, 30).map((row) => r.columns.map((c) => String(row[c.key] ?? '')).join('	'));
+          return { subject: `${r.title}: ${r.scope}`, text: [...r.summary.map((x) => `${x.label}: ${x.value}`), '', ...(lines.length ? [r.columns.map((c) => c.label).join('	')] : []), ...lines, '', r.rows.length > 30 ? tx('… and {n} more in the admin, under Reports.', { n: r.rows.length - 30 }) : ''].join('\n') };
         });
         const group = people.filter((p) => (p.lang ?? store.lang ?? 'en') === lang);
-        await this.messenger.sendMany(t, group.map((p) => ({ channel: 'email' as const, to: p.email, subject: body.subject, body: body.text, key: 'report.scheduled' })));
+        await this.messenger.sendMany(t, group.map((p) => ({ channel: 'email' as const, to: p.email, subject: body.subject, body: body.text, lang, key: 'report.scheduled' })));
         sent += group.length;
       }
       await t.pool.query('update report_schedules set last_sent = $2 where id = $1', [s.id, day]);

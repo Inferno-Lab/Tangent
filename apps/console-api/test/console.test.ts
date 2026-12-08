@@ -25,29 +25,29 @@ afterAll(async () => {
 
 describe('console sign-in', () => {
   it('takes a password only, never the app’s PIN', async () => {
-    const pin = await h.c('POST', '/console/v1/auth/login', { body: { identifier: 'kaushal@tangent.app', pin: '482915' } });
+    const pin = await h.c('POST', '/console/v1/auth/login', { body: { identifier: 'kaushal@tangent.uno', pin: '482915' } });
     expect(pin.status).toBe(400);
   });
 
   it('refuses a wrong password and an unknown email without saying which is wrong', async () => {
-    const bad = await h.c('POST', '/console/v1/auth/login', { body: { identifier: 'kaushal@tangent.app', password: 'wrong' } });
+    const bad = await h.c('POST', '/console/v1/auth/login', { body: { identifier: 'kaushal@tangent.uno', password: 'wrong' } });
     expect(bad.status).toBe(401);
-    const nobody = await h.c('POST', '/console/v1/auth/login', { body: { identifier: 'nobody@tangent.app', password: 'x' } });
+    const nobody = await h.c('POST', '/console/v1/auth/login', { body: { identifier: 'nobody@tangent.uno', password: 'x' } });
     expect(nobody.status).toBe(401);
     expect(nobody.json.message).toBe(bad.json.message);
     expect(nobody.json.fields).toEqual(bad.json.fields);
   });
   it('needs a token, and only super admins can reach the team', async () => {
     expect((await h.c('GET', '/console/v1/fleet')).status).toBe(401);
-    await h.invite(t, { name: 'Sam Support', email: 'sam@tangent.app', roles: ['support'] }, 'long-enough-pass');
-    const sam = await h.signIn('sam@tangent.app', 'long-enough-pass');
+    await h.invite(t, { name: 'Sam Support', email: 'sam@tangent.uno', roles: ['support'] }, 'long-enough-pass');
+    const sam = await h.signIn('sam@tangent.uno', 'long-enough-pass');
     expect((await h.c('GET', '/console/v1/team', { token: sam })).status).toBe(200);
     expect((await h.invite(sam, { name: 'X', email: 'x@y.zz', roles: ['support'] }, 'long-enough-pass')).status).toBe(403);
     expect((await h.c('POST', '/console/v1/releases', { token: sam, body: { version: '2026.10.9' } })).status).toBe(403);
   });
   it('never lets the last super admin be removed', async () => {
     const team = (await h.c('GET', '/console/v1/team', { token: t })).json;
-    const me = team.find((m: any) => m.email === 'kaushal@tangent.app');
+    const me = team.find((m: any) => m.email === 'kaushal@tangent.uno');
     const r = await h.c('PUT', `/console/v1/team/${me.id}`, { token: t, body: { status: 'disabled' } });
     expect(r.status).toBe(409);
   });
@@ -183,8 +183,8 @@ describe('actions', () => {
     const waiting = (await h.c('GET', '/console/v1/actions', { token: t })).json.filter((a: any) => a.action === 'school.erase' && a.schoolId === id && a.status === 'pending_approval');
     expect(waiting).toHaveLength(1);
     expect((await h.c('POST', `/console/v1/actions/${asked.json.id}/approve`, { token: t })).status).toBe(403);
-    await h.invite(t, { name: 'Second Admin', email: 'second@tangent.app', roles: ['super_admin'] }, 'another-long-pass');
-    const second = await h.signIn('second@tangent.app', 'another-long-pass');
+    await h.invite(t, { name: 'Second Admin', email: 'second@tangent.uno', roles: ['super_admin'] }, 'another-long-pass');
+    const second = await h.signIn('second@tangent.uno', 'another-long-pass');
     const done = await h.c('POST', `/console/v1/actions/${asked.json.id}/approve`, { token: second });
     expect(done.json.status).toBe('done');
     expect((await h.s('GET', '/v1/brand', { school: 'freshschool' })).status).toBe(404);
@@ -289,14 +289,14 @@ describe('backups', () => {
     const took = (await h.c('POST', '/console/v1/actions', { token: t, body: { action: 'backup.take', schoolId: school.id } })).json;
     expect(took.status).toBe('done');
     const list = (await h.c('GET', `/console/v1/schools/${school.id}/backups`, { token: t })).json;
-    expect(list[0]).toMatchObject({ kind: 'manual', takenBy: 'kaushal@tangent.app' });
+    expect(list[0]).toMatchObject({ kind: 'manual', takenBy: 'kaushal@tangent.uno' });
     expect(list[0].bytes).toBeGreaterThan(1000);
     const restore = (await h.c('POST', '/console/v1/actions', { token: t, body: { action: 'backup.restore', schoolId: school.id, params: { backupId: list[0].id } } })).json;
     expect(restore.status).toBe('pending_approval');
   });
   it('runs a restore drill into a scratch database and keeps the result', async () => {
     const d = (await h.c('POST', '/console/v1/health/restore-drills', { token: t })).json;
-    expect(d).toMatchObject({ ok: true, error: null, by: 'kaushal@tangent.app' });
+    expect(d).toMatchObject({ ok: true, error: null, by: 'kaushal@tangent.uno' });
     expect(d.tables).toBeGreaterThan(10);
     expect((await h.c('GET', '/console/v1/health/restore-drills', { token: t })).json[0].id).toBe(d.id);
   }, 60_000);

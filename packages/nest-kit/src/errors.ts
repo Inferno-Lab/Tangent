@@ -21,6 +21,6 @@ export class ApiError extends HttpException {
   }
 }
 
-export const notFound = (what: string) => new ApiError('not_found', tx('{what} was not found.', { what }));
-export const forbidden = (message = 'You do not have access to this.') => new ApiError('forbidden', message);
+export const notFound = (what: string) => new ApiError('not_found', tx('{what} was not found.', { what: tx(what) }));
+export const forbidden = (message = tx('You do not have access to this.')) => new ApiError('forbidden', message);
 export const invalid = (message: string, fields?: Record<string, string>) => new ApiError('validation', message, { fields });

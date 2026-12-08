@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { schoolZone, DEFAULT_BRAND, addDays, dayLabel, hueOf, dayMonth, dayName, schoolMinutes, schoolNow, schoolToday, type DashboardData, type Vocabulary, type FeeSummary, type SearchHit, type ShellData } from '@tangent/contracts';
+import { tx, readLists, schoolZone, DEFAULT_BRAND, addDays, dayLabel, hueOf, dayMonth, dayName, schoolMinutes, schoolNow, schoolToday, type DashboardData, type Vocabulary, type FeeSummary, type SearchHit, type ShellData } from '@tangent/contracts';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { ApprovalsService } from './approvals.service.js';
 import { AttendanceService } from './attendance.service.js';
@@ -87,21 +87,21 @@ export class DashboardService {
     const goalH = Number(v['homework.goalPct'] ?? 85);
     return {
       modules,
-      greetingName: me.rows[0]?.name ?? user.name, roleLabel: me.rows[0]?.role_name ?? (user.id.startsWith('support:') ? 'Tangent support' : ''), schoolName: String(v['school.name'] ?? t.info.name),
+      greetingName: me.rows[0]?.name ?? user.name, roleLabel: me.rows[0]?.role_name?.split(', ').map((r) => tx(r)).join(', ') ?? (user.id.startsWith('support:') ? tx('Tangent support') : ''), schoolName: String(v['school.name'] ?? t.info.name),
       day: { date: last, label: dayLabel(last), isToday, clock },
       term,
       subtitle: { marked: Number(classCount.rows[0]!.n) - unmarked.length, classes: Number(classCount.rows[0]!.n) },
       present: {
         value: presentNow, total, onTime: Number(roll.on_time), late: Number(roll.late), absent: Number(roll.absent), marked: markedNow,
         deltaPct: lastWeekPct === null || !markedNow ? 0 : Math.round((nowPct - lastWeekPct) * 1000) / 10,
-        versus: `vs last ${dayName(addDays(last, -7))}`,
+        versus: tx('vs last {day}', { day: dayName(addDays(last, -7)) }),
       },
       fees: { collected: feeSummary.collected, due: feeSummary.due, pct: feeSummary.pct, pending: feeSummary.pending, deltaPct: feeSummary.collectedDelta, overdueFamilies: feeSummary.overdueFamilies, monthLabel: feeSummary.monthLabel },
       approvals: { count: needs.length, avatars: needs.slice(0, 3).map((n) => ({ initials: n.initials, tone: n.tone })) },
       charts: {
         attendance: { goal: goalA, points: week },
         fees: { goal: feeSummary.dailyTarget, points: feeSummary.daily },
-        homework: { goal: goalH, points: hw.map((h, i) => ({ date: days[i]!, label: dayName(days[i]!, true), full: `${dayName(days[i]!)} ${dayMonth(days[i]!)}${days[i] === last ? ' · today' : ''}`, pct: h, isToday: days[i] === last })) },
+        homework: { goal: goalH, points: hw.map((h, i) => ({ date: days[i]!, label: dayName(days[i]!, true), full: `${dayName(days[i]!)} ${dayMonth(days[i]!)}${days[i] === last ? ` · ${tx('today')}` : ''}`, pct: h, isToday: days[i] === last })) },
       },
       feeHeads: feeSummary.byHead,
       classRolls: rolls,
@@ -143,7 +143,7 @@ export class DashboardService {
     const daysToGo = next ? Math.max(0, Math.round((new Date(next.starts_on).getTime() - new Date(today).getTime()) / 86_400_000)) : null;
     return {
       name: term.rows[0]?.name ?? '',
-      examsLabel: next ? `${next.name} starts ${dayMonth(next.starts_on)}` : '',
+      examsLabel: next ? tx('{exam} starts {day}', { exam: next.name, day: dayMonth(next.starts_on) }) : '',
       daysToGo,
       progress: daysToGo === null ? 0 : Math.max(0, Math.min(100, Math.round(100 * (1 - daysToGo / REVISION_WINDOW_DAYS)))),
     };
@@ -158,7 +158,7 @@ export class DashboardService {
     return {
       school: { name: String(v['school.name'] ?? t.info.name), shortName: String(v['school.shortName'] ?? t.info.shortName), logoText: String(v['brand.logoText'] ?? '') || String(v['school.shortName'] ?? t.info.shortName).slice(0, 1).toUpperCase(), logoUrl: await this.files.logoUrl(t), place: String(v['school.place'] ?? ''),
         color: String(v['brand.color'] ?? ''), address: String(v['school.address'] ?? ''), phone: String(v['school.phone'] ?? ''), receiptNote: String(v['fees.receiptNote'] ?? ''),
-        paymentMethods: (await this.settings.effective(t)).settings['fees.paymentMethods'] as { key: string; name: string; kind: string }[] },
+        paymentMethods: readLists((await this.settings.effective(t)).settings)['fees.paymentMethods'] as { key: string; name: string; kind: string }[] },
       term,
       badges: { attendance: unmarked.length, admissions: counts.admissions, messages: counts.messages }, modules, features,
       menu: (await this.settings.effective(t, [...perms])).menu,
@@ -171,20 +171,20 @@ export class DashboardService {
   async search(t: TenantCtx, q: string, perms: string[], modules: string[], scope: string[] | null = null): Promise<SearchHit[]> {
     const needle = q.trim();
     const all: SearchHit[] = [
-      { group: 'Go to', title: 'Dashboard', hint: 'Overview', href: '/', keys: 'G D' },
-      ...(perms.includes('students.read') ? [{ group: 'Go to' as const, title: 'Students', hint: 'People', href: '/students', keys: 'G S' }] : []),
-      ...(perms.includes('timetable.read') && modules.includes('timetable') ? [{ group: 'Go to' as const, title: 'Timetable', hint: 'Teach', href: '/timetable', keys: 'G T' }] : []),
-      ...(perms.includes('settings.read') ? [{ group: 'Go to' as const, title: 'Settings', hint: 'School', href: '/settings', keys: 'G ,' }] : []),
+      { group: 'Go to', title: tx('Dashboard'), hint: tx('Overview'), href: '/', keys: 'G D' },
+      ...(perms.includes('students.read') ? [{ group: 'Go to' as const, title: tx('Students'), hint: tx('People'), href: '/students', keys: 'G S' }] : []),
+      ...(perms.includes('timetable.read') && modules.includes('timetable') ? [{ group: 'Go to' as const, title: tx('Timetable'), hint: tx('Teach'), href: '/timetable', keys: 'G T' }] : []),
+      ...(perms.includes('settings.read') ? [{ group: 'Go to' as const, title: tx('Settings'), hint: tx('School'), href: '/settings', keys: 'G ,' }] : []),
     ];
     const pages = all.filter((p) => !needle || p.title.toLowerCase().includes(needle.toLowerCase()));
-    if (!needle) return [...pages, ...(perms.includes('students.write') ? [{ group: 'Actions' as const, title: 'Add student', hint: 'People', href: 'action:add-student', keys: 'N S' }] : [])];
+    if (!needle) return [...pages, ...(perms.includes('students.write') ? [{ group: 'Actions' as const, title: tx('Add student'), hint: tx('People'), href: 'action:add-student', keys: 'N S' }] : [])];
     const out: SearchHit[] = [];
     if (perms.includes('students.read')) {
       const like = `%${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
       const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; admission_no: string }>(
         `select s.id, s.name, c.name class_name, s.admission_no from students s join classes c on c.id = s.class_id where (s.name ilike $1 or s.admission_no ilike $1) and ($2::text[] is null or s.class_id = any($2::text[])) order by lower(s.name) limit 6`, [like, scope]);
       out.push(...rows.map((r) => ({ group: 'People' as const, title: r.name, hint: r.class_name, href: `/students?open=${r.id}`, keys: r.class_name })));
-      if (rows[0] && perms.includes('fees.collect') && modules.includes('fees')) out.push({ group: 'Actions', title: `Collect fee for ${rows[0].name}`, hint: 'Fees', href: `/students?open=${rows[0].id}&pay=1`, keys: 'N F' });
+      if (rows[0] && perms.includes('fees.collect') && modules.includes('fees')) out.push({ group: 'Actions', title: tx('Collect fee for {name}', { name: rows[0].name }), hint: tx('Fees'), href: `/students?open=${rows[0].id}&pay=1`, keys: 'N F' });
     }
     return [...pages, ...out];
   }

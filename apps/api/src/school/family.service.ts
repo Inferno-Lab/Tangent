@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { newId } from '@tangent/db';
-import { tx, fmtDate, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut } from '@tangent/contracts';
+import { itemName, tx, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { schoolContext, type Registry } from '@tangent/tenancy';
+import { keep, leaveWhen } from './approval-text.js';
 import { REGISTRY, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { AttendanceService } from './attendance.service.js';
 import { ApprovalsService } from './approvals.service.js';
@@ -182,7 +183,7 @@ export class FamilyService {
     await t.pool.query("update approvals set status = 'withdrawn', decided_at = now() where kind = 'photo' and subject_ref = $1 and status = 'pending'", [studentId]);
     const aid = newId('apr');
     await t.pool.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'photo',$2,$3,$4,$5,$6,$7)",
-      [aid, `New photo of ${s.name}`, `Sent by ${w.name}`, w.name, w.id, studentId, JSON.stringify({ fileId, studentId })]);
+      [aid, keep('photo', { name: s.name }), keep('sentBy', { name: w.name }), w.name, w.id, studentId, JSON.stringify({ fileId, studentId })]);
     await announceApproval(t, aid);
     return { ok: true, status: 'pending' };
   }
@@ -367,7 +368,7 @@ export class FamilyService {
       `select d.date::text date, d.status, d.code from attendance_days d where d.student_id = $1 and d.date >= $2 order by d.date`, [studentId, addDays(schoolToday(), -120)]);
     // The app draws each day by what the mark means and names it the school's way.
     const used = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []);
-    const name = (r: { status: string; code: string | null }) => used.find((m) => m.key === (r.code ?? r.status))?.name ?? used.find((m) => m.meaning === r.status)?.name ?? '';
+    const name = (r: { status: string; code: string | null }) => { const m = used.find((x) => x.key === (r.code ?? r.status)) ?? used.find((x) => x.meaning === r.status); return m ? itemName(m) : ''; };
     return rows.map((r) => ({ studentId, date: r.date, status: r.status, label: name(r) }));
   }
 
@@ -744,7 +745,7 @@ export class FamilyService {
   async noticeCategories(t: TenantCtx, user: AuthedUser): Promise<{ key: string; name: string; tone: string }[]> {
     const cats = await this.settings.value<{ key: string; name: string; tone: string; roles?: string[] }[]>(t, 'notices.categories', []);
     const mine = (await t.pool.query<{ key: string }>('select r.key from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = $1', [user.id])).rows.map((r) => r.key);
-    return cats.filter((c) => !c.roles?.length || c.roles.some((r) => mine.includes(r))).map(({ key, name, tone }) => ({ key, name, tone }));
+    return cats.filter((c) => !c.roles?.length || c.roles.some((r) => mine.includes(r))).map((c) => ({ key: c.key, name: itemName(c), tone: c.tone }));
   }
 
   async postNotice(t: TenantCtx, user: AuthedUser, b: NoticeCreate) {
@@ -860,7 +861,7 @@ export class FamilyService {
        from threads th left join users u on u.id = th.assigned_to left join guardians g on g.id = th.guardian_id left join users su on su.id = th.student_user_id
        where ${sc.where} order by th.last_at desc limit 100`, sc.params);
     return rows.map((r) => ({
-      id: r.id, title: w.kind === 'staff' ? r.student ?? r.guardian ?? 'A family' : r.staff ?? 'School office', subtitle: r.subject,
+      id: r.id, title: w.kind === 'staff' ? r.student ?? r.guardian ?? tx('A family') : r.staff ?? tx('School office'), subtitle: r.subject,
       // What the other side is, so the app colours them by role rather than guessing from the subject.
       role: w.kind === 'staff' ? (r.student_user_id ? 'student' : 'parent') : r.assigned_to ? (r.role ?? 'Teacher') : 'office',
       participantIds: [w.id, ...(w.kind === 'staff' ? [r.student_user_id ?? r.g_user ?? `guardian_${r.id}`] : [r.assigned_to ?? 'school_office'])], avatarUrl: '', online: false,
@@ -987,7 +988,7 @@ export class FamilyService {
         ...(mine ? { borrowedBy: mine.studentId ?? w.id, dueDate: mine.dueOn, loanId: mine.id, fine: mine.fine, overdueDays: mine.overdueDays, renewalsLeft: Math.max(0, mine.maxRenewals - mine.renewals) } : {}),
       };
     });
-    const legacy = open.filter((l) => !l.bookId).map((l) => ({ id: l.id, title: l.title, author: '', category: 'Library', isbn: '', available: false, waiting: 0, coverUrl: '', borrowedBy: l.studentId ?? w.id, dueDate: l.dueOn, loanId: l.id, fine: l.fine, overdueDays: l.overdueDays, renewalsLeft: Math.max(0, l.maxRenewals - l.renewals) }));
+    const legacy = open.filter((l) => !l.bookId).map((l) => ({ id: l.id, title: l.title, author: '', category: tx('Library'), isbn: '', available: false, waiting: 0, coverUrl: '', borrowedBy: l.studentId ?? w.id, dueDate: l.dueOn, loanId: l.id, fine: l.fine, overdueDays: l.overdueDays, renewalsLeft: Math.max(0, l.maxRenewals - l.renewals) }));
     return {
       books: [...legacy, ...catalogue],
       history: loans.filter((l) => l.returnedOn).map((l) => ({ id: l.id, title: l.title, borrowedBy: l.studentId ?? w.id, issuedOn: l.issuedOn, returnedOn: l.returnedOn, fine: l.fine })),
@@ -1091,7 +1092,7 @@ export class FamilyService {
     await checkLeaveClash(t.pool, b.studentId, leave.from, leave.to, b.halfDay);
     const id = newId('apr');
     await t.pool.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'leave',$2,$3,$4,$5,$6,$7)",
-      [id, `Leave for ${s.name}`, leave.subtitle, user.name, user.id, b.studentId, JSON.stringify({ studentLeave: true, studentId: b.studentId, from: leave.from, to: leave.to, halfDay: b.halfDay ?? null, reason: b.reason, note: b.note ?? '', fileIds: await this.leaveFiles(t, user, b.studentId, b.fileIds) })]);
+      [id, keep('leave', { name: s.name }), leave.subtitle, user.name, user.id, b.studentId, JSON.stringify({ studentLeave: true, studentId: b.studentId, from: leave.from, to: leave.to, halfDay: b.halfDay ?? null, reason: b.reason, note: b.note ?? '', fileIds: await this.leaveFiles(t, user, b.studentId, b.fileIds) })]);
     await announceApproval(t, id);
     return { id };
   }
@@ -1106,8 +1107,7 @@ export class FamilyService {
     const key = listKey(listOptions(reasons), b.reason);
     if (reasons.length && !key) throw new ApiError('validation', tx('Choose one of the school’s reasons.'), { fields: { reason: tx('Choose one of the reasons.') } });
     if (key) b.reason = key;
-    const when = b.halfDay ? `${fmtDate(from)}, ${b.halfDay === 'am' ? tx('morning') : tx('afternoon')}` : from === to ? fmtDate(from) : `${fmtDate(from)} – ${fmtDate(to)}`;
-    return { from, to, subtitle: `${when} · ${listLabel(reasons, b.reason).slice(0, 60)}` };
+    return { from, to, subtitle: `${leaveWhen(from, to, b.halfDay)} · ${((key && reasons.find((x) => x.key === key)?.name) || b.reason).slice(0, 60)}` };
   }
 
   /** A request still waiting can be corrected or withdrawn by the parent who sent it; once answered it is the school's record. */

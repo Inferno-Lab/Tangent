@@ -1,11 +1,12 @@
 import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Query, Req, Res, type OnModuleInit } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { randomBytes } from 'node:crypto';
-import {
+import { itemName,
   CertificateRequest, DEFAULT_CERTIFICATE_TYPES, IdCardsInput, fillCertificate, fmtDate, fmtMoney, schoolToday, tx, type CertificateCheck, type CertificateRow, type CertificateType,
 } from '@tangent/contracts';
 import { newId, nextNumber } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
+import { keep } from './approval-text.js';
 import { CurrentUser, Public, Require, RequireModule } from '../auth/guards.js';
 import { ENV, type Env } from '../env.js';
 import { requestLanguage } from '@tangent/tenancy';
@@ -26,7 +27,7 @@ const SELECT = `select x.*, s.name student_name, c.name class_name, (select name
   (select i.amount - i.waived_amount - coalesce((select sum(p.amount - p.refunded) from payments p where p.invoice_id = i.id), 0) from fee_invoices i where i.id = x.invoice_id) due
   from certificates x join students s on s.id = x.student_id join classes c on c.id = s.class_id`;
 const row = (r: Raw): CertificateRow => ({
-  id: r.id, type: r.type, typeName: r.type_name, studentId: r.student_id, studentName: r.student_name, className: r.class_name, purpose: r.purpose, number: r.number, state: r.state,
+  id: r.id, type: r.type, typeName: tx(r.type_name), studentId: r.student_id, studentName: r.student_name, className: r.class_name, purpose: r.purpose, number: r.number, state: r.state,
   feeDue: Math.max(0, Number(r.due ?? 0)), requestedBy: r.requested_by_name, issuedAt: r.issued_at?.toISOString() ?? null, issuedBy: r.issued_by_name, note: r.note, createdAt: r.created_at.toISOString(),
 });
 
@@ -49,7 +50,7 @@ export class CertificatesService implements OnModuleInit {
 
   onModuleInit(): void {
     this.approvals.effect('certificate', {
-      done: tx('Certificate issued'),
+      done: 'Certificate issued',
       check: async (t, r, decision) => {
         if (decision !== 'approve') return;
         const c = await this.one(t, String(r.payload.certificateId ?? ''));
@@ -163,7 +164,7 @@ export class CertificatesService implements OnModuleInit {
       await client.query('insert into certificates (id, type, type_name, student_id, purpose, state, invoice_id, token, requested_by, requested_by_name) values ($1,$2,$3,$4,$5,\'pending\',$6,$7,$8,$9)',
         [id, type.key, type.name, b.studentId, b.purpose, invoice, randomBytes(16).toString('base64url'), by.id, by.name]);
       await client.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'certificate',$2,$3,$4,$5,$6,$7)",
-        [aid, tx('{type} for {name}', { type: type.name, name: s.name }), b.purpose || (fees ? tx('Fee {amount}', { amount: fmtMoney(type.fee) }) : ''), by.name, by.id, b.studentId, JSON.stringify({ certificateId: id })]);
+        [aid, keep('certificate', { type: type.name, name: s.name }), b.purpose || (fees ? keep('fee', { amount: fmtMoney(type.fee) }) : ''), by.name, by.id, b.studentId, JSON.stringify({ certificateId: id })]);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
@@ -258,8 +259,8 @@ export class CertificatesService implements OnModuleInit {
     const issued = rows.filter((r) => r.state === 'issued' || r.state === 'revoked');
     return {
       name: `${tx('Certificate register')} ${schoolToday()}.pdf`,
-      data: await pdf([{ text: t.info.name, size: 16, bold: true }, { text: tx('Certificate register'), size: 12 }, { text: '', rule: true },
-        ...issued.map((r) => ({ text: `${r.number} · ${r.typeName} · ${r.studentName}${r.state === 'revoked' ? ` (${tx('revoked')})` : ''}`, right: r.issuedAt ? fmtDate(r.issuedAt) : '', size: 10 }))]),
+      data: await pdf([{ as: 'head', text: t.info.name, size: 16, bold: true }, { as: 'title', text: tx('Certificate register'), size: 18, bold: true, gap: 34 }, { as: 'th', text: tx('Certificate'), right: tx('Issued on'), bold: true },
+        ...issued.map((r) => ({ as: 'row' as const, text: `${r.number} · ${r.typeName} · ${r.studentName}${r.state === 'revoked' ? ` (${tx('revoked')})` : ''}`, right: r.issuedAt ? fmtDate(r.issuedAt, 'dayYear') : '', size: 10 }))], { logo: await this.files.logoBytes(t), ...(await this.settings.look(t)) }),
     };
   }
 }
@@ -275,7 +276,7 @@ export class CertificatesController {
   }
 
   @Get('types') @Require('certificates.read')
-  types(@Tenant() t: TenantCtx) { return this.c.types(t); }
+  async types(@Tenant() t: TenantCtx) { return (await this.c.types(t)).map((x) => ({ ...x, name: itemName(x) })); }
 
   @Post() @HttpCode(200) @Require('certificates.read')
   request(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(CertificateRequest)) b: CertificateRequest) { return this.c.request(t, u, b, false); }
@@ -315,7 +316,7 @@ export class FamilyCertificatesController {
   @Get()
   async mine(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) {
     const w = await this.parent(t, u);
-    const types = (await this.c.types(t)).filter((x) => x.active !== false && x.families).map((x) => ({ key: x.key, name: x.name, fee: x.fee }));
+    const types = (await this.c.types(t)).filter((x) => x.active !== false && x.families).map((x) => ({ key: x.key, name: itemName(x), fee: x.fee }));
     return { types, certificates: w.children.length ? await this.c.list(t, { studentIds: w.children }) : [] };
   }
 

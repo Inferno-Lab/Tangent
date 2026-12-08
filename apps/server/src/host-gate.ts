@@ -1,5 +1,5 @@
 /**
- * The console on an address of its own (CONSOLE_HOST, e.g. console.tangent.app pointed at this same server): its pages, its API
+ * The console on an address of its own (CONSOLE_HOST, e.g. console.tangent.uno pointed at this same server): its pages, its API
  * and its sign-in cookies then live only there, so a script that got into a school's admin (which shows text schools write) has no
  * way to the console's session. Without CONSOLE_HOST everything is served on every address, as on the free test track.
  * The build workflow's kit and report (`/console/v1/builds/…`) carry their own one-time code and are reached on any address.

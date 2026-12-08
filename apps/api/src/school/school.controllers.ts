@@ -1,14 +1,15 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import {
-  SchoolSettingsPatch, type SchoolSettingsView, StudentLeaveInput, REGISTER_PARTS, RoomSave, RoomBookingCreate, PeriodTimesPut, type RoomRow, type RoomDay, type PeriodTimesRow, type CoverRow, type LessonOn,
+  schoolToday, tx, SchoolSettingsPatch, type SchoolSettingsView, StudentLeaveInput, REGISTER_PARTS, RoomSave, RoomBookingCreate, PeriodTimesPut, type RoomRow, type RoomDay, type PeriodTimesRow, type CoverRow, type LessonOn,
   APPROVAL_KINDS, ApprovalDecision, AssignFee, FeeHeadsPut, AttendanceDayPut, PeriodMarksPut, CoverRequest, SlotCreate, WaiverRequest, ReceiptCancel, IsoDate, MessageRequest, NoticeCreate, PaymentCreate, SlotPatch, StudentCreate, StudentImport, StudentPatch, GuardiansPut, StudentQuery,
   type ApprovalRow, type AttendanceDay, type AttendanceWeekPoint, type PeriodRoll, type AuditRow, type ClassInfo, type ContactReveal, type DashboardData, type FeeHead, type FeeSummary, type ImportResult, type InvoiceRow, type InvoiceDetail,
   type NoticeRow, type SearchHit, type SettingsResponse, type ShellData, type GuardianRow, type StudentDetail, type StudentRow, type StudentSummary, type StudentViews, type TeacherLoad, type TeacherOption, type TimetableView, type WeekOf, type Paged,
 } from '@tangent/contracts';
 import { MODULES, activeModules, maySeeSettings } from '@tangent/config-engine';
-import { ownKind, templateXlsx } from '@tangent/db';
+import { fileName, ownKind, templateXlsx } from '@tangent/db';
 import { z } from 'zod';
-import { ZodPipe, forbidden } from '@tangent/nest-kit';
+import { ZodPipe, asXlsx, forbidden } from '@tangent/nest-kit';
 import { Core, CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { NoTenant, Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { ApprovalsService } from './approvals.service.js';
@@ -65,9 +66,10 @@ export class StudentsController {
     return this.students.views(t, u.id, await classScope(t, u), u.permissions);
   }
 
-  @Get('export') @Require('students.read') @Header('content-type', 'text/csv; charset=utf-8') @Header('content-disposition', 'attachment; filename="students.csv"')
-  async export(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(IdsQuery)) q: z.infer<typeof IdsQuery>): Promise<string> {
-    return this.students.exportCsv(t, q.ids ? q.ids.split(',').slice(0, 500) : null, await classScope(t, u), u.permissions);
+  @Get('export') @Require('students.read')
+  async export(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(IdsQuery)) q: z.infer<typeof IdsQuery>, @Res({ passthrough: true }) reply: FastifyReply): Promise<Buffer> {
+    asXlsx(reply, fileName(tx('Students'), schoolToday()));
+    return this.students.exportSheet(t, q.ids ? q.ids.split(',').slice(0, 500) : null, await classScope(t, u), u.permissions);
   }
 
   @Post() @Require('students.write')

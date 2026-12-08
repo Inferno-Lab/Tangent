@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Post, Put, Query } from '@nestjs/common';
-import { DEFAULT_DIARY_KINDS, DiaryInput, addDays, listLabel, listOptions, schoolToday, tx, type DiaryRow, type FamilyDiaryEntry, type ListItem } from '@tangent/contracts';
+import { DEFAULT_DIARY_KINDS, DiaryInput, addDays, itemName, listLabel, listOptions, schoolToday, tx, type DiaryRow, type FamilyDiaryEntry, type ListItem } from '@tangent/contracts';
 import { newId } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
@@ -47,7 +47,7 @@ export class DiaryService {
 
   /** The school's kinds of entry it offers now (the app's picker). */
   async kindOptions(t: TenantCtx): Promise<{ key: string; name: string }[]> {
-    return listOptions(await this.kinds(t)).map((k) => ({ key: k.key, name: k.name }));
+    return listOptions(await this.kinds(t)).map((k) => ({ key: k.key, name: itemName(k) }));
   }
 
   /** The classes this person writes for, with the subjects they teach in each (the app's class picker). */

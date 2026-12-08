@@ -21,8 +21,8 @@ const Env = z.object({
   /** Where the console is served: invitation links point here. */
   CONSOLE_URL: z.string().default(process.env.RENDER_EXTERNAL_URL ? `${process.env.RENDER_EXTERNAL_URL}/console` : 'http://localhost:5174'),
   API_BASE_URL: z.string().default(process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:4000'),
-  BASE_DOMAIN: z.string().default('tangent.app'),
-  BOOTSTRAP_EMAIL: z.string().default('kaushal@tangent.app'),
+  BASE_DOMAIN: z.string().default('tangent.uno'),
+  BOOTSTRAP_EMAIL: z.string().default('kaushal@tangent.uno'),
   BOOTSTRAP_NAME: z.string().default('Kaushal Bhatt'),
   BOOTSTRAP_PASSWORD: z.string().default('nest2026'),
   /** A fixed second step for console sign-in on local and test tracks, which have no email service. Never set in production. */

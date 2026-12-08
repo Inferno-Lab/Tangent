@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, Injectable, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Injectable, Param, Post, Put, Query, Res } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import { DraftRequest, I18N_SURFACES, LANGUAGE_LIST, TranslationPut, isLanguage, type DraftResult, type I18nSurface, type LanguageSummary, type TranslationRow } from '@tangent/contracts';
-import { parseCsv, toCsv } from '@tangent/db';
+import { readTable, xlsx } from '@tangent/db';
 import { keepsValues } from '@tangent/integrations';
-import { ApiError, ZodPipe } from '@tangent/nest-kit';
+import { ApiError, ZodPipe, asXlsx } from '@tangent/nest-kit';
 import { catalogue, refreshTranslations, repoCatalogue } from '@tangent/tenancy';
 import { z } from 'zod';
 import { Db, Me, Needs, type ConsoleUser } from './core.js';
@@ -101,17 +102,17 @@ export class Languages {
     return { drafted, skipped, left: missing.length - drafted };
   }
 
-  async exportCsv(lang: string, surface: string): Promise<string> {
+  async sheet(lang: string, surface: string): Promise<Buffer> {
     this.check(lang, surface);
     const rows = await this.rows(lang, surface, 'all', '');
-    return toCsv([['key', 'english', lang, 'reviewed'], ...rows.map((r) => [r.key, r.english, r.text, r.reviewed ? 'yes' : ''])]);
+    return xlsx([{ name: `${surface} ${lang}`, rows: [['key', 'english', lang, 'reviewed'], ...rows.map((r) => [r.key, r.english, r.text, r.reviewed ? 'yes' : ''])], widths: [36, 60, 60, 12], lists: { 3: ['yes'] } }]);
   }
 
   /** A sheet back from a translator: the key, the English (ignored), the text and "yes" where it is approved. */
-  async importCsv(me: ConsoleUser, lang: string, surface: string, csv: string): Promise<{ saved: number; refused: string[] }> {
+  async importSheet(me: ConsoleUser, lang: string, surface: string, csv: string): Promise<{ saved: number; refused: string[] }> {
     this.check(lang, surface);
     const en = this.english(surface);
-    const [, ...rows] = parseCsv(csv);
+    const [, ...rows] = readTable(csv);
     let saved = 0;
     const refused: string[] = [];
     for (const [key = '', , text = '', reviewed = ''] of rows) {
@@ -154,12 +155,13 @@ export class LanguagesController {
   }
 
   @Get(':lang/:surface/export') @Needs('schools.read')
-  async exportCsv(@Param('lang') lang: string, @Param('surface') surface: string): Promise<{ csv: string }> {
-    return { csv: await this.languages.exportCsv(lang, surface) };
+  async sheet(@Param('lang') lang: string, @Param('surface') surface: string, @Res({ passthrough: true }) reply: FastifyReply): Promise<Buffer> {
+    asXlsx(reply, `tangent-${surface}-${lang}`);
+    return this.languages.sheet(lang, surface);
   }
 
   @Post(':lang/:surface/import') @HttpCode(200) @Needs('languages.write')
-  importCsv(@Me() me: ConsoleUser, @Param('lang') lang: string, @Param('surface') surface: string, @Body(new ZodPipe(z.object({ csv: z.string().max(5_000_000) }))) body: { csv: string }): Promise<{ saved: number; refused: string[] }> {
-    return this.languages.importCsv(me, lang, surface, body.csv);
+  importSheet(@Me() me: ConsoleUser, @Param('lang') lang: string, @Param('surface') surface: string, @Body(new ZodPipe(z.object({ csv: z.string().max(5_000_000) }))) body: { csv: string }): Promise<{ saved: number; refused: string[] }> {
+    return this.languages.importSheet(me, lang, surface, body.csv);
   }
 }
