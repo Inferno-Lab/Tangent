@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { OnlinePaymentRow, ReconRow, RefundRow } from '@tangent/contracts';
-import { Dialog, Field, NumberField, Segmented, useShake, EmptyState, EmptyNote, t, busyFor } from '@tangent/web-ui';
+import { Dialog, Field, NumberField, Segmented, useShake, EmptyState, EmptyNote, t, busyFor, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AreaField, dateLabel, openPdf, problem, stamp, useOpenParam } from '../../app/kit';
@@ -135,7 +135,7 @@ function RefundDialog({ p, onClose, onDone }: { p: OnlinePaymentRow; onClose: ()
         <NumberField label={t('admin.online_payments_page.amount_up_to', { amount: fmtMoney(left) })} value={amount} onChange={(x) => { setAmount(x); setErr({}); }} min={0} max={left} error={err.amount} decimals />
         <Field label={t('admin.online_payments_page.why')} value={reason} onChange={(x) => { setReason(x); setErr({}); }} error={err.reason} placeholder={t('admin.online_payments_page.paid_twice')} />
         <div className="help">{t('admin.online_payments_page.the_money_goes_back_to_2')}</div>
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('admin.online_payments_page.cancel')}</button>

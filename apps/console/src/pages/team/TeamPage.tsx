@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HttpError } from '@tangent/api-client';
 import { CONSOLE_ROLES, CONSOLE_ROLE_INFO, type ConsoleUserRow, type TeamAnswer } from '@tangent/contracts';
-import { Dialog, Field, tintFor, useShake, Icon, EmptyState, t as tr, busyFor, confirmFirst } from '@tangent/web-ui';
+import { Dialog, Field, tintFor, useShake, Icon, EmptyState, t as tr, busyFor, confirmFirst, FormError, problem } from '@tangent/web-ui';
 import { Card, Page, Tiles, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { initials, ago } from '../../app/format';
@@ -109,7 +108,7 @@ function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: (name: st
   const add = useMutation({
     mutationFn: () => app.api.team.add({ name: f.name.trim(), email: f.email.trim(), roles }),
     onSuccess: (r) => onDone(f.name.trim(), r),
-    onError: (e) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); },
+    onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   const go = () => {
     const p: Record<string, string> = {};
@@ -126,7 +125,7 @@ function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: (name: st
       <div className="lbl" style={{ margin: '4px 0 8px' }}>{tr('console.team_page.roles')}</div>
       <RoleChoice value={roles} onChange={(r) => { setRoles(r); setErr({ ...err, roles: '' }); }} />
       {err.roles && <div className="emsg" role="alert" style={{ marginTop: 8 }}>{err.roles}</div>}
-      {err._ && <div className="emsg" role="alert" style={{ marginTop: 8 }}>{err._}</div>}
+      <FormError err={err} />
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}><button className="btn" onClick={onClose}>{tr('console.team_page.cancel')}</button><button className="btn pri" onClick={go} disabled={add.isPending}>{tr('console.team_page.send_the_invitation')}</button></div>
     </Dialog>
   );

@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { tx, CONSOLE_ROLE_INFO, type ConsoleRole } from '@tangent/contracts';
-import { Dialog, Dock, Field, LanguageField, MoreSheet, Presence, SearchDialog, Sidebar, WorkspaceHeader, confirmFirst, tintFor, useShake, useTheme, type DockTab, type PaletteHit, Icon, t as tr } from '@tangent/web-ui';
+import { Dialog, Dock, Field, LanguageField, MoreSheet, Presence, SearchDialog, Sidebar, WorkspaceHeader, confirmFirst, tintFor, useShake, useTheme, type DockTab, type PaletteHit, Icon, t as tr, FormError, problem } from '@tangent/web-ui';
 import { PAGES, SCHOOL_TABS, activeNav, consoleNav, shortcutTargets } from './nav';
-import { HttpError } from '@tangent/api-client';
 import { useApp } from './context';
 import { path } from './base';
 import { when } from './format';
@@ -162,7 +161,7 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
   const [err, setErr] = useState<Record<string, string>>({});
   const [done, setDone] = useState('');
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
-  const fail = (e: unknown) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); };
+  const fail = (e: unknown) => { setErr(problem(e)); shake.hit(); };
   const pass = useMutation({ mutationFn: () => api.changePassword({ current: f.current, next: f.next }), onSuccess: () => { setF({ ...f, current: '', next: '', again: '' }); setDone(tr('console.use_chrome.password_changed_your_other_sessions')); }, onError: fail });
   const totp = useMutation({ mutationFn: () => api.resetAuthenticator(f.password, f.code), onSuccess: () => { setDone(tr('console.use_chrome.done_sign_in_again_to')); setTimeout(signOut, 1800); }, onError: fail });
   const change = () => {
@@ -201,7 +200,7 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
             {!s.current && <button className="btn sm" disabled={end.isPending} onClick={() => confirmFirst({ title: tr('console.use_chrome.sign_this_device_out_q'), body: tr('console.use_chrome.it_has_to_sign_in'), yes: tr('console.use_chrome.sign_it_out') }, () => end.mutate(s.id))}>{tr('console.use_chrome.sign_out_2')}</button>}
           </div>
         ))}
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
         {done && <div className="help" role="status" style={{ color: 'var(--ok)' }}>{done}</div>}
       </div>
     </Dialog>

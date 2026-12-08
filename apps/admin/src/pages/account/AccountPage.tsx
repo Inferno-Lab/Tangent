@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { fmtDate, tx } from '@tangent/contracts';
-import { EmptyNote, Field, LanguageField, Segmented, confirmFirst, useShake, useTheme, useToast, t } from '@tangent/web-ui';
+import { EmptyNote, Field, LanguageField, Segmented, confirmFirst, useShake, useTheme, useToast, t, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { problem } from '../../app/kit';
 import { Card, Page } from '../../app/Page';
@@ -53,7 +53,7 @@ export function AccountPage() {
             <Field label={t('admin.account_page.current_password')} type="password" value={f.current} onChange={set('current')} error={err.current} autoComplete="current-password" />
             <Field label={t('admin.account_page.new_password')} type="password" value={f.next} onChange={set('next')} error={err.next} hint={t('admin.account_page.at_least_8_characters')} autoComplete="new-password" />
             <Field label={t('admin.account_page.new_password_again')} type="password" value={f.again} onChange={set('again')} error={err.again} autoComplete="new-password" />
-            {err._ && <div className="emsg" role="alert">{err._}</div>}
+            <FormError err={err} />
             <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
               <button className="btn pri" disabled={change.isPending} onClick={go}>{change.isPending ? t('admin.account_page.changing') : t('admin.account_page.change_password')}</button>
             </div>

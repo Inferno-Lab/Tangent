@@ -50,7 +50,7 @@ export function DesignPage() {
         <Section title={tr('admin.design_page.icons')}>
           <p className="help" style={{ marginTop: 0 }}>{tr('admin.design_page.one_family_phosphor_one_meaning')}</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10 }}>
-            {(Object.keys(IC) as PageIcon[]).map((k) => <div key={k} className="tgrow" style={{ gap: 8 }}><Icon name={k} /><Icon name={k} on /><small className="help">{k}</small></div>)}
+            {(Object.keys(IC) as PageIcon[]).map((k) => <div key={k} className="tgrow" style={{ gap: 8, flexWrap: 'nowrap' }}><Icon name={k} /><Icon name={k} on /><small className="help">{k}</small></div>)}
           </div>
           <div className="tgrow" style={{ marginTop: 12 }}>{(Object.keys(UI) as (keyof typeof UI)[]).map((k) => <span key={k} data-tip={k}><Icon name={k} /></span>)}</div>
         </Section>

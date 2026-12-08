@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type InvoiceDetail } from '@tangent/contracts';
-import { Dialog, ErrorLine, NumberField, Segmented, useShake, EmptyNote, t, Skeleton } from '@tangent/web-ui';
+import { Dialog, NumberField, Segmented, useShake, EmptyNote, t, Skeleton, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { AreaField, dateLabel, problem } from '../../app/kit';
@@ -86,7 +86,7 @@ export function InvoiceSheet({ id, onClose, say, onCollect }: { id: string; onCl
               {ask.kind === 'receipt' && <b style={{ font: '700 14px var(--fb)' }}>{t('admin.invoice_sheet.cancel_receipt')}{' '}{ask.receiptNo}</b>}
               {ask.kind === 'waive' && <NumberField label={t('admin.invoice_sheet.amount_to_waive_at_most', { fmtMoney: fmtMoney(d.outstanding) })} value={f.amount} onChange={(amount) => { setF({ ...f, amount }); setErr({}); }} error={err.amount} min={0} max={d.outstanding} decimals />}
               <AreaField label={t('admin.invoice_sheet.why')} value={f.reason} onChange={(reason) => { setF({ ...f, reason }); setErr({}); }} error={err.reason} rows={2} maxLength={300} placeholder={ask.kind === 'receipt' ? t('admin.invoice_sheet.recorded_against_the_wrong_student') : t('admin.invoice_sheet.sibling_concession_agreed_with_the')} />
-              {err._ && <ErrorLine>{err._}</ErrorLine>}
+              <FormError err={err} />
               <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
                 <button className="btn" onClick={() => { setAsk(null); setErr({}); }}>{t('admin.invoice_sheet.not_now')}</button>
                 <button className="btn pri" disabled={send.isPending} onClick={go}>{send.isPending ? t('admin.invoice_sheet.sending') : t('admin.invoice_sheet.send_for_approval')}</button>

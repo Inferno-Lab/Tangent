@@ -127,6 +127,8 @@ export interface ImportRowCheck {
   values: Record<string, string>;
   action: 'create' | 'update' | 'skip';
   errors: string[];
+  /** The errors that belong to one column, by its key: a form shows each under its own field. */
+  fields?: Record<string, string>;
 }
 
 export interface ImportPreview {

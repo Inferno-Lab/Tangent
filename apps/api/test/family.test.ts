@@ -46,7 +46,7 @@ describe('who is signed in', () => {
     expect((await f(parent, '/me')).json).toMatchObject({ role: 'parent', name: h.people.parentOfTwo.name, childIds: expect.arrayContaining([aarav, ananya]) });
     expect((await f(parent, '/me')).json.childIds).toHaveLength(2);
     expect((await f(teacher, '/me')).json).toMatchObject({ role: 'teacher', name: h.people.classTeacher.name });
-    // A family has no password: the answer is the same as for any wrong one (the app sends families to the code).
+    // A family has no password: whatever is typed is a wrong one (the app sends families to the code).
     const blocked = await h.call('POST', '/v1/auth/login', { body: { identifier: h.people.parentOfTwo.phone, password: 'anything' } });
     expect(blocked.status).toBe(401);
     expect(blocked.json?.step).toBeUndefined();

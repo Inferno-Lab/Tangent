@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, STEP_LABELS, type BlueprintRow, type RoleTemplate, DEPLOY_TARGET_LABELS } from '@tangent/contracts';
-import { AreaField, Checkbox, Dialog, ErrorLine, Field, SelectField, Switch, useShake, Icon, EmptyState, EmptyNote, t as tr, useUnsaved, Skeleton } from '@tangent/web-ui';
+import { AreaField, Checkbox, Dialog, ErrorLine, Field, SelectField, Switch, useShake, Icon, EmptyState, EmptyNote, t as tr, useUnsaved, Skeleton, FormError, problem } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
@@ -168,7 +168,7 @@ function NewBlueprint({ from, onClose, onDone }: { from: BlueprintRow[]; onClose
       return app.api.blueprints.save({ key: f.key.trim(), name: f.name.trim(), target: f.target as 'local', plan: f.plan || null, steps: base });
     },
     onSuccess: (r) => onDone(tr('console.blueprints_page.is_saved_check_its_steps', { name: r.name, p1: TARGET[r.target] ?? r.target, p2: r.plan ? tr('console.blueprints_page.with_the_plan', { plan: r.plan }) : '' })),
-    onError: (e) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); } });
+    onError: (e) => { setErr(problem(e)); shake.hit(); } });
   const go = () => { const p: Record<string, string> = {};
     if (f.name.trim().length < 3) p.name = tr('console.blueprints_page.give_it_a_name');
     if (!/^[a-z][a-z0-9-]{2,40}$/.test(f.key.trim())) p.key = tr('console.blueprints_page.use_3_to_41_lowercase');
@@ -186,7 +186,7 @@ function NewBlueprint({ from, onClose, onDone }: { from: BlueprintRow[]; onClose
           <SelectField label={tr('console.blueprints_page.place')} value={f.target} onChange={set('target')} options={Object.entries(TARGET).map(([value, label]) => ({ value, label }))} />
           <SelectField label={tr('console.blueprints_page.only_for_the_plan_2')} value={f.plan} onChange={set('plan')} options={[{ value: '', label: tr('console.blueprints_page.every_plan') }, ...(plans.data ?? []).map((p) => ({ value: p.key, label: p.name }))]} />
         </div>
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{tr('console.blueprints_page.cancel')}</button>

@@ -76,8 +76,15 @@ export class SetupService {
     const input = { kind: key, rows: [row], fileName: 'School setup' };
     const check = (await previewImport(t.pool, input)).rows[0];
     // A row with nothing typed in it is no row at all.
-    if (!check) throw new ApiError('validation', importKind(key)!.columns.filter((c) => c.required).map((c) => tx('{column} is empty.', { column: c.label })).join(' '));
-    if (check.errors.length) throw new ApiError('validation', check.errors.join(' '));
+    if (!check) {
+      const fields = Object.fromEntries(importKind(key)!.columns.filter((c) => c.required).map((c) => [c.key, tx('{column} is empty.', { column: c.label })]));
+      throw new ApiError('validation', Object.values(fields).join(' '), { fields });
+    }
+    if (check.errors.length) {
+      // What belongs to no one field (the same row twice) is said for the whole form.
+      const rest = check.errors.filter((e) => !Object.values(check.fields ?? {}).includes(e));
+      throw new ApiError('validation', check.errors.join(' '), { fields: { ...check.fields, ...(rest.length ? { _: rest.join(' ') } : {}) } });
+    }
     await commitImport(t.pool, input, user.name);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'setup.saved', entity: key, detail: { added: check.action === 'create' } });
     return this.sections(t);

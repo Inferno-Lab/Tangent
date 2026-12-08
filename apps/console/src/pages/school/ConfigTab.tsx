@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, MODULES } from '@tangent/config-engine';
 import { COUNTRY_PACKS, curriculaFor, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst, FormError, problem } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
 
@@ -54,7 +54,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
     onSuccess: (r) => { setEdits({}); setLogo(null); setNote(''); setErr({}); refresh();
       say('pending' in r ? tr('console.config_tab.a_risky_setting_is_in') : tr('console.config_tab.saved_the_school_s_admin'));
     },
-    onError: (e) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message });
+    onError: (e) => { setErr(problem(e));
       if (e instanceof HttpError && e.code === 'conflict') refresh();
       shake.hit();
       // The first message scrolls into view in a long list, and a toast says it wherever the person is looking.
@@ -124,7 +124,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
           </div>
           {can && (
             <div className="pane-foot">
-              {err._ && <ErrorLine>{err._}</ErrorLine>}
+              <FormError err={err} />
               <div className="fend" style={{ gap: 10 }}>
                 <div style={{ flex: 1, minWidth: 220 }}><Field label={tr('console.config_tab.why_kept_in_the_history')} value={note} onChange={setNote} maxLength={200} placeholder={tr('console.config_tab.for_example_the_principal_asked')} /></div>
                 <button className="btn" disabled={!total || save.isPending} onClick={() => { setEdits({}); setLogo(null); setErr({}); }}>{tr('console.config_tab.discard_all')}</button>

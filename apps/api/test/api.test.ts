@@ -37,12 +37,22 @@ describe('sign-in', () => {
     expect(again.status).toBe(423);
     expect(again.json.code).toBe('locked');
   });
-  it('does not reveal whether an account exists', async () => {
-    const r = await h.call('POST', '/v1/auth/login', { body: { identifier: 'nobody@nowhere.test', password: 'x' } });
-    const known = await h.call('POST', '/v1/auth/login', { body: { identifier: h.people.office.email, password: 'x' } });
-    expect(r.status).toBe(401);
-    expect(r.json.message).toBe(known.json.message);
-    expect(r.json.fields).toEqual(known.json.fields);
+  it('names the field that is wrong, until one address has asked too often to be told', async () => {
+    const wrong = async (identifier: string) => (await h.call('POST', '/v1/auth/login', { body: { identifier, password: 'x' } })).json;
+    expect(Object.keys((await wrong('nobody@nowhere.test')).fields)).toEqual(['identifier']);
+    expect(Object.keys((await wrong(h.people.office.email!)).fields)).toEqual(['password']);
+    // Someone working through a list of emails: in the end a real one and an unknown one get the same answer.
+    for (let i = 0; i < 20; i++) await wrong(`nobody${i}@nowhere.test`);
+    const unknown = await wrong('nobody@nowhere.test');
+    expect(Object.keys(unknown.fields)).toEqual(['identifier', 'password']);
+    const known = await wrong(h.people.office.email!);
+    expect([known.message, known.fields]).toEqual([unknown.message, unknown.fields]);
+  });
+  it('says what is wrong with a school setup row under its own field', async () => {
+    const token = await h.login(h.people.principal.email!);
+    const r = await h.call('PUT', '/v1/setup/terms', { token, body: { row: { year: '2026-27', name: 'Backwards', starts_on: '2026-12-10', ends_on: '2026-12-01' } } });
+    expect(r.status).toBe(400);
+    expect(Object.keys(r.json.fields)).toContain('ends_on');
   });
   it('sends a code to the phone, refuses a wrong one, and takes the one it sent', async () => {
     const p = h.people.principal;

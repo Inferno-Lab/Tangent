@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, schoolToday, type HomeworkDetail, type HomeworkFile, type HomeworkRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t, useUnsaved, Skeleton } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t, useUnsaved, Skeleton, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, Attach, Avatar, dateLabel, problem, useOpenParam, useSetting } from '../../app/kit';
@@ -145,7 +145,7 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
         </div>
         <Checkbox checked={graded} onChange={setGraded} label={t('admin.homework_page.marked_out_of_a_number')} />
         <Attach files={files} onChange={setFiles} />
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         <button className="btn" onClick={onClose}>{t('admin.homework_page.cancel')}</button>
@@ -172,7 +172,7 @@ function HomeworkSheet({ id, canWrite, onChange, onClose, onSaved, onRemoved }: 
       return app.api.homework.mark(id, { marks: changed.map((s) => { const x = draft[s.studentId]!; return { studentId: s.studentId, handed: x.handed, score: x.score === '' ? null : Number(x.score), feedback: x.feedback }; }) });
     },
     onSuccess: (r) => { onSaved(t('admin.homework_page.saved_hand_ins_are_up')); setErr(''); setDraft(Object.fromEntries(r.students.map((s) => [s.studentId, { handed: !!s.handedAt, score: s.score == null ? '' : String(s.score), feedback: s.feedback }]))); void detail.refetch(); },
-    onError: (e) => { setErr(problem(e)._ ?? t('admin.homework_page.could_not_save')); shake.hit(); },
+    onError: (e) => { setErr(Object.values(problem(e))[0]!); shake.hit(); },
   });
   const remove = useMutation({ mutationFn: () => app.api.homework.remove(id), onSuccess: onRemoved, onError: (e) => { setErr((e as Error).message); setConfirm(false); } });
   const dirty = d ? d.students.some((s) => { const x = draft[s.studentId]; return x && (x.handed !== !!s.handedAt || x.score !== (s.score == null ? '' : String(s.score)) || x.feedback !== s.feedback); }) : false;

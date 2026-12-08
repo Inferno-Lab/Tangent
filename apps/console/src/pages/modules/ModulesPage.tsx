@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PRICE_CURRENCY, catalogueName, changeEntitlement, type EntitlementChange } from '@tangent/config-engine';
 import { PlanSave, type EntitlementDoc, type EntitlementRow, type PlanRow } from '@tangent/contracts';
-import { HttpError } from '@tangent/api-client';
-import { Checkbox, DateField, Dialog, EmptyCard, ErrorLine, Field, IC, Icon, NumberField, Select, SelectField, Switch, useShake, type PageIcon, EmptyNote, EmptyState, t, busyFor, Skeleton, confirmFirst } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyCard, ErrorLine, Field, IC, Icon, NumberField, Select, SelectField, Switch, useShake, type PageIcon, EmptyNote, EmptyState, t, busyFor, Skeleton, confirmFirst, FormError, problem } from '@tangent/web-ui';
 import type { CatalogDoc } from '@tangent/api-client';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -271,8 +270,8 @@ function PlanDialog({ plan, onClose, onDone }: { plan: PlanRow | null; onClose: 
       return plan ? app.api.plan.save(plan.key, body) : app.api.plan.add(body);
     },
     onSuccess: (l) => onDone(l, plan ? t('console.modules_page.saved_new_invoices_use_the', { p0: f.name.trim() }) : t('console.modules_page.added', { p0: f.name.trim() })),
-    onError: (e) => { const issues = (e as { issues?: { path: (string | number)[]; message: string }[] }).issues;
-      setErr(issues ? Object.fromEntries(issues.map((i) => [String(i.path.at(-1) === 'perStudentYear' ? 'price' : i.path.at(-1)), i.message])) : e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message });
+    onError: (e) => { const p = problem(e);
+      setErr({ ...p, price: p.perStudentYear ?? '' });
       shake.hit();
     } });
   return (
@@ -311,7 +310,7 @@ function PlanDialog({ plan, onClose, onDone }: { plan: PlanRow | null; onClose: 
             );
           })}
         </div>
-        {err._ && <ErrorLine>{err._}</ErrorLine>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('console.modules_page.cancel')}</button>

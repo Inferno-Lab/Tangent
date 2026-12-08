@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtMoney, fmtDate, importKind, listLabel, listOptions, type ImportColumn, type ListItem, type SetupSection } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, SelectField, TimeField, useShake, EmptyState, EmptyNote, type EmptyScene, type IconName, t, Skeleton, confirmFirst, currentLanguage } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, Field, SelectField, TimeField, useShake, EmptyState, EmptyNote, type EmptyScene, type IconName, t, Skeleton, confirmFirst, currentLanguage, FormError } from '@tangent/web-ui';
 
 // The lists that have a scene of their own; the rest show an EmptyNote.
 const SCENE: Record<string, EmptyScene> = { classes: 'year', holidays: 'holidays', subjects: 'subjects', periods: 'bells' };
@@ -123,11 +123,11 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
   const heads = useFeeHeads();
   const start: Record<string, string> = { head: heads[0]?.value ?? '', kind: 'period', year: (years.find((y) => y.current) ?? years[years.length - 1])?.label ?? '' };
   const [f, setF] = useState<Record<string, string>>(() => Object.fromEntries(s.columns.map((c) => [c.key, row?.[c.key] ?? start[c.key] ?? ''])));
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<Record<string, string>>({});
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list(), enabled: s.kind === 'classes' });
   const settings = useSchoolConfig()?.settings ?? {};
-  const set = (k: string) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr(''); };
-  const fail = (e: unknown) => { setErr(problem(e)._ ?? Object.values(problem(e))[0] ?? ''); shake.hit(); };
+  const set = (k: string) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((x) => ({ ...x, [k]: '', _: '' })); };
+  const fail = (e: unknown) => { setErr(problem(e)); shake.hit(); };
   const save = useMutation({ mutationFn: () => app.api.setup.save(s.kind, f), onSuccess: (next) => onDone(t('admin.setup_sections.was_saved', { nameOf: nameOf(f) }), next), onError: fail });
   const remove = useMutation({ mutationFn: () => app.api.setup.remove(s.kind, row!.id), onSuccess: (next) => onDone(t('admin.setup_sections.was_removed', { nameOf: nameOf(row!) }), next), onError: fail });
   const bill = useMutation({ mutationFn: () => app.api.setup.applyFee(row!.id), onSuccess: (r) => onDone(r.created ? t('admin.setup_sections.was_added_to_students_fees', { title: row!.title, created: r.created }) : t('admin.setup_sections.every_student_already_has_this')), onError: fail });
@@ -135,7 +135,7 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
     // The columns that say which row this is stay fixed once it exists: a new name is a new row.
     const fixed = !!row && kind.matchOn.includes(c.key);
     const name = c.required || c.label.includes('(') ? c.label : t('admin.setup_sections.optional', { label: c.label });
-    const pick = (options: { value: string; label: string }[]) => <SelectField key={c.key} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} options={options} disabled={fixed} />;
+    const pick = (options: { value: string; label: string }[]) => <SelectField key={c.key} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} options={options} disabled={fixed} error={err[c.key]} />;
     if (c.key === 'class_teacher') return pick([{ value: '', label: t('admin.setup_sections.no_class_teacher') }, ...(staff.data ?? []).filter((p) => p.status === 'active' && p.email).map((p) => ({ value: p.email!, label: p.name }))]);
     if (c.key === 'year' && (s.kind === 'terms' || s.kind === 'reporting_periods')) return pick(years.map((y) => ({ value: y.label!, label: y.label! })));
     if (c.key === 'head') return pick(heads);
@@ -143,9 +143,9 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
     if (c.list) return pick([{ value: '', label: t('admin.setup_sections.none') }, ...listOptions(settings[c.list] as ListItem[] | undefined, f[c.key]).map((i) => ({ value: i.key, label: listLabel(settings[c.list!] as ListItem[], i.key, currentLanguage()) }))]);
     if (c.key === 'kind') return pick(PERIOD_KINDS.map((k) => ({ value: k, label: k[0]!.toUpperCase() + k.slice(1) })));
     if (c.key === 'current') return pick([{ value: '', label: t('admin.setup_sections.no') }, { value: 'yes', label: t('admin.setup_sections.yes_the_year_the_school') }]);
-    if (isDay(c.key)) return <DateField key={c.key} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} disabled={fixed} />;
-    if (isTime(c.key)) return <TimeField key={c.key} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} disabled={fixed} />;
-    return <Field key={c.key} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} disabled={fixed} placeholder={c.example} maxLength={120} />;
+    if (isDay(c.key)) return <DateField key={c.key} error={err[c.key]} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} disabled={fixed} />;
+    if (isTime(c.key)) return <TimeField key={c.key} error={err[c.key]} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} disabled={fixed} />;
+    return <Field key={c.key} error={err[c.key]} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} disabled={fixed} placeholder={c.example} maxLength={120} />;
   };
   const busy = save.isPending || remove.isPending || bill.isPending;
   return (
@@ -153,7 +153,7 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
       <div className="stack">
         {s.columns.filter((c) => hasList(c, settings)).map(field)}
         {row && kind.matchOn.length > 0 && <div className="help">{t('admin.setup_sections.to_rename_it_remove_it')}</div>}
-        {err && <div className="emsg" role="alert">{err}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>

@@ -17,14 +17,14 @@ afterAll(async () => {
 
 const call = (token: string | undefined, method: string, path: string, body?: unknown) => h.call(method, path, { token, body });
 
-describe('sign-in says nothing about who has an account', () => {
-  it('answers a wrong password and an unknown account the same way', async () => {
+describe('what sign-in tells a stranger', () => {
+  it('names the wrong field (the owner’s choice, December 2026; limited per address in api.test.ts) and nothing more', async () => {
     const wrong = await call(undefined, 'POST', '/v1/auth/login', { identifier: h.people.office.email, password: 'not-the-password' });
     const nobody = await call(undefined, 'POST', '/v1/auth/login', { identifier: 'nobody.here@example.org', password: 'not-the-password' });
     expect(wrong.status).toBe(401);
     expect(nobody.status).toBe(401);
-    expect(nobody.json.message).toBe(wrong.json.message);
-    expect(nobody.json.fields).toEqual(wrong.json.fields);
+    expect(Object.keys(wrong.json.fields)).toEqual(['password']);
+    expect(Object.keys(nobody.json.fields)).toEqual(['identifier']);
     expect(wrong.json.attemptsLeft).toBeUndefined();
   });
 

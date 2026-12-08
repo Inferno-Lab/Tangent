@@ -44,7 +44,7 @@ export function ApprovalsPage() {
             return (
               <div key={r.id} style={{ padding: '12px 0', borderTop: '1px solid var(--line)' }}>
                 <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                  <span style={{ flex: '1 1 260px', minWidth: 0 }}>
+                  <span style={{ minWidth: 0 }}>
                     <b style={{ display: 'block', font: '700 15px var(--fb)' }}>{name(r)}</b>
                     <span style={{ display: 'block', font: '600 14px var(--fb)', color: 'var(--ink2)', marginTop: 4 }}>{r.asked}</span>
                     <small style={{ color: 'var(--ink3)' }}>{t('console.approvals_page.asked_by')}{' '}{r.requestedBy} · {ago(r.createdAt)}{r.note ? ` · “${r.note}”` : ''}</small>
@@ -67,8 +67,8 @@ export function ApprovalsPage() {
         <Card title={t('console.approvals_page.decided')} span="s12" chip={<Select compact aria-label={t('console.approvals_page.show')} value={show} onChange={(v) => setShow(v as typeof show)} options={[{ value: 'all', label: t('console.approvals_page.everything') }, { value: 'done', label: t('console.approvals_page.done') }, { value: 'failed', label: t('console.approvals_page.failed') }, { value: 'rejected', label: t('console.approvals_page.rejected') }, { value: 'running', label: t('console.approvals_page.running') }]} />}>
           {past.length === 0 && <EmptyNote icon="approvals" title={t('console.approvals_page.nothing_decided_yet')} body={t('console.approvals_page.finished_requests_show_up_here')} />}
           {past.map((r) => (
-            <div key={r.id} className="kv" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
-              <span style={{ flex: '1 1 260px', minWidth: 0 }}>
+            <div key={r.id} className="kv stk">
+              <span style={{ minWidth: 0 }}>
                 {name(r)}
                 <small style={{ display: 'block', color: 'var(--ink3)' }}>
                   {r.dryRun ? t('console.approvals_page.rehearsal') : ''}{t('console.approvals_page.asked_by')}{' '}{r.requestedBy}{r.approvedBy ? t('console.approvals_page.by', { status: r.status === 'rejected' ? 'rejected' : 'approved', approvedBy: r.approvedBy }) : ''} · {when(r.finishedAt ?? r.createdAt)}

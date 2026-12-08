@@ -118,9 +118,10 @@ async function check(db: Q, input: ImportInput, by: ImportBy = {}): Promise<Chec
   const checks: ImportRowCheck[] = await each(rows, (r, i): ImportRowCheck => {
     const line = input.rows ? i + 1 : i + 2;
     if (missing.length) return { line, values: r, action: 'skip', errors: [tx('Nothing is matched to {p0}.', { p0: missing.join(', ') })] };
-    const errors = kind.columns.filter((c) => c.required && !r[c.key]).map((c) => tx('{column} is empty.', { column: c.label }));
+    const fields: Record<string, string> = Object.fromEntries(kind.columns.filter((c) => c.required && !r[c.key]).map((c) => [c.key, tx('{column} is empty.', { column: c.label })]));
+    const errors = Object.values(fields);
     const res = errors.length ? { key: '', errors: [], exists: false } : impl.check(r, lookups);
-    errors.push(...res.errors);
+    for (const e of res.errors) { if (Array.isArray(e)) fields[e[0]] ??= e[1]; errors.push(Array.isArray(e) ? e[1] : e); }
     // The school's own fields: an empty cell leaves the record's value as it is, so only typed ones are checked.
     const typed = Object.fromEntries(own.filter((f) => r[customKey(f)]).map((f) => [f.key, r[customKey(f)]]));
     for (const [k, m] of Object.entries(checkCustom(own, typed, false).errors)) errors.push(`${own.find((f) => f.key === k)!.label}: ${m}`);
@@ -129,7 +130,7 @@ async function check(db: Q, input: ImportInput, by: ImportBy = {}): Promise<Chec
       if (before) errors.push(tx('Same {columns} as line {line}.', { columns: kind.matchOn.map((k) => kind.columns.find((c) => c.key === k)?.label.toLowerCase()).join(' / '), line: before }));
       else seen.set(res.key, line);
     }
-    return { line, values: r, action: errors.length ? 'skip' : res.exists ? 'update' : 'create', errors };
+    return { line, values: r, action: errors.length ? 'skip' : res.exists ? 'update' : 'create', errors, ...(Object.keys(fields).length ? { fields } : {}) };
   });
   const valid = rows.filter((_, i) => checks[i]!.action !== 'skip');
   const counts = { create: checks.filter((c) => c.action === 'create').length, update: checks.filter((c) => c.action === 'update').length, skip: checks.filter((c) => c.action === 'skip').length, total: checks.length };

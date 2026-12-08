@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtDate, DATA_REQUEST_KINDS, type DataRequestRow } from '@tangent/contracts';
-import { Dialog, EmptyNote, Field, SelectField, useShake, useToast, EmptyState, t, saveFile } from '@tangent/web-ui';
+import { Dialog, EmptyNote, Field, SelectField, useShake, useToast, EmptyState, t, saveFile, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AddBtn, AreaField, problem } from '../../app/kit';
 import { Page } from '../../app/Page';
@@ -77,7 +77,7 @@ function LogDialog({ onClose, onDone }: { onClose: () => void; onDone: () => voi
         <Field placeholder={t('admin.privacy_page.whose_data_example')} label={t('admin.privacy_page.whose_data')} value={f.subjectName} onChange={(subjectName) => { setF({ ...f, subjectName }); setErr({}); }} error={err.subjectName} maxLength={80} />
         <Field placeholder={t('admin.privacy_page.asked_by_optional_example')} label={t('admin.privacy_page.asked_by_optional')} value={f.requestedBy} onChange={(requestedBy) => setF({ ...f, requestedBy })} maxLength={80} />
         <AreaField placeholder={t('admin.privacy_page.details_optional_example')} label={t('admin.privacy_page.details_optional')} value={f.note} onChange={(note) => setF({ ...f, note })} rows={3} maxLength={400} />
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.privacy_page.cancel')}</button>
           <button className="btn pri" disabled={make.isPending} onClick={go}>{make.isPending ? t('admin.privacy_page.saving') : t('admin.privacy_page.log_request')}</button>
