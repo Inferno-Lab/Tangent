@@ -1,4 +1,6 @@
 /** Days as YYYY-MM-DD and the school's "today" (locale.ts: the school's own time zone). All "today" logic goes through these. */
+import { readingLocale, textLang } from './i18n.js';
+import { schoolLocale } from './locale.js';
 
 export function parseDay(day: string): Date {
   return new Date(`${day}T00:00:00Z`);
@@ -42,15 +44,21 @@ export function schoolDaysEnding(end: string, n: number, offDays: readonly numbe
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** The day's name or date in the reader's language; English keeps its own short form ("Wed 14 Oct"). */
+const inWords = (day: string, english: string, opts: Intl.DateTimeFormatOptions): string => {
+  const lang = textLang();
+  return lang === 'en' ? english : new Intl.DateTimeFormat(readingLocale(lang, schoolLocale(), schoolLocale().split('-')[1] ?? ''), { ...opts, timeZone: 'UTC' }).format(parseDay(day));
+};
+
 export function dayName(day: string, short = false): string {
   const n = DAY_NAMES[weekday(day)]!;
-  return short ? n.slice(0, 3) : n;
+  return inWords(day, short ? n.slice(0, 3) : n, { weekday: short ? 'short' : 'long' });
 }
 
 /** "14 Oct" */
 export function dayMonth(day: string): string {
   const d = parseDay(day);
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return inWords(day, `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`, { day: 'numeric', month: 'short' });
 }
 
 /** "Wed 14 Oct" */

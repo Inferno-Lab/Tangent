@@ -137,7 +137,7 @@ export const TripStart = z.object({ routeId: z.string().min(1), kind: z.string()
 export const TripMark = z.object({ studentId: z.string().min(1), event: z.enum(['boarded', 'dropped', 'absent']), stopId: z.string().nullable().default(null) });
 export const TripDelay = z.object({ minutes: z.number().int().min(1).max(240), reason: z.string().trim().min(3, 'Say what happened').max(160) });
 export interface RiderRow { studentId: string; student: string; className: string; routeId: string | null; stopId: string | null }
-export interface TransportView { routes: BusRouteRow[]; riders: RiderRow[] }
+export interface TransportView { routes: BusRouteRow[]; riders: RiderRow[]; /** A maps connection finds a stop's place by its name. */ maps: boolean }
 
 // ── Gallery ───────────────────────────────────────────────────────────────────
 

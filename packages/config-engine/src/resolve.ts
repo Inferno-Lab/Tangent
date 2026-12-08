@@ -12,6 +12,7 @@ import {
   type EntitlementDoc,
   type SettingsDoc,
   type Vocabulary,
+  ownText, textLang, tx,
 } from '@tangent/contracts';
 import { APP_CATALOG, APP_ROLES, activeFeatures, activeModules, adminMenu, hasKey, moduleByKey, type AppRole } from './modules.js';
 
@@ -59,13 +60,15 @@ export function resolveConfig({ settings, entitlement, audience, flags, live = t
   const str = (k: string, fallback = '') => (typeof merged[k] === 'string' ? (merged[k] as string) : fallback);
   const lang = str('school.language', 'en');
   const words = vocabulary(merged);
+  // The school's word for its students and classes, in the reader's language when that is not the school's.
+  const own = (school: string, reader: string) => (['en', lang].includes(textLang()) ? formatMessage(school, {}, lang, words) : reader);
 
   const menu: EffectiveConfig['menu'] = adminMenu(has, audience ? audience.permissions : null, live).map((g) => ({
     group: g.group,
     pages: g.pages.map((p) => ({
       id: p.id, module: p.module, icon: p.icon, keys: p.keys, href: p.path,
-      label: p.id === 'stu' ? formatMessage('{@Students}', {}, lang, words) : p.label,
-      tabs: (p.tabs ?? []).map((t) => ({ key: t.key, label: t.key === 'classes' ? formatMessage('{@Classes}', {}, lang, words) : t.label, href: `${p.path === '/' ? '' : p.path}/${t.key}` })),
+      label: p.id === 'stu' ? own('{@Students}', tx('{@Students}')) : p.label,
+      tabs: (p.tabs ?? []).map((t) => ({ key: t.key, label: t.key === 'classes' ? own('{@Classes}', tx('{@Classes}')) : t.label, href: `${p.path === '/' ? '' : p.path}/${t.key}` })),
       settings: p.settings ?? [],
     })),
   }));
@@ -103,7 +106,7 @@ export function resolveConfig({ settings, entitlement, audience, flags, live = t
     limits: entitlement.limits,
     app: { roles, layout },
     // A country pack's notice says {school}; the school's own name goes in its place.
-    privacy: { notice: str('privacy.notice').replace(/\{school\}/g, str('school.name')), officerName: str('privacy.officerName'), officerEmail: str('privacy.officerEmail'), officerPhone: str('privacy.officerPhone') },
+    privacy: { notice: ownText(str('privacy.notice')).replace(/\{school\}/g, str('school.name')), officerName: str('privacy.officerName'), officerEmail: str('privacy.officerEmail'), officerPhone: str('privacy.officerPhone') },
     flags: flags ?? {},
   };
 }

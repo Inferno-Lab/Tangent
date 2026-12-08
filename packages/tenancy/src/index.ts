@@ -2,7 +2,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { readdirSync, readFileSync } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { setLocaleSource, setZoneSource, type EntitlementDoc, setTextSource, isLanguage, wordsFor, type Catalogue, type Vocabulary } from '@tangent/contracts';
+import { readingLocale, setLocaleSource, setZoneSource, type EntitlementDoc, setTextSource, isLanguage, wordsFor, type Catalogue, type Vocabulary } from '@tangent/contracts';
 import { pg } from '@tangent/db';
 import { schools } from '@tangent/db/registry';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -198,7 +198,11 @@ export class PoolManager {
  */
 export const schoolContext = new AsyncLocalStorage<{ zone?: string; locale?: string; currency?: string; country?: string; lang?: string; vocab?: Vocabulary }>();
 setZoneSource(() => schoolContext.getStore()?.zone);
-setLocaleSource(() => schoolContext.getStore());
+// Dates and amounts as the reader writes them: their language in the school's region.
+setLocaleSource(() => {
+  const s = schoolContext.getStore();
+  return s?.locale && s.lang && s.lang !== 'en' ? { ...s, locale: readingLocale(s.lang, s.locale, s.country ?? '') } : s;
+});
 // Server text (errors, labels, PDFs) in the reader's language: the request's Accept-Language, catalogues from contracts/i18n.
 // The school's own words ({@Principal} is its head teacher) come with it, in the reader's language.
 setTextSource(() => {
@@ -206,7 +210,7 @@ setTextSource(() => {
   if (!store) return undefined;
   const lang = store.lang && store.lang !== 'en' ? store.lang : 'en';
   const cat = lang === 'en' ? {} : serverCatalogue(lang);
-  return { lang, cat, words: wordsFor(lang, store.vocab, cat) };
+  return { lang, cat, words: wordsFor(lang, store.vocab, lang === 'en' ? {} : catalogue('ui', lang).messages) };
 });
 
 /**
