@@ -10,7 +10,6 @@ import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/states.dart';
-import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/features/forms/controllers/forms_controller.dart';
@@ -126,7 +125,7 @@ class _FormPageState extends State<_FormPage> {
     if (!(_form.currentState?.validate() ?? true)) return;
     final missing = widget.form.visible(_answers).where((q) => q.required && (_answers[q.key] == null || (_answers[q.key] is List && (_answers[q.key]! as List).isEmpty)));
     if (missing.isNotEmpty) {
-      ToastHelper.show('forms.fill_in'.trp({'q': missing.first.label}), kind: ToastKind.error);
+      showProblems({for (final q in missing) q.key: 'validation.required'}, otherwise: 'forms.fill_in'.trp({'q': missing.first.label}));
       return;
     }
     if (await _c.answer(widget.form, _child, _answers) && mounted) Get.back<void>();
@@ -196,6 +195,7 @@ class _FormPageState extends State<_FormPage> {
       default:
         return Field(
           controller: _ctl(q.key),
+          name: q.key,
           label: label,
           hint: 'field.answer_example',
           help: q.hint.isNotEmpty ? q.hint : q.patternHint.isNotEmpty ? q.patternHint : 'forms.help_${q.kind}',
@@ -249,7 +249,7 @@ class _FormPageState extends State<_FormPage> {
               children: [for (final id in children) Chip2(_names[id]?.isNotEmpty ?? false ? _names[id]! : '…', on: _child == id, onTap: () => setState(() => _child = id))],
             ),
           ],
-          for (final q in widget.form.visible(_answers)) ...[const SizedBox(height: 16), _question(q)],
+          for (final q in widget.form.visible(_answers)) ...[const SizedBox(height: 16), if (!const {'yesno', 'choice', 'multi', 'date'}.contains(q.kind)) _question(q) else ProblemSpot([q.key], watch: '${_answers[q.key]}', child: _question(q))],
           const SizedBox(height: 80),
         ],
       ),

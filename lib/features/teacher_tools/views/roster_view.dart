@@ -9,7 +9,6 @@ import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/states.dart';
-import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/features/teacher_tools/controllers/roster_controller.dart';
@@ -24,7 +23,7 @@ class RosterView extends GetView<RosterController> {
       final full = await controller.profile(s.id);
       await showSheet<void>(_StudentSheet(student: full));
     } on AppException catch (e) {
-      ToastHelper.show(e.message, kind: ToastKind.error);
+      showProblem(e);
     }
   }
 

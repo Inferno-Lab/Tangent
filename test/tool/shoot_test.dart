@@ -234,7 +234,7 @@ void main() {
         await SchoolConfig.load();
       });
     }
-    if (role == UserRole.parent) await real(tester, () => Get.find<RemoteDataSource>().post('/v1/f/consent', <String, dynamic>{}));
+    if (!guest && role == UserRole.parent) await real(tester, () => Get.find<RemoteDataSource>().post('/v1/f/consent', <String, dynamic>{}));
 
     await tester.pumpWidget(
       RepaintBoundary(

@@ -6,6 +6,7 @@ import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
@@ -102,7 +103,7 @@ class EventsController extends GetxController with Loadable {
       ToastHelper.show('events.saved', kind: ToastKind.success);
     } on AppException catch (error) {
       pending.remove(eventId);
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 }

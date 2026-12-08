@@ -248,7 +248,8 @@ class ApiClient {
       }
       if (res.statusCode == 423) onLocked?.call();
       final message = json is Map && json['message'] is String ? json['message'] as String : 'errors.network';
-      throw AppException(message, status: res.statusCode);
+      final fields = json is Map && json['fields'] is Map ? {for (final e in (json['fields'] as Map).entries) '${e.key}': '${e.value}'} : const <String, String>{};
+      throw AppException(message, status: res.statusCode, fields: fields);
     } on AppException {
       rethrow;
     } on Object catch (error) {

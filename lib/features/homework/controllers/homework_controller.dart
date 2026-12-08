@@ -6,6 +6,7 @@ import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
@@ -100,7 +101,7 @@ class HomeworkController extends GetxController with Loadable {
       Get.find<SessionBus>().bump();
       return true;
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
       return false;
     }
   }

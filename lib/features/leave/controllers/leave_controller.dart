@@ -11,6 +11,7 @@ import 'package:tangent/core/utils/haptics.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
@@ -43,7 +44,7 @@ class LeaveController extends GetxController with Loadable {
       await load();
       ToastHelper.show('leave.withdrawn_done', kind: ToastKind.success);
     } on AppException catch (e) {
-      ToastHelper.show(e.message, kind: ToastKind.error);
+      showProblem(e);
     }
   }
 
@@ -208,11 +209,11 @@ class LeaveApplyController extends GetxController {
     final s = start.value;
     final e = end.value;
     if (id == null || s == null || e == null) {
-      ToastHelper.show('leave.pick_dates', kind: ToastKind.error);
+      showProblems(const {'from': 'leave.pick_dates'});
       return;
     }
     if (reason.value == null) {
-      ToastHelper.show('leave.pick_reason', kind: ToastKind.error);
+      showProblems(const {'reason': 'leave.pick_reason'});
       return;
     }
     sending.value = true;
@@ -238,7 +239,7 @@ class LeaveApplyController extends GetxController {
         kind: ToastKind.success,
       );
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     } finally {
       sending.value = false;
     }
