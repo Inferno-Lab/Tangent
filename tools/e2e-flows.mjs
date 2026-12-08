@@ -352,7 +352,7 @@ await flow('console: team invite validates, then invites with a link the person 
   await p.getByRole('button', { name: 'Send the invitation' }).click();
   await expectVisible(p.getByText('Enter their name.'), 'the name error');
   await p.getByLabel('Name', { exact: true }).fill('Test Person');
-  await p.getByLabel('Work email').fill(`tp${Date.now() % 100000}@tangent.app`);
+  await p.getByLabel('Work email').fill(`tp${Date.now() % 100000}@tangent.uno`);
   await p.getByRole('button', { name: 'Send the invitation' }).click();
   const dialog = p.getByRole('dialog');
   await expectVisible(dialog.getByText('Test Person is invited'), 'the invitation');

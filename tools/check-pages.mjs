@@ -6,17 +6,22 @@
 //   node tools/check-pages.mjs                 every page at 390 and 1440, light          (before a push)
 //   node tools/check-pages.mjs --changed       only pages whose files changed since origin/main
 //   node tools/check-pages.mjs --full          360, 390, 768 and 1440, light and dark     (CI)
-//   options: --only admin|console  --pages a,b  --sizes 1440x900,390x844  --dark|--light|--both  --rtl  --workers 6
+//   options: --only admin|console  --pages a,b  --sizes 1440x900,390x844  --dark|--light|--both  --rtl  --lang hi|gu  --workers 6
 //            --scans gaps,fit,cutoff,scroll,tight,align,long,empty|all (reported; they fail the run only with --strict)  --shots dir
-//            --popups: also opens each page's drawers and dialogs (its first row, its Add/New/Edit… buttons) and checks inside them
+//            --lang: the admin in that language (its English left showing fails the page); --rtl is --lang ar
+//            --popups: also opens each page's drawers and dialogs (its first row, its Add/New/Edit… buttons) and the editors that
+//            open in the page (a setting's Change), and checks them; --deep opens every such button, not the first eight;
+//            --as all|accountant,librarian: the admin as those people (manifest keys), each on their own menu: the forms only they
+//            can open are opened by them; with --popups, a button an earlier person already opened is not opened again
+//            --errors also presses Save on each new form while it is empty and checks it with its messages showing (changes data)
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { auditPage } from './lib/audit.mjs';
 import { adminPaths as pages, consolePaths } from './lib/pages.mjs';
 import * as scans from './lib/scans.mjs';
-import { SCHOOL, adminKey, consoleKey, signInContext } from './dataset/session.mjs';
+import { SCHOOL, adminKey, call, consoleKey, manifest, signInContext } from './dataset/session.mjs';
 
 const args = process.argv.slice(2);
 const has = (n) => args.includes(n);
@@ -24,7 +29,17 @@ const val = (n) => (has(n) ? args[args.indexOf(n) + 1] : undefined);
 const full = has('--full');
 const only = val('--only');
 const shots = val('--shots');
-const rtl = has('--rtl');
+const lang = val('--lang') ?? (has('--rtl') ? 'ar' : undefined);
+// In another language: the words back to English (a button's text tells what it opens), and the English that has a translation.
+const WORDS = ['apps/admin/src/i18n', 'packages/web-ui/src/i18n', 'packages/contracts/i18n'].flatMap((d) => {
+  const read = (l) => JSON.parse(readFileSync(new URL(`../${d}/${l}.json`, import.meta.url), 'utf8'));
+  const en = read('en');
+  return lang ? Object.entries(read(lang)).map(([k, v]) => [v, en[k]]) : [];
+});
+const toEnglish = new Map(WORDS);
+// Names used as examples that the school's own records may hold too.
+const RECORDS = ['Ira Rao', 'Ruth Okafor', 'Wings of Fire', 'Mid-term exams'];
+const translated = WORDS.filter(([v, e]) => v !== e && !RECORDS.includes(e) && /[a-z] ?[^{}]* [a-z]{2,}/i.test(e ?? '') && !e.includes('{')).map(([, e]) => e);
 if (shots) mkdirSync(shots, { recursive: true });
 const API = process.env.API ?? 'http://localhost:4000';
 const ADMIN = process.env.ADMIN ?? 'http://127.0.0.1:5173';
@@ -70,7 +85,7 @@ if (only !== 'console') {
     const all = scope.allAdmin || [...scope.admin].some((a) => ![...known].some((k) => k && (k.startsWith(a.replace(/s$/, '')) || a.startsWith(k))));
     paths = paths.filter((p) => reaches(scope.admin, all, p));
   }
-  for (const p of paths) jobs.push({ name: `admin${p || '/'}`, url: `${ADMIN}/s/${slug}${p}` });
+  for (const p of paths) jobs.push({ name: `admin${p || '/'}`, path: p, url: `${ADMIN}/s/${slug}${p}` });
 }
 if (only !== 'admin') {
   const c = await consoleKey();
@@ -87,48 +102,99 @@ if (only !== 'admin') {
 if (val('--pages')) { const want = val('--pages').split(','); jobs.splice(0, jobs.length, ...jobs.filter((j) => want.some((w) => j.name.includes(w)))); }
 if (!jobs.length) { console.log('No admin or console page is reached by this change.'); process.exit(0); }
 
-const items = [];
+let items = [];
 for (const dark of THEMES) for (const size of SIZES) for (const j of jobs) items.push({ ...j, size, dark });
 const started = Date.now();
 console.log(`${jobs.length} pages × ${SIZES.length} sizes × ${THEMES.length} themes = ${items.length} loads on ${WORKERS} workers${SCANS.length ? `, with ${SCANS.join(', ')}` : ''}`);
 
 // Buttons that open a popup without changing anything; anything that sends, deletes or pays is never pressed.
 const OPENS = /^(add|new|edit|record|invite|ask|collect|message|change|create|set up|plan|book|issue|mark|upload|import|filter|more|view|open|choose|assign|move|log|write|compose|schedule|request|apply|enter|details)\b/i;
-const NEVER = /delete|remove|send|publish|approve|reject|sign out|archive|undo|pay|refund|go live|run |export|print|download|erase|leave|reset|revoke|suspend|cancel/i;
+const NEVER = /delete|remove|send|publish|approve|reject|sign out|archive|undo|pay|refund|go live|run |export|print|download|erase|leave|reset|revoke|suspend|cancel|authenticator|switch o|done/i;
 const POP = '.mod .dlg, .drw, .popm';
-async function popups(page, url) {
+const opened = new Set();
+/** The buttons in `root` that open something: its first clickable row, then every Add, New, Edit… A popup's main button is never pressed: it saves. */
+const openersIn = (page, root) => page.evaluate(([sel, o, n, words]) => {
+  const main = [...document.querySelectorAll(sel)].at(-1);
+  if (!main) return [];
+  const ok = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !el.disabled; };
+  const pick = [];
+  const rows = [...main.querySelectorAll('.rw, tr')];
+  const row = rows.find((r) => ok(r) && getComputedStyle(r).cursor === 'pointer');
+  if (row) pick.push({ row: rows.indexOf(row) });
+  [...main.querySelectorAll('button')].forEach((b, i) => { const t = words[(b.textContent ?? '').trim()] ?? (b.textContent ?? '').trim(); if (ok(b) && !(b.matches('.pri') && b.closest('.dlg, .drw')) && new RegExp(o, 'i').test(t) && !new RegExp(n, 'i').test(t) && !(b.closest('.rw, tr') && pick.some((p) => p.t === t && p.inRow))) pick.push({ i, t, inRow: !!b.closest('.rw, tr') }); });
+  return pick;
+}, [root, OPENS.source, NEVER.source, Object.fromEntries(toEnglish)]).catch(() => []);
+const press = async (page, root, op) => {
+  const at = page.locator(root).last();
+  await (op.row !== undefined ? at.locator('.rw, tr').nth(op.row) : at.locator('button').nth(op.i)).click({ timeout: 2000 }).catch(() => undefined);
+  await page.waitForTimeout(450);
+};
+async function popups(page, url, deeper = false) {
   const out = [];
-  const openers = await page.evaluate(([o, n]) => {
-    const main = document.querySelector('.mn');
-    if (!main) return [];
-    const ok = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !el.disabled; };
-    const pick = [];
-    const rows = [...main.querySelectorAll('.rw, tr')];
-    const row = rows.find((r) => ok(r) && getComputedStyle(r).cursor === 'pointer');
-    if (row) pick.push({ row: rows.indexOf(row) });
-    [...main.querySelectorAll('button')].forEach((b, i) => { const t = (b.textContent ?? '').trim(); if (ok(b) && new RegExp(o, 'i').test(t) && !new RegExp(n, 'i').test(t)) pick.push({ i, t }); });
-    return pick.slice(0, 8);
-  }, [OPENS.source, NEVER.source]);
-  for (const op of openers) {
-    const target = op.row !== undefined ? page.locator('.mn').locator('.rw, tr').nth(op.row) : page.locator('.mn button').nth(op.i);
-    await target.click({ timeout: 2000 }).catch(() => undefined);
-    await page.waitForTimeout(450);
-    if (!page.url().startsWith(url.split('?')[0])) { await page.goto(url, { waitUntil: 'networkidle' }).catch(() => undefined); continue; }
-    if (await page.locator(POP).count()) {
-      const label = op.t ? `“${op.t.slice(0, 24)}”` : 'its first row';
-      for (const f of await auditPage(page).catch(() => [])) out.push(`popup from ${label}: ${f}`);
-      await page.evaluate((sel) => { window.__scanRoot = [...document.querySelectorAll(sel)].at(-1); }, POP);
-      // The older popup scans read rolling counters and help lines as faults: they fail only with --strict.
-      if (has('--strict')) for (const s of ['align', 'empty', 'cutoff']) for (const f of await page.evaluate(scans[s]).catch(() => [])) out.push(`popup from ${label}: ${s}: ${f}`);
-      // Enforced in popups too: their fields line up, and their lines read cleanly.
-      for (const f of await page.evaluate(scans.fields).catch(() => [])) out.push(`popup from ${label}: fields: ${f}`);
-      for (const f of await page.evaluate(scans.lines).catch(() => [])) out.push(`popup from ${label}: lines: ${f}`);
-      for (const f of await page.evaluate(scans.ux).catch(() => [])) out.push(`popup from ${label}: ux: ${f}`);
-      await page.evaluate(() => { delete window.__scanRoot; });
+  const note = (where, name, found) => { for (const f of found) out.push(`${where}: ${name}${f}`); };
+  /** Everything checked in the popup on top. */
+  const look = async (label, op) => {
+    note(`popup from ${label}`, '', await auditPage(page).catch(() => []));
+    await page.evaluate((sel) => { window.__scanRoot = [...document.querySelectorAll(sel)].at(-1); }, POP);
+    // The older popup scans read rolling counters and help lines as faults: they fail only with --strict.
+    for (const s of [...(has('--strict') ? ['align', 'empty', 'cutoff'] : []), 'fields', 'level', 'looks', 'pops', 'lines', 'ux']) note(`popup from ${label}`, `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
+    if (lang && url.startsWith(ADMIN)) note(`popup from ${label}`, 'english: ', await page.evaluate(scans.english, translated).catch(() => []));
+    if (has('--errors') && /^(add|new|create|invite|record|book|issue|plan|log|request|ask)\b/i.test(op.t ?? '')) {
+      await page.locator(POP).last().locator('.btn.pri:enabled').last().click({ timeout: 1500 }).catch(() => undefined);
+      await page.waitForTimeout(500);
+      if (await page.locator(POP).locator('.emsg').count()) for (const s of ['fields', 'level', 'lines']) note(`popup from ${label} with its messages`, `${s}: `, await page.evaluate(scans[s]).catch(() => []));
     }
+    await page.evaluate(() => { delete window.__scanRoot; }).catch(() => undefined);
+  };
+  const fresh = () => page.goto(url, { waitUntil: 'networkidle' }).catch(() => undefined);
+  // A record's own page (/students/…) is another page, though its address starts with the list's.
+  const here = new URL(page.url()).pathname;
+  const away = () => new URL(page.url()).pathname !== here;
+  const nameOf = (op) => (op.t ? `“${op.t.slice(0, 24)}”` : 'its first row');
+  const size = page.viewportSize().width;
+  // Each button once, whoever has it: a later person opens only what the earlier ones could not.
+  const first = (...labels) => { const k = [url, size, ...labels].join(' '); if (val('--as') && opened.has(k)) return false; opened.add(k); return true; };
+  const all = await openersIn(page, '.mn');
+  if (!has('--deep')) all.splice(8);
+  for (const op of all) {
+    const label = nameOf(op);
+    // A row can hold other buttons for another person, so it is always opened.
+    if (!first(label, op.t ? op.i : val('--as') ? Math.random() : 0)) continue;
+    await press(page, '.mn', op);
+    if (away()) {
+      // A row that leads to a page of its own (a student's record): that page is checked too, with what it opens.
+      const to = page.url();
+      if (has('--deep') && op.row !== undefined && !deeper) {
+        await page.waitForLoadState('networkidle').catch(() => undefined);
+        await page.waitForFunction(() => !document.querySelector('.skc'), null, { timeout: 15000 }).catch(() => undefined);
+        for (const s of ['fields', 'level', 'looks', 'pops', 'lines', 'ux']) note('the page its first row opens', `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
+        if (lang && url.startsWith(ADMIN)) note('the page its first row opens', 'english: ', await page.evaluate(scans.english, translated).catch(() => []));
+        note('the page its first row opens', '', await popups(page, to, true));
+      }
+      await fresh();
+      continue;
+    }
+    if (!(await page.locator(POP).count())) {
+      // An editor that opened in the page itself (a setting's Change): the page is read again with it open, then loaded afresh.
+      for (const s of ['fields', 'level', 'looks', 'lines']) note(`with ${label} open`, `${s}: `, await page.evaluate(scans[s]).catch(() => []));
+      await fresh();
+      continue;
+    }
+    await look(label, op);
+    // What a menu or a drawer opens in its turn (Add → Add one student; a student's Edit), one level in.
+    const inner = has('--deep') ? (await openersIn(page, POP)).filter((x) => x.t) : [];
+    for (const [n, sub] of inner.entries()) {
+      if (!first(label, sub.t)) continue;
+      if (n) { await fresh(); await press(page, '.mn', op); }
+      const before = await page.locator(POP).last().innerText().catch(() => '');
+      await press(page, POP, sub);
+      if (away()) { await fresh(); continue; }
+      if ((await page.locator(POP).count()) && (await page.locator(POP).last().innerText().catch(() => '')) !== before) await look(`${label} → “${sub.t.slice(0, 24)}”`, sub);
+    }
+    if (inner.length) { await fresh(); continue; }
     await page.keyboard.press('Escape');
     await page.waitForTimeout(350);
-    if (await page.locator(POP).count()) await page.goto(url, { waitUntil: 'networkidle' }).catch(() => undefined);
+    if (await page.locator(POP).count()) await fresh();
   }
   return [...new Set(out)];
 }
@@ -139,8 +205,10 @@ async function worker() {
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   // Both apps' sign-ins are in place before any page script runs; a token refresh answers with a live token.
   await signInContext(ctx, ...sessions);
-  if (rtl) await ctx.addInitScript(() => { try { localStorage.setItem('tangent.language', JSON.stringify({ lang: 'ar', chosen: true })); } catch {} });
+  if (lang) await ctx.addInitScript((l) => { try { if (!localStorage.getItem('tangent.language')) localStorage.setItem('tangent.language', JSON.stringify({ lang: l, chosen: true })); } catch {} }, lang);
   const page = await ctx.newPage();
+  // A form saved empty on purpose (--errors) is refused, which is right; a server error never is.
+  const refused = (e) => has('--errors') && (/^4\d\d (POST|PUT|PATCH) /.test(e) || /status of 4\d\d/.test(e));
   let errors = [];
   let current = '';
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -173,6 +241,10 @@ async function worker() {
     else for (const f of noted.filter((x) => x.startsWith('ux: '))) found.push(f);
     for (const f of await page.evaluate(scans.tips).catch(() => [])) found.push(`tooltip: ${f}`);
     for (const f of await page.evaluate(scans.fields).catch(() => [])) found.push(`fields: ${f}`);
+    // The owner's December list: controls off one line or of two heights, things that look like they do something and do not, and
+    // dropdowns and calendars that run out of the window.
+    for (const s of ['level', 'looks', 'pops']) for (const f of await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`])) found.push(`${s}: ${f}`);
+    if (lang && it.path !== undefined) for (const f of await page.evaluate(scans.english, translated).catch((e) => [`scan failed: ${e.message}`])) found.push(`english: ${f}`);
     for (const f of await page.evaluate(scans.corners).catch(() => [])) found.push(`corners: ${f}`);
     // The owner's line faults (December 2026): a column title off its values, text touching text, wrapped chips with no room
     // between their lines, a part floating mid-row, an action pushed below its list, a box wider than its one control.
@@ -181,15 +253,27 @@ async function worker() {
     for (const f of await page.evaluate(scans.longdata).catch((e) => [`scan failed: ${e.message}`])) found.push(`long data: ${f}`);
     if (has('--popups')) for (const f of await popups(page, it.url)) found.push(f);
     if (shots) await page.screenshot({ fullPage: true, path: `${shots}/${it.name.replace(/[/?&=%:*"<>|]/g, '_')}-${w}-${it.dark ? 'dark' : 'light'}.png` });
-    const all = [...errors.map((e) => `error: ${e.slice(0, 160)}`), ...found];
+    const all = [...errors.filter((e) => !refused(e)).map((e) => `error: ${e.slice(0, 160)}`), ...found];
     if (all.length) problems++;
     if (noted.length) scanned++;
     if (all.length || noted.length) console.log(`${all.length ? '✗' : '·'} ${it.name} @${w} ${it.dark ? 'dark' : 'light'}\n   ${[...all, ...noted].join('\n   ')}`);
   }
   await ctx.close();
 }
-await Promise.all(Array.from({ length: Math.min(WORKERS, items.length) }, worker));
+let loads = 0;
+const round = async () => { next = 0; loads += items.length; await Promise.all(Array.from({ length: Math.min(WORKERS, items.length) }, worker)); };
+if (val('--as')) {
+  const want = val('--as').split(',');
+  for (const [key, person] of Object.entries(manifest().people).filter(([k, p]) => p.email && !p.children && !p.admissionNo && (want[0] === 'all' || want.includes(k)))) {
+    const signed = await adminKey(SCHOOL, person);
+    sessions.splice(0, sessions.length, signed);
+    const shell = await call('/v1/shell', { token: signed[2], school: SCHOOL });
+    const mine = new Set(shell.menu.flatMap((g) => g.pages.flatMap((p) => [p.href, ...(p.tabs ?? []).map((x) => x.href)])).map((h) => (h === '/' ? '' : h)));
+    items = THEMES.flatMap((dark) => SIZES.flatMap((size) => jobs.filter((j) => j.path !== undefined && mine.has(j.path)).map((j) => ({ ...j, name: `${key}: ${j.name}`, size, dark }))));
+    if (items.length) await round();
+  }
+} else await round();
 await browser.close();
 const secs = Math.round((Date.now() - started) / 1000);
-console.log(`\n${problems ? `${problems} page views with problems` : 'All pages clean'}${SCANS.length ? `; ${scanned} with scan notes` : ''} (${items.length} loads in ${secs}s)`);
+console.log(`\n${problems ? `${problems} page views with problems` : 'All pages clean'}${SCANS.length ? `; ${scanned} with scan notes` : ''} (${loads} loads in ${secs}s)`);
 process.exit(problems || (has('--strict') && scanned) ? 1 : 0);

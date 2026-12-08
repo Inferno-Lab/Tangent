@@ -10,7 +10,7 @@ import { totp } from '../../packages/security/dist/index.js';
 export const API = (process.env.API ?? 'http://localhost:4000').replace(/\/$/, '');
 /** The password the dataset's staff are given once the school has moved in (tools/dataset/load.mjs). */
 export const STAFF_PASSWORD = process.env.TEST_PASSWORD ?? 'sunrise-valley-26';
-export const CONSOLE_LOGIN = { email: process.env.BOOTSTRAP_EMAIL ?? 'kaushal@tangent.app', password: process.env.BOOTSTRAP_PASSWORD ?? 'nest2026', code: process.env.DEMO_CODE ?? '424242' };
+export const CONSOLE_LOGIN = { email: process.env.BOOTSTRAP_EMAIL ?? 'kaushal@tangent.uno', password: process.env.BOOTSTRAP_PASSWORD ?? 'nest2026', code: process.env.DEMO_CODE ?? '424242' };
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const DATA = fileURLToPath(new URL('../../.tangent-data/', import.meta.url));
 const CACHE = `${DATA}sessions.json`;

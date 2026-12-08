@@ -13,7 +13,7 @@
 import { chromium } from '@playwright/test';
 import { ADMIN_PAGES } from '../packages/config-engine/dist/index.js';
 import { SCHOOL, adminKey, call, manifest, signInContext } from './dataset/session.mjs';
-import { fields } from './lib/scans.mjs';
+import { fields, level, looks } from './lib/scans.mjs';
 
 const ADMIN = process.env.ADMIN ?? 'http://127.0.0.1:5173';
 const only = process.argv[2]?.split(',');
@@ -47,7 +47,7 @@ const walk = async ([key, person]) => {
     const shows = await page.evaluate(() => !!document.querySelector('.mn h1, .mn .card, .mn .es, .mn .es-host'));
     for (const e of new Set(errors)) out.push(`${path}: ${e}`);
     if (!shows) out.push(`${path}: shows nothing`);
-    for (const f of await page.evaluate(fields).catch(() => [])) out.push(`${path}: fields: ${f}`);
+    for (const [name, scan] of Object.entries({ fields, level, looks })) for (const f of await page.evaluate(scan).catch((e) => [e.message])) out.push(`${path}: ${name}: ${f}`);
   }
   for (const path of addresses.filter((p) => !mine.includes(p === '/' ? '/' : p))) {
     await open(path);
