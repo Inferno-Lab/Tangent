@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isLanguage } from './i18n.js';
+import { isLanguage, textLang, tx } from './i18n.js';
 
 /**
  * One item of a school list (docs/one-shot-plan.md §3.6.5): genders, relationships, blood groups and every list a module
@@ -23,17 +23,22 @@ export const schoolList = (defaults: ListItem[], min = 1, max = 40) => z.preproc
 /** The items a form offers: the active ones, plus the record's own value if it was retired since. */
 export const listOptions = (list: readonly ListItem[] | undefined, current?: string | null): ListItem[] =>
   (list ?? []).filter((i) => i.active !== false || i.key === current);
+/** An item's name in the reader's language: what the school wrote in it, else Tangent's own wording translated, else the school's name. */
+export const itemName = (it: { name: string; names?: Record<string, string> }, lang = textLang()): string => it.names?.[lang] || tx(it.name);
+/** The school's lists as a page or the app shows them: every item named in the reader's language. Houses are kept by name on a record, so they stay. */
+export const readLists = (settings: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(settings).map(([k, v]) => [k,
+  k !== 'people.houses' && Array.isArray(v) && v.length && v.every((i) => i && typeof i === 'object' && typeof i.key === 'string' && typeof i.name === 'string') ? (v as ListItem[]).map((i) => ({ ...i, name: itemName(i) })) : v]));
 /** What a person reads for a stored value: the item's name in their language, else its name, else the value as it was typed. */
-export function listLabel(list: readonly ListItem[] | undefined, value: string | null | undefined, lang = 'en'): string {
+export function listLabel(list: readonly ListItem[] | undefined, value: string | null | undefined, lang = textLang()): string {
   if (!value) return '';
   const v = value.toLowerCase();
   const it = (list ?? []).find((i) => i.key.toLowerCase() === v || i.name.toLowerCase() === v);
-  return it ? it.names?.[lang] || it.name : value;
+  return it ? itemName(it, lang) : value;
 }
 /** The key a typed value stands for (an import's "F" or "Female"), or null when the list has no such item. */
 export function listKey(list: readonly ListItem[] | undefined, typed: string): string | null {
   const v = typed.trim().toLowerCase();
-  const it = (list ?? []).find((i) => i.key.toLowerCase() === v || i.name.toLowerCase() === v || (i.code && i.code.toLowerCase() === v) || Object.values(i.names ?? {}).some((n) => n.toLowerCase() === v));
+  const it = (list ?? []).find((i) => i.key.toLowerCase() === v || i.name.toLowerCase() === v || itemName(i).toLowerCase() === v || (i.code && i.code.toLowerCase() === v) || Object.values(i.names ?? {}).some((n) => n.toLowerCase() === v));
   return it?.key ?? null;
 }
 export const DEFAULT_GENDERS = [item('female', 'Female'), item('male', 'Male'), item('other', 'Another gender'), item('unsaid', 'Prefer not to say')];

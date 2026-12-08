@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { newId } from '@tangent/db';
-import { toE164, initials, AppSignIn, DEFAULT_APP_SIGN_IN, signInTakes, type AppSignInRule, type AppRoleKey, type ClientKind, type LoginChallenge, type LoginRequest, type LoginResponse, type Permission, type SessionUser, type TokenPair, tx, type ContactFinish, type ContactStart, type SessionRow, deviceOf } from '@tangent/contracts';
+import { toE164, initials, AppSignIn, DEFAULT_APP_SIGN_IN, signInTakes, type AppSignInRule, type AppRoleKey, type ClientKind, type LoginChallenge, type LoginRequest, type LoginResponse, type Permission, type SessionUser, type TokenPair, textLang, tx, type ContactFinish, type ContactStart, type SessionRow, deviceOf } from '@tangent/contracts';
 import { hashPassword, maskEmail, maskPhone, newTotpSecret, passwordNeedsRehash, randomCode, randomToken, seal, sha256, signJwt, totpUri, unseal, verifyPassword, verifyTotp, constantTimeEqual } from '@tangent/security';
 import qrcode from 'qrcode-generator';
 import { ENV, type Env } from '../env.js';
@@ -350,12 +350,15 @@ export class AuthService {
     const channel: 'sms' | 'email' = target?.channel ?? (user.phone ? 'sms' : 'email');
     const to = target?.to ?? (channel === 'sms' ? user.phone : user.email) ?? '';
     await t.pool.query('insert into otp_challenges (id, user_id, code_hash, channel, purpose, expires_at, target) values ($1,$2,$3,$4,$5,$6,$7)', [id, user.id, sha256(`${id}:${code}`), channel, purpose, new Date(Date.now() + OTP_MINUTES * 60_000), target?.to ?? null]);
-    const what = purpose === 'reset' ? 'code to set a new password' : purpose === 'contact' ? 'code to confirm this address' : 'sign-in code';
+    const what = purpose === 'reset' ? tx('Your code to set a new password') : purpose === 'contact' ? tx('Your code to confirm this address') : tx('Your sign-in code');
     try {
       // Sent now (never queued or held): the person is waiting on the sign-in screen.
       await this.messenger.send(t, {
-        channel, to, subject: channel === 'email' ? `Your Tangent ${what}` : undefined,
-        body: `Your Tangent ${what} for ${t.info.shortName} is ${code}. It expires in ${OTP_MINUTES} minutes.`,
+        channel, to, subject: channel === 'email' ? what : undefined,
+        body: tx(purpose === 'reset' ? 'Your Tangent code to set a new password or PIN for {school} is {code}. It expires in {minutes} minutes.'
+          : purpose === 'contact' ? 'Your Tangent code to confirm this address for {school} is {code}. It expires in {minutes} minutes.'
+            : 'Your Tangent sign-in code for {school} is {code}. It expires in {minutes} minutes.', { school: t.info.shortName, code, minutes: OTP_MINUTES }),
+        lang: textLang(),
         key: purpose === 'reset' ? 'auth.reset' : 'auth.code', vars: { code, school: t.info.shortName, minutes: String(OTP_MINUTES) }, now: true,
       });
     } catch {
@@ -590,7 +593,7 @@ export class AuthService {
     rows.forEach((r) => r.permissions?.forEach((p) => perms.add(p)));
     return {
       id: first.id, name: first.name, email: first.email, phone: first.phone, initials: initials(first.name),
-      roles: rows.map((r) => r.key).filter((x): x is string => !!x), roleNames: rows.map((r) => r.role_name).filter((x): x is string => !!x),
+      roles: rows.map((r) => r.key).filter((x): x is string => !!x), roleNames: rows.map((r) => r.role_name).filter((x): x is string => !!x).map((x) => tx(x)),
       permissions: [...perms] as Permission[],
     };
   }

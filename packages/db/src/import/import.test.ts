@@ -9,7 +9,7 @@ import { migrate } from '../migrate.js';
 import { seedSchool } from '../seed/school.js';
 import { IMPORT_KINDS, setLocaleSource } from '@tangent/contracts';
 import { commitImport, exportAll, listBatches, previewImport, templateXlsx, undoBatch } from './engine.js';
-import { parseCsv, readTable, readXlsx } from './files.js';
+import { parseCsv, readTable, readXlsx, unzip, xlsx } from './files.js';
 import { classKey, isoDay } from './kinds.js';
 import { sampleSchool } from './sample.js';
 
@@ -168,13 +168,20 @@ describe('moving a school in', () => {
   it('exports everything in the same templates, and the export imports back cleanly', async () => {
     const zip = await exportAll(pool);
     expect(zip.subarray(0, 2).toString()).toBe('PK');
-    expect(zip.toString('latin1')).toContain('09-students.csv');
-    const start = zip.indexOf('09-students.csv') + '09-students.csv'.length;
-    const csv = zip.subarray(start, zip.indexOf('PK', start)).toString('utf8');
-    const p = await previewImport(pool, { kind: 'students', csv, fileName: 'export.csv' });
+    const sheet = unzip(zip).get('09-students.xlsx')!;
+    const p = await previewImport(pool, { kind: 'students', csv: `data:;base64,${sheet.toString('base64')}`, fileName: 'export.xlsx' });
     expect(p.rows.filter((r) => r.errors.length)).toEqual([]);
     expect(p.counts).toMatchObject({ create: 0, update: school.expect.students });
   }, 60_000);
+
+  it('writes a titled sheet whose numbers, dates and shares are real ones, in any script', () => {
+    const file = xlsx([{ name: 'હાજરી', title: 'હાજરી', notes: ['8 A'], money: [1], rows: [['નામ', 'રકમ', 'તારીખ', 'હિસ્સો'], ['આશા', 1200.5, '2026-11-20', '93%'], ['=1+1', 0, '', '']] }], { school: 'Sunrise & Co', color: '#1F6FB2' });
+    expect(readXlsx(file).slice(-3)).toEqual([['નામ', 'રકમ', 'તારીખ', 'હિસ્સો'], ['આશા', '1200.5', '2026-11-20', '93%'], expect.arrayContaining(['=1+1', '0'])]);
+    const xml = unzip(file).get('xl/worksheets/sheet1.xml')!.toString('utf8');
+    expect(xml).toContain('<v>1200.5</v>');
+    // A typed formula stays text: nothing in an export runs when it is opened.
+    expect(xml).not.toContain('<f>');
+  });
 
   it('numbers new children from a sheet without admission numbers, and knows them again by name and birthday', async () => {
     const csv = 'name,class,dob,guardian,phone\nNew Child,4 A,18/04/2017,Asha Kale,+91 98111 22233\n';
@@ -197,16 +204,14 @@ describe('moving a school in', () => {
       const book = templateXlsx(kind.key);
       const rows = readXlsx(book);
       expect(rows[0], kind.key).toEqual(kind.columns.map((c) => c.label));
-      const examples = kind.columns.map((c) => c.example);
-      while (examples.at(-1) === '') examples.pop();
-      expect(rows[1], kind.key).toEqual(examples);
+      expect(kind.columns.map((_, i) => rows[1]![i] ?? ''), kind.key).toEqual(kind.columns.map((c) => c.example));
       const p = await previewImport(pool, { kind: kind.key, csv: `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${book.toString('base64')}`, fileName: `${kind.key}.xlsx` });
       expect(p.missing, kind.key).toEqual([]);
       expect(Object.values(p.mapping).filter((v) => !v), kind.key).toEqual([]);
-      const lists = (book.toString('utf8').match(/<dataValidation /g) ?? []).length;
+      const lists = (unzip(book).get('xl/worksheets/sheet1.xml')!.toString('utf8').match(/<dataValidation /g) ?? []).length;
       expect(lists, kind.key).toBe(kind.columns.filter((c) => c.options).length);
     }
-    expect(templateXlsx('periods').toString('utf8')).toContain('&quot;period,break,lunch,recess,assembly&quot;');
+    expect(unzip(templateXlsx('periods')).get('xl/worksheets/sheet1.xml')!.toString('utf8')).toContain('&quot;period,break,lunch,recess,assembly&quot;');
   }, 120_000);
 
   it('reads how a payment was made in the words schools use, and asks about anything else', async () => {

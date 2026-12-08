@@ -2,6 +2,8 @@ import type { SettingKey } from './config.js';
 import type { TextFormat } from './formats.js';
 import { COUNTRIES, LOCALES, ZONES } from './locale.js';
 import { localized, LANGUAGE_LIST, languageLabel } from './i18n.js';
+import { detailValue, detailWord } from './audit-words.js';
+import { fmtDate } from './locale.js';
 
 const regionName = (c: string): string => {
   try {
@@ -277,13 +279,16 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
  * What a change was, in words a person reads: record ids and empty values left out, a list or the settings changed named,
  * never an object's JSON. The keys are the audit's own words (amount, reason, class).
  */
+const ISO_DAY = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+const RECORD_ID = /^[a-z]{1,6}_[0-9a-z]{8,}$/;
 export function auditDetail(d: Record<string, unknown>): string {
-  const label = (k: string) => SETTINGS_META[k as keyof typeof SETTINGS_META]?.label ?? k;
+  const label = (k: string) => SETTINGS_META[k as keyof typeof SETTINGS_META]?.label ?? detailWord(k) ?? k;
+  const read = (v: string) => (ISO_DAY.test(v) ? fmtDate(v, 'dayYear') : detailValue(v));
   return Object.entries(d).flatMap(([k, v]): string[] => {
-    if (v === null || v === undefined || v === '' || k === 'id' || /Ids?$/.test(k)) return [];
-    const name = k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+    if (v === null || v === undefined || v === '' || k === 'id' || /Ids?$/.test(k) || (typeof v === 'string' && RECORD_ID.test(v))) return [];
+    const name = detailWord(k) ?? k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
     if (Array.isArray(v)) return v.length && v.every((x) => typeof x !== 'object') ? [`${name}: ${v.map((x) => label(String(x))).join(', ')}`] : [];
     if (typeof v === 'object') return Object.keys(v).length ? [`${name}: ${Object.keys(v).map(label).join(', ')}`] : [];
-    return [`${name}: ${String(v)}`];
+    return [`${name}: ${k === 'keys' || k === 'fields' ? String(v).split(', ').map(label).join(', ') : read(String(v))}`];
   }).join(' · ');
 }

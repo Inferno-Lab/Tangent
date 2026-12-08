@@ -2,12 +2,12 @@ import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Post, Put, 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { createHash, randomBytes } from 'node:crypto';
 import { FormAnswer, FormInput, checkAnswers, fmtDate, schoolToday, tx, type FormResponseRow, type FormRow } from '@tangent/contracts';
-import { newId, toCsv } from '@tangent/db';
-import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
+import { fileName, newId, xlsx } from '@tangent/db';
+import { ApiError, ZodPipe, asXlsx, forbidden, notFound } from '@tangent/nest-kit';
 import { Core, CurrentUser, Public, Require } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { FamilyService } from './family.service.js';
-import { AuditService, Messenger } from './support.js';
+import { AuditService, Messenger, SettingsService } from './support.js';
 
 type User = { id: string; name: string };
 type Raw = { id: string; title: string; intro: string; fields: FormRow['fields']; conditions: FormRow['conditions']; audience: FormRow['audience']; per_child: boolean;
@@ -19,7 +19,7 @@ const row = (r: Raw): FormRow => ({ id: r.id, title: r.title, intro: r.intro, fi
 /** The school's own forms: built in the admin, answered in the app or by link, the answers read and downloaded in the admin. */
 @Injectable()
 export class FormsService {
-  constructor(private readonly audit: AuditService, private readonly messenger: Messenger) {}
+  constructor(private readonly audit: AuditService, private readonly messenger: Messenger, private readonly settings: SettingsService) {}
 
   async list(t: TenantCtx): Promise<FormRow[]> {
     return (await t.pool.query<Raw>(`${SELECT} order by f.created_at desc limit 300`)).rows.map(row);
@@ -61,7 +61,7 @@ export class FormsService {
         ? "select phone, email from users where kind = 'staff' and status = 'active' and (phone is not null or email is not null)"
         : `select distinct g.phone, g.email from guardians g join student_guardians sg on sg.guardian_id = g.id and sg.gets_messages join students s on s.id = sg.student_id
            where s.status = 'active' and (g.phone is not null or g.email is not null)`)).rows;
-      const closes = b.closesOn ? tx(', by {date}', { date: fmtDate(b.closesOn, 'day') }) : '';
+      const closes = () => (b.closesOn ? tx(', by {date}', { date: fmtDate(b.closesOn, 'day') }) : '');
       await this.messenger.notify(t, 'form.open', people.map((p) => ({ to: p.phone ?? '', email: p.email, vars: { title: b.title, closes } })));
     }
     return this.one(t, id);
@@ -82,12 +82,14 @@ export class FormsService {
   }
 
   /** The answers as a spreadsheet: who, for which child, when, then a column a question. */
-  async csv(t: TenantCtx, id: string): Promise<{ name: string; text: string }> {
+  async sheet(t: TenantCtx, id: string): Promise<{ name: string; data: Buffer }> {
     const { form, rows } = await this.responses(t, id);
     const q = (v: unknown) => (Array.isArray(v) ? v.join('; ') : v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? tx('Yes') : tx('No')) : String(v));
+    // A number asked for is a number in the sheet, so the office can add it up.
+    const cell = (f: FormRow['fields'][number], v: unknown) => (f.kind === 'number' && v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v)) ? Number(v) : q(v));
     const head = [tx('From'), tx('Child'), tx('When'), ...form.fields.map((f) => f.label)];
-    const lines = rows.map((r) => [r.by, r.studentName ?? '', r.createdAt.slice(0, 16).replace('T', ' '), ...form.fields.map((f) => q(r.answers[f.key]))]);
-    return { name: `${form.title} - ${schoolToday()}.csv`.replace(/[^\w ,.-]+/g, ' '), text: toCsv([head, ...lines]) };
+    const lines = rows.map((r) => [r.by, r.studentName ?? '', fmtDate(r.createdAt, 'stamp'), ...form.fields.map((f) => cell(f, r.answers[f.key]))]);
+    return { name: fileName(form.title, schoolToday()), data: xlsx([{ name: form.title, title: form.title, notes: [tx('{n, plural, one {# answer} other {# answers}} by {day}', { n: rows.length, day: fmtDate(schoolToday(), 'long') })], rows: [head, ...lines] }], await this.settings.look(t)) };
   }
 
   // ── Answering ───────────────────────────────────────────────────────────────
@@ -169,11 +171,11 @@ export class FormsController {
   @Get(':id/responses') @Require('forms.manage')
   responses(@Tenant() t: TenantCtx, @Param('id') id: string) { return this.forms.responses(t, id); }
 
-  @Get(':id/responses.csv') @Require('forms.manage')
-  async csv(@Tenant() t: TenantCtx, @Param('id') id: string, @Res({ passthrough: true }) reply: FastifyReply): Promise<string> {
-    const c = await this.forms.csv(t, id);
-    reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', `attachment; filename="${c.name}"`);
-    return c.text;
+  @Get(':id/responses.xlsx') @Require('forms.manage')
+  async sheet(@Tenant() t: TenantCtx, @Param('id') id: string, @Res({ passthrough: true }) reply: FastifyReply): Promise<Buffer> {
+    const c = await this.forms.sheet(t, id);
+    asXlsx(reply, c.name);
+    return c.data;
   }
 
   // Forms anyone with the link may fill, before anyone signs in.

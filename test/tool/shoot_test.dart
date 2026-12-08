@@ -14,8 +14,12 @@ import 'package:get/get.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/routes/app_pages.dart';
 import 'package:tangent/core/routes/app_routes.dart';
+import 'package:tangent/core/services/school_config.dart';
+import 'package:tangent/core/services/storage_service.dart';
+import 'package:tangent/core/services/theme_service.dart';
 import 'package:tangent/core/theme/app_theme.dart';
 import 'package:tangent/core/translations/app_translations.dart';
+import 'package:tangent/core/utils/app_locale.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
@@ -31,6 +35,7 @@ const _roleName = String.fromEnvironment('SHOOT_ROLE', defaultValue: 'parent');
 const _dark = bool.fromEnvironment('SHOOT_DARK');
 const _width = int.fromEnvironment('SHOOT_W', defaultValue: 390);
 const _height = int.fromEnvironment('SHOOT_H', defaultValue: 844);
+const _lang = String.fromEnvironment('SHOOT_LANG', defaultValue: 'en');
 // SHOOT_SCROLL=true: each screen again, scrolled, to see that nothing runs under the status bar.
 const _scroll = bool.fromEnvironment('SHOOT_SCROLL');
 
@@ -219,6 +224,16 @@ void main() {
     if (!guest) await real(tester, () => signIn(role));
     // Home itself, not the one-time welcome or the privacy notice over it (the notice is shot from Profile).
     if (!guest) await real(tester, markWelcomeSeen);
+    if (_lang != 'en') {
+      await real(tester, () async {
+        Get.find<ThemeService>().locale.value = const Locale(_lang);
+        AppLocale.apply(_lang);
+        await Get.find<StorageService>().write(StorageKeys.locale, _lang);
+        final pack = Map<String, dynamic>.from(await Get.find<RemoteDataSource>().get('/v1/i18n/app/$_lang') as Map);
+        Get.addTranslations({_lang: pack.map((k, v) => MapEntry(k, '$v'))});
+        await SchoolConfig.load();
+      });
+    }
     if (role == UserRole.parent) await real(tester, () => Get.find<RemoteDataSource>().post('/v1/f/consent', <String, dynamic>{}));
 
     await tester.pumpWidget(
@@ -227,7 +242,7 @@ void main() {
         child: GetMaterialApp(
           debugShowCheckedModeBanner: false,
           translations: AppTranslations(),
-          locale: const Locale('en'),
+          locale: const Locale(_lang),
           fallbackLocale: const Locale('en'),
           theme: AppTheme.resolve(mode: _dark ? AppThemeMode.amoled : AppThemeMode.light, platformBrightness: Brightness.light),
           initialRoute: guest ? AppRoutes.login : AppRoutes.shell,

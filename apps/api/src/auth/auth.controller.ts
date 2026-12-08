@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
-import { AppSignIn, DEFAULT_APP_SIGN_IN, APP_ROLE_KEYS, CodeRequest, ContactFinish, ContactStart, type SessionRow, DEFAULT_BRAND, appTokens, hueOf, LoginRequest, PasswordChange, PinSet, USER_PREFS, UserPrefPut, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, type EffectiveConfig, type LoginChallenge, type SchoolBrand, type LoginResponse, type SessionUser, type TokenPair } from '@tangent/contracts';
+import { tx, readLists, AppSignIn, DEFAULT_APP_SIGN_IN, APP_ROLE_KEYS, CodeRequest, ContactFinish, ContactStart, type SessionRow, DEFAULT_BRAND, appTokens, hueOf, LoginRequest, PasswordChange, PinSet, USER_PREFS, UserPrefPut, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, type EffectiveConfig, type LoginChallenge, type SchoolBrand, type LoginResponse, type SessionUser, type TokenPair } from '@tangent/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ApiError, Limiter, ZodPipe } from '@tangent/nest-kit';
 import { z } from 'zod';
@@ -113,7 +113,7 @@ export class MeController {
   @Get('me')
   async me(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<SessionUser> {
     // A console support session has no account in the school: describe it as what it is.
-    if (u.id.startsWith('support:')) return { id: u.id, name: u.name, email: null, phone: null, initials: 'GS', roles: ['support'], roleNames: ['Tangent support'], permissions: u.permissions as SessionUser['permissions'] };
+    if (u.id.startsWith('support:')) return { id: u.id, name: u.name, email: null, phone: null, initials: 'GS', roles: ['support'], roleNames: [tx('Tangent support')], permissions: u.permissions as SessionUser['permissions'] };
     return this.auth.me(t, u.id);
   }
 
@@ -162,7 +162,7 @@ export class MeController {
       && !(await this.hubs.hub.resolve('payments', t.info.id, t.info.slug).then((r) => !!r.adapter.payments, () => false))) {
       cfg.features = cfg.features.filter((f) => f !== 'fees.onlinePayment');
     }
-    return { ...cfg, timetable: await this.settings.timetableDays(t), subjects: Object.fromEntries(subjects.map((s) => [s.id.replace(/^sub_/, ''), s.name])) };
+    return { ...cfg, settings: readLists(cfg.settings), timetable: await this.settings.timetableDays(t), subjects: Object.fromEntries(subjects.map((s) => [s.id.replace(/^sub_/, ''), s.name])) };
   }
 
   /** Branding for the sign-in page, before anyone has signed in. */

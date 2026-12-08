@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { fmtNumber, type ImportBatchRow } from '@tangent/contracts';
+import { fmtNumber, tx, type ImportBatchRow } from '@tangent/contracts';
 import { Icon } from './Icon';
 import { t } from './i18n';
 
@@ -24,7 +24,7 @@ export function ImportBatch({ b, kind, source, when, action }: { b: ImportBatchR
         {b.skipped > 0 && <span className="a"><b className="num">{fmtNumber(b.skipped)}</b>{t('ui.import_batch.left_out')}</span>}
       </div>
       {b.totals.length > 0 && (
-        <dl className="ibt-d">{b.totals.map((x) => <div key={x.label}><dt>{x.label}</dt><dd className="num">{/^\d+$/.test(x.value) ? fmtNumber(Number(x.value)) : x.value}</dd></div>)}</dl>
+        <dl className="ibt-d">{b.totals.map((x) => <div key={x.label}><dt>{tx(x.label)}</dt><dd className="num">{/^\d+$/.test(x.value) ? fmtNumber(Number(x.value)) : x.value}</dd></div>)}</dl>
       )}
       {b.notes.map((n) => <p key={n} className="ibt-w"><Icon name="warning" size={16} />{n}</p>)}
     </article>

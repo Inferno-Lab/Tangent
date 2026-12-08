@@ -240,7 +240,7 @@ class _DateTile extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(DateFormat('EEE', Get.locale?.languageCode).format(date).toUpperCase(), style: context.type.tiny.copyWith(color: c.mariText)),
+          Text(DateFormat('EEE').format(date).toUpperCase(), style: context.type.tiny.copyWith(color: c.mariText)),
           Text('${date.day}', style: context.type.t.copyWith(color: c.mariText, height: 1)),
         ],
       ),

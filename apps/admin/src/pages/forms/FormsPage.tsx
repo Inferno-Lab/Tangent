@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FORM_AUDIENCES, FormInput, listLabel, schoolToday, type FieldDef, type FormCondition, type FormRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, FieldListEditor, Segmented, Select, SelectField, currentLanguage, useShake, t, Skeleton } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, FieldListEditor, Segmented, Select, SelectField, currentLanguage, useShake, t, Skeleton, saveFile } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, problem, stamp, useSetting } from '../../app/kit';
@@ -125,12 +125,7 @@ function Answers({ form, onClose, say }: { form: FormRow; onClose: () => void; s
     : Array.isArray(v) ? v.map((x) => listLabel(q.options, String(x), currentLanguage())).join(', ') : q.kind === 'choice' ? listLabel(q.options, String(v), currentLanguage()) : String(v));
   const download = async () => {
     try {
-      const csv = await app.api.forms.csv(form.id);
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      a.download = `${form.title}.csv`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      saveFile(await app.api.forms.sheet(form.id), `${form.title} - ${schoolToday()}.xlsx`);
     } catch (e) { say((e as Error).message, 'bad'); }
   };
   return (

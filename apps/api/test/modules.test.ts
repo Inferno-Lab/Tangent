@@ -1,3 +1,4 @@
+import { readXlsx } from '@tangent/db';
 import { refreshTranslations } from '@tangent/tenancy';
 import { addDays, schoolToday } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -150,9 +151,7 @@ describe('staff and roles', () => {
     expect((await send('PATCH', `/v1/staff/${sam.id}`, { email: 'sam.o@sunrisevalley.example', name: 'Sam Okafor-Reid' })).json).toMatchObject({ email: 'sam.o@sunrisevalley.example', name: 'Sam Okafor-Reid' });
     expect((await send('POST', `/v1/staff/${sam.id}/invite`)).json).toEqual({ to: 'sam.o@sunrisevalley.example' });
     expect((await get('/v1/staff?query=Okafor')).json[0].access).toBe('invited');
-    const csv = (await get('/v1/staff/export')).text;
-    expect(csv.split('\n')[0]).toContain('email');
-    expect(csv).toContain('sam.o@sunrisevalley.example');
+    expect(readXlsx((await get('/v1/staff/export')).raw).flat()).toContain('sam.o@sunrisevalley.example');
   }, 30_000);
   it('lets the school edit its own timetable until the console locks it, and still lets it cover a lesson', async () => {
     const slot = (await get(`/v1/timetable?classId=${cls}`)).json.slots[0];
@@ -278,7 +277,7 @@ describe('money lists and reports', () => {
     const receipts = (await get(`/v1/fees/receipts?query=${encodeURIComponent(payer.name)}`)).json;
     expect(receipts.items.some((r: any) => r.receiptNo === payer.receipt_no)).toBe(true);
   });
-  it('builds every report and exports it as a CSV', async () => {
+  it('builds every report and exports it as a spreadsheet', async () => {
     const list = (await get('/v1/reports')).json;
     expect(list.length).toBeGreaterThanOrEqual(7);
     for (const r of list) {
@@ -289,8 +288,7 @@ describe('money lists and reports', () => {
       expect(data.json.summary[0].value).toBeTruthy();
       expect(data.json.columns[0].screen).toBeUndefined();
       for (const k of data.json.bar?.keys ?? []) expect(data.json.columns.map((c: any) => c.key)).toContain(k.key);
-      const csv = await get(`/v1/reports/${r.id}/csv`);
-      expect(csv.text.split('\n')[0]).toContain(data.json.columns[0].label);
+      expect(readXlsx((await get(`/v1/reports/${r.id}/xlsx`)).raw).flat()).toContain(data.json.columns[0].label);
     }
     // A family's number on the overdue list is masked as everywhere else; the whole one is an audited reveal away.
     const owed = (await get('/v1/reports/fees-defaulters')).json;
@@ -305,7 +303,7 @@ describe('money lists and reports', () => {
     // A class's marks are student-days, so they show as shares of its marks, never as counts beside its head count.
     for (const k of ['present', 'late', 'absent', 'leave']) expect(String(low.json.rows[0][k])).toMatch(/^\d+%$/);
     expect(low.json.rows[0].students).toBeLessThanOrEqual(60);
-    expect((await get(`/v1/reports/attendance-low/csv?classId=${cls}`)).headers['content-disposition']).toMatch(/Low attendance - 8 A/);
+    expect((await get(`/v1/reports/attendance-low/xlsx?classId=${cls}`)).headers['content-disposition']).toMatch(/Low attendance - 8 A/);
     expect((await get('/v1/reports/nope')).status).toBe(404);
   });
 });

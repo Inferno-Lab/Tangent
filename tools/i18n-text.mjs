@@ -12,8 +12,12 @@ import * as E from '../packages/config-engine/dist/index.js';
 
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const fix = process.argv.includes('--fix');
-const texts = new Set();
-const add = (s) => { if (typeof s === 'string' && /[A-Za-z]{2,}/.test(s)) texts.add(s); };
+// Every text, and whether a school sees it. The console is in English, so text only the console shows needs no translation;
+// nor do time zones and a language's own name.
+const texts = new Map();
+let school = true;
+const add = (s) => { if (typeof s === 'string' && /[A-Za-z]{2,}/.test(s)) texts.set(s, texts.get(s) || (school && !/^[A-Z][A-Za-z]+\/\S/.test(s) && !/^\S.* \([A-Z][a-zA-Z ]+\)$/.test(s) || false)); };
+const CONSOLE_CODE = /apps\/console-api\/|packages\/integrations\/|contracts\/src\/(console|cockpit|vault|integrations)\.ts$/;
 
 // 1. The shared tables, as wrapped by localized(): every label-like field and option label.
 const FIELDS = new Set(['label', 'name', 'help', 'blurb', 'description', 'hint', 'note', 'title', 'what', 'why', 'sub', 'stepLabel', 'example']);
@@ -26,10 +30,23 @@ function walk(v, key) {
   if (key === 'options' && Array.isArray(v)) { for (const o of v) if (Array.isArray(o)) add(o[1]); return; }
   for (const [k, x] of Object.entries(v)) walk(x, Array.isArray(v) ? key : k);
 }
-for (const t of [C.SETTINGS_META, C.TAX_NUMBERS, C.IMPORT_KINDS, C.SETUP_KINDS, C.INTEGRATION_PROVIDERS, C.MESSAGE_EVENTS, C.CURRICULA, C.PERMISSION_CATALOG, C.CONSOLE_ROLE_INFO,
-  E.MODULES, E.ADMIN_PAGES, E.APP_CATALOG]) walk(t, '');
+for (const [k, m] of Object.entries(C.rawOf(C.SETTINGS_META))) { school = C.settingOwner(k) === 'school'; walk(m, k); }
+school = false;
+for (const t of [C.INTEGRATION_PROVIDERS, C.CONSOLE_ROLE_INFO]) walk(t, '');
+school = true;
+for (const t of [C.TAX_NUMBERS, C.IMPORT_KINDS, C.SETUP_KINDS, C.MESSAGE_EVENTS, C.CURRICULA, C.PERMISSION_CATALOG, E.MODULES, E.ADMIN_PAGES, E.APP_CATALOG]) walk(t, '');
 for (const r of [C.MARK_MEANING_LABELS, C.CATEGORY_TONE_LABELS, C.PAYMENT_KIND_LABELS, C.STEP_LABELS, C.ACTION_LABELS, C.CAPABILITY_LABELS, E.APP_ROLE_LABELS]) Object.values(C.rawOf(r)).forEach(add);
+// What a school starts with: its lists (marks, leave types, relationships…), steps and roles read in each person's language until it renames them.
+const START = C.SchoolSettingsSchema.parse({ 'school.name': 'School', 'school.shortName': 'School', 'brand.color': '#6A4CF5' });
+const named = (v) => { if (!v || typeof v !== 'object') return; if (!Array.isArray(v) && typeof v.key === 'string') { add(v.name); add(v.description); } Object.values(v).forEach(named); };
+[START, C.ROLE_TEMPLATES, C.DEFAULT_STEP, C.DEFAULT_WORKFLOWS, ...Object.entries(C).filter(([k]) => /^DEFAULT_|PACK/.test(k)).map(([, v]) => v)].forEach((v) => named(C.rawOf(Object(v))));
 for (const g of [...C.SETTING_GROUPS, ...E.ADMIN_GROUPS]) add(g);
+for (const p of C.rawOf(C.PERMISSION_CATALOG)) add(p.area);
+// What an Indian school starts with (the other countries' packs stay in English here), the letters sent home and the sources and fee heads every school has.
+{ const IN = C.COUNTRY_PACKS.IN; add(IN['privacy.notice']); [...IN['leave.reasons'], ...IN['visitors.idTypes']].forEach(add);
+  for (const f of [...IN['people.addressFormat'], ...Object.values(IN['fields.custom']).flat()]) { add(f.label); add(f.patternHint); }
+  for (const c of C.rawOf(C.CURRICULA)) if (!c.countries || c.countries.includes('IN')) for (const s of c.settings['grading.schemes'] ?? []) add(s.name); }
+for (const s of [START['letters.family'], START['letters.student'], ...START['admissions.sources'], 'Form received', 'Entrance test booked', 'Seat offered; the family is told', START['tax.name'], START['tax.numberLabel'], ...['cash', 'upi', 'card', 'netbanking', 'cheque'].map((m) => `Paid by ${m}`), 'Leave answered', 'Certificate issued', 'Gate pass answered', 'Visitor answered', 'Tuition', 'Transport', 'Library', 'Certificates', 'Late fine', 'Walk in', 'Cash', 'UPI', 'Card', 'Net banking', 'Cheque']) add(s);
 // The usual wording of each message to families and staff (sent in each person's language).
 for (const e of C.rawOf(C.MESSAGE_EVENTS)) add(e.text);
 // The labels of the shared building blocks, and the wording of the documents every school starts with (§3.6).
@@ -45,10 +62,15 @@ const ZOD = new Set(['min', 'max', 'length', 'regex', 'email', 'url', 'refine', 
 const calleeName = (e) => (ts.isIdentifier(e) ? e.text : ts.isPropertyAccessExpression(e) ? e.name.text : '');
 let rewritten = 0;
 for (const f of DIRS.flatMap((d) => files(path.join(ROOT, d)))) {
+  school = !CONSOLE_CODE.test(f.replaceAll('\\', '/'));
   const code = readFileSync(f, 'utf8');
   const src = ts.createSourceFile(f, code, ts.ScriptTarget.Latest, true);
   const edits = [];
   const message = (node) => {
+    // Either side of a choice: `forbidden(done ? 'Already done.' : 'Not yet.')`, tx(yes ? 'a' : 'b').
+    if (ts.isConditionalExpression(node)) { message(node.whenTrue); message(node.whenFalse); return; }
+    if (ts.isParenthesizedExpression(node)) { message(node.expression); return; }
+    if (ts.isBinaryExpression(node)) { message(node.left); message(node.right); return; }
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) add(node.text);
     else if (ts.isTemplateExpression(node)) {
       let text = node.head.text;
@@ -64,6 +86,10 @@ for (const f of DIRS.flatMap((d) => files(path.join(ROOT, d)))) {
       edits.push([node.getStart(src), node.getEnd(), `tx('${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}', { ${params.map(([n, e]) => (n === e ? n : `${n}: ${e}`)).join(', ')} })`]);
     }
   };
+  const table = (node, all) => ts.forEachChild(node, function each(x) {
+    if (ts.isPropertyAssignment(x) && ts.isStringLiteral(x.initializer) && (all || FIELDS.has(x.name.getText(src)))) add(x.initializer.text);
+    ts.forEachChild(x, each);
+  });
   const visit = (n) => {
     if ((ts.isNewExpression(n) || ts.isCallExpression(n)) && n.arguments) {
       const name = calleeName(n.expression);
@@ -73,7 +99,9 @@ for (const f of DIRS.flatMap((d) => files(path.join(ROOT, d)))) {
         // Field problems: `{ fields: { phone: 'Use a 10-digit…' } }`.
         for (const a of n.arguments) if (ts.isObjectLiteralExpression(a)) for (const p of a.properties) if (ts.isPropertyAssignment(p) && p.name.getText(src) === 'fields' && ts.isObjectLiteralExpression(p.initializer))
           for (const q of p.initializer.properties) if (ts.isPropertyAssignment(q)) message(q.initializer);
-      } else if (name === 'tx' && n.arguments[0] && ts.isStringLiteral(n.arguments[0])) add(n.arguments[0].text);
+      } else if ((name === 'tx' || name === 'said') && n.arguments[0] && !ts.isTemplateExpression(n.arguments[0])) message(n.arguments[0]);
+      // A table kept in code: localized([...]) reads its text fields, localizedLabels({...}) every value.
+      else if ((name === 'localized' || name === 'localizedLabels') && n.arguments[0]) table(n.arguments[0], name === 'localizedLabels');
       else if (ZOD.has(name)) for (const a of n.arguments) {
         if (ts.isStringLiteral(a) && /\s/.test(a.text)) add(a.text);
         if (ts.isObjectLiteralExpression(a)) for (const p of a.properties) if (ts.isPropertyAssignment(p) && /^(message|error)$/.test(p.name.getText(src)) && ts.isStringLiteral(p.initializer)) add(p.initializer.text);
@@ -99,11 +127,18 @@ for (const f of DIRS.flatMap((d) => files(path.join(ROOT, d)))) {
 }
 
 const file = path.join(ROOT, 'packages/contracts/i18n/en.json');
-const json = `${JSON.stringify(Object.fromEntries([...texts].sort().map((s) => [s, s])), null, 1)}\n`;
+const json = `${JSON.stringify(Object.fromEntries([...texts.keys()].sort().map((s) => [s, s])), null, 1)}\n`;
 // --check (CI): fail when the catalogue is out of date, instead of writing it.
 if (process.argv.includes('--check')) {
   if (readFileSync(file, 'utf8') !== json) { console.error('packages/contracts/i18n/en.json is out of date: run node tools/i18n-text.mjs'); process.exit(1); }
-  console.log('The shared-text catalogue is up to date.');
+  // Hindi and Gujarati are whole (packages/web-ui/src/rules.test.ts checks the admin's own text, test/i18n_assets_test.dart the app's).
+  for (const lang of ['hi', 'gu']) {
+    const has = JSON.parse(readFileSync(path.join(ROOT, `packages/contracts/i18n/${lang}.json`), 'utf8'));
+    const missing = [...texts].filter(([s, seen]) => seen && !has[s]).map(([s]) => s);
+    if (missing.length) { console.error(`packages/contracts/i18n/${lang}.json lacks ${missing.length} text${missing.length === 1 ? '' : 's'} a school sees:\n  ${missing.join('\n  ')}`); process.exitCode = 1; }
+  }
+  if (process.exitCode) process.exit();
+  console.log('The shared-text catalogue is up to date, and whole in Hindi and Gujarati.');
   process.exit(0);
 }
 writeFileSync(file, json);

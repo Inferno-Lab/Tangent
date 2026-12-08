@@ -49,7 +49,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'fees.paymentMethods': [method('cash', 'Cash', 'cash'), method('upi', 'UPI', 'wallet'), method('card', 'Card', 'card'), method('netbanking', 'Net banking', 'bank'), method('cheque', 'Cheque', 'cheque')],
     'calendar.weekStarts': 'mon', 'calendar.weeklyOff': ['sun'], 'leave.reasons': ['Unwell', 'Family function', 'Travel', 'Appointment', 'Other'],
     'visitors.idTypes': ['Aadhaar card', 'Driving licence', 'Passport', 'Voter ID', 'PAN card', 'Other'],
-    'fees.refundApprovalAbove': 5000, 'app.languages': ['en', 'hi', 'mr'],
+    'fees.refundApprovalAbove': 5000, 'app.languages': ['en', 'hi', 'gu', 'mr'],
     'tax.name': 'GST', 'tax.numberLabel': 'GSTIN', 'tax.code': '999293', 'tax.codeLabel': 'SAC', 'tax.ratePct': 18, 'tax.inclusive': true,
     'tax.split': [{ name: 'CGST', sharePct: 50 }, { name: 'SGST', sharePct: 50 }],
     'people.addressFormat': [part('line1', 'House and street', '12, Park Street'), part('line2', 'Area or locality', 'Near the post office'), part('city', 'City or town', 'Pune'), part('region', 'State', 'Maharashtra'), part('postcode', 'PIN code', '411001', '^\\d{6}$', 'A PIN code has 6 digits.')],

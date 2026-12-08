@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Permission } from './permissions.js';
+import { tx } from './i18n.js';
 
 export const ClientKind = z.enum(['web', 'mobile']);
 export type ClientKind = z.infer<typeof ClientKind>;
@@ -60,7 +61,7 @@ export function deviceOf(ua: string | null): string {
   const a = ua ?? '';
   const os = /Android/i.test(a) ? 'Android' : /iPhone|iPad|iOS/i.test(a) ? 'iPhone or iPad' : /Windows/i.test(a) ? 'Windows' : /Mac OS|Macintosh/i.test(a) ? 'Mac' : /Linux/i.test(a) ? 'Linux' : '';
   const app = /Dart|okhttp|Tangent/i.test(a) ? 'Tangent app' : /Edg\//.test(a) ? 'Edge' : /Chrome\//.test(a) ? 'Chrome' : /Firefox\//.test(a) ? 'Firefox' : /Safari\//.test(a) ? 'Safari' : '';
-  return [app, os].filter(Boolean).join(', ') || 'Unknown device';
+  return [app, os].filter(Boolean).join(', ') || tx('Unknown device');
 }
 
 export type LoginResponse =

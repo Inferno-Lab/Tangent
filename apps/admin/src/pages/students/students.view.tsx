@@ -74,7 +74,7 @@ export function StudentsView({ v }: { v: any }) {
         <section className="tcard rise" style={{ "--d": ".15s" } as CSSProperties} aria-label={tr('admin.students.view.students_table')}>
           <div className="tcap">
             <h2>{v.title}</h2>
-            <div className="srch" style={{ minWidth: "280px", height: "38px" } as CSSProperties}>
+            <div className="srch" style={{ minWidth: "280px" } as CSSProperties}>
               <Icon name="search" />
               <input
                 value={v.q}
@@ -159,9 +159,9 @@ export function StudentsView({ v }: { v: any }) {
                 <span>{tr('admin.students.view.showing')}{' '}{v.range}</span>
                 <span style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" } as CSSProperties}>
                   {v.perPage}
-                  <button className="btn sm" disabled={v.page <= 1} onClick={v.prev}>
+                  <button className="btn" disabled={v.page <= 1} onClick={v.prev}>
                     {tr('admin.students.view.previous')}</button>
-                  <button className="btn sm" disabled={!v.hasNext} onClick={v.next}>
+                  <button className="btn" disabled={!v.hasNext} onClick={v.next}>
                     {tr('admin.students.view.next')}</button>
                 </span>
               </div>

@@ -96,7 +96,7 @@ export class TimetableService {
        from draft_slots ts join cls on cls.class_id = ts.class_id join users u on u.id = ts.teacher_id join subjects s on s.id = ts.subject_id
        where u.id not in (select tid from busy) group by u.id, u.name, s.name, s.id order by array_position($4::text[], s.id) nulls last, load, u.name limit 1`, [slotIds, day, period, related]);
     const r = rows[0];
-    return r ? { teacherId: r.id, teacherName: r.name, reason: `${r.name.split(' ')[0]} teaches ${r.subject} to this class and is free then.` } : null;
+    return r ? { teacherId: r.id, teacherName: r.name, reason: tx('{name} teaches {subject} to this class and is free then.', { name: r.name.split(' ')[0]!, subject: r.subject }) } : null;
   }
 
   async view(t: TenantCtx, classId: string): Promise<TimetableView> {
@@ -361,7 +361,7 @@ export class TimetableService {
       `select u.name, u.phone, u.email, cl.name class_name, sb.name subject, p.label from live_slots x join users u on u.id = $2 join classes cl on cl.id = x.class_id
        join subjects sb on sb.id = x.subject_id join periods p on p.idx = x.period where x.id = $1`, [slotId, teacherId])).rows[0];
     if (c && (c.phone || c.email)) {
-      await this.messenger.notify(t, 'timetable.cover', [{ to: c.phone ?? '', email: c.email, vars: { name: c.name.split(' ')[0]!, class: c.class_name, subject: c.subject, date: fmtDate(date, 'weekday'), period: c.label } }]);
+      await this.messenger.notify(t, 'timetable.cover', [{ to: c.phone ?? '', email: c.email, vars: { name: c.name.split(' ')[0]!, class: c.class_name, subject: c.subject, date: () => fmtDate(date, 'weekday'), period: c.label } }]);
     }
   }
 

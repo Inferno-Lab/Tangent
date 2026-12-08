@@ -117,7 +117,7 @@ export class LearningService {
     if (status === 'set' && was === 'draft') {
       const g = await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
         `select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.class_id = $1 and s.status = 'active'`, [body.classId]);
-      await this.messenger.notify(t, 'homework.new', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, subject: sub.rows[0]!.name, title: body.title, due: fmtDate(body.dueOn) } })));
+      await this.messenger.notify(t, 'homework.new', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, subject: sub.rows[0]!.name, title: body.title, due: () => fmtDate(body.dueOn) } })));
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: isNew ? `homework.${status === 'draft' ? 'drafted' : 'set'}` : 'homework.changed', entity: 'homework', entityId: id, detail: { class: cls.rows[0].name, title: body.title } });
   }
@@ -192,7 +192,7 @@ export class LearningService {
       [marks.map((m) => m.studentId)])).rows;
     const gradeOf = (score: number | null | undefined) => score == null ? tx('checked') : scale.grade(Math.round((score / h.max_marks) * 100)) || `${score}/${h.max_marks}`;
     await this.messenger.notify(t, 'homework.graded', fam.filter((f) => f.phone || f.email).map((f) => ({
-      to: f.phone ?? '', email: f.email, vars: { student: f.name, subject: h.subject, title: h.title, grade: gradeOf(marks.find((m) => m.studentId === f.student_id)?.score) },
+      to: f.phone ?? '', email: f.email, vars: { student: f.name, subject: h.subject, title: h.title, grade: () => gradeOf(marks.find((m) => m.studentId === f.student_id)?.score) },
     })));
   }
 
@@ -319,7 +319,7 @@ export class LearningService {
   private async tellTimetable(t: TenantCtx, classIds: string[], exam: string, startsOn: string): Promise<void> {
     const g = await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
       `select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.class_id = any($1) and s.status = 'active'`, [classIds]);
-    await this.messenger.notify(t, 'exam.timetable', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, exam, date: fmtDate(startsOn, 'day') } })));
+    await this.messenger.notify(t, 'exam.timetable', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, exam, date: () => fmtDate(startsOn, 'day') } })));
   }
 
   async marksView(t: TenantCtx, id: string): Promise<ExamMarksView> {

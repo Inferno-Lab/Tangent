@@ -50,7 +50,7 @@ export function SchoolsPage() {
       ) : (
         <section className="card tbl rise" style={{ padding: 0 }}>
           <div className="ch" style={{ padding: '20px 20px 12px', flexWrap: 'wrap', gap: 10 }}>
-            <div className="srch" style={{ minWidth: 220, height: 38, flex: '1 1 220px', maxWidth: 360 }}>
+            <div className="srch" style={{ minWidth: 220, flex: '1 1 220px', maxWidth: 360 }}>
               <Icon name={SEARCH} />
               <input value={q} onChange={(e) => reset(setQ)(e.target.value)} placeholder={tr('console.schools_page.name_or_address')} aria-label={tr('console.schools_page.search_schools')} style={{ border: 0, outline: 0, background: 'none', font: '600 13px var(--fb)', color: 'var(--ink)', flex: 1, minWidth: 0 }} />
             </div>

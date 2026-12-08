@@ -3,10 +3,11 @@ import type { FastifyReply } from 'fastify';
 import { randomInt } from 'node:crypto';
 import {
   DEFAULT_ATTENDANCE_MARKS, DEFAULT_ID_TYPES, DEFAULT_STAFF_MARKS, DEFAULT_VISITOR_PURPOSES, GatePassInput, LateInput, PickupCheck, PickupInput, PickupRecord, VisitorInput, addDays, fmtDate,
-  listLabel, listOptions, schoolToday, tx, type AttendanceMarkDef, type GatePassRow, type ListItem, type PickupPerson, type RollCall, type VisitorRow,
+  itemName, listLabel, listOptions, schoolToday, tx, type AttendanceMarkDef, type GatePassRow, type ListItem, type PickupPerson, type RollCall, type VisitorRow,
 } from '@tangent/contracts';
 import { newId, nextNumber } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
+import { keep } from './approval-text.js';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { ApprovalsService } from './approvals.service.js';
@@ -14,7 +15,7 @@ import { DocumentsService } from './documents.service.js';
 import { FamilyService } from './family.service.js';
 import { FilesService } from './files.service.js';
 import { pdf, sendPdf, type PdfLine } from './pdf.js';
-import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
+import { AuditService, Messenger, SettingsService, announceApproval, statusWord } from './support.js';
 
 type User = { id: string; name: string; perms?: readonly string[] };
 type VRaw = { id: string; name: string; phone: string; purpose: string; host_id: string | null; host_name: string | null; id_type: string; id_number: string; photo_file_id: string | null;
@@ -46,7 +47,7 @@ export class VisitorsService implements OnModuleInit {
 
   onModuleInit(): void {
     this.approvals.effect('gate_pass', {
-      done: tx('Gate pass answered'),
+      done: 'Gate pass answered',
       apply: async (client, r, decision, _by, t) => {
         const id = String(r.payload.passId ?? '');
         if (decision === 'approve') {
@@ -60,11 +61,11 @@ export class VisitorsService implements OnModuleInit {
         const g = await this.pass(t, String(r.payload.passId ?? '')).catch(() => null);
         if (!g) return;
         const fam = (await t.pool.query<{ phone: string | null; email: string | null }>(FAMILY_OF, [g.studentId])).rows;
-        await this.messenger.notify(t, 'gatepass.decided', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: g.studentName, time: fmtDate(g.leaveAt, 'time'), status: tx(status) } })));
+        await this.messenger.notify(t, 'gatepass.decided', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: g.studentName, time: () => fmtDate(g.leaveAt, 'time'), status: () => statusWord(status) } })));
       },
     });
     this.approvals.effect('visitor', {
-      done: tx('Visitor answered'),
+      done: 'Visitor answered',
       apply: async (client, r, decision) => {
         const next = decision === 'approve' ? 'invited' : decision === 'reject' ? 'declined' : 'pending';
         await client.query("update visitors set state = $2 where id = $1 and state in ('pending','invited','declined')", [r.subject_ref, next]);
@@ -75,7 +76,7 @@ export class VisitorsService implements OnModuleInit {
 
   /** Why visitors come, as the app's invite form offers it. */
   async purposes(t: TenantCtx): Promise<{ key: string; name: string }[]> {
-    return listOptions(await this.list(t, 'visitors.purposes', DEFAULT_VISITOR_PURPOSES)).map((p) => ({ key: p.key, name: p.name }));
+    return listOptions(await this.list(t, 'visitors.purposes', DEFAULT_VISITOR_PURPOSES)).map((p) => ({ key: p.key, name: itemName(p) }));
   }
 
   private list(t: TenantCtx, key: string, fallback: ListItem[]): Promise<ListItem[]> {
@@ -152,7 +153,7 @@ export class VisitorsService implements OnModuleInit {
           v.expectedOn, desk ? new Date() : null, by.id, by.name]);
       if (approve) {
         await client.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'visitor',$2,$3,$4,$5,$6,$7)",
-          [vaid, tx('Visitor: {name}', { name: v.name }), `${fmtDate(v.expectedOn!)} · ${tx('invited by {name}', { name: by.name })}`, by.name, by.id, id, JSON.stringify({ expectedOn: v.expectedOn })]);
+          [vaid, keep('visitor', { name: v.name }), `${fmtDate(v.expectedOn!)} · ${keep('invitedBy', { name: by.name })}`, by.name, by.id, id, JSON.stringify({ expectedOn: v.expectedOn })]);
       }
       await client.query('commit');
     } catch (err) {
@@ -241,7 +242,7 @@ export class VisitorsService implements OnModuleInit {
   private async sendPass(t: TenantCtx, id: string): Promise<void> {
     const v = await this.visitor(t, id);
     if (!v.phone || !v.code) return;
-    await this.messenger.notify(t, 'visitor.pass', [{ to: v.phone, vars: { visitor: v.name.split(' ')[0]!, date: fmtDate(v.expected_on ?? schoolToday(), 'weekday'), code: v.code, school: t.info.name } }]);
+    await this.messenger.notify(t, 'visitor.pass', [{ to: v.phone, vars: { visitor: v.name.split(' ')[0]!, date: () => fmtDate(v.expected_on ?? schoolToday(), 'weekday'), code: v.code, school: t.info.name } }]);
   }
 
   async badgePdf(t: TenantCtx, id: string): Promise<{ name: string; data: Buffer }> {
@@ -292,7 +293,7 @@ export class VisitorsService implements OnModuleInit {
   private async toApproval(q: { query: TenantCtx['pool']['query'] }, passId: string, b: { studentId: string; leaveAt: string; reason: string }, studentName: string, by: User): Promise<string> {
     const aid = newId('apr');
     await q.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'gate_pass',$2,$3,$4,$5,$6,$7)",
-      [aid, tx('{name} leaves early', { name: studentName }), `${fmtDate(b.leaveAt, 'stamp')} · ${b.reason.slice(0, 80)}`, by.name, by.id, b.studentId, JSON.stringify({ passId, leaveAt: b.leaveAt })]);
+      [aid, keep('gatePass', { name: studentName }), `${fmtDate(b.leaveAt, 'stamp')} · ${b.reason.slice(0, 80)}`, by.name, by.id, b.studentId, JSON.stringify({ passId, leaveAt: b.leaveAt })]);
     await q.query("update gate_passes set state = 'pending', approval_id = $2 where id = $1", [passId, aid]);
     return aid;
   }
@@ -324,7 +325,7 @@ export class VisitorsService implements OnModuleInit {
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'gatePass.asked', entity: 'gate_pass', entityId: id, detail: { student: s.name, from } });
     if (consent) {
       const fam = (await t.pool.query<{ phone: string | null; email: string | null }>(FAMILY_OF, [b.studentId])).rows;
-      await this.messenger.notify(t, 'gatepass.consent', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: s.name, time: fmtDate(b.leaveAt, 'time'), reason: b.reason } })));
+      await this.messenger.notify(t, 'gatepass.consent', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: s.name, time: () => fmtDate(b.leaveAt, 'time'), reason: b.reason } })));
     }
     return this.pass(t, id);
   }
@@ -372,7 +373,7 @@ export class VisitorsService implements OnModuleInit {
     await t.pool.query("update gate_passes set state = 'left', out_at = now(), out_by = $2 where id = $1 and state = 'approved'", [id, by.id]);
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'gatePass.out', entity: 'gate_pass', entityId: id, detail: { student: g.studentName, collector: g.collector } });
     const fam = (await t.pool.query<{ phone: string | null; email: string | null }>(FAMILY_OF, [g.studentId])).rows;
-    await this.messenger.notify(t, 'pickup.done', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: g.studentName, name: g.collector, time: fmtDate(new Date(), 'time') } })));
+    await this.messenger.notify(t, 'pickup.done', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: g.studentName, name: g.collector, time: () => fmtDate(new Date(), 'time') } })));
     return this.pass(t, id);
   }
 
@@ -460,7 +461,7 @@ export class VisitorsService implements OnModuleInit {
     await t.pool.query('insert into pickups (id, student_id, pickup_id, name, by_code, recorded_by) values ($1,$2,$3,$4,$5,$6)', [newId('pku'), b.studentId, b.pickupId, b.name, byCode, by.id]);
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'pickup.recorded', entity: 'student', entityId: b.studentId, detail: { name: b.name, byCode } });
     const fam = (await t.pool.query<{ phone: string | null; email: string | null }>(FAMILY_OF, [b.studentId])).rows;
-    await this.messenger.notify(t, 'pickup.done', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: s.name, name: b.name, time: fmtDate(new Date(), 'time') } })));
+    await this.messenger.notify(t, 'pickup.done', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: s.name, name: b.name, time: () => fmtDate(new Date(), 'time') } })));
     return { ok: true };
   }
 
@@ -547,12 +548,12 @@ export class VisitorsService implements OnModuleInit {
   async rollCallPdf(t: TenantCtx): Promise<{ name: string; data: Buffer }> {
     const r = await this.rollCall(t);
     const lines: PdfLine[] = [
-      { text: t.info.name, size: 16, bold: true }, { text: tx('Roll call, {time}', { time: fmtDate(r.at, 'stamp') }), size: 12 }, { text: '', rule: true },
-      { text: tx('Students ({n})', { n: r.students.length }), bold: true, gap: 22 }, ...r.students.map((s) => ({ text: `☐ ${s.name}`, right: s.className, size: 10 })),
-      { text: tx('Staff ({n})', { n: r.staff.length }), bold: true, gap: 22 }, ...r.staff.map((s) => ({ text: `☐ ${s.name}`, size: 10 })),
-      { text: tx('Visitors ({n})', { n: r.visitors.length }), bold: true, gap: 22 }, ...r.visitors.map((v) => ({ text: `☐ ${v.name}`, right: v.hostName ?? '', size: 10 })),
+      { as: 'head', text: t.info.name, size: 16, bold: true }, { as: 'title', text: tx('Roll call, {time}', { time: fmtDate(r.at, 'stamp') }), size: 18, bold: true, gap: 34 },
+      { as: 'th', text: tx('Students ({n})', { n: r.students.length }), bold: true }, ...r.students.map((s) => ({ as: 'row' as const, tick: true, text: s.name, right: s.className, size: 10 })),
+      { as: 'th', text: tx('Staff ({n})', { n: r.staff.length }), bold: true }, ...r.staff.map((s) => ({ as: 'row' as const, tick: true, text: s.name, size: 10 })),
+      { as: 'th', text: tx('Visitors ({n})', { n: r.visitors.length }), bold: true }, ...r.visitors.map((v) => ({ as: 'row' as const, tick: true, text: v.name, right: v.hostName ?? '', size: 10 })),
     ];
-    return { name: `roll-call-${schoolToday()}.pdf`, data: await pdf(lines) };
+    return { name: `roll-call-${schoolToday()}.pdf`, data: await pdf(lines, { logo: await this.files.logoBytes(t), ...(await this.settings.look(t)) }) };
   }
 }
 

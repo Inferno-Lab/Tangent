@@ -17,7 +17,7 @@ export function SupportBanner({ school, until, onEnd }: { school: string; until:
       <div className="glow" aria-hidden="true"></div>
       <div className="sbar" role="status" style={{ pointerEvents: 'auto' }}>
         <Icon name="shield" size={16} />
-        {tr('admin.support_banner.tangent_support_in')}{' '}{school} {tr('admin.support_banner.read_only')}<span className="c num">{mm}:{ss} {tr('admin.support_banner.left')}</span>
+        {tr('admin.support_banner.support_in', { school })}<span className="c num">{tr('admin.support_banner.time_left', { time: `${mm}:${ss}` })}</span>
         <button onClick={onEnd}>{tr('admin.support_banner.end_session')}</button>
       </div>
     </div>

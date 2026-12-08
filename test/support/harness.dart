@@ -155,6 +155,7 @@ Future<void> loadAppFonts() async {
   final fonts = {
     'BricolageGrotesque': ['assets/fonts/BricolageGrotesque.ttf'],
     'AnekDevanagari': ['assets/fonts/AnekDevanagari.ttf'],
+    'NotoSansGujarati': ['apps/api/assets/fonts/NotoSansGujarati_400Regular.ttf', 'apps/api/assets/fonts/NotoSansGujarati_700Bold.ttf'],
     'IBMPlexMono': ['assets/fonts/IBMPlexMono-Regular.ttf', 'assets/fonts/IBMPlexMono-Medium.ttf'],
     'packages/phosphor_flutter/PhosphorRegular': ['packages/phosphor_flutter/lib/fonts/Phosphor.ttf'],
     'packages/phosphor_flutter/PhosphorBold': ['packages/phosphor_flutter/lib/fonts/Phosphor-Bold.ttf'],
@@ -163,7 +164,8 @@ Future<void> loadAppFonts() async {
   for (final e in fonts.entries) {
     final loader = FontLoader(e.key);
     for (final f in e.value) {
-      loader.addFont(rootBundle.load(f));
+      // The server's fonts are not in the app's bundle: a phone fetches them when the language is picked.
+      loader.addFont(f.startsWith('apps/') ? Future.value(ByteData.sublistView(File(f).readAsBytesSync())) : rootBundle.load(f));
     }
     await loader.load();
   }

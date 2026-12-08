@@ -15,7 +15,10 @@ export interface SelectProps {
   options: SelectOption[];
   id?: string;
   'aria-label'?: string;
+  /** This person cannot change it, or there is nothing to choose yet: it reads as plain text, with no arrow. */
   disabled?: boolean;
+  /** The last choice is being saved: it looks the same but does not open. */
+  busy?: boolean;
   invalid?: boolean;
   /** The small pill used for filters in a page header. */
   compact?: boolean;
@@ -35,7 +38,7 @@ interface Box { left: number; width: number; top?: number; bottom?: number; maxH
  * coordinates, so no card, table or dialog can clip it; it opens upward when there is no room below, scrolls
  * inside itself, and gets a search box once it is long.
  */
-export function Select({ value, onChange, options, id, disabled, invalid, compact, className, style, placeholder, ...aria }: SelectProps) {
+export function Select({ value, onChange, options, id, disabled, busy, invalid, compact, className, style, placeholder, ...aria }: SelectProps) {
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -122,7 +125,7 @@ export function Select({ value, onChange, options, id, disabled, invalid, compac
   };
 
   const onBtnKey = (e: KeyboardEvent) => {
-    if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); setOpen(true); }
+    if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); if (!busy) setOpen(true); }
     else if (e.key === 'Escape' && open) { e.stopPropagation(); close(false); }
   };
 
@@ -139,31 +142,32 @@ export function Select({ value, onChange, options, id, disabled, invalid, compac
         aria-controls={open ? listId : undefined}
         aria-invalid={invalid || undefined}
         aria-label={aria['aria-label']}
+        aria-busy={busy || undefined}
         disabled={disabled}
         className={`sx ${compact ? 'sm' : ''} ${invalid ? 'err' : ''} ${open ? 'open' : ''} ${className ?? ''}`}
         style={style}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => !busy && setOpen((o) => !o)}
         onKeyDown={onBtnKey}
       >
         <span className="sxv">{current?.label ?? placeholder ?? ''}</span>
-        <span className="sxc" aria-hidden="true"><Icon name="caretDown" /></span>
+        {!disabled && <span className="sxc" aria-hidden="true"><Icon name="caretDown" /></span>}
       </button>
       {exit.shown && box && createPortal(
-        <div ref={pop} className="sxp" {...leavingProps(exit.leaving)} style={{ left: box.left, width: box.width, top: box.top, bottom: box.bottom, transformOrigin: box.top !== undefined ? 'top left' : 'bottom left' }} onKeyDown={onPopKey}>
+        <div ref={pop} className="sxp" {...leavingProps(exit.leaving)} style={{ left: box.left, width: box.width, maxHeight: box.maxH, top: box.top, bottom: box.bottom, transformOrigin: box.top !== undefined ? 'top left' : 'bottom left' }} onKeyDown={onPopKey}>
           {searchable && (
             <label className="sxs">
               <Icon name="search" />
               <input value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder={tr('ui.select.search')} aria-label={tr('ui.select.search_the_list')} />
             </label>
           )}
-          <div ref={list} id={listId} className="sxl" role="listbox" tabIndex={-1} style={{ maxHeight: box.maxH - (searchable ? 52 : 0) }}>
+          <div ref={list} id={listId} className="sxl" role="listbox" tabIndex={-1}>
             {shown.map((o, i) => (
               <div key={o.value} role="option" aria-selected={o.value === value} data-i={i} className={`sxo ${o.value === value ? 'on' : ''} ${i === active ? 'act' : ''}`} onPointerMove={() => i !== active && setActive(i)} onClick={() => pick(o.value)}>
                 <span className="sxv">{o.label}</span>
                 {o.value === value && <Icon name="check" className="tick" />}
               </div>
             ))}
-            {shown.length === 0 && <div className="sxe">{tr('ui.select.nothing_matches')}{q}”.</div>}
+            {shown.length === 0 && <div className="sxe">{tr('ui.select.nothing_matches_q', { q })}</div>}
           </div>
         </div>,
         root,

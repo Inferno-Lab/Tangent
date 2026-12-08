@@ -269,6 +269,8 @@ describe('reporting periods', () => {
   it('are kept apart from terms, offered to reports, and checked like terms', async () => {
     const year = (await h.schoolSql('select label from academic_years where current'))[0].label;
     const put = (row: Record<string, string>) => call(admin, 'PUT', '/v1/setup/reporting_periods', { row });
+    // A form saved with nothing typed says what is missing, never a server error.
+    for (const key of ['holidays', 'classes', 'subjects']) expect((await call(admin, 'PUT', `/v1/setup/${key}`, { row: {} })).status).toBe(400);
     expect((await put({ year, name: 'Quarter 1', starts_on: '2026-07-01', ends_on: '2026-04-01' })).status).toBe(400);
     expect((await put({ year: '1999-00', name: 'Quarter 1', starts_on: '2026-04-01', ends_on: '2026-06-30' })).status).toBe(400);
     const ok = await put({ year, name: 'Quarter 1', starts_on: '2026-04-01', ends_on: '2026-06-30' });

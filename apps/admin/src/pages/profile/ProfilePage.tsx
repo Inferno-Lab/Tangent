@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { MODULES } from '@tangent/config-engine';
-import { fmtDate, fmtNumber, schoolToday, KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, SETTINGS_META, permissionAvailable, settingOwner, type EffectiveConfig, type RoleDefSave, type RoleRow, type SettingsResponse } from '@tangent/contracts';
-import { AreaField, Checkbox, EmptyCard, ErrorLine, Field, Icon, Segmented, useShake, useToast, t, Skeleton } from '@tangent/web-ui';
+import { fmtDate, fmtNumber, schoolToday, ownText, tx, KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, SETTINGS_META, permissionAvailable, settingOwner, type EffectiveConfig, type RoleDefSave, type RoleRow, type SettingsResponse } from '@tangent/contracts';
+import { AreaField, Checkbox, EmptyCard, ErrorLine, Field, Icon, Segmented, useShake, useToast, t, Skeleton, saveFile } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page } from '../../app/Page';
 import { SettingsEditor } from '../../app/SettingsView';
@@ -144,20 +144,20 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
   const kept = (k: string) => !!cur?.locked && (KEYS_TO_THE_SCHOOL as readonly string[]).includes(k);
   return <>
     <div className="lact">
-      <Segmented label={t('admin.profile_page.roles')} value={cur?.id ?? 'new'} onChange={setSel} options={[...list.map((r) => ({ value: r.id, label: r.name, count: r.people })), ...(sel === 'new' ? [{ value: 'new', label: name.trim() || t('admin.profile_page.new_role') }] : [])]} style={{ maxWidth: '100%', overflowX: 'auto' }} />
+      <Segmented label={t('admin.profile_page.roles')} value={cur?.id ?? 'new'} onChange={setSel} options={[...list.map((r) => ({ value: r.id, label: tx(r.name), count: r.people })), ...(sel === 'new' ? [{ value: 'new', label: name.trim() || t('admin.profile_page.new_role') }] : [])]} style={{ maxWidth: '100%', overflowX: 'auto' }} />
       {can && sel !== 'new' && <button className="btn" onClick={startNew}><Icon name="plus" />{t('admin.profile_page.new_role')}</button>}
     </div>
     <div className={shake.cls}>
-      <Card title={cur?.name ?? t('admin.profile_page.new_role')} chip={cur ? <span className="chip">{t('admin.profile_page.n_people', { n: cur.people })}</span> : undefined}>
+      <Card title={cur ? tx(cur.name) : t('admin.profile_page.new_role')} chip={cur ? <span className="chip">{t('admin.profile_page.n_people', { n: cur.people })}</span> : undefined}>
         {!can && <p className="help" style={{ marginTop: 0 }}>{held ? t('admin.profile_page.tangent_holds_your_roles') : t('admin.profile_page.only_people_who_manage_settings')}</p>}
         {cur?.locked && <p className="help" style={{ marginTop: 0 }}>{t('admin.profile_page.the_principal_role_has_everything')}</p>}
         <div className="two">
-          <Field placeholder={t('admin.profile_page.role_name_example')} label={t('admin.profile_page.role_name')} value={name} onChange={(v) => { setName(v); setErr({}); }} error={err.name} disabled={readOnly} maxLength={40} />
-          <AreaField rows={2} placeholder={t('admin.profile_page.what_it_is_for_example')} label={t('admin.profile_page.what_it_is_for')} value={desc} onChange={setDesc} disabled={readOnly} maxLength={160} />
+          <Field placeholder={t('admin.profile_page.role_name_example')} label={t('admin.profile_page.role_name')} value={name === cur?.name ? ownText(name) : name} onChange={(v) => { setName(v); setErr({}); }} error={err.name} disabled={readOnly} maxLength={40} />
+          <AreaField rows={2} placeholder={t('admin.profile_page.what_it_is_for_example')} label={t('admin.profile_page.what_it_is_for')} value={desc === cur?.description ? ownText(desc) : desc} onChange={setDesc} disabled={readOnly} maxLength={160} />
         </div>
         {areas.map((a) => (
           <fieldset key={a} style={{ border: 0, padding: 0, margin: '12px 0 0' }}>
-            <legend className="lbl" style={{ marginBottom: 6 }}>{a}</legend>
+            <legend className="lbl" style={{ marginBottom: 6 }}>{tx(a)}</legend>
             {offered.filter((p) => p.area === a).map((p) => (
               <label key={p.key} className="hwc" style={{ display: 'flex', whiteSpace: 'normal', alignItems: 'flex-start', padding: '4px 0' }}>
                 <Checkbox checked={perms.has(p.key)} disabled={readOnly || kept(p.key)} onChange={(c) => { const x = new Set(perms); if (c) x.add(p.key); else x.delete(p.key); setPerms(x); }} />
@@ -190,12 +190,7 @@ function YourData({ say }: { say: (m: string, tone?: 'bad') => void }) {
   const go = async () => {
     setBusy(true);
     try {
-      const b = await app.api.movingIn.exportAll();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(b);
-      a.download = `${app.slug}-export.zip`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      saveFile(await app.api.movingIn.exportAll(), `${app.slug}-export.zip`);
       say(t('admin.profile_page.your_export_is_downloading'));
     } catch (e) { say((e as Error).message, 'bad'); } finally { setBusy(false); }
   };

@@ -40,9 +40,12 @@ export function assertCsrf(cookie: string | undefined, header: string | string[]
   }
 }
 
-/** When a browser sent Origin, it must be on the allow-list. Missing Origin is a same-origin or non-browser call. */
-export function assertOrigin(origin: string | undefined, corsOrigins: string): void {
-  if (!origin) return;
+/**
+ * When a browser sent Origin, it must be on the allow-list or be the address this very request came to (`host`): a domain newly
+ * pointed at the server (tangent.uno) signs nobody out. Missing Origin is a same-origin or non-browser call.
+ */
+export function assertOrigin(origin: string | undefined, corsOrigins: string, host?: string): void {
+  if (!origin || (host && URL.parse(origin)?.host === host)) return;
   if (corsOrigins === '*') return;
   const allowed = corsOrigins.split(',').map((s) => s.trim()).filter(Boolean);
   if (!allowed.includes(origin)) throw new ApiError('unauthenticated', 'Your session has ended. Sign in again.');
@@ -55,7 +58,7 @@ export interface CookieReply {
 
 export interface CookieRequest {
   cookies?: Record<string, string>;
-  headers: { origin?: string | string[]; 'x-csrf'?: string | string[] };
+  headers: { host?: string; origin?: string | string[]; 'x-csrf'?: string | string[] };
 }
 
 function asCookieReply(reply: object): CookieReply {
@@ -101,6 +104,6 @@ export function consoleCookieToken(req: object, production: boolean): string | u
 export function checkCookieCsrf(req: object, corsOrigins: string): void {
   const r = asCookieRequest(req);
   const origin = Array.isArray(r.headers.origin) ? r.headers.origin[0] : r.headers.origin;
-  assertOrigin(origin, corsOrigins);
+  assertOrigin(origin, corsOrigins, r.headers.host);
   assertCsrf(r.cookies?.[CSRF_COOKIE], r.headers['x-csrf']);
 }

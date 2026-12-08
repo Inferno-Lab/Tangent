@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Put, 
 import type { FastifyReply } from 'fastify';
 import { CAPABILITY_LABELS, ComplianceCreate, ComplianceUpdate, breachNotice, providerDef, type ComplianceRow, type DataRequestAcross, type PublicStatus, type SubprocessorRow } from '@tangent/contracts';
 import { newId } from '@tangent/db';
-import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
+import { ApiError, ZodPipe, disposition, notFound } from '@tangent/nest-kit';
 import { Db, Me, Needs, Public, type ConsoleUser } from './core.js';
 import { Integrations } from './integrations.js';
 import { ENV, type Env } from './env.js';
@@ -141,7 +141,7 @@ export class ComplianceController {
   @Get('compliance/:id/file') @Needs('schools.read')
   async file(@Param('id') id: string, @Res() reply: FastifyReply): Promise<void> {
     const f = await this.compliance.file(id);
-    void reply.header('content-type', /\.pdf$/i.test(f.name) ? 'application/pdf' : 'application/octet-stream').header('content-disposition', `attachment; filename="${f.name.replace(/"/g, '')}"`).send(f.data);
+    void reply.header('content-type', /\.pdf$/i.test(f.name) ? 'application/pdf' : 'application/octet-stream').header('content-disposition', disposition(f.name)).send(f.data);
   }
 
   @Public() @Get('public/status')

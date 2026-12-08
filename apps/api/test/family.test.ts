@@ -264,6 +264,22 @@ describe('money, notices, events', () => {
   });
 });
 
+describe('the reader’s language', () => {
+  it('names the school’s lists and answers in the language the app asks for', async () => {
+    const gu = async (token: string, url: string) => (await h.call('GET', `/v1/f${url}`, { token, headers: { 'accept-language': 'gu' } })).json;
+    const gujarati = /\p{Script=Gujarati}/u;
+    const kinds = (await gu(teacher, '/diary/classes')).kinds;
+    expect(kinds.length).toBeGreaterThan(0);
+    expect(kinds.filter((k: any) => !gujarati.test(k.name))).toEqual([]);
+    expect((await f(teacher, '/diary/classes')).json.kinds.filter((k: any) => gujarati.test(k.name))).toEqual([]);
+    const cats = await gu(admin, '/notices/categories');
+    expect(cats.length).toBeGreaterThan(0);
+    expect(cats.filter((c: any) => !gujarati.test(c.name))).toEqual([]);
+    const refused = await h.call('POST', '/v1/f/notices', { token: parent, body: { title: 'x', body: 'y' }, headers: { 'accept-language': 'gu' } });
+    expect(JSON.stringify(refused.json)).toMatch(gujarati);
+  });
+});
+
 describe('chat, leave and the rest', () => {
   it('reads and answers a conversation with the school', async () => {
     const me = (await f(parent, '/me')).json;

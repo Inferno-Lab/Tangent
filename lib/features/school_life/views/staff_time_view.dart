@@ -17,8 +17,8 @@ import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/school_life.dart';
 import 'package:tangent/features/school_life/controllers/school_life_controllers.dart';
 
-String _time(DateTime? t) => t == null ? '–' : DateFormat.Hm(Get.locale?.toLanguageTag()).format(t);
-String _day(String d) => DateFormat.MMMd(Get.locale?.toLanguageTag()).format(DateTime.parse(d));
+String _time(DateTime? t) => t == null ? '–' : DateFormat.Hm().format(t);
+String _day(String d) => DateFormat.MMMd().format(DateTime.parse(d));
 String _days(double n) => n == n.roundToDouble() ? '${n.toInt()}' : n.toStringAsFixed(1);
 
 /// A member of staff's day: check in and out, what is left of each kind of leave, and leave asked for.
@@ -146,7 +146,7 @@ class CheckInCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(DateFormat('EEEE · d MMMM', Get.locale?.languageCode).format(Clock.now()), style: context.type.cap),
+                  Text(DateFormat('EEEE · d MMMM').format(Clock.now()), style: context.type.cap),
                   const SizedBox(height: 2),
                   Text(line, style: context.type.ts, maxLines: 2, overflow: TextOverflow.ellipsis),
                 ],
@@ -204,7 +204,7 @@ class _LeaveSheetState extends State<_LeaveSheet> {
       child: Row(
         children: [
           Expanded(child: Text(label.tr, style: context.type.ts)),
-          Text(DateFormat.yMMMd(Get.locale?.toLanguageTag()).format(v), style: context.type.cap),
+          Text(DateFormat.yMMMd().format(v), style: context.type.cap),
         ],
       ),
     ),

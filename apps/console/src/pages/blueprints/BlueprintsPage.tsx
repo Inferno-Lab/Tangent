@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, STEP_LABELS, type BlueprintRow, type RoleTemplate, DEPLOY_TARGET_LABELS } from '@tangent/contracts';
-import { AreaField, Checkbox, Dialog, ErrorLine, Field, SelectField, useShake, Icon, EmptyState, EmptyNote, t as tr, useUnsaved, Skeleton } from '@tangent/web-ui';
+import { AreaField, Checkbox, Dialog, ErrorLine, Field, SelectField, Switch, useShake, Icon, EmptyState, EmptyNote, t as tr, useUnsaved, Skeleton } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
@@ -64,7 +64,7 @@ export function BlueprintsPage() { const app = useApp();
                         <div key={s.key} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 0', borderTop: '1px solid var(--line)' }}>
                           <span className="av" style={{ width: 28, height: 28, fontSize: 12, background: 'var(--s2)', color: 'var(--ink3)', boxShadow: 'none' }}>{i + 1}</span>
                           <span style={{ flex: 1, minWidth: 0 }}><b style={{ font: '700 14px var(--fb)', display: 'block' }}>{STEP_LABELS[s.key]}</b><small style={{ color: 'var(--ink3)', font: '400 12px var(--fb)' }}>{must ? tr('console.blueprints_page.always_runs') : s.optional ? tr('console.blueprints_page.optional_can_be_skipped_if') : tr('console.blueprints_page.runs_unless_switched_off')}</small></span>
-                          <button className={`sw ${s.enabled ? 'on' : ''}`} role="switch" aria-checked={s.enabled} aria-label={STEP_LABELS[s.key]} disabled={must || !canBp} onClick={() => setDraft({ ...draft, [bp.id]: steps.map((x) => (x.key === s.key ? { ...x, enabled: !x.enabled } : x)) })}></button>
+                          <Switch on={s.enabled} label={STEP_LABELS[s.key]} disabled={must || !canBp} onChange={(enabled) => setDraft({ ...draft, [bp.id]: steps.map((x) => (x.key === s.key ? { ...x, enabled } : x)) })} />
                         </div>
                       );
                     })}

@@ -231,7 +231,7 @@ export function makeT(lang: string, cat: Catalogue, en: Catalogue, vocab?: Vocab
  */
 export function readingLocale(lang: string, schoolLocale: string, country: string): string {
   if (schoolLocale.split('-')[0] === lang) return schoolLocale;
-  const regional = `${lang}-${country}`;
+  const regional = country ? `${lang}-${country}` : lang;
   try { return Intl.DateTimeFormat.supportedLocalesOf([regional]).length ? regional : lang; } catch { return lang; }
 }
 
@@ -255,6 +255,9 @@ export function tx(english: string, params?: Params): string {
   // A text with no translation reads in English, with the school's English words.
   return formatMessage(own ?? english, params, own === undefined ? 'en' : s.lang, own === undefined && s.lang !== 'en' ? wordsFor('en', undefined) : s.words);
 }
+
+/** A long text the school can rewrite (a letter, the privacy notice): translated while it is Tangent's own, else exactly as written. */
+export const ownText = (text: string): string => textSource()?.cat[text] ?? text;
 
 /** Fields of shared data that people read: these come back in the reader's language (`localized`). */
 const TEXT_FIELDS = new Set(['label', 'name', 'help', 'blurb', 'description', 'hint', 'note', 'title', 'what', 'why', 'sub', 'stepLabel', 'example']);

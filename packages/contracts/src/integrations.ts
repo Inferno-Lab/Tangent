@@ -127,7 +127,7 @@ export const INTEGRATION_PROVIDERS: ProviderDef[] = localized([
       'In IAM, create a user allowed only ses:SendEmail and make an access key for it.', 'Fill in the form with the region where the domain is verified.'],
     fields: [f('region', 'Region', 'select', { options: [['ap-south-1', 'Mumbai (ap-south-1)'], ['ap-southeast-1', 'Singapore (ap-southeast-1)'], ['us-east-1', 'N. Virginia (us-east-1)'], ['eu-west-1', 'Ireland (eu-west-1)']], help: 'Where the domain is verified' }),
       f('accessKeyId', 'Access key ID', 'text', { help: 'IAM → Users → Security credentials', pattern: '^AKIA[0-9A-Z]{16}$', patternHint: 'Starts with AKIA, 20 characters.' }), f('secretAccessKey', 'Secret access key', 'secret', { help: 'Shown once when the key is made' }),
-      f('from', 'From address', 'text', { placeholder: 'Greenfield <no-reply@tangent.app>', help: 'On the verified domain', pattern: '^(.+<)?[^@\\s<>]+@[^@\\s<>]+\\.[^@\\s<>]+>?$', patternHint: 'An address, or a name with the address in <>.' })] },
+      f('from', 'From address', 'text', { placeholder: 'Greenfield <no-reply@tangent.uno>', help: 'On the verified domain', pattern: '^(.+<)?[^@\\s<>]+@[^@\\s<>]+\\.[^@\\s<>]+>?$', patternHint: 'An address, or a name with the address in <>.' })] },
   { key: 'smtp', name: 'SMTP server', capabilities: ['email'], testAction: MAIL_TEST, docs: 'https://datatracker.ietf.org/doc/html/rfc5321',
     steps: ['Set SPF and DKIM for the sending domain at its DNS host, or mail lands in spam.', 'Get the SMTP host, port, user and password from the mail provider.', 'Fill in the form and Test.'],
     fields: [f('host', 'Host', 'text', { placeholder: 'smtp.example.com', pattern: '^[a-z0-9.-]+\\.[a-z]{2,}$', patternHint: 'A host name like smtp.example.com.' }), f('port', 'Port', 'number', { placeholder: '465' }),
@@ -255,7 +255,7 @@ export const INTEGRATION_PROVIDERS: ProviderDef[] = localized([
     fields: [f('url', 'Webhook address', 'secret', { pattern: '^https://(discord|discordapp)\\.com/api/webhooks/\\S+$', patternHint: 'Starts with https://discord.com/api/webhooks/.' })] },
   { key: 'email-alerts', name: 'Email to the team', capabilities: ['alerts'], testAction: 'Emails a test alert to the addresses, through the live email connection.', docs: '',
     steps: ['Set up an Email connection first (alerts are sent through it).', 'List the addresses that should receive alerts and Test.'],
-    fields: [f('to', 'Addresses (comma between)', 'text', { placeholder: 'ops@tangent.app, kaushal@tangent.app', pattern: '^[^@\\s,]+@[^@\\s,]+(\\s*,\\s*[^@\\s,]+@[^@\\s,]+)*$', patternHint: 'Email addresses, separated by commas.' })] },
+    fields: [f('to', 'Addresses (comma between)', 'text', { placeholder: 'ops@tangent.uno, kaushal@tangent.uno', pattern: '^[^@\\s,]+@[^@\\s,]+(\\s*,\\s*[^@\\s,]+@[^@\\s,]+)*$', patternHint: 'Email addresses, separated by commas.' })] },
   // App builds and stores
   { key: 'github', name: 'GitHub Actions', capabilities: ['builds'], testAction: 'Checks the token can see the repository and its mobile build workflow.', docs: 'https://docs.github.com/en/rest/actions/workflows',
     steps: ['In GitHub → Settings → Developer settings → Fine-grained tokens, make a token for the Tangent repository with Actions (read and write) and Contents (read and write).', 'Fill in the repository (owner/name), the branch builds start from, and the token. Test.', 'Every build gets its own short-lived code to fetch its signing files and report back; nothing else to paste into GitHub.'],

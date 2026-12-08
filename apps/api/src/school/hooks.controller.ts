@@ -1,8 +1,8 @@
 import { All, Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
-import { fmtMoney, currencyDigits, appIdFor } from '@tangent/contracts';
-import { readLink, sandboxLink } from '@tangent/integrations';
+import { textLang, tx, CONSOLE_HUE, WEB_NEUTRALS, hueTokens, type HueMode, fmtMoney, currencyDigits, appIdFor } from '@tangent/contracts';
+import { MAIL_LOGO, readLink, sandboxLink } from '@tangent/integrations';
 import { schoolContext } from '@tangent/tenancy';
-import { ApiError, forbidden } from '@tangent/nest-kit';
+import { ApiError, disposition, forbidden } from '@tangent/nest-kit';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from '../auth/guards.js';
 import { ENV, type Env } from '../env.js';
@@ -22,17 +22,21 @@ export type DocLink = { p: 'doc'; slug: string; kind: 'receipt' | 'report' | 'ce
   // A week of lessons, built when it is opened (the link only says whose).
   | { p: 'doc'; slug: string; kind: 'lessons'; classId?: string; teacherId?: string };
 
+const LOGO = Buffer.from(MAIL_LOGO, 'base64');
+
 type Raw = FastifyRequest & { rawBody?: Buffer };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** A plain page for a browser outside the app (the test checkout, the page after paying). Server-rendered: no admin styles here. */
+/** A page for a browser outside the app (the test checkout, the page after paying), in Tangent's look. Server-rendered: no admin styles here. */
 function page(title: string, body: string): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
-<style>body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:Canvas;color:CanvasText;display:grid;place-items:center;min-height:100vh}
-main{max-width:420px;width:100%;padding:24px;box-sizing:border-box}h1{font-size:22px;margin:0 0 8px}p{margin:0 0 16px;opacity:.8}.amt{font-size:32px;font-weight:600;margin:8px 0 16px}
-.note{font-size:13px;padding:10px 12px;border-radius:10px;border:1px solid color-mix(in srgb,CanvasText 18%,transparent);margin-bottom:16px}
-form{display:flex;gap:8px}button,a.btn{flex:1;font:inherit;font-weight:600;padding:12px;border-radius:12px;border:1px solid color-mix(in srgb,CanvasText 25%,transparent);background:Canvas;color:CanvasText;cursor:pointer;text-align:center;text-decoration:none}
-button.go{background:CanvasText;color:Canvas}</style></head><body><main>${body}</main></body></html>`;
+  const vars = (m: HueMode) => { const c = { ...hueTokens(CONSOLE_HUE, m), ...WEB_NEUTRALS[m] }; return `--bg:${c.bg};--s1:${c.s1};--s2:${c.s2};--line:${c.line2};--ink:${c.t1};--ink2:${c.t2};--brand:${c.brand};--on:${c['on-brand']}`; };
+  return `<!doctype html><html lang="${textLang()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${esc(title)}</title>
+<style>:root{${vars('light')}}@media (prefers-color-scheme:dark){:root{${vars('dark')}}}
+body{margin:0;font:16px/1.55 Manrope,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);display:grid;place-content:center;justify-items:center;gap:20px;min-height:100vh;padding:20px;box-sizing:border-box}
+main{width:min(420px,100%);padding:32px;box-sizing:border-box;background:var(--s1);border-radius:24px}h1{font-size:24px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px}p{margin:0 0 20px;color:var(--ink2)}p:last-child{margin:0}.amt{font-size:34px;font-weight:700;letter-spacing:-.03em;margin:8px 0 16px}
+.note{font-size:13px;padding:12px 16px;border-radius:14px;background:var(--s2);color:var(--ink2);margin-bottom:20px}
+form{display:flex;flex-wrap:wrap;gap:10px}button,a.btn{flex:1;font:700 15px/1.2 inherit;font-family:inherit;min-height:46px;padding:12px 18px;box-sizing:border-box;border-radius:999px;border:1.5px solid var(--line);background:var(--s1);color:var(--ink);cursor:pointer;text-align:center;text-decoration:none}
+button.go{background:var(--brand);border-color:var(--brand);color:var(--on)}footer{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px}footer img{width:32px;height:32px}</style></head><body><main>${body}</main><footer><img src="/hooks/mail/tangent.gif" alt="">Tangent</footer></body></html>`;
 }
 
 /**
@@ -40,6 +44,11 @@ button.go{background:CanvasText;color:Canvas}</style></head><body><main>${body}<
  * and the provider's own signature is checked), the test track's checkout and file links (signed, short-lived), and the page a
  * family lands on after paying.
  */
+/** A page with a heading and a line of text (both escaped), and whatever goes under them. */
+function card(title: string, text: string, more = ''): string {
+  return page(title, `<h1>${esc(title)}</h1><p>${esc(text)}</p>${more}`);
+}
+
 @Controller('hooks')
 @Public()
 @NoTenant()
@@ -55,11 +64,17 @@ export class HooksController {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
+  /** The animated logo in every email's signature (and on these pages). */
+  @Get('mail/tangent.gif')
+  mailLogo(@Res() reply: FastifyReply): void {
+    void reply.type('image/gif').header('cache-control', 'public, max-age=31536000').header('cross-origin-resource-policy', 'cross-origin').send(LOGO);
+  }
+
   /** A receipt or report card opened outside the app from a signed, ten-minute link the app asked for (FamilyController.docLink). */
   @Get('doc/:token')
   async doc(@Param('token') token: string, @Res() reply: FastifyReply): Promise<void> {
     const d = readLink<DocLink>(this.env.SECRETS_KEY, token);
-    if (!d || d.p !== 'doc') { void reply.code(410).type('text/html').send(page('Link expired', '<h1>This link has expired</h1><p>Go back to the app and open it again.</p>')); return; }
+    if (!d || d.p !== 'doc') { void reply.code(410).type('text/html').send(card(tx('This link has expired'), tx('Go back to the app and open it again.'))); return; }
     // A calendar file the phone opens in its own calendar app.
     const ics = (events: CalEvent[], zone: string) => void reply.type('text/calendar; charset=utf-8').header('content-disposition', 'attachment; filename="school.ics"').send(calendarFile(events, zone, token.slice(-12)));
     if (d.kind === 'ics') return ics(d.events, d.zone);
@@ -79,7 +94,7 @@ export class HooksController {
   @Get('app/:slug')
   async app(@Param('slug') slug: string, @Req() req: FastifyRequest, @Res() res: FastifyReply) {
     const info = await this.tenants.registry.school(slug);
-    if (!info) return res.status(404).type('text/html').send(page('Not found', '<h1>We could not find that school</h1><p>Check the letter and try again.</p>'));
+    if (!info) return res.status(404).type('text/html').send(card(tx('We could not find that school'), tx('Check the letter and try again.')));
     const builds = (await this.tenants.registry.pool.query<{ platform: string; url: string | null; store: string | null }>(
       "select distinct on (b.platform) b.platform, b.url, b.store from builds b where b.school_id = $1 and b.status = 'done' order by b.platform, b.created_at desc", [info.id])).rows;
     const played = builds.find((b) => b.platform === 'android');
@@ -89,9 +104,9 @@ export class HooksController {
     const go = /android/i.test(ua) ? android : /iphone|ipad|ipod/i.test(ua) ? ios : null;
     if (go) return res.redirect(go, 302);
     const links = [android && `<a class="btn" href="${esc(android)}">Google Play</a>`, ios && `<a class="btn" href="${esc(ios)}">App Store</a>`].filter(Boolean).join('');
-    return res.type('text/html').send(page(info.name, `<h1>${esc(info.name)}</h1>${links
-      ? `<p>Get the school's app on your phone.</p><form>${links}</form>`
-      : '<p>The school’s app is not in the stores yet. The school will tell you when it is.</p>'}`));
+    return res.type('text/html').send(links
+      ? card(info.name, tx('Get the school’s app on your phone.'), `<form>${links}</form>`)
+      : card(info.name, tx('The school’s app is not in the stores yet. The school will tell you when it is.')));
   }
 
   // ── The test track's checkout ──────────────────────────────────────────────
@@ -99,16 +114,16 @@ export class HooksController {
   @Get('sandbox-pay/:token')
   sandboxPay(@Param('token') token: string, @Res() reply: FastifyReply): void {
     const d = sandboxLink<{ amount: number; cur?: string; desc: string }>(this.env.SECRETS_KEY, token);
-    if (!d) { void reply.code(410).type('text/html').send(page('Link expired', '<h1>This payment link has expired</h1><p>Go back to the app and try again.</p>')); return; }
-    void reply.type('text/html').send(page('Test payment', `<h1>Test payment</h1><p>${esc(d.desc)}</p><div class="amt">${esc(fmtMoney(d.amount / 10 ** currencyDigits(d.cur ?? 'USD'), d.cur ?? 'USD'))}</div>
-<div class="note">This is Tangent's test checkout. No money moves: choose what the bank would say.</div>
-<form method="post"><button name="outcome" value="failed">Payment fails</button><button class="go" name="outcome" value="paid">Pay</button></form>`));
+    if (!d) { void reply.code(410).type('text/html').send(card(tx('This payment link has expired'), tx('Go back to the app and try again.'))); return; }
+    void reply.type('text/html').send(card(tx('Test payment'), d.desc, `<div class="amt">${esc(fmtMoney(d.amount / 10 ** currencyDigits(d.cur ?? 'USD'), d.cur ?? 'USD'))}</div>
+<div class="note">${esc(tx('This is Tangent’s test checkout. No money moves: choose what the bank would say.'))}</div>
+<form method="post"><button name="outcome" value="failed">${esc(tx('Payment fails'))}</button><button class="go" name="outcome" value="paid">${esc(tx('Pay'))}</button></form>`));
   }
 
   @Post('sandbox-pay/:token') @HttpCode(303)
   async sandboxPaid(@Param('token') token: string, @Body() body: { outcome?: string }, @Res() reply: FastifyReply): Promise<void> {
     const d = sandboxLink<{ linkId: string; ref: string; amount: number; back: string }>(this.env.SECRETS_KEY, token);
-    if (!d) { void reply.code(410).type('text/html').send(page('Link expired', '<h1>This payment link has expired</h1>')); return; }
+    if (!d) { void reply.code(410).type('text/html').send(card(tx('This payment link has expired'), tx('Go back to the app and try again.'))); return; }
     await this.payments.apply({ kind: body?.outcome === 'paid' ? 'paid' : 'failed', reference: d.ref, providerPaymentId: `sbp_${d.linkId}`, amountMinor: d.amount, method: 'upi' });
     void reply.redirect(d.back, 303);
   }
@@ -117,11 +132,11 @@ export class HooksController {
   @Get('paid/:school/:order')
   async paid(@Param('school') slug: string, @Param('order') orderId: string, @Res() reply: FastifyReply): Promise<void> {
     const status = await this.tenants.resolve(slug).then((t) => t.pool.query<{ status: string }>('select status from payment_orders where id = $1', [orderId])).then((r) => r.rows[0]?.status).catch(() => undefined);
-    const [title, text] = status === 'paid' ? ['Payment received', 'Thank you. The receipt is in the app.']
-      : status === 'failed' ? ['Payment did not go through', 'No money was taken. Go back to the app to try again.']
-      : status === 'review' ? ['Payment received', 'This fee had already been settled, so the school office will refund the payment or put it towards another fee.']
-      : ['Checking your payment', 'This takes a few seconds. The app shows the receipt as soon as the bank confirms.'];
-    void reply.type('text/html').send(page(title, `<h1>${title}</h1><p>${text}</p><form><a class="btn" href="tangent://open/fees">Back to the app</a></form>`));
+    const [title, text] = status === 'paid' ? [tx('Payment received'), tx('Thank you. The receipt is in the app.')]
+      : status === 'failed' ? [tx('Payment did not go through'), tx('No money was taken. Go back to the app to try again.')]
+      : status === 'review' ? [tx('Payment received'), tx('This fee had already been settled, so the school office will refund the payment or put it towards another fee.')]
+      : [tx('Checking your payment'), tx('This takes a few seconds. The app shows the receipt as soon as the bank confirms.')];
+    void reply.type('text/html').send(card(title!, text!, `<form><a class="btn" href="tangent://open/fees">${esc(tx('Back to the app'))}</a></form>`));
   }
 
   // ── The test track's file storage ──────────────────────────────────────────
@@ -132,7 +147,7 @@ export class HooksController {
     if (!d || d.p !== 'get') { void reply.code(403).send('This link has expired.'); return; }
     const { rows } = await this.hubs.hub.o.pool.query('select mime, data from sandbox_files where key = $1', [d.key]);
     if (!rows[0]) { void reply.code(404).send('Not found'); return; }
-    if (d.name) void reply.header('content-disposition', `attachment; filename="${d.name.replace(/["\\\r\n]/g, '')}"`);
+    if (d.name) void reply.header('content-disposition', disposition(d.name));
     // A signed link is its own permission: the admin, the app and a printed page may show it from another address.
     void reply.header('cross-origin-resource-policy', 'cross-origin').header('cache-control', 'private, max-age=300').type(rows[0].mime).send(rows[0].data);
   }

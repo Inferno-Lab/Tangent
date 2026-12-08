@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/translations/languages.dart';
+import 'package:tangent/core/utils/app_locale.dart';
 
 /// Bricolage Grotesque (the owner's choice, 20 November 2026), with Anek Devanagari for Hindi and Marathi: weight and size
 /// carry the hierarchy at the face's normal width, and its optical size follows the text size as on the approved boards.
@@ -28,7 +29,7 @@ TextStyle hueText(
     // [width] is kept for callers but no longer used: the app's face sets one width (the boards' normal 100).
     fontVariations: [FontVariation('wght', weight), FontVariation('opsz', size.clamp(12, 96))],
     height: height,
-    letterSpacing: em * size,
+    letterSpacing: AppLocale.tracked ? em * size : 0,
     color: color,
     fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
   );

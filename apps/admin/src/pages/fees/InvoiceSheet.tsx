@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type InvoiceDetail } from '@tangent/contracts';
 import { Dialog, ErrorLine, NumberField, Segmented, useShake, EmptyNote, t, Skeleton } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
+import { useShellChrome } from '../../app/Layout';
 import { AreaField, dateLabel, problem } from '../../app/kit';
 import { fmtMoney } from '@tangent/contracts';
 
@@ -28,6 +29,7 @@ export function InvoiceSheet({ id, onClose, say, onCollect }: { id: string; onCl
   const [ask, setAsk] = useState<null | { kind: 'waive' | 'cancel' } | { kind: 'receipt'; paymentId: string; receiptNo: string }>(null);
   const [f, setF] = useState({ amount: '', reason: '' });
   const [err, setErr] = useState<Record<string, string>>({});
+  const methods = useShellChrome().shell?.school.paymentMethods ?? [];
   const may = app.user.permissions.includes('fees.collect');
   const done = (d: InvoiceDetail, m: string) => {
     qc.setQueryData(['invoice', id], d);
@@ -68,7 +70,7 @@ export function InvoiceSheet({ id, onClose, say, onCollect }: { id: string; onCl
             {!d.payments.length && <EmptyNote icon="payments" title={t('admin.invoice_sheet.nothing_paid_yet')} body={t('admin.invoice_sheet.each_payment_against_this_invoice')} />}
             {d.payments.map((p) => (
               <div key={p.id} className="kv" style={{ alignItems: 'center', gap: 8 }}>
-                <span style={{ minWidth: 0 }}>{p.receiptNo} · {dateLabel(p.paidOn)} · {p.method.toUpperCase()}{p.cancelled && <small style={{ display: 'block', color: 'var(--bad)' }}>{t('admin.invoice_sheet.cancelled')}{' '}{p.cancelReason}</small>}</span>
+                <span style={{ minWidth: 0 }}>{p.receiptNo} · {dateLabel(p.paidOn)} · {methods.find((m) => m.key === p.method)?.name ?? t('admin.meetings.online')}{p.cancelled && <small style={{ display: 'block', color: 'var(--bad)' }}>{t('admin.invoice_sheet.cancelled')}{' '}{p.cancelReason}</small>}</span>
                 <b style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                   {fmtMoney(p.amount)}
                   <button className="btn sm" onClick={() => pdf(p.id)}>{t('admin.invoice_sheet.receipt')}</button>

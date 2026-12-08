@@ -32,7 +32,7 @@ export function TypeRows({ kind, busy, onSend, onCancel }: { kind: ImportKind; b
           ))}
         </div>
       </div>
-      {short.length > 0 && <div className="emsg" role="alert" style={{ marginTop: 10 }}>{t('admin.type_rows.fill_in')}{' '}{short.map((c) => c.label).join(', ')} {t('admin.type_rows.on_every_row_you_typed')}</div>}
+      {short.length > 0 && <div className="emsg" role="alert" style={{ marginTop: 10 }}>{t('admin.type_rows.fill_in_every_row', { columns: short.map((c) => c.label).join(', ') })}</div>}
       <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', marginTop: 12, flexWrap: 'wrap' }}>
         <button className="btn sm" onClick={() => setRows([...rows, ...Array.from({ length: 5 }, blank)])}>{t('admin.type_rows.add_5_rows')}</button>
         <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>

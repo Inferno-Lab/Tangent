@@ -3,11 +3,12 @@ import { StaleSettings, newId, recordSettingsVersion, writeSettings } from '@tan
 import { checkSchoolChanges, maySetting, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import { ApiError, forbidden } from '@tangent/nest-kit';
 import type { Registry } from '@tangent/tenancy';
-import { tx, TimetableCycle, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc } from '@tangent/contracts';
+import { formatMessage, tx, type ApprovalKind, TimetableCycle, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc } from '@tangent/contracts';
+import { approvalText, keep } from './approval-text.js';
 import { REGISTRY, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
-import { serverCatalogue } from '@tangent/tenancy';
+import { schoolContext, serverCatalogue } from '@tangent/tenancy';
 
 @Injectable()
 export class AuditService {
@@ -22,7 +23,7 @@ export class AuditService {
     const { rows } = await t.pool.query<{ id: string; at: Date; actor_name: string; action: string; entity: string; detail: Record<string, unknown> }>(
       // Only what the school's own people did: Tangent's set-up, console changes and its jobs have no user of this school.
       "select a.id, a.at, case when a.actor_name = 'self' then u.name else a.actor_name end actor_name, a.action, a.entity, a.detail from audit_log a join users u on u.id = a.actor_id where a.action <> 'school.created' order by a.at desc limit $1", [limit]);
-    return rows.map((r) => ({ id: r.id, at: r.at.toISOString(), actor: r.actor_name, action: r.action, entity: r.entity, detail: auditDetail(r.detail ?? {}) }));
+    return rows.map((r) => ({ id: r.id, at: r.at.toISOString(), actor: r.actor_name, action: r.action, entity: r.entity, detail: auditDetail(r.action.startsWith('approval.') ? { ...r.detail, title: approvalText({ kind: r.entity as ApprovalKind, title: String(r.detail?.title ?? ''), subtitle: '', payload: null }).title } : r.detail ?? {}) }));
   }
 }
 
@@ -50,7 +51,7 @@ export class SettingsService {
     ]);
     const ent = t.info.entitlement;
     return {
-      version: doc.version, values: cfg.settings, entitled: cfg.modules, features: cfg.features, classes: classes.rows, feeHeads: heads.rows, roles: roles.rows, staff: staff.rows, subjects: subjects.rows,
+      version: doc.version, values: cfg.settings, entitled: cfg.modules, features: cfg.features, classes: classes.rows, feeHeads: heads.rows.map((h) => ({ ...h, name: tx(h.name) })), roles: roles.rows.map((r) => ({ ...r, name: tx(r.name) })), staff: staff.rows, subjects: subjects.rows,
       locks: (ent.locks ?? []).map((key) => ({ key, value: ent.overrides?.[key] ?? null, note: ent.lockNotes?.[key] ?? '' })),
     };
   }
@@ -76,13 +77,13 @@ export class SettingsService {
       const same = (await t.pool.query<{ id: string }>("select id from approvals where kind = 'settings' and status = 'pending' and payload->'changes' = $1::jsonb limit 1", [JSON.stringify(changes)])).rows[0];
       if (same) return { pending: true, approvalId: same.id };
       const id = newId('apr');
-      const labels = risky.map((k) => SETTINGS_META[k as keyof typeof SETTINGS_META].label).join(', ');
+      const labels = risky.map((k) => rawOf(SETTINGS_META)[k as keyof typeof SETTINGS_META].label).join(', ');
       // As each setting is now, so the person who decides sees what changes (the change itself is checked again then).
       const now = (await this.effective(t)).settings as Record<string, unknown>;
       const before = Object.fromEntries(Object.keys(changes).map((k) => [k, now[k] ?? null]));
       await t.pool.query(
         "insert into approvals (id, kind, title, subtitle, requester_name, requested_by, payload, status) values ($1,'settings',$2,$3,$4,$5,$6,'pending')",
-        [id, `Change a setting: ${labels}`, patch.note || 'A second person confirms this change before it applies.', user.name, user.id, JSON.stringify({ changes, before, note: patch.note, expectedVersion: patch.expectedVersion })]);
+        [id, keep('setting', { labels }), patch.note || keep('second'), user.name, user.id, JSON.stringify({ changes, before, note: patch.note, expectedVersion: patch.expectedVersion })]);
       await announceApproval(t, id);
       return { pending: true, approvalId: id };
     }
@@ -116,6 +117,12 @@ export class SettingsService {
     const doc: SettingsDoc = { version: meta.rows[0]?.value ?? 1, values, locked: t.info.entitlement.locks, updatedAt: updated?.toISOString() ?? null };
     this.cache.set(t.info.slug, { at: Date.now(), doc });
     return doc;
+  }
+
+  /** Whose file a download is: the school's name and colour, for a spreadsheet or a PDF. */
+  async look(t: TenantCtx): Promise<{ school: string; color: string }> {
+    const v = (await this.doc(t)).values;
+    return { school: String(v['school.name'] ?? t.info.name), color: String(v['brand.color'] ?? '') };
   }
 
   /** The weekdays (0 is Sunday) the school is closed every week (console: Academic year → Closed every week on). */
@@ -169,7 +176,7 @@ export class SettingsService {
   }> {
     const v = await this.settingsOf(t);
     const scale = v['grading.scale'] as GradingScale;
-    const fallback: GradingScheme = { key: 'school', name: 'Grades', kind: 'bands', passPct: v['grading.passPct'] as number, bands: scale };
+    const fallback: GradingScheme = { key: 'school', name: tx('Grades'), kind: 'bands', passPct: v['grading.passPct'] as number, bands: scale };
     const schemes = v['grading.schemes'] as GradingScheme[] | undefined;
     const scheme = schemeFor(schemes, fallback, at);
     return {
@@ -249,12 +256,15 @@ export class SettingsService {
 }
 
 type Channel = 'sms' | 'email' | 'whatsapp' | 'push';
-export interface OutMsg { channel: Channel; to: string; subject?: string; body: string; key?: string; vars?: Record<string, string>; sendAfter?: Date | null; now?: boolean }
+/** What a message fills in. A date, an amount or a word is given as a function: it is written in each reader's own language. */
+export type MessageVars = Record<string, string | number | (() => string)>;
+/** How a request ended, as a message says it. */
+export const statusWord = (status: string): string => (status === 'approved' ? tx('approved') : status === 'cancelled' ? tx('cancelled') : tx('declined'));
+export interface OutMsg { channel: Channel; to: string; subject?: string; body: string; key?: string; vars?: Record<string, string>; /** The reader's language, which `body` is in. */ lang?: string; sendAfter?: Date | null; now?: boolean }
 
 // Where a notification opens in the app: each message says so (MESSAGE_EVENTS).
 const OPENS: Record<string, string> = Object.fromEntries(MESSAGE_EVENTS.filter((e) => e.opens).map((e) => [e.key, e.opens!]));
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**
  * Refuses leave that overlaps leave already asked for or given (a family asking twice, the office recording what a parent
@@ -297,18 +307,8 @@ export async function checkLeaveClash(q: { query: TenantCtx['pool']['query'] }, 
   if (r.rowCount) throw new ApiError('conflict', tx('There is already leave for some of these days.'), { fields: { from: tx('Overlaps other leave.') } });
 }
 
-/** One email layout for every school: its name across the top in its brand colour, the message, and who sent it. */
-export function emailHtml(school: string, color: string, body: string): string {
-  // An email is not a page: mail clients need literal colours, so the school's brand colour is written in.
-  const c = /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#3D5AFE';
-  return `<!doctype html><html><body style="margin:0;background:#f4f4f6;font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden">
-<tr><td style="background:${c};color:#ffffff;padding:16px 24px;font-size:18px;font-weight:600">${esc(school)}</td></tr>
-<tr><td style="padding:24px;color:#1d1d22;font-size:15px;line-height:1.55">${esc(body).replace(/\n/g, '<br>')}</td></tr>
-<tr><td style="padding:0 24px 20px;color:#6b6b76;font-size:12px">Sent by ${esc(school)} with Tangent.</td></tr>
-</table></td></tr></table></body></html>`;
-}
+// Staff messages that ask for something in the admin carry a button to it.
+const IN_ADMIN: Record<string, string> = { 'staff.invite': '', 'approval.new': '/approvals', 'approval.waiting': '/approvals', 'report.scheduled': '/reports' };
 
 /**
  * Sends messages through the Integrations Hub: every message is a row in message_log, routed to the school's connection (or the
@@ -341,9 +341,17 @@ export class Messenger {
     const doc = list.some((m) => m.channel === 'email') ? (await this.settings.doc(t)).values : {};
     const out = list.map((m) => {
       const refuse = counted(m) && used++ >= limit ? `This month's ${limit} texts are used up. Tangent can raise the limit in the console.` : undefined;
-      const html = m.channel === 'email' ? emailHtml(String(doc['school.name'] ?? t.info.name), String(doc['brand.color'] ?? ''), m.body) : undefined;
+      const said = (text: string, p?: Record<string, string>) => formatMessage(serverCatalogue(m.lang ?? 'en')[text] ?? text, p, m.lang ?? 'en');
+      const name = String(doc['school.name'] ?? t.info.name);
+      const at = m.key === undefined ? undefined : IN_ADMIN[m.key];
+      const mail = m.channel !== 'email' ? undefined : {
+        name, mark: String(doc['brand.logoText'] ?? ''), color: String(doc['brand.color'] ?? ''), lang: m.lang ?? 'en', sent: said('Sent by {name} with Tangent.', { name }), open: said('Open'),
+        contact: [doc['school.address'], doc['school.phone']].map((x) => String(x ?? '').trim()).filter(Boolean),
+        code: m.key?.startsWith('auth.') || m.key === 'visitor.pass' ? m.vars?.code : m.key === 'staff.invite' ? m.vars?.password : undefined,
+        ...(at === undefined ? {} : { action: { label: at ? said('Open') : said('Sign in'), url: `${this.hubs.baseUrl}/s/${t.info.slug}${at}` } }),
+      };
       return {
-        schoolId: t.info.id, schoolSlug: t.info.slug, channel: m.channel, to: m.to, body: m.body, subject: m.subject, html, messageKey: m.key,
+        schoolId: t.info.id, schoolSlug: t.info.slug, channel: m.channel, to: m.to, body: m.body, subject: m.subject, mail, language: m.lang, messageKey: m.key,
         vars: { ...(m.key && OPENS[m.key] ? { route: OPENS[m.key]! } : {}), ...(m.vars ?? {}) }, sendAfter: m.sendAfter, now: m.now, refuse,
       };
     });
@@ -357,7 +365,7 @@ export class Messenger {
    * quiet hours only: in quiet hours a message is held until they end, then the dispatcher sends it.
    * Returns how many recipients were reached on at least one channel.
    */
-  async notify(t: TenantCtx, key: string, who: { to: string; email?: string | null; vars: Record<string, string | number> }[]): Promise<number> {
+  async notify(t: TenantCtx, key: string, who: { to: string; email?: string | null; vars: MessageVars }[]): Promise<number> {
     const ev = MESSAGE_EVENTS.find((e) => e.key === key);
     if (!ev) throw new Error(`Unknown message ${key}`);
     // A school without the module or feature a message belongs to never gets it (fee reminders without Fees, and so on).
@@ -402,9 +410,9 @@ export class Messenger {
     const out: OutMsg[] = [];
     for (const w of who.filter((x) => !off.has(digits(x.to)))) {
       const lang = langs.get(digits(w.to)) ?? schoolLang;
-      const vars = Object.fromEntries(Object.entries({ ...w.vars, school: w.vars.school ?? school }).map(([k, v]) => [k, String(v)]));
+      const vars = schoolContext.run({ ...schoolContext.getStore(), lang }, () => Object.fromEntries(Object.entries({ ...w.vars, school: w.vars.school ?? school }).map(([k, v]) => [k, String(typeof v === 'function' ? v() : v)])));
       const body = textIn(lang).replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
-      const m = { key, vars, body, sendAfter };
+      const m = { key, vars, body, sendAfter, lang };
       const before = out.length;
       // What the school sends on, less what this person turned off; never nothing: then the school's first channel stays.
       // A family with only an email (or only a phone) is reached on what it has: never a text to an empty number.

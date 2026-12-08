@@ -15,8 +15,8 @@ export interface Harness {
   api: NestFastifyApplication;
   server: DevPostgres;
   registry: pg.Pool;
-  c: (method: string, url: string, opts?: { token?: string; body?: unknown }) => Promise<{ status: number; json: any }>;
-  s: (method: string, url: string, opts?: { token?: string; body?: unknown; school: string }) => Promise<{ status: number; json: any }>;
+  c: (method: string, url: string, opts?: { token?: string; body?: unknown }) => Promise<{ status: number; json: any; raw: Buffer }>;
+  s: (method: string, url: string, opts?: { token?: string; body?: unknown; school: string }) => Promise<{ status: number; json: any; raw: Buffer }>;
   signIn: (email?: string, password?: string) => Promise<string>;
   /** Invites a team member and joins with the link, as the person would: they choose the password. */
   invite: (token: string, body: { name: string; email: string; roles: string[] }, password: string) => Promise<{ status: number; json: any }>;
@@ -53,11 +53,11 @@ export async function startHarness(extra: Record<string, string> = {}): Promise<
     });
     let json: any = null;
     try { json = JSON.parse(res.body); } catch { json = res.body; }
-    return { status: res.statusCode, json };
+    return { status: res.statusCode, json, raw: res.rawPayload };
   };
   const c = call(console_) as Harness['c'];
   const s = call(api) as Harness['s'];
-  const signIn = async (email = 'kaushal@tangent.app', password = 'nest2026') => {
+  const signIn = async (email = 'kaushal@tangent.uno', password = 'nest2026') => {
     const a = await c('POST', '/console/v1/auth/login', { body: { identifier: email, password } });
     const b = await c('POST', '/console/v1/auth/verify', { body: { challengeId: a.json.challenge.challengeId, code: '424242' } });
     return b.json.accessToken as string;

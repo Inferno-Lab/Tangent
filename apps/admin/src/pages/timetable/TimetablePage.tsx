@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { firstName, fmtNumber, addDays, dayLabel, dayMonth, dayName, schoolMinutes, schoolToday, weekday, type SlotRow, type TimetableView as TT, subjectColour } from '@tangent/contracts';
-import { Dialog, EmptyCard, PageScope, tintFor, useToast, EmptyState, t as tr, Skeleton } from '@tangent/web-ui';
+import { Dialog, EmptyCard, PageScope, tintFor, useToast, EmptyState, t as tr, Skeleton, printDoc } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { useSetting } from '../../app/kit';
@@ -127,6 +127,11 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
   const canEdit = app.user.permissions.includes('timetable.edit');
   const fixedNow = !!cur?.substituteId;
 
+  // The class's whole week on one sheet, whichever view is open.
+  const print = () => printDoc({ title: tr('admin.timetable_page.class_2', { name: data.className }), by: chrome.shell?.school.name ?? '', notes: [`${tr('admin.timetable_page.timetable')} · ${chrome.shell?.term.name || tr('admin.timetable_page.this_year')}`], grid: true, landscape: true,
+    head: ['', ...DAYS.map(nameOf)], rows: data.periods.map((p) => p.kind !== 'period' ? [`${p.label} · ${tr('admin.timetable_page.to_2', { starts: p.starts, ends: p.ends })}`]
+      : [{ text: p.label, sub: tr('admin.timetable_page.to_2', { starts: p.starts, ends: p.ends }) }, ...DAYS.map((d) => { const s = data.slots.find((x) => x.day === d && x.period === p.idx); return s ? { text: s.subjectName, sub: [s.substituteName ?? s.teacherName, s.room].filter(Boolean).join(' · ') } : ''; })]) });
+
   const v = { ...chrome, tabs,
     className: data.className, term: chrome.shell?.term.name || tr('admin.timetable_page.this_year'), version: data.version, isDraft: data.draftChanges > 0, draftChanges: data.draftChanges,
     clsOpen: clsOpen ? 'open' : '', clsExp: clsOpen ? 'true' : 'false', clsLabel: tr('admin.timetable_page.class', { className: data.className }),
@@ -150,7 +155,7 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
       bad: selBad, fixedNow, fine: !!cur && !selBad && !fixedNow, other: clash ? clash.classNames.filter((n) => n !== data.className).join(', ') || tr('admin.timetable_page.another_class') : '',
       suggest: clash?.suggestion ? firstName(clash.suggestion.teacherName) : null },
     canEdit, canPublish: app.user.permissions.includes('timetable.publish'),
-    openWeek: () => setTool('week'), print: () => window.print(),
+    openWeek: () => setTool('week'), print,
     periodTools: canEdit && curDef?.kind === 'period' ? (
       <button className="btn sm" onClick={() => setTool(cur ? 'change' : 'place')}>{cur ? tr('admin.timetable_page.change_subject_or_room') : tr('admin.timetable_page.place_a_lesson')}</button>
     ) : null,

@@ -4,6 +4,7 @@ import { phoneProblem } from './phones.js';
 import { formatProblem } from './formats.js';
 import { RESERVED_SLUGS, SLUG_RE } from './common.js';
 import type { Limits, ModuleDates } from './config.js';
+import { SCHOOL_AUDIT_WORDS } from './audit-words.js';
 import { isLanguage, localized, localizedLabels } from './i18n.js';
 
 export const CONSOLE_ROLES = ['super_admin', 'implementation', 'support', 'release_manager', 'finance', 'compliance', 'auditor'] as const;
@@ -482,6 +483,8 @@ export interface SandboxMessage {
   to: string;
   subject: string | null;
   body: string;
+  /** An email as it would arrive, for the Test inbox to show. */
+  html?: string;
   createdAt: string;
 }
 
@@ -831,8 +834,8 @@ export const appIdFor = (slug: string, prefix = 'com.tangent.') => `${prefix.end
 
 /** Console history in words: each entry's action key as people read it (every console page shows these, never the key). */
 const AUDIT_WORDS: Record<string, string> = {
-  'auth.authenticator_added': 'Added an authenticator', 'auth.authenticator_reset': 'Reset their authenticator', 'auth.password_changed': 'Changed their password',
-  'auth.password_reset': 'Reset their password', 'auth.refresh_replayed': 'A stolen sign-in was stopped', 'auth.signed_in': 'Signed in', 'billing.generated': 'Created the month’s invoices',
+  'auth.authenticator_reset': 'Reset their authenticator', 'auth.password_changed': 'Changed their password',
+  'billing.generated': 'Created the month’s invoices',
   'blueprint.activated': 'Switched a blueprint on', 'blueprint.saved': 'Saved a blueprint', 'build.requested': 'Asked for an app build', 'cell.changed': 'Changed a cell',
   'cell.created': 'Added a cell', 'cell.removed': 'Removed a cell', 'checklist.changed': 'Changed an app store step', 'config.changed': 'Changed settings', 'flag.removed': 'Removed a flag',
   'flag.set': 'Switched a flag', 'import.committed': 'Imported records', 'import.file_set_aside': 'Set a school’s file aside', 'import.sample_loaded': 'Loaded a test school',
@@ -843,8 +846,8 @@ const AUDIT_WORDS: Record<string, string> = {
   'invoice.status': 'Changed an invoice', 'job.retried': 'Retried a background job', 'migration.readiness': 'Ticked a go-live item', 'plan.added': 'Added a plan',
   'plan.changed': 'Changed a plan', 'plan.removed': 'Removed a plan', 'policy.changed': 'Changed the rules for risky changes', 'provision.retried': 'Retried a set-up step',
   'provision.step_skipped': 'Skipped a set-up step', 'release.created': 'Created a release', 'release.done': 'Finished a release', 'release.halted': 'A release stopped by itself',
-  'release.rolled_back': 'Marked a release rolled back', 'release.started': 'Started a release', 'role.removed': 'Removed a role', 'role.saved': 'Saved a role',
-  'school.created': 'Created the school', 'school.details': 'Changed the school’s details', 'school.exported': 'Exported everything', 'school.logo': 'Changed the logo',
+  'release.rolled_back': 'Marked a release rolled back', 'release.started': 'Started a release',
+  'school.created': 'Created the school', 'school.details': 'Changed the school’s details', 'school.logo': 'Changed the logo',
   'school.went_live': 'Took the school live', 'staff.role_set': 'Put a person into a role', 'support.ended': 'Ended a support session', 'support.started': 'Started a support session',
   'team.added': 'Added a team member', 'team.changed': 'Changed a team member', 'team.invited': 'Invited a team member', 'team.removed': 'Removed a team member', 'theme.changed': 'Changed the console colours',
   'request.done': 'Answered a request: done', 'request.declined': 'Answered a request: declined',
@@ -852,6 +855,7 @@ const AUDIT_WORDS: Record<string, string> = {
 const PHASES: Record<string, string> = { requested: 'asked', rejected: 'rejected', finished: 'carried out', approved: 'approved' };
 
 export function auditLabel(action: string): string {
+  if (SCHOOL_AUDIT_WORDS[action]) return SCHOOL_AUDIT_WORDS[action]!;
   if (AUDIT_WORDS[action]) return AUDIT_WORDS[action]!;
   const m = /^action\.(.+)\.(requested|rejected|finished|approved)$/.exec(action);
   if (m && m[1]! in ACTION_LABELS) return `${ACTION_LABELS[m[1] as keyof typeof ACTION_LABELS]}: ${PHASES[m[2]!]}`;

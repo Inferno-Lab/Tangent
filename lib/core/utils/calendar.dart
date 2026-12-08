@@ -10,7 +10,7 @@ Future<void> addToCalendar({
   String details = '',
   int? remindMinutes,
 }) async {
-  final day = DateFormat('yyyy-MM-dd');
+  final day = DateFormat('yyyy-MM-dd', 'en');
   return openFromServer(
     (r) => r.post('/calendar/link', {
       'events': [

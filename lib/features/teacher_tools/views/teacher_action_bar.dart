@@ -40,8 +40,8 @@ class TeacherActionBar extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    DefaultTextStyle.merge(style: context.type.t, maxLines: 1, overflow: TextOverflow.ellipsis, child: text),
-                    if (sub != null) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.s),
+                    DefaultTextStyle.merge(style: context.type.t, maxLines: 2, overflow: TextOverflow.ellipsis, child: text),
+                    if (sub != null) Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.s),
                   ],
                 ),
               ),

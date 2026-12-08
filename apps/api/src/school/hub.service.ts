@@ -29,6 +29,9 @@ export class HubService implements OnModuleInit, OnApplicationShutdown {
     });
   }
 
+  /** The server's public address (https://tangent.uno). */
+  get baseUrl(): string { return this.env.API_BASE_URL.replace(/\/$/, ''); }
+
   handle(kind: string, fn: (job: Job) => Promise<string | void>): void {
     this.handlers.set(kind, fn);
   }

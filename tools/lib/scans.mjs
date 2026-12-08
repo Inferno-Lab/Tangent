@@ -99,7 +99,7 @@ export const gaps = () => {
   // blank inside a card
   for (const el of boxes) {
     const r = el.getBoundingClientRect();
-    if (r.height < 260 || r.width < 240) continue;
+    if (r.height < 260 || r.width < 240 || el.matches('iframe')) continue;
     const cs = getComputedStyle(el);
     let content = r.top + parseFloat(cs.paddingTop);
     for (const d of el.querySelectorAll('*')) {
@@ -713,4 +713,116 @@ export const ux = async () => {
   for (let i = 0; i < 180 && !scoped && !head(); i++) await new Promise((r) => requestAnimationFrame(r));
   if (!scoped && !head()) out.push('the page has no visible heading (h1)');
   return [...new Set(out)].slice(0, 20);
+};
+
+/**
+ * Level: every control on a page or popup, labelled field or not (filters in a card's head, a date beside a Save button, a
+ * select in a list row). Two controls next to each other sit on one line, and boxes of one kind of job (fields, selects,
+ * date boxes, buttons with words) are one height: the owner kept finding rows the `fields` scan, which reads labelled fields,
+ * never saw.
+ */
+export const level = () => {
+  const out = [];
+  const root = window.__scanRoot ?? document.querySelector('.mn') ?? document.body;
+  const CTL = '.inp, .srch, .sx, .hws, .seg, .btn, .fp, .sw, .swr, .cb, .mini, .cpk-btn, input:not([type=hidden]):not([type=file]), textarea, select';
+  const ctl = [...root.querySelectorAll(CTL)].filter((el) => {
+    if (el.parentElement?.closest(CTL) || el.closest('.sxp, .pvr, .toast, .tipx, [aria-hidden=true], .orb')) return false;
+    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+    // A row scrolled out of its list is not beside what stands under the list.
+    const list = el.closest('.lscroll')?.getBoundingClientRect();
+    if (list && (r.bottom > list.bottom + 1 || r.top < list.top - 1)) return false;
+    return r.width > 4 && r.height > 4 && s.visibility !== 'hidden' && s.opacity !== '0' && s.position !== 'absolute' && s.position !== 'fixed';
+  }).map((el) => ({ el, r: el.getBoundingClientRect(), area: el.matches('textarea') || !!el.querySelector('textarea') }));
+  const said = (c) => `“${(c.el.getAttribute('aria-label') || c.el.querySelector('[aria-label]')?.getAttribute('aria-label') || c.el.closest('.fld')?.querySelector('label')?.textContent || c.el.textContent || c.el.className || '').trim().slice(0, 26)}”`;
+  const field = (c) => c.el.matches('.inp, .srch, .sx, .hws, input, select');
+  const boxed = (c) => field(c) || c.el.matches('.seg, .btn, .cpk-btn');
+  const card = (c) => c.el.closest('.save, .bulk, .pane-foot, .card, .cell, .row, .mod, .drw, li, .rw, .tile') ?? root;
+  for (const a of ctl) {
+    // The nearest control to its right on the same line, in the same card or row.
+    const b = ctl.filter((o) => o !== a && o.r.left >= a.r.right - 1 && Math.min(a.r.bottom, o.r.bottom) - Math.max(a.r.top, o.r.top) > Math.min(a.r.height, o.r.height) * 0.4)
+      .sort((x, y) => x.r.left - y.r.left)[0];
+    if (!b || b.r.left - a.r.right > 48 || card(a) !== card(b) || a.area || b.area) continue;
+    const mid = Math.abs((a.r.top + a.r.bottom) / 2 - (b.r.top + b.r.bottom) / 2);
+    // A choice that wraps onto a second line makes its select taller; the top edge is what lines up then.
+    if (mid > 1.6 && Math.abs(a.r.top - b.r.top) > 1.6) out.push(`${said(a)} and ${said(b)} are ${Math.round(Math.max(mid, 2))}px off one line`);
+    else if (boxed(a) && boxed(b) && (field(a) || field(b)) && Math.abs(a.r.height - b.r.height) > 1.6) out.push(`${said(a)} is ${Math.round(a.r.height)}px tall beside ${said(b)} at ${Math.round(b.r.height)}px`);
+  }
+  return [...new Set(out)];
+};
+
+/**
+ * Looks: nothing looks like it does something it does not. An arrow on a select nobody here can open, a switch or a field icon
+ * that is off, a hand cursor on something with no action; and nothing shows a state it is not in (an unticked box with a tick).
+ */
+export const looks = () => {
+  const out = [];
+  const root = window.__scanRoot ?? document.querySelector('.mn') ?? document.body;
+  const seen = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.opacity !== '0'; };
+  const text = (el) => `“${(el.getAttribute('aria-label') || el.textContent || el.className || '').trim().slice(0, 30)}”`;
+  for (const c of root.querySelectorAll('.sxc, .cv')) if (seen(c) && c.closest(':disabled')) out.push(`${text(c.closest(':disabled'))} cannot be opened here but shows an arrow`);
+  for (const c of root.querySelectorAll('.sw:disabled')) if (seen(c)) out.push(`${text(c)} is a switch nobody here can turn`);
+  for (const c of root.querySelectorAll('.inp')) if (c.querySelector(':is(input,textarea):disabled') && [...c.querySelectorAll('button')].some(seen)) out.push(`${text(c.closest('.fld') ?? c)} cannot be changed here but has a button in it`);
+  for (const c of root.querySelectorAll('.cb, [role=checkbox], [role=radio], .rd')) {
+    const on = c.getAttribute('aria-checked') === 'true' || c.matches('.on') || !!c.closest('.on, [aria-checked=true], [aria-pressed=true]');
+    if (!on && [...c.querySelectorAll('svg')].some(seen)) out.push(`${text(c)} is not ticked but shows a tick`);
+  }
+  // React keeps an element's handlers on it: a hand cursor with no click handler on it or around it, and no link or button, does nothing.
+  const acts = (el) => { for (let p = el; p && p !== document.body; p = p.parentElement) {
+    if (p.matches('a[href], button, label, input, select, textarea, summary, [role=button], [draggable=true]')) return true;
+    const k = Object.keys(p).find((x) => x.startsWith('__reactProps$')); const props = k ? p[k] : {};
+    if (props.onClick || props.onPointerDown || props.onMouseDown) return true; } return false; };
+  for (const el of root.querySelectorAll('*')) {
+    if (getComputedStyle(el).cursor !== 'pointer' || (el.parentElement && getComputedStyle(el.parentElement).cursor === 'pointer') || !seen(el)) continue;
+    if (!acts(el) || el.matches(':disabled')) out.push(`${text(el)} (${el.className || el.tagName.toLowerCase()}) has a hand cursor but does nothing`);
+  }
+  return [...new Set(out)].slice(0, 12);
+};
+
+/**
+ * Pops: opens every dropdown, calendar, time list, colour picker and menu on the page or popup and checks that all of it is
+ * inside the window, on top, and not cut across. (One of each kind of button per place: a list's hundred selects open alike.)
+ */
+export const pops = async () => {
+  const out = [];
+  const root = window.__scanRoot ?? document.querySelector('.mn') ?? document.body;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const OPEN = '.sxp:not([data-leaving]), .pvr:not([data-leaving]), .popm:not([data-leaving])';
+  const all = [...root.querySelectorAll('[role=combobox], [aria-haspopup]')].filter((b) => !b.disabled && b.getBoundingClientRect().width > 0 && b.getAttribute('aria-expanded') === 'false');
+  const kinds = new Map();
+  for (const b of all) { const k = `${b.className}|${b.closest('.rw, .cell, .row, li') ? 'row' : Math.round(b.getBoundingClientRect().left / 120)}`; (kinds.get(k) ?? kinds.set(k, []).get(k)).push(b); }
+  const test = [...new Set([...kinds.values()].flatMap((l) => [l[0], l.at(-1)]))].slice(0, 24);
+  for (const b of test) {
+    if (!b.isConnected) continue;
+    b.scrollIntoView({ block: 'center', behavior: 'instant' });
+    b.click();
+    await wait(90);
+    const p = [...document.querySelectorAll(OPEN)].at(-1);
+    const name = `“${(b.getAttribute('aria-label') || b.textContent || '').trim().slice(0, 28)}”`;
+    if (p) {
+      const r = p.getBoundingClientRect();
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`what ${name} opens runs out of the window (${Math.round(r.left)},${Math.round(r.top)} to ${Math.round(r.right)},${Math.round(r.bottom)} in ${innerWidth}×${innerHeight})`);
+      if (p.scrollWidth > p.clientWidth + 1) out.push(`what ${name} opens is cut across (${p.scrollWidth} in ${p.clientWidth}px)`);
+      if (p.matches('.pvr') && p.scrollHeight > p.clientHeight + 2 && p.scrollHeight < innerHeight - 24) out.push(`what ${name} opens is cut at the bottom (${p.scrollHeight} in ${p.clientHeight}px)`);
+      for (const [x, y] of [[r.left + 12, r.top + 12], [r.right - 12, r.top + 12], [r.left + 12, r.bottom - 12], [r.right - 12, r.bottom - 12]]) {
+        const at = document.elementFromPoint(x, y);
+        if (at && !p.contains(at) && x > 0 && y > 0 && x < innerWidth && y < innerHeight) { out.push(`what ${name} opens is covered by ${at.className || at.tagName}`); break; }
+      }
+      (document.activeElement && p.contains(document.activeElement) ? document.activeElement : p).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await wait(60);
+      if (b.getAttribute('aria-expanded') === 'true') b.click();
+      await wait(60);
+    }
+  }
+  return [...new Set(out)];
+};
+
+/** English left showing in an admin read in another language (check-pages --lang): `texts` are the English lines that have a translation. */
+export const english = (texts = []) => {
+  const known = new Set(texts);
+  const out = new Set();
+  const root = window.__scanRoot ?? document.body;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.data.trim(); if (known.has(t) && n.parentElement?.getClientRects().length) out.add(`“${t.slice(0, 80)}”`); }
+  for (const el of root.querySelectorAll('[placeholder],[aria-label],[data-tip]')) for (const a of ['placeholder', 'aria-label', 'data-tip']) { const t = el.getAttribute(a); if (known.has(t)) out.add(`${a} “${t.slice(0, 80)}”`); }
+  return [...out];
 };

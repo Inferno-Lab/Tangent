@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { RoleError, commitImport, deleteRole, exportRows, newId, previewImport, saveRole, toCsv } from '@tangent/db';
+import { RoleError, commitImport, deleteRole, exportRows, newId, kindXlsx, ownKind, previewImport, saveRole } from '@tangent/db';
 import {
   PERMISSIONS, PERMISSION_CATALOG, initials, permissionAvailable, type ImportResult, type RoleDefSave,
   type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StudentDetail, tx } from '@tangent/contracts';
@@ -71,7 +71,8 @@ export class PeopleService {
     if (loop.rowCount) throw new ApiError('validation', tx('That would make them each other’s line manager.'), { fields: { managerId: tx('Choose someone else.') } });
   }
 
-  async staff(t: TenantCtx, q: { query?: string; id?: string } = {}): Promise<StaffRow[]> {
+  /** The staff list; for `reader`, it says who has more access than they do (`above`: not theirs to change). */
+  async staff(t: TenantCtx, q: { query?: string; id?: string } = {}, reader?: Actor): Promise<StaffRow[]> {
     const { rows } = await t.pool.query<StaffSql>(
       `select u.id, u.name, u.email, u.phone, u.status, s.designation, s.department, s.joined_on::text, s.max_periods_per_week max_periods, s.custom, s.looks_after, s.machine_id,
          u.invited_at is not null or u.password_hash is not null invited, u.last_login_at is not null signed_in, s.manager_id, m.name manager_name,
@@ -83,12 +84,14 @@ export class PeopleService {
     const ids = rows.map((r) => r.id);
     const [subs, roles] = await Promise.all([
       t.pool.query<{ user_id: string; id: string; name: string }>('select ss.user_id, s.id, s.name from staff_subjects ss join subjects s on s.id = ss.subject_id where ss.user_id = any($1) order by s.name', [ids]),
-      t.pool.query<{ user_id: string; id: string; name: string }>('select ur.user_id, r.id, r.name from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = any($1) order by r.name', [ids]),
+      t.pool.query<{ user_id: string; id: string; name: string; permissions: string[] }>('select ur.user_id, r.id, r.name, r.permissions from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = any($1) order by r.name', [ids]),
     ]);
+    const above = reader && (await this.reach(t, reader));
     return rows.map((r) => ({
+      ...(above && { above: r.id !== reader.id && above(roles.rows.filter((x) => x.user_id === r.id).flatMap((x) => x.permissions)) }),
       id: r.id, name: r.name, initials: initials(r.name), email: r.email, phone: r.phone, designation: r.designation, department: r.department,
       subjects: subs.rows.filter((s) => s.user_id === r.id).map((s) => ({ id: s.id, name: s.name })),
-      roles: roles.rows.filter((x) => x.user_id === r.id).map((x) => ({ id: x.id, name: x.name })),
+      roles: roles.rows.filter((x) => x.user_id === r.id).map((x) => ({ id: x.id, name: tx(x.name) })),
       periodsPerWeek: Number(r.periods), maxPeriods: r.max_periods, status: r.status === 'active' ? 'active' : 'inactive', joinedOn: r.joined_on,
       access: r.signed_in ? 'signed_in' : r.invited ? 'invited' : 'none', custom: r.custom ?? {}, managerId: r.manager_id, managerName: r.manager_name, looksAfter: r.looks_after ?? [], machineId: r.machine_id,
     }));
@@ -199,7 +202,7 @@ export class PeopleService {
     }
     if (body.roleIds || body.looksAfter || body.status === 'inactive' || body.resetAuthenticator || (!me && (email || phone))) await this.auth.bumpVersion(t, id);
     if (!me && (email || phone)) {
-      const said = tx('The sign-in {what} of your Tangent account at {school} was changed by {by}. If you did not expect this, tell your school office.', { what: email ? 'email' : 'phone number', school: t.info.shortName, by: user.name });
+      const said = tx('The sign-in {what, select, email {email} other {phone number}} of your Tangent account at {school} was changed by {by}. If you did not expect this, tell your school office.', { what: email ? 'email' : 'phone', school: t.info.shortName, by: user.name });
       if (email && cur.email) await this.messenger.send(t, { channel: 'email', to: cur.email, subject: tx('Your sign-in email was changed'), body: said }).catch(() => undefined);
       if (phone && cur.phone) await this.messenger.send(t, { channel: 'sms', to: cur.phone, body: said }).catch(() => undefined);
     }
@@ -242,10 +245,8 @@ export class PeopleService {
   }
 
   /** Everyone on staff, in the import sheet's columns, so it can go back in after editing. */
-  async exportStaff(t: TenantCtx): Promise<string> {
-    const rows = await exportRows(t.pool, 'staff');
-    const cols = rows[0] ? Object.keys(rows[0]) : [];
-    return toCsv([cols, ...rows.map((r) => cols.map((c) => r[c] ?? ''))]);
+  async exportStaff(t: TenantCtx): Promise<Buffer> {
+    return kindXlsx((await ownKind(t.pool, 'staff'))!, await exportRows(t.pool, 'staff'), await this.settings.look(t));
   }
 
   // Admissions
@@ -325,7 +326,7 @@ export class PeopleService {
     if (moving && def?.tellFamily && (cur.phone || cur.email)) {
       const school = (await this.settings.effective(t)).school.name;
       await this.messenger.notify(t, stage === 'offer' ? 'admissions.offer' : 'admissions.stage',
-        [{ to: cur.phone, email: cur.email, vars: { child: cur.childName, stage: def.name, date: stageOn ? fmtDate(stageOn, 'day') : '', school } }]);
+        [{ to: cur.phone, email: cur.email, vars: { child: cur.childName, stage: def.name, date: () => stageOn ? fmtDate(stageOn, 'day') : '', school } }]);
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: moving ? 'admission.moved' : 'admission.changed', entity: 'enquiry', entityId: id, detail: { child: cur.childName, to: stage } });
     return this.enquiry(t, id);
@@ -394,10 +395,12 @@ export class PeopleService {
    * contacts, results; PERMISSION_CATALOG's `sensitive`) they do not hold. Everyday work is not held back: the office manager
    * puts a new teacher in the Teacher role though they mark no roll call themselves.
    */
-  private async above(t: TenantCtx, user: Actor, perms: readonly string[]): Promise<boolean> {
-    if (await holdsKeys(t, user.id)) return false;
+  private async above(t: TenantCtx, user: Actor, perms: readonly string[]): Promise<boolean> { return (await this.reach(t, user))(perms); }
+
+  private async reach(t: TenantCtx, user: Actor): Promise<(perms: readonly string[]) => boolean> {
+    if (await holdsKeys(t, user.id)) return () => false;
     const cfg = await this.settings.effective(t);
-    return beyond(user, perms.filter((p) => SENSITIVE.has(p) && permissionAvailable(p, cfg)));
+    return (perms) => beyond(user, perms.filter((p) => SENSITIVE.has(p) && permissionAvailable(p, cfg)));
   }
 
   /** Everything a person's roles let them do. */
@@ -419,7 +422,7 @@ export class PeopleService {
     // Permissions outside the plan are refused by the role check below, with its own words.
     await this.mayChangeRole(t, user, id, body.permissions, (p) => real(p) && permissionAvailable(p, cfg));
     await roleCall(() => saveRole(t.pool, { id: user.id, name: user.name }, id, body, (p) => permissionAvailable(p, cfg)));
-    return this.roles(t);
+    return this.roles(t, user);
   }
 
   async deleteRole(t: TenantCtx, user: Actor, id: string): Promise<RoleRow[]> {
@@ -427,13 +430,14 @@ export class PeopleService {
     const cfg = await this.settings.effective(t);
     await this.mayChangeRole(t, user, id, [], (p) => real(p) && permissionAvailable(p, cfg));
     await roleCall(() => deleteRole(t.pool, { id: user.id, name: user.name }, id));
-    return this.roles(t);
+    return this.roles(t, user);
   }
 
-  async roles(t: TenantCtx): Promise<RoleRow[]> {
+  async roles(t: TenantCtx, reader: Actor): Promise<RoleRow[]> {
     const { rows } = await t.pool.query<{ id: string; key: string; name: string; description: string; permissions: string[]; locked: boolean; people: string }>(
       'select r.id, r.key, r.name, r.description, r.permissions, r.locked, (select count(*) from user_roles ur where ur.role_id = r.id) people from roles r order by r.locked desc, r.name');
     const known = new Set<string>(PERMISSIONS);
-    return rows.map((r) => ({ id: r.id, key: r.key, name: r.name, description: r.description, permissions: r.permissions.filter((p) => known.has(p)) as RoleRow['permissions'], locked: r.locked, people: Number(r.people) }));
+    const above = await this.reach(t, reader);
+    return rows.map((r) => ({ above: above(r.permissions), id: r.id, key: r.key, name: r.name, description: r.description, permissions: r.permissions.filter((p) => known.has(p)) as RoleRow['permissions'], locked: r.locked, people: Number(r.people) }));
   }
 }

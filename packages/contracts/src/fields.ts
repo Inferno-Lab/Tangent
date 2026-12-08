@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ListItem, listKey } from './lists.js';
+import { ListItem, itemName, listKey } from './lists.js';
 import { isLanguage, tx } from './i18n.js';
 import { schoolCountry } from './locale.js';
 import { phoneProblem } from './phones.js';
@@ -114,7 +114,7 @@ export function checkCustom(defs: readonly FieldDef[], input: Record<string, unk
 /** A kept value as a person reads it (choices by their name in the reader's language). */
 export function customText(f: FieldDef, v: CustomValue | undefined, lang = 'en'): string {
   if (v === null || v === undefined || v === '') return '';
-  const name = (k: string) => { const it = f.options?.find((o) => o.key === k); return it ? it.names?.[lang] || it.name : k; };
+  const name = (k: string) => { const it = f.options?.find((o) => o.key === k); return it ? itemName(it, lang) : k; };
   if (Array.isArray(v)) return v.map(name).join(', ');
   if (typeof v === 'boolean') return v ? tx('Yes') : tx('No');
   return f.kind === 'choice' ? name(String(v)) : String(v);

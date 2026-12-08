@@ -16,7 +16,7 @@ is written down, not a half-built screen.
 | 3.4 | Money exact in any currency's decimals; payment methods the school's list; tax for any country | Done |
 | 3.4.4 | Contracts with their own billing currency and rate; data residency checked when a school moves | Done; Tangent's own price list stays in one currency until the owner gives others (D13) |
 | 3.4.5 | Regional providers: Stripe, PayPal, GoCardless, Checkout.com, Vonage, Unifonic, SendGrid, Mailgun, Postmark (besides Razorpay, Cashfree, Twilio, MSG91, Gupshup, Kaleyra, SES, SMTP, Resend), suggested by country | Done; each needs the school's own account and keys |
-| 3.5 | Any language: catalogues for every surface, server text, app packs from the server, RTL, fonts per script, PDFs per script, messages per recipient language, translation store | Done; drafts for hi, mr, ar, es, fr partly done (needs a translation provider key to finish) |
+| 3.5 | Any language: catalogues for every surface, server text, app packs from the server, RTL, fonts per script, PDFs per script, messages per recipient language, translation store | Done; Hindi and Gujarati whole (8 December 2026); drafts for mr, ar, es, fr partly done (needs a translation provider key to finish) |
 | 3.5.4 | Translations of the school's own data (lists, fields, steps, templates) | Done; notices and subject names: known gap |
 | 3.6.1 | Workflow engine for every request kind (leave, staff leave, waivers, notices, admissions, photos, cancelled receipts, gate passes, certificates, invited visitors) | Done |
 | 3.6.2 | Template designer: receipts, report cards, certificates, ID cards, visitor badges, gate passes; photo and QR blocks; card-size pages | Done |

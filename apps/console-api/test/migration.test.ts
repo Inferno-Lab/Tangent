@@ -1,3 +1,4 @@
+import { readXlsx, unzip } from '@tangent/db';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, wizardPayload, type Harness } from './harness.js';
@@ -38,11 +39,10 @@ describe('the Migration workspace', () => {
     expect(v.readiness.find((r: any) => r.key === 'structure').done).toBe(false);
     const tpl = await h.c('GET', `/console/v1/schools/${id}/import/template/students`, { token: t });
     // An .xlsx (a ZIP) with the columns by name; the admin offers the same sheet.
-    expect(String(tpl.json).startsWith('PK')).toBe(true);
-    expect(String(tpl.json)).toContain('Admission number');
+    expect(readXlsx(tpl.raw)[0]).toContain('Admission number');
     const fromAdmin = await h.s('GET', '/v1/moving-in/template/contacts', { school: 'moveschool', token: school });
     expect(fromAdmin.status).toBe(200);
-    expect(String(fromAdmin.json)).toContain('Family phone numbers');
+    expect(unzip(fromAdmin.raw).get('xl/workbook.xml')!.toString('utf8')).toContain('Family phone numbers');
     expect((await post('/preview', { kind: 'marks', csv: 'a\n1' })).status).toBe(400);
   });
 

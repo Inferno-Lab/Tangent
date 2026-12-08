@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { type AttendanceMarkDef, type RegisterPart, markMeaning, schoolInstant, schoolMinutes, schoolZone, addDays, dayName, schoolToday, type AttendanceDay, type AttendanceDayPut, type AttendanceWeekPoint, type PeriodMarksPut, type PeriodRoll, tx } from '@tangent/contracts';
+import { itemName, type AttendanceMarkDef, type RegisterPart, markMeaning, schoolInstant, schoolMinutes, schoolZone, addDays, dayName, schoolToday, type AttendanceDay, type AttendanceDayPut, type AttendanceWeekPoint, type PeriodMarksPut, type PeriodRoll, tx } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { enqueue as enqueueJob, type Job } from '@tangent/db';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
@@ -186,7 +186,7 @@ export class AttendanceService implements OnModuleInit {
         const g = await t.pool.query<{ phone: string | null; email: string | null; name: string; student_id: string }>(
           'select g.phone, g.email, s.name, s.id student_id from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.id = any($1)',
           [[...away, ...fixed].map((a) => a.studentId)]);
-        const name = (meaning: string | undefined) => used.find((m) => m.meaning === meaning)?.name.toLowerCase() ?? meaning ?? '';
+        const name = (meaning: string | undefined) => () => { const m = used.find((x) => x.meaning === meaning); return m ? itemName(m).toLowerCase() : meaning ?? ''; };
         const status = new Map(marks.map((a) => [a.studentId, a.meaning]));
         const to = (ids: Set<string>) => g.rows.filter((r) => ids.has(r.student_id) && (r.phone || r.email));
         await this.messenger.notify(t, 'attendance.absent', to(new Set(away.map((a) => a.studentId))).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, status: name(status.get(r.student_id)) } })));
@@ -246,7 +246,7 @@ export class AttendanceService implements OnModuleInit {
     if (missing.length && body.date === schoolToday() && (await this.settings.value<boolean>(t, 'attendance.notifyParents', true))) {
       const g = await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
         'select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.id = any($1)', [missing.map((m) => m.studentId)]);
-      const status = tx('absent from {subject} ({period})', { subject: p.subject, period: p.label });
+      const status = () => tx('absent from {subject} ({period})', { subject: p.subject, period: p.label });
       await this.messenger.notify(t, 'attendance.absent', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, status } })));
     }
     return this.periods(t, user, body.classId, body.date);

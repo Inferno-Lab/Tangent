@@ -1,3 +1,4 @@
+import type { Mail } from './email-html.js';
 import type { Capability, DeliveryStatus } from '@tangent/contracts';
 
 type Q = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[]; rowCount: number | null }> };
@@ -29,6 +30,8 @@ export interface OutMessage {
   dltTemplateId?: string;
   language?: string;
   vars: Record<string, string>;
+  /** Who an email is from: the Test inbox keeps it, to show the email as it would arrive. */
+  mail?: Mail;
 }
 
 export interface SendResult {

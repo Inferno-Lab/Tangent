@@ -137,11 +137,11 @@ export function DateField({ label, value, onChange, error, hint, disabled, min, 
   const inner = (
     <>
       <input id={id} aria-label={compact ? label : undefined} value={t.text} onChange={(e) => t.setText(e.target.value)} onFocus={t.editing} onBlur={t.commit} disabled={disabled} autoComplete="off"
-        placeholder={placeholder ?? formatDay(inRange(schoolToday()) ?? min ?? max ?? schoolToday())} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined}
+        placeholder={disabled ? '–' : placeholder ?? formatDay(inRange(schoolToday()) ?? min ?? max ?? schoolToday())} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); t.commit(); } else if (e.key === 'ArrowDown' && e.altKey) { e.preventDefault(); setOpen(true); } }} />
-      <button ref={btn} type="button" className="fic" aria-label={tr('ui.fields.choose_from_a_calendar')} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)}>
+      {!disabled && <button ref={btn} type="button" className="fic" aria-label={tr('ui.fields.choose_from_a_calendar')} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Icon name={CAL} />
-      </button>
+      </button>}
       <Pop open={open} anchor={box} returnTo={btn} onClose={() => setOpen(false)} label={tr('ui.fields.calendar')} minWidth={0} focus="[tabindex='0']">
         <Calendar value={value} min={min} max={max} onPick={(d) => { onChange(d); setOpen(false); btn.current?.focus(); }} />
       </Pop>
@@ -175,11 +175,11 @@ export function TimeField({ label, value, onChange, error, hint, disabled, place
   return (
     <Frame id={id} label={label} error={error} hint={hint} boxRef={box}>
       <input id={id} value={t.text} onChange={(e) => t.setText(e.target.value)} onFocus={t.editing} onBlur={t.commit} disabled={disabled} autoComplete="off" inputMode="numeric"
-        placeholder={placeholder ?? tr('ui.fields.time_example')} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined}
+        placeholder={disabled ? '–' : placeholder ?? tr('ui.fields.time_example')} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); t.commit(); } else if (e.key === 'ArrowDown' && e.altKey) { e.preventDefault(); setOpen(true); } }} />
-      <button ref={btn} type="button" className="fic" aria-label={tr('ui.fields.choose_a_time')} aria-haspopup="listbox" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)}>
+      {!disabled && <button ref={btn} type="button" className="fic" aria-label={tr('ui.fields.choose_a_time')} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Icon name={CLOCK} />
-      </button>
+      </button>}
       <Pop open={open} anchor={box} returnTo={btn} onClose={() => setOpen(false)} role="listbox" label={label} className="popm" minWidth={0} focus={`[data-t="${near}"]`}>
         {SLOTS.map((s) => <button key={s} type="button" role="option" data-t={s} aria-selected={s === value} className={s === value ? 'on' : ''} onClick={() => { onChange(s); setOpen(false); btn.current?.focus(); }}>{s}</button>)}
       </Pop>
@@ -221,9 +221,9 @@ export function NumberField({ label, value, onChange, error, hint, disabled, min
   const bump = (d: number) => onChange(clampNum(String((Number(value) || 0) + d * step), min, max));
   return (
     <Frame id={id} label={label} error={error} hint={hint} boxClass="nmb">
-      <NumberInput id={id} className="" value={value} onChange={onChange} min={min} max={max} step={step} decimals={decimals} disabled={disabled} placeholder={placeholder ?? range} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined} />
-      <button type="button" className="fic" aria-label={tr('ui.fields.decrease')} disabled={disabled || (min !== undefined && Number(value) <= min)} onClick={() => bump(-1)}><Icon name="minus" /></button>
-      <button type="button" className="fic" aria-label={tr('ui.fields.increase')} disabled={disabled || (max !== undefined && Number(value) >= max)} onClick={() => bump(1)}><Icon name="plus" /></button>
+      <NumberInput id={id} className="" value={value} onChange={onChange} min={min} max={max} step={step} decimals={decimals} disabled={disabled} placeholder={disabled ? '–' : placeholder ?? range} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined} />
+      {!disabled && <><button type="button" className="fic" aria-label={tr('ui.fields.decrease')} disabled={(min !== undefined && Number(value) <= min)} onClick={() => bump(-1)}><Icon name="minus" /></button>
+      <button type="button" className="fic" aria-label={tr('ui.fields.increase')} disabled={(max !== undefined && Number(value) >= max)} onClick={() => bump(1)}><Icon name="plus" /></button></>}
     </Frame>
   );
 }
@@ -241,7 +241,12 @@ export function Checkbox({ checked, onChange, label, disabled, ...aria }: { chec
   return label === undefined ? box : <label className="hwc">{box}{label}</label>;
 }
 
-/** A button that opens the file chooser (the browser's own button never shows). */
+/** On or off. Where this person cannot change it, it says On or Off instead of showing a switch that does nothing. */
+export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
+  if (disabled) return <span className={`swr ${on ? 'on' : ''}`}>{on ? tr('ui.settings.on') : tr('ui.settings.off')}</span>;
+  return <button type="button" className={`sw ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />;
+}
+
 /** A button that opens the file chooser. With `multiple`, every chosen file is passed to `onPick` in turn (`onPickAll` gets them together). */
 export function FilePick({ accept, onPick, onPickAll, multiple, className = 'btn', disabled, children }: { accept?: string; onPick?: (file: File) => void; onPickAll?: (files: File[]) => void; multiple?: boolean; className?: string; disabled?: boolean; children: ReactNode }) {
   const input = useRef<HTMLInputElement>(null);

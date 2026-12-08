@@ -10,23 +10,33 @@ const ITEMS = 'button:not(:disabled),[role=menuitem],a[href]';
 
 interface Box { left?: number; right?: number; minWidth: number; top?: number; bottom?: number; maxH: number; origin: string }
 
-/** Where a popup goes: under its button, over it when there is no room below, or beside it (`right`, for the collapsed menu). */
-export function placeBy(anchor: HTMLElement, side: 'auto' | 'right', min = 220): Box {
+/**
+ * Where a popup goes: under its button, over it when there is no room below, or beside it (`right`, for the collapsed menu).
+ * `size` is what the popup measures once drawn: a calendar is wider and taller than the field it opens from, so it is placed by
+ * its own size (by the field's, it ran out of the window at the right edge and lost its last weeks at the bottom).
+ */
+export function placeBy(anchor: HTMLElement, side: 'auto' | 'right', min = 220, size = { w: 0, h: 0, whole: false }): Box {
   const r = anchor.getBoundingClientRect();
   // Beside the whole menu rail, not just the button, so the popup never sits over the rail.
   const rail = anchor.closest('.sb')?.getBoundingClientRect().right ?? r.right;
   if (side === 'right') return { left: Math.max(r.right, rail) + 12, minWidth: min, bottom: window.innerHeight - r.bottom, maxH: r.bottom - EDGE, origin: 'left bottom' };
   const below = window.innerHeight - r.bottom - EDGE;
   const above = r.top - EDGE;
-  const up = below < 240 && above > below;
-  const maxH = Math.max(150, Math.min(420, (up ? above : below) - GAP));
+  const up = below - GAP < Math.max(240 - GAP, size.whole ? size.h : 0) && above > below;
+  const room = (up ? above : below) - GAP;
+  const maxH = size.whole ? window.innerHeight - EDGE * 2 : Math.max(150, Math.min(420, room));
   const minWidth = Math.min(Math.max(r.width, min), window.innerWidth - EDGE * 2);
   // Lined up with the button's left edge, or with its right edge when that would run off the window (a button at the right).
-  const fromRight = r.left + minWidth > window.innerWidth - EDGE;
-  const edge = fromRight ? { right: Math.max(EDGE, window.innerWidth - r.right) } : { left: Math.max(EDGE, r.left) };
+  const width = Math.max(minWidth, size.w);
+  const fromRight = r.left + width > window.innerWidth - EDGE;
+  // Never past the far edge either: a wide popup from a narrow field near the left of a phone slides in to fit.
+  const slide = (x: number) => Math.max(EDGE, Math.min(x, window.innerWidth - EDGE - width));
+  const edge = fromRight ? { right: slide(window.innerWidth - r.right) } : { left: slide(r.left) };
+  // No room over it or under it (a short window): it covers its field rather than lose a part.
+  const from = (y: number) => (size.whole ? Math.max(EDGE, Math.min(y, window.innerHeight - EDGE - size.h)) : y);
   // A CSS value, never a translated word: a catalogue's "en bas" made every menu grow from its middle in that language.
   const x = fromRight ? 'right' : 'left';
-  return up ? { ...edge, minWidth, bottom: window.innerHeight - r.top + GAP, maxH, origin: `bottom ${x}` } : { ...edge, minWidth, top: r.bottom + GAP, maxH, origin: `top ${x}` };
+  return up ? { ...edge, minWidth, bottom: from(window.innerHeight - r.top + GAP), maxH, origin: `bottom ${x}` } : { ...edge, minWidth, top: from(r.bottom + GAP), maxH, origin: `top ${x}` };
 }
 
 export interface PopProps {
@@ -63,15 +73,14 @@ function PopBox({ anchor, onClose, returnTo, side = 'auto', role = 'dialog', lab
   const close = useRef(onClose);
   close.current = onClose;
   const arrows = role !== 'dialog';
-  useLayoutEffect(() => {
-    if (anchor.current) setBox(placeBy(anchor.current, side, minWidth));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // A calendar or a colour picker is seen whole; a menu or a list scrolls inside itself.
+  const place = () => { if (anchor.current) setBox(placeBy(anchor.current, side, minWidth, { w: ref.current?.offsetWidth ?? 0, h: ref.current?.scrollHeight ?? 0, whole: !arrows })); };
+  useLayoutEffect(place, [!box]); // eslint-disable-line react-hooks/exhaustive-deps -- once to draw it, once by the size it has
   useEffect(() => {
     if (leaving || !box) return;
     const start = (focus && ref.current?.querySelector<HTMLElement>(focus)) || ref.current?.querySelector<HTMLElement>(arrows ? ITEMS : 'input,button:not(:disabled)');
     start?.focus({ preventScroll: true });
     start?.scrollIntoView({ block: 'center' });
-    const place = () => { if (anchor.current) setBox(placeBy(anchor.current, side, minWidth)); };
     const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node) && !anchor.current?.contains(e.target as Node)) close.current(); };
     document.addEventListener('pointerdown', away, true);
     window.addEventListener('resize', place);

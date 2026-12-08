@@ -26,7 +26,7 @@ What "the entire plan" means in practice: the plan's build order (section 24) ha
 
 ### 2.1 Running system
 
-- **Deployed test track:** `https://tangent-36wq.onrender.com` (Render free web service `tangent`, Neon Postgres). Admin at `/`, console at `/console/`. It starts with no school; the test school is moved in with `tools/dataset/load.mjs` (`docs/deploy-free-test.md`), then at `/s/sunrise-valley`. See section 8.
+- **Deployed test track:** `https://tangent.uno` (Render free web service `tangent`, Neon Postgres). Admin at `/`, console at `/console/`. It starts with no school; the test school is moved in with `tools/dataset/load.mjs` (`docs/deploy-free-test.md`), then at `/s/sunrise-valley`. See section 8.
 - **Local:** `bash tools/dev-reset.sh` plus the two Vite dev servers (README).
 
 ### 2.2 Code by area
@@ -44,7 +44,7 @@ What "the entire plan" means in practice: the plan's build order (section 24) ha
 | School API | `apps/api` | NestJS 11 on Fastify. Sign-in (password then one-time code; 5 wrong passwords lock the account for 15 minutes; a code lasts 10 minutes with 3 tries), refresh-token rotation with replay detection, students (list/filter/sort/page, summary, views, detail, create, CSV import/export, message, assign fee), attendance (day view, roll call save, reminders), fees (summary, invoices, payments with receipts, reminders), approvals (decide with undo), notices (draft → pending → published, approval rule from settings), timetable (view, loads, teacher options, patch, cover, publish with clash detection), dashboard (+shell data), settings (versioned, locks, audit, plan usage), search, audit log, health, metrics. Homework, exams, staff, admissions, invoices, reports, messages, events, data requests and the family API for the app (`/v1/f/*`). Permission guard (`@Require`) and module guard (`@RequireModule`, which also honours kill switches). 57 tests on a real PostgreSQL. |
 | Console API | `apps/console-api` | Auth (password + code, sessions), schools, plans, catalog, **wizard** (drafts, review, dry run, launch), **provisioning** (blueprints + drivers `local`, `free-test`, `aws-cell`; runs with per-step logs, retry, skip optional), **actions** (suspend, resume, erase, push entitlements, run migrations, set domain, build app, backup) with **second-person approval** and typed confirmation, **releases** in waves with auto-halt and rollback, migrations view, health prober and incidents, support sessions (read-only signed token for one school), flags, billing (monthly invoices, idempotent), team, audit (filterable per school), policy (approvals, waves, halt thresholds, freeze), sandbox message inbox, build callback, demo seed on first start, cells, compliance desk. 29 tests. |
 | Server | `apps/server` | One process: both APIs, and (if `apps/admin/dist` and `apps/console/dist` exist) serves the admin at `/` and the console at `/console/` with SPA fallback and long caching for hashed files. |
-| School admin | `apps/admin` | Sign-in, dashboard (widgets can be hidden), students, timetable, attendance roll call, fees, **invoices and receipts, homework, exams with a marks grid and results, staff, admissions board, reports with CSV, messages inbox, events calendar**, notices, phone home and dock, design-system page, support banner, a public status page at `/status`. Settings: General, Modules, **App layout, Roles and access, Notifications, Message templates, Privacy and consent**, Audit log. |
+| School admin | `apps/admin` | Sign-in, dashboard (widgets can be hidden), students, timetable, attendance roll call, fees, **invoices and receipts, homework, exams with a marks grid and results, staff, admissions board, reports with Excel files, messages inbox, events calendar**, notices, phone home and dock, design-system page, support banner, a public status page at `/status`. Settings: General, Modules, **App layout, Roles and access, Notifications, Message templates, Privacy and consent**, Audit log. |
 | Console | `apps/console` | Fleet, school (Overview/Entitlements/Versions/Health/Audit), onboarding (list + 7-step wizard with drafts), **cells (add, manage, close to new schools, move a school)**, releases (**editable waves**), migrations, mobile builds, flags (**with kill switches**), blueprints (**new blueprint, step parameters, rollout rules, maintenance window**), health, approvals, support, test inbox, billing, **compliance desk (agreements, 72-hour breach clock, sub-processors)**, team, an alerts dialog on the bell. |
 | Mobile app | `lib/` | Always built with `--dart-define=SCHOOL=<slug> --dart-define=API_BASE_URL=<address>` (it refuses to start without them) and runs on **the school's data**: `ApiClient` (token, `X-School`, one refresh), real password + code sign-in, and every Remote repository reads the family API (`/v1/f/*`, section 9.3). There is no sample content; its tests read the local test school (`docs/test-school.md`). |
 | Tooling | `tools/` | `dataset/` (the test school: `school.mjs` writes its files, `load.mjs` moves it in through the console, `build.mjs` in-process for the API tests, `session.mjs` signs people in with codes from the Test inbox, `app-sessions.mjs` for the app's tests), `check-pages.mjs`, `e2e-flows.mjs`, `e2e-onboard.mjs`, `shot.mjs`, `dev-reset.sh`, plus one-time conversion scripts (section 5). |
@@ -132,7 +132,7 @@ One Render web service `tangent` (free, Singapore, auto-deploys from `main`; wor
 | `REGISTRY_DATABASE_URL` | The Neon **direct** (non-pooled) connection string. Its role must be able to `CREATE ROLE` and `CREATE DATABASE` (schools' databases and restore drills' scratch databases are made on it). |
 | `SECRETS_KEY` | Seals every stored secret: schools' database addresses, connections' keys, authenticator keys. To change it, put the old one in `SECRETS_KEY_PREVIOUS` and the new one here, deploy, and read the Alerts: at start-up the console re-seals everything with the new key and says when nothing is left on the old one (then remove `SECRETS_KEY_PREVIOUS`). Without `BACKUP_KEY`, backups taken before still open while `SECRETS_KEY_PREVIOUS` is set (they are kept 14 days). Changing it without that empties every school. |
 | `SECRETS_KEY_PREVIOUS` | Only while rotating `SECRETS_KEY` (above): values are read with it, never sealed with it. |
-| `CONSOLE_HOST` | The console's own address (for example `console.tangent.app`, a custom domain pointed at the same service). Set, the console's pages, API and sign-in cookies are served only there; console pages on any other address move to it, and the school API and admin are not served on it. Set `CONSOLE_URL` to `https://<CONSOLE_HOST>/console` with it (invitation links). Unset (the free test track today), everything is served on every address, so a script that got into the admin could reach the console's session: set it before real schools. |
+| `CONSOLE_HOST` | The console's own address (for example `console.tangent.uno`, a custom domain pointed at the same service). Set, the console's pages, API and sign-in cookies are served only there; console pages on any other address move to it, and the school API and admin are not served on it. Set `CONSOLE_URL` to `https://<CONSOLE_HOST>/console` with it (invitation links). Unset (the free test track today), everything is served on every address, so a script that got into the admin could reach the console's session: set it before real schools. |
 | `JWT_SECRET` | Signs tokens. Changing it signs everyone out. |
 | `BOOTSTRAP_EMAIL`, `BOOTSTRAP_PASSWORD` | The first console super admin (created only when no console user exists). Changing the password later does nothing; use My account. A production server refuses to start without a console user unless the password is your own and at least 12 characters, and alerts while the first super admin still has the one written in the code. |
 | `DEMO_CODE` | The six-digit second step for console sign-in on a developer's machine and in tests. A production server ignores it: every console account uses an authenticator app. |
@@ -208,7 +208,7 @@ Still open: a move that copies data between servers (aws-cell), catalog "update 
 ### 9.7 Quality items
 
 - Run the owner's review on every page that has no board; adjust spacing/wording on request.
-- Screen-reader pass; keyboard-only pass of the wizard and dialogs; Hindi/Marathi strings for admin and console (the sign-in language switch only stores the choice; admin text is English).
+- Screen-reader pass; keyboard-only pass of the wizard and dialogs. (Hindi and Gujarati are whole in the admin and the app since 8 December 2026; the console stays in English.)
 - Per-surface `PRODUCT.md`/`DESIGN.md` (plan step 0).
 - Small known items: `package` unit tests for `apps/admin` and `apps/console` do not exist (the browser scripts cover them).
 
@@ -354,7 +354,7 @@ Branch `feat/phase-3b-4`. Read `docs/integrations.md` first for anything that ta
 
 | Track | What is real now | Where |
 |---|---|---|
-| 4.1 Messages | Templates mapped to DLT and WhatsApp IDs (the approved wording is what is sent), delivery reports, HTML email in one layout with the school's colour, push through FCM with phone tokens (`POST /v1/f/devices`), SMS parts and cost per school and month | `packages/integrations`, `support.ts` |
+| 4.1 Messages | Templates mapped to DLT and WhatsApp IDs (the approved wording is what is sent), delivery reports, HTML email in one layout with the school's colour (`email-html.ts`), push through FCM with phone tokens (`POST /v1/f/devices`), SMS parts and cost per school and month | `packages/integrations`, `support.ts` |
 | 4.2 Jobs | `job_queue` with leases and retries (`packages/db/src/queue.ts`); daily per school: fee reminders by due date (once per invoice per day), late fines (a fine invoice per overdue invoice per month, so every balance counts it), payment reconciliation; also file scans and retention erasure. Health page lists jobs with Retry. The three settings lost "not used yet" | `hub.service.ts`, `fees.service.ts` |
 | 4.3 Files | `files` table (school 0011), presigned uploads, a type check by first bytes, scanning through the File scanning connection (ClamAV; in live mode uploads are refused without one), downloads presigned for five minutes after a permission check per kind, the school's storage limit, usage on the console's school page. Wired: homework attachments and hand-ins (admin and app), notice attachments, student photo and documents (admin's student drawer), the logo (console → Configuration; admin menu, sign-in page, app build icon), gallery photos, receipts and report cards as PDFs | `files.service.ts`, `pdf.ts`, `documents.service.ts` |
 | 4.4 Payments | Payment links (Razorpay, Cashfree, or the test checkout), `POST /v1/f/fees/:id/order` and `GET /v1/f/orders/:id`, receipts written once per provider payment ID, refunds (a second person above `fees.refundApprovalAbove`), daily reconciliation, GST lines on receipts (`fees.gstin`, rate, SAC, taxable heads). The old `POST /v1/f/fees/:id/pay`, which marked fees paid by itself, refuses | `payments.service.ts`, admin **Online payments** |
@@ -370,7 +370,7 @@ Branch `feat/phase-3b-4`. Read `docs/integrations.md` first for anything that ta
 - Sandbox payments and files work with no provider at all, so the whole flow is testable locally and on the test track.
 - The app has no Firebase yet (it needs the owner's project files); the API side of push is complete.
 
-**Not done (needs the owner or a later phase):** the providers' accounts and keys (and DLT registration), Firebase project files, a ClamAV host, a bucket, a verified email domain, app links on `tangent.app` (custom-scheme links work), the iOS build's icon, photos and documents by zip in Migration, attachments inside chat threads (the files API takes kind `chat`; the chat screens do not show files yet), image thumbnails (they need an image library), a school finder by phone number (it would reveal which school a number belongs to).
+**Not done (needs the owner or a later phase):** the providers' accounts and keys (and DLT registration), Firebase project files, a ClamAV host, a bucket, a verified email domain, app links on `tangent.uno` (custom-scheme links work), the iOS build's icon, photos and documents by zip in Migration, attachments inside chat threads (the files API takes kind `chat`; the chat screens do not show files yet), image thumbnails (they need an image library), a school finder by phone number (it would reveal which school a number belongs to).
 
 **Tests:** `packages/integrations/src/integrations.test.ts` (signatures, templating, SMS parts, signed links), `apps/console-api/test/integrations.test.ts` (sealed secrets, required fields, go-live needs a second person, routing, delivery reports, a forged payment webhook refused), `apps/api/test/family.test.ts` (checkout paid once despite repeats, receipt PDF, quiet hours hold, the SMS limit, late fines once per month).
 
@@ -469,3 +469,24 @@ class teacher could not answer a leave a family sent them, pages offered buttons
   `load.mjs` adds a few days of school life (homework, the diary, a notice, a family's leave, a colleague's leave, a visitor).
 - **Checks**: module flows (`modules.test.ts`), `apps/api/test/roles.test.ts`, and `tools/check-roles.mjs` in CI.
 
+
+## Emails, files, Hindi and Gujarati, tangent.uno (8 December 2026)
+
+- **Emails** (`packages/integrations/src/email-html.ts`): one layout for every email, made from its plain text: "Label: value"
+  lines a list, tab-separated lines a table, a link a button, a code shown large. The signature's logo is
+  `design/logo/tangent-mail.gif` (from `tools/gen-logo.mjs`), served at `/hooks/mail/tangent.gif`. The Test inbox shows the
+  email as it looks (registry 0028).
+- **Files**: every export is a laid-out .xlsx, every PDF and print follows the school's look (`pdf.ts`, `printDoc.ts`).
+- **Languages**: Hindi and Gujarati whole in the admin, the app and the server's text, in everyday speech (the voice is in
+  `AGENTS.md`). Gujarati is offered to Indian schools (school 0087). The app sends its language with every call. Requests are
+  kept in English and read in each person's language (`approval-text.ts`); the activity log has words for every action
+  (`audit-words.ts`). What a school typed itself (subjects, period names, job titles, notices) stays as typed. Marathi, Arabic,
+  Spanish and French are still partly translated.
+- **Address**: everything says `tangent.uno` (`render.yaml`, the console's defaults, the app's builds). The server accepts a
+  browser's calls from the address the page itself came from, so a new domain needs no CORS change. School subdomains need
+  a wildcard DNS record that does not exist yet: use `tangent.uno/s/<school>`. App ids stay `com.tangent.*`.
+- **Who may change whom**: the staff and role lists say which people and roles have more access than the reader (`above`), so
+  the staff form is read-only for them and the role is not offered, instead of an error on Save.
+- **Checks added**: `level`, `looks`, `pops` and `english` scans (`tools/lib/scans.mjs`), `--lang`, the wholeness checks, and
+  `--as`: popups used to be opened only as the principal, who cannot open most forms. CI's `people` job walks every role's
+  forms at 1440 and 390, and the admin in Hindi and Gujarati.

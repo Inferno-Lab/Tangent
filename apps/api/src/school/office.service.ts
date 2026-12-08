@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { newId, toCsv, zip } from '@tangent/db';
-import { bestOf, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow } from '@tangent/contracts';
+import { fileName, newId, xlsx, type XlsxSheet } from '@tangent/db';
+import { localized, bestOf, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { maskPhone } from '@tangent/security';
 import type { TenantCtx } from '../tenancy/tenant.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, type MessageVars } from './support.js';
 import { ChatService } from './chat.service.js';
 
 type User = { id: string; name: string };
@@ -12,7 +12,7 @@ const esc = (q: string) => q.replace(/[\\%_]/g, (c) => `\\${c}`);
 const money = (n: number) => fmtMoney(n);
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
-const REPORTS: ReportInfo[] = [
+const REPORTS: ReportInfo[] = localized([
   { id: 'attendance-class', title: 'Attendance by class', blurb: 'How each class’s register read over a period (the last six weeks unless chosen): the share of its marks that were present, late, absent or on leave.', area: 'Attendance', filters: ['dates', 'class'], needs: 'attendance', see: 'attendance.read' },
   { id: 'attendance-low', title: 'Low attendance', blurb: 'Students present on fewer days than the school’s attendance goal over a period (this month unless chosen).', area: 'Attendance', filters: ['dates', 'class'], needs: 'attendance', see: 'attendance.read' },
   { id: 'attendance-persistent', title: 'Persistent absence', blurb: 'Students who missed more than the school’s limit of the year so far (Attendance → Settings), leave included, counted in registers.', area: 'Attendance', filters: ['class'], needs: 'attendance', see: 'attendance.read' },
@@ -22,7 +22,7 @@ const REPORTS: ReportInfo[] = [
   { id: 'results', title: 'Exam results by class', blurb: 'Average and pass rate of every published exam.', area: 'Learning', filters: ['class'], needs: 'exams', see: 'exams.read' },
   { id: 'results-year', title: 'Year result', blurb: 'Each student’s result for the year so far: every published exam, each kind counting as much as Exams → Settings says.', area: 'Learning', filters: ['class'], needs: 'exams', see: 'exams.read' },
   { id: 'homework', title: 'Homework hand-in', blurb: 'How much homework was set and how much came in on time, by class (homework set in the period, if one is chosen).', area: 'Learning', filters: ['dates', 'class'], needs: 'homework', see: 'homework.read' },
-];
+]);
 
 /** The office side of the school: invoices and receipts, reports, the family inbox, the calendar and data requests. */
 @Injectable()
@@ -77,7 +77,7 @@ export class OfficeService {
       t.pool.query<{ n: string }>(`select count(*) n ${from} ${where}`, params),
     ]);
     return {
-      items: rows.map((r) => ({ id: r.id, receiptNo: r.receipt_no, studentName: r.name, className: r.class_name, title: r.title, amount: r.amount, method: r.method, reference: r.reference, paidOn: r.paid_on, recordedBy: r.by ?? 'Online', invoiceId: r.invoice_id, cancelled: !!r.cancelled_at, cancelReason: r.cancel_reason })),
+      items: rows.map((r) => ({ id: r.id, receiptNo: r.receipt_no, studentName: r.name, className: r.class_name, title: r.title, amount: r.amount, method: r.method, reference: r.reference, paidOn: r.paid_on, recordedBy: r.by ?? tx('Online'), invoiceId: r.invoice_id, cancelled: !!r.cancelled_at, cancelReason: r.cancel_reason })),
       total: Number(total.rows[0]!.n), page, limit,
     };
   }
@@ -196,7 +196,8 @@ export class OfficeService {
         bar: { label: tx('Collected'), keys: [{ key: 'rate', tone: 'ok' }] },
         columns: [{ key: 'head', label: tx('Fee') }, { key: 'billed', label: tx('Billed'), align: 'right', w: 120 }, { key: 'collected', label: tx('Collected'), align: 'right', w: 120 },
           { key: 'due', label: tx('Still due'), align: 'right', w: 120 }, { key: 'rate', label: tx('Share collected'), align: 'right', strong: true, w: 90 }],
-        rows: rows.map((r) => ({ head: r.head_name, billed: money(Number(r.billed)), collected: money(Number(r.collected)), due: money(Number(r.billed) - Number(r.collected)), rate: `${pct(Number(r.collected), Number(r.billed))}%` })) };
+        rows: rows.map((r) => ({ head: tx(r.head_name), billed: money(Number(r.billed)), collected: money(Number(r.collected)), due: money(Number(r.billed) - Number(r.collected)),
+          '#billed': Number(r.billed), '#collected': Number(r.collected), '#due': Number(r.billed) - Number(r.collected), rate: `${pct(Number(r.collected), Number(r.billed))}%` })) };
     }
     if (id === 'fees-defaulters') {
       const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; guardian: string | null; phone: string | null; amount: string; oldest: string }>(
@@ -214,7 +215,7 @@ export class OfficeService {
           fig(tx('Oldest due date'), first ? dayMonth(first.oldest) : '–', first && `${first.name}, ${first.class_name}`)],
         columns: [{ key: 'student', label: tx('Student') }, { key: 'class', label: tx('Class'), screen: false }, { key: 'guardian', label: tx('Guardian') },
           ...(contacts ? [{ key: 'phone', label: tx('Phone'), w: 150 }] : []), { key: 'since', label: tx('Oldest due date'), w: 130 }, { key: 'amount', label: tx('Overdue'), align: 'right' as const, w: 110 }],
-        rows: rows.map((r) => ({ _student: r.id, _sub: r.class_name, student: r.name, class: r.class_name, guardian: r.guardian ?? '', ...(contacts ? { phone: r.phone ? maskPhone(r.phone) : '' } : {}), since: dayMonth(r.oldest), amount: money(Number(r.amount)) })) };
+        rows: rows.map((r) => ({ _student: r.id, _sub: r.class_name, student: r.name, class: r.class_name, guardian: r.guardian ?? '', ...(contacts ? { phone: r.phone ? maskPhone(r.phone) : '' } : {}), since: dayMonth(r.oldest), amount: money(Number(r.amount)), '#since': r.oldest, '#amount': Number(r.amount) })) };
     }
     if (id === 'strength') {
       const { rows } = await t.pool.query<{ name: string; teacher: string | null; n: string }>(
@@ -295,8 +296,29 @@ export class OfficeService {
       rows: rows.map((r) => ({ class: r.name, set: Number(r.set), handed: `${pct(Number(r.handed), Number(r.total))}%`, ontime: `${pct(Number(r.ontime), Number(r.total))}%` })) };
   }
 
-  csv(r: ReportData): string {
-    return toCsv([r.columns.map((c) => c.label), ...r.rows.map((row) => r.columns.map((c) => String(row[c.key] ?? '')))]);
+  /** A report as a spreadsheet: its headline figures over the table, and amounts and days as real ones (`#billed`), so they add up and sort. */
+  async sheet(t: TenantCtx, r: ReportData): Promise<Buffer> {
+    const cell = (row: ReportData['rows'][number], key: string) => row[`#${key}`] ?? row[key] ?? '';
+    return xlsx([{
+      name: r.title, title: r.title, notes: [[r.scope, fmtDate(schoolToday(), 'long')].join(' · '), ...r.summary.map((s) => `${s.label}: ${s.value}${s.note ? ` (${s.note})` : ''}`)],
+      rows: [r.columns.map((c) => c.label), ...r.rows.map((row) => r.columns.map((c) => cell(row, c.key)))],
+      money: r.columns.flatMap((c, i) => (r.rows.some((row) => typeof row[`#${c.key}`] === 'number') ? [i] : [])),
+    }], await this.settings.look(t));
+  }
+
+  /** The invoices on screen as a spreadsheet, with what they come to at the end. */
+  async invoiceSheet(t: TenantCtx, rows: InvoiceListRow[]): Promise<Buffer> {
+    const heads = new Map((await t.pool.query<{ key: string; name: string }>('select key, name from fee_heads')).rows.map((h) => [h.key, tx(h.name)]));
+    const status: Record<string, string> = { paid: tx('Paid'), partial: tx('Part paid'), due: tx('Due'), overdue: tx('Overdue') };
+    const title = tx('Invoices');
+    const sum = (k: 'amount' | 'waived' | 'paid' | 'outstanding') => rows.reduce((a, r) => a + Number(r[k]), 0);
+    return xlsx([{
+      name: title, title, notes: [tx('{n, plural, one {# invoice} other {# invoices}} on {day}', { n: rows.length, day: fmtDate(schoolToday(), 'long') }),
+        `${tx('Amount')}: ${money(sum('amount'))} · ${tx('Paid')}: ${money(sum('paid'))} · ${tx('Outstanding')}: ${money(sum('outstanding'))}`],
+      rows: [[tx('Student'), tx('Class'), tx('Kind of fee'), tx('Invoice'), tx('Amount'), tx('Waived'), tx('Paid'), tx('Outstanding'), tx('Due on'), tx('Status')],
+        ...rows.map((r) => [r.studentName, r.className, heads.get(r.head) ?? r.head, r.title, Number(r.amount), Number(r.waived), Number(r.paid), Number(r.outstanding), r.dueOn, status[r.status] ?? r.status])],
+      money: [4, 5, 6, 7],
+    }], await this.settings.look(t));
   }
 
   // Messages
@@ -410,12 +432,12 @@ export class OfficeService {
       await t.pool.query('insert into events (id, title, starts_at, ends_at, kind, venue, note, audience, created_by, category, needs_rsvp, lat, lng, class_id, rsvp_by, max_adults, capacity) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)',
         [id, body.title, body.startsAt, body.endsAt ?? null, body.kind, body.venue, body.note, body.audience, user.id, body.category, body.needsRsvp, body.lat, body.lng, classId, rsvp.rsvpBy, rsvp.maxAdults, rsvp.capacity]);
       // A holiday says the school is closed; an event says whether a reply is wanted (it used to ask every time).
-      const ask = body.kind === 'holiday' ? tx('The school is closed.') : body.needsRsvp ? tx('Tell us if you can come in the Tangent app.') : tx('Details are in the Tangent app.');
-      if (body.audience !== 'staff') await this.tellEvent(t, classId, 'event.created', { title: body.title, date: fmtDate(body.startsAt, 'day'), ask });
+      const ask = () => (body.kind === 'holiday' ? tx('The school is closed.') : body.needsRsvp ? tx('Tell us if you can come in the Tangent app.') : tx('Details are in the Tangent app.'));
+      if (body.audience !== 'staff') await this.tellEvent(t, classId, 'event.created', { title: body.title, date: () => fmtDate(body.startsAt, 'day'), ask });
     }
     // Moved to another day or time, or another place: the families it is for hear (a change of words or numbers is not news).
     if (was && body.audience !== 'staff' && (new Date(body.startsAt).getTime() !== was.starts_at.getTime() || body.venue.trim() !== was.venue.trim()) && new Date(body.startsAt) >= new Date()) {
-      await this.tellEvent(t, classId, 'event.changed', { title: body.title, date: fmtDate(body.startsAt, body.kind === 'holiday' ? 'day' : 'stamp'), venue: body.venue.trim() ? tx(', at {venue}', { venue: body.venue.trim() }) : '' });
+      await this.tellEvent(t, classId, 'event.changed', { title: body.title, date: () => fmtDate(body.startsAt, body.kind === 'holiday' ? 'day' : 'stamp'), venue: () => body.venue.trim() ? tx(', at {venue}', { venue: body.venue.trim() }) : '' });
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'event.saved', entity: 'event', entityId: id, detail: { title: body.title } });
     return (await this.events(t, id))[0]!;
@@ -426,12 +448,12 @@ export class OfficeService {
     if (!r.rowCount) throw notFound('That event');
     // Called off before it happens: the families it was for are told, so nobody turns up.
     const e = r.rows[0]!;
-    if (e.audience !== 'staff' && e.starts_at >= new Date()) await this.tellEvent(t, e.class_id, 'event.cancelled', { title: e.title, date: fmtDate(e.starts_at, 'day') });
+    if (e.audience !== 'staff' && e.starts_at >= new Date()) await this.tellEvent(t, e.class_id, 'event.cancelled', { title: e.title, date: () => fmtDate(e.starts_at, 'day') });
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'event.removed', entity: 'event', entityId: id, detail: { title: e.title } });
   }
 
   /** The families an event is for (one class's, or the school's), by phone or (without one) email. */
-  private async tellEvent(t: TenantCtx, classId: string | null, key: string, vars: Record<string, string>): Promise<void> {
+  private async tellEvent(t: TenantCtx, classId: string | null, key: string, vars: MessageVars): Promise<void> {
     const g = await t.pool.query<{ phone: string | null; email: string | null }>(
       `select distinct g.phone, g.email from guardians g join student_guardians sg on sg.guardian_id = g.id join students s on s.id = sg.student_id
        where s.status = 'active' and sg.gets_messages and (g.phone is not null or g.email is not null) and ($1::text is null or s.class_id = $1)`, [classId]);
@@ -446,10 +468,10 @@ export class OfficeService {
 
   /**
    * Everything the school keeps about whoever asked from the app (a family: about each of their children too), as one
-   * spreadsheet a kind of record, zipped: the copy a data-access request is answered with. Requests logged at the office
+   * spreadsheet with a sheet for each kind of record: the copy a data-access request is answered with. Requests logged at the office
    * name a person in words only, so they are answered by hand.
    */
-  async dataExport(t: TenantCtx, user: User, id: string): Promise<{ name: string; zip: Buffer }> {
+  async dataExport(t: TenantCtx, user: User, id: string): Promise<{ name: string; data: Buffer }> {
     const r = (await t.pool.query<{ user_id: string | null; subject_name: string }>('select user_id, subject_name from data_requests where id = $1', [id])).rows[0];
     if (!r) throw notFound('That request');
     if (!r.user_id) throw new ApiError('validation', tx('This request was logged at the office: gather the records by hand.'));
@@ -457,29 +479,41 @@ export class OfficeService {
     const kids = (await t.pool.query<{ id: string }>(
       `select s.id from students s where s.user_id = $1 union select sg.student_id from student_guardians sg join guardians g on g.id = sg.guardian_id where g.user_id = $1`, [uid])).rows.map((x) => x.id);
     const sheets: [string, string][] = [
-      ['account', 'select name, kind, phone, email, status, consented_at, photo_consent, created_at, last_login_at from users where id = $1'],
-      ['students', "select admission_no, name, name_local, (select name from classes c where c.id = s.class_id) class, roll_no, dob, gender, blood_group, house, address, status, admitted_on, left_on, custom from students s where id = any($2)"],
-      ['guardians', 'select distinct g.name, g.relation, g.phone, g.email, g.language from guardians g join student_guardians sg on sg.guardian_id = g.id where sg.student_id = any($2) or g.user_id = $1'],
-      ['attendance', "select st.name student, x.date, x.part, m.status from attendance_marks m join attendance_sessions x on x.id = m.session_id join students st on st.id = m.student_id where m.student_id = any($2) order by x.date"],
-      ['marks', 'select st.name student, e.name exam, sub.name subject, m.score, m.grade, m.absent from exam_marks m join exams e on e.id = m.exam_id join subjects sub on sub.id = m.subject_id join students st on st.id = m.student_id where m.student_id = any($2)'],
-      ['fees', 'select st.name student, i.title, i.amount, i.waived_amount, i.due_on, (select coalesce(sum(p.amount - p.refunded), 0) from payments p where p.invoice_id = i.id) paid from fee_invoices i join students st on st.id = i.student_id where i.student_id = any($2) order by i.due_on'],
-      ['payments', 'select p.receipt_no, p.amount, p.refunded, p.method, p.paid_on from payments p join fee_invoices i on i.id = p.invoice_id where i.student_id = any($2) order by p.paid_on'],
-      ['library', 'select l.title, l.issued_on, l.due_on, l.returned_on, l.fine from library_loans l where l.student_id = any($2) or l.staff_user_id = $1'],
-      ['messages', "select th.subject, m.sender_name, m.body, m.created_at from thread_messages m join threads th on th.id = m.thread_id where th.guardian_id in (select id from guardians where user_id = $1) or th.student_user_id = $1 order by m.created_at"],
-      ['leave', "select a.title, a.subtitle, a.status, a.payload, a.created_at from approvals a where a.kind = 'leave' and (a.subject_ref = any($2) or a.requested_by = $1)"],
-      ['forms', 'select f.title, r.answers, r.created_at from form_responses r join forms f on f.id = r.form_id where r.user_id = $1'],
+      [tx('Account'), 'select name, kind, phone, email, status, consented_at, photo_consent, created_at, last_login_at from users where id = $1'],
+      [tx('Students'), "select admission_no, name, name_local, (select name from classes c where c.id = s.class_id) class, roll_no, dob, gender, blood_group, house, address, status, admitted_on, left_on, custom from students s where id = any($2)"],
+      [tx('Guardians'), 'select distinct g.name, g.relation, g.phone, g.email, g.language from guardians g join student_guardians sg on sg.guardian_id = g.id where sg.student_id = any($2) or g.user_id = $1'],
+      [tx('Attendance'), "select st.name student, x.date, x.part, m.status from attendance_marks m join attendance_sessions x on x.id = m.session_id join students st on st.id = m.student_id where m.student_id = any($2) order by x.date"],
+      [tx('Marks'), 'select st.name student, e.name exam, sub.name subject, m.score, m.grade, m.absent from exam_marks m join exams e on e.id = m.exam_id join subjects sub on sub.id = m.subject_id join students st on st.id = m.student_id where m.student_id = any($2)'],
+      [tx('Fees'), 'select st.name student, i.title, i.amount, i.waived_amount, i.due_on, (select coalesce(sum(p.amount - p.refunded), 0) from payments p where p.invoice_id = i.id) paid from fee_invoices i join students st on st.id = i.student_id where i.student_id = any($2) order by i.due_on'],
+      [tx('Payments'), 'select p.receipt_no, p.amount, p.refunded, p.method, p.paid_on from payments p join fee_invoices i on i.id = p.invoice_id where i.student_id = any($2) order by p.paid_on'],
+      [tx('Library'), 'select l.title, l.issued_on, l.due_on, l.returned_on, l.fine from library_loans l where l.student_id = any($2) or l.staff_user_id = $1'],
+      [tx('Messages'), "select th.subject, m.sender_name, m.body, m.created_at from thread_messages m join threads th on th.id = m.thread_id where th.guardian_id in (select id from guardians where user_id = $1) or th.student_user_id = $1 order by m.created_at"],
+      [tx('Leave'), "select a.title, a.subtitle, a.status, a.payload, a.created_at from approvals a where a.kind = 'leave' and (a.subject_ref = any($2) or a.requested_by = $1)"],
+      [tx('Forms'), 'select f.title, r.answers, r.created_at from form_responses r join forms f on f.id = r.form_id where r.user_id = $1'],
     ];
-    const files: { name: string; content: string }[] = [];
+    const label: Record<string, string> = {
+      name: tx('Name'), kind: tx('Kind'), phone: tx('Phone'), email: tx('Email'), status: tx('Status'), consented_at: tx('Agreed to the privacy notice'), photo_consent: tx('Photos allowed'), created_at: tx('Added'), last_login_at: tx('Last signed in'),
+      admission_no: tx('Admission number'), name_local: tx('Name in a second script'), class: tx('Class'), roll_no: tx('Roll number'), dob: tx('Date of birth'), gender: tx('Gender'), blood_group: tx('Blood group'), house: tx('House'), address: tx('Address'),
+      admitted_on: tx('Admitted on'), left_on: tx('Left on'), custom: tx('Other details'), relation: tx('Relation'), language: tx('Language'), student: tx('Student'), date: tx('Date'), part: tx('Part of the day'), exam: tx('Exam'), subject: tx('Subject'),
+      score: tx('Marks'), grade: tx('Grade'), absent: tx('Absent'), title: tx('Title'), amount: tx('Amount'), waived_amount: tx('Waived'), due_on: tx('Due on'), paid: tx('Paid'), receipt_no: tx('Receipt number'), refunded: tx('Refunded'), method: tx('Paid by'),
+      paid_on: tx('Paid on'), issued_on: tx('Borrowed on'), returned_on: tx('Returned on'), fine: tx('Fine'), sender_name: tx('From'), body: tx('Message'), subtitle: tx('Details'), payload: tx('Other details'), answers: tx('Answers'),
+    };
+    const cash = new Set(['amount', 'waived_amount', 'paid', 'refunded', 'fine']);
+    // A moment reads as the school's clock shows it; a record kept as a set of details reads "name: value", one a line.
+    const cell = (v: unknown, col = ''): string | number => (v === null || v === undefined ? '' : cash.has(col) && !Number.isNaN(Number(v)) ? Number(v) : typeof v === 'boolean' ? (v ? tx('Yes') : tx('No'))
+      : v instanceof Date ? fmtDate(v, 'dayYear') : Array.isArray(v) ? v.map((x) => cell(x)).join(', ') : typeof v === 'object' ? Object.entries(v).map(([k, x]) => `${k}: ${cell(x)}`).join('\n') : String(v));
+    const out: XlsxSheet[] = [];
     for (const [name, sql] of sheets) {
       // Each sheet reads the person, their children, or both: both are always given, so each names them both.
       const res = await t.pool.query(`select * from (${sql}) q where $1::text is not null and cardinality($2::text[]) >= 0`, [uid, kids]);
       if (!res.rows.length) continue;
       const cols = Object.keys(res.rows[0]);
-      const cell = (v: unknown) => (v === null || v === undefined ? '' : v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v));
-      files.push({ name: `${name}.csv`, content: `${toCsv([cols, ...res.rows.map((row) => cols.map((c) => cell(row[c])))])}` });
+      out.push({ name, title: name, notes: [[r.subject_name, fmtDate(schoolToday(), 'long')].filter(Boolean).join(' · ')], money: cols.flatMap((c, i) => (cash.has(c) ? [i] : [])),
+        rows: [cols.map((c) => label[c] ?? c), ...res.rows.map((row) => cols.map((c) => cell(row[c], c)))] });
     }
-    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'privacy.exported', entity: 'data_request', entityId: id, detail: { files: files.length } });
-    return { name: `${r.subject_name || 'data'} - ${schoolToday()}.zip`.replace(/[^\w ,.-]+/g, ' '), zip: zip(files.length ? files : [{ name: 'nothing.txt', content: tx('The school keeps nothing else about this person.') }]) };
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'privacy.exported', entity: 'data_request', entityId: id, detail: { files: out.length } });
+    const none = tx('The school keeps nothing else about this person.');
+    return { name: fileName(r.subject_name || 'data', schoolToday()), data: xlsx(out.length ? out : [{ name: 'Tangent', title: none, rows: [[tx('Details')]] }], await this.settings.look(t)) };
   }
 
   async dataRequests(t: TenantCtx, id?: string): Promise<DataRequestRow[]> {
@@ -498,7 +532,7 @@ export class OfficeService {
     const r = await t.pool.query("update data_requests set status = $2, answer = $3, resolved_at = now(), resolved_by = $4 where id = $1 and status = 'open'", [id, body.status, body.note, user.id]);
     // A request made from the app: its maker hears the answer there.
     const who = (await t.pool.query<{ phone: string | null; kind: string }>('select u.phone, d.kind from data_requests d join users u on u.id = d.user_id where d.id = $1', [id])).rows[0];
-    if (r.rowCount && who?.phone) await this.messenger.notify(t, 'privacy.answered', [{ to: who.phone, vars: { request: who.kind === 'access' ? 'copy of your data' : who.kind, status: body.status === 'done' ? 'done' : 'declined', note: body.note } }]);
+    if (r.rowCount && who?.phone) await this.messenger.notify(t, 'privacy.answered', [{ to: who.phone, vars: { request: () => tx(who.kind === 'access' ? 'a copy of the data' : who.kind === 'erasure' ? 'erasing data' : 'a correction'), status: () => tx(body.status === 'done' ? 'done' : 'declined'), note: body.note } }]);
     if (!r.rowCount) throw new ApiError('conflict', 'That request is not open any more.');
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: `privacy.${body.status}`, entity: 'data_request', entityId: id });
     return (await this.dataRequests(t, id))[0]!;

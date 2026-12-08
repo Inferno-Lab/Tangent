@@ -1,6 +1,6 @@
 import type pg from 'pg';
-import { checkCustom, customText, rawOf, IMPORT_KINDS, PREVIEW_ROWS, importKind, type CustomEntity, type FieldDef, type ImportBatchRow, type ImportInput, type ImportKind, type ImportPreview, type ImportRowCheck, tx } from '@tangent/contracts';
-import { ImportError, readTable, toCsv, xlsx, zip } from './files.js';
+import { checkCustom, customText, rawOf, fmtDate, schoolToday, IMPORT_KINDS, PREVIEW_ROWS, importKind, type CustomEntity, type FieldDef, type ImportBatchRow, type ImportInput, type ImportKind, type ImportPreview, type ImportRowCheck, tx } from '@tangent/contracts';
+import { ImportError, readTable, toCsv, xlsx, zip, type XlsxLook } from './files.js';
 import { KINDS, type Impl, type Row, type Write } from './kinds.js';
 import { savedSetting } from '../numbers.js';
 
@@ -10,7 +10,7 @@ type Rec = Record<string, unknown>;
 interface Change { table: string; pk: string[]; created: Rec[]; updated: Rec[] }
 
 export const UNDO_DAYS = 30;
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 
 /**
  * Other systems' exports, recognised by columns only they have. Their aliases are a working guess from those products'
@@ -117,7 +117,7 @@ async function check(db: Q, input: ImportInput, by: ImportBy = {}): Promise<Chec
   const seen = new Map<string, number>();
   const checks: ImportRowCheck[] = await each(rows, (r, i): ImportRowCheck => {
     const line = input.rows ? i + 1 : i + 2;
-    if (missing.length) return { line, values: r, action: 'skip', errors: [`Nothing is matched to ${missing.join(', ')}.`] };
+    if (missing.length) return { line, values: r, action: 'skip', errors: [tx('Nothing is matched to {p0}.', { p0: missing.join(', ') })] };
     const errors = kind.columns.filter((c) => c.required && !r[c.key]).map((c) => tx('{column} is empty.', { column: c.label }));
     const res = errors.length ? { key: '', errors: [], exists: false } : impl.check(r, lookups);
     errors.push(...res.errors);
@@ -313,7 +313,7 @@ export function templateXlsx(of: string | ImportKind): Buffer {
   const help = [[tx('Column'), tx('Needed'), tx('Example'), tx('What it takes')], ...kind.columns.map((c) => [c.label, c.required ? tx('Yes') : tx('No'), c.example, opts(c) ? opts(c)!.join(', ') : c.aliases?.length ? tx('Also read as: {names}', { names: c.aliases.join(', ') }) : ''])];
   return xlsx([
     { name: kind.label, rows: [kind.columns.map((c) => c.label), kind.columns.map((c) => c.example)], lists, widths: kind.columns.map((c) => Math.max(14, c.label.length + 4)) },
-    { name: 'How to fill', rows: help, widths: [26, 10, 22, 70] },
+    { name: tx('How to fill'), rows: help, widths: [26, 10, 22, 70] },
   ]);
 }
 
@@ -345,9 +345,19 @@ export async function ownKind(db: Q, key: string): Promise<ImportKind | undefine
   return { ...kind, columns };
 }
 
-/** Everything the school has, in the same templates it can be imported from: one CSV per kind in a ZIP. Leaving is easy too. */
+/** A kind's rows as a sheet that goes back in as it is after editing. */
+export function kindXlsx(kind: ImportKind, rows: Record<string, string>[], look: XlsxLook = {}): Buffer {
+  const notes = [tx('{n, plural, one {# row} other {# rows}} on {day}', { n: rows.length, day: fmtDate(schoolToday(), 'long') })];
+  return xlsx([{ name: kind.label, title: kind.label, notes, rows: [kind.columns.map((c) => c.label), ...rows.map((r) => kind.columns.map((c) => r[c.key] ?? ''))] }], look);
+}
+
+/**
+ * Everything the school has, in the same columns it can be imported from: one spreadsheet per kind in a ZIP. Leaving is easy too.
+ * A very long list (years of attendance) goes as a CSV, which a computer opens where a workbook that size would stall it.
+ */
 export async function exportAll(db: Q, kinds: string[] = IMPORT_KINDS.map((k) => k.key)): Promise<Buffer> {
-  const files: { name: string; content: string }[] = [];
+  const look = { school: await savedSetting(db, 'school.name'), color: await savedSetting(db, 'brand.color') };
+  const files: { name: string; content: string | Buffer }[] = [];
   for (const base of IMPORT_KINDS.filter((k) => kinds.includes(k.key))) {
     const kind = (await ownKind(db, base.key))!;
     const rows = await KINDS[kind.key]!.export(db);
@@ -360,7 +370,9 @@ export async function exportAll(db: Q, kinds: string[] = IMPORT_KINDS.map((k) =>
         for (const f of own) r[customKey(f)] = customText(f, v[f.key]);
       }
     }
-    files.push({ name: `${String(IMPORT_KINDS.indexOf(base) + 1).padStart(2, '0')}-${kind.key}.csv`, content: toCsv([kind.columns.map((c) => c.key), ...rows.map((r) => kind.columns.map((c) => r[c.key] ?? ''))]) });
+    const name = `${String(IMPORT_KINDS.indexOf(base) + 1).padStart(2, '0')}-${kind.key}`;
+    files.push(rows.length > 20_000 ? { name: `${name}.csv`, content: toCsv([kind.columns.map((c) => c.label), ...rows.map((r) => kind.columns.map((c) => r[c.key] ?? ''))]) }
+      : { name: `${name}.xlsx`, content: kindXlsx(kind, rows, look) });
   }
   return zip(files);
 }

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Field, FilePick, tintFor, Icon, type IconName, t as tr, EmptyNote, currentLanguage } from '@tangent/web-ui';
 import { useApp } from './context';
 import { HttpError } from '@tangent/api-client';
-import { fmtDate, gradeChoices, listLabel, type ListItem } from '@tangent/contracts';
+import { fmtDate, gradeChoices, listLabel, tx, type ListItem } from '@tangent/contracts';
 
 export const Ico = ({ d }: { d: IconName }) => <Icon name={d} />;
 
@@ -113,7 +113,7 @@ export function useFeeHeads(): { value: string; label: string }[] {
   const { api, user } = useApp();
   // Only people who see fees read the school's kinds of fee; for anyone else the list is empty.
   const q = useQuery({ queryKey: ['fee-heads'], queryFn: api.fees.heads, staleTime: 5 * 60_000, enabled: user.permissions.includes('fees.read') });
-  return (q.data ?? []).map((h) => ({ value: h.key, label: h.name }));
+  return (q.data ?? []).map((h) => ({ value: h.key, label: tx(h.name) }));
 }
 
 /** The school's configuration as the console set it (its lists and rules), shared by every page. */

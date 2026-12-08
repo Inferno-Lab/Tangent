@@ -9,7 +9,7 @@ import { useShellChrome } from '../../app/Layout';
 import { usePageTabs } from '../../app/tabs';
 
 const KIND: Record<EventKind, { label: string; tone: string }> = { event: { label: tr('admin.events_page.event'), tone: 'v' }, holiday: { label: tr('admin.events_page.holiday'), tone: 'g' }, exam: { label: tr('admin.events_page.exams'), tone: 'a' }, ptm: { label: tr('admin.events_page.parent_meeting'), tone: 'k' }, routine: { label: tr('admin.events_page.routine'), tone: '' } };
-const AUDIENCE: Record<string, string> = { everyone: tr('admin.events_page.everyone'), parents: tr('admin.events_page.parents'), staff: tr('admin.events_page.staff_only'), class: 'One class' };
+const AUDIENCE: Record<string, string> = { everyone: tr('admin.events_page.everyone'), parents: tr('admin.events_page.parents'), staff: tr('admin.events_page.staff_only'), class: tr('admin.events_page.one_class') };
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 /** A weekday's short name in the reader's language (0 is Sunday, as Date.getDay counts). */
 const shortDay = (d: number) => new Intl.DateTimeFormat(currentLanguage(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 10, 15 + d)));
@@ -108,7 +108,7 @@ export function EventsPage() {
 function EventItem({ e, canWrite, onOpen, dim }: { e: EventRow; canWrite: boolean; onOpen: () => void; dim?: boolean }) {
   const replies = e.going + e.maybe + e.cant;
   return (
-    <button className="evi" style={{ opacity: dim ? 0.6 : 1 }} onClick={onOpen} aria-label={`${canWrite ? tr('admin.events_page.edit') : tr('admin.events_page.open')} ${e.title}`}>
+    <button className="evi" style={{ opacity: dim ? 0.6 : 1 }} onClick={onOpen} aria-label={canWrite ? tr('admin.student_record.edit', { name: e.title }) : tr('admin.fees_page.open', { name: e.title })}>
       <span className={`evk k-${e.kind}`}></span>
       <span style={{ minWidth: 0, flex: 1, textAlign: 'start' }}>
         <b data-tip={e.title}>{e.title}</b>

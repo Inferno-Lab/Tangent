@@ -15,8 +15,8 @@ import 'package:tangent/data/models/school_life.dart';
 import 'package:tangent/features/school_life/controllers/school_life_controllers.dart';
 import 'package:tangent/core/utils/open_link.dart';
 
-String _hm(DateTime t) => DateFormat.Hm(Get.locale?.toLanguageTag()).format(t);
-String _date(String d) => DateFormat('EEEE, d MMMM', Get.locale?.languageCode).format(DateTime.parse(d));
+String _hm(DateTime t) => DateFormat.Hm().format(t);
+String _date(String d) => DateFormat('EEEE, d MMMM').format(DateTime.parse(d));
 String _mode(String m) => 'meetings.mode_$m'.tr;
 
 /// Parent-teacher meetings: for each child, each of their teachers there, the free times, and the one booked.

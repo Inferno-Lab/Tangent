@@ -127,7 +127,6 @@ class MoreView extends GetView<MoreController> {
     final threads = chat.threads.where((t) => has(t.title) || has(t.subtitle) || has(chat.previews[t.id]?.text ?? '')).toList();
     final talked = {for (final t in chat.threads) t.title.split(',').first};
     final people = s.people.where((p) => !talked.contains(p.name)).toList();
-    final lang = Get.locale?.languageCode;
     final found = <(String, List<Widget>)>[
       if (pages.isNotEmpty) ('more.found_pages', [for (final r in pages) _RowView(row: r, q: q)]),
       if (s.notices.isNotEmpty)
@@ -147,7 +146,7 @@ class MoreView extends GetView<MoreController> {
             _Found(
               leading: _Tile(AppIcons.homework, c.subjectFor(h.subject)),
               title: h.title,
-              line: '${subjectName(h.subject)} · ${DateFormat('EEE d MMM', lang).format(h.dueOn)}',
+              line: '${subjectName(h.subject)} · ${DateFormat('EEE d MMM').format(h.dueOn)}',
               q: q,
               onTap: () => Get.toNamed<void>(AppRoutes.homeworkDetail.replaceFirst(':id', h.id)),
             ),
@@ -158,7 +157,7 @@ class MoreView extends GetView<MoreController> {
             _Found(
               leading: _DateTile(e.date),
               title: e.title,
-              line: [DateFormat('EEE d MMM', lang).format(e.date), if (e.venue.isNotEmpty) e.venue].join(' · '),
+              line: [DateFormat('EEE d MMM').format(e.date), if (e.venue.isNotEmpty) e.venue].join(' · '),
               q: q,
               onTap: () => Get.toNamed<void>(AppRoutes.eventDetail.replaceFirst(':id', e.id)),
             ),
@@ -170,8 +169,8 @@ class MoreView extends GetView<MoreController> {
               leading: _Tile(AppIcons.fees, c.spectrumFor('green')),
               title: f.title,
               line: f.paid
-                  ? [Formatters.money(f.amount), if (f.paidOn != null) 'more.paid_date'.trp({'date': DateFormat('d MMMM', lang).format(f.paidOn!)})].join(' · ')
-                  : [Formatters.money(f.due), 'fees.due_on'.trp({'date': DateFormat('d MMMM', lang).format(f.dueDate)})].join(' · '),
+                  ? [Formatters.money(f.amount), if (f.paidOn != null) 'more.paid_date'.trp({'date': DateFormat('d MMMM').format(f.paidOn!)})].join(' · ')
+                  : [Formatters.money(f.due), 'fees.due_on'.trp({'date': DateFormat('d MMMM').format(f.dueDate)})].join(' · '),
               trailing: f.paid ? Stamp('fees.paid'.tr, color: c.okText) : null,
               q: q,
               onTap: () => Get.toNamed<void>(AppRoutes.fees),
@@ -244,15 +243,14 @@ class MoreView extends GetView<MoreController> {
     final parent = role == UserRole.parent;
     final family = parent || role == UserRole.student;
     final g = controller.glance.glance.value;
-    final lang = Get.locale?.languageCode;
-    String day(DateTime d) => DateFormat('EEE d MMM', lang).format(d);
+    String day(DateTime d) => DateFormat('EEE d MMM').format(d);
     void go(String route) => unawaited(Get.toNamed<void>(route));
     final home = family && Get.isRegistered<DashboardController>() ? Get.find<DashboardController>().snapshot : null;
     final child = home?.student.name.split(' ').first ?? '';
     final staff = teacher && Get.isRegistered<TeacherHomeController>() ? Get.find<TeacherHomeController>() : null;
     final cls = staff?.own ?? staff?.classes.firstOrNull;
     final now = Clock.now();
-    String hm(DateTime t) => DateFormat.jm(lang).format(t);
+    String hm(DateTime t) => DateFormat.jm().format(t);
 
     // The lesson on now, else the next one today.
     String? lesson(Iterable<({String start, String end, String what, String room})> periods) {

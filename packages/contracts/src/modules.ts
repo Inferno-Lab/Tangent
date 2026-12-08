@@ -153,6 +153,8 @@ export interface StaffRow {
   machineId: string | null;
   /** invited: sent a first password, not signed in yet; none: never invited (brought in by an import). */
   access: 'none' | 'invited' | 'signed_in';
+  /** They have more access than the person reading, who may not change them. */
+  above?: boolean;
   /** The school's own fields (fields.custom.staff), by key. */
   custom: CustomValues;
 }
@@ -279,6 +281,8 @@ export interface RoleRow {
   permissions: Permission[];
   locked: boolean;
   people: number;
+  /** It holds more access than the person reading has, so they cannot give it. */
+  above?: boolean;
 }
 
 export const RoleSave = z.object({
@@ -369,8 +373,8 @@ export interface ReportData {
   columns: { key: string; label: string; align?: 'right'; screen?: false; strong?: true; w?: number }[];
   /** A bar after the first column: each key's value is a segment, a share of 100 when it ends in %, else of the largest row. */
   bar?: { label: string; keys: { key: string; tone?: 'ok' | 'warn' | 'bad' | 'info' }[] };
-  /** Each row by column key; `_student` (not a column) is the student a row is about, to open their record, and `_sub` the
-   *  small line under its first cell. */
+  /** Each row by column key; `_student` (not a column) is the student a row is about, to open their record, `_sub` the
+   *  small line under its first cell, and `#key` a column's amount or day itself, for the spreadsheet. */
   rows: Record<string, string | number>[];
   /** What each row is, for "19 more classes". */
   rowsAre: 'class' | 'student' | 'exam' | 'fee';

@@ -143,18 +143,49 @@ jobs:
       - run: node tools/check-pages.mjs --full --workers 4
       # Every page's popups (dialogs and drawers it opens) at a desktop, a tablet and a phone: their fields line up.
       - run: node tools/check-pages.mjs --popups --sizes 1440x900,768x1024,390x844 --light --workers 4
-      # The admin as every starting role: what is on each menu opens cleanly, nothing else opens (docs/roles-and-flows.md).
-      - run: node tools/check-roles.mjs
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: page-failures
           path: /tmp/*.log
 
+  people:
+    name: Every role and language (what each person opens)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      # The host the server names in its own links (API_BASE_URL), so files it serves, like student photos, are its own origin.
+      ADMIN: http://localhost:4000
+      CONSOLE: http://localhost:4000/console
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: CONSOLE_BASE=/console/ pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Start the database and the server, and move Sunrise Valley in from its files
+        run: bash tools/dev-reset.sh
+      # The admin as every starting role: what is on each menu opens cleanly, nothing else opens (docs/roles-and-flows.md).
+      - run: node tools/check-roles.mjs
+      # The forms only some people can open (the librarian's Issue, the accountant's Collect), opened by them, and what opens inside them.
+      - run: node tools/check-pages.mjs --only admin --as all --popups --deep --sizes 1440x900,390x844 --light --workers 4
+      # Hindi and Gujarati: no English left, and the longer words fit.
+      - run: node tools/check-pages.mjs --only admin --lang hi --popups --sizes 1440x900,390x844 --light --workers 4
+      - run: node tools/check-pages.mjs --only admin --lang gu --popups --sizes 1440x900,390x844 --light --workers 4
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: people-failures
+          path: /tmp/*.log
+
   passed:
     name: CI passed
     if: always()
-    needs: [rules, platform, flutter, flows, pages]
+    needs: [rules, platform, flutter, flows, pages, people]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

@@ -501,6 +501,8 @@ const enRedesign = <String, String>{
   'leave.new': 'New request',
   'leave.upcoming': 'Upcoming',
   'leave.past': 'Past absence',
+  'leave.month_days': '@month\n@n days',
+  'leave.month_days_one': '@month\n@n day',
   'leave.kind': 'Kind of request',
   'leave.explain_title': 'Explain an absence',
   'leave.ask_title': 'Ask for leave',

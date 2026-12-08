@@ -12,7 +12,7 @@ Tangent is a school platform with four parts that work together:
 Start here depending on who you are:
 
 - **New developer or coding agent:** [`AGENTS.md`](AGENTS.md) (rules and commands), then [`docs/HANDOFF.md`](docs/HANDOFF.md) (what was built, why, what is left and how to do it).
-- **Want to see it running on the internet:** [`docs/deploy-free-test.md`](docs/deploy-free-test.md). The current test deployment is `https://tangent-36wq.onrender.com` (admin at `/`, console at `/console/`).
+- **Want to see it running on the internet:** [`docs/deploy-free-test.md`](docs/deploy-free-test.md). The current test deployment is `https://tangent.uno` (admin at `/`, console at `/console/`).
 - **The design:** the concept is [`docs/DESIGN.md`](docs/DESIGN.md) and the approved boards are in [`design/`](design/README.md). Everything left and planned, in one place: [`docs/one-shot-plan.md`](docs/one-shot-plan.md); the console's vault and the founders' cockpit: [`docs/console-vault-and-cockpit-plan.md`](docs/console-vault-and-cockpit-plan.md).
 
 ## How it fits together
@@ -28,6 +28,7 @@ Start here depending on who you are:
 
 - **One database per school.** The *registry* database lists schools and holds each school's sealed connection string. A request to `/v1/...` names its school in the `X-School` header; the server looks the school up, opens (or reuses) a connection pool to that school's database and answers from it.
 - **Everything configurable lives in data; the school runs its own day.** A school's modules, features, plan limits, settings and locks are layered (platform defaults, plan, school settings, platform locks) and resolved by `packages/config-engine`. The school changes its own settings in the admin (a risky one waits for a second person); Tangent keeps the modules, the plan, the look and the switches that lock an area of the school's data, and can change or lock any setting from the console (with history, rollback and a second approver for risky ones). The school's own data (timetable, classes, terms, holidays, fee structures) stays with the school while the console allows it.
+- **English, Hindi and Gujarati, whole.** The admin, the app, messages, emails and PDFs follow each person's language; more languages are added on the console's Languages page. The console is in English.
 - **Default deny.** Every school route declares the module or feature it belongs to, or says it is core; `apps/api/test/plan.test.ts` fails on any route that does not.
 - **Onboarding is a recipe.** The console's wizard collects the school's details, then a *blueprint* (a versioned list of seven steps: database, keys and storage, migrations and defaults, domain, first admin, app build profile, store checklist) creates the school. Each step is retryable and logged. Where it runs (`local`, `free-test`, `aws-cell`) only changes which driver does the step.
 - **Risky console actions need a second person** (erase, suspend, push plan changes, run migrations...). Support staff can open a school's admin read-only for 30 minutes with a signed token; the school API refuses every write from it.
@@ -54,7 +55,7 @@ systems wrote ([`docs/test-school.md`](docs/test-school.md): what is in it, wher
 | Phone app | a build with `SCHOOL=sunrise-valley API_BASE_URL=http://10.0.2.2:4000` | a parent's phone (in `.tangent-data/manifest.json`), then the code from the Test inbox |
 
 Every school code is real and random. On a local or test track it lands in the console's **Test inbox** (Integrations → Test inbox).
-On the hosted test track (`https://tangent-36wq.onrender.com`) the console uses `BOOTSTRAP_PASSWORD` from Render's Environment page and an authenticator app (added at the first sign-in).
+On the hosted test track (`https://tangent.uno`) the console uses `BOOTSTRAP_PASSWORD` from Render's Environment page and an authenticator app (added at the first sign-in).
 
 In sandbox mode texts and emails land in the console's **Test inbox**, except to the addresses on its allow-list. Email goes out for real through a Brevo (or SES, SMTP, Resend…) connection, phone notifications through Firebase Cloud Messaging, both set in the console's Integrations with no change to the code ([`docs/integrations.md`](docs/integrations.md) has the steps). A real SMS provider (with DLT registration) is the step that lets families without email sign in from anywhere.
 
@@ -66,8 +67,8 @@ Operations: every school is backed up daily and a weekly restore drill puts one 
 pnpm typecheck && pnpm test         # types and the unit and API tests (the API tests start a real PostgreSQL)
 node tools/check-pages.mjs --full   # every page, 4 widths, light and dark: errors, overflow, clipped text (CI runs this)
 node tools/check-pages.mjs --scans all   # adds the layout scans: cut-off text, gaps, fit, scrolling, tight spacing, alignment,
-                                         #   long lists and empty states (--popups also opens each page's drawers and dialogs)
-node tools/e2e-flows.mjs            # 60 click-through flows in a real browser (run after dev-reset; it changes the school's data)
+                                         #   long lists and empty states (--popups also opens each page's drawers and dialogs; --lang hi|gu reads it in Hindi or Gujarati)
+node tools/e2e-flows.mjs            # 67 click-through flows in a real browser (run after dev-reset; it changes the school's data)
 node tools/e2e-onboard.mjs          # onboards a new empty school through the wizard and screenshots every page
 tool/verify.sh                      # Flutter analyzer and tests
 ```

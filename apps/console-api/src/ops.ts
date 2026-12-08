@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Injectable, Logger, Param, Post, Put, Query, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Logger, Param, Post, Put, Query, Res, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { POOLS, REGISTRY } from './tokens.js';
 import { MODULES, activeModules, closeModules } from '@tangent/config-engine';
-import { fmtMoney, roundToCurrency, CellCreate, CellPatch, DEPLOY_TARGET_LABELS, auditLabel, auditDetail, CONSOLE_ROLES, type AuditRow, type ConsoleRole, type FleetSummary, type ConsoleUserRow, type FlagRow, type EntitlementDoc, type EntitlementRow, type InvoiceRowC, type SupportSessionRow, type SupportToken, type TeamAnswer, PolicyPut, type PolicyDoc, type PolicySaved, InvoicePayment, InvoiceNote, tx } from '@tangent/contracts';
-import { migrate, newId, pg, scheduleJob, toCsv } from '@tangent/db';
-import { ApiError, ZodPipe, alert, notFound } from '@tangent/nest-kit';
+import { fmtDate, fmtMoney, schoolToday, roundToCurrency, CellCreate, CellPatch, DEPLOY_TARGET_LABELS, auditLabel, auditDetail, CONSOLE_ROLES, type AuditRow, type ConsoleRole, type FleetSummary, type ConsoleUserRow, type FlagRow, type EntitlementDoc, type EntitlementRow, type InvoiceRowC, type SupportSessionRow, type SupportToken, type TeamAnswer, PolicyPut, type PolicyDoc, type PolicySaved, InvoicePayment, InvoiceNote, tx } from '@tangent/contracts';
+import { fileName, migrate, newId, pg, scheduleJob, xlsx } from '@tangent/db';
+import type { FastifyReply } from 'fastify';
+import { ApiError, ZodPipe, alert, asXlsx, notFound } from '@tangent/nest-kit';
 import { hashPassword, randomToken, seal, sealedWith, sha256, signJwt, unseal, verifyPassword } from '@tangent/security';
 import type { PoolManager, Registry } from '@tangent/tenancy';
 import { Db, Me, Needs, type AuditCheck, type ConsoleUser, type reg } from './core.js';
@@ -759,10 +760,13 @@ export class OpsController {
     return this.admin.audit(50, school, { actor, action, from, to, before });
   }
 
-  @Get('audit/export') @Needs('audit.read') @Header('content-type', 'text/csv; charset=utf-8')
-  async auditCsv(@Query('school') school?: string, @Query('actor') actor?: string, @Query('action') action?: string, @Query('from') from?: string, @Query('to') to?: string): Promise<string> {
+  @Get('audit/export') @Needs('audit.read')
+  async auditSheet(@Res({ passthrough: true }) reply: FastifyReply, @Query('school') school?: string, @Query('actor') actor?: string, @Query('action') action?: string, @Query('from') from?: string, @Query('to') to?: string): Promise<Buffer> {
     const rows = await this.admin.audit(500, school, { actor, action, from, to });
-    return toCsv([['when', 'who', 'what', 'details'], ...rows.map((r) => [r.at, r.actor, auditLabel(r.action), r.detail])]);
+    const name = school ? (await this.db.pool.query<{ name: string }>('select name from schools where id = $1', [school])).rows[0]?.name ?? school : '';
+    asXlsx(reply, fileName('Audit', name, schoolToday()));
+    return xlsx([{ name: 'Audit', title: name ? `Audit of ${name}` : 'Audit', notes: [`${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}, newest first, on ${fmtDate(schoolToday(), 'long')}`],
+      rows: [['When', 'Who', 'What', 'Details'], ...rows.map((r) => [fmtDate(r.at, 'dayYear') + ', ' + fmtDate(r.at, 'time'), r.actor, auditLabel(r.action), r.detail])], widths: [24, 34, 34, 70] }]);
   }
 
   @Get('catalog') @Needs('schools.read')

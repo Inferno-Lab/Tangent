@@ -129,7 +129,7 @@ export class MeetingsService implements OnModuleInit {
     const fam = (await t.pool.query<{ phone: string | null; email: string | null; student: string }>(
       `select distinct on (g.id, s.id) g.phone, g.email, s.name student from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages
        join guardians g on g.id = sg.guardian_id where s.class_id = any($1) and s.status = 'active'`, [m.classIds])).rows;
-    await this.messenger.notify(t, 'meeting.open', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { title: m.title, date: fmtDate(m.date, 'weekday'), student: f.student.split(' ')[0]! } })));
+    await this.messenger.notify(t, 'meeting.open', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { title: m.title, date: () => fmtDate(m.date, 'weekday'), student: f.student.split(' ')[0]! } })));
   }
 
   /** Removing a meeting tells every booked family it is off. */
@@ -157,7 +157,7 @@ export class MeetingsService implements OnModuleInit {
     if (!s.booked_by || s.starts_at < new Date()) return;
     const u = (await t.pool.query<{ phone: string | null; email: string | null }>('select phone, email from users where id = $1', [s.booked_by])).rows[0];
     if (u && (u.phone || u.email)) {
-      await this.messenger.notify(t, 'meeting.cancelled', [{ to: u.phone ?? '', email: u.email, vars: { teacher: s.teacher_name, time: fmtDate(s.starts_at, 'time'), date: fmtDate(s.starts_at, 'weekday') } }]);
+      await this.messenger.notify(t, 'meeting.cancelled', [{ to: u.phone ?? '', email: u.email, vars: { teacher: s.teacher_name, time: () => fmtDate(s.starts_at, 'time'), date: () => fmtDate(s.starts_at, 'weekday') } }]);
     }
   }
 
@@ -288,8 +288,8 @@ export class MeetingsService implements OnModuleInit {
       for (const s of booked) {
         const u = (await t.pool.query<{ phone: string | null; email: string | null }>('select phone, email from users where id = $1', [s.booked_by])).rows[0];
         if (!u || (!u.phone && !u.email)) continue;
-        const where = s.booked_mode === 'online' ? (s.link || m.link || tx('The link is in the app.')) : m.place;
-        n += await this.messenger.notify(t, 'meeting.reminder', [{ to: u.phone ?? '', email: u.email, vars: { teacher: s.teacher_name, time: fmtDate(s.starts_at, 'time'), date: fmtDate(s.starts_at, 'weekday'), place: where } }]);
+        const where = () => (s.booked_mode === 'online' ? s.link || m.link || tx('The link is in the app.') : m.place);
+        n += await this.messenger.notify(t, 'meeting.reminder', [{ to: u.phone ?? '', email: u.email, vars: { teacher: s.teacher_name, time: () => fmtDate(s.starts_at, 'time'), date: () => fmtDate(s.starts_at, 'weekday'), place: where } }]);
       }
       await t.pool.query('update meetings set reminded = true where id = $1', [m.id]);
     }

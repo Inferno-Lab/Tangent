@@ -62,7 +62,7 @@ export function Field({ label, value, onChange, error, hint, icon, onBlur, forma
         {icon && <Icon name={icon} />}
         <input id={id} value={value} onChange={(e) => { setLeft(false); onChange(e.target.value); }} onBlur={(e) => { setLeft(true); onBlur?.(e); }} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-m` : undefined} {...rest} type={peek && rest.type === 'password' ? 'text' : rest.type}
           // An email box shows the shape of an address when the page gives no example of its own.
-          placeholder={rest.placeholder ?? (rest.type === 'email' ? tr('ui.forms.email_example') : undefined)} />
+          placeholder={rest.disabled ? '–' : rest.placeholder ?? (rest.type === 'email' ? tr('ui.forms.email_example') : undefined)} />
         {/* A password can be looked at while it is typed, as on the sign-in page. */}
         {rest.type === 'password' && <button type="button" className="eye" aria-pressed={peek} aria-label={peek ? tr('ui.use_login.hide_password') : tr('ui.use_login.show_password')} onClick={() => setPeek((x) => !x)}><Icon name={peek ? 'hide' : 'show'} /></button>}
       </div>
@@ -130,7 +130,7 @@ export function AreaField({ label, value, onChange, error, hint, rows = 4, ...re
     <div className="fld">
       {label && <label htmlFor={id}>{label}</label>}
       <div className={`inp ${error ? 'err shake' : ''}`} style={{ height: 'auto', alignItems: 'stretch' }}>
-        <textarea id={id} className="ta" rows={rows} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} style={{ padding: '12px 0', resize: 'vertical', width: '100%', font: '400 15px/1.5 var(--fb)' }} {...rest} />
+        <textarea id={id} className="ta" rows={rows} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} style={{ padding: '12px 0', resize: 'vertical', width: '100%', font: '400 15px/1.5 var(--fb)' }} {...rest} placeholder={rest.disabled ? '–' : rest.placeholder} />
       </div>
       {error ? <div className="emsg" role="alert">{error}</div> : hint ? <div className="help">{hint}</div> : null}
     </div>

@@ -264,6 +264,16 @@ describe('every word in a language catalogue', () => {
     expect(missing, 'add the key to the area’s i18n/en.json (or run node tools/i18n-extract.mjs)').toEqual([]);
   });
 
+  it('is whole in Hindi and Gujarati, keeps every {value} and leaves out what English dropped', () => {
+    const wrong = catalogues.flatMap((d) => readdirSync(path.join(root, d)).filter((f) => /^[a-z]+.json$/.test(f) && f !== 'en.json').flatMap((f) => {
+      const [own, english] = [f, 'en.json'].map((x) => JSON.parse(read(path.join(root, d, x))) as Record<string, string>) as [Record<string, string>, Record<string, string>];
+      const whole = /^(hi|gu).json$/.test(f) && !d.includes('console') ? Object.keys(english).filter((k) => !own[k]?.trim()).map((k) => `${d}/${f} lacks ${k}`) : [];
+      return [...whole, ...Object.keys(own).filter((k) => !(k in english)).map((k) => `${d}/${f} still has ${k}`),
+        ...Object.keys(own).filter((k) => k in english && String(messageArgs(own[k]!)) !== String(messageArgs(english[k]!))).map((k) => `${d}/${f} changed the values of ${k}`)];
+    }));
+    expect(wrong, 'translate it in everyday words (the voice is in AGENTS.md; the console is in English)').toEqual([]);
+  });
+
   it('writes no text straight into a page', () => {
     const shown = /^(label|title|sub|placeholder|hint|help|aria-label|alt|data-tip|note|empty|emptyTitle|emptyBody|desc|description|caption|heading)$/;
     const found = code.filter((f) => f.endsWith('.tsx')).flatMap((f) => {

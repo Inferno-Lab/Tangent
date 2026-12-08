@@ -9,18 +9,18 @@ import { AuditService, SettingsService } from './support.js';
 import { HubService } from './hub.service.js';
 
 const REMOVE: Record<string, { sql: string; inUse: string }> = {
-  years: { sql: 'delete from academic_years where id = $1', inUse: 'Classes still belong to this year. Move them to another year first.' },
-  terms: { sql: 'delete from terms where id = $1', inUse: 'Something still uses this term.' },
-  holidays: { sql: "delete from events where id = $1 and kind = 'holiday'", inUse: 'Something still uses this holiday.' },
-  classes: { sql: 'delete from classes where id = $1', inUse: 'Students are still in this class. Move them to another class first.' },
-  subjects: { sql: 'delete from subjects where id = $1', inUse: 'The timetable, homework or exams still use this subject.' },
-  periods: { sql: "delete from periods where idx::text = $1", inUse: 'The timetable still uses this period. Move those lessons first.' },
-  fee_structures: { sql: 'delete from fee_structures where id = $1', inUse: 'Something still uses this fee.' },
+  years: { sql: 'delete from academic_years where id = $1', inUse: tx('Classes still belong to this year. Move them to another year first.') },
+  terms: { sql: 'delete from terms where id = $1', inUse: tx('Something still uses this term.') },
+  holidays: { sql: "delete from events where id = $1 and kind = 'holiday'", inUse: tx('Something still uses this holiday.') },
+  classes: { sql: 'delete from classes where id = $1', inUse: tx('Students are still in this class. Move them to another class first.') },
+  subjects: { sql: 'delete from subjects where id = $1', inUse: tx('The timetable, homework or exams still use this subject.') },
+  periods: { sql: "delete from periods where idx::text = $1", inUse: tx('The timetable still uses this period. Move those lessons first.') },
+  fee_structures: { sql: 'delete from fee_structures where id = $1', inUse: tx('Something still uses this fee.') },
 };
 const LOCKED: Record<string, string> = {
-  'calendar.schoolEdits': 'Tangent keeps your years, terms and holidays. Ask Tangent to change them.',
-  'classes.schoolEdits': 'Tangent keeps your classes, subjects and periods. Ask Tangent to change them.',
-  'feeStructures.schoolEdits': 'Tangent keeps your fee structures. Ask Tangent to change them.',
+  'calendar.schoolEdits': tx('Tangent keeps your years, terms and holidays. Ask Tangent to change them.'),
+  'classes.schoolEdits': tx('Tangent keeps your classes, subjects and periods. Ask Tangent to change them.'),
+  'feeStructures.schoolEdits': tx('Tangent keeps your fee structures. Ask Tangent to change them.'),
 };
 
 /** Classes and calendar: the school edits its own structure through the import engine, so a typed row gets the same checks (and undo) as a file. */
@@ -74,7 +74,9 @@ export class SetupService {
   async save(t: TenantCtx, key: string, row: Record<string, string>, user: { id: string; name: string; permissions: readonly string[] }): Promise<SetupSection[]> {
     await this.open(t, key, user.permissions);
     const input = { kind: key, rows: [row], fileName: 'School setup' };
-    const check = (await previewImport(t.pool, input)).rows[0]!;
+    const check = (await previewImport(t.pool, input)).rows[0];
+    // A row with nothing typed in it is no row at all.
+    if (!check) throw new ApiError('validation', importKind(key)!.columns.filter((c) => c.required).map((c) => tx('{column} is empty.', { column: c.label })).join(' '));
     if (check.errors.length) throw new ApiError('validation', check.errors.join(' '));
     await commitImport(t.pool, input, user.name);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'setup.saved', entity: key, detail: { added: check.action === 'create' } });

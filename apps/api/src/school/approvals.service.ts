@@ -1,14 +1,15 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { Job } from '@tangent/db';
-import { PERMISSIONS, type AttendanceMarkDef, roundToCurrency, fmtDate, fmtMoney, fmtNumber, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
+import { localizedLabels, textLang, PERMISSIONS, type AttendanceMarkDef, roundToCurrency, fmtDate, fmtMoney, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
 import { checkSchoolChanges } from '@tangent/config-engine';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
+import { approvalText } from './approval-text.js';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
 import { AttendanceService, leaveOnRegister } from './attendance.service.js';
 import { NoticesService } from './notices.service.js';
-import { AuditService, Messenger, SettingsService, approvalHooks } from './support.js';
+import { AuditService, Messenger, SettingsService, approvalHooks, statusWord } from './support.js';
 
 interface Row {
   id: string; kind: ApprovalKind; title: string; subtitle: string; requester_name: string; requested_by: string | null; subject_ref: string | null;
@@ -23,10 +24,10 @@ const TONE: Record<ApprovalKind, ApprovalRow['tone']> = {
   leave: 'blue', fee_waiver: 'mint', attendance: 'amber', notice: 'violet', admission: 'coral', photo: 'violet', receipt_cancel: 'coral', settings: 'amber',
   staff_leave: 'blue', gate_pass: 'amber', certificate: 'mint', visitor: 'violet',
 };
-const ACTION: Record<ApprovalKind, string> = {
+const ACTION = localizedLabels<Record<ApprovalKind, string>>({
   leave: 'Review', fee_waiver: 'Approve', attendance: 'Remind', notice: 'Publish', admission: 'Approve', photo: 'Use photo', receipt_cancel: 'Cancel receipt', settings: 'Apply',
   staff_leave: 'Review', gate_pass: 'Review', certificate: 'Issue', visitor: 'Review',
-};
+});
 /** The module each kind belongs to (a school without it has none of them); null: every school. */
 const KIND_NEEDS: Record<ApprovalKind, string | null> = {
   leave: null, fee_waiver: 'fees', notice: 'notices', admission: 'people.admissions', attendance: 'attendance', photo: null, receipt_cancel: 'fees', settings: null,
@@ -81,7 +82,7 @@ export class ApprovalsService implements OnModuleInit {
     const cur = steps[Math.min(r.step, steps.length - 1)]!;
     return {
       step: { name: cur.names?.[lang] || tx(cur.name), at: Math.min(r.step, steps.length - 1) + 1, of: steps.length, done: r.steps_done ?? [] },
-      id: r.id, kind: r.kind, title: r.title, subtitle: r.subtitle, initials: initials(r.requester_name), tone: TONE[r.kind], action: ACTION[r.kind], doneText,
+      id: r.id, kind: r.kind, ...approvalText(r), initials: initials(r.requester_name), tone: TONE[r.kind], action: ACTION[r.kind], doneText,
       status: r.status, createdAt: r.created_at.toISOString(), decidedAt: r.decided_at?.toISOString() ?? null,
       requesterName: r.requester_name, decidedByName: r.decided_by_name ?? null, decisionNote: r.decision_note ?? '',
       ...(r.kind === 'leave' ? { note: String((r.payload as { note?: string }).note ?? ''), fileIds: (r.payload as { fileIds?: string[] }).fileIds ?? [] } : {}),
@@ -91,19 +92,19 @@ export class ApprovalsService implements OnModuleInit {
   }
 
   private async doneText(t: TenantCtx, r: Row): Promise<string> {
-    if (r.kind === 'leave') return 'Leave request reviewed';
-    if (r.kind === 'fee_waiver') return (r.payload as { cancel?: boolean }).cancel ? 'Invoice cancelled' : 'Waiver approved';
-    if (r.kind === 'receipt_cancel') return 'Receipt cancelled';
-    if (r.kind === 'admission') return 'Admission approved';
-    if (r.kind === 'photo') return 'New photo in use';
-    if (r.kind === 'settings') return 'Setting changed';
+    if (r.kind === 'leave') return tx('Leave request reviewed');
+    if (r.kind === 'fee_waiver') return (r.payload as { cancel?: boolean }).cancel ? tx('Invoice cancelled') : tx('Waiver approved');
+    if (r.kind === 'receipt_cancel') return tx('Receipt cancelled');
+    if (r.kind === 'admission') return tx('Admission approved');
+    if (r.kind === 'photo') return tx('New photo in use');
+    if (r.kind === 'settings') return tx('Setting changed');
     const own = this.effects.get(r.kind);
-    if (own) return own.done;
+    if (own) return tx(own.done);
     const noticeId = (r.payload as { noticeId?: string }).noticeId;
     const n = noticeId ? await t.pool.query<{ n: string }>(
       `select count(distinct sg.guardian_id) n from notices x left join students s on x.class_id is null or s.class_id = x.class_id
        join student_guardians sg on sg.student_id = s.id where x.id = $1`, [noticeId]) : null;
-    return `Notice sent to ${fmtNumber(Number(n?.rows[0]?.n ?? 0))} families`;
+    return tx('Notice sent to {n, plural, one {# family} other {# families}}', { n: Number(n?.rows[0]?.n ?? 0) });
   }
 
   private flow(t: TenantCtx): Promise<WorkflowsSetting> {
@@ -187,8 +188,8 @@ export class ApprovalsService implements OnModuleInit {
     const unmarked = kinds.includes('attendance') ? await this.attendance.unmarked(t) : [];
     if (unmarked.length) {
       items.splice(2, 0, {
-        id: 'att_reminder', kind: 'attendance', title: `${unmarked.length} ${unmarked.length === 1 ? 'class has' : 'classes have'} not marked`, subtitle: unmarked.map((c) => c.name).join(' · '),
-        initials: 'AT', tone: 'amber', action: 'Remind', doneText: `Reminder sent to ${unmarked.length} teachers`, status: 'pending', createdAt: new Date().toISOString(), decidedAt: null,
+        id: 'att_reminder', kind: 'attendance', title: tx('{n, plural, one {# class has} other {# classes have}} not marked', { n: unmarked.length }), subtitle: unmarked.map((c) => c.name).join(' · '),
+        initials: 'AT', tone: 'amber', action: ACTION.attendance, doneText: tx('Reminder sent to {n, plural, one {# teacher} other {# teachers}}', { n: unmarked.length }), status: 'pending', createdAt: new Date().toISOString(), decidedAt: null,
       });
     }
     return items;
@@ -238,7 +239,7 @@ export class ApprovalsService implements OnModuleInit {
     const system = user.id === SYSTEM;
     // Undo is for whoever may decide the kind; a step for whoever the school's steps name.
     const may = system || (body.decision === 'undo' ? NEEDS[r.kind].every((p) => user.permissions.includes(p)) : await this.takes(t, user, r, flow, this.rolesOf(t, user.id)));
-    if (!may) throw forbidden(r.status === 'pending' && steps.length > 1 ? tx('This step is for someone else: {step}.', { step: step.name }) : 'You are not allowed to decide this kind of request.');
+    if (!may) throw forbidden(r.status === 'pending' && steps.length > 1 ? tx('This step is for someone else: {step}.', { step: step.names?.[textLang()] || tx(step.name) }) : 'You are not allowed to decide this kind of request.');
     // A second person decides: never the one who asked, and each step someone who has not taken one before.
     if (r.requested_by === user.id && r.kind !== 'attendance') throw forbidden('Someone else decides a request you made.');
     if (body.decision === 'undo' ? r.status === 'pending' : r.status !== 'pending') throw new ApiError('conflict', body.decision === 'undo' ? 'That request is still open.' : 'Someone has already decided this request.');
@@ -327,7 +328,7 @@ export class ApprovalsService implements OnModuleInit {
         escalated++;
       }
       const to = await this.takers(t, r, s, r.escalated || s.then === 'escalate');
-      await this.messenger.notify(t, 'approval.waiting', to.map((p) => ({ to: p.phone ?? '', email: p.email, vars: { name: p.name.split(' ')[0]!, title: r.title, days: String(s.days) } })));
+      await this.messenger.notify(t, 'approval.waiting', to.map((p) => ({ to: p.phone ?? '', email: p.email, vars: { name: p.name.split(' ')[0]!, title: () => approvalText(r).title, days: String(s.days) } })));
       reminded += to.length;
     }
     return `${reminded} reminded, ${escalated} escalated, ${approved} approved`;
@@ -345,7 +346,7 @@ export class ApprovalsService implements OnModuleInit {
     if (!s) return;
     let to = await this.takers(t, r, s, false);
     to = to.filter((p) => p.id !== r.requested_by && (p.phone || p.email));
-    await this.messenger.notify(t, 'approval.new', to.map((p) => ({ to: p.phone ?? '', email: p.email, vars: { name: p.name.split(' ')[0]!, title: r.title } })));
+    await this.messenger.notify(t, 'approval.new', to.map((p) => ({ to: p.phone ?? '', email: p.email, vars: { name: p.name.split(' ')[0]!, title: () => approvalText(r).title } })));
   }
 
   /** The people who take a step (or, escalated, everyone allowed to decide the kind). */
@@ -404,7 +405,7 @@ export class ApprovalsService implements OnModuleInit {
     const fam = (await t.pool.query<{ phone: string | null; email: string | null; receipt_no: string; amount: number }>(
       `select g.phone, g.email, p.receipt_no, p.amount from payments p join fee_invoices i on i.id = p.invoice_id join student_guardians sg on sg.student_id = i.student_id and sg.gets_bills
        join guardians g on g.id = sg.guardian_id where p.id = $1`, [p.paymentId ?? ''])).rows;
-    await this.messenger.notify(t, 'fees.receiptCancelled', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { receipt: f.receipt_no, amount: fmtMoney(Number(f.amount)), reason: p.reason ?? '' } })));
+    await this.messenger.notify(t, 'fees.receiptCancelled', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { receipt: f.receipt_no, amount: () => fmtMoney(Number(f.amount)), reason: p.reason ?? '' } })));
   }
 
   private async applyNotice(client: { query: (q: string, p?: unknown[]) => Promise<unknown> }, r: Row, decision: ApprovalDecision['decision'], userId: string): Promise<void> {
@@ -435,7 +436,7 @@ export class ApprovalsService implements OnModuleInit {
         'select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.id = $1', [r.subject_ref])
       : await t.pool.query<{ phone: string | null; email: string | null; name: string }>("select phone, email, 'you' as name from users where id = $1", [r.subject_ref]);
     await this.messenger.notify(t, 'leave.decided', who.rows.filter((w) => w.phone || w.email).map((w) => ({
-      to: w.phone ?? '', email: w.email, vars: { who: w.name, from: p.from ? fmtDate(p.from) : '', to: p.to ? fmtDate(p.to) : '', status: tx(status) },
+      to: w.phone ?? '', email: w.email, vars: { who: w.name, from: () => p.from ? fmtDate(p.from) : '', to: () => p.to ? fmtDate(p.to) : '', status: () => statusWord(status) },
     })));
   }
 

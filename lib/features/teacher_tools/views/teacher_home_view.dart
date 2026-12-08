@@ -392,7 +392,7 @@ class _Body extends StatelessWidget {
                                 Text(
                                   [
                                     if (b.className.isNotEmpty) b.className,
-                                    if (b.today) 'teacher.birthday_today'.tr else DateFormat('EEEE', Get.locale?.languageCode).format(b.date),
+                                    if (b.today) 'teacher.birthday_today'.tr else DateFormat('EEEE').format(b.date),
                                   ].join(' · '),
                                   style: context.type.cap,
                                 ),

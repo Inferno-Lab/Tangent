@@ -39,8 +39,8 @@ export function consoleApi(h: Http) {
       rows: (lang: string, surface: I18nSurface, filter: 'all' | 'missing' | 'review', q = '') => h.get<TranslationRow[]>(`${base}/languages/${lang}/${surface}`, { filter, q: q || undefined }),
       put: (lang: string, surface: I18nSurface, b: TranslationPut) => h.put<TranslationRow>(`${base}/languages/${lang}/${surface}`, b),
       draft: (lang: string, b: { surface: I18nSurface; limit?: number }) => h.post<DraftResult>(`${base}/languages/${lang}/draft`, b),
-      exportCsv: (lang: string, surface: I18nSurface) => h.get<{ csv: string }>(`${base}/languages/${lang}/${surface}/export`),
-      importCsv: (lang: string, surface: I18nSurface, csv: string) => h.post<{ saved: number; refused: string[] }>(`${base}/languages/${lang}/${surface}/import`, { csv }),
+      sheet: (lang: string, surface: I18nSurface) => h.blob(`${base}/languages/${lang}/${surface}/export`),
+      importSheet: (lang: string, surface: I18nSurface, csv: string) => h.post<{ saved: number; refused: string[] }>(`${base}/languages/${lang}/${surface}/import`, { csv }),
     },
     backups: (schoolId: string) => h.get<BackupRow[]>(`${base}/schools/${schoolId}/backups`),
     migration: {
@@ -209,7 +209,7 @@ export function consoleApi(h: Http) {
     },
     audit: (school?: string, f: { actor?: string; action?: string; from?: string; to?: string; before?: string } = {}) => h.get<AuditRow[]>(`${base}/audit`, { school, ...f }),
     auditCheck: () => h.get<AuditCheck>(`${base}/audit/verify`),
-    auditCsv: (school?: string, f: { actor?: string; action?: string; from?: string; to?: string } = {}) => h.text(`${base}/audit/export`, { school, ...f }),
+    auditSheet: (school?: string, f: { actor?: string; action?: string; from?: string; to?: string } = {}) => h.blob(`${base}/audit/export`, { school, ...f }),
     integrations: {
       view: () => h.get<IntegrationsView>(`${base}/integrations`),
       create: (b: ConnectionInput) => h.post<{ id: string }>(`${base}/integrations/connections`, b),

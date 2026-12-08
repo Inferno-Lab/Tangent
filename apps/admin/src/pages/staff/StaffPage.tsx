@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CustomFieldsSetting, CustomValues, StaffRow } from '@tangent/contracts';
-import { CustomFieldInputs, Dialog, Field, PhoneField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t as tr } from '@tangent/web-ui';
+import { schoolToday, tx, type CustomFieldsSetting, type CustomValues, type StaffRow } from '@tangent/contracts';
+import { CustomFieldInputs, Dialog, Field, PhoneField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t as tr, saveFile } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Avatar, Ico, problem, useCountry, useSchoolConfig, useSetting } from '../../app/kit';
@@ -42,13 +42,7 @@ export function StaffPage() { const app = useApp();
       say(r.skipped.length ? tr('admin.staff_page.no_email_or_phone_add', { sent, names: names(r.skipped), n: r.skipped.length }) : sent, r.skipped.length ? 'bad' : undefined);
     },
     onError: (e) => say(Object.values(problem(e))[0] ?? tr('admin.staff_page.something_went_wrong'), 'bad') });
-  const download = async () => { try { const csv = await app.api.staff.exportCsv();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }));
-      a.download = 'staff.csv';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    } catch (e) { say((e as Error).message, 'bad'); }
+  const download = async () => { try { saveFile(await app.api.staff.exportSheet(), `${tr('admin.staff_page.staff')} - ${schoolToday()}.xlsx`); } catch (e) { say((e as Error).message, 'bad'); }
   };
   const cols = `minmax(0,1.7fr) minmax(0,1.3fr) 160px ${periods ? '120px ' : ''}110px`;
   return (
@@ -83,7 +77,7 @@ export function StaffPage() { const app = useApp();
               <span className="grow"></span>
               <Segmented label={tr('admin.staff_page.show')} value={show} onChange={setShow} options={[{ value: 'all', label: tr('admin.staff_page.all_2') }, { value: 'active', label: tr('admin.staff_page.active') }, { value: 'waiting', label: tr('admin.staff_page.not_signed_in'), count: waiting.length }, { value: 'off', label: tr('admin.staff_page.off') }]} />
               {roles.length > 1 && <Select compact aria-label={tr('admin.staff_page.role')} value={role} onChange={setRole} options={[{ value: '', label: tr('admin.staff_page.every_role') }, ...roles.map(([id, name]) => ({ value: id, label: name }))]} />}
-              <div className="srch" style={{ minWidth: 220, height: 38 }}><Ico d={SEARCH} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('admin.staff_page.name_email_subject_or_role')} aria-label={tr('admin.staff_page.search_staff')} style={{ border: 0, outline: 0, background: 'none', font: '600 13px var(--fb)', color: 'var(--ink)', flex: 1, minWidth: 0 }} /></div>
+              <div className="srch" style={{ minWidth: 220 }}><Ico d={SEARCH} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('admin.staff_page.name_email_subject_or_role')} aria-label={tr('admin.staff_page.search_staff')} style={{ border: 0, outline: 0, background: 'none', font: '600 13px var(--fb)', color: 'var(--ink)', flex: 1, minWidth: 0 }} /></div>
             </div>
             {rows.length === 0 ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon={q ? 'search' : 'people'} title={q ? tr('admin.staff_page.no_one_matches', { q }) : tr('admin.staff_page.no_one_here')} body={q ? tr('admin.staff_page.search_by_name_subject_or') : tr('admin.staff_page.people_in_this_group_show')} /></div> : (
               <div className="scroll-x lscroll" data-fill="">
@@ -121,8 +115,8 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list() });
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 10 * 60_000 });
   const me = person?.id === app.user.id;
-  // Someone who may only see staff reads the record; changing it is for staff.write.
-  const ro = !app.user.permissions.includes('staff.write');
+  // Someone who may only see staff reads the record; changing it is for staff.write, and for someone with at least as much access.
+  const ro = !app.user.permissions.includes('staff.write') || !!person?.above;
   const country = useCountry();
   const [f, setF] = useState({ name: person?.name ?? '', email: person?.email ?? '', phone: person?.phone ?? '', designation: person?.designation ?? tr('admin.staff_page.teacher'), department: person?.department ?? '', managerId: person?.managerId ?? '', machineId: person?.machineId ?? '' });
   // Where the school's attendance machine records staff days, each person has their number on it (its punches name them by it).
@@ -186,17 +180,18 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
         </div>
         <div className="fld">
           <label>{tr('admin.staff_page.roles')}</label>
-          <div className="tgrow">
+          <div className="tgrow" data-ro={me || ro || undefined}>
             {(roles.data ?? []).map((r) => { const on = roleIds.includes(r.id);
-              return <button type="button" key={r.id} className={`fp ${on ? 'on' : ''}`} aria-pressed={on} disabled={me || ro} onClick={() => { setPicked(on ? roleIds.filter((x) => x !== r.id) : [...roleIds, r.id]); setErr((e) => ({ ...e, roleIds: '' })); }}>{r.name}</button>;
+              return <button type="button" key={r.id} className={`fp ${on ? 'on' : ''}`} aria-pressed={on} disabled={me || ro || (!!r.above && !on)} onClick={() => { setPicked(on ? roleIds.filter((x) => x !== r.id) : [...roleIds, r.id]); setErr((e) => ({ ...e, roleIds: '' })); }}>{tx(r.name)}</button>;
             })}
           </div>
           {err.roleIds && <div className="emsg" role="alert">{err.roleIds}</div>}
         </div>
         {me && <div className="help">{tr('admin.staff_page.you_cannot_change_your_own')}</div>}
+        {person?.above && app.user.permissions.includes('staff.write') && <div className="help">{tx('This person has more access than you. Someone with at least as much access changes them.')}</div>}
         <div className="fld">
           <label>{tr('admin.staff_page.teaches')}</label>
-          <div className="tgrow">
+          <div className="tgrow" data-ro={ro || undefined}>
             {(subjects.data ?? []).map((s) => { const on = subs.includes(s.id);
               return <button type="button" key={s.id} className={`fp ${on ? 'on' : ''}`} aria-pressed={on} disabled={ro} onClick={() => setSubs(on ? subs.filter((x) => x !== s.id) : [...subs, s.id])}>{s.name}</button>;
             })}
@@ -204,7 +199,7 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
         </div>
         <div className="fld">
           <label>{tr('admin.staff_page.looks_after')}</label>
-          <div className="tgrow">
+          <div className="tgrow" data-ro={ro || undefined}>
             {(classes.data ?? []).map((c) => { const on = looks.includes(c.id);
               return <button type="button" key={c.id} className={`fp ${on ? 'on' : ''}`} aria-pressed={on} disabled={ro} onClick={() => setLooks(on ? looks.filter((x) => x !== c.id) : [...looks, c.id])}>{c.name}</button>;
             })}

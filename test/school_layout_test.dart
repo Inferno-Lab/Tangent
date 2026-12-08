@@ -34,7 +34,7 @@ void main() {
     SchoolConfig.modules.clear();
     SchoolConfig.home.assignAll(['dayRibbon', 'dueStack', 'attendance', 'nextExam', 'notices', 'events']);
     SchoolConfig.quick.assignAll(['payFees', 'applyLeave', 'messageTeacher', 'timetable']);
-    SchoolConfig.languages.assignAll(['en', 'hi', 'mr']);
+    SchoolConfig.languages.assignAll(['en', 'hi', 'gu', 'mr']);
     Get.reset();
   });
 

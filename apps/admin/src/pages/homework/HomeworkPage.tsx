@@ -229,5 +229,5 @@ function FileChips({ files }: { files: HomeworkFile[] }) {
   const app = useApp();
   if (!files.length) return null;
   const open = (id: string) => void app.api.files.url(id, true).then((u) => window.open(u.url, '_blank', 'noopener')).catch(() => undefined);
-  return <>{files.map((f) => <button key={f.id} type="button" className="chip v" data-tip={t('admin.homework_page.open')} onClick={() => open(f.id)}>{f.name}</button>)}</>;
+  return <>{files.map((f) => <button key={f.id} type="button" className="chip v" data-tip={t('admin.student_files.open')} onClick={() => open(f.id)}>{f.name}</button>)}</>;
 }

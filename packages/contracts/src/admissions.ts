@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isLanguage } from './i18n.js';
+import { itemName } from './lists.js';
 
 /**
  * The school's own admission stages between an enquiry and enrolment (§4.2): any number, any names. Each says what it
@@ -50,5 +51,5 @@ export function gradeChoices(classes: { grade: number; name: string; section: st
 /** A stage's name in a language, else the school's own wording. */
 export function stageName(stages: AdmissionStage[], key: string, lang?: string): string {
   const s = stages.find((x) => x.key === key);
-  return (s && ((lang && s.names?.[lang]) || s.name)) || key;
+  return (s && itemName(s, lang)) || key;
 }

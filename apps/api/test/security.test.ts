@@ -89,6 +89,11 @@ describe('a person gives no more access than they have', () => {
     // The principal's email is not theirs to change: that is how an account is taken.
     const principalId = await h.userId(h.people.principal.email);
     expect((await call(office, 'PATCH', `/v1/staff/${principalId}`, { email: 'office.owns@example.org' })).status).toBe(403);
+    // The staff page reads it up front: the record is read-only and the role is not offered, instead of an error on Save.
+    expect((await call(office, 'GET', '/v1/staff')).json.find((s: { id: string }) => s.id === principalId).above).toBe(true);
+    expect((await call(office, 'GET', '/v1/staff')).json.find((s: { id: string }) => s.id === officeId).above).toBe(false);
+    expect((await call(office, 'GET', '/v1/roles')).json.find((r: { key: string }) => r.key === 'principal').above).toBe(true);
+    expect((await call(admin, 'GET', '/v1/staff')).json.some((s: { above?: boolean }) => s.above)).toBe(false);
     // A role with more than theirs cannot be made or changed either.
     expect((await call(office, 'POST', '/v1/roles', { name: 'Everything', description: '', permissions: principalRole.permissions })).status).toBe(403);
     // Within their own access they work as before.

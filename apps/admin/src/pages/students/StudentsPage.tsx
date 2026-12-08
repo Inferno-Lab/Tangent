@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtNumber, fmtMoney, fmtDate, dayLabel, schoolToday, listLabel, LEAVING_KIND_LABELS, type CustomFieldsSetting, type ListItem, type StudentRow } from '@tangent/contracts';
-import { EmptyCard, Menu, PageScope, Select, ToastSlot, rollDigits, tintFor, useToast, Icon, type IconName, currentLanguage, customLines, t as tr } from '@tangent/web-ui';
+import { EmptyCard, Menu, PageScope, Select, ToastSlot, rollDigits, tintFor, useToast, Icon, type IconName, currentLanguage, customLines, t as tr, saveFile } from '@tangent/web-ui';
 import type { StudentListQuery } from '@tangent/api-client';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
@@ -109,13 +109,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
   }, [openId]);
   const done = (m: string, open?: string) => { setDialog(null); say(m); refreshAll(); if (open) setOpenId(open); };
 
-  const download = async (ids?: string[]) => { try { const csv = await app.api.students.exportCsv(ids);
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-      a.download = 'students.csv';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    } catch (e) { say((e as Error).message); }
+  const download = async (ids?: string[]) => { try { saveFile(await app.api.students.exportSheet(ids), `students - ${schoolToday()}.xlsx`); } catch (e) { say((e as Error).message); }
   };
 
   const rows = list.data?.items ?? [];
@@ -166,14 +160,14 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
         </>}>{tr('admin.students_page.fees')}{' '}{fee && <b>{fee}</b>}</Pill>}
         {has.attendance && <Pill id="add" open={pop} setOpen={setPop} on={!!att} icon={PILL_ICON.add} menu={<>
           <button className={!att ? 'on' : ''} onClick={() => { setAtt(''); setPop(''); setPage(1); }}>{tr('admin.students_page.any_attendance')}</button><hr />
-          <button className={att === 'low' ? 'on' : ''} onClick={() => { setAtt('low'); setPop(''); setPage(1); }}>{tr('admin.students_page.below_the')}{' '}{goal}{tr('admin.students_page.goal')}</button>
+          <button className={att === 'low' ? 'on' : ''} onClick={() => { setAtt('low'); setPop(''); setPage(1); }}>{tr('admin.students_page.below_the_goal', { goal })}</button>
           <button className={att === 'perfect' ? 'on' : ''} onClick={() => { setAtt('perfect'); setPop(''); setPage(1); }}>{tr('admin.students_page.never_absent')}</button>
         </>}>{att ? <b>{att === 'low' ? tr('admin.students_page.below', { goal }) : tr('admin.students_page.never_absent')}</b> : tr('admin.students_page.attendance')}</Pill>}
       </>
     ),
     sum: (() => { const s = sum.data;
       return { inView: s ? fmtNumber(s.inView) : '–', total: fmtNumber(s?.total ?? 0), marked: s?.markedToday ?? 0, unmarked: fmtNumber(Math.max(0, (s?.inView ?? 0) - (s?.markedToday ?? 0))), presD: rollDigits(String(s?.presentToday ?? 0)),
-        dayWord: s && s.dayLabel !== dayLabel(schoolToday()) ? tr('admin.students_page.on', { dayLabel: s.dayLabel }) : 'today', overdue: fmtMoney(s?.overdueAmount ?? 0),
+        dayWord: s && s.dayLabel !== dayLabel(schoolToday()) ? tr('admin.students_page.on', { dayLabel: s.dayLabel }) : tr('admin.students_page.today'), overdue: fmtMoney(s?.overdueAmount ?? 0),
         families: tr('admin.students_page.n_families', { n: s?.overdueFamilies ?? 0 }), avg: s?.avgAttendance ?? 0, avgNone: !s || s.total === 0,
         delta: `${(s?.avgDelta ?? 0) >= 0 ? '+' : ''}${s?.avgDelta ?? 0}%`, deltaCls: (s?.avgDelta ?? 0) >= 0 ? 'up' : 'dn' };
     })(),

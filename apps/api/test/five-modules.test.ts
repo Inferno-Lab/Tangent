@@ -1,3 +1,4 @@
+import { readXlsx } from '@tangent/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addDays, schoolToday } from '@tangent/contracts';
 import { startHarness, type Harness } from './harness.js';
@@ -166,8 +167,8 @@ describe('staff attendance', () => {
     expect(row.checkIn).toBeTruthy();
     const month = (await call(admin, 'GET', `/v1/staff-attendance/month?month=${day.slice(0, 7)}`)).json.find((r: any) => r.userId === kavita);
     expect(month.present).toBeGreaterThanOrEqual(1);
-    const csv = await call(admin, 'GET', `/v1/staff-attendance/month.csv?month=${day.slice(0, 7)}`);
-    expect(csv.text).toContain(h.people.classTeacher.name);
+    const sheet = await call(admin, 'GET', `/v1/staff-attendance/month.xlsx?month=${day.slice(0, 7)}`);
+    expect(readXlsx(sheet.raw).flat()).toContain(h.people.classTeacher.name);
     // A teacher without the permission cannot mark.
     expect((await call(teacher, 'PUT', `/v1/staff-attendance/${day}`, { marks: [{ userId: kavita, status: 'present' }] })).status).toBe(403);
   });
@@ -175,7 +176,11 @@ describe('staff attendance', () => {
 
 describe('staff leave', () => {
   // These count days, so the school's holidays (its own calendar, brought in) are taken out of this copy of the school.
-  beforeAll(() => h.schoolSql("delete from events where kind = 'holiday'"));
+  // They also ask up to four months ahead, so this copy's year runs on: late in a year those days would fall after it ends.
+  beforeAll(async () => {
+    await h.schoolSql("delete from events where kind = 'holiday'");
+    await h.schoolSql(`update academic_years set ends_on = greatest(ends_on, date '${addDays(today(), 150)}') where current`);
+  });
   const from = () => addDays(today(), 40);
   it('refuses leave that overlaps, runs past the balance, takes half a day of a whole-day type, or falls on closed days', async () => {
     const ask = (b: Record<string, unknown>) => call(teacher, 'POST', '/v1/f/staff/leave', { reason: 'Family', halfDay: null, ...b });

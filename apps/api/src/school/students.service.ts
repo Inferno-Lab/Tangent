@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { nextNumber, commitImport, newId, previewImport, toCsv } from '@tangent/db';
-import { type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput } from '@tangent/contracts';
+import { nextNumber, commitImport, newId, previewImport, xlsx } from '@tangent/db';
+import { fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput } from '@tangent/contracts';
 import { maskPhone } from '@tangent/security';
 import { ApiError, notFound } from '@tangent/nest-kit';
+import { keep, leaveWhen } from './approval-text.js';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, checkLeaveClash } from './support.js';
 import { leaveOnRegister } from './attendance.service.js';
@@ -262,13 +263,14 @@ export class StudentsService {
         `select s.id, to_char(s.date,'YYYY-MM-DD') date, m.status, u.name marker from attendance_marks m join attendance_sessions s on s.id = m.session_id left join users u on u.id = s.marked_by
          where m.student_id = $1 and m.status in ('late','absent') order by s.date desc limit 1`, [id]),
     ]);
+    const methods = await this.settings.value<{ key: string; name: string }[]>(t, 'fees.paymentMethods', []);
     const out: StudentDetail['recentActivity'] = [];
     const p = fees ? pay.rows[0] : undefined;
-    if (p) out.push({ id: p.id, at: p.at.toISOString(), label: `${p.title} paid by ${p.method.toUpperCase()}`, sub: p.receipt_no, tone: 'g' });
+    if (p) out.push({ id: p.id, at: p.at.toISOString(), label: tx('{title} paid by {method}', { title: p.title, method: listLabel(methods, p.method) }), sub: p.receipt_no, tone: 'g' });
     const h = hw.rows[0];
-    if (h) out.push({ id: h.id, at: h.at.toISOString(), label: `Handed in “${h.title}”`, sub: '', tone: 'v' });
+    if (h) out.push({ id: h.id, at: h.at.toISOString(), label: tx('Handed in “{title}”', { title: h.title }), sub: '', tone: 'v' });
     const a = att.rows[0];
-    if (a) out.push({ id: a.id, at: schoolInstant(a.date, '08:00').toISOString(), label: a.status === 'late' ? 'Arrived late' : 'Absent', sub: a.marker ? `marked by ${a.marker}` : '', tone: 'a' });
+    if (a) out.push({ id: a.id, at: schoolInstant(a.date, '08:00').toISOString(), label: a.status === 'late' ? tx('Arrived late') : tx('Absent'), sub: a.marker ? tx('marked by {name}', { name: a.marker }) : '', tone: 'a' });
     return out;
   }
 
@@ -291,7 +293,7 @@ export class StudentsService {
     }
     const need = await this.settings.value<string[]>(t, 'students.required', []);
     const missing = need.filter((k) => k in body ? !String((body as Record<string, unknown>)[k] ?? '').trim() : false);
-    if (missing.length) throw new ApiError('validation', 'Fill in the fields your school keeps for every student.', { fields: Object.fromEntries(missing.map((k) => [k, 'Your school needs this.'])) });
+    if (missing.length) throw new ApiError('validation', 'Fill in the fields your school keeps for every student.', { fields: Object.fromEntries(missing.map((k) => [k, tx('Your school needs this.')])) });
     // A fee category is one of the school's (fees.categories), kept by its key.
     if (body.feeCategory) {
       const key = listKey(await this.settings.value<ListItem[]>(t, 'fees.categories', []), body.feeCategory);
@@ -489,11 +491,10 @@ export class StudentsService {
     if (addDays(b.from, 366) < to) throw new ApiError('validation', tx('Leave can be at most a year. Record a longer absence as leaving the school.'), { fields: { to: tx('Too far.') } });
     await checkLeaveClash(t.pool, studentId, b.from, to, b.halfDay);
     const id = newId('apr');
-    const when = b.halfDay ? `${b.from} (${b.halfDay === 'am' ? 'morning' : 'afternoon'})` : b.from === to ? b.from : `${b.from} – ${to}`;
     await t.pool.query(
       `insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload, status, decided_by, decided_at)
        values ($1,'leave',$2,$3,$4,$5,$6,$7,'approved',$5,now())`,
-      [id, `Leave for ${s.name}`, `${when} · ${b.reason.slice(0, 60)}`, user.name, user.id, studentId,
+      [id, keep('leave', { name: s.name }), `${leaveWhen(b.from, to, b.halfDay)} · ${b.reason.slice(0, 60)}`, user.name, user.id, studentId,
         JSON.stringify({ studentLeave: true, studentId, from: b.from, to, halfDay: b.halfDay ?? null, reason: b.reason, note: '', fileIds: [], byOffice: true })]);
     await leaveOnRegister(t.pool, await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []), { studentId, from: b.from, to, halfDay: b.halfDay ?? null }, true);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.leave', entity: 'student', entityId: studentId, detail: { from: b.from, to } });
@@ -515,12 +516,18 @@ export class StudentsService {
     return { created: batch.created, updated: batch.updated, skipped: p.counts.skip, errors };
   }
 
-  async exportCsv(t: TenantCtx, ids: string[] | null, scope: string[] | null, perms: readonly string[]): Promise<string> {
+  async exportSheet(t: TenantCtx, ids: string[] | null, scope: string[] | null, perms: readonly string[]): Promise<Buffer> {
     const { rows } = await t.pool.query<{ admission_no: string; name: string; class_name: string; roll_no: string; dob: string; guardian: string | null; phone: string | null }>(
       `select s.admission_no, s.name, c.name class_name, s.roll_no, to_char(s.dob,'YYYY-MM-DD') dob, g.name guardian, g.phone
        from students s join classes c on c.id = s.class_id left join student_guardians sg on sg.student_id = s.id and sg.is_primary left join guardians g on g.id = sg.guardian_id
        where ($1::text[] is null or s.id = any($1::text[])) and ($2::text[] is null or s.class_id = any($2::text[])) order by c.grade, c.section, s.roll_no`, [ids, scope]);
-    return toCsv([['admission_no', 'name', 'class', 'roll', 'dob', 'guardian', 'phone'], ...rows.map((r) => [r.admission_no, r.name, r.class_name, r.roll_no, r.dob, r.guardian ?? '', perms.includes('students.contacts') ? r.phone ?? '' : ''])]);
+    // The import sheet's own column names, so it goes back in after editing; a number only for those who see contacts.
+    const contacts = perms.includes('students.contacts');
+    const label = new Map(importKind('students')!.columns.map((c) => [c.key, c.label]));
+    const head = ['admission_no', 'name', 'class', 'roll_no', 'dob', 'guardian_name', ...(contacts ? ['guardian_phone'] : [])].map((k) => label.get(k)!);
+    const title = tx('Students');
+    return xlsx([{ name: title, title, notes: [tx('{n, plural, one {# student} other {# students}} on {day}', { n: rows.length, day: fmtDate(schoolToday(), 'long') })],
+      rows: [head, ...rows.map((r) => [r.admission_no, r.name, r.class_name, r.roll_no ?? '', r.dob ?? '', r.guardian ?? '', ...(contacts ? [r.phone ?? ''] : [])])] }], await this.settings.look(t));
   }
 
   async message(t: TenantCtx, body: MessageRequest, user: { id: string; name: string }, scope: string[] | null = null): Promise<{ sent: number }> {

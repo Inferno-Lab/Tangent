@@ -1,3 +1,4 @@
+import { readXlsx } from '@tangent/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addDays, schoolToday } from '@tangent/contracts';
 import { startHarness, type Harness } from './harness.js';
@@ -54,8 +55,7 @@ describe('forms', () => {
     expect((await call(parent, 'GET', '/v1/f/forms')).json.find((x: any) => x.id === f.id).pending).not.toContain(child);
     expect((await call(teacher, 'GET', '/v1/f/forms')).json.some((x: any) => x.id === f.id)).toBe(false);
     expect((await call(teacher, 'POST', `/v1/f/forms/${f.id}`, { answers: { goes: 'no' } })).status).toBe(403);
-    const csv = await h.call('GET', `/v1/forms/${f.id}/responses.csv`, { token: admin });
-    expect(csv.text).toContain('Nuts');
+    expect(readXlsx((await call(admin, 'GET', `/v1/forms/${f.id}/responses.xlsx`)).raw).flat()).toContain('Nuts');
     // Answered: a question cannot be taken away or change kind, nor can the form be deleted; closing it ends answers.
     expect((await call(admin, 'PUT', `/v1/forms/${f.id}`, { ...trip, fields: trip.fields.slice(0, 2), conditions: trip.conditions })).status).toBe(409);
     expect((await call(admin, 'DELETE', `/v1/forms/${f.id}`)).status).toBe(409);

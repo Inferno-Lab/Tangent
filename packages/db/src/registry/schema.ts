@@ -341,6 +341,7 @@ export const sandboxMessages = pgTable(
     toAddr: text('to_addr').notNull(),
     subject: text('subject'),
     body: text('body').notNull(),
+    mail: jsonb('mail'),
     createdAt: at('created_at'),
   },
   (t) => [index('sandbox_created_idx').on(t.createdAt)],

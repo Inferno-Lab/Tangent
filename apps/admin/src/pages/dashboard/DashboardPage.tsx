@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { dashboardPieces } from '@tangent/config-engine';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fmtDate, fmtNumber, fmtMoneyShort, fmtMoney, schoolMinutes, type ApprovalRow, type DashboardData } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyCard, IC, type PageIcon, PageScope, TONES, rollDigits, tintFor, useIsPhone, useToast, EmptyState, t as tr } from '@tangent/web-ui';
+import { tx, fmtDate, fmtNumber, fmtMoneyShort, fmtMoney, schoolMinutes, type ApprovalRow, type DashboardData } from '@tangent/contracts';
+import { Checkbox, Dialog, EmptyCard, IC, type PageIcon, PageScope, Switch, TONES, rollDigits, tintFor, useIsPhone, useToast, EmptyState, t as tr } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { TodayView } from './TodayView';
@@ -140,7 +140,7 @@ function DashboardDesktop() { const app = useApp();
             {widgetsOn.map(({ key: id, label: name, blurb }) => (
               <div className="tgl" key={id} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 0', borderTop: '1px solid var(--line)' }}>
                 <div style={{ flex: 1 }}><b style={{ font: '700 14px var(--fb)' }}>{name}</b><div className="help">{blurb}</div></div>
-                <button className={`sw ${hidden.includes(id) ? '' : 'on'}`} role="switch" aria-checked={!hidden.includes(id)} aria-label={name} onClick={() => setHide(id, !hidden.includes(id))}></button>
+                <Switch on={!hidden.includes(id)} onChange={(on) => setHide(id, !on)} label={name} />
               </div>
             ))}
           </div>
@@ -155,7 +155,7 @@ function DashboardDesktop() { const app = useApp();
           )}
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}><button className="btn pri" onClick={() => setWidgets(false)}>{tr('admin.dashboard_page.done')}</button></div>
         </Dialog>
-      ), me: { name: app.user.name, initials: app.user.initials, role: app.user.roleNames[0] ?? 'Staff', ...me }, schoolName: chrome.shell?.school.shortName ?? d.schoolName,
+      ), me: { name: app.user.name, initials: app.user.initials, role: tx(app.user.roleNames[0] ?? '') || tr('admin.use_chrome.staff'), ...me }, schoolName: chrome.shell?.school.shortName ?? d.schoolName,
       greeting: greeting(), subtitle: has('attendance') && may('attendance.read') ? tr('admin.dashboard_page.of_classes_have_marked_attendance', { p0: d.term.name ? `${d.term.name} · ` : '', marked: d.subtitle.marked, classes: d.subtitle.classes }) : d.term.name,
       rangeOpen, rangeLabel: RANGES[range]![0], setRangeOpen: (o: boolean) => { setRangeOpen(o); setNewOpen(false); },
       ranges: RANGES.map((r, i) => ({ t: r[0], on: i === range, sel: i === range ? 'true' : 'false', d: 50 + i * 45, pick: () => { setRange(i); setRangeOpen(false); } })),

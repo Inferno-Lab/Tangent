@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { changeEntitlement, type EntitlementChange } from '@tangent/config-engine';
 import type { SchoolDetail } from '@tangent/contracts';
-import { DateField, Dialog, NumberField, SelectField, t, useUnsaved } from '@tangent/web-ui';
+import { DateField, Dialog, NumberField, SelectField, Switch, t, useUnsaved } from '@tangent/web-ui';
 import type { CatalogDoc } from '@tangent/api-client';
 import { Card } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -85,8 +85,8 @@ export function PlanTab({ d, say }: { d: SchoolDetail; say: Say }) {
           return (
             <div key={m.key} style={{ padding: '16px 0', borderTop: '1px solid var(--line)' }}>
               <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                <button type="button" className={`sw ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={m.name} disabled={!can || m.core}
-                  onClick={() => { const n = new Set(mods); if (n.has(m.key)) n.delete(m.key); else n.add(m.key); setMods(n); }} />
+                <Switch on={on} label={m.name} disabled={!can || m.core}
+                  onChange={() => { const n = new Set(mods); if (n.has(m.key)) n.delete(m.key); else n.add(m.key); setMods(n); }} />
                 <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ font: '700 14px var(--fb)' }}>{m.name}</b>{m.core && <span className="chip" style={{ marginInlineStart: 8 }}>{t('console.plan_tab.always_on')}</span>}<div className="help" style={{ margin: 0 }}>{m.blurb}</div></span>
                 {on && !m.core && (
                   <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -102,8 +102,8 @@ export function PlanTab({ d, say }: { d: SchoolDetail; say: Say }) {
                     : (
                       <Fragment key={f.key}>
                         <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', font: '600 13px var(--fb)' }}>
-                          <button type="button" className={`sw ${features[f.key] !== false ? 'on' : ''}`} role="switch" aria-checked={features[f.key] !== false} aria-label={f.name} disabled={!can}
-                            onClick={() => setFeatures({ ...features, [f.key]: features[f.key] === false })} />
+                          <Switch on={features[f.key] !== false} label={f.name} disabled={!can}
+                            onChange={(on) => setFeatures({ ...features, [f.key]: on })} />
                           {f.name}
                         </label>
                       </Fragment>
@@ -119,7 +119,7 @@ export function PlanTab({ d, say }: { d: SchoolDetail; say: Say }) {
           <div className="help" style={{ flex: 1, minWidth: 220, margin: 0 }}>
             {preview.problems.length ? preview.problems.join(' ') : dirty ? t('console.plan_tab.to_give_to_take_away', { length: preview.added.length, length1: preview.removed.length }) : t('console.plan_tab.nothing_has_changed_yet')}
           </div>
-          <button className="btn pri" disabled={!can || !dirty || preview.problems.length > 0} onClick={() => setReview(true)}>{t('console.plan_tab.review_changes')}</button>
+          {can && <button className="btn pri" disabled={!dirty || preview.problems.length > 0} onClick={() => setReview(true)}>{t('console.plan_tab.review_changes')}</button>}
         </div>
       </Card>
     </section>

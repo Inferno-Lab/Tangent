@@ -2,19 +2,13 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { uploadFile } from '@tangent/api-client';
 import { IMPORT_KINDS } from '@tangent/contracts';
-import { AreaField, FilePick, ImportBatch, Select, EmptyState, t as tr, useMore } from '@tangent/web-ui';
+import { AreaField, FilePick, ImportBatch, Select, EmptyState, saveFile, t as tr, useMore } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { problem, stamp, useSchoolConfig } from '../../app/kit';
 import { TypeRows } from './TypeRows';
 
 const STATUS = { new: { label: tr('admin.moving_in_page.with_tangent'), tone: 'a' }, imported: { label: tr('admin.moving_in_page.imported'), tone: 'g' }, set_aside: { label: tr('admin.moving_in_page.set_aside'), tone: '' } } as const;
-const save = (blob: Blob, name: string) => { const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
 // Sheets go as text when they are text; anything else (Excel, PDF, a photo) as the file itself.
 const read = (f: File) => /\.(csv|txt)$/i.test(f.name) ? f.text() : new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error(tr('admin.moving_in_page.could_not_be_read', { name: f.name }))); r.readAsDataURL(f); });
 
@@ -49,7 +43,7 @@ export function MovingInPage() { const app = useApp();
     onSuccess: (next) => { qc.setQueryData(['uploads'], next); setTyping(false); say(tr('admin.moving_in_page.sent_to_tangent_the_team_2')); },
     onError: fail });
   // An .xlsx with the columns, an example row, dropdowns where the values are fixed, and a sheet that explains each column.
-  const tpl = useMutation({ mutationFn: (k: string) => app.api.movingIn.template(k), onSuccess: (b, k) => save(b, `${k}-template.xlsx`), onError: fail });
+  const tpl = useMutation({ mutationFn: (k: string) => app.api.movingIn.template(k), onSuccess: (b, k) => saveFile(b, `${k}-template.xlsx`), onError: fail });
   const template = () => tpl.mutate(kind);
   return (
     <Page title={tr('admin.moving_in_page.moving_in')} sub={tr('admin.moving_in_page.bring_your_records_into_tangent')} toast={toast} loading={uploads.isLoading && !uploads.data}

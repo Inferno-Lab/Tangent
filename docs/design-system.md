@@ -34,7 +34,7 @@ TeacherHome, ParentFees, ParentResults, RollCall, AppKit, EmptyApp1–4).
 
 ## Type
 
-`context.type.<role>` or `AppText.<role>(color:)`, set in Bricolage Grotesque (Anek Devanagari for Hindi and Marathi) through
+`context.type.<role>` or `AppText.<role>(color:)`, set in Bricolage Grotesque (Anek Devanagari for Hindi and Marathi, Noto Sans Gujarati for Gujarati) through
 `hueText()`. Display roles (`dx`, `dl`, `h1`–`h3`) use the wide cut. A screen sets only colour, tabular figures and line
 height; it never changes size or weight.
 

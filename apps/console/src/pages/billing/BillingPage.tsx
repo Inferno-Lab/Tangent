@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { fmtDate, fmtMoney, schoolToday, type InvoiceRowC } from '@tangent/contracts';
-import { AreaField, DateField, EmptyCard, Field, MonthField, NumberField, Select, useShake, EmptyState, EmptyNote, Icon, t as tr, confirmFirst } from '@tangent/web-ui';
+import { AreaField, DateField, EmptyCard, Field, MonthField, NumberField, Select, useShake, EmptyState, EmptyNote, Icon, t as tr, confirmFirst, printDoc } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -10,7 +10,7 @@ import { count, price, when } from '../../app/format';
 
 const TONE: Record<InvoiceRowC['status'], string> = { draft: '', sent: 'info', part: 'warn', paid: 'ok', overdue: 'bad', cancelled: '' };
 const WORDS: Record<InvoiceRowC['status'], string> = { draft: tr('console.billing_page.not_sent'), sent: tr('console.billing_page.sent'), paid: tr('console.billing_page.paid'), overdue: tr('console.billing_page.overdue'), part: tr('console.billing_page.partly_paid'), cancelled: tr('console.billing_page.cancelled') };
-const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
 
 /** One invoice per live school each month: students times the plan's yearly price, divided by twelve, plus modules added on top. */
 export function BillingPage() { const app = useApp();
@@ -26,7 +26,7 @@ export function BillingPage() { const app = useApp();
   const fleet = useQuery({ queryKey: ['schools'], queryFn: () => app.api.schools(), staleTime: 60_000 });
   const slug = fleet.data?.find((x) => x.id === school)?.slug;
   const refresh = () => void qc.invalidateQueries({ queryKey: ['invoices'] });
-  const gen = useMutation({ mutationFn: () => app.api.billing.generate(period), onSuccess: (r) => { refresh(); say(r.created ? tr('console.billing_page.created_for', { created: r.created, period }) : tr('console.billing_page.every_live_school_already_has', { period })); }, onError: (e) => say((e as Error).message, 'bad') });
+  const gen = useMutation({ mutationFn: () => app.api.billing.generate(period), onSuccess: (r) => { refresh(); say(r.created ? tr('console.billing_page.created_for', { created: r.created, period: monthName(period) }) : tr('console.billing_page.every_live_school_already_has', { period })); }, onError: (e) => say((e as Error).message, 'bad') });
   if (!app.can('billing.read')) { return (
       <Page title={tr('console.billing_page.billing')} sub={tr('console.billing_page.invoices_for_every_school')}>
         <div><EmptyCard title={tr('console.billing_page.billing')} chip={{ text: tr('console.billing_page.not_for_your_role'), tone: 'a' }} icon="lock" heading={tr('console.billing_page.billing_is_for_the_finance')} body={tr('console.billing_page.ask_a_super_admin_to')} /></div>
@@ -193,20 +193,12 @@ function InvoicePanel({ r, can, onDone }: { r: InvoiceRowC; can: boolean; onDone
   const credit = useMutation({ mutationFn: () => app.api.billing.cancel(r.id, f.note.trim()), onSuccess: () => finish(tr('console.billing_page.cancelled_with_a_credit_note')), onError: fail });
   const dispute = useMutation({ mutationFn: (note: string | null) => app.api.billing.dispute(r.id, note), onSuccess: (_, note) => finish(note ? tr('console.billing_page.marked_disputed') : tr('console.billing_page.dispute_closed')), onError: fail });
   const open = r.status !== 'paid' && r.status !== 'cancelled';
-  // A plain page of the invoice in a new tab, to print or save as PDF from the browser.
-  const print = () => { const w = window.open('', '_blank');
-    if (!w) return;
-    w.document.write(`<!doctype html><meta charset="utf-8"><title>Invoice ${esc(r.schoolName)} ${r.period}</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px">
-      <h1 style="font-size:22px">${r.status === 'cancelled' ? 'Credit note' : 'Tangent invoice'}</h1><p>${esc(r.schoolName)}<br>Month: ${r.period}<br>Due by: ${r.dueOn}</p>
-      <table style="width:100%;border-collapse:collapse">${r.lines.map((l) => `<tr><td style="padding:6px 0;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)">${esc(l.label)}</td><td style="text-align:right;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)">${fmtMoney(l.amount, r.currency)}</td></tr>`).join('')}
-      <tr><td style="padding:10px 0"><b>Total</b></td><td style="text-align:right"><b>${fmtMoney(r.amount, r.currency)}</b></td></tr>
-      ${r.payments.map((p) => `<tr><td style="padding:4px 0">Paid on ${p.paidOn}, ${esc(p.reference)}</td><td style="text-align:right">${fmtMoney(p.amount, r.currency)}</td></tr>`).join('')}
-      ${r.payments.length ? `<tr><td style="padding:10px 0"><b>Left to pay</b></td><td style="text-align:right"><b>${fmtMoney(r.left, r.currency)}</b></td></tr>` : ''}</table>
-      ${r.status === 'cancelled' ? `<p>This invoice is cancelled: ${esc(r.cancelNote ?? '')}</p>` : ''}</body>`);
-    w.document.close();
-    w.focus();
-    w.print();
-  };
+  const money = (n: number) => fmtMoney(n, r.currency);
+  // What a school receives, so it is in English like the invoice's email.
+  const print = () => printDoc({ title: r.status === 'cancelled' ? tr('console.billing_page.credit_note') : tr('console.cockpit_page.invoice'), by: 'Tangent', notes: [r.schoolName, `${monthName(r.period)} · Due by ${fmtDate(r.dueOn, 'long')}`], head: ['What for', 'Amount'], ends: [1],
+    rows: [...r.lines.map((l) => [l.label, money(l.amount)]), ...r.payments.map((p) => [`Paid on ${fmtDate(p.paidOn, 'long')}${p.reference ? `, ${p.reference}` : ''}`, `−${money(p.amount)}`])],
+    totals: [['Total', money(r.amount)], ...(r.payments.length ? [['Left to pay', money(r.left)] as [string, string]] : [])],
+    foot: [r.status === 'cancelled' ? `This invoice is cancelled: ${r.cancelNote ?? ''}` : '', 'tangent.uno'] });
   const done = new Set(r.reminders.map((x) => x.stage));
   return (
     <section className="card" id="invoice" style={{ gap: 16 }}>

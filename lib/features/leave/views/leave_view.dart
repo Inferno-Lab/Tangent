@@ -7,6 +7,7 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
@@ -126,7 +127,7 @@ class _DateTile extends StatelessWidget {
       children: [
         Text('$day', style: AppText.num(color: foreground ?? context.app.ink)),
         const SizedBox(height: 2),
-        Text(caption, style: AppText.o(color: captionColor ?? context.app.ink3, height: 1.2)),
+        Text(caption, textAlign: TextAlign.center, style: AppText.o(color: captionColor ?? context.app.ink3, height: 1.2)),
       ],
     ),
   );
@@ -199,7 +200,7 @@ class _Request extends StatelessWidget {
         children: [
           _DateTile(
             day: item.from.day,
-            caption: '${DateFormat('MMM').format(item.from).toUpperCase()} · ${days}D',
+            caption: 'leave.month_days'.trn(days, {'month': DateFormat('MMM').format(item.from)}).toUpperCase(),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -460,7 +461,7 @@ class _RangeCalendar extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              for (final w in ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+              for (final w in Formatters.weekdayLetters())
                 Expanded(
                   child: Text(
                     w,

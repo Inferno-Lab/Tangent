@@ -2,13 +2,13 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Pu
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   DataRequestCreate, DataRequestDecision, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EventSave, ExamCreate, ExamMarksPut, HomeworkCreate, HomeworkMarks, InvoiceListQuery, StaffCreate, StaffPatch,
-  ThreadCreate, ThreadPatch, ThreadReply, ReportQuery, StudentImport, schoolToday,
+  ThreadCreate, ThreadPatch, ThreadReply, ReportQuery, StudentImport, schoolToday, tx,
   type DataRequestRow, type EnquiryRow, type EventReply, type EventRow, type ExamMarksView, type ImportResult, type ExamResults, type ExamRow, type HomeworkDetail, type HomeworkRow, type InvoiceListRow, type InvoiceListSummary, type Paged,
   type ReceiptRow, type ReportData, type ReportInfo, RoleDefSave, type RoleRow, type StaffRow, type SubjectRow, EnquiryApply, type ApplyInfo, ExamRemarksPut, type StudentDetail, type ThreadDetail, type ThreadRow,
 } from '@tangent/contracts';
 import { z } from 'zod';
-import { ZodPipe } from '@tangent/nest-kit';
-import { ownKind, templateXlsx, toCsv } from '@tangent/db';
+import { ZodPipe, asXlsx } from '@tangent/nest-kit';
+import { fileName, ownKind, templateXlsx } from '@tangent/db';
 import { Core, CurrentUser, Public, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { LearningService } from './learning.service.js';
@@ -131,8 +131,8 @@ export class PeopleController {
   constructor(private readonly people: PeopleService) {}
 
   @Get('staff') @Require('staff.read')
-  staff(@Tenant() t: TenantCtx, @Query(new ZodPipe(Q)) q: z.infer<typeof Q>): Promise<StaffRow[]> {
-    return this.people.staff(t, q);
+  staff(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(Q)) q: z.infer<typeof Q>): Promise<StaffRow[]> {
+    return this.people.staff(t, q, u);
   }
 
   @Post('staff') @Require('staff.write')
@@ -150,8 +150,9 @@ export class PeopleController {
     return this.people.importStaff(t, b.csv, u);
   }
 
-  @Get('staff/export') @Require('staff.read') @Header('content-type', 'text/csv; charset=utf-8')
-  exportStaff(@Tenant() t: TenantCtx): Promise<string> {
+  @Get('staff/export') @Require('staff.read')
+  exportStaff(@Tenant() t: TenantCtx, @Res({ passthrough: true }) reply: FastifyReply): Promise<Buffer> {
+    asXlsx(reply, fileName(tx('Staff'), schoolToday()));
     return this.people.exportStaff(t);
   }
 
@@ -197,8 +198,8 @@ export class PeopleController {
   }
 
   @Get('roles') @Require('staff.read')
-  roles(@Tenant() t: TenantCtx): Promise<RoleRow[]> {
-    return this.people.roles(t);
+  roles(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<RoleRow[]> {
+    return this.people.roles(t, u);
   }
 
   // The school makes and changes its own roles (D4) unless Tangent holds them (roles.schoolEdits), within its plan's permissions.
@@ -229,16 +230,16 @@ export class OfficeController {
   }
 
   /** The invoice list as a spreadsheet, with the same filters as on screen, every page of it. */
-  @Get('fees/invoice-list/export') @RequireModule('fees') @Require('fees.read') @Header('content-type', 'text/csv; charset=utf-8') @Header('content-disposition', 'attachment; filename="invoices.csv"')
-  async invoiceExport(@Tenant() t: TenantCtx, @Query(new ZodPipe(InvoiceListQuery)) q: InvoiceListQuery): Promise<string> {
+  @Get('fees/invoice-list/export') @RequireModule('fees') @Require('fees.read')
+  async invoiceExport(@Tenant() t: TenantCtx, @Query(new ZodPipe(InvoiceListQuery)) q: InvoiceListQuery, @Res({ passthrough: true }) reply: FastifyReply): Promise<Buffer> {
     const rows: InvoiceListRow[] = [];
     for (let page = 1; page <= 200; page++) {
       const r = await this.office.invoiceList(t, { ...q, page, limit: 100 });
       rows.push(...r.items);
       if (rows.length >= r.total || !r.items.length) break;
     }
-    return toCsv([['student', 'class', 'head', 'fee', 'amount', 'waived', 'paid', 'outstanding', 'due_on', 'status'],
-      ...rows.map((r) => [r.studentName, r.className, r.head, r.title, r.amount, r.waived, r.paid, r.outstanding, r.dueOn, r.status].map(String))]);
+    asXlsx(reply, fileName(tx('Invoices'), schoolToday()));
+    return this.office.invoiceSheet(t, rows);
   }
 
   @Get('fees/receipts') @RequireModule('fees') @Require('fees.read')
@@ -262,13 +263,12 @@ export class OfficeController {
     return this.office.report(t, id, q, u.permissions);
   }
 
-  @Get('reports/:id/csv') @Require('reports.read') @Header('content-type', 'text/csv; charset=utf-8')
-  async reportCsv(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query(new ZodPipe(ReportQuery)) q: ReportQuery, @Res({ passthrough: true }) reply: FastifyReply): Promise<string> {
+  @Get('reports/:id/xlsx') @Require('reports.read')
+  async reportSheet(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query(new ZodPipe(ReportQuery)) q: ReportQuery, @Res({ passthrough: true }) reply: FastifyReply): Promise<Buffer> {
     const r = await this.office.report(t, id, q, u.permissions);
-    // Named after the report, what it covers and the day: "Low attendance - Class 8 A - 2026-11-11.csv".
-    const name = `${r.title} - ${r.scope} - ${schoolToday()}.csv`.replace(/[^\w ,.-]+/g, ' ');
-    reply.header('content-disposition', `attachment; filename="${name}"`);
-    return this.office.csv(r);
+    // Named after the report, what it covers and the day: "Low attendance - Class 8 A - 2026-11-11.xlsx".
+    asXlsx(reply, fileName(r.title, r.scope, schoolToday()));
+    return this.office.sheet(t, r);
   }
 
   @Get('messages') @RequireModule('chat') @Require('messages.read')
@@ -336,12 +336,12 @@ export class OfficeController {
     return this.office.createDataRequest(t, u, b);
   }
 
-  /** The copy of a family's data an access request is answered with (a zip of spreadsheets). */
+  /** The copy of a family's data an access request is answered with (a spreadsheet, a sheet for each kind of record). */
   @Get('privacy/requests/:id/export') @Require('privacy.manage')
   async exportData(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Res({ passthrough: true }) reply: FastifyReply): Promise<Buffer> {
     const r = await this.office.dataExport(t, u, id);
-    reply.header('content-type', 'application/zip').header('content-disposition', `attachment; filename="${r.name}"`);
-    return r.zip;
+    asXlsx(reply, r.name);
+    return r.data;
   }
 
   @Post('privacy/requests/:id/decision') @HttpCode(200) @Require('privacy.manage')

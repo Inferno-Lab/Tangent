@@ -366,9 +366,9 @@ class _ProfileCapsule extends StatelessWidget {
 String greeting(String first) => '${Formatters.greetingKey(Clock.now()).tr},\n$first';
 
 /// "Friday, 20 November", the parent home's date line.
-String dateLine() => DateFormat('EEEE, d MMMM', Get.locale?.languageCode).format(Clock.now());
+String dateLine() => DateFormat('EEEE, d MMMM').format(Clock.now());
 
-String todayLine() => DateFormat('EEEE · d MMMM', Get.locale?.languageCode).format(Clock.now());
+String todayLine() => DateFormat('EEEE · d MMMM').format(Clock.now());
 
 /// Home sections follow what Tangent set for the school (console → The app → Home screen cards) and its modules.
 bool _show(String card, [String? module]) => SchoolConfig.home.contains(card) && (module == null || SchoolConfig.has(module));
@@ -775,7 +775,7 @@ class StatsRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Overline(DateFormat('MMMM', Get.locale?.languageCode).format(Clock.now())),
+                  Overline(DateFormat('MMMM').format(Clock.now())),
                   const SizedBox(height: 10),
                   BigNumber(value: data.summary.percent.round().toString(), unit: '%'),
                   const SizedBox(height: 10),

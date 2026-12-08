@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fmtNumber, fmtMoneyShort, fmtMoney, type InvoiceListQuery, type StudentDetail } from '@tangent/contracts';
-import { EmptyCard, EmptyNote, Segmented, Select, EmptyState, t as tr, busyFor } from '@tangent/web-ui';
+import { schoolToday, fmtNumber, fmtMoneyShort, fmtMoney, type InvoiceListQuery, type StudentDetail } from '@tangent/contracts';
+import { EmptyCard, EmptyNote, Segmented, Select, EmptyState, t as tr, busyFor, saveFile } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { Avatar, Ico, dateLabel, useFeeHeads, useOpenParam } from '../../app/kit';
@@ -39,9 +39,7 @@ export function InvoicesPage({ view, tabs }: { view: 'invoices' | 'receipts'; ta
   return (
     <Page title={tr('admin.invoices_page.fees')} sub={view === 'invoices' ? tr('admin.invoices_page.every_fee_billed') : tr('admin.invoices_page.every_receipt_given')} toast={toast} loading={cur.isLoading && !cur.data}
       error={cur.isError && !cur.data ? { message: (cur.error as Error).message, retry: () => void cur.refetch() } : null}
-      tabs={tabs} actions={<>{view === 'invoices' && <button className="btn" onClick={() => void app.api.invoices.exportCsv({ ...query, page: undefined, limit: undefined }).then((csv) => {
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' })); a.download = 'invoices.csv'; a.click(); URL.revokeObjectURL(a.href);
-      }).catch((e: Error) => say(e.message, 'bad'))}>{tr('admin.invoices_page.export')}</button>}</>}
+      tabs={tabs} actions={<>{view === 'invoices' && <button className="btn" onClick={() => void app.api.invoices.exportSheet({ ...query, page: undefined, limit: undefined }).then((b) => saveFile(b, `${tr('admin.invoices_page.invoices')} - ${schoolToday()}.xlsx`)).catch((e: Error) => say(e.message, 'bad'))}>{tr('admin.invoices_page.export')}</button>}</>}
       overlays={<>
         {paying && <CollectFeeDialog student={paying} onClose={() => setPaying(null)} onDone={(m) => { setPaying(null); void qc.invalidateQueries({ predicate: (x) => ['invoices', 'receipts', 'fee-summary', 'students', 'dashboard'].includes(String(x.queryKey[0])) }); say(m); }} />}
         {opened && !paying && <InvoiceSheet id={opened} onClose={() => setOpened(null)} say={say} onCollect={(sid) => { setOpened(null); open.mutate(sid); }} />}
@@ -55,7 +53,7 @@ export function InvoicesPage({ view, tabs }: { view: 'invoices' | 'receipts'; ta
         <div className="card tbl s12 rise" style={{ '--d': '.14s', padding: 0 } as React.CSSProperties}>
           <div className="ch" style={{ padding: '24px 24px 6px', flexWrap: 'wrap', rowGap: 12 }}>
             <h2>{view === 'invoices' ? tr('admin.invoices_page.invoices') : tr('admin.invoices_page.receipts')}</h2>
-            <div className="srch" style={{ minWidth: 240, height: 38 }}><Ico d={SEARCH} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={view === 'invoices' ? tr('admin.invoices_page.student_or_fee') : tr('admin.invoices_page.student_or_receipt_number')} aria-label={tr('admin.invoices_page.search')} style={{ border: 0, outline: 0, background: 'none', font: '600 13px var(--fb)', color: 'var(--ink)', flex: 1, minWidth: 0 }} /></div>
+            <div className="srch" style={{ minWidth: 240 }}><Ico d={SEARCH} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={view === 'invoices' ? tr('admin.invoices_page.student_or_fee') : tr('admin.invoices_page.student_or_receipt_number')} aria-label={tr('admin.invoices_page.search')} style={{ border: 0, outline: 0, background: 'none', font: '600 13px var(--fb)', color: 'var(--ink)', flex: 1, minWidth: 0 }} /></div>
           </div>
           {view === 'invoices' && (
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', padding: '8px 24px 16px', alignItems: 'center' }}>

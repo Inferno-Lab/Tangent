@@ -1,9 +1,9 @@
-import { ADDRESS_PART_EXAMPLES, customText, listLabel, listOptions, packExample, schoolCountry, type AddressFormat, type AddressParts, type CustomValue, type CustomValues, type FieldDef } from '@tangent/contracts';
+import { ADDRESS_PART_EXAMPLES, customText, listLabel, listOptions, packExample, schoolCountry, tx, type AddressFormat, type AddressParts, type CustomValue, type CustomValues, type FieldDef } from '@tangent/contracts';
 import { Checkbox, DateField, NumberField } from './fields';
 import { Field, PhoneField, SelectField } from './forms';
 import { currentLanguage, t as tr } from './i18n';
 
-const labelOf = (f: FieldDef) => f.names?.[currentLanguage()] || f.label;
+const labelOf = (f: FieldDef) => f.names?.[currentLanguage()] || tx(f.label);
 
 /**
  * The school's own fields on a form (§3.6.3), each drawn by its kind. Values go back as they are typed; the server checks and
@@ -48,9 +48,9 @@ export function CustomFieldInputs({ defs, values, onChange, errors = {}, disable
             // The school's country decides what a local number looks like, as the server checks it.
             return <PhoneField key={f.key} {...common} country={schoolCountry()} value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} />;
           default:
-            return <Field key={f.key} {...common} hint={f.hint || f.patternHint} type={f.kind === 'email' ? 'email' : 'text'} maxLength={f.kind === 'longText' ? 2000 : 200}
+            return <Field key={f.key} {...common} hint={tx(f.hint || f.patternHint || '') || undefined} type={f.kind === 'email' ? 'email' : 'text'} maxLength={f.kind === 'longText' ? 2000 : 200}
               placeholder={f.example || packExample(schoolCountry(), 'field', f.key) || undefined}
-              format={f.pattern ? { pattern: f.pattern, message: f.patternHint || tr('ui.custom_fields.not_right') } : undefined}
+              format={f.pattern ? { pattern: f.pattern, message: tx(f.patternHint ?? '') || tr('ui.custom_fields.not_right') } : undefined}
               value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} />;
         }
       })}
@@ -73,10 +73,10 @@ export function AddressFields({ format, parts, onChange, errors = {}, optional }
   return (
     <div className="two" style={{ flexWrap: 'wrap' }}>
       {format.map((p) => (
-        <Field key={p.key} label={optional ? tr('ui.custom_fields.optional', { label: p.label }) : p.label} value={parts[p.key] ?? ''} maxLength={120}
+        <Field key={p.key} label={optional ? tr('ui.custom_fields.optional', { label: tx(p.label) }) : tx(p.label)} value={parts[p.key] ?? ''} maxLength={120}
           placeholder={p.example || packExample(schoolCountry(), 'address', p.key) || ADDRESS_PART_EXAMPLES[p.key]}
-          error={errors[`address.${p.key}`]} hint={p.patternHint}
-          format={p.pattern ? { pattern: p.pattern, message: p.patternHint || tr('ui.custom_fields.not_right') } : undefined}
+          error={errors[`address.${p.key}`]} hint={tx(p.patternHint ?? '') || undefined}
+          format={p.pattern ? { pattern: p.pattern, message: tx(p.patternHint ?? '') || tr('ui.custom_fields.not_right') } : undefined}
           onChange={(v) => onChange({ ...parts, [p.key]: v })} />
       ))}
     </div>

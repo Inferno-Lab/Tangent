@@ -16,7 +16,7 @@ import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/school_life.dart';
 import 'package:tangent/features/school_life/controllers/school_life_controllers.dart';
 
-String _when(DateTime t) => DateFormat('EEE d MMM, HH:mm', Get.locale?.languageCode).format(t);
+String _when(DateTime t) => DateFormat('EEE d MMM, HH:mm').format(t);
 
 /// Leaving early and pick-up for a family: today's code for the gate, passes asked for (and the school's own, to agree to),
 /// and the people allowed to collect their children.

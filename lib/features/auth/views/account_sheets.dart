@@ -202,7 +202,7 @@ class _DevicesSheetState extends State<_DevicesSheet> {
                           Text(
                             s['current'] == true
                                 ? 'account.this_device'.tr
-                                : 'account.since'.trp({'day': DateFormat.yMMMd(Get.locale?.toLanguageTag()).format(DateTime.parse(s['since'] as String).toLocal())}),
+                                : 'account.since'.trp({'day': DateFormat.yMMMd().format(DateTime.parse(s['since'] as String).toLocal())}),
                             style: context.type.cap,
                           ),
                         ],

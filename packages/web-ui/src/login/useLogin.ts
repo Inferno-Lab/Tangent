@@ -180,7 +180,7 @@ export function useLogin(c: LoginController, themeCls: string) {
     isCred: step === 'cred', isOtp: step === 'otp', isOk: step === 'ok',
     title: cons ? tr('ui.use_login.console_sign_in') : tr('ui.use_login.welcome_back'), sub: cons ? tr('ui.use_login.tangent_team_members_only_every') : tr('ui.use_login.sign_in_to_the_staff', { shortName: c.shortName }), cta: cons ? tr('ui.use_login.continue') : tr('ui.use_login.sign_in'),
     email, onEmail: (e: { target: { value: string } }) => { setEmail(e.target.value); setEmErr(''); },
-    emailPh: cons ? 'you@tangent.app' : tr('ui.use_login.your_email_or_phone_number'),
+    emailPh: cons ? 'you@tangent.uno' : tr('ui.use_login.your_email_or_phone_number'),
     pw, onPw: (e: { target: { value: string } }) => { setPw(e.target.value); setPwErr(false); },
     pwType: show ? 'text' : 'password', eyeD: show ? EYE_OFF : EYE_ON, eyeLabel: show ? tr('ui.use_login.hide_password') : tr('ui.use_login.show_password'), toggleEye: () => setShow((s) => !s),
     emCls: emErr ? 'err shake' : '', emInv: emErr ? 'true' : 'false', emErr: !!emErr, emMsg: emErr, pwCls: pwErr ? 'err shake' : '', pwInv: pwErr ? 'true' : 'false', pwErr, pwMsg,
@@ -202,6 +202,6 @@ export function useLogin(c: LoginController, themeCls: string) {
       if (v.length === 6 && !resetting) setTimeout(() => void verifyNow(v), 250);
     },
     verify: () => void verifyNow(code),
-    firstName: (name.includes('@') ? name.split(/[@.]/)[0] : firstName(name)) || 'there', goName: c.goName, enter: c.enter,
+    firstName: (name.includes('@') ? name.split(/[@.]/)[0] : firstName(name)) || '', goName: c.goName, enter: c.enter,
   };
 }

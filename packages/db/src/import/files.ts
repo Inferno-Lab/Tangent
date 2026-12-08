@@ -1,4 +1,5 @@
-import { crc32, inflateRawSync } from 'node:zlib';
+import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
+import { CONSOLE_HUE, currencySymbol, hueOf, hueTokens, schoolCurrency, schoolLocale } from '@tangent/contracts';
 
 /** A problem with what was sent, in words for the person who sent it (the APIs answer it as a 400, not a crash). */
 export class ImportError extends Error { override name = 'ImportError'; }
@@ -50,55 +51,114 @@ const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships
 
 export interface XlsxSheet {
   name: string;
-  rows: string[][];
+  /** A number is a number in the sheet (sums, sorts); text stays exactly as typed, so "8 A", 2019/0412 and phone numbers do too. */
+  rows: (string | number)[][];
   /** Dropdowns: column index -> the values it takes (rows 2 to 2000). */
   lists?: Record<number, readonly string[]>;
   widths?: number[];
+  /** What the sheet is, over the table. With it the days (2026-10-14) and shares (82%) in the cells are real dates and percentages. */
+  title?: string;
+  /** Lines under the title: what it covers, when it was made. */
+  notes?: string[];
+  /** Columns whose numbers are money. */
+  money?: readonly number[];
 }
 
+/** Whose file it is: its name under the title and on every printed page, its colour on the heading. Tangent's own without it. */
+export interface XlsxLook { school?: string; color?: string }
+
+const DAY = /^(19|20)\d\d-\d\d-\d\d$/;
+const SHARE = /^\d+(\.\d+)?%$/;
+// Cell styles by place in <cellXfs> below. BAND is a column's own style, for what is typed under the table.
+const HEAD = 1, HEAD_END = 13, TEXT = 2, WHOLE = 3, DECIMAL = 4, CASH = 5, CASH2 = 6, DATE = 7, PCT = 8, PCT2 = 9, TITLE = 10, NOTE = 11, BAND = 12;
+
 /**
- * An .xlsx Excel and Sheets open: every cell is text (so "8 A", 2019/0412 and phone numbers stay as typed), the first
- * row is bold and frozen, and a column can carry a dropdown. Built by hand on `zip`, like the importer reads one.
+ * An .xlsx Excel and Sheets open, in the school's colour: a title and what it covers, a filled heading row that stays in view,
+ * filters and prints again on every page, light bands, columns as wide as what is in them, and pages that fit their width.
+ * Without a title the heading is the first row (a template to fill in). Built by hand on `zip`, like the importer reads one.
  */
-export function xlsx(sheets: XlsxSheet[]): Buffer {
-  const sheetXml = (s: XlsxSheet) => {
-    const width = s.rows[0]?.length ?? 1;
-    const cols = Array.from({ length: width }, (_, i) => `<col min="${i + 1}" max="${i + 1}" width="${s.widths?.[i] ?? 18}" style="2" customWidth="1"/>`).join('');
-    const data = s.rows.map((r, i) => `<row r="${i + 1}">${r.map((v, j) => (v === '' ? '' : `<c r="${colName(j)}${i + 1}" s="${i === 0 ? 1 : 2}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`)).join('')}</row>`).join('');
-    const lists = Object.entries(s.lists ?? {});
-    const dv = lists.length ? `<dataValidations count="${lists.length}">${lists.map(([j, values]) => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Not on the list" error="Choose one of: ${esc(values.join(', '))}" sqref="${colName(Number(j))}2:${colName(Number(j))}2000"><formula1>&quot;${esc(values.join(','))}&quot;</formula1></dataValidation>`).join('')}</dataValidations>` : '';
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${MAIN}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${data}</sheetData>${dv}</worksheet>`;
-  };
+export function xlsx(sheets: XlsxSheet[], look: XlsxLook = {}): Buffer {
+  const c = hueTokens(look.color && /^#[0-9a-f]{6}$/i.test(look.color) ? hueOf(look.color) : CONSOLE_HUE, 'light');
+  const argb = (k: string) => `FF${c[k]!.slice(1)}`;
   // Sheet names: at most 31 characters, none of []:*?/\
   const name = (n: string) => n.replace(/[[\]:*?/\\]/g, ' ').slice(0, 31);
+  const above = (s: XlsxSheet) => (s.title ? [s.title, ...(look.school ? [look.school] : []), ...(s.notes ?? []).filter(Boolean)] : []);
+  const headAt = (s: XlsxSheet) => (s.title ? above(s).length + 2 : 1);
+  const widest = (s: XlsxSheet, j: number) => Math.min(48, Math.max(10, ...s.rows.slice(0, 2000).map((r, i) => Math.max(...String(r[j] ?? '').split('\n').map((l) => l.length)) * (i ? 1.05 : 1.2) + (i ? 3 : 5) + (s.money?.includes(j) ? 3 : 0))));
+  const sheetXml = (s: XlsxSheet) => {
+    const cols = s.rows.reduce((n, r) => Math.max(n, r.length), 1), head = headAt(s), last = head + Math.max(1, s.rows.length - 1);
+    const widths = Array.from({ length: cols }, (_, j) => s.widths?.[j] ?? Math.round(widest(s, j)));
+    const text = (ref: string, style: number, v: string) => `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+    // A column of numbers has its heading over them, at the end of the cell.
+    const ends = Array.from({ length: cols }, (_, j) => s.rows.length > 1 && s.rows.slice(1, 50).every((r) => typeof r[j] === 'number' || r[j] === undefined || r[j] === '' || r[j] === '–' || (!!s.title && SHARE.test(String(r[j])))) && s.rows.slice(1, 50).some((r) => r[j] !== '' && r[j] !== undefined));
+    const num = (ref: string, style: number, v: number) => `<c r="${ref}" s="${style}"><v>${v}</v></c>`;
+    const cell = (v: string | number, ref: string, j: number) => {
+      if (typeof v === 'number') { const whole = Number.isInteger(v); return num(ref, s.money?.includes(j) ? (whole ? CASH : CASH2) : whole ? WHOLE : DECIMAL, v); }
+      if (v === '') return `<c r="${ref}" s="${TEXT}"/>`;
+      if (s.title && DAY.test(v) && !Number.isNaN(Date.parse(v))) return num(ref, DATE, Math.round((Date.parse(v) - Date.UTC(1899, 11, 30)) / 86_400_000));
+      if (s.title && SHARE.test(v)) return num(ref, v.includes('.') ? PCT2 : PCT, Number((Number(v.slice(0, -1)) / 100).toFixed(6)));
+      return text(ref, TEXT, v);
+    };
+    const data = [
+      ...above(s).map((v, i) => `<row r="${i + 1}" ht="${i ? 17 : 30}" customHeight="1">${text(`A${i + 1}`, i ? NOTE : TITLE, v)}</row>`),
+      ...s.rows.map((r, i) => `<row r="${head + i}"${i ? '' : ' ht="28" customHeight="1"'}>${Array.from({ length: cols }, (_, j) => (i ? cell(r[j] ?? '', `${colName(j)}${head + i}`, j) : text(`${colName(j)}${head}`, ends[j] ? HEAD_END : HEAD, String(r[j] ?? '')))).join('')}</row>`),
+    ].join('');
+    const lists = Object.entries(s.lists ?? {});
+    const dv = lists.length ? `<dataValidations count="${lists.length}">${lists.map(([j, values]) => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Not on the list" error="Choose one of: ${esc(values.join(', '))}" sqref="${colName(Number(j))}2:${colName(Number(j))}2000"><formula1>&quot;${esc(values.join(','))}&quot;</formula1></dataValidation>`).join('')}</dataValidations>` : '';
+    const end = colName(cols - 1);
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${MAIN}"><sheetPr><tabColor rgb="${argb('brand')}"/><pageSetUpPr fitToPage="1"/></sheetPr>`
+      + `<sheetViews><sheetView showGridLines="${s.title ? 0 : 1}"${/^(ar|he|fa|ur)\b/.test(schoolLocale()) ? ' rightToLeft="1"' : ''} workbookViewId="0"><pane ySplit="${head}" topLeftCell="A${head + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+      + `<sheetFormatPr defaultRowHeight="18" customHeight="0"/><cols>${widths.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" style="${BAND}" customWidth="1"/>`).join('')}</cols><sheetData>${data}</sheetData>`
+      + (s.title && s.rows.length > 1 ? `<autoFilter ref="A${head}:${end}${last}"/><conditionalFormatting sqref="A${head + 1}:${end}${last}"><cfRule type="expression" dxfId="0" priority="1"><formula>MOD(ROW()-${head},2)=0</formula></cfRule></conditionalFormatting>` : '')
+      + `${dv}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${widths.reduce((a, w) => a + w, 0) > 95 ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>`
+      + `<headerFooter><oddFooter>${esc(`&L&8${(look.school ?? 'Tangent').replace(/&/g, '&&')}&R&8&P / &N`)}</oddFooter></headerFooter></worksheet>`;
+  };
+  // Money in the school's currency; rupees are grouped the Indian way (1,20,000), which Excel only does by size.
+  const inr = schoolCurrency() === 'INR', sign = `"${currencySymbol().replace(/"/g, '')}"`;
+  const lakh = (dec: string) => `[>=10000000]${sign}##\\,##\\,##\\,##0${dec};[>=100000]${sign}##\\,##\\,##0${dec};${sign}#,##0${dec}`;
+  const cash = (dec: string) => (inr ? lakh(dec) : `${sign}#,##0${dec}`);
+  const font = (size: number, color: string, bold = false) => `<font>${bold ? '<b/>' : ''}<sz val="${size}"/><color rgb="${argb(color)}"/><name val="Calibri"/></font>`;
+  const solid = (color: string, dxf = false) => `<fill><patternFill patternType="solid">${dxf ? '' : `<fgColor rgb="${argb(color)}"/>`}<bgColor rgb="${argb(color)}"/></patternFill></fill>`;
+  const xf = (fmt: number, o: { font?: number; fill?: number; border?: number; h?: string; wrap?: boolean } = {}) =>
+    `<xf numFmtId="${fmt}" fontId="${o.font ?? 0}" fillId="${o.fill ?? 0}" borderId="${o.border ?? 0}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment${o.h ? ` horizontal="${o.h}"` : ''} vertical="center"${o.h || o.wrap ? ' indent="1"' : ''}${o.wrap ? ' wrapText="1"' : ''}/></xf>`;
+  const styles = [xf(0), xf(49, { font: 1, fill: 2, h: 'left', wrap: true }), xf(49, { border: 1, h: 'left', wrap: true }), ...[164, 165, 166, 167].map((f) => xf(f, { border: 1, h: 'right' })), xf(168, { border: 1, h: 'left' }),
+    xf(9, { border: 1, h: 'right' }), xf(169, { border: 1, h: 'right' }), xf(49, { font: 2, h: 'left' }), xf(49, { font: 3, h: 'left' }), xf(49), xf(49, { font: 1, fill: 2, h: 'right', wrap: true })];
+  const formats: [number, string][] = [[164, '#,##0'], [165, '#,##0.0#'], [166, cash('')], [167, cash('.00')], [168, 'd mmm yyyy'], [169, '0.0#%']];
   const files = [
     { name: '[Content_Types].xml', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
     { name: '_rels/.rels', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { name: 'xl/workbook.xml', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets>${sheets.map((s, i) => `<sheet name="${esc(name(s.name))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+    // Print titles repeat the heading on every page.
+    { name: 'xl/workbook.xml', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets>${sheets.map((s, i) => `<sheet name="${esc(name(s.name))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${sheets.map((s, i) => `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${esc(name(s.name).replace(/'/g, "''"))}'!$${headAt(s)}:$${headAt(s)}</definedName>`).join('')}</definedNames></workbook>` },
     { name: 'xl/_rels/workbook.xml.rels', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>` },
-    // Three cell styles: the default, the bold heading, and text (number format 49, "@") for everything typed.
-    { name: 'xl/styles.xml', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${MAIN}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
+    { name: 'xl/styles.xml', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${MAIN}"><numFmts count="${formats.length}">${formats.map(([id, code]) => `<numFmt numFmtId="${id}" formatCode="${esc(code)}"/>`).join('')}</numFmts>`
+      + `<fonts count="4">${font(11, 't1')}${font(11, 'on-brand', true)}${font(18, 'brand-ink', true)}${font(10, 't3')}</fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${solid('brand')}</fills>`
+      + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="${argb('line')}"/></bottom><diagonal/></border></borders>`
+      + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${styles.length}">${styles.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="1"><dxf>${solid('s2', true)}</dxf></dxfs></styleSheet>` },
     ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, content: sheetXml(s) })),
   ];
-  return zip(files);
+  return zip(files, true);
 }
 
-/** A ZIP of text files, stored without compression: every unzip tool opens it, and it needs nothing beyond node:zlib's crc32. */
-export function zip(files: { name: string; content: string | Buffer }[]): Buffer {
+/** A file's name with nothing in it a computer or a download header trips on; letters of every script stay. */
+export const fileName = (...parts: string[]) => parts.filter(Boolean).join(' - ').replace(/[^\p{L}\p{M}\p{N} ,._()-]+/gu, ' ').replace(/ {2,}/g, ' ').trim();
+
+/** A ZIP of files, stored as they are (what goes in is usually packed already) or, with `pack`, deflated. */
+export function zip(files: { name: string; content: string | Buffer }[], pack = false): Buffer {
   const parts: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
   for (const f of files) {
     const name = Buffer.from(f.name, 'utf8');
-    const data = Buffer.isBuffer(f.content) ? f.content : Buffer.from(f.content, 'utf8');
-    const sum = crc32(data);
+    const full = Buffer.isBuffer(f.content) ? f.content : Buffer.from(f.content, 'utf8');
+    const data = pack ? deflateRawSync(full) : full;
+    const sum = crc32(full), method = pack ? 8 : 0;
     const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0x0800, 6); local.writeUInt16LE(0, 8);
-    local.writeUInt32LE(0, 10); local.writeUInt32LE(sum, 14); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0x0800, 6); local.writeUInt16LE(method, 8);
+    local.writeUInt32LE(0, 10); local.writeUInt32LE(sum, 14); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(full.length, 22);
     local.writeUInt16LE(name.length, 26); local.writeUInt16LE(0, 28);
     const head = Buffer.alloc(46);
-    head.writeUInt32LE(0x02014b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(20, 6); head.writeUInt16LE(0x0800, 8); head.writeUInt16LE(0, 10);
-    head.writeUInt32LE(0, 12); head.writeUInt32LE(sum, 16); head.writeUInt32LE(data.length, 20); head.writeUInt32LE(data.length, 24);
+    head.writeUInt32LE(0x02014b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(20, 6); head.writeUInt16LE(0x0800, 8); head.writeUInt16LE(method, 10);
+    head.writeUInt32LE(0, 12); head.writeUInt32LE(sum, 16); head.writeUInt32LE(data.length, 20); head.writeUInt32LE(full.length, 24);
     head.writeUInt16LE(name.length, 28); head.writeUInt32LE(offset, 42);
     parts.push(local, name, data);
     central.push(head, name);
@@ -157,8 +217,8 @@ const unxml = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').repla
 const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 
 /**
- * The first sheet of an .xlsx as rows of text, the way the sheet shows it: dates as 2012-04-18 and times as 08:00
- * (Excel stores both as numbers and only the cell's format says which), shared and inline strings, empty cells kept in place.
+ * The first sheet of an .xlsx as rows of text, the way the sheet shows it: dates as 2012-04-18, times as 08:00 and shares as 10%
+ * (Excel stores all three as numbers and only the cell's format says which), shared and inline strings, empty cells kept in place.
  */
 export function readXlsx(buf: Buffer): string[][] {
   const files = unzip(buf);
@@ -169,6 +229,7 @@ export function readXlsx(buf: Buffer): string[][] {
   const custom = new Map([...styles.matchAll(/<numFmt\s[^>]*>/g)].map((m) => [Number(attr(m[0], 'numFmtId')), unxml(attr(m[0], 'formatCode') ?? '')]));
   const kindOf = (id: number) => {
     const code = (custom.get(id) ?? '').replace(/"[^"]*"|\[[^\]]*\]/g, '').toLowerCase();
+    if (id === 9 || id === 10 || code.includes('%')) return 'share';
     if ((id >= 14 && id <= 17) || id === 22 || /[dy]/.test(code)) return 'date';
     if ((id >= 18 && id <= 21) || (id >= 45 && id <= 47) || /h/.test(code)) return 'time';
     return '';
@@ -190,7 +251,8 @@ export function readXlsx(buf: Buffer): string[][] {
       const v = unxml(/<v>([\s\S]*?)<\/v>/.exec(c[2] ?? '')?.[1] ?? '');
       let value = t === 's' ? shared[Number(v)] ?? '' : t === 'inlineStr' ? unxml([...(c[2] ?? '').matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join('')) : t === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : v;
       const k = !t || t === 'n' ? cellKind[Number(attr(c[0], 's') ?? 0)] : '';
-      if (k && value && !Number.isNaN(Number(value))) {
+      if (k === 'share' && value && !Number.isNaN(Number(value))) value = `${Number((Number(value) * 100).toFixed(6))}%`;
+      else if (k && value && !Number.isNaN(Number(value))) {
         const at = new Date(Date.UTC(1899, 11, 30) + Math.round(Number(value) * 86_400_000));
         value = k === 'date' ? at.toISOString().slice(0, 10) : at.toISOString().slice(11, 16);
       }

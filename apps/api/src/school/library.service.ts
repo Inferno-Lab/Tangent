@@ -177,7 +177,7 @@ export class LibraryService implements OnModuleInit {
     const rules = await this.rulesFor(t, b.studentId, b.bookId);
     const out = Number((await t.pool.query<{ n: string }>('select count(*) n from library_loans where returned_on is null and (student_id = $1 or staff_user_id = $2)', [b.studentId ?? '', b.staffUserId ?? ''])).rows[0]!.n);
     const most = rules.maxLoans;
-    if (out >= most) throw new ApiError('conflict', tx('They already have {out} {p1} out, the most the school allows. A book must come back first.', { out, p1: out === 1 ? 'book' : 'books' }));
+    if (out >= most) throw new ApiError('conflict', tx('They already have {out, plural, one {# book} other {# books}} out, the most the school allows. A book must come back first.', { out }));
     const today = schoolToday();
     if (b.dueOn && b.dueOn < today) throw new ApiError('validation', tx('The due date cannot be in the past.'), { fields: { dueOn: tx('Pick today or later.') } });
     const due = b.dueOn ?? addDays(today, rules.loanDays);
@@ -248,7 +248,7 @@ export class LibraryService implements OnModuleInit {
     const fams = (await t.pool.query<{ student_id: string; phone: string | null; email: string | null }>(
       'select sg.student_id, g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.gets_messages and sg.student_id = any($1)', [late.map((l) => l.studentId)])).rows;
     const sent = await this.messenger.notify(t, 'library.overdue', late.flatMap((l) => fams.filter((f) => f.student_id === l.studentId && (f.phone || f.email)).map((f) => ({
-      to: f.phone ?? '', email: f.email, vars: { student: l.student, title: l.title, days: tx('{n, plural, one {# day} other {# days}}', { n: l.overdueDays }), fine: l.fine > 0 ? tx('Fine so far: {amount}.', { amount: fmtMoney(l.fine) }) : '' },
+      to: f.phone ?? '', email: f.email, vars: { student: l.student, title: l.title, days: () => tx('{n, plural, one {# day} other {# days}}', { n: l.overdueDays }), fine: () => l.fine > 0 ? tx('Fine so far: {amount}.', { amount: fmtMoney(l.fine) }) : '' },
     }))));
     return `${late.length} overdue, ${sent} told`;
   }

@@ -37,7 +37,7 @@ export function CollectFeeDialog({ student, onClose, onDone }: { student: Studen
     <Dialog title={t('admin.collect_fee.collect_a_fee_from', { name: student.name })} onClose={onClose} shake={shake.cls}>
       {inv.isLoading ? <Skeleton kind="rows" rows={2} /> : open.length === 0 ? (
         <>
-          <p>{t('admin.collect_fee.nothing_is_due_for')}{' '}{student.name}{t('admin.collect_fee.every_invoice_is_paid')}</p>
+          <p>{t('admin.collect_fee.nothing_is_due', { name: student.name })}</p>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn pri" onClick={onClose}>{t('admin.collect_fee.close')}</button></div>
         </>
       ) : (

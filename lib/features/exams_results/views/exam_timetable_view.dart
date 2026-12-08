@@ -39,8 +39,8 @@ class ExamTimetableView extends GetView<ExamTimetableController> {
                   child: SectionLabel(
                     // A one-day exam is its day, not "3 Nov–3 Nov".
                     DateUtils.isSameDay(e.startDate, e.endDate)
-                        ? '${e.name} · ${DateFormat.MMMd(lang).format(e.startDate)}'
-                        : '${e.name} · ${DateFormat.MMMd(lang).format(e.startDate)}–${DateFormat.MMMd(lang).format(e.endDate)}',
+                        ? '${e.name} · ${DateFormat.MMMd().format(e.startDate)}'
+                        : '${e.name} · ${DateFormat.MMMd().format(e.startDate)}–${DateFormat.MMMd().format(e.endDate)}',
                   ),
                 ),
                 Rise(
@@ -78,7 +78,7 @@ class _Paper extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.app;
     final when = [
-      if (paper.date != null) DateFormat.MMMEd(lang).format(paper.date!) else 'exams.day_not_set'.tr,
+      if (paper.date != null) DateFormat.MMMEd().format(paper.date!) else 'exams.day_not_set'.tr,
       if (paper.startsAt.isNotEmpty) paper.endsAt.isEmpty ? paper.startsAt : '${paper.startsAt}–${paper.endsAt}',
       if (paper.room.isNotEmpty) roomLabel(paper.room),
     ].join(' · ');

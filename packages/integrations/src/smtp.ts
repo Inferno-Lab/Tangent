@@ -51,24 +51,26 @@ export async function smtpSend(cfg: SmtpConfig, from: string, to: string, subjec
   };
   try {
     await say(null, 220);
-    await say('EHLO tangent.app', 250);
+    await say('EHLO tangent.uno', 250);
     if (cfg.security === 'starttls') {
       await say('STARTTLS', 220);
       r.off();
       sock = await new Promise<TLSSocket>((ok, no) => { const t = tlsConnect({ socket: sock, servername: cfg.host }, () => ok(t)); t.once('error', no); });
       r = reader(sock);
-      await say('EHLO tangent.app', 250);
+      await say('EHLO tangent.uno', 250);
     }
     await say(`AUTH PLAIN ${Buffer.from(`\0${cfg.user}\0${cfg.password}`).toString('base64')}`, 235);
     const address = (s: string) => /<([^>]+)>/.exec(s)?.[1] ?? s.trim();
     await say(`MAIL FROM:<${address(from)}>`, 250);
     await say(`RCPT TO:<${address(to)}>`, 250);
     await say('DATA', 354);
-    const id = `${randomBytes(12).toString('hex')}@tangent.app`;
+    const id = `${randomBytes(12).toString('hex')}@tangent.uno`;
     const boundary = `b${randomBytes(8).toString('hex')}`;
     const word = (s: string) => (/^[\x20-\x7E]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s).toString('base64')}?=`);
     const b64 = (s: string) => Buffer.from(s).toString('base64').replace(/.{76}/g, '$&\r\n');
-    const head = [`From: ${from}`, `To: ${to}`, `Subject: ${word(subject)}`, `Message-ID: <${id}>`, `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0'];
+    // A school's name in its own script is encoded like the subject; the address stays as it is.
+    const sender = from.replace(/^(.*?) *(<[^>]+>)$/, (_, name: string, addr: string) => `${word(name.replace(/^"|"$/g, ''))} ${addr}`);
+    const head = [`From: ${sender}`, `To: ${to}`, `Subject: ${word(subject)}`, `Message-ID: <${id}>`, `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0'];
     const body = html
       ? [`Content-Type: multipart/alternative; boundary="${boundary}"`, '', `--${boundary}`, 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', b64(text),
         `--${boundary}`, 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64', '', b64(html), `--${boundary}--`]

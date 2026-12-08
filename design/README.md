@@ -24,4 +24,4 @@ for the app.
 the letter T, in ink on chalk. Only the mark is used (never the name beside it). `tangent-mark.svg` is the one source;
 `node tools/gen-logo.mjs` makes the rest from it: the reversed mark, the app-icon and favicon tiles, the admin's and the
 console's favicons, the web parts' path (`packages/web-ui/src/tangent-mark.ts`, drawn by `TangentIcon`) and every Android
-and iPhone launcher icon. The logo keeps its own ink and white; the school's colours never tint it.
+and iPhone launcher icon, and the short animation in every email's signature (`tangent-mail.gif`). The logo keeps its own ink and white; the school's colours never tint it.

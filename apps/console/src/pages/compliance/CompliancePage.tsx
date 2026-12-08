@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { breachNotice, schoolToday, type ComplianceRow } from '@tangent/contracts';
-import { AreaField, DateField, Dialog, Field, FilePick, SelectField, useShake, EmptyState, Icon, t, Skeleton } from '@tangent/web-ui';
+import { AreaField, DateField, Dialog, Field, FilePick, SelectField, useShake, EmptyState, Icon, t, Skeleton, saveFile } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago, when } from '../../app/format';
@@ -36,7 +36,7 @@ export function CompliancePage() {
   const items = q.data?.items ?? [];
   const agreements = items.filter((i) => i.kind === 'dpa');
   const breaches = items.filter((i) => i.kind === 'breach');
-  const download = (r: ComplianceRow) => void app.api.compliance.file(r.id).then((b) => { const x = document.createElement('a'); x.href = URL.createObjectURL(b); x.download = r.fileName ?? 'agreement'; x.click(); URL.revokeObjectURL(x.href); });
+  const download = (r: ComplianceRow) => void app.api.compliance.file(r.id).then((b) => saveFile(b, r.fileName ?? 'agreement'), (e: Error) => say(e.message, 'bad'));
   return (
     <Page title={t('console.compliance_page.compliance')} sub={t('console.compliance_page.agreements_with_each_school_and')} toast={toast} loading={q.isLoading}
       error={q.isError ? { message: (q.error as Error).message, retry: () => void q.refetch() } : null}

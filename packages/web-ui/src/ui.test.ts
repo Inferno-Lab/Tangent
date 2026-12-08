@@ -39,6 +39,7 @@ describe('rollDigits', () => {
     expect(d[1]).toMatchObject({ isD: false, notD: true, y: 0 });
     expect(d[0]!.y).toBeCloseTo(1.1);
     expect(d[4]!.y).toBeCloseTo(8.8);
+    expect(rollDigits('₹2.7 લાખ').map((x) => x.c)).toEqual(['₹', '2', '.', '7', ' ', 'લાખ']);
   });
 });
 

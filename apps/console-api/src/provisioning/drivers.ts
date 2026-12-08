@@ -211,8 +211,14 @@ const admin: Driver = {
       await pool.query('update users set password_hash = $2, invited_at = now() where lower(email) = lower($1)', [p.admin.email, await hashPassword(password)]);
       const url = adminUrlFor(c.env, school.slug, school.addressing, school.customDomain);
       const text = `Welcome to ${p.basics.shortName} on Tangent. Sign in at ${url} with ${p.admin.email} and the temporary password ${password}. Change it after you sign in.`;
-      if (p.admin.invite !== 'sms') await c.sandbox.put({ schoolSlug: school.slug, channel: 'email', to: p.admin.email, subject: `Your ${p.basics.shortName} admin on Tangent`, body: text });
-      if (p.admin.invite !== 'email') await c.sandbox.put({ schoolSlug: school.slug, channel: 'sms', to: p.admin.phone, body: text });
+      // Through the Hub like every message: a live school's first admin gets it, the test track's goes to the Test inbox.
+      const to = { schoolId: c.school.id, schoolSlug: school.slug, body: text, messageKey: 'staff.invite' };
+      const failed: string[] = [];
+      const missed = (e: Error) => void failed.push(e.message);
+      if (p.admin.invite !== 'sms') await c.hub.send({ ...to, channel: 'email', to: p.admin.email, subject: `Your ${p.basics.shortName} admin on Tangent`, mail: { code: password, action: { label: 'Sign in', url } }, now: true }).catch(missed);
+      if (p.admin.invite !== 'email') await c.hub.send({ ...to, channel: 'sms', to: p.admin.phone, now: true }).catch(missed);
+      // The school is ready either way: the invite is sent again from the school's Staff page once the connection works.
+      if (failed.length) { c.registry.invalidate(c.school.slug); return { detail: `Entitlements pushed · the invite was not sent: ${failed.join(' ')}` }; }
     } finally {
       await pool.end();
     }

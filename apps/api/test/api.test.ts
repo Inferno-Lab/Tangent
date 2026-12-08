@@ -1,3 +1,4 @@
+import { readXlsx } from '@tangent/db';
 import { addDays, schoolToday } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { STAFF_PASSWORD, startHarness, type Harness, type Person } from './harness.js';
@@ -183,11 +184,13 @@ describe('students', () => {
     expect(r.created).toBe(1);
     expect(r.errors.map((e: any) => e.line)).toEqual([3, 4]);
   });
-  it('exports the chosen students as CSV', async () => {
+  it('exports the chosen students as a spreadsheet', async () => {
     const two = await h.schoolSql("select id, name from students where status = 'active' order by admission_no limit 2");
     const r = await h.call('GET', `/v1/students/export?ids=${two.map((x) => x.id).join(',')}`, { token });
-    expect(r.text.trim().split('\n')).toHaveLength(3);
-    expect(r.text).toContain(two[0].name);
+    const rows = readXlsx(r.raw);
+    // Its title, its note and its headings, then the two.
+    expect(rows.slice(rows.findIndex((r) => r.length > 1) + 1)).toHaveLength(2);
+    expect(rows.flat()).toContain(two[0].name);
   });
 });
 
