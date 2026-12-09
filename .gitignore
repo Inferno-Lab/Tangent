@@ -59,7 +59,8 @@ packages/*/dist/
 .env
 .env.*
 !.env.example
-.tangent-data/
+# Local databases and data, whatever the folder is called (.tangent-data, or one left under an older name).
+/.*-data/
 playwright-report/
 test-results/
 .shots/
