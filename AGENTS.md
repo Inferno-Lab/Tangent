@@ -101,12 +101,12 @@ Release builds come from the console's build workflow (`.github/workflows/mobile
 ## Architecture in one screen
 
 ```
-View (GetView/StatelessWidget)  →  Controller (GetxController + Loadable)  →  Repository  →  RemoteDataSource → ApiClient
+Binding  →  Screen (GetView)  →  Controller (GetxController + Loadable)  →  Repository  →  RemoteDataSource → ApiClient
 ```
 
 - `lib/core/` shared infrastructure: `bindings/` (DI), `config/app_config.dart` (flags), `routes/`, `services/` (auth, storage, theme, session bus), `theme/`, `translations/`, `utils/`, `widgets/` (design system).
 - `lib/data/` `models/`, `repositories/` (one class per area that calls the family API; `AssistantRepository` alone is an interface, the seam for a model provider), `datasources/`.
-- `lib/features/<feature>/` `views/` and `controllers/` (and `widgets/` when a feature has reusable pieces). A view never talks to a repository; a controller never builds widgets.
+- `lib/features/<feature>/` has four layers and nothing else: `bindings/` (`<feature>_binding.dart`, one `Bindings` per route, `lazyPut(…, fenix: true)`), `controllers/`, `screens/` (what a route shows) and `widgets/` (the parts and sheets its screens share). A screen or widget finds its controller and never makes one or talks to a repository; a controller never builds widgets. `test/architecture_test.dart` fails the build otherwise.
 - `InitialBinding` registers every repository; the tests' harness (`test/support/harness.dart`) does the same against the local school.
 - Live updates (chat, notifications, the bus) come from one SSE stream, `core/services/live_stream.dart` (`GET /v1/f/stream`); a controller mixes in `LiveListen` instead of polling. The driver's phone shares the bus position (`geolocator`).
 - `Loadable` gives a controller `state` (loading/success/empty/error), `run(...)`, and auto-reload when the `SessionBus` bumps (after a write, or a push) or the active child changes.
@@ -146,7 +146,7 @@ Details: `docs/architecture.md`. How to add a screen, a repository, or an AI fea
 | --- | --- |
 | change colours, type, spacing | `core/theme/` (`tokens.dart`, `app_colors.dart`, `app_typography.dart`) |
 | add or edit copy | `core/translations/en_redesign.dart` (redesign copy), `app_translations.dart` |
-| add a route | `core/routes/app_routes.dart` + `app_pages.dart` (and a `Binding` if the controller is not on the shell) |
+| add a route | `core/routes/app_routes.dart` + `app_pages.dart` + the feature's `bindings/<feature>_binding.dart` (tab screens: `shell/bindings/shell_binding.dart`) |
 | add test content | `tools/dataset/school.mjs` (`docs/test-school.md`) |
 | toggle a feature | `core/config/app_config.dart` |
 | change glass | `core/widgets/glass.dart` (a solid fill) |
