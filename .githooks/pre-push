@@ -1,4 +1,6 @@
 #!/bin/sh
 # Runs the checks for what this push changes (tools/pre-push.mjs). Turned on by `pnpm install` (core.hooksPath).
 # Skipping it (git push --no-verify) is for a docs-only fix when the checks cannot run; CI still checks everything.
+# git sets GIT_DIR for a hook; in a worktree it points every git call (Flutter's own included) at this repository.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 exec node tools/pre-push.mjs
