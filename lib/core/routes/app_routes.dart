@@ -31,7 +31,6 @@ abstract final class AppRoutes {
   static const library = '/library';
   static const transport = '/transport';
   static const gallery = '/gallery';
-  static const galleryViewer = '/gallery/viewer';
   static const leave = '/leave';
   static const leaveApply = '/leave/apply';
   static const notifications = '/notifications';
