@@ -25,7 +25,9 @@ const CSS_RULES = [
 ];
 function css(text, file) {
   // Declarations one by one, inside each rule body, so centring can be told apart.
-  return text.replace(/\{([^{}]*)\}/g, (whole, body) => {
+  return text.replace(/\{([^{}]*)\}/g, (whole, body, at) => {
+    // A rule whose comment just above says it is physical (a knob moved by its measured offsetLeft) keeps its left and right.
+    if (/\/\*[^*]*\bphysical\b[^*]*\*\/[^{}]*$/.test(text.slice(Math.max(0, text.lastIndexOf('}', at - 1)), at))) return whole;
     let b = body;
     for (const [re, to] of CSS_RULES) b = b.replace(re, to);
     const centred = /translate(X)?\(\s*-50%/.test(b);
