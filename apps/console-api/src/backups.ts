@@ -138,9 +138,9 @@ export class Backups implements OnModuleInit {
   }
 
   async list(schoolId: string): Promise<BackupRow[]> {
-    const { rows } = await this.db.pool.query<{ id: string; kind: BackupRow['kind']; taken_by: string; bytes: number; taken_at: Date }>(
+    const { rows } = await this.db.pool.query<{ id: string; kind: BackupRow['kind']; taken_by: string; bytes: string; taken_at: Date }>(
       'select id, kind, taken_by, bytes, taken_at from school_backups where school_id = $1 order by taken_at desc', [schoolId]);
-    return rows.map((r) => ({ id: r.id, kind: r.kind, takenBy: r.taken_by, bytes: r.bytes, takenAt: r.taken_at.toISOString() }));
+    return rows.map((r) => ({ id: r.id, kind: r.kind, takenBy: r.taken_by, bytes: Number(r.bytes), takenAt: r.taken_at.toISOString() }));
   }
 
   /** Takes a fresh backup first, so even a restore can be undone. */
