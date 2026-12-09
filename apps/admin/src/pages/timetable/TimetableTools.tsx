@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { SlotRow, WeekOf } from '@tangent/contracts';
-import { Dialog, ErrorLine, Field, Segmented, SelectField, useShake, t, Skeleton, printDoc } from '@tangent/web-ui';
+import { Dialog, Field, Segmented, SelectField, useShake, t, Skeleton, printDoc, FormError } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { problem } from '../../app/kit';
@@ -28,7 +28,7 @@ export function PlaceDialog({ classId, day, dayName, period, label, onClose, onD
         <SelectField label={t('admin.timetable_tools.subject')} value={f.subjectId} onChange={(subjectId) => { setF({ ...f, subjectId }); setErr({}); }} error={err.subjectId} options={[{ value: '', label: t('admin.timetable_tools.choose_a_subject') }, ...(subjects.data ?? []).map((s) => ({ value: s.id, label: s.name }))]} />
         <SelectField label={t('admin.timetable_tools.teacher')} value={f.teacherId} onChange={(teacherId) => { setF({ ...f, teacherId }); setErr({}); }} error={err.teacherId} options={[{ value: '', label: t('admin.timetable_tools.choose_a_teacher') }, ...teachers.map((s) => ({ value: s.id, label: s.name }))]} />
         <Field label={t('admin.timetable_tools.room_optional')} value={f.room} onChange={(room) => setF({ ...f, room })} maxLength={20} placeholder="B-204" />
-        {err._ && <ErrorLine>{err._}</ErrorLine>}
+        <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.timetable_tools.cancel')}</button>
           <button className="btn pri" disabled={place.isPending || !f.subjectId || !f.teacherId} onClick={() => place.mutate()}>{place.isPending ? t('admin.timetable_tools.placing') : t('admin.timetable_tools.place')}</button>
@@ -45,18 +45,18 @@ export function ChangeDialog({ slot, dayName, onClose, onDone }: { slot: SlotRow
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: api.subjects, staleTime: 5 * 60_000 });
   const [f, setF] = useState({ subjectId: slot.subjectId, room: slot.room ?? '' });
   const [freeing, setFreeing] = useState(false);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: () => api.timetable.patch(slot.id, { subjectId: f.subjectId !== slot.subjectId ? f.subjectId : undefined, room: f.room.trim() || null }),
-    onSuccess: () => onDone(t('admin.timetable_tools.lesson_changed_publish_to_tell')), onError: (e) => { setErr((e as Error).message); shake.hit(); },
+    onSuccess: () => onDone(t('admin.timetable_tools.lesson_changed_publish_to_tell')), onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
-  const free = useMutation({ mutationFn: () => api.timetable.free(slot.id), onSuccess: () => onDone(t('admin.timetable_tools.the_period_is_free_now')), onError: (e) => { setErr((e as Error).message); shake.hit(); } });
+  const free = useMutation({ mutationFn: () => api.timetable.free(slot.id), onSuccess: () => onDone(t('admin.timetable_tools.the_period_is_free_now')), onError: (e) => { setErr(problem(e)); shake.hit(); } });
   return (
     <Dialog title={`${slot.subjectName} · ${dayName}`} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
-        <SelectField label={t('admin.timetable_tools.subject')} value={f.subjectId} onChange={(subjectId) => setF({ ...f, subjectId })} options={(subjects.data ?? []).map((s) => ({ value: s.id, label: s.name }))} />
-        <Field label={t('admin.timetable_tools.room')} value={f.room} onChange={(room) => setF({ ...f, room })} maxLength={20} placeholder="B-204" />
-        {err && <ErrorLine>{err}</ErrorLine>}
+        <SelectField label={t('admin.timetable_tools.subject')} value={f.subjectId} error={err.subjectId} onChange={(subjectId) => { setF({ ...f, subjectId }); setErr({}); }} options={(subjects.data ?? []).map((s) => ({ value: s.id, label: s.name }))} />
+        <Field label={t('admin.timetable_tools.room')} value={f.room} error={err.room} onChange={(room) => { setF({ ...f, room }); setErr({}); }} maxLength={20} placeholder="B-204" />
+        <FormError err={err} />
         {freeing ? (
           <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
             <span className="help">{t('admin.timetable_tools.the_class_will_have_no')}</span>

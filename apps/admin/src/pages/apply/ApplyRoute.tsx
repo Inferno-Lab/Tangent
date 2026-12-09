@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { schoolToday } from '@tangent/contracts';
-import { Checkbox, DateField, EmptyCard, LogoImage, ErrorLine, Field, PhoneField, SelectField, useHue, useShake, t, Skeleton } from '@tangent/web-ui';
+import { Checkbox, DateField, EmptyCard, LogoImage, ErrorLine, Field, PhoneField, SelectField, useHue, useShake, t, Skeleton, FormError } from '@tangent/web-ui';
 import { AreaField, fieldsOf, messageOf } from '../../app/kit';
 
 /**
@@ -84,7 +84,7 @@ export function ApplyRoute() {
           {showNotice && b?.privacy.notice && <div className="help" role="region" aria-label={t('admin.apply.privacy_notice')} style={{ whiteSpace: 'pre-line', maxHeight: 240, overflow: 'auto' }}>{b.privacy.notice}</div>}
           {err.consent && <ErrorLine>{err.consent}</ErrorLine>}
         </div>
-        {err._ && <ErrorLine>{err._}</ErrorLine>}
+        <FormError err={err} />
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button className="btn pri" disabled={send.isPending} onClick={go}>{send.isPending ? t('admin.apply.sending') : t('admin.apply.send_the_application')}</button>
         </div>

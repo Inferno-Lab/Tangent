@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HttpError } from '@tangent/api-client';
 import { MODULES } from '@tangent/config-engine';
 import { fmtDate, fmtNumber, schoolToday, ownText, tx, KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, SETTINGS_META, permissionAvailable, settingOwner, type EffectiveConfig, type RoleDefSave, type RoleRow, type SettingsResponse } from '@tangent/contracts';
-import { AreaField, Checkbox, EmptyCard, ErrorLine, Field, Icon, Segmented, useShake, useToast, t, Skeleton, saveFile } from '@tangent/web-ui';
+import { AreaField, Checkbox, EmptyCard, Field, Icon, Segmented, useShake, useToast, t, Skeleton, saveFile, FormError, problem } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page } from '../../app/Page';
 import { SettingsEditor } from '../../app/SettingsView';
@@ -126,7 +125,7 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
   const held = cfg.settings['roles.schoolEdits'] === false;
   const can = app.user.permissions.includes('settings.manage') && !held;
   const after = (m: string, r: RoleRow[], pick: string) => { qc.setQueryData(['roles'], r); setSel(pick); say(m); };
-  const fail = (e: unknown) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); };
+  const fail = (e: unknown) => { setErr(problem(e)); shake.hit(); };
   const body = (): RoleDefSave => ({ name: name.trim(), description: desc.trim(), permissions: [...perms] as RoleDefSave['permissions'] });
   const save = useMutation({
     mutationFn: () => (cur ? app.api.roles.save(cur.id, body()) : app.api.roles.create(body())),
@@ -166,7 +165,7 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
             ))}
           </fieldset>
         ))}
-        {err._ && <ErrorLine>{err._}</ErrorLine>}
+        <FormError err={err} />
         {!readOnly && (
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
             {cur && !cur.people && !cur.locked ? (sure

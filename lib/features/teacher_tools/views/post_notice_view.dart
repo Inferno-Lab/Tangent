@@ -71,14 +71,14 @@ class PostNoticeView extends GetView<PostNoticeController> {
               padding: const EdgeInsets.only(left: 4, bottom: 8),
               child: Text('teacher.which_class'.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
             ),
-            Wrap(
+            ProblemSpot(const ['classId'], watch: controller.classId.value, child: Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 for (final k in controller.classes)
                   Chip2(classLabel(k), on: controller.classId.value == k.id, onTap: () => unawaited(controller.pickClass(k.id))),
               ],
-            ),
+            )),
           ],
           // A school whose categories are all kept to other roles (Notices → Settings) has none to pick here.
           if (controller.categories.isNotEmpty) ...[
@@ -97,10 +97,11 @@ class PostNoticeView extends GetView<PostNoticeController> {
             ),
           ],
           const SizedBox(height: 12),
-          Field(controller: controller.title, hint: 'teacher.notice_title', help: 'field.notice_title', textInputAction: TextInputAction.next, maxLength: 120, validator: Validators.text(min: 3, max: 120)),
+          Field(controller: controller.title, name: 'title', hint: 'teacher.notice_title', help: 'field.notice_title', textInputAction: TextInputAction.next, maxLength: 120, validator: Validators.text(min: 3, max: 120)),
           const SizedBox(height: 10),
           Field(
             controller: controller.body,
+            name: 'body',
             hint: 'teacher.notice_body',
             help: 'field.notice_body',
             maxLines: 5,

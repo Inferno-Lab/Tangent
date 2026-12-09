@@ -70,9 +70,21 @@ export function qrRows(text: string): string[] {
   return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (__, c) => (q.isDark(r, c) ? '1' : '0')).join(''));
 }
 
-/** A wrong sign-in, said the same way whatever was wrong, so the page tells no one who has an account. */
-const wrong = () => new ApiError('unauthenticated', 'That email, phone or password isn’t right.', { fields: { password: 'Check your email or phone and your password.' } });
-const wrongPin = () => new ApiError('unauthenticated', tx('That phone, email or PIN isn’t right.'), { fields: { pin: tx('Check your PIN.') } });
+/**
+ * A wrong sign-in names the field that is wrong (the owner's choice, December 2026): no account with that email or phone, or a
+ * wrong password or PIN. Whoever works through a list to learn who has an account gets `TELLS` such answers from one address,
+ * then one that says neither.
+ */
+const TELLS = 20;
+const tells = new Limiter(TELLS, 15 * 60_000);
+const wrong = (from: string, identifier: string, what: 'identifier' | 'password' | 'pin', secret: 'password' | 'pin') => {
+  const quiet = tells.wait(from) > 0;
+  tells.hit(from);
+  const who = identifier.includes('@') ? tx('No account here uses this email. Check it for typing mistakes.') : tx('No account here uses this phone number. Check the digits.');
+  const mine = secret === 'pin' ? tx('That PIN isn’t right.') : tx('That password isn’t right.');
+  if (quiet) return new ApiError('unauthenticated', tx('Check both and try again.'), { fields: { identifier: tx('Check your email or phone.'), [secret]: secret === 'pin' ? tx('Check your PIN.') : tx('Check your password.') } });
+  return new ApiError('unauthenticated', what === 'identifier' ? who : mine, { fields: { [what]: what === 'identifier' ? who : mine } });
+};
 
 @Injectable()
 export class AuthService {
@@ -107,7 +119,8 @@ export class AuthService {
     const wait = Math.max(deviceFails.wait(device), lockedFor);
     if (wait) throw new ApiError('locked', tx('Too many wrong attempts. Try again in {p0, plural, one {# minute} other {# minutes}}, or reset your password.', { p0: Math.ceil(wait / 60) }), { retryAfter: wait });
     dummyHash ??= hashPassword('not-a-real-password');
-    if (body.pin) return this.loginPin(t, body, user, device, userAgent, reply);
+    const from = `${t.info.slug}|${ip}`;
+    if (body.pin) return this.loginPin(t, body, user, device, from, userAgent, reply);
     const ok = await verifyPassword(body.password ?? '', user?.password_hash ?? (await dummyHash));
     if (!user || !ok || user.status !== 'active') {
       deviceFails.hit(device);
@@ -117,15 +130,15 @@ export class AuthService {
         await t.pool.query('update users set failed_logins = $2, locked_until = $3 where id = $1', [user.id, lock ? 0 : failed, lock ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null]);
         if (lock) this.warn(t, `lock:${user.id}`, `Sign-in: ${ACCOUNT_LOCK_AFTER} wrong passwords for one account at ${t.info.slug} from several addresses; it is locked for ${LOCK_MINUTES} minutes.`);
       }
-      // One answer whether or not the account exists, so the sign-in page does not tell anyone who has one.
-      throw wrong();
+      throw wrong(from, body.identifier, user?.status === 'active' ? 'password' : 'identifier', 'password');
     }
     await t.pool.query('update users set failed_logins = 0, locked_until = null where id = $1', [user.id]);
     const client = clientOf(body.client);
-    // In the app the person's role says how they sign in; a password where their role uses a PIN (or the wrong kind of
-    // identifier) gets the same answer as a wrong one, so nobody learns from it who has an account.
+    // In the app the person's role says how they sign in: a password where their role uses a PIN is a wrong one, and an email
+    // where it uses the phone (or the other way round) is no account.
     const rule = client === 'mobile' ? await this.appRule(t, user) : null;
-    if (rule && (rule.secret !== 'password' || !signInTakes(rule, body.identifier, user))) throw wrong();
+    if (rule && !signInTakes(rule, body.identifier, user)) throw wrong(from, body.identifier, 'identifier', 'password');
+    if (rule && rule.secret !== 'password') throw wrong(from, body.identifier, 'password', 'password');
     if (passwordNeedsRehash(user.password_hash)) {
       await t.pool.query('update users set password_hash = $2 where id = $1', [user.id, await hashPassword(body.password ?? '')]);
     }
@@ -162,11 +175,11 @@ export class AuthService {
    * and the account's own (ten wrong PINs and it stops working until it is set again after a one-time code). A person with no
    * PIN yet is told to sign in with a code and set one.
    */
-  private async loginPin(t: TenantCtx, body: LoginRequest, user: (UserRow & { kind: string }) | undefined, device: string, userAgent?: string, reply?: FastifyReply): Promise<LoginResponse> {
+  private async loginPin(t: TenantCtx, body: LoginRequest, user: (UserRow & { kind: string }) | undefined, device: string, from: string, userAgent?: string, reply?: FastifyReply): Promise<LoginResponse> {
     if (clientOf(body.client) !== 'mobile') throw new ApiError('validation', tx('Sign in with your password.'), { fields: { password: tx('Enter your password.') } });
     const rule = user && user.status === 'active' ? await this.appRule(t, user) : null;
-    // A role that signs in with a password, or the wrong kind of identifier: the same answer as a wrong PIN.
-    if (rule && (rule.secret !== 'pin' || !signInTakes(rule, body.identifier, user!))) throw wrongPin();
+    if (rule && !signInTakes(rule, body.identifier, user!)) throw wrong(from, body.identifier, 'identifier', 'pin');
+    if (rule && rule.secret !== 'pin') throw wrong(from, body.identifier, 'pin', 'pin');
     if (user && rule && (!user.pin_hash || user.pin_failed >= PIN_TRIES)) {
       throw new ApiError('conflict', tx('Set up your PIN: we send a code to your phone or email, then you choose your PIN.'), { fields: { pin: tx('Set up your PIN.') } });
     }
@@ -175,7 +188,7 @@ export class AuthService {
     if (!user || !ok || user.status !== 'active') {
       deviceFails.hit(device);
       if (user?.pin_hash) await t.pool.query('update users set pin_failed = pin_failed + 1 where id = $1', [user.id]);
-      throw wrongPin();
+      throw wrong(from, body.identifier, user?.status === 'active' ? 'pin' : 'identifier', 'pin');
     }
     await t.pool.query('update users set pin_failed = 0 where id = $1', [user.id]);
     return this.secondStep(t, user, userAgent, 'mobile', reply, rule);

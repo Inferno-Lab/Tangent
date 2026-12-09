@@ -31,11 +31,8 @@ export function Avatar({ name, size = 34 }: { name: string; size?: number }) {
 /** The shared multi-line field (web-ui), kept importable from here. */
 export { AreaField } from '@tangent/web-ui';
 
-/** What a failed call says, split into field messages when the server named fields. */
-export function problem(e: unknown): Record<string, string> {
-  if (e instanceof HttpError && Object.keys(e.fields).length) return e.fields;
-  return { _: (e as Error).message || tr('admin.kit.something_went_wrong_try_again') };
-}
+/** What a failed call says, by field (web-ui), kept importable from here. */
+export { problem } from '@tangent/web-ui';
 
 export const dateLabel = (day: string) => fmtDate(day, 'day');
 export const stamp = (iso: string) => fmtDate(iso, 'stamp');

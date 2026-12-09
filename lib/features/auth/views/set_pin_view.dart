@@ -35,6 +35,7 @@ class SetPinView extends GetView<PinController> {
           const SizedBox(height: 20),
           Field(
             key: ValueKey(step),
+            name: 'pin',
             controller: controller.field,
             hint: 'pin.hint',
             keyboard: TextInputType.number,

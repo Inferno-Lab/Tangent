@@ -35,7 +35,7 @@ export function emailHtml(subject: string, text: string, baseUrl: string, m: Mai
   const c = pick('light'), d = pick('dark');
   const rtl = /^(ar|he|fa|ur)\b/.test(m.lang ?? '');
   const [start, end] = rtl ? ['right', 'left'] : ['left', 'right'];
-  const font = "font-family:Manrope,'Segoe UI',Roboto,'Noto Sans','Noto Sans Devanagari','Noto Sans Gujarati',Helvetica,Arial,sans-serif";
+  const font = "font-family:Manrope,'Segoe UI',Roboto,Poppins,'Baloo Bhai 2','Noto Sans',Helvetica,Arial,sans-serif";
   const p = (s: string) => `<p class="t1" style="margin:0 0 16px;font-size:16px;line-height:26px;color:${c.t1}">${s}</p>`;
   const button = (label: string, url: string) =>
     `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td class="pri" bgcolor="${c.brand}" style="border-radius:999px;background:${c.brand}"><a class="prt" href="${esc(url)}" style="display:inline-block;padding:13px 26px;font-size:15px;line-height:20px;font-weight:700;color:${c['on-brand']};text-decoration:none">${esc(label)}</a></td></tr></table>`;

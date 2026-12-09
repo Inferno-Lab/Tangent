@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { maySetting } from '@tangent/config-engine';
 import { SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, topicsFor, type SettingKey } from '@tangent/contracts';
-import { EmptyNote, ErrorLine, Field, Icon, Segmented, SettingRow, settingText, useShake, t, useUnsaved, Skeleton } from '@tangent/web-ui';
+import { EmptyNote, ErrorLine, Field, Icon, Segmented, SettingRow, settingText, useShake, t, useUnsaved, Skeleton, FormError, problem } from '@tangent/web-ui';
 import { useApp } from './context';
 import { useShellChrome } from './Layout';
 import { Card, Page, useToast } from './Page';
@@ -55,7 +55,7 @@ export function SettingsEditor({ keys: asked, title = t('admin.settings_view.set
       say('pending' in r ? t('admin.settings_view.sent_for_a_second_person') : t('admin.settings_view.saved_the_admin_and_the'));
     },
     onError: (e) => {
-      setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message });
+      setErr(problem(e));
       if (e instanceof HttpError && e.code === 'conflict') void qc.invalidateQueries({ queryKey: ['settings-edit'] });
       shake.hit();
       // A long editor scrolls its first message into view, and a toast says it wherever the person is looking.
@@ -98,7 +98,7 @@ export function SettingsEditor({ keys: asked, title = t('admin.settings_view.set
               <div className="stack" style={{ gap: 4 }}>
                 {p.keys.map((k) => <SettingRow key={k} open meta={SETTINGS_META[k]} value={value(k)} error={err[k]} disabled={readOnly(k)} ctx={{ ...v, previewDocument: app.api.settings.previewDocument }}
                   note={lockNote(k) || SETTINGS_META[k].help} onChange={(x) => { setEdits((e) => ({ ...e, [k]: x })); setErr({}); }} />)}
-                {err._ && <ErrorLine>{err._}</ErrorLine>}
+                <FormError err={err} />
                 <div className="fend" style={{ gap: 10, marginTop: 12 }}>
                   <div style={{ flex: 1, minWidth: 220 }}><Field label={t('admin.settings_view.why_optional_kept_in_the')} value={note} onChange={setNote} maxLength={200} placeholder={t('admin.settings_view.for_example_the_board_changed')} /></div>
                   <button className="btn" disabled={save.isPending} onClick={close}>{t('admin.settings_view.cancel')}</button>

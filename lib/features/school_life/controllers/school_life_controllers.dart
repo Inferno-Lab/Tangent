@@ -10,6 +10,7 @@ import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/school_life.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/data/repositories/school_life_repository.dart';
@@ -37,7 +38,7 @@ Future<bool> _act(Future<void> Function() fn, {String? done}) async {
     if (done != null) ToastHelper.show(done, kind: ToastKind.success);
     return true;
   } on AppException catch (e) {
-    ToastHelper.show(e.message, kind: ToastKind.error);
+    showProblem(e);
     return false;
   }
 }
@@ -234,7 +235,7 @@ class GatePassController extends GetxController with Loadable {
 
   Future<bool> ask({required String studentId, required DateTime leaveAt, required String reason, String? pickupId, String collector = ''}) async {
     if (leaveAt.isBefore(Clock.now())) {
-      ToastHelper.show('gate.time_passed', kind: ToastKind.error);
+      showProblems(const {'leaveAt': 'gate.time_passed'});
       return false;
     }
     busy.value = true;

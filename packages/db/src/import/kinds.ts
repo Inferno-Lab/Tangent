@@ -10,10 +10,13 @@ type Rec = Record<string, unknown>;
 /** One table's rows, keyed by `pk`. New rows are added whole; rows that exist change only in `cols` (an empty list leaves them be). */
 export interface Write { table: string; pk: string[]; cols: string[]; rows: Rec[] }
 type Total = { label: string; value: string };
+/** An error in a row: its text, or the column it belongs to and its text. */
+type ColErr = string | [string, string];
+const at = (column: string, text: string): [string, string] => [column, text];
 /** One kind of data: what it looks up first, how it checks a row, and what it writes. */
 export interface Impl<L> {
   load(db: Q, rows: Row[], by: { grants?: readonly string[] }): Promise<L>;
-  check(r: Row, l: L): { key: string; errors: string[]; exists: boolean };
+  check(r: Row, l: L): { key: string; errors: ColErr[]; exists: boolean };
   writes(rows: Row[], l: L): Write[];
   totals(rows: Row[], l: L): Total[];
   export(db: Q): Promise<Row[]>;
@@ -98,7 +101,7 @@ function gradeSection(v: string): { grade: number; section: string; label: strin
 const amountText = (n: number) => fmtMoney(n);
 const ist = (day: string, time = '00:00') => schoolInstant(day, time).toISOString();
 const today = () => schoolToday();
-const ok = (key: string, errors: string[], exists: boolean) => ({ key, errors, exists });
+const ok = (key: string, errors: ColErr[], exists: boolean) => ({ key, errors, exists });
 const kind = <L>(impl: Impl<L>) => impl;
 
 // ── what most kinds look up ────────────────────────────────────────────────
@@ -140,7 +143,7 @@ const years = kind({
   async load(db) { return new Map((await db.query<YearRow>('select id, label, starts_on::text, ends_on::text, current from academic_years')).rows.map((r) => [lc(r.label), r])); },
   check(r, l) {
     const [s, e] = [isoDay(r.starts_on!), isoDay(r.ends_on!)];
-    const errors = !s || !e ? [tx('Write the dates as 2026-04-01 or 01/04/2026.')] : s >= e ? [tx('The year ends before it starts.')] : [];
+    const errors = !s || !e ? [tx('Write the dates as 2026-04-01 or 01/04/2026.')] : s >= e ? [at('ends_on', tx('The year ends before it starts.'))] : [];
     return ok(lc(r.label!), errors, !!sameYear(r, l));
   },
   writes(rows, l) {
@@ -169,7 +172,7 @@ const terms = kind<TermLookups>({
   check(r, l) {
     const year = l.years.get(dashless(r.year!));
     const [s, e] = [isoDay(r.starts_on!), isoDay(r.ends_on!)];
-    const errors = [...(!year ? [tx('Year “{year}” is not set up: import academic years first.', { year: r.year })] : []), ...(!s || !e ? [tx('Write the dates as 2026-04-01 or 01/04/2026.')] : s > e ? [tx('The term ends before it starts.')] : [])];
+    const errors = [...(!year ? [at('year', tx('Year “{year}” is not set up: import academic years first.', { year: r.year }))] : []), ...(!s || !e ? [tx('Write the dates as 2026-04-01 or 01/04/2026.')] : s > e ? [at('ends_on', tx('The term ends before it starts.'))] : [])];
     return ok(`${year}|${lc(r.name!)}`, errors, l.terms.has(`${year}|${lc(r.name!)}`));
   },
   writes: (rows, l) => [{ table: 'terms', pk: ['id'], cols: ['starts_on', 'ends_on'], rows: rows.map((r) => {
@@ -190,7 +193,7 @@ const reportingPeriods = kind<TermLookups>({
   check(r, l) {
     const year = l.years.get(dashless(r.year!));
     const [s, e] = [isoDay(r.starts_on!), isoDay(r.ends_on!)];
-    const errors = [...(!year ? [tx('Year “{year}” is not set up: import academic years first.', { year: r.year })] : []), ...(!s || !e ? [tx('Write the dates as 2026-04-01 or 01/04/2026.')] : s > e ? [tx('The period ends before it starts.')] : [])];
+    const errors = [...(!year ? [at('year', tx('Year “{year}” is not set up: import academic years first.', { year: r.year }))] : []), ...(!s || !e ? [tx('Write the dates as 2026-04-01 or 01/04/2026.')] : s > e ? [at('ends_on', tx('The period ends before it starts.'))] : [])];
     return ok(`${year}|${lc(r.name!)}`, errors, l.terms.has(`${year}|${lc(r.name!)}`));
   },
   writes: (rows, l) => [{ table: 'reporting_periods', pk: ['id'], cols: ['starts_on', 'ends_on'], rows: rows.map((r) => {
@@ -209,7 +212,7 @@ const holidays = kind<Map<string, string>>({
   check(r, l) {
     const s = isoDay(r.starts_on!);
     const e = r.ends_on ? isoDay(r.ends_on) : s;
-    return ok(`${lc(r.name!)}|${s}`, !s || !e ? [tx('Write the dates as 2026-11-08 or 08/11/2026.')] : e < s ? [tx('The holiday ends before it starts.')] : [], l.has(`${lc(r.name!)}|${s}`));
+    return ok(`${lc(r.name!)}|${s}`, !s || !e ? [tx('Write the dates as 2026-11-08 or 08/11/2026.')] : e < s ? [at('ends_on', tx('The holiday ends before it starts.'))] : [], l.has(`${lc(r.name!)}|${s}`));
   },
   writes: (rows, l) => [{ table: 'events', pk: ['id'], cols: ['ends_at'], rows: rows.map((r) => {
     const s = isoDay(r.starts_on!)!;
@@ -225,7 +228,7 @@ type SubjectRow = { id: string; name: string; color: string; per_week: number };
 const TONES = ['v', 'g', 'a', 'b', 'c', 'n'];
 const subjects = kind<Map<string, SubjectRow>>({
   load: (db) => subjectMap(db),
-  check: (r, l) => ok(norm(r.name!), r.per_week && whole(r.per_week) === null ? [tx('Periods a week is a whole number.')] : [], l.has(norm(r.name!))),
+  check: (r, l) => ok(norm(r.name!), r.per_week && whole(r.per_week) === null ? [at('per_week', tx('Periods a week is a whole number.'))] : [], l.has(norm(r.name!))),
   writes: (rows, l) => {
     let n = l.size;
     return [{ table: 'subjects', pk: ['id'], cols: ['per_week'], rows: rows.map((r) => {
@@ -247,8 +250,8 @@ const classes = kind<ClassLookups>({
     const gs = gradeSection(r.grade && r.section ? `${r.grade} ${r.section}` : r.class!);
     const errors = [
       ...(!l.year ? [tx('Add the academic year first (Academic years, or School setup).')] : []),
-      ...(!gs ? [tx('“{class}” does not read as a class: write it like 8 A, VIII-A or LKG B.', { class: r.class })] : []),
-      ...(r.class_teacher && !l.staff.has(lc(r.class_teacher)) ? [tx('No staff member has the email {class_teacher}: import staff first.', { class_teacher: r.class_teacher })] : []),
+      ...(!gs ? [at('class', tx('“{class}” does not read as a class: write it like 8 A, VIII-A or LKG B.', { class: r.class }))] : []),
+      ...(r.class_teacher && !l.staff.has(lc(r.class_teacher)) ? [at('class_teacher', tx('No staff member has the email {class_teacher}: import staff first.', { class_teacher: r.class_teacher }))] : []),
       // A medium is one of the school's (Academic year → Settings → Mediums); a school of one medium has none to give.
       ...(r.medium?.trim() && !listKey(l.mediums, r.medium) ? [l.mediums.length ? tx('Medium is one of the school’s: {names}.', { names: l.mediums.map((m) => m.name).join(', ') }) : tx('Add the school’s mediums first (Academic year → Settings), or leave Medium empty.')] : []),
     ];
@@ -270,7 +273,7 @@ const periods = kind<Set<number>>({
   async load(db) { return new Set((await db.query<{ idx: number }>('select idx from periods')).rows.map((r) => r.idx)); },
   check(r, l) {
     const n = whole(r.number!);
-    const errors = [...(n === null || n < 0 ? [tx('Number is a whole number like 1.')] : []), ...(!hhmm(r.starts_at!) || !hhmm(r.ends_at!) ? [tx('Write times as 08:00.')] : hhmm(r.starts_at!)! >= hhmm(r.ends_at!)! ? [tx('The period ends before it starts.')] : []),
+    const errors = [...(n === null || n < 0 ? [at('number', tx('Number is a whole number like 1.'))] : []), ...(!hhmm(r.starts_at!) || !hhmm(r.ends_at!) ? [tx('Write times as 08:00.')] : hhmm(r.starts_at!)! >= hhmm(r.ends_at!)! ? [at('ends_at', tx('The period ends before it starts.'))] : []),
       ...(r.kind && !(PERIOD_KINDS as readonly string[]).includes(lc(r.kind)) ? [tx('Kind is one of {p0}.', { p0: PERIOD_KINDS.join(', ') })] : [])];
     return ok(String(n), errors, n !== null && l.has(n));
   },
@@ -550,7 +553,7 @@ const feeStructures = kind<FeeLookups>({
   },
   check(r, l) {
     const cat = catOf(l, r.fee_category);
-    const errors = [...(r.grade && whole(r.grade) === null ? [tx('Grade is a number like 8, or blank for every grade.')] : []), ...(money(r.amount!) === null || money(r.amount!)! < 0 ? [tx('Amount is a number, like 18500 or 18,500.50.')] : []),
+    const errors = [...(r.grade && whole(r.grade) === null ? [at('grade', tx('Grade is a number like 8, or blank for every grade.'))] : []), ...(money(r.amount!) === null || money(r.amount!)! < 0 ? [at('amount', tx('Amount is a number, like 18500 or 18,500.50.'))] : []),
       ...(!isoDay(r.due_on!) ? [tx('Write the due date as 2026-11-10 or 10/11/2026.')] : []), ...needHead(l.heads, r.head!),
       ...(cat === null ? [tx('Fee category is one of the school’s: {names}.', { names: l.cats.map((c) => c.name).join(', ') || '—' })] : [])];
     const key = `${feeKey(r.grade ?? '', r.title!)}|${cat ?? ''}`;

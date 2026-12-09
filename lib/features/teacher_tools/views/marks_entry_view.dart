@@ -46,9 +46,14 @@ class _MarksEntryViewState extends State<MarksEntryView> {
     _focus.requestFocus();
   }
 
-  void _commit(String text) {
+  /// Goes up as the mark is typed, so what was wrong with it goes away.
+  var _typed = 0;
+
+  /// Keeps what was typed, or says under the row what is wrong with it. While [typing], the start of a grade is not wrong yet.
+  bool _commit(String text, {bool typing = false}) {
     final id = controller.active.value;
-    if (id == null) return;
+    if (id == null) return true;
+    setState(() => _typed++);
     final t = text.trim().toLowerCase();
     if (t.isEmpty) {
       controller.put(id, null);
@@ -58,25 +63,24 @@ class _MarksEntryViewState extends State<MarksEntryView> {
       // A subject graded without marks takes one of its grades, typed as written.
       final i = controller.grades.indexWhere((g) => g.toLowerCase() == t);
       if (i < 0) {
-        ToastHelper.show('teacher.grade_one_of'.trp({'grades': controller.grades.join(', ')}), kind: ToastKind.error);
-        return;
+        if (typing && controller.grades.any((g) => g.toLowerCase().startsWith(t))) return false;
+        showProblems({'mark': 'teacher.grade_one_of'.trp({'grades': controller.grades.join(', ')})});
+        return false;
       }
       controller.put(id, i);
     } else {
       final n = int.tryParse(t);
       if (n == null || n < 0 || n > controller.maxMarks) {
-        ToastHelper.show(
-          'teacher.marks_range'.trp({'max': '${controller.maxMarks}'}),
-          kind: ToastKind.error,
-        );
-        return;
+        showProblems({'mark': 'teacher.marks_range'.trp({'max': '${controller.maxMarks}'})});
+        return false;
       }
       controller.put(id, n);
     }
+    return true;
   }
 
   void _next() {
-    _commit(_input.text);
+    if (!_commit(_input.text)) return _focus.requestFocus();
     final n = controller.nextEmpty;
     if (n == null) {
       _focus.unfocus();
@@ -164,7 +168,8 @@ class _MarksEntryViewState extends State<MarksEntryView> {
                           focus: _focus,
                           onTap: () => _edit(s),
                           onSubmit: (_) => _next(),
-                          onChanged: _commit,
+                          onChanged: (t) => _commit(t, typing: true),
+                          typed: _typed,
                         ),
                     ],
                   ),
@@ -261,8 +266,11 @@ class _MarkRow extends StatelessWidget {
     required this.onTap,
     required this.onSubmit,
     required this.onChanged,
+    required this.typed,
     this.grades = const [],
   });
+
+  final int typed;
 
   final Student student;
   final int? value;
@@ -296,7 +304,7 @@ class _MarkRow extends StatelessWidget {
           curve: kEase,
           color: active ? c.mariSoft : Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
+          child: ProblemSpot([if (active) 'mark'], watch: (active, typed), child: Row(
             children: [
               SizedBox(
                 width: 26,
@@ -351,7 +359,7 @@ class _MarkRow extends StatelessWidget {
                       ),
               ),
             ],
-          ),
+          )),
         ),),
     );
   }

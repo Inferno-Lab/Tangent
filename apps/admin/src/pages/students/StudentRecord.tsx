@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CONTACT_CHANNELS, LEAVING_KINDS, LEAVING_KIND_LABELS, composeName, languageLabel, LANGUAGE_LIST, listKey, listLabel, listOptions, schoolToday, type ContactChannel, type LeavingKind, DEFAULT_ADDRESS_FORMAT, type AddressFormat, type AddressParts, type CustomFieldsSetting, type CustomValues, type ListItem, type ClassInfo, type GuardianRow, type StudentDetail } from '@tangent/contracts';
-import { AddressFields, Checkbox, CustomFieldInputs, DateField, Dialog, ErrorLine, Field, PhoneField, SelectField, currentLanguage, useShake, t } from '@tangent/web-ui';
+import { AddressFields, Checkbox, CustomFieldInputs, DateField, Dialog, ErrorLine, Field, PhoneField, SelectField, currentLanguage, useShake, t, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AreaField, problem, useCountry, useSetting } from '../../app/kit';
 
@@ -110,7 +110,7 @@ export function EditStudentDialog({ s, classes, onClose, onDone }: { s: StudentD
         </div>
         <DateField label={t('admin.student_record.date_of_birth')} value={f.dob} onChange={set('dob')} error={err.dob} max={schoolToday()} />
         <RecordFields f={f} set={set} err={err} custom={custom} onCustom={setCustom} address={address} onAddress={setAddress} />
-        {err._ && <ErrorLine>{err._}</ErrorLine>}
+        <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.student_record.cancel')}</button>
           <button className="btn pri" disabled={busy} onClick={() => void save()}>{busy ? t('admin.student_record.saving') : t('admin.student_record.save')}</button>
@@ -212,7 +212,7 @@ export function LeaveDialog({ s, onClose, onDone }: { s: StudentDetail; onClose:
         <SelectField label={t('admin.student_record.leaving_because')} value={f.kind} onChange={(kind) => { setF({ ...f, kind: kind as LeavingKind }); setErr({}); }} options={LEAVING_KINDS.map((k) => ({ value: k, label: LEAVING_KIND_LABELS[k] }))} />
         {f.kind === 'transferred' && <Field placeholder={t('admin.student_record.the_school_they_moved_to_example')} label={t('admin.student_record.the_school_they_moved_to')} value={f.transferTo} onChange={(transferTo) => { setF({ ...f, transferTo }); setErr({}); }} error={err.transferTo} maxLength={120} />}
         <AreaField label={t('admin.student_record.why')} value={f.reason} onChange={(reason) => { setF({ ...f, reason }); setErr({}); }} error={err.reason} rows={3} maxLength={200} placeholder={t('admin.student_record.moved_to_another_city')} />
-        {err._ && <ErrorLine>{err._}</ErrorLine>}
+        <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.student_record.cancel')}</button>
           <button className="btn dng" disabled={busy} onClick={() => void save()}>{busy ? t('admin.student_record.saving') : t('admin.student_record.record_as_left')}</button>
@@ -252,7 +252,7 @@ export function AwayDialog({ s, onClose, onDone }: { s: StudentDetail; onClose: 
           {!f.halfDay && <DateField label={t('admin.student_record.last_day')} value={f.to} onChange={(to) => put({ to })} error={err.to} min={f.from} />}
         </div>
         <AreaField placeholder={t('admin.student_record.why_example')} label={t('admin.student_record.why')} value={f.reason} onChange={(reason) => put({ reason })} error={err.reason} rows={3} maxLength={200} />
-        {err._ && <ErrorLine>{err._}</ErrorLine>}
+        <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.student_record.cancel')}</button>
           <button className="btn pri" disabled={busy} onClick={() => void save()}>{busy ? t('admin.student_record.saving') : t('admin.student_record.record_leave')}</button>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { schoolToday, tx, type CustomFieldsSetting, type CustomValues, type StaffRow } from '@tangent/contracts';
-import { CustomFieldInputs, Dialog, Field, PhoneField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t as tr, saveFile } from '@tangent/web-ui';
+import { CustomFieldInputs, Dialog, Field, PhoneField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t as tr, saveFile, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Avatar, Ico, problem, useCountry, useSchoolConfig, useSetting } from '../../app/kit';
@@ -213,7 +213,7 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
             <button className="btn sm" disabled={resend.isPending} onClick={() => resend.mutate()}>{person.access === 'invited' ? tr('admin.staff_page.send_a_new_invite') : tr('admin.staff_page.send_the_invite')}</button>
           </div>
         )}
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         {person && !me && !ro ? <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>

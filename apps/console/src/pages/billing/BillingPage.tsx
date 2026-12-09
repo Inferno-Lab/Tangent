@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HttpError } from '@tangent/api-client';
 import { fmtDate, fmtMoney, schoolToday, type InvoiceRowC } from '@tangent/contracts';
-import { AreaField, DateField, EmptyCard, Field, MonthField, NumberField, Select, useShake, EmptyState, EmptyNote, Icon, t as tr, confirmFirst, printDoc } from '@tangent/web-ui';
+import { AreaField, DateField, EmptyCard, Field, MonthField, NumberField, Select, useShake, EmptyState, EmptyNote, Icon, t as tr, confirmFirst, printDoc, FormError, problem } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -185,7 +184,7 @@ function InvoicePanel({ r, can, onDone }: { r: InvoiceRowC; can: boolean; onDone
   const [f, setF] = useState({ paidOn: schoolToday(), reference: '', amount: '', note: '' });
   const [err, setErr] = useState<Record<string, string>>({});
   const finish = (m: string) => { setMode(null); setF({ paidOn: schoolToday(), reference: '', amount: '', note: '' }); onDone(m); };
-  const fail = (e: unknown) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); };
+  const fail = (e: unknown) => { setErr(problem(e)); shake.hit(); };
   const set = (patch: Partial<typeof f>) => { setF({ ...f, ...patch }); setErr({}); };
   const send = useMutation({ mutationFn: () => app.api.billing.send(r.id), onSuccess: (x) => finish(tr('console.billing_page.sent_to', { to: x.to })), onError: fail });
   const pay = useMutation({ mutationFn: () => app.api.billing.paid(r.id, { amount: f.amount ? Number(f.amount) : null, paidOn: f.paidOn, reference: f.reference.trim() }), onSuccess: () => finish(tr('console.billing_page.payment_recorded')), onError: fail });
@@ -227,7 +226,7 @@ function InvoicePanel({ r, can, onDone }: { r: InvoiceRowC; can: boolean; onDone
         <Field label={tr('console.billing_page.payment_reference')} value={f.reference} onChange={(v) => set({ reference: v })} error={err.reference} maxLength={80} placeholder={tr('console.billing_page.bank_transfer_reference')} />
       </div>}
       {(mode === 'cancel' || mode === 'dispute') && <AreaField rows={2} label={mode === 'cancel' ? tr('console.billing_page.why_cancel') : tr('console.billing_page.what_they_dispute')} value={f.note} onChange={(note) => set({ note })} error={err.note} maxLength={300} placeholder={mode === 'cancel' ? tr('console.billing_page.why_cancel_example') : tr('console.billing_page.what_they_dispute_example')} />}
-      {err._ && <div className="emsg" role="alert">{err._}</div>}
+      <FormError err={err} />
       <div className={`fx ${shake.cls}`} style={{ gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
         {mode ? <>
           {mode === 'pay' && <button className="btn sm pri" disabled={pay.isPending} onClick={() => pay.mutate()}>{tr('console.billing_page.record_the_payment')}</button>}

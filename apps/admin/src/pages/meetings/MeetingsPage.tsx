@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MEETING_MODES, MeetingInput, fmtDate, schoolToday, type MeetingRow, type MeetingSlotRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, Field, NumberField, Segmented, SelectField, TimeField, useShake, t, EmptyState, busyFor, confirmFirst, rowFill, tintFor } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, NumberField, Segmented, SelectField, TimeField, useShake, t, EmptyState, busyFor, confirmFirst, rowFill, tintFor, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, problem, stamp } from '../../app/kit';
@@ -138,8 +138,7 @@ function MeetingDialog({ meeting, onClose, onDone }: { meeting: MeetingRow | nul
   const save = useMutation({
     mutationFn: () => { const b = MeetingInput.parse(f); return meeting ? app.api.meetings.save(meeting.id, b) : app.api.meetings.add(b); },
     onSuccess: (r) => onDone(meeting ? t('admin.meetings.saved', { title: r.title }) : t('admin.meetings.planned', { title: r.title, n: r.slots })),
-    onError: (e) => { const issues = (e as { issues?: { path: (string | number)[]; message: string }[] }).issues;
-      setErr(issues ? { [String(issues[0]!.path[0] ?? '_')]: issues[0]!.message } : problem(e)); shake.hit(); },
+    onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   const del = useMutation({ mutationFn: () => app.api.meetings.remove(meeting!.id), onSuccess: () => onDone(t('admin.meetings.removed')), onError: (e) => setErr(problem(e)) });
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -169,7 +168,7 @@ function MeetingDialog({ meeting, onClose, onDone }: { meeting: MeetingRow | nul
         </div>
         <Segmented label={t('admin.meetings.state')} value={f.status} onChange={(v) => put({ status: v })} options={(['draft', 'open', 'closed'] as const).map((s) => ({ value: s, label: STATE[s].label }))} />
         {(meeting?.booked ?? 0) > 0 && <div className="help" style={{ marginTop: 0 }}>{t('admin.meetings.booked_locked')}</div>}
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         {meeting && (confirm

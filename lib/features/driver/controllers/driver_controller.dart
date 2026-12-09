@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/driver.dart';
 import 'package:tangent/data/repositories/driver_repository.dart';
 import 'package:tangent/core/utils/clock.dart';
@@ -103,7 +104,7 @@ class DriverController extends GetxController with Loadable {
       await body();
       if (done != null) ToastHelper.show(done);
     } on AppException catch (e) {
-      ToastHelper.show(e.message, kind: ToastKind.error);
+      showProblem(e);
     } finally {
       busy.value = false;
     }

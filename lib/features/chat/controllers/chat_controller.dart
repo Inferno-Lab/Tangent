@@ -12,6 +12,7 @@ import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/models/user.dart';
@@ -122,7 +123,7 @@ class ChatListController extends GetxController with Loadable, LiveListen {
       final id = await Get.find<ChatRepository>().start(userId: userId, teacher: teacher);
       unawaited(Get.toNamed<void>('/chat/$id'));
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 }
@@ -189,7 +190,7 @@ class ChatThreadController extends GetxController with Loadable, LiveListen {
       await Get.find<ChatRepository>().send(threadId: id, senderId: userId, text: value);
     } on AppException catch (error) {
       text.text = value;
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 
@@ -209,7 +210,7 @@ class ChatThreadController extends GetxController with Loadable, LiveListen {
       text.clear();
       await Get.find<ChatRepository>().send(threadId: id, senderId: userId, text: value, fileIds: [fileId]);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     } finally {
       attaching.value = false;
     }
@@ -232,7 +233,7 @@ class ChatThreadController extends GetxController with Loadable, LiveListen {
       await load();
       ToastHelper.show(mine ? 'chat.deleted' : 'chat.reported', kind: ToastKind.success);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 

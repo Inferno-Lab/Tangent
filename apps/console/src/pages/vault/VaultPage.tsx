@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { VAULT_FILE_MAX, VAULT_KINDS, VAULT_KIND_INFO, fmtDate, type VaultField, type VaultItem, type VaultItemInput, type VaultKind, type VaultRow, type VaultView } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyState, Field, FilePick, Icon, Menu, NumberField, Select, SelectField, Skeleton, busyFor, confirmFirst, t, useShake, type IconName, saveFile } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyState, Field, FilePick, Icon, Menu, NumberField, Select, SelectField, Skeleton, busyFor, confirmFirst, t, useShake, type IconName, saveFile, FormError, problem } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago, when } from '../../app/format';
@@ -124,9 +124,9 @@ export function VaultPage() {
           <div className="split" style={{ '--sc': '400px minmax(0,1fr)', alignItems: 'stretch' } as CSSProperties}>
             <section className="card" style={{ padding: 16, gap: 12 }}>
               <Field label="" icon="search" type="search" aria-label={t('console.vault_page.find')} placeholder={t('console.vault_page.find_example')} value={find} onChange={setFind} />
-              <div className="fbar">
-                <div style={{ flex: 1, minWidth: 0 }}><Select aria-label={t('console.vault_page.folder')} value={folder} onChange={setFolder} options={[{ value: '', label: t('console.vault_page.every_folder') }, ...(v?.folders ?? []).map((f) => ({ value: f, label: f }))]} /></div>
-                <div style={{ flex: 1, minWidth: 0 }}><Select aria-label={t('console.vault_page.kind')} value={kind} onChange={setKind} options={[{ value: '', label: t('console.vault_page.every_kind') }, ...KIND_OPTIONS]} /></div>
+              <div className="fbar" style={{ flexWrap: 'wrap' }}>
+                <div style={{ flex: '1 1 160px', minWidth: 0 }}><Select aria-label={t('console.vault_page.folder')} value={folder} onChange={setFolder} options={[{ value: '', label: t('console.vault_page.every_folder') }, ...(v?.folders ?? []).map((f) => ({ value: f, label: f }))]} /></div>
+                <div style={{ flex: '1 1 160px', minWidth: 0 }}><Select aria-label={t('console.vault_page.kind')} value={kind} onChange={setKind} options={[{ value: '', label: t('console.vault_page.every_kind') }, ...KIND_OPTIONS]} /></div>
                 <button type="button" className="ib" aria-pressed={starred} aria-label={t('console.vault_page.starred_only')} data-tip={t('console.vault_page.starred_only')} onClick={() => setStarred(!starred)} style={starred ? { color: 'var(--brand-ink)' } : undefined}><Icon name={starred ? 'starred' : 'star'} /></button>
               </div>
               {shown.length === 0 ? <EmptyNote icon="search" title={t('console.vault_page.nothing_matches')} body={t('console.vault_page.try_another_word')} /> : (
@@ -210,8 +210,8 @@ function Bin({ rows, say, onChanged }: { rows: VaultRow[]; say: Say; onChanged: 
       {rows.map((r) => {
         const left = Math.max(0, 30 - Math.floor((Date.now() - Date.parse(r.deletedAt!)) / 86_400_000));
         return (
-          <div key={r.id} className="kv" style={{ alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <span style={{ minWidth: 0, flex: '1 1 220px' }}><b style={{ color: 'var(--ink)', overflowWrap: 'anywhere' }}>{r.title}</b><br /><small style={{ color: 'var(--ink3)' }}>{t('console.vault_page.deleted_ago_left', { ago: ago(r.deletedAt), n: left })}</small></span>
+          <div key={r.id} className="kv stk" style={{ gap: 12 }}>
+            <span style={{ minWidth: 0 }}><b style={{ color: 'var(--ink)', overflowWrap: 'anywhere' }}>{r.title}</b><br /><small style={{ color: 'var(--ink3)' }}>{t('console.vault_page.deleted_ago_left', { ago: ago(r.deletedAt), n: left })}</small></span>
             <span className="tgrow">
               <button className="btn sm" disabled={busyFor(back, r.id)} onClick={() => back.mutate(r.id)}>{t('console.vault_page.restore')}</button>
               <button className="btn sm dng" disabled={busyFor(purge, r.id)} onClick={() => confirmFirst({ title: t('console.vault_page.delete_for_good_q'), body: t('console.vault_page.delete_for_good_q_body'), yes: t('console.vault_page.delete_for_good_q_yes') }, () => purge.mutate(r.id))}>{t('console.vault_page.delete_for_good')}</button>
@@ -406,7 +406,7 @@ function Editor({ view, item, onClose, onDone }: { view: VaultView; item?: Vault
   const save = useMutation({
     mutationFn: async () => (item ? (await app.api.vault.save(item.id, { ...f, expectedVersion: item.version })).id : (await app.api.vault.create(f)).id),
     onSuccess: (id) => onDone(id),
-    onError: (e) => { if (e instanceof HttpError && e.code === 'conflict') setStale(true); setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); },
+    onError: (e) => { if (e instanceof HttpError && e.code === 'conflict') setStale(true); setErr(problem(e)); shake.hit(); },
   });
   const owners = useMemo(() => [{ value: '', label: t('console.vault_page.nobody_yet') }, ...view.owners.map((o) => ({ value: o.id, label: o.name }))], [view.owners]);
   return (
@@ -454,7 +454,7 @@ function Editor({ view, item, onClose, onDone }: { view: VaultView; item?: Vault
         </div>
         <SelectField label={t('console.vault_page.looked_after_by_field')} value={f.ownerId ?? ''} onChange={(o) => set({ ownerId: o || null })} options={owners} error={err.ownerId} />
         <Checkbox checked={!!f.favorite} onChange={(favorite) => set({ favorite })} label={t('console.vault_page.starred')} />
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
           <button className="btn" onClick={onClose}>{stale ? t('console.vault_page.close_and_open_again') : t('console.vault_page.cancel')}</button>
           <button className="btn pri" disabled={save.isPending || stale} onClick={() => save.mutate()}>{save.isPending ? t('console.vault_page.saving') : t('console.vault_page.save')}</button>
@@ -497,7 +497,7 @@ function ExportDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: st
   const go = useMutation({
     mutationFn: () => app.api.vault.exportAll(p.a),
     onSuccess: (r) => { saveFile(new Blob([r.file], { type: 'application/json' }), r.name); onDone(t('console.vault_page.locked_copy_downloaded')); },
-    onError: (e) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? { a: Object.values(e.fields)[0]! } : { _: (e as Error).message }); shake.hit(); },
+    onError: (e) => { const { passphrase, ...rest } = problem(e); setErr({ ...rest, a: passphrase ?? '' }); shake.hit(); },
   });
   const check = () => {
     if (p.a.length < 12) setErr({ a: t('console.vault_page.at_least_12') });
@@ -514,7 +514,7 @@ function ExportDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: st
           <Field type="password" label={t('console.vault_page.passphrase_again')} value={p.b} onChange={(b) => { setP({ ...p, b }); setErr({}); }} error={err.b} maxLength={200} placeholder={t('console.vault_page.passphrase_example')} autoComplete="new-password" />
         </div>
         <div className="help">{t('console.vault_page.export_warning')}</div>
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}><button className="btn" onClick={onClose}>{t('console.vault_page.cancel')}</button><button className="btn pri" disabled={go.isPending} onClick={check}>{go.isPending ? t('console.vault_page.locking') : t('console.vault_page.download')}</button></div>
       </div>
     </Dialog>
@@ -530,7 +530,7 @@ function RestoreDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: s
   const go = useMutation({
     mutationFn: () => app.api.vault.restoreCopy(file!.text, pass),
     onSuccess: (r) => onDone(t('console.vault_page.restored_from_copy', { added: r.added, skipped: r.skipped })),
-    onError: (e) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? { pass: Object.values(e.fields)[0]! } : { _: (e as Error).message }); shake.hit(); },
+    onError: (e) => { const { passphrase, ...rest } = problem(e); setErr({ ...rest, pass: passphrase ?? '' }); shake.hit(); },
   });
   return (
     <Dialog title={t('console.vault_page.restore_a_locked_copy')} onClose={onClose} width={520} shake={shake.cls}>
@@ -538,7 +538,7 @@ function RestoreDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: s
         <p style={{ marginTop: 0 }}>{t('console.vault_page.restore_help')}</p>
         <div className="tgrow"><FilePick accept=".tangentvault,application/json" onPick={(f) => void readAs(f, true).then((text) => { setFile({ name: f.name, text }); setErr({}); }, (e: Error) => setErr({ _: e.message }))}><Icon name="upload" />{file ? file.name : t('console.vault_page.choose_the_copy')}</FilePick></div>
         <Field type="password" label={t('console.vault_page.passphrase')} value={pass} onChange={(v) => { setPass(v); setErr({}); }} error={err.pass} maxLength={200} placeholder={t('console.vault_page.passphrase_example')} autoComplete="off" />
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}><button className="btn" onClick={onClose}>{t('console.vault_page.cancel')}</button><button className="btn pri" disabled={!file || pass.length < 12 || go.isPending} onClick={() => go.mutate()}>{go.isPending ? t('console.vault_page.restoring') : t('console.vault_page.restore')}</button></div>
       </div>
     </Dialog>

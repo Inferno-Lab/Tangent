@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_LEAVE_TYPES, DEFAULT_STAFF_MARKS, addDays, schoolToday, type AttendanceMarkDef, type LeaveType, type StaffDayRow, type StaffLeaveRow, type LessonOn } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, MonthField, NumberField, Presence, Segmented, Select, SelectField, useShake, t, saveFile } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, MonthField, NumberField, Presence, Segmented, Select, SelectField, useShake, t, saveFile, FormError } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
@@ -163,7 +163,7 @@ function RecordLeave({ onClose, onDone }: { onClose: () => void; onDone: (m: str
         {type?.halfDays && <Segmented label={t('admin.staff_time.how_long')} value={f.half} onChange={(v) => setF({ ...f, half: v })}
           options={[{ value: '', label: t('admin.staff_time.whole_days') }, { value: 'am', label: t('admin.staff_time.morning') }, { value: 'pm', label: t('admin.staff_time.afternoon') }]} />}
         <AreaField rows={2} placeholder={t('admin.staff_time.reason_optional_example')} label={t('admin.staff_time.reason_optional')} value={f.reason} onChange={(v) => setF({ ...f, reason: v })} maxLength={500} />
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('admin.staff_time.cancel')}</button>
@@ -210,7 +210,7 @@ function Balances({ canManage, say }: { canManage: boolean; say: Say }) { const 
             options={[{ value: 'more', label: t('admin.staff_time.add_days') }, { value: 'less', label: t('admin.staff_time.take_days_away') }]} />
           <NumberField label={t('admin.staff_time.days')} value={f.days} min={0.5} max={366} step={0.5} decimals error={err.days} onChange={(v) => setF({ ...f, days: v })} />
           <Field placeholder={t('admin.staff_time.why_example')} label={t('admin.staff_time.why')} value={f.note} error={err.note} onChange={(v) => setF({ ...f, note: v })} maxLength={200} />
-          {err._ && <div className="emsg" role="alert">{err._}</div>}
+          <FormError err={err} />
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
           <button className="btn" onClick={() => setAdjusting(null)}>{t('admin.staff_time.cancel')}</button>
@@ -259,7 +259,6 @@ function CoverDay({ person, day, say, onClose }: { person: StaffDayRow; day: str
   const set = useMutation({
     mutationFn: (b: { slotId: string; teacherId: string }) => (b.teacherId === person.userId ? app.api.timetable.uncover(b.slotId, day) : app.api.timetable.cover({ ...b, date: day })),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['lessons-on'] }); void qc.invalidateQueries({ queryKey: ['cover-free'] }); say(t('admin.staff_time.cover_saved', { date: dateLabel(day) })); },
-    onError: (e) => say((e as Error).message, 'bad'),
   });
   const list = lessons.data ?? [];
   return (
@@ -267,7 +266,7 @@ function CoverDay({ person, day, say, onClose }: { person: StaffDayRow; day: str
       <p className="help" style={{ margin: '0 0 12px' }}>{t('admin.staff_time.cover_sub', { date: dateLabel(day) })}</p>
       {lessons.isLoading ? null : !list.length ? <EmptyNote icon="timetable" title={t('admin.staff_time.cover_none')} body={t('admin.staff_time.cover_none_body')} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {list.map((l) => <CoverLesson key={l.slotId} lesson={l} day={day} person={person} busy={set.isPending} onPick={(teacherId) => set.mutate({ slotId: l.slotId, teacherId })} />)}
+          {list.map((l) => <CoverLesson key={l.slotId} lesson={l} day={day} person={person} busy={set.isPending} error={set.variables?.slotId === l.slotId ? set.error?.message : undefined} onPick={(teacherId) => set.mutate({ slotId: l.slotId, teacherId })} />)}
         </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}><button className="btn pri" onClick={onClose}>{t('admin.staff_time.done')}</button></div>
@@ -275,7 +274,7 @@ function CoverDay({ person, day, say, onClose }: { person: StaffDayRow; day: str
   );
 }
 
-function CoverLesson({ lesson, day, person, busy, onPick }: { lesson: LessonOn; day: string; person: StaffDayRow; busy: boolean; onPick: (teacherId: string) => void }) { const app = useApp();
+function CoverLesson({ lesson, day, person, busy, error, onPick }: { lesson: LessonOn; day: string; person: StaffDayRow; busy: boolean; error?: string; onPick: (teacherId: string) => void }) { const app = useApp();
   const free = useQuery({ queryKey: ['cover-free', lesson.slotId, day], queryFn: () => app.api.timetable.freeOn(lesson.slotId, day) });
   const label = `${lesson.periodLabel} · ${lesson.className} · ${lesson.subject}`;
   const options = [
@@ -283,5 +282,5 @@ function CoverLesson({ lesson, day, person, busy, onPick }: { lesson: LessonOn; 
     // Only colleagues free then (and whoever already covers it): the server refuses anyone busy.
     ...(free.data ?? []).filter((x) => x.id !== person.userId && (x.free || x.id === lesson.coverId)).map((x) => ({ value: x.id, label: x.name })),
   ];
-  return <SelectField label={t('admin.staff_time.cover_who', { lesson: label })} value={lesson.coverId ?? person.userId} disabled={busy || free.isLoading} onChange={(v) => { if (v && v !== (lesson.coverId ?? person.userId)) onPick(v); }} options={options} />;
+  return <SelectField label={t('admin.staff_time.cover_who', { lesson: label })} value={lesson.coverId ?? person.userId} error={error} disabled={busy || free.isLoading} onChange={(v) => { if (v && v !== (lesson.coverId ?? person.userId)) onPick(v); }} options={options} />;
 }

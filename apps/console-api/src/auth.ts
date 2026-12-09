@@ -23,6 +23,8 @@ const deviceFails = new Limiter(5, 15 * 60_000);
 // Wrong passwords or codes when someone drops their own authenticator: a live session alone cannot guess its way through.
 const ownResetFails = new Limiter(5, 15 * 60_000);
 const ACCOUNT_LOCK_AFTER = 30;
+// A wrong sign-in names the wrong field (the owner's choice, December 2026), five times from one address, then says neither.
+const tells = new Limiter(5, 15 * 60_000);
 // Codes: wrong ones per account in an hour, and "Forgot it?" codes per account in an hour, whoever asks and from wherever.
 const CODE_FAILS_PER_HOUR = 10;
 const RESETS_PER_HOUR = 5;
@@ -81,8 +83,11 @@ export class ConsoleAuth implements OnModuleInit {
         const lock = u.failed_logins + 1 >= ACCOUNT_LOCK_AFTER;
         await this.db.pool.query('update console_users set failed_logins = $2, locked_until = $3 where id = $1', [u.id, lock ? 0 : u.failed_logins + 1, lock ? new Date(Date.now() + 15 * 60_000) : null]);
       }
-      // One answer whether or not the account exists: the sign-in page does not say who has one.
-      throw new ApiError('unauthenticated', 'That email or password isn’t right.', { fields: { password: 'Check your email and password.' } });
+      const quiet = tells.wait(ip) > 0;
+      tells.hit(ip);
+      if (quiet) throw new ApiError('unauthenticated', tx('Check both and try again.'), { fields: { identifier: tx('Check your email.'), password: tx('Check your password.') } });
+      const what = u?.status === 'active' ? tx('That password isn’t right.') : tx('No account here uses this email. Check it for typing mistakes.');
+      throw new ApiError('unauthenticated', what, { fields: { [u?.status === 'active' ? 'password' : 'identifier']: what } });
     }
     await this.db.pool.query('update console_users set failed_logins = 0, locked_until = null where id = $1', [u.id]);
     if (passwordNeedsRehash(u.password_hash)) {

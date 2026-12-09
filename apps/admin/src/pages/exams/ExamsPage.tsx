@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, listLabel, listOptions, schoolToday, type ExamRow, type ListItem } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, TimeField, currentLanguage, useShake, useMore, EmptyState, t, EmptyNote, useUnsaved, Skeleton } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, TimeField, currentLanguage, useShake, useMore, EmptyState, t, EmptyNote, useUnsaved, Skeleton, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, Avatar, dateLabel, problem, useOpenParam, useSetting } from '../../app/kit';
@@ -151,7 +151,7 @@ function ExamDialog({ exam, defaultClass, onClose, onDone }: { exam?: ExamRow; d
           </div>
           {err.subjects && <div className="emsg" role="alert">{err.subjects}</div>}
         </div>
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         <button className="btn" onClick={onClose}>{t('admin.exams_page.cancel')}</button>
@@ -190,14 +190,14 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
   const remarksDirty = Object.keys(said).filter((k) => said[k]!.trim() !== (m?.students.find((s) => s.studentId === k)?.remark ?? ''));
   const saveRemarks = useMutation({ mutationFn: () => app.api.exams.putRemarks(id, { remarks: remarksDirty.map((studentId) => ({ studentId, remark: said[studentId]!.trim() })) }),
     onSuccess: () => { setErr(''); void marks.refetch(); onChanged(t('admin.exams_page.remarks_saved')); },
-    onError: (e) => { setErr(problem(e)._ ?? t('admin.exams_page.could_not_save')); shake.hit(); } });
+    onError: (e) => { setErr(Object.values(problem(e))[0]!); shake.hit(); } });
   const dirty = Object.keys(draft).filter((k) => { const [a, b] = k.split('|') as [string, string]; const s = saved(a, b); const d = draft[k]!; return s.score !== d.score || s.absent !== d.absent || s.grade !== d.grade || levels(s.criteria) !== levels(d.criteria); });
   useUnsaved(dirty.length > 0);
   const save = useMutation({ mutationFn: () => app.api.exams.putMarks(id, { marks: dirty.map((k) => { const [studentId, subjectId] = k.split('|') as [string, string]; const d = draft[k]!; return { studentId, subjectId, score: d.absent || d.criteria || d.score === '' ? null : Number(d.score), absent: d.absent, grade: d.absent || !d.grade ? undefined : d.grade,
       // A rubric's levels: the server works the score out from them; none given clears the mark.
       ...(d.criteria && !d.absent && Object.values(d.criteria).some((v) => v !== '') ? { criteria: Object.fromEntries(Object.entries(d.criteria).filter(([, v]) => v !== '').map(([k, v]) => [k, Number(v)])) } : {}) }; }) }),
     onSuccess: () => { setErr(''); void marks.refetch(); void results.refetch(); onChanged(t('admin.exams_page.marks_saved')); },
-    onError: (e) => { setErr(problem(e)._ ?? t('admin.exams_page.could_not_save')); shake.hit(); } });
+    onError: (e) => { setErr(Object.values(problem(e))[0]!); shake.hit(); } });
   const publish = useMutation({ mutationFn: () => app.api.exams.publish(id),
     onSuccess: (r) => { setConfirm(null); void marks.refetch(); void results.refetch(); onChanged(t('admin.exams_page.results_published_told', { families: r.families })); },
     onError: (e) => { setConfirm(null); setErr((e as Error).message); shake.hit(); } });

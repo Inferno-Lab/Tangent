@@ -6,6 +6,7 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/repositories/auth_repository.dart';
 
 /// A PIN anyone would try first: one digit six times, a run up or down, or a pair or three digits repeated (as the server).
@@ -35,7 +36,7 @@ class PinController extends GetxController {
   Future<void> next() async {
     final value = field.text.trim();
     if (!RegExp(r'^\d{6}$').hasMatch(value)) {
-      ToastHelper.show('pin.six_digits', kind: ToastKind.error);
+      showProblems(const {'pin': 'pin.six_digits'});
       return;
     }
     switch (step.value) {
@@ -44,7 +45,7 @@ class PinController extends GetxController {
         step.value = 'new';
       case 'new':
         if (easyPin(value)) {
-          ToastHelper.show('pin.too_easy', kind: ToastKind.error);
+          showProblems(const {'pin': 'pin.too_easy'});
           field.clear();
           return;
         }
@@ -52,7 +53,7 @@ class PinController extends GetxController {
         step.value = 'again';
       default:
         if (value != _first) {
-          ToastHelper.show('pin.no_match', kind: ToastKind.error);
+          showProblems(const {'pin': 'pin.no_match'});
           _first = '';
           step.value = 'new';
           field.clear();
@@ -84,7 +85,7 @@ class PinController extends GetxController {
         step.value = 'current';
         _first = '';
       } else {
-        ToastHelper.show(error.message, kind: ToastKind.error);
+        showProblem(error);
         step.value = 'new';
         _first = '';
         _current = null;

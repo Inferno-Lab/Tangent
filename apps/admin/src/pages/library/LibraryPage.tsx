@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listLabel, listOptions, type BookRow, type ListItem, type LoanRow, type ReservationRow } from '@tangent/contracts';
-import { DateField, Dialog, Field, NumberField, Segmented, SelectField, useShake, EmptyState, EmptyNote, currentLanguage, t as tr, busyFor } from '@tangent/web-ui';
+import { DateField, Dialog, Field, NumberField, Segmented, SelectField, useShake, EmptyState, EmptyNote, currentLanguage, t as tr, busyFor, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, SEARCH, StudentPick, dateLabel, problem, stamp, useSetting } from '../../app/kit';
@@ -180,7 +180,7 @@ function BookDialog({ book, types, categories, onClose, onDone }: { book: BookRo
           <Field placeholder={tr('admin.library_page.barcode_optional_example')} label={tr('admin.library_page.barcode_optional')} value={f.barcode} onChange={set('barcode')} error={err.barcode} maxLength={40} />
         </div>
         {listOptions(types, book?.itemType).length > 1 && <NumberField label={tr('admin.library_page.copies_2')} value={f.copies} onChange={set('copies')} min={0} max={500} error={err.copies} />}
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         {book && (confirm
@@ -212,7 +212,7 @@ function IssueDialog({ book, to: preset, held, loanDays, onClose, onDone }: { bo
           : <SelectField label={tr('admin.library_page.to')} value={staffId} onChange={setStaffId} error={err.staffUserId} options={[{ value: '', label: tr('admin.library_page.choose_a_member_of_staff') }, ...(staff.data ?? []).filter((p) => p.status === 'active').map((p) => ({ value: p.id, label: p.name }))]} />}
         {held.length > 0 && <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.held_for', { names: held.map((r) => r.student).join(', ') })}</p>}
         <DateField label={tr('admin.library_page.due_back_blank_in_days', { loanDays })} value={due} onChange={setDue} />
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{tr('admin.library_page.cancel')}</button>
@@ -249,7 +249,7 @@ function ReturnDialog({ loan, finesTo, onClose, onDone }: { loan: LoanRow; fines
           {fine === 'waive' && <AreaField placeholder={tr('admin.library_page.why_example')} label={tr('admin.library_page.why')} value={reason} onChange={(v) => { setReason(v); setErr({}); }} error={err.reason} rows={2} maxLength={200} />}
           <p className="help" style={{ margin: 0 }}>{fmtMoney(owed)} {tr('admin.library_page.in_all')}{fine === 'bill' ? tr('admin.library_page.as_a_library_fee_due') : '.'}</p>
         </>}
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{tr('admin.library_page.cancel')}</button>
           <button className="btn pri" disabled={back.isPending} onClick={go}>{back.isPending ? tr('admin.library_page.saving') : outcome === 'lost' ? tr('admin.library_page.mark_lost') : tr('admin.library_page.take_back')}</button>

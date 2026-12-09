@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { HttpError } from '@tangent/api-client';
 import {
   CAPABILITIES, CAPABILITY_LABELS, INTEGRATION_PROVIDERS, LANGUAGES, MESSAGE_EVENTS, PLATFORM_CAPABILITIES, SUGGESTED_PROVIDERS, SYSTEM_MESSAGES, fieldProblem, providerDef, suggestedFirst,
   type Capability, type ConnectionRow, type IntegrationsView, type ProviderField, type RouteRow, type SchoolRow, type TemplateRow,
 } from '@tangent/contracts';
-import { Checkbox, Dialog, Field, FilePick, NumberField, Segmented, SelectField, useShake, EmptyNote, t as tr, confirmFirst, type IconName } from '@tangent/web-ui';
+import { Checkbox, Dialog, Field, FilePick, NumberField, Segmented, SelectField, useShake, EmptyNote, t as tr, confirmFirst, type IconName, FormError, problem } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 
 /** The Integrations page's dialogs (adding and changing a connection, testing it, routing, mapping a template, the allow list) and what its tabs share. */
@@ -22,7 +21,7 @@ export const STATE_TAG: Record<ConnectionRow['state'], { key: string; tone: stri
   live: { key: 'console.integrations_page.live', tone: 'ok' }, paused: { key: 'console.integrations_page.paused', tone: '' },
 };
 export const capOf = (c: ConnectionRow): Capability => providerDef(c.provider)?.capabilities[0] ?? 'email';
-const fields = (e: unknown): Record<string, string> => (e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message });
+const fields = (e: unknown): Record<string, string> => (problem(e));
 export const STATE: Record<ConnectionRow['state'], { text: string; tone: string }> = { draft: { text: tr('console.integrations_page.draft'), tone: '' }, test: { text: tr('console.integrations_page.test'), tone: 'a' }, live: { text: tr('console.integrations_page.live'), tone: 'g' }, paused: { text: tr('console.integrations_page.paused'), tone: 'c' } };
 /** Route settings a capability uses, on top of its connection's own. */
 const ROUTE_FIELDS: Partial<Record<Capability, { key: string; label: string; placeholder: string }[]>> = {
@@ -157,7 +156,7 @@ export function ConnectionDialog({ c: initial, schools, onClose, onDone }: { c?:
           </>}
           {platformOnly && <div className="help">{tr('console.integrations_page.tangent_itself_uses_this_so')}</div>}
           {def && <div className="help">{tr('console.integrations_page.next_the_steps', { n: def.steps.length, name: def.name })}</div>}
-          {err._ && <div className="emsg" role="alert">{err._}</div>}
+          <FormError err={err} />
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
           <button className="btn" onClick={onClose}>{tr('console.integrations_page.cancel')}</button>
@@ -191,7 +190,7 @@ export function ConnectionDialog({ c: initial, schools, onClose, onDone }: { c?:
         <div className="s7 stack" style={{ minWidth: 0 }}>
           <Field placeholder={tr('console.integrations_page.name_example')} label={tr('console.integrations_page.name')} value={name} onChange={(x) => { setName(x); setErr((e) => ({ ...e, name: '' })); }} error={err.name} />
           {def?.fields.map((f) => <SecretOrField key={f.key} f={f} value={vals[f.key] ?? ''} onChange={set(f.key)} error={err[f.key]} set={secretsSet.get(f.key)} />)}
-          {err._ && <div className="emsg" role="alert">{err._}</div>}
+          <FormError err={err} />
         </div>
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
@@ -260,7 +259,7 @@ export function RouteDialog({ view, schools, capability, schoolId, route, onClos
           <SelectField label={tr('console.integrations_page.connection')} value={conn} onChange={setConn} error={err.connectionId} options={fit.map((c) => ({ value: c.id, label: `${c.name} · ${STATE[c.state].text}` }))} />
           <SelectField label={tr('console.integrations_page.when_it_fails_try')} value={fallback} onChange={setFallback} error={err.fallbackId} options={[{ value: '', label: tr('console.integrations_page.nothing_retry_later') }, ...fit.filter((c) => c.id !== conn).map((c) => ({ value: c.id, label: c.name }))]} />
           {(ROUTE_FIELDS[capability] ?? []).map((f) => <Field key={f.key} label={tr('console.integrations_page.optional', { label: f.label })} value={settings[f.key] ?? ''} onChange={(x) => setSettings((o) => ({ ...o, [f.key]: x }))} placeholder={f.placeholder} />)}
-          {err._ && <div className="emsg" role="alert">{err._}</div>}
+          <FormError err={err} />
         </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
@@ -296,7 +295,7 @@ export function TemplateDialog({ connectionId, messageKey, t, onClose, onDone }:
           </div>
           <div className={err.approvedText ? 'emsg' : 'help'} style={{ marginTop: 6 }}>{err.approvedText || tr('console.integrations_page.paste_it_exactly_as_approved')}</div>
         </div>
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         {t && <button className="btn" style={{ marginInlineEnd: 'auto' }} disabled={unmap.isPending} onClick={() => unmap.mutate()}>{tr('console.integrations_page.unmap')}</button>}

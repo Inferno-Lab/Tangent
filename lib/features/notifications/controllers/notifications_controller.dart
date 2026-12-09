@@ -6,6 +6,7 @@ import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
@@ -73,7 +74,7 @@ class NotificationsController extends GetxController with Loadable, LiveListen {
       await Get.find<NotificationRepository>().restore(n.id);
       gone.remove(n.id);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 
@@ -84,7 +85,7 @@ class NotificationsController extends GetxController with Loadable, LiveListen {
       await Get.find<NotificationRepository>().dismiss(n.id);
     } on AppException catch (error) {
       gone.remove(n.id);
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 
@@ -103,7 +104,7 @@ class NotificationsController extends GetxController with Loadable, LiveListen {
       await Get.find<NotificationRepository>().markAllRead(id);
       _markRead((_) => true);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 

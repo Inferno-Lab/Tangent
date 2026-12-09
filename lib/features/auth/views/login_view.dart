@@ -210,6 +210,44 @@ class _PasswordScreen extends StatelessWidget {
   }
 }
 
+/// The password's or PIN's label, with what else the person can do at the end of the field's own line; the links wrap with
+/// large text or a longer language.
+class _SecretHead extends StatelessWidget {
+  const _SecretHead(this.label, this.links);
+
+  final String label;
+  final List<(String, Future<void> Function())> links;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.app;
+    return Row(
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
+          child: Text(label.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
+        ),
+        Expanded(
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 12,
+            children: [
+              for (final (text, go) in links)
+                Pressable(
+                  onTap: () => unawaited(go()),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Text(text.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _PasswordField extends StatefulWidget {
   const _PasswordField({required this.controller, super.key});
 
@@ -231,38 +269,11 @@ class _PasswordFieldState extends State<_PasswordField> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Text('auth.pin'.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
-                ),
-              ),
-              Flexible(
-                child: Pressable(
-                  onTap: () => unawaited(widget.controller.forgot()),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                    child: Text('auth.forgot_pin'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
-                  ),
-                ),
-              ),
-              if (rule.codeInstead)
-                Flexible(
-                  child: Pressable(
-                    onTap: () => unawaited(widget.controller.requestCode()),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Text('auth.use_code'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          _SecretHead('auth.pin', [('auth.forgot_pin', widget.controller.forgot), if (rule.codeInstead) ('auth.use_code', widget.controller.requestCode)]),
           const SizedBox(height: 8),
           Field(
             controller: widget.controller.pin,
+            name: 'pin',
             hint: 'pin.hint',
             icon: PhosphorIconsRegular.lockSimple,
             obscure: !_shown,
@@ -291,40 +302,11 @@ class _PasswordFieldState extends State<_PasswordField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text('auth.password'.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
-              ),
-            ),
-            // Flexible: with large text or a longer language the links wrap instead of running off the row.
-            Flexible(
-              child: Pressable(
-                onTap: () => unawaited(widget.controller.forgot()),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                  child: Text('auth.forgot'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
-                ),
-              ),
-            ),
-            // A code instead of the password, only where the role may use one.
-            if (rule.codeInstead)
-              Flexible(
-                child: Pressable(
-                  onTap: () => unawaited(widget.controller.requestCode()),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Text('auth.use_code'.tr, style: AppText.capB(color: c.mariText, height: 1.2)),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        _SecretHead('auth.password', [('auth.forgot', widget.controller.forgot), if (rule.codeInstead) ('auth.use_code', widget.controller.requestCode)]),
         const SizedBox(height: 8),
         Field(
           controller: widget.controller.password,
+          name: 'password',
           hint: 'field.password_example',
           icon: PhosphorIconsRegular.lockSimple,
           obscure: !_shown,
@@ -441,7 +423,7 @@ class _OtpScreenState extends State<_OtpScreen> {
                         _SetupKey(secret: setup, uri: widget.controller.setupUri, qr: widget.controller.setupQr),
                       ],
                       const SizedBox(height: 24),
-                      Pressable(
+                      ProblemSpot(const ['code'], watch: code, child: Pressable(
                         onTap: _focus.requestFocus,
                         child: Semantics(
                           label: 'auth.one_time_code'.tr,
@@ -475,7 +457,7 @@ class _OtpScreenState extends State<_OtpScreen> {
                               ),
                             ],
                           ),
-                        ),),
+                        ),)),
                       const SizedBox(height: 16),
                       Row(
                         children: [

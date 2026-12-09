@@ -111,9 +111,9 @@ class ToastHost extends StatelessWidget {
             child: Obx(() {
               final toast = ToastHelper._current.value;
               return AnimatedSwitcher(
-                duration: context.reduceMotion ? Duration.zero : AppMotion.t3,
+                duration: context.reduceMotion ? Duration.zero : AppMotion.t4,
                 switchInCurve: kEase,
-                switchOutCurve: kEaseIn,
+                switchOutCurve: kFade,
                 layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
                 transitionBuilder: (child, t) => FadeTransition(
                   opacity: t,

@@ -19,12 +19,12 @@ Future<void> showContactChange() => showSheet<void>(const _ContactSheet());
 /// Settings → Signed-in devices: where this account is signed in, each signed out on its own.
 Future<void> showDevices() => showSheet<void>(const _DevicesSheet());
 
-/// A call to the school; its refusal is said in a toast.
+/// A call to the school; its refusal is said under the field it names, or in a toast.
 Future<dynamic> _call(Future<dynamic> Function(RemoteDataSource r) fn) async {
   try {
     return await fn(Get.find<RemoteDataSource>()) ?? true;
   } on AppException catch (e) {
-    ToastHelper.show(e.message, kind: ToastKind.error);
+    showProblem(e);
     return null;
   }
 }
@@ -119,6 +119,7 @@ class _ContactSheetState extends State<_ContactSheet> {
               ),
               Field(
             controller: _value,
+            name: _email ? 'email' : 'phone',
             label: (_email ? 'account.new_email' : 'account.new_phone').tr,
             icon: _email ? PhosphorIconsRegular.at : PhosphorIconsRegular.phone,
             keyboard: _email ? TextInputType.emailAddress : TextInputType.phone,
@@ -131,7 +132,7 @@ class _ContactSheetState extends State<_ContactSheet> {
             ],
           ),
         ] else
-          Field(controller: _code, label: 'auth.code'.tr, hint: '123456', icon: PhosphorIconsRegular.hash, keyboard: TextInputType.number, maxLength: 6, help: 'field.code', validator: Validators.otp),
+          Field(controller: _code, name: 'code', label: 'auth.code'.tr, hint: '123456', icon: PhosphorIconsRegular.hash, keyboard: TextInputType.number, maxLength: 6, help: 'field.code', validator: Validators.otp),
       ],
     ),
   );

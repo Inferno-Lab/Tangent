@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HttpError } from '@tangent/api-client';
 import { KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, permissionAvailable, type RoleDef } from '@tangent/contracts';
-import { AreaField, Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, useShake, Icon, useMore, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
+import { AreaField, Checkbox, Dialog, EmptyCard, Field, Select, useShake, Icon, useMore, EmptyNote, t as tr, busyFor, Skeleton, FormError, problem } from '@tangent/web-ui';
 import { url } from '../../app/base';
 import { useApp } from '../../app/context';
 
@@ -32,7 +31,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
   const offered = useMemo(() => PERMISSION_CATALOG.filter((p) => permissionAvailable(p.key, { modules: q.data?.entitled ?? [], features: q.data?.features ?? [] })), [q.data]);
   const groups = useMemo(() => [...new Set(offered.map((p) => p.area))].map((a) => ({ area: a, items: offered.filter((p) => p.area === a) })), [offered]);
   const after = (m: string, r: RoleDef[], pick?: string) => { qc.setQueryData(['config', schoolId], { ...q.data!, roles: r }); void qc.invalidateQueries({ queryKey: ['config', schoolId] }); if (pick) setSel(pick); say(m); };
-  const fail = (e: unknown) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); };
+  const fail = (e: unknown) => { setErr(problem(e)); shake.hit(); };
   const body = () => ({ name: name.trim(), description: desc.trim(), permissions: [...perms] });
   const save = useMutation({
     mutationFn: () => (sel === 'new' ? app.api.config.createRole(schoolId, body()) : app.api.config.saveRole(schoolId, sel, body())),
@@ -97,7 +96,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
                 </fieldset>
               ))}
             </div>
-            {err._ && <ErrorLine>{err._}</ErrorLine>}
+            <FormError err={err} />
             {!readOnly && (
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
                 {cur && !cur.people && !cur.locked ? (sure
@@ -120,7 +119,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
         <div className="help">{tr('console.roles_tab.whether_the_school_may_also')}</div>
         {people.length === 0 && <EmptyNote icon={find.trim() ? 'search' : 'people'} title={find.trim() ? tr('console.roles_tab.no_one_matches') : tr('console.roles_tab.no_staff_yet')} body={find.trim() ? tr('console.roles_tab.search_by_name_or_designation') : tr('console.roles_tab.staff_the_school_adds_show')} />}
         {shownPeople.map((s) => (
-          <div key={s.id} className="kv" style={{ gap: 12 }}>
+          <div key={s.id} className="kv stk">
             <span style={{ minWidth: 0 }}>{s.name}<small style={{ display: 'block', color: 'var(--ink3)' }}>{s.designation}</small></span>
             <b style={{ minWidth: 200, maxWidth: '100%', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               {can && <button type="button" className="btn sm" disabled={busyFor(renew, s.id)} onClick={() => renew.mutate(s.id)} data-tip={tr('console.roles_tab.lost_phone_tip')}>{tr('console.roles_tab.new_authenticator')}</button>}

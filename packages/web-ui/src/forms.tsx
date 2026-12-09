@@ -1,6 +1,6 @@
 import type { IconName } from './Icon';
 import { Icon } from './Icon';
-import { useEffect, useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Select } from './Select';
 import { languageLabel, phoneExample, toE164 } from '@tangent/contracts';
 import { catalogueLanguages, chooseLanguage, currentLanguage, t as tr } from './i18n';
@@ -20,6 +20,29 @@ export function ErrorLine({ children }: { children: ReactNode }) {
       {children}
     </div>
   );
+}
+
+/**
+ * What a failed save says, by field: the fields the server named, a schema's own issues, or the message under `_`. A nested
+ * field (contact.phone) is also there by its last name, which is how forms keep it; a row of a list is not.
+ */
+export function problem(e: unknown): Record<string, string> {
+  const { fields, issues, message } = (e ?? {}) as { fields?: Record<string, string>; issues?: { path: (string | number)[]; message: string }[]; message?: string };
+  const named = issues?.length ? Object.fromEntries(issues.map((i) => [i.path.join('.') || '_', i.message])) : fields;
+  if (!named || !Object.keys(named).length) return { _: message || tr('ui.use_login.something_went_wrong_try_again') };
+  return { ...Object.fromEntries(Object.entries(named).filter(([k]) => k.includes('.') && !/\.\d/.test(k)).map(([k, v]) => [k.slice(k.lastIndexOf('.') + 1), v])), ...named };
+}
+
+/** The end of every form: what went wrong that no field above says (the general message, or a field this form does not have). */
+export function FormError({ err }: { err: Record<string, string | undefined> }) {
+  const at = useRef<HTMLDivElement>(null);
+  const [rest, setRest] = useState('');
+  useLayoutEffect(() => {
+    const form = at.current?.closest('[role=dialog],form,section,.card') ?? document.body;
+    const said = [...form.querySelectorAll('.emsg')].filter((m) => !at.current?.contains(m)).map((m) => m.textContent ?? '');
+    setRest([...new Set(Object.values(err))].filter((m): m is string => !!m && !said.some((x) => x.includes(m))).join(' '));
+  }, [err]);
+  return <div ref={at} hidden={!rest}>{rest && <ErrorLine>{rest}</ErrorLine>}</div>;
 }
 
 interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'type'> {

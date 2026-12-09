@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HttpError } from '@tangent/api-client';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { fmtDate, fmtMoney, fmtNumber, type CostSettings, type CostsView, type OwedView, type RevenueView, type SchoolHealthRow, type Split, type WeeklySummary } from '@tangent/contracts';
-import { EmptyCard, EmptyNote, EmptyState, Field, Icon, MonthField, NumberField, Select, Skeleton, t, useShake, useUnsaved } from '@tangent/web-ui';
+import { EmptyCard, EmptyNote, EmptyState, Field, Icon, MonthField, NumberField, Select, Skeleton, t, useShake, useUnsaved, problem, FormError } from '@tangent/web-ui';
 import { Card, Page, Tiles, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { count, when } from '../../app/format';
@@ -341,34 +340,36 @@ function CostEditor({ settings, currency, onSaved }: { settings: CostSettings; c
   const app = useApp();
   const shake = useShake();
   const [f, setF] = useState({ budget: settings.budget === null ? '' : String(settings.budget), storage: String(settings.storagePerGb), database: String(settings.databasePerGb), platform: settings.platform.map((p) => ({ label: p.label, amount: String(p.amount) })) });
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<Record<string, string>>({});
   useUnsaved(JSON.stringify(f) !== JSON.stringify({ budget: settings.budget === null ? '' : String(settings.budget), storage: String(settings.storagePerGb), database: String(settings.databasePerGb), platform: settings.platform.map((p) => ({ label: p.label, amount: String(p.amount) })) }));
   const save = useMutation({
     mutationFn: () => app.api.cockpit.setCosts({ budget: f.budget === '' ? null : Number(f.budget), storagePerGb: Number(f.storage || 0), databasePerGb: Number(f.database || 0), platform: f.platform.filter((p) => p.label.trim()).map((p) => ({ label: p.label.trim(), amount: Number(p.amount || 0) })) }),
     onSuccess: onSaved,
-    onError: (e) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? Object.values(e.fields)[0]! : (e as Error).message); shake.hit(); },
+    onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
+  // Rows with no name are left out of what is sent, so a row's place there is its place among the named ones.
+  const rowErr = (i: number, k: string) => (f.platform[i]!.label.trim() ? err[`platform.${f.platform.slice(0, i).filter((p) => p.label.trim()).length}.${k}`] : undefined);
   return (
     <div className={`card s12 rise ${shake.cls}`}>
       <div className="ch"><h2>{t('console.cockpit_page.prices_and_budget')}</h2><span className="chip">{currency}</span></div>
       <div className="help" style={{ marginTop: 0 }}>{t('console.cockpit_page.prices_help')}</div>
       <div className="two">
-        <NumberField label={t('console.cockpit_page.storage_per_gb')} value={f.storage} onChange={(storage) => setF({ ...f, storage })} min={0} decimals placeholder={t('console.cockpit_page.per_gb_example')} />
-        <NumberField label={t('console.cockpit_page.database_per_gb')} value={f.database} onChange={(database) => setF({ ...f, database })} min={0} decimals placeholder={t('console.cockpit_page.per_gb_example')} />
+        <NumberField label={t('console.cockpit_page.storage_per_gb')} value={f.storage} error={err.storagePerGb} onChange={(storage) => setF({ ...f, storage })} min={0} decimals placeholder={t('console.cockpit_page.per_gb_example')} />
+        <NumberField label={t('console.cockpit_page.database_per_gb')} value={f.database} error={err.databasePerGb} onChange={(database) => setF({ ...f, database })} min={0} decimals placeholder={t('console.cockpit_page.per_gb_example')} />
       </div>
-      <NumberField label={t('console.cockpit_page.monthly_budget')} value={f.budget} onChange={(budget) => setF({ ...f, budget })} min={0} decimals placeholder={t('console.cockpit_page.amount_example')} hint={t('console.cockpit_page.monthly_budget_hint')} />
+      <NumberField label={t('console.cockpit_page.monthly_budget')} value={f.budget} error={err.budget} onChange={(budget) => setF({ ...f, budget })} min={0} decimals placeholder={t('console.cockpit_page.amount_example')} hint={t('console.cockpit_page.monthly_budget_hint')} />
       <div className="lbl" style={{ margin: '8px 0' }}>{t('console.cockpit_page.for_every_school')}</div>
       {f.platform.map((p, i) => (
         <div key={i} className="frow" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) auto', marginBottom: 12 }}>
-          <Field label={t('console.cockpit_page.what')} value={p.label} onChange={(label) => setF({ ...f, platform: f.platform.map((x, j) => (j === i ? { ...x, label } : x)) })} maxLength={60} placeholder={t('console.cockpit_page.what_example')} />
-          <NumberField label={t('console.cockpit_page.a_month')} value={p.amount} onChange={(amount) => setF({ ...f, platform: f.platform.map((x, j) => (j === i ? { ...x, amount } : x)) })} min={0} decimals placeholder={t('console.cockpit_page.amount_example')} />
+          <Field label={t('console.cockpit_page.what')} value={p.label} error={rowErr(i, 'label')} onChange={(label) => setF({ ...f, platform: f.platform.map((x, j) => (j === i ? { ...x, label } : x)) })} maxLength={60} placeholder={t('console.cockpit_page.what_example')} />
+          <NumberField label={t('console.cockpit_page.a_month')} value={p.amount} error={rowErr(i, 'amount')} onChange={(amount) => setF({ ...f, platform: f.platform.map((x, j) => (j === i ? { ...x, amount } : x)) })} min={0} decimals placeholder={t('console.cockpit_page.amount_example')} />
           <button className="btn" onClick={() => setF({ ...f, platform: f.platform.filter((_, j) => j !== i) })}>{t('console.cockpit_page.take_off')}</button>
         </div>
       ))}
       <div className="tgrow" style={{ marginTop: 8 }}>
         {f.platform.length < 30 && <button className="btn sm" onClick={() => setF({ ...f, platform: [...f.platform, { label: '', amount: '' }] })}><Icon name="plus" />{t('console.cockpit_page.add_a_cost')}</button>}
       </div>
-      {err && <div className="emsg" role="alert">{err}</div>}
+      <FormError err={err} />
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}><button className="btn pri" disabled={save.isPending} onClick={() => save.mutate()}>{t('console.cockpit_page.save')}</button></div>
     </div>
   );

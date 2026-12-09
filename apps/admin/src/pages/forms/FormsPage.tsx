@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FORM_AUDIENCES, FormInput, listLabel, schoolToday, type FieldDef, type FormCondition, type FormRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, FieldListEditor, Segmented, Select, SelectField, currentLanguage, useShake, t, Skeleton, saveFile } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, FieldListEditor, Segmented, Select, SelectField, currentLanguage, useShake, t, Skeleton, saveFile, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, problem, stamp, useSetting } from '../../app/kit';
@@ -69,8 +69,7 @@ function FormDialog({ form, onClose, onDone }: { form: FormRow | null; onClose: 
       return form ? app.api.forms.save(form.id, body) : app.api.forms.add(body);
     },
     onSuccess: (r) => onDone(form ? t('admin.forms_page.saved', { title: r.title }) : t('admin.forms_page.made', { title: r.title })),
-    onError: (e) => { const issues = (e as { issues?: { path: (string | number)[]; message: string }[] }).issues;
-      setErr(issues ? { _: issues[0]!.message } : problem(e)); shake.hit(); },
+    onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   const del = useMutation({ mutationFn: () => app.api.forms.remove(form!.id), onSuccess: () => onDone(t('admin.forms_page.removed', { title: form!.title })), onError: (e) => { setConfirm(false); setErr(problem(e)); shake.hit(); } });
   return (
@@ -105,7 +104,7 @@ function FormDialog({ form, onClose, onDone }: { form: FormRow | null; onClose: 
           </div>
         )}
         <Segmented label={t('admin.forms_page.state')} value={f.status} onChange={(v) => put({ status: v })} options={(['draft', 'open', 'closed'] as const).map((s) => ({ value: s, label: STATE[s].label }))} />
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         {form && !answered && (confirm

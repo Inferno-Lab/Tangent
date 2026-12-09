@@ -8,6 +8,7 @@ import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/validators.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 
 /// Squash-on-press wrapper used by cards, rows and buttons.
 class Pressable extends StatefulWidget {
@@ -218,8 +219,12 @@ class Field extends StatefulWidget {
     this.borderless = false,
     this.maxLength,
     this.help,
+    this.name,
     super.key,
   });
+
+  /// What the server calls this field: its message about it shows here (`showProblem`).
+  final String? name;
 
   /// The most characters it takes (typing stops there): every free-text field has a bound.
   final int? maxLength;
@@ -251,7 +256,10 @@ class Field extends StatefulWidget {
   State<Field> createState() => _FieldState();
 }
 
-class _FieldState extends State<Field> with WidgetsBindingObserver {
+class _FieldState extends State<Field> with WidgetsBindingObserver, ProblemPlace {
+  @override
+  List<String> get problemNames => [?widget.name];
+
   /// A phone or email box shows the shape of one when the screen gives no example: the phone in the school's country's way.
   String? get _autoHint {
     if (widget.keyboard == TextInputType.phone) return Validators.phoneExample();
@@ -294,7 +302,7 @@ class _FieldState extends State<Field> with WidgetsBindingObserver {
   void didChangeMetrics() {
     if (!_focus.hasFocus) return;
     _settle?.cancel();
-    _settle = Timer(AppMotion.t2, _reveal);
+    _settle = Timer(AppMotion.t1, _reveal);
   }
 
   /// Scrolls the whole field (its label, the box and its error) into the part of the page the keyboard leaves, after the
@@ -322,7 +330,7 @@ class _FieldState extends State<Field> with WidgetsBindingObserver {
       initialValue: widget.controller?.text,
       validator: widget.validator == null ? null : (_) => widget.validator!(widget.controller?.text),
       builder: (state) {
-        final error = state.errorText;
+        final error = state.errorText ?? problem;
         final ringColor = error != null
             ? AppColors.bad
             : (_focus.hasFocus ? c.ink : (widget.borderless ? Colors.transparent : c.line2));
@@ -380,6 +388,7 @@ class _FieldState extends State<Field> with WidgetsBindingObserver {
                       onSubmitted: widget.onSubmitted,
                       inputFormatters: [...?widget.inputFormatters?.cast<TextInputFormatter>(), if (widget.maxLength != null) LengthLimitingTextInputFormatter(widget.maxLength)],
                       onChanged: (value) {
+                        clearProblem();
                         state.didChange(value);
                         if (_live || state.hasError) state.validate();
                         widget.onChanged?.call(value);
@@ -406,20 +415,7 @@ class _FieldState extends State<Field> with WidgetsBindingObserver {
                 padding: const EdgeInsetsDirectional.only(top: 8, start: 4),
                 child: Text(widget.help!.tr, style: AppText.cap(color: c.ink3)),
               ),
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8, left: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.error_outline_rounded, size: 15, color: c.badText),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(error.tr, style: AppText.capB(color: c.badText)),
-                    ),
-                  ],
-                ),
-              ),
+            ProblemRoom(error),
           ],
         );
       },

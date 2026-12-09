@@ -10,7 +10,7 @@ import { disposition } from '@tangent/nest-kit';
 /**
  * PDFs of lines for everything the school prints: the school's card across the top in its colour, then the title, the facts and
  * the table, over as many pages as they take, with the school's name and the page number at the foot.
- * Every script prints in its own Noto font (shaped by fontkit: Devanagari conjuncts, Arabic joining), so every family's name
+ * Every script prints in its own font (shaped by fontkit: Devanagari conjuncts, Arabic joining), so every family's name
  * and every currency print as written; a line that starts in Arabic or Hebrew is set from the right. The fonts are vendored in
  * assets/fonts (SIL Open Font License); only the ones a document uses are embedded.
  */
@@ -25,13 +25,13 @@ export interface PdfLine { as?: PdfRole; /** An empty box before the words, to t
 const PAGES = { A4: [595, 842], Letter: [612, 792], A5: [420, 595], Card: [243, 153] } as const;
 
 const FONTS = new URL('../../assets/fonts/', import.meta.url);
-/** Each script's letters and the Noto font that has them (Latin, Cyrillic and Greek are in Noto Sans itself). */
+/** Each script's letters and the font that has them (Latin, Cyrillic and Greek are in Noto Sans itself). */
 const SCRIPTS: { key: string; file: string; re: RegExp; rtl?: true }[] = [
-  { key: 'deva', file: 'NotoSansDevanagari', re: /[\u0900-\u097F\uA8E0-\uA8FF\u1CD0-\u1CFF]/ },
+  { key: 'deva', file: 'Poppins', re: /[\u0900-\u097F\uA8E0-\uA8FF\u1CD0-\u1CFF]/ },
   { key: 'arabic', file: 'NotoSansArabic', re: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/, rtl: true },
   { key: 'hebrew', file: 'NotoSansHebrew', re: /[\u0590-\u05FF\uFB1D-\uFB4F]/, rtl: true },
   { key: 'bengali', file: 'NotoSansBengali', re: /[\u0980-\u09FF]/ }, { key: 'gurmukhi', file: 'NotoSansGurmukhi', re: /[\u0A00-\u0A7F]/ },
-  { key: 'gujarati', file: 'NotoSansGujarati', re: /[\u0A80-\u0AFF]/ }, { key: 'oriya', file: 'NotoSansOriya', re: /[\u0B00-\u0B7F]/ },
+  { key: 'gujarati', file: 'BalooBhai2', re: /[\u0A80-\u0AFF]/ }, { key: 'oriya', file: 'NotoSansOriya', re: /[\u0B00-\u0B7F]/ },
   { key: 'tamil', file: 'NotoSansTamil', re: /[\u0B80-\u0BFF]/ }, { key: 'telugu', file: 'NotoSansTelugu', re: /[\u0C00-\u0C7F]/ },
   { key: 'kannada', file: 'NotoSansKannada', re: /[\u0C80-\u0CFF]/ }, { key: 'malayalam', file: 'NotoSansMalayalam', re: /[\u0D00-\u0D7F]/ },
   { key: 'sinhala', file: 'NotoSansSinhala', re: /[\u0D80-\u0DFF]/ }, { key: 'thai', file: 'NotoSansThai', re: /[\u0E00-\u0E7F]/ },
@@ -39,6 +39,8 @@ const SCRIPTS: { key: string; file: string; re: RegExp; rtl?: true }[] = [
   { key: 'georgian', file: 'NotoSansGeorgian', re: /[\u10A0-\u10FF]/ }, { key: 'ethiopic', file: 'NotoSansEthiopic', re: /[\u1200-\u137F]/ },
   { key: 'khmer', file: 'NotoSansKhmer', re: /[\u1780-\u17FF]/ }, { key: 'armenian', file: 'NotoSansArmenian', re: /[\u0530-\u058F]/ },
 ];
+/** Devanagari letters Poppins does not have (Sanskrit, Nepali, Kashmiri): a document with one prints its Devanagari in Noto, never as boxes. */
+const RARE_DEVA = /[\u0900\u0904\u090E\u0912\u0929\u0934\u093A\u093B\u0946\u094A\u094E\u094F\u0951-\u0957\u095F\u0971\u0973-\u097F\uA8E0-\uA8FF\u1CD0-\u1CFF]/;
 const RTL = new Set(SCRIPTS.filter((s) => s.rtl).map((s) => s.key));
 const files = new Map<string, Buffer>();
 const fileOf = (name: string) => files.get(name) ?? files.set(name, readFileSync(new URL(`${name}.ttf`, FONTS))).get(name)!;
@@ -99,7 +101,7 @@ export async function pdf(lines: PdfLine[], opts: { logo?: Buffer | null; size?:
   const used = new Set(['latin', ...[...all].map(scriptOf)]);
   const f = new Map<string, PDFFont>();
   for (const key of used) {
-    const base = key === 'latin' ? 'NotoSans' : SCRIPTS.find((s) => s.key === key)!.file;
+    const base = key === 'latin' ? 'NotoSans' : key === 'deva' && RARE_DEVA.test(all) ? 'NotoSansDevanagari' : SCRIPTS.find((s) => s.key === key)!.file;
     f.set(key, await doc.embedFont(fileOf(`${base}_400Regular`), { subset: true }));
     f.set(`${key}.b`, await doc.embedFont(fileOf(`${base}_700Bold`), { subset: true }));
   }

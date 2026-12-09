@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { schoolInstant, schoolNow, fmtDate, EVENT_KINDS, schoolToday, type Category, type EventKind, type EventRow, type ExamRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, NumberField, SelectField, TimeField, useShake, EmptyState, EmptyNote, currentLanguage, t as tr } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Field, NumberField, SelectField, TimeField, useShake, EmptyState, EmptyNote, currentLanguage, t as tr, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, Ico, problem, useSetting } from '../../app/kit';
@@ -223,7 +223,7 @@ function EventDialog({ event, defaultDay, onClose, onDone }: { event: EventRow |
           </>
         )}
         <AreaField placeholder={tr('admin.events_page.note_optional_example')} label={tr('admin.events_page.note_optional')} value={f.note} onChange={set('note')} rows={2} maxLength={300} />
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>

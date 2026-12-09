@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_TRIP_SESSIONS, type BusRouteRow, type RiderRow, type StopInput, type TripSession } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Field, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Ico, problem, stamp, useCountry, useSetting } from '../../app/kit';
@@ -183,7 +183,7 @@ function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | nu
           <button type="button" className="btn sm" onClick={() => setStops((l) => [...l, { name: '', pickup: '', dropTime: '', lat: '', lng: '' }])}>{tr('admin.transport_page.add_a_stop')}</button>
           <div className="help" style={{ marginTop: 6 }}>{maps ? tr('admin.transport_page.with_a_stop_s_place') : tr('admin.transport_page.once_tangent_connects_maps_for')}</div>
         </div>
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         {route && (sure
@@ -269,7 +269,7 @@ function BillDialog({ route, onClose, onDone }: { route: BusRouteRow; onClose: (
         <p className="help" style={{ margin: 0 }}>{tr('admin.transport_page.get_a_transport_fee_of', { n: route.riders, fee: fmtMoney(route.fee) })}</p>
         <Field placeholder={tr('admin.transport_page.fee_name_example')} label={tr('admin.transport_page.fee_name')} value={title} onChange={(v) => { setTitle(v); setErr({}); }} error={err.title} maxLength={80} />
         <DateField label={tr('admin.transport_page.due_on')} value={dueOn} onChange={(v) => { setDueOn(v); setErr({}); }} error={err.dueOn} />
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{tr('admin.transport_page.cancel')}</button>
           <button className="btn pri" disabled={bill.isPending || !dueOn || title.trim().length < 3} onClick={() => bill.mutate()}>{bill.isPending ? tr('admin.transport_page.billing') : tr('admin.transport_page.bill', { riders: route.riders })}</button>

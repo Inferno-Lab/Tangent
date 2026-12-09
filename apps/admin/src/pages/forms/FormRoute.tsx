@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useParams, useRouteContext } from '@tanstack/react-router';
 import { visibleFields, type CustomValues } from '@tangent/contracts';
-import { CustomFieldInputs, EmptyCard, LogoImage, ErrorLine, useHue, useShake, t, Skeleton } from '@tangent/web-ui';
+import { CustomFieldInputs, EmptyCard, LogoImage, useHue, useShake, t, Skeleton, FormError } from '@tangent/web-ui';
 import { fieldsOf, messageOf } from '../../app/kit';
 
 /**
@@ -52,7 +52,7 @@ export function FormRoute() {
         <CustomFieldInputs defs={shown} values={answers} onChange={(v) => { setAnswers(v); setErr({}); }} errors={err} />
         {/* Left empty by people, who never see it; a robot filling every field gives itself away. */}
         <input name="website" value={robot} onChange={(e) => setRobot(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', insetInlineStart: -9999, width: 1, height: 1, opacity: 0 }} />
-        {err._ && <ErrorLine>{err._}</ErrorLine>}
+        <FormError err={err} />
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button className="btn pri" disabled={send.isPending} onClick={() => send.mutate()}>{send.isPending ? t('admin.form_route.sending') : t('admin.form_route.send')}</button>
         </div>

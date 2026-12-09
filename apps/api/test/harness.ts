@@ -247,6 +247,8 @@ export async function startHarness(): Promise<Harness> {
     await registry.query('update schools set entitlement = entitlement || $2::jsonb where slug = $1', [school, JSON.stringify(patch)]);
     app.get<{ invalidate: (s?: string) => void }>(REGISTRY).invalidate(school);
   };
+  // Staff check in and out at any hour here: check-out closes at 20:00 by default, so a test failed whenever CI ran in the evening.
+  await setSettings({ 'staffAttendance.from': '00:00', 'staffAttendance.until': '23:59', 'staffAttendance.outUntil': '23:59' });
   return {
     app, server, registry, slug, people, manifest, call, login, lastMessage, codeSentTo, classId, userId, openDay, addSchool, setSettings, entitle, schoolSql,
     schoolUrl: async (school = slug) => ensureDatabase(admin, (await registry.query<{ db_name: string }>('select db_name from schools where slug = $1', [school])).rows[0]!.db_name),

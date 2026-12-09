@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 
-/// Fade-and-rise entrance with a 35ms stagger (first five items); under Reduce motion, the fade alone.
+/// Fade-and-rise entrance with a short stagger (first five items); under Reduce motion, the fade alone.
 class Rise extends StatefulWidget {
   const Rise({required this.child, this.index = 0, super.key});
 
@@ -16,7 +16,7 @@ class Rise extends StatefulWidget {
 }
 
 class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: AppMotion.t3);
+  late final _c = AnimationController(vsync: this, duration: AppMotion.t4);
   late final _a = CurvedAnimation(parent: _c, curve: kEase);
   // About 12px for a typical row; SlideTransition moves by the child's own height.
   late final _slide = Tween(begin: const Offset(0, .08), end: Offset.zero).animate(_a);

@@ -51,6 +51,11 @@ void main() {
         reason: 'use context.app (paper, ink, mariSoft…) or AppColors (mari, ok, subject(id)); the console can change each');
   });
 
+  test('what is wrong is said under the field that is wrong', () {
+    final all = Directory('lib/features').listSync(recursive: true).whereType<File>().map((f) => f.path.replaceAll(r'\', '/')).where((p) => p.endsWith('.dart'));
+    expect(_hits(all, RegExp(r'ToastHelper\.show\(\w+\.message.*error')), isEmpty, reason: 'use showProblem(e): the field the server named, or a toast when there is none');
+  });
+
   test('text is set from the type roles', () {
     expect(_hits(features, RegExp(r'\bhueText\(')), isEmpty, reason: 'use context.type.<role> or AppText.<role>');
     expect(_hits(drawn, RegExp(r'fontSize:\s*\d|fontWeight:|FontVariation\(')), isEmpty,
@@ -78,7 +83,7 @@ void main() {
 
   test('motion is timed with AppMotion and the curve tokens', () {
     expect(_hits(_ui, RegExp(r'Duration\(milliseconds:|AppDurations\.')), isEmpty, reason: 'use AppMotion.press, t1–t4, spring, loop…');
-    expect(_hits(_ui, RegExp(r'Curves\.(?!linear\b)\w+')), isEmpty, reason: 'use kEase (arriving), kEaseIn (leaving), kSpring (under the finger), kLoop');
+    expect(_hits(_ui, RegExp(r'Curves\.(?!linear\b)\w+')), isEmpty, reason: 'use kEase (what moves), kFade (what fades or leaves), kSpring (under the finger), kLoop');
   });
 
   test('corners and spacing come from the scales', () {
