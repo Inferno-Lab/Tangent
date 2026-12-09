@@ -182,10 +182,21 @@ export class CertificatesService implements OnModuleInit {
     const c = await this.one(t, id);
     if (children && !children.includes(c.studentId)) throw notFound(tx('That certificate'));
     if (c.state !== 'pending') throw new ApiError('conflict', tx('Only a request still waiting can be cancelled.'));
-    await t.pool.query("update certificates set state = 'cancelled' where id = $1", [id]);
-    await t.pool.query("update approvals set status = 'withdrawn', decided_at = now(), decided_by = $2 where kind = 'certificate' and payload->>'certificateId' = $1 and status = 'pending'", [id, by.id]);
-    // Its fee goes only while nothing was paid on it.
-    await t.pool.query('delete from fee_invoices i where i.id = (select invoice_id from certificates where id = $1) and not exists (select 1 from payments p where p.invoice_id = i.id)', [id]);
+    const client = await t.pool.connect();
+    try {
+      await client.query('begin');
+      await client.query("update certificates set state = 'cancelled' where id = $1", [id]);
+      await client.query("update approvals set status = 'withdrawn', decided_at = now(), decided_by = $2 where kind = 'certificate' and payload->>'certificateId' = $1 and status = 'pending'", [id, by.id]);
+      // Its fee goes only while nothing was paid on it, nor begun online (the payment order keeps its invoice).
+      await client.query(`delete from fee_invoices i where i.id = (select invoice_id from certificates where id = $1)
+        and not exists (select 1 from payments p where p.invoice_id = i.id) and not exists (select 1 from payment_orders o where o.invoice_id = i.id)`, [id]);
+      await client.query('commit');
+    } catch (err) {
+      await client.query('rollback').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'certificate.cancelled', entity: 'certificate', entityId: id, detail: { student: c.studentName } });
     return this.one(t, id);
   }

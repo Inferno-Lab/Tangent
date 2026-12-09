@@ -442,6 +442,13 @@ describe('certificates', () => {
     const invoice = (await h.schoolSql('select invoice_id from certificates where id = $1', [c.json.id]))[0].invoice_id;
     expect((await call(admin, 'POST', `/v1/certificates/${c.json.id}/cancel`)).json.state).toBe('cancelled');
     expect(await h.schoolSql('select 1 from fee_invoices where id = $1', [invoice])).toHaveLength(0);
+    // A fee the family began paying online stays with its payment order; the request is still called off, all of it.
+    const online = await call(admin, 'POST', '/v1/certificates', { type: 'character', studentId: aarav, purpose: '' });
+    const onlineInvoice = (await h.schoolSql('select invoice_id from certificates where id = $1', [online.json.id]))[0].invoice_id;
+    await h.schoolSql("insert into payment_orders (id, invoice_id, student_id, amount, provider) values ('pay_ord_cert', $1, $2, 150, 'razorpay')", [onlineInvoice, aarav]);
+    expect((await call(admin, 'POST', `/v1/certificates/${online.json.id}/cancel`)).json.state).toBe('cancelled');
+    expect(await h.schoolSql('select 1 from fee_invoices where id = $1', [onlineInvoice])).toHaveLength(1);
+    expect((await h.schoolSql("select status from approvals where kind = 'certificate' and payload->>'certificateId' = $1", [online.json.id]))[0].status).toBe('withdrawn');
     // A leaving certificate with fees owed is refused at approval.
     await h.schoolSql("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ('inv_owed', $2, 'tuition', 'Owed', 500, $1)", [addDays(today(), -5), aarav]);
     const lc = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: aarav, purpose: '' });
