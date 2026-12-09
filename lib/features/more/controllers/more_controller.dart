@@ -6,7 +6,7 @@ import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/dashboard/controllers/around_school_controller.dart';
 import 'package:tangent/features/dashboard/widgets/child_switcher.dart' show ChildrenCache;
-import 'package:tangent/features/search/search_view.dart' show AppSearchController;
+import 'package:tangent/features/search/controllers/search_controller.dart' show AppSearchController;
 
 /// The More tab: the school's pages that are not in the dock, each with a line of its own content, and a search over
 /// those pages and the school's notices, homework, events and chats.

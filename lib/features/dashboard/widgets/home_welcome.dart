@@ -6,7 +6,7 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/ui.dart';
-import 'package:tangent/features/shell/shell_controller.dart';
+import 'package:tangent/features/shell/controllers/shell_controller.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 List<(IconData, String, String, VoidCallback)> _firstSteps() => [

@@ -10,7 +10,7 @@ import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/auth_repository.dart';
-import 'package:tangent/features/auth/views/password_sheets.dart';
+import 'package:tangent/features/auth/widgets/password_sheets.dart';
 
 class LoginController extends GetxController {
   final email = TextEditingController();

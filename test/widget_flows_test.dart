@@ -10,12 +10,12 @@ import 'package:tangent/core/theme/app_theme.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/notifications/controllers/notifications_controller.dart';
 import 'package:tangent/features/auth/controllers/login_controller.dart';
-import 'package:tangent/features/auth/views/login_view.dart';
+import 'package:tangent/features/auth/screens/login_view.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
-import 'package:tangent/features/dashboard/views/dashboard_view.dart';
+import 'package:tangent/features/dashboard/screens/dashboard_view.dart';
 import 'package:tangent/features/fees/controllers/fees_controller.dart';
-import 'package:tangent/features/fees/views/fees_view.dart';
-import 'package:tangent/features/settings/views/settings_view.dart';
+import 'package:tangent/features/fees/screens/fees_view.dart';
+import 'package:tangent/features/settings/screens/settings_view.dart';
 
 import 'support/harness.dart';
 

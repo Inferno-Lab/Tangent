@@ -7,8 +7,8 @@ import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:tangent/features/profile/controllers/profile_controller.dart';
-import 'package:tangent/features/profile/views/id_card.dart';
-import 'package:tangent/features/profile/views/profile_view.dart';
+import 'package:tangent/features/profile/widgets/id_card.dart';
+import 'package:tangent/features/profile/screens/profile_view.dart';
 
 import 'support/harness.dart';
 

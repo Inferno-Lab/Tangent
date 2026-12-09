@@ -13,7 +13,7 @@ final _ui = Directory('lib')
     .whereType<File>()
     .map((f) => f.path.replaceAll(r'\', '/'))
     .where((p) => p.endsWith('.dart') && !p.startsWith('lib/core/theme/'))
-    .where((p) => !RegExp('/(controllers|datasources|repositories|models|translations)/').hasMatch(p))
+    .where((p) => !RegExp('/(bindings|controllers|datasources|repositories|models|translations)/').hasMatch(p))
     .toList();
 
 /// The illustrations are drawings with their own colours and geometry.
@@ -106,10 +106,10 @@ void main() {
     // A screen that draws its own frame (PageFrame has one) wraps its body in StatusCover: a list from the top edge otherwise
     // carries cards and text under the clock and battery. These start their lists below the bar, where the list clips.
     const below = {
-      'lib/features/fees/views/receipt_view.dart': 'the receipt list starts under the header (inset.top + 96)',
-      'lib/features/gallery/views/gallery_view.dart': "the viewer's only list is the row of thumbnails at the foot",
-      'lib/features/search/search_view.dart': 'results scroll inside the sheet that starts at inset.top + 84',
-      'lib/features/teacher_tools/views/grading_view.dart': 'the feedback list scrolls in the sheet under the paper',
+      'lib/features/fees/screens/receipt_view.dart': 'the receipt list starts under the header (inset.top + 96)',
+      'lib/features/gallery/screens/gallery_view.dart': "the viewer's only list is the row of thumbnails at the foot",
+      'lib/features/search/screens/search_view.dart': 'results scroll inside the sheet that starts at inset.top + 84',
+      'lib/features/teacher_tools/screens/grading_view.dart': 'the feedback list scrolls in the sheet under the paper',
     };
     final open = <String>[
       for (final f in _ui.where((p) => !p.endsWith('core/widgets/page.dart') && !below.containsKey(p)))

@@ -19,7 +19,7 @@ import 'package:tangent/core/widgets/app_icons.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
-import 'package:tangent/features/dashboard/views/dashboard_view.dart' show daysStamp;
+import 'package:tangent/features/dashboard/screens/dashboard_view.dart' show daysStamp;
 import 'package:tangent/features/dashboard/widgets/home_cards.dart' show openFees;
 
 /// A Home section's heading: its name, and a quiet count or link on the right. 24 above, 12 below (the spacing rule).

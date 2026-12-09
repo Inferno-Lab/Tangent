@@ -5,7 +5,7 @@ import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/routes/app_pages.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/middlewares.dart';
-import 'package:tangent/features/settings/views/settings_view.dart';
+import 'package:tangent/features/settings/screens/settings_view.dart';
 
 import 'support/harness.dart';
 

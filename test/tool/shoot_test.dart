@@ -23,9 +23,9 @@ import 'package:tangent/core/utils/app_locale.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
-import 'package:tangent/features/auth/views/welcome_overlay.dart';
+import 'package:tangent/features/auth/widgets/welcome_overlay.dart';
 import 'package:tangent/features/dashboard/widgets/child_switcher.dart';
-import 'package:tangent/features/shell/shell_controller.dart';
+import 'package:tangent/features/shell/controllers/shell_controller.dart';
 
 import '../support/harness.dart';
 

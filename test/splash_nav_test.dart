@@ -5,7 +5,7 @@ import 'package:tangent/app.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/features/auth/controllers/splash_controller.dart';
-import 'package:tangent/features/auth/views/onboarding_view.dart';
+import 'package:tangent/features/auth/screens/onboarding_view.dart';
 
 import 'support/harness.dart';
 
