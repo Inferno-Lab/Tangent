@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a change in the office reaches the app</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 17px/1.5 Palatino, "Palatino Linotype", "Iowan Old Style", Georgia, serif; color: #1c1917; background: #f6f3ee; }
+  .shell { display: grid; grid-template-columns: 250px minmax(0, 1fr); height: 100%; }
+  nav { background: #1c1917; color: #f6f3ee; overflow: auto; padding: 22px 14px 40px; }
+  nav .mark { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #a8a29e; margin: 0 8px 14px; }
+  nav a { display: block; color: inherit; text-decoration: none; padding: 7px 10px; border-radius: 8px; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; }
+  nav a small { display: block; color: #a8a29e; font-size: 11px; }
+  nav a.active { background: #44403c; }
+  header.top { position: sticky; top: 0; background: #f6f3ee; padding: 22px 36px 12px; border-bottom: 1px solid #e7e5e4; z-index: 1; }
+  header.top h1 { font-size: 28px; line-height: 1.2; margin: 0 0 6px; font-weight: 600; }
+  header.top p { margin: 0; color: #57534e; max-width: 68ch; }
+  main { overflow: auto; }
+  .wrap { padding: 8px 36px 72px; max-width: 980px; }
+  section { padding: 26px 0; border-bottom: 1px solid #e7e5e4; }
+  section h2 { margin: 0 0 8px; font-size: 24px; }
+  .badge { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; vertical-align: 3px; margin-left: 8px; }
+  .ok { background: #dcfce7; color: #166534; }
+  .paused { background: #fef3c7; color: #92400e; }
+  .bad { background: #fee2e2; color: #991b1b; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14.5px; line-height: 1.45; }
+  th { text-align: left; width: 9.5rem; color: #78716c; font-weight: 600; vertical-align: top; padding: 7px 12px 7px 0; }
+  td { padding: 7px 0; vertical-align: top; }
+  .result { background: #fff; border: 1px solid #e7e5e4; border-radius: 12px; padding: 12px 14px; margin-top: 8px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .86em; }
+  ol.paths { padding-left: 1.2rem; }
+  ol.paths li { margin: 6px 0; }
+  @media (max-width: 800px) {
+    .shell { grid-template-columns: 1fr; height: auto; }
+    nav { position: static; }
+    main { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+<nav>
+  <p class="mark">Modules</p>
+  <a href="#students"><small>Passed</small>Students</a>
+  <a href="#attendance"><small>Passed</small>Attendance</a>
+  <a href="#fees"><small>Passed</small>Fees and payments</a>
+  <a href="#homework"><small>Passed</small>Homework</a>
+  <a href="#notices"><small>Passed</small>Notices</a>
+  <a href="#exams"><small>Passed</small>Exams and results</a>
+  <a href="#timetable"><small>Passed</small>Timetable</a>
+  <a href="#chat"><small>Paused</small>Chat</a>
+  <a href="#transport"><small>Paused</small>Transport and the bus</a>
+  <a href="#gallery"><small>Passed</small>Gallery</a>
+  <a href="#events"><small>Passed</small>Events</a>
+  <a href="#leave"><small>Passed</small>Leave and approvals</a>
+  <a href="#settings"><small>Passed</small>Settings and the app’s configuration</a>
+</nav>
+<div>
+<header class="top">
+  <h1>How a change in the office reaches the app</h1>
+  <p>Checked against Sunrise Valley on 9 December 2026 at 10:33 (India). 11 passed, 2 paused by Tangent, 0 failed. Each one was done through the same routes the admin and the app use, then taken back.</p>
+</header>
+<main>
+<div class="wrap">
+<section id="how">
+  <h2>The three ways a change arrives</h2>
+  <ol class="paths">
+    <li><b>Live, on the screen that is open.</b> The API calls <code>pg_notify</code> on the school’s own database (<code>tangent_live</code>). Every server holding a phone’s stream writes it out as server-sent events on <code>GET /v1/f/stream</code>. Chat reloads on <code>chat.message</code>, <code>chat.typing</code> and <code>chat.read</code>. The bus screen reloads on <code>bus.trip</code> and <code>bus.position</code>.</li>
+    <li><b>The bell, at once.</b> A message the school sends (<code>homework.new</code>, <code>notice.published</code>, <code>exam.results</code>, and the others) emits <code>notification</code>. The notification list reloads straight away. The screen that message is about — homework, notices, results, fees — loads again the next time it is opened or pulled to refresh.</li>
+    <li><b>The next open, or when the app comes to the front.</b> A change with no event (a student’s address, a lesson’s room, a fee just posted) is there the next time that screen reads. Settings are the odd one: the server does emit <code>config</code>, and the app reloads <code>GET /v1/config</code> when it comes back to the front, which is what lays the app out. It does not apply that event while it stays open.</li>
+  </ol>
+</section>
+<section id="students">
+  <h2>Students <span class="badge ok">Passed</span></h2>
+  <table>
+    <tr><th>In the office</th><td>Admin → Students, by the office (students.write). Saving the address.</td></tr>
+    <tr><th>The route</th><td><code>PATCH /v1/students/:id</code></td></tr>
+    <tr><th>What is stored</th><td>students (update the address). A new student also inserts guardians, student_guardians and a users row.</td></tr>
+    <tr><th>How the app hears</th><td>Next open. Editing a record sends no live event. The profile reads again when the screen opens or is pulled to refresh.</td></tr>
+    <tr><th>In the app</th><td>The child’s profile. GET /v1/f/students/:id</td></tr>
+  </table>
+  <div class="result"><b>Checked.</b> The family route returned the address just saved.</div>
+</section>
+<section id="attendance">
+  <h2>Attendance <span class="badge ok">Passed</span></h2>
+  <table>
+    <tr><th>In the office</th><td>Admin → Attendance, by the class teacher (attendance.mark). Saving one child’s mark.</td></tr>
+    <tr><th>The route</th><td><code>PUT /v1/attendance/day</code></td></tr>
+    <tr><th>What is stored</th><td>attendance_sessions (one row per class, day and part) and attendance_marks (replaced for that register).</td></tr>
+    <tr><th>How the app hears</th><td>The bell, when the mark becomes absent or late, or is corrected, and the day is today. The notification event reloads the notification list. The attendance screen itself reads again on next open or pull to refresh.</td></tr>
+    <tr><th>In the app</th><td>Attendance. GET /v1/f/students/:id/attendance</td></tr>
+  </table>
+  <div class="result"><b>Checked.</b> The app shows today’s mark, and the live event was event: attendance.absent.</div>
+</section>
+<section id="fees">
+  <h2>Fees and payments <span class="badge ok">Passed</span></h2>
+  <table>
+    <tr><th>In the office</th><td>Admin → Students → Assign a fee, by the accountant (fees.collect).</td></tr>
+    <tr><th>The route</th><td><code>POST /v1/students/assign-fee</code></td></tr>
+    <tr><th>What is stored</th><td>fee_invoices (insert). A payment later inserts payments and notifies fees.receipt.</td></tr>
+    <tr><th>How the app hears</th><td>Next open. Posting a fee sends no live event. Recording a payment does: the bell gets fees.receipt. The Fees screen reads again on next open or pull to refresh.</td></tr>
+    <tr><th>In the app</th><td>Fees. GET /v1/f/students/:id/fees</td></tr>
+  </table>
+  <div class="result"><b>Checked.</b> The family’s Fees screen returns the fee that was just posted. Posting a fee does not push a live event; a payment does.</div>
+</section>
+<section id="homework">
+  <h2>Homework <span class="badge ok">Passed</span></h2>
+  <table>
+    <tr><th>In the office</th><td>Admin → Homework, by the class teacher (homework.write). Set homework.</td></tr>
+    <tr><th>The route</th><td><code>POST /v1/homework, then DELETE /v1/homework/:id</code></td></tr>
+    <tr><th>What is stored</th><td>homework (insert) and homework_submissions (one empty row per child in the class).</td></tr>
+    <tr><th>How the app hears</th><td>The bell, live. Setting homework notifies homework.new, and that event reloads the notification list. The homework screen reads again on next open or pull to refresh.</td></tr>
+    <tr><th>In the app</th><td>Homework. GET /v1/f/homework/:id and GET /v1/f/classes/:id/homework</td></tr>
+  </table>
+  <div class="result"><b>Checked.</b> The app returned “Flow homework mxfnxa8q”, and the live event was event: homework.new.</div>
+</section>
+<section id="notices">
+  <h2>Notices <span class="badge ok">Passed</span></h2>
+  <table>
+    <tr><th>In the office</th><td>Admin → Notices, by the principal (notices.publish). A notice published to the child’s class.</td></tr>
+    <tr><th>The route</th><td><code>POST /v1/notices, then DELETE /v1/notices/:id</code></td></tr>
+    <tr><th>What is stored</th><td>notices (insert, then deleted_at when it is taken down). Reading one inserts notice_reads.</td></tr>
+    <tr><th>How the app hears</th><td>The bell, live, and every signed-in app is told at once (the event names the notice). The notice list itself reads again on next open or pull to refresh.</td></tr>
+    <tr><th>In the app</th><td>Notices. GET /v1/f/notices</td></tr>
+  </table>
+  <div class="result"><b>Checked.</b> The notice is on the family’s list, and the live event was event: notice.published.</div>
+</section>
+<section id="exams">
+  <h2>Exams and results <span class="badge ok">Passed</span></h2>
+  <table>
+    <tr><th>In the office</th><td>Admin → Exams. The class teacher enters the marks (exams.write) and the principal publishes them (exams.publish).</td></tr>
+    <tr><th>The route</th><td><code>POST /v1/exams, PUT /v1/exams/:id/marks, POST /v1/exams/:id/publish</code></td></tr>
+    <tr><th>What is stored</th><td>exams, exam_subjects, exam_marks, and exam_results once it is published.</td></tr>
+    <tr><th>How the app hears</th><td>The bell, live, when results are published (exam.results). Until then the app does not show results. The results screen reads again on next open or pull to refresh.</td></tr>
+    <tr><th>In the app</th><td>Results. GET /v1/f/students/:id/results</td></tr>
+  </table>
+  <div class="result"><b>Checked.</b> Publishing sent event: exam.results, and the app’s results include this exam. It was removed again afterwards.</div>
+</section>
+<section id="timetable">
+  <h2>Timetable <span class="badge ok">Passed</span></h2>
+  <table>
+    <tr><th>In the office</th><td>Admin → Timetable, by someone who edits it (timetable.edit). A room change is a draft until the principal publishes (timetable.publish).</td></tr>
+    <tr><th>The route</th><td><code>PATCH /v1/timetable/slots/:id, then POST /v1/timetable/publish</code></td></tr>
+    <tr><th>What is stored</th><td>timetable_slots. The draft room is the room column. Families read published_room through the live_slots view, which publish copies from the draft.</td></tr>
+    <tr><th>How the app hears</th><td>Next open, after publish. Publish notifies the teachers whose lessons changed (timetable.published), which reloads their bell. Families are not sent that event; their timetable screen shows the published room the next time it opens. This check publishes only when the timetable has no other unpublished edits, then publishes the original room back.</td></tr>
+    <tr><th>In the app</th><td>Timetable. GET /v1/f/classes/:id/timetable</td></tr>
+  </table>
+  <div class="result"><b>Checked.</b> The draft room was absent from the app, and it appeared after the timetable was published.</div>
+</section>
+<section id="chat">
+  <h2>Chat <span class="badge paused">Paused</span></h2>
+  <table>
+    <tr><th>In the office</th><td>Admin → Messages, by a teacher (messages.write). New message to the child’s family.</td></tr>
+    <tr><th>The route</th><td><code>POST /v1/messages, then PATCH /v1/messages/:id to close it</code></td></tr>
+    <tr><th>What is stored</th><td>threads and thread_messages.</td></tr>
+    <tr><th>How the app hears</th><td>Live, on the conversation, when chat is switched on. chat.message reloads the open chat, and the same send notifies chat.message so the bell updates. Chat is paused for every school until the console lifts kill.chat.</td></tr>
+    <tr><th>In the app</th><td>Chat. GET /v1/f/threads/:id/messages</td></tr>
+  </table>
+  <div class="result"><b>Paused.</b> Chat is paused for every school (kill.chat, set 19 November 2026). The route refuses until the console lifts it on Plans and modules. When it is lifted, this post writes threads and thread_messages and emits chat.message, and the open chat reloads.</div>
+</section>
+<section id="transport">
+  <h2>Transport and the bus <span class="badge paused">Paused</span></h2>
+  <table>
+    <tr><th>In the office</th><td>The driver starts the trip and shares a position. Admin → Transport shows the same route. Live tracking is a feature the console can pause.</td></tr>
+    <tr><th>The route</th><td><code>POST /v1/f/driver/trips, POST /v1/f/driver/trips/:id/position, POST /v1/f/driver/trips/:id/end</code></td></tr>
+    <tr><th>What is stored</th><td>bus_trips and bus_positions. Who rides which bus is transport_assignments.</td></tr>
+    <tr><th>How the app hears</th><td>Live, on the bus screen, when live tracking is switched on. bus.trip and bus.position reload it while it is open. Live tracking is paused for every school until the console lifts kill.transport.liveBus.</td></tr>
+    <tr><th>In the app</th><td>Transport. GET /v1/f/students/:id/bus</td></tr>
+  </table>
+  <div class="result"><b>Paused.</b> Live bus tracking is paused for every school (kill.transport.liveBus, set 19 November 2026). Starting a trip refuses until the console lifts it. When it is lifted, the driver’s phone writes bus_trips and bus_positions and emits bus.trip and bus.position, and the family’s bus screen reloads. The route and who rides it stay available in Admin → Transport.</div>
+</section>
+<section id="gallery">
+  <h2>Gallery <span class="badge ok">Passed</span></h2>
+  <table>
+    <tr><th>In the office</th><td>Admin → Gallery, by the office (gallery.write). New album, add a photo, Share.</td></tr>
+    <tr><th>The route</th><td><code>POST /v1/gallery, POST /v1/files, POST /v1/gallery/:id/publish, DELETE /v1/gallery/:id</code></td></tr>
+    <tr><th>What is stored</th><td>gallery_albums and files (kind gallery).</td></tr>
+    <tr><th>How the app hears</th><td>The bell, live, the first time an album is shared (gallery.album). The gallery screen reads again on next open or pull to refresh. An album that is not shared is absent from the app.</td></tr>
+    <tr><th>In the app</th><td>Gallery. GET /v1/f/albums</td></tr>
+  </table>
+  <div class="result"><b>Checked.</b> The album is on the family’s gallery, and the live event was event: gallery.album.</div>
+</section>
+<section id="events">
+  <h2>Events <span class="badge ok">Passed</span></h2>
+  <table>
+    <tr><th>In the office</th><td>Admin → Events, by the office (events.write). A new event for the child’s class.</td></tr>
+    <tr><th>The route</th><td><code>POST /v1/events, then DELETE /v1/events/:id</code></td></tr>
+    <tr><th>What is stored</th><td>events. A reply later inserts event_rsvps.</td></tr>
+    <tr><th>How the app hears</th><td>The bell, live (event.created). Taking it down notifies event.cancelled. The events screen reads again on next open or pull to refresh.</td></tr>
+    <tr><th>In the app</th><td>Events. GET /v1/f/events</td></tr>
+  </table>
+  <div class="result"><b>Checked.</b> The event is on the family’s list, and the live event was event: event.created.</div>
+</section>
+<section id="leave">
+  <h2>Leave and approvals <span class="badge ok">Passed</span></h2>
+  <table>
+    <tr><th>In the office</th><td>The family asks in the app. Admin → Approvals shows it, and the class’s leave list shows it. The family withdraws it.</td></tr>
+    <tr><th>The route</th><td><code>POST /v1/f/leave, GET /v1/approvals, POST /v1/f/leave/:id/withdraw</code></td></tr>
+    <tr><th>What is stored</th><td>approvals (kind leave). Deciding one later updates the same row.</td></tr>
+    <tr><th>How the app hears</th><td>The person the school’s steps name is told (approval.new) and their bell reloads. The family’s Leave screen reads again on next open. This check confirms the request is on both screens, then withdraws it.</td></tr>
+    <tr><th>In the app</th><td>Leave. GET /v1/f/students/:id/leave</td></tr>
+  </table>
+  <div class="result"><b>Checked.</b> The request is on the family’s Leave screen and on the office’s waiting list. It was then withdrawn.</div>
+</section>
+<section id="settings">
+  <h2>Settings and the app’s configuration <span class="badge ok">Passed</span></h2>
+  <table>
+    <tr><th>In the office</th><td>Admin → Profile → The school → Tagline.</td></tr>
+    <tr><th>The route</th><td><code>PATCH /v1/settings</code></td></tr>
+    <tr><th>What is stored</th><td>settings (upsert) and meta (settings.version). The change is also written to the registry’s settings history.</td></tr>
+    <tr><th>How the app hears</th><td>The server tells every signed-in app with a config event. The app does not listen for that event: it reloads GET /v1/config when it comes back to the front. This check confirms the event is sent and that the route the app reads already has the new tagline.</td></tr>
+    <tr><th>In the app</th><td>The shell, on resume. GET /v1/config</td></tr>
+  </table>
+  <div class="result"><b>Checked.</b> The config event arrived, and GET /v1/config (what the app loads on resume) has the new tagline.</div>
+</section>
+</div>
+</main>
+</div>
+</div>
+<script>
+  const links = [...document.querySelectorAll('nav a')];
+  const main = document.querySelector('main');
+  function mark() {
+    let current = links[0];
+    for (const a of links) {
+      const el = document.getElementById(a.getAttribute('href').slice(1));
+      if (el && el.getBoundingClientRect().top < 120) current = a;
+    }
+    for (const a of links) a.classList.toggle('active', a === current);
+  }
+  main.addEventListener('scroll', mark, { passive: true });
+  mark();
+</script>
+</body>
+</html>
