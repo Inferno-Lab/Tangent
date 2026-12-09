@@ -6,11 +6,12 @@
 // Build contracts and config-engine first (it reads their dist). Usage: node tools/i18n-text.mjs [--fix]
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import * as C from '../packages/contracts/dist/index.js';
 import * as E from '../packages/config-engine/dist/index.js';
 
-const ROOT = path.resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const fix = process.argv.includes('--fix');
 // Every text, and whether a school sees it. The console is in English, so text only the console shows needs no translation;
 // nor do time zones and a language's own name.
