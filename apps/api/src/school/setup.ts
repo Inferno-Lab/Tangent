@@ -8,11 +8,13 @@ import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, SettingsService } from './support.js';
 import { HubService } from './hub.service.js';
 
-const REMOVE: Record<string, { sql: string; inUse: string }> = {
+// `kept`: what to say when the row is held by its records rather than by people still in it (the delete names the table).
+const REMOVE: Record<string, { sql: string; inUse: string; kept?: string }> = {
   years: { sql: 'delete from academic_years where id = $1', inUse: tx('Classes still belong to this year. Move them to another year first.') },
   terms: { sql: 'delete from terms where id = $1', inUse: tx('Something still uses this term.') },
   holidays: { sql: "delete from events where id = $1 and kind = 'holiday'", inUse: tx('Something still uses this holiday.') },
-  classes: { sql: 'delete from classes where id = $1', inUse: tx('Students are still in this class. Move them to another class first.') },
+  classes: { sql: 'delete from classes where id = $1', inUse: tx('Students are still in this class. Move them to another class first.'),
+    kept: tx('This class keeps its attendance, marks and homework, so it stays with its year.') },
   subjects: { sql: 'delete from subjects where id = $1', inUse: tx('The timetable, homework or exams still use this subject.') },
   periods: { sql: "delete from periods where idx::text = $1", inUse: tx('The timetable still uses this period. Move those lessons first.') },
   fee_structures: { sql: 'delete from fee_structures where id = $1', inUse: tx('Something still uses this fee.') },
@@ -96,7 +98,9 @@ export class SetupService {
       const { rowCount } = await t.pool.query(REMOVE[key]!.sql, [id]);
       if (!rowCount) throw notFound('That row');
     } catch (err) {
-      if ((err as { code?: string }).code === '23503') throw new ApiError('conflict', REMOVE[key]!.inUse);
+      const e = err as { code?: string; table?: string };
+      const byRecords = e.table !== 'students';
+      if (e.code === '23503') throw new ApiError('conflict', (byRecords && REMOVE[key]!.kept) || REMOVE[key]!.inUse);
       throw err;
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'setup.removed', entity: key, entityId: id });

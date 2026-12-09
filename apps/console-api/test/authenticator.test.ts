@@ -66,7 +66,8 @@ describe('console authenticator', () => {
     // A session and the password alone (a borrowed laptop) cannot swap in another phone.
     expect((await reset('')).status).toBe(400);
     expect((await reset(last)).status).toBe(400);
-    const code = [-30_000, 0, 30_000].map((d) => totp(key, Date.now() + d)).find((c) => c !== last)!;
+    // The current code, or the next if the current was just used: either stays valid if a 30 s step passes before the check.
+    const code = [0, 30_000].map((d) => totp(key, Date.now() + d)).find((c) => c !== last)!;
     expect((await reset(code)).status).toBe(204);
     expect((await h.c('GET', '/console/v1/fleet', { token: admin })).status).toBe(401);
     expect((await login('kaushal@tangent.uno', 'nest2026')).json.challenge.enroll).toBeDefined();

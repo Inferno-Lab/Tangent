@@ -350,7 +350,7 @@ export class StudentsService {
       let g = (await client.query<{ id: string; user_id: string | null }>(`select id, user_id from guardians where ${byPhone} limit 1`, [digits])).rows[0];
       if (!g) {
         g = { id: newId('gdn'), user_id: null };
-        await client.query("insert into guardians (id, name, phone, email, relation) values ($1,$2,$3,$4,'Parent')", [g.id, body.guardianName, digits, body.guardianEmail || null]);
+        await client.query("insert into guardians (id, name, phone, email, relation) values ($1,$2,$3,$4,'parent')", [g.id, body.guardianName, digits, body.guardianEmail || null]);
       } else if (body.guardianEmail) await client.query('update guardians set email = coalesce(email, $2) where id = $1', [g.id, body.guardianEmail]);
       await client.query('insert into student_guardians (student_id, guardian_id, is_primary) values ($1,$2,true)', [id, g.id]);
       // The family's app account: signs in with a code to this phone, no password.
@@ -409,7 +409,7 @@ export class StudentsService {
       `select g.id, g.name, g.phone, g.email, g.relation, g.language, sg.can_collect, sg.is_primary, sg.gets_messages, sg.gets_bills, g.channels_off, g.user_id, u.last_login_at login
        from student_guardians sg join guardians g on g.id = sg.guardian_id left join users u on u.id = g.user_id where sg.student_id = $1 order by sg.is_primary desc, g.name`, [studentId]);
     return rows.map((r) => ({
-      id: r.id, name: r.name, phone: r.phone ? maskPhone(r.phone) : '', email: r.email ?? '', relation: r.relation ?? 'Parent', language: r.language ?? '', canCollect: r.can_collect, isPrimary: r.is_primary, hasApp: !!r.login,
+      id: r.id, name: r.name, phone: r.phone ? maskPhone(r.phone) : '', email: r.email ?? '', relation: r.relation ?? 'parent', language: r.language ?? '', canCollect: r.can_collect, isPrimary: r.is_primary, hasApp: !!r.login,
       getsMessages: r.gets_messages, getsBills: r.gets_bills, channelsOff: r.channels_off ?? [],
     }));
   }

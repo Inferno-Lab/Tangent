@@ -3139,6 +3139,7 @@
  "This child already has a time with {teacher}. Cancel it to pick another.": "This child already has a time with {teacher}. Cancel it to pick another.",
  "This child is already enrolled.": "This child is already enrolled.",
  "This child is already enrolled. Change them from the Students page.": "This child is already enrolled. Change them from the Students page.",
+ "This class keeps its attendance, marks and homework, so it stays with its year.": "This class keeps its attendance, marks and homework, so it stays with its year.",
  "This code is not this child’s family’s code today.": "This code is not this child’s family’s code today.",
  "This code is not valid today": "This code is not valid today",
  "This connection belongs to another school.": "This connection belongs to another school.",

@@ -2281,6 +2281,7 @@
  "This child already has a time with {teacher}. Cancel it to pick another.": "इस बच्चे का {teacher} के साथ समय पहले से बुक है। दूसरा चुनने के लिए उसे रद्द करें।",
  "This child is already enrolled.": "इस बच्चे का एडमिशन पहले ही हो चुका है।",
  "This child is already enrolled. Change them from the Students page.": "इस बच्चे का एडमिशन हो चुका है। बदलाव स्टूडेंट्स पेज से करें।",
+ "This class keeps its attendance, marks and homework, so it stays with its year.": "इस क्लास में उसकी अटेंडेंस, मार्क्स और होमवर्क रखे हैं, इसलिए यह अपने साल के साथ ही रहेगी।",
  "This code is not this child’s family’s code today.": "यह कोड आज इस बच्चे के परिवार का कोड नहीं है।",
  "This code is not valid today": "यह कोड आज नहीं चलेगा",
  "This day has passed.": "यह दिन निकल चुका है।",
