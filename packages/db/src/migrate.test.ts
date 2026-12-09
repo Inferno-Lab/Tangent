@@ -50,6 +50,25 @@ describe('migrations', () => {
     } finally { await pool.end(); }
   });
 
+  it('never lets a delete take a school’s records or money with it', async () => {
+    const pool = new pg.Pool({ connectionString: await ensureDatabase(server.url, 'school_test_keys'), max: 2 });
+    try {
+      await migrate(pool, 'school');
+      const keys = (await pool.query<{ child: string; parent: string; rule: string; valid: boolean }>(
+        `select conrelid::regclass::text child, confrelid::regclass::text parent, confdeltype rule, convalidated valid
+           from pg_constraint where contype = 'f' and connamespace = 'public'::regnamespace`)).rows;
+      // Promotion empties last year's classes and Setup may then delete one: only its configuration (timetable, bell times, scheduled reports) may go with it.
+      expect(keys.filter((k) => k.parent === 'classes' && k.rule === 'c' && !['timetable_slots', 'period_times', 'report_schedules'].includes(k.child)).map((k) => k.child)).toEqual([]);
+      // An invoice or a receipt is never removed by deleting the row it belongs to.
+      expect(keys.filter((k) => ['fee_invoices', 'payments'].includes(k.child) && k.rule === 'c').map((k) => `${k.child} → ${k.parent}`)).toEqual([]);
+      expect(keys.filter((k) => !k.valid).map((k) => `${k.child} → ${k.parent}`)).toEqual([]);
+      // Every table has a primary key, but period_times, whose school-wide rows have no class by design.
+      const noPk = await pool.query<{ t: string }>(`select c.relname t from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+        and c.relname <> 'period_times' and not exists (select 1 from pg_constraint k where k.conrelid = c.oid and k.contype = 'p')`);
+      expect(noPk.rows.map((r) => r.t)).toEqual([]);
+    } finally { await pool.end(); }
+  });
+
   it('moves an existing school’s words into vocab.words and keeps the app languages it had, with Gujarati', async () => {
     const pool = new pg.Pool({ connectionString: await ensureDatabase(server.url, 'school_test_words'), max: 2 });
     try {

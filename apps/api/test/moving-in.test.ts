@@ -40,6 +40,15 @@ describe('classes and calendar', () => {
     const inUse = await send('DELETE', `/v1/setup/classes/${await h.classId('8 A')}`);
     expect(inUse.status).toBe(409);
     expect(inUse.json.message).toMatch(/Students are still in this class/);
+    // A class its students have left (as promotion leaves last year's) keeps its registers, and with them stays.
+    const empty = await send('PUT', '/v1/setup/classes', { row: { class: '8 Z', grade: '8', section: 'Z' } });
+    expect(empty.status).toBe(200);
+    const z = section(empty.json, 'classes').rows.find((r: any) => r.class === '8 Z').id;
+    await h.schoolSql("insert into attendance_sessions (id, class_id, date) values ('att_kept', $1, '2026-06-01')", [z]);
+    const kept = await send('DELETE', `/v1/setup/classes/${z}`);
+    expect(kept.status).toBe(409);
+    expect(kept.json.message).toMatch(/keeps its attendance, marks and homework/);
+    expect(await h.schoolSql('select 1 from attendance_sessions where id = $1', ['att_kept'])).toHaveLength(1);
     await h.setSettings({ 'calendar.schoolEdits': false });
     const locked = await send('PUT', '/v1/setup/holidays', { row: { name: 'Founders day', starts_on: '2027-01-12', ends_on: '' } });
     expect(locked.status).toBe(403);
