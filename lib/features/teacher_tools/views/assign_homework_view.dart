@@ -73,18 +73,19 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
           // A teacher of more than one subject in this class says which the homework is for.
           if (controller.subjects.length > 1) ...[
             const SizedBox(height: 12),
-            Wrap(
+            ProblemSpot(const ['subjectId'], watch: controller.subject.value, child: Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 for (final x in controller.subjects)
                   Chip2(subjectName(x), on: x == controller.subject.value, onTap: () => controller.subject.value = x),
               ],
-            ),
+            )),
           ],
           const SizedBox(height: 16),
           Field(
             controller: controller.title,
+            name: 'title',
             label: 'teacher.title',
             hint: 'teacher.title_hint',
             help: 'field.hw_title',
@@ -95,6 +96,7 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
           const SizedBox(height: 12),
           Field(
             controller: controller.body,
+            name: 'description',
             label: 'teacher.instructions',
             hint: 'teacher.instructions_hint',
             help: 'field.hw_instructions',

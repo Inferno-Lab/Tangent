@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtMoney, type CertificateRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, SelectField, useShake, t, EmptyState, busyFor, confirmFirst } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, SelectField, useShake, t, EmptyState, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, StudentPick, openPdf, problem, stamp, useOpenParam } from '../../app/kit';
@@ -107,7 +107,7 @@ function AskDialog({ studentId, onClose, onDone }: { studentId: string | null; o
         <SelectField label={t('admin.certificates.certificate')} value={chosen?.key ?? ''} error={err.type} onChange={setType} options={offered.map((x) => ({ value: x.key, label: x.fee ? `${x.name} · ${fmtMoney(x.fee)}` : x.name }))} />
         <Field placeholder={t('admin.certificates.for_optional_example')} label={t('admin.certificates.for_optional')} value={purpose} onChange={setPurpose} maxLength={200} />
         {chosen?.noDues && <div className="help" style={{ marginTop: 0 }}>{t('admin.certificates.no_dues_note')}</div>}
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('admin.certificates.cancel')}</button>

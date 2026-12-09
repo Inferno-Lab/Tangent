@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_DIARY_KINDS, addDays, listOptions, schoolToday, type DiaryInput, type DiaryRow, type ListItem } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
-import { DateField, Dialog, EmptyNote, EmptyState, Select, SelectField, useShake, t, busyFor, confirmFirst } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyNote, EmptyState, Select, SelectField, useShake, t, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, Attach, dateLabel, problem, useSetting } from '../../app/kit';
@@ -112,7 +112,7 @@ function EntryDialog({ entry, classes, onClose, onDone }: { entry: DiaryRow | nu
           </div>
         ))}
         {f.remarks.length < 100 && <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => put({ remarks: [...f.remarks, { studentId: '', text: '' }] })}>{t('admin.diary.add_a_remark')}</button>}
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('admin.diary.cancel')}</button>

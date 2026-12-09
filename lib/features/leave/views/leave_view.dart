@@ -337,16 +337,16 @@ class LeaveApplyView extends GetView<LeaveApplyController> {
             ],
           ),
           const SizedBox(height: 12),
-          EduCard(
+          ProblemSpot(const ['from', 'to'], watch: (s, e), child: EduCard(
             padding: const EdgeInsets.all(12),
             child: _RangeCalendar(controller: controller),
-          ),
+          )),
           const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 8),
             child: Text('leave.reason'.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
           ),
-          Wrap(
+          ProblemSpot(const ['reason'], watch: controller.reason.value, child: Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
@@ -360,10 +360,11 @@ class LeaveApplyView extends GetView<LeaveApplyController> {
                   ),
                 ),
             ],
-          ),
+          )),
           const SizedBox(height: 12),
           Field(
             controller: controller.note,
+            name: 'note',
             label: controller.teacherName == null
                 ? '${'leave.note'.tr} · ${'common.optional'.tr}'
                 : '${'leave.note_for'.trp({'name': controller.teacherName!})} · ${'common.optional'.tr}',

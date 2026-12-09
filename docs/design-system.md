@@ -34,7 +34,7 @@ TeacherHome, ParentFees, ParentResults, RollCall, AppKit, EmptyApp1–4).
 
 ## Type
 
-`context.type.<role>` or `AppText.<role>(color:)`, set in Bricolage Grotesque (Anek Devanagari for Hindi and Marathi, Noto Sans Gujarati for Gujarati) through
+`context.type.<role>` or `AppText.<role>(color:)`, set in Bricolage Grotesque (Poppins for Hindi and Marathi, Baloo Bhai 2 for Gujarati) through
 `hueText()`. Display roles (`dx`, `dl`, `h1`–`h3`) use the wide cut. A screen sets only colour, tabular figures and line
 height; it never changes size or weight.
 
@@ -66,5 +66,5 @@ icons): regular for content, fill for the chosen tab, bold for small UI marks.
 
 ## Motion
 
-`AppMotion` (`press`, `t1`–`t4`, `spring`, `stagger`, `loop`, `intro`) with `kEase` (arriving), `kEaseIn` (leaving),
+`AppMotion` (`press`, `t1`–`t4`, `spring`, `stagger`, `loop`, `intro`) with `kEase` (what moves), `kFade` (what fades or leaves),
 `kSpring` (under the finger). Taps go through `Pressable`.

@@ -11,6 +11,7 @@ import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/utils/status.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
@@ -169,7 +170,7 @@ class TeacherHomeController extends GetxController with Loadable {
       await Get.find<RequestsRepository>().decide(request.id, approve: approve, note: note == null || note.trim().isEmpty ? null : note.trim());
       ToastHelper.show(approve ? 'teacher.request_approved' : 'teacher.request_declined', kind: ToastKind.success);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 }
@@ -270,7 +271,7 @@ class MarkAttendanceController extends GetxController with Loadable {
       Get.back<void>();
       ToastHelper.show(queued ? 'teacher.attendance_queued' : 'teacher.attendance_saved', kind: ToastKind.success);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     } finally {
       saving.value = false;
     }
@@ -332,7 +333,7 @@ class AssignHomeworkController extends GetxController {
       final preferred = args is Map ? args['classId'] as String? : null;
       await pickClass(preferred ?? classes.firstOrNull?.id);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 
@@ -385,12 +386,12 @@ class AssignHomeworkController extends GetxController {
     final date = due.value;
     if (!(form.currentState?.validate() ?? true)) return;
     if (title.text.trim().isEmpty) {
-      ToastHelper.show('teacher.need_title', kind: ToastKind.error);
+      showProblems(const {'title': 'teacher.need_title'});
       return;
     }
     if (teacherId == null || id == null || date == null) return;
     if (subject.value.isEmpty) {
-      ToastHelper.show('teacher.need_subject', kind: ToastKind.error);
+      showProblems(const {'subjectId': 'teacher.need_subject'});
       return;
     }
     saving.value = true;
@@ -418,7 +419,7 @@ class AssignHomeworkController extends GetxController {
       Get.back<void>();
       ToastHelper.show('teacher.homework_sent', kind: ToastKind.success);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     } finally {
       saving.value = false;
     }
@@ -507,7 +508,7 @@ class GradingController extends GetxController with Loadable {
       );
       return true;
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
       return false;
     }
   }
@@ -595,7 +596,7 @@ class MarksEntryController extends GetxController with Loadable {
     try {
       await _draft();
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 
@@ -628,7 +629,7 @@ class MarksEntryController extends GetxController with Loadable {
         await repo.saveMarks(classId: id, subject: subject.value, values: Map.of(values));
       }
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     } finally {
       saving.value = false;
     }
@@ -751,12 +752,12 @@ class PostNoticeController extends GetxController {
     if (saving.value) return;
     if (!(form.currentState?.validate() ?? true)) return;
     if (title.text.trim().isEmpty) {
-      ToastHelper.show('teacher.need_title', kind: ToastKind.error);
+      showProblems(const {'title': 'teacher.need_title'});
       return;
     }
     final school = audience.value == 'school';
     if (!school && classId.value == null) {
-      ToastHelper.show('teacher.need_class', kind: ToastKind.error);
+      showProblems(const {'classId': 'teacher.need_class'});
       return;
     }
     saving.value = true;
@@ -783,7 +784,7 @@ class PostNoticeController extends GetxController {
       Get.back<void>();
       ToastHelper.show(status == 'pending' ? 'teacher.notice_pending' : 'teacher.notice_sent', kind: ToastKind.success);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     } finally {
       saving.value = false;
     }

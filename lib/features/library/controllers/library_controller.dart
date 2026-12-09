@@ -9,6 +9,7 @@ import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
@@ -95,7 +96,7 @@ class LibraryController extends GetxController with Loadable {
       await Get.find<LibraryRepository>().reserve(bookId: book.id, studentId: id);
       ToastHelper.show(said(book.available ? 'library.held' : 'library.queued'), kind: ToastKind.success);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 
@@ -104,7 +105,7 @@ class LibraryController extends GetxController with Loadable {
       await Get.find<LibraryRepository>().cancelHold(hold.id);
       ToastHelper.show('library.hold_cancelled', kind: ToastKind.success);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 
@@ -114,7 +115,7 @@ class LibraryController extends GetxController with Loadable {
       await Get.find<LibraryRepository>().renew(book.id);
       ToastHelper.show('library.renewed', kind: ToastKind.success);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     }
   }
 }

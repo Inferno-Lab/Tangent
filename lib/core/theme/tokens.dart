@@ -1,10 +1,10 @@
 import 'package:flutter/animation.dart';
 
-/// Things arriving: cubic-bezier(.2,.8,.2,1).
-const kEase = Cubic(.2, .8, .2, 1);
+/// What moves, arriving: the web's --e. It settles softly; the sharper curve before it was nearly done in its first frames.
+const kEase = Cubic(.25, .75, .2, 1);
 
-/// Things leaving: cubic-bezier(.4,0,1,1), the web's --ei.
-const kEaseIn = Cubic(.4, 0, 1, 1);
+/// What fades, changes colour or leaves: the web's --es.
+const kFade = Cubic(.4, 0, .2, 1);
 
 /// Under the finger only (dock pill, segmented knob, switch, slider, press release): a gentle ~6% overshoot.
 const kSpring = Cubic(.3, 1.45, .45, 1);
@@ -18,19 +18,19 @@ abstract final class AppMotion {
   static const press = Duration(milliseconds: 90);
 
   /// Colour changes, fades of small things.
-  static const t1 = Duration(milliseconds: 120);
+  static const t1 = Duration(milliseconds: 180);
 
   /// Chips, stamps, crossfades, skeleton to content.
-  static const t2 = Duration(milliseconds: 200);
+  static const t2 = Duration(milliseconds: 280);
 
   /// Screens, theme changes, sheets and toasts leaving.
-  static const t3 = Duration(milliseconds: 300);
+  static const t3 = Duration(milliseconds: 360);
 
   /// Sheets and toasts arriving, the Rise entrance.
-  static const t4 = Duration(milliseconds: 420);
+  static const t4 = Duration(milliseconds: 460);
 
   /// Between neighbours arriving together (the first few only).
-  static const stagger = Duration(milliseconds: 35);
+  static const stagger = Duration(milliseconds: 45);
 
   /// With [kSpring]: what the finger moves settles in this.
   static const spring = Duration(milliseconds: 280);

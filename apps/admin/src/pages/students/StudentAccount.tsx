@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { firstName, type StudentDetail } from '@tangent/contracts';
-import { Field, PhoneField, t, listOf } from '@tangent/web-ui';
+import { Field, PhoneField, t, listOf, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { problem, stamp, useCountry, useSchoolConfig } from '../../app/kit';
 
@@ -38,7 +38,7 @@ export function StudentAccount({ s, say }: { s: StudentDetail; say: (m: string) 
             <PhoneField country={country} label={t('admin.student_account.their_own_phone')} value={f.phone} onChange={(phone) => { setF({ ...f, phone }); setErr({}); }} error={err.phone} />
             <Field label={t('admin.student_account.or_their_email')} type="email" value={f.email} onChange={(email) => { setF({ ...f, email }); setErr({}); }} error={err.email} maxLength={120} />
           </div>
-          {err._ && <div className="emsg" role="alert">{err._}</div>}
+          <FormError err={err} />
           <div className="tgrow">
             <button className="btn" onClick={() => { setOpen(false); setErr({}); }}>{t('admin.student_account.cancel')}</button>
             <button className="btn pri" disabled={send.isPending} onClick={() => { if (!f.phone.trim() && !f.email.trim()) setErr({ phone: t('admin.student_account.give_the_student_s_own') }); else send.mutate(); }}>{send.isPending ? t('admin.student_account.sending') : t('admin.student_account.send_the_sign_in_details')}</button>

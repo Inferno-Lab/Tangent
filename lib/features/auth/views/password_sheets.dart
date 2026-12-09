@@ -26,6 +26,7 @@ Future<SecretSet?> showForgotPassword(String identifier, {bool pin = false}) => 
 /// The sign-in identifier as the role signs in (console: The app → How each role signs in): phone, email or either.
 Widget signInIdField(TextEditingController controller, String by, {IconData? icon, TextInputAction? action}) => Field(
       controller: controller,
+      name: 'identifier',
       label: switch (by) { 'phone' => 'auth.phone', 'email' => 'auth.email', _ => 'auth.email_or_phone' },
       hint: switch (by) { 'phone' => 'field.phone_example', 'email' => 'field.email_example', _ => 'field.email_or_phone_example' },
       help: switch (by) { 'phone' => 'field.sign_in_phone', 'email' => 'field.sign_in_email', _ => 'field.sign_in_id' },
@@ -47,7 +48,7 @@ Future<void> signOutEverywhere() async {
     if (Get.isRegistered<PushService>()) await Get.find<PushService>().forget();
     await Get.find<RemoteDataSource>().post('/v1/auth/logout-all', const {});
   } on AppException catch (e) {
-    ToastHelper.show(e.message, kind: ToastKind.error);
+    showProblem(e);
     return;
   }
   // The school already ended every session, this one too.
@@ -60,7 +61,7 @@ Future<bool> _send(String path, Map<String, dynamic> body, {void Function(dynami
     then?.call(json);
     return true;
   } on AppException catch (e) {
-    ToastHelper.show(e.message, kind: ToastKind.error);
+    showProblem(e);
     return false;
   }
 }
@@ -123,14 +124,14 @@ class _ForgotSheetState extends State<_ForgotSheet> {
       if (_challenge == null)
         signInIdField(_who, 'both', icon: PhosphorIconsRegular.at)
       else ...[
-        Field(controller: _code, label: 'auth.code'.tr, hint: '123456', icon: PhosphorIconsRegular.hash, keyboard: TextInputType.number, maxLength: 6, help: 'field.code', validator: Validators.otp),
+        Field(controller: _code, name: 'code', label: 'auth.code'.tr, hint: '123456', icon: PhosphorIconsRegular.hash, keyboard: TextInputType.number, maxLength: 6, help: 'field.code', validator: Validators.otp),
         const SizedBox(height: 12),
         if (widget.pin)
-          Field(controller: _password, label: 'pin.title_new'.tr, hint: 'pin.hint', icon: PhosphorIconsRegular.lockSimple, obscure: true, keyboard: TextInputType.number, maxLength: 6,
+          Field(controller: _password, name: 'pin', label: 'pin.title_new'.tr, hint: 'pin.hint', icon: PhosphorIconsRegular.lockSimple, obscure: true, keyboard: TextInputType.number, maxLength: 6,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly], help: 'pin.private',
               validator: (v) => !RegExp(r'^\d{6}$').hasMatch(v ?? '') ? 'pin.six_digits' : easyPin(v!) ? 'pin.too_easy' : null)
         else
-          Field(controller: _password, label: 'auth.new_password'.tr, icon: PhosphorIconsRegular.lockSimple, obscure: true, help: 'auth.password_rule'.trp({'n': '${SchoolConfig.passwordMinLength}'}), validator: Validators.newPassword),
+          Field(controller: _password, name: 'password', label: 'auth.new_password'.tr, icon: PhosphorIconsRegular.lockSimple, obscure: true, help: 'auth.password_rule'.trp({'n': '${SchoolConfig.passwordMinLength}'}), validator: Validators.newPassword),
       ],
       ],
     ),
@@ -171,9 +172,9 @@ class _ChangeSheetState extends State<_ChangeSheet> {
       children: [
       Text('auth.change_password'.tr, style: context.type.h2),
       const SizedBox(height: 16),
-      Field(controller: _current, label: 'auth.current_password'.tr, icon: PhosphorIconsRegular.lockSimple, obscure: true, help: 'field.current_password', validator: Validators.password),
+      Field(controller: _current, name: 'current', label: 'auth.current_password'.tr, icon: PhosphorIconsRegular.lockSimple, obscure: true, help: 'field.current_password', validator: Validators.password),
       const SizedBox(height: 12),
-      Field(controller: _next, label: 'auth.new_password'.tr, icon: PhosphorIconsRegular.lockSimpleOpen, obscure: true, help: 'auth.password_rule'.trp({'n': '${SchoolConfig.passwordMinLength}'}), validator: (v) => Validators.newPassword(v) ?? (v == _current.text ? 'validation.password_same' : null)),
+      Field(controller: _next, name: 'next', label: 'auth.new_password'.tr, icon: PhosphorIconsRegular.lockSimpleOpen, obscure: true, help: 'auth.password_rule'.trp({'n': '${SchoolConfig.passwordMinLength}'}), validator: (v) => Validators.newPassword(v) ?? (v == _current.text ? 'validation.password_same' : null)),
       ],
     ),
   );

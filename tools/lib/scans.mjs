@@ -826,3 +826,51 @@ export const english = (texts = []) => {
   for (const el of root.querySelectorAll('[placeholder],[aria-label],[data-tip]')) for (const a of ['placeholder', 'aria-label', 'data-tip']) { const t = el.getAttribute(a); if (known.has(t)) out.add(`${a} “${t.slice(0, 80)}”`); }
   return [...out];
 };
+
+/** Twice: one outline around a thing. A border with an inset ring on it read as a thick border on fields, cards and buttons (the owner, December 2026). */
+export const twice = () => {
+  const out = new Set();
+  for (const el of (window.__scanRoot ?? document.querySelector('.nest') ?? document.body).querySelectorAll('*')) {
+    if (el.offsetWidth < 24 || el.offsetHeight < 20) continue;
+    const cs = getComputedStyle(el);
+    const ring = cs.boxShadow.split(/,(?![^(]*\))/).some((s) => /inset/.test(s) && /\b0px 0px 0px [1-9.]+/.test(s) && !/\/ 0\)|rgba\([^)]*, 0\)/.test(s));
+    if (ring && parseFloat(cs.borderTopWidth) >= 1 && !/\/ 0\)|rgba\([^)]*, 0\)/.test(cs.borderTopColor)) out.add(`its outline is drawn twice, a border and a ring inside it (.${String(el.className.baseVal ?? el.className).trim().split(/\s+/).join('.')})`);
+  }
+  return [...out].slice(0, 12);
+};
+
+/**
+ * Pairs: rows of one list answer alike. In some rows the value sat beside its label and in others it had dropped under it (the
+ * owner's "What reaches this school's families"), and rows side by side started their labels at different heights.
+ */
+export const pairs = () => {
+  const out = [];
+  const root = window.__scanRoot ?? document.querySelector('.mn') ?? document.body;
+  const txt = (el) => (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+  // the first thing in a row may be bare text, which has no element of its own
+  const boxes = (el) => [...el.childNodes].map((n) => { if (n.nodeType === 1) return n.getBoundingClientRect(); if (!n.data?.trim()) return null; const g = document.createRange(); g.selectNode(n); return g.getBoundingClientRect(); }).filter((r) => r && r.width > 0 && r.height > 0);
+  for (const list of [root, ...root.querySelectorAll('*')]) {
+    const groups = new Map();
+    for (const el of list.children) {
+      const cs = getComputedStyle(el);
+      if (!/flex|grid/.test(cs.display) || typeof el.className !== 'string' || !el.className || el.matches('.fx,.btn,.chip,.fld,.two,.grid,.flow,.cards')) continue;
+      const k = el.className.replace(/\s*\b(on|rise|sel|act)\b/g, '');
+      const b = boxes(el);
+      if (b.length < 2) continue;
+      (groups.get(k) ?? groups.set(k, []).get(k)).push({ el, r: el.getBoundingClientRect(), first: b[0], dropped: b.at(-1).top >= b[0].bottom - 1, n: b.length });
+    }
+    for (const rows of groups.values()) {
+      for (const n of new Set(rows.map((x) => x.n))) {
+        const same = rows.filter((x) => x.n === n);
+        const under = same.filter((x) => x.dropped);
+        if (under.length && under.length < same.length) out.push(`${under.length} of ${same.length} rows drop their value under the label, the others keep it beside (.${same[0].el.className.split(' ')[0]}): “${txt(under[0].el)}”`);
+      }
+      const side = rows.filter((x) => x.el.matches('.kv'));
+      for (const a of side) for (const b of side) if (a.r.left < b.r.left && Math.abs(a.r.top - b.r.top) < 12) {
+        const mid = (x) => (x.first.top + x.first.bottom) / 2;
+        if (Math.abs(a.r.height - b.r.height) > 1 || Math.abs(mid(a) - mid(b)) > 2) out.push(`rows side by side are not level: “${txt(a.el)}” and “${txt(b.el)}”`);
+      }
+    }
+  }
+  return [...new Set(out)].slice(0, 12);
+};

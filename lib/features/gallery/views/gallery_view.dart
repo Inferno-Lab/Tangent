@@ -396,7 +396,7 @@ class _GalleryViewerState extends State<GalleryViewer> with SingleTickerProvider
       await Get.find<GalleryRepository>().report(photo.id, reason);
       ToastHelper.show('gallery.reported', kind: ToastKind.success);
     } on AppException catch (e) {
-      ToastHelper.show(e.message, kind: ToastKind.error);
+      showProblem(e);
     }
   }
 

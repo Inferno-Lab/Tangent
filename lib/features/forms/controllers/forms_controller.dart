@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 
 /// One question of a school form (the school's field kinds), and when it is asked.
@@ -119,7 +120,7 @@ class FormsController extends GetxController with Loadable {
       await load();
       return true;
     } on AppException catch (e) {
-      ToastHelper.show(e.message, kind: ToastKind.error);
+      showProblem(e);
       return false;
     } finally {
       sending.value = false;

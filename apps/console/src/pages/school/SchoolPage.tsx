@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { HttpError } from '@tangent/api-client';
 import { CURRICULA, SchoolDetailsPatch, STEP_LABELS, TAX_NUMBERS, auditLabel, formatExample, initials, type ActionKey, type ProvisionRunRow, type SchoolDetail } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, AuditDetail, Field, NumberField, PageScope, PhoneField, Select, SelectField, useShake, useToast, EmptyNote, t as tr, busyFor, Skeleton, saveFile } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, AuditDetail, Field, NumberField, PageScope, PhoneField, Select, SelectField, useShake, useToast, EmptyNote, t as tr, busyFor, Skeleton, saveFile, FormError, problem } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
@@ -121,7 +121,7 @@ export function SchoolPage() {
   const done = d.checklist.filter((c) => c.state === 'done').length;
 
   const danger = app.can('schools.danger') && d.status !== 'archived' ? (
-    <div className="card s12 rise" style={{ boxShadow: 'inset 0 0 0 2px color-mix(in srgb,var(--bad) 40%,transparent)' }}>
+    <div className="card s12 rise" style={{ borderColor: 'color-mix(in srgb,var(--bad) 55%,transparent)' }}>
       <div className="ch"><h2>{tr('console.school_page.danger')}</h2></div>
       <div className="help">{tr('console.school_page.erasing_drops_the_school_s')}</div>
       <div style={{ marginTop: 12 }}><button className="btn dng" onClick={() => setDlg('erase')}>{tr('console.school_page.erase_this_school')}</button></div>
@@ -211,7 +211,7 @@ function Technical({ d, onAct, busy }: { d: SchoolDetail; onAct: (a: ActionKey, 
   const [build, setBuild] = useState<'android' | 'ios' | null>(null);
   const st = statusOf(d);
   return (
-    <section className="grid">
+    <section className="grid" data-even>
       <Card title={tr('console.school_page.right_now')} chip={<span className={`st ${st.tone}`}><i></i>{st.text}</span>} span="s6">
         <div className="kv">{tr('console.school_page.answer_time')}<b>{d.healthMs != null ? tr('console.school_page.ms', { healthMs: d.healthMs }) : tr('console.school_page.not_measured_yet')}</b></div>
         <div className="kv">{tr('console.school_page.last_problem')}<b>{d.lastIncident ?? tr('console.school_page.none_recorded')}</b></div>
@@ -382,11 +382,7 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
       contract: { currency: f.currency.trim(), rate: f.rate === '' ? null : Number(f.rate), perStudentYear: f.perStudentYear === '' ? null : Number(f.perStudentYear),
         endsOn: f.endsOn || null, noticeDays: f.noticeDays === '' ? 60 : Number(f.noticeDays) }, residency: f.residency })),
     onSuccess: onDone,
-    onError: (e) => {
-      const issues = (e as { issues?: { path: (string | number)[]; message: string }[] }).issues;
-      setErr(issues ? Object.fromEntries(issues.map((i) => [String(i.path.at(-1)), i.message])) : { _: (e as Error).message });
-      shake.hit();
-    },
+    onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   return (
     <Dialog title={tr('console.school_page.school_details')} tag={{ text: d.shortName, tone: 'v' }} onClose={onClose} width={520} shake={shake.cls}>
@@ -415,7 +411,7 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
         </div>
         <SelectField label={tr('console.school_page.data_stays_in')} value={f.residency} onChange={set('residency')} error={err.residency}
           options={[{ value: '', label: tr('console.school_page.any_region') }, ...regions.map((r) => ({ value: r, label: r }))]} />
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{tr('console.school_page.cancel')}</button>

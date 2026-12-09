@@ -57,6 +57,9 @@ export function useLogin(c: LoginController, themeCls: string) {
   const [emErr, setEmErr] = useState('');
   const [pwErr, setPwErr] = useState(false);
   const [pwMsg, setPwMsg] = useState('');
+  /** What is wrong with no one field: too many tries, no answer from the school. */
+  const [formErr, setFormErr] = useState('');
+  const [npErr, setNpErr] = useState('');
   const [shake, setShake] = useState(0);
   const [tries, setTries] = useState(3);
   const [code, setCode] = useState('');
@@ -99,11 +102,15 @@ export function useLogin(c: LoginController, themeCls: string) {
   }, [step, resetting]);
 
   const bad = (fn: () => void) => { fn(); setShake((s) => (s === 1 ? 2 : 1)); setBusy(false); };
+  const clear = () => { setEmErr(''); setPwErr(false); setFormErr(''); };
 
   const next = async () => {
     if (busy) return;
-    if (!email.trim()) return bad(() => setEmErr(cons ? tr('ui.use_login.enter_your_tangent_email_to') : tr('ui.use_login.enter_your_email_or_phone')));
-    if (!pw) return bad(() => { setPwErr(true); setPwMsg(tr('ui.use_login.enter_your_password_to_continue')); });
+    clear();
+    if (!email.trim() || !pw) return bad(() => {
+      if (!email.trim()) setEmErr(cons ? tr('ui.use_login.enter_your_tangent_email_to') : tr('ui.use_login.enter_your_email_or_phone'));
+      if (!pw) { setPwErr(true); setPwMsg(tr('ui.use_login.enter_your_password_to_continue')); }
+    });
     setBusy(true);
     try {
       const res = await c.submitCredentials(email.trim(), pw);
@@ -113,14 +120,17 @@ export function useLogin(c: LoginController, themeCls: string) {
     } catch (e) {
       const f = failure(e);
       bad(() => {
-        if (f.fields?.identifier) setEmErr(f.fields.identifier);
-        else { setPwErr(true); setPwMsg(f.attemptsLeft !== undefined && f.attemptsLeft <= 2 ? tr('ui.use_login.left', { message: f.message, attemptsLeft: f.attemptsLeft }) : f.message); }
+        const { identifier, password } = f.fields ?? {};
+        if (identifier) setEmErr(identifier);
+        if (password) { setPwErr(true); setPwMsg(f.attemptsLeft !== undefined && f.attemptsLeft <= 2 ? tr('ui.use_login.left', { message: password, attemptsLeft: f.attemptsLeft }) : password); }
+        if (!identifier && !password) setFormErr(f.message);
       });
     }
   };
 
   const forgot = async () => {
     if (!c.resetStart) { setForgotNote(tr('ui.use_login.ask_a_super_admin_to')); return; }
+    clear();
     if (!email.trim()) return bad(() => setEmErr(tr('ui.use_login.type_your_email_or_phone')));
     if (busy) return;
     setBusy(true);
@@ -128,14 +138,18 @@ export function useLogin(c: LoginController, themeCls: string) {
       const ch = await c.resetStart(email.trim());
       setBusy(false); setChallenge(ch); setCode(''); setNewPw(''); setOtpErr(false); setTries(3); setResetting(true); setStep('otp');
     } catch (e) {
-      bad(() => setEmErr(failure(e).message));
+      const f = failure(e);
+      bad(() => (f.fields?.identifier ? setEmErr(f.fields.identifier) : setFormErr(f.message)));
     }
   };
 
   const verifyNow = async (v: string) => {
     if (busy || !challenge) return;
     if (resetting) {
-      if (v.length < 6 || newPw.length < 8) return bad(() => { setOtpErr(true); setOtpMsg(v.length < 6 ? tr('ui.use_login.type_the_6_digit_code') : tr('ui.use_login.choose_a_password_of_at')); });
+      if (v.length < 6 || newPw.length < 8) return bad(() => {
+        if (v.length < 6) { setOtpErr(true); setOtpMsg(tr('ui.use_login.type_the_6_digit_code')); }
+        if (newPw.length < 8) setNpErr(tr('ui.use_login.choose_a_password_of_at'));
+      });
       setBusy(true);
       try {
         await c.resetFinish!(challenge.challengeId, v, newPw);
@@ -143,7 +157,10 @@ export function useLogin(c: LoginController, themeCls: string) {
         setForgotNote(tr('ui.use_login.your_password_is_changed_sign'));
       } catch (e) {
         const f = failure(e);
-        bad(() => { setOtpErr(true); setOtpMsg(f.message); if (f.attemptsLeft !== undefined) setTries(f.attemptsLeft); });
+        bad(() => {
+          if (f.fields?.password) { setNpErr(f.fields.password); return; }
+          setOtpErr(true); setOtpMsg(f.message); if (f.attemptsLeft !== undefined) setTries(f.attemptsLeft);
+        });
       }
       return;
     }
@@ -179,12 +196,12 @@ export function useLogin(c: LoginController, themeCls: string) {
     langs: langs.map((code) => ({ n: languageOf(code).own, code, on: code === currentLanguage() ? 'on' : '', pick: () => chooseLanguage(code) })),
     isCred: step === 'cred', isOtp: step === 'otp', isOk: step === 'ok',
     title: cons ? tr('ui.use_login.console_sign_in') : tr('ui.use_login.welcome_back'), sub: cons ? tr('ui.use_login.tangent_team_members_only_every') : tr('ui.use_login.sign_in_to_the_staff', { shortName: c.shortName }), cta: cons ? tr('ui.use_login.continue') : tr('ui.use_login.sign_in'),
-    email, onEmail: (e: { target: { value: string } }) => { setEmail(e.target.value); setEmErr(''); },
+    email, onEmail: (e: { target: { value: string } }) => { setEmail(e.target.value); setEmErr(''); setFormErr(''); },
     emailPh: cons ? 'you@tangent.uno' : tr('ui.use_login.your_email_or_phone_number'),
-    pw, onPw: (e: { target: { value: string } }) => { setPw(e.target.value); setPwErr(false); },
+    pw, onPw: (e: { target: { value: string } }) => { setPw(e.target.value); setPwErr(false); setFormErr(''); },
     pwType: show ? 'text' : 'password', eyeD: show ? EYE_OFF : EYE_ON, eyeLabel: show ? tr('ui.use_login.hide_password') : tr('ui.use_login.show_password'), toggleEye: () => setShow((s) => !s),
     emCls: emErr ? 'err shake' : '', emInv: emErr ? 'true' : 'false', emErr: !!emErr, emMsg: emErr, pwCls: pwErr ? 'err shake' : '', pwInv: pwErr ? 'true' : 'false', pwErr, pwMsg,
-    forgot: () => void forgot(), forgotNote, isReset: resetting, newPw, onNewPw: (e: { target: { value: string } }) => { setNewPw(e.target.value); setOtpErr(false); }, npCls: '',
+    forgot: () => void forgot(), forgotNote, isReset: resetting, newPw, onNewPw: (e: { target: { value: string } }) => { setNewPw(e.target.value); setNpErr(''); }, npCls: npErr ? 'err shake' : '', npErr, formErr,
     idLabel: cons ? tr('ui.use_login.tangent_email') : tr('ui.use_login.email_or_phone_number'), idType: cons ? 'email' : 'text',
     busy, notBusy: !busy,
     next: () => void next(),

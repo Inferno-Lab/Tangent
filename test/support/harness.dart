@@ -154,8 +154,8 @@ Widget testApp({Widget? home, List<GetPage<dynamic>> pages = const []}) {
 Future<void> loadAppFonts() async {
   final fonts = {
     'BricolageGrotesque': ['assets/fonts/BricolageGrotesque.ttf'],
-    'AnekDevanagari': ['assets/fonts/AnekDevanagari.ttf'],
-    'NotoSansGujarati': ['apps/api/assets/fonts/NotoSansGujarati_400Regular.ttf', 'apps/api/assets/fonts/NotoSansGujarati_700Bold.ttf'],
+    'Poppins': ['assets/fonts/Poppins-Regular.ttf', 'assets/fonts/Poppins-Medium.ttf', 'assets/fonts/Poppins-SemiBold.ttf', 'assets/fonts/Poppins-Bold.ttf'],
+    'BalooBhai2': ['assets/fonts/BalooBhai2.ttf'],
     'IBMPlexMono': ['assets/fonts/IBMPlexMono-Regular.ttf', 'assets/fonts/IBMPlexMono-Medium.ttf'],
     'packages/phosphor_flutter/PhosphorRegular': ['packages/phosphor_flutter/lib/fonts/Phosphor.ttf'],
     'packages/phosphor_flutter/PhosphorBold': ['packages/phosphor_flutter/lib/fonts/Phosphor-Bold.ttf'],

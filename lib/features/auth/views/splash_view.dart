@@ -57,7 +57,7 @@ class _SettledSizeState extends State<_SettledSize> with WidgetsBindingObserver 
 
   void _wait() {
     _timer?.cancel();
-    _timer = Timer(AppMotion.t2, () {
+    _timer = Timer(AppMotion.t1, () {
       if (mounted) setState(() => _ready = true);
     });
   }

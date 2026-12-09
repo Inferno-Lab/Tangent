@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_ID_TYPES, DEFAULT_VISITOR_PURPOSES, listOptions, schoolInstant, schoolToday, type CustomFieldsSetting, type CustomValues, type GatePassRow, type ListItem, type VisitorInput, type VisitorRow } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
-import { AreaField, CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor, confirmFirst } from '@tangent/web-ui';
+import { AreaField, CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, StudentPick, dateLabel, openPdf, problem, stamp, useCountry, useSetting } from '../../app/kit';
@@ -52,14 +52,14 @@ function Visitors({ view, desk, say }: { view: 'today' | 'expected'; desk: boole
     onSuccess: (v, x) => { void qc.invalidateQueries({ queryKey: ['visitors'] }); say(x.what === 'in' ? t('admin.visitors.signed_in', { name: v.name, badge: v.badgeNo ?? '' }) : x.what === 'out' ? t('admin.visitors.signed_out', { name: v.name }) : t('admin.visitors.visit_cancelled')); },
     onError: (e) => say((e as Error).message, 'bad'),
   });
-  const find = useMutation({ mutationFn: () => app.api.visitors.byCode(code), onSuccess: (v) => { setCode(''); act.mutate({ v, what: 'in' }); }, onError: (e) => say((e as Error).message, 'bad') });
+  const find = useMutation({ mutationFn: () => app.api.visitors.byCode(code), onSuccess: (v) => { setCode(''); act.mutate({ v, what: 'in' }); } });
   const rows = list.data ?? [];
   if (list.data && !rows.length && !q) return <EmptyState scene={view === 'today' ? 'visitors' : 'expected'} />;
   return (
-    <Card style={{ padding: 0 }} chip={<div className="fend">
+    <Card style={{ padding: 0 }} chip={<div className="frow">
       <div style={{ width: 200 }}><Field placeholder={t('admin.visitors.search_example')} label={t('admin.visitors.search')} value={q} onChange={setQ} maxLength={60} /></div>
       {view === 'expected' && desk && <>
-        <div style={{ width: 150 }}><Field placeholder={t('admin.visitors.pass_code_example')} label={t('admin.visitors.pass_code')} value={code} onChange={setCode} maxLength={12} /></div>
+        <div style={{ width: 150 }}><Field placeholder={t('admin.visitors.pass_code_example')} label={t('admin.visitors.pass_code')} value={code} error={find.error?.message} onChange={(v) => { setCode(v); find.reset(); }} maxLength={12} /></div>
         <button className="btn sm" disabled={code.trim().length < 4 || find.isPending} onClick={() => find.mutate()}>{t('admin.visitors.arrived')}</button>
       </>}
     </div>} title={view === 'today' ? t('admin.visitors.on_site_today') : t('admin.visitors.expected')}>
@@ -124,7 +124,7 @@ function VisitorDialog({ invite, onClose, onDone }: { invite: boolean; onClose: 
           <FilePick accept="image/jpeg,image/png,image/webp" className="btn sm" onPick={setPhoto}>{photo ? t('admin.visitors.another_photo') : t('admin.visitors.add_a_photo')}</FilePick>
           {photo && <small className="help" style={{ margin: 0 }}>{photo.name}</small>}
         </div>
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('admin.visitors.cancel')}</button>
@@ -188,7 +188,7 @@ function PassDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: stri
         {!!people.data?.length && <SelectField label={t('admin.visitors.collected_by_one_named')} value={f.pickupId} onChange={(v) => setF({ ...f, pickupId: v })}
           options={[{ value: '', label: t('admin.visitors.someone_else') }, ...people.data.map((p) => ({ value: p.id, label: `${p.name} (${p.relation})` }))]} />}
         {!f.pickupId && <Field placeholder={t('admin.visitors.who_collects_example')} label={t('admin.visitors.who_collects')} value={f.collector} error={err.collector} maxLength={80} onChange={(v) => setF({ ...f, collector: v })} />}
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('admin.visitors.cancel')}</button>
@@ -205,7 +205,7 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
   const [found, setFound] = useState<Awaited<ReturnType<typeof app.api.visitors.check>> | null>(null);
   const [who, setWho] = useState<Record<string, string>>({});
   const today = useQuery({ queryKey: ['pickups', schoolToday()], queryFn: () => app.api.visitors.pickups(schoolToday()) });
-  const check = useMutation({ mutationFn: () => app.api.visitors.check(code), onSuccess: setFound, onError: (e) => { setFound(null); say((e as Error).message, 'bad'); } });
+  const check = useMutation({ mutationFn: () => app.api.visitors.check(code), onSuccess: setFound, onError: () => setFound(null) });
   const record = useMutation({
     mutationFn: (b: { studentId: string; pickupId: string | null; name: string; code: string }) => app.api.visitors.pickup(b),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['pickups'] }); say(t('admin.visitors.pickup_recorded')); },
@@ -216,8 +216,8 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
   return <>
     {desk && (
       <Card title={t('admin.visitors.check_a_code')}>
-        <div className="fend">
-          <div style={{ width: 200 }}><Field placeholder={t('admin.visitors.family_code_example')} label={t('admin.visitors.family_code')} value={code} onChange={setCode} maxLength={64} /></div>
+        <div className="frow" style={{ justifyContent: 'start' }}>
+          <div style={{ width: 200 }}><Field placeholder={t('admin.visitors.family_code_example')} label={t('admin.visitors.family_code')} value={code} error={check.error?.message} onChange={(v) => { setCode(v); check.reset(); }} maxLength={64} /></div>
           <button className="btn pri" disabled={code.trim().length < 4 || check.isPending} onClick={() => check.mutate()}>{t('admin.visitors.check')}</button>
         </div>
         {found && (
@@ -265,14 +265,15 @@ function Late({ desk, say }: { desk: boolean; say: Say }) { const app = useApp()
   const [student, setStudent] = useState<{ id: string; name: string; className: string } | null>(null);
   const [reason, setReason] = useState('');
   const list = useQuery({ queryKey: ['late', schoolToday()], queryFn: () => app.api.visitors.lateList(schoolToday()) });
-  const save = useMutation({ mutationFn: () => app.api.visitors.late({ studentId: student!.id, reason }), onSuccess: () => { setStudent(null); setReason(''); void qc.invalidateQueries({ queryKey: ['late'] }); say(t('admin.visitors.late_written')); },
-    onError: (e) => say((e as Error).message, 'bad') });
+  const save = useMutation({ mutationFn: () => app.api.visitors.late({ studentId: student!.id, reason }), onSuccess: () => { setStudent(null); setReason(''); void qc.invalidateQueries({ queryKey: ['late'] }); say(t('admin.visitors.late_written')); } });
+  const err = save.error ? problem(save.error) : {};
   return <>
     {desk && (
       <Card title={t('admin.visitors.came_late')}>
         <div className="stack">
-          <StudentPick label={t('admin.visitors.student')} value={student} onChange={setStudent} />
-          <Field placeholder={t('admin.visitors.reason_optional_example')} label={t('admin.visitors.reason_optional')} value={reason} onChange={setReason} maxLength={200} />
+          <StudentPick label={t('admin.visitors.student')} value={student} error={err.studentId} onChange={(s) => { setStudent(s); save.reset(); }} />
+          <Field placeholder={t('admin.visitors.reason_optional_example')} label={t('admin.visitors.reason_optional')} value={reason} error={err.reason} onChange={(v) => { setReason(v); save.reset(); }} maxLength={200} />
+          <FormError err={err} />
           <button className="btn pri" style={{ alignSelf: 'flex-start' }} disabled={!student || save.isPending} onClick={() => save.mutate()}>{t('admin.visitors.write_it_down')}</button>
         </div>
       </Card>

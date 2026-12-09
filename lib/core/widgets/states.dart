@@ -43,6 +43,8 @@ class ViewStateView extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
       duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
+      switchInCurve: kFade,
+      switchOutCurve: kFade,
       child: switch (state) {
         ViewState.loading => KeyedSubtree(key: const ValueKey('loading'), child: skeleton ?? const SkeletonList()),
         ViewState.empty => EmptyState(

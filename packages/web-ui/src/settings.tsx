@@ -407,8 +407,8 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
       return box(<div>{MESSAGE_EVENTS.map((e) => {
         const r = rules[e.key] ?? e.defaults;
         return (
-          <div key={e.key} className="kv" style={{ flexWrap: 'wrap', gap: 8 }}>{e.label}{e.urgent ? tr('ui.settings.sent_in_quiet_hours') : ''}
-            <b style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>{CHANNELS.map(([ch, label]) => (
+          <div key={e.key} className="kv stk" style={{ rowGap: 8 }}><span>{e.label}{e.urgent ? tr('ui.settings.sent_in_quiet_hours') : ''}</span>
+            <b style={{ display: 'flex', flex: 'none', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>{CHANNELS.map(([ch, label]) => (
               <Checkbox key={ch} checked={!!(r as Record<string, boolean | undefined>)[ch]} disabled={disabled} onChange={(c) => set(e.key, ch, c)} label={label} />
             ))}</b>
           </div>

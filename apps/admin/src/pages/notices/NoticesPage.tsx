@@ -1,8 +1,8 @@
 import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HttpError, uploadFile } from '@tangent/api-client';
+import { uploadFile } from '@tangent/api-client';
 import { addDays, fmtNumber, schoolToday, tx, type Category, type NoticeRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, Select, SelectField, Skeleton, TimeField, TypeInField, useShake, Icon, EmptyState, t, tintFor, currentLanguage } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, Select, SelectField, Skeleton, TimeField, TypeInField, useShake, Icon, EmptyState, t, tintFor, currentLanguage, FormError, problem } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { Attach, useGrades, useSetting } from '../../app/kit';
@@ -218,7 +218,7 @@ function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; o
     },
     onSuccess: ({ saved, failed }) => onDone(`${published ? (saved.status === 'pending' ? t('admin.notices_page.changes_sent_for_approval') : f.tellAgain ? t('admin.notices_page.corrected_and_everyone_it_is') : t('admin.notices_page.corrected_it_shows_as_edited'))
       : saved.status === 'published' ? t('admin.notices_page.sent_to_everyone_it_is') : saved.status === 'pending' ? t('admin.notices_page.saved_and_sent_for_approval') : saved.status === 'scheduled' ? t('admin.notices_page.scheduled_for', { when: when(saved.publishAt) }) : t('admin.notices_page.saved_as_a_draft')}${failed.length ? t('admin.notices_page.could_not_be_attached', { p0: failed.join(', ') }) : ''}`),
-    onError: (e) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); },
+    onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   const go = (publish: boolean) => {
     const p: Record<string, string> = {};
@@ -271,7 +271,7 @@ function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; o
         {f.later && !published && <div className="two"><DateField label={t('admin.notices_page.day')} value={f.day} min={today()} onChange={set('day')} error={err.day} /><TimeField label={t('admin.notices_page.time')} value={f.time} onChange={set('time')} /></div>}
         <Attach files={files} onChange={setFiles} max={Math.max(0, 5 - (n?.files.length ?? 0))} label={t('admin.notices_page.photos_or_files')} />
         {n && n.files.length > 0 && <div className="help">{t('admin.notices_page.already_attached')}{' '}{n.files.map((x) => x.name).join(', ')}</div>}
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         <button className="btn" onClick={onClose}>{t('admin.notices_page.cancel')}</button>

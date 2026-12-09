@@ -29,13 +29,15 @@ describe('console sign-in', () => {
     expect(pin.status).toBe(400);
   });
 
-  it('refuses a wrong password and an unknown email without saying which is wrong', async () => {
+  it('names the field that is wrong, until one address has asked too often to be told', async () => {
     const bad = await h.c('POST', '/console/v1/auth/login', { body: { identifier: 'kaushal@tangent.uno', password: 'wrong' } });
     expect(bad.status).toBe(401);
     const nobody = await h.c('POST', '/console/v1/auth/login', { body: { identifier: 'nobody@tangent.uno', password: 'x' } });
     expect(nobody.status).toBe(401);
-    expect(nobody.json.message).toBe(bad.json.message);
-    expect(nobody.json.fields).toEqual(bad.json.fields);
+    expect([Object.keys(bad.json.fields), Object.keys(nobody.json.fields)]).toEqual([['password'], ['identifier']]);
+    const ask = async (n: number) => Object.keys((await h.c('POST', '/console/v1/auth/login', { body: { identifier: `nobody${n}@tangent.uno`, password: 'x' } })).json.fields);
+    for (let n = 0; n < 3; n++) await ask(n);
+    expect(await ask(3)).toEqual(['identifier', 'password']);
   });
   it('needs a token, and only super admins can reach the team', async () => {
     expect((await h.c('GET', '/console/v1/fleet')).status).toBe(401);

@@ -5,7 +5,7 @@ const rendered = (n: ReactNode): ReactNode[] =>
   Children.toArray(n).flatMap((c) => (isValidElement<{ children?: ReactNode }>(c) && c.type === Fragment ? rendered(c.props.children) : [c]));
 
 /** How long something stays on screen after it is closed: the longest leaving animation (`--t2`). */
-export const LEAVE_MS = 200;
+export const LEAVE_MS = 280;
 
 /** Shown while `open`, and for LEAVE_MS after, with `leaving` set so it can animate out instead of vanishing. */
 export function useExit(open: boolean): { shown: boolean; leaving: boolean } {

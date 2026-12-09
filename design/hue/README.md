@@ -34,7 +34,7 @@ node contrast.mjs         # "every pair passes"
 1. **One seed colour per school.** The console stores one hue (0–360) per school. Every surface, text colour, state and the dark theme are worked out from it. Nobody picks a hex value.
 2. **Deep frames, bright points.** The school's deep colour frames the product (web: the menu and the frame around a rounded light sheet; app: the header and the tab bar). The bright colour marks "you are here" and the one number that matters.
 3. **Colour always means something.** Brand is for actions. Twelve fixed spectrum hues name things (subjects, houses, payment methods) and are the same in every school. Green, amber, red and blue mean status only. The heat ramp means "how much".
-4. **One family, two voices.** Mona Sans (variable): the display voice is `font-stretch:112%`, weight 700, tight tracking, for numbers, names and titles; the text voice is normal width for reading. Noto Sans Devanagari for Hindi and Marathi at the same sizes with taller lines.
+4. **One family, two voices.** Mona Sans (variable): the display voice is `font-stretch:112%`, weight 700, tight tracking, for numbers, names and titles; the text voice is normal width for reading. Baloo Bhai 2 for Gujarati, Poppins for Hindi and Marathi at the same sizes with taller lines.
 5. **Soft shapes, flat colour.** White panels on a tinted ground. No gradients, no glows. Shadow only under things that float (menus, dialogs, toasts).
 
 ## Tokens

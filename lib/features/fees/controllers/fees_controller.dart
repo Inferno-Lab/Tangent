@@ -3,7 +3,7 @@ import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/utils/status.dart';
-import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
@@ -53,7 +53,7 @@ class FeesController extends GetxController with Loadable {
     try {
       return await Get.find<FeeRepository>().pay(studentId: id, installmentId: item.id, method: method);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
       return null;
     }
   }

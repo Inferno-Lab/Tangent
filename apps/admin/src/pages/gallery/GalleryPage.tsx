@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { uploadFile } from '@tangent/api-client';
 import { firstName, fmtDate, type AlbumRow, type GalleryReportRow, type PhotoRow } from '@tangent/contracts';
-import { Dialog, Field, FilePick, Panel, Presence, SelectField, useShake, Icon, EmptyState, EmptyNote, t, busyFor, Skeleton } from '@tangent/web-ui';
+import { Dialog, Field, FilePick, Panel, Presence, SelectField, useShake, Icon, EmptyState, EmptyNote, t, busyFor, Skeleton, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, Photo, StudentPick, problem, stamp } from '../../app/kit';
@@ -34,7 +34,7 @@ export function GalleryPage() { const app = useApp();
             <button key={a.id} className="card rise" onClick={() => setOpen(a)} style={{ '--d': `${Math.min(i, 8) * 0.04}s`, textAlign: 'start', cursor: 'pointer', border: 0, font: 'inherit', color: 'inherit', display: 'flex', gap: 16, alignItems: 'center' } as React.CSSProperties} aria-label={t('admin.gallery_page.open', { title: a.title })}>
               <div style={{ width: 128, flex: 'none' }}>{a.coverFileId ? <Photo id={a.coverFileId} alt={a.title} /> : <div style={{ width: '100%', aspectRatio: '4 / 3', borderRadius: 12, background: 'var(--s2)', display: 'grid', placeItems: 'center', color: 'var(--ink3)' }} data-tip={t('admin.gallery_page.no_photos_yet')}><Icon name="image" size={24} /></div>}</div>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div className="ch"><h2 style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{a.title}</h2><span className={`chip ${a.published ? 'g' : ''}`}>{a.published ? t('admin.gallery_page.shared') : t('admin.gallery_page.draft')}</span></div>
+                <div className="ch" style={{ flexWrap: 'wrap', rowGap: 4 }}><h2 style={{ flex: '1 1 90px', minWidth: 0, overflowWrap: 'anywhere' }}>{a.title}</h2><span className={`chip ${a.published ? 'g' : ''}`}>{a.published ? t('admin.gallery_page.shared') : t('admin.gallery_page.draft')}</span></div>
                 <div className="help" style={{ marginTop: 4 }}>{a.className ?? t('admin.gallery_page.whole_school')} · {t('admin.gallery_page.n_photos', { n: a.photos })} · {stamp(a.createdAt)}</div>
               </div>
             </button>
@@ -141,7 +141,7 @@ function AlbumDialog({ album, onClose, onDone }: { album: AlbumRow | null; onClo
         <Field label={t('admin.gallery_page.title')} value={title} onChange={(x) => { setTitle(x); setErr({}); }} error={err.title} placeholder={t('admin.gallery_page.sports_day_2026')} />
         <SelectField label={t('admin.gallery_page.shared_with')} value={classId} onChange={setClassId} options={[{ value: '', label: t('admin.gallery_page.the_whole_school') }, ...(classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.gallery_page.class', { name: c.name }) }))]} />
         {(events.data?.length ?? 0) > 0 && <SelectField label={t('admin.gallery_page.from_the_event_optional')} value={eventId} onChange={setEventId} options={[{ value: '', label: t('admin.gallery_page.not_linked_to_an_event') }, ...(events.data ?? []).filter((e) => e.kind !== 'holiday').map((e) => ({ value: e.id, label: `${e.title} · ${fmtDate(e.startsAt, 'day')}` }))]} />}
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         {album && (confirm

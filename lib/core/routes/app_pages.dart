@@ -5,6 +5,7 @@ import 'package:tangent/features/auth/views/set_pin_view.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/middlewares.dart';
 import 'package:tangent/core/theme/tokens.dart';
+import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/attendance/controllers/attendance_controller.dart';
 import 'package:tangent/features/attendance/views/attendance_view.dart';
@@ -95,6 +96,20 @@ class ShellBinding extends Bindings {
   }
 }
 
+/// Every page fades in as it settles up into place, and goes back the same way; under Reduce motion, the fade alone.
+class _Settle implements CustomTransition {
+  const _Settle();
+
+  @override
+  Widget buildTransition(BuildContext context, Curve? curve, Alignment? alignment, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => FadeTransition(
+    opacity: animation.drive(CurveTween(curve: kFade)),
+    child: SlideTransition(
+      position: animation.drive(Tween(begin: Offset(0, context.reduceMotion ? 0 : .03), end: Offset.zero).chain(CurveTween(curve: kEase))),
+      child: child,
+    ),
+  );
+}
+
 class AppPages {
   const AppPages._();
 
@@ -105,12 +120,12 @@ class AppPages {
       binding: BindingsBuilder<void>(() {
         Get.put<SplashController>(SplashController());
       }),
-      transition: Transition.fadeIn,
+      customTransition: const _Settle(), transitionDuration: AppMotion.t3,
     ),
-    GetPage(name: AppRoutes.onboarding, page: () => const OnboardingView(), binding: BindingsBuilder<void>(() => Get.lazyPut(OnboardingController.new, fenix: true)), transition: Transition.fadeIn),
-    GetPage(name: AppRoutes.login, page: () => const LoginView(), binding: BindingsBuilder<void>(() => Get.lazyPut(LoginController.new, fenix: true)), transition: Transition.fadeIn),
-    GetPage(name: AppRoutes.setPin, page: () => const SetPinView(), binding: BindingsBuilder<void>(() => Get.lazyPut(PinController.new, fenix: true)), transition: Transition.fadeIn),
-    GetPage(name: AppRoutes.shell, page: () => const ShellView(), binding: ShellBinding(), middlewares: [AuthMiddleware()], transition: Transition.fadeIn, transitionDuration: AppMotion.t3),
+    GetPage(name: AppRoutes.onboarding, page: () => const OnboardingView(), binding: BindingsBuilder<void>(() => Get.lazyPut(OnboardingController.new, fenix: true)), customTransition: const _Settle(), transitionDuration: AppMotion.t3),
+    GetPage(name: AppRoutes.login, page: () => const LoginView(), binding: BindingsBuilder<void>(() => Get.lazyPut(LoginController.new, fenix: true)), customTransition: const _Settle(), transitionDuration: AppMotion.t3),
+    GetPage(name: AppRoutes.setPin, page: () => const SetPinView(), binding: BindingsBuilder<void>(() => Get.lazyPut(PinController.new, fenix: true)), customTransition: const _Settle(), transitionDuration: AppMotion.t3),
+    GetPage(name: AppRoutes.shell, page: () => const ShellView(), binding: ShellBinding(), middlewares: [AuthMiddleware()], customTransition: const _Settle(), transitionDuration: AppMotion.t3),
     _page(AppRoutes.attendance, const AttendanceView(), AttendanceController.new),
     _page(AppRoutes.homework, const HomeworkView(), HomeworkController.new),
     GetPage(
@@ -122,7 +137,7 @@ class AppPages {
           ..lazyPut(HomeworkController.new, fenix: true);
       }),
       middlewares: [AuthMiddleware()],
-      transition: Transition.fadeIn,
+      customTransition: const _Settle(),
       transitionDuration: AppMotion.t3,
     ),
     GetPage(name: AppRoutes.homeworkScan, page: () => const HomeworkScanView(), middlewares: [AuthMiddleware()], transition: Transition.downToUp),
@@ -140,11 +155,11 @@ class AppPages {
     _page(AppRoutes.certificates, const CertificatesView(), CertificatesController.new),
     _page(AppRoutes.teacherRoster, const RosterView(), RosterController.new),
     _page(AppRoutes.fees, const FeesView(), FeesController.new),
-    GetPage(name: AppRoutes.receipt, page: () => const ReceiptView(), middlewares: [AuthMiddleware()], transition: Transition.fadeIn),
+    GetPage(name: AppRoutes.receipt, page: () => const ReceiptView(), middlewares: [AuthMiddleware()], customTransition: const _Settle(), transitionDuration: AppMotion.t3),
     _page(AppRoutes.notices, const NoticesView(), NoticesController.new),
     _page(AppRoutes.noticeDetail, const NoticeDetailView(), NoticeDetailController.new),
     _page(AppRoutes.events, const EventsView(), EventsController.new),
-    GetPage(name: AppRoutes.eventDetail, page: () => const EventDetailView(), binding: BindingsBuilder<void>(() => Get.lazyPut(EventsController.new, fenix: true)), middlewares: [AuthMiddleware()], transition: Transition.fadeIn),
+    GetPage(name: AppRoutes.eventDetail, page: () => const EventDetailView(), binding: BindingsBuilder<void>(() => Get.lazyPut(EventsController.new, fenix: true)), middlewares: [AuthMiddleware()], customTransition: const _Settle(), transitionDuration: AppMotion.t3),
     // Chat is a tab, and a page of its own where the school has no chat tab (Home's Message a teacher, the shell's
     // showTab): without this route those taps went nowhere.
     _page(AppRoutes.chat, const ChatListView(), ChatListController.new),
@@ -159,15 +174,15 @@ class AppPages {
       page: () => const SearchView(),
       binding: BindingsBuilder<void>(() => Get.lazyPut(AppSearchController.new, fenix: true)),
       middlewares: [AuthMiddleware()],
-      transition: Transition.fadeIn,
-      transitionDuration: AppMotion.t2,
+      customTransition: const _Settle(),
+      transitionDuration: AppMotion.t3,
     ),
     _page(AppRoutes.notifications, const NotificationsView(), NotificationsController.new),
     _page(AppRoutes.profile, const ProfileView(), ProfileController.new),
     GetPage(name: AppRoutes.settings, page: () => const SettingsView(), middlewares: [AuthMiddleware()], transition: Transition.cupertino, transitionDuration: AppMotion.t3),
     GetPage(name: AppRoutes.about, page: () => const AboutView(), middlewares: [AuthMiddleware()], transition: Transition.cupertino),
     GetPage(name: AppRoutes.help, page: () => const HelpView(), middlewares: [AuthMiddleware(signedOut: true)], transition: Transition.cupertino),
-    GetPage(name: AppRoutes.designSystem, page: () => const DesignSystemView(), middlewares: [AuthMiddleware()], transition: Transition.fadeIn),
+    GetPage(name: AppRoutes.designSystem, page: () => const DesignSystemView(), middlewares: [AuthMiddleware()], customTransition: const _Settle(), transitionDuration: AppMotion.t3),
     _teacher(AppRoutes.teacherAttendance, const MarkAttendanceView(), MarkAttendanceController.new),
     _teacher(AppRoutes.teacherAssign, const AssignHomeworkView(), AssignHomeworkController.new),
     _teacher(AppRoutes.teacherGrade, const GradingView(), GradingController.new),
@@ -185,7 +200,7 @@ class AppPages {
       page: () => page,
       binding: BindingsBuilder<void>(() => Get.lazyPut<T>(controller, fenix: true)),
       middlewares: [AuthMiddleware()],
-      transition: Transition.fadeIn,
+      customTransition: const _Settle(),
       transitionDuration: AppMotion.t3,
     );
   }
@@ -203,7 +218,7 @@ class AppPages {
         AuthMiddleware(),
         RoleMiddleware([UserRole.teacher]),
       ],
-      transition: Transition.fadeIn,
+      customTransition: const _Settle(),
       transitionDuration: AppMotion.t3,
     );
   }

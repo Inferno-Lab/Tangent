@@ -17,16 +17,16 @@
 .nest .us .r{display:flex;justify-content:space-between;font:600 13px var(--fb);color:var(--ink2)}
 .nest .us .r b{font:700 13px var(--fb);color:var(--ink)}
 .nest .tk3{display:flex;gap:2px;height:24px}
-.nest .tk3 i{flex:1;border-radius:6px;background:var(--s2);transition:background var(--t3) var(--e)}
+.nest .tk3 i{flex:1;border-radius:6px;background:var(--s2);transition:background var(--t3) var(--es)}
 .nest .tk3 i.on{background:var(--brand)}
 .nest .tbl{overflow:hidden}
-.nest .tbl .grd.rw{min-height:58px;border-top:1px solid var(--line);transition:background var(--t2) var(--e)}
+.nest .tbl .grd.rw{min-height:58px;border-top:1px solid var(--line);transition:background var(--t2) var(--es)}
 .nest .tbl :is(a.rw,label.rw,.rw[tabindex],.rowbtn>.rw):hover{background:var(--s2)}
 .nest .tbl .grd.th{height:40px;font:700 11px var(--fb);color:var(--ink3);text-transform:uppercase;letter-spacing:.06em}
 .nest .tbl .grd.rw>*{min-width:0}
 .nest .rowbtn{width:100%;border:0;background:none;text-align:start;font:inherit;color:inherit;cursor:pointer;padding:0;display:block}
 /* "Show more" under a long list (useMore) */
-.nest .more{display:flex;align-items:center;justify-content:center;gap:8px;width:fit-content;height:42px;padding:0 20px;margin:12px auto 8px;border:0;border-radius:999px;background:var(--s2);color:var(--ink);font:700 13px var(--fb);cursor:pointer;transition:background var(--t1) var(--e)}
+.nest .more{display:flex;align-items:center;justify-content:center;gap:8px;width:fit-content;height:42px;padding:0 20px;margin:12px auto 8px;border:0;border-radius:999px;background:var(--s2);color:var(--ink);font:700 13px var(--fb);cursor:pointer;transition:background var(--t1) var(--es)}
 .nest .more:hover{background:color-mix(in srgb,var(--ink) 8%,var(--s2))}
 .nest .more small{font:500 12px var(--fb);color:var(--ink3)}
 .nest .scroll-x{overflow-x:auto}
@@ -65,13 +65,22 @@
 .nest .fend>.chip{margin-block:8px}
 .nest .fend>.cb{margin-block:10px}
 .nest .fend>:not(.fld,.btn,.chip,.cb):not(:has(.fld)){min-height:42px;display:flex;align-items:center;gap:8px}
-.nest .kv{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:12px 0;border-top:1px solid var(--line);font:600 14px var(--fb);color:var(--ink2)}
+/* A value always sits beside its label and a long one wraps inside its own column, so every row of a list reads alike; a row
+   with a chip or a small button is as tall as one without. */
+.nest .kv,.nest .hb .kv{display:flex;align-items:center;justify-content:space-between;gap:4px 16px;min-height:48px;padding:8px 0}
+.nest .kv{border-top:1px solid var(--line);font:600 14px var(--fb);color:var(--ink2)}
 .nest .kv:first-child{border-top:0}
 /* A key-value row's value sits at the end; bold words inside its label (a name over its description) stay where the label starts. */
 .nest .kv>:first-child:not(:only-child) b,.nest .hb .kv>:first-child:not(:only-child) b{text-align:start;margin-inline-start:0}
 .nest .kv b{color:var(--ink);font-weight:700;text-align:end;min-width:0;max-width:100%;margin-inline-start:auto;overflow-wrap:anywhere}
 /* A row's plain text wrapper shrinks with the row, so a long address or link in it breaks instead of widening it. */
-.nest .kv>:is(span,div):not([class]){min-width:0}
+.nest .kv>:is(span,div):not([class],:first-child){min-width:0}
+/* Buttons and a status beside a long label keep their whole width. */
+.nest .kv>:is(span,div,b):not([class],:first-child):has(.btn,.st){min-width:min-content}
+/* A label never breaks inside a word to make room for its value; the address under it may. */
+.nest .kv>:first-child{min-width:min-content;overflow-wrap:break-word}.nest .kv>:first-child small{overflow-wrap:anywhere}
+/* A row whose value is a set of controls: on a phone every one of them goes under its label. */
+@media (max-width:600px){.nest .kv.stk{flex-direction:column;align-items:stretch}.nest .kv.stk>b{margin-inline-start:0;justify-content:flex-start!important}}
 .nest .mono{font:600 12px/1.6 ui-monospace,Consolas,monospace}
 .nest .tile.t-i .lbl{color:color-mix(in srgb,var(--on-deep) 70%,transparent)}
 /* Columns that EvenRows lines up keep their own heights; it trims the taller list instead of stretching anything. */
@@ -89,20 +98,20 @@
 .nest .lact>:not(:first-child){flex:none}
 /* A chip wider than its whole row wraps its words, never runs out of the card (which clips it). */
 .nest .tgrow>.chip{max-width:100%;height:auto;min-height:26px;padding-block:4px;white-space:normal;overflow-wrap:anywhere}
-.nest .opt{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:18px;border:1.5px solid var(--line2);background:var(--s1);cursor:pointer;text-align:start;width:100%;transition:border-color var(--t2) var(--e),background var(--t2) var(--e),transform var(--t3) var(--e)}
+.nest .opt{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:18px;border:1.5px solid var(--line2);background:var(--s1);cursor:pointer;text-align:start;width:100%;transition:border-color var(--t2) var(--es),background var(--t2) var(--es),transform var(--t3) var(--e)}
 .nest .opt:hover{transform:translateY(-2px)}
 .nest .opt.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--s1))}
 .nest .opt b{display:block;font:700 15px var(--fb)}
 .nest .opt small{display:block;font:500 13px/1.45 var(--fb);color:var(--ink3);margin-top:2px}
-.nest .opt .rd{width:22px;height:22px;border-radius:50%;border:2px solid var(--line2);flex:none;display:grid;place-items:center;margin-top:1px;transition:border-color var(--t2) var(--e),background var(--t2) var(--e)}
+.nest .opt .rd{width:22px;height:22px;border-radius:50%;border:2px solid var(--line2);flex:none;display:grid;place-items:center;margin-top:1px;transition:border-color var(--t2) var(--es),background var(--t2) var(--es)}
 .nest .opt.on .rd{border-color:var(--brand);background:var(--brand)}
-.nest .opt .rd svg{width:12px;height:12px;color:var(--on-brand);opacity:0;transition:opacity var(--t2) var(--e)}
+.nest .opt .rd svg{width:12px;height:12px;color:var(--on-brand);opacity:0;transition:opacity var(--t2) var(--es)}
 .nest .opt.on .rd svg{opacity:1}
 .nest .stp{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 0}
 .nest .stp::before{content:"";position:absolute;inset-inline-start:16px;top:44px;bottom:-10px;width:2px;background:var(--line2)}
 .nest .stp:last-child::before{display:none}
 .nest .stp.done::before{background:var(--brand)}
-.nest .stp .dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line2);background:var(--s1);position:relative;z-index:1;font:700 13px var(--fb);color:var(--ink3);transition:background var(--t3) var(--e),border-color var(--t3) var(--e)}
+.nest .stp .dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line2);background:var(--s1);position:relative;z-index:1;font:700 13px var(--fb);color:var(--ink3);transition:background var(--t3) var(--es),border-color var(--t3) var(--es)}
 .nest .stp.done .dot{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
 .nest .stp.run .dot{border-color:var(--brand);border-top-color:transparent;animation:nSpin .8s linear infinite;color:transparent}
 .nest .stp.fail .dot{background:var(--bad);border-color:var(--bad);color:var(--on-bad)}
@@ -141,7 +150,7 @@
 .nest .hws:disabled{background:var(--s2);border-color:transparent;color:var(--ink2);-webkit-text-fill-color:var(--ink2);cursor:default;opacity:1}
 .nest .hws.bad{border-color:var(--bad);background:var(--bad-s)}
 .nest .hws.wide{width:150px}
-.nest .fp{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1);color:var(--ink);font:700 13px var(--fb);cursor:pointer;transition:transform var(--t2) var(--e),border-color var(--t2) var(--e),background var(--t2) var(--e),color var(--t2) var(--e)}
+.nest .fp{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1);color:var(--ink);font:700 13px var(--fb);cursor:pointer;transition:transform var(--t2) var(--e),border-color var(--t2) var(--es),background var(--t2) var(--es),color var(--t2) var(--es)}
 .nest .fp:hover:not(:disabled){border-color:var(--brand);transform:translateY(-1px)}
 .nest .fp.on{background:var(--brand-soft);border-color:transparent;color:var(--brand-ink)}
 .nest .fp:disabled{opacity:.45;cursor:not-allowed}
@@ -162,7 +171,7 @@
 .nest .cpk-in input{font:600 13px var(--fb)}
 .nest .cpk-chip{flex:none;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line2);background:linear-gradient(var(--cpk),var(--cpk)),conic-gradient(var(--line2) 25%,var(--s1) 0 50%,var(--line2) 0 75%,var(--s1) 0) 0 0/8px 8px}
 .nest .cpk-out{display:flex;flex-wrap:wrap;gap:4px 12px;font:600 12px var(--fb);color:var(--ink3)}
-.nest .cpk-btn{display:inline-flex;align-items:center;gap:8px;height:42px;padding-block:0 0;padding-inline:12px 14px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1);color:var(--ink);cursor:pointer;transition:background var(--t1) var(--e),border-color var(--t1) var(--e)}
+.nest .cpk-btn{display:inline-flex;align-items:center;gap:8px;height:42px;padding-block:0 0;padding-inline:12px 14px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1);color:var(--ink);cursor:pointer;transition:background var(--t1) var(--es),border-color var(--t1) var(--es)}
 .nest .cpk-btn:hover:not(:disabled){background:var(--s2);border-color:var(--ink3)}
 .nest .cpk-btn:disabled{opacity:.4;cursor:not-allowed}
 .nest .cpk-btn code{font:600 12px var(--fb);background:none;border:0;padding:0}
@@ -211,7 +220,7 @@
 .prt dd{margin:0;text-align:end}
 .prt .foot{margin:6mm 3mm 0;font-size:9pt;color:var(--ink3)}
 /* A list of choices down the side of a page (a report, a group of settings): one is open. */
-.nest .rpb{display:block;width:100%;text-align:start;padding:10px 12px;border:0;border-radius:14px;background:none;color:inherit;font:inherit;cursor:pointer;transition:background var(--t2) var(--e)}
+.nest .rpb{display:block;width:100%;text-align:start;padding:10px 12px;border:0;border-radius:14px;background:none;color:inherit;font:inherit;cursor:pointer;transition:background var(--t2) var(--es)}
 .nest .rpb:hover{background:var(--s2)}
 .nest .rpb.on{background:var(--brand-soft);color:var(--brand-ink)}
 .nest .rpb b{display:block;font:700 14px var(--fb)}
@@ -240,7 +249,7 @@
 .nest .sk-field{display:flex;flex-direction:column;gap:8px}
 .nest .sk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
 /* The row or card a change was just saved from (markDone): a soft flash of the brand as it settles. */
-.nest [data-done]{animation:nDone var(--t3) var(--e)}
+.nest [data-done]{animation:nDone var(--t3) var(--es)}
 @keyframes nDone{from{background-color:var(--brand-soft)}}
 /* A side list of choices beside what the chosen one shows (a school's setting groups): both as tall as the window allows and each
    scrolling on its own, so neither column ever leaves empty space beside the other; the pane's title and its save stay in view. */
@@ -292,7 +301,7 @@
 .nest .dtk{display:inline-block;padding:2px 6px;border-radius:6px;background:var(--s1);color:var(--ink2);font:600 12px/1.4 var(--fm);overflow-wrap:anywhere}
 .nest .dtf .dtk{background:var(--s2)}
 .nest .dtl{display:flex;flex-direction:column;gap:8px;margin-top:14px}
-.nest .dtb{border-radius:16px;background:var(--s2);transition:background var(--t2) var(--e)}
+.nest .dtb{border-radius:16px;background:var(--s2);transition:background var(--t2) var(--es)}
 .nest .dtb.on{background:color-mix(in srgb,var(--brand-soft) 50%,var(--s2))}
 .nest .dtb-h{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 8px 8px 12px}
 .nest .dtb-n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--s1);font:700 12px var(--fb);color:var(--ink3)}
@@ -360,7 +369,7 @@
 .nest .drw .dh{padding:24px 24px 20px;display:flex;flex-direction:column;gap:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--brand-soft) 55%,var(--s1)),transparent)}
 .nest .drw .dtop{display:flex;gap:16px;align-items:center}
 .nest .drw .dtop>:not(.xbtn){min-width:0;overflow-wrap:anywhere}
-.nest .drw .xbtn{margin-inline-start:auto;align-self:flex-start;flex:none;width:38px;height:38px;border-radius:50%;border:1.5px solid var(--line2);background:var(--s1);color:var(--ink2);display:grid;place-items:center;cursor:pointer;transition:transform var(--t3) var(--e),background var(--t2) var(--e)}
+.nest .drw .xbtn{margin-inline-start:auto;align-self:flex-start;flex:none;width:38px;height:38px;border-radius:50%;border:1.5px solid var(--line2);background:var(--s1);color:var(--ink2);display:grid;place-items:center;cursor:pointer;transition:transform var(--t3) var(--e),background var(--t2) var(--es)}
 .nest .drw .xbtn:hover{transform:rotate(90deg);background:var(--s2)}
 .nest .drw .db{flex:1;overflow:auto;padding:4px 24px 24px;display:flex;flex-direction:column;gap:20px}
 .nest .drw .db h3{margin:0 0 10px;font:700 15px var(--fd);letter-spacing:-.01em}
@@ -396,13 +405,14 @@
   .nest .hb .fig{font-size:clamp(40px,13vw,64px)!important}
   /* a field's name goes above its value, so the value has the row */
   .nest .hb .vf{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0}
-  .nest .hb .vf>span:first-child{grid-column:1/-1}
+  .nest .hb .vf>span:first-child:not(:nth-last-child(2)){grid-column:1/-1}
+  .nest .hb .seg.wide{row-gap:6px}
 }
 
 /* A part of a settings page (SettingsEditor): its settings read as lines, name on the left and the value in words on the right;
    open to change, its controls take the card. */
 .nest .setpart{gap:18px}
-.nest .setpart.on{box-shadow:inset 0 0 0 2px var(--brand)}
+.nest .setpart.on{border-color:var(--brand)}
 .nest .setread{display:flex;flex-direction:column}
 .nest .setline{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px 24px;align-items:baseline;padding:12px 0;border-top:1px solid var(--line)}
 .nest .setline:first-child{border-top:0;padding-top:4px}
@@ -418,7 +428,7 @@
 .nest [hidden]{display:none!important}
 /* Hit areas (WCAG 2.5.8, 24px at least): a tick or a switch grows its area, never its look; a bare text button or link takes
    padding and gives it back as margin, so the line it sits on does not move. */
-.nest .inp .eye{border:0;background:none;color:var(--ink3);cursor:pointer;width:34px;height:34px;margin-inline-end:-8px;border-radius:50%;display:grid;place-items:center;flex:none;transition:background var(--t2) var(--e),color var(--t2) var(--e)}
+.nest .inp .eye{border:0;background:none;color:var(--ink3);cursor:pointer;width:34px;height:34px;margin-inline-end:-8px;border-radius:50%;display:grid;place-items:center;flex:none;transition:background var(--t2) var(--es),color var(--t2) var(--es)}
 .nest .inp .eye:hover{background:var(--s2);color:var(--ink)}
 .nest .inp .eye svg{width:19px;height:19px}
 .nest .cb{position:relative}
@@ -432,13 +442,13 @@
 .nest .mn a[href]:not(.btn,.kv,.nv,.chip,.tab),.nest .crumb a,.nest .trow.h button,.nest .sortb{padding-block:5px;margin-block:-5px}
 .nest .trow.h button,.nest .sortb{padding-inline:0;min-width:24px}
 /* A row that is done with folds shut (foldAway in Presence.tsx): its height, padding and rule go to nothing as it fades. */
-.nest .folding{overflow:hidden;opacity:0;pointer-events:none;min-height:0!important;padding-block:0!important;border-width:0!important;transition:height var(--t2) var(--e),opacity var(--t2) var(--e),padding var(--t2) var(--e),border-width var(--t2) var(--e)}
+.nest .folding{overflow:hidden;opacity:0;pointer-events:none;min-height:0!important;padding-block:0!important;border-width:0!important;transition:height var(--t2) var(--e),opacity var(--t2) var(--es),padding var(--t2) var(--e),border-width var(--t2) var(--e)}
 /* A KPI divides itself from the one beside it, so one that stands alone (a number under its label) draws no line at its edge. */
 .nest .hb :not(.kpis)>.kpi{border:0}
 /* six tiles in a card of 650px leave a word like "WhatsApp" 60px: the tiles give their padding back as the row narrows */
 @container (max-width:760px){.nest .hb .kpis .kpi{padding-inline:12px}.nest .hb .kpis .kpi:first-child{padding-inline-start:0}}
 /* The offline notice: a pill at the top of the window, over the page, never in its flow. */
-.nest .offbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:140;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--s1);font:700 13px var(--fb);box-shadow:var(--sh2);animation:nFade var(--t2) var(--e) both}
+.nest .offbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:140;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--s1);font:700 13px var(--fb);box-shadow:var(--sh2);animation:nFade var(--t2) var(--es) both}
 /* Pressed: every control that answers a press says so for 120ms (buttons, ticks and switches already did). Colour and a small
    scale only, so a press never moves what is around it. */
 .nest .seg button:active{background:color-mix(in srgb,var(--ink) 7%,transparent);transition-duration:var(--t1)}

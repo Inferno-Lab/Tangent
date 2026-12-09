@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { HttpError } from '@tangent/api-client';
-import { Field, useShake, t } from '@tangent/web-ui';
+import { Field, useShake, t, FormError, problem } from '@tangent/web-ui';
 import { makeClient } from '../../app/client';
 
 const client = makeClient(() => undefined);
@@ -22,7 +21,7 @@ export function JoinPage() {
     if (Object.keys(p).length) { shake.hit(); return; }
     setBusy(true);
     try { const r = await client.api.join({ token, password: f.password }); setDone(r.email); }
-    catch (e) { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); }
+    catch (e) { setErr(problem(e)); shake.hit(); }
     finally { setBusy(false); }
   };
   return (
@@ -38,7 +37,7 @@ export function JoinPage() {
           <div className="stack">
             <Field label={t('console.join_page.choose_a_password')} type="password" value={f.password} onChange={(password) => { setF({ ...f, password }); setErr({}); }} error={err.password} autoComplete="new-password" hint={t('console.join_page.at_least_10_characters')} />
             <Field label={t('console.join_page.the_same_password_again')} type="password" value={f.again} onChange={(again) => { setF({ ...f, again }); setErr({}); }} error={err.again} autoComplete="new-password" />
-            {err._ && <div className="emsg" role="alert">{err._}</div>}
+            <FormError err={err} />
             <button className="btn pri" disabled={busy} onClick={() => void go()}>{busy ? t('console.join_page.saving') : t('console.join_page.set_my_password')}</button>
           </div>
         )}

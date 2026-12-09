@@ -168,6 +168,15 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(tsx, /\.length/, (line) => emptyBranch.test(line) && !/!!/.test(line.match(emptyBranch)![0])), 'an empty list gets EmptyState, EmptyNote or EmptyCard').toEqual([]);
   });
 
+  it('says what is wrong under the field that is wrong', () => {
+    expect(hits(tsx, /\w+\._ &&/), 'end the form with <FormError err={err} />').toEqual([]);
+    expect(hits(tsx, /Object\.values\([\w.?]*fields[^)]*\)\[0\]/), 'keep every field’s message: setErr(problem(e))').toEqual([]);
+  });
+
+  it('keeps the value of every row in the same place', () => {
+    expect(hits(allTsx, /className="kv[^"]*" style=\{\{[^}]*flexWrap/), 'a .kv that wraps drops its value in some rows only: use className="kv stk"').toEqual([]);
+  });
+
   it('builds overlays from the shared parts', () => {
     expect(hits(tsx, /className=\{?["'`](scrim|mod|toast|popm|sxp|pvr)\b/), 'use Dialog, SearchDialog, ToastSlot, Menu or Pop from @tangent/web-ui').toEqual([]);
     expect(hits(allTsx.filter((f) => !/Toast\.tsx$/.test(f)), /setToast\(/), 'time toasts with useToast() from @tangent/web-ui').toEqual([]);
@@ -183,13 +192,14 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits([...css, ...tsx], /var\(--sp\)/), 'the overshoot curve is gone: use var(--e)').toEqual([]);
   });
 
-  it('moves everything on the one curve, entering and leaving alike', () => {
-    // A transition that names no curve runs on the browser's `ease`, which starts slow: it reads as lag on a hover. Leaving uses
-    // var(--e) too (the old ease-in made every popup close sluggish), so there is no second curve to reach for.
-    const noCurve = (line: string) => [...line.matchAll(/\btransition\s*:\s*['"`]?([^;}'"`]*)/g)].some((m) => !/^\s*(none|inherit|initial|unset)\b/.test(m[1]!)
-      && m[1]!.split(/,(?![^(]*\))/).some((part) => /var\(--t\d\)/.test(part) && !/var\(--e\)|linear|cubic-bezier|steps\(/.test(part)));
-    expect(hits([...css, ...tsx], /\btransition\s*:/, noCurve), 'add var(--e) after the duration').toEqual([]);
-    expect(hits([...css, ...tsx], /var\(--ei\)|--ei\s*:/), 'the ease-in curve is gone: use var(--e)').toEqual([]);
+  it('moves things on one curve and fades them on the other', () => {
+    // A transition that names no curve runs on the browser's `ease`. What moves or changes size runs on var(--e), which settles
+    // softly; what only fades or changes colour runs on var(--es): on --e it is nearly done in its first frames and looks like
+    // no transition at all (the December 2026 "there are no animations" report).
+    const parts = (line: string) => [...line.matchAll(/\btransition\s*:\s*['"`]?([^;}'"`]*)/g)].flatMap((m) => m[1]!.split(/,(?![^(]*\))/)).filter((p) => /var\(--t\d\)/.test(p));
+    expect(hits([...css, ...tsx], /\btransition\s*:/, (line) => parts(line).some((p) => !/var\(--es?\)|linear|cubic-bezier|steps\(/.test(p))), 'add var(--e) (moves) or var(--es) (fades) after the duration').toEqual([]);
+    expect(hits([...css, ...tsx], /\btransition\s*:/, (line) => parts(line).some((p) => /^\s*(opacity|color|background(-color)?|border-color|box-shadow|fill|stroke)\s/.test(p) && /var\(--e\)/.test(p))), 'a fade or a colour runs on var(--es)').toEqual([]);
+    expect(hits([...css, ...tsx], /var\(--ei\)|--ei\s*:/), 'the ease-in curve is gone: use var(--es)').toEqual([]);
   });
 
   it('keeps the fixes of the December 2026 motion audit', () => {

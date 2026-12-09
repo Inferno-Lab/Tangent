@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PromotionPreview, YearRow } from '@tangent/contracts';
 import { fmtMoney, schoolToday } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, Icon, Select, useShake, EmptyNote, t, busyFor, Skeleton } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, Field, Icon, Select, useShake, EmptyNote, t, busyFor, Skeleton, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { StudentPick, dateLabel, problem } from '../../app/kit';
@@ -138,7 +138,7 @@ function NewYear({ years, onClose, onDone }: { years: YearRow[]; onClose: () => 
       <div className="stack">
         <Field label={t('admin.year_page.name')} value={f.label} onChange={set('label')} error={err.label} placeholder="2027-28" />
         <div className="two"><DateField label={t('admin.year_page.starts')} value={f.startsOn} onChange={set('startsOn')} error={err.startsOn} /><DateField label={t('admin.year_page.ends')} value={f.endsOn} onChange={set('endsOn')} error={err.endsOn} /></div>
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('admin.year_page.cancel')}</button>

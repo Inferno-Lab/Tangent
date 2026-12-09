@@ -11,7 +11,6 @@ import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/states.dart';
-import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/school_life.dart';
 import 'package:tangent/features/school_life/controllers/school_life_controllers.dart';
@@ -192,7 +191,7 @@ class _AskSheetState extends State<_AskSheet> {
       footer: Obx(() => Btn('gate.ask', expand: true, loading: _c.busy.value, onPressed: () async {
         if (!SheetBody.valid()) return;
         if (at == null) {
-          ToastHelper.show('gate.choose_time', kind: ToastKind.error);
+          showProblems(const {'leaveAt': 'gate.choose_time'});
           return;
         }
         final ok = await _c.ask(studentId: _child, leaveAt: at, reason: _reason.text.trim(), pickupId: _person, collector: _collector.text.trim());
@@ -210,7 +209,7 @@ class _AskSheetState extends State<_AskSheet> {
             ])),
             const SizedBox(height: kFormGap),
           ],
-          Pressable(
+          ProblemSpot(const ['leaveAt'], watch: at, child: Pressable(
             label: 'gate.when'.tr,
             onTap: () async {
               final d = await showDatePicker(context: context, firstDate: Clock.now(), lastDate: Clock.now().add(const Duration(days: 30)), initialDate: _day);
@@ -222,15 +221,15 @@ class _AskSheetState extends State<_AskSheet> {
               padding: const EdgeInsets.all(16),
               child: Row(children: [Expanded(child: Text('gate.when'.tr, style: context.type.ts)), Text(at == null ? 'gate.choose'.tr : _when(at), style: context.type.cap)]),
             ),
-          ),
+          )),
           const SizedBox(height: kFormGap),
-          Field(controller: _reason, label: 'gate.reason'.tr, hint: 'field.gate_reason_example', help: 'field.gate_reason', maxLines: 2, maxLength: 300, validator: Validators.text(min: 3, max: 300)),
+          Field(controller: _reason, name: 'reason', label: 'gate.reason'.tr, hint: 'field.gate_reason_example', help: 'field.gate_reason', maxLines: 2, maxLength: 300, validator: Validators.text(min: 3, max: 300)),
           const SizedBox(height: kFormGap),
-          FormGroup('gate.who_collects', child: Wrap(spacing: 8, runSpacing: 8, children: [
+          FormGroup('gate.who_collects', child: ProblemSpot(const ['pickupId'], watch: _person, child: Wrap(spacing: 8, runSpacing: 8, children: [
             for (final p in people) Chip2(p.name, on: p.id == _person, onTap: () => setState(() => _person = p.id)),
             Chip2('gate.someone_else'.tr, on: _person == null, onTap: () => setState(() => _person = null)),
-          ])),
-          if (_person == null) ...[const SizedBox(height: kFormGap), Field(controller: _collector, label: 'gate.their_name'.tr, hint: 'field.name_example', help: 'field.person_name', keyboard: TextInputType.name, maxLength: 80, validator: Validators.name)],
+          ]))),
+          if (_person == null) ...[const SizedBox(height: kFormGap), Field(controller: _collector, name: 'collector', label: 'gate.their_name'.tr, hint: 'field.name_example', help: 'field.person_name', keyboard: TextInputType.name, maxLength: 80, validator: Validators.name)],
         ],
       ),
     );
@@ -282,11 +281,11 @@ class _PersonSheetState extends State<_PersonSheet> {
           ])),
           const SizedBox(height: kFormGap),
         ],
-        Field(controller: _name, label: 'gate.their_name'.tr, hint: 'field.name_example', help: 'field.person_name', keyboard: TextInputType.name, maxLength: 80, validator: Validators.name),
+        Field(controller: _name, name: 'name', label: 'gate.their_name'.tr, hint: 'field.name_example', help: 'field.person_name', keyboard: TextInputType.name, maxLength: 80, validator: Validators.name),
         const SizedBox(height: kFormGap),
-        Field(controller: _relation, label: 'gate.relation'.tr, hint: 'gate.relation_hint'.tr, help: 'field.relation', maxLength: 40, validator: Validators.text(min: 2, max: 40)),
+        Field(controller: _relation, name: 'relation', label: 'gate.relation'.tr, hint: 'gate.relation_hint'.tr, help: 'field.relation', maxLength: 40, validator: Validators.text(min: 2, max: 40)),
         const SizedBox(height: kFormGap),
-        Field(controller: _phone, label: 'gate.phone_optional'.tr, help: 'field.phone_optional', keyboard: TextInputType.phone, maxLength: 24, validator: (v) => Validators.phone(v, optional: true)),
+        Field(controller: _phone, name: 'phone', label: 'gate.phone_optional'.tr, help: 'field.phone_optional', keyboard: TextInputType.phone, maxLength: 24, validator: (v) => Validators.phone(v, optional: true)),
       ],
     ),
   );

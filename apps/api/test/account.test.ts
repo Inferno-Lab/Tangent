@@ -85,7 +85,7 @@ describe('each role signs in to the app as the console sets', () => {
     expect(done.status, done.text).toBe(200);
   });
 
-  it('takes only the identifier the role signs in with, saying no more than for a wrong password', async () => {
+  it('takes only the identifier the role signs in with, and says it is the email that is wrong', async () => {
     // A family with no email on its account still signs in with its phone where the role uses email: no one is locked out.
     await h.setSettings({ 'app.signIn': { parent: { with: 'email' } } });
     expect((await parentLogin()).json.step).toBe('done');
@@ -96,7 +96,7 @@ describe('each role signs in to the app as the console sets', () => {
     expect(byPhone.json.step, byPhone.text).toBe('done');
     const byEmail = await parentLogin(email);
     expect(byEmail.status).toBe(401);
-    expect(byEmail.json.message).toBe((await h.call('POST', '/v1/auth/login', { body: { identifier: parentPhone(), password: 'not-it-at-all', client: 'mobile' } })).json.message);
+    expect(Object.keys(byEmail.json.fields)).toEqual(['identifier']);
     await h.setSettings({ 'app.signIn': { parent: { with: 'email' } } });
     expect((await parentLogin()).status).toBe(401);
     const byEmail2 = await parentLogin(email);

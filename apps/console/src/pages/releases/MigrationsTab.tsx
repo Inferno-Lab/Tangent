@@ -88,7 +88,7 @@ export function MigrationsTab({ tabs }: { tabs: React.ReactNode }) {
           </section>
 
           {stops.length > 0 && (
-            <section className="card" style={{ gap: 12, boxShadow: 'inset 0 0 0 1.5px var(--bad)' }}>
+            <section className="card" style={{ gap: 12, borderColor: 'var(--bad)' }}>
               <div className="ch"><span className="ht bad"><Icon name="warning" /></span><h2>{t('console.migrations_tab.n_stopped', { n: stops.length })}</h2><small>{t('console.migrations_tab.keeps_running')}</small></div>
               <div className="rows" style={{ margin: 0 }}>
                 {stops.map((s) => {

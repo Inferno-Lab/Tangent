@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HttpError, type CellRow } from '@tangent/api-client';
+import { type CellRow } from '@tangent/api-client';
 import { DEPLOY_TARGET_LABELS, type SchoolRow } from '@tangent/contracts';
-import { Dialog, Field, NumberField, SelectField, Switch, useShake, Icon, EmptyState, EmptyNote, t as tr, tintFor } from '@tangent/web-ui';
+import { Dialog, Field, NumberField, SelectField, Switch, useShake, Icon, EmptyState, EmptyNote, t as tr, tintFor, FormError, problem } from '@tangent/web-ui';
 import { Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
@@ -15,7 +15,7 @@ const TONE: Record<string, string> = { g: 'ok', a: 'warn', c: 'bad', v: 'info', 
 const SHOWN = 6;
 const pct = (c: CellRow) => (c.maxSchools ? Math.min(100, Math.round((c.schools / c.maxSchools) * 100)) : 0);
 const initials = (name: string) => name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-const fields = (e: unknown): Record<string, string> => (e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message });
+const fields = (e: unknown): Record<string, string> => (problem(e));
 
 export function CellsPage() {
   const app = useApp();
@@ -162,7 +162,7 @@ function AddCell({ onClose, onDone }: { onClose: () => void; onDone: (m: string)
         <SelectField label={target === 'aws-cell' ? tr('console.cells_page.where_its_schools_databases_are') : tr('console.cells_page.where_its_schools_databases_are_2')} value={f.connectionId} onChange={set('connectionId')} error={err.connectionId}
           options={[{ value: '', label: target === 'aws-cell' ? tr('console.cells_page.choose_a_school_databases_connection') : tr('console.cells_page.the_registry_s_own_server') }, ...dbs.map((c) => ({ value: c.id, label: c.name }))]} />
         {!dbs.length && <EmptyNote icon="cells" title={tr('console.cells_page.no_database_servers_yet')} body={tr('console.cells_page.add_a_postgresql_server_or')} />}
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{tr('console.cells_page.cancel')}</button>
@@ -190,7 +190,7 @@ function ManageCell({ cell, onClose, onDone }: { cell: CellRow; onClose: () => v
           <div style={{ flex: 1 }}><b style={{ font: '700 14px var(--fb)' }}>{tr('console.cells_page.accept_new_schools')}</b><div className="help">{tr('console.cells_page.turn_this_off_to_drain')}</div></div>
           <Switch on={accepting} onChange={setAccepting} label={tr('console.cells_page.accept_new_schools')} />
         </div>
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         {cell.schools === 0 ? (sure

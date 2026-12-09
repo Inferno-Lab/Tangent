@@ -7,6 +7,7 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/auth_repository.dart';
 import 'package:tangent/features/auth/views/password_sheets.dart';
@@ -47,7 +48,7 @@ class LoginController extends GetxController {
   /// "Use a one-time code instead" and "Resend": a fresh code, by the same route the person started on.
   Future<void> requestCode() {
     if (email.text.trim().isEmpty) {
-      ToastHelper.show('validation.email_or_phone_required'.tr, kind: ToastKind.error);
+      showProblems(const {'identifier': 'validation.email_or_phone_required'});
       return Future.value();
     }
     _codeOnly = true;
@@ -111,7 +112,7 @@ class LoginController extends GetxController {
       resendIn.refresh();
       ToastHelper.show(sent.message, body: sent.sentTo);
     } on AppException catch (error) {
-      ToastHelper.show(error.message, kind: ToastKind.error);
+      showProblem(error);
     } finally {
       loading.value = false;
     }

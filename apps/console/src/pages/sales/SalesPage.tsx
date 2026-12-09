@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { COUNTRIES, DEAL_STAGES, DEAL_STAGE_LABELS, countryName, fmtDate, fmtMoney, fmtNumber, type DealInput, type DealRow, type DealStage, type RenewalRow } from '@tangent/contracts';
 import { MODULES, PRICE_CURRENCY } from '@tangent/config-engine';
-import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyState, Field, Icon, NumberField, Select, SelectField, Skeleton, busyFor, confirmFirst, printDoc, t, tintFor, useShake } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyState, Field, Icon, NumberField, Select, SelectField, Skeleton, busyFor, confirmFirst, printDoc, t, tintFor, useShake, FormError, problem } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
@@ -192,7 +192,7 @@ function DealDialog({ deal, prefill, onClose, onDone }: { deal: DealRow | null; 
     onSuccess: () => onDone(deal ? t('console.sales_page.deal_saved') : t('console.sales_page.deal_added')),
     onError: (e) => {
       if (e instanceof HttpError && e.code === 'conflict') { setTwin(e.message); return; }
-      setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit();
+      setErr(problem(e)); shake.hit();
     },
   });
   const plan = plans.data?.find((p) => p.key === f.plan);
@@ -233,7 +233,7 @@ function DealDialog({ deal, prefill, onClose, onDone }: { deal: DealRow | null; 
         <AreaField label={t('console.sales_page.notes')} value={f.notes} onChange={(notes) => set({ notes })} rows={3} maxLength={5000} placeholder={t('console.sales_page.notes_example')} />
         {deal && <div className="help">{t('console.sales_page.added_by', { by: deal.createdBy, ago: ago(deal.createdAt) })}</div>}
         {twin && <div className="emsg" role="alert">{twin}</div>}
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
           {deal?.plan && <button className="btn" onClick={() => printProposal(deal)}><Icon name="print" />{t('console.sales_page.proposal')}</button>}
           {deal && canWrite && <button className="btn dng" disabled={remove.isPending} onClick={() => confirmFirst({ title: t('console.sales_page.remove_q'), body: t('console.sales_page.remove_q_body'), yes: t('console.sales_page.remove_q_yes') }, () => remove.mutate())}>{t('console.sales_page.remove')}</button>}

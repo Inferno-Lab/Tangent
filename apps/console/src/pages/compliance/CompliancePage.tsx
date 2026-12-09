@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HttpError } from '@tangent/api-client';
 import { breachNotice, schoolToday, type ComplianceRow } from '@tangent/contracts';
-import { AreaField, DateField, Dialog, Field, FilePick, SelectField, useShake, EmptyState, Icon, t, Skeleton, saveFile } from '@tangent/web-ui';
+import { AreaField, DateField, Dialog, Field, FilePick, SelectField, useShake, EmptyState, Icon, t, Skeleton, saveFile, FormError, problem, ErrorLine } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago, when } from '../../app/format';
@@ -112,31 +111,37 @@ function Sign({ r, onClose, onDone }: { r: ComplianceRow; onClose: () => void; o
   const shake = useShake();
   const [f, setF] = useState({ on: schoolToday(), by: '' });
   const [file, setFile] = useState<{ name: string; data: string } | null>(null);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<Record<string, string>>({});
   const go = useMutation({
     mutationFn: () => app.api.compliance.update(r.id, { status: 'signed', note: '', signedOn: f.on, signedBy: f.by.trim(), file: file! }),
     onSuccess: onDone,
-    onError: (e) => { setErr((e as Error).message); shake.hit(); },
+    onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
+  const check = () => {
+    const p = { ...(!f.on ? { signedOn: t('console.compliance_page.pick_the_day_it_was') } : {}), ...(f.by.trim().length < 2 ? { signedBy: t('console.compliance_page.write_who_signed_it') } : {}), ...(!file ? { file: t('console.compliance_page.attach_the_signed_copy') } : {}) };
+    setErr(p);
+    if (Object.keys(p).length) shake.hit(); else go.mutate();
+  };
   return (
     <Dialog title={t('console.compliance_page.signed_3', { schoolName: r.schoolName })} tag={{ text: r.title, tone: 'v' }} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
         <div className="two">
-          <DateField label={t('console.compliance_page.signed_on')} value={f.on} max={schoolToday()} onChange={(v) => setF({ ...f, on: v })} />
-          <Field label={t('console.compliance_page.signed_by_for_the_school')} value={f.by} onChange={(v) => { setF({ ...f, by: v }); setErr(''); }} maxLength={80} placeholder={t('console.compliance_page.name_and_title')} />
+          <DateField label={t('console.compliance_page.signed_on')} value={f.on} max={schoolToday()} error={err.signedOn} onChange={(v) => { setF({ ...f, on: v }); setErr({}); }} />
+          <Field label={t('console.compliance_page.signed_by_for_the_school')} value={f.by} onChange={(v) => { setF({ ...f, by: v }); setErr({}); }} error={err.signedBy} maxLength={80} placeholder={t('console.compliance_page.name_and_title')} />
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <FilePick accept="application/pdf,image/png,image/jpeg" className="btn sm" onPick={(x) => {
-            if (x.size > 5 * 1024 * 1024) { setErr(t('console.compliance_page.the_signed_file_must_be')); return; }
-            const rd = new FileReader(); rd.onload = () => { setFile({ name: x.name, data: String(rd.result).split(',')[1] ?? '' }); setErr(''); }; rd.readAsDataURL(x);
+            if (x.size > 5 * 1024 * 1024) { setErr({ file: t('console.compliance_page.the_signed_file_must_be') }); return; }
+            const rd = new FileReader(); rd.onload = () => { setFile({ name: x.name, data: String(rd.result).split(',')[1] ?? '' }); setErr({}); }; rd.readAsDataURL(x);
           }}>{file ? t('console.compliance_page.choose_another') : t('console.compliance_page.attach_the_signed_file')}</FilePick>
           {file && <span className="chip g">{file.name}</span>}
         </div>
-        {err && <div className="emsg" role="alert">{err}</div>}
+        {err.file && <ErrorLine>{err.file}</ErrorLine>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('console.compliance_page.cancel')}</button>
-        <button className="btn pri" disabled={go.isPending} onClick={() => { if (!file || f.by.trim().length < 2 || !f.on) { setErr(t('console.compliance_page.attach_the_signed_file_and')); shake.hit(); } else go.mutate(); }}>{t('console.compliance_page.save_as_signed')}</button>
+        <button className="btn pri" disabled={go.isPending} onClick={check}>{t('console.compliance_page.save_as_signed')}</button>
       </div>
     </Dialog>
   );
@@ -171,7 +176,7 @@ function Add({ kind, onClose, onDone }: { kind: 'dpa' | 'breach'; onClose: () =>
   const make = useMutation({
     mutationFn: () => app.api.compliance.create({ schoolId: f.schoolId, kind, title: f.title.trim(), note: f.note.trim() }),
     onSuccess: (r) => onDone(kind === 'breach' ? t('console.compliance_page.breach_logged_tell_within_72', { schoolName: r.schoolName }) : t('console.compliance_page.agreement_added_for', { schoolName: r.schoolName })),
-    onError: (e) => { setErr(e instanceof HttpError && Object.keys(e.fields).length ? e.fields : { _: (e as Error).message }); shake.hit(); },
+    onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   const go = () => {
     const p: Record<string, string> = {};
@@ -186,7 +191,7 @@ function Add({ kind, onClose, onDone }: { kind: 'dpa' | 'breach'; onClose: () =>
         <SelectField label={t('console.compliance_page.school')} value={f.schoolId} onChange={set('schoolId')} error={err.schoolId} options={[{ value: '', label: t('console.compliance_page.choose_a_school_2') }, ...(schools.data ?? []).map((s) => ({ value: s.id, label: s.name }))]} />
         <Field label={kind === 'dpa' ? t('console.compliance_page.agreement') : t('console.compliance_page.what_happened')} placeholder={kind === 'dpa' ? t('console.compliance_page.agreement_example') : t('console.compliance_page.what_happened_example')} value={f.title} onChange={set('title')} error={err.title} maxLength={120} />
         <AreaField rows={3} placeholder={t('console.compliance_page.details_optional_example')} label={t('console.compliance_page.details_optional')} value={f.note} onChange={set('note')} maxLength={600} />
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('console.compliance_page.cancel')}</button>

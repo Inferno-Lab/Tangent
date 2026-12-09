@@ -75,7 +75,7 @@ class _PrivacySheetState extends State<PrivacySheet> {
       ToastHelper.show('privacy.photos_saved', kind: ToastKind.success);
     } on AppException catch (e) {
       if (mounted) setState(() => _photos = !on);
-      ToastHelper.show(e.message, kind: ToastKind.error);
+      showProblem(e);
     }
   }
 
@@ -94,7 +94,7 @@ class _PrivacySheetState extends State<PrivacySheet> {
           children: [
             Text('privacy.ask_$kind'.tr, style: context.type.h2),
             const SizedBox(height: 12),
-            Field(controller: note, label: 'privacy.what_you_need'.tr, hint: 'field.privacy_need_example', help: 'field.privacy_need', keyboard: TextInputType.multiline, maxLines: 4, maxLength: 400, validator: Validators.text(min: 3, max: 400)),
+            Field(controller: note, name: 'note', label: 'privacy.what_you_need'.tr, hint: 'field.privacy_need_example', help: 'field.privacy_need', keyboard: TextInputType.multiline, maxLines: 4, maxLength: 400, validator: Validators.text(min: 3, max: 400)),
           ],
         ),
       ),
@@ -104,7 +104,7 @@ class _PrivacySheetState extends State<PrivacySheet> {
       await Get.find<RemoteDataSource>().post('/v1/f/data-requests', {'kind': kind, 'note': note.text.trim()});
       ToastHelper.show('privacy.request_sent', kind: ToastKind.success);
     } on AppException catch (e) {
-      ToastHelper.show(e.message, kind: ToastKind.error);
+      showProblem(e);
     }
   }
 
@@ -131,7 +131,7 @@ class _PrivacySheetState extends State<PrivacySheet> {
       Get.back<void>();
       ToastHelper.show('privacy.withdrawn', kind: ToastKind.success);
     } on AppException catch (e) {
-      ToastHelper.show(e.message, kind: ToastKind.error);
+      showProblem(e);
     }
   }
 

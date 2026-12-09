@@ -12,7 +12,7 @@ A calm, bright, rounded workspace for people who run a school all day: office st
 - **Neutral and ink as the voice, one blue for data, colour only for state.** Ink marks what is current and primary (the menu's current page, the primary button); blue carries data, links and selection; amber is a warning, green is done, red says "look at this". Nothing is coloured just to decorate.
 - **Big friendly numbers, small honest labels.** Headings and figures use a characterful display face; everything else is a clean sans. Numbers are the heroes (attendance, money, counts) and roll when they change.
 - **Rounded everything, but disciplined.** Pills for controls, large radii for containers, never sharp corners, never mixed radii in one group.
-- **Motion that explains, quickly.** Things rise in, grow from their button, vibrate when wrong, draw their lines once. Everyday controls answer in 120–200 ms with no bounce; nothing moves without a reason; reduced motion turns it all into instant states.
+- **Motion that explains, quickly.** Things rise in, grow from their button, vibrate when wrong, draw their lines once. Everyday controls answer in 180–280 ms with no bounce; nothing moves without a reason; reduced motion turns it all into instant states.
 - **Honest.** No invented features, no fake numbers dressed as data (decorative sample cards are allowed only on the sign-in panel), no cute mascots. Empty and error states are first-class pages with an illustration, one true sentence and the next step.
 - **What it is not:** it is not "Chalk & Glass" (no glass blur, no chalkboard), not playful (no mascots, pencil-shaped bars, jars, dot rows, confetti characters), not dense enterprise grey.
 
@@ -75,7 +75,7 @@ Colour rules:
 | caption | Manrope 600 · 12 | Chips, captions |
 | label | Manrope 700 · 11 uppercase +.08em | Group labels, table headers |
 
-- Numbers use `font-variant-numeric: tabular-nums` (class `num`). Hindi and Marathi: Noto Sans Devanagari; Gujarati: Noto Sans Gujarati.
+- Numbers use `font-variant-numeric: tabular-nums` (class `num`). Hindi and Marathi: Poppins; Gujarati: Baloo Bhai 2 (the owner's choice, December 2026); the Latin letters and figures around them stay in the fonts above.
 - Sentence case everywhere. Plain words ("Waiting for approval", "Not marked"), never jargon in front of staff.
 
 ### Shape, depth, spacing
@@ -137,13 +137,13 @@ page background (flat)
 
 ## 5. Motion
 
-One timing scale, on `.nest` in `nest.css`: **`--t1` 120 ms** (press, toggle, a checkbox), **`--t2` 200 ms** (popups, menus, the tab knob, tooltips), **`--t3` 300 ms** (panels, sheets, toasts, content arriving; dialogs open in `--t2`). Entering and leaving both use `--e` = `cubic-bezier(.22,1,.36,1)`: there is no ease-in curve (it made every close feel sluggish) and no overshoot curve, and every `transition` names `--e` after its duration (`rules.test.ts` fails on one that does not). The one exception is a tick that must run at constant speed (shimmer, spinners: `linear`). everyday controls never bounce. Endless loops (spinner, skeleton shimmer, the sign-in floats) keep their own lengths. The guard test (`packages/web-ui/src/rules.test.ts`) fails on any other literal duration.
+One timing scale, on `.nest` in `nest.css`: **`--t1` 180 ms** (press, toggle, a checkbox), **`--t2` 280 ms** (popups, menus, the tab knob, tooltips), **`--t3` 420 ms** (dialogs, panels, sheets, toasts, content arriving). What moves or changes size uses `--e` = `cubic-bezier(.25,.75,.2,1)`; what fades, changes colour or leaves uses `--es` = `cubic-bezier(.4,0,.2,1)`. A fade on a sharp curve is nearly done in its first frames: with shorter times it made the product look as if it had no animations (the owner, December 2026). There is no overshoot curve, and `rules.test.ts` fails on a `transition` with no curve or a fade on `--e`. A block that appears on a page fades in by itself (the zero-weight `nFade` rule in `nest.css`). The one exception is a tick that must run at constant speed (shimmer, spinners: `linear`). everyday controls never bounce. Endless loops (spinner, skeleton shimmer, the sign-in floats) keep their own lengths. The guard test (`packages/web-ui/src/rules.test.ts`) fails on any other literal duration.
 
 | Pattern | Behaviour |
 | --- | --- |
 | **Rise** | Content arriving enters 6 px lower with a fade in `--t3`; the stagger is capped at 100 ms, so a form is usable within about 400 ms of the page opening. The menu, search and dock are mounted once per app, so changing page only brings in the new page. |
 | **Grow from the button** | Popups (menus, lists, calendar, the colour picker) scale from .96 at the edge they open from, in `--t2`. Dialogs and search do the same from the centre (or top) in `--t2`. |
-| **Leave** | Every overlay fades out instead of vanishing: `Presence` keeps it for 200 ms marked `data-leaving` (not clickable, not focusable) and gives focus back at once. A row that a decision takes out of a list (an approval) folds away with `foldAway(row)`: its height, padding and opacity go to nothing in 200 ms, then the list reloads. |
+| **Leave** | Every overlay fades out instead of vanishing: `Presence` keeps it for 280 ms marked `data-leaving` (not clickable, not focusable) and gives focus back at once. A row that a decision takes out of a list (an approval) folds away with `foldAway(row)`: its height, padding and opacity go to nothing in `--t2`, then the list reloads. |
 | **Roll digits** | Each digit scrolls on a vertical strip to its new value (`Roll`, 1.1 em per digit); separators stay still. |
 | **Vibrate (errors)** | `nShkA`/`nShkB`: ±9 px horizontal shake over .6 s. Two keyframe names alternate (`shk1`/`shk2` on a wrapper, `useShake().hit()`), so the same error can vibrate again and again. Used for wrong passwords, wrong codes, invalid fields. Shake the card or the field, never the frame. |
 | **Draw** | Chart lines and illustration strokes draw once (dash offset). |

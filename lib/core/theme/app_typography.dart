@@ -3,10 +3,11 @@ import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/translations/languages.dart';
 import 'package:tangent/core/utils/app_locale.dart';
 
-/// Bricolage Grotesque (the owner's choice, 20 November 2026), with Anek Devanagari for Hindi and Marathi: weight and size
+/// Bricolage Grotesque (the owner's choice, 20 November 2026), with Poppins for Hindi and Marathi and Baloo Bhai 2 for Gujarati: weight and size
 /// carry the hierarchy at the face's normal width, and its optical size follows the text size as on the approved boards.
 const kSans = 'BricolageGrotesque';
-const kDeva = 'AnekDevanagari';
+const kDeva = 'Poppins';
+const kGuj = 'BalooBhai2';
 const kMono = 'IBMPlexMono';
 
 /// The one way to make a text style. Screens never call it: they use a role from [AppText] or `context.type`
@@ -22,8 +23,8 @@ TextStyle hueText(
 }) {
   return TextStyle(
     fontFamily: kSans,
-    // Devanagari and Arabic are bundled; another script's Noto font is fetched when its language is picked (LanguagePacks).
-    fontFamilyFallback: const [kDeva, 'NotoSansArabic', ...kScriptFonts],
+    // Devanagari, Gujarati and Arabic are bundled; another script's Noto font is fetched when its language is picked (LanguagePacks).
+    fontFamilyFallback: const [kDeva, kGuj, 'NotoSansArabic', ...kScriptFonts],
     fontSize: size,
     fontWeight: FontWeight.values[((weight / 100).round() - 1).clamp(0, 8)],
     // [width] is kept for callers but no longer used: the app's face sets one width (the boards' normal 100).

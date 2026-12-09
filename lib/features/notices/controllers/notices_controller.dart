@@ -7,6 +7,7 @@ import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/campus.dart';
@@ -112,7 +113,7 @@ class NoticeDetailController extends GetxController with Loadable {
       await load();
       ToastHelper.show('notices.acked', kind: ToastKind.success);
     } on AppException catch (e) {
-      ToastHelper.show(e.message, kind: ToastKind.error);
+      showProblem(e);
     } finally {
       acking.value = false;
     }

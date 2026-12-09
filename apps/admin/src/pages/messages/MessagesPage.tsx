@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listLabel, listOptions, type ListItem, type ThreadDetail, type ThreadRow } from '@tangent/contracts';
-import { Checkbox, Dialog, Field, FilePick, Segmented, Select, currentLanguage, useShake, EmptyState, EmptyNote, t as tr, Skeleton } from '@tangent/web-ui';
+import { Checkbox, Dialog, Field, FilePick, Segmented, Select, currentLanguage, useShake, EmptyState, EmptyNote, t as tr, Skeleton, FormError } from '@tangent/web-ui';
 import { uploadFile } from '@tangent/api-client';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
@@ -104,7 +104,7 @@ function Conversation({ id, canWrite, onBack, onChanged }: { id: string; canWrit
       return app.api.messages.reply(id, { body: body.trim(), fileIds });
     },
     onSuccess: (r) => { setBody(''); setFiles([]); setErr(''); qc.setQueryData(['messages', id], r); onChanged(); },
-    onError: (e) => { setErr(problem(e)._ ?? tr('admin.messages_page.could_not_send')); shake.hit(); },
+    onError: (e) => { setErr(Object.values(problem(e))[0]!); shake.hit(); },
   });
   const patch = useMutation({ mutationFn: (b: { status?: 'open' | 'closed'; assignToMe?: boolean; assignTo?: string }) => app.api.messages.patch(id, b), onSuccess: (r, b) => { qc.setQueryData(['messages', id], r); onChanged(b.status === 'closed' ? tr('admin.messages_page.conversation_closed') : b.status === 'open' ? tr('admin.messages_page.conversation_reopened') : b.assignTo && b.assignTo !== app.user.id ? tr('admin.messages_page.handed_to', { assignedToName: r.assignedToName }) : tr('admin.messages_page.it_is_yours_now')); }, onError: (e) => setErr((e as Error).message) });
   if (!t) return <Skeleton kind="rows" rows={6} style={{ margin: 16 }} />;
@@ -185,7 +185,7 @@ function Start({ onClose, onDone }: { onClose: () => void; onDone: (t: ThreadDet
         )}
         <Field placeholder={tr('admin.messages_page.subject_example')} label={tr('admin.messages_page.subject')} value={subject} onChange={(v) => { setSubject(v); setErr({ ...err, subject: '' }); }} error={err.subject} maxLength={100} />
         <AreaField placeholder={tr('admin.messages_page.message_example')} label={tr('admin.messages_page.message')} value={body} onChange={(v) => { setBody(v); setErr({ ...err, body: '' }); }} error={err.body} rows={4} maxLength={1000} />
-        {err._ && <div className="emsg" role="alert">{err._}</div>}
+        <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
         <button className="btn" onClick={onClose}>{tr('admin.messages_page.cancel')}</button>

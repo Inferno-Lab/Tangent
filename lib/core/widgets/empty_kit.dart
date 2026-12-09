@@ -134,7 +134,7 @@ class Beat extends StatelessWidget {
         final v = t.value;
         double ramp(double at) => ((v - at) / .05).clamp(0.0, 1.0);
         var p = kEase.transform(ramp(.06 + .12 * (k - 1)));
-        if (out != null) p *= 1 - kEaseIn.transform(ramp(.06 + .12 * (out! - 1)));
+        if (out != null) p *= 1 - kFade.transform(ramp(.06 + .12 * (out! - 1)));
         p *= 1 - ramp(.92);
         return Opacity(
           opacity: p,
