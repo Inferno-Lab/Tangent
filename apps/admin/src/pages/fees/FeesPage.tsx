@@ -124,7 +124,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
             <div className="ch" style={{ padding: '20px 20px 8px' }}><h2>{t('admin.fees_page.overdue')}</h2><small>{t('admin.fees_page.n_families', { n: overdue.data?.total ?? 0 })} {t('admin.fees_page.largest_first')}</small></div>
             {rows.length === 0 && !overdue.isLoading ? <div style={{ padding: '0 20px 20px' }}><EmptyNote icon="checkCircle" title={t('admin.fees_page.nobody_is_overdue_families_with')} /></div> : (
               <div className="scroll-x" data-fill="">
-                <div style={{ minWidth: 620 }}>
+                <div style={{ minWidth: 700 }}>
                   <div className="trow h" style={{ '--cols': 'minmax(0,1.6fr) 70px minmax(0,1.2fr) 110px 110px' } as React.CSSProperties}><span>{t('admin.fees_page.student')}</span><span>{t('admin.fees_page.class')}</span><span>{t('admin.fees_page.parent')}</span><span className="r">{t('admin.fees_page.amount')}</span><span /></div>
                   {rows.map((r) => (
                     <div key={r.id} className="trow" role="button" tabIndex={0} style={{ '--cols': 'minmax(0,1.6fr) 70px minmax(0,1.2fr) 110px 110px', cursor: 'pointer' } as React.CSSProperties}
