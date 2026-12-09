@@ -17,7 +17,7 @@ import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
-import 'package:tangent/features/shell/shell_controller.dart';
+import 'package:tangent/features/shell/controllers/shell_controller.dart';
 
 import 'support/harness.dart';
 

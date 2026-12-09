@@ -17,7 +17,7 @@ import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
-import 'package:tangent/features/dashboard/views/dashboard_view.dart';
+import 'package:tangent/features/dashboard/screens/dashboard_view.dart';
 import 'package:tangent/features/dashboard/widgets/parent_home.dart' show QuickTiles;
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';

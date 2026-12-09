@@ -4,7 +4,8 @@
 
 | Layer | Lives in | May use | Must not |
 | --- | --- | --- | --- |
-| View | `features/*/views`, `core/widgets` | its controller, design-system widgets, `.tr` | call a repository, hold business logic |
+| Binding | `features/*/bindings` | `Get.lazyPut(X.new, fenix: true)` for what its route needs | hold state |
+| Screen, widget | `features/*/screens`, `features/*/widgets`, `core/widgets` | its controller (`Get.find`), design-system widgets, `.tr` | make a controller, call a repository, hold business logic |
 | Controller | `features/*/controllers` | repositories, services, `Loadable` | build widgets, read `BuildContext` (toasts and routes go through helpers) |
 | Repository | `data/repositories` | a data source | know about GetX state or widgets |
 | Data source | `data/datasources` | `ApiClient` | be called from a controller |
@@ -13,7 +14,7 @@ Each repository file holds one class per area (`academic`, `campus`, `directory`
 
 ## Data flow of a screen
 
-1. A route in `app_pages.dart` creates the controller (a `Binding`, or the shell binding for tab screens).
+1. A route in `app_pages.dart` names its feature's `Binding` (`features/<feature>/bindings/`), which registers the controller; tab screens are bound by `ShellBinding`.
 2. `Loadable.onInit` calls `load()`; `run(...)` flips `state` between loading, success, empty and error. `isEmpty:` decides when the empty design shows.
 3. The view reads `controller.state` in an `Obx` and hands it to `ViewStateView`.
 4. A write (pay, send, submit) goes through the repository and bumps `SessionBus.revision`, and every open `Loadable` controller reloads itself; a push or a live event does the same.

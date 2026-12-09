@@ -4,7 +4,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/widgets/sheets.dart';
-import 'package:tangent/features/settings/views/privacy_sheet.dart';
+import 'package:tangent/features/settings/widgets/privacy_sheet.dart';
 
 import 'support/harness.dart';
 

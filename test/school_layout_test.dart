@@ -10,14 +10,14 @@ import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/features/notifications/controllers/notifications_controller.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
-import 'package:tangent/features/dashboard/views/dashboard_view.dart';
+import 'package:tangent/features/dashboard/screens/dashboard_view.dart';
 import 'package:tangent/features/dashboard/widgets/live_strip.dart';
 import 'package:tangent/features/dashboard/widgets/parent_home.dart';
-import 'package:tangent/features/settings/views/settings_view.dart';
+import 'package:tangent/features/settings/screens/settings_view.dart';
 import 'package:tangent/features/chat/controllers/chat_controller.dart';
 import 'package:tangent/features/dashboard/controllers/around_school_controller.dart';
 import 'package:tangent/features/more/controllers/more_controller.dart';
-import 'package:tangent/features/more/views/more_view.dart';
+import 'package:tangent/features/more/screens/more_view.dart';
 
 import 'support/harness.dart';
 

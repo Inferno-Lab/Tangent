@@ -5,12 +5,13 @@ Keep each change small and complete, and commit each step that works (AGENTS.md,
 ## A screen
 
 1. **Controller** `lib/features/<feature>/controllers/<name>_controller.dart`: `class X extends GetxController with Loadable`; implement `load()` with `run(() async { … }, isEmpty: () => items.isEmpty)`. Derived values go in getters. Never build widgets here.
-2. **View** `views/<name>_view.dart`: `GetView<X>` returning `Obx(() => PageFrame(children: [ViewStateView(state: …, emptyArt: …, emptyTitle: …, emptyBody: …, emptyHint: …, emptyActions: […], child: …)]))`. Read an observable inside the `Obx`.
-3. **Route**: constant in `AppRoutes`, entry in `AppPages.pages` with a `Binding` (`Get.lazyPut(X.new)`). Tab screens bind in `ShellBinding`.
-4. **Copy**: keys in `en_redesign.dart`; use `'x.y'.tr` or `'x.y'.trp({'name': v})`.
-5. **Test data** if needed: the dataset school (`tools/dataset/school.mjs`, `docs/test-school.md`); a new JSON shape goes in `docs/APP_MODELS.md`.
-6. **Tests**: add the route to `test/screens_smoke_test.dart` (it runs every role at phone, small and tablet sizes).
-7. **Roles**: a screen shows only what the person's role and the school's settings allow (`AuthService` permissions, `SchoolConfig`); the school's own lists and words come from `SchoolConfig`, never a list in the app (`docs/roles-and-flows.md`).
+2. **Screen** `screens/<name>_view.dart`: `GetView<X>` returning `Obx(() => PageFrame(children: [ViewStateView(state: …, emptyArt: …, emptyTitle: …, emptyBody: …, emptyHint: …, emptyActions: […], child: …)]))`. Read an observable inside the `Obx`.
+3. **Binding** `bindings/<feature>_binding.dart`: `class XBinding extends Bindings` whose `dependencies()` is `Get.lazyPut(X.new, fenix: true)`. Tab screens bind in `ShellBinding`.
+4. **Route**: constant in `AppRoutes`, entry in `AppPages.pages` with `XBinding()`. Parts and sheets the screens share go in `widgets/`.
+5. **Copy**: keys in `en_redesign.dart`; use `'x.y'.tr` or `'x.y'.trp({'name': v})`.
+6. **Test data** if needed: the dataset school (`tools/dataset/school.mjs`, `docs/test-school.md`); a new JSON shape goes in `docs/APP_MODELS.md`.
+7. **Tests**: add the route to `test/screens_smoke_test.dart` (it runs every role at phone, small and tablet sizes).
+8. **Roles**: a screen shows only what the person's role and the school's settings allow (`AuthService` permissions, `SchoolConfig`); the school's own lists and words come from `SchoolConfig`, never a list in the app (`docs/roles-and-flows.md`).
 
 ## A repository
 

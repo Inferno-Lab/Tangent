@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/features/auth/controllers/login_controller.dart';
 import 'package:tangent/features/auth/controllers/pin_controller.dart';
-import 'package:tangent/features/auth/views/login_view.dart';
+import 'package:tangent/features/auth/screens/login_view.dart';
 
 import 'support/harness.dart';
 

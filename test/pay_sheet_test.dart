@@ -7,7 +7,7 @@ import 'package:get/get.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/fees/controllers/fees_controller.dart';
-import 'package:tangent/features/fees/views/fees_view.dart';
+import 'package:tangent/features/fees/screens/fees_view.dart';
 
 import 'support/harness.dart';
 
