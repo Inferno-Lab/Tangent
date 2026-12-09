@@ -20,7 +20,6 @@
     "@tangent/contracts": "workspace:*",
     "@tangent/db": "workspace:*",
     "@tangent/security": "workspace:*",
-    "pg": "^8.16.0",
     "drizzle-orm": "^0.45.0"
   },
   "devDependencies": {

@@ -20,9 +20,6 @@ import 'package:tangent/core/utils/clock.dart';
   return h == null || m == null || (h == 0 && m == 0) ? null : (h: h, m: m);
 }
 
-/// Whether the event runs all day (it has no start time of its own).
-bool eventAllDay(SchoolEvent e) => _start(e) == null;
-
 /// The event's start as people read it ("4 pm", "9:30 am"), or "All day"; never "12 am" or a bare "00:00".
 String eventTime(SchoolEvent e) {
   final s = _start(e);

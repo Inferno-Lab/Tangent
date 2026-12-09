@@ -583,6 +583,8 @@ describe('messages and background work through the Hub', () => {
     await h.registry.query('delete from job_queue');
     expect(await hub.queueDaily()).toBeGreaterThan(0);
     expect(await hub.queueDaily()).toBe(0);
+    // Only the job under test, not all nine daily jobs for every school.
+    await h.registry.query("delete from job_queue where kind <> 'fees.lateFines'");
     await h.registry.query('update job_queue set run_at = now()');
     for (let i = 0; i < 4; i++) await hub.tick();
     const jobs = (await h.registry.query("select kind, status, result, last_error from job_queue where kind = 'fees.lateFines'")).rows;
@@ -592,7 +594,8 @@ describe('messages and background work through the Hub', () => {
     await h.registry.query("update job_queue set status = 'queued', run_at = now(), payload = payload || '{\"again\":true}' where kind = 'fees.lateFines'");
     await hub.tick();
     expect((await h.registry.query("select result from job_queue where kind = 'fees.lateFines'")).rows[0].result).toMatch(/^0 late fees/);
-  });
+  // The job charges every overdue invoice of the moved-in school one by one: 7–14 s alone, past the 60 s default when 4 files run at once.
+  }, 180_000);
 
   it('queues each school’s morning jobs for 09:00 on its own clock and its own day (§3.9.9)', async () => {
     const { HubService } = await import('../src/school/hub.service.js');

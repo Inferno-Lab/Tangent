@@ -52,6 +52,10 @@ if (!/^## Work in depth/m.test(readFileSync(new URL('../AGENTS.md', import.meta.
   problems.push('AGENTS.md has lost its "Work in depth" section (the rule every task follows); put it back.');
 }
 
+// A local database folder (.tangent-data, or one under an older name) was once committed: 139 MB of PostgreSQL files.
+const data = git('ls-files').split('\n').filter((f) => /^\.[\w-]+-data\//.test(f));
+if (data.length) problems.push(`${data.length} files of a local data folder are committed (${data[0]}…). Remove them: git rm -r --cached ${data[0].split('/')[0]}`);
+
 // A section's own words, without the template's comments.
 export const section = (body, title) =>
   (body.replace(/\r\n/g, '\n').split(/^## /m).find((s) => s.startsWith(title)) ?? '').slice(title.length).replace(/<!--[\s\S]*?-->/g, '').trim();

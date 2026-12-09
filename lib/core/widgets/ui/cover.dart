@@ -73,9 +73,9 @@ class Cover extends StatelessWidget {
 
 /// The darker binding strip along the left edge of a cover.
 class _SpineDecoration extends Decoration {
-  const _SpineDecoration({this.width = 4});
+  const _SpineDecoration();
 
-  final double width;
+  double get width => 4;
 
   @override
   BoxPainter createBoxPainter([VoidCallback? onChanged]) => _SpinePainter(width);
@@ -100,9 +100,6 @@ class _SpinePainter extends BoxPainter {
       ..restore();
   }
 }
-
-/// Spine decoration usable on bigger custom covers (book shelf, hero bands).
-const spineDecoration = _SpineDecoration(width: 6);
 
 /// The SignIn board's cell art: rows of the deep colour's tints with a few cells in the bright colour. [reveal] (0 to 1)
 /// brings the cells in one after another.
