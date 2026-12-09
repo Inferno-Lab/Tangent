@@ -6,9 +6,10 @@
 // Usage: node tools/i18n-extract.mjs [--dry] [admin|console|ui]...
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-const ROOT = path.resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const AREAS = {
   admin: { src: 'apps/admin/src', from: '@tangent/web-ui' },
   console: { src: 'apps/console/src', from: '@tangent/web-ui' },

@@ -3,8 +3,9 @@
 // are about India on purpose. The rules test runs it; usage: node tools/guard-international.mjs (exits 1 when any are left).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIRS = ['apps/admin/src', 'apps/console/src', 'apps/api/src', 'apps/console-api/src', 'apps/server/src', 'packages', 'lib'];
 const INDIA = /₹|\bINR\b|en-IN|en_IN|Asia\/Kolkata|\bIST\b|istToday|\+91\b|\bGST\b|\bUPI\b|\bCBSE\b|UDISE|\bDLT\b/;
 // Files about India on purpose: its country pack and country data, the Indian payment and SMS providers (and the console's
