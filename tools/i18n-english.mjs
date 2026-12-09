@@ -3,9 +3,10 @@
 // The rules test runs it; usage: node tools/i18n-english.mjs  (prints file:line and the code, exits 1 when any are left).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-const ROOT = path.resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIRS = ['apps/admin/src', 'apps/console/src', 'packages/web-ui/src'];
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = path.join(d, f); return statSync(p).isDirectory() ? (f === 'i18n' ? [] : walk(p)) : /\.tsx?$/.test(f) && !/\.test\./.test(f) ? [p] : []; });
 // Attributes and keys whose strings are code, not words.
