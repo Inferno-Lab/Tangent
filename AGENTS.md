@@ -45,6 +45,7 @@ node tools/check-roles.mjs          # the admin as every starting role: each men
 - Every school API route declares its module or feature with `@RequireModule('fees')` / `@RequireModule('fees.onlinePayment')` or says `@Core()` (default deny; `apps/api/test/plan.test.ts` fails otherwise); a new module or feature goes into `MODULES` in `config-engine` first.
 - A module's data comes in through the one import engine (its kind in `IMPORT_KINDS`, an `Impl` in `packages/db/src/import/kinds.ts`, HANDOFF §15), never a separate importer; a column with fixed values lists them in `options` (the template's dropdown) and checks against the same constant.
 - Never edit an applied SQL migration: add a new file (CI checks). The migrations are the schema; there is no ORM schema to keep in step for a school's database.
+- Ids stay prefixed text (`newId`), and every key column (a primary or foreign key, or text named `id`, `*_id`, `*_ids`, `key`, `slug`) is `text COLLATE "C"`: keys compare byte by byte on any server (`packages/db/src/collation.test.ts` fails otherwise; why in `docs/database-audit/stage3/proposal.md`).
 
 **Build and shell**
 - Declare build-time env in `turbo.json`; `apps/server` imports the API packages from `dist/` (rebuild after changing them).

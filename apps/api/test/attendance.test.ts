@@ -31,6 +31,13 @@ describe('a morning and an afternoon register', () => {
       // The afternoon is still unmarked; the morning's marks stay the morning's.
       expect((await day('&part=pm')).json.submitted).toBe(false);
       expect((await mark('pm', 'absent', 'absent')).status).toBe(200);
+      // Each register has an ordinary id, and marking it again keeps that id (and so its marks' links).
+      const ids = async () => (await h.schoolSql<{ part: string; id: string }>('select part, id from attendance_sessions where class_id = $1 and date = $2 order by part', [cls, date]));
+      const was = await ids();
+      expect(was.map((r) => r.part)).toEqual(['am', 'pm']);
+      for (const r of was) expect(r.id).toMatch(/^ses_[0-9a-z]{10}$/);
+      expect((await mark('am', 'present', 'absent')).status).toBe(200);
+      expect(await ids()).toEqual(was);
       expect((await day('&part=am')).json.marks.find((m: any) => m.studentId === first).status).toBe('present');
       // One line a day: present for one half is a half day; absent both halves is absent.
       const record = async (id: string) => (await call('GET', `/v1/students/${id}`)).json.attendance10.at(-1);
