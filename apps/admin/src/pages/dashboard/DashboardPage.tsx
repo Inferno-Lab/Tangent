@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { dashboardPieces } from '@tangent/config-engine';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { tx, fmtDate, fmtNumber, fmtMoneyShort, fmtMoney, schoolMinutes, type ApprovalRow, type DashboardData } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyCard, IC, type PageIcon, PageScope, Switch, TONES, rollDigits, tintFor, useIsPhone, useToast, EmptyState, t as tr } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyCard, IC, type PageIcon, PageScope, Switch, TONES, problem, rollDigits, tintFor, useIsPhone, useToast, EmptyState, t as tr } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { TodayView } from './TodayView';
@@ -80,6 +80,8 @@ function DashboardDesktop() { const app = useApp();
   const decide = useMutation({ mutationFn: async (a: { n: ApprovalRow; decision: 'approve' | 'undo' }) => { if (a.n.kind === 'attendance') return app.api.attendance.remind();
       return app.api.approvals.decide(a.n.id, { decision: a.decision });
     },
+    // The row was marked done before the server answered: put it back as it really is and say why.
+    onError: (e, a) => { setDone((s) => ({ ...s, [a.n.id]: a.decision === 'undo' })); say(Object.values(problem(e))[0], 'bad'); },
     onSettled: () => void qc.invalidateQueries({ queryKey: ['dashboard'] }) });
 
   const d: DashboardData | undefined = q.data;
@@ -116,7 +118,8 @@ function DashboardDesktop() { const app = useApp();
         view: n.kind === 'attendance' ? () => app.go('/attendance') : () => app.go('/approvals'),
         act: () => { setDone((s) => ({ ...s, [n.id]: true }));
           decide.mutate({ n, decision: 'approve' });
-          say(n.doneText, 'ok', n.id === 'att_reminder' ? undefined : { label: tr('admin.dashboard_page.undo'),
+          // Undo is for whoever may decide the kind (the server's rule); a class teacher's answer stands.
+          say(n.doneText, 'ok', n.id === 'att_reminder' || !may('approvals.decide') ? undefined : { label: tr('admin.dashboard_page.undo'),
             onPress: () => { setDone((s) => ({ ...s, [n.id]: false })); clear(); if (n.kind !== 'attendance') decide.mutate({ n, decision: 'undo' }); } });
         } };
     });

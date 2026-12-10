@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { firstName, fmtMoneyShort, schoolMinutes, type ApprovalRow } from '@tangent/contracts';
-import { EmptyCard, PageScope, TONES, useToast, t } from '@tangent/web-ui';
+import { EmptyCard, PageScope, TONES, problem, useToast, t } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { PhoneView } from './phone.view';
@@ -19,7 +19,11 @@ export function PhoneDashboard() { const app = useApp();
   const { toast, say } = useToast();
   const q = useQuery({ queryKey: ['dashboard', 6], queryFn: () => app.api.dashboard(6), refetchInterval: 20_000, placeholderData: keepPreviousData });
   const decide = useMutation({ mutationFn: async (a: { n: ApprovalRow; decision: 'approve' | 'undo' }) => (a.n.kind === 'attendance' ? app.api.attendance.remind() : app.api.approvals.decide(a.n.id, { decision: a.decision })),
+    // The row was marked done before the server answered: put it back as it really is and say why.
+    onError: (e, a) => { setDone((s) => ({ ...s, [a.n.id]: a.decision === 'undo' })); say(Object.values(problem(e))[0], 'bad'); },
     onSettled: () => void qc.invalidateQueries({ queryKey: ['dashboard'] }) });
+  // Undo is for whoever may decide the kind (the server's rule); a class teacher's answer stands.
+  const mayUndo = app.user.permissions.includes('approvals.decide');
   const d = q.data;
 
   if (q.isError && !d) { return (
@@ -35,8 +39,9 @@ export function PhoneDashboard() { const app = useApp();
 
   const items = d.needsYou.map((n) => { const tone = TONES[n.tone] ?? TONES.violet!;
     const isDone = !!done[n.id];
-    return { id: n.id, i: n.initials, t: n.title, s: n.kind === 'attendance' ? fewNames(n.subtitle) : n.subtitle, bg: tone.bg, fg: tone.fg, cls: isDone ? 'gone' : '', l: isDone ? t('admin.phone_dashboard.undo') : n.action,
+    return { id: n.id, i: n.initials, t: n.title, s: n.kind === 'attendance' ? fewNames(n.subtitle) : n.subtitle, bg: tone.bg, fg: tone.fg, cls: isDone ? 'gone' : '', l: isDone && (mayUndo || n.kind === 'attendance') ? t('admin.phone_dashboard.undo') : n.action,
       go: () => { const next = !isDone;
+        if (!next && n.kind !== 'attendance' && !mayUndo) return;
         setDone((s) => ({ ...s, [n.id]: next }));
         decide.mutate({ n, decision: next ? 'approve' : 'undo' });
         if (next) say(n.doneText);
