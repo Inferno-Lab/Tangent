@@ -24,9 +24,9 @@ export function FleetPage() { const app = useApp();
   const refresh = () => void qc.invalidateQueries({ predicate: (q) => ['fleet', 'schools', 'releases'].includes(String(q.queryKey[0])) });
   const pause = useMutation({ mutationFn: (b: { id: string; paused: boolean }) => app.api.releases.pause(b.id, b.paused), onSuccess: refresh, onError: (e) => setError((e as Error).message) });
   const rollback = useMutation({ mutationFn: (id: string) => app.api.releases.rollback(id), onSuccess: () => { setConfirm(false); refresh(); }, onError: (e) => setError((e as Error).message) });
-  const probe = useMutation({ mutationFn: app.api.probe, onSuccess: refresh });
+  const probe = useMutation({ mutationFn: app.api.probe, onSuccess: refresh, onError: (e) => setError((e as Error).message) });
   // Dismissed for this person only, and remembered by the server.
-  const dismiss = useMutation({ mutationFn: app.api.dismissIncident, onSuccess: refresh });
+  const dismiss = useMutation({ mutationFn: app.api.dismissIncident, onSuccess: refresh, onError: (e) => setError((e as Error).message) });
 
   useEffect(() => { if (f && ci < 0) setCi(Math.min(23, new Date().getHours())); }, [f, ci]);
 

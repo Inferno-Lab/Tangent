@@ -279,7 +279,7 @@ export function TemplateDialog({ connectionId, messageKey, t, onClose, onDone }:
   const [err, setErr] = useState<Record<string, string>>({});
   const set = (k: keyof typeof f) => (x: string) => { setF((o) => ({ ...o, [k]: x })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const save = useMutation({ mutationFn: () => app.api.integrations.template({ connectionId, messageKey, ...f }), onSuccess: () => onDone(tr('console.integrations_page.is_mapped', { label: m.label })), onError: (e) => { setErr(fields(e)); shake.hit(); } });
-  const unmap = useMutation({ mutationFn: () => app.api.integrations.untemplate(t!.id), onSuccess: () => onDone(tr('console.integrations_page.is_no_longer_mapped', { label: m.label })) });
+  const unmap = useMutation({ mutationFn: () => app.api.integrations.untemplate(t!.id), onSuccess: () => onDone(tr('console.integrations_page.is_no_longer_mapped', { label: m.label })), onError: (e) => { setErr(fields(e)); shake.hit(); } });
   return (
     <Dialog title={m.label} onClose={onClose} width={560} shake={shake.cls}>
       <div className="stack">
