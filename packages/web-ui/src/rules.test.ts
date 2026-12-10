@@ -173,6 +173,18 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(tsx, /Object\.values\([\w.?]*fields[^)]*\)\[0\]/), 'keep every field’s message: setErr(problem(e))').toEqual([]);
   });
 
+  // A change that fails silently looks done until the page reloads (the dashboard's Review showed done; the leave stayed waiting).
+  it('says when a change did not go through', () => {
+    const silent = allTsx.flatMap((f) => [...read(f).matchAll(/const (\w+) = useMutation\(/g)].flatMap((m) => {
+      const src = read(f);
+      let depth = 0, end = m.index + m[0].length - 1;
+      for (; end < src.length; end++) { if (src[end] === '(') depth++; else if (src[end] === ')' && !--depth) break; }
+      const shown = /onError/.test(src.slice(m.index, end)) || new RegExp(`\\b${m[1]}\\.(error|isError|mutateAsync)\\b`).test(src);
+      return shown ? [] : [`${rel(f)}:${src.slice(0, m.index).split('\n').length}  ${m[1]}`];
+    }));
+    expect(silent, 'give the mutation an onError that says what went wrong (and puts back what it showed early), or show its .error').toEqual([]);
+  });
+
   it('keeps the value of every row in the same place', () => {
     expect(hits(allTsx, /className="kv[^"]*" style=\{\{[^}]*flexWrap/), 'a .kv that wraps drops its value in some rows only: use className="kv stk"').toEqual([]);
   });
