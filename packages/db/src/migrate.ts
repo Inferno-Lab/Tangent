@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 export type MigrationSet = 'school' | 'registry';
 export type MigrationKind = 'expand' | 'backfill' | 'contract';
@@ -67,6 +67,30 @@ export async function pendingMigrations(pool: Pool, set: MigrationSet): Promise<
 }
 
 /**
+ * A migration renumbered after it ran (a branch rebased onto a new one) has the same content under a new name. Its row takes the
+ * new name, or goes if the new name already ran, so it never runs twice and backups list only today's names.
+ */
+async function followRenames(client: PoolClient, files: MigrationFile[]): Promise<void> {
+  await client.query('begin');
+  try {
+    await client.query('select pg_advisory_xact_lock($1)', [LOCK_KEY]);
+    const rows = (await client.query<{ tag: string; checksum: string }>('select tag, checksum from schema_migrations')).rows;
+    const done = new Set(rows.map((r) => r.tag));
+    const names = new Set(files.map((f) => f.tag));
+    for (const r of rows.filter((x) => !names.has(x.tag))) {
+      const same = files.filter((f) => f.checksum === r.checksum || f.ranAs === r.checksum);
+      if (same.length !== 1) continue; // not a rename we can be sure of: left as it is
+      if (done.has(same[0]!.tag)) await client.query('delete from schema_migrations where tag = $1', [r.tag]);
+      else { await client.query('update schema_migrations set tag = $2 where tag = $1', [r.tag, same[0]!.tag]); done.add(same[0]!.tag); }
+    }
+    await client.query('commit');
+  } catch (err) {
+    await client.query('rollback').catch(() => undefined);
+    throw err;
+  }
+}
+
+/**
  * Applies every pending migration in order, each in its own transaction. A failure stops the run and leaves
  * earlier migrations applied. Returns what ran. `only` limits the run to migrations up to and including a tag.
  */
@@ -75,7 +99,9 @@ export async function migrate(pool: Pool, set: MigrationSet, opts: { upTo?: stri
   const client = await pool.connect();
   const applied: AppliedMigration[] = [];
   try {
-    for (const m of await loadMigrations(set)) {
+    const files = await loadMigrations(set);
+    await followRenames(client, files);
+    for (const m of files) {
       const started = Date.now();
       try {
         await client.query('begin');

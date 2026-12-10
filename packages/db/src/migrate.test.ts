@@ -50,6 +50,22 @@ describe('migrations', () => {
     } finally { await pool.end(); }
   });
 
+  it('never runs a renumbered migration again, and keeps only today’s names', async () => {
+    const pool = new pg.Pool({ connectionString: await ensureDatabase(server.url, 'school_test_renamed'), max: 2 });
+    try {
+      await migrate(pool, 'school');
+      const files = await loadMigrations('school');
+      const [last, prev] = [files.at(-1)!, files.at(-2)!];
+      // A branch ran `last` under an older number, then was rebased: only the old name is recorded.
+      await pool.query("update schema_migrations set tag = '0000_was_last' where tag = $1", [last.tag]);
+      // And a dev database that already ran `prev` twice, under its old and new names (what renumbering did before).
+      await pool.query("insert into schema_migrations (tag, kind, checksum) values ('0000_was_prev', $1, $2)", [prev.kind, prev.checksum]);
+      expect(await migrate(pool, 'school')).toEqual([]);
+      const tags = (await pool.query<{ tag: string }>('select tag from schema_migrations order by tag')).rows.map((r) => r.tag);
+      expect(tags).toEqual(files.map((f) => f.tag));
+    } finally { await pool.end(); }
+  });
+
   it('never lets a delete take a school’s records or money with it', async () => {
     const pool = new pg.Pool({ connectionString: await ensureDatabase(server.url, 'school_test_keys'), max: 2 });
     try {
