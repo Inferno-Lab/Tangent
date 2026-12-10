@@ -218,6 +218,7 @@ function Technical({ d, onAct, busy }: { d: SchoolDetail; onAct: (a: ActionKey, 
         <div className="kv">{tr('console.school_page.address')}<b style={{ overflowWrap: 'anywhere' }}>{d.adminUrl}</b></div>
         <div className="help">{tr('console.school_page.checked_every_minute_two_failures')}</div>
         <div style={{ marginTop: 12 }}><button className="btn" onClick={() => probe.mutate()} disabled={probe.isPending}>{probe.isPending ? tr('console.school_page.checking') : tr('console.school_page.check_this_school_now')}</button></div>
+        {probe.error && <FormError err={problem(probe.error)} />}
       </Card>
       <Card title={tr('console.school_page.running_versions')} span="s6">
         <div className="kv">{tr('console.school_page.school_api')}<b>{d.versions.api}</b></div>

@@ -17,7 +17,7 @@ export function SupportPage() {
   const sessions = useQuery({ queryKey: ['support'], queryFn: app.api.support.list, enabled: app.can('support.access'), refetchInterval: 15_000 });
   const [school, setSchool] = useState('');
   const [who, setWho] = useState('');
-  const end = useMutation({ mutationFn: (id: string) => app.api.support.end(id), onSuccess: () => { void qc.invalidateQueries({ queryKey: ['support'] }); say(t('console.support_page.session_ended')); } });
+  const end = useMutation({ mutationFn: (id: string) => app.api.support.end(id), onSuccess: () => { void qc.invalidateQueries({ queryKey: ['support'] }); say(t('console.support_page.session_ended')); }, onError: (e) => say((e as Error).message, 'bad') });
   if (!app.can('support.access')) {
     return (
       <Page title={t('console.support_page.support_sessions')} sub={t('console.support_page.looks_inside_schools_to_help')}>
