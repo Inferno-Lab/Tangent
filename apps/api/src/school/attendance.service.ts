@@ -1,7 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { itemName, type AttendanceMarkDef, type RegisterPart, markMeaning, schoolInstant, schoolMinutes, schoolZone, addDays, dayName, schoolToday, type AttendanceDay, type AttendanceDayPut, type AttendanceWeekPoint, type PeriodMarksPut, type PeriodRoll, tx } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
-import { enqueue as enqueueJob, type Job } from '@tangent/db';
+import { enqueue as enqueueJob, newId, type Job } from '@tangent/db';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
 import { AuditService, Messenger, SettingsService, mayTeach } from './support.js';
@@ -152,7 +152,8 @@ export class AttendanceService implements OnModuleInit {
     const before = new Map((await t.pool.query<{ student_id: string; status: string }>(
       'select m.student_id, m.status from attendance_marks m join attendance_sessions x on x.id = m.session_id where x.class_id = $1 and x.date = $2 and x.part = $3', [body.classId, body.date, part])).rows.map((r) => [r.student_id, r.status]));
     const client = await t.pool.connect();
-    let sid = `att_${body.classId}_${body.date}${part === 'day' ? '' : `_${part}`}`;
+    // The register is (class, date, part); its id is an ordinary one, like an imported register's (a built id doubled every mark's key).
+    let sid = newId('ses');
     try {
       await client.query('begin');
       // An existing register keeps its id (and so its marks' links).
