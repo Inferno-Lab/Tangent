@@ -135,9 +135,9 @@ class _Figures extends StatelessWidget {
               if (i > 0) const SizedBox(height: 8),
               Row(
                 children: [
+                  // An odd last figure takes the whole row rather than leave half of it empty.
                   Expanded(child: tile(four[i])),
-                  const SizedBox(width: 8),
-                  Expanded(child: i + 1 < four.length ? tile(four[i + 1]) : const SizedBox.shrink()),
+                  if (i + 1 < four.length) ...[const SizedBox(width: 8), Expanded(child: tile(four[i + 1]))],
                 ],
               ),
             ],
