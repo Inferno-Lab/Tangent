@@ -25,13 +25,13 @@
 /* The dock and its "more" sheet exist only on a phone. */
 .nest .dock{display:none}
 @media (max-width:900px){
-  .nest .dock{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;display:flex;gap:4px;padding:6px;border-radius:999px;background:var(--deep);box-shadow:none}
+  .nest .dock{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;display:flex;width:max-content;max-width:calc(100vw - 24px);gap:4px;padding:6px;border-radius:999px;background:var(--deep);box-shadow:none}
   .nest .dock button{position:relative;width:56px;height:52px;border-radius:999px;border:0;background:none;color:color-mix(in srgb,var(--on-deep) 72%,transparent);display:grid;place-items:center;cursor:pointer;transition:color var(--t3) var(--es),width var(--t3) var(--e),background var(--t3) var(--es)}
-  .nest .dock button.on{width:112px;background:var(--s1);color:var(--ink)}
+  /* The open tab grows to its whole label (Attendance, हाज़िरी…); a label too long for the phone wraps, never cut. */
+  .nest .dock button.on{width:auto;min-width:112px;padding-inline:14px 16px;display:flex;align-items:center;gap:8px;background:var(--s1);color:var(--ink)}
   .nest .dock button svg{width:22px;height:22px;grid-area:1/1}
   .nest .dock button span{grid-area:1/1;font:700 13px var(--fb);margin-inline-start:32px;opacity:0;max-width:0;overflow:hidden;white-space:nowrap;transition:opacity var(--t3) var(--es)}
-  .nest .dock button.on span{opacity:1;max-width:64px}
-  .nest .dock button.on svg{margin-inline-end:48px}
+  .nest .dock button.on span{opacity:1;max-width:calc(100vw - 276px);margin:0;white-space:normal;overflow-wrap:break-word;line-height:1.1;text-align:start}
   .nest .sheet{position:fixed;inset-inline-start:0;inset-inline-end:0;bottom:0;z-index:70;max-height:82dvh;overflow:auto;background:var(--s1);border-radius:28px 28px 0 0;padding:10px 20px calc(24px + env(safe-area-inset-bottom));box-shadow:var(--sh3);animation:nSheet var(--t3) var(--e) both}
   .nest .sheet[data-leaving]{animation:nSheetO var(--t2) var(--es) forwards}
   .nest .sheet .grab{width:44px;height:5px;border-radius:2px;background:var(--line2);margin:0 auto 12px}

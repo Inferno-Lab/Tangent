@@ -68,6 +68,13 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(allTsx, /alignItems:\s*'(flex-)?end'/, (l) => !/className="fx"/.test(l)), 'put the row in className="fend" (or "frow" when a message shows under a field), blocks.css').toEqual([]);
   });
 
+  it('fits the dock’s open tab to its whole label in every language, never a fixed width that cuts it', () => {
+    const dock = read(path.join(root, 'packages/web-ui/src/shell/shell.css'));
+    const rule = (sel: string) => [...dock.matchAll(new RegExp(`${sel.replace(/[.]/g, '\\.')}\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join(';');
+    expect(rule('.nest .dock'), 'the dock sizes to its buttons (left:50% alone caps it at half the window)').toMatch(/width:max-content/);
+    expect(rule('.nest .dock button.on'), 'the open tab grows with its label').not.toMatch(/(^|;)width:\d+px/);
+    expect(rule('.nest .dock button.on span'), 'the label is never capped at a fixed width').not.toMatch(/max-width:\d+px/);
+  });
   it('keeps an action a button and a hidden input hidden', () => {
     // A link that goes nowhere (href="#…" with preventDefault) is a button to a screen reader, and its 18px line is a poor target.
     expect(hits(allTsx, /<a[^>]*href="#/), 'use <button type="button" className="lnk">').toEqual([]);
