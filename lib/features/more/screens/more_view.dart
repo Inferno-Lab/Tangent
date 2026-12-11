@@ -12,6 +12,7 @@ import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
+import 'package:tangent/core/translations/app_translations.dart';
 import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
@@ -117,12 +118,18 @@ class MoreView extends GetView<MoreController> {
     ),
   ];
 
+  /// Each language's words back to their English, for finding a page by its English name.
+  static final _inEnglish = <String, Map<String, String>>{};
+
   /// What the search found: this page's own rows first, then the school's notices, homework, events and chats.
   List<Widget> _results(BuildContext context, List<(String, List<MoreRow>)> groups, String q) {
     final c = context.app;
     final s = controller.search;
     bool has(String text) => text.toLowerCase().contains(q.toLowerCase());
-    final pages = [for (final (_, rows) in groups) ...rows.where((r) => r.colour != 'bad' && (has(r.title) || has(r.line)))];
+    // A page is found by its English name too: many people type "bus" or "fees" whatever language the app is in.
+    final lang = Get.locale?.languageCode ?? 'en';
+    final inEnglish = lang == 'en' ? const <String, String>{} : (_inEnglish[lang] ??= {for (final e in english.entries) e.key.tr: e.value});
+    final pages = [for (final (_, rows) in groups) ...rows.where((r) => r.colour != 'bad' && (has(r.title) || has(r.line) || has(inEnglish[r.title] ?? '')))];
     final chat = Get.find<ChatListController>();
     final threads = chat.threads.where((t) => has(t.title) || has(t.subtitle) || has(chat.previews[t.id]?.text ?? '')).toList();
     final talked = {for (final t in chat.threads) t.title.split(',').first};
