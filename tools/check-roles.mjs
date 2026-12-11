@@ -59,6 +59,15 @@ const walk = async ([key, person]) => {
     const away = at !== path || (await page.evaluate(() => /Go to the dashboard|Ask Tangent to add it/.test(document.querySelector('.mn')?.textContent ?? '')));
     if (!away) out.push(`${path}: not on their menu, but it opens`);
     for (const e of new Set(errors).values()) if (!/^40[34] GET/.test(e)) out.push(`${path} (not theirs): ${e}`);
+    // Leaving the closed page draws the next one, never the closed one in between (which would ask for what it may not see).
+    const back = page.locator('.mn').getByText('Go to the dashboard', { exact: true });
+    if (await back.count()) {
+      errors = [];
+      await back.first().click();
+      await page.waitForLoadState('networkidle').catch(() => undefined);
+      await page.waitForTimeout(250);
+      for (const e of new Set(errors)) out.push(`${path} (not theirs), leaving it: ${e}`);
+    }
   }
   await ctx.close();
   if (out.length) failed++;
