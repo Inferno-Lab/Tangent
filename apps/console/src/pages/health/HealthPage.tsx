@@ -104,12 +104,13 @@ export function HealthPage() { const app = useApp();
               </div>
               {errors.isError ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="alert" title={tr('console.health_page.could_not_load')} body={(errors.error as Error).message} /></div>
                 : !errs.length ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="checkCircle" title={tr('console.health_page.no_errors', { which: handled ? 'all' : 'unhandled' })} body={tr('console.health_page.nothing_has_gone_wrong_in')} /></div> : (
-                  <div style={{ '--cols': 'minmax(0,1fr) 64px 90px' } as React.CSSProperties} className={errs.length > 25 ? 'lscroll' : undefined} data-even-scroll="">
+                  <div style={{ '--cols': 'minmax(0,1fr) 88px' } as React.CSSProperties} className={errs.length > 25 ? 'lscroll' : undefined} data-even-scroll="">
                     {errs.map((e) => (
                       <Fragment key={e.fingerprint}>
                         <button type="button" className="trow" aria-expanded={open === e.fingerprint} onClick={() => setOpen(open === e.fingerprint ? '' : e.fingerprint)} style={{ paddingBlock: 12, width: '100%', textAlign: 'start' }}>
                           <span style={{ minWidth: 0 }}><b style={{ overflowWrap: 'anywhere' }}>{e.message}</b><small style={{ overflowWrap: 'anywhere' }}>{[e.source, e.schoolSlug ?? tr('console.health_page.every_school'), e.url].filter(Boolean).join(' · ')}</small></span>
-                          <b className="r num">{e.count}×</b><span className="r t2">{ago(e.lastAt)}</span>
+                          {/* How often and how lately, one over the other: side by side they left a phone's message 90px. */}
+                          <span className="r"><b className="num" style={{ display: 'block' }}>{e.count}×</b><small className="t2" style={{ display: 'block' }}>{ago(e.lastAt)}</small></span>
                         </button>
                         {open === e.fingerprint && (
                           <div className="vc" style={{ gap: 10, padding: '4px 24px 16px', borderTop: 0 }}>
