@@ -67,7 +67,7 @@ export function PhoneView({ v }: { v: any }) {
                     <b>{it.t}</b>
                     <small>{it.s}</small>
                   </div>
-                  <button className="btn" style={{ height: "40px", padding: "0 16px" } as CSSProperties} onClick={it.go}>
+                  <button className="btn" style={{ height: "40px", padding: "0 16px" } as CSSProperties} disabled={it.still} onClick={it.go}>
                     {it.l}
                   </button>
                 </div>

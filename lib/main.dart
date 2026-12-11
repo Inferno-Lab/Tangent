@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/app.dart';
 import 'package:tangent/core/config/app_config.dart';
+import 'package:tangent/core/routes/middlewares.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/connectivity_service.dart';
 import 'package:tangent/core/services/error_reporter.dart';
@@ -33,5 +34,7 @@ Future<void> main() async {
   await SchoolConfig.restore();
   Get.put(ConnectivityService(), permanent: true);
   Get.put(SessionBus(), permanent: true);
+  // Links are looked at before the app's navigator opens them (a payment's way back must not stack a page on its sheet).
+  WidgetsBinding.instance.addObserver(DeepLinks.arrivals);
   runApp(const TangentApp());
 }

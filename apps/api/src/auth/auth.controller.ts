@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
-import { tx, readLists, AppSignIn, DEFAULT_APP_SIGN_IN, APP_ROLE_KEYS, CodeRequest, ContactFinish, ContactStart, type SessionRow, DEFAULT_BRAND, appTokens, hueOf, LoginRequest, PasswordChange, PinSet, USER_PREFS, UserPrefPut, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, type EffectiveConfig, type LoginChallenge, type SchoolBrand, type LoginResponse, type SessionUser, type TokenPair } from '@tangent/contracts';
+import { tx, readLists, APP_ROLE_KEYS, CodeRequest, ContactFinish, ContactStart, type SessionRow, DEFAULT_BRAND, appTokens, hueOf, LoginRequest, PasswordChange, PinSet, USER_PREFS, UserPrefPut, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, type EffectiveConfig, type LoginChallenge, type SchoolBrand, type LoginResponse, type SessionUser, type TokenPair } from '@tangent/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ApiError, Limiter, ZodPipe } from '@tangent/nest-kit';
 import { z } from 'zod';
@@ -173,7 +173,7 @@ export class MeController {
     return {
       ...cfg.school, logoUrl: await this.files.logoUrl(t), hue, palette: { light: appTokens(hue, 'light'), dark: appTokens(hue, 'dark'), amoled: appTokens(hue, 'amoled') },
       privacy: cfg.privacy,
-      signIn: AppSignIn.safeParse(await this.settings.value<unknown>(t, 'app.signIn', undefined)).data ?? DEFAULT_APP_SIGN_IN,
+      signIn: await this.settings.signInRules(t),
       roles: AppRoles.safeParse(await this.settings.value<unknown>(t, 'app.roles', undefined)).data ?? ['parent', 'teacher'],
     };
   }

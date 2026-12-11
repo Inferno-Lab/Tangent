@@ -285,7 +285,6 @@
  "fees.of_paid": "من @total مدفوع",
  "fees.overdue_since": "متأخر منذ @date",
  "fees.paid": "مدفوع",
- "fees.paid_amount": "مدفوع · @amount",
  "fees.paid_line": "دُفع @date · @method",
  "fees.paid_on": "تاريخ الدفع",
  "fees.paid_on_line": "@amount في @date",

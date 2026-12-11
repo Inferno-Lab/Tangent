@@ -10,7 +10,8 @@ font-family:var(--fb);color:var(--ink);background:var(--bd);-webkit-font-smoothi
 .nest *,.nest *::before,.nest *::after{box-sizing:border-box}
 /* Letter spacing suits Latin letters; it pulls joined scripts apart (Devanagari, Gujarati, Arabic) or crowds them. */
 :is(:lang(hi),:lang(mr),:lang(ne),:lang(gu),:lang(bn),:lang(pa),:lang(ta),:lang(te),:lang(kn),:lang(ml),:lang(or),:lang(si),:lang(ar),:lang(ur),:lang(fa)) :is(.nest,.nest *,.pg-login *):not(code,code *,input){letter-spacing:0!important}
-.nest.dark,.nest .dark{--sh1:0 0 0 0 transparent;--sh2:0 8px 20px -12px color-mix(in srgb,var(--bd) 70%,transparent);--sh3:0 18px 44px -20px color-mix(in srgb,var(--bd) 85%,transparent)}
+/* The dark theme holds on the screen only (SCREEN_ONLY in contracts/hue.ts): paper is light, and the page behind the print window keeps its theme. */
+@media not print{.nest.dark,.nest .dark{--sh1:0 0 0 0 transparent;--sh2:0 8px 20px -12px color-mix(in srgb,var(--bd) 70%,transparent);--sh3:0 18px 44px -20px color-mix(in srgb,var(--bd) 85%,transparent)}}
 .nest ::selection{background:color-mix(in srgb,var(--brand) 30%,transparent)}
 .nest :focus-visible{outline:2.5px solid var(--ink);outline-offset:3px}
 .nest button{font-family:var(--fb)}

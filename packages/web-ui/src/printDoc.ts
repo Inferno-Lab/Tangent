@@ -55,10 +55,5 @@ export function printDoc(d: PrintDoc): void {
   window.addEventListener('afterprint', () => { paper.remove(); document.title = was; }, { once: true });
   window.print();
 }
-
-/** A page printed from the browser's own menu prints in the light colours: a dark page's pale text would vanish on paper. */
-if (typeof window !== 'undefined') {
-  let dark: Element[] = [];
-  window.addEventListener('beforeprint', () => { dark = [...document.querySelectorAll('.nest.dark')]; dark.forEach((e) => e.classList.remove('dark')); });
-  window.addEventListener('afterprint', () => { dark.forEach((e) => e.classList.add('dark')); dark = []; });
-}
+// A page printed from the browser's own menu prints in the light colours too: the dark theme's rules hold on the screen only
+// (SCREEN_ONLY), so nothing on the page behind the print window changes.

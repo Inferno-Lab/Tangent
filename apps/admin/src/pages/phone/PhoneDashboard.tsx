@@ -38,16 +38,19 @@ export function PhoneDashboard() { const app = useApp();
   }
 
   const items = d.needsYou.map((n) => { const tone = TONES[n.tone] ?? TONES.violet!;
-    const isDone = !!done[n.id];
-    return { id: n.id, i: n.initials, t: n.title, s: n.kind === 'attendance' ? fewNames(n.subtitle) : n.subtitle, bg: tone.bg, fg: tone.fg, cls: isDone ? 'gone' : '', l: isDone && (mayUndo || n.kind === 'attendance') ? t('admin.phone_dashboard.undo') : n.action,
+    // Done is what the server says (a reminder sent for this register), or what was just pressed until it answers.
+    const isDone = n.status !== 'pending' || !!done[n.id];
+    // A sent reminder cannot be taken back, and only whoever may decide can undo a decision.
+    const undoable = mayUndo && n.kind !== 'attendance';
+    return { id: n.id, i: n.initials, t: n.title, s: n.kind === 'attendance' ? fewNames(n.subtitle) : n.subtitle, bg: tone.bg, fg: tone.fg, cls: isDone ? 'gone' : '', done: isDone, still: isDone && !undoable, l: isDone && undoable ? t('admin.phone_dashboard.undo') : n.action,
       go: () => { const next = !isDone;
-        if (!next && n.kind !== 'attendance' && !mayUndo) return;
+        if (!next && !undoable) return;
         setDone((s) => ({ ...s, [n.id]: next }));
         decide.mutate({ n, decision: next ? 'approve' : 'undo' });
         if (next) say(n.doneText);
       } };
   });
-  const left = items.filter((i) => !done[i.id]).length;
+  const left = items.filter((i) => !i.done).length;
   const pts = d.charts.fees.points;
   const max = Math.max(1, ...pts.map((p) => p.amount));
   const peak = pts.reduce((m, p) => (p.amount > m ? p.amount : m), 0);

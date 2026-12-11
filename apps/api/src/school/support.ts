@@ -3,7 +3,7 @@ import { StaleSettings, newId, recordSettingsVersion, writeSettings } from '@tan
 import { checkSchoolChanges, maySetting, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import { ApiError, forbidden } from '@tangent/nest-kit';
 import type { Registry } from '@tangent/tenancy';
-import { formatMessage, tx, type ApprovalKind, TimetableCycle, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc } from '@tangent/contracts';
+import { AppSignIn, DEFAULT_APP_SIGN_IN, type AppRoleKey, type AppSignInRule, formatMessage, tx, type ApprovalKind, TimetableCycle, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc } from '@tangent/contracts';
 import { approvalText, keep } from './approval-text.js';
 import { REGISTRY, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
@@ -231,6 +231,11 @@ export class SettingsService {
   async value<T>(t: TenantCtx, key: string, fallback: T): Promise<T> {
     const v = (await this.settingsOf(t))[key];
     return (v === undefined ? fallback : v) as T;
+  }
+
+  /** How each role signs in to the app (app.signIn), as the console set it: the sign-in, the app's sign-in page and the invites read this one. */
+  async signInRules(t: TenantCtx): Promise<Record<AppRoleKey, AppSignInRule>> {
+    return AppSignIn.safeParse(await this.value<unknown>(t, 'app.signIn', undefined)).data ?? DEFAULT_APP_SIGN_IN;
   }
 
   /**

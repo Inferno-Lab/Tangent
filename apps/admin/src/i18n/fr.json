@@ -187,7 +187,6 @@
  "admin.dashboard_page.receipt_to_cancel": "reçu à annuler",
  "admin.dashboard_page.receipts_to_cancel": "reçus à annuler",
  "admin.dashboard_page.reminder": "Rappel · {fewNames}",
- "admin.dashboard_page.reminders_sent_to_the_class": "Rappels envoyés aux {@teachers} de {@class}.",
  "admin.dashboard_page.that_didn_t_load": "Chargement impossible",
  "admin.dashboard_page.this_week": "Cette semaine",
  "admin.dashboard_page.today": "Aujourd’hui",

@@ -8,7 +8,7 @@ import { EmptyNote, Icon, MenuButton, PageScope, Roll, Segmented, ToastSlot, rol
 type V = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const heatCls = (absent: number, unmarked: boolean) => (unmarked ? 'h0' : absent === 0 ? 'h1' : absent === 1 ? 'h2' : absent === 2 ? 'h3' : absent < 5 ? 'h4' : 'h5');
-const NEED_ICON: Record<string, IconName> = { attendance: 'warning', leave: 'calendar', fee_waiver: 'fees', notice: 'notices', admission: 'admissions', photo: 'gallery' };
+const NEED_ICON: Record<string, IconName> = { attendance: 'warning', leave: 'calendar', staff_leave: 'calendar', fee_waiver: 'fees', notice: 'notices', admission: 'admissions', photo: 'gallery' };
 
 export function TodayView({ v, d }: { v: V; d: DashboardData }) {
   const rolls = d.classRolls;
@@ -61,6 +61,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
                 </div>
               </div>
               <div className="fx" style={{ gap: 10, marginTop: 'auto', flexWrap: 'wrap' }}>
+                {allNot.length > 0 && v.reminded && <button className="btn bri" disabled><Icon name="check" className="i" />{v.reminded}</button>}
                 {allNot.length > 0 && v.remind && <button className="btn bri" onClick={v.remind}><Icon name="notifications" className="i" />{tr('admin.today_view.remind', { who: listOf(allNot.length > 2 ? [...allNot.slice(0, 2), tr('admin.today_view.and_more', { n: allNot.length - 2 })] : allNot) })}</button>}
                 <button className="btn ond" onClick={() => v.goto('/attendance')}>{tr('admin.today_view.open_attendance')}</button>
               </div>
@@ -90,7 +91,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
               <div className="rows">
                 {v.needs.map((n: V, i: number) => (
                   <div key={i} className="row" style={{ opacity: n.open ? 1 : 0.55 }}>
-                    <span className={`ht ${d.needsYou[i]?.kind === 'attendance' ? 'warn' : ''}`}><Icon name={NEED_ICON[d.needsYou[i]?.kind ?? ''] ?? 'approvals'} className="i" /></span>
+                    <span className={`ht ${n.kind === 'attendance' ? 'warn' : ''}`}><Icon name={NEED_ICON[n.kind] ?? 'approvals'} className="i" /></span>
                     <button className="grow" style={{ textAlign: 'start', minWidth: 0 }} onClick={n.view} data-tip={n.tip}><b>{n.t}</b><small>{n.s}</small></button>
                     {n.open ? <button className="btn ton sm" onClick={n.act}>{n.a}</button> : <span className="tag ok"><Icon name="check" size={14} className="i" />{tr('admin.today_view.done')}</span>}
                   </div>

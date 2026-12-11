@@ -31,7 +31,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 function page(title: string, body: string): string {
   const vars = (m: HueMode) => { const c = { ...hueTokens(CONSOLE_HUE, m), ...WEB_NEUTRALS[m] }; return `--bg:${c.bg};--s1:${c.s1};--s2:${c.s2};--line:${c.line2};--ink:${c.t1};--ink2:${c.t2};--brand:${c.brand};--on:${c['on-brand']}`; };
   return `<!doctype html><html lang="${textLang()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${esc(title)}</title>
-<style>:root{${vars('light')}}@media (prefers-color-scheme:dark){:root{${vars('dark')}}}
+<style>:root{${vars('light')}}@media screen and (prefers-color-scheme:dark){:root{${vars('dark')}}}
 body{margin:0;font:16px/1.55 Manrope,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);display:grid;place-content:center;justify-items:center;gap:20px;min-height:100vh;padding:20px;box-sizing:border-box}
 main{width:min(420px,100%);padding:32px;box-sizing:border-box;background:var(--s1);border-radius:24px}h1{font-size:24px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px}p{margin:0 0 20px;color:var(--ink2)}p:last-child{margin:0}.amt{font-size:34px;font-weight:700;letter-spacing:-.03em;margin:8px 0 16px}
 .note{font-size:13px;padding:12px 16px;border-radius:14px;background:var(--s2);color:var(--ink2);margin-bottom:20px}

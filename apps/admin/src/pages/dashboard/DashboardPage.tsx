@@ -113,8 +113,9 @@ function DashboardDesktop() { const app = useApp();
     const grid = [0, 1, 2, 3, 4].map((g) => ({ b: 30 + (g / 4) * H, l: kind === 'fees' ? (g === 0 ? '0' : money((max / 4) * g)) : `${(max / 4) * g}%` }));
     // Requests to decide first, then reminders (a class not marked yet): two kinds of thing, never mixed in one order.
     const needs = [...d.needsYou].sort((a, b) => Number(a.kind === 'attendance') - Number(b.kind === 'attendance')).map((n) => { const tone = TONES[n.tone] ?? TONES.violet!;
-      const isDone = !!done[n.id];
-      return { t: n.title, s: n.kind === 'attendance' ? tr('admin.dashboard_page.reminder', { fewNames: fewNames(n.subtitle) }) : n.subtitle, tip: fewNames(n.subtitle) !== n.subtitle ? n.subtitle.split(' · ').join(', ') : undefined, ini: n.initials, bg: tone.bg, fg: tone.fg, a: n.action, open: !isDone, done: isDone ? 'done' : '',
+      // Done is what the server says (a reminder sent for this register), or what was just pressed until it answers.
+      const isDone = n.status !== 'pending' || !!done[n.id];
+      return { kind: n.kind, t: n.title, s: n.kind === 'attendance' ? tr('admin.dashboard_page.reminder', { fewNames: fewNames(n.subtitle) }) : n.subtitle, tip: fewNames(n.subtitle) !== n.subtitle ? n.subtitle.split(' · ').join(', ') : undefined, ini: n.initials, bg: tone.bg, fg: tone.fg, a: n.action, open: !isDone, done: isDone ? 'done' : '',
         view: n.kind === 'attendance' ? () => app.go('/attendance') : () => app.go('/approvals'),
         act: () => { setDone((s) => ({ ...s, [n.id]: true }));
           decide.mutate({ n, decision: 'approve' });
@@ -124,12 +125,14 @@ function DashboardDesktop() { const app = useApp();
         } };
     });
     const left = needs.filter((n) => n.open).length;
-    const allClear = CLEAR.filter((c) => (!c.module || has(c.module)) && c.perms.every(may) && !d.needsYou.some((n) => n.kind === c.kind));
+    const att = needs.find((n) => n.kind === 'attendance');
+    const allClear = CLEAR.filter((c) => (!c.module || has(c.module)) && c.perms.every(may) && !d.needsYou.some((n) => n.kind.replace('staff_', '') === c.kind)); // a colleague's leave is leave waiting too
     const me = tintFor(app.user.name);
     const t = d.timeline;
     return { ...chrome, goto: app.go, money, allClear,
       // Reminding every class is the office's (whole-school access); a teacher marks their own.
-      remind: !app.user.permissions.includes('classes.all') ? undefined : () => void app.api.attendance.remind().then(() => say(tr('admin.dashboard_page.reminders_sent_to_the_class'))).catch((e: Error) => say(e.message, 'bad')),
+      // The board's Remind is the same reminder as the row under Needs you: one action, one state the server keeps.
+      remind: att?.open ? att.act : undefined, reminded: att && !att.open ? d.needsYou.find((n) => n.kind === 'attendance')!.doneText : '',
       hidden: [...hidden, ...off], openWidgets: () => setWidgets(true),
       has: { attendance: has('attendance') && may('attendance.read'), fees: has('fees') && may('fees.read'), chat: has('chat') && may('messages.read') }, showChart: tabsOn.length > 0,
       approvalKinds: (() => { const by = new Map<string, number>();

@@ -1,6 +1,6 @@
 /* Scrolling and fitting: loaded last, so it can fix what the boards left open. Every scroll area gets a visible, themed bar and a soft shadow at the edge that still has more behind it. */
 html{scrollbar-width:thin}
-html:has(.nest.dark){color-scheme:dark}
+@media not print{html:has(.nest.dark){color-scheme:dark}}
 .nest{scrollbar-color:var(--line2) transparent}
 .nest *{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink3) 40%,transparent) transparent}
 .nest *::-webkit-scrollbar{width:12px;height:12px}

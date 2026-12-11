@@ -189,7 +189,6 @@
  "admin.dashboard_page.receipt_to_cancel": "إيصال للإلغاء",
  "admin.dashboard_page.receipts_to_cancel": "إيصالات للإلغاء",
  "admin.dashboard_page.reminder": "تذكير · {fewNames}",
- "admin.dashboard_page.reminders_sent_to_the_class": "أُرسلت التذكيرات إلى {@teachers} {@class}.",
  "admin.dashboard_page.that_didn_t_load": "لم يُحمَّل ذلك",
  "admin.dashboard_page.this_week": "هذا الأسبوع",
  "admin.dashboard_page.today": "اليوم",

@@ -5,6 +5,8 @@ import 'package:get/get.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/school_profile_service.dart';
+import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui/problems.dart';
@@ -47,8 +49,9 @@ class LoginController extends GetxController {
 
   /// "Use a one-time code instead" and "Resend": a fresh code, by the same route the person started on.
   Future<void> requestCode() {
-    if (email.text.trim().isEmpty) {
-      showProblems(const {'identifier': 'validation.email_or_phone_required'});
+    final problem = signInIdCheck(rule.by)(email.text);
+    if (problem != null) {
+      showProblems({'identifier': problem});
       return Future.value();
     }
     _codeOnly = true;
@@ -78,7 +81,7 @@ class LoginController extends GetxController {
 
   /// "Forgot?" or a first sign-in: a code to the person's phone or email sets their password or PIN, then they sign in with it.
   Future<void> forgot() async {
-    final set = await showForgotPassword(email.text, pin: rule.pin);
+    final set = await showForgotPassword(email.text, pin: rule.pin, by: rule.by);
     if (set == null) return;
     if (set.identifier.isNotEmpty) email.text = set.identifier;
     (rule.pin ? pin : password).text = set.secret;
@@ -118,8 +121,24 @@ class LoginController extends GetxController {
     }
   }
 
+  AppLifecycleListener? _life;
+
+  @override
+  void onInit() {
+    super.onInit();
+    // A sign-in rule changed in the console reaches this page when the app comes back to it, not only at the next start.
+    _life = AppLifecycleListener(onResume: () => unawaited(_reloadRules()));
+  }
+
+  Future<void> _reloadRules() async {
+    await SchoolProfileService.load(Get.find<StorageService>());
+    if (AppConfig.appRoles.isNotEmpty && !AppConfig.appRoles.contains(role.value)) role.value = AppConfig.appRoles.first;
+    role.refresh();
+  }
+
   @override
   void onClose() {
+    _life?.dispose();
     email.dispose();
     password.dispose();
     pin.dispose();

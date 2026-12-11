@@ -1,4 +1,3 @@
-import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
@@ -14,29 +13,21 @@ class FeeRepository {
     return FeeAccount.fromJson(Map<String, dynamic>.from(json as Map));
   }
 
-  /// Opens the provider's checkout in the browser (no payment SDK in the app), then waits for the provider to confirm:
-  /// the receipt comes back once its webhook marks the order paid. Null when the family left without paying.
-  /// Pays an installment and returns the stored receipt.
-  Future<Receipt?> pay({
-    required String studentId,
-    required String installmentId,
-    required String method,
-  }) async {
-    final order = Map<String, dynamic>.from(await _remote.post('/fees/$installmentId/order', {'studentId': studentId}) as Map);
-    final opened = await launchUrl(Uri.parse(order['url'] as String), mode: LaunchMode.externalApplication);
-    if (!opened) throw const AppException('fees.pay_open_failed');
-    // ponytail: polls every 3 s for 5 minutes; the checkout's page links back with tangent://open/fees.
-    for (var i = 0; i < 100; i++) {
-      await Future<void>.delayed(const Duration(seconds: 3));
-      final status = Map<String, dynamic>.from(await _remote.get('/orders/${order['orderId']}') as Map);
-      if (status['status'] == 'paid' && status['receipt'] is Map) {
-        return Receipt.fromJson(Map<String, dynamic>.from(status['receipt'] as Map));
-      }
-      if (status['status'] == 'failed') throw const AppException('fees.pay_failed');
-      // Paid, but the fee was settled another way meanwhile: the office refunds or receipts it.
-      if (status['status'] == 'review') throw const AppException('fees.pay_review');
-    }
-    return null;
+  /// A checkout for what is still owed on [installmentId]: the order's id and the provider's page to open.
+  Future<({String id, String url})> order({required String studentId, required String installmentId}) async {
+    final json = Map<String, dynamic>.from(await _remote.post('/fees/$installmentId/order', {'studentId': studentId}) as Map);
+    return (id: json['orderId'] as String, url: json['url'] as String);
+  }
+
+  /// Opens the provider's checkout in the browser (no payment SDK in the app); false when nothing could open it.
+  Future<bool> openCheckout(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication).catchError((Object _) => false);
+
+  /// Where an order stands: `created` until the provider's webhook answers, then `paid` (with its [receipt]), `failed`, or
+  /// `review` (paid, but the fee was settled another way meanwhile: the office refunds or receipts it).
+  Future<({String status, Receipt? receipt})> orderStatus(String orderId) async {
+    final json = Map<String, dynamic>.from(await _remote.get('/orders/$orderId') as Map);
+    final receipt = json['receipt'];
+    return (status: '${json['status']}', receipt: receipt is Map ? Receipt.fromJson(Map<String, dynamic>.from(receipt)) : null);
   }
 }
 
