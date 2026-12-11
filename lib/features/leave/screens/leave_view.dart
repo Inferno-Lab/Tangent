@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/theme/app_colors.dart';
@@ -28,11 +29,12 @@ class LeaveView extends GetView<LeaveController> {
       controller.state.value;
       final items = controller.items;
       final unexplained = controller.unexplained;
+      final asks = Get.find<AuthService>().asksLeave;
       return PageFrame(
         leading: const BackGlass(),
         onRefresh: controller.load,
-        bottomBarHeight: 56,
-        bottomBar: Center(
+        bottomBarHeight: asks ? 56 : 0,
+        bottomBar: !asks ? null : Center(
           child: GlassPress(
             onTap: () => Get.toNamed<void>(AppRoutes.leaveApply),
             child: Semantics(
@@ -74,16 +76,16 @@ class LeaveView extends GetView<LeaveController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (unexplained != null) ...[
+                if (unexplained != null && asks) ...[
                   const SizedBox(height: 16),
                   Rise(index: 2, child: _Unexplained(date: unexplained)),
                 ],
                 const Rise(index: 3, child: SectionLabel('leave.requests')),
                 if (items.isEmpty)
-                  const EmptyState(
+                  EmptyState(
                     art: EmptyArt.leave,
                     title: 'leave.empty',
-                    body: 'leave.empty_body',
+                    body: 'leave.empty_body'.own,
                     hint: 'leave.empty_hint',
                   )
                 else

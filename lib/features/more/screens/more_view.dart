@@ -383,7 +383,7 @@ class MoreView extends GetView<MoreController> {
         if (parent && SchoolConfig.has('visitors'))
           MoreRow(PhosphorIconsRegular.doorOpen, 'amber', 'more.pickup'.tr, 'more.pickup_line'.trp({'name': child}), () => go(AppRoutes.gatePass)),
         if (SchoolConfig.has('attendance'))
-          MoreRow(PhosphorIconsRegular.calendarX, 'amber', 'menu.leave'.tr, 'more.leave_line'.trp({'name': child}), () => go(AppRoutes.leave)),
+          MoreRow(PhosphorIconsRegular.calendarX, 'amber', 'menu.leave'.tr, 'more.leave_line'.own.trp({'name': child}), () => go(AppRoutes.leave)),
       ]),
       ('more.school_life', [
         if (_open('notices')) MoreRow(AppIcons.notices, 'violet', 'menu.notices'.tr, noticeLine, () => go(AppRoutes.notices), tag: notices),

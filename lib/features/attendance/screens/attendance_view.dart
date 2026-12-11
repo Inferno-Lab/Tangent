@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/theme/app_colors.dart';
@@ -492,7 +493,7 @@ class _ProblemCard extends StatelessWidget {
               ],
             ),
           ),
-          if (absent && leave == null)
+          if (absent && leave == null && Get.find<AuthService>().asksLeave)
             Btn('attendance.explain', kind: BtnKind.quiet, small: true, onPressed: () => _explain(day.date)),
         ],
       ),

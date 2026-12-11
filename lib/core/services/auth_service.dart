@@ -21,6 +21,9 @@ class AuthService extends GetxService {
 
   UserRole? get role => user.value?.role;
 
+  /// A child's leave is the family's to ask for (the server refuses anyone else); a student reads theirs.
+  bool get asksLeave => role == UserRole.parent;
+
   void restore() {
     final raw = _storage.read<String>(StorageKeys.sessionUser);
     if (raw == null) return;
