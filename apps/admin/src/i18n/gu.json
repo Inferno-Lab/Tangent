@@ -355,7 +355,6 @@
  "admin.dashboard_page.receipt_to_cancel": "રસીદ રદ કરવાની",
  "admin.dashboard_page.receipts_to_cancel": "રસીદો રદ કરવાની",
  "admin.dashboard_page.reminder": "રિમાઇન્ડર · {fewNames}",
- "admin.dashboard_page.reminders_sent_to_the_class": "{@class} {@teachers}ને રિમાઇન્ડર મોકલી દીધું.",
  "admin.dashboard_page.that_didn_t_load": "તે લોડ થયું નહીં",
  "admin.dashboard_page.this_week": "આ અઠવાડિયે",
  "admin.dashboard_page.today": "આજે",

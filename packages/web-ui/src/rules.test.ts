@@ -185,6 +185,11 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(silent, 'give the mutation an onError that says what went wrong (and puts back what it showed early), or show its .error').toEqual([]);
   });
 
+  // A row marked done only in the page comes back after a reload (the dashboard's Remind): done is the server's state too.
+  it('keeps a row done after a reload', () => {
+    expect(hits(allTsx, /(?<!status !== 'pending' \|\| !!)\bdone\[\w+\.id\]/), "read done from the server (n.status !== 'pending' || !!done[n.id]) and keep what was pressed there").toEqual([]);
+  });
+
   it('keeps the value of every row in the same place', () => {
     expect(hits(allTsx, /className="kv[^"]*" style=\{\{[^}]*flexWrap/), 'a .kv that wraps drops its value in some rows only: use className="kv stk"').toEqual([]);
   });

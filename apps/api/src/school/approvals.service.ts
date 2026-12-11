@@ -187,9 +187,11 @@ export class ApprovalsService implements OnModuleInit {
     const items = await Promise.all(rows.map(async (r) => this.toRow(r, await this.doneText(t, r), this.stepsOf(flow, r))));
     const unmarked = kinds.includes('attendance') ? await this.attendance.unmarked(t) : [];
     if (unmarked.length) {
+      // A reminder already sent for this register stays done after a reload: the server holds it, not the page.
+      const reminded = await this.attendance.remindedAt(t);
       items.splice(2, 0, {
         id: 'att_reminder', kind: 'attendance', title: tx('{n, plural, one {# class has} other {# classes have}} not marked', { n: unmarked.length }), subtitle: unmarked.map((c) => c.name).join(' · '),
-        initials: 'AT', tone: 'amber', action: ACTION.attendance, doneText: tx('Reminder sent to {n, plural, one {# teacher} other {# teachers}}', { n: unmarked.length }), status: 'pending', createdAt: new Date().toISOString(), decidedAt: null,
+        initials: 'AT', tone: 'amber', action: ACTION.attendance, doneText: tx('Reminder sent to {n, plural, one {# teacher} other {# teachers}}', { n: unmarked.length }), status: reminded ? 'approved' : 'pending', createdAt: new Date().toISOString(), decidedAt: reminded,
       });
     }
     return items;

@@ -189,7 +189,6 @@
  "admin.dashboard_page.receipt_to_cancel": "रद्द करायची पावती",
  "admin.dashboard_page.receipts_to_cancel": "रद्द करायच्या पावत्या",
  "admin.dashboard_page.reminder": "स्मरण · {fewNames}",
- "admin.dashboard_page.reminders_sent_to_the_class": "{@class} {@teachers} यांना स्मरणपत्रे पाठवली.",
  "admin.dashboard_page.that_didn_t_load": "ते लोड झाले नाही",
  "admin.dashboard_page.this_week": "हा आठवडा",
  "admin.dashboard_page.today": "आज",

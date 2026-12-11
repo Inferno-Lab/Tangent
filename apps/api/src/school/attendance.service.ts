@@ -271,21 +271,35 @@ export class AttendanceService implements OnModuleInit {
   async unmarked(t: TenantCtx): Promise<{ id: string; name: string; teacherId: string | null }[]> {
     // The latest day the school was open: never a weekly off day or a holiday, when there is nothing to mark. With two
     // registers a day, the one of the moment (a class that marked the morning still owes the afternoon).
-    const { last } = await this.settings.openDays(t);
-    const { part } = await this.partOf(t, undefined, last);
+    const { last, part } = await this.owed(t);
     const { rows } = await t.pool.query<{ id: string; name: string; teacher: string | null }>(
       `select c.id, c.name, c.class_teacher_id teacher from classes c where not exists (select 1 from attendance_sessions a where a.class_id = c.id and a.date = $1 and a.part = $2)
        and exists (select 1 from students s where s.class_id = c.id and s.status = 'active') order by c.grade, c.section`, [last, part]);
     return rows.map((r) => ({ id: r.id, name: r.name, teacherId: r.teacher }));
   }
 
+  /** The register owed now: the latest open day and, with two a day, the part of the moment. */
+  private async owed(t: TenantCtx): Promise<{ last: string; part: RegisterPart }> {
+    const { last } = await this.settings.openDays(t);
+    return { last, part: (await this.partOf(t, undefined, last)).part };
+  }
+
+  /** When the class teachers were reminded about the register owed now (by a person or the morning job), so the dashboard keeps it done. */
+  async remindedAt(t: TenantCtx): Promise<string | null> {
+    const { last, part } = await this.owed(t);
+    const { rows } = await t.pool.query<{ at: Date | null }>(
+      "select max(at) at from audit_log where action = 'attendance.reminded' and at > now() - interval '3 days' and detail->>'date' = $1 and detail->>'part' = $2", [last, part]);
+    return rows[0]?.at ? new Date(rows[0].at).toISOString() : null;
+  }
+
   /** Nudges the class teachers who have not marked yet. */
   async remind(t: TenantCtx, user: { id: string; name: string }): Promise<{ sent: number; classes: string[] }> {
     const list = await this.unmarked(t);
+    const { last, part } = await this.owed(t);
     const ids = list.map((c) => c.teacherId).filter((x): x is string => !!x);
     const { rows } = await t.pool.query<{ phone: string | null; email: string | null; name: string }>("select phone, email, name from users where id = any($1) and status = 'active'", [ids]);
     await this.messenger.notify(t, 'attendance.reminder', rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { teacher: r.name.split(' ')[0]! } })));
-    await this.audit.record(t, { actorId: user.id || null, actorName: user.name, action: 'attendance.reminded', entity: 'class', detail: { classes: list.map((c) => c.name).join(', ') } });
+    await this.audit.record(t, { actorId: user.id || null, actorName: user.name, action: 'attendance.reminded', entity: 'class', detail: { classes: list.map((c) => c.name).join(', '), date: last, part } });
     return { sent: rows.length, classes: list.map((c) => c.name) };
   }
 

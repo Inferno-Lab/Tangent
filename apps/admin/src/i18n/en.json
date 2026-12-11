@@ -355,7 +355,6 @@
  "admin.dashboard_page.receipt_to_cancel": "receipt to cancel",
  "admin.dashboard_page.receipts_to_cancel": "receipts to cancel",
  "admin.dashboard_page.reminder": "Reminder · {fewNames}",
- "admin.dashboard_page.reminders_sent_to_the_class": "Reminders sent to the {@class} {@teachers}.",
  "admin.dashboard_page.that_didn_t_load": "That didn’t load",
  "admin.dashboard_page.this_week": "This week",
  "admin.dashboard_page.today": "Today",

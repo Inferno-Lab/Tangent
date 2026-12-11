@@ -97,7 +97,7 @@ export class DashboardService {
         versus: tx('vs last {day}', { day: dayName(addDays(last, -7)) }),
       },
       fees: { collected: feeSummary.collected, due: feeSummary.due, pct: feeSummary.pct, pending: feeSummary.pending, deltaPct: feeSummary.collectedDelta, overdueFamilies: feeSummary.overdueFamilies, monthLabel: feeSummary.monthLabel },
-      approvals: { count: needs.length, avatars: needs.slice(0, 3).map((n) => ({ initials: n.initials, tone: n.tone })) },
+      approvals: { count: needs.filter((n) => n.status === 'pending').length, avatars: needs.filter((n) => n.status === 'pending').slice(0, 3).map((n) => ({ initials: n.initials, tone: n.tone })) },
       charts: {
         attendance: { goal: goalA, points: week },
         fees: { goal: feeSummary.dailyTarget, points: feeSummary.daily },
