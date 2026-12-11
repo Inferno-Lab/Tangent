@@ -458,21 +458,23 @@ describe('certificates', () => {
     expect(owed.json.message).toMatch(/owed/);
   });
 
-  it('gives a leaving certificate only to a student marked as left, saying why they left, and only once while it stands', async () => {
+  it('takes a leaving certificate request while the child is on the roll, issues it only once they are marked as left, and only once', async () => {
     await h.schoolSql("delete from settings where key = 'certificates.types'"); await h.setSettings({});
     const types = (await call(admin, 'GET', '/v1/certificates/types')).json;
     expect(types.find((x: any) => x.key === 'transfer')).toMatchObject({ leavers: true, once: true });
     await h.setSettings({ 'certificates.types': types.map((x: any) => (x.key === 'transfer' ? { ...x, noDues: false, text: '{student} left on {leftOn}: {leavingReason}, to {transferTo}.' } : x)) });
     const child = h.people.parentOfTwo.children!.at(-1)!;
     const id = (await h.schoolSql('select id from students where admission_no = $1', [child.admissionNo]))[0].id as string;
-    const onRoll = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, purpose: '' });
-    expect(onRoll.status).toBe(409);
-    expect(onRoll.json.message).toMatch(/still on the roll/);
+    // The family applies while the child is still on the roll; the school issues it once it has marked them as left.
+    const lc = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, purpose: '' });
+    expect(lc.status, lc.text).toBe(200);
+    const approval = await approvalOf('certificate', 'certificateId', lc.json.id);
+    const early = await decide(admin, approval, 'approve');
+    expect(early.status).toBe(409);
+    expect(early.json.message).toMatch(/still on the roll/);
     expect((await call(admin, 'POST', '/v1/year/leavers', { studentId: id, leftOn: today(), reason: 'The family moved to Pune', kind: 'transferred', transferTo: 'Kendriya Vidyalaya, Pune' })).status).toBe(204);
     try {
-      const lc = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, purpose: '' });
-      expect(lc.status).toBe(200);
-      expect((await decide(admin, await approvalOf('certificate', 'certificateId', lc.json.id), 'approve')).status).toBe(200);
+      expect((await decide(admin, approval, 'approve')).status).toBe(200);
       const body = (await h.schoolSql('select body, number from certificates where id = $1', [lc.json.id]))[0];
       expect(body.body).toContain('The family moved to Pune, to Kendriya Vidyalaya, Pune.');
       const again = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, purpose: '' });

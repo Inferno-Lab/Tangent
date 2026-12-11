@@ -124,8 +124,9 @@ export class CertificatesService implements OnModuleInit {
 
   /** The values a certificate's words are filled with. */
   /** A leaving certificate is for a student marked as left, and a once-only certificate is not given twice while one stands. */
-  private async mayIssue(t: TenantCtx, type: CertificateType, studentId: string, name: string, status: string): Promise<void> {
-    if (type.leavers && status !== 'left') {
+  /** Once-only holds when asked and when issued; leavers-only when issued: a family applies for the TC while the child is still on the roll. */
+  private async mayIssue(t: TenantCtx, type: CertificateType, studentId: string, name: string, status: string, issuing = true): Promise<void> {
+    if (issuing && type.leavers && status !== 'left') {
       throw new ApiError('conflict', tx('{name} is still on the roll. Mark them as left on their record first: the {type} says the day they left and why.', { name, type: type.name }));
     }
     if (type.once) {
@@ -159,7 +160,7 @@ export class CertificatesService implements OnModuleInit {
     const s = (await t.pool.query<{ name: string; status: string }>('select name, status from students where id = $1', [b.studentId])).rows[0];
     if (!s) throw notFound(tx('That student'));
     if (s.status !== 'active' && s.status !== 'left') throw new ApiError('conflict', tx('This student’s record is closed.'));
-    await this.mayIssue(t, type, b.studentId, s.name, s.status);
+    await this.mayIssue(t, type, b.studentId, s.name, s.status, false);
     if ((await t.pool.query("select 1 from certificates where student_id = $1 and type = $2 and state = 'pending'", [b.studentId, type.key])).rowCount) {
       throw new ApiError('conflict', tx('A {type} for {name} is already waiting.', { type: type.name, name: s.name }));
     }
