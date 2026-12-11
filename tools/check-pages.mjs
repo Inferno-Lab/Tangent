@@ -255,6 +255,7 @@ async function worker() {
     for (const s of ['level', 'looks', 'pairs', 'twice', 'pops']) for (const f of await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`])) found.push(`${s}: ${f}`);
     if (lang && it.path !== undefined) for (const f of await page.evaluate(scans.english, translated).catch((e) => [`scan failed: ${e.message}`])) found.push(`english: ${f}`);
     for (const f of await page.evaluate(scans.corners).catch(() => [])) found.push(`corners: ${f}`);
+    for (const f of await page.evaluate(scans.emptysize).catch((e) => [`scan failed: ${e.message}`])) found.push(`empty size: ${f}`);
     // The owner's line faults (December 2026): a column title off its values, text touching text, wrapped chips with no room
     // between their lines, a part floating mid-row, an action pushed below its list, a box wider than its one control.
     if (!SCANS.includes('lines')) for (const f of await page.evaluate(scans.lines).catch((e) => [`scan failed: ${e.message}`])) found.push(`lines: ${f}`);
