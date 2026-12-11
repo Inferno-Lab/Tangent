@@ -34,6 +34,25 @@ describe('names', () => {
   });
 });
 
+describe('colleagues to choose', () => {
+  it('lists every member of staff by name to anyone on the staff, with no contacts, for a timetable, meeting or report to pick from', async () => {
+    const teacher = await h.login(h.people.classTeacher.email);
+    // The full staff record (phones, emails, roles) stays with those who see staff.
+    expect((await call('GET', '/v1/staff', undefined, teacher)).status).toBe(403);
+    const names = await call('GET', '/v1/staff/names', undefined, teacher);
+    expect(names.status).toBe(200);
+    const all = (await call('GET', '/v1/staff')).json.filter((s: any) => s.status === 'active');
+    expect(names.json.map((s: any) => s.id).sort()).toEqual(all.map((s: any) => s.id).sort());
+    const one = names.json.find((s: any) => s.subjects.length);
+    expect(Object.keys(one).sort()).toEqual(['designation', 'hasEmail', 'id', 'name', 'subjects', 'teaches']);
+    // Who teaches is what the school recorded, not a job title: a teacher does, a driver with no lessons does not.
+    expect(names.json.find((s: any) => s.name === h.people.classTeacher.name)?.teaches).toBe(true);
+    expect(names.json.find((s: any) => s.designation === 'Driver')?.teaches).toBe(false);
+    // A family never reaches it.
+    expect((await call('GET', '/v1/staff/names', undefined, await h.login(h.people.parentOfTwo.phone))).status).toBe(403);
+  });
+});
+
 describe('households', () => {
   it('lets both parents get the messages and the bills, refuses a student nobody hears about, and the same phone twice', async () => {
     const stu = (await call('GET', `/v1/students?query=${encodeURIComponent(h.people.parentOfTwo.children![0]!.admissionNo)}`)).json.items[0].id as string;

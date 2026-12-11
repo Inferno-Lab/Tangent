@@ -130,6 +130,18 @@ export interface ExamResults {
 
 // People: staff, admissions, roles
 
+/** A colleague to choose (a lesson's teacher, a meeting's, a report's reader): their name and what they teach, never their contacts. */
+export interface StaffName {
+  id: string;
+  name: string;
+  designation: string | null;
+  subjects: { id: string; name: string }[];
+  /** Whether they have an email to send to; the email itself stays on their staff record. */
+  hasEmail: boolean;
+  /** Whether they teach, by the school's own records: a subject, a lesson in the timetable or a class of their own. */
+  teaches: boolean;
+}
+
 export interface StaffRow {
   id: string;
   name: string;
