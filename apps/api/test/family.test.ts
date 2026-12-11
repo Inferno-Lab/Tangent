@@ -456,6 +456,29 @@ describe('family accounts', () => {
 });
 
 describe('what the console sets reaches families and the office', () => {
+  it('leaves consent, its withdrawal and data requests to the family of a student below the age of consent', async () => {
+    await h.setSettings({ 'app.roles': ['parent', 'teacher', 'student'] });
+    const office = await h.login(h.people.office.email);
+    const kid = (await h.schoolSql('select id from students where admission_no = $1', [h.people.student.admissionNo]))[0].id as string;
+    const phone = '+919811100077';
+    expect((await h.call('POST', `/v1/students/${kid}/app-account`, { token: office, body: { phone } })).status).toBe(200);
+    const student = await h.login(phone);
+    try {
+      await h.setSettings({ 'privacy.consentAge': 99 });
+      expect((await f(student, '/me')).json.consentFor).toBe('guardian');
+      // Withdrawing would also file an erasure request with the school: never a young child's to make.
+      for (const r of [await post(student, '/consent', { photos: true }), await h.call('DELETE', '/v1/f/consent', { token: student }),
+        await post(student, '/data-requests', { kind: 'erasure', note: 'Delete me' })]) expect(r.status).toBe(403);
+      // Old enough to decide for themself: their own answers.
+      await h.setSettings({ 'privacy.consentAge': 1 });
+      expect((await f(student, '/me')).json.consentFor).toBe('self');
+      expect((await post(student, '/consent', { photos: false })).status).toBe(200);
+      expect((await h.call('DELETE', '/v1/f/consent', { token: student })).status).toBe(200);
+    } finally {
+      await h.setSettings({ 'privacy.consentAge': 16, 'app.roles': ['parent', 'teacher'] });
+    }
+  });
+
   it('records a family’s consent once, with the photo answer, and counts it in Moving in', async () => {
     expect((await f(parent, '/me')).json.consentedAt).toBeNull();
     const c = (await post(parent, '/consent', { photos: false })).json;

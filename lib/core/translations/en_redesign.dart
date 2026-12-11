@@ -1097,6 +1097,8 @@ const enRedesign = <String, String>{
   'privacy.officer': 'Privacy officer: @who',
   'privacy.photos': 'The school may share photos of my child',
   'privacy.photos_hint': 'In the school’s gallery and newsletters. Ask the school office to change this later.',
+  'privacy.photos_me': 'The school may share photos of me',
+  'privacy.family_decides': 'Your parent or guardian decides these for you, from their own account.',
   'privacy.agree': 'I agree',
   'privacy.save_failed': 'That did not save. Check your connection and try again.',
   // Bus driver
