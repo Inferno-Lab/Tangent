@@ -72,9 +72,9 @@ export function Calendar({ value, min, max, onPick }: { value: string; min?: str
   return (
     <div className="dpk">
       <div className="dpkh">
-        <button type="button" className="mini" aria-label={tr('ui.fields.previous_month')} onClick={() => go(addMonths(at, -1))}><Icon name="caretLeft" size={16} /></button>
+        <button type="button" className="mini" aria-label={tr('ui.fields.previous_month')} disabled={!!min && first <= min} onClick={() => go(addMonths(at, -1))}><Icon name="caretLeft" size={16} /></button>
         <b aria-live="polite">{month}</b>
-        <button type="button" className="mini" aria-label={tr('ui.fields.next_month')} onClick={() => go(addMonths(at, 1))}><Icon name="caretRight" size={16} /></button>
+        <button type="button" className="mini" aria-label={tr('ui.fields.next_month')} disabled={!!max && addMonths(first, 1) > max} onClick={() => go(addMonths(at, 1))}><Icon name="caretRight" size={16} /></button>
       </div>
       <div className="dpkw" aria-hidden="true">{weekdays().map((w) => <span key={w}>{w}</span>)}</div>
       <div className="dpkd" role="grid" aria-label={month} ref={grid} onKeyDown={key}>
