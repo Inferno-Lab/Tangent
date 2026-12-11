@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { SPECTRUM_COLOURS, spectrumTokens } from '@tangent/contracts';
+import { SPECTRUM_COLOURS } from '@tangent/contracts';
 import { SCENE_CSS, SCENES } from './scenes';
 import { t } from '../i18n';
 
@@ -9,10 +9,9 @@ export type EmptyScene = keyof typeof SCENES;
 // :host, where they replaced the host's own timings and its entrance never played.
 // The page's spectrum classes cannot reach into the shadow root, so the scene carries its own (else every block is the brand
 // colour). The boards' grey panels behind the words are dropped: the words sit on the card itself.
-const SPECTRUM = SPECTRUM_COLOURS.map((c) => {
-  const decl = (m: 'light' | 'dark') => Object.entries(spectrumTokens(c, m)).map(([k, v]) => `--${k}:${v}`).join(';');
-  return `.sp-${c}{${decl('light')}}.dark .sp-${c}{${decl('dark')}}`;
-}).join('');
+// They read the page's own spectrum variables (hue.css), which the shadow root inherits: the scene follows a theme switch and
+// prints light like the rest of the page.
+const SPECTRUM = SPECTRUM_COLOURS.map((c) => `.sp-${c}{--c:var(--sp-${c}-c);--cs:var(--sp-${c}-cs);--ci:var(--sp-${c}-ci)}`).join('');
 // The scene card in the Nest look: a hairline and the old 28px corners; it rises and lifts from the host (empty.css).
 const CARD = '.es{border-radius:28px;box-shadow:inset 0 0 0 1px var(--line)}';
 const EXAMPLE = '.es{position:relative}.exch{position:absolute;top:5px;inset-inline-start:22px;z-index:3;font:700 11px/1 var(--fb);letter-spacing:.06em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:var(--s1);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}';
@@ -36,7 +35,7 @@ export function EmptyState({ scene, onAction, onLink, label, onClose }: { scene:
   useLayoutEffect(() => {
     const el = host.current!;
     const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>${SCENE_CSS}${HOST}</style><div class="hue${el.closest('.dark') ? ' dark' : ''}${onLink ? '' : ' nolink'}${onAction ? '' : ' noact'}">${SCENES[scene]}</div>`;
+    root.innerHTML = `<style>${SCENE_CSS}${HOST}</style><div class="hue${onLink ? '' : ' nolink'}${onAction ? '' : ' noact'}">${SCENES[scene]}</div>`;
     // The picture shows invented names and figures: labelled so, and out of a screen reader's way (the words beside it say it all).
     const pic = root.querySelector('.sc');
     if (pic) {

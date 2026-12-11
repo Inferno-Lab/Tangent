@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { messageArgs } from '@tangent/contracts';
+import { SCREEN_ONLY, hueCss, messageArgs } from '@tangent/contracts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -230,6 +230,28 @@ describe('the design system', { timeout: 30_000 }, () => {
       if (seen.has(m[1]!)) twice.push(`${m[1]} in ${rel(f)} and ${seen.get(m[1]!)}`); else seen.set(m[1]!, rel(f));
     }
     expect(twice, 'keep one definition (shared ones live in packages/web-ui)').toEqual([]);
+  });
+
+  it('keeps the page behind a print window in its theme', () => {
+    // The dark theme's rules hold on the screen only (SCREEN_ONLY), so paper is light without touching the page: taking `.dark`
+    // off the page at `beforeprint` turned the whole admin light behind the print window.
+    const outsideScreenOnly = (src: string) => {
+      let out = '';
+      for (let i = 0; i < src.length;) {
+        const at = src.indexOf(SCREEN_ONLY, i);
+        if (at < 0) { out += src.slice(i); break; }
+        out += src.slice(i, at);
+        let depth = 0, j = src.indexOf('{', at);
+        for (; j < src.length; j++) { if (src[j] === '{') depth++; else if (src[j] === '}' && --depth === 0) break; }
+        i = j + 1;
+      }
+      return out;
+    };
+    const sheets = [...apps, ...ui].filter((f) => f.endsWith('.css')).map((f) => [rel(f), read(f)] as const);
+    const darkOutside = [...sheets, ['hueCss()', hueCss(200)] as const].filter(([, s]) => /\.dark\b[^{}]*\{/.test(outsideScreenOnly(s.replace(/\/\*[\s\S]*?\*\//g, '')))).map(([f]) => f);
+    expect(darkOutside, `put the dark theme's rules inside ${SCREEN_ONLY}{…}`).toEqual([]);
+    expect(hits([...apps, ...ui].filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f)), /beforeprint|classList\.(remove|toggle)\(\s*['"]dark/),
+      'never change the page to print: the stylesheets already print light').toEqual([]);
   });
 
   it('takes every colour from a token', () => {

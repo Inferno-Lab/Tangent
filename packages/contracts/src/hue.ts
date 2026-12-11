@@ -141,13 +141,24 @@ export const APP_NEUTRALS: Record<HueMode, Record<string, string>> = { light: ap
 /** Every colour the app gets for one seed and mode: [hueTokens] in the app's neutrals. */
 export const appTokens = (h: number, mode: HueMode): Record<string, string> => ({ ...hueTokens(h, mode), ...APP_NEUTRALS[mode] });
 
-/** The CSS for a seed: light on `.nest`, dark on `.nest.dark`, spectrum on `.sp-<colour>`. */
+/**
+ * Wraps the rules of the dark theme: they hold on the screen only, so paper always takes the light colours while the page
+ * behind the print window keeps its theme (taking `.dark` off the page to print turned the whole admin light).
+ */
+export const SCREEN_ONLY = '@media not print';
+
+/** The CSS for a seed: light on `.nest`, dark on `.nest.dark` (on screen), spectrum on `.sp-<colour>`. */
 export function hueCss(h: number, scope = '.nest'): string {
   const decl = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `--${WEB_NAME[k] ?? k}:${v}`).join(';');
-  // Each spectrum colour also as page-wide variables (--sp-rose-cs, --sp-rose-ci…), for things coloured by data such as avatars.
-  const spread = (mode: HueMode) => Object.fromEntries(SPECTRUM_COLOURS.flatMap((c) => { const t = spectrumTokens(c, mode); return [[`sp-${c}-cs`, t.cs], [`sp-${c}-ci`, t.ci]]; }));
+  // Each spectrum colour also as page-wide variables (--sp-rose-c, --sp-rose-cs, --sp-rose-ci…), for things coloured by data such
+  // as avatars, and for the empty scenes, whose shadow roots inherit them and so follow the theme.
+  const spread = (mode: HueMode) => Object.fromEntries(SPECTRUM_COLOURS.flatMap((c) => { const t = spectrumTokens(c, mode); return [[`sp-${c}-c`, t.c], [`sp-${c}-cs`, t.cs], [`sp-${c}-ci`, t.ci]]; }));
   const flat = (mode: HueMode) => ({ ...seedTokens(h, mode), ...WEB_NEUTRALS[mode], ...fixedTokens(mode), ...spread(mode) });
-  let css = `${scope}{${decl(flat('light'))}}${scope}.dark,${scope} .dark{${decl(flat('dark'))}}`;
-  for (const c of SPECTRUM_COLOURS) css += `${scope} .sp-${c}{${decl(spectrumTokens(c, 'light'))}}${scope}.dark .sp-${c},${scope} .dark .sp-${c}{${decl(spectrumTokens(c, 'dark'))}}`;
-  return css;
+  let light = `${scope}{${decl(flat('light'))}}`;
+  let dark = `${scope}.dark,${scope} .dark{${decl(flat('dark'))}}`;
+  for (const c of SPECTRUM_COLOURS) {
+    light += `${scope} .sp-${c}{${decl(spectrumTokens(c, 'light'))}}`;
+    dark += `${scope}.dark .sp-${c},${scope} .dark .sp-${c}{${decl(spectrumTokens(c, 'dark'))}}`;
+  }
+  return `${light}${SCREEN_ONLY}{${dark}}`;
 }
