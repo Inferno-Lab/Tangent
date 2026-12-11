@@ -1120,7 +1120,7 @@ const enRedesign = <String, String>{
   'driver.empty_body': 'When the school office puts you on a bus route, its stops and the children who ride it appear here.',
   'driver.empty_hint': 'Ask the office to choose you as the route’s driver.',
   'driver.off': 'Trips are not run from the app here',
-  'driver.off_body': 'Your school has not turned on the live bus, so there is no trip to start or children to tick off here. Notices and messages from the school are in More.',
+  'driver.off_body': 'Your school has not turned on the live bus, so there is no trip to start or children to tick off here. The school’s notices reach you as notifications.',
   'driver.off_hint': 'Ask the school office if it should be on.',
   'driver.trips_done': '@n trips done today',
   'driver.trips_done_one': '1 trip done today',
