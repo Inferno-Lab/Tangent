@@ -18,7 +18,7 @@ import 'package:tangent/data/models/school_life.dart';
 import 'package:tangent/features/school_life/controllers/school_life_controllers.dart';
 
 String _time(DateTime? t) => t == null ? '–' : DateFormat.Hm().format(t);
-String _day(String d) => DateFormat.MMMd().format(DateTime.parse(d));
+String _day(String d) => DateFormat('d MMM').format(DateTime.parse(d));
 String _days(double n) => n == n.roundToDouble() ? '${n.toInt()}' : n.toStringAsFixed(1);
 
 /// A member of staff's day: check in and out, what is left of each kind of leave, and leave asked for.
@@ -204,7 +204,7 @@ class _LeaveSheetState extends State<_LeaveSheet> {
       child: Row(
         children: [
           Expanded(child: Text(label.tr, style: context.type.ts)),
-          Text(DateFormat.yMMMd().format(v), style: context.type.cap),
+          Text(DateFormat('d MMM y').format(v), style: context.type.cap),
         ],
       ),
     ),

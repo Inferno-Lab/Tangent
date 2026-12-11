@@ -67,6 +67,9 @@ void main() {
     expect(_hits(features, RegExp(r"DateFormat\('(?!yyyy-MM-dd)[^']*',|DateFormat\.\w+\([^)]")), isEmpty, reason: 'leave the locale out');
     expect(_hits(_ui, RegExp(r"DateFormat\('yyyy-MM-dd'\)")), isEmpty, reason: "a date for the server is DateFormat('yyyy-MM-dd', 'en')");
     expect(_hits(_ui, RegExp(r"\['M', 'T'|\['Mon', ")), isEmpty, reason: 'use Formatters.weekdayLetters');
+    // A skeleton orders the day as US English does ("Dec 11, 2026"); every other date in the app is day first ("11 Dec 2026").
+    final lib = Directory('lib').listSync(recursive: true).whereType<File>().map((f) => f.path.replaceAll(r'\', '/')).where((p) => p.endsWith('.dart'));
+    expect(_hits(lib, RegExp(r'DateFormat\.\w*d\w*\(\)')), isEmpty, reason: "write the pattern: DateFormat('d MMM y'), 'd MMM', 'EEE d MMM'");
   });
 
   test('nothing is written in English in a screen', () {
