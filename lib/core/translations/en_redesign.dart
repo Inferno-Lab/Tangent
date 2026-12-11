@@ -1426,7 +1426,6 @@ const enRedesign = <String, String>{
   'profile.parent_of': 'Parent of @names',
   'profile.teacher_of': '@subject teacher',
   'profile.edit': 'Edit',
-  'profile.tile_attendance': 'Attendance',
   'profile.fig_none': 'None',
   'profile.fig_class_teacher': 'Class teacher',
   'profile.fig_own_class': 'Class teacher of',

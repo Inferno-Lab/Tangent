@@ -166,7 +166,7 @@ class ChildFigures extends StatelessWidget {
       final teacher = data.teacherNames[data.schoolClass.classTeacherId] ?? '';
       return _Figures(id: data.student.id, items: [
         if (SchoolConfig.has('attendance'))
-          ('profile.tile_attendance', marked == 0 ? '—' : '${data.summary.percent.round()}%', marked == 0 ? null : AppColors.ok, () => Get.toNamed<void>(AppRoutes.attendance)),
+          ('profile.fig_attendance', marked == 0 ? '—' : '${data.summary.percent.round()}%', marked == 0 ? null : AppColors.ok, () => Get.toNamed<void>(AppRoutes.attendance)),
         if (SchoolConfig.has('homework')) ('profile.fig_homework', '$homework', null, () => Get.toNamed<void>(AppRoutes.homework)),
         if (SchoolConfig.has('fees'))
           ('profile.fig_fees', fees == 0 ? 'profile.fig_none'.tr : Formatters.money(fees), fees == 0 ? null : context.app.badText, () => Get.toNamed<void>(AppRoutes.fees)),
