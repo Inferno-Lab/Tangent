@@ -395,7 +395,9 @@ const enRedesign = <String, String>{
 
   // bus
   'transport.empty': 'No bus for this child',
+  'transport.empty_me': 'No school bus for you',
   'transport.empty_body': 'This child does not use the school bus.',
+  'transport.empty_body_me': 'You do not use the school bus.',
   'transport.live': 'Live · @route',
   'transport.centre': 'Centre on bus',
   'transport.map_label': 'Map of @route',
@@ -469,6 +471,7 @@ const enRedesign = <String, String>{
   'gallery.empty': 'No albums yet',
   'gallery.empty_body': 'Photos from school events appear here.',
   'gallery.none_with': 'No photos with your child yet',
+  'gallery.none_with_me': 'No photos with you yet',
   'gallery.n_of': '@i of @n',
   'gallery.details': 'Photo details',
   'gallery.is_in': '@name is in this photo',
@@ -478,6 +481,7 @@ const enRedesign = <String, String>{
   'gallery.report_title': 'Report this photo?',
   'gallery.report_body': 'Say what is wrong. The school office reviews it and may take it down.',
   'gallery.reason_my_child': 'It shows my child and I want it removed',
+  'gallery.reason_my_child_me': 'It shows me and I want it removed',
   'gallery.reason_wrong_album': 'It is in the wrong album',
   'gallery.reason_other': 'Something else is wrong with it',
   'gallery.report': 'Report',
@@ -727,6 +731,7 @@ const enRedesign = <String, String>{
   'help.faq1_a':
       'Open Fees, tap Pay now and slide to pay: the school’s payment page opens with the ways it takes. The receipt appears straight away and is saved under Receipts.',
   'help.faq2_q': "My child's attendance looks wrong",
+  'help.faq2_q_me': 'My attendance looks wrong',
   'help.faq2_a':
       'Open Attendance, tap the day and choose Ask for notes. The class teacher sees it and can correct the record.',
   'help.faq3_q': 'How do I switch between children?',
@@ -1274,6 +1279,7 @@ const enRedesign = <String, String>{
   'meetings.title': 'Meetings',
   'meetings.empty': 'No meetings to book',
   'meetings.empty_body': 'When the school plans a parent-teacher meeting, you book a time with each of your child’s teachers here.',
+  'meetings.empty_body_me': 'When the school plans a parent-teacher meeting, the times your family books show here.',
   'meetings.booking_closed': 'Booking has closed.',
   'meetings.for_child': 'For @name',
   'meetings.booked_at': 'Booked at @time',

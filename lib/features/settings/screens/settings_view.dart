@@ -532,7 +532,8 @@ class _HelpViewState extends State<HelpView> {
   // Help also opens from the sign-in page: signed out it reaches the office with the phone and email the brand gave.
   final _signedIn = Get.find<AuthService>().isLoggedIn;
 
-  static const _faqs = 4;
+  /// Each common question and who it is for: fees and switching children are a parent's; a teacher or driver has none yet.
+  static const _faqFor = {1: [UserRole.parent], 2: [UserRole.parent, UserRole.student], 3: [UserRole.parent], 4: [UserRole.parent, UserRole.student]};
 
   String get _phone => _school?.phone ?? AppConfig.schoolPhone;
   String get _email => _school?.email ?? AppConfig.schoolEmail;
@@ -572,9 +573,11 @@ class _HelpViewState extends State<HelpView> {
   Widget build(BuildContext context) {
     final c = context.app;
     final q = _query.text.trim().toLowerCase();
+    final role = Get.find<AuthService>().role;
+    final mine = [for (final MapEntry(key: i, value: who) in _faqFor.entries) if (who.contains(role)) i];
     final faqs = [
-      for (var i = 1; i <= _faqs; i++)
-        if (q.isEmpty || 'help.faq${i}_q'.tr.toLowerCase().contains(q) || 'help.faq${i}_a'.tr.toLowerCase().contains(q))
+      for (final i in mine)
+        if (q.isEmpty || 'help.faq${i}_q'.own.tr.toLowerCase().contains(q) || 'help.faq${i}_a'.tr.toLowerCase().contains(q))
           i,
     ];
     final phone = _phone;
@@ -656,8 +659,10 @@ class _HelpViewState extends State<HelpView> {
           ],
         ),
         ],
-        SectionLabel('help.common'.tr, top: 20),
-        if (faqs.isEmpty)
+        if (mine.isNotEmpty) SectionLabel('help.common'.tr, top: 20),
+        if (mine.isEmpty)
+          const SizedBox.shrink()
+        else if (faqs.isEmpty)
           Text('help.no_match'.tr, style: context.type.cap)
         else
           EduCard(
@@ -666,7 +671,7 @@ class _HelpViewState extends State<HelpView> {
                 for (final (n, i) in faqs.indexed) ...[
                   if (n > 0) const Hr(),
                   _Faq(
-                    question: 'help.faq${i}_q'.tr,
+                    question: 'help.faq${i}_q'.own.tr,
                     answer: 'help.faq${i}_a'.tr,
                     open: _expanded == i || q.isNotEmpty,
                     onTap: () => setState(() => _expanded = _expanded == i ? 0 : i),

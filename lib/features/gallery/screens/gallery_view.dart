@@ -113,7 +113,7 @@ class GalleryView extends GetView<GalleryController> {
                     state: controller.state.value == ViewState.success ? ViewState.empty : controller.state.value,
                     onRetry: controller.load,
                     errorKey: controller.errorMessage.value,
-                    emptyTitle: controller.onlyChild.value ? 'gallery.none_with' : 'gallery.empty',
+                    emptyTitle: controller.onlyChild.value ? 'gallery.none_with'.own : 'gallery.empty',
                     emptyBody: 'gallery.empty_body',
                     emptyArt: EmptyArt.gallery,
                     emptyHint: controller.onlyChild.value ? null : 'gallery.empty_hint',
@@ -388,7 +388,7 @@ class _GalleryViewerState extends State<GalleryViewer> with SingleTickerProvider
       title: 'gallery.report_title',
       body: 'gallery.report_body',
       confirm: 'gallery.report',
-      reasons: const ['gallery.reason_my_child', 'gallery.reason_wrong_album', 'gallery.reason_other'],
+      reasons: ['gallery.reason_my_child'.own, 'gallery.reason_wrong_album', 'gallery.reason_other'],
     );
     if (reason == null) return;
     // Thanked only once the school has it.
