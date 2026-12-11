@@ -52,6 +52,12 @@ const _teacher = [
   AppRoutes.search,
 ];
 
+/// A student reads the family's screens, apart from what their family does for them (fees, asking for leave).
+final _student = [for (final r in _family) if (r != AppRoutes.fees && r != AppRoutes.leaveApply) r];
+
+/// A driver's More: the school's notices, their account and help.
+const _driver = [AppRoutes.notifications, AppRoutes.search, AppRoutes.settings, AppRoutes.about, AppRoutes.help];
+
 const _sizes = {'phone': Size(390, 844), 'small': Size(320, 640), 'tablet': Size(1024, 1366)};
 
 /// Lets the screen's calls to the school come back (real time) and draws its frames (the test's time).
@@ -69,7 +75,10 @@ Future<List<String>> _details(UserRole role) async {
     final classes = await Get.find<DirectoryRepository>().classesForTeacher(me.id);
     return [for (final c in classes.take(1)) ...['/teacher/attendance/${c.id}', '/teacher/marks/${c.id}']];
   }
-  final homework = await Get.find<HomeworkRepository>().forClass(classId);
+  if (role == UserRole.driver) return [];
+  final me = Get.find<AuthService>().user.value!;
+  final cls = role == UserRole.parent ? classId : (await Get.find<DirectoryRepository>().student(me.studentId!)).classId;
+  final homework = await Get.find<HomeworkRepository>().forClass(cls);
   final notices = await Get.find<NoticeRepository>().all();
   final events = await Get.find<EventRepository>().all();
   // Chat may be paused for every school (the console's kill.chat): then there is no conversation to open.
@@ -91,7 +100,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadAppFonts);
 
-  for (final role in [UserRole.parent, UserRole.teacher]) {
+  for (final role in [UserRole.parent, UserRole.teacher, UserRole.student, UserRole.driver]) {
     for (final size in _sizes.entries) {
       testWidgets('${role.name} screens render on ${size.key}', (tester) async {
         await bootLive();
@@ -124,6 +133,10 @@ void main() {
         void check(String where) {
           final e = tester.takeException();
           if (e != null) throw TestFailure('$where: ${errors.isEmpty ? e : errors.join(' | ')}');
+          // A screen the role is offered never ends refused: one call its role may not make blanked Home for students and drivers.
+          for (final refused in ['errors.forbidden_title', 'errors.unavailable_title']) {
+            if (find.text(refused.tr).evaluate().isNotEmpty) throw TestFailure('$where shows "${refused.tr}" to a ${role.name}');
+          }
         }
 
         await _settle(tester);
@@ -135,7 +148,8 @@ void main() {
           check('tab $tab');
         }
 
-        for (final route in [...(role == UserRole.teacher ? _teacher : _family), ...details]) {
+        final routes = switch (role) { UserRole.teacher => _teacher, UserRole.student => _student, UserRole.driver => _driver, _ => _family };
+        for (final route in [...routes, ...details]) {
           Get.toNamed<void>(route)?.ignore();
           await _settle(tester);
           check(route);
@@ -143,7 +157,7 @@ void main() {
           await _settle(tester);
         }
 
-        if (role != UserRole.teacher) {
+        if (role == UserRole.parent) {
           final receipt = Receipt(
             id: 'rcpt_1',
             installmentId: 'inst_1',
