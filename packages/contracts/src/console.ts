@@ -233,6 +233,14 @@ export type WizardPayload = z.infer<typeof WizardPayload>;
 export const WIZARD_STEPS = ['basics', 'plan', 'branding', 'placement', 'admin', 'data'] as const;
 export type WizardStepKey = (typeof WIZARD_STEPS)[number];
 
+/** A wizard draft as it is saved, part way through: its own name, the step reached and what is typed so far. */
+export const WizardDraftSave = z.object({
+  name: z.string().trim().max(120).optional(),
+  step: z.number().int().min(0).max(WIZARD_STEPS.length).optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
+});
+export type WizardDraftSave = z.infer<typeof WizardDraftSave>;
+
 export interface WizardDraftRow {
   id: string;
   name: string;
@@ -515,6 +523,14 @@ export interface ConsoleSession {
   initials: string;
   roles: ConsoleRole[];
 }
+
+/** Turning a flag on or off, for every school or one. */
+export const FlagSet = z.object({
+  enabled: z.boolean(),
+  schoolId: z.string().min(1).max(40).nullable().optional(),
+  label: z.string().trim().max(80).optional(),
+});
+export type FlagSet = z.infer<typeof FlagSet>;
 
 export interface FlagRow {
   key: string;

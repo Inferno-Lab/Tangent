@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Post, Put, Query } from '@nestjs/common';
 import { CORE_MODULES, DEFAULT_PLANS, closeModules, moduleByKey } from '@tangent/config-engine';
-import { fmtNumber, BlueprintInput, PlanSave, STEP_LABELS, WIZARD_STEPS, WizardPayload, type BlueprintRow, type PlanRow, type ProvisionRunRow, type WizardDraftRow, type WizardReview, tx } from '@tangent/contracts';
+import { fmtNumber, BlueprintInput, PlanSave, STEP_LABELS, WIZARD_STEPS, WizardPayload, WizardDraftSave, type BlueprintRow, type PlanRow, type ProvisionRunRow, type WizardDraftRow, type WizardReview, tx } from '@tangent/contracts';
 import { newId } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
 import { Db, Me, Needs, type ConsoleUser, type reg } from './core.js';
@@ -76,7 +76,7 @@ export class Wizard {
     return this.draftRow(rows[0]);
   }
 
-  async saveDraft(user: string, id: string | null, body: { name?: string; step?: number; data?: Record<string, unknown> }): Promise<WizardDraftRow> {
+  async saveDraft(user: string, id: string | null, body: WizardDraftSave): Promise<WizardDraftRow> {
     const data = body.data ?? {};
     const name = body.name?.trim() || (data.basics as { name?: string } | undefined)?.name || 'New school';
     if (!id) {
@@ -221,13 +221,13 @@ export class WizardController {
   }
 
   @Post('wizard/drafts') @Needs('schools.write')
-  create(@Me() me: ConsoleUser, @Body() body: { name?: string; step?: number; data?: Record<string, unknown> }): Promise<WizardDraftRow> {
-    return this.wizard.saveDraft(me.email, null, body ?? {});
+  create(@Me() me: ConsoleUser, @Body(new ZodPipe(WizardDraftSave)) body: WizardDraftSave): Promise<WizardDraftRow> {
+    return this.wizard.saveDraft(me.email, null, body);
   }
 
   @Put('wizard/drafts/:id') @Needs('schools.write')
-  save(@Me() me: ConsoleUser, @Param('id') id: string, @Body() body: { name?: string; step?: number; data?: Record<string, unknown> }): Promise<WizardDraftRow> {
-    return this.wizard.saveDraft(me.email, id, body ?? {});
+  save(@Me() me: ConsoleUser, @Param('id') id: string, @Body(new ZodPipe(WizardDraftSave)) body: WizardDraftSave): Promise<WizardDraftRow> {
+    return this.wizard.saveDraft(me.email, id, body);
   }
 
   @Delete('wizard/drafts/:id') @HttpCode(204) @Needs('schools.write')
