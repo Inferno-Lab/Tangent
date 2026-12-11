@@ -17,16 +17,17 @@ export function FormsPage() { const app = useApp();
   const [editing, setEditing] = useState<FormRow | 'new' | null>(null);
   const [reading, setReading] = useState<FormRow | null>(null);
   const done = (m: string) => { setEditing(null); void qc.invalidateQueries({ queryKey: ['forms'] }); say(m); };
+  const makes = app.user.permissions.includes('forms.manage');
   const link = (f: FormRow) => `${window.location.origin}${window.location.pathname.replace(/\/forms.*$/, '')}/form/${f.token}`;
   return (
     <Page title={t('admin.forms_page.forms')} sub={t('admin.forms_page.consent_forms_surveys')} toast={toast} loading={list.isLoading && !list.data}
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
-      actions={<AddBtn onClick={() => setEditing('new')}>{t('admin.forms_page.make_a_form')}</AddBtn>}
+      actions={makes && <AddBtn onClick={() => setEditing('new')}>{t('admin.forms_page.make_a_form')}</AddBtn>}
       overlays={<>
         {editing && <FormDialog form={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDone={done} />}
         {reading && <Answers form={reading} onClose={() => setReading(null)} say={say} />}
       </>}>
-      {!(list.data ?? []).length ? <EmptyState scene="forms" onAction={() => setEditing('new')} /> : <Card style={{ padding: 0 }}>
+      {!(list.data ?? []).length ? <EmptyState scene="forms" onAction={makes ? () => setEditing('new') : undefined} /> : <Card style={{ padding: 0 }}>
         {(list.data ?? []).map((f) => (
           <div key={f.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '10px 20px', flexWrap: 'wrap' }}>
             <span style={{ flex: 1, minWidth: 200 }}>
@@ -36,7 +37,7 @@ export function FormsPage() { const app = useApp();
             <span className={`chip ${STATE[f.status].tone}`}>{STATE[f.status].label}</span>
             <button className="btn sm" onClick={() => setReading(f)}>{t('admin.forms_page.answers', { n: f.responses })}</button>
             {f.audience === 'link' && f.status === 'open' && <button className="btn sm" onClick={() => { void navigator.clipboard?.writeText(link(f)); say(t('admin.forms_page.link_copied')); }}>{t('admin.forms_page.copy_link')}</button>}
-            <button className="btn sm" onClick={() => setEditing(f)}>{t('admin.forms_page.edit')}</button>
+            {makes && <button className="btn sm" onClick={() => setEditing(f)}>{t('admin.forms_page.edit')}</button>}
           </div>
         ))}
       </Card>}

@@ -1,6 +1,6 @@
 import { readXlsx } from '@tangent/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addDays, schoolToday } from '@tangent/contracts';
+import { ROLE_TEMPLATES, addDays, schoolToday } from '@tangent/contracts';
 import { startHarness, type Harness } from './harness.js';
 
 let h: Harness;
@@ -30,6 +30,27 @@ const trip = {
 };
 
 describe('forms', () => {
+  it('shows a principal set up today the school’s forms and their answers, and leaves making them to the office', async () => {
+    // The test school's principal was given every permission; a school set up today starts its principal from the template.
+    const [was] = await h.schoolSql<{ permissions: string[] }>("select permissions from roles where key = 'principal'");
+    const template = ROLE_TEMPLATES.find((r) => r.key === 'principal')!.permissions;
+    await h.schoolSql("update roles set permissions = $1 where key = 'principal'", [JSON.stringify(template)]);
+    try {
+      const head = await h.login(h.people.principal.email);
+      const office = await h.login(h.people.office.email);
+      const made = await call(office, 'POST', '/v1/forms', { ...trip, title: 'Sports day consent', status: 'draft' });
+      expect(made.status).toBe(200);
+      const id = (made.json as { id: string }).id;
+      expect((await call(head, 'GET', '/v1/forms')).status).toBe(200);
+      expect((await call(head, 'GET', `/v1/forms/${id}/responses`)).status).toBe(200);
+      expect((await call(head, 'POST', '/v1/forms', trip)).status).toBe(403);
+      expect((await call(head, 'PUT', `/v1/forms/${id}`, trip)).status).toBe(403);
+      expect((await call(teacher, 'GET', '/v1/forms')).status).toBe(403);
+    } finally {
+      await h.schoolSql("update roles set permissions = $1 where key = 'principal'", [JSON.stringify(was!.permissions)]);
+    }
+  });
+
   it('refuses a condition on a later question, or on one that is not a choice', async () => {
     expect((await call(admin, 'POST', '/v1/forms', { ...trip, conditions: { goes: { key: 'allergies', equals: 'x' } } })).status).toBe(400);
     expect((await call(admin, 'POST', '/v1/forms', { ...trip, conditions: { lunch: { key: 'allergies', equals: 'x' } } })).status).toBe(400);
