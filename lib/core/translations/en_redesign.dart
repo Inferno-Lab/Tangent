@@ -5,6 +5,7 @@ const enRedesign = <String, String>{
   'nav.more': 'More',
   'more.find_family': 'Find anything: bus, results, leave',
   'more.find_staff': 'Find anything: marks, leave, a student',
+  'more.find_driver': 'Find anything: a notice, an event, a teacher',
   'more.footer': '@school · Tangent @version',
   'more.profile_line': 'Your profile and school ID',
   'more.class_teacher': 'Class teacher, @class · @subject',
@@ -1097,6 +1098,10 @@ const enRedesign = <String, String>{
   'privacy.consent_intro': '@school keeps your family’s details to run the school. Please read how they are used.',
   'privacy.default_notice':
       'The school uses your family’s details only to run the school: attendance, fees, homework, results and messages. '
+      'They are kept in Tangent’s databases for the school and are never sold or used for advertising. '
+      'Ask the school office for its full privacy notice.',
+  'privacy.default_notice_staff':
+      'The school uses your details as a member of staff only to run the school: your timetable, attendance, leave and messages. '
       'They are kept in Tangent’s databases for the school and are never sold or used for advertising. '
       'Ask the school office for its full privacy notice.',
   'privacy.officer': 'Privacy officer: @who',

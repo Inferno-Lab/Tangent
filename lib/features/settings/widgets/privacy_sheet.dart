@@ -157,7 +157,9 @@ class _PrivacySheetState extends State<PrivacySheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final notice = AppConfig.privacyNotice.isEmpty ? 'privacy.default_notice'.tr : AppConfig.privacyNotice;
+    // The school's own notice is for everyone; the usual one is a family's, or a member of staff's.
+    final staff = const {UserRole.teacher, UserRole.driver}.contains(Get.find<AuthService>().role);
+    final notice = AppConfig.privacyNotice.isNotEmpty ? AppConfig.privacyNotice : (staff ? 'privacy.default_notice_staff' : 'privacy.default_notice').tr;
     return PopScope(
       canPop: !widget.consent,
       child: SheetBody(

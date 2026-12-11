@@ -38,7 +38,7 @@ class _HeadState extends State<_Head> {
   Widget build(BuildContext context) {
     final c = context.app;
     final role = Get.find<AuthService>().role;
-    final hint = role == UserRole.teacher ? 'more.find_staff' : 'more.find_family';
+    final hint = switch (role) { UserRole.teacher => 'more.find_staff', UserRole.driver => 'more.find_driver', _ => 'more.find_family' };
     return ColoredBox(
       color: c.deep,
       child: Padding(
