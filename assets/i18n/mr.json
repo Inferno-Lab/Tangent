@@ -285,7 +285,6 @@
  "fees.of_paid": "@total पैकी भरले",
  "fees.overdue_since": "@date पासून थकीत",
  "fees.paid": "भरले",
- "fees.paid_amount": "भरले · @amount",
  "fees.paid_line": "@date ला भरले · @method",
  "fees.paid_on": "भरणा तारीख",
  "fees.paid_on_line": "@date ला @amount",

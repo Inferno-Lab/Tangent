@@ -281,7 +281,6 @@
  "fees.of_paid": "de @total pagado",
  "fees.overdue_since": "Vencido desde el @date",
  "fees.paid": "Pagado",
- "fees.paid_amount": "Pagado · @amount",
  "fees.paid_line": "Pagado el @date · @method",
  "fees.paid_on": "Pagado el",
  "fees.paid_on_line": "@amount el @date",

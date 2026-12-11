@@ -19,11 +19,28 @@ class DeepLinks {
   // Widget tests open screens directly, with no splash before them.
   static bool get ready => booted || Get.testMode;
 
+  /// Work waiting for the family to come back by a link (a payment waits for tangent://open/fees): true takes the link,
+  /// so it wakes that work instead of opening a second copy of the page over the open sheet.
+  static bool Function(String route)? waiting;
+
+  /// Before the app's own handling of a link (registered first, in main): what [waiting] takes, and a link to the page
+  /// already in front, never open twice.
+  static final WidgetsBindingObserver arrivals = _Arrivals();
+
   /// Opens the screen a link asked for, after the shell is up.
   static void openPending() {
     final route = pending;
     pending = null;
     if (route != null && route != AppRoutes.shell) unawaited(Get.toNamed<void>(route));
+  }
+}
+
+class _Arrivals with WidgetsBindingObserver {
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
+    if (!DeepLinks.ready) return false;
+    final route = routeInformation.uri.path;
+    return (DeepLinks.waiting?.call(route) ?? false) || route == Get.currentRoute;
   }
 }
 

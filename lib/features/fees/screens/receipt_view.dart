@@ -15,18 +15,8 @@ import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/campus.dart';
-import 'package:tangent/features/fees/controllers/fees_controller.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-
-Map<String, Object?> receiptArgs(Receipt r, FeesController controller) => {
-  'receipt': r,
-  'student': controller.student?.name,
-  'roll': controller.student?.rollNo,
-  'class': controller.schoolClass == null
-      ? null
-      : controller.schoolClass!.label,
-};
 
 /// Receipt: the stored receipt printed on a perforated slip.
 class ReceiptView extends StatelessWidget {
