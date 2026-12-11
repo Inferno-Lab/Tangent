@@ -56,6 +56,19 @@ void main() {
     expect(_hits(all, RegExp(r'ToastHelper\.show\(\w+\.message.*error')), isEmpty, reason: 'use showProblem(e): the field the server named, or a toast when there is none');
   });
 
+  // One big size for every empty list or tab (the owner, 12 December 2026): the 64px search tile is only for a search or a
+  // filter that matched nothing, or a thing that is gone; anything that is simply empty draws its full scene.
+  test('an empty list draws its scene, not the search tile', () {
+    final small = [
+      for (final f in features)
+        for (final m in RegExp(r'EmptyArt\.search').allMatches(File(f).readAsStringSync()))
+          if (!RegExp(r"[tT]itle: '[\w.]*(gone|not_found|no_match|nothing|search\.start)").hasMatch(
+              File(f).readAsStringSync().substring(m.start, (m.start + 400).clamp(0, File(f).readAsStringSync().length))))
+            '$f  ${File(f).readAsStringSync().substring(m.start, (m.start + 120).clamp(0, File(f).readAsStringSync().length)).split('\n').take(2).join(' ').trim()}',
+    ];
+    expect(small, isEmpty, reason: 'an empty list or tab uses its EmptyArt scene (homework, teacher…); EmptyArt.search is for no match');
+  });
+
   test('text is set from the type roles', () {
     expect(_hits(features, RegExp(r'\bhueText\(')), isEmpty, reason: 'use context.type.<role> or AppText.<role>');
     expect(_hits(drawn, RegExp(r'fontSize:\s*\d|fontWeight:|FontVariation\(')), isEmpty,
