@@ -432,7 +432,6 @@
  "admin.fee_structure.concessions_apply": "تنطبق التخفيضات",
  "admin.fee_structure.could_not_save": "تعذّر الحفظ.",
  "admin.fee_structure.discard_changes": "تجاهل التغييرات",
- "admin.fee_structure.each_month_on_an_overdue": "{late}% شهريًا على الفاتورة المتأخرة",
  "admin.fee_structure.fee_head": "بند الرسوم {p0}",
  "admin.fee_structure.fee_heads": "بنود الرسوم",
  "admin.fee_structure.fee_heads_saved": "حُفظت بنود الرسوم.",

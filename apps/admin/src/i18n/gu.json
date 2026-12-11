@@ -688,11 +688,9 @@
  "admin.exams_page.yes_remove": "હા, હટાવો",
  "admin.fee_structure.a_head_used_by_invoices": "ઇન્વૉઇસમાં વપરાયેલો હેડ નહીં હટે",
  "admin.fee_structure.add_a_fee_head": "ફી હેડ ઉમેરો",
- "admin.fee_structure.before_the_due_date": "છેલ્લી તારીખના {remind} દિવસ પહેલાં",
  "admin.fee_structure.concessions_apply": "છૂટ લાગે છે",
  "admin.fee_structure.could_not_save": "સેવ થયું નહીં.",
  "admin.fee_structure.discard_changes": "ફેરફાર કાઢી નાખો",
- "admin.fee_structure.each_month_on_an_overdue": "મોડા ઇન્વૉઇસ પર દર મહિને {late}%",
  "admin.fee_structure.fee_head": "ફી હેડ {p0}",
  "admin.fee_structure.fee_heads": "ફી હેડ",
  "admin.fee_structure.fee_heads_saved": "ફી હેડ સેવ થઈ ગયા.",
@@ -707,7 +705,6 @@
  "admin.fee_structure.rules": "નિયમો",
  "admin.fee_structure.save_fee_heads": "ફી હેડ સેવ કરો",
  "admin.fee_structure.saving": "સેવ થાય છે…",
- "admin.fee_structure.tangent_sets_these_for_your": "આ તમારી સ્કૂલ માટે Tangent સેટ કરે છે. બદલાવવું હોય તો \"સ્કૂલ પ્રોફાઇલ\" માંથી Tangent ને કહો.",
  "admin.fee_structure.the_kinds_of_fee_on": "ઇન્વૉઇસ અને રસીદ પર દેખાતી ફી, આ જ ક્રમમાં. વપરાઈ ગયેલા હેડનું નામ બદલી શકાય, હટાવી ન શકાય. છૂટ ફક્ત માર્ક કરેલા હેડ પર જ લાગે છે.",
  "admin.fee_structure.the_kinds_of_fee_on_2": "ઇન્વૉઇસ અને રસીદ પર દેખાતી ફી. આ Tangent તમારી સ્કૂલ માટે રાખે છે; બદલાવવા \"સ્કૂલ પ્રોફાઇલ\" માંથી કહો.",
  "admin.fee_structure.the_kinds_of_fee_on_3": "ઇન્વૉઇસ અને રસીદ પર દેખાતી ફી. તમારી સ્કૂલમાં જે ફી સેટ કરે છે તે જ આ બદલે છે.",
@@ -3038,5 +3035,9 @@
  "admin.student_dialogs.file_ready": "{file} ઇમ્પોર્ટ માટે તૈયાર છે.",
  "admin.events_page.one_class": "એક {@class}",
  "admin.use_chrome.role_and_more": "{role} અને બીજા {n}",
- "admin.use_chrome.staff": "સ્ટાફ"
+ "admin.use_chrome.staff": "સ્ટાફ",
+ "admin.fee_structure.percent_of_what_is_owed": "બાકી રકમના {late}%",
+ "admin.fee_structure.charged": "ક્યારે લાગે",
+ "admin.fee_structure.at_most": "વધુમાં વધુ",
+ "admin.fee_structure.change_them_in_fees_settings": "આ તમારી સ્કૂલના પોતાના નિયમો છે. તેને ફી → સેટિંગ્સમાં બદલો."
 }
