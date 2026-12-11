@@ -74,6 +74,12 @@ export class YearService implements OnModuleInit {
         await client.query(`insert into terms (id, year_id, name, starts_on, ends_on) select 'trm_' || substr(md5(random()::text), 1, 12), $2, name, starts_on + $3::int, ends_on + $3::int from terms where year_id = $1`, [old.id, id, shift]);
         await client.query(`insert into reporting_periods (id, year_id, name, starts_on, ends_on) select 'rpd_' || substr(md5(random()::text), 1, 12), $2, name, starts_on + $3::int, ends_on + $3::int from reporting_periods where year_id = $1`, [old.id, id, shift]);
         await client.query('update fee_structures set due_on = due_on + $1::int', [shift]);
+        // A fee's title names its year (Tuition Q1 2026-27): it now names the new one, written as the school wrote it.
+        const from = old.starts_on.getUTCFullYear(), to = y.starts_on.getUTCFullYear();
+        for (const f of (await client.query<{ id: string; title: string }>('select id, title from fee_structures')).rows) {
+          const title = rollYear(f.title, from, to);
+          if (title !== f.title) await client.query('update fee_structures set title = $2 where id = $1', [f.id, title]);
+        }
       }
       await client.query("update academic_years set status = 'current', current = true where id = $1", [id]);
       await client.query('commit');
@@ -228,4 +234,11 @@ async function letGo(t: TenantCtx, ids: string[]): Promise<void> {
   await t.pool.query(`update approvals set status = 'withdrawn', decided_at = now(), decision_note = 'Left the school'
     where status = 'pending' and ((kind = 'leave' and payload->>'studentId' = any($1)) or (kind = 'gate_pass' and subject_ref = any($1)))`, [ids]);
   await t.pool.query("update gate_passes set state = 'cancelled' where student_id = any($1) and state in ('consent','pending')", [ids]);
+}
+
+/** A title's year (2026-27, 2026–27, 2026/27, 2026-2027, or 2026 alone) moved from the year starting in `from` to the one starting in `to`. */
+export function rollYear(title: string, from: number, to: number): string {
+  const short = (n: number) => String(n % 100).padStart(2, '0');
+  return title.replace(new RegExp(`\\b${from}(\\s*[-–/]\\s*)(${from + 1}|${short(from + 1)})\\b|\\b${from}\\b`, 'g'), (_m, sep?: string, end?: string) =>
+    sep === undefined ? String(to) : `${to}${sep}${end!.length === 4 ? to + 1 : short(to + 1)}`);
 }
