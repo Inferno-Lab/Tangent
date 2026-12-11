@@ -57,6 +57,8 @@ export class CertificatesService implements OnModuleInit {
         if (c.state !== 'pending') throw new ApiError('conflict', tx('This certificate is no longer waiting.'));
         if (c.feeDue > 0) throw new ApiError('conflict', tx('The fee for this certificate ({amount}) is not paid yet.', { amount: fmtMoney(c.feeDue) }));
         const type = (await this.types(t)).find((x) => x.key === c.type);
+        const st = (await t.pool.query<{ status: string }>('select status from students where id = $1', [c.studentId])).rows[0];
+        if (type) await this.mayIssue(t, type, c.studentId, c.studentName, st?.status ?? '');
         if (type?.noDues) {
           const owed = await this.owed(t, c.studentId);
           if (owed) throw new ApiError('conflict', owed);
@@ -121,9 +123,20 @@ export class CertificatesService implements OnModuleInit {
   }
 
   /** The values a certificate's words are filled with. */
+  /** A leaving certificate is for a student marked as left, and a once-only certificate is not given twice while one stands. */
+  private async mayIssue(t: TenantCtx, type: CertificateType, studentId: string, name: string, status: string): Promise<void> {
+    if (type.leavers && status !== 'left') {
+      throw new ApiError('conflict', tx('{name} is still on the roll. Mark them as left on their record first: the {type} says the day they left and why.', { name, type: type.name }));
+    }
+    if (type.once) {
+      const had = (await t.pool.query<{ number: string | null }>("select number from certificates where student_id = $1 and type = $2 and state = 'issued' limit 1", [studentId, type.key])).rows[0];
+      if (had) throw new ApiError('conflict', tx('{name} already has a {type} ({number}). Revoke it first to give a new one.', { name, type: type.name, number: had.number ?? '' }));
+    }
+  }
+
   private async fill(t: TenantCtx, studentId: string, purpose: string): Promise<Record<string, string>> {
-    const s = (await t.pool.query<{ name: string; admission_no: string; dob: string | null; admitted_on: string | null; left_on: string | null; class: string; guardian: string | null }>(
-      `select s.name, s.admission_no, s.dob::text dob, s.admitted_on::text admitted_on, s.left_on::text left_on, c.name class,
+    const s = (await t.pool.query<{ name: string; admission_no: string; dob: string | null; admitted_on: string | null; left_on: string | null; class: string; guardian: string | null; leaving_reason: string | null; transfer_to: string | null }>(
+      `select s.name, s.admission_no, s.dob::text dob, s.admitted_on::text admitted_on, s.left_on::text left_on, c.name class, s.leaving_reason, s.transfer_to,
          (select g.name from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = s.id order by sg.is_primary desc limit 1) guardian
        from students s join classes c on c.id = s.class_id where s.id = $1`, [studentId])).rows[0];
     if (!s) throw notFound(tx('That student'));
@@ -131,6 +144,7 @@ export class CertificatesService implements OnModuleInit {
     return {
       student: s.name, admissionNo: s.admission_no, dob: s.dob ? fmtDate(s.dob, 'long') : '', admittedOn: s.admitted_on ? fmtDate(s.admitted_on, 'long') : '',
       leftOn: s.left_on ? fmtDate(s.left_on, 'long') : fmtDate(schoolToday(), 'long'), class: s.class, guardian: s.guardian ?? '', purpose: purpose || tx('the purpose asked for'),
+      leavingReason: s.leaving_reason ?? '', transferTo: s.transfer_to ?? '',
       date: fmtDate(schoolToday(), 'long'), school,
     };
   }
@@ -145,6 +159,7 @@ export class CertificatesService implements OnModuleInit {
     const s = (await t.pool.query<{ name: string; status: string }>('select name, status from students where id = $1', [b.studentId])).rows[0];
     if (!s) throw notFound(tx('That student'));
     if (s.status !== 'active' && s.status !== 'left') throw new ApiError('conflict', tx('This student’s record is closed.'));
+    await this.mayIssue(t, type, b.studentId, s.name, s.status);
     if ((await t.pool.query("select 1 from certificates where student_id = $1 and type = $2 and state = 'pending'", [b.studentId, type.key])).rowCount) {
       throw new ApiError('conflict', tx('A {type} for {name} is already waiting.', { type: type.name, name: s.name }));
     }

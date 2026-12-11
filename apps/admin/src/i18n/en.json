@@ -273,6 +273,7 @@
  "admin.certificates.keep": "Keep it",
  "admin.certificates.making": "Making the cards…",
  "admin.certificates.no_dues_note": "This certificate is issued only when nothing is owed: fees, and library books.",
+ "admin.certificates.leavers_note": "Only for a student marked as left on their record: it says the day they left, why, and their next school.",
  "admin.certificates.none_issued": "No certificates issued yet",
  "admin.certificates.nothing_waiting": "Nothing is waiting",
  "admin.certificates.print": "Print",

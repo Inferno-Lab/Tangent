@@ -273,6 +273,7 @@
  "admin.certificates.keep": "રહેવા દો",
  "admin.certificates.making": "કાર્ડ બને છે…",
  "admin.certificates.no_dues_note": "આ સર્ટિફિકેટ ત્યારે જ મળે જ્યારે કંઈ બાકી ન હોય: ન ફી, ન લાઇબ્રેરીનાં પુસ્તકો.",
+ "admin.certificates.leavers_note": "ફક્ત એ સ્ટુડન્ટ માટે જેને તેના રેકૉર્ડ પર સ્કૂલ છોડેલો નોંધાયો છે: તેમાં સ્કૂલ છોડ્યાનો દિવસ, કારણ અને આગળની સ્કૂલ લખાય છે.",
  "admin.certificates.none_issued": "હજી કોઈ સર્ટિફિકેટ આપ્યું નથી",
  "admin.certificates.nothing_waiting": "કંઈ બાકી નથી",
  "admin.certificates.print": "પ્રિન્ટ કરો",

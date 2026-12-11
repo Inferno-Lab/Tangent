@@ -449,12 +449,39 @@ describe('certificates', () => {
     expect((await call(admin, 'POST', `/v1/certificates/${online.json.id}/cancel`)).json.state).toBe('cancelled');
     expect(await h.schoolSql('select 1 from fee_invoices where id = $1', [onlineInvoice])).toHaveLength(1);
     expect((await h.schoolSql("select status from approvals where kind = 'certificate' and payload->>'certificateId' = $1", [online.json.id]))[0].status).toBe('withdrawn');
-    // A leaving certificate with fees owed is refused at approval.
+    // A leaving certificate with fees owed is refused at approval (this school gives it to students still on the roll).
+    await h.setSettings({ 'certificates.types': types.map((x: any) => (x.key === 'transfer' ? { ...x, leavers: false, once: false } : x)) });
     await h.schoolSql("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ('inv_owed', $2, 'tuition', 'Owed', 500, $1)", [addDays(today(), -5), aarav]);
     const lc = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: aarav, purpose: '' });
     const owed = await decide(admin, await approvalOf('certificate', 'certificateId', lc.json.id), 'approve');
     expect(owed.status).toBe(409);
     expect(owed.json.message).toMatch(/owed/);
+  });
+
+  it('gives a leaving certificate only to a student marked as left, saying why they left, and only once while it stands', async () => {
+    await h.schoolSql("delete from settings where key = 'certificates.types'"); await h.setSettings({});
+    const types = (await call(admin, 'GET', '/v1/certificates/types')).json;
+    expect(types.find((x: any) => x.key === 'transfer')).toMatchObject({ leavers: true, once: true });
+    await h.setSettings({ 'certificates.types': types.map((x: any) => (x.key === 'transfer' ? { ...x, noDues: false, text: '{student} left on {leftOn}: {leavingReason}, to {transferTo}.' } : x)) });
+    const child = h.people.parentOfTwo.children!.at(-1)!;
+    const id = (await h.schoolSql('select id from students where admission_no = $1', [child.admissionNo]))[0].id as string;
+    const onRoll = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, purpose: '' });
+    expect(onRoll.status).toBe(409);
+    expect(onRoll.json.message).toMatch(/still on the roll/);
+    expect((await call(admin, 'POST', '/v1/year/leavers', { studentId: id, leftOn: today(), reason: 'The family moved to Pune', kind: 'transferred', transferTo: 'Kendriya Vidyalaya, Pune' })).status).toBe(204);
+    try {
+      const lc = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, purpose: '' });
+      expect(lc.status).toBe(200);
+      expect((await decide(admin, await approvalOf('certificate', 'certificateId', lc.json.id), 'approve')).status).toBe(200);
+      const body = (await h.schoolSql('select body, number from certificates where id = $1', [lc.json.id]))[0];
+      expect(body.body).toContain('The family moved to Pune, to Kendriya Vidyalaya, Pune.');
+      const again = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, purpose: '' });
+      expect(again.status).toBe(409);
+      expect(again.json.message).toContain(body.number);
+    } finally {
+      await call(admin, 'POST', `/v1/year/leavers/${id}/rejoin`);
+      await h.schoolSql("delete from settings where key = 'certificates.types'"); await h.setSettings({});
+    }
   });
 
   it('prints ID cards for a class at card size', async () => {

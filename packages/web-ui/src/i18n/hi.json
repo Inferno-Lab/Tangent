@@ -233,6 +233,8 @@
  "ui.settings.only_at_set_hours": "सिर्फ़ तय समय पर",
  "ui.settings.only_when": "सिर्फ़ जब इसमें हो",
  "ui.settings.only_when_nothing_is_owed": "सिर्फ़ जब कुछ बाकी न हो",
+ "ui.settings.only_for_students_who_left": "सिर्फ़ स्कूल छोड़ चुके स्टूडेंट के लिए",
+ "ui.settings.once_per_student": "हर स्टूडेंट को एक बार",
  "ui.settings.other_languages": "दूसरी भाषाएँ",
  "ui.settings.own_numbering": "इसकी अपनी नंबरिंग",
  "ui.settings.page_size": "पेज का साइज़",

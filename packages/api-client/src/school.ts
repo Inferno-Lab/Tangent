@@ -17,7 +17,7 @@ import type { SchoolBrand } from '@tangent/contracts';
 export type BrandInfo = SchoolBrand;
 
 export type StudentListQuery = {
-  query?: string; classId?: string; medium?: string; house?: string; feeStatus?: 'paid' | 'due' | 'overdue'; attendance?: 'low' | 'perfect'; newThisYear?: boolean;
+  query?: string; classId?: string; medium?: string; house?: string; feeStatus?: 'paid' | 'due' | 'overdue'; attendance?: 'low' | 'perfect'; newThisYear?: boolean; left?: boolean;
   sort?: 'name' | 'class' | 'attendance' | 'due'; dir?: 'asc' | 'desc'; page?: number; limit?: number;
 };
 

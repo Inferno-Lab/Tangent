@@ -273,6 +273,7 @@
  "admin.certificates.keep": "रहने दें",
  "admin.certificates.making": "कार्ड बन रहे हैं…",
  "admin.certificates.no_dues_note": "यह सर्टिफ़िकेट तभी मिलता है जब कुछ बाकी न हो: न फ़ीस, न लाइब्रेरी की किताबें।",
+ "admin.certificates.leavers_note": "सिर्फ़ उस स्टूडेंट के लिए जिसे उसके रिकॉर्ड पर स्कूल छोड़ा हुआ दर्ज किया गया है: इसमें स्कूल छोड़ने का दिन, कारण और अगला स्कूल लिखा होता है।",
  "admin.certificates.none_issued": "अभी कोई सर्टिफ़िकेट नहीं दिया",
  "admin.certificates.nothing_waiting": "कुछ बाकी नहीं",
  "admin.certificates.print": "प्रिंट करें",
