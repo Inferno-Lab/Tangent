@@ -1,4 +1,4 @@
-import { addDays, schoolToday } from '@tangent/contracts';
+import { ROLE_TEMPLATES, addDays, schoolToday } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './harness.js';
 
@@ -402,6 +402,26 @@ describe('attendance every period', () => {
     }
     expect(mine ?? other).toBeTruthy();
     expect((await f(parent, `/attendance/periods?classId=${cls}&date=${day}`)).status).toBe(403);
+  });
+
+  it('offers no period to a head who approves but does not mark attendance', async () => {
+    // A principal set up today (the test school's was given every permission) reads attendance and decides requests.
+    const [was] = await h.schoolSql<{ permissions: string[] }>("select permissions from roles where key = 'principal'");
+    await h.schoolSql("update roles set permissions = $1 where key = 'principal'", [JSON.stringify(ROLE_TEMPLATES.find((r) => r.key === 'principal')!.permissions)]);
+    try {
+      const head = await h.login(h.people.principal.email);
+      let day = schoolToday();
+      let roll = await h.call('GET', `/v1/attendance/periods?classId=${cls}&date=${day}`, { token: head });
+      for (let back = 1; back < 7 && roll.status === 200 && !roll.json.periods.length; back++) {
+        day = addDays(schoolToday(), -back);
+        roll = await h.call('GET', `/v1/attendance/periods?classId=${cls}&date=${day}`, { token: head });
+      }
+      expect(roll.status).toBe(200);
+      expect(roll.json.periods.length).toBeGreaterThan(0);
+      expect(roll.json.periods.filter((p: any) => p.mine)).toEqual([]);
+    } finally {
+      await h.schoolSql("update roles set permissions = $1 where key = 'principal'", [JSON.stringify(was!.permissions)]);
+    }
   });
 });
 
