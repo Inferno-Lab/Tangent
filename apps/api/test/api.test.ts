@@ -275,6 +275,8 @@ describe('dashboard and approvals', () => {
     const asked = await h.call('POST', `/v1/fees/invoice/${inv.id}/waive`, { token: accounts, body: { amount: 500, reason: 'Sibling concession' } });
     expect(asked.status, asked.text).toBe(200);
     const waiting = (await h.call('GET', '/v1/approvals', { token })).json;
+    // The button that approves says so: a colleague's leave is approved by "Approve", never by a button that reads like a look.
+    expect(waiting.find((a: any) => a.kind === 'staff_leave' && a.title.includes('Casual'))?.action).toBe('Approve');
     waiver = { approval: waiting.find((a: any) => a.kind === 'fee_waiver' && a.title.startsWith('Waive ₹500')).id, studentId: inv.studentId, amount: 500 };
     const posted = await h.call('POST', '/v1/notices', { token: teacher, body: { title: 'Class 8 A picnic', body: 'Class 8 A goes to Lalbagh on Friday. Bring water and a cap.', audience: 'class', classId: await h.classId('8 A'), publish: true } });
     expect(posted.status, posted.text).toBe(201);

@@ -25,8 +25,8 @@ const TONE: Record<ApprovalKind, ApprovalRow['tone']> = {
   staff_leave: 'blue', gate_pass: 'amber', certificate: 'mint', visitor: 'violet',
 };
 const ACTION = localizedLabels<Record<ApprovalKind, string>>({
-  leave: 'Review', fee_waiver: 'Approve', attendance: 'Remind', notice: 'Publish', admission: 'Approve', photo: 'Use photo', receipt_cancel: 'Cancel receipt', settings: 'Apply',
-  staff_leave: 'Review', gate_pass: 'Review', certificate: 'Issue', visitor: 'Review',
+  leave: 'Approve', fee_waiver: 'Approve', attendance: 'Remind', notice: 'Publish', admission: 'Approve', photo: 'Use photo', receipt_cancel: 'Cancel receipt', settings: 'Apply',
+  staff_leave: 'Approve', gate_pass: 'Approve', certificate: 'Issue', visitor: 'Approve',
 });
 /** The module each kind belongs to (a school without it has none of them); null: every school. */
 const KIND_NEEDS: Record<ApprovalKind, string | null> = {
