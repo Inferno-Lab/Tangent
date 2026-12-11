@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/config/app_config.dart';
@@ -42,6 +44,13 @@ void main() {
     expect(find.text('Forgot your PIN?'), findsOneWidget);
     expect(find.text('Password'), findsNothing);
     expect(find.text('Use a one-time code'), findsNothing);
+    // Setting the first PIN asks for what parents sign in with, their phone, not "email or phone".
+    unawaited(login.forgot());
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Mobile number'), findsNWidgets(2));
+    expect(find.text('Email or phone number'), findsNothing);
+    Get.back<void>();
+    await tester.pump(const Duration(milliseconds: 600));
 
     login.role.value = 'teacher';
     await tester.pump(const Duration(milliseconds: 600));
@@ -49,6 +58,12 @@ void main() {
     expect(find.text('Password'), findsOneWidget);
     expect(find.text('Forgot your PIN?'), findsNothing);
     expect(find.text('Use a one-time code'), findsOneWidget);
+    // A code with nothing typed asks for the email, as staff sign in with it.
+    unawaited(login.requestCode());
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600)); // the problem is placed after a frame, then drawn
+    expect(find.text('Enter an email'), findsOneWidget);
+    expect(find.text('Enter your phone number or email'), findsNothing);
   });
 
   testWidgets('one way for every role: no question of who is signing in', (tester) async {

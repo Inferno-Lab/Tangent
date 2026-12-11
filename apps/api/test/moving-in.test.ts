@@ -107,6 +107,15 @@ describe('going live', () => {
     const after = (await get('/v1/moving-in/activation')).json;
     expect(after.classes.find((c: any) => c.className === '8 A').invited).toBe(c8.families);
     expect((await send('POST', '/v1/moving-in/families/invite', { classId: await h.classId('8 A'), remind: true })).json.sent).toBe(n);
+    // The invite says how families sign in as the console set it (here email, a PIN and a code after), not one way in its words.
+    await h.setSettings({ 'app.signIn': { parent: { with: 'email', secret: 'pin', codeAfter: true, codeInstead: false } } });
+    await send('POST', '/v1/moving-in/families/invite', { classId: await h.classId('8 A'), remind: true });
+    const [invite] = (await h.registry.query("select body from message_log where message_key = 'family.invite' order by created_at desc limit 1")).rows;
+    await h.setSettings({ 'app.signIn': {} });
+    expect(invite.body).toContain('Sign in with the email the school has for you.');
+    expect(invite.body).toContain('“Set your PIN”');
+    expect(invite.body).toContain('Each time you sign in, we also send you a code to type.');
+    expect(invite.body).not.toMatch(/\{signIn\}|this phone number/);
     const letters = await get(`/v1/moving-in/letters.pdf?classId=${await h.classId('8 A')}&role=family`);
     expect(letters.status).toBe(200);
     expect(letters.headers['content-type']).toContain('application/pdf');

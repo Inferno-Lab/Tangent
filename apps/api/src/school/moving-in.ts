@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Header, HttpCode, Inject, Injectable, Param, Post, Query, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { FamilyInvite, IMPORT_KINDS, UploadCreate, importKind, ownText, tx, type Activation, type ImportBatchRow, type LetterRow, type UploadRow } from '@tangent/contracts';
+import { FamilyInvite, IMPORT_KINDS, signInSteps, UploadCreate, importKind, ownText, tx, type Activation, type ImportBatchRow, type LetterRow, type UploadRow } from '@tangent/contracts';
 import { exportAll, listBatches, newId, ownKind, readTable, templateXlsx } from '@tangent/db';
 import { hashPassword } from '@tangent/security';
 import { ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
@@ -86,8 +86,10 @@ export class MovingInService {
        where s.status = 'active' and g.phone is not null and ($1::text is null or s.class_id = $1)
          and (case when $2 then u.invited_at is not null and u.last_login_at is null else u.invited_at is null end) order by u.id, s.name`, [classId ?? null, remind]);
     if (!rows.length) return { sent: 0 };
-    // A reminder is the same invite again, to families invited before who have not signed in yet.
-    await this.messenger.notify(t, 'family.invite', rows.map((r) => ({ to: r.phone, vars: { student: r.student } })));
+    // A reminder is the same invite again, to families invited before who have not signed in yet. How they sign in is the
+    // console's rule for families, said in each family's own language.
+    const rule = (await this.settings.signInRules(t)).parent;
+    await this.messenger.notify(t, 'family.invite', rows.map((r) => ({ to: r.phone, vars: { student: r.student, signIn: () => signInSteps(rule, r.phone.replace(/\D/g, '').slice(-4)) } })));
     await t.pool.query('update users set invited_at = now() where id = any($1)', [rows.map((r) => r.user_id)]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: remind ? 'family.reminded' : 'family.invited', entity: 'class', entityId: classId, detail: { families: rows.length } });
     return { sent: rows.length };
@@ -121,9 +123,12 @@ export class MovingInService {
     const school = String((await this.settings.doc(t)).values['school.name'] ?? t.info.name);
     const words = ownText(await this.settings.value<string>(t, role === 'family' ? 'letters.family' : 'letters.student', ''));
     const link = `${base.replace(/\/$/, '')}/hooks/app/${t.info.slug}`;
+    // How the reader signs in is the console's rule for their role, never wording that assumes one way.
+    const rule = (await this.settings.signInRules(t))[role === 'family' ? 'parent' : 'student'];
     const lines: PdfLine[] = [];
     rows.forEach((r, i) => {
-      const vars: Record<string, string> = { school, student: r.student, class: r.className, guardian: r.guardian, phoneEnd: r.phoneEnd, link };
+      const vars: Record<string, string> = { school, student: r.student, class: r.className, guardian: r.guardian, phoneEnd: r.phoneEnd, link,
+        signIn: signInSteps(rule, role === 'family' ? r.phoneEnd : '') };
       const text = words.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
       const who = `${r.student} · ${r.className} · ${r.admissionNo}`;
       lines.push({ as: 'head', text: school, size: 18, bold: true, page: i > 0 }, { as: 'head', text: role === 'family' ? tx('For the family of {who}', { who }) : who, size: 10 }, { text: '', qr: link, gap: 0 });

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { nextNumber, commitImport, newId, previewImport, xlsx } from '@tangent/db';
-import { fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput } from '@tangent/contracts';
+import { signInSteps, fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput } from '@tangent/contracts';
 import { maskPhone } from '@tangent/security';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { keep, leaveWhen } from './approval-text.js';
@@ -561,17 +561,20 @@ export class StudentsService {
       await t.pool.query("insert into users (id, kind, name, phone, email, status, invited_at) values ($1,'student',$2,$3,$4,'active',now())", [id, s.name, phone, email]);
       await t.pool.query('update students set user_id = $2 where id = $1', [studentId, id]);
     }
-    const sent = await this.messenger.notify(t, 'student.invite', [{ to: phone ?? email!, email, vars: { student: s.name.split(' ')[0]! } }]);
+    // How the student signs in is the console's rule for students, said in their own language.
+    const rule = (await this.settings.signInRules(t)).student;
+    const sent = await this.messenger.notify(t, 'student.invite', [{ to: phone ?? email!, email, vars: { student: s.name.split(' ')[0]!, signIn: () => signInSteps(rule, (phone ?? '').replace(/\D/g, '').slice(-4)) } }]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.account', entity: 'student', entityId: studentId });
     return { sent: sent > 0 };
   }
 
-  /** Asks each family (once, however many children are selected) to install the app and sign in with their phone. */
+  /** Asks each family (once, however many children are selected) to install the app, saying how they sign in. */
   async invite(t: TenantCtx, ids: string[], user: { id: string; name: string }): Promise<{ sent: number }> {
     const { rows } = await t.pool.query<{ phone: string; name: string }>(
       `select distinct on (g.phone) g.phone, s.name from student_guardians sg join guardians g on g.id = sg.guardian_id join students s on s.id = sg.student_id
        where sg.student_id = any($1) and sg.gets_messages and g.phone is not null order by g.phone, s.name`, [ids]);
-    const sent = await this.messenger.notify(t, 'family.invite', rows.map((r) => ({ to: r.phone, vars: { student: r.name } })));
+    const rule = (await this.settings.signInRules(t)).parent;
+    const sent = await this.messenger.notify(t, 'family.invite', rows.map((r) => ({ to: r.phone, vars: { student: r.name, signIn: () => signInSteps(rule, r.phone.replace(/\D/g, '').slice(-4)) } })));
     await t.pool.query(`update users set invited_at = coalesce(invited_at, now()) where id in
       (select g.user_id from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = any($1) and sg.gets_messages)`, [ids]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'family.invited', entity: 'student', detail: { families: sent } });

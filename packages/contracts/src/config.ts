@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { AppMode } from './theme.js';
 import { COUNTRIES, isCurrency, isLocale, isZone } from './locale.js';
-import { localizedLabels, VOCAB_CONCEPTS, isLanguage, type Vocabulary } from './i18n.js';
+import { localizedLabels, VOCAB_CONCEPTS, isLanguage, tx, type Vocabulary } from './i18n.js';
 import { DEFAULT_BLOOD_GROUPS, DEFAULT_GENDERS, DEFAULT_LEAVE_REASONS, DEFAULT_RELATIONSHIPS, schoolList } from './lists.js';
 import { CustomFieldsSetting } from './fields.js';
 import { WorkflowsSetting } from './workflows.js';
@@ -106,6 +106,21 @@ export const AppSignIn = z.preprocess(
  */
 export const signInTakes = (rule: AppSignInRule, identifier: string, has: { email: string | null; phone: string | null }): boolean =>
   rule.with === 'both' || (rule.with === 'email') === identifier.includes('@') || (rule.with === 'email' ? !has.email : !has.phone);
+
+/**
+ * How a role signs in, said to the person (the letters home, the invite): the identifier the rule takes, how the first
+ * password or PIN is set, and a code after or instead, as the console set them. `phoneEnd`: the last digits of their phone.
+ */
+export function signInSteps(rule: AppSignInRule, phoneEnd = ''): string {
+  const id = rule.with === 'email' ? tx('Sign in with the email the school has for you.')
+    : rule.with === 'phone' ? (phoneEnd ? tx('Sign in with your phone number ending {phoneEnd}.', { phoneEnd }) : tx('Sign in with the phone number the school has for you.'))
+    : phoneEnd ? tx('Sign in with your phone number ending {phoneEnd} or the email the school has for you.', { phoneEnd }) : tx('Sign in with the phone number or email the school has for you.');
+  return [id,
+    rule.secret === 'pin' ? tx('The first time, tap “Set your PIN” and type the code we send you.') : tx('The first time, tap “Set your password” and type the code we send you.'),
+    rule.codeAfter && tx('Each time you sign in, we also send you a code to type.'),
+    rule.codeInstead && tx('You can also sign in with a one-time code instead.'),
+  ].filter(Boolean).join(' ');
+}
 
 /** Every setting a school can change (config layer 4). Defaults here are the platform defaults (layer 1). */
 /** Whether a number-series pattern is one a school may use: some text, at most one {seq}, only known tokens, short enough to print. */
@@ -326,8 +341,8 @@ export const SchoolSettingsSchema = z.object({
   'admissions.onlineForm': z.boolean().default(false),
   // The school's houses, if it has them: on student profiles, the roll-call grid and the app.
   /** The letters sent home to start families and students on the app (placeholders: {school} {student} {class} {guardian} {phoneEnd} {link}). */
-  'letters.family': z.string().max(3000).default('Dear {guardian},\n\n{school} now has its own app. You can follow {student}’s school day on your phone: attendance, homework, results, fees and notices, as your school uses them.\n\n1. Scan the code, or open {link}, to get the {school} app.\n2. Sign in with your phone number ending {phoneEnd}.\n3. Type the code we send you. There is no password to remember.\n\nIf your phone number has changed, tell the school office.'),
-  'letters.student': z.string().max(3000).default('Dear {student},\n\n{school} now has its own app for you: your timetable, homework, results and notices.\n\n1. Scan the code, or open {link}, to get the {school} app.\n2. Sign in with the phone number or email the school has for you.\n3. Type the code we send you.\n\nAsk your class teacher if you need help.'),
+  'letters.family': z.string().max(3000).default('Dear {guardian},\n\n{school} now has its own app. You can follow {student}’s school day on your phone: attendance, homework, results, fees and notices, as your school uses them.\n\n1. Scan the code, or open {link}, to get the {school} app.\n2. {signIn}\n\nIf your phone number has changed, tell the school office.'),
+  'letters.student': z.string().max(3000).default('Dear {student},\n\n{school} now has its own app for you: your timetable, homework, results and notices.\n\n1. Scan the code, or open {link}, to get the {school} app.\n2. {signIn}\n\nAsk your class teacher if you need help.'),
   'students.required': z.array(z.enum(['gender', 'house', 'admissionNo', 'bloodGroup', 'address'])).default([]),
   // School lists (§3.6.5) the people records use.
   'lists.genders': schoolList(DEFAULT_GENDERS),

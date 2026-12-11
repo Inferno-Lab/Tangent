@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { newId } from '@tangent/db';
-import { toE164, initials, AppSignIn, DEFAULT_APP_SIGN_IN, signInTakes, type AppSignInRule, type AppRoleKey, type ClientKind, type LoginChallenge, type LoginRequest, type LoginResponse, type Permission, type SessionUser, type TokenPair, textLang, tx, type ContactFinish, type ContactStart, type SessionRow, deviceOf } from '@tangent/contracts';
+import { toE164, initials, signInTakes, type AppSignInRule, type AppRoleKey, type ClientKind, type LoginChallenge, type LoginRequest, type LoginResponse, type Permission, type SessionUser, type TokenPair, textLang, tx, type ContactFinish, type ContactStart, type SessionRow, deviceOf } from '@tangent/contracts';
 import { hashPassword, maskEmail, maskPhone, newTotpSecret, passwordNeedsRehash, randomCode, randomToken, seal, sha256, signJwt, totpUri, unseal, verifyPassword, verifyTotp, constantTimeEqual } from '@tangent/security';
 import qrcode from 'qrcode-generator';
 import { ENV, type Env } from '../env.js';
@@ -154,7 +154,7 @@ export class AuthService {
   }
 
   private async ruleOf(t: TenantCtx, role: AppRoleKey): Promise<AppSignInRule> {
-    return (AppSignIn.safeParse(await this.settings.value<unknown>(t, 'app.signIn', undefined)).data ?? DEFAULT_APP_SIGN_IN)[role];
+    return (await this.settings.signInRules(t))[role];
   }
 
   /**

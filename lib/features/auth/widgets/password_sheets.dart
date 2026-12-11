@@ -21,9 +21,13 @@ import 'package:tangent/features/auth/controllers/pin_controller.dart';
 typedef SecretSet = ({String identifier, String secret});
 
 /// "Forgot?" or a first sign-in: a code to the person's phone or email, then the new password (or the app PIN, [pin]).
-Future<SecretSet?> showForgotPassword(String identifier, {bool pin = false}) => showSheet<SecretSet>(_ForgotSheet(identifier: identifier, pin: pin));
+Future<SecretSet?> showForgotPassword(String identifier, {bool pin = false, String by = 'both'}) =>
+    showSheet<SecretSet>(_ForgotSheet(identifier: identifier, pin: pin, by: by));
 
 /// The sign-in identifier as the role signs in (console: The app → How each role signs in): phone, email or either.
+/// The check for what the role signs in with (console: The app → How each role signs in): its phone, its email or either.
+String? Function(String?) signInIdCheck(String by) => switch (by) { 'phone' => Validators.phone, 'email' => Validators.email, _ => Validators.emailOrPhone };
+
 Widget signInIdField(TextEditingController controller, String by, {IconData? icon, TextInputAction? action}) => Field(
       controller: controller,
       name: 'identifier',
@@ -35,7 +39,7 @@ Widget signInIdField(TextEditingController controller, String by, {IconData? ico
       autofillHints: by == 'phone' ? const [AutofillHints.telephoneNumber, AutofillHints.username] : const [AutofillHints.email, AutofillHints.username],
       textInputAction: action,
       maxLength: 254,
-      validator: switch (by) { 'phone' => Validators.phone, 'email' => Validators.email, _ => Validators.emailOrPhone },
+      validator: signInIdCheck(by),
     );
 
 /// Profile → Change password, for staff who sign in with one.
@@ -67,9 +71,12 @@ Future<bool> _send(String path, Map<String, dynamic> body, {void Function(dynami
 }
 
 class _ForgotSheet extends StatefulWidget {
-  const _ForgotSheet({required this.identifier, required this.pin});
+  const _ForgotSheet({required this.identifier, required this.pin, required this.by});
 
   final String identifier;
+
+  /// What the role signs in with: the code goes to the same phone or email.
+  final String by;
 
   /// Sets the app PIN instead of a password (the person's role signs in with one).
   final bool pin;
@@ -122,7 +129,7 @@ class _ForgotSheetState extends State<_ForgotSheet> {
       Text(_challenge == null ? (widget.pin ? 'auth.forgot_pin_body'.tr : 'auth.forgot_body'.tr) : 'auth.code_sent_to'.trp({'to': _sentTo}), style: context.type.s),
       const SizedBox(height: 16),
       if (_challenge == null)
-        signInIdField(_who, 'both', icon: PhosphorIconsRegular.at)
+        signInIdField(_who, widget.by)
       else ...[
         Field(controller: _code, name: 'code', label: 'auth.code'.tr, hint: '123456', icon: PhosphorIconsRegular.hash, keyboard: TextInputType.number, maxLength: 6, help: 'field.code', validator: Validators.otp),
         const SizedBox(height: 12),
