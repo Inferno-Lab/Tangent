@@ -53,12 +53,12 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
         { value: 'payments', label: t('admin.online_payments_page.payments'), count: all.length }, { value: 'refunds', label: t('admin.online_payments_page.refunds'), count: waiting.length || undefined, countTone: waiting.length ? 'a' : undefined },
         { value: 'recon', label: t('admin.online_payments_page.reconciliation'), count: open.length || undefined, countTone: open.length ? 'c' : undefined },
       ]} />
-      {tab === 'payments' && all.length > 0 && <div style={{ maxWidth: 360, margin: '12px 0' }}><Field label={t('admin.online_payments_page.search_payments')} value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder={t('admin.online_payments_page.receipt_student_or_fee')} /></div>}
+      {tab === 'payments' && all.length > 0 && <div style={{ margin: '12px 0' }}><Field label={t('admin.online_payments_page.search_payments')} value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder={t('admin.online_payments_page.receipt_student_or_fee')} /></div>}
       {tab === 'payments' && (!all.length ? (
         <div><EmptyState scene="payments" onAction={() => app.go('/fees/invoices')} /></div>
       ) : (
         <Card style={{ padding: 0 }}>
-          <div className="tbl scroll-x"><div style={{ minWidth: 720 }} className="lscroll">
+          <div className="tbl scroll-x"><div style={{ minWidth: 920 }} className="lscroll">
             <div className="grd th" style={{ '--cols': '140px minmax(0,1.4fr) minmax(0,1.4fr) 110px 100px 190px' } as React.CSSProperties}><span>{t('admin.online_payments_page.receipt')}</span><span>{t('admin.online_payments_page.student')}</span><span>{t('admin.online_payments_page.fee')}</span><span>{t('admin.online_payments_page.amount')}</span><span>{t('admin.online_payments_page.paid')}</span><span></span></div>
             {list.map((p) => (
               <div key={p.id} className="grd rw" style={{ '--cols': '140px minmax(0,1.4fr) minmax(0,1.4fr) 110px 100px 190px', height: 'auto', minHeight: 52, paddingBlock: 8 } as React.CSSProperties}>
