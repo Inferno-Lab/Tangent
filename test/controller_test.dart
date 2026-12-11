@@ -69,6 +69,15 @@ void main() {
     expect(names, contains(home.snapshot?.student.name));
   });
 
+  testWidgets('a student’s Home loads their own day, with no family fees to ask for', (tester) async {
+    await tester.pumpWidget(testApp(home: const SizedBox.shrink()));
+    final me = await real(tester, () => signIn(UserRole.student));
+    final home = await put(tester, () => DashboardController());
+    await real(tester, home.load);
+    expect(home.state.value, ViewState.success);
+    expect(home.snapshot?.student.id, me?.studentId);
+  });
+
   testWidgets('a family hands in homework the class teacher set', (tester) async {
     await tester.pumpWidget(testApp(home: const SizedBox.shrink()));
     await real(tester, () => signIn(UserRole.parent));

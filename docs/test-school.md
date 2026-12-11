@@ -57,7 +57,9 @@ who is who), to open them or to move them in by hand through the console.
 - **Server tests:** `apps/api/test/harness.ts` builds the school once a run with `tools/dataset/build.mjs` (the same files
   through the import engine, in-process) and copies it for each test file.
 - **App tests:** they read the school `dev-reset` loaded. `node tools/dataset/app-sessions.mjs` signs the app's people in
-  once, and then `flutter test` runs (tools/pre-push.mjs and `tool/verify.sh` do both).
+  once (the parent of two, the class teacher, a driver, and a student on the app account the office gives them: the
+  school has students, teachers, families and drivers on its app), and then `flutter test` runs (tools/pre-push.mjs and
+  `tool/verify.sh` do both).
 
 ## Signing in
 

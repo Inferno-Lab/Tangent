@@ -8,6 +8,7 @@ import 'package:tangent/core/widgets/ui/labels.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
+import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
@@ -69,7 +70,7 @@ class AppSearchController extends GetxController {
     _people = await soft(directory.teachers) ?? [];
     _events = await soft(() => Get.find<EventRepository>().all()) ?? [];
     // A child's fees, where the school bills through Tangent (staff have none of their own here).
-    if (studentId != null && SchoolConfig.has('fees')) _fees.addAll((await soft(() => Get.find<FeeRepository>().forStudent(studentId!)))?.installments ?? []);
+    if (studentId != null && user?.role == UserRole.parent && SchoolConfig.has('fees')) _fees.addAll((await soft(() => Get.find<FeeRepository>().forStudent(studentId!)))?.installments ?? []);
     ready.value = true;
   }
 
