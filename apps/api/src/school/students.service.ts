@@ -6,6 +6,7 @@ import { ApiError, notFound } from '@tangent/nest-kit';
 import { keep, leaveWhen } from './approval-text.js';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, checkLeaveClash } from './support.js';
+import { LearningService } from './learning.service.js';
 import { leaveOnRegister } from './attendance.service.js';
 import { billJoiner } from './setup.js';
 
@@ -24,6 +25,7 @@ export class StudentsService {
     private readonly audit: AuditService,
     private readonly messenger: Messenger,
     private readonly settings: SettingsService,
+    private readonly learning: LearningService,
   ) {}
 
   /** The latest school day and the ten before it, for the tick marks. */
@@ -219,6 +221,7 @@ export class StudentsService {
     if (!r) throw notFound('That student');
     const roll24 = await this.rollWindow(t, id, (await this.settings.openDays(t, 24)).days);
     const ticks = await this.ticks(t, [id], days);
+    await this.learning.keepMissing(t);
     const [exam, hw, lib, route, acts, account] = await Promise.all([
       t.pool.query<{ exam: string; grade: string; pct: number }>('select coalesce(exam_name, exam) exam, grade, pct from exam_results where student_id = $1 order by taken_on desc nulls last limit 1', [id]),
       t.pool.query<{ on_time: string; total: string }>('select count(*) filter (where on_time) on_time, count(*) total from homework_submissions where student_id = $1', [id]),

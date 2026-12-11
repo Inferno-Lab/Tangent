@@ -5,6 +5,7 @@ import { ApiError, notFound } from '@tangent/nest-kit';
 import { maskPhone } from '@tangent/security';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, type MessageVars } from './support.js';
+import { LearningService } from './learning.service.js';
 import { ChatService } from './chat.service.js';
 
 type User = { id: string; name: string };
@@ -32,6 +33,7 @@ export class OfficeService {
     private readonly messenger: Messenger,
     private readonly settings: SettingsService,
     private readonly chat: ChatService,
+    private readonly learning: LearningService,
   ) {}
 
   // Invoices and receipts
@@ -104,6 +106,7 @@ export class OfficeService {
   }
 
   async report(t: TenantCtx, id: string, q: ReportQuery, perms: readonly string[]): Promise<ReportData> {
+    if (id === 'results' || id === 'results-year') await this.learning.keepMissing(t);
     const info = (await this.reportList(t, perms)).find((r) => r.id === id);
     if (!info) throw notFound('That report');
     const today = schoolToday();

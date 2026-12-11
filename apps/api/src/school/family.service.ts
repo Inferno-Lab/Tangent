@@ -615,6 +615,7 @@ export class FamilyService {
     if (!row) throw notFound('That result');
     const marks = await t.pool.query<{ subject_id: string; score: string | null; max_marks: number }>(
       'select m.subject_id, m.score, x.max_marks from exam_marks m join exam_subjects x on x.exam_id = m.exam_id and x.subject_id = m.subject_id where m.exam_id = $1 and m.student_id = $2', [examId, studentId]);
+    await this.learning.keepMissing(t);
     // The last six results in the order they were sat.
     const trend = await t.pool.query<{ exam: string; pct: number }>(
       'select * from (select coalesce(exam_name, exam) exam, pct, taken_on from exam_results where student_id = $1 order by taken_on desc nulls last limit 6) x order by taken_on nulls first', [studentId]);
