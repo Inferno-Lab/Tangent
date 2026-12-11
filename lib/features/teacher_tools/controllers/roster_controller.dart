@@ -18,8 +18,7 @@ class RosterController extends GetxController with Loadable {
 
   @override
   Future<void> load() => run(() async {
-    students = [...await Get.find<DirectoryRepository>().studentsIn(classId)]
-      ..sort((a, b) => (int.tryParse(a.rollNo) ?? 1 << 20).compareTo(int.tryParse(b.rollNo) ?? 1 << 20));
+    students = await Get.find<DirectoryRepository>().studentsIn(classId); // in roll order from the server
   }, isEmpty: () => students.isEmpty);
 
   /// One student's record as the school keeps it (what this teacher may see).

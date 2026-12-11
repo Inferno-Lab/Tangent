@@ -208,8 +208,7 @@ class MarkAttendanceController extends GetxController with Loadable {
     await run(() async {
       final directory = Get.find<DirectoryRepository>();
       schoolClass = await directory.schoolClass(id);
-      students = await directory.studentsIn(id)
-        ..sort((a, b) => a.rollNo.compareTo(b.rollNo));
+      students = await directory.studentsIn(id); // in roll order from the server (roll_no sorts as numbers)
       final now = Clock.now();
       date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
       final roll = await Get.find<AttendanceRepository>().rollCall(id, date);
@@ -556,8 +555,7 @@ class MarksEntryController extends GetxController with Loadable {
     await run(() async {
       final directory = Get.find<DirectoryRepository>();
       schoolClass = await directory.schoolClass(id);
-      students = await directory.studentsIn(id)
-        ..sort((a, b) => a.rollNo.compareTo(b.rollNo));
+      students = await directory.studentsIn(id); // in roll order from the server (roll_no sorts as numbers)
       final exams = await Get.find<ExamRepository>().forClass(id);
       final set = <String>{for (final e in exams) ...e.subjects};
       subjects = set.toList();
