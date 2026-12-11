@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { ActionRow, FleetSummary, SchoolRow } from '@tangent/contracts';
-import { EmptyNote, EmptyState, Icon, PageScope, Presence, Roll, markStyle, rollDigits, t as tr } from '@tangent/web-ui';
+import { EmptyNote, EmptyState, Icon, PageScope, Presence, Roll, ToastSlot, markStyle, rollDigits, t as tr } from '@tangent/web-ui';
 
 // The console's front page as the Fleet board (design/hue/src/Fleet.html): the fleet on the deep colour, the schools by health,
 // what waits for approval and the app rolling out. `v` is what FleetPage works out; the rest is its data.
@@ -15,14 +15,14 @@ export function FleetHue({ v, f, schools, actions }: { v: V; f: FleetSummary; sc
   const waiting = actions.filter((a) => a.status === 'pending_approval');
   const rel = f.release;
   return (
-    <PageScope page="fleet" overlays={<><Presence>{v.dialog}</Presence><Presence>{v.alertsDialog}</Presence></>}>
+    <PageScope page="fleet" overlays={<><Presence>{v.dialog}</Presence><Presence>{v.alertsDialog}</Presence><ToastSlot toast={v.toast} /></>}>
       <main className="mn hb">
         <header className="top">
           <div><h1>{tr('console.fleet_hue.fleet')}</h1><p>{tr('console.fleet_hue.live', { live: f.live, onboarding: f.onboarding, cells: f.cells.length })}</p></div>
           <span className="sp" />
           <button className="search" onClick={v.openSearch}><Icon name="search" className="i" />{tr('console.fleet_hue.find_a_school_a_person')}<kbd>{tr('console.fleet_hue.ctrl_k')}</kbd></button>
           <button className="ib" aria-label={tr('console.fleet_hue.alerts')} data-tip={tr('console.fleet_hue.alerts')} onClick={v.openAlerts}><Icon name="notifications" className="i" />{v.alertCount > 0 && <span className="pip" />}</button>
-          <button className="btn pri" onClick={v.onboard}><Icon name="plus" className="i" />{tr('console.fleet_hue.add_a_school')}</button>
+          {v.onboard && <button className="btn pri" onClick={v.onboard}><Icon name="plus" className="i" />{tr('console.fleet_hue.add_a_school')}</button>}
         </header>
 
         {v.inc && (
