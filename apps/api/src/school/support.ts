@@ -415,7 +415,7 @@ export class Messenger {
     const out: OutMsg[] = [];
     for (const w of who.filter((x) => !off.has(digits(x.to)))) {
       const lang = langs.get(digits(w.to)) ?? schoolLang;
-      const vars = schoolContext.run({ ...schoolContext.getStore(), lang }, () => Object.fromEntries(Object.entries({ ...w.vars, school: w.vars.school ?? school }).map(([k, v]) => [k, String(typeof v === 'function' ? v() : v)])));
+      const vars = schoolContext.run({ ...schoolContext.getStore(), lang }, () => Object.fromEntries(Object.entries({ ...w.vars, school: w.vars.school ?? school, app: w.vars.app ?? t.info.appName }).map(([k, v]) => [k, String(typeof v === 'function' ? v() : v)])));
       const body = textIn(lang).replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
       const m = { key, vars, body, sendAfter, lang };
       const before = out.length;

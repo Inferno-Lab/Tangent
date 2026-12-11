@@ -415,7 +415,7 @@ export class AuthService {
   async sessions(t: TenantCtx, userId: string, current: string | undefined): Promise<SessionRow[]> {
     const { rows } = await t.pool.query<{ id: string; client: string | null; user_agent: string | null; created_at: Date }>(
       'select id, client, user_agent, created_at from sessions where user_id = $1 and revoked_at is null and expires_at > now() order by created_at desc limit 50', [userId]);
-    return rows.map((r) => ({ id: r.id, client: r.client ?? 'web', device: deviceOf(r.user_agent), since: r.created_at.toISOString(), current: r.id === current }));
+    return rows.map((r) => ({ id: r.id, client: r.client ?? 'web', device: deviceOf(r.user_agent, t.info.appName), since: r.created_at.toISOString(), current: r.id === current }));
   }
 
   /** Signs one of them out (not the one asking: that is sign out). */

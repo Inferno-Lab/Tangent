@@ -386,11 +386,13 @@ describe('privacy and templates', () => {
     await h.setSettings({ 'templates.messages': { 'fees.reminder': { en: 'Hello! {student} has a fee waiting.', hi: 'नमस्ते! {student} की फ़ीस बाकी है। {school}' } } });
     await send('POST', '/v1/fees/reminders', { ids: [stu.id] });
     expect(await last()).toBe(`नमस्ते! ${child.name} की फ़ीस बाकी है। ${h.manifest.school.shortName}`);
-    await h.registry.query(`insert into translations (lang, surface, key, text, updated_by) values ('hi', 'text', 'Reminder: fees for {student} are due. Pay in the Tangent app to get an instant receipt.', '{student} की फ़ीस देय है। तुरंत रसीद के लिए Tangent ऐप में भुगतान करें।', 'test')`);
+    await h.registry.query(`insert into translations (lang, surface, key, text, updated_by) values ('hi', 'text', 'Reminder: fees for {student} are due. Pay in the {app} app to get an instant receipt.', '{student} की फ़ीस देय है। तुरंत रसीद के लिए {app} ऐप में भुगतान करें।', 'test')`);
     await refreshTranslations(h.registry);
     await h.setSettings({ 'templates.messages': {} });
     await send('POST', '/v1/fees/reminders', { ids: [stu.id] });
-    expect(await last()).toBe(`${child.name} की फ़ीस देय है। तुरंत रसीद के लिए Tangent ऐप में भुगतान करें।`);
+    // The message names the school's own app (what the family has on their phone), never Tangent.
+    const app = (await h.registry.query<{ n: string }>("select coalesce(nullif(trim(app_name), ''), name) n from schools where slug = $1", [h.slug])).rows[0]!.n;
+    expect(await last()).toBe(`${child.name} की फ़ीस देय है। तुरंत रसीद के लिए ${app} ऐप में भुगतान करें।`);
     // Owing again: the reminder says overdue. A fee three days late is added here, so the test does not depend on which of the
     // moved-in fees happen to be paid on the day the test school was built.
     for (const o of owing) await h.schoolSql('update fee_invoices set due_on = $2 where id = $1', [o.id, o.due_on]);

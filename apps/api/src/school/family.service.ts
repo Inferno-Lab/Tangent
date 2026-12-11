@@ -705,7 +705,7 @@ export class FamilyService {
   /** Older app builds paid here directly; payments now go through the provider's checkout (POST fees/:id/order). */
   async pay(t: TenantCtx, user: AuthedUser, _invoiceId: string, b: { studentId: string; method: string }): Promise<never> {
     await this.mayStudent(await this.who(t, user), b.studentId, t);
-    throw new ApiError('conflict', 'Update the Tangent app to pay fees online.');
+    throw new ApiError('conflict', tx('Update the app to pay fees online.'));
   }
 
   /** Birthdays a person may see: a teacher's classes today and this week; a family's own children, nobody else's. */
