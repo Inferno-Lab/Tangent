@@ -80,6 +80,9 @@ const _teacher = [
   AppRoutes.settings,
 ];
 
+// A driver's day is the bus (its Home); the rest is their account.
+const _driver = [AppRoutes.notifications, AppRoutes.profile, AppRoutes.settings, AppRoutes.help];
+
 final _key = GlobalKey();
 
 Future<void> _save(WidgetTester tester, String name) async {
@@ -166,10 +169,19 @@ Future<void> _popups(WidgetTester tester, UserRole role) async {
       ('privacy', text('privacy.title'), false),
       ('sign_out', text('common.logout'), false),
     ]);
+  } else if (role == UserRole.driver) {
+    await on(AppRoutes.profile, [
+      ('password', text('auth.change_password'), true),
+      ('contact', text('account.phone_email'), true),
+      ('devices', text('account.devices'), false),
+      ('privacy', text('privacy.title'), false),
+      ('sign_out', text('common.logout'), false),
+    ]);
   } else {
     shell.go(0);
     await _settle(tester);
-    await on(AppRoutes.shell, [('child_switcher', find.byType(ChildCapsule), false)]);
+    // A student is one child: there is no one to switch to.
+    if (role == UserRole.parent) await on(AppRoutes.shell, [('child_switcher', find.byType(ChildCapsule), false)]);
     await on(AppRoutes.gatePass, [('gate_pass', text('gate.leave_early'), true), ('pickup_person', text('gate.add_person'), true)]);
     await on(AppRoutes.certificates, [('certificate', text('certificates.ask'), true)]);
     await on(AppRoutes.leaveApply, [('leave_note', find.byType(EditableText), true)]);
@@ -285,7 +297,7 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await _settle(tester);
     var i = 0;
-    for (final route in role == UserRole.teacher ? _teacher : _family) {
+    for (final route in role == UserRole.teacher ? _teacher : role == UserRole.driver ? _driver : _family) {
       Get.toNamed<void>(route)?.ignore();
       await _settle(tester);
       final name = '${_roleName}_r${(i++).toString().padLeft(2, '0')}_${route.replaceAll(RegExp('[^a-z0-9]+'), '_')}';
