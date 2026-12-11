@@ -302,6 +302,30 @@ describe('the design system', { timeout: 30_000 }, () => {
   });
 });
 
+// The console is for Tangent's own people, who read it in English: it has one catalogue, never asks for a language, and is
+// no surface on the Languages page. An agent adding a language to it brings back what the owner removed (12 December 2026).
+describe('the console in English only', () => {
+  const consoleSrc = apps.filter((f) => /[\\/]apps[\\/]console[\\/]/.test(f));
+
+  it('ships one catalogue, English', () => {
+    expect(readdirSync(path.join(root, 'apps/console/src/i18n')).filter((f) => f !== 'en.json'), 'the console is English only: delete the file, do not translate it').toEqual([]);
+  });
+
+  it('starts in English and never offers another language', () => {
+    expect(read(path.join(root, 'apps/console/src/main.tsx')), 'apps/console/src/main.tsx passes englishOnly: true to configureLanguages').toMatch(/configureLanguages\(\{[^}]*englishOnly: true/);
+    const pickers = consoleSrc.flatMap((f) => [...read(f).matchAll(/\b(LanguageField|chooseLanguage|startLanguage|useLanguage|setLanguage|catalogueLanguages)\b/g)].map((m) => `${rel(f)}  ${m[1]}`));
+    expect(pickers, 'the console reads English only: no language picker, no saved language').toEqual([]);
+  });
+
+  it('is not a surface the Languages page translates or the API serves', () => {
+    const contracts = read(path.join(root, 'packages/contracts/src/console.ts'));
+    const surfaces = contracts.match(/I18N_SURFACES = \[([^\]]*)\]/)?.[1] ?? '';
+    expect(surfaces, 'I18N_SURFACES in packages/contracts/src/console.ts').not.toMatch(/'console'/);
+    const served = read(path.join(root, 'packages/tenancy/src/index.ts')).match(/export const SURFACES = \{([^}]*)\}/)?.[1] ?? '';
+    expect(served, 'SURFACES in packages/tenancy/src/index.ts').not.toMatch(/\bconsole:/);
+  });
+});
+
 // Any language (docs/one-shot-plan.md §3.5): every word a person reads comes from a catalogue (tools/i18n-extract.mjs moves new text).
 describe('every word in a language catalogue', () => {
   const catalogues = ['apps/admin/src/i18n', 'apps/console/src/i18n', 'packages/web-ui/src/i18n'];

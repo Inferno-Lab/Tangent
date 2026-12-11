@@ -482,6 +482,10 @@ class teacher could not answer a leave a family sent them, pages offered buttons
   kept in English and read in each person's language (`approval-text.ts`); the activity log has words for every action
   (`audit-words.ts`). What a school typed itself (subjects, period names, job titles, notices) stays as typed. Marathi, Arabic,
   Spanish and French are still partly translated.
+- **The console is English only** (12 December 2026): it is for Tangent's own people. Its other catalogues, its language
+  picker and its surface on the Languages page are gone (registry 0031 drops its kept translations); `configureLanguages`
+  takes `englishOnly`, which also ignores the admin's saved language on the same address, and the server answers every
+  `/console/` request in English. `rules.test.ts` ('the console in English only') keeps it so.
 - **Address**: everything says `tangent.uno` (`render.yaml`, the console's defaults, the app's builds). The server accepts a
   browser's calls from the address the page itself came from, so a new domain needs no CORS change. School subdomains need
   a wildcard DNS record that does not exist yet: use `tangent.uno/s/<school>`. App ids stay `com.tangent.*`.

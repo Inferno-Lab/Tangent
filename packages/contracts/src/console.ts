@@ -909,11 +909,12 @@ export type SchoolSettingsPatch = z.infer<typeof SchoolSettingsPatch>;
 
 // ── Languages (docs/one-shot-plan.md §3.5.9) ───────────────────────────────
 
-/** The surfaces whose words are translated: the admin, the console, the shared web parts, shared text (labels, errors) and the app. */
-export const I18N_SURFACES = ['admin', 'console', 'ui', 'text', 'app'] as const;
+/** The surfaces whose words are translated: the admin, the shared web parts, shared text (labels, errors) and the app. The console is
+ *  English only (AGENTS.md), so it is never one of them. */
+export const I18N_SURFACES = ['admin', 'ui', 'text', 'app'] as const;
 export type I18nSurface = (typeof I18N_SURFACES)[number];
 export const I18N_SURFACE_LABELS: Record<I18nSurface, string> = localizedLabels({
-  admin: 'School admin', console: 'Console', ui: 'Shared pieces', text: 'Labels, errors and messages', app: 'The app',
+  admin: 'School admin', ui: 'Shared pieces', text: 'Labels, errors and messages', app: 'The app',
 });
 
 /** One language's progress: per surface, how many texts English has, how many are translated and how many a person approved. */

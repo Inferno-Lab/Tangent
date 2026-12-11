@@ -217,7 +217,7 @@ setTextSource(() => {
  * Where each surface's catalogues live in the repository: `<dir>/<lang>.json`, English always there. Translations kept in the
  * registry (`translations`, edited on the console's Languages page) are laid over them, so a language or a fix needs no release.
  */
-export const SURFACES = { admin: 'apps/admin/src/i18n', console: 'apps/console/src/i18n', ui: 'packages/web-ui/src/i18n', text: 'packages/contracts/i18n', app: 'assets/i18n' } as const;
+export const SURFACES = { admin: 'apps/admin/src/i18n', ui: 'packages/web-ui/src/i18n', text: 'packages/contracts/i18n', app: 'assets/i18n' } as const;
 export type Surface = keyof typeof SURFACES;
 export const isSurface = (s: string): s is Surface => s in SURFACES;
 const REPO = path.resolve(path.dirname(createRequire(import.meta.url).resolve('@tangent/contracts/package.json')), '../..');

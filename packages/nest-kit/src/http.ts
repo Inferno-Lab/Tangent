@@ -61,7 +61,8 @@ export async function registerHttp(app: NestFastifyApplication, env: HttpEnv): P
     crossOriginEmbedderPolicy: false,
   });
   // Each request runs in its own school context, in the reader's language; the tenant guard adds the school's zone and money.
-  fastify.addHook('onRequest', (req, _reply, done) => schoolContext.run({ lang: requestLanguage(req.headers['accept-language']) }, done));
+  // The console is read in English only (AGENTS.md), whatever the browser asks for.
+  fastify.addHook('onRequest', (req, _reply, done) => schoolContext.run({ lang: req.url.startsWith('/console/') ? 'en' : requestLanguage(req.headers['accept-language']) }, done));
   fastify.addHook('onRequest', async (_req, reply) => {
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
   });
