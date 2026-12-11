@@ -656,7 +656,7 @@ const enRedesign = <String, String>{
   'notifications.t_school': 'School',
 
   // search
-  'search.hint': 'Search homework, notices, people',
+  'search.hint': 'Homework, notices, people',
   'search.all_n': 'All · @n',
   'search.scope_all': 'All',
   'search.scope_homework': 'Homework',

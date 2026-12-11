@@ -1373,7 +1373,7 @@
  "search.all_n": "All · @n",
  "search.due": "due @when",
  "search.graded": "graded @grade",
- "search.hint": "Search homework, notices, people",
+ "search.hint": "Homework, notices, people",
  "search.nothing": "Nothing found",
  "search.nothing_body": "No results for \"@q\".",
  "search.recent": "Recent",
