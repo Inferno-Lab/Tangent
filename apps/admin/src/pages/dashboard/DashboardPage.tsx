@@ -85,7 +85,7 @@ function DashboardDesktop() { const app = useApp();
     onSettled: () => void qc.invalidateQueries({ queryKey: ['dashboard'] }) });
 
   const d: DashboardData | undefined = q.data;
-  const v = useMemo(() => (d ? build(d) : null), [d, range, tab, rangeOpen, newOpen, done, toast, chrome.shell, hidden, widgets]);
+  const v = useMemo(() => (d ? build(d) : null), [d, range, tab, rangeOpen, newOpen, done, toast, chrome.shell, prefs.data, widgets, classes.data]);
 
   function build(d: DashboardData) { const may = (p: string) => app.user.permissions.includes(p as never);
     const has = (m: string) => d.modules.includes(m);
@@ -96,6 +96,7 @@ function DashboardDesktop() { const app = useApp();
     const T = tabsOn[tab] ?? tabsOn[0] ?? TABS[0]!;
     // The board has a slot for each of these; a slot whose widget the school or person lacks stays hidden.
     const off = ['rolls', 'fees', 'day'].filter((k) => !widgetsOn.some((w) => w.key === k));
+    const rollsOn = has('attendance') && may('attendance.read') && !off.includes('rolls') && !hidden.includes('rolls');
     const kind = T[1];
     const pts = kind === 'attendance' ? d.charts.attendance.points : kind === 'fees' ? d.charts.fees.points : d.charts.homework.points;
     const values = pts.map((p) => ('pct' in p ? p.pct : p.amount));
@@ -150,7 +151,8 @@ function DashboardDesktop() { const app = useApp();
               </div>
             ))}
           </div>
-          {!!classes.data?.length && (
+          {/* Its classes only while the roll-call widget is on this person's board: without it a choice changed nothing. */}
+          {rollsOn && !!classes.data?.length && (
             <div className="fld" style={{ marginTop: 12 }}>
               <label>{tr('admin.dashboard_page.classes_in_roll_call')}</label>
               <div className="help" style={{ marginTop: 0 }}>{tr('admin.dashboard_page.up_to_six_classes')}</div>

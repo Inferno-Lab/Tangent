@@ -143,6 +143,34 @@ await flow('admin: dashboard approval, then undo', { storage: adminStore }, asyn
   await expectVisible(p.getByRole('status'), 'the confirmation toast');
 });
 
+// The roll-call widget's classes: shown as soon as they load, a tick shows at once, and offered only to someone whose board
+// has the widget (the list once came up only after another change on the page, and to the office, who has no roll-call).
+await flow('admin: the dashboard widgets offer roll-call classes only with the widget, and a tick shows', { storage: adminStore }, async (p) => {
+  await p.goto(`${ADMIN}/s/${slug}/`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: 'Choose what this page shows' }).click();
+  const rolls = p.getByRole('dialog').getByRole('switch', { name: 'Class rolls' });
+  await expectVisible(rolls, 'the class rolls switch');
+  const rollsWere = (await rolls.getAttribute('aria-checked')) === 'true';
+  if (!rollsWere) await rolls.click();
+  const box = p.getByRole('dialog').getByRole('checkbox', { name: '7 B', exact: true });
+  await expectVisible(box, 'the classes to choose for roll-call');
+  const was = await box.isChecked();
+  await box.click();
+  await p.waitForTimeout(400);
+  if ((await box.isChecked()) === was) throw new Error('ticking a class shows no tick');
+  await box.click(); // as it was
+  if (!rollsWere) await rolls.click();
+});
+
+await flow('admin: the office, with no roll-call widget, is not offered its classes', { storage: staffAs.office }, async (p) => {
+  await p.goto(`${ADMIN}/s/${slug}/`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: 'Choose what this page shows' }).click();
+  await expectVisible(p.getByRole('dialog').getByText('Dashboard widgets'), 'the widgets dialog');
+  await p.waitForResponse((r) => r.url().endsWith('/v1/classes'), { timeout: 5000 }).catch(() => undefined);
+  await p.waitForTimeout(500);
+  if (await p.getByRole('dialog').getByText('Classes in your roll-call widget').count()) throw new Error('the office is offered roll-call classes with no roll-call widget');
+});
+
 await flow('admin: the office adds a student and finds them', { storage: staffAs.office }, async (p) => {
   await p.goto(`${ADMIN}/s/${slug}/students`, { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Add student' }).first().click();
