@@ -118,6 +118,7 @@ export function AttendancePage() { const app = useApp();
               {marks.map((m) => { const s = statusOf(m.studentId, m.status);
                 return (
                   <div className="cell" key={m.studentId}>
+                    {m.rollNo && <span className="rn num">{m.rollNo}</span>}
                     <b className="grow cut" style={{ fontSize: 14, fontWeight: 600 }} data-tip={m.onLeave ? t('admin.attendance_page.on_leave_the_office_approved', { name: m.name }) : undefined}>{m.name}</b>
                     <span className="fx" data-ro={!canMark || undefined} role="group" aria-label={t('admin.attendance_page.attendance_for', { name: m.name })} style={{ gap: 4 }}>
                       {options.map((o) => (
