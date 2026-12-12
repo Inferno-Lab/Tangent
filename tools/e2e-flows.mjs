@@ -1042,7 +1042,7 @@ await flow('design system: every overlay opens and closes from the keyboard, and
   const menu = p.getByRole('menu', { name: 'Account' });
   await expectVisible(menu, 'the account menu');
   await p.keyboard.press('ArrowDown');
-  if (!(await p.evaluate(() => document.activeElement?.getAttribute('role') === 'menuitem'))) throw new Error('the arrow key did not move inside the menu');
+  if (!(await p.evaluate(() => /^menuitem(checkbox|radio)?$/.test(document.activeElement?.getAttribute('role') ?? '')))) throw new Error('the arrow key did not move inside the menu');
   await p.keyboard.press('Escape');
   await menu.waitFor({ state: 'hidden' });
   if (!(await me.evaluate((el) => el === document.activeElement))) throw new Error('focus did not come back to the account button');
