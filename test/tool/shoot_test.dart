@@ -309,6 +309,6 @@ void main() {
     if (const bool.fromEnvironment('SHOOT_POPUPS')) await _popups(tester, role);
     // Let screens' delayed work (toasts, autosave) finish, so the run ends without pending timers.
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 30));
+    await drain(tester);
   });
 }
