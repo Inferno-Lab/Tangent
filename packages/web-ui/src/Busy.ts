@@ -48,3 +48,15 @@ export function markDone(mutation: unknown): void {
     where.addEventListener('animationend', () => where.removeAttribute('data-done'), { once: true });
   });
 }
+
+// What reloads the screen after a change refused as out of date (the HTTP client's onStale): each app's query cache.
+const staleHandlers = new Set<() => void>();
+/** A change was refused because the screen is out of date (the HTTP client's onStale): whatever shows data reloads. */
+export function markStale(): void {
+  for (const f of staleHandlers) f();
+}
+/** Runs [f] on each markStale (an app's boot: fetch again what is on screen). Returns how to stop. */
+export function onStale(f: () => void): () => void {
+  staleHandlers.add(f);
+  return () => staleHandlers.delete(f);
+}

@@ -34,6 +34,12 @@ export interface HttpOptions {
   /** Where a refresh goes. A 401 triggers one refresh and one retry. */
   refreshPath: string;
   onSignedOut?: () => void;
+  /**
+   * A change refused because the screen is out of date: the thing is gone (404) or someone got there first (409: already
+   * decided, paid, there). The app reloads what it shows, as after a change that worked, so the stale row goes. Not for a
+   * read, a form's own error (400) or signing in.
+   */
+  onStale?: () => void;
   fetch?: typeof fetch;
   /** Browser clients: send cookies, CSRF, and `client: web` on sign-in and refresh. */
   cookieRefresh?: boolean;
@@ -148,6 +154,7 @@ export function createHttp(opts: HttpOptions): Http {
       opts.onSignedOut?.();
     }
     if (!res.ok) {
+      if ((res.status === 404 || res.status === 409) && method !== 'GET' && !path.includes('/auth/')) opts.onStale?.();
       const errBody = (await res.json().catch(() => ({}))) as Partial<ApiErrorBody>;
       throw new HttpError(res.status, errBody);
     }

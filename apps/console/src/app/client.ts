@@ -1,5 +1,6 @@
 import { consoleApi, createHttp, type Tokens } from '@tangent/api-client';
 import type { ConsoleTokens } from '@tangent/contracts';
+import { markStale } from '@tangent/web-ui';
 
 const API = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 const KEY = 'tangent.console';
@@ -51,6 +52,7 @@ export function makeClient(onSignedOut: () => void) {
     refreshPath: '/console/v1/auth/refresh',
     cookieRefresh: true,
     onSignedOut: () => { session.write(null); onSignedOut(); },
+    onStale: markStale,
   });
   return { http, api: consoleApi(http) };
 }

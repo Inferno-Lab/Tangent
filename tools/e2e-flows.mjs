@@ -143,6 +143,20 @@ await flow('admin: dashboard approval, then undo', { storage: adminStore }, asyn
   await expectVisible(p.getByRole('status'), 'the confirmation toast');
 });
 
+// Two people with the same request open: the second one's press finds it already decided. The page says so and the row goes
+// (a refused change reloads the screen, as one that worked does); it once stayed, its button live, until a reload.
+await flow('admin: a request decided elsewhere leaves the list when approved again', { storage: adminStore }, async (p) => {
+  await p.goto(`${ADMIN}/s/${slug}/approvals`, { waitUntil: 'networkidle' });
+  const row = p.locator('[id^="apr-"]').filter({ has: p.locator('button.pri') }).first();
+  await expectVisible(row, 'a request waiting for the principal');
+  const id = (await row.getAttribute('id')).slice(4);
+  await call(`/v1/approvals/${id}/decision`, { token: t.accessToken, school: slug, body: { decision: 'approve' } });
+  await row.locator('button.pri').click();
+  await expectVisible(p.getByRole('alert').filter({ hasText: /already/ }), 'the words that someone got there first');
+  await p.locator(`#apr-${id}`).waitFor({ state: 'detached', timeout: 8000 }).catch(() => { throw new Error('the request decided elsewhere is still listed'); });
+  await call(`/v1/approvals/${id}/decision`, { token: t.accessToken, school: slug, body: { decision: 'undo' } }).catch(() => undefined);
+});
+
 // The roll-call widget's classes: shown as soon as they load, a tick shows at once, and offered only to someone whose board
 // has the widget (the list once came up only after another change on the page, and to the office, who has no roll-call).
 await flow('admin: the dashboard widgets offer roll-call classes only with the widget, and a tick shows', { storage: adminStore }, async (p) => {

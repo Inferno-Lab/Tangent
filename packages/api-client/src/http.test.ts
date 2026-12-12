@@ -7,12 +7,13 @@ function setup(handler: (url: string, init: RequestInit) => Response) {
   let tokens: Tokens | null = { accessToken: 'old', refreshToken: 'r1' };
   const calls: string[] = [];
   const onSignedOut = vi.fn();
+  const onStale = vi.fn();
   const http = createHttp({
-    baseUrl: 'http://api.test/', refreshPath: '/v1/auth/refresh', headers: () => ({ 'x-school': 'greenfield' }), onSignedOut,
+    baseUrl: 'http://api.test/', refreshPath: '/v1/auth/refresh', headers: () => ({ 'x-school': 'greenfield' }), onSignedOut, onStale,
     tokens: { get: () => tokens, set: (t) => { tokens = t; } },
     fetch: (async (url: string, init: RequestInit) => { calls.push(`${init.method} ${url.replace('http://api.test', '')} ${(init.headers as Record<string, string>)?.authorization ?? ''}`); return handler(url, init); }) as typeof fetch,
   });
-  return { http, calls, onSignedOut, tokens: () => tokens };
+  return { http, calls, onSignedOut, onStale, tokens: () => tokens };
 }
 
 describe('createHttp', () => {
@@ -57,6 +58,20 @@ describe('createHttp', () => {
     expect(await s.http.get('/v1/me')).toEqual({ n: 1 });
     expect(refreshes).toBe(2);
     expect(s.onSignedOut).not.toHaveBeenCalled();
+  });
+
+  it('says the screen is out of date when a change is refused as gone (404) or taken first (409), and only then', async () => {
+    const s = setup((url) => json(Number(url.split('/').pop()), { code: 'x', message: 'Someone has already decided this request.' }));
+    for (const write of [() => s.http.post('/v1/approvals/a/409'), () => s.http.patch('/v1/students/s/404'), () => s.http.del('/v1/things/404'), () => s.http.put('/v1/x/409')]) {
+      await expect(write()).rejects.toBeInstanceOf(HttpError);
+    }
+    expect(s.onStale).toHaveBeenCalledTimes(4);
+    s.onStale.mockClear();
+    // A form's own error, a read of something missing, and signing in change nothing on screen.
+    await expect(s.http.post('/v1/leave/400')).rejects.toBeInstanceOf(HttpError);
+    await expect(s.http.get('/v1/notices/404')).rejects.toBeInstanceOf(HttpError);
+    await expect(s.http.post('/v1/auth/login/409')).rejects.toBeInstanceOf(HttpError);
+    expect(s.onStale).not.toHaveBeenCalled();
   });
 
   it('signs out when the refresh is refused', async () => {
