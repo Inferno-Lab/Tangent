@@ -11,6 +11,8 @@ import ui from './en.json';
 const english: Catalogue = { ...ui };
 let api = '';
 let surface = '';
+// An app read in English alone (the console): no saved language, no picker, no catalogue asked for.
+let englishOnly = false;
 const SAVED = 'tangent.language';
 let lang = 'en';
 let words: Vocabulary | undefined;
@@ -23,10 +25,11 @@ export function t(key: string, params?: Params): string {
   return current(key, params);
 }
 
-/** An app's own English, its surface (admin, console) and where the API is. */
-export function configureLanguages(o: { en: Catalogue; surface: string; api: string }): void {
+/** An app's own English, its surface (admin, console), where the API is, and whether it is read in English alone. */
+export function configureLanguages(o: { en: Catalogue; surface: string; api: string; englishOnly?: boolean }): void {
   Object.assign(english, o.en);
   surface = o.surface;
+  englishOnly = !!o.englishOnly;
   api = o.api.replace(/\/$/, '');
   current = makeT(lang, {}, english, words);
 }
@@ -66,7 +69,7 @@ function loadScriptFont(code: string): void {
 }
 
 /** The languages this app has words in (English always), for the sign-in page's picker. */
-export const catalogueLanguages = (): Promise<string[]> =>
+export const catalogueLanguages = (): Promise<string[]> => englishOnly ? Promise.resolve(['en']) :
   fetch(`${api}/v1/i18n/languages/${surface}`).then((r) => (r.ok ? (r.json() as Promise<string[]>) : ['en'])).catch(() => ['en']);
 
 type Saved = { lang: string; vocab?: Vocabulary; chosen?: boolean };
@@ -77,12 +80,15 @@ const keep = (s: Saved): boolean => { try { localStorage.setItem(SAVED, JSON.str
 
 /** The person picks a language (the sign-in page, their profile): it wins over the school's default on this browser. */
 export function chooseLanguage(next: string): void {
+  if (englishOnly) return;
   // ponytail: kept per browser; an account preference on the server comes with the people's-language step (plan §3.5.6).
   if (next !== lang && keep({ lang: next, vocab: words, chosen: true })) window.location.reload();
 }
 
 /** Before the pages load: the language this browser last read the school in (English the first time). */
 export function startLanguage(): Promise<void> {
+  // The admin on the same address may have saved Hindi: an English-only app never reads it.
+  if (englishOnly) return setLanguage('en');
   const s = saved();
   return setLanguage(s?.lang ?? 'en', s?.vocab);
 }
@@ -94,7 +100,7 @@ export function startLanguage(): Promise<void> {
 export function useLanguage(next: string | undefined, vocab: Vocabulary | undefined): void {
   const key = next ? JSON.stringify({ lang: next, vocab: vocab ?? {} }) : '';
   useEffect(() => {
-    if (!next) return;
+    if (!next || englishOnly) return;
     const s = saved();
     const want = s?.chosen ? s.lang : next;
     if (want === lang && JSON.stringify(vocab ?? {}) === JSON.stringify(words ?? {})) return;

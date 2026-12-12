@@ -212,3 +212,24 @@ describe('one pass: plans, go-live, starting roles, invoices, flags, errors, app
     expect(signed.json).toMatchObject({ status: 'signed', signedBy: 'Ana Silva, principal', fileName: 'dpa.pdf' });
   });
 });
+
+describe('history and bodies', () => {
+  it('pages a school’s history without skipping lines written in the same moment', async () => {
+    // Fifty-five lines with one timestamp: the second page holds the last five, none repeated, none lost.
+    await h.registry.query(`insert into console_audit (id, actor, action, entity, entity_id, detail, at)
+      select 'cau_tie' || lpad(g::text, 3, '0'), 'tester@tangent.uno', 'config.saved', 'school', 'sch_ties', '{}', timestamptz '2026-01-01 10:00:00.123456' from generate_series(1, 55) g`);
+    const one = (await h.c('GET', '/console/v1/audit?school=sch_ties', { token: t })).json as { id: string }[];
+    expect(one).toHaveLength(50);
+    const two = (await h.c('GET', `/console/v1/audit?school=sch_ties&before=${one.at(-1)!.id}`, { token: t })).json as { id: string }[];
+    expect(two).toHaveLength(5);
+    expect(new Set([...one, ...two].map((r) => r.id)).size).toBe(55);
+  });
+
+  it('refuses a malformed wizard draft or flag instead of failing on it', async () => {
+    expect((await h.c('POST', '/console/v1/wizard/drafts', { token: t, body: { step: 'two', data: [] } })).status).toBe(400);
+    expect((await h.c('POST', '/console/v1/wizard/drafts', { token: t, body: { step: 99 } })).status).toBe(400);
+    expect((await h.c('PUT', '/console/v1/flags/e2e.body', { token: t, body: { enabled: 'yes' } })).status).toBe(400);
+    expect((await h.c('PUT', '/console/v1/flags/e2e.body', { token: t, body: { enabled: true, label: '' } })).status).toBe(204);
+    expect((await h.c('GET', '/console/v1/flags', { token: t })).json.find((f: { key: string }) => f.key === 'e2e.body')?.label).toBe('e2e.body');
+  });
+});

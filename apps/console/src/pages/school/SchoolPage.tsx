@@ -27,7 +27,8 @@ const DESC: Record<string, string> = {
   'build-profile': tr('console.school_page.the_app_s_build_file'),
   'store-checklist': tr('console.school_page.apple_and_google_steps_for'),
 };
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB');
+// The reader's own clock, always 24-hour, with seconds: the set-up log is read line by line.
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hourCycle: 'h23' });
 const dur = (a: string | null, b: string | null) => (a && b ? `${Math.max(0.1, (new Date(b).getTime() - new Date(a).getTime()) / 1000).toFixed(1)}s` : '');
 
 export function SchoolPage() {
@@ -246,7 +247,7 @@ function Technical({ d, onAct, busy }: { d: SchoolDetail; onAct: (a: ActionKey, 
       <Card title={tr('console.school_page.backups')} span="s12" chip={<span className="chip">{tr('console.school_page.n_kept', { n: (backups.data ?? []).length })}</span>}>
         <div className="help">{tr('console.school_page.the_whole_database_is_backed')}</div>
         {(backups.data ?? []).map((b) => (
-          <div key={b.id} className="kv"><span style={{ overflowWrap: 'anywhere' }}>{when(b.takenAt)} · {b.kind === 'daily' ? 'daily' : tr('console.school_page.by', { takenBy: b.takenBy })}</span>
+          <div key={b.id} className="kv"><span style={{ overflowWrap: 'anywhere' }}>{when(b.takenAt)} · {b.kind === 'daily' ? tr('console.school_page.daily') : tr('console.school_page.by', { takenBy: b.takenBy })}</span>
             <b style={{ display: 'flex', gap: 10, alignItems: 'center' }}>{Math.max(1, Math.round(b.bytes / 1024))} {tr('console.school_page.kb')}{app.can('schools.write') && (restoring === b.id
                 ? <><button className="btn sm dng" disabled={busy} onClick={() => { onAct('backup.restore', { backupId: b.id }); setRestoring(null); }}>{tr('console.school_page.ask_to_restore')}</button><button className="btn sm" onClick={() => setRestoring(null)}>{tr('console.school_page.keep')}</button></>
                 : <button className="btn sm" onClick={() => setRestoring(b.id)}>{tr('console.school_page.restore')}</button>)}
@@ -286,7 +287,7 @@ function Audit({ id, say }: { id: string; say: (m: string, tone?: 'bad') => void
         <h2>{tr('console.school_page.audit')}</h2>
         <span className="grow"></span>
         <Select compact aria-label={tr('console.school_page.who')} value={f.actor} onChange={set('actor')} options={[{ value: '', label: tr('console.school_page.everyone') }, ...(team.data ?? []).map((p) => ({ value: p.email, label: p.name }))]} />
-        <Select compact aria-label={tr('console.school_page.what')} value={f.action} onChange={set('action')} options={[{ value: '', label: tr('console.school_page.everything') }, { value: tr('console.school_page.config'), label: tr('console.school_page.settings') }, { value: 'role', label: tr('console.school_page.roles') }, { value: tr('console.school_page.import'), label: tr('console.school_page.imports') }, { value: tr('console.school_page.action'), label: tr('console.school_page.risky_changes') }, { value: tr('console.school_page.support'), label: tr('console.school_page.support_sessions') }, { value: tr('console.school_page.integration'), label: tr('console.school_page.messaging') }]} />
+        <Select compact aria-label={tr('console.school_page.what')} value={f.action} onChange={set('action')} options={[{ value: '', label: tr('console.school_page.everything') }, { value: 'config.', label: tr('console.school_page.settings') }, { value: 'role', label: tr('console.school_page.roles') }, { value: 'import.', label: tr('console.school_page.imports') }, { value: 'action.', label: tr('console.school_page.risky_changes') }, { value: 'support.', label: tr('console.school_page.support_sessions') }, { value: 'integration.', label: tr('console.school_page.messaging') }]} />
         <DateField compact label={tr('console.school_page.from')} value={f.from} onChange={set('from')} max={f.to || undefined} />
         <DateField compact label={tr('console.school_page.to')} value={f.to} onChange={set('to')} min={f.from || undefined} />
         <button className="btn" onClick={download}>{tr('console.school_page.export')}</button>
@@ -296,7 +297,7 @@ function Audit({ id, say }: { id: string; say: (m: string, tone?: 'bad') => void
           : <div className="lscroll" style={{ padding: '0 20px' }}>{rows.map((r) => <div key={r.id} className="audr"><span className="av" aria-hidden="true">{initials(r.actor)}</span><span style={{ minWidth: 0 }}><b>{auditLabel(r.action)}</b><AuditDetail actor={r.actor} detail={r.detail} /></span><time dateTime={r.at}>{when(r.at)}</time></div>)}</div>}
       <div className="tgrow" style={{ padding: '12px 20px 20px' }}>
         <button className="btn sm" disabled={!pages.length} onClick={() => setPages(pages.slice(0, -1))}>{tr('console.school_page.newer')}</button>
-        <button className="btn sm" disabled={rows.length < 50} onClick={() => setPages([...pages, rows.at(-1)!.at])}>{tr('console.school_page.older')}</button>
+        <button className="btn sm" disabled={rows.length < 50} onClick={() => setPages([...pages, rows.at(-1)!.id])}>{tr('console.school_page.older')}</button>
       </div>
     </section>
   );

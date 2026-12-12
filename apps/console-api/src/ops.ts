@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Logger, Param, Post, Put, Query, Res, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { POOLS, REGISTRY } from './tokens.js';
 import { MODULES, activeModules, closeModules } from '@tangent/config-engine';
-import { fmtDate, fmtMoney, schoolToday, roundToCurrency, CellCreate, CellPatch, DEPLOY_TARGET_LABELS, auditLabel, auditDetail, CONSOLE_ROLES, type AuditRow, type ConsoleRole, type FleetSummary, type ConsoleUserRow, type FlagRow, type EntitlementDoc, type EntitlementRow, type InvoiceRowC, type SupportSessionRow, type SupportToken, type TeamAnswer, PolicyPut, type PolicyDoc, type PolicySaved, InvoicePayment, InvoiceNote, tx } from '@tangent/contracts';
+import { fmtDate, fmtMoney, schoolToday, roundToCurrency, CellCreate, CellPatch, FlagSet, DEPLOY_TARGET_LABELS, auditLabel, auditDetail, CONSOLE_ROLES, type AuditRow, type ConsoleRole, type FleetSummary, type ConsoleUserRow, type FlagRow, type EntitlementDoc, type EntitlementRow, type InvoiceRowC, type SupportSessionRow, type SupportToken, type TeamAnswer, PolicyPut, type PolicyDoc, type PolicySaved, InvoicePayment, InvoiceNote, tx } from '@tangent/contracts';
 import { fileName, migrate, newId, pg, scheduleJob, xlsx } from '@tangent/db';
 import type { FastifyReply } from 'fastify';
 import { ApiError, ZodPipe, alert, asXlsx, notFound } from '@tangent/nest-kit';
@@ -143,7 +143,7 @@ export class Admin {
     if (!/^[a-z][a-z0-9._-]{2,60}$/.test(key)) throw new ApiError('validation', 'A flag key is lowercase letters, numbers, dots or dashes.');
     await this.db.pool.query(
       `insert into flags (key, school_id, label, enabled, updated_by) values ($1,$2,$3,$4,$5)
-       on conflict (key, school_id) do update set enabled = excluded.enabled, updated_by = excluded.updated_by, updated_at = now()`, [key, schoolId ?? '*', label ?? key, enabled, user]);
+       on conflict (key, school_id) do update set enabled = excluded.enabled, updated_by = excluded.updated_by, updated_at = now()`, [key, schoolId ?? '*', label || key, enabled, user]);
     await this.db.audit(user, 'flag.set', 'flag', key, { schoolId, enabled });
     // Schools' cached records carry their flags: a pause or a lift takes effect at once, not after the cache runs out.
     this.registry.invalidate();
@@ -396,11 +396,15 @@ export class Admin {
     return `${String(params.what ?? 'Changed')}: done.`;
   }
 
-  /** Console history, newest first, a page at a time (`before` is the last entry's time); filtered by school, person, action and dates. */
+  /**
+   * Console history, newest first, a page at a time (`before` is the id of the last line shown: lines written in the same
+   * millisecond are told apart by id, so none is skipped between pages); filtered by school, person, action and dates.
+   */
   async audit(limit = 100, entityId?: string, f: { actor?: string; action?: string; from?: string; to?: string; before?: string } = {}): Promise<AuditRow[]> {
     const { rows } = await this.db.pool.query<{ id: string; at: Date; actor: string; action: string; entity: string; detail: Record<string, unknown> }>(
       `select id, at, actor, action, entity, detail from console_audit where ($2::text is null or entity_id = $2) and ($3::text is null or actor = $3) and ($4::text is null or action like $4 || '%')
-         and ($5::date is null or at >= $5::date) and ($6::date is null or at < $6::date + 1) and ($7::timestamptz is null or at < $7) order by at desc limit $1`,
+         and ($5::date is null or at >= $5::date) and ($6::date is null or at < $6::date + 1)
+         and ($7::text is null or (at, id) < (select b.at, b.id from console_audit b where b.id = $7)) order by at desc, id desc limit $1`,
       [Math.min(500, limit), entityId ?? null, f.actor || null, f.action || null, f.from || null, f.to || null, f.before || null]);
     return rows.map((r) => ({ id: r.id, at: r.at.toISOString(), actor: r.actor, action: r.action, entity: r.entity, detail: auditDetail(r.detail ?? {}) }));
   }
@@ -663,8 +667,8 @@ export class OpsController {
   }
 
   @Put('flags/:key') @HttpCode(204) @Needs('flags.write')
-  async setFlag(@Me() me: ConsoleUser, @Param('key') key: string, @Body() body: { enabled: boolean; schoolId?: string | null; label?: string }): Promise<void> {
-    await this.admin.setFlag(me.email, key, body.schoolId ?? null, !!body.enabled, body.label);
+  async setFlag(@Me() me: ConsoleUser, @Param('key') key: string, @Body(new ZodPipe(FlagSet)) body: FlagSet): Promise<void> {
+    await this.admin.setFlag(me.email, key, body.schoolId ?? null, body.enabled, body.label);
   }
 
   @Delete('flags/:key') @HttpCode(204) @Needs('flags.write')

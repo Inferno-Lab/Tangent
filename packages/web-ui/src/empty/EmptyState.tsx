@@ -12,8 +12,10 @@ export type EmptyScene = keyof typeof SCENES;
 // They read the page's own spectrum variables (hue.css), which the shadow root inherits: the scene follows a theme switch and
 // prints light like the rest of the page.
 const SPECTRUM = SPECTRUM_COLOURS.map((c) => `.sp-${c}{--c:var(--sp-${c}-c);--cs:var(--sp-${c}-cs);--ci:var(--sp-${c}-ci)}`).join('');
-// The scene card in the Nest look: a hairline and the old 28px corners; it rises and lifts from the host (empty.css).
-const CARD = '.es{border-radius:28px;box-shadow:inset 0 0 0 1px var(--line)}';
+// The scene card in the Nest look: a hairline and the old 28px corners; it rises and lifts from the host (empty.css). Every scene
+// is the one empty-page size (--es-min, empty.css), its composition in the middle, whatever its board drew.
+// A board's own min-height (380 to 460px) gives way to it; a split-panel scene (a side list beside the words) stretches to it.
+const CARD = '.es{border-radius:28px;box-shadow:inset 0 0 0 1px var(--line);min-height:var(--es-min)!important;display:flex;flex-direction:column;justify-content:center}.es>.lay[style*="padding:0"]{flex:1}.es>.lay[style*="padding:0"]>.sc:first-child{padding-top:36px!important}';
 const EXAMPLE = '.es{position:relative}.exch{position:absolute;top:5px;inset-inline-start:22px;z-index:3;font:700 11px/1 var(--fb);letter-spacing:.06em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:var(--s1);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}';
 const HOST = SPECTRUM + CARD + EXAMPLE + '[style*="background:var(--s2)"]:not(.ring){background:none!important}' + ':host{display:block;--fade:var(--t1) var(--es)}.hue{--t1:var(--ink);--t2:var(--ink2);--t3:var(--ink3);--shadow:var(--sh2);background:none;font-family:var(--fb)}.nolink .lk,.noact .acts .btn{display:none!important}' +
   // On a phone the picture stacks over the words and shrinks to the card (the boards drew only the wide layout; a four-column picture

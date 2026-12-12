@@ -108,13 +108,13 @@ class HomeworkView extends GetView<HomeworkController> {
     }
     return switch (tab) {
       0 => EmptyState(
-        art: EmptyArt.search,
+        art: EmptyArt.homework,
         title: 'homework.all_done',
         body: 'homework.all_done_body',
         actions: [EmptyAction('homework.see_graded', icon: PhosphorIconsRegular.checks, onTap: () => controller.tab.value = 2)],
       ),
-      1 => const EmptyState(art: EmptyArt.search, title: 'homework.none_sent', body: 'homework.none_sent_body'),
-      _ => const EmptyState(art: EmptyArt.search, title: 'homework.none_graded', body: 'homework.none_graded_body'),
+      1 => const EmptyState(art: EmptyArt.homework, title: 'homework.none_sent', body: 'homework.none_sent_body'),
+      _ => const EmptyState(art: EmptyArt.grading, title: 'homework.none_graded', body: 'homework.none_graded_body'),
     };
   }
 

@@ -331,6 +331,28 @@ export const empty = () => {
 };
 
 /**
+ * Always run, failing: every empty state that stands for a page, a tab or a card of its own (a scene, an EmptyCard) is one size,
+ * at least `--es-min` tall, so an empty page never looks bigger or smaller than the next (the owner, 12 December 2026). Notes
+ * inside a card (`.en`) and empty states inside a popup are smaller by design.
+ */
+export const emptysize = () => {
+  const out = [];
+  const nest = document.querySelector('.nest') ?? document.documentElement;
+  const min = parseFloat(getComputedStyle(nest).getPropertyValue('--es-min'));
+  const cards = [...document.querySelectorAll('.es-host, article.es:not(.es-nf)')]
+    .filter((e) => !e.closest('.mod, .drw, .sheet, dialog, [role=dialog], .popm') && !e.parentElement?.closest('.es-host'))
+    .map((e) => (e.matches('.es-host') ? e.shadowRoot?.querySelector('.es') ?? e : e))
+    .filter((e) => e.getBoundingClientRect().height > 0);
+  if (cards.length && !(min > 0)) return ['--es-min is not set: empty states have no shared size (packages/web-ui/src/empty.css)'];
+  for (const e of cards) {
+    const h = e.getBoundingClientRect().height;
+    const title = (e.querySelector('h2, h3') ?? e.querySelector('b'))?.textContent?.trim().slice(0, 50) ?? '';
+    if (h < min - 1) out.push(`“${title}” is ${Math.round(h)}px tall, under the ${min}px every empty page and tab has`);
+  }
+  return out;
+};
+
+/**
  * --scans tips (always run, failing): hovers the page's tooltip targets and checks each bubble sits on what it is about: its middle
  * within the element's visible width (a chart column's bar, number and day, not its empty cell), or beside it for a side tip,
  * and inside the window. A tip that landed over the next column read as that column's.
