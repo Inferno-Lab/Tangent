@@ -184,4 +184,11 @@ void main() {
     ];
     expect(zero, isEmpty, reason: 'context.reduceMotion ? child : AnimatedSize(duration: AppMotion.t2, ...)');
   });
+
+  test('a control is offered only when it has something to do', () {
+    // Results showed Download with no report card, and the press returned at once: nothing happened and nothing said why.
+    final idle = RegExp(r'(onTap|onPressed): \(\) (async )?\{\s*final (\w+) = [^;]+;\s*if \(\3 == null\) return;');
+    final found = [for (final f in _ui) if (idle.hasMatch(File(f).readAsStringSync())) f];
+    expect(found, isEmpty, reason: 'leave the control out (if (x != null) Button(...)) instead of a press that returns');
+  });
 }
