@@ -429,7 +429,7 @@ export class Messenger {
       if (send.has('push')) out.push({ ...m, channel: 'push', to: w.to, subject: school });
       if (send.has('sms')) out.push({ ...m, channel: 'sms', to: w.to });
       if (send.has('whatsapp')) out.push({ ...m, channel: 'whatsapp', to: w.to });
-      if (send.has('email') && w.email) out.push({ ...m, channel: 'email', to: w.email, subject: (lang !== 'en' && serverCatalogue(lang)[english.label]) || english.label });
+      if (send.has('email') && w.email) out.push({ ...m, channel: 'email', to: w.email, subject: (lang !== 'en' && serverCatalogue(lang)[english.title ?? english.label]) || (english.title ?? english.label) });
       if (out.length > before) reached++;
     }
     await this.sendMany(t, out);

@@ -180,6 +180,14 @@ describe('learning', () => {
     expect((await post(parent, `/notifications/${notes[0].id}/dismiss`)).status).toBe(200);
     expect((await f(parent, '/users/x/notifications')).json.find((n: any) => n.id === notes[0].id)).toBeUndefined();
   });
+  it('heads a notification with the words for its reader, not what the school calls the message', async () => {
+    // A student's list read "Invite a student to the app", the school's name for the message.
+    const [u] = await h.schoolSql<{ phone: string }>("select phone from users where regexp_replace(phone, '\\D', '', 'g') = regexp_replace($1, '\\D', '', 'g')", [h.people.parentOfTwo.phone]);
+    await h.registry.query(`insert into message_log (id, school_slug, channel, to_addr, message_key, body, status)
+      values ('msg_title_test', $1, 'sms', $2, 'family.invite', 'Sunrise Valley has its own app now. Title test.', 'sent')`, [h.slug, u!.phone]);
+    const note = (await f(parent, '/users/x/notifications')).json.find((n: any) => n.id === 'msg_title_test');
+    expect(note?.title).toBe('The school’s app is ready for you');
+  });
   it('lets a teacher enter marks for the open exam', async () => {
     expect((await f(teacher, `/classes/${cls}/exams`)).json.find((e: any) => e.id === mid)).toBeTruthy();
     expect((await post(teacher, `/classes/${cls}/marks`, { subject: sci.key, values: { [aarav]: 44, [diya]: 38 } })).status).toBe(200);

@@ -1197,7 +1197,7 @@ export class FamilyService {
     return rows.filter((r) => by.get(r.id) !== 'dismissed' && !secret(r.message_key)).map((r) => ({ r, ev: MESSAGE_EVENTS.find((e) => e.key === r.message_key) }))
       .filter(({ ev }) => !ev || has(ev.needs))
       .sort((a, b) => b.r.created_at.getTime() - a.r.created_at.getTime()).map(({ r, ev }) => ({
-        id: r.id, userId: w.id, title: ev?.label ?? r.body.split(/[.:]/)[0]!.slice(0, 60), body: r.body, type: r.message_key ?? 'general', module: ev?.needs ?? null,
+        id: r.id, userId: w.id, title: ev?.title ?? ev?.label ?? r.body.split(/[.:]/)[0]!.slice(0, 60), body: r.body, type: r.message_key ?? 'general', module: ev?.needs ?? null,
         date: r.created_at.toISOString(), read: by.get(r.id) === 'read', route: (r.vars?.route as string | undefined) ?? ev?.opens ?? '/notifications',
       }));
   }
