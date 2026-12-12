@@ -22,13 +22,6 @@ class DriverController extends GetxController with Loadable {
   DriverRepository get _repo => Get.find<DriverRepository>();
 
   @override
-  void onInit() {
-    super.onInit();
-    watchSession();
-    unawaited(load());
-  }
-
-  @override
   void onClose() {
     unawaited(_gps?.cancel());
     super.onClose();

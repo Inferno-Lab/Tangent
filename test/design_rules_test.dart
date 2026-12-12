@@ -185,6 +185,14 @@ void main() {
     expect(zero, isEmpty, reason: 'context.reduceMotion ? child : AnimatedSize(duration: AppMotion.t2, ...)');
   });
 
+  test('a watch on what outlives a controller ends with it', () {
+    // A bare ever() in a controller is never cancelled: each closed screen kept reloading on every write.
+    final bare = RegExp(r'^\s*(ever|everAll|once|debounce|interval)(<[^>]*>)?\(', multiLine: true);
+    final all = Directory('lib').listSync(recursive: true).whereType<File>().map((f) => f.path.replaceAll(r'\', '/'));
+    final found = [for (final f in all) if (f.endsWith('.dart') && !f.startsWith('lib/core/services/') && bare.hasMatch(File(f).readAsStringSync())) f];
+    expect(found, isEmpty, reason: 'Loadable.watch(…), or keep the Worker and dispose it in onClose/dispose');
+  });
+
   test('a control is offered only when it has something to do', () {
     // Results showed Download with no report card, and the press returned at once: nothing happened and nothing said why.
     final idle = RegExp(r'(onTap|onPressed): \(\) (async )?\{\s*final (\w+) = [^;]+;\s*if \(\3 == null\) return;');
