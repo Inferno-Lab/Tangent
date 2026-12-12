@@ -76,6 +76,8 @@ export function qrRows(text: string): string[] {
  * then one that says neither.
  */
 const TELLS = 20;
+/** The right password or PIN for an account the school switched off: only its owner learns it exists, and what to do. */
+const switchedOff = () => new ApiError('forbidden', tx('Your school has switched this account off. Ask the school office to turn it back on.'));
 const tells = new Limiter(TELLS, 15 * 60_000);
 const wrong = (from: string, identifier: string, what: 'identifier' | 'password' | 'pin', secret: 'password' | 'pin') => {
   const quiet = tells.wait(from) > 0;
@@ -122,6 +124,7 @@ export class AuthService {
     const from = `${t.info.slug}|${ip}`;
     if (body.pin) return this.loginPin(t, body, user, device, from, userAgent, reply);
     const ok = await verifyPassword(body.password ?? '', user?.password_hash ?? (await dummyHash));
+    if (user && ok && user.status !== 'active') throw switchedOff();
     if (!user || !ok || user.status !== 'active') {
       deviceFails.hit(device);
       if (user?.password_hash) {
@@ -185,6 +188,7 @@ export class AuthService {
     }
     dummyHash ??= hashPassword('not-a-real-password');
     const ok = await verifyPassword(body.pin ?? '', user?.pin_hash ?? (await dummyHash));
+    if (user && ok && user.status !== 'active') throw switchedOff();
     if (!user || !ok || user.status !== 'active') {
       deviceFails.hit(device);
       if (user?.pin_hash) await t.pool.query('update users set pin_failed = pin_failed + 1 where id = $1', [user.id]);

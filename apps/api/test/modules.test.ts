@@ -133,6 +133,13 @@ describe('staff and roles', () => {
     const pooja = list[0];
     const off = await send('PATCH', `/v1/staff/${pooja.id}`, { status: 'inactive', designation: 'Maths teacher' });
     expect(off.json).toMatchObject({ status: 'inactive', designation: 'Maths teacher' });
+    // Switched off, the right password says so (it read "No account here uses this email"); a wrong one tells nothing.
+    const inbox = await h.registry.query("select body from sandbox_messages where school_slug = $1 and channel = 'email' and subject = 'Staff invite' and body like '%Pooja%' order by created_at desc limit 1", [h.slug]);
+    const temp = /password (\S+?)(?:,| then)/.exec(inbox.rows[0].body)?.[1];
+    const right = await h.call('POST', '/v1/auth/login', { body: { identifier: 'pooja.rane@sunrisevalley.example', password: temp } });
+    expect([right.status, right.json.message]).toEqual([403, 'Your school has switched this account off. Ask the school office to turn it back on.']);
+    const guess = await h.call('POST', '/v1/auth/login', { body: { identifier: 'pooja.rane@sunrisevalley.example', password: 'not-it-at-all' } });
+    expect([guess.status, guess.json.fields?.identifier]).toEqual([401, 'No account here uses this email. Check it for typing mistakes.']);
   });
   it('shows the school’s roles, and lets it put staff in them unless Tangent holds its roles', async () => {
     const roles = (await get('/v1/roles')).json;
