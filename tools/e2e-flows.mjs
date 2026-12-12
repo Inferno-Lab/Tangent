@@ -334,7 +334,7 @@ await flow('console: my account lists where I am signed in, and replacing the au
   await expectVisible(dialog.getByRole('heading', { name: 'Where you are signed in' }), 'the signed-in devices');
   await expectVisible(dialog.getByText('This device'), 'this device marked');
   await expectVisible(dialog.getByLabel('Code from your authenticator'), 'the authenticator code field');
-  await expectVisible(dialog.getByText('Language', { exact: true }), 'the language picker');
+  if (await dialog.getByText('Language', { exact: true }).count()) throw new Error('the console offers a language: it is in English only');
   await p.keyboard.press('Escape');
 });
 
