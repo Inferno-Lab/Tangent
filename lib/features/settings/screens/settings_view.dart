@@ -722,17 +722,21 @@ class _Faq extends StatelessWidget {
           ),
         ),
       ),
-      AnimatedSize(
-        duration: context.reduceMotion ? Duration.zero : AppMotion.t3,
-        curve: const Cubic(.2, .8, .2, 1),
-        alignment: Alignment.topCenter,
-        child: open
-            ? Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: Text(answer, style: context.type.s),
-              )
-            : const SizedBox(width: double.infinity),
-      ),
+      if (context.reduceMotion)
+        // No AnimatedSize at all when motion is off: one with no duration re-lays itself out mid-layout and throws.
+        if (open) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text(answer, style: context.type.s)) else const SizedBox()
+      else
+        AnimatedSize(
+          duration: AppMotion.t3,
+          curve: const Cubic(.2, .8, .2, 1),
+          alignment: Alignment.topCenter,
+          child: open
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Text(answer, style: context.type.s),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
     ],
   );
 }

@@ -165,4 +165,14 @@ void main() {
     ];
     expect(hidden, isEmpty, reason: 'name the control itself (Pressable/GlassPress label:, Btn semanticLabel:), or give the Semantics the onTap');
   });
+
+  test('an AnimatedSize always has a duration', () {
+    // With no duration it re-lays itself out in the middle of layout and throws; when motion is off, leave it out.
+    final zero = <String>[
+      for (final f in _ui)
+        for (final m in RegExp(r'\bAnimatedSize\(').allMatches(File(f).readAsStringSync()))
+          if (_call(File(f).readAsStringSync(), m.end - 1).split(RegExp(r'\bchild:')).first.contains('Duration.zero')) f,
+    ];
+    expect(zero, isEmpty, reason: 'context.reduceMotion ? child : AnimatedSize(duration: AppMotion.t2, ...)');
+  });
 }
