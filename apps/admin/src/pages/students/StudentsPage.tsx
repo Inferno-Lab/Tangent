@@ -98,7 +98,9 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     sort: 'name', dir, page, limit: per }), [dq, classId, active, pinned, medium, house, fee, att, page, per, dir]);
 
   const list = useQuery({ queryKey: ['students', filter], queryFn: () => app.api.students.list(filter), placeholderData: keepPreviousData });
-  const sum = useQuery({ queryKey: ['student-summary', filter.classId, filter.medium, filter.house], queryFn: () => app.api.students.summary({ classId: filter.classId, medium: filter.medium, house: filter.house }), placeholderData: keepPreviousData, refetchInterval: 30_000 });
+  // The summary counts the list's own students: the same filter, without its order and page.
+  const { sort: _s, dir: _d, page: _p, limit: _l, ...inView } = filter;
+  const sum = useQuery({ queryKey: ['student-summary', inView], queryFn: () => app.api.students.summary(inView), placeholderData: keepPreviousData, refetchInterval: 30_000 });
   const detail = useQuery({ queryKey: ['student', openId], queryFn: () => app.api.students.detail(openId!), enabled: !!openId });
 
   const refreshAll = () => void qc.invalidateQueries({ predicate: (qq) => ['students', 'student-summary', 'student-views', 'student', 'dashboard', 'shell', 'invoices'].includes(String(qq.queryKey[0])) });

@@ -171,6 +171,16 @@ describe('students', () => {
     expect(s).toMatchObject({ inView: inClass, total: h.manifest.expect.students, overdueAmount: expect.any(Number), overdueFamilies: expect.any(Number) });
     expect(s.presentToday).toBeLessThanOrEqual(inClass);
   });
+  it('counts in its summary the students its list shows, whatever the view', async () => {
+    // "Students in view" read 840 over the 8 who left: the summary took only class, medium and house.
+    for (const view of ['left=true', 'newThisYear=true', 'feeStatus=overdue', 'attendance=low', 'query=a', `classId=${cls8a}&feeStatus=paid`]) {
+      const list = (await h.call('GET', `/v1/students?${view}&limit=1`, { token })).json;
+      const sum = (await h.call('GET', `/v1/students/summary?${view}`, { token })).json;
+      expect({ view, inView: sum.inView }).toEqual({ view, inView: list.total });
+    }
+    const [{ n }] = await h.schoolSql<{ n: string }>("select count(*) n from students where status = 'active'");
+    expect((await h.call('GET', '/v1/students/summary?left=true', { token })).json.total).toBe(Number(n));
+  });
   it('hides the guardian number until it is revealed, and logs the reveal', async () => {
     const [rider] = await h.schoolSql("select s.id, r.name route from transport_assignments a join students s on s.id = a.student_id join transport_routes r on r.id = a.route_id where s.status = 'active' order by s.admission_no limit 1");
     const d = (await h.call('GET', `/v1/students/${rider.id}`, { token })).json;

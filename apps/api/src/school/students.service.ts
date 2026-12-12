@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { nextNumber, commitImport, newId, previewImport, xlsx } from '@tangent/db';
-import { signInSteps, fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput } from '@tangent/contracts';
+import { signInSteps, fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentFilter, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput } from '@tangent/contracts';
 import { maskPhone } from '@tangent/security';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { keep, leaveWhen } from './approval-text.js';
@@ -69,17 +69,9 @@ export class StudentsService {
     };
   }
 
-  async list(t: TenantCtx, query: StudentQuery, scope: string[] | null, perms: readonly string[]): Promise<Paged<StudentRow>> {
-    const has = await this.has(t, perms);
-    // Filters and sorts on a module the school does not have are ignored rather than answered.
-    const q: StudentQuery = {
-      ...query, feeStatus: has.fees ? query.feeStatus : undefined, attendance: has.attendance ? query.attendance : undefined,
-      sort: (!has.fees && query.sort === 'due') || (!has.attendance && query.sort === 'attendance') ? 'name' : query.sort,
-    };
-    const { today, days } = await this.days(t);
+  /** Which students a list shows: the one filter the list and its summary share, over baseSql's fee and att. */
+  private async filter(t: TenantCtx, q: StudentFilter, scope: string[] | null, add: (v: unknown) => string): Promise<string[]> {
     const where: string[] = [];
-    const params: unknown[] = [today, addDays(today, FEE_HORIZON_DAYS)];
-    const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
     if (q.query) where.push(`(s.name ilike ${add(`%${esc(q.query)}%`)} or s.name_local ilike ${add(`%${esc(q.query)}%`)} or s.admission_no ilike ${add(`%${esc(q.query)}%`)})`);
     if (q.classId) where.push(`s.class_id = ${add(q.classId)}`);
     if (scope) where.push(`s.class_id = any(${add(scope)}::text[])`);
@@ -92,8 +84,22 @@ export class StudentsService {
     if (q.attendance === 'low') where.push(`coalesce(att.pct, 1) < ${add((await this.settings.value<number>(t, 'attendance.goalPct', 95)) / 100)}`);
     if (q.attendance === 'perfect') where.push('coalesce(att.pct, 0) >= 0.999');
     if (q.newThisYear) where.push(`s.admitted_on >= (select starts_on from academic_years where current limit 1)`);
-    // On the roll, or (the "Left the school" view) those who left; never both mixed.
-    where.push(q.left ? "s.status = 'left'" : "s.status = 'active'");
+    // On the roll, or (the "Left the school" view, counted the same way) those who left and are still on record; never both.
+    where.push(q.left ? "s.status = 'left' and s.erased_at is null" : "s.status = 'active'");
+    return where;
+  }
+
+  async list(t: TenantCtx, query: StudentQuery, scope: string[] | null, perms: readonly string[]): Promise<Paged<StudentRow>> {
+    const has = await this.has(t, perms);
+    // Filters and sorts on a module the school does not have are ignored rather than answered.
+    const q: StudentQuery = {
+      ...query, feeStatus: has.fees ? query.feeStatus : undefined, attendance: has.attendance ? query.attendance : undefined,
+      sort: (!has.fees && query.sort === 'due') || (!has.attendance && query.sort === 'attendance') ? 'name' : query.sort,
+    };
+    const { today, days } = await this.days(t);
+    const params: unknown[] = [today, addDays(today, FEE_HORIZON_DAYS)];
+    const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
+    const where = await this.filter(t, q, scope, add);
     const dir = q.dir === 'desc' ? 'desc' : 'asc';
     const order = {
       name: `lower(s.name) ${dir}`,
@@ -133,16 +139,16 @@ export class StudentsService {
     return out;
   }
 
-  async summary(t: TenantCtx, q: Pick<StudentQuery, 'classId' | 'house' | 'medium'>, scope: string[] | null, perms: readonly string[]): Promise<StudentSummary> {
+  async summary(t: TenantCtx, query: StudentFilter, scope: string[] | null, perms: readonly string[]): Promise<StudentSummary> {
+    const has = await this.has(t, perms);
+    const q: StudentFilter = { ...query, feeStatus: has.fees ? query.feeStatus : undefined, attendance: has.attendance ? query.attendance : undefined };
     const { today, last } = await this.days(t);
-    const params: unknown[] = [today, last];
-    const where: string[] = [];
-    if (q.classId) { params.push(q.classId); where.push(`s.class_id = $${params.length}`); }
-    if (q.house) { params.push(q.house); where.push(`s.house = $${params.length}`); }
-    if (q.medium) { params.push(q.medium); where.push(`s.class_id in (select id from classes where medium = $${params.length})`); }
-    if (scope) { params.push(scope); where.push(`s.class_id = any($${params.length}::text[])`); }
-    where.push("s.status = 'active'");
-    const w = where.length ? `where ${where.join(' and ')}` : '';
+    // The students in view are the list's, by the list's own filter, so the summary and the list never disagree.
+    const vp: unknown[] = [today, addDays(today, FEE_HORIZON_DAYS)];
+    const where = await this.filter(t, q, scope, (v) => { vp.push(v); return `$${vp.length}`; });
+    const inView = (await t.pool.query<{ id: string }>(`select id from (${this.baseSql()} where ${where.join(' and ')}) v`, vp)).rows.map((r) => r.id);
+    const params: unknown[] = [today, last, inView];
+    const w = 'where s.id = any($3::text[])';
     const split = addDays(last, -12);
     const { rows } = await t.pool.query<{ in_view: string; present: string; marked: string; since: string; overdue_amt: string; overdue_fam: string; a_now: number | null; a_prev: number | null }>(
       `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id),
@@ -170,7 +176,7 @@ export class StudentsService {
       overdueAmount: Number(r.overdue_amt), overdueFamilies: Number(r.overdue_fam), avgAttendance: Math.round(now * 1000) / 10,
       avgDelta: Math.round((now - prev) * 1000) / 10, dayLabel: dayLabel(last),
     };
-    return this.maskSummary(out, await this.has(t, perms));
+    return this.maskSummary(out, has);
   }
 
   private maskSummary(out: StudentSummary, has: Awaited<ReturnType<StudentsService['has']>>): StudentSummary {

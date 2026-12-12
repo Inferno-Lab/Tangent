@@ -52,7 +52,7 @@ export function schoolApi(h: Http) {
       setGuardians: (id: string, b: GuardiansPut) => h.put<GuardianRow[]>(`/v1/students/${id}/guardians`, b),
       recordLeave: (id: string, b: StudentLeaveInput) => h.post<{ id: string }>(`/v1/students/${id}/leave`, b),
       list: (q: StudentListQuery) => h.get<Paged<StudentRow>>('/v1/students', q as Query),
-      summary: (q: Pick<StudentListQuery, 'classId' | 'medium' | 'house'>) => h.get<StudentSummary>('/v1/students/summary', q as Query),
+      summary: (q: Omit<StudentListQuery, 'sort' | 'dir' | 'page' | 'limit'>) => h.get<StudentSummary>('/v1/students/summary', q as Query),
       views: () => h.get<StudentViews>('/v1/students/views'),
       detail: (id: string) => h.get<StudentDetail>(`/v1/students/${id}`),
       reveal: (id: string) => h.post<ContactReveal>(`/v1/students/${id}/reveal`),

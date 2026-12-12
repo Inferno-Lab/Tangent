@@ -102,6 +102,9 @@ export const StudentQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(25),
 });
 export type StudentQuery = z.infer<typeof StudentQuery>;
+/** Which students a list shows, without its order and page: the list's summary takes the same filter. */
+export const StudentFilter = StudentQuery.omit({ sort: true, dir: true, page: true, limit: true });
+export type StudentFilter = z.infer<typeof StudentFilter>;
 
 export interface StudentSummary {
   inView: number;
