@@ -30,6 +30,9 @@ class FeesController extends GetxController with Loadable {
   Student? student;
   SchoolClass? schoolClass;
 
+  /// The page's tab: what is left to pay, or what is paid (the AppFees boards).
+  final showPaid = false.obs;
+
   num get total => account?.installments.fold<num>(0, (sum, i) => sum + i.amount) ?? 0;
 
   /// Paid so far, part payments at the desk included.
@@ -59,7 +62,7 @@ class FeesController extends GetxController with Loadable {
       student = await directory.student(id);
       schoolClass = await directory.schoolClass(student!.classId);
       account = await Get.find<FeeRepository>().forStudent(id);
-    }, isEmpty: () => account == null);
+    }, isEmpty: () => account == null || account!.installments.isEmpty);
   }
 
   /// The online payment under way, kept here and not in the sheet: the family leaves the app for the checkout and may come

@@ -67,10 +67,14 @@ class Btn extends StatefulWidget {
     this.expand = false,
     this.loading = false,
     this.height,
+    this.pill = false,
     super.key,
   });
 
   final String label;
+
+  /// Fully round ends, where a board draws the button as a pill (Fees' Pay, More's Check in).
+  final bool pill;
 
   /// What a tap does (opening a page or a sheet). Null, with no [action], dims the button.
   final VoidCallback? onPressed;
@@ -160,7 +164,7 @@ class _BtnState extends State<Btn> {
             padding: EdgeInsets.symmetric(horizontal: small ? 16 : 24),
             decoration: BoxDecoration(
               color: dim(bg),
-              borderRadius: BorderRadius.circular(small ? AppRadius.md : AppRadius.field),
+              borderRadius: BorderRadius.circular(widget.pill ? AppRadius.pill : small ? AppRadius.md : AppRadius.field),
               border: kind == BtnKind.quiet ? Border.all(color: dim(c.line2)) : null,
             ),
             child: content,
