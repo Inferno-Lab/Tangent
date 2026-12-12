@@ -6,12 +6,7 @@
 .nest .rolh small{display:block;font:500 13px/1.45 var(--fb);color:var(--ink3);margin-top:2px}
 .nest .rolh2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));column-gap:40px}
 /* Two forms side by side end on one line: the shorter one's button moves down to meet the other's. */
-.nest .pdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);box-shadow:none;animation:none}
-.nest .pdot.safe{background:var(--ok);box-shadow:none}
 
-.nest .wsw{display:flex;align-items:center;gap:12px;padding:8px;border-radius:18px;background:var(--s1);border:1px solid var(--line);margin-bottom:6px;white-space:nowrap;overflow:hidden}
-.nest .wsw b{display:block;font:700 14px var(--fb);line-height:1.2}
-.nest .wsw small{display:flex;align-items:center;gap:6px;font:700 12px var(--fb);color:var(--ink3)}
 .nest .ck{display:flex;align-items:center;gap:12px;padding:10px 0;font:600 14px var(--fb);text-align:start;width:100%;border:0;background:none;color:inherit;cursor:default}
 .nest button.ck{cursor:pointer;border-radius:14px}
 .nest button.ck:hover{background:var(--s2)}

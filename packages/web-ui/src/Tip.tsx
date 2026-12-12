@@ -12,7 +12,7 @@ function tipText(el: HTMLElement): string | null {
   return el.textContent?.trim().replace(/\s+/g, ' ') || null;
 }
 
-interface Shown { text: string; x: number; y: number; below: boolean; side: boolean; root: HTMLElement; top: number; foot: number }
+interface Shown { text: string; x: number; y: number; below: boolean; root: HTMLElement; top: number; foot: number }
 
 /**
  * What can be seen of an element: a chart column is a tall, wide cell around a short bar, so its tip goes over what it draws
@@ -42,7 +42,7 @@ function bounds(el: HTMLElement): { top: number; foot: number } {
 
 /**
  * One tooltip for the whole page. Anything with `data-tip="First line\nmore"` shows it on hover or keyboard focus,
- * above the element (or `data-tip-side="right"` beside it). Charts, bars and the collapsed menu use it, so a number
+ * above the element. Charts and bars use it, so a number
  * never has to be read off an axis.
  */
 export function Tooltips() {
@@ -78,8 +78,7 @@ export function Tooltips() {
       const r = ink(el);
       const { top, foot } = bounds(el);
       setFit(null);
-      if (el.dataset.tipSide === 'right') setShown({ text, x: r.right + 10, y: r.top + r.height / 2, below: false, side: true, root, top, foot });
-      else setShown({ text, x: r.left + r.width / 2, y: r.top < 80 ? r.bottom : r.top, below: r.top < 80, side: false, root, top, foot });
+      setShown({ text, x: r.left + r.width / 2, y: r.top < 80 ? r.bottom : r.top, below: r.top < 80, root, top, foot });
     };
     const hide = () => {
       clearTimeout(wait);
@@ -127,7 +126,7 @@ export function Tooltips() {
   if (!shown) return null;
   const [head, ...rest] = shown.text.split('\n');
   return createPortal(
-    <div ref={tip} className={`tipx ${shown.side ? 'rt' : shown.below ? 'bl' : ''}`} role="tooltip" style={{ left: shown.x + (fit?.dx ?? 0), top: shown.y + (fit?.dy ?? 0) }}>
+    <div ref={tip} className={`tipx ${shown.below ? 'bl' : ''}`} role="tooltip" style={{ left: shown.x + (fit?.dx ?? 0), top: shown.y + (fit?.dy ?? 0) }}>
       <b>{head}</b>
       {rest.length > 0 && <span>{rest.join('\n')}</span>}
     </div>,

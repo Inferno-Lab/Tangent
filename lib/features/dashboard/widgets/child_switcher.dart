@@ -46,10 +46,10 @@ String classLine(String label) => SchoolConfig.classWord.isEmpty ? 'home.class_l
 /// Glass capsule with stacked child avatars. Tap to open the switcher,
 /// swipe sideways to switch straight away.
 class ChildCapsule extends StatefulWidget {
-  const ChildCapsule({this.onDeep = false, super.key});
+  const ChildCapsule({this.short = false, super.key});
 
-  /// On the deep head (More): the deep colour's own well, the first name alone.
-  final bool onDeep;
+  /// Beside a page's title (Fees, More): the first name alone, as the AppFees and AppMore boards draw it.
+  final bool short;
 
   @override
   State<ChildCapsule> createState() => _ChildCapsuleState();
@@ -98,14 +98,16 @@ class _ChildCapsuleState extends State<ChildCapsule> {
     final auth = Get.find<AuthService>();
     return Obx(() {
       // Each reload of Home (a pull, a write, a push) is another chance to fetch children that failed to load.
-      Get.find<DashboardController>().state.value;
+      if (Get.isRegistered<DashboardController>()) Get.find<DashboardController>().state.value;
       _ask();
       final active = auth.activeStudentId.value;
       final current = _kids.where((k) => k.$1.id == active).firstOrNull ?? _kids.firstOrNull;
+      // Until the children have loaded there is no one to name: no empty pill.
+      if (current == null) return const SizedBox.shrink();
       final family = [for (final k in _kids) k.$1.name];
-      final label = current == null ? '' : '${current.$1.name.split(' ').first} · ${shortClass(current.$2)}';
-      final deep = widget.onDeep;
-      final c = deep ? context.app.onDeepSide : context.app;
+      final label = '${current.$1.name.split(' ').first} · ${shortClass(current.$2)}';
+      final short = widget.short;
+      final c = context.app;
       return Semantics(
         button: true,
         label: 'home.viewing_child'.trp({'name': label}),
@@ -116,22 +118,26 @@ class _ChildCapsuleState extends State<ChildCapsule> {
             onTap: _kids.length < 2 ? null : () => _open(context),
             child: Container(
               key: _anchor,
-              height: deep ? 44 : 48,
-              padding: const EdgeInsetsDirectional.only(start: 6, end: 16),
-              decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.pill), border: deep ? null : Border.all(color: c.line)),
+              height: 48,
+              padding: EdgeInsetsDirectional.only(start: 6, end: short ? 12 : 16),
+              decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.pill), border: Border.all(color: c.line)),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (current != null)
-                    Avatar(current.$1.name, initials: Avatar.siblingInitials(current.$1.name, family), size: deep ? 32 : 36, background: childColour(current.$1.name, family)),
-                  SizedBox(width: deep ? 8 : 10),
+                  Avatar(current.$1.name, initials: Avatar.siblingInitials(current.$1.name, family), size: 36, background: childColour(current.$1.name, family)),
+                  const SizedBox(width: 10),
                   Flexible(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(current?.$1.name.split(' ').first ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.t(color: c.ink, height: 1.1)),
-                        if (current != null && !deep)
+                        Text(
+                          current.$1.name.split(' ').first,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: short ? AppText.label(color: c.ink, height: 1.1) : AppText.t(color: c.ink, height: 1.1),
+                        ),
+                        if (!short)
                           Text(
                             classLine(shortClass(current.$2)),
                             maxLines: 1,
@@ -143,7 +149,7 @@ class _ChildCapsuleState extends State<ChildCapsule> {
                   ),
                   if (_kids.length > 1) ...[
                     const SizedBox(width: 10),
-                    Icon(PhosphorIconsBold.caretDown, size: 13, color: c.ink3),
+                    Icon(PhosphorIconsBold.caretDown, size: short ? 15 : 13, color: c.ink3),
                   ],
                 ],
               ),

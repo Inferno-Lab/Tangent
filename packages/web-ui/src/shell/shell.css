@@ -1,11 +1,59 @@
-/* Shell additions that are not part of the canvas boards: the console workspace block, and the phone layout. */
-.nest .pdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);box-shadow:none;animation:none}
-.nest .pdot.stage{background:var(--warn);box-shadow:none}
-.nest .pdot.local{background:var(--ok);box-shadow:none}
+/* The menu (board "Menu", the Cards look): a pair of white cards, the school's and the person's, holds the list between them. */
+.nest .sb{width:272px;background:var(--bg);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.nest .sbt{flex:none;padding:16px 16px 0}
+.nest .plate{display:flex;align-items:center;gap:12px;padding:12px;background:var(--s1);border:1px solid var(--line);border-radius:18px}
+.nest .plate>div{min-width:0;flex:1}
+.nest .plate .lg{width:44px;height:44px;border-radius:12px;font-size:19px;letter-spacing:-.02em}
+.nest .plate b{display:block;font:700 16px/1.2 var(--fd);letter-spacing:-.015em;color:var(--ink);overflow-wrap:anywhere;text-wrap:balance}
+.nest .plate small,.nest .mebtn small{display:block;font:600 13px/1.35 var(--fb);color:var(--ink3);margin-top:3px;overflow-wrap:anywhere}
+.nest .plate b+div{margin-top:4px}
+.nest .env{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font:700 11px var(--fb)}
+.nest .env.r{background:var(--bad-s);color:var(--bad-i)}.nest .env.o{background:var(--warn-s);color:var(--warn-i)}.nest .env.g{background:var(--ok-s);color:var(--ok-i)}
+/* The list scrolls between the cards and fades where there is more of it. */
+.nest .sbn{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none;padding:10px 16px 14px;scroll-padding:32px}
+.nest .sbn::-webkit-scrollbar{display:none}
+.nest .sbn>*,.nest .sbn .nv,.nest .sbn .sl{flex:none}
+.nest .sbn[data-up]{-webkit-mask-image:linear-gradient(transparent,#000 26px);mask-image:linear-gradient(transparent,#000 26px)}
+.nest .sbn[data-dn]{-webkit-mask-image:linear-gradient(to top,transparent,#000 26px);mask-image:linear-gradient(to top,transparent,#000 26px)}
+.nest .sbn[data-up][data-dn]{-webkit-mask-image:linear-gradient(transparent,#000 26px calc(100% - 26px),transparent);mask-image:linear-gradient(transparent,#000 26px calc(100% - 26px),transparent)}
+.nest .sl{font:600 12px var(--fb);color:var(--ink3);padding:9px 12px 7px}
+.nest .nv{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-radius:10px;margin-bottom:2px;font:500 14px var(--fb);color:var(--ink2);text-decoration:none;white-space:nowrap;transition:background var(--t1) var(--es),color var(--t1) var(--es)}
+.nest .nv:hover{background:var(--s3)}
+.nest .nv:focus-visible{outline-offset:-3px}
+.nest .nv.on{background:var(--ink);color:var(--s1);font-weight:600}
+.nest .nv.on:focus-visible{outline-color:var(--s1)}
+.nest .nv>svg{width:20px;height:20px;flex:none}
+.nest .nv .ct{margin-inline-start:auto;font:600 11px var(--fb);padding:3px 8px;border-radius:999px;background:var(--s2);color:var(--ink)}
+.nest .nv.on .ct{background:color-mix(in srgb,var(--s1) 20%,transparent);color:var(--s1)}
+.nest .nv .kb{margin-inline-start:auto;font:700 11px var(--fb);color:var(--ink3);opacity:0;transition:opacity var(--t1) var(--es)}
+.nest .nv.on .kb{color:inherit}
+.nest .nv:hover .kb{opacity:1}
+.nest .sbf{flex:none;padding:0 16px 16px}
+.nest .mebtn{width:100%;display:flex;align-items:center;gap:10px;padding:12px;border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:18px;background:var(--s1);color:var(--ink);text-align:start;cursor:pointer;transition:background var(--t1) var(--es),box-shadow var(--t1) var(--es)}
+.nest .mebtn:hover,.nest .mebtn[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--line2);background:var(--s2)}
+.nest .mebtn .av{box-shadow:none;font-size:14px}
+.nest .mebtn .who{min-width:0}
+.nest .mebtn b{display:block;font:700 14px/1.25 var(--fb);overflow-wrap:anywhere}
+.nest .mebtn small{margin-top:1px}
+.nest .mebtn>.ic{margin-inline-start:auto;flex:none;color:var(--ink3);transition:color var(--t1) var(--es)}
+.nest .mebtn:hover>.ic{color:var(--ink)}
+/* What opens from the person's card, as wide as the card. */
+.nest .popm.acct{margin-bottom:2px;padding:6px;gap:0;transform-origin:50% 100%!important;animation-name:nAcct}
+.nest .popm.acct[data-leaving]{animation-name:nAcctO}
+.nest .popm.acct button{height:auto;min-height:42px;gap:12px;border-radius:12px;font-weight:600}
+.nest .popm.acct button:hover,.nest .popm.acct button:focus-visible{background:var(--s3)}
+.nest .popm.acct button svg{width:20px;height:20px;opacity:1}
+.nest .tgl{margin-inline-start:auto;width:40px;height:24px;border-radius:999px;background:var(--line2);padding:3px;transition:background var(--t2) var(--es)}
+.nest .tgl i{display:block;width:18px;height:18px;border-radius:999px;background:var(--on-deep);transition:transform var(--t2) var(--e)}
+.nest [aria-checked=true]>.tgl{background:var(--ok)}
+.nest [aria-checked=true]>.tgl i{transform:translateX(calc(16px * var(--dir,1)))}
+@keyframes nAcct{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes nAcctO{to{opacity:0;transform:translateY(8px) scale(.98)}}
+/* A short window has no room for the card under the list. */
+@media (max-height:960px){.nest .sbc{display:none}}
 
-.nest .wsw{display:flex;align-items:center;gap:12px;padding:8px;border-radius:18px;background:var(--s1);border:1px solid var(--line);margin-bottom:6px;white-space:nowrap;overflow:hidden}
-.nest .wsw b{display:block;font:700 14px var(--fb);line-height:1.2}
-.nest .wsw small{display:flex;align-items:center;gap:6px;font:700 12px var(--fb);color:var(--ink3)}
+/* The phone layout. */
+
 /* On a phone the menu gives way to the floating dock. */
 @media (max-width:900px){
   .nest .app>.sb{display:none}
@@ -49,12 +97,8 @@
 @keyframes nSheet{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @keyframes nSheetO{to{transform:translateY(40px);opacity:0}}
 
-.nest .mebtn{display:flex;align-items:center;gap:12px;width:100%;padding:6px;margin:-6px;border:0;border-radius:14px;background:none;color:inherit;text-align:start;cursor:pointer;font:inherit;transition:background var(--t2) var(--es)}
-.nest .mebtn:hover,.nest .mebtn[aria-expanded=true]{background:var(--s2)}
-.nest .sb.col .mebtn{width:auto}
 /* The menu stays in view while a long page scrolls, and scrolls itself on a short window. `clip` keeps the rounded frame without making it a scroll container. */
 .nest .fr{overflow:clip}
 @media (min-width:901px){
-  .nest .app>.sb{position:sticky;top:12px;align-self:start;height:calc(100dvh - 24px);overflow-x:hidden;overflow-y:auto}
+  .nest .app>.sb{position:sticky;top:12px;align-self:start;height:calc(100dvh - 24px)}
 }
-@media (min-width:901px){.nest .app>.sb .nv,.nest .app>.sb .sl,.nest .app>.sb .sbc,.nest .app>.sb .me,.nest .app>.sb .ws,.nest .app>.sb .wsw{flex-shrink:0}}

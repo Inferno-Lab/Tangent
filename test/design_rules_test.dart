@@ -134,6 +134,14 @@ void main() {
     expect(open, isEmpty, reason: 'wrap the body in StatusCover (art: true where art fills the top edge at rest)');
   });
 
+  test('a feature guard only guards an action', () {
+    // SchoolConfig.allows says "not at this school" in a toast when it is false: asked while a screen was built (Fees' Pay
+    // button, Library's Renew), the toast popped on every build at a school without the feature.
+    final all = Directory('lib').listSync(recursive: true).whereType<File>().map((f) => f.path.replaceAll(r'\', '/')).where((p) => p.endsWith('.dart'));
+    expect(_hits(all, RegExp(r'(?<!if \(!)SchoolConfig\.allows\(')), isEmpty,
+        reason: 'what a screen shows is SchoolConfig.hasFeature; allows only as `if (!SchoolConfig.allows(key)) return`');
+  });
+
   test('screens take taps through Pressable', () {
     // Swipes and long presses keep their GestureDetector; a tap does not.
     final taps = <String>[

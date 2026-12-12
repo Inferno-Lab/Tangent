@@ -83,11 +83,11 @@ void main() {
     await tester.pumpWidget(testApp(home: const MoreView()));
     await settle(tester);
     expect(find.text('More'), findsOneWidget);
-    expect(find.text('LEARNING'), findsOneWidget);
+    expect(find.text('Learning'), findsOneWidget);
     expect(find.text('Homework'), findsOneWidget, reason: 'not in the dock, so in More');
     expect(find.text('Timetable'), findsNothing, reason: 'in the dock, so not repeated');
     await tester.scrollUntilVisible(find.text('Sign out'), 300, scrollable: find.byType(Scrollable).last);
-    expect(find.text('YOU'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
     // Searching keeps the page's own rows that match, its words marked. (The search reads the school in real time.)
     await real(tester, () async {
       while (!more.search.ready.value) {
@@ -96,14 +96,14 @@ void main() {
     });
     await tester.enterText(find.byType(TextField), 'homew');
     await settle(tester);
-    expect(find.text('PAGES'), findsOneWidget);
-    expect(find.text('LEARNING'), findsNothing);
+    expect(find.text('Pages'), findsOneWidget);
+    expect(find.text('Bus'), findsNothing, reason: 'the tiles that do not match are gone');
     // The child's fees are found by their name, under Fees.
     final fees = await real(tester, () => Get.find<FeeRepository>().forStudent(Get.find<AuthService>().activeStudentId.value!));
     final first = fees!.installments.first;
     await tester.enterText(find.byType(TextField), first.title);
     await settle(tester);
-    expect(find.text('FEES'), findsOneWidget);
+    expect(find.text('Fees'), findsOneWidget);
     expect(find.text(first.title), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));
