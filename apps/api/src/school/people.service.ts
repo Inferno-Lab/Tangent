@@ -217,7 +217,7 @@ export class PeopleService {
       if (email && cur.email) await this.messenger.send(t, { channel: 'email', to: cur.email, subject: tx('Your sign-in email was changed'), body: said }).catch(() => undefined);
       if (phone && cur.phone) await this.messenger.send(t, { channel: 'sms', to: cur.phone, body: said }).catch(() => undefined);
     }
-    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'staff.changed', entity: 'staff', entityId: id, detail: Object.fromEntries(Object.entries(body).map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v)])) });
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'staff.changed', entity: 'staff', entityId: id, detail: body });
     return (await this.staff(t, { id }))[0]!;
   }
 

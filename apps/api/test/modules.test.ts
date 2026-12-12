@@ -133,6 +133,10 @@ describe('staff and roles', () => {
     const pooja = list[0];
     const off = await send('PATCH', `/v1/staff/${pooja.id}`, { status: 'inactive', designation: 'Maths teacher' });
     expect(off.json).toMatchObject({ status: 'inactive', designation: 'Maths teacher' });
+    // The log reads what changed, never "[object Object]" for a value that is a list or a set of fields.
+    await send('PATCH', `/v1/staff/${pooja.id}`, { custom: {} });
+    const log = (await get('/v1/settings/audit')).json as { action: string; detail: string }[];
+    expect(log.filter((r) => r.action === 'staff.changed').map((r) => r.detail).join(' | ')).not.toContain('object Object');
     // Switched off, the right password says so (it read "No account here uses this email"); a wrong one tells nothing.
     const inbox = await h.registry.query("select body from sandbox_messages where school_slug = $1 and channel = 'email' and subject = 'Staff invite' and body like '%Pooja%' order by created_at desc limit 1", [h.slug]);
     const temp = /password (\S+?)(?:,| then)/.exec(inbox.rows[0].body)?.[1];
