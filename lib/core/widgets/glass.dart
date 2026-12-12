@@ -143,7 +143,7 @@ class _GlassPressState extends State<GlassPress> {
   @override
   Widget build(BuildContext context) {
     final down = _down && !context.reduceMotion;
-    return Semantics(
+    final node = Semantics(
       container: true,
       button: true,
       enabled: widget.onTap != null,
@@ -165,5 +165,7 @@ class _GlassPressState extends State<GlassPress> {
         ),
       ),
     );
+    // Without a label the words on it are its name: a container alone left them a node beside a nameless button.
+    return widget.label == null ? MergeSemantics(child: node) : node;
   }
 }
