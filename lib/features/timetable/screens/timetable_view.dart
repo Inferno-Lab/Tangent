@@ -9,6 +9,7 @@ import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/schedule.dart';
+import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/page.dart';
@@ -34,12 +35,14 @@ class TimetableView extends GetView<TimetableController> {
       return PageFrame(
         leading: tab ? null : const BackGlass(),
         dockPage: tab,
+        // Offered once there is a week to add: a family's needs its child's class, a teacher's is their own.
         actions: [
-          GlassIconButton(
-            icon: PhosphorIconsRegular.calendarPlus,
-            label: 'timetable.add_calendar'.tr,
-            onTap: () => unawaited(addLessonsToCalendar(classId: controller.schoolClass?.id)),
-          ),
+          if (controller.state.value == ViewState.success && (cls != null || controller.forTeacher))
+            GlassIconButton(
+              icon: PhosphorIconsRegular.calendarPlus,
+              label: 'timetable.add_calendar'.tr,
+              onTap: () => unawaited(addLessonsToCalendar(classId: controller.forTeacher ? null : cls!.id)),
+            ),
         ],
         onRefresh: controller.load,
         bottomBarHeight: 60,

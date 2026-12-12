@@ -196,7 +196,10 @@ void main() {
   test('a control is offered only when it has something to do', () {
     // Results showed Download with no report card, and the press returned at once: nothing happened and nothing said why.
     final idle = RegExp(r'(onTap|onPressed): \(\) (async )?\{\s*final (\w+) = [^;]+;\s*if \(\3 == null\) return;');
-    final found = [for (final f in _ui) if (idle.hasMatch(File(f).readAsStringSync())) f];
-    expect(found, isEmpty, reason: 'leave the control out (if (x != null) Button(...)) instead of a press that returns');
+    // Timetable's Add to calendar sent a parent's class while the week was still loading (schoolClass?.id): the server
+    // said "Say which class." A press that may pass a missing id is the same idle control.
+    final missing = RegExp(r'(onTap|onPressed|onChanged): [^\n]*\?\.id\b');
+    final found = [for (final f in _ui) if (idle.hasMatch(File(f).readAsStringSync()) || missing.hasMatch(File(f).readAsStringSync())) f];
+    expect(found, isEmpty, reason: 'leave the control out (if (x != null) Button(...)) instead of a press that returns or sends a missing id');
   });
 }
