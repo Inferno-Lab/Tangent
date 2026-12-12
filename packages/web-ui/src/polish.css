@@ -17,32 +17,6 @@ html{scrollbar-width:thin}
 /* A list, table or header that reaches a card's edge keeps the card's curve (overlays open in portals, so nothing is cut). */
 .nest .card{overflow:clip;overflow-wrap:break-word}
 
-/* The menu: visible bar, tighter rows on a short window so the last group is never cut off. */
-@media (min-width:901px){
-  .nest .app>.sb{scrollbar-width:thin;scrollbar-gutter:stable}
-  .nest .app>.sb::-webkit-scrollbar{display:block;width:8px}
-}
-@media (min-width:901px) and (max-height:960px){
-  .nest .app>.sb{padding-top:12px;padding-bottom:10px}
-  .nest .app>.sb .nv{height:36px}
-  .nest .app>.sb .sl{padding:10px 12px 4px}
-  .nest .app>.sb .me{padding-top:8px}
-  .nest .app>.sb .sbc{display:none}
-}
-@media (min-width:901px) and (max-height:780px){
-  .nest .app>.sb .nv{height:34px;font-size:14px}
-  .nest .app>.sb .sl{padding:8px 12px 2px}
-  .nest .app>.sb .sbc{display:none}
-}
-
-/* The school's and the workspace's names at the top of the menu wrap onto a second line instead of being cut. */
-.nest .ws{height:auto;min-height:52px}
-.nest .ws>div,.nest .wsw>div{min-width:0}
-.nest .ws b,.nest .ws small{display:block;white-space:normal;overflow-wrap:anywhere}
-.nest .wsw b,.nest .wsw small{white-space:normal;overflow-wrap:anywhere}
-/* The signed-in person's name and role under the menu wrap too: a long name ran past the menu's edge and was hidden. */
-.nest .mebtn{min-width:0;width:calc(100% + 12px)}
-.nest .me .fade{min-width:0;white-space:normal;overflow-wrap:anywhere}
 .nest .grd .nm{min-width:0}
 .nest .ll{white-space:pre-wrap;overflow-wrap:anywhere}
 .nest .kv b{min-width:0}
@@ -54,19 +28,6 @@ html{scrollbar-width:thin}
 }
 .nest .need{flex-wrap:wrap}
 .nest .need>div{flex:1 1 112px}
-/* The school block stays at the top as the list scrolls under it, with a soft edge, as the account block does at the bottom. Its own padding takes the menu's, so it sits where it did. */
-@media (min-width:901px){
-  .nest .app>.sb>:first-child{position:sticky;top:-20px;z-index:3;background:var(--bg);margin-top:-20px;padding-top:20px;padding-bottom:6px;box-shadow:0 12px 12px -10px var(--bg)}
-}
-@media (min-width:901px) and (max-height:960px){
-  .nest .app>.sb>:first-child{top:-12px;margin-top:-12px;padding-top:12px}
-}
-/* The account block stays at the bottom of the menu even when the list above it scrolls. */
-@media (min-width:901px){
-  .nest .app>.sb .me{position:sticky!important;bottom:-10px;margin-top:auto;padding:10px 6px 12px;background:var(--bg);z-index:2;box-shadow:0 -14px 14px -10px var(--bg)}
-  .nest .app>.sb .sbc{margin-top:12px}
-  .nest .app>.sb .nv{scroll-margin:8px 0 88px}
-}
 /* On a phone a table keeps the width its columns need and scrolls sideways inside its card, with a visible bar, instead of squeezing names to "Gre…". */
 @media (max-width:700px){
   .nest .tbl{overflow-x:auto}
@@ -88,23 +49,12 @@ html{scrollbar-width:thin}
 }
 .nest .hwl .chip{justify-self:start}
 
-/* The collapsed menu: the logo with the expand button under it, icons centred, group titles become hairlines, a count becomes a dot, and the names ride on the tooltip. */
-.nest .sb.col .ws,.nest .sb.col .wsw{flex-direction:column;height:auto;padding:0 0 8px;gap:8px;background:none;border-color:transparent}
-.nest .sb.col .ws .fade,.nest .sb.col .wsw .fade,.nest .sb.col .nv .fade,.nest .sb.col .me .fade{display:none}
-.nest .sb.col .nv{justify-content:center;padding:0}
-.nest .sb.col .sl{height:1px;padding:0;margin:10px 12px;background:var(--line);font-size:0;overflow:hidden}
-.nest .sb.col .nv .ct{display:block;position:absolute;top:7px;inset-inline-end:9px;width:9px;height:9px;padding:0;font-size:0;background:var(--bad);box-shadow:0 0 0 2px var(--bg)}
-.nest .sb.col .me{justify-content:center;padding-inline-start:0;padding-inline-end:0}
-.nest .sb.col .mebtn{width:auto;margin:0;padding:4px;justify-content:center}
-.nest .sb.col .me .av{margin:0}
-.nest .sb.col .nv .ct{opacity:1;transform:none}
 /* The page header sits above the cards that follow it, so a menu that grows out of a header button is never painted under them. */
 .nest .hd{position:relative;z-index:10}
 /* Every box that scrolls on its own scrolls on the compositor, like the page does, instead of repainting its rows on each frame. */
-.nest .lscroll,.nest .scroll-x,.nest .popm,.nest .rpl,.nest .sxl,.nest .sheet,.nest .adm,.nest .wst,.nest .db,.nest .tg,.nest .dlg,.nest .app>.sb,.nest .tbl{will-change:scroll-position}
+.nest .lscroll,.nest .scroll-x,.nest .popm,.nest .rpl,.nest .sxl,.nest .sheet,.nest .adm,.nest .wst,.nest .db,.nest .tg,.nest .dlg,.nest .sbn,.nest .tbl{will-change:scroll-position}
 .nest .sxl{background:var(--s1)}
 /* A table that scrolls keeps its column titles in view. */
 .nest .scroll-x .grd.th,.nest .lscroll .grd.th{position:sticky;top:0;z-index:3;background:var(--s1)}
 /* On a phone, where a table scrolls sideways, its first column (the name) stays put so a row can still be read. */
 @media (max-width:700px){.nest .tbl .grd>:first-child{position:sticky;inset-inline-start:0;z-index:1;background:var(--s1)}.nest .tbl .grd.th>:first-child{z-index:4}}
-.nest .sb{scrollbar-color:var(--line2) transparent}

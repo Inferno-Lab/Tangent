@@ -245,15 +245,13 @@ await flow('admin: search palette and keyboard shortcuts', { storage: adminStore
   await p.waitForURL(/\/students/);
 });
 
-await flow('admin: search opens on every page and the menu collapses', { storage: adminStore }, async (p) => {
+await flow('admin: search opens on every page', { storage: adminStore }, async (p) => {
   for (const path of ['', '/students', '/timetable', '/profile']) {
     await p.goto(`${ADMIN}/s/${slug}${path}`, { waitUntil: 'networkidle' });
     await p.keyboard.press('Control+k');
     await expectVisible(p.getByLabel('Search', { exact: true }), `the search box on ${path || '/'}`);
     await p.keyboard.press('Escape');
   }
-  await p.getByRole('button', { name: 'Collapse the menu' }).click();
-  await expectVisible(p.getByRole('button', { name: 'Expand the menu' }), 'the collapsed menu');
 });
 
 // Sign-out revokes its session on the server, so this flow gets a session of its own and the flows after it keep theirs.
@@ -814,18 +812,23 @@ await flow('console: every menu page opens', { storage: consoleStore }, async (p
   }
 });
 
-await flow('admin: the menu collapses, can be opened again, and its account menu opens beside it', { storage: adminStore }, async (p) => {
+await flow('admin: the menu has no collapse, and its account menu opens over the person, as wide as their card', { storage: adminStore }, async (p) => {
   await p.goto(A('/fees'), { waitUntil: 'networkidle' });
-  await p.getByRole('button', { name: 'Collapse the menu' }).click();
-  await expectVisible(p.getByRole('button', { name: 'Expand the menu' }), 'the expand button in the collapsed menu');
-  await p.getByRole('link', { name: 'Homework' }).hover();
-  await expectVisible(p.getByRole('tooltip'), 'the name of the menu item');
-  await p.locator('.mebtn').click();
-  const box = await p.getByRole('menu').boundingBox();
-  if (!box || box.x < 80 || box.x + box.width > 1440) throw new Error('the account menu is clipped by the narrow menu');
+  if (await p.getByRole('button', { name: /(Collapse|Expand) the menu/ }).count()) throw new Error('the menu still collapses');
+  await expectVisible(p.locator('aside.sb .plate').getByText(info.shortName), 'the school name in its card');
+  const me = p.locator('.mebtn');
+  await me.click();
+  const menu = p.getByRole('menu', { name: 'Account' });
+  const [m, b] = [await menu.boundingBox(), await me.boundingBox()];
+  if (!m || !b || Math.abs(m.x - b.x) > 1 || Math.abs(m.width - b.width) > 1 || m.y + m.height > b.y) throw new Error('the account menu should sit over the person, as wide as their card');
+  // Dark is a switch: it changes the theme and the menu stays open.
+  const dark = menu.getByRole('menuitemcheckbox', { name: 'Dark' });
+  const was = await dark.getAttribute('aria-checked');
+  await dark.click();
+  await expectVisible(menu.getByRole('menuitemcheckbox', { name: 'Dark', checked: was !== 'true' }), 'the dark switch turned');
+  await dark.click();
   await p.keyboard.press('Escape');
-  await p.getByRole('button', { name: 'Expand the menu' }).click();
-  await expectVisible(p.getByText(info.shortName).first(), 'the school name after expanding');
+  await menu.waitFor({ state: 'hidden' });
 });
 
 await flow('admin: a dropdown lists every option above the cards and a bar has a tooltip', { storage: adminStore }, async (p) => {
@@ -953,7 +956,7 @@ await flow('admin: the sign-in page shows the school’s mark and its privacy no
 
 await flow('design system: the menu keeps its scroll between pages, and search opens without jumping', { storage: adminStore, context: { viewport: { width: 1440, height: 640 } } }, async (p) => {
   await p.goto(A('/'), { waitUntil: 'networkidle' });
-  const sb = p.locator('aside.sb');
+  const sb = p.locator('aside.sb nav');
   const top = await sb.evaluate((el) => { el.scrollTop = el.scrollHeight; return el.scrollTop; });
   if (top < 20) throw new Error('the menu should scroll on a short window');
   // Two items in view at the bottom of the scrolled menu (clicking one out of view would scroll the menu to it).
