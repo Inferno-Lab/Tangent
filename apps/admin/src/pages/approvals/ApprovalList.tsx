@@ -24,7 +24,7 @@ export function useApprovalList(view: ApprovalView, kind: ApprovalKind | undefin
   const list = useQuery({ queryKey: ['approvals', view, kind ?? ''], queryFn: () => app.api.approvals.list(view, kind), enabled });
   const [declining, setDeclining] = useState<ApprovalRow | null>(null);
   const decide = useMutation({
-    mutationFn: (a: { row: ApprovalRow; decision: 'approve' | 'reject' | 'undo'; note?: string }) => app.api.approvals.decide(a.row.id, { decision: a.decision, note: a.note }),
+    mutationFn: (a: { row: ApprovalRow; decision: 'approve' | 'reject' | 'undo'; note?: string }) => app.api.approvals.decide(a.row.id, { decision: a.decision, note: a.note, step: a.decision === 'undo' ? undefined : a.row.step?.at }),
     onSuccess: (r, a) => {
       setDeclining(null);
       // The row folds away first, then the lists refresh and it is gone from them.

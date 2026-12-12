@@ -245,6 +245,8 @@ export class ApprovalsService implements OnModuleInit {
     // A second person decides: never the one who asked, and each step someone who has not taken one before.
     if (r.requested_by === user.id && r.kind !== 'attendance') throw forbidden('Someone else decides a request you made.');
     if (body.decision === 'undo' ? r.status === 'pending' : r.status !== 'pending') throw new ApiError('conflict', body.decision === 'undo' ? 'That request is still open.' : 'Someone has already decided this request.');
+    // The step the person saw: a colleague who took it first moved the request on, and this press was meant for that step.
+    if (body.decision !== 'undo' && body.step != null && Math.min(r.step, steps.length - 1) + 1 !== body.step) throw new ApiError('conflict', tx('Someone has already taken this step.'));
     if (body.decision !== 'undo' && (r.steps_done ?? []).some((d) => (d as StepDone & { byId?: string }).byId === user.id)) throw forbidden('You took an earlier step: someone else takes this one.');
     const done = [...(r.steps_done ?? []), { key: step.key, name: step.name, by: user.name, byId: user.id, at: new Date().toISOString(), note: body.note ?? '', decision: body.decision }];
     // An approval with steps still to come moves to the next step; only the last one acts.

@@ -1157,10 +1157,10 @@ export class FamilyService {
   }
 
   /** A member of staff answers one of their requests from the app; a decline says why (the family or colleague is told). */
-  async decideRequest(t: TenantCtx, user: AuthedUser, id: string, b: { decision: 'approve' | 'reject'; note?: string }) {
+  async decideRequest(t: TenantCtx, user: AuthedUser, id: string, b: { decision: 'approve' | 'reject'; note?: string; step?: number }) {
     if (!(await this.settings.value<boolean>(t, 'approvals.inApp', true))) throw forbidden(tx('Your school answers requests in the admin.'));
     if (b.decision === 'reject' && !b.note?.trim()) throw new ApiError('validation', tx('Say why, so they know.'), { fields: { note: tx('Say why.') } });
-    return this.approvals.decide(t, { id: user.id, name: user.name, permissions: user.permissions }, id, { decision: b.decision, note: b.note });
+    return this.approvals.decide(t, { id: user.id, name: user.name, permissions: user.permissions }, id, { decision: b.decision, note: b.note, step: b.step });
   }
 
   async reviewLeave(t: TenantCtx, user: AuthedUser, id: string, b: { status: string; note?: string }) {

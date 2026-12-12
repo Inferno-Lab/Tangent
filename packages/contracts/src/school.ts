@@ -457,7 +457,8 @@ export interface ApprovalRow {
   note?: string;
   fileIds?: string[];
 }
-export const ApprovalDecision = z.object({ decision: z.enum(['approve', 'reject', 'undo']), note: z.string().trim().max(300).optional() })
+// `step`: the step the person saw (ApprovalRow.step.at). Sent with a decision, it is refused if a colleague took that step first.
+export const ApprovalDecision = z.object({ decision: z.enum(['approve', 'reject', 'undo']), note: z.string().trim().max(300).optional(), step: z.number().int().positive().optional() })
   .refine((d) => d.decision !== 'reject' || !!d.note, { message: 'Say why, so the person who asked knows what to do next.', path: ['note'] });
 export type ApprovalDecision = z.infer<typeof ApprovalDecision>;
 

@@ -250,8 +250,8 @@ class RequestsRepository {
   }
 
   /// Approves, or declines saying why (whoever asked is told).
-  Future<void> decide(String id, {required bool approve, String? note}) =>
-      _remote.post('/requests/$id/decision', {'decision': approve ? 'approve' : 'reject', 'note': ?note});
+  Future<void> decide(String id, {required bool approve, String? note, int? step}) =>
+      _remote.post('/requests/$id/decision', {'decision': approve ? 'approve' : 'reject', 'note': ?note, 'step': ?step});
 }
 
 class GalleryRepository {

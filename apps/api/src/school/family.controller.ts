@@ -32,7 +32,7 @@ const Start = z.object({ teacherId: z.string().min(1) });
 const Leave = z.object({ studentId: z.string().min(1), from: z.string().min(10), to: z.string().min(10), reason: z.string().trim().min(2).max(300),
   halfDay: z.enum(['am', 'pm']).nullable().optional(), note: z.string().trim().max(500).optional(), fileIds: z.array(z.string()).max(3).optional() });
 const Review = z.object({ status: z.string().min(1), note: z.string().max(300).optional() });
-const Decision = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().max(300).optional() });
+const Decision = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().max(300).optional(), step: z.number().int().positive().optional() });
 
 // Live streams open now, per person and on this server.
 const STREAMS_PER_PERSON = 5;

@@ -78,7 +78,7 @@ function DashboardDesktop() { const app = useApp();
 
 
   const decide = useMutation({ mutationFn: async (a: { n: ApprovalRow; decision: 'approve' | 'undo' }) => { if (a.n.kind === 'attendance') return app.api.attendance.remind();
-      return app.api.approvals.decide(a.n.id, { decision: a.decision });
+      return app.api.approvals.decide(a.n.id, { decision: a.decision, step: a.decision === 'undo' ? undefined : a.n.step?.at });
     },
     // The row was marked done before the server answered: put it back as it really is and say why.
     onError: (e, a) => { setDone((s) => ({ ...s, [a.n.id]: a.decision === 'undo' })); say(Object.values(problem(e))[0], 'bad'); },

@@ -167,7 +167,8 @@ class TeacherHomeController extends GetxController with Loadable {
   /// Answers one request; Home reloads after the write (Loadable), so the answered one leaves the list.
   Future<void> decide(WaitingRequest request, {required bool approve, String? note}) async {
     try {
-      await Get.find<RequestsRepository>().decide(request.id, approve: approve, note: note == null || note.trim().isEmpty ? null : note.trim());
+      await Get.find<RequestsRepository>()
+          .decide(request.id, approve: approve, note: note == null || note.trim().isEmpty ? null : note.trim(), step: request.step);
       ToastHelper.show(approve ? 'teacher.request_approved' : 'teacher.request_declined', kind: ToastKind.success);
     } on AppException catch (error) {
       showProblem(error);
