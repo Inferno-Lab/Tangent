@@ -421,4 +421,28 @@ describe('reads right to left too', () => {
     const inline = /\b(marginLeft|marginRight|paddingLeft|paddingRight|borderLeft|borderRight)\s*:|textAlign\s*:\s*'(left|right)'/;
     expect(hits(allTsx, inline, (line) => !comment(line)), 'use marginInlineStart, paddingInlineEnd, textAlign: start…').toEqual([]);
   });
+
+  it('says when a download fails, never drops it', () => {
+    // A download whose promise has no rejection handler fails in silence: the person presses Export and nothing happens.
+    const silent: string[] = [];
+    for (const f of [...apps, ...ui].filter((x) => /\.tsx?$/.test(x) && !/\.test\./.test(x))) {
+      if (!read(f).includes('saveFile(')) continue;
+      const src = ts.createSourceFile(f, read(f), ts.ScriptTarget.Latest, true, f.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+      const visit = (n: ts.Node) => {
+        if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'then' && n.arguments.length === 1 && n.arguments[0].getText().includes('saveFile(')) {
+          const after = n.parent;
+          const caught = ts.isPropertyAccessExpression(after) && after.name.text === 'catch';
+          if (!caught) silent.push(`${rel(f)}:${src.getLineAndCharacterOfPosition(n.getStart()).line + 1}`);
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(src);
+    }
+    expect(silent, 'give the .then(…saveFile…) a second argument that says the error (say(e.message, \'bad\'))').toEqual([]);
+  });
+
+  it('shows an error as an error', () => {
+    // An error's message in a toast without the bad tone reads as news that it worked, and goes in 3 s.
+    expect(hits([...tsx, ...ui], /\bsay\(\(?e( as Error)?\)?\.message\)/, (line) => !comment(line)), "say(e.message, 'bad')").toEqual([]);
+  });
 });

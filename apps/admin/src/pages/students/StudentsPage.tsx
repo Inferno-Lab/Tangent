@@ -72,7 +72,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
   const [rev, setRev] = useState<string | null>(null);
 
   useEffect(() => { const t = setTimeout(() => { setDq(q.trim()); setPage(1); }, 250); return () => clearTimeout(t); }, [q]);
-  const say = (m: string) => { if (m) show(m); };
+  const say = (m: string, tone?: 'ok' | 'bad') => { if (m) show(m, tone); };
 
   const views = useQuery({ queryKey: ['student-views'], queryFn: app.api.students.views });
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
@@ -109,7 +109,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
   }, [openId]);
   const done = (m: string, open?: string) => { setDialog(null); say(m); refreshAll(); if (open) setOpenId(open); };
 
-  const download = async (ids?: string[]) => { try { saveFile(await app.api.students.exportSheet(ids), `students - ${schoolToday()}.xlsx`); } catch (e) { say((e as Error).message); }
+  const download = async (ids?: string[]) => { try { saveFile(await app.api.students.exportSheet(ids), `students - ${schoolToday()}.xlsx`); } catch (e) { say((e as Error).message, 'bad'); }
   };
 
   const rows = list.data?.items ?? [];
@@ -197,8 +197,8 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     bulkMessage: () => setDialog({ kind: 'message', ids: [...sel], label: tr('admin.students_page.selected', { size: sel.size }) }),
     bulkFee: () => setDialog({ kind: 'fee', ids: [...sel], label: tr('admin.students_page.selected', { size: sel.size }) }),
     bulkExport: () => void download([...sel]),
-    bulkInvite: () => void app.api.students.invite([...sel]).then((r) => say(r.sent ? tr('admin.students_page.invited_to_the_app', { sent: r.sent }) : tr('admin.students_page.no_family_has_a_phone'))).catch((e: Error) => say(e.message)),
-    drOn: !!openId, close: closeDrawer, files: openId ? <><StudentFiles id={openId} say={(m) => say(m)} />{detail.data && <StudentAccount s={detail.data} say={(m) => say(m)} />}</> : null,
+    bulkInvite: () => void app.api.students.invite([...sel]).then((r) => say(r.sent ? tr('admin.students_page.invited_to_the_app', { sent: r.sent }) : tr('admin.students_page.no_family_has_a_phone'))).catch((e: Error) => say(e.message, 'bad')),
+    drOn: !!openId, close: closeDrawer, files: openId ? <><StudentFiles id={openId} say={say} />{detail.data && <StudentAccount s={detail.data} say={(m) => say(m)} />}</> : null,
     canCollect: has.fees && app.user.permissions.includes('fees.collect') && !detail.data?.left,
     d: (() => { const s = detail.data;
       if (!s) return { n: '…', ini: '', bg: 'var(--s2)', fg: 'var(--ink3)', adm: '', roll: '', cls: '', house: null, route: null, fcls: 'due', fees: '', att: 0, exam: '–', examName: tr('admin.students_page.latest_test'), homework: '–', library: 0, show: { att: false, exam: false, hw: false, lib: false }, rollTitle: '', rollAria: '', gi: '', g: '', activity: [] as { label: string; sub: string; color: string }[] };
@@ -213,14 +213,14 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     })(),
     heat: (detail.data?.roll24 ?? []).map((x, i) => ({ c: x === 'late' ? 'l' : x === 'absent' ? 'a' : x === 'leave' ? 'h' : x === null ? 'h' : '', d: (0.2 + i * 0.02).toFixed(2) })),
     canReveal: app.user.permissions.includes('students.contacts'), phone: rev ?? detail.data?.guardianPhone ?? '–', rlab: rev ? tr('admin.students_page.hide') : tr('admin.students_page.reveal'),
-    reveal: async () => { if (rev) { setRev(null); return; } try { setRev((await app.api.students.reveal(openId!)).phone); } catch (e) { say((e as Error).message); } },
+    reveal: async () => { if (rev) { setRev(null); return; } try { setRev((await app.api.students.reveal(openId!)).phone); } catch (e) { say((e as Error).message, 'bad'); } },
     messageOne: () => detail.data && setDialog({ kind: 'message', ids: [detail.data.id], label: detail.data.name }),
     // Fees are collected on Fees; this opens the payment there for this student.
     collect: () => openId && app.go(`/fees?collect=${openId}`),
     may: { edit: app.user.permissions.includes('students.write') && !detail.data?.left, leave: app.user.permissions.includes('year.manage') && !detail.data?.left },
     // A student who left: when and why, and (for someone who manages the year) bringing them back on the roll.
     left: detail.data?.left ? { line: [LEAVING_KIND_LABELS[detail.data.left.kind], detail.data.left.transferTo, tr('admin.students_page.left_on', { fmtDate: fmtDate(detail.data.left.on, 'dayYear'), p1: detail.data.left.reason ? `: ${detail.data.left.reason}` : '' })].filter(Boolean).join(' · '),
-      back: app.user.permissions.includes('year.manage') ? () => void app.api.year.rejoin(detail.data!.id).then(() => { say(tr('admin.students_page.is_back_on_the_roll', { name: detail.data!.name })); refreshAll(); }).catch((e: Error) => say(e.message)) : null } : null,
+      back: app.user.permissions.includes('year.manage') ? () => void app.api.year.rejoin(detail.data!.id).then(() => { say(tr('admin.students_page.is_back_on_the_roll', { name: detail.data!.name })); refreshAll(); }).catch((e: Error) => say(e.message, 'bad')) : null } : null,
     own: customLines(own, detail.data?.custom),
     // A certificate for this student, asked for on the Certificates page.
     certificate: mods.includes('certificates') && app.user.permissions.includes('certificates.read') && openId ? () => app.go(`/certificates?ask=${openId}`) : null,
