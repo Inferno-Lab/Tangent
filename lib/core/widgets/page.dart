@@ -77,6 +77,12 @@ class PageFrame extends StatelessWidget {
         : dockPage
         ? kDockClearance + inset.bottom
         : 32 + inset.bottom;
+    // A screen that is also a dock tab (Homework, Notices…) shows Back only where it was opened over another: on its tab the
+    // shell is the first route and Back has nowhere to go.
+    final leading = switch (this.leading) {
+      BackGlass(onTap: null) when !(ModalRoute.of(context)?.canPop ?? false) => null,
+      final l => l,
+    };
     final hasTopRow = leading != null || actions.isNotEmpty;
     // On tablets the reading column stays phone-like and centred.
     final side = padContent ? math.max<double>(20, (MediaQuery.sizeOf(context).width - 720) / 2) : 0.0;
