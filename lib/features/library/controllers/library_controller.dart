@@ -37,7 +37,7 @@ class LibraryController extends GetxController with Loadable {
   }
 
   /// Reserving is for a child: the school's queue is kept per student, so staff borrow at the desk.
-  bool get canReserve => SchoolConfig.allows('library.reservations') && (_role == UserRole.parent || _role == UserRole.student);
+  bool get canReserve => SchoolConfig.hasFeature('library.reservations') && (_role == UserRole.parent || _role == UserRole.student);
 
   List<LibraryBook> get mine =>
       books.where((b) => b.borrowedBy != null && b.borrowedBy == _me).toList()
@@ -91,7 +91,7 @@ class LibraryController extends GetxController with Loadable {
 
   Future<void> reserve(LibraryBook book) async {
     final id = _me;
-    if (!canReserve || id == null) return;
+    if (!SchoolConfig.allows('library.reservations') || !canReserve || id == null) return;
     try {
       await Get.find<LibraryRepository>().reserve(bookId: book.id, studentId: id);
       ToastHelper.show(said(book.available ? 'library.held' : 'library.queued'), kind: ToastKind.success);
