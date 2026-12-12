@@ -30,7 +30,7 @@ function useBellSetup() {
  * The days that keep their own bell times (a short Saturday, the youngest classes leaving early), each opening to change it;
  * `open` names the day being changed, or a new one.
  */
-export function BellDays({ say, open, onOpen, onClose }: { say: (m: string, tone?: 'bad') => void; open: BellDay | 'new' | null; onOpen: (d: BellDay) => void; onClose: () => void }) {
+export function BellDays({ say, canEdit, open, onOpen, onClose }: { say: (m: string, tone?: 'bad') => void; canEdit: boolean; open: BellDay | 'new' | null; onOpen: (d: BellDay) => void; onClose: () => void }) {
   const b = useBellSetup();
   if (!b.periods.length) return null;
   const own = [...new Map(b.times.map((x) => [`${x.day}|${x.classId ?? ''}`, { day: x.day, classId: x.classId ?? '' }])).values()].sort((x, y) => x.day - y.day);
@@ -46,11 +46,11 @@ export function BellDays({ say, open, onOpen, onClose }: { say: (m: string, tone
             return <div key={`${d.day}|${d.classId}`} className="sr" style={{ gridTemplateColumns: '44px minmax(0,1fr) auto' }}>
               <span className="ht"><Icon name="calendar" /></span>
               <span><b>{b.nameOf(d.day)}{cls ? ` · ${cls}` : ''}</b><small>{t('admin.bell_days.n_changed', { n })} · {t('admin.bell_days.home_at', { at: home(d) })}</small></span>
-              <button className="btn sm" onClick={() => onOpen(d)}>{t('admin.bell_days.open')}</button>
+              {canEdit ? <button className="btn sm" onClick={() => onOpen(d)}>{t('admin.bell_days.open')}</button> : <span />}
             </div>; })}
         </div>
       )}
-      {open && <BellDayDialog key={open === 'new' ? 'new' : `${open.day}|${open.classId}`} start={open === 'new' ? { day: b.days[0]?.day ?? 1, classId: '' } : open} say={say} onClose={onClose} />}
+      {canEdit && open && <BellDayDialog key={open === 'new' ? 'new' : `${open.day}|${open.classId}`} start={open === 'new' ? { day: b.days[0]?.day ?? 1, classId: '' } : open} say={say} onClose={onClose} />}
     </section>
   );
 }
