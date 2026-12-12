@@ -136,8 +136,8 @@ const straightIn = (r) => r?.step === 'done' || fromApp(r);
  * may use one instead; otherwise their password (or PIN), set first through "Forgot it?" with the code from the Test inbox, and a
  * code after it where the role asks for one.
  */
-export async function familySignIn(slug, person, client = 'mobile', role = 'parent') {
-  return remember(`${API}|${slug}|${person.phone ?? person.email}|${client}`, async () => {
+export async function familySignIn(slug, person, client = 'mobile', role = 'parent', { fresh = false } = {}) {
+  const make = async () => {
     const rule = (await call('/v1/brand', { school: slug })).signIn?.[role] ?? {};
     const identifier = rule.with === 'email' ? person.email : person.phone ?? person.email;
     let sent;
@@ -153,7 +153,9 @@ export async function familySignIn(slug, person, client = 'mobile', role = 'pare
     const challengeId = sent.result.challengeId ?? sent.result.challenge?.challengeId;
     const t = await call('/v1/auth/verify', { body: { challengeId, code: codeIn(sent.message), client }, school: slug });
     return { accessToken: t.accessToken, user: t.user };
-  }, (x) => call('/v1/f/me', { token: x.accessToken, school: slug }));
+  };
+  // `fresh` gives the whole 15 minutes: an app run on a cached session lost it partway (the app's tests get no refresh token).
+  return fresh ? stamp(await make()) : remember(`${API}|${slug}|${person.phone ?? person.email}|${client}`, make, (x) => call('/v1/f/me', { token: x.accessToken, school: slug }));
 }
 
 /** Gives a staff member a password through "Forgot it?", with the code from the Test inbox. */
