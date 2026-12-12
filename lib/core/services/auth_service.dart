@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:get/get.dart';
-import 'package:tangent/core/services/push_service.dart';
-import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/live_stream.dart';
+import 'package:tangent/core/services/push_service.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
@@ -14,7 +14,11 @@ import 'package:tangent/data/models/user.dart';
 class AuthService extends GetxService {
   AuthService(this._storage) {
     // The app is laid out for a role when the person is set, never while a screen is drawing (the shell used to, mid-build).
-    ever<AppUser?>(user, (u) => SchoolConfig.applyRole((u?.role ?? UserRole.parent).name));
+    // Only a new role relays it: a new photo or child keeps the layout, and a new setup is laid out by SchoolConfig.load.
+    ever<AppUser?>(user, (u) {
+      final r = (u?.role ?? UserRole.parent).name;
+      if (r != SchoolConfig.role) SchoolConfig.applyRole(r);
+    });
   }
 
   final StorageService _storage;

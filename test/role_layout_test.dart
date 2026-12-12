@@ -21,4 +21,12 @@ void main() {
     auth.user.value = null;
     expect(SchoolConfig.role, 'parent');
   });
+
+  test('a new photo or child keeps the layout; only a new role lays it out again', () {
+    final auth = Get.put(AuthService(StorageService(memory: <String, dynamic>{})));
+    auth.user.value = as(UserRole.teacher);
+    SchoolConfig.quick.assignAll(['timetable', 'payFees']);
+    auth.user.value = auth.user.value!.copyWith(avatarUrl: 'me.jpg');
+    expect(SchoolConfig.quick, ['timetable', 'payFees']);
+  });
 }
