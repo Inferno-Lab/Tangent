@@ -2872,5 +2872,7 @@
  "“{p0}” is the same kind of fee as the school’s “{p1}”. Use that name.": "“{p0}” સ્કૂલની “{p1}” જેવી જ ફી છે. તે જ નામ વાપરો.",
  "“{v}” is not one of the school’s fee heads. Bring in Fee heads first, or use one of: {p1}.": "“{v}” સ્કૂલના ફીના પ્રકારોમાં નથી. પહેલાં ફીના પ્રકાર લાવો, કે આમાંથી એક લખો: {p1}.",
  "… and {n} more in the admin, under Reports.": "… અને બીજી {n}, એડમિનમાં રિપોર્ટની અંદર.",
- "Update the app to pay fees online.": "ઑનલાઇન ફી ભરવા ઍપ અપડેટ કરો."
+ "Update the app to pay fees online.": "ઑનલાઇન ફી ભરવા ઍપ અપડેટ કરો.",
+ "It is still in use, so it cannot be removed.": "તે હજી વપરાય છે, એટલે તેને કાઢી શકાય નહીં.",
+ "That is already there.": "તે પહેલેથી છે."
 }

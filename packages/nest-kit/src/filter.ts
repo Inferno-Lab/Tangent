@@ -8,6 +8,18 @@ const BY_STATUS: Record<number, ErrorCode> = {
   400: 'validation', 401: 'unauthenticated', 403: 'forbidden', 404: 'not_found', 409: 'conflict', 423: 'locked', 429: 'rate_limited', 503: 'school_unavailable',
 };
 
+/** PostgreSQL's foreign-key and unique rules (23503, 23505) as the answer they mean; anything else is ours to fix. */
+function dbRule(err: unknown): [number, ApiErrorBody] | null {
+  const { code, detail } = (err ?? {}) as { code?: unknown; detail?: unknown };
+  if (code === '23503') {
+    return typeof detail === 'string' && detail.includes('is still referenced')
+      ? [409, { code: 'conflict', message: tx('It is still in use, so it cannot be removed.') }]
+      : [404, { code: 'not_found', message: tx('That was not found.') }];
+  }
+  if (code === '23505') return [409, { code: 'conflict', message: tx('That is already there.') }];
+  return null;
+}
+
 /** Every failure leaves the server in one shape, and nothing internal is ever sent to a client. */
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
@@ -32,6 +44,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
       // The import engine's own words about a file or a batch (by name: nest-kit does not depend on the database package).
       status = 400;
       body = { code: 'validation', message: err.message };
+    } else if (dbRule(err)) {
+      // A database rule caught what the route did not check: the screen was out of date (someone removed the thing, or it was
+      // made twice by a double press), not a fault of ours. The client reloads on a 404 or 409, so the stale row goes.
+      [status, body] = dbRule(err)!;
     } else {
       const school = req.headers['x-school'];
       // One structured line per failure: which school and which request, so a report from a school finds its log line.

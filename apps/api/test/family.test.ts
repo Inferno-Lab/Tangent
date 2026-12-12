@@ -262,6 +262,14 @@ describe('money, notices, events', () => {
     const posted = await post(admin, '/notices', { title: 'Posted from the app', body: 'Bring your books on Monday.' });
     expect(posted.status).toBe(200);
   });
+  it('answers a press on something no longer there as not found, never a server error', async () => {
+    // A notice taken down while the family had it open: the app reloads on a 404 and the notice leaves the list.
+    for (const url of ['/notices/ntc_gone000/acknowledge', '/notices/ntc_gone000/read']) {
+      const r = await post(parent, url);
+      expect(r.status, url).toBe(404);
+      expect(r.json.code).toBe('not_found');
+    }
+  });
 });
 
 describe('the reader’s language', () => {
