@@ -12,12 +12,28 @@ import 'package:tangent/core/widgets/ui/problems.dart';
 
 /// Squash-on-press wrapper used by cards, rows and buttons.
 class Pressable extends StatefulWidget {
-  const Pressable({required this.child, this.onTap, this.scale = .97, this.label, this.button = false, super.key});
+  const Pressable({
+    required this.child,
+    this.onTap,
+    this.scale = .97,
+    this.label,
+    this.button = false,
+    this.selected,
+    this.expanded,
+    this.excludeSemantics = false,
+    super.key,
+  });
 
   final Widget child;
   final VoidCallback? onTap;
   final double scale;
+
+  /// What a screen reader says for it; [selected], [expanded] and [excludeSemantics] (the label speaks for the child) sit
+  /// on the same node as the tap. Never wrap a Pressable in a Semantics of its own: two button nodes never merge.
   final String? label;
+  final bool? selected;
+  final bool? expanded;
+  final bool excludeSemantics;
 
   /// Always a button to a screen reader, said to be dimmed while it cannot be pressed (a card without a tap is not one).
   final bool button;
@@ -35,9 +51,15 @@ class _PressableState extends State<Pressable> {
     return Semantics(
       button: enabled || widget.button,
       enabled: widget.button ? enabled : null,
+      selected: widget.selected,
+      expanded: widget.expanded,
       label: widget.label,
+      excludeSemantics: widget.excludeSemantics,
+      // The tap is this node's own, so it stays with the name even when the child's semantics are left out.
+      onTap: widget.onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
         onTap: widget.onTap,
         onTapDown: enabled ? (_) => setState(() => _down = true) : null,
         onTapUp: enabled ? (_) => setState(() => _down = false) : null,
@@ -67,6 +89,7 @@ class Btn extends StatefulWidget {
     this.expand = false,
     this.loading = false,
     this.height,
+    this.semanticLabel,
     super.key,
   });
 
@@ -86,6 +109,9 @@ class Btn extends StatefulWidget {
   final bool loading;
   final double? height;
 
+  /// What a screen reader says when the words on the button need more (who a call goes to).
+  final String? semanticLabel;
+
   @override
   State<Btn> createState() => _BtnState();
 }
@@ -104,7 +130,7 @@ class _BtnState extends State<Btn> {
 
   @override
   Widget build(BuildContext context) {
-    final Btn(:label, :kind, :small, :icon, :trailing, :expand, :height, :action) = widget;
+    final Btn(:label, :kind, :small, :icon, :trailing, :expand, :height, :action, :semanticLabel) = widget;
     final onPressed = action == null ? widget.onPressed : () => unawaited(_send(action));
     final loading = widget.loading || _working;
     final c = context.app;
@@ -152,7 +178,7 @@ class _BtnState extends State<Btn> {
       child: Pressable(
         scale: .96,
         button: true,
-        label: loading ? '${label.tr}, ${'common.working'.tr}' : label.tr,
+        label: loading ? '${label.tr}, ${'common.working'.tr}' : (semanticLabel ?? label.tr),
         onTap: loading ? null : onPressed,
         child: ExcludeSemantics(
           child: Container(

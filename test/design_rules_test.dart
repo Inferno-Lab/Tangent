@@ -135,4 +135,34 @@ void main() {
     ];
     expect(taps, isEmpty, reason: 'Pressable gives every tap the same press feedback and a semantics label');
   });
+
+  test('a Pressable carries its own name and state', () {
+    // Two button nodes never merge: an outer Semantics(button:) leaves the Pressable's tap on a node with no name, and
+    // excludeSemantics there drops the tap. Give Pressable the label, selected, expanded or excludeSemantics instead.
+    final wrapped = <String>[
+      for (final f in _ui)
+        for (final m in RegExp(r'\bSemantics\(').allMatches(File(f).readAsStringSync()))
+          if (_call(File(f).readAsStringSync(), m.end - 1) case final call
+              when RegExp(r'\bchild:\s*Pressable\(').hasMatch(call) &&
+                  call.split(RegExp(r'\bchild:')).first.contains(RegExp(r'\b(button|excludeSemantics|label|selected):')) &&
+                  // A Semantics that speaks for a whole row (custom actions, say) is right when it takes the tap itself.
+                  !call.split(RegExp(r'\bchild:')).first.contains(RegExp(r'\bonTap:')))
+            '$f:${File(f).readAsStringSync().substring(0, m.start).split('\n').length}',
+    ];
+    expect(wrapped, isEmpty, reason: 'Pressable(label:, selected:, expanded:, excludeSemantics:) instead of a Semantics around it');
+  });
+
+  test('semantics left out never take a control with them', () {
+    // excludeSemantics (or ExcludeSemantics) over a control drops its tap: a screen reader hears it and cannot press it.
+    final hidden = <String>[
+      for (final f in _ui)
+        for (final m in RegExp(r'\b(Semantics|ExcludeSemantics)\(').allMatches(File(f).readAsStringSync()))
+          if (_call(File(f).readAsStringSync(), m.end - 1) case final call
+              when (m[1] == 'ExcludeSemantics' || call.split(RegExp(r'\bchild:')).first.contains('excludeSemantics: true')) &&
+                  !call.split(RegExp(r'\bchild:')).first.contains(RegExp(r'\bonTap:')) &&
+                  call.split(RegExp(r'\bchild:')).skip(1).join().contains(RegExp(r'\bon(Tap|Pressed|Changed):')))
+            '$f:${File(f).readAsStringSync().substring(0, m.start).split('\n').length}',
+    ];
+    expect(hidden, isEmpty, reason: 'name the control itself (Pressable/GlassPress label:, Btn semanticLabel:), or give the Semantics the onTap');
+  });
 }

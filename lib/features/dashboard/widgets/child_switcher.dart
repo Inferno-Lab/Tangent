@@ -261,34 +261,31 @@ class _Option extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    return Semantics(
+    return Pressable(
       selected: selected,
-      button: true,
-      child: Pressable(
-        onTap: onTap,
-        scale: .98,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? c.paper2 : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              avatar,
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: context.type.t, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text(subtitle, style: context.type.cap, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ],
-                ),
+      onTap: onTap,
+      scale: .98,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? c.paper2 : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            avatar,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: context.type.t, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(subtitle, style: context.type.cap, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
               ),
-              if (selected) Icon(PhosphorIconsBold.check, size: 18, color: c.ink),
-            ],
-          ),
+            ),
+            if (selected) Icon(PhosphorIconsBold.check, size: 18, color: c.ink),
+          ],
         ),
       ),
     );

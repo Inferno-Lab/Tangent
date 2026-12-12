@@ -373,8 +373,7 @@ class _Book extends StatelessWidget {
         ),
       ),
     );
-    return Semantics(
-      button: tappable,
+    return Pressable(
       label: [
         book.title,
         book.author,
@@ -382,10 +381,8 @@ class _Book extends StatelessWidget {
         if (tappable) (away ? 'library.tap_queue'.tr : 'library.tap_reserve'.tr),
       ].join(', '),
       excludeSemantics: true,
-      child: Pressable(
-        onTap: tappable ? () => unawaited(_confirm(context, away)) : null,
-        child: Opacity(opacity: away && hold == null ? .45 : 1, child: cover),
-      ),
+      onTap: tappable ? () => unawaited(_confirm(context, away)) : null,
+      child: Opacity(opacity: away && hold == null ? .45 : 1, child: cover),
     );
   }
 

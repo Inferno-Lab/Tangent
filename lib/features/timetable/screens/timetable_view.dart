@@ -313,30 +313,28 @@ class _DayPicker extends StatelessWidget {
                   children: [
                     for (var i = 0; i < controller.keys.length; i++)
                       Expanded(
-                        child: Semantics(
-                          button: true,
+                        child: Pressable(
                           selected: i == index,
                           label: controller.dateOf(i) == null ? controller.dayLabel(i) : '${controller.dayLabel(i)} · ${DateFormat('d MMMM').format(controller.dateOf(i)!)}',
-                          child: Pressable(
-                            onTap: () => controller.dayIndex.value = i,
-                            child: SizedBox(
-                              height: 60,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    controller.dayLabel(i),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppText.capB(color: c.ink3, height: 1.1),
-                                  ),
-                                  Text(
-                                    controller.dateOf(i) == null ? '' : '${controller.dateOf(i)!.day}',
-                                    style: AppText.t(color: i == index ? c.ink : c.ink2, height: 1.1),
-                                  ),
-                                ],
-                              ),
-                            ),),
+                          onTap: () => controller.dayIndex.value = i,
+                          child: SizedBox(
+                            height: 60,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  controller.dayLabel(i),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.capB(color: c.ink3, height: 1.1),
+                                ),
+                                Text(
+                                  controller.dateOf(i) == null ? '' : '${controller.dateOf(i)!.day}',
+                                  style: AppText.t(color: i == index ? c.ink : c.ink2, height: 1.1),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                   ],

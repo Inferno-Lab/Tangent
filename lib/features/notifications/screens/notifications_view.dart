@@ -234,6 +234,8 @@ class _Row extends StatelessWidget {
         button: true,
         label: '${item.read ? '' : '${'notifications.unread'.tr}, '}${item.title}, ${item.body}',
         excludeSemantics: true,
+        // Its own tap: excludeSemantics leaves out the Pressable's, so a screen reader could not open the notification.
+        onTap: () => controller.open(item),
         customSemanticsActions: {
           CustomSemanticsAction(label: 'notifications.dismiss'.tr): () => unawaited(controller.dismiss(item)),
         },

@@ -284,15 +284,12 @@ class _PasswordFieldState extends State<_PasswordField> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => widget.controller.submit(),
             validator: (v) => RegExp(r'^\d{6}$').hasMatch(v ?? '') ? null : 'pin.six_digits',
-            trailing: Semantics(
-              button: true,
+            trailing: Pressable(
               label: (_shown ? 'auth.hide_password' : 'auth.show_password').tr,
-              child: Pressable(
-                onTap: () => setState(() => _shown = !_shown),
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Icon(_shown ? PhosphorIconsRegular.eyeSlash : PhosphorIconsRegular.eye, size: 18, color: c.ink3),
-                ),
+              onTap: () => setState(() => _shown = !_shown),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Icon(_shown ? PhosphorIconsRegular.eyeSlash : PhosphorIconsRegular.eye, size: 18, color: c.ink3),
               ),
             ),
           ),
@@ -315,15 +312,13 @@ class _PasswordFieldState extends State<_PasswordField> {
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => widget.controller.submit(),
           validator: Validators.password,
-          trailing: Semantics(
-            button: true,
+          trailing: Pressable(
             label: (_shown ? 'auth.hide_password' : 'auth.show_password').tr,
-            child: Pressable(
-              onTap: () => setState(() => _shown = !_shown),
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Icon(_shown ? PhosphorIconsRegular.eyeSlash : PhosphorIconsRegular.eye, size: 18, color: c.ink3),
-              ),),
+            onTap: () => setState(() => _shown = !_shown),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Icon(_shown ? PhosphorIconsRegular.eyeSlash : PhosphorIconsRegular.eye, size: 18, color: c.ink3),
+            ),
           ),
         ),
       ],

@@ -435,13 +435,11 @@ class _RangeCalendar extends StatelessWidget {
     final rows = (cells / 7).ceil();
     final n = controller.schoolDays;
     Widget arrow(IconData icon, int delta, String label) => controller.canShift(delta)
-        ? Semantics(
-            button: true,
-            label: label.tr,
-            child: Pressable(
-              onTap: () => controller.shift(delta),
-              child: SizedBox(width: 32, height: 32, child: Icon(icon, size: 16, color: c.ink)),),
-          )
+        ? Pressable(
+          label: label.tr,
+          onTap: () => controller.shift(delta),
+          child: SizedBox(width: 32, height: 32, child: Icon(icon, size: 16, color: c.ink)),
+        )
         : const SizedBox(width: 32, height: 32);
     return GestureDetector(
       onHorizontalDragEnd: (d) {
@@ -501,51 +499,48 @@ class _RangeCalendar extends StatelessWidget {
     final isEnd = e != null && d == e;
     final inRange = s != null && e != null && !d.isBefore(s) && !d.isAfter(e);
     final edge = isStart || isEnd;
-    return Semantics(
-      button: !off,
+    return Pressable(
       selected: inRange,
       label: DateFormat('d MMMM').format(d),
       excludeSemantics: true,
-      child: Pressable(
-        onTap: off ? null : () => controller.pick(d),
-        child: SizedBox(
-          height: _cell,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // The range is a marigold band; it starts and ends at the circles' centres.
-              if (inRange && s != e)
-                if (edge)
-                  Align(
-                    alignment: isStart ? Alignment.centerRight : Alignment.centerLeft,
-                    child: FractionallySizedBox(widthFactor: .5, heightFactor: 1, child: ColoredBox(color: c.mariSoft)),
-                  )
-                else
-                  Positioned.fill(child: ColoredBox(color: c.mariSoft)),
+      onTap: off ? null : () => controller.pick(d),
+      child: SizedBox(
+        height: _cell,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // The range is a marigold band; it starts and ends at the circles' centres.
+            if (inRange && s != e)
               if (edge)
-                Container(
-                  width: _cell,
-                  height: _cell,
-                  decoration: BoxDecoration(color: c.ink, shape: BoxShape.circle),
+                Align(
+                  alignment: isStart ? Alignment.centerRight : Alignment.centerLeft,
+                  child: FractionallySizedBox(widthFactor: .5, heightFactor: 1, child: ColoredBox(color: c.mariSoft)),
                 )
-              else if (d == today)
-                Container(
-                  width: _cell,
-                  height: _cell,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: c.line2, width: 1.5),
-                  ),
-                ),
-              Opacity(
-                opacity: off ? .45 : 1,
-                child: Text(
-                  '$day',
-                  style: AppText.chip(color: edge ? c.chalk : (off ? c.ink3 : c.ink), height: 1, tabular: true),
+              else
+                Positioned.fill(child: ColoredBox(color: c.mariSoft)),
+            if (edge)
+              Container(
+                width: _cell,
+                height: _cell,
+                decoration: BoxDecoration(color: c.ink, shape: BoxShape.circle),
+              )
+            else if (d == today)
+              Container(
+                width: _cell,
+                height: _cell,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.line2, width: 1.5),
                 ),
               ),
-            ],
-          ),
+            Opacity(
+              opacity: off ? .45 : 1,
+              child: Text(
+                '$day',
+                style: AppText.chip(color: edge ? c.chalk : (off ? c.ink3 : c.ink), height: 1, tabular: true),
+              ),
+            ),
+          ],
         ),
       ),
     );

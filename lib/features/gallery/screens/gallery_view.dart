@@ -164,61 +164,59 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = controller.withChild(album);
-    return Semantics(
-      button: true,
+    return Pressable(
       label: '${album.title}, ${'gallery.photos'.trn(album.photos.length)}',
       excludeSemantics: true,
-      child: Pressable(
-        onTap: () => _open(album),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-          child: SizedBox(
-            height: height,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (album.photos.isNotEmpty)
-                  _Photo(url: album.photos.first.small, wash: _wash[0])
-                else
-                  ColoredBox(color: _wash[0]),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [AppColors.amoled.chalk.withValues(alpha: 0.35), Colors.transparent, Colors.transparent, AppColors.blackboard.chalk.withValues(alpha: 0.7)],
-                      stops: const [0, .3, .5, 1],
+      onTap: () => _open(album),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        child: SizedBox(
+          height: height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (album.photos.isNotEmpty)
+                _Photo(url: album.photos.first.small, wash: _wash[0])
+              else
+                ColoredBox(color: _wash[0]),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [AppColors.amoled.chalk.withValues(alpha: 0.35), Colors.transparent, Colors.transparent, AppColors.blackboard.chalk.withValues(alpha: 0.7)],
+                    stops: const [0, .3, .5, 1],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 20,
+                right: 20,
+                bottom: 20,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Overline(
+                      'gallery.latest'.trp({'date': DateFormat('d MMM').format(album.date)}),
+                      color: AppColors.white.withValues(alpha: .8),
                     ),
-                  ),
+                    const SizedBox(height: 6),
+                    Text(album.title, style: context.type.h1.copyWith(color: AppColors.white)),
+                    Text(
+                      [
+                        'gallery.photos'.trn(album.photos.length),
+                        if (count > 0 && controller.childName != null)
+                          'gallery.with'.trp({'n': '$count', 'name': controller.childName!}),
+                      ].join(' · '),
+                      style: context.type.s.copyWith(color: AppColors.white.withValues(alpha: .85)),
+                    ),
+                  ],
                 ),
-                Positioned(
-                  left: 20,
-                  right: 20,
-                  bottom: 20,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Overline(
-                        'gallery.latest'.trp({'date': DateFormat('d MMM').format(album.date)}),
-                        color: AppColors.white.withValues(alpha: .8),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(album.title, style: context.type.h1.copyWith(color: AppColors.white)),
-                      Text(
-                        [
-                          'gallery.photos'.trn(album.photos.length),
-                          if (count > 0 && controller.childName != null)
-                            'gallery.with'.trp({'n': '$count', 'name': controller.childName!}),
-                        ].join(' · '),
-                        style: context.type.s.copyWith(color: AppColors.white.withValues(alpha: .85)),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ),),
+        ),
+      ),
     );
   }
 }
@@ -258,51 +256,48 @@ class _AlbumTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shadow = [Shadow(color: AppColors.amoled.chalk.withValues(alpha: 0.4), blurRadius: 8, offset: const Offset(0, 1))];
-    return Semantics(
-      button: true,
+    return Pressable(
       label:
           '${album.title}, ${DateFormat('d MMMM').format(album.date)}, ${'gallery.photos'.trn(album.photos.length)}',
       excludeSemantics: true,
-      child: Pressable(
-        onTap: () => _open(album),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (album.photos.isNotEmpty) _Photo(url: album.photos.first.small, wash: wash) else ColoredBox(color: wash),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, AppColors.amoled.chalk.withValues(alpha: 0.55)],
-                    stops: const [.5, 1],
+      onTap: () => _open(album),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (album.photos.isNotEmpty) _Photo(url: album.photos.first.small, wash: wash) else ColoredBox(color: wash),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, AppColors.amoled.chalk.withValues(alpha: 0.55)],
+                  stops: const [.5, 1],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 10,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    album.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.type.t.copyWith(color: AppColors.white, shadows: shadow),
                   ),
-                ),
+                  Text(
+                    '${DateFormat('d MMM').format(album.date)} · ${'gallery.photos'.trn(album.photos.length)}',
+                    style: context.type.cap.copyWith(color: AppColors.white.withValues(alpha: .85), shadows: shadow),
+                  ),
+                ],
               ),
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 10,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      album.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.type.t.copyWith(color: AppColors.white, shadows: shadow),
-                    ),
-                    Text(
-                      '${DateFormat('d MMM').format(album.date)} · ${'gallery.photos'.trn(album.photos.length)}',
-                      style: context.type.cap.copyWith(color: AppColors.white.withValues(alpha: .85), shadows: shadow),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -511,30 +506,28 @@ class _GalleryViewerState extends State<GalleryViewer> with SingleTickerProvider
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 itemCount: photos.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, i) => Semantics(
-                  button: true,
+                itemBuilder: (context, i) => Pressable(
                   selected: i == _index,
                   label: photos[i].caption,
-                  child: Pressable(
-                    onTap: () => _go(i),
-                    child: AnimatedOpacity(
-                      duration: AppMotion.t2,
-                      opacity: i == _index ? 1 : .6,
-                      child: Container(
-                        width: 44,
-                        height: 56,
-                        foregroundDecoration: i == _index
-                            ? BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: white, width: 2),
-                              )
-                            : null,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: _Photo(url: photos[i].small, wash: _wash[0]),
-                        ),
+                  onTap: () => _go(i),
+                  child: AnimatedOpacity(
+                    duration: AppMotion.t2,
+                    opacity: i == _index ? 1 : .6,
+                    child: Container(
+                      width: 44,
+                      height: 56,
+                      foregroundDecoration: i == _index
+                          ? BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: white, width: 2),
+                            )
+                          : null,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: _Photo(url: photos[i].small, wash: _wash[0]),
                       ),
-                    ),),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -584,13 +577,9 @@ class _BarButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
+  Widget build(BuildContext context) => GlassPress(
     label: label.tr,
-    excludeSemantics: true,
-    child: GlassPress(
-      onTap: onTap,
-      child: SizedBox(width: 44, height: 44, child: Icon(icon, color: AppColors.white, size: 24)),
-    ),
+    onTap: onTap,
+    child: SizedBox(width: 44, height: 44, child: Icon(icon, color: AppColors.white, size: 24)),
   );
 }

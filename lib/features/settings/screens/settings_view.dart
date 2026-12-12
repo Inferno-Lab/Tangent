@@ -166,23 +166,20 @@ class SettingsView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final code in offered)
-                      Semantics(
-                        button: true,
+                      Pressable(
                         selected: code == theme.locale.value.languageCode,
-                        child: Pressable(
-                          label: kLanguageNames[code],
-                          onTap: () {
-                            Haptics.selection();
-                            unawaited(theme.setLocale(Locale(code)));
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            child: Row(
-                              children: [
-                                Expanded(child: Text(kLanguageNames[code]!, style: context.type.b)),
-                                if (code == theme.locale.value.languageCode) Icon(AppIcons.check, size: 18, color: c.brand),
-                              ],
-                            ),
+                        label: kLanguageNames[code],
+                        onTap: () {
+                          Haptics.selection();
+                          unawaited(theme.setLocale(Locale(code)));
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          child: Row(
+                            children: [
+                              Expanded(child: Text(kLanguageNames[code]!, style: context.type.b)),
+                              if (code == theme.locale.value.languageCode) Icon(AppIcons.check, size: 18, color: c.brand),
+                            ],
                           ),
                         ),
                       ),
@@ -265,82 +262,79 @@ class _ThemeTile extends StatelessWidget {
       AppThemeMode.amoled => (AppColors.amoled.chalk, AppColors.amoled.paper, 'settings.theme_amoled'),
       AppThemeMode.system => (null, context.app.brand, 'settings.theme_auto'),
     };
-    return Semantics(
-      button: true,
+    return Pressable(
       selected: on,
       label: name.tr,
       excludeSemantics: true,
-      child: Pressable(
-        onTap: () {
-          Haptics.selection();
-          onTap();
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Column(
-            children: [
-              AnimatedContainer(
-                duration: AppMotion.t2,
-                curve: kEase,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: bg,
-                  gradient: bg == null
-                      ? LinearGradient(
-                          colors: [AppColors.light.chalk, AppColors.light.chalk, AppColors.amoled.chalk, AppColors.amoled.chalk],
-                          stops: const [0, .5, .5, 1],
-                        )
-                      : null,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: on ? c.ink : c.line2, width: on ? 2.5 : 1),
-                ),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      left: 8,
-                      top: 8,
-                      child: Container(
-                        width: 16,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: AppColors.subject('maths').fill,
-                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(2), right: Radius.circular(7)),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 28,
-                      top: 14,
-                      child: Container(
-                        width: 16,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: AppColors.subject('hindi').fill,
-                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(2), right: Radius.circular(7)),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 8,
-                      right: 8,
-                      bottom: 8,
-                      child: Container(
-                        height: 12,
-                        decoration: BoxDecoration(color: bar, borderRadius: BorderRadius.circular(7)),
-                      ),
-                    ),
-                  ],
-                ),
+      onTap: () {
+        Haptics.selection();
+        onTap();
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Column(
+          children: [
+            AnimatedContainer(
+              duration: AppMotion.t2,
+              curve: kEase,
+              height: 64,
+              decoration: BoxDecoration(
+                color: bg,
+                gradient: bg == null
+                    ? LinearGradient(
+                        colors: [AppColors.light.chalk, AppColors.light.chalk, AppColors.amoled.chalk, AppColors.amoled.chalk],
+                        stops: const [0, .5, .5, 1],
+                      )
+                    : null,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: on ? c.ink : c.line2, width: on ? 2.5 : 1),
               ),
-              const SizedBox(height: 6),
-              Text(
-                name.tr,
-                style: AppText.capB(color: c.ink, height: 1.2),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: 8,
+                    top: 8,
+                    child: Container(
+                      width: 16,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: AppColors.subject('maths').fill,
+                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(2), right: Radius.circular(7)),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 28,
+                    top: 14,
+                    child: Container(
+                      width: 16,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: AppColors.subject('hindi').fill,
+                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(2), right: Radius.circular(7)),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 8,
+                    child: Container(
+                      height: 12,
+                      decoration: BoxDecoration(color: bar, borderRadius: BorderRadius.circular(7)),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              name.tr,
+              style: AppText.capB(color: c.ink, height: 1.2),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );
@@ -626,31 +620,28 @@ class _HelpViewState extends State<HelpView> {
             for (final (i, t) in ways.indexed) ...[
               if (i > 0) const SizedBox(width: 8),
               Expanded(
-                child: Semantics(
-                  button: true,
+                child: Pressable(
                   label: t.$2.tr,
                   excludeSemantics: true,
-                  child: Pressable(
-                    onTap: t.$5,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
-                      decoration: BoxDecoration(
-                        color: c.paper,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: c.line),
-                      ),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(color: t.$3, shape: BoxShape.circle),
-                            child: Icon(t.$1, size: 18, color: t.$4),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(t.$2.tr, style: AppText.capB(color: c.ink, height: 1.2)),
-                        ],
-                      ),
+                  onTap: t.$5,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: c.paper,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: c.line),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(color: t.$3, shape: BoxShape.circle),
+                          child: Icon(t.$1, size: 18, color: t.$4),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(t.$2.tr, style: AppText.capB(color: c.ink, height: 1.2)),
+                      ],
                     ),
                   ),
                 ),
@@ -713,25 +704,23 @@ class _Faq extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Semantics(
-        button: true,
+      Pressable(
         expanded: open,
-        child: Pressable(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(child: Text(question, style: context.type.ts)),
-                AnimatedRotation(
-                  turns: open ? .5 : 0,
-                  duration: AppMotion.t2,
-                  curve: kEase,
-                  child: Icon(PhosphorIconsRegular.caretDown, size: 18, color: context.app.ink),
-                ),
-              ],
-            ),
-          ),),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Expanded(child: Text(question, style: context.type.ts)),
+              AnimatedRotation(
+                turns: open ? .5 : 0,
+                duration: AppMotion.t2,
+                curve: kEase,
+                child: Icon(PhosphorIconsRegular.caretDown, size: 18, color: context.app.ink),
+              ),
+            ],
+          ),
+        ),
       ),
       AnimatedSize(
         duration: context.reduceMotion ? Duration.zero : AppMotion.t3,

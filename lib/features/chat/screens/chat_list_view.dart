@@ -197,75 +197,72 @@ class _ThreadRow extends StatelessWidget {
     final preview = last == null
         ? 'chat.no_messages'.tr
         : (mine ? 'chat.you'.trp({'text': last.text}) : last.text);
-    return Semantics(
-      button: true,
+    return Pressable(
       label: [
         thread.title,
         if (unread > 0) 'chat.n_unread'.trp({'n': '$unread'}),
         preview,
       ].join(', '),
       excludeSemantics: true,
-      child: Pressable(
-        onTap: () => Get.toNamed<void>('/chat/${thread.id}'),
-        scale: .985,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Avatar(
-                thread.title,
-                background: color.fill,
-                foreground: color.on,
-                ring: thread.online ? color.fill : null,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            thread.title,
-                            style: context.type.t,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+      onTap: () => Get.toNamed<void>('/chat/${thread.id}'),
+      scale: .985,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Avatar(
+              thread.title,
+              background: color.fill,
+              foreground: color.on,
+              ring: thread.online ? color.fill : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          thread.title,
+                          style: context.type.t,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        if (last != null) Text(_stamp(last.sentAt), style: context.type.cap),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            preview,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.type.s.copyWith(color: unread > 0 ? c.ink : null),
-                          ),
+                      ),
+                      if (last != null) Text(_stamp(last.sentAt), style: context.type.cap),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          preview,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.type.s.copyWith(color: unread > 0 ? c.ink : null),
                         ),
-                        if (unread > 0) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            constraints: const BoxConstraints(minWidth: 22),
-                            height: 22,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(color: context.app.brand, borderRadius: BorderRadius.circular(10)),
-                            child: Text('$unread', style: AppText.capB(color: context.app.onBrand, height: 1)),
-                          ),
-                        ],
+                      ),
+                      if (unread > 0) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 22),
+                          height: 22,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: context.app.brand, borderRadius: BorderRadius.circular(10)),
+                          child: Text('$unread', style: AppText.capB(color: context.app.onBrand, height: 1)),
+                        ),
                       ],
-                    ),
-                    Text(thread.subtitle, style: context.type.tiny),
-                  ],
-                ),
+                    ],
+                  ),
+                  Text(thread.subtitle, style: context.type.tiny),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -281,26 +278,23 @@ class _Suggested extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppColors.subject(teacher.subject);
-    return Semantics(
-      button: true,
+    return Pressable(
       label: 'chat.start_named'.trp({'name': teacher.name}),
       excludeSemantics: true,
-      child: Pressable(
-        onTap: () => unawaited(controller.startWith(teacher)),
-        child: SizedBox(
-          width: 64,
-          child: Column(
-            children: [
-              Avatar(teacher.name, size: 56, background: p.fill, foreground: p.on),
-              const SizedBox(height: 6),
-              Text(
-                tidySeparators('${teacher.name.split(' ').first} · ${subjectName(teacher.subject)}'),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                style: context.type.tiny,
-              ),
-            ],
-          ),
+      onTap: () => unawaited(controller.startWith(teacher)),
+      child: SizedBox(
+        width: 64,
+        child: Column(
+          children: [
+            Avatar(teacher.name, size: 56, background: p.fill, foreground: p.on),
+            const SizedBox(height: 6),
+            Text(
+              tidySeparators('${teacher.name.split(' ').first} · ${subjectName(teacher.subject)}'),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              style: context.type.tiny,
+            ),
+          ],
         ),
       ),
     );
@@ -497,16 +491,14 @@ class ChatThreadView extends GetView<ChatThreadController> {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Row(
                   children: [
-                    Semantics(
-                      button: true,
+                    Pressable(
                       label: 'common.back'.tr,
-                      child: Pressable(
-                        onTap: () => Get.back<void>(),
-                        child: SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: Icon(PhosphorIconsRegular.caretLeft, color: c.ink),
-                        ),),
+                      onTap: () => Get.back<void>(),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(PhosphorIconsRegular.caretLeft, color: c.ink),
+                      ),
                     ),
                     const SizedBox(width: 4),
                     if (thread != null) Avatar(thread.title, size: 32, background: color.fill, foreground: color.on),
@@ -532,16 +524,14 @@ class ChatThreadView extends GetView<ChatThreadController> {
                         ],
                       ),
                     ),
-                    Semantics(
-                      button: true,
+                    Pressable(
                       label: 'chat.call_office'.tr,
-                      child: Pressable(
-                        onTap: () => unawaited(controller.callOffice()),
-                        child: SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: Icon(PhosphorIconsRegular.phone, size: 20, color: c.ink),
-                        ),),
+                      onTap: () => unawaited(controller.callOffice()),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(PhosphorIconsRegular.phone, size: 20, color: c.ink),
+                      ),
                     ),
                   ],
                 ),
@@ -596,17 +586,15 @@ class ChatThreadView extends GetView<ChatThreadController> {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Row(
                     children: [
-                      Semantics(
-                        button: true,
+                      Pressable(
                         label: 'chat.attach'.tr,
-                        child: Pressable(
-                          onTap: () => unawaited(controller.attach()),
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(color: c.ink.withValues(alpha: .06), shape: BoxShape.circle),
-                            child: Icon(PhosphorIconsRegular.plus, color: c.ink),
-                          ),),
+                        onTap: () => unawaited(controller.attach()),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(color: c.ink.withValues(alpha: .06), shape: BoxShape.circle),
+                          child: Icon(PhosphorIconsRegular.plus, color: c.ink),
+                        ),
                       ),
                       const SizedBox(width: 6),
                       Expanded(

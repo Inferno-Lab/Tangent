@@ -475,16 +475,13 @@ class _StopsSheet extends StatelessWidget {
               ] else
                 const Spacer(),
               if (route.call != null)
-                Semantics(
-                  label: 'transport.call_driver'.trp({'name': route.call!.name}),
-                  excludeSemantics: true,
-                  child: Btn(
-                    'transport.call',
-                    kind: BtnKind.quiet,
-                    small: true,
-                    icon: PhosphorIconsRegular.phone,
-                    onPressed: () => unawaited(controller.callDriver()),
-                  ),
+                Btn(
+                  'transport.call',
+                  semanticLabel: 'transport.call_driver'.trp({'name': route.call!.name}),
+                  kind: BtnKind.quiet,
+                  small: true,
+                  icon: PhosphorIconsRegular.phone,
+                  onPressed: () => unawaited(controller.callDriver()),
                 ),
             ],
           ),
