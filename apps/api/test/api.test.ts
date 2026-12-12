@@ -444,7 +444,10 @@ describe('timetable', () => {
     const week = (await h.call('GET', `/v1/timetable/week?teacherId=${slot.teacherId}`, { token })).json;
     expect(week.slots.some((s: any) => s.day === slot.day && s.period === slot.period && s.className)).toBe(true);
     const room = (await h.call('GET', `/v1/timetable/week?room=${encodeURIComponent(slot.room)}`, { token })).json;
-    expect(room.title).toBe(`Room ${slot.room}`);
+    // The school's own name for a room as written ("Room 8A" read "Room Room 8A"); only a bare number gets the word.
+    expect(room.title).toBe(/^\p{L}/u.test(slot.room) ? slot.room : `Room ${slot.room}`);
+    expect(room.title).not.toMatch(/^Room Room/);
+    expect((await h.call('GET', '/v1/timetable/week?room=12', { token })).json.title).toBe('Room 12');
     expect((await h.call('GET', '/v1/timetable/rooms', { token })).json).toContain(slot.room);
   });
 });

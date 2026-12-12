@@ -199,7 +199,8 @@ export class TimetableService {
     ]);
     if (by.teacherId && !who?.rows[0]) throw notFound('That teacher');
     return {
-      title: by.teacherId ? who!.rows[0]!.name : tx('Room {room}', { room: by.room ?? '' }), periods, days,
+      // A room as the school wrote it ("Room 8A", "Playground"); a bare number gets the word (the app's roomLabel).
+      title: by.teacherId ? who!.rows[0]!.name : (/^\p{L}/u.test(by.room ?? '') ? by.room! : tx('Room {room}', { room: by.room ?? '' })), periods, days,
       slots: rows.rows.map((r) => ({
         id: r.id, classId: r.class_id, className: r.class_name, day: r.day, period: r.period, subjectId: r.subject_id, subjectName: r.subject_name, subjectColor: r.subject_color,
         teacherId: r.teacher_id, teacherName: r.teacher_name, room: r.room, substituteId: r.cover_id, substituteName: r.cover_name,
