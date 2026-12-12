@@ -18,7 +18,7 @@ import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { auditPage } from './lib/audit.mjs';
+import { auditPage, settled } from './lib/audit.mjs';
 import { adminPaths as pages, consolePaths } from './lib/pages.mjs';
 import * as scans from './lib/scans.mjs';
 import { SCHOOL, adminKey, call, consoleKey, manifest, signInContext } from './dataset/session.mjs';
@@ -166,7 +166,7 @@ async function popups(page, url, deeper = false) {
       const to = page.url();
       if (has('--deep') && op.row !== undefined && !deeper) {
         await page.waitForLoadState('networkidle').catch(() => undefined);
-        await page.waitForFunction(() => !document.querySelector('.skc'), null, { timeout: 15000 }).catch(() => undefined);
+        await settled(page);
         for (const s of ['fields', 'level', 'looks', 'pairs', 'twice', 'pops', 'lines', 'ux']) note('the page its first row opens', `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
         if (lang && url.startsWith(ADMIN)) note('the page its first row opens', 'english: ', await page.evaluate(scans.english, translated).catch(() => []));
         note('the page its first row opens', '', await popups(page, to, true));
@@ -222,9 +222,9 @@ async function worker() {
     await page.setViewportSize({ width: w, height: h });
     await page.emulateMedia({ colorScheme: it.dark ? 'dark' : 'light', reducedMotion: 'reduce' });
     await page.goto(it.url, { waitUntil: 'networkidle' }).catch((e) => errors.push(`goto ${e.message}`));
-    // Settled: no request in flight for half a second (networkidle), no loading skeleton left (on a busy machine a page can still
-    // be drawing its skeleton then, and the layout scan read its blank boxes as holes), then a frame for late layout.
-    await page.waitForFunction(() => !document.querySelector('.skc'), null, { timeout: 15000 }).catch(() => undefined);
+    // Settled: no request in flight for half a second (networkidle), its heading drawn and no loading skeleton left (on a busy
+    // machine the layout scan read a skeleton's blank boxes as holes), then a frame for late layout.
+    await settled(page);
     // …then the fonts, and the page at one height for 150 ms: cards side by side are evened out after their data arrives.
     await page.evaluate(async () => {
       await document.fonts.ready;

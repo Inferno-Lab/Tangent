@@ -1,3 +1,9 @@
+/**
+ * A page has settled: it has drawn its heading and no loading skeleton is left. "No skeleton" alone is also true of a page that has
+ * drawn nothing yet, so on a busy machine a blank one was read as a page with no heading.
+ */
+export const settled = (page, timeout = 20000) => page.waitForFunction(() => !document.querySelector('.skc') && [...document.querySelectorAll('h1,[role=heading][aria-level="1"]')].some((h) => h.getClientRects().length), null, { timeout }).catch(() => undefined);
+
 // Finds things that run past the window, or past a parent that clips them, so they cannot be reached or read.
 export const auditPage = (page) => page.evaluate(() => {
     const out = [];
