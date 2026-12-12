@@ -43,4 +43,30 @@ void main() {
     expect(await bumps(() => client.get('/notices/404')), 0);
     expect(await bumps(() => client.post('/v1/auth/login/409', const {})), 0);
   });
+
+  test('a write that worked reloads the open screens, and saving a preference does not', () async {
+    HttpOverrides.global = null;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((req) async {
+      req.response
+        ..statusCode = 200
+        ..headers.contentType = ContentType.json
+        ..write('{}');
+      await req.response.close();
+    });
+    final bus = Get.put(SessionBus());
+    addTearDown(Get.reset);
+    final client = ApiClient(storage: StorageService(memory: <String, dynamic>{}), base: 'http://127.0.0.1:${server.port}', school: 's');
+    Future<int> bumps(Future<dynamic> Function() call) async {
+      final before = bus.revision.value;
+      await call();
+      return bus.revision.value - before;
+    }
+
+    expect(await bumps(() => client.post('/leave', const {})), 1);
+    // The language the school writes to someone in: every start and resume says it again, and nothing on screen changes
+    // (a new language reloads once itself, after the school's setup comes back in it).
+    expect(await bumps(() => client.send('PUT', '/v1/me/prefs', const {'key': 'language', 'value': 'hi'})), 0);
+  });
 }

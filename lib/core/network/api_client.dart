@@ -145,7 +145,7 @@ class ApiClient {
 
   static final _public = RegExp(r'^/v1/auth/(login|verify|code|refresh|reset/start|reset/finish)$');
 
-  static final _quiet = RegExp(r'^/v1/auth/|/(position|typing|read|link|calendar-link|order|devices)$|/devices/');
+  static final _quiet = RegExp(r'^/v1/auth/|/(position|typing|read|link|calendar-link|order|devices|prefs)$|/devices/');
 
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) => _send('GET', path, query: query);
 
@@ -235,7 +235,7 @@ class ApiClient {
         }
         if (Get.isRegistered<ConnectivityService>()) Get.find<ConnectivityService>().lastSynced.value = null;
         // A change on the server: every open screen reloads, as after a write to the sample data. Not for sign-in, the
-        // bus's position, typing, read receipts or share links, which change nothing on screen.
+        // bus's position, typing, read receipts, share links or a saved preference, which change nothing on screen.
         if (method != 'GET' && !_quiet.hasMatch(uri.path) && Get.isRegistered<SessionBus>()) Get.find<SessionBus>().bump();
         return json;
       }
