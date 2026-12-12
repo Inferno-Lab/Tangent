@@ -207,6 +207,7 @@ const enRedesign = <String, String>{
   'home.viewing_child': 'Viewing @name. Tap to switch child.',
   'home.swipe_tip': 'Tip: swipe the name sideways to switch.',
   'home.profile_capsule': '@name, @class. Open profile.',
+  'home.profile_capsule_name': '@name. Open profile.',
   'home.empty_title': 'A quiet day',
   'home.empty_body': 'Nothing on the timetable today.',
 

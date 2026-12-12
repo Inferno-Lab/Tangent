@@ -750,6 +750,7 @@
  "home.pay_amount": "@amount भरें",
  "home.pinned_notices": "पिन किया हुआ",
  "home.profile_capsule": "@name, @class। प्रोफ़ाइल खोलें।",
+ "home.profile_capsule_name": "@name। प्रोफ़ाइल खोलें।",
  "home.quick": "फटाफट काम",
  "home.reply": "जवाब दें",
  "home.reply_to": "@title का जवाब दें",

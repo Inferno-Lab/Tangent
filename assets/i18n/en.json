@@ -750,6 +750,7 @@
  "home.pay_amount": "Pay @amount",
  "home.pinned_notices": "Pinned",
  "home.profile_capsule": "@name, @class. Open profile.",
+ "home.profile_capsule_name": "@name. Open profile.",
  "home.quick": "Quick actions",
  "home.reply": "Reply",
  "home.reply_to": "Reply to @title",
