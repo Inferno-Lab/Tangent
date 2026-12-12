@@ -82,6 +82,17 @@ tree as a parent, teacher, student and driver). Also fixed on the branch, each w
   Leave's New leave, Results' exam picker) was announced as just "button"; its words are now its name.
 - **Console blueprints**: a step switched and switched back, then saved, made a new version identical to the last; an
   unchanged recipe now stays at its version and Save shows only for a real change.
+- **A local reset stopped a sibling checkout** (`tools/dev-reset.sh` matched the folder's name, so `Tangent-console`'s
+  server and database went with it: 14 processes); it now matches this checkout's own path.
+
+**What the third pass covered and what came back.** Admin: all 84 pages as the principal and every page each of the
+other starting roles opens; pages that failed only while the machine was saturated were crawled again alone and came
+back clean, and every report the logs showed answering 500 answers 200 when called directly as each role. Console: 51
+of its 74 pages; the 23 left are the Configuration page filtered to one group, whose every control the unfiltered page
+pressed. App: six parts each as a student, a parent, a teacher and a driver, every part clean on its last run. What is
+left are refusals that say why (a route with riders, a slot already taken, a translation with no provider connected) and
+presses the crawler cannot see change (picking a choice, focusing a field). Not covered: a real phone, payments with a
+live provider, the admin in Hindi and Gujarati by crawl (the page checks read both).
 
 ## Bugs found while auditing (fix first)
 
