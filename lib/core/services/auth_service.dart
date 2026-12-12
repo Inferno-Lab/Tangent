@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:get/get.dart';
 import 'package:tangent/core/services/push_service.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/live_stream.dart';
 import 'package:tangent/core/services/storage_service.dart';
@@ -11,7 +12,10 @@ import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
 
 class AuthService extends GetxService {
-  AuthService(this._storage);
+  AuthService(this._storage) {
+    // The app is laid out for a role when the person is set, never while a screen is drawing (the shell used to, mid-build).
+    ever<AppUser?>(user, (u) => SchoolConfig.applyRole((u?.role ?? UserRole.parent).name));
+  }
 
   final StorageService _storage;
   final user = Rxn<AppUser>();
