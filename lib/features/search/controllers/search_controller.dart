@@ -61,14 +61,22 @@ class AppSearchController extends GetxController {
     } else if (user?.teacherId != null) {
       classIds.addAll((await soft(() => directory.classesForTeacher(user!.teacherId!)) ?? []).map((c) => c.id));
     }
-    for (final id in classIds) {
-      _homework.addAll(await soft(() => Get.find<HomeworkRepository>().forClass(id)) ?? []);
-      final cls = await soft(() => directory.schoolClass(id));
+    // Side by side, not one after another: a teacher of many classes waited for two calls per class in turn.
+    Future<void> loadClass(String id) async {
+      final (homework, cls) = await (soft(() => Get.find<HomeworkRepository>().forClass(id)), soft(() => directory.schoolClass(id))).wait;
+      _homework.addAll(homework ?? []);
       if (cls != null) _classes[id] = cls;
     }
-    _notices = await soft(() => Get.find<NoticeRepository>().all()) ?? [];
-    _people = await soft(directory.teachers) ?? [];
-    _events = await soft(() => Get.find<EventRepository>().all()) ?? [];
+
+    final (_, notices, people, events) = await (
+      Future.wait([for (final id in classIds) loadClass(id)]),
+      soft(() => Get.find<NoticeRepository>().all()),
+      soft(directory.teachers),
+      soft(() => Get.find<EventRepository>().all()),
+    ).wait;
+    _notices = notices ?? [];
+    _people = people ?? [];
+    _events = events ?? [];
     // A child's fees, where the school bills through Tangent (staff have none of their own here).
     if (studentId != null && user?.role == UserRole.parent && SchoolConfig.has('fees')) _fees.addAll((await soft(() => Get.find<FeeRepository>().forStudent(studentId!)))?.installments ?? []);
     ready.value = true;
