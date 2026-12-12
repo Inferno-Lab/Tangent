@@ -72,8 +72,8 @@ class GalleryView extends GetView<GalleryController> {
           if (controller.childName != null && controller.albums.isNotEmpty)
             GlassPress(
               onTap: () => controller.onlyChild.toggle(),
+              // Toggled only: a second button flag would split it from the GlassPress, leaving the tap unnamed.
               child: Semantics(
-                button: true,
                 toggled: controller.onlyChild.value,
                 child: Glass(
                   height: 44,

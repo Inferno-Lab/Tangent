@@ -106,47 +106,44 @@ class _ChildCapsuleState extends State<ChildCapsule> {
       final label = current == null ? '' : '${current.$1.name.split(' ').first} · ${shortClass(current.$2)}';
       final deep = widget.onDeep;
       final c = deep ? context.app.onDeepSide : context.app;
-      return Semantics(
-        button: true,
-        label: 'home.viewing_child'.trp({'name': label}),
-        child: GestureDetector(
-          onHorizontalDragEnd: (d) => _switchBy((d.primaryVelocity ?? 0) < 0 ? 1 : -1),
-          child: GlassPress(
-            // One child: nothing to switch to, so the capsule only names them.
-            onTap: _kids.length < 2 ? null : () => _open(context),
-            child: Container(
-              key: _anchor,
-              height: deep ? 44 : 48,
-              padding: const EdgeInsetsDirectional.only(start: 6, end: 16),
-              decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.pill), border: deep ? null : Border.all(color: c.line)),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (current != null)
-                    Avatar(current.$1.name, initials: Avatar.siblingInitials(current.$1.name, family), size: deep ? 32 : 36, background: childColour(current.$1.name, family)),
-                  SizedBox(width: deep ? 8 : 10),
-                  Flexible(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(current?.$1.name.split(' ').first ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.t(color: c.ink, height: 1.1)),
-                        if (current != null && !deep)
-                          Text(
-                            classLine(shortClass(current.$2)),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.tiny(color: c.ink3, height: 1.2),
-                          ),
-                      ],
-                    ),
+      return GestureDetector(
+        onHorizontalDragEnd: (d) => _switchBy((d.primaryVelocity ?? 0) < 0 ? 1 : -1),
+        child: GlassPress(
+          label: 'home.viewing_child'.trp({'name': label}),
+          // One child: nothing to switch to, so the capsule only names them.
+          onTap: _kids.length < 2 ? null : () => _open(context),
+          child: Container(
+            key: _anchor,
+            height: deep ? 44 : 48,
+            padding: const EdgeInsetsDirectional.only(start: 6, end: 16),
+            decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.pill), border: deep ? null : Border.all(color: c.line)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (current != null)
+                  Avatar(current.$1.name, initials: Avatar.siblingInitials(current.$1.name, family), size: deep ? 32 : 36, background: childColour(current.$1.name, family)),
+                SizedBox(width: deep ? 8 : 10),
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(current?.$1.name.split(' ').first ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.t(color: c.ink, height: 1.1)),
+                      if (current != null && !deep)
+                        Text(
+                          classLine(shortClass(current.$2)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.tiny(color: c.ink3, height: 1.2),
+                        ),
+                    ],
                   ),
-                  if (_kids.length > 1) ...[
-                    const SizedBox(width: 10),
-                    Icon(PhosphorIconsBold.caretDown, size: 13, color: c.ink3),
-                  ],
+                ),
+                if (_kids.length > 1) ...[
+                  const SizedBox(width: 10),
+                  Icon(PhosphorIconsBold.caretDown, size: 13, color: c.ink3),
                 ],
-              ),
+              ],
             ),
           ),
         ),

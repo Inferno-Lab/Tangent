@@ -89,26 +89,23 @@ class NotificationsView extends GetView<NotificationsController> {
           if (controller.unread > 0)
             GlassPress(
               onTap: () => unawaited(controller.readAll()),
-              child: Semantics(
-                button: true,
-                child: Glass(
-                  height: 44,
-                  width: 132,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(PhosphorIconsBold.check, size: 15, color: context.app.ink),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          'notifications.read_all'.tr,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.chip(color: context.app.ink, height: 1),
-                        ),
+              child: Glass(
+                height: 44,
+                width: 132,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(PhosphorIconsBold.check, size: 15, color: context.app.ink),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'notifications.read_all'.tr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.chip(color: context.app.ink, height: 1),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

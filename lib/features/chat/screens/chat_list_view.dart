@@ -620,33 +620,29 @@ class ChatThreadView extends GetView<ChatThreadController> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Semantics(
-                        button: true,
-                        enabled: !empty,
+                      GlassPress(
                         label: 'chat.send'.tr,
-                        child: GlassPress(
-                          onTap: empty ? null : () => unawaited(controller.send()),
-                          child: AnimatedOpacity(
-                            duration: AppMotion.t2,
-                            opacity: empty ? .45 : 1,
-                            child: Container(
-                              width: 46,
-                              height: 46,
-                              decoration: BoxDecoration(
-                                color: context.app.brand.withValues(alpha: 0.85),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: AppColors.white, width: .6),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppColors.late.withValues(alpha: 0.6),
-                                    blurRadius: 10,
-                                    spreadRadius: -2,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: Icon(PhosphorIconsBold.arrowUp, color: context.app.onBrand, size: 22),
+                        onTap: empty ? null : () => unawaited(controller.send()),
+                        child: AnimatedOpacity(
+                          duration: AppMotion.t2,
+                          opacity: empty ? .45 : 1,
+                          child: Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: context.app.brand.withValues(alpha: 0.85),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: AppColors.white, width: .6),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.late.withValues(alpha: 0.6),
+                                  blurRadius: 10,
+                                  spreadRadius: -2,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
                             ),
+                            child: Icon(PhosphorIconsBold.arrowUp, color: context.app.onBrand, size: 22),
                           ),
                         ),
                       ),

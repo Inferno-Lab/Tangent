@@ -37,21 +37,18 @@ class LeaveView extends GetView<LeaveController> {
         bottomBar: !asks ? null : Center(
           child: GlassPress(
             onTap: () => Get.toNamed<void>(AppRoutes.leaveApply),
-            child: Semantics(
-              button: true,
-              child: Glass(
-                width: 200,
-                height: 56,
-                radius: 999,
-                tint: context.app.brand,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(PhosphorIconsBold.plus, size: 22, color: context.app.onBrand),
-                    const SizedBox(width: 8),
-                    Text('leave.new'.tr, style: AppText.t(color: context.app.onBrand, height: 1)),
-                  ],
-                ),
+            child: Glass(
+              width: 200,
+              height: 56,
+              radius: 999,
+              tint: context.app.brand,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(PhosphorIconsBold.plus, size: 22, color: context.app.onBrand),
+                  const SizedBox(width: 8),
+                  Text('leave.new'.tr, style: AppText.t(color: context.app.onBrand, height: 1)),
+                ],
               ),
             ),
           ),

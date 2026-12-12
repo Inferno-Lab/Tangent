@@ -143,13 +143,22 @@ void main() {
       for (final f in _ui)
         for (final m in RegExp(r'\bSemantics\(').allMatches(File(f).readAsStringSync()))
           if (_call(File(f).readAsStringSync(), m.end - 1) case final call
-              when RegExp(r'\bchild:\s*Pressable\(').hasMatch(call) &&
+              when RegExp(r'\bchild:\s*(Pressable|GlassPress)\(').hasMatch(call) &&
                   call.split(RegExp(r'\bchild:')).first.contains(RegExp(r'\b(button|excludeSemantics|label|selected):')) &&
                   // A Semantics that speaks for a whole row (custom actions, say) is right when it takes the tap itself.
                   !call.split(RegExp(r'\bchild:')).first.contains(RegExp(r'\bonTap:')))
             '$f:${File(f).readAsStringSync().substring(0, m.start).split('\n').length}',
     ];
+    // The other way round: a Semantics(button:) straight inside one splits from it the same way.
+    final inside = <String>[
+      for (final f in _ui)
+        for (final m in RegExp(r'\b(Pressable|GlassPress)\(').allMatches(File(f).readAsStringSync()))
+          if (RegExp(r'\bchild:\s*Semantics\(([^()]|\([^()]*\))*?\bbutton:').firstMatch(_call(File(f).readAsStringSync(), m.end - 1)) case final hit?
+              when !_call(File(f).readAsStringSync(), m.end - 1).substring(0, hit.start).contains(RegExp(r'\bchild:')))
+            '$f:${File(f).readAsStringSync().substring(0, m.start).split('\n').length}',
+    ];
     expect(wrapped, isEmpty, reason: 'Pressable(label:, selected:, expanded:, excludeSemantics:) instead of a Semantics around it');
+    expect(inside, isEmpty, reason: 'name it on the Pressable or GlassPress (label:); keep only states it lacks (toggled:) on the Semantics');
   });
 
   test('semantics left out never take a control with them', () {
