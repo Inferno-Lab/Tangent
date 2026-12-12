@@ -41,6 +41,48 @@ teachers, students and drivers in light, dark, Hindi and Gujarati). Also fixed o
 - The console's Configuration left a driver's tile mostly empty beside a parent's, and Health gave an error's message
   90px on a phone.
 
+**Third pass (a crawler with no depth limit: every control on every admin page as 11 roles, each press followed into
+whatever it opens, popups inside popups, replayed from a fresh load; the console the same way; the app by its semantics
+tree as a parent, teacher, student and driver). Also fixed on the branch, each with a check that fails the build:**
+- **A screen left stale after a refused change**: approving a request a colleague had just decided said so in a toast
+  but kept the row and its live button until a reload; the same for anything removed or taken first, in admin, console
+  and the app. A change answered 404 or 409 now reloads what is on screen (the shared HTTP client; the app's session bus).
+- **A two-step approval could be decided on a step the person never saw** (step 1 pressed after a colleague took it went
+  through as step 2). Every decision carries the step shown; the server refuses one that moved on.
+- **A press on something removed answered a server error** (acknowledging a notice taken down: a foreign key, 500). The
+  API answers not found, still in use, or already there, in the reader's language.
+- **Screen readers**: 35 app controls were named outside their button, so the button itself had no name (Search's close)
+  or, where the name spoke for the child, no tap at all (a notice, a notification, a gallery button, Call driver: heard,
+  not pressable). Pressable carries its own name and state; two design rules fail either shape.
+- **Every sign-in and restart** raised a "rebuilt during build" error (the dock laid out mid-build); with Reduce motion,
+  Help's answers and every field's problem line threw a layout error. Search for a teacher of many classes waited for
+  two calls per class in turn; it loads side by side.
+- The calendar's month arrows looked usable at the edge of the allowed range and did nothing.
+- **Every closed app screen kept reloading**: a controller's watch on the session and the active child outlived its
+  screen, so each write reloaded every screen ever opened (and toasted their failures); the driver's screen loaded twice.
+- **Counts and words**: Students' "in view" counted the whole roll under any view (840 over the 8 who left); a family's
+  invite and notifications were headed with the school's name for the message ("Invite a student to the app"); a room's
+  week read "Room Room 8A"; Home's profile button said "Manoj, . Open profile." before the class was known.
+- **Controls offered with nothing behind them**: the Bells tab offered the principal a day's own times that the server
+  refused (needs `timetable.edit`); the app's Download report card showed with no report card; the gate pass's Add pressed
+  into nothing with every child unticked.
+- **Removed, then fetched again**: after Yes, remove, an exam's or homework's sheet fades out still mounted while the page
+  refreshes, and asked the server for the record just removed (404s). A removed record's sheet now keeps what it shows.
+- **A switched-off account**: a staff member the school switched off, with the right password or PIN, was told "No account
+  here uses this email"; it now says the school switched the account off and to ask the office (a wrong secret still
+  tells nothing).
+- **Layout**: Admissions with five stages squeezed each column to 126px at 1440 (names over ten lines); a board now keeps
+  220px columns and scrolls sideways past what fits.
+- **The log**: a staff edit wrote "custom: [object Object]"; the log now words each field changed.
+- **Add to calendar** (app timetable): pressed by a parent while the week loaded, it sent no class ("Say which class.");
+  it now shows once there is a week to add.
+- **Reloads nobody asked for** (app): saving the person's language (every start, every resume, every switch) reloaded
+  every open screen; a start now makes 23 requests instead of 33, a language switch 23 instead of 49.
+- **Buttons a screen reader could not name** (app): a glass button with words on it (Notifications' Mark all as read,
+  Leave's New leave, Results' exam picker) was announced as just "button"; its words are now its name.
+- **Console blueprints**: a step switched and switched back, then saved, made a new version identical to the last; an
+  unchanged recipe now stays at its version and Save shows only for a real change.
+
 ## Bugs found while auditing (fix first)
 
 1. **[FIXED]** **Roll numbers sort as text** everywhere a list is in roll order: 1, 10, 11 … 19, 2, 20. `students.roll_no` is text and
@@ -413,7 +455,8 @@ a shortage report and a condonation workflow.
 - **zero period and assembly**; different bell times on Saturday (the plan says per day; check it is built for every
   section);
 - the **arrangement (substitution) register** printed daily, and **teacher load** against a limit (there is
-  `max_periods_per_week`).
+  `max_periods_per_week`): Change teacher shows "32 / 30" and still gives the lesson to a teacher past their limit,
+  with no word. A school setting should say whether the limit warns, needs a second person, or refuses.
 
 **Plan:** curriculum periods per grade; split lessons; a daily arrangement sheet; plan §6.5 generation.
 
