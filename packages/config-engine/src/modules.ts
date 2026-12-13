@@ -287,6 +287,7 @@ export const MODULES: ModuleManifest[] = localized([
     features: [
       { key: 'exams.resultsInApp', name: 'Results in the app', state: 'live' }, { key: 'exams.reportCards', name: 'The year’s result and report cards', state: 'live' },
       { key: 'exams.hpc', name: 'Areas rated beside the marks', state: 'live' }, { key: 'exams.admitCards', name: 'Admit cards', state: 'live' },
+      { key: 'exams.seating', name: 'Seating plans', state: 'live' },
     ],
     pages: [P('ex', 'Exams', 'exams', 'G X', '/exams', 'Teach', ['exams.read'], { tabs: [{ key: 'exams', label: 'Exams' }, { key: 'year-results', label: 'The year’s result', feature: 'exams.reportCards' }] })],
     app: [A('home', 'nextExam', 'Next exam', FAMILY), A('quick', 'enterMarks', 'Enter marks', ['teacher'])],

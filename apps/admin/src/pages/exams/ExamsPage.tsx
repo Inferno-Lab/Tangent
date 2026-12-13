@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, listLabel, listOptions, schoolToday, type ExamRow, type ListItem } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, TimeField, currentLanguage, useShake, useMore, EmptyState, t, EmptyNote, useUnsaved, Skeleton, FormError } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, TimeField, currentLanguage, useShake, useMore, EmptyState, t, EmptyNote, useUnsaved, Skeleton, FormError, Icon } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, Avatar, dateLabel, openPdf, problem, useOpenParam, useSetting, useTaughtSubjects } from '../../app/kit';
@@ -24,6 +24,8 @@ function ExamList({ tabs }: { tabs: React.ReactNode }) {
   const [classId, setClassId] = useState('');
   const [creating, setCreating] = useState(() => !!new URLSearchParams(window.location.search).get('new'));
   const [changing, setChanging] = useState<ExamRow | null>(null);
+  const [seating, setSeating] = useState(false);
+  const { shell } = useShellChrome();
   const [open, setOpen] = useOpenParam();
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
   const list = useQuery({ queryKey: ['exams', classId], queryFn: () => app.api.exams.list(classId || undefined) });
@@ -34,8 +36,9 @@ function ExamList({ tabs }: { tabs: React.ReactNode }) {
     <Page title={t('admin.exams_page.exams')} sub={t('admin.exams_page.schedules_marks_and_results')} tabs={tabs} toast={toast} loading={list.isLoading && !list.data}
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       filters={<Select compact aria-label={t('admin.exams_page.class')} value={classId} onChange={setClassId} options={[{ value: '', label: t('admin.exams_page.all_classes') }, ...(classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.exams_page.class_2', { name: c.name }) }))]} />}
-      actions={canWrite && <AddBtn onClick={() => setCreating(true)}>{t('admin.exams_page.new_exam')}</AddBtn>}
+      actions={canWrite && <>{shell?.features.includes('exams.seating') && <button className="btn" onClick={() => setSeating(true)}><Icon name="grid" />{t('admin.exams_page.seating_plan')}</button>}<AddBtn onClick={() => setCreating(true)}>{t('admin.exams_page.new_exam')}</AddBtn></>}
       overlays={<>
+        {seating && <SeatingDialog onClose={() => setSeating(false)} onDone={() => { setSeating(false); say(t('admin.exams_page.seating_ready')); }} />}
         {creating && <ExamDialog defaultClass={classId} onClose={() => setCreating(false)} onDone={(e) => { setCreating(false); refresh(qc); say(t('admin.exams_page.exam_added_to_the_schedule')); setOpen(e.id); }} />}
         {changing && <ExamDialog exam={changing} defaultClass={classId} onClose={() => setChanging(null)} onDone={() => { setChanging(null); refresh(qc); say(t('admin.exams_page.exam_changed_the_timetable_in')); }} />}
         {open && !changing && <ExamSheet id={open} onClose={() => setOpen(null)} onChange={(e) => setChanging(e)} onChanged={(m) => { refresh(qc); if (m) say(m); }} onRemoved={() => { setOpen(null); refresh(qc); say(t('admin.exams_page.exam_removed')); }} />}
@@ -80,6 +83,54 @@ function ExamCard({ e, onOpen }: { e: ExamRow; onOpen: () => void }) { const p =
 }
 
 type Paper = { on: string; from: string; to: string; room: string; max: string; invigilator: string };
+
+/** A seating plan for one sitting (a day and start time, every class's papers then), in the rooms picked, in their order. */
+function SeatingDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) { const app = useApp();
+  const opts = useQuery({ queryKey: ['exams', 'seating'], queryFn: app.api.exams.seating });
+  const [at, setAt] = useState('');
+  const [rooms, setRooms] = useState<string[]>([]);
+  const [mix, setMix] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<Record<string, string>>({});
+  const shake = useShake();
+  const sittings = opts.data?.sittings ?? [];
+  const sitting = sittings.find((s) => `${s.date} ${s.startsAt}` === at) ?? sittings[0];
+  // The rooms the sitting's papers name are picked to start with.
+  useEffect(() => { if (sitting && opts.data) setRooms(opts.data.rooms.filter((r) => sitting.rooms.some((n) => n.toLowerCase() === r.name.toLowerCase())).map((r) => r.id)); }, [sitting?.date, sitting?.startsAt, opts.data]);
+  const seats = (opts.data?.rooms ?? []).filter((r) => rooms.includes(r.id)).reduce((n, r) => n + (r.capacity ?? 0), 0);
+  const print = async () => {
+    if (!sitting) return;
+    setBusy(true);
+    try { await openPdf(app.api.exams.seatingPlan({ date: sitting.date, startsAt: sitting.startsAt, roomIds: (opts.data?.rooms ?? []).filter((r) => rooms.includes(r.id)).map((r) => r.id), mix })); onDone(); }
+    catch (e) { setErr(problem(e)); shake.hit(); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog title={t('admin.exams_page.seating_plan')} onClose={onClose} width={620} shake={shake.cls}>
+      {!opts.data ? <Skeleton kind="form" rows={3} /> : !sittings.length ? <EmptyNote icon="calendar" title={t('admin.exams_page.no_sittings')} body={t('admin.exams_page.no_sittings_body')} />
+        : !opts.data.rooms.length ? <EmptyNote icon="grid" title={t('admin.exams_page.no_rooms')} body={t('admin.exams_page.no_rooms_body')} /> : (
+        <div className="stack">
+          <SelectField label={t('admin.exams_page.sitting')} value={`${sitting!.date} ${sitting!.startsAt}`} onChange={(v) => { setAt(v); setErr({}); }}
+            options={sittings.map((s) => ({ value: `${s.date} ${s.startsAt}`, label: t('admin.exams_page.sitting_line', { date: dateLabel(s.date), time: s.startsAt, classes: new Intl.ListFormat(currentLanguage(), { type: 'unit' }).format(s.classes), n: s.students }) }))} />
+          <div className="fld">
+            <label>{t('admin.exams_page.rooms_in_order')}</label>
+            <div className="tgrow">
+              {opts.data.rooms.map((r) => <Checkbox key={r.id} checked={rooms.includes(r.id)} onChange={(on) => { setRooms(on ? [...rooms, r.id] : rooms.filter((x) => x !== r.id)); setErr({}); }}
+                label={r.capacity ? t('admin.exams_page.room_seats', { name: r.name, n: r.capacity }) : r.name} />)}
+            </div>
+            {err.roomIds && <div className="emsg" role="alert">{err.roomIds}</div>}
+            <small className="help" style={{ margin: 0 }}>{t('admin.exams_page.seats_of', { seats, n: sitting!.students })}</small>
+          </div>
+          <Checkbox checked={mix} onChange={setMix} label={t('admin.exams_page.mix_classes')} />
+          <FormError err={err} />
+        </div>
+      )}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+        <button className="btn" onClick={onClose}>{t('admin.exams_page.cancel')}</button>
+        {sitting && !!opts.data?.rooms.length && <button className="btn pri" disabled={busy || !rooms.length} onClick={() => void print()}>{busy ? t('admin.exams_page.making') : t('admin.exams_page.print_plan')}</button>}
+      </div>
+    </Dialog>
+  );
+}
 
 /** One form to add an exam or change it while its results are not out: each paper with its day, time, room and marks. */
 function ExamDialog({ exam, defaultClass, onClose, onDone }: { exam?: ExamRow; defaultClass: string; onClose: () => void; onDone: (e: ExamRow) => void }) { const app = useApp();

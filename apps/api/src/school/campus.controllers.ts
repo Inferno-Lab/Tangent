@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import {
-  TaxStatementQuery, AlbumInput, BookInput, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, RouteBill, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
+  TaxStatementQuery, SeatingInput, type SeatingOptions, AlbumInput, BookInput, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, RouteBill, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
   type AlbumRow, type BookRow, type BusRouteRow, type FileRow, type FileUpload, type LibraryView, type LoanRow, type OnlinePaymentRow, type PhotoRow, type PromotionPreview,
   type ReconRow, type RefundRow, type ReservationRow, type SchoolChannels, type TransportView, type YearView, CAPABILITY_LABELS, GiveBack, CancelReservation, DOC_KINDS, DocTemplate, type DocKind,
 } from '@tangent/contracts';
@@ -153,6 +153,15 @@ export class ReportCardsController {
     // The same classes as the exam's marks and results: a teacher prints their own classes' cards.
     await maySee(t, u, (await t.pool.query<{ class_id: string }>('select class_id from exams where id = $1', [id])).rows[0]?.class_id);
     sendPdf(reply, await this.docs.reportCard(t, id, student, null));
+  }
+
+  /** The sittings to come and the rooms, for a seating plan. */
+  @Get('seating') @Require('exams.write') @RequireModule('exams.seating')
+  seating(@Tenant() t: TenantCtx): Promise<SeatingOptions> { return this.docs.seatingOptions(t); }
+
+  @Post('seating') @Require('exams.write') @RequireModule('exams.seating') @HttpCode(200)
+  async seatingPlan(@Tenant() t: TenantCtx, @Body(new ZodPipe(SeatingInput)) b: SeatingInput, @Res() reply: FastifyReply): Promise<void> {
+    sendPdf(reply, await this.docs.seatingPlan(t, b));
   }
 
   /** The exam's admit cards: its whole class, or one student. */

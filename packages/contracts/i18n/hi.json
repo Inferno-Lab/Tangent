@@ -3483,5 +3483,19 @@
  "Dates": "तारीखें",
  "Day to come": "दिन बाद में बताया जाएगा",
  "Day, time and room": "दिन, समय और कमरा",
- "That admit card": "वह एडमिट कार्ड"
+ "That admit card": "वह एडमिट कार्ड",
+ "Class · roll · paper": "क्लास · रोल · पेपर",
+ "Nobody sits a paper then.": "उस समय कोई पेपर नहीं है।",
+ "Pick at least one room": "कम से कम एक कमरा चुनें",
+ "Pick rooms for {n} more.": "{n} और स्टूडेंट्स के लिए कमरे चुनें।",
+ "Say how many {room} seats in Timetable → Rooms.": "टाइमटेबल → कमरे में बताएँ कि {room} में कितनी सीटें हैं।",
+ "Seat · student": "सीट · स्टूडेंट",
+ "Seating plan": "बैठक व्यवस्था",
+ "Seating plan: {room}": "बैठक व्यवस्था: {room}",
+ "Seating plans": "बैठक व्यवस्था",
+ "Sitting": "पेपर का समय",
+ "These rooms seat {seats}; {n} students sit then.": "इन कमरों में {seats} सीटें हैं; उस समय {n} स्टूडेंट्स पेपर देंगे।",
+ "Who sits there": "कौन बैठेगा",
+ "{class}: roll {from} to {to}": "{class}: रोल {from} से {to}",
+ "{room} has no number of seats.": "{room} में सीटों की संख्या नहीं दी गई है।"
 }

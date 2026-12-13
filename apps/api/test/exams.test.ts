@@ -276,5 +276,32 @@ describe('results checked before they go out', () => {
     } finally { await h.entitle({ features: {} }); }
     await call('DELETE', `/v1/exams/${e.id}`);
   });
+
+  it('seats a sitting of two classes in the rooms chosen, and says what is missing', async () => {
+    const [a] = await subjects();
+    const day = addDays(schoolToday(), 31);
+    const [c1, c2] = [await h.classId('8 A'), await h.classId('9 A')];
+    const name = `Seated ${Date.now()}`;
+    const made = (await call('POST', '/v1/exams', { name, kind: 'term', classId: c1, alsoClassIds: [c2], startsOn: day, endsOn: day,
+      subjects: [{ subjectId: a, onDate: day, startsAt: '13:30', endsAt: '15:30', room: 'Hall 1', maxMarks: 80 }] })).json;
+    expect(made.id).toBeTruthy();
+    const n = (await h.schoolSql<{ n: string }>("select count(*) n from students where class_id = any($1) and status = 'active'", [[c1, c2]]))[0]!.n;
+    await h.schoolSql("insert into rooms (id, name, capacity) values ('room_seat_s', 'Seat test small', 5), ('room_seat_b', 'Seat test big', 500), ('room_seat_n', 'Seat test bare', null) on conflict do nothing");
+    try {
+      const opts = (await call('GET', '/v1/exams/seating')).json;
+      const sitting = opts.sittings.find((x: { date: string; startsAt: string }) => x.date === day && x.startsAt === '13:30');
+      expect([sitting?.students, sitting?.classes]).toEqual([Number(n), ['8 A', '9 A']]);
+      const few = await call('POST', '/v1/exams/seating', { date: day, startsAt: '13:30', roomIds: ['room_seat_s'], mix: true });
+      expect([few.status, typeof few.json.fields?.roomIds]).toEqual([400, 'string']);
+      expect((await call('POST', '/v1/exams/seating', { date: day, startsAt: '13:30', roomIds: ['room_seat_n'], mix: true })).json.fields?.roomIds).toMatch(/Seat test bare/);
+      const plan = await h.app.inject({ method: 'POST', url: '/v1/exams/seating', headers: { 'x-school': h.slug, authorization: `Bearer ${token}` }, payload: { date: day, startsAt: '13:30', roomIds: ['room_seat_s', 'room_seat_b'], mix: true } });
+      expect([plan.statusCode, plan.rawPayload.subarray(0, 5).toString()]).toEqual([200, '%PDF-']);
+      await h.entitle({ features: { 'exams.seating': false } });
+      try { expect((await call('GET', '/v1/exams/seating')).status).toBe(423); } finally { await h.entitle({ features: {} }); }
+    } finally {
+      await h.schoolSql("delete from rooms where id like 'room_seat_%'");
+      for (const e of (await call('GET', '/v1/exams')).json.filter((x: { name: string }) => x.name === name)) await call('DELETE', `/v1/exams/${e.id}`);
+    }
+  });
 });
 

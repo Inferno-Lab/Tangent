@@ -1,13 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { notFound } from '@tangent/nest-kit';
+import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { FilesService } from './files.service.js';
 import { LearningService } from './learning.service.js';
 import { pdf, type PdfLine } from './pdf.js';
 import { SettingsService } from './support.js';
-import { withBlanks, listLabel, DEFAULT_TEMPLATES, gradeIn, pctOfGrade, schoolToday, fmtDate, fmtMoney, fmtNumber, readReceiptTax, ownText, taxYearOf, taxYearSpan, tx, type Block, type DocKind, type DocTemplate, type DocTemplates } from '@tangent/contracts';
+import { withBlanks, listLabel, DEFAULT_TEMPLATES, gradeIn, pctOfGrade, schoolToday, fmtDate, fmtMoney, fmtNumber, readReceiptTax, ownText, taxYearOf, taxYearSpan, tx, type Block, type DocKind, type DocTemplate, type DocTemplates, type SeatingInput, type SeatingOptions } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
 import { blocksUse, studentValues } from './student-values.js';
+import { seat } from './seating.js';
+
+const groupBy = <T>(xs: T[], key: (x: T) => string): Map<string, T[]> => {
+  const m = new Map<string, T[]>();
+  for (const x of xs) m.set(key(x), [...(m.get(key(x)) ?? []), x]);
+  return m;
+};
 
 // A receipt or report card is written in the school's own way: its currency, its dates.
 const date = (d: string) => fmtDate(d, 'long');
@@ -235,5 +242,57 @@ export class DocumentsService {
       remark: (await t.pool.query<{ remark: string }>('select remark from exam_remarks where exam_id = $1 and student_id = $2', [examId, studentId])).rows[0]?.remark ?? '',
     };
     return { name: `${s.admission_no}-${res.exam.name.replace(/[^\w-]+/g, '_')}.pdf`, ...(await this.render(t, 'reportCard', fill, lines, draft, {}, studentId)) };
+  }
+
+  /** The sittings still to come (each day and start time with papers, every class's together), and the rooms and their seats. */
+  async seatingOptions(t: TenantCtx): Promise<SeatingOptions> {
+    const sittings = (await t.pool.query<{ date: string; starts_at: string; ends_at: string | null; classes: string[]; students: string; rooms: string[] | null }>(
+      `select x.on_date::text date, x.starts_at, max(x.ends_at) ends_at, array_agg(distinct c.name order by c.name) classes, count(distinct s.id) students,
+              array_agg(distinct x.room) filter (where x.room <> '') rooms
+         from exam_subjects x join exams e on e.id = x.exam_id join classes c on c.id = e.class_id
+         join students s on s.class_id = e.class_id and s.status = 'active' and not exists (select 1 from student_skips k where k.student_id = s.id and k.subject_id = x.subject_id)
+        where x.on_date >= $1 and x.starts_at is not null group by x.on_date, x.starts_at order by x.on_date, x.starts_at limit 60`, [schoolToday()])).rows;
+    const rooms = (await t.pool.query<{ id: string; name: string; capacity: number | null }>('select id, name, capacity from rooms order by lower(name)')).rows;
+    return { sittings: sittings.map((r) => ({ date: r.date, startsAt: r.starts_at, endsAt: r.ends_at, classes: r.classes, students: Number(r.students), rooms: r.rooms ?? [] })), rooms };
+  }
+
+  /**
+   * A sitting's seating plan: first who goes to which room (for the doors), then a page a room with each seat, who sits it
+   * and the paper they sit.
+   */
+  async seatingPlan(t: TenantCtx, b: SeatingInput): Promise<{ name: string; data: Buffer }> {
+    const who = (await t.pool.query<{ id: string; name: string; roll_no: string; class_id: string; class: string; subject: string }>(
+      `select distinct on (s.id) s.id, s.name, s.roll_no, c.id class_id, c.name class, coalesce(sub.name, x.subject_id) subject
+         from exam_subjects x join exams e on e.id = x.exam_id join classes c on c.id = e.class_id left join subjects sub on sub.id = x.subject_id
+         join students s on s.class_id = e.class_id and s.status = 'active' and not exists (select 1 from student_skips k where k.student_id = s.id and k.subject_id = x.subject_id)
+        where x.on_date = $1 and x.starts_at = $2 order by s.id, sub.name`, [b.date, b.startsAt])).rows;
+    if (!who.length) throw new ApiError('validation', tx('Nobody sits a paper then.'));
+    const found = new Map((await t.pool.query<{ id: string; name: string; capacity: number | null }>('select id, name, capacity from rooms where id = any($1)', [b.roomIds])).rows.map((r) => [r.id, r]));
+    const rooms = b.roomIds.map((id) => found.get(id)).filter((r) => r !== undefined);
+    const bare = rooms.find((r) => !r.capacity);
+    if (bare) throw new ApiError('validation', tx('{room} has no number of seats.', { room: bare.name }), { fields: { roomIds: tx('Say how many {room} seats in Timetable → Rooms.', { room: bare.name }) } });
+    // Classes in the order the school lists them, and each class in roll order (roll 2 before roll 10).
+    const byRoll = (a: { roll_no: string; name: string }, z: { roll_no: string; name: string }) => (a.roll_no || '').localeCompare(z.roll_no || '', undefined, { numeric: true }) || a.name.localeCompare(z.name);
+    const classes = [...groupBy(who, (s) => s.class_id).values()].sort((a, z) => a[0]!.class.localeCompare(z[0]!.class, undefined, { numeric: true })).map((c) => c.sort(byRoll));
+    const seats = rooms.reduce((n, r) => n + r.capacity!, 0);
+    const plan = seat(classes, rooms.map((r) => ({ id: r.id, capacity: r.capacity! })), b.mix);
+    if (!plan) throw new ApiError('validation', tx('These rooms seat {seats}; {n} students sit then.', { seats, n: who.length }), { fields: { roomIds: tx('Pick rooms for {n} more.', { n: who.length - seats }) } });
+    const header = await this.header(t);
+    const when = `${date(b.date)} · ${b.startsAt}`;
+    const lines: PdfLine[] = [...header, { as: 'title', text: tx('Seating plan'), size: 18, bold: true }, { as: 'fact', text: tx('Sitting'), right: when }, { as: 'th', text: tx('Room'), right: tx('Who sits there'), bold: true }];
+    for (const r of rooms) {
+      const here = plan.filter((p) => p.roomId === r.id);
+      if (!here.length) continue;
+      const ranges = [...groupBy(here, (p) => p.student.class).entries()].map(([cls, ps]) => tx('{class}: roll {from} to {to}', { class: cls, from: ps[0]!.student.roll_no || '-', to: ps.at(-1)!.student.roll_no || '-' }));
+      lines.push({ as: 'row', text: r.name, right: ranges.join(', ') });
+    }
+    for (const r of rooms) {
+      const here = plan.filter((p) => p.roomId === r.id);
+      if (!here.length) continue;
+      lines.push({ text: '', page: true }, ...header, { as: 'title', text: tx('Seating plan: {room}', { room: r.name }), size: 18, bold: true }, { as: 'fact', text: tx('Sitting'), right: when },
+        { as: 'th', text: tx('Seat · student'), right: tx('Class · roll · paper'), bold: true },
+        ...here.map((p): PdfLine => ({ as: 'row', text: `${p.seat}. ${p.student.name}`, right: `${p.student.class} · ${p.student.roll_no || '-'} · ${p.student.subject}` })));
+    }
+    return { name: `${tx('Seating plan')} ${b.date} ${b.startsAt.replace(':', '')}.pdf`, data: await pdf(lines, { logo: await this.files.logoBytes(t), size: 'A4', ...(await this.settings.look(t)) }) };
   }
 }

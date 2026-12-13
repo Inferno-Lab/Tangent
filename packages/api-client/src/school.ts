@@ -1,4 +1,4 @@
-import type { ChequeResult, CreditPayBack, FeeCredit, ReceiptCreate, ReceiptDone, ConcessionPut, ConcessionRow,
+import type { SeatingInput, SeatingOptions, ChequeResult, CreditPayBack, FeeCredit, ReceiptCreate, ReceiptDone, ConcessionPut, ConcessionRow,
   YearResults, AreasPut, WaiverPut, TaughtRow, OptionGroup, OptionStudent, OptionsPut,
   FormInput, SessionRow, FormRow, FormResponseRow, ChangeRequestCreate, ChangeRequestRow, PasswordChange, ReportQuery, EventReply, InvoiceDetail, WaiverRequest, ReceiptCancel, SlotCreate, WeekOf, StudentPatch, GuardiansPut, GuardianRow, DataRequestCreate, DataRequestDecision, DataRequestRow, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EnquiryRow, EventRow, EventSave, ExamCreate, ExamMarksPut, ExamMarksView, ExamResults, ExamRow,
   HomeworkCreate, HomeworkDetail, HomeworkMarks, HomeworkRow, InvoiceListQuery, InvoiceListRow, InvoiceListSummary, ReceiptRow, ReportData, ReportInfo, RoleDefSave, RoleRow, StudentLeaveInput, ApplyInfo, EnquiryApply, RegisterPart, RoomRow, RoomSave, RoomDay, RoomBookingCreate, PeriodTimesRow, PeriodTimesPut, ExamRemarksPut, StaffCreate, StaffPatch, StaffRow, StaffName,
@@ -155,6 +155,8 @@ export function schoolApi(h: Http) {
       takeBackYear: (classId: string) => h.post<YearResults>(`/v1/results/year/${classId}/take-back`),
       yearSheet: (classId: string) => h.blob(`/v1/results/year/${classId}/sheet`),
       yearCards: (classId: string, studentId?: string) => h.blob(`/v1/results/year/${classId}/cards${studentId ? `?studentId=${encodeURIComponent(studentId)}` : ''}`),
+      seating: () => h.get<SeatingOptions>('/v1/exams/seating'),
+      seatingPlan: (b: SeatingInput) => h.postBlob('/v1/exams/seating', b),
       admitCards: (examId: string, studentId?: string) => h.blob(`/v1/exams/${examId}/admit-cards${studentId ? `?studentId=${encodeURIComponent(studentId)}` : ''}`),
     },
     staff: {

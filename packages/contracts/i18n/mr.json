@@ -1094,5 +1094,20 @@
  "Dates": "तारखा",
  "Day to come": "दिवस नंतर कळवला जाईल",
  "Day, time and room": "दिवस, वेळ आणि खोली",
- "That admit card": "ते प्रवेशपत्र"
+ "That admit card": "ते प्रवेशपत्र",
+ "Class · roll · paper": "वर्ग · रोल · पेपर",
+ "Nobody sits a paper then.": "त्या वेळी कोणताही पेपर नाही.",
+ "Pick at least one room": "किमान एक खोली निवडा",
+ "Pick rooms for {n} more.": "आणखी {n} विद्यार्थ्यांसाठी खोल्या निवडा.",
+ "Say how many {room} seats in Timetable → Rooms.": "वेळापत्रक → खोल्या येथे {room} मध्ये किती जागा आहेत ते सांगा.",
+ "Seat · student": "जागा · विद्यार्थी",
+ "Seating plan": "बैठक व्यवस्था",
+ "Seating plan: {room}": "बैठक व्यवस्था: {room}",
+ "Seating plans": "बैठक व्यवस्था",
+ "Sitting": "पेपरची वेळ",
+ "These rooms seat {seats}; {n} students sit then.": "या खोल्यांमध्ये {seats} जागा आहेत; त्या वेळी {n} विद्यार्थी पेपर देतील.",
+ "Who sits there": "कोण बसेल",
+ "{class}: roll {from} to {to}": "{class}: रोल {from} ते {to}",
+ "{room} has no number of seats.": "{room} मध्ये जागांची संख्या दिलेली नाही.",
+ "Rooms": "खोल्या"
 }

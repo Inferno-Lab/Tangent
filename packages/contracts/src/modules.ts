@@ -88,6 +88,21 @@ export const ExamMarksPut = z.object({
 });
 export type ExamMarksPut = z.infer<typeof ExamMarksPut>;
 
+/** A seating plan for one sitting (a day and a start time, every class's papers then): the rooms filled in the order given. */
+export const SeatingInput = z.object({
+  date: IsoDate,
+  startsAt: z.string().regex(/^\d{2}:\d{2}$/),
+  roomIds: z.array(z.string().min(1)).min(1, 'Pick at least one room').max(60),
+  /** Classes side by side seat by seat, so neighbours sit different papers; or each class together. */
+  mix: z.boolean().default(true),
+});
+export type SeatingInput = z.infer<typeof SeatingInput>;
+/** The sittings still to come, and the rooms with the seats each has. */
+export interface SeatingOptions {
+  sittings: { date: string; startsAt: string; endsAt: string | null; classes: string[]; students: number; rooms: string[] }[];
+  rooms: { id: string; name: string; capacity: number | null }[];
+}
+
 export interface ExamRow {
   id: string;
   name: string;
