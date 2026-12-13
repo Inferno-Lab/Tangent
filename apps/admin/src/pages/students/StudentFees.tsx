@@ -15,6 +15,7 @@ export function StudentFees({ id, say }: { id: string; say: (m: string) => void 
   const sees = app.user.permissions.includes('fees.read') && !!shell?.modules.includes('fees');
   const q = useQuery({ queryKey: ['invoices', 'student', id], queryFn: () => app.api.fees.invoices(id), enabled: sees });
   const given = useQuery({ queryKey: ['concessions', id], queryFn: () => app.api.fees.concessions(id), enabled: sees && !!shell?.features.includes('fees.concessions') });
+  const credit = useQuery({ queryKey: ['invoices', 'credit', id], queryFn: () => app.api.fees.credit(id), enabled: sees });
   if (!sees) return null;
   const status = { paid: t('admin.student_fees.paid'), partial: t('admin.student_fees.partial'), due: t('admin.student_fees.due'), overdue: t('admin.student_fees.overdue') };
   return (
@@ -30,6 +31,7 @@ export function StudentFees({ id, say }: { id: string; say: (m: string) => void 
           ))}
         </div>
       )}
+      {(credit.data?.balance ?? 0) > 0 && <div className="kv"><span>{t('admin.student_fees.credit')}<small style={{ display: 'block' }}>{t('admin.student_fees.credit_body')}</small></span><b className="num">{fmtMoney(credit.data!.balance)}</b></div>}
       {given.data?.map((c) => <Concession key={c.key} c={c} studentId={id} say={say} may={app.user.permissions.includes('fees.waive')} />)}
     </div>
   );

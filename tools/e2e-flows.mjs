@@ -245,7 +245,25 @@ await flow('admin: fees page lists overdue families and opens a payment', { stor
   await expectVisible(p.getByRole('heading', { name: 'Overdue', exact: true }), 'the overdue list');
   await p.getByRole('button', { name: 'Collect', exact: true }).first().click();
   await expectVisible(p.getByText(/Collect a fee from/), 'the payment dialog');
-  await p.keyboard.press('Escape');
+  // A cheque at the desk: it needs its number, and its receipt waits for the bank.
+  const d = p.getByRole('dialog');
+  await expectVisible(d.getByRole('checkbox').first(), 'the family\u2019s bills');
+  await pick(p, d, 'Paid by', 'Cheque');
+  await d.getByRole('button', { name: 'Record payment' }).click();
+  await expectVisible(d.getByText('Write the cheque\u2019s number.'), 'the missing cheque number');
+  await d.getByLabel('Cheque number').fill('004512');
+  await d.getByLabel('Bank').fill('City Bank');
+  await d.getByRole('button', { name: 'Record payment' }).click();
+  const toast = p.getByText(/^Receipt (\S+) for .*, subject to the cheque clearing$/);
+  await expectVisible(toast, 'the pending receipt toast');
+  const no = (await toast.first().textContent()).match(/^Receipt (\S+) /)[1];
+  // The receipts list marks it, and whoever banks the money clears it from the bill.
+  await p.goto(`${ADMIN}/s/${slug}/fees/receipts`, { waitUntil: 'networkidle' });
+  const row = p.getByRole('button', { name: `Open receipt ${no}` });
+  await expectVisible(row.getByText('Cheque to clear'), 'the waiting cheque');
+  await row.click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Cleared', exact: true }).click();
+  await expectVisible(p.getByText(`The cheque on ${no} cleared.`), 'the cleared toast');
 });
 
 await flow('admin: the school edits its own profile, sees none of what Tangent sets, and asks Tangent for it', { storage: adminStore }, async (p) => {

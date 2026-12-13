@@ -99,7 +99,7 @@ export function InvoicesPage({ view, tabs }: { view: 'invoices' | 'receipts'; ta
                 {rec.data!.items.map((r) => (
                   <button className="rowbtn" key={r.id} onClick={() => setOpened(r.invoiceId)} aria-label={tr('admin.invoices_page.open_receipt', { receiptNo: r.receiptNo })}>
                     <div className="grd rw" style={{ '--cols': '150px minmax(0,1.5fr) minmax(0,1.2fr) 100px 100px' } as React.CSSProperties}>
-                      <b className="num" style={{ font: '700 13px var(--fb)' }}>{r.receiptNo}</b>
+                      <span style={{ minWidth: 0 }}><b className="num" style={{ font: '700 13px var(--fb)' }}>{r.receiptNo}</b>{r.status !== 'cleared' && <small style={{ display: 'block', marginTop: 4 }}><span className={`chip ${r.status === 'pending' ? 'a' : 'c'}`}>{r.status === 'pending' ? tr('admin.invoice_sheet.cheque_waiting') : tr('admin.invoice_sheet.cheque_bounced')}</span></small>}</span>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><Avatar name={r.studentName} size={28} /><b data-tip={r.studentName} style={{ font: '700 14px var(--fb)', overflowWrap: 'anywhere' }}>{r.studentName}</b></span>
                       <span className="hs" data-tip={r.title} style={{ font: '600 13px var(--fb)', color: 'var(--ink2)', overflowWrap: 'anywhere' }}>{r.title}</span>
                       <span style={{ font: '600 13px var(--fb)', color: 'var(--ink3)' }}>{dateLabel(r.paidOn)}</span>

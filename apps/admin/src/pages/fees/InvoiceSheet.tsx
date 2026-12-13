@@ -26,11 +26,14 @@ export function InvoiceSheet({ id, onClose, say, onCollect }: { id: string; onCl
   const shake = useShake();
   const q = useQuery({ queryKey: ['invoice', id], queryFn: () => app.api.invoices.one(id) });
   const pdf = useReceiptPdf(say);
-  const [ask, setAsk] = useState<null | { kind: 'waive' | 'cancel' } | { kind: 'receipt'; paymentId: string; receiptNo: string }>(null);
+  const [ask, setAsk] = useState<null | { kind: 'waive' | 'cancel' } | { kind: 'receipt' | 'bounce'; paymentId: string; receiptNo: string }>(null);
   const [f, setF] = useState({ amount: '', reason: '' });
   const [err, setErr] = useState<Record<string, string>>({});
   const methods = useShellChrome().shell?.school.paymentMethods ?? [];
   const may = app.user.permissions.includes('fees.collect');
+  // Cheques are cleared or marked returned by whoever banks the school's money.
+  const banks = app.user.permissions.includes('fees.refund');
+  const clear = useMutation({ mutationFn: (no: string) => app.api.fees.cheque(no, { cleared: true, reason: '' }), onSuccess: async (_x, no) => done(await app.api.invoices.one(id), t('admin.invoice_sheet.cheque_cleared', { receiptNo: no })), onError: (e) => say((e as Error).message, 'bad') });
   const done = (d: InvoiceDetail, m: string) => {
     qc.setQueryData(['invoice', id], d);
     void qc.invalidateQueries({ predicate: (x) => ['invoices', 'receipts', 'approvals', 'shell'].includes(String(x.queryKey[0])) });
@@ -40,9 +43,10 @@ export function InvoiceSheet({ id, onClose, say, onCollect }: { id: string; onCl
     mutationFn: () => {
       if (!ask) throw new Error(t('admin.invoice_sheet.nothing_to_send'));
       if (ask.kind === 'receipt') return app.api.invoices.cancelReceipt(ask.paymentId, { reason: f.reason.trim() });
+      if (ask.kind === 'bounce') return app.api.fees.cheque(ask.receiptNo, { cleared: false, reason: f.reason.trim() }).then(() => app.api.invoices.one(id));
       return app.api.invoices.waive(id, { amount: ask.kind === 'cancel' ? 1 : Number(f.amount), reason: f.reason.trim(), cancel: ask.kind === 'cancel' });
     },
-    onSuccess: (d) => done(d, t('admin.invoice_sheet.sent_to_approvals_someone_who')),
+    onSuccess: (d) => done(d, ask?.kind === 'bounce' ? t('admin.invoice_sheet.cheque_returned', { receiptNo: ask.receiptNo }) : t('admin.invoice_sheet.sent_to_approvals_someone_who')),
     onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   const go = () => {
@@ -72,11 +76,15 @@ export function InvoiceSheet({ id, onClose, say, onCollect }: { id: string; onCl
             {!d.payments.length && <EmptyNote icon="payments" title={t('admin.invoice_sheet.nothing_paid_yet')} body={t('admin.invoice_sheet.each_payment_against_this_invoice')} />}
             {d.payments.map((p) => (
               <div key={p.id} className="kv" style={{ alignItems: 'center', gap: 8 }}>
-                <span style={{ minWidth: 0 }}>{p.receiptNo} · {dateLabel(p.paidOn)} · {methods.find((m) => m.key === p.method)?.name ?? t('admin.meetings.online')}{p.cancelled && <small style={{ display: 'block', color: 'var(--bad)' }}>{t('admin.invoice_sheet.cancelled')}{' '}{p.cancelReason}</small>}</span>
+                <span style={{ minWidth: 0 }}>{p.receiptNo} · {dateLabel(p.paidOn)} · {methods.find((m) => m.key === p.method)?.name ?? (p.method === 'credit' ? t('admin.invoice_sheet.credit') : t('admin.meetings.online'))}{p.reference ? ` · ${p.reference}` : ''}{p.bank ? ` · ${p.bank}` : ''}
+                  {p.status === 'pending' && <small style={{ display: 'block' }}><span className="chip a">{t('admin.invoice_sheet.cheque_waiting')}</span></small>}
+                  {p.cancelled && <small style={{ display: 'block', color: 'var(--bad)' }}>{p.status === 'bounced' ? t('admin.invoice_sheet.cheque_returned_short') : t('admin.invoice_sheet.cancelled')}{' '}{p.cancelReason}</small>}</span>
                 <b style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                   {fmtMoney(p.amount)}
                   <button className="btn sm" onClick={() => pdf(p.id)}>{t('admin.invoice_sheet.receipt')}</button>
-                  {may && !p.cancelled && p.method !== 'online' && !d.pending && <button className="btn sm" onClick={() => setAsk({ kind: 'receipt', paymentId: p.id, receiptNo: p.receiptNo })}>{t('admin.invoice_sheet.cancel')}</button>}
+                  {banks && p.status === 'pending' && <><button className="btn sm" disabled={clear.isPending} onClick={() => clear.mutate(p.receiptNo)}>{t('admin.invoice_sheet.cleared')}</button>
+                    <button className="btn sm" onClick={() => setAsk({ kind: 'bounce', paymentId: p.id, receiptNo: p.receiptNo })}>{t('admin.invoice_sheet.returned')}</button></>}
+                  {may && !p.cancelled && p.status !== 'pending' && p.method !== 'online' && !d.pending && <button className="btn sm" onClick={() => setAsk({ kind: 'receipt', paymentId: p.id, receiptNo: p.receiptNo })}>{t('admin.invoice_sheet.cancel')}</button>}
                 </b>
               </div>
             ))}
@@ -84,8 +92,9 @@ export function InvoiceSheet({ id, onClose, say, onCollect }: { id: string; onCl
           {d.pending && <p className="help" style={{ margin: 0 }}>{t('admin.invoice_sheet.waiting_in_approvals')}{' '}{d.pending.title}.</p>}
           {ask && (
             <div className="card" style={{ padding: 16, display: 'grid', gap: 10 }}>
-              {ask.kind !== 'receipt' && <Segmented label={t('admin.invoice_sheet.what_to_ask')} value={ask.kind} onChange={(k) => setAsk({ kind: k })} options={[{ value: 'waive', label: t('admin.invoice_sheet.waive_part_of_it') }, { value: 'cancel', label: t('admin.invoice_sheet.cancel_the_left', { fmtMoney: fmtMoney(d.outstanding) }) }]} />}
+              {(ask.kind === 'waive' || ask.kind === 'cancel') && <Segmented label={t('admin.invoice_sheet.what_to_ask')} value={ask.kind} onChange={(k) => setAsk({ kind: k })} options={[{ value: 'waive', label: t('admin.invoice_sheet.waive_part_of_it') }, { value: 'cancel', label: t('admin.invoice_sheet.cancel_the_left', { fmtMoney: fmtMoney(d.outstanding) }) }]} />}
               {ask.kind === 'receipt' && <b style={{ font: '700 14px var(--fb)' }}>{t('admin.invoice_sheet.cancel_receipt')}{' '}{ask.receiptNo}</b>}
+              {ask.kind === 'bounce' && <b style={{ font: '700 14px var(--fb)' }}>{t('admin.invoice_sheet.cheque_returned_for', { receiptNo: ask.receiptNo })}</b>}
               {ask.kind === 'waive' && <NumberField label={t('admin.invoice_sheet.amount_to_waive_at_most', { fmtMoney: fmtMoney(d.outstanding) })} value={f.amount} onChange={(amount) => { setF({ ...f, amount }); setErr({}); }} error={err.amount} min={0} max={d.outstanding} decimals />}
               <AreaField label={t('admin.invoice_sheet.why')} value={f.reason} onChange={(reason) => { setF({ ...f, reason }); setErr({}); }} error={err.reason} rows={2} maxLength={300} placeholder={ask.kind === 'receipt' ? t('admin.invoice_sheet.recorded_against_the_wrong_student') : t('admin.invoice_sheet.sibling_concession_agreed_with_the')} />
               <FormError err={err} />
