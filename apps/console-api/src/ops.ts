@@ -192,7 +192,7 @@ export class Admin {
     const r = await this.invoice(id);
     if (r.status === 'paid') throw new ApiError('conflict', 'That invoice is paid already.');
     if (r.status === 'cancelled') throw new ApiError('conflict', tx('That invoice was cancelled with a credit note.'));
-    const s = (await this.db.pool.query<{ name: string; contact: { name: string; email: string }; taxNumber: string }>('select name, contact, gstin "taxNumber" from schools where id = $1', [r.schoolId])).rows[0]!;
+    const s = (await this.db.pool.query<{ name: string; contact: { name: string; email: string }; taxNumber: string }>('select name, contact, tax_number "taxNumber" from schools where id = $1', [r.schoolId])).rows[0]!;
     if (!s.contact?.email) throw new ApiError('validation', tx('{name} has no contact email. Add one under its details first.', { name: s.name }));
     // In the currency the invoice was made in: the school's contract's (D13).
     const m = (n: number) => fmtMoney(n, r.currency);

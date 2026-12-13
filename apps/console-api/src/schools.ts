@@ -100,8 +100,7 @@ export class Schools {
     // A new end date (or notice) starts the renewal reminders again.
     const was = r.contract as { endsOn?: string | null; noticeDays?: number };
     const renewalMoved = (was.endsOn ?? null) !== b.contract.endsOn || (was.noticeDays ?? 60) !== b.contract.noticeDays;
-    // india-pack: the tax number column’s first name; every country’s is in it.
-    await this.db.pool.query('update schools set contact = $2, gstin = $3, board = $4, contract = $5, residency = $6, renewal_reminded = case when $7 then null else renewal_reminded end where id = $1',
+    await this.db.pool.query('update schools set contact = $2, tax_number = $3, board = $4, contract = $5, residency = $6, renewal_reminded = case when $7 then null else renewal_reminded end where id = $1',
       [r.id, JSON.stringify(b.contact), b.taxNumber, b.board, JSON.stringify(b.contract), b.residency, renewalMoved]);
     await this.db.audit(user, 'school.details', 'school', r.id, { board: b.board, contract: b.contract, residency: b.residency });
   }

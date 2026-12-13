@@ -197,7 +197,7 @@ describe('modules per school', () => {
     await push({ trialUntil: null });
     const d = (await h.c('GET', `/console/v1/schools/${id}`, { token: t })).json;
     const details = (b: Record<string, unknown>) => h.c('PATCH', `/console/v1/schools/${id}/details`, { token: t,
-      body: { contact: { name: d.contact.name || 'Office', phone: d.contact.phone || '+14155550100', email: d.contact.email || 'office@example.org' }, taxNumber: d.gstin, board: d.board, ...b } });
+      body: { contact: { name: d.contact.name || 'Office', phone: d.contact.phone || '+14155550100', email: d.contact.email || 'office@example.org' }, taxNumber: d.taxNumber, board: d.board, ...b } });
     expect((await details({ contract: { currency: 'USD', rate: null, perStudentYear: null } })).status).toBe(400);
     expect((await details({ residency: 'somewhere-else' })).status).toBe(400);
     const ok = await details({ contract: { currency: 'USD', rate: 0.012, perStudentYear: null }, residency: d.region });
