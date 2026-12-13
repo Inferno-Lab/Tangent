@@ -46,6 +46,11 @@ Receipt _$ReceiptFromJson(Map<String, dynamic> json) => Receipt(
   method: json['method'] as String,
   reference: json['reference'] as String,
   number: json['number'] as String? ?? '',
+  lines:
+      (json['lines'] as List<dynamic>?)
+          ?.map((e) => ReceiptLine.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
 );
 
 Map<String, dynamic> _$ReceiptToJson(Receipt instance) => <String, dynamic>{
@@ -57,7 +62,21 @@ Map<String, dynamic> _$ReceiptToJson(Receipt instance) => <String, dynamic>{
   'method': instance.method,
   'reference': instance.reference,
   'number': instance.number,
+  'lines': instance.lines.map((e) => e.toJson()).toList(),
 };
+
+ReceiptLine _$ReceiptLineFromJson(Map<String, dynamic> json) => ReceiptLine(
+  title: json['title'] as String,
+  student: json['student'] as String,
+  amount: json['amount'] as num,
+);
+
+Map<String, dynamic> _$ReceiptLineToJson(ReceiptLine instance) =>
+    <String, dynamic>{
+      'title': instance.title,
+      'student': instance.student,
+      'amount': instance.amount,
+    };
 
 FeeAccount _$FeeAccountFromJson(Map<String, dynamic> json) => FeeAccount(
   studentId: json['studentId'] as String,

@@ -102,6 +102,7 @@ class Receipt {
     required this.method,
     required this.reference,
     this.number = '',
+    this.lines = const [],
   });
 
   factory Receipt.fromJson(Map<String, dynamic> json) => _$ReceiptFromJson(json);
@@ -118,7 +119,27 @@ class Receipt {
   @JsonKey(defaultValue: '')
   final String number;
 
+  /// Every bill one payment covered, when it covered more than one (brothers' and sisters' too); empty for one bill.
+  @JsonKey(defaultValue: <ReceiptLine>[])
+  final List<ReceiptLine> lines;
+
+  /// What the payment came to: all its lines, or the one bill.
+  num get total => lines.isEmpty ? amount : lines.fold<num>(0, (a, l) => a + l.amount);
+
   Map<String, dynamic> toJson() => _$ReceiptToJson(this);
+}
+
+@JsonSerializable()
+class ReceiptLine {
+  const ReceiptLine({required this.title, required this.student, required this.amount});
+
+  factory ReceiptLine.fromJson(Map<String, dynamic> json) => _$ReceiptLineFromJson(json);
+
+  final String title;
+  final String student;
+  final num amount;
+
+  Map<String, dynamic> toJson() => _$ReceiptLineToJson(this);
 }
 
 @JsonSerializable()
