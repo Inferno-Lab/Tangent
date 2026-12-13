@@ -190,8 +190,10 @@ export async function pdf(lines: PdfLine[], opts: { logo?: Buffer | null; size?:
       if (img) {
         const w = card ? 48 : 90;
         const h = Math.min(w * 1.3, (w * img.height) / img.width);
-        page.drawImage(img, { x: WIDTH - M - w, y: (card ? top : y) - h, width: w, height: h });
-        clear = y - h;
+        // Under the last line's descenders and marks (y is that line's baseline).
+        const from = card ? top : y - 8;
+        page.drawImage(img, { x: WIDTH - M - w, y: from - h, width: w, height: h });
+        clear = from - h;
       }
       continue;
     }
@@ -210,6 +212,8 @@ export async function pdf(lines: PdfLine[], opts: { logo?: Buffer | null; size?:
       }
       continue;
     }
+    // A table starts under a code or photo, so its header bar and its rows are one width.
+    if (!card && l.as === 'th' && y > clear) y = clear;
     // Words keep clear of a code or photo at the right margin until they are past it.
     if (!card) side = y > clear ? 124 : 0;
     const size = l.size ?? 11;
