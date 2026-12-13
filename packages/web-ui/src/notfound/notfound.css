@@ -1,0 +1,124 @@
+/* The 404 pages (design canvas: NfAdmin, NfConsole, NfSchool). `nf-` is the page around the board; `nfa-` is the board,
+   a drawing: its tiles, digits and screws are sized as art, not from the type and spacing scales. */
+.nest.nf{min-height:100dvh;padding:12px;background:var(--bd)}
+.nest .nf-pg{min-height:calc(100dvh - 24px);background:var(--bg);border-radius:24px;display:flex;flex-direction:column;padding:24px 32px 32px;position:relative;overflow:hidden}
+.nest .nf-brand{display:flex;align-items:center;gap:12px;min-height:40px;color:var(--ink);text-decoration:none;align-self:flex-start;border-radius:14px}
+.nest .nf-crest{width:40px;height:40px;border-radius:12px;flex:none;display:grid;place-items:center;overflow:hidden;font:700 18px var(--fd);letter-spacing:-.02em}
+.nest .nf-crest.nf-mark{background:var(--sp-blue-ci);color:var(--s1)}
+.nest .nf-ink{background:var(--ink);color:var(--s1)}
+.nest .nf-logo{width:100%;height:100%;object-fit:cover}
+.nest .nf-bn{font:700 16px/1.2 var(--fd);letter-spacing:-.015em}
+.nest .nf-eb{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:999px;background:var(--bad-s);color:var(--bad-i);font:700 13px var(--fb);margin-bottom:16px;align-self:flex-start}
+.nest .nf-h1{margin:0;font:700 44px/1.04 var(--fd);letter-spacing:-.035em;text-wrap:balance;overflow-wrap:anywhere}
+.nest .nf-lede{margin:12px 0 0;max-width:620px;font:500 16px/1.55 var(--fb);color:var(--ink2);text-wrap:pretty}
+.nest .nf-lede b{color:var(--ink);font-weight:700;overflow-wrap:anywhere}
+.nest .nf-acts{display:flex;flex-wrap:wrap;gap:12px;flex:none}
+.nest .nf-min{min-width:0}
+.nest .nf-up{animation:nfUp var(--t3) var(--e) backwards}
+@keyframes nfUp{from{opacity:0;transform:translateY(10px)}}
+
+/* The tile: two halves of each character, the top falling away (nfaTop) as the next one's bottom falls into place (nfaBot). */
+.nest .nfa-c{position:relative;display:inline-block;flex:none;width:var(--nf-w);height:var(--nf-h);border-radius:var(--nf-r);perspective:500px;box-shadow:0 2px 0 color-mix(in srgb,var(--deep) 60%,transparent)}
+.nest .nfa-l{position:absolute;inset:0}
+.nest .nfa-c i{position:absolute;inset-inline:0;height:50%;overflow:hidden;font-style:normal;display:block;backface-visibility:hidden;background:color-mix(in srgb,var(--deep2) 94%,var(--on-deep))}
+.nest .nfa-c i b{position:absolute;inset-inline:0;height:200%;display:grid;place-items:center;font:800 var(--nf-fs)/1 var(--fd);letter-spacing:0;color:var(--nf-tc,var(--on-deep))}
+.nest .nfa-c .nfa-t{top:0;border-radius:var(--nf-r) var(--nf-r) 0 0;transform-origin:50% 100%}
+.nest .nfa-c .nfa-b{bottom:0;border-radius:0 0 var(--nf-r) var(--nf-r);transform-origin:50% 0;background:var(--deep2)}
+.nest .nfa-c .nfa-b b{top:-100%}
+.nest .nfa-c::after{content:"";position:absolute;inset-inline:0;top:calc(50% - var(--nf-sl,1px) / 2);height:var(--nf-sl,1px);background:var(--deep);z-index:300}
+.nest .nfa-c .nfa-t.f{animation:nfaTop calc(var(--t1) * .55) cubic-bezier(.55,0,1,.45) forwards}
+.nest .nfa-c .nfa-b.f{animation:nfaBot calc(var(--t1) * .6) cubic-bezier(0,.55,.45,1) both}
+@keyframes nfaTop{to{transform:rotateX(-90deg)}}
+@keyframes nfaBot{from{transform:rotateX(90deg)}to{transform:none}}
+.nest .nfa-c.big{--nf-w:128px;--nf-h:172px;--nf-r:14px;--nf-fs:150px;--nf-sl:3px}
+.nest .nfa-c.s{--nf-w:24px;--nf-h:34px;--nf-r:5px;--nf-fs:22px}
+.nest .nfa-c.m{--nf-w:30px;--nf-h:42px;--nf-r:6px;--nf-fs:27px}
+.nest .nfa-wd{display:flex;gap:3px}
+.nest .nfa-board{position:relative;background:var(--deep);border-radius:30px;color:var(--on-deep)}
+.nest .nfa-board::before,.nest .nfa-board::after{content:"";position:absolute;top:16px;width:8px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--on-deep) 22%,var(--deep))}
+.nest .nfa-board::before{inset-inline-start:16px}
+.nest .nfa-board::after{inset-inline-end:16px}
+.nest .nfa-digs{display:flex;gap:12px}
+.nest .nfa-centre{display:flex;justify-content:center}
+.nest .nfa-lbl{font:700 12px var(--fb);letter-spacing:.14em;text-transform:uppercase;color:var(--on-deep2);overflow-wrap:anywhere}
+.nest .nfa-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:6px 8px;margin:0 -8px;border-radius:12px;text-decoration:none;color:inherit;transition:background var(--t1) var(--es)}
+.nest a.nfa-row:hover,.nest a.nfa-row:focus-visible{background:color-mix(in srgb,var(--on-deep) 10%,transparent);outline:none}
+.nest a.nfa-row:focus-visible{box-shadow:inset 0 0 0 2px var(--on-deep)}
+.nest .nfa-row.bad .nfa-c{--nf-tc:var(--warn-d)}
+.nest .nfa-row.nfa-flat{margin:0}
+
+/* The school admin: the board on the left, the words on the right. */
+.nest .nf-pages{flex:1;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:72px;padding:0 24px 0 16px}
+.nest .nf-artw{position:relative;min-width:0}
+.nest .nfa-pages{min-width:676px;width:max-content;padding:36px 40px 30px;display:flex;flex-direction:column;gap:22px}
+.nest .nfa-bh{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.nest .nfa-rows{display:flex;flex-direction:column;gap:4px}
+.nest .nf-pages .nf-words{max-width:520px;min-width:0;display:flex;flex-direction:column}
+.nest .nf-pages .nf-h1{font-size:52px}
+.nest .nf-acts{margin-top:28px}
+
+/* The console: the status board across the page, the words under it. */
+.nest .nfa-status{margin-top:28px;flex:1;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:72px;align-items:center;padding:40px 56px}
+.nest .nfa-side{display:flex;flex-direction:column;gap:20px;min-width:0}
+.nest .nfa-side .nfa-c.big{--nf-w:156px;--nf-h:212px;--nf-fs:186px;--nf-r:16px}
+.nest .nfa-log{display:flex;flex-direction:column;gap:6px;min-width:0}
+.nest .nfa-log .nfa-c.m{--nf-w:34px;--nf-h:48px;--nf-fs:30px}
+.nest .nfa-lgh{display:flex;justify-content:space-between;margin-bottom:6px}
+.nest .nf-foot{margin-top:28px;display:flex;align-items:flex-end;justify-content:space-between;gap:32px;flex:none}
+.nest .nf-foot .nf-acts{margin-top:0}
+
+/* No such school: the board in the middle, the address to type under it. */
+.nest .nf-body.nf-school{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:36px;text-align:center}
+.nest .nfa-school{width:max-content;padding:34px 40px 30px;display:flex;flex-direction:column;align-items:center;gap:20px}
+.nest .nfa-addr{display:flex;gap:3px}
+.nest .nfa-addr .nfa-c{animation:nfaIn calc(var(--t1) * 1.45) var(--e) backwards}
+.nest .nfa-addr .nfa-c.first{animation-delay:790ms}
+@keyframes nfaIn{from{transform:rotateX(70deg);opacity:0}}
+.nest .nf-school .nf-words{max-width:620px;display:flex;flex-direction:column;align-items:center}
+.nest .nf-school .nf-eb{align-self:center}
+.nest .nf-school .nf-h1{font-size:52px}
+.nest .nf-school .nf-lede{margin-inline:auto}
+.nest .nf-form{display:flex;flex-direction:column;gap:8px;margin-top:28px;width:min(480px,100%);text-align:start}
+.nest .nf-lab{font:600 13px var(--fb);color:var(--ink2)}
+.nest .nf-frow{display:flex;gap:8px}
+.nest .nf-fld{flex:1;min-width:0;height:42px;display:flex;align-items:center;border-radius:999px;background:var(--s1);box-shadow:inset 0 0 0 1px var(--line2);padding:0 16px;transition:box-shadow var(--t1) var(--es)}
+.nest .nf-fld:focus-within{box-shadow:inset 0 0 0 2px var(--ink)}
+.nest .nf-fld[data-bad="1"]{box-shadow:inset 0 0 0 2px var(--bad)}
+.nest .nf-fld span{font:600 15px var(--fb);color:var(--ink3);white-space:nowrap}
+.nest .nf-fld input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;padding:0;font:700 15px var(--fb);color:var(--ink)}
+.nest .nf-help{font:500 13px/1.4 var(--fb);color:var(--ink3)}
+.nest .nf-err{font:600 13px/1.4 var(--fb);color:var(--bad)}
+
+/* A tablet: the admin's board above its words. */
+@media (max-width:1180px){
+  .nest .nf-pages{grid-template-columns:minmax(0,1fr);gap:36px;align-content:center;justify-items:center;padding:24px 0 0}
+  .nest .nf-pages .nf-words{max-width:620px;width:100%}
+  .nest .nfa-status{grid-template-columns:minmax(0,1fr);gap:28px}
+}
+/* A phone. */
+@media (max-width:600px){
+  .nest.nf{padding:0}
+  .nest .nf-pg{min-height:100dvh;border-radius:0;padding:16px 16px 24px}
+  .nest .nf-pages{gap:24px;align-content:start;justify-items:stretch;padding:8px 0 0}
+  .nest .nf-artw{justify-self:center;max-width:100%}
+  .nest .nf-pages .nf-h1,.nest .nf-school .nf-h1,.nest .nf-h1{font-size:30px;line-height:1.08}
+  .nest .nf-eb{margin-bottom:12px}
+  .nest .nf-lede{font-size:15px;margin-top:10px}
+  .nest .nf-acts{flex-direction:column;margin-top:20px}
+  .nest .nf-acts .btn{width:100%}
+  .nest .nf-acts .kbd{display:none}
+  .nest .nfa-status{margin-top:16px;flex:none;gap:18px;padding:26px 16px 20px;border-radius:24px}
+  .nest .nf-foot{margin-top:20px;flex-direction:column;align-items:stretch;gap:20px}
+  .nest .nf-body.nf-school{justify-content:flex-start;gap:24px;padding-top:12px}
+  .nest .nf-school .nf-words{align-items:stretch;text-align:start}
+  .nest .nf-school .nf-eb{align-self:flex-start}
+  .nest .nf-frow{flex-direction:column}
+  .nest .nf-fld{flex:none}
+}
+/* Still: every tile shows its own character at once. */
+@media (prefers-reduced-motion:reduce){
+  .nest .nfa-c .nfa-l:not(:last-child){display:none}
+  .nest .nfa-c i,.nest .nfa-addr .nfa-c,.nest .nf-up{animation:none!important}
+}
+.nest.rm .nfa-c .nfa-l:not(:last-child){display:none}
+.nest.rm .nfa-c i,.nest.rm .nfa-addr .nfa-c,.nest.rm .nf-up{animation:none!important}

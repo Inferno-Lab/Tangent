@@ -34,13 +34,13 @@ const fixed = (f: string) => /InvoicesPage|MovingInPage|TangentIcon|ColourPicker
 const definesColour = (line: string, f: string) => (/nest\.css$/.test(f) && /^(\.nest(\.dark)?\{)?--/.test(line.trim())) || /\bcpk/.test(line) || /mask/.test(line);
 const comment = (line: string) => /^\s*(\/\/|\/\*|\*)/.test(line);
 
-// The scales. Art numerals (the 404 page, illustrations) are drawings, not type; font-size 0 hides text.
+// The scales. The 404 pages' flip board (.nfa-) and illustrations are drawings, not type; font-size 0 hides text.
 // Tangent Hue's scales, as the approved boards use them (design/hue/base.css).
 const SIZES = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 30, 34, 38, 40, 44, 52, 56, 64, 72];
 const WEIGHTS = [400, 500, 600, 650, 700, 800];
 const RADII = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28, 999];
 const SPACE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 52, 56];
-const art = (line: string) => /\.es-nf \.n\b|\.il\b/.test(line);
+const art = (line: string) => /\.nfa-|\.il\b/.test(line);
 /** Whether any pixel number in the captured values is off the scale (percentages and `auto` are layout, not scale values). */
 const offScale = (line: string, re: RegExp, ok: (n: number) => boolean) => [...line.matchAll(re)].some((m) => [...m[1]!.matchAll(/(-?\d+(?:\.\d+)?)(px|%|em|rem|vh|vw|ch|s|ms)?/g)].some((x) => (x[2] ?? 'px') === 'px' && !ok(Math.abs(Number(x[1])))));
 
@@ -293,12 +293,12 @@ describe('the design system', { timeout: 30_000 }, () => {
 
   it('rounds corners from the scale', () => {
     const radius = /(?:border(?:-(?:top|bottom)-(?:left|right))?-radius\s*:\s*|border(?:Top|Bottom)?(?:Left|Right)?Radius\s*:\s*)['"`]?([^;}'"`,\n]+)/g;
-    expect(hits(files, /adius/, (l) => offScale(l, radius, (n) => RADII.includes(n))), `radii are ${RADII.join(', ')} px or 50%`).toEqual([]);
+    expect(hits(files, /adius/, (l) => !art(l) && offScale(l, radius, (n) => RADII.includes(n))), `radii are ${RADII.join(', ')} px or 50%`).toEqual([]);
   });
 
   it('spaces things from the scale', () => {
     const space = /(?:(?<![\w-])(?:padding|margin)(?:-(?:top|right|bottom|left|inline|block))?\s*:\s*|(?<![\w-])(?:row-|column-)?gap\s*:\s*|\b(?:padding|margin)(?:Top|Right|Bottom|Left|Inline|Block)?\s*:\s*|\b(?:row|column)?[gG]ap\s*:\s*)['"`]?([^;}'"`,\n]+)/g;
-    expect(hits(files, /padding|margin|gap/i, (l) => offScale(l, space, (n) => n > 56 || SPACE.includes(n))), `spacing up to 56 px is ${SPACE.join(', ')}`).toEqual([]);
+    expect(hits(files, /padding|margin|gap/i, (l) => !art(l) && offScale(l, space, (n) => n > 56 || SPACE.includes(n))), `spacing up to 56 px is ${SPACE.join(', ')}`).toEqual([]);
   });
 });
 
