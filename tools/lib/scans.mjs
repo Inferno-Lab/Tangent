@@ -865,6 +865,29 @@ export const twice = () => {
 };
 
 /**
+ * Numbers: an amount, a count or a date in figures reads whole, on one line. A money value beside a long label broke into
+ * "₹5,0" over "00" (a leaver's credit, December 2026).
+ */
+export const numbers = () => {
+  const out = new Set();
+  const root = window.__scanRoot ?? document.querySelector('.nest') ?? document.body;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const text = n.data.trim();
+    if (!/^[^\p{L}\d]{0,3}\d[\d,.\u00a0 ]*\d[^\p{L}\d]{0,3}$/u.test(text) || text.length < 3) continue;
+    const el = n.parentElement;
+    if (!el || !el.offsetWidth) continue;
+    // Only the figures: a lead such as "· " may wrap on its own.
+    const g = document.createRange();
+    g.setStart(n, n.data.search(/\d/));
+    g.setEnd(n, n.data.length - [...n.data].reverse().join('').search(/\d/));
+    const tops = new Set([...g.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+    if (tops.size > 1) out.add(`“${text}” breaks across ${tops.size} lines (.${String(el.className).split(' ')[0] || el.tagName.toLowerCase()})`);
+  }
+  return [...out].slice(0, 12);
+};
+
+/**
  * Pairs: rows of one list answer alike. In some rows the value sat beside its label and in others it had dropped under it (the
  * owner's "What reaches this school's families"), and rows side by side started their labels at different heights.
  */

@@ -18,6 +18,9 @@ font-family:var(--fb);color:var(--ink);background:var(--bd);-webkit-font-smoothi
 .nest .fd{font-family:var(--fd)}
 .nest .i{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .nest .num{font-variant-numeric:lining-nums proportional-nums}
+/* A figure breaks only between figures (at a space), never inside one (₹5,0 over 00), even where its row breaks long words. */
+.nest .num,.nest .kv .num,.nest .kv b.num{overflow-wrap:normal;word-break:normal}
+.nest .kv>b.num{min-width:auto}
 /* a name and the detail under it (<b>Varun Kumar</b><small>Driver · Transport</small>): the detail takes its own line, never touching the name */
 .nest :where(b)+small{display:block}
 /* frame, sidebar, page */
