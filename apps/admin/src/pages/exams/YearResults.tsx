@@ -62,16 +62,17 @@ export function YearResultsTab({ tabs }: { tabs: React.ReactNode }) { const app 
             {short > 0 && <span className="chip c">{t('admin.year_results.n_short', { n: short, pct: r.minAttendancePct })}</span>}
           </div>
           {!r.students.length ? <section className="card"><EmptyNote icon="people" title={t('admin.year_results.no_students')} body={t('admin.year_results.no_students_body')} /></section> : (
-            <section className="card" style={{ padding: 0 }}>
-              <div className="lscroll" style={{ maxHeight: 'min(70dvh,720px)' }}>
-                <div style={{ minWidth: 640 }}>
+            <section className="card tbl rise" style={{ padding: 0, '--cols': '48px minmax(140px,1.6fr) 72px 64px 112px minmax(130px,1fr)' } as React.CSSProperties}>
+              <div className="scroll-x lscroll" style={{ maxHeight: 'min(70dvh,720px)' }}>
+                <div style={{ minWidth: 680 }}>
+                  <div className="grd th">{['roll', 'student', 'result', 'grade', 'attendance', 'follows'].map((k) => <span key={k}>{t(`admin.year_results.col_${k}`)}</span>)}</div>
                   {r.students.map((s) => (
-                    <button type="button" key={s.studentId} className="grd rw" style={{ '--cols': '52px minmax(0,1.6fr) 100px 80px 120px minmax(120px,auto)', width: '100%', textAlign: 'start', cursor: 'pointer' } as React.CSSProperties} onClick={() => setOpen(s.studentId)}>
-                      <span className="num">{s.rollNo || '–'}</span><b style={{ overflowWrap: 'anywhere' }}>{s.name}</b>
+                    <button type="button" key={s.studentId} className="rowbtn" onClick={() => setOpen(s.studentId)} aria-label={t('admin.year_results.open', { name: s.name })}><div className="grd rw">
+                      <span className="num">{s.rollNo || '–'}</span><b style={{ font: '700 14px var(--fb)', overflowWrap: 'anywhere' }}>{s.name}</b>
                       <span className="num">{s.pct === null ? '–' : `${fmtNumber(s.pct)}%`}</span><span>{s.grade || '–'}</span>
-                      <span className="help" style={{ margin: 0 }}>{s.attendancePct === null ? '–' : t('admin.year_results.n_attended', { n: s.attendancePct })}</span>
-                      <span className="tgrow" style={{ justifyContent: 'flex-end' }}>{s.short && <span className={`chip ${s.waiver ? '' : 'c'}`}>{s.waiver ? t('admin.year_results.allowed') : t('admin.year_results.short')}</span>}<span className={`chip ${OUTCOME[s.outcome].tone}`}>{OUTCOME[s.outcome].text}</span></span>
-                    </button>
+                      <span className="num">{s.attendancePct === null ? '–' : `${fmtNumber(s.attendancePct)}%`}</span>
+                      <span className="tgrow"><span className={`chip ${OUTCOME[s.outcome].tone}`}>{OUTCOME[s.outcome].text}</span>{s.short && <span className={`chip ${s.waiver ? '' : 'c'}`}>{s.waiver ? t('admin.year_results.allowed') : t('admin.year_results.short')}</span>}</span>
+                    </div></button>
                   ))}
                 </div>
               </div>

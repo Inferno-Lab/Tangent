@@ -1769,5 +1769,12 @@
  "admin.year_results.save_first": "दुसऱ्याकडे जाण्यापूर्वी सेव्ह करा.",
  "admin.year_results.in_words_for": "{name} बद्दल काय लिहायचे",
  "admin.year_results.in_words_example": "उदा. चांगले प्रश्न विचारतात आणि इतरांना मदत करतात.",
- "admin.year_results.sheet": "निकाल पत्रक"
+ "admin.year_results.sheet": "निकाल पत्रक",
+ "admin.year_results.col_roll": "क्र.",
+ "admin.year_results.col_student": "{@Student}",
+ "admin.year_results.col_result": "निकाल",
+ "admin.year_results.col_grade": "ग्रेड",
+ "admin.year_results.col_attendance": "हजेरी",
+ "admin.year_results.col_follows": "पुढे काय",
+ "admin.year_results.open": "{name}चे वर्ष उघडा"
 }

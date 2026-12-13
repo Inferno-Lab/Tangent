@@ -3133,5 +3133,12 @@
  "admin.year_results.save_first": "બીજા પર જતાં પહેલાં સેવ કરો.",
  "admin.year_results.in_words_for": "{name} વિશે શું લખવું",
  "admin.year_results.in_words_example": "જેમ કે: સારા સવાલ પૂછે છે અને બીજાને મદદ કરે છે.",
- "admin.year_results.sheet": "રિઝલ્ટ શીટ"
+ "admin.year_results.sheet": "રિઝલ્ટ શીટ",
+ "admin.year_results.col_roll": "રોલ",
+ "admin.year_results.col_student": "{@Student}",
+ "admin.year_results.col_result": "રિઝલ્ટ",
+ "admin.year_results.col_grade": "ગ્રેડ",
+ "admin.year_results.col_attendance": "હાજરી",
+ "admin.year_results.col_follows": "આગળ શું",
+ "admin.year_results.open": "{name}નું વર્ષ ખોલો"
 }

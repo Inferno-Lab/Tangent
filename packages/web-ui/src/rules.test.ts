@@ -148,6 +148,11 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(prose, 'use AreaField (rows={2} or more) for text longer than a line').toEqual([]);
   });
 
+  it('opens a table row with rowbtn, never a bare button that keeps the browser’s own border', () => {
+    const bare = allTsx.flatMap((f) => [...read(f).matchAll(/<button\b(?:=>|[^<>])*?className=[{"`]+(?:grd|mkr|kv)\b/g)].map((m) => `${rel(f)}:${read(f).slice(0, m.index).split('\n').length}`));
+    expect(bare, 'put the row in <button className="rowbtn"><div className="grd rw">').toEqual([]);
+  });
+
   it('lets every row an editor adds be taken out again', () => {
     // An editor that appends a row (a step, a stop, a leave type) also drops one, in the same component or setting kind; a
     // row that records may already use is retired instead, and one added since the last save is removed (settings.tsx).
