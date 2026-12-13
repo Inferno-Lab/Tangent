@@ -2892,6 +2892,7 @@
  "admin.reports_page.show_fewer": "Show fewer",
  "admin.reports_page.sent_weekly": "Sent every {day} to {to}",
  "admin.reports_page.sent_monthly": "Sent on the {day} of every month to {to}",
+ "admin.reports_page.more_row": "{n, plural, one {# more row} other {# more rows}}",
  "admin.rooms_tab.cancel_q": "Cancel this room booking?",
  "admin.rooms_tab.cancel_q_body": "The room is free again for that time.",
  "admin.rooms_tab.cancel_q_yes": "Cancel the booking",

@@ -2892,6 +2892,7 @@
  "admin.reports_page.show_fewer": "कम दिखाएँ",
  "admin.reports_page.sent_weekly": "हर {day} {to} को भेजी जाती है",
  "admin.reports_page.sent_monthly": "हर महीने की {day} तारीख को {to} को भेजी जाती है",
+ "admin.reports_page.more_row": "{n, plural, one {# और लाइन} other {# और लाइनें}}",
  "admin.rooms_tab.cancel_q": "कमरे की यह बुकिंग रद्द करें?",
  "admin.rooms_tab.cancel_q_body": "उस समय के लिए कमरा फिर से खाली हो जाएगा।",
  "admin.rooms_tab.cancel_q_yes": "बुकिंग रद्द करें",

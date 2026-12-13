@@ -15,6 +15,7 @@ export * from './grading.js';
 export * from './assessment.js';
 export * from './fee-plans.js';
 export * from './templates.js';
+export * from './report-defs.js';
 export * from './words.js';
 export * from './modules.js';
 export * from './console.js';

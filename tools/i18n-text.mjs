@@ -35,7 +35,7 @@ for (const [k, m] of Object.entries(C.rawOf(C.SETTINGS_META))) { school = C.sett
 school = false;
 for (const t of [C.INTEGRATION_PROVIDERS, C.CONSOLE_ROLE_INFO]) walk(t, '');
 school = true;
-for (const t of [C.TAX_NUMBERS, C.IMPORT_KINDS, C.SETUP_KINDS, C.MESSAGE_EVENTS, C.CURRICULA, C.PERMISSION_CATALOG, E.MODULES, E.ADMIN_PAGES, E.APP_CATALOG]) walk(t, '');
+for (const t of [C.REPORT_SOURCES, C.TAX_NUMBERS, C.IMPORT_KINDS, C.SETUP_KINDS, C.MESSAGE_EVENTS, C.CURRICULA, C.PERMISSION_CATALOG, E.MODULES, E.ADMIN_PAGES, E.APP_CATALOG]) walk(t, '');
 for (const r of [C.MARK_MEANING_LABELS, C.CATEGORY_TONE_LABELS, C.PAYMENT_KIND_LABELS, C.STEP_LABELS, C.ACTION_LABELS, C.CAPABILITY_LABELS, E.APP_ROLE_LABELS]) Object.values(C.rawOf(r)).forEach(add);
 // What a school starts with: its lists (marks, leave types, relationships…), steps and roles read in each person's language until it renames them.
 const START = C.SchoolSettingsSchema.parse({ 'school.name': 'School', 'school.shortName': 'School', 'brand.color': '#6A4CF5' });
@@ -50,6 +50,9 @@ for (const p of C.rawOf(C.PERMISSION_CATALOG)) add(p.area);
 for (const s of [START['letters.family'], START['letters.student'], ...START['admissions.sources'], 'Form received', 'Entrance test booked', 'Seat offered; the family is told', START['tax.name'], START['tax.numberLabel'], ...['cash', 'upi', 'card', 'netbanking', 'cheque'].map((m) => `Paid by ${m}`), 'Leave answered', 'Certificate issued', 'Gate pass answered', 'Visitor answered', 'Tuition', 'Transport', 'Library', 'Certificates', 'Late fine', 'Walk in', 'Cash', 'UPI', 'Card', 'Net banking', 'Cheque']) add(s);
 // The usual wording of each message to families and staff (sent in each person's language).
 for (const e of C.rawOf(C.MESSAGE_EVENTS)) add(e.text);
+// The report engine: its tabs, and the registers each country's pack ships (their titles, notes and column names).
+C.REPORT_AREAS.forEach(add);
+for (const p of Object.values(C.COUNTRY_PACKS)) for (const r of p['reports.registers'] ?? []) { add(r.title); add(r.blurb); add(r.group?.count); add(r.pivot?.total); }
 // The labels of the shared building blocks, and the wording of the documents every school starts with (§3.6).
 for (const r of [C.PROCESS_LABELS, C.STEP_ACTOR_LABELS, C.STEP_TIMEOUT_LABELS, C.SCHEME_KIND_LABELS, C.ADDRESS_PART_LABELS, C.ADDRESS_PART_EXAMPLES, C.DOC_KIND_LABELS, C.BLOCK_KIND_LABELS]) Object.values(C.rawOf(r)).forEach(add);
 for (const t of Object.values(C.DEFAULT_TEMPLATES)) for (const b of t.blocks) { if (b.text) add(b.text); if (b.value && !/^\{[a-zA-Z]+\}$/.test(b.value)) add(b.value); }

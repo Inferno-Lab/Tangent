@@ -1136,6 +1136,7 @@
  "admin.reports_page.reports": "अहवाल",
  "admin.reports_page.to": "पर्यंत",
  "admin.reports_page.whole_school": "संपूर्ण शाळा",
+ "admin.reports_page.more_row": "{n, plural, one {# आणखी ओळ} other {# आणखी ओळी}}",
  "admin.school_picker.open_my_school": "माझी शाळा उघडा",
  "admin.school_picker.school_address": "शाळेचा पत्ता",
  "admin.school_picker.sign_in": "साइन इन करा",

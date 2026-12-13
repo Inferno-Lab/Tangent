@@ -1,0 +1,100 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { COUNTRY_PACKS, schoolToday, type ReportDef } from '@tangent/contracts';
+import { startHarness, type Harness } from './harness.js';
+
+// The report engine (report-defs.ts, report-engine.ts): the registers a pack ships run on the school's own data.
+let h: Harness;
+let admin: string;
+const IN = COUNTRY_PACKS.IN!['reports.registers'] as ReportDef[];
+const get = (token: string, id: string, q = '') => h.call('GET', `/v1/reports/${id}${q}`, { token });
+const n = (v: unknown) => Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0;
+
+beforeAll(async () => {
+  h = await startHarness();
+  admin = await h.login();
+  await h.setSettings({ 'reports.registers': IN });
+}, 240_000);
+afterAll(async () => {
+  await h?.setSettings({ 'reports.registers': [] });
+  await h?.close();
+});
+
+describe('registers from the country pack', () => {
+  it('lists every register on its tab and runs each one', async () => {
+    const list = (await h.call('GET', '/v1/reports', { token: admin })).json as { id: string; area: string }[];
+    for (const d of IN) expect(list.find((r) => r.id === d.key)?.area, d.key).toBe(d.area);
+    for (const d of IN) {
+      const r = await get(admin, d.key, '?from=2000-01-01&to=2099-12-31');
+      expect(r.status, `${d.key}: ${r.text}`).toBe(200);
+      expect(r.json.columns.length, d.key).toBeGreaterThan(0);
+    }
+  });
+
+  it('adds up what the school took, by mode, as the payments say', async () => {
+    const [want] = await h.schoolSql<{ n: number; c: string }>("select coalesce(sum(amount - refunded), 0)::float8 n, count(*) c from payments where cancelled_at is null and paid_on between '2000-01-01' and '2099-12-31'");
+    const by = (await get(admin, 'collection-by-mode', '?from=2000-01-01&to=2099-12-31')).json;
+    expect(by.rows.reduce((a: number, r: Record<string, number>) => a + Number(r['#sum_amount']), 0)).toBeCloseTo(want!.n, 2);
+    expect(by.rows.reduce((a: number, r: Record<string, number>) => a + Number(r['#_count']), 0)).toBe(Number(want!.c));
+    // The day book is today's receipts unless dates are chosen.
+    const [today] = await h.schoolSql<{ c: string }>('select count(*) c from payments where cancelled_at is null and paid_on = $1', [schoolToday()]);
+    expect((await get(admin, 'day-book')).json.rows.length).toBe(Number(today!.c));
+  });
+
+  it('lays the attendance register out day by day, in roll order, with the days present', async () => {
+    const cls = await h.classId('8 A');
+    const [m] = await h.schoolSql<{ ym: string }>("select to_char(max(x.date), 'YYYY-MM') ym from attendance_sessions x where x.class_id = $1", [cls]);
+    const from = `${m!.ym}-01`, to = `${m!.ym}-28`;
+    const r = (await get(admin, 'attendance-register', `?classId=${cls}&from=${from}&to=${to}`)).json;
+    const days = r.columns.filter((c: { key: string }) => c.key.startsWith('x_'));
+    expect(days.length).toBeGreaterThan(0);
+    expect(r.rows.map((x: Record<string, string>) => x.rollNo)).toEqual((await h.schoolSql<{ roll_no: string }>("select roll_no from students where class_id = $1 and id in (select m.student_id from attendance_marks m join attendance_sessions x on x.id = m.session_id where x.class_id = $1 and x.date between $2 and $3) order by roll_no nulls last, name", [cls, from, to])).map((x) => x.roll_no ?? ''));
+    const first = r.rows[0] as Record<string, string | number>;
+    const [present] = await h.schoolSql<{ c: string }>(`select count(*) c from attendance_marks m join attendance_sessions x on x.id = m.session_id join students s on s.id = m.student_id
+      where x.class_id = $1 and x.date between $2 and $3 and s.roll_no is not distinct from $4 and s.name = $5 and m.status in ('present','late','half_day')`, [cls, from, to, first.rollNo || null, first.student]);
+    expect(n(first._total)).toBe(Number(present!.c));
+  });
+
+  it('shows the school’s own names for what it keeps by key', async () => {
+    const gender = (await get(admin, 'strength-gender')).json.rows.map((r: Record<string, string>) => r.gender);
+    expect(gender).toContain('Female');
+    expect(gender).not.toContain('female');
+    const modes = (await get(admin, 'collection-by-mode', '?from=2000-01-01&to=2099-12-31')).json.rows.map((r: Record<string, string>) => r.method);
+    expect(modes).toContain('Cash');
+    const att = (await get(admin, 'attendance-register', '?from=2000-01-01&to=2099-12-31')).json;
+    const cells = new Set(att.rows.flatMap((r: Record<string, string>) => att.columns.filter((c: { key: string }) => c.key.startsWith('x_')).map((c: { key: string }) => r[c.key])).filter(Boolean));
+    expect([...cells].every((c) => String(c).length <= 3), [...cells].join(',')).toBe(true);
+    // The school's own fields: the column by the field's name, a choice by its option's name.
+    const fields = (await h.call('GET', '/v1/settings', { token: admin })).json.values['fields.custom'];
+    const cat = fields.student.find((f: { key: string }) => f.key === 'social_category');
+    const [s] = await h.schoolSql<{ id: string; admission_no: string }>("select id, admission_no from students where status = 'active' order by admission_no limit 1");
+    await h.schoolSql(`update students set custom = coalesce(custom, '{}'::jsonb) || '{"social_category":"obc"}' where id = $1`, [s!.id]);
+    const u = (await get(admin, 'udise-students')).json;
+    const col = u.columns.find((c: { key: string }) => c.key === 'custom.social_category');
+    expect(col.label).toBe(cat.label);
+    expect(u.rows.find((r: Record<string, string>) => r.admissionNo === s!.admission_no)['custom.social_category']).toBe('OBC');
+  });
+
+  it('keeps a filter’s value a value, and a field the source does not offer out of the settings', async () => {
+    const odd: ReportDef = { key: 'odd', title: 'Odd', blurb: '', area: 'Registers', source: 'students', columns: ['student'], where: [{ field: 'student', op: 'is', value: "x' or '1'='1" }], sort: [], period: 'all' };
+    await h.setSettings({ 'reports.registers': [...IN, odd] });
+    const r = await get(admin, 'odd');
+    expect(r.status).toBe(200);
+    expect(r.json.rows).toEqual([]);
+    const { version } = (await h.call('GET', '/v1/settings', { token: admin })).json;
+    const bad = await h.call('PATCH', '/v1/settings', { token: admin, body: { expectedVersion: version, changes: { 'reports.registers': [{ ...odd, columns: ['password_hash'] }] } } });
+    expect(bad.status).toBe(400);
+    await h.setSettings({ 'reports.registers': IN });
+  });
+
+  it('shows a register only to someone who may read its source', async () => {
+    const office = await h.login(h.people.office.email);
+    const ids = ((await h.call('GET', '/v1/reports', { token: office })).json as { id: string }[]).map((r) => r.id);
+    const perms = (await h.call('GET', '/v1/me', { token: office })).json.permissions as string[];
+    if (!perms.includes('fees.read')) {
+      expect(ids).not.toContain('day-book');
+      expect((await get(office, 'day-book')).status).toBe(404);
+    }
+    const teacher = await h.login(h.people.classTeacher.email);
+    expect([403, 404]).toContain((await get(teacher, 'admission-register')).status);
+  });
+});

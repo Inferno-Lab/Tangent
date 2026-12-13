@@ -17,7 +17,7 @@ const regionName = (c: string): string => {
 export type SettingKind =
   | 'text' | 'textarea' | 'number' | 'ownValues' | 'place' | 'bool' | 'enum' | 'color' | 'time' | 'date' | 'language'
   | 'multi' | 'appRoles' | 'appLayout' | 'appSignIn' | 'notifyRules' | 'templates' | 'classes' | 'logo'
-  | 'houses' | 'rows' | 'categories' | 'strings' | 'gradingScale' | 'paymentMethods' | 'attendanceMarks' | 'vocabulary' | 'list' | 'customFields' | 'workflows' | 'taxSplit' | 'addressFormat' | 'gradingSchemes' | 'documentTemplates' | 'admissionStages' | 'timetableCycle' | 'weights' | 'lateRule' | 'reminderDays' | 'hours' | 'libraryTypes' | 'libraryMembers' | 'tripSessions' | 'leaveTypes' | 'certificateTypes';
+  | 'houses' | 'rows' | 'categories' | 'strings' | 'gradingScale' | 'paymentMethods' | 'attendanceMarks' | 'vocabulary' | 'list' | 'customFields' | 'workflows' | 'reportDefs' | 'taxSplit' | 'addressFormat' | 'gradingSchemes' | 'documentTemplates' | 'admissionStages' | 'timetableCycle' | 'weights' | 'lateRule' | 'reminderDays' | 'hours' | 'libraryTypes' | 'libraryMembers' | 'tripSessions' | 'leaveTypes' | 'certificateTypes';
 
 /** One part of a row of a list setting (kind `rows`), drawn by RowsEditor: a new list needs only its schema and these. */
 export interface RowField {
@@ -141,6 +141,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
 
   // School (the academic year)
   'approvals.inApp': { group: 'school', label: 'Staff answer requests in the app', kind: 'bool', help: 'A class teacher, line manager or anyone a step names sees what waits for them on their Home in the app and answers it there. Off: they answer in the admin (Approvals), where their role lets them.' },
+  'reports.registers': { group: 'school', label: 'Registers and the school’s own reports', kind: 'reportDefs', help: 'Each one reads a list the school keeps (students, payments, marks…) and shows the columns chosen, grouped, totalled or laid across as a register.' },
   'workflows.steps': { group: 'school', label: 'Steps for each kind of request', kind: 'workflows', help: 'Who decides each request, in order. A kind with one step is decided by anyone allowed to; add a step for a second person, a step only above an amount, and what happens when a step waits too long.' },
   'roles.schoolEdits': { group: 'school', label: 'The school makes its own roles and puts its staff in them', kind: 'bool', help: 'Off: only Tangent changes the school’s roles and who is in them. Either way, only permissions the plan includes can be given.' },
   'classes.schoolEdits': { group: 'school', label: 'The school may edit its classes, subjects and periods', kind: 'bool', help: 'Off: only Tangent changes them (Data, or the school asks).' },

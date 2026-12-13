@@ -375,7 +375,7 @@ export interface ReportInfo {
   id: string;
   title: string;
   blurb: string;
-  area: 'Attendance' | 'Fees' | 'People' | 'Learning';
+  area: 'Attendance' | 'Fees' | 'People' | 'Learning' | 'Registers' | 'Government';
   /** What the report can be narrowed by. */
   filters: ('dates' | 'class')[];
   /** The module it reads from; a school without it does not see the report. */
@@ -405,7 +405,7 @@ export interface ReportData {
    *  small line under its first cell, and `#key` a column's amount or day itself, for the spreadsheet. */
   rows: Record<string, string | number>[];
   /** What each row is, for "19 more classes". */
-  rowsAre: 'class' | 'student' | 'exam' | 'fee';
+  rowsAre: 'class' | 'student' | 'exam' | 'fee' | 'row';
 }
 
 // Messages

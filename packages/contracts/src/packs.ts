@@ -2,6 +2,7 @@ import type { GradingScale, PaymentMethod } from './config.js';
 import type { CustomFieldsSetting, FieldDef } from './fields.js';
 import type { AddressFormat } from './address.js';
 import type { GradingScheme } from './grading.js';
+import type { ReportDef } from './report-defs.js';
 import { localized } from './i18n.js';
 import { DEFAULT_CERTIFICATE_TYPES, type CertificateType } from './certificates.js';
 
@@ -65,6 +66,71 @@ export const STARTER_FEE_HEADS: Record<string, StarterHead[]> = {
   AE: [head('registration', 'Registration fee'), head('tuition', 'Tuition fees', true)],
 };
 
+/** A register a pack ships (report-defs.ts), with the engine's defaults filled in. */
+const reg = (d: Omit<ReportDef, 'where' | 'sort' | 'period' | 'blurb' | 'area'> & Partial<Pick<ReportDef, 'where' | 'sort' | 'period' | 'blurb' | 'area'>>): ReportDef =>
+  ({ blurb: '', area: 'Registers', where: [], sort: [], period: 'all', ...d });
+const ACTIVE = { field: 'status', op: 'is', value: 'active' } as const;
+
+/** India: the registers a school keeps and an inspector asks for (module plan §4 D), and the returns it files. */
+const IN_REGISTERS: ReportDef[] = [
+  reg({ key: 'day-book', title: 'Daily collection register', blurb: 'Every receipt of the day (or the dates chosen), with how it was paid and who took it.', source: 'payments', period: 'today',
+    columns: ['receiptNo', 'paidOn', 'student', 'admissionNo', 'class', 'head', 'method', 'collector', 'amount'], sort: [{ field: 'paidOn', desc: false }, { field: 'receiptNo', desc: false }] }),
+  reg({ key: 'collection-by-mode', title: 'Collection by mode', blurb: 'What came in by each way of paying.', source: 'payments', period: 'month', columns: ['method'], group: { count: 'Receipts', sum: ['amount'], avg: [] } }),
+  reg({ key: 'collection-by-collector', title: 'Collection by collector', blurb: 'What each person at the desk took.', source: 'payments', period: 'today', columns: ['collector', 'method'], group: { count: 'Receipts', sum: ['amount'], avg: [] } }),
+  reg({ key: 'head-wise-collection', title: 'Head-wise collection', blurb: 'What came in under each kind of fee.', source: 'payments', period: 'month', columns: ['head'], group: { count: 'Receipts', sum: ['amount'], avg: [] } }),
+  reg({ key: 'concession-register', title: 'Concession register', blurb: 'Every fee billed for less than its full amount, and the concession that took it off.', source: 'invoices', period: 'year',
+    columns: ['student', 'admissionNo', 'class', 'category', 'head', 'concession', 'full', 'concessionAmount', 'billed'], where: [{ field: 'concessionAmount', op: 'above', value: 0 }] }),
+  reg({ key: 'cheque-register', title: 'Cheque register', blurb: 'Cheques taken, their bank and number, and whether they cleared.', source: 'payments', period: 'month',
+    columns: ['paidOn', 'receiptNo', 'student', 'class', 'reference', 'bank', 'status', 'clearedOn', 'amount'], where: [{ field: 'method', op: 'is', value: 'cheque' }] }),
+  reg({ key: 'defaulters', title: 'Defaulters', blurb: 'Students with fees past their due date: how many are unpaid and what is owed.', source: 'invoices', area: 'Fees',
+    columns: ['student', 'admissionNo', 'class'], where: [{ field: 'overdue', op: 'is', value: 'yes' }], group: { count: 'Fees unpaid', sum: ['owed'], avg: [] } }),
+  reg({ key: 'rte-register', title: 'RTE register', blurb: 'Children on an RTE free seat (section 12(1)(c)).', source: 'students',
+    columns: ['admissionNo', 'student', 'class', 'gender', 'dob', 'admittedOn', 'guardian', 'phone', 'custom.social_category'], where: [{ field: 'category', op: 'is', value: 'rte' }, ACTIVE], sort: [{ field: 'admissionNo', desc: false }] }),
+  reg({ key: 'rte-claim', title: 'RTE reimbursement claim', blurb: 'The fees each RTE child was not charged this year: what the school claims back from the state.', source: 'invoices', period: 'year',
+    columns: ['student', 'admissionNo', 'class'], where: [{ field: 'category', op: 'is', value: 'rte' }], group: { count: '', sum: ['concessionAmount'], avg: [] } }),
+  reg({ key: 'attendance-register', title: 'Monthly attendance register', blurb: 'Each student’s mark for every day of the month, in roll order, with the days present.', source: 'attendance', area: 'Attendance', period: 'month',
+    columns: ['class', 'rollNo', 'student'], pivot: { across: 'day', value: 'mark', total: 'Days present', sumOf: 'present' } }),
+  reg({ key: 'strength-category', title: 'Strength by category', blurb: 'Students in each social category, class by class.', source: 'students', area: 'People', columns: ['class', 'custom.social_category'], where: [ACTIVE], group: { count: 'Students', sum: [], avg: [] } }),
+  reg({ key: 'strength-gender', title: 'Strength by gender', blurb: 'Boys and girls in each class.', source: 'students', area: 'People', columns: ['class', 'gender'], where: [ACTIVE], group: { count: 'Students', sum: [], avg: [] } }),
+  reg({ key: 'strength-age', title: 'Strength by age', blurb: 'Students of each age, class by class.', source: 'students', area: 'People', columns: ['class', 'age'], where: [ACTIVE], group: { count: 'Students', sum: [], avg: [] } }),
+  reg({ key: 'tc-register', title: 'TC register', blurb: 'Every leaving certificate issued, by its number.', source: 'certificates',
+    columns: ['number', 'issuedOn', 'student', 'admissionNo', 'class', 'purpose'], where: [{ field: 'type', op: 'is', value: 'transfer' }, { field: 'state', op: 'is', value: 'issued' }], sort: [{ field: 'number', desc: false }] }),
+  reg({ key: 'admission-register', title: 'Admission register', blurb: 'Every child ever admitted, by admission number, with when and why they left.', source: 'students',
+    columns: ['admissionNo', 'admittedOn', 'student', 'dob', 'gender', 'guardian', 'address', 'class', 'leftOn', 'leavingReason'], sort: [{ field: 'admissionNo', desc: false }] }),
+  reg({ key: 'tabulation-register', title: 'Tabulation register', blurb: 'Each student’s marks in every subject of each exam, with the total.', source: 'marks', area: 'Learning',
+    columns: ['exam', 'class', 'rollNo', 'student'], pivot: { across: 'subject', value: 'score', total: 'Total' } }),
+  reg({ key: 'result-analysis', title: 'Result analysis', blurb: 'The average in each subject of each exam, with the teacher who takes it.', source: 'marks', area: 'Learning',
+    columns: ['exam', 'class', 'subject', 'teacher'], group: { count: 'Students', sum: [], avg: ['score'] } }),
+  reg({ key: 'toppers', title: 'Toppers', blurb: 'The ten highest totals in each exam (choose a class for its own toppers).', source: 'marks', area: 'Learning',
+    columns: ['exam', 'student', 'class'], group: { count: '', sum: ['score'], avg: [] }, limit: 10 }),
+  reg({ key: 'accession-register', title: 'Library accession register', blurb: 'Every book and item, by accession number.', source: 'books',
+    columns: ['accession', 'addedOn', 'title', 'author', 'isbn', 'category', 'shelf', 'copies'], sort: [{ field: 'accession', desc: false }] }),
+  reg({ key: 'route-strength', title: 'Route-wise strength', blurb: 'Riders on each route and stop.', source: 'riders', columns: ['route', 'stop'], group: { count: 'Riders', sum: [], avg: [] } }),
+  reg({ key: 'staff-attendance-register', title: 'Staff attendance register', blurb: 'Each member of staff’s mark for every day of the month.', source: 'staffAttendance', period: 'month',
+    columns: ['name', 'designation'], pivot: { across: 'day', value: 'status', total: '' } }),
+  reg({ key: 'udise-students', title: 'UDISE+ student profile', blurb: 'The pupil details UDISE+ asks for, one row a child, from each student’s record.', source: 'students', area: 'Government',
+    columns: ['custom.pen', 'student', 'gender', 'dob', 'class', 'section', 'rollNo', 'admissionNo', 'admittedOn', 'custom.social_category', 'custom.religion', 'custom.minority', 'custom.mother_tongue',
+      'custom.cwsn', 'custom.cwsn_type', 'custom.bpl', 'custom.aadhaar', 'custom.apaar', 'guardian', 'phone', 'address'], where: [ACTIVE], sort: [{ field: 'grade', desc: false }, { field: 'section', desc: false }, { field: 'rollNo', desc: false }] }),
+  reg({ key: 'board-registration', title: 'Board registration list, IX and XI', blurb: 'The candidates the board registers, with the details its form asks for.', source: 'students', area: 'Government',
+    columns: ['class', 'rollNo', 'student', 'dob', 'gender', 'guardian', 'custom.social_category', 'custom.cwsn', 'custom.aadhaar', 'custom.apaar'], where: [ACTIVE, { field: 'grade', op: 'in', value: ['9', '11'] }] }),
+  reg({ key: 'board-loc', title: 'List of candidates, X and XII', blurb: 'The candidates the school sends for the board exams.', source: 'students', area: 'Government',
+    columns: ['class', 'rollNo', 'student', 'dob', 'gender', 'guardian', 'custom.social_category', 'custom.cwsn', 'custom.aadhaar', 'custom.apaar'], where: [ACTIVE, { field: 'grade', op: 'in', value: ['10', '12'] }] }),
+];
+
+/** The UK and the US: the returns their states ask for, from the same standard fields. */
+const GB_REGISTERS: ReportDef[] = [
+  reg({ key: 'census-pupils', title: 'School census: pupils', blurb: 'The pupil details the school census asks for each term.', source: 'students', area: 'Government',
+    columns: ['custom.upn', 'familyName', 'givenName', 'gender', 'dob', 'class', 'admittedOn', 'custom.sen', 'custom.fsm', 'custom.ethnicity', 'custom.first_language'], where: [ACTIVE] }),
+  reg({ key: 'attendance-sessions', title: 'Attendance by session codes', blurb: 'Each pupil’s attendance code for every day of the month.', source: 'attendance', area: 'Attendance', period: 'month',
+    columns: ['class', 'student'], pivot: { across: 'day', value: 'mark', total: 'Present', sumOf: 'present' } }),
+];
+const US_REGISTERS: ReportDef[] = [
+  reg({ key: 'state-enrollment', title: 'State enrollment report', blurb: 'Each student with the details state enrollment reporting asks for.', source: 'students', area: 'Government',
+    columns: ['custom.state_id', 'familyName', 'givenName', 'gender', 'dob', 'grade', 'admittedOn', 'custom.iep', 'custom.plan_504', 'custom.english_learner', 'custom.home_language'], where: [ACTIVE] }),
+  reg({ key: 'attendance-days', title: 'Attendance days by student', blurb: 'Days present this month, student by student, for state attendance reporting.', source: 'attendance', area: 'Attendance', period: 'month',
+    columns: ['class', 'student'], group: { count: 'Days marked', sum: ['present'], avg: [] } }),
+];
+
 export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   IN: {
     'privacy.consentAge': 18, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
@@ -76,7 +142,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'tax.name': 'GST', 'tax.numberLabel': 'GSTIN', 'tax.code': '999293', 'tax.codeLabel': 'SAC', 'tax.ratePct': 18, 'tax.inclusive': true,
     // An RTE free seat (Right to Education Act, section 12(1)(c)): the child pays nothing on any head that takes concessions; the
     // school claims it back from the state (the RTE register).
-    'fees.categories': [{ key: 'rte', name: 'RTE free seat' }],
+    'fees.categories': [{ key: 'rte', name: 'RTE free seat' }], 'reports.registers': IN_REGISTERS,
     'fees.concessions': [{ key: 'rte', name: 'RTE free seat', who: 'category', fromChild: 2, categories: ['rte'], grades: [], heads: [], kind: 'percent', amount: 100 }],
     // The tuition fee certificate parents file for section 80C: April to March, tuition alone.
     'tax.yearStarts': '04-01', 'fees.taxStatementHeads': ['tuition'], 'fees.taxStatementTitle': 'Tuition fee certificate (section 80C)',
@@ -114,7 +180,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     // Schools in England keep a morning and an afternoon register and report absence in sessions.
     'attendance.registers': 'ampm', 'attendance.pmFrom': '13:00',
     'vocab.words': { en: { student: { one: 'Pupil' }, guardian: { one: 'parent' }, principal: { one: 'head teacher' }, class: { one: 'form' } } }, 'fees.refundApprovalAbove': 100,
-    'tax.name': 'VAT', 'tax.numberLabel': 'VAT registration number', 'tax.ratePct': 20, 'tax.inclusive': true, 'tax.yearStarts': '04-06',
+    'tax.name': 'VAT', 'tax.numberLabel': 'VAT registration number', 'tax.ratePct': 20, 'tax.inclusive': true, 'tax.yearStarts': '04-06', 'reports.registers': GB_REGISTERS,
     'people.addressFormat': [part('line1', 'Address line 1', '12 Park Road'), part('line2', 'Address line 2', 'Flat 4'), part('city', 'Town', 'Reading'), part('region', 'County', 'Berkshire'), part('postcode', 'Postcode', 'RG1 1AA', '^[A-Z]{1,2}\\d[A-Z\\d]? ?\\d[A-Z]{2}$', 'Like SW1A 1AA.')],
     'fields.custom': {
       // What the school census asks for.
@@ -142,7 +208,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'fees.refundApprovalAbove': 100, 'app.languages': ['en'], 'tax.name': 'Sales tax', 'tax.numberLabel': 'Tax ID',
     // Tuition paid in the calendar year, for the states that give a K-12 tuition credit or deduction.
     'fees.taxStatementTitle': 'Statement of tuition paid', 'fees.taxStatementNote': 'Tuition paid to the school in the year shown, for your tax records. It does not include fines or charges that are not tuition.',
-    'fees.taxStatementHeads': ['tuition'],
+    'fees.taxStatementHeads': ['tuition'], 'reports.registers': US_REGISTERS,
     'people.addressFormat': [part('line1', 'Street address', '1200 Oak Street'), part('line2', 'Apartment, suite', 'Apt 4B'), part('city', 'City', 'Springfield'), part('region', 'State', 'IL'), part('postcode', 'ZIP code', '62701', '^\\d{5}(-\\d{4})?$', 'A ZIP code has 5 digits, or 5 and 4.')],
     // What state enrolment reports ask for.
     'fields.custom': { student: [id('state_id', 'State student ID', '1234567890'), std('iep', 'Has an IEP', 'yesno'), std('plan_504', 'Has a 504 plan', 'yesno'),

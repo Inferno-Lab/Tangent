@@ -2892,6 +2892,7 @@
  "admin.reports_page.show_fewer": "ઓછા બતાવો",
  "admin.reports_page.sent_weekly": "દર {day} {to} ને મોકલાય છે",
  "admin.reports_page.sent_monthly": "દર મહિનાની {day} તારીખે {to} ને મોકલાય છે",
+ "admin.reports_page.more_row": "{n, plural, one {# વધુ લાઇન} other {# વધુ લાઇન}}",
  "admin.rooms_tab.cancel_q": "રૂમનું આ બુકિંગ રદ કરવું છે?",
  "admin.rooms_tab.cancel_q_body": "તે સમય માટે રૂમ ફરી ખાલી થઈ જશે.",
  "admin.rooms_tab.cancel_q_yes": "બુકિંગ રદ કરો",

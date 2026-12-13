@@ -5,6 +5,7 @@ import { localizedLabels, VOCAB_CONCEPTS, isLanguage, tx, type Vocabulary } from
 import { DEFAULT_BLOOD_GROUPS, DEFAULT_GENDERS, DEFAULT_LEAVE_REASONS, DEFAULT_RELATIONSHIPS, ListItem, schoolList } from './lists.js';
 import { CustomFieldsSetting, CustomValues } from './fields.js';
 import { WorkflowsSetting } from './workflows.js';
+import { ReportDefs } from './report-defs.js';
 import { AdmissionStages, DEFAULT_ADMISSION_STAGES } from './admissions.js';
 import { TimetableCycle } from './cycles.js';
 import { AddressFormat, DEFAULT_ADDRESS_FORMAT } from './address.js';
@@ -234,6 +235,8 @@ export const SchoolSettingsSchema = z.object({
   'approvals.notice': z.enum(['required', 'off']).default('required'),
   // The school's own steps for each kind of request (§3.6.1); a kind without any is decided in one step.
   'workflows.steps': WorkflowsSetting.default({}),
+  // The school's own reports and the registers its country's pack ships (report-defs.ts), read on Reports.
+  'reports.registers': ReportDefs.default([]),
   'approvals.inApp': z.boolean().default(true),
   'attendance.notifyParents': z.boolean().default(true),
   'attendance.lockAfterDays': z.number().int().min(0).max(30).default(2),

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { fileName, newId, xlsx, type XlsxSheet } from '@tangent/db';
-import { localized, bestOf, structureFor, type AssessmentStructure, type YearStudent, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow, presentSql } from '@tangent/contracts';
+import { REPORT_SOURCES, type CustomFieldsSetting, customText, itemName, type AttendanceMarkDef, type ListItem, type PaymentMethod, type ReportSourceKey, ReportDefs, ownText, type ReportDef, type ReportSource, localized, bestOf, structureFor, type AssessmentStructure, type YearStudent, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow, presentSql } from '@tangent/contracts';
+import { schoolContext } from '@tangent/tenancy';
+import { runReport, type ReportWords } from './report-engine.js';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { maskPhone } from '@tangent/security';
 import type { TenantCtx } from '../tenancy/tenant.js';
@@ -98,7 +100,39 @@ export class OfficeService {
     if (!perms.includes('classes.all')) return [];
     // What a dated report covers when no dates are chosen, as its own query reads it.
     const period: Record<string, string> = { 'attendance-class': tx('Last six weeks'), 'attendance-low': tx('This month'), 'fees-collection': tx('Every due date'), homework: tx('Any time') };
-    return REPORTS.filter((r) => (!r.needs || modules.includes(r.needs)) && perms.includes(r.see)).map((r) => (period[r.id] ? { ...r, period: period[r.id] } : r));
+    const fixed = REPORTS.filter((r) => (!r.needs || modules.includes(r.needs)) && perms.includes(r.see)).map((r) => (period[r.id] ? { ...r, period: period[r.id] } : r));
+    return [...fixed, ...(await this.registers(t)).filter((d) => !fixed.some((r) => r.id === d.key)).flatMap((d): ReportInfo[] => {
+      const src = REPORT_SOURCES[d.source] as ReportSource;
+      if ((src.needs && !modules.includes(src.needs)) || !perms.includes(src.see)) return [];
+      const covers = { all: src.dated ? tx('Any dates') : undefined, today: tx('Today'), month: tx('This month'), year: tx('This year') }[d.period];
+      return [{ id: d.key, title: ownText(d.title), blurb: ownText(d.blurb), area: d.area, filters: [...(src.dated ? ['dates' as const] : []), ...(src.classed ? ['class' as const] : [])], needs: src.needs, see: src.see, ...(covers ? { period: covers } : {}) }];
+    })];
+  }
+
+  /** How each field's stored keys read in a register: the school's own lists and marks, and fixed words for the rest. */
+  private async reportWords(t: TenantCtx, source: ReportSourceKey): Promise<ReportWords> {
+    const v = <T>(key: string) => this.settings.value<T>(t, key, [] as T);
+    const named = (list: { key: string; name: string }[]) => (k: string) => { const x = list.find((i) => i.key === k); return x ? itemName(x) : k; };
+    const fixed = (m: Record<string, string>) => (k: string) => m[k] ?? k;
+    const letter = (marks: AttendanceMarkDef[]) => (k: string) => {
+      // A mark is kept by its key, or by what it means where the school's own mark was not recorded.
+      const m = marks.find((x) => x.key === k) ?? marks.find((x) => x.meaning === k);
+      return m ? m.code || itemName(m) : k;
+    };
+    const yesNo = fixed({ yes: tx('Yes'), no: tx('No') });
+    const category = named(await v<ListItem[]>('fees.categories'));
+    const words: ReportWords = { category, gender: named(await v<ListItem[]>('lists.genders')), overdue: yesNo, absent: yesNo, late: yesNo };
+    if (source === 'students') words.status = fixed({ active: tx('At school'), left: tx('Left') });
+    if (source === 'payments') { words.method = named(await v<PaymentMethod[]>('fees.paymentMethods')); words.status = fixed({ cleared: tx('Cleared'), pending: tx('Waiting'), bounced: tx('Bounced') }); }
+    if (source === 'certificates') words.state = fixed({ issued: tx('Issued'), pending: tx('Waiting'), cancelled: tx('Cancelled'), revoked: tx('Revoked'), rejected: tx('Rejected') });
+    if (source === 'attendance') words.mark = letter(await v<AttendanceMarkDef[]>('attendance.statuses'));
+    if (source === 'staffAttendance') words.status = letter(await v<AttendanceMarkDef[]>('staffAttendance.marks'));
+    return words;
+  }
+
+  /** The registers the school keeps and its own reports (setting reports.registers, preset by the country's pack). */
+  private async registers(t: TenantCtx): Promise<ReportDef[]> {
+    return ReportDefs.safeParse(await this.settings.value<unknown>(t, 'reports.registers', [])).data ?? [];
   }
 
   async reportPeriods(t: TenantCtx): Promise<{ name: string; from: string; to: string; kind: 'term' | 'period' }[]> {
@@ -113,6 +147,16 @@ export class OfficeService {
     if (id === 'results' || id === 'results-year') await this.learning.keepMissing(t);
     const info = (await this.reportList(t, perms)).find((r) => r.id === id);
     if (!info) throw notFound('That report');
+    if (!REPORTS.some((r) => r.id === id)) {
+      const def = (await this.registers(t)).find((d) => d.key === id)!;
+      // The school's own fields: named, and their choices written, in the reader's language (as family.service does).
+      const own = (await this.settings.value<CustomFieldsSetting>(t, 'fields.custom', {})).student ?? [];
+      const lang = schoolContext.getStore()?.lang ?? 'en';
+      const words = await this.reportWords(t, def.source);
+      // `->>` gives a list as JSON text and a yes/no as 'true'/'false'.
+      for (const f of own) words[`custom.${f.key}`] = (v) => customText(f, f.kind === 'multi' ? (JSON.parse(v) as string[]) : f.kind === 'yesno' ? v === 'true' : v, lang);
+      return runReport(t, def, q, words, Object.fromEntries(own.map((f) => [`custom.${f.key}`, f.names?.[lang] || tx(f.label)])));
+    }
     const today = schoolToday();
     const { last } = await this.settings.openDays(t);
     const cls = q.classId ? (await t.pool.query<{ name: string }>('select name from classes where id = $1', [q.classId])).rows[0]?.name ?? null : null;
