@@ -357,6 +357,9 @@ export interface InvoiceRow {
   paid: number;
   dueOn: string;
   status: FeeStatus;
+  /** The fee before a concession, and the concession that was taken off; null where there was none. */
+  full: number | null;
+  concession: string;
 }
 
 /** One invoice opened: what it is for, every payment against it, and any waiver asked for or given. */

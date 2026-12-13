@@ -152,7 +152,9 @@ export interface GalleryReportRow { id: string; fileId: string; albumId: string 
 // ── Year-end ──────────────────────────────────────────────────────────────────
 
 export interface YearRow { id: string; label: string; startsOn: string; endsOn: string; status: 'draft' | 'current' | 'archived'; classes: number; students: number }
-export const NewYearInput = z.object({ label: z.string().trim().min(4).max(20), startsOn: day, endsOn: day });
+export const NewYearInput = z.object({ label: z.string().trim().min(4).max(20), startsOn: day, endsOn: day,
+  /** Next year's fees start from this year's, raised by so many percent. */
+  raisePct: z.number().min(-50).max(100).default(0) });
 export type NewYearInput = z.infer<typeof NewYearInput>;
 /** One class's move: where its students go, and who stays back or leaves. */
 export const PromotionInput = z.object({

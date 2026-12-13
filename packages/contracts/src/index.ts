@@ -13,6 +13,7 @@ export * from './cycles.js';
 export * from './address.js';
 export * from './grading.js';
 export * from './assessment.js';
+export * from './fee-plans.js';
 export * from './templates.js';
 export * from './modules.js';
 export * from './console.js';

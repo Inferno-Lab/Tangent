@@ -176,6 +176,29 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'timetable.overLimit': { group: 'timetable', label: 'One more lesson for a teacher at their limit', kind: 'enum', options: [['allow', 'Is placed'], ['confirm', 'Is placed after asking “are you sure?”'], ['publisher', 'Is placed only by someone who may publish the timetable'], ['refuse', 'Is refused']], help: 'Covering a lesson for one day is always allowed.' },
   'exams.types': { group: 'exams', label: 'Kinds of exam', kind: 'list', max: 12, help: 'Chosen when an exam is made; the year’s result weighs each kind as set below.' },
   'exams.weights': { group: 'exams', label: 'How much each kind counts in the year’s result', kind: 'weights', help: 'A number for each kind of exam (they need not add up to 100). A kind left out counts nothing; none at all: every exam counts the same.' },
+  'fees.plans': {
+    group: 'fees', label: 'Paying in parts', kind: 'rows', max: 20, help: 'A fee can be due in one go or in parts over the year. Each part has a day and its share; together they make 100%. Choose a plan on the fee itself, in Fee structure.',
+    rows: [
+      { key: 'name', label: 'Name', kind: 'text', named: true, example: 'By term' },
+      { key: 'parts', label: 'Parts', kind: 'rows', max: 24, start: [], rows: [
+        { key: 'name', label: 'Part', kind: 'text', named: true, example: 'Term 1' }, { key: 'day', label: 'Due on day', kind: 'number', min: 1, max: 31, start: 10 },
+        { key: 'month', label: 'of month (1 to 12)', kind: 'number', min: 1, max: 12, start: 1 }, { key: 'share', label: 'Share, %', kind: 'number', min: 1, max: 100, decimals: true, start: 100 },
+      ] },
+    ],
+  },
+  'fees.concessions': {
+    group: 'fees', label: 'Concessions', kind: 'rows', max: 40, help: 'What is taken off a bill when it is made, and for whom. The bill shows the full fee, the concession and what is left to pay.',
+    rows: [
+      { key: 'name', label: 'Name', kind: 'text', named: true, example: 'Second child' },
+      { key: 'who', label: 'For', kind: 'enum', start: 'chosen', options: [['chosen', 'Those the school picks'], ['sibling', 'Brothers and sisters'], ['category', 'A fee category'], ['staff', 'Children of staff']] },
+      { key: 'fromChild', label: 'From which child', kind: 'number', min: 2, max: 9, start: 2, when: ['who', ['sibling']] },
+      { key: 'kind', label: 'Taken off', kind: 'enum', start: 'percent', options: [['percent', 'A percentage'], ['fixed', 'An amount of each bill']] }, { key: 'amount', label: 'How much', kind: 'number', min: 0, max: 100_000_000, decimals: true, start: 10 },
+      { key: 'grades', label: 'Grades', kind: 'grades', start: [] },
+      { key: 'categories', label: 'Which categories', kind: 'pick', from: 'fees.categories', start: [], when: ['who', ['category']] },
+      { key: 'heads', label: 'Fee heads, separated by commas (none: every head that takes concessions)', kind: 'words', example: 'tuition', start: [] },
+    ],
+  },
+  'fees.concessionsAddUp': { group: 'fees', label: 'Several concessions add up', kind: 'bool', help: 'When more than one fits a student: on takes off all of them, off takes off only the largest.' },
   'exams.structures': {
     group: 'exams', label: 'How the year’s result is made', kind: 'rows', max: 30, help: 'For each year group: the parts of a subject, the exams that feed them, what passes and what follows. Every subject is marked by the first that fits it. None: each exam counts by its kind, as set above.',
     rows: [

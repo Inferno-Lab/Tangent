@@ -10,6 +10,7 @@ import { TimetableCycle } from './cycles.js';
 import { AddressFormat, DEFAULT_ADDRESS_FORMAT } from './address.js';
 import { GradingSchemes } from './grading.js';
 import { AssessmentStructures, ReportAreas } from './assessment.js';
+import { Concessions, FeePlans } from './fee-plans.js';
 import { DocTemplates } from './templates.js';
 import { DEFAULT_LEAVE_TYPES, LeaveTypes, readPlace, STAFF_CHECK_IN } from './staff-time.js';
 import { DEFAULT_DIARY_KINDS, DIARY_WRITERS } from './diary.js';
@@ -270,6 +271,12 @@ export const SchoolSettingsSchema = z.object({
   'fees.reminderDays': z.array(z.number().int().min(-60).max(120)).max(8).default([]),
   // The school's fee categories (staff child, scholarship, boarder…): a fee structure can be for one of them.
   'fees.categories': schoolList([], 0, 20),
+  /** The ways a fee is paid in parts over the year; a fee of the structure names one, or is due in one go. */
+  'fees.plans': FeePlans.default([]),
+  /** What is taken off a bill as it is made, and for whom. */
+  'fees.concessions': Concessions.default([]),
+  /** When several concessions fit a student: all of them (true), or only the largest. */
+  'fees.concessionsAddUp': z.boolean().default(false),
   'fees.remindDaysBefore': z.number().int().min(0).max(30).default(3),
   // 0: no daily target (the dashboard shows the collection without a goal line).
   'fees.dailyTarget': z.number().int().min(0).max(100000000).default(0),

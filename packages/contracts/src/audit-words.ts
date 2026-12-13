@@ -17,7 +17,7 @@ export const SCHOOL_AUDIT_WORDS: Record<string, string> = localizedLabels({
   'exam.changed': 'Changed an exam', 'exam.created': 'Added an exam', 'exam.marked': 'Entered exam marks', 'exam.published': 'Published exam results', 'exam.remarks': 'Wrote report card remarks',
   'exam.removed': 'Removed an exam', 'exam.reopened': 'Opened exam marks again',
   'family.invited': 'Invited families to the app', 'family.reminded': 'Reminded families about the app',
-  'fee.assigned': 'Billed a fee', 'fee.cancel_asked': 'Asked to cancel an invoice', 'fee.reminded': 'Sent fee reminders', 'fee.waiver_asked': 'Asked for a fee waiver',
+  'fee.assigned': 'Billed a fee', 'fee.cancel_asked': 'Asked to cancel an invoice', 'fee.concession_given': 'Gave a concession', 'fee.concession_taken': 'Took back a concession', 'fee.reminded': 'Sent fee reminders', 'fee.waiver_asked': 'Asked for a fee waiver',
   'fees.heads': 'Changed the fee types', 'fees.lateFines': 'Added late fines',
   'files.sent': 'Sent files to Tangent',
   'form.removed': 'Removed a form', 'form.saved': 'Saved a form',
