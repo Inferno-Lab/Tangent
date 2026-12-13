@@ -1,4 +1,4 @@
-import type {
+import type { ConcessionPut, ConcessionRow,
   YearResults, AreasPut, WaiverPut, TaughtRow, OptionGroup, OptionStudent, OptionsPut,
   FormInput, SessionRow, FormRow, FormResponseRow, ChangeRequestCreate, ChangeRequestRow, PasswordChange, ReportQuery, EventReply, InvoiceDetail, WaiverRequest, ReceiptCancel, SlotCreate, WeekOf, StudentPatch, GuardiansPut, GuardianRow, DataRequestCreate, DataRequestDecision, DataRequestRow, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EnquiryRow, EventRow, EventSave, ExamCreate, ExamMarksPut, ExamMarksView, ExamResults, ExamRow,
   HomeworkCreate, HomeworkDetail, HomeworkMarks, HomeworkRow, InvoiceListQuery, InvoiceListRow, InvoiceListSummary, ReceiptRow, ReportData, ReportInfo, RoleDefSave, RoleRow, StudentLeaveInput, ApplyInfo, EnquiryApply, RegisterPart, RoomRow, RoomSave, RoomDay, RoomBookingCreate, PeriodTimesRow, PeriodTimesPut, ExamRemarksPut, StaffCreate, StaffPatch, StaffRow, StaffName,
@@ -77,6 +77,8 @@ export function schoolApi(h: Http) {
       heads: () => h.get<FeeHead[]>('/v1/fees/heads'),
       setHeads: (b: FeeHeadsPut) => h.put<FeeHead[]>('/v1/fees/heads', b),
       invoices: (studentId: string) => h.get<InvoiceRow[]>('/v1/fees/invoices', { studentId }),
+      concessions: (studentId: string) => h.get<ConcessionRow[]>('/v1/fees/concessions', { studentId }),
+      giveConcession: (b: ConcessionPut) => h.put<ConcessionRow[]>('/v1/fees/concessions', b),
       pay: (b: PaymentCreate) => h.post<{ receiptNo: string; amount: number; outstanding: number }>('/v1/fees/payments', b),
       remind: (ids: string[]) => h.post<{ sent: number }>('/v1/fees/reminders', { ids }),
       remindOverdue: () => h.post<{ sent: number }>('/v1/fees/reminders', { overdue: true }),

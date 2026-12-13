@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { checkCustom, customText, rawOf, fmtDate, schoolToday, IMPORT_KINDS, PREVIEW_ROWS, importKind, type CustomEntity, type FieldDef, type ImportBatchRow, type ImportInput, type ImportKind, type ImportPreview, type ImportRowCheck, tx } from '@tangent/contracts';
+import { checkCustom, customText, rawOf, fmtDate, schoolToday, IMPORT_KINDS, PREVIEW_ROWS, importKind, type CustomEntity, type ListItem, type FieldDef, type ImportBatchRow, type ImportInput, type ImportKind, type ImportPreview, type ImportRowCheck, tx } from '@tangent/contracts';
 import { ImportError, readTable, toCsv, xlsx, zip, type XlsxLook } from './files.js';
 import { KINDS, type Impl, type Row, type Write } from './kinds.js';
 import { savedSetting } from '../numbers.js';
@@ -338,7 +338,7 @@ export async function ownKind(db: Q, key: string): Promise<ImportKind | undefine
   if (!kind) return undefined;
   const columns = [];
   for (const c of kind.columns) {
-    columns.push(c.list ? { ...c, options: (await savedSetting(db, c.list)).filter((i) => i.active !== false).map((i) => i.name) } : c);
+    columns.push(c.list ? { ...c, options: ((await savedSetting(db, c.list)) as ListItem[]).filter((i) => i.active !== false).map((i) => i.name) } : c);
   }
   for (const f of await ownFields(db, key)) {
     columns.push({ key: customKey(f), label: f.label, example: '', required: false, options: f.options?.filter((o) => o.active !== false).map((o) => o.name), aliases: [f.key] });

@@ -650,27 +650,37 @@ const feeHeads = kind<{ keys: Map<string, string>; names: { key: string; name: s
 
 const feeKey = (grade: string, title: string) => `${whole(grade) ?? 0}|${lc(title)}`;
 // A fee for one category (fees.categories, by key or name) is its own row beside the everyone fee of the same title.
-type FeeLookups = { ids: Map<string, string>; heads: Map<string, string>; cats: ListItem[] };
+type FeeLookups = { ids: Map<string, string>; heads: Map<string, string>; cats: ListItem[]; plans: ListItem[]; choices: Map<string, string>; years: Map<string, { id: string; status: string }>; year: string };
+// Each year keeps its own fees: the same fee next year is another row.
+const feeId = (l: FeeLookups, r: Row) => `${(r.year?.trim() ? l.years.get(lc(r.year))?.id : l.year) ?? ''}|${feeKey(r.grade ?? '', r.title!)}|${catOf(l, r.fee_category) ?? ''}|${(r.option_choice?.trim() && l.choices.get(lc(r.option_choice))) || ''}`;
 const catOf = (l: FeeLookups, typed: string | undefined) => (typed?.trim() ? listKey(l.cats, typed) : '');
 const feeStructures = kind<FeeLookups>({
   async load(db) {
-    const { rows } = await db.query<{ id: string; grade: number | null; title: string; category: string | null }>('select id, grade, title, category from fee_structures');
-    return { ids: new Map(rows.map((r) => [`${feeKey(String(r.grade ?? ''), r.title)}|${r.category ?? ''}`, r.id])), heads: await headMap(db), cats: await savedSetting(db, 'fees.categories') };
+    const { rows } = await db.query<{ id: string; grade: number | null; title: string; category: string | null; choice_id: string | null; year_id: string | null }>('select id, grade, title, category, choice_id, year_id from fee_structures');
+    const years = (await db.query<{ id: string; label: string; status: string; current: boolean }>('select id, label, status, current from academic_years')).rows;
+    const choices = (await db.query<{ id: string; name: string }>("select c.id, g.name || ': ' || c.name as name from option_choices c join option_groups g on g.id = c.group_id")).rows;
+    return { ids: new Map(rows.map((r) => [`${r.year_id ?? ''}|${feeKey(String(r.grade ?? ''), r.title)}|${r.category ?? ''}|${r.choice_id ?? ''}`, r.id])), heads: await headMap(db), cats: await savedSetting(db, 'fees.categories'),
+      plans: await savedSetting(db, 'fees.plans') as ListItem[], choices: new Map(choices.map((c) => [lc(c.name), c.id])), years: new Map(years.map((y) => [lc(y.label), y])), year: years.find((y) => y.current)?.id ?? '' };
   },
   check(r, l) {
     const cat = catOf(l, r.fee_category);
     const errors = [...(r.grade && whole(r.grade) === null ? [at('grade', tx('Grade is a number like 8, or blank for every grade.'))] : []), ...(money(r.amount!) === null || money(r.amount!)! < 0 ? [at('amount', tx('Amount is a number, like 18500 or 18,500.50.'))] : []),
       ...(!isoDay(r.due_on!) ? [tx('Write the due date as 2026-11-10 or 10/11/2026.')] : []), ...needHead(l.heads, r.head!),
-      ...(cat === null ? [tx('Fee category is one of the school’s: {names}.', { names: l.cats.map((c) => c.name).join(', ') || '—' })] : [])];
-    const key = `${feeKey(r.grade ?? '', r.title!)}|${cat ?? ''}`;
+      ...(cat === null ? [tx('Fee category is one of the school’s: {names}.', { names: l.cats.map((c) => c.name).join(', ') || '—' })] : []),
+      ...(r.plan?.trim() && !listKey(l.plans, r.plan) ? [at('plan', tx('Paid in parts is one of the school’s plans: {names}.', { names: l.plans.map((p) => p.name).join(', ') || '—' }))] : []),
+      ...(r.option_choice?.trim() && !l.choices.has(lc(r.option_choice)) ? [at('option_choice', tx('“{choice}” is not a choice here. Write it as Option: Choice.', { choice: r.option_choice }))] : []),
+      ...(!r.year?.trim() ? [] : !l.years.has(lc(r.year)) ? [at('year', tx('The school year “{year}” is not set up.', { year: r.year }))] : l.years.get(lc(r.year))!.status === 'archived' ? [at('year', tx('{year} is over: its fees are kept as they were.', { year: r.year }))] : [])];
+    const key = feeId(l, r);
     return ok(key, errors, l.ids.has(key));
   },
-  writes: (rows, l) => [{ table: 'fee_structures', pk: ['id'], cols: ['head', 'amount', 'due_on', 'category'], rows: rows.map((r) => {
+  writes: (rows, l) => [{ table: 'fee_structures', pk: ['id'], cols: ['head', 'amount', 'due_on', 'category', 'plan'], rows: rows.map((r) => {
     const cat = catOf(l, r.fee_category) || null;
-    return { id: l.ids.get(`${feeKey(r.grade ?? '', r.title!)}|${cat ?? ''}`) ?? newId('fst'), grade: r.grade ? whole(r.grade) : null, head: l.heads.get(headKey(r.head!)), title: r.title, amount: money(r.amount!), due_on: isoDay(r.due_on!), category: cat };
+    return { id: l.ids.get(feeId(l, r)) ?? newId('fst'), year_id: (r.year?.trim() ? l.years.get(lc(r.year))!.id : l.year) || null, choice_id: (r.option_choice?.trim() && l.choices.get(lc(r.option_choice))) || null, plan: (r.plan?.trim() && listKey(l.plans, r.plan)) || null, grade: r.grade ? whole(r.grade) : null, head: l.heads.get(headKey(r.head!)), title: r.title, amount: money(r.amount!), due_on: isoDay(r.due_on!), category: cat };
   }) }],
   totals: (rows) => [{ label: tx('Fees'), value: String(rows.length) }, { label: tx('Grades'), value: String(new Set(rows.map((r) => r.grade || 'all')).size) }],
-  async export(db) { return (await db.query<Row>("select id, coalesce(grade::text, '') as grade, head, title, trim_scale(amount)::text as amount, due_on::text, coalesce(category, '') as fee_category from fee_structures order by grade nulls first, due_on, title")).rows; },
+  async export(db) { return (await db.query<Row>(`select f.id, coalesce(f.grade::text, '') as grade, f.head, f.title, trim_scale(f.amount)::text as amount, f.due_on::text, coalesce(f.category, '') as fee_category, coalesce(f.plan, '') as plan,
+      coalesce(g.name || ': ' || c.name, '') as option_choice, coalesce(y.label, '') as year from fee_structures f left join academic_years y on y.id = f.year_id left join option_choices c on c.id = f.choice_id left join option_groups g on g.id = c.group_id
+      order by y.starts_on desc nulls last, f.grade nulls first, f.due_on, f.title`)).rows; },
 });
 
 type InvoiceRow = { id: string; student_id: string; title: string; amount: number; waived_amount: number };
