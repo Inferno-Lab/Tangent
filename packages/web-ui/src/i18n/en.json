@@ -643,5 +643,7 @@
  "ui.settings.nothing_added_body": "Add the first one, and it counts from the next save.",
  "ui.settings.no_choices_yet": "Nothing to choose from yet: add some to that list first.",
  "ui.settings.commas_between": "Put a comma between them.",
+ "ui.settings.language_part": "{language} · {n}% translated",
+ "ui.settings.partly_translated": "Not whole yet: {languages}. Families who pick one read the rest in English until it is translated.",
  "ui.login.view.you_re_in_name": "You’re in, {name}"
 }

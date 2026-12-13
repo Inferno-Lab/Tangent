@@ -483,6 +483,8 @@
  "ui.settings.nothing_added_body": "पहला जोड़ें, सेव करते ही लागू हो जाएगा।",
  "ui.settings.no_choices_yet": "चुनने के लिए अभी कुछ नहीं: पहले उस लिस्ट में जोड़ें।",
  "ui.settings.commas_between": "हर एक के बीच कॉमा लगाएं।",
+ "ui.settings.language_part": "{language} · {n}% अनुवाद हुआ",
+ "ui.settings.partly_translated": "अभी पूरा नहीं: {languages}। इनमें से कोई चुनने वाले परिवार बाकी हिस्सा अनुवाद होने तक इंग्लिश में पढ़ेंगे।",
  "ui.login.view.you_re_in_name": "आप अंदर आ गए, {name}",
  "ui.scene.dashboard.h": "आपके स्कूल का दिन, एक स्क्रीन पर",
  "ui.scene.dashboard.p": "अभी कुछ दर्ज नहीं हुआ, इसलिए जोड़ने को कुछ नहीं है। टीचर हाज़िरी लें और फ़ीस आने लगे, तो आज की हाज़िरी, पैसे और आपके लिए ज़रूरी काम यहाँ दिखेंगे।",

@@ -25,6 +25,8 @@ export interface SettingCtx {
   subjects?: { id: string; name: string }[];
   /** Prints a document template being edited (the admin passes it; the console has no school data to print with). */
   previewDocument?: (kind: DocKind, template: DocTemplate) => Promise<Blob>;
+  /** How much of each language is translated, in percent (the console knows): a language not whole is marked where it is offered. */
+  translated?: Record<string, number>;
   /** The saved logo as it reads back from storage (null: none; false: named but cannot be read). */
   logoUrl?: string | null | false;
 }
@@ -101,11 +103,11 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
       {onDone && <button type="button" className="btn sm" aria-expanded style={{ alignSelf: 'flex-start', marginTop: 8 }} onClick={onDone}>{tr('ui.settings.done')}</button>}
     </div>
   );
-  const pick = (options: { key: string; label: string }[], max?: number) => box(
-    <div className="tgrow">{options.map((o) => {
+  const pick = (options: { key: string; label: string }[], max?: number, warn?: React.ReactNode) => box(
+    <><div className="tgrow">{options.map((o) => {
       const at = list.indexOf(o.key);
       return <button key={o.key} type="button" className={`chip ${at >= 0 ? 'v' : ''}`} aria-pressed={at >= 0} disabled={disabled} onClick={() => toggle(o.key, max)} style={{ cursor: disabled ? 'default' : 'pointer' }}>{at >= 0 && meta.kind !== 'classes' && meta.kind !== 'multi' && meta.kind !== 'appRoles' ? `${at + 1}. ` : ''}{o.label}</button>;
-    })}{max && <span className="help">{tr('ui.settings.n_of_max', { n: list.length, max })}</span>}</div>,
+    })}{max && <span className="help">{tr('ui.settings.n_of_max', { n: list.length, max })}</span>}</div>{warn}</>,
   );
   switch (meta.kind) {
     case 'bool':
@@ -122,9 +124,16 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
       return box(<div className={`inp ${error ? 'err' : ''}`} style={{ height: 'auto' }}><textarea value={ownText(str)} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={meta.label} placeholder={meta.example} style={ta} /></div>);
     case 'logo':
       return box(<LogoPick has={!!str} url={ctx.logoUrl} picked={logo ?? null} disabled={disabled || !onLogo} onPick={(f) => onLogo?.(f)} />);
-    case 'multi':
+    case 'multi': {
       // `tax.heads` names the school's own fee heads; every other list names its options.
+      if (meta === SETTINGS_META['app.languages'] && ctx.translated) {
+        const part = (k: string) => (k === 'en' ? 100 : ctx.translated?.[k] ?? 0);
+        const thin = (meta.options ?? []).filter(([k]) => list.includes(k) && part(k) < 100).map(([k, l]) => tr('ui.settings.language_part', { language: l, n: part(k) }));
+        return pick((meta.options ?? []).map(([key, l]) => ({ key, label: part(key) < 100 ? tr('ui.settings.language_part', { language: l, n: part(key) }) : l })), undefined,
+          thin.length ? <div className="ibt-w" role="status" style={{ marginTop: 10 }}>{tr('ui.settings.partly_translated', { languages: thin.join(', ') })}</div> : null);
+      }
       return pick(meta.options ? meta.options.map(([key, l]) => ({ key, label: l })) : ctx.feeHeads.map((h) => ({ key: h.key, label: h.name })));
+    }
     case 'appRoles': return pick(APP_ROLES.map((r) => ({ key: r, label: APP_ROLE_LABELS[r] })));
     case 'appSignIn':
       return box(<AppSignInEditor value={AppSignIn.safeParse(value).data ?? DEFAULT_APP_SIGN_IN} on={Array.isArray(ctx.values?.['app.roles']) ? (ctx.values['app.roles'] as string[]) : APP_ROLES} disabled={disabled} onChange={onChange} />);

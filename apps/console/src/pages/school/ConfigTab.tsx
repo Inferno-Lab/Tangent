@@ -34,6 +34,13 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
   useStartsAtTop(pane, `${group}|${find.trim()}`);
   const shake = useShake();
   const can = app.can('schools.configure');
+  // How much of each language is translated, so Languages offered marks one that is not whole.
+  const langs = useQuery({ queryKey: ['languages'], queryFn: app.api.languages.summary });
+  const translated = useMemo(() => Object.fromEntries((langs.data ?? []).map((l) => {
+    const all = Object.values(l.surfaces);
+    const total = all.reduce((n, x) => n + x.total, 0);
+    return [l.code, total ? Math.floor((all.reduce((n, x) => n + x.translated, 0) / total) * 100) : 0];
+  })), [langs.data]);
   const cfg = q.data;
   const setGroup = (g: string) => { setGroupState(g);
     setFind('');
@@ -117,7 +124,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
             {keys.map((k) => (
               <div key={k} className="setr">
                 <LockLine k={k} cfg={cfg} schoolId={schoolId} can={can} current={value(k)} say={say} group={needle ? groupLabel(SETTINGS_META[k].group) : ''} />
-                <SettingRow meta={SETTINGS_META[k]} value={value(k)} error={err[k]} disabled={!can} ctx={cfg} logo={logo} onLogo={setLogo} after={k === 'brand.color' ? <HueSwatches colour={String(value(k) || DEFAULT_BRAND)} /> : undefined}
+                <SettingRow meta={SETTINGS_META[k]} value={value(k)} error={err[k]} disabled={!can} ctx={langs.data ? { ...cfg, translated } : cfg} logo={logo} onLogo={setLogo} after={k === 'brand.color' ? <HueSwatches colour={String(value(k) || DEFAULT_BRAND)} /> : undefined}
                   onChange={(v) => { setEdits((x) => ({ ...x, [k]: v })); setErr({}); }} />
               </div>
             ))}
