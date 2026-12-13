@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import {
-  AlbumInput, BookInput, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, RouteBill, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
+  TaxStatementQuery, AlbumInput, BookInput, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, RouteBill, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
   type AlbumRow, type BookRow, type BusRouteRow, type FileRow, type FileUpload, type LibraryView, type LoanRow, type OnlinePaymentRow, type PhotoRow, type PromotionPreview,
   type ReconRow, type RefundRow, type ReservationRow, type SchoolChannels, type TransportView, type YearView, CAPABILITY_LABELS, GiveBack, CancelReservation, DOC_KINDS, DocTemplate, type DocKind,
 } from '@tangent/contracts';
@@ -136,6 +136,11 @@ export class FeesOnlineController {
 
   @Get('payments/:id/receipt.pdf') @Require('fees.read')
   async receipt(@Tenant() t: TenantCtx, @Param('id') id: string, @Res() reply: FastifyReply): Promise<void> { sendPdf(reply, await this.docs.receipt(t, id, null)); }
+
+  @Get('tax-statement.pdf') @RequireModule('fees.taxStatement') @Require('fees.read')
+  async taxStatement(@Tenant() t: TenantCtx, @Query(new ZodPipe(TaxStatementQuery)) q: TaxStatementQuery, @Res() reply: FastifyReply): Promise<void> {
+    sendPdf(reply, await this.docs.feeStatement(t, q.studentId, q.year, null));
+  }
 }
 
 @Controller('v1/exams')
@@ -388,6 +393,15 @@ export class FamilyCampusController {
   @Post('receipts/:id/link') @RequireModule('fees') @HttpCode(200)
   receiptLink(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Req() req: { headers: Record<string, string | string[] | undefined> }): Promise<{ url: string }> {
     return this.link(t, u, req.headers['accept-language'], { kind: 'receipt', id });
+  }
+
+  // The fee certificate for tax for a family's child and a tax year, as a ten-minute link.
+  @Post('fees/tax-statement/link') @RequireModule('fees.taxStatement') @HttpCode(200)
+  async taxStatementLink(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(TaxStatementQuery)) b: TaxStatementQuery, @Req() req: { headers: Record<string, string | string[] | undefined> }): Promise<{ url: string }> {
+    const kids = await this.kids(t, u, 'fees.read');
+    await this.docs.feeStatement(t, b.studentId, b.year, kids);
+    const token = signLink(this.env.SECRETS_KEY, { p: 'doc', slug: t.info.slug, kind: 'feeStatement', id: b.studentId, year: b.year, kids, lang: requestLanguage(req.headers['accept-language']) } satisfies DocLink, 600);
+    return { url: `${this.env.API_BASE_URL.replace(/\/$/, '')}/hooks/doc/${token}` };
   }
 
   @Post('results/:examId/:studentId/link') @RequireModule('exams.resultsInApp') @HttpCode(200)

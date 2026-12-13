@@ -5,7 +5,7 @@ import { FilesService } from './files.service.js';
 import { LearningService } from './learning.service.js';
 import { pdf, type PdfLine } from './pdf.js';
 import { SettingsService } from './support.js';
-import { withBlanks, listLabel, DEFAULT_TEMPLATES, gradeIn, pctOfGrade, schoolToday, fmtDate, fmtMoney, fmtNumber, readReceiptTax, tx, type Block, type DocKind, type DocTemplate, type DocTemplates } from '@tangent/contracts';
+import { withBlanks, listLabel, DEFAULT_TEMPLATES, gradeIn, pctOfGrade, schoolToday, fmtDate, fmtMoney, fmtNumber, readReceiptTax, ownText, taxYearOf, taxYearSpan, tx, type Block, type DocKind, type DocTemplate, type DocTemplates } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
 import { blocksUse, studentValues } from './student-values.js';
 
@@ -117,6 +117,32 @@ export class DocumentsService {
   }
 
   /**
+   * The fee certificate for tax (feature fees.taxStatement): what was paid for one student in one tax year (the pack's year and
+   * heads), every cleared payment less what was refunded (with no heads named: all but fines and deposits); `students` limits it to a family's own children.
+   */
+  async feeStatement(t: TenantCtx, studentId: string, year: number, students: string[] | null, draft?: DocTemplate): Promise<{ name: string; data: Buffer }> {
+    if (students && !students.includes(studentId)) throw notFound('That student');
+    const s = (await t.pool.query<{ name: string; admission_no: string; class: string; guardian: string | null }>(
+      `select s.name, s.admission_no, c.name class, (select g.name from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = s.id order by sg.is_primary desc limit 1) guardian
+       from students s join classes c on c.id = s.class_id where s.id = $1`, [studentId])).rows[0];
+    if (!s) throw notFound('That student');
+    const v = await this.settings.settingsOf(t);
+    const span = taxYearSpan(year, String(v['tax.yearStarts'] ?? '01-01'));
+    const heads = (v['fees.taxStatementHeads'] as string[] | undefined) ?? [];
+    const paid = (await t.pool.query<{ paid_on: string; receipt_no: string; title: string; amount: number }>(
+      `select p.paid_on::text, p.receipt_no, i.title, (p.amount - p.refunded)::float8 amount from payments p join fee_invoices i on i.id = p.invoice_id
+       where i.student_id = $1 and p.paid_on between $2 and $3 and p.cancelled_at is null and p.status = 'cleared' and p.amount > p.refunded
+         and (case when cardinality($4::text[]) = 0 then i.head <> 'fine' and not exists (select 1 from fee_heads h where h.key = i.head and h.refundable) else i.head = any($4) end) order by p.paid_on, p.receipt_no`, [studentId, span.from, span.to, heads])).rows;
+    const lines: PdfLine[] = [{ as: 'th', text: tx('Fee'), right: tx('Amount'), bold: true }];
+    for (const p of paid) lines.push({ as: 'row', text: `${date(p.paid_on)} · ${p.receipt_no} · ${p.title}`, right: fmtMoney(p.amount), size: 11 });
+    if (!paid.length) lines.push({ text: tx('Nothing was paid in this year.'), size: 11 });
+    const total = paid.reduce((a, p) => a + p.amount, 0);
+    const fill = { school: String(v['school.name'] ?? t.info.name), title: ownText(String(v['fees.taxStatementTitle'] ?? 'Fees paid in the year')), student: s.name, admissionNo: s.admission_no, class: s.class,
+      guardian: s.guardian ?? '', from: date(span.from), to: date(span.to), year: span.label, amount: fmtMoney(total), note: ownText(String(v['fees.taxStatementNote'] ?? '')) };
+    return { name: `${s.admission_no.replace(/[^\w-]+/g, '-')}-${span.label}.pdf`, ...(await this.render(t, 'feeStatement', fill, lines, draft, {}, studentId)) };
+  }
+
+  /**
    * A template being edited, printed with the school's latest receipt or published result, or with sample values while it has
    * none, so the school sees its layout before it saves it.
    */
@@ -124,6 +150,9 @@ export class DocumentsService {
     if (kind === 'receipt') {
       const id = (await t.pool.query<{ id: string }>('select id from payments order by created_at desc limit 1')).rows[0]?.id;
       if (id) return this.receipt(t, id, null, draft);
+    } else if (kind === 'feeStatement') {
+      const r = (await t.pool.query<{ student_id: string; paid_on: string }>("select i.student_id, p.paid_on::text from payments p join fee_invoices i on i.id = p.invoice_id where p.cancelled_at is null order by p.created_at desc limit 1")).rows[0];
+      if (r) return this.feeStatement(t, r.student_id, taxYearOf(r.paid_on, await this.settings.value<string>(t, 'tax.yearStarts', '01-01')), null, draft);
     } else if (kind === 'reportCard') {
       const r = (await t.pool.query<{ exam: string; student: string }>(
         "select e.id exam, m.student_id student from exams e join exam_marks m on m.exam_id = e.id where e.status = 'published' order by e.published_at desc nulls last, m.student_id limit 1")).rows[0];
@@ -133,7 +162,7 @@ export class DocumentsService {
     const fill: Record<string, string> = {
       school, student: 'Alex Morgan', class: '5 A', admissionNo: '2026/0001', rollNo: '12', receiptNo: 'RCPT-2026-00001', date: date(schoolToday()), title: tx('Tuition, first term'),
       amount: fmtMoney(1000), method: tx('Cash'), reference: '', taxName: 'none', taxNumber: '', exam: tx('Mid-term exams'), percent: '82', grade: 'A', gpa: '', result: tx('Passed'), rank: '', classSize: '30', remark: tx('Works carefully and asks good questions.'),
-      ...(kind === 'certificate' ? { title: tx('Enrolment certificate') } : {}), number: 'CERT-2026-0001', body: tx('This is to certify that Alex Morgan, admission number 2026/0001, is a student of 5 A this year.'),
+      ...(kind === 'certificate' ? { title: tx('Enrolment certificate') } : {}), ...(kind === 'feeStatement' ? { title: tx('Fees paid in the year'), guardian: 'Sam Morgan', from: date('2026-04-01'), to: date('2027-03-31'), year: '2026-27', note: '' } : {}), number: 'CERT-2026-0001', body: tx('This is to certify that Alex Morgan, admission number 2026/0001, is a student of 5 A this year.'),
       name: 'Alex Morgan', role: tx('Student'), bloodGroup: 'O+', phone: '', validUntil: date(schoolToday()), purpose: tx('Meeting a member of staff'), host: 'Sam Lee', time: '10:30',
       reason: tx('Unwell'), collector: tx('Mother'), approvedBy: tx('Class teacher'),
     };

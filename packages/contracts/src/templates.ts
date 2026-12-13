@@ -7,9 +7,9 @@ import { isLanguage, localizedLabels } from './i18n.js';
  * prints the one every school starts with. `school` (its name, address and logo) and `items` (the document's own table:
  * a receipt's fee and tax lines, a report card's subjects) are drawn from the record; the rest is the school's text.
  */
-export const DOC_KINDS = ['receipt', 'reportCard', 'certificate', 'idCard', 'visitorBadge', 'gatePass'] as const;
+export const DOC_KINDS = ['receipt', 'reportCard', 'certificate', 'idCard', 'visitorBadge', 'gatePass', 'feeStatement'] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
-export const DOC_KIND_LABELS: Record<DocKind, string> = localizedLabels({ receipt: 'Fee receipt', reportCard: 'Report card', certificate: 'Certificate', idCard: 'Identity card', visitorBadge: 'Visitor badge', gatePass: 'Gate pass' });
+export const DOC_KIND_LABELS: Record<DocKind, string> = localizedLabels({ receipt: 'Fee receipt', reportCard: 'Report card', certificate: 'Certificate', idCard: 'Identity card', visitorBadge: 'Visitor badge', gatePass: 'Gate pass', feeStatement: 'Fee certificate for tax' });
 
 export const BLOCK_KINDS = ['school', 'heading', 'text', 'fact', 'items', 'signatures', 'rule', 'gap', 'pageBreak', 'photo', 'qr'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
@@ -37,6 +37,7 @@ export const DOC_PLACEHOLDERS: Record<DocKind, string[]> = {
   idCard: [...new Set(['school', 'name', 'role', 'class', 'number', 'bloodGroup', 'phone', 'validUntil', ...STUDENT_PLACEHOLDERS])],
   visitorBadge: ['school', 'name', 'purpose', 'host', 'number', 'date', 'time'],
   gatePass: [...new Set(['school', 'student', 'class', 'number', 'time', 'reason', 'collector', 'approvedBy', ...STUDENT_PLACEHOLDERS])],
+  feeStatement: [...new Set(['school', 'title', 'student', 'class', 'admissionNo', 'guardian', 'from', 'to', 'year', 'amount', 'note', ...STUDENT_PLACEHOLDERS])],
 };
 
 /** What prints where a document has no value for a placeholder: a line to fill by hand, never the placeholder itself. */
@@ -157,6 +158,23 @@ export const DEFAULT_TEMPLATES: Record<DocKind, DocTemplate> = {
       { kind: 'fact', text: 'Reason', value: '{reason}' },
       { kind: 'fact', text: 'Approved by', value: '{approvedBy}' },
       { kind: 'signatures', value: 'Gate\nCollected by' },
+    ],
+  },
+  feeStatement: {
+    size: 'A4',
+    blocks: [
+      { kind: 'school' },
+      { kind: 'heading', text: '{title}' },
+      { kind: 'fact', text: 'Student', value: '{student} ({admissionNo})' },
+      { kind: 'fact', text: 'Class', value: '{class}' },
+      { kind: 'fact', text: 'Parent or guardian', value: '{guardian}' },
+      { kind: 'fact', text: 'Year', value: '{from} to {to}' },
+      { kind: 'rule' },
+      { kind: 'items' },
+      { kind: 'rule' },
+      { kind: 'fact', text: 'Paid in the year', value: '{amount}', bold: true },
+      { kind: 'text', text: '{note}', size: 10, when: 'note' },
+      { kind: 'signatures', value: '{@Principal}\nSchool seal' },
     ],
   },
 };

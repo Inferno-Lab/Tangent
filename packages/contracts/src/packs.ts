@@ -61,6 +61,9 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'visitors.idTypes': ['Aadhaar card', 'Driving licence', 'Passport', 'Voter ID', 'PAN card', 'Other'],
     'fees.refundApprovalAbove': 5000, 'app.languages': ['en', 'hi', 'gu'],
     'tax.name': 'GST', 'tax.numberLabel': 'GSTIN', 'tax.code': '999293', 'tax.codeLabel': 'SAC', 'tax.ratePct': 18, 'tax.inclusive': true,
+    // The tuition fee certificate parents file for section 80C: April to March, tuition alone.
+    'tax.yearStarts': '04-01', 'fees.taxStatementHeads': ['tuition'], 'fees.taxStatementTitle': 'Tuition fee certificate (section 80C)',
+    'fees.taxStatementNote': 'Certified that the amounts above were paid as tuition fees for the full-time education of the child named. They do not include any development fee, donation, transport or other charge.',
     'tax.split': [{ name: 'CGST', sharePct: 50 }, { name: 'SGST', sharePct: 50 }],
     'people.addressFormat': [part('line1', 'House and street', '12, Park Street'), part('line2', 'Area or locality', 'Near the post office'), part('city', 'City or town', 'Pune'), part('region', 'State', 'Maharashtra'), part('postcode', 'PIN code', '411001', '^\\d{6}$', 'A PIN code has 6 digits.')],
     'fields.custom': {
@@ -94,7 +97,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     // Schools in England keep a morning and an afternoon register and report absence in sessions.
     'attendance.registers': 'ampm', 'attendance.pmFrom': '13:00',
     'vocab.words': { en: { student: { one: 'Pupil' }, guardian: { one: 'parent' }, principal: { one: 'head teacher' }, class: { one: 'form' } } }, 'fees.refundApprovalAbove': 100,
-    'tax.name': 'VAT', 'tax.numberLabel': 'VAT registration number', 'tax.ratePct': 20, 'tax.inclusive': true,
+    'tax.name': 'VAT', 'tax.numberLabel': 'VAT registration number', 'tax.ratePct': 20, 'tax.inclusive': true, 'tax.yearStarts': '04-06',
     'people.addressFormat': [part('line1', 'Address line 1', '12 Park Road'), part('line2', 'Address line 2', 'Flat 4'), part('city', 'Town', 'Reading'), part('region', 'County', 'Berkshire'), part('postcode', 'Postcode', 'RG1 1AA', '^[A-Z]{1,2}\\d[A-Z\\d]? ?\\d[A-Z]{2}$', 'Like SW1A 1AA.')],
     'fields.custom': {
       // What the school census asks for.
@@ -120,6 +123,9 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'calendar.weekStarts': 'sun', 'calendar.weeklyOff': ['sat', 'sun'], 'leave.reasons': ['Sick', 'Medical appointment', 'Family', 'Religious holiday', 'Other'],
     'visitors.idTypes': ['Driver’s license', 'State ID', 'Passport', 'Other'],
     'fees.refundApprovalAbove': 100, 'app.languages': ['en'], 'tax.name': 'Sales tax', 'tax.numberLabel': 'Tax ID',
+    // Tuition paid in the calendar year, for the states that give a K-12 tuition credit or deduction.
+    'fees.taxStatementTitle': 'Statement of tuition paid', 'fees.taxStatementNote': 'Tuition paid to the school in the year shown, for your tax records. It does not include fines or charges that are not tuition.',
+    'fees.taxStatementHeads': ['tuition'],
     'people.addressFormat': [part('line1', 'Street address', '1200 Oak Street'), part('line2', 'Apartment, suite', 'Apt 4B'), part('city', 'City', 'Springfield'), part('region', 'State', 'IL'), part('postcode', 'ZIP code', '62701', '^\\d{5}(-\\d{4})?$', 'A ZIP code has 5 digits, or 5 and 4.')],
     // What state enrolment reports ask for.
     'fields.custom': { student: [id('state_id', 'State student ID', '1234567890'), std('iep', 'Has an IEP', 'yesno'), std('plan_504', 'Has a 504 plan', 'yesno'),

@@ -384,6 +384,10 @@ export interface ReceiptDone { receiptNo: string; total: number; credit: number;
 export const ChequeResult = z.object({ cleared: z.boolean(), reason: z.string().trim().max(200).default('') });
 export type ChequeResult = z.infer<typeof ChequeResult>;
 
+/** Whose fee certificate for tax, and for which tax year (the calendar year it starts in). */
+export const TaxStatementQuery = z.object({ studentId: z.string().min(1), year: z.coerce.number().int().min(2000).max(2100) });
+export type TaxStatementQuery = z.infer<typeof TaxStatementQuery>;
+
 /** Credit (a deposit back, or money paid beyond the bills) given back to the family at the desk. */
 export const CreditPayBack = z.object({ amount: Money(), method: z.string().trim().min(1, 'Choose how it is paid back').max(40) });
 export type CreditPayBack = z.infer<typeof CreditPayBack>;
@@ -670,7 +674,7 @@ export interface BirthdayRow { studentId: string; name: string; classId: string 
 
 /** What the menu needs on every page: who the school is, the term card, and the counts beside menu items. */
 export interface ShellData {
-  school: { name: string; shortName: string; logoText: string; logoUrl: string | null; place: string; color: string; address: string; phone: string; receiptNote: string; paymentMethods: { key: string; name: string; kind: string }[] };
+  school: { name: string; shortName: string; logoText: string; logoUrl: string | null; place: string; color: string; address: string; phone: string; receiptNote: string; taxYearStarts: string; paymentMethods: { key: string; name: string; kind: string }[] };
   term: DashboardData['term'];
   badges: DashboardData['badges'];
   modules: string[];

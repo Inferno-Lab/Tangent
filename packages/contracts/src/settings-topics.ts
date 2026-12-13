@@ -66,6 +66,7 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'late', title: 'Reminders and late fees', help: 'When families are reminded, and what is added when a fee is late.', keys: ['fees.remindDaysBefore', 'fees.reminderDays', 'fees.lateFeePct', 'fees.lateRule'] },
     { key: 'receipts', title: 'Receipts', help: 'How receipts are numbered and what they say at the bottom.', keys: ['fees.receiptPrefix', 'fees.receiptStart', 'fees.receiptNote'] },
     { key: 'tax', title: 'Tax', help: 'The tax on fees, how it is shown, and the school’s tax number.', keys: ['tax.name', 'tax.number', 'tax.numberLabel', 'tax.code', 'tax.codeLabel', 'tax.ratePct', 'tax.inclusive', 'tax.split', 'tax.heads', 'tax.headRates'] },
+    { key: 'taxStatement', title: 'Fee certificate for tax', help: 'The certificate families show the tax office: the country’s tax year, the heads it counts and what it says.', keys: ['tax.yearStarts', 'fees.taxStatementHeads', 'fees.taxStatementTitle', 'fees.taxStatementNote'] },
     { key: 'office', title: 'Refunds and the day’s target', help: 'When a refund needs a second person, and what the office aims to collect a day.', keys: ['fees.refundApprovalAbove', 'fees.dailyTarget', 'feeStructures.schoolEdits'] },
   ],
   homework: [

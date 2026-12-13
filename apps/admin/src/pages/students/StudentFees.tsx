@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { amountText, currencySymbol, fmtMoney, readAmount, type ConcessionRow, type FeeCredit, type InvoiceRow } from '@tangent/contracts';
+import { amountText, currencySymbol, fmtMoney, readAmount, schoolToday, taxYearOf, taxYearSpan, type ConcessionRow, type FeeCredit, type InvoiceRow } from '@tangent/contracts';
 import { EmptyNote, FormError, NumberField, SelectField, Skeleton, t } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
-import { AreaField, dateLabel, problem } from '../../app/kit';
+import { AreaField, dateLabel, openPdf, problem } from '../../app/kit';
 import { useShellChrome } from '../../app/Layout';
 
 const TONE: Record<InvoiceRow['status'], string> = { paid: 'g', partial: 'a', due: '', overdue: 'c' };
 
 /** A student's bills, and the concessions the school gives them by hand. Shown in the student's drawer to people who may see fees. */
-export function StudentFees({ id, say }: { id: string; say: (m: string) => void }) {
+export function StudentFees({ id, say }: { id: string; say: (m: string, tone?: 'bad') => void }) {
   const app = useApp();
   const { shell } = useShellChrome();
   const sees = app.user.permissions.includes('fees.read') && !!shell?.modules.includes('fees');
@@ -31,6 +31,7 @@ export function StudentFees({ id, say }: { id: string; say: (m: string) => void 
           ))}
         </div>
       )}
+      {!!q.data?.length && shell?.features.includes('fees.taxStatement') && <TaxStatement studentId={id} starts={shell.school.taxYearStarts} say={say} />}
       {(credit.data?.balance ?? 0) > 0 && <Credit credit={credit.data!} studentId={id} say={say} may={app.user.permissions.includes('fees.refund')} />}
       {given.data?.map((c) => <Concession key={c.key} c={c} studentId={id} say={say} may={app.user.permissions.includes('fees.waive')} />)}
     </div>
@@ -68,6 +69,19 @@ function Credit({ credit, studentId, say, may }: { credit: FeeCredit; studentId:
             <button className="btn pri" disabled={save.isPending || !(readAmount(amount) ?? 0)} onClick={() => save.mutate()}>{t('admin.student_fees.pay_back')}</button></div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** The fee certificate for tax for one of the last three tax years (the country's year, from its pack). */
+function TaxStatement({ studentId, starts, say }: { studentId: string; starts: string; say: (m: string, tone?: 'bad') => void }) {
+  const app = useApp();
+  const now = taxYearOf(schoolToday(), starts);
+  const [year, setYear] = useState(String(now));
+  return (
+    <div className="fend" style={{ gap: 10, marginTop: 12 }}>
+      <div style={{ flex: 1, minWidth: 0 }}><SelectField label={t('admin.student_fees.tax_year')} value={year} onChange={setYear} options={[0, 1, 2].map((n) => ({ value: String(now - n), label: taxYearSpan(now - n, starts).label }))} /></div>
+      <button className="btn" onClick={() => void openPdf(app.api.fees.taxStatement(studentId, Number(year))).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.student_fees.tax_statement')}</button>
     </div>
   );
 }

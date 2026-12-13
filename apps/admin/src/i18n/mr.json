@@ -1837,6 +1837,8 @@
  "admin.student_fees.amount": "रक्कम ({currencySymbol})",
  "admin.student_fees.paid_back_by": "कसे परत दिले",
  "admin.student_fees.paid_back": "{amount} परत दिले.",
+ "admin.student_fees.tax_year": "कर वर्ष",
+ "admin.student_fees.tax_statement": "करासाठी फी प्रमाणपत्र",
  "admin.second_parent.add": "दुसरे पालक जोडा",
  "admin.second_parent.add_other": "मुलाचे दुसरे पालक जोडा",
  "admin.second_parent.name": "दुसऱ्या पालकाचे नाव",

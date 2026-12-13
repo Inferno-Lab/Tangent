@@ -1,4 +1,4 @@
-import { ROLE_TEMPLATES, addDays, schoolToday } from '@tangent/contracts';
+import { ROLE_TEMPLATES, addDays, schoolToday, taxYearOf, taxYearSpan } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './harness.js';
 
@@ -197,6 +197,46 @@ describe('learning', () => {
     const [other] = await h.schoolSql('select id from subjects where id <> $1 limit 1', [sci.id]);
     expect((await post(teacher, `/classes/${cls}/marks`, { subject: other.id.replace(/^sub_/, ''), values: { [aarav]: 10 } })).status).toBe(409);
     expect((await post(parent, `/classes/${cls}/marks`, { subject: sci.key, values: { [aarav]: 1 } })).status).toBe(403);
+  });
+});
+
+describe('fee certificate for tax', () => {
+  it('counts the year’s cleared payments on the pack’s heads less refunds, for staff and for a family’s own children only', async () => {
+    await h.setSettings({ 'tax.yearStarts': '04-01', 'fees.taxStatementHeads': ['tuition'], 'fees.taxStatementTitle': 'Tuition fee certificate (section 80C)' });
+    const { DocumentsService } = await import('../src/school/documents.service.js');
+    const docs = h.app.get(DocumentsService);
+    const render = docs.render.bind(docs);
+    let seen: Record<string, string> = {};
+    docs.render = async (t, kind, fill, ...rest) => { seen = fill; return render(t, kind, fill, ...rest); };
+    try {
+      const year = taxYearOf(schoolToday(), '04-01'), span = taxYearSpan(year, '04-01');
+      const [want] = await h.schoolSql(`select coalesce(sum(p.amount - p.refunded), 0)::float8 n from payments p join fee_invoices i on i.id = p.invoice_id
+        where i.student_id = $1 and i.head = 'tuition' and p.paid_on between $2 and $3 and p.cancelled_at is null and p.status = 'cleared'`, [aarav, span.from, span.to]);
+      expect(want.n).toBeGreaterThan(0);
+      const pdf = await h.call('GET', `/v1/fees/tax-statement.pdf?studentId=${aarav}&year=${year}`, { token: admin });
+      expect(pdf.status, pdf.text).toBe(200);
+      expect(pdf.headers['content-type']).toContain('application/pdf');
+      expect(Number(seen.amount!.replace(/[^\d.]/g, ''))).toBe(want.n);
+      expect(seen.title).toBe('Tuition fee certificate (section 80C)');
+      // With no heads named it counts every fee but fines and deposits (money the family gets back is no fee).
+      await h.schoolSql("insert into fee_heads (key, name, refundable, sort) values ('test_deposit', 'Test deposit', true, 990) on conflict (key) do update set refundable = true");
+      const [inv] = await h.schoolSql<{ id: string }>(`select i.id from fee_invoices i join payments p on p.invoice_id = i.id where i.student_id = $1 and i.head = 'tuition'
+        and p.paid_on between $2 and $3 and p.cancelled_at is null and p.status = 'cleared' and p.amount > p.refunded limit 1`, [aarav, span.from, span.to]);
+      await h.schoolSql("update fee_invoices set head = 'test_deposit' where id = $1", [inv!.id]);
+      await h.setSettings({ 'fees.taxStatementHeads': [] });
+      const [all] = await h.schoolSql(`select coalesce(sum(p.amount - p.refunded), 0)::float8 n from payments p join fee_invoices i on i.id = p.invoice_id
+        where i.student_id = $1 and i.head not in ('fine', 'test_deposit') and p.paid_on between $2 and $3 and p.cancelled_at is null and p.status = 'cleared'`, [aarav, span.from, span.to]);
+      expect((await h.call('GET', `/v1/fees/tax-statement.pdf?studentId=${aarav}&year=${year}`, { token: admin })).status).toBe(200);
+      expect(Number(seen.amount!.replace(/[^\d.]/g, ''))).toBe(all.n);
+      await h.schoolSql("update fee_invoices set head = 'tuition' where id = $1", [inv!.id]);
+      // A family asks for a link for its own child, never another family's.
+      expect((await post(parent, '/fees/tax-statement/link', { studentId: aarav, year })).json.url).toMatch(/\/hooks\/doc\//);
+      expect((await post(parent, '/fees/tax-statement/link', { studentId: diya, year })).status).toBe(404);
+      expect((await post(parent, '/fees/tax-statement/link', { studentId: aarav, year: 1990 })).status).toBe(400);
+    } finally {
+      docs.render = render;
+      await h.setSettings({ 'tax.yearStarts': '01-01', 'fees.taxStatementHeads': [], 'fees.taxStatementTitle': 'Fees paid in the year' });
+    }
   });
 });
 

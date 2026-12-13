@@ -127,6 +127,8 @@ abstract final class SchoolConfig {
 
   static String get currency => _s<String>('school.currency', 'USD');
   static String get country => _s<String>('school.country', '');
+  /// The day the country's tax year starts, month-day (04-01 in India): the fee certificate for tax covers a year from it.
+  static String get taxYearStarts => _s<String>('tax.yearStarts', '01-01');
   /// The school's locale in the form intl takes ("en_IN" from "en-IN").
   static String get locale => _s<String>('school.locale', 'en').replaceAll('-', '_');
 

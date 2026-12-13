@@ -337,6 +337,11 @@ export const SchoolSettingsSchema = z.object({
   'tax.split': z.array(z.object({ name: z.string().trim().min(1).max(20), sharePct: z.number().min(0).max(100) })).max(4)
     .refine((l) => !l.length || Math.abs(l.reduce((a, x) => a + x.sharePct, 0) - 100) < 0.01, 'The parts add up to 100%').default([]),
   'tax.heads': z.array(z.string()).default([]),
+  // The fee certificate for tax (feature fees.taxStatement): the country's tax year, the heads it counts, its title and note.
+  'tax.yearStarts': z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, 'Write it as month-day, like 04-01').default('01-01'),
+  'fees.taxStatementHeads': z.array(z.string()).default([]),
+  'fees.taxStatementTitle': z.string().trim().min(3).max(120).default('Fees paid in the year'),
+  'fees.taxStatementNote': z.string().trim().max(600).default(''),
   // A head taxed at another rate than tax.ratePct (a reduced or zero rate), whether or not it is in tax.heads.
   'tax.headRates': z.array(z.object({ key: z.string().trim().min(1).max(40), head: z.string().trim().min(1).max(40), ratePct: z.number().min(0).max(50) })).max(30)
     .refine((l) => new Set(l.map((r) => r.head)).size === l.length, 'A fee head is listed twice').default([]),

@@ -80,6 +80,7 @@ export function schoolApi(h: Http) {
       receipt: (b: ReceiptCreate) => h.post<ReceiptDone>('/v1/fees/receipts', b),
       family: (studentId: string) => h.get<{ studentId: string; name: string; className: string; bills: InvoiceRow[] }[]>('/v1/fees/family', { studentId }),
       credit: (studentId: string) => h.get<FeeCredit>('/v1/fees/credit', { studentId }),
+      taxStatement: (studentId: string, year: number) => h.blob(`/v1/fees/tax-statement.pdf?studentId=${encodeURIComponent(studentId)}&year=${year}`),
       payBack: (studentId: string, b: CreditPayBack) => h.post<FeeCredit>(`/v1/fees/credit/${encodeURIComponent(studentId)}/pay-back`, b),
       cheque: (receiptNo: string, b: ChequeResult) => h.post<void>(`/v1/fees/receipts/${encodeURIComponent(receiptNo)}/cheque`, b),
       concessions: (studentId: string) => h.get<ConcessionRow[]>('/v1/fees/concessions', { studentId }),

@@ -5,9 +5,12 @@ import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/middlewares.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/services/session_bus.dart';
 import 'package:tangent/core/utils/app_exception.dart';
+import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/loadable.dart';
+import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/utils/status.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui/problems.dart';
@@ -195,4 +198,19 @@ class FeesController extends GetxController with Loadable {
     _stop();
     super.onClose();
   }
+
+  /// The tax years a fee certificate is offered for, newest first: this one and the last (the school's country's year).
+  List<int> get taxYears {
+    final now = Clock.now();
+    final day = '${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final year = now.year - (day.compareTo(SchoolConfig.taxYearStarts) < 0 ? 1 : 0);
+    return [year, year - 1];
+  }
+
+  /// 2026 where the tax year is the calendar year, else 2026-27.
+  String taxYearLabel(int year) => SchoolConfig.taxYearStarts == '01-01' ? '$year' : '$year-${((year + 1) % 100).toString().padLeft(2, '0')}';
+
+  /// The fee certificate for tax for the child shown, opened as a PDF outside the app.
+  Future<void> openTaxStatement(int year) =>
+      openFromServer((r) => r.post('/fees/tax-statement/link', {'studentId': Get.find<AuthService>().activeStudentId.value, 'year': year}));
 }

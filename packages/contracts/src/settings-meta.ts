@@ -72,7 +72,7 @@ export interface SettingMeta {
  */
 export const TANGENT_SETTINGS: readonly SettingKey[] = [
   'brand.color', 'school.country', 'school.currency', 'classes.schoolEdits', 'calendar.schoolEdits', 'timetable.schoolEdits', 'feeStructures.schoolEdits', 'roles.schoolEdits',
-  'documents.templates', 'brand.logoFileId', 'homework.handInWith',
+  'documents.templates', 'brand.logoFileId', 'homework.handInWith', 'tax.yearStarts', 'fees.taxStatementHeads', 'fees.taxStatementTitle', 'fees.taxStatementNote',
 ];
 /**
  * Whole areas Tangent sets up for the school (the owner's call, 28 November 2026): how people sign in, what the app shows
@@ -287,6 +287,10 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'tax.inclusive': { group: 'fees', label: 'Fees include the tax', kind: 'bool', help: 'On: the receipt shows the tax inside each fee. Off: the tax is added on top of the fee when it is billed.' },
   'tax.split': { group: 'fees', label: 'Parts of the tax on a receipt', kind: 'taxSplit', help: 'Where a country shows the tax in parts (central and state GST in India), each part and its share. Empty: one line.' }, // india-pack: an example
   'tax.heads': { group: 'fees', label: 'Fee heads that carry tax', kind: 'multi', help: 'From the school’s own fee heads.' },
+  'tax.yearStarts': { group: 'fees', label: 'The tax year starts on (month-day)', kind: 'text', example: '04-01', help: 'A fee certificate for tax covers a year from this day: 04-01 is 1 April.' },
+  'fees.taxStatementHeads': { group: 'fees', label: 'Fee heads a fee certificate for tax counts', kind: 'multi', help: 'Empty: every head except fines and deposits.' },
+  'fees.taxStatementTitle': { group: 'fees', label: 'Fee certificate for tax: its title', kind: 'text', example: 'Fees paid in the year' },
+  'fees.taxStatementNote': { group: 'fees', label: 'Fee certificate for tax: the note under it', kind: 'textarea', help: 'What the country’s tax office asks the school to say.' },
   'tax.headRates': { group: 'fees', label: 'Fee heads taxed at their own rate', kind: 'rows', help: 'A head here is taxed at its own rate instead of the tax rate above (0: no tax on it). Empty: the fee heads that carry tax take the one rate.', rows: [
     { key: 'head', label: 'Fee head', kind: 'enum', from: '@feeHeads' },
     { key: 'ratePct', label: 'Tax rate (%)', kind: 'number', min: 0, max: 50, decimals: true },

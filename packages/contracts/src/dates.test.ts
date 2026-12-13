@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, firstName, hasReachedAge, initials, isSchoolDay, latestSchoolDay, plural, schoolDaysEnding, weekday } from './dates.js';
+import { addDays, firstName, hasReachedAge, initials, isSchoolDay, latestSchoolDay, plural, schoolDaysEnding, taxYearOf, taxYearSpan, weekday } from './dates.js';
 
 describe('dates', () => {
   it('knows the weekday (14 Oct 2026 is a Wednesday)', () => {
@@ -31,5 +31,17 @@ describe('a birthday', () => {
     expect(firstName('Smt Aditi Patil')).toBe('Aditi');
     expect(firstName('Arnav Thomas')).toBe('Arnav');
     expect(initials('Dr.')).toBe('D');
+  });
+});
+
+describe('tax years', () => {
+  it('runs from the country’s first day to the day before the next', () => {
+    expect(taxYearOf('2027-03-31', '04-01')).toBe(2026);
+    expect(taxYearOf('2027-04-01', '04-01')).toBe(2027);
+    expect(taxYearOf('2026-12-31', '01-01')).toBe(2026);
+    expect(taxYearSpan(2026, '04-01')).toEqual({ from: '2026-04-01', to: '2027-03-31', label: '2026-27' });
+    expect(taxYearSpan(2026, '04-06')).toEqual({ from: '2026-04-06', to: '2027-04-05', label: '2026-27' });
+    expect(taxYearSpan(2026, '01-01')).toEqual({ from: '2026-01-01', to: '2026-12-31', label: '2026' });
+    expect(taxYearSpan(2099, '04-01').label).toBe('2099-00');
   });
 });

@@ -122,6 +122,26 @@ class FeesBody extends StatelessWidget {
           ],
         ),
       ),
+      if (SchoolConfig.hasFeature('fees.taxStatement')) ...[
+        const SizedBox(height: 20),
+        Rise(
+          index: 2,
+          child: _Group(
+            label: 'fees.tax_statement'.tr,
+            colour: c.ink2,
+            rows: [
+              for (final y in controller.taxYears)
+                _Row(
+                  title: 'fees.tax_year'.trp({'year': controller.taxYearLabel(y)}),
+                  line: 'fees.tax_statement_line'.tr,
+                  say: 'fees.tax_statement_for'.trp({'year': controller.taxYearLabel(y)}),
+                  end: Icon(PhosphorIconsRegular.filePdf, size: 20, color: c.ink3),
+                  onTap: () => unawaited(controller.openTaxStatement(y)),
+                ),
+            ],
+          ),
+        ),
+      ],
     ];
   }
 }
@@ -407,11 +427,12 @@ class _Group extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.title, required this.amount, required this.say, this.line, this.end, this.onTap});
+  const _Row({required this.title, required this.say, this.amount, this.line, this.end, this.onTap});
 
   final String title;
   final String? line;
-  final num amount;
+  /// Null on a row that is not a sum (a certificate to open).
+  final num? amount;
   final String say;
   final Widget? end;
   final VoidCallback? onTap;
@@ -435,8 +456,7 @@ class _Row extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Text(Formatters.money(amount), style: context.type.t.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+          if (amount != null) ...[const SizedBox(width: 12), Text(Formatters.money(amount!), style: context.type.t.copyWith(fontFeatures: const [FontFeature.tabularFigures()]))],
           if (end != null) ...[const SizedBox(width: 12), end!],
         ],
       ),

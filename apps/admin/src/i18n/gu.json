@@ -3200,6 +3200,8 @@
  "admin.student_fees.amount": "રકમ ({currencySymbol})",
  "admin.student_fees.paid_back_by": "કઈ રીતે પાછું આપ્યું",
  "admin.student_fees.paid_back": "{amount} પાછા આપ્યા.",
+ "admin.student_fees.tax_year": "ટેક્સ વર્ષ",
+ "admin.student_fees.tax_statement": "ટેક્સ માટે ફી સર્ટિફિકેટ",
  "admin.second_parent.add": "બીજા વાલી ઉમેરો",
  "admin.second_parent.add_other": "બાળકના બીજા વાલી ઉમેરો",
  "admin.second_parent.name": "બીજા વાલીનું નામ",

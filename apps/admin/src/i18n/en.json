@@ -3200,6 +3200,8 @@
  "admin.student_fees.amount": "Amount ({currencySymbol})",
  "admin.student_fees.paid_back_by": "Paid back by",
  "admin.student_fees.paid_back": "{amount} was paid back.",
+ "admin.student_fees.tax_year": "Tax year",
+ "admin.student_fees.tax_statement": "Fee certificate for tax",
  "admin.second_parent.add": "Add the other parent",
  "admin.second_parent.add_other": "Add the child’s other parent",
  "admin.second_parent.name": "Other parent’s name",

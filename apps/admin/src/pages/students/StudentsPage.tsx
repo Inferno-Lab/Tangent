@@ -201,7 +201,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     bulkFee: () => setDialog({ kind: 'fee', ids: [...sel], label: tr('admin.students_page.selected', { size: sel.size }) }),
     bulkExport: () => void download([...sel]),
     bulkInvite: () => void app.api.students.invite([...sel]).then((r) => say(r.sent ? tr('admin.students_page.invited_to_the_app', { sent: r.sent }) : tr('admin.students_page.no_family_has_a_phone'))).catch((e: Error) => say(e.message, 'bad')),
-    drOn: !!openId, close: closeDrawer, files: openId ? <><StudentFees id={openId} say={(m) => say(m)} /><StudentFiles id={openId} say={say} />{detail.data && <StudentAccount s={detail.data} say={(m) => say(m)} />}</> : null,
+    drOn: !!openId, close: closeDrawer, files: openId ? <><StudentFees id={openId} say={say} /><StudentFiles id={openId} say={say} />{detail.data && <StudentAccount s={detail.data} say={(m) => say(m)} />}</> : null,
     // A leaver still owing settles at the desk too (a deposit they get back is offered as credit).
     canCollect: has.fees && app.user.permissions.includes('fees.collect') && (!detail.data?.left || (detail.data.amountDue ?? 0) > 0),
     d: (() => { const s = detail.data;
