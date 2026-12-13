@@ -145,7 +145,7 @@ function DashboardDesktop() { const app = useApp();
           <p className="help" style={{ margin: '0 0 12px' }}>{tr('admin.dashboard_page.choose_what_this_dashboard_shows')}</p>
           <div className="stack">
             {widgetsOn.map(({ key: id, label: name, blurb }) => (
-              <div className="tgl" key={id} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 0', borderTop: '1px solid var(--line)' }}>
+              <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 0', borderTop: '1px solid var(--line)' }}>
                 <div style={{ flex: 1 }}><b style={{ font: '700 14px var(--fb)' }}>{name}</b><div className="help">{blurb}</div></div>
                 <Switch on={!hidden.includes(id)} onChange={(on) => setHide(id, !on)} label={name} />
               </div>

@@ -21,5 +21,30 @@ export const auditPage = (page) => page.evaluate(() => {
       if (clipper) { if (getComputedStyle(clipper).textOverflow !== 'ellipsis' && getComputedStyle(el.parentElement).textOverflow !== 'ellipsis') { const pr = clipper.getBoundingClientRect(); const g = document.createRange(); g.selectNodeContents(el); const tr = /^(TEXTAREA|INPUT|SELECT)$/.test(el.tagName) ? r : g.getBoundingClientRect(); /* the text itself, not only its box: a box that shrinks (min-width:0) lets nowrap text run out of it */ if ((Math.max(r.right, tr.right) > pr.right + 1 || Math.min(r.left, tr.left) < pr.left - 1) && (el.textContent || '').trim() && el.children.length === 0) out.push(`clipped by ${name(clipper)}: ${name(el)} "${(el.textContent || '').trim().slice(0, 30)}"`); } continue; }
       if (r.right > innerWidth + 1 || r.left < -1) { out.push(`outside window: ${name(el)} ${Math.round(r.left)}..${Math.round(r.right)} "${(el.textContent || '').trim().slice(0, 30)}"`); continue; }
     }
+    // Text that runs out of the field, cell or card that holds it (a long label beside a tick, a word that does not wrap): measured
+    // on each piece of text, inside scrolling dialogs too, since the checks above skip both.
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const el = n.parentElement;
+      if (!el || !n.textContent.trim() || hidden(el) || el.closest('svg, script, style, [data-tip-pop], .tipb')) continue;
+      const box = el.closest('.fld, td, th, .card, .dlg, .drw, .popm');
+      if (!box || getComputedStyle(el).textOverflow === 'ellipsis') continue;
+      const g = document.createRange(); g.selectNodeContents(n);
+      const tr = g.getBoundingClientRect(), br = box.getBoundingClientRect();
+      if (!tr.width || !br.width) continue;
+      // A table or strip that scrolls sideways inside the box is meant to be wider than it.
+      let side = false;
+      for (let q = el; q && q !== box; q = q.parentElement) { const o = getComputedStyle(q).overflowX; if ((o === 'auto' || o === 'scroll') && q.scrollWidth > q.clientWidth + 1) { side = true; break; } }
+      if (side) continue;
+      if (tr.right > br.right + 1 || tr.left < br.left - 1) out.push(`text runs out of its ${name(box)}: ${Math.round(tr.left)}..${Math.round(tr.right)} past ${Math.round(br.left)}..${Math.round(br.right)} "${n.textContent.trim().slice(0, 40)}"`);
+    }
+    // The dialog on top is not covered by anything (a drawer it was opened from): its corners and middle are its own.
+    const top = [...document.querySelectorAll('.mod:not([data-leaving]) .dlg')].at(-1);
+    if (top) {
+      const r = top.getBoundingClientRect();
+      const at = [[r.left + 12, r.top + 12], [r.right - 12, r.top + 12], [r.left + 12, r.bottom - 12], [r.right - 12, r.bottom - 12], [(r.left + r.right) / 2, (r.top + r.bottom) / 2]];
+      const covered = at.filter(([x, y]) => x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight).map(([x, y]) => document.elementFromPoint(x, y)).filter((e) => e && !top.contains(e) && !e.closest('.popm, [data-tip-pop], .tipb, .toast'));
+      if (covered.length) out.push(`dialog covered by ${name(covered[0])}`);
+    }
     return out.slice(0, 12);
   });
