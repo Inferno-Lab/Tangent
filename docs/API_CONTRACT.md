@@ -78,8 +78,8 @@ Remote parsers currently expect the raw array (or a single object). When a backe
 | `result` | `GET /results/:examId/:studentId` → result |
 | recheck | `POST /results/:examId/:studentId/recheck` `{ subject, reason? }` → `{ status: 'pending' }` (a parent, within `recheckUntil`; a result carries `recheckUntil`, `recheckFee` and each subject's `recheck`: '', pending, approved, done or rejected) |
 | `resultsFor` | `GET /students/:studentId/results` → result[] |
-| `marksDraft` | `GET /classes/:classId/marks?subject=maths` → `{ "<studentId>": 91 }` |
-| `saveMarks` | `POST /classes/:classId/marks` `{ "subject", "values" }` |
+| `marksDraft` | `GET /classes/:classId/marks?subject=maths[&examId=]` → `{ marks: { "<studentId>": 91 }, skips, maxMarks, grades, gradeMarks, exams: [{ id, name }], examId, markable }` (the exams open in the subject, one per part it is marked in; `markable`: the subjects this person may mark here, null for all) |
+| `saveMarks` | `POST /classes/:classId/marks` `{ "subject", "examId"?, "values", "grades"? }` (an exam not open in the subject: 409) |
 
 ## Campus
 

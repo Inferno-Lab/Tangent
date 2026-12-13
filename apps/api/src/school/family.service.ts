@@ -676,17 +676,28 @@ export class FamilyService {
     return out;
   }
 
-  private async openExam(t: TenantCtx, classId: string, subject: string) {
-    return (await t.pool.query<{ id: string }>(
-      `select e.id, x.max_marks from exams e join exam_subjects x on x.exam_id = e.id where e.class_id = $1 and x.subject_id = $2 and e.status in ('upcoming','marking') order by e.starts_on limit 1`, [classId, `sub_${subject}`])).rows[0] as { id: string; max_marks: number } | undefined;
+  /** The exams of a class still taking marks in a subject, soonest first: a subject marked in parts (theory, practical) has one for each. */
+  private async openExams(t: TenantCtx, classId: string, subject: string) {
+    return (await t.pool.query<{ id: string; name: string; max_marks: number }>(
+      `select e.id, e.name, x.max_marks from exams e join exam_subjects x on x.exam_id = e.id where e.class_id = $1 and x.subject_id = $2 and e.status in ('upcoming','marking') order by e.starts_on, e.name`, [classId, `sub_${subject}`])).rows;
   }
 
-  async marksDraft(t: TenantCtx, user: AuthedUser, classId: string, subject: string) {
+  /** The exam marks go to: the one asked for when it is open in the subject, else the soonest. */
+  private async openExam(t: TenantCtx, classId: string, subject: string, examId?: string) {
+    const open = await this.openExams(t, classId, subject);
+    if (examId && !open.some((e) => e.id === examId)) throw new ApiError('conflict', 'That exam is no longer taking marks in this subject.');
+    return open.find((e) => e.id === examId) ?? open[0];
+  }
+
+  async marksDraft(t: TenantCtx, user: AuthedUser, classId: string, subject: string, examId?: string) {
     if (!user.permissions.includes('exams.read')) throw forbidden('You are not allowed to see marks.');
     await this.mayClass(t, await this.who(t, user), classId);
+    // The subjects this person may mark here (null: all of them), and the exams open in this one to choose between.
+    const markable = (await this.learning.markable(t, user, classId))?.map((s) => s.replace(/^sub_/, '')) ?? null;
+    const exams = (await this.openExams(t, classId, subject)).map((x) => ({ id: x.id, name: x.name }));
     // The marks so far, and what the open exam marks this subject out of (the school's default before there is one).
-    const e = await this.openExam(t, classId, subject);
-    if (!e) return { marks: {}, skips: [], maxMarks: await this.settings.value<number>(t, 'exams.defaultMaxMarks', 100), grades: [], gradeMarks: {} };
+    const e = await this.openExam(t, classId, subject, examId);
+    if (!e) return { marks: {}, skips: [], maxMarks: await this.settings.value<number>(t, 'exams.defaultMaxMarks', 100), grades: [], gradeMarks: {}, exams, examId: null, markable };
     const { rows } = await t.pool.query<{ student_id: string; score: string | null; absent: boolean; grade: string | null }>(
       'select student_id, score, absent, grade from exam_marks where exam_id = $1 and subject_id = $2', [e.id, `sub_${subject}`]);
     // A subject the school grades without marks sends its grades to pick from; an absent student is -1, as the app keeps it.
@@ -697,13 +708,14 @@ export class FamilyService {
       skips: (await t.pool.query<{ id: string }>('select k.student_id id from student_skips k join students s on s.id = k.student_id where s.class_id = $1 and k.subject_id = $2', [classId, `sub_${subject}`])).rows.map((r) => r.id),
       maxMarks: e.max_marks, grades,
       gradeMarks: Object.fromEntries(rows.filter((r) => r.grade).map((r) => [r.student_id, r.grade!])),
+      exams, examId: e.id, markable,
     };
   }
 
-  async saveMarks(t: TenantCtx, user: AuthedUser, classId: string, b: { subject: string; values: Record<string, number>; grades?: Record<string, string> }) {
+  async saveMarks(t: TenantCtx, user: AuthedUser, classId: string, b: { subject: string; examId?: string; values: Record<string, number>; grades?: Record<string, string> }) {
     if (!user.permissions.includes('exams.write')) throw forbidden('You are not allowed to enter marks.');
     await mayTeach(t, user, classId);
-    const e = await this.openExam(t, classId, b.subject);
+    const e = await this.openExam(t, classId, b.subject, b.examId);
     if (!e) throw new ApiError('conflict', 'No exam is open for marks in this subject. Add one under Exams in the admin.');
     const subjectId = `sub_${b.subject}`;
     const marks = Object.entries(b.values)

@@ -176,6 +176,42 @@ describe('exams the school’s way', () => {
   });
 });
 
+describe('a subject marked in parts, from the teachers’ app', () => {
+  it('offers every exam open in the subject, takes marks into the one chosen, and says which subjects the teacher may mark', async () => {
+    const cls = await h.classId('8 A');
+    const [{ id: maths }] = await h.schoolSql("select id from subjects where name = 'Mathematics'");
+    const [{ email }] = await h.schoolSql('select u.email from timetable_slots s join users u on u.id = s.teacher_id where s.class_id = $1 and s.subject_id = $2 limit 1', [cls, maths]);
+    const teacher = await h.login(email);
+    const key = maths.replace(/^sub_/, '');
+    const app = (method: string, path: string, body?: unknown) => h.call(method, `/v1/f${path}`, { token: teacher, body });
+    const day = addDays(schoolToday(), -1), tag = Date.now();
+    const theory = (await call('POST', '/v1/exams', { name: `Theory ${tag}`, classId: cls, startsOn: day, endsOn: day, subjects: [{ subjectId: maths, maxMarks: 80 }] })).json;
+    const practical = (await call('POST', '/v1/exams', { name: `Practical ${tag}`, classId: cls, startsOn: day, endsOn: day, subjects: [{ subjectId: maths, maxMarks: 20 }] })).json;
+    try {
+      const [a] = (await call('GET', `/v1/exams/${practical.id}/marks`)).json.students.map((s: any) => s.studentId);
+      const draft = (await app('GET', `/classes/${cls}/marks?subject=${key}`)).json;
+      expect(draft.exams.map((x: any) => x.id)).toEqual(expect.arrayContaining([theory.id, practical.id]));
+      expect(draft.markable).toBeNull();
+      expect((await app('POST', `/classes/${cls}/marks`, { subject: key, examId: practical.id, values: { [a]: 17 } })).status).toBe(200);
+      const p = (await app('GET', `/classes/${cls}/marks?subject=${key}&examId=${practical.id}`)).json;
+      expect([p.examId, p.maxMarks, p.marks[a]]).toEqual([practical.id, 20, 17]);
+      expect((await app('GET', `/classes/${cls}/marks?subject=${key}&examId=${theory.id}`)).json.marks[a]).toBeUndefined();
+      // An exam that is not open in the subject is refused, never quietly swapped for another.
+      expect((await app('POST', `/classes/${cls}/marks`, { subject: key, examId: 'exm_none', values: { [a]: 1 } })).status).toBe(409);
+      await h.setSettings({ 'exams.marksBy': 'subject' });
+      try {
+        const mine = (await app('GET', `/classes/${cls}/marks?subject=${key}`)).json.markable;
+        expect(mine === null || mine.includes(key)).toBe(true);
+      } finally {
+        await h.setSettings({ 'exams.marksBy': 'teachers' });
+      }
+    } finally {
+      await call('DELETE', `/v1/exams/${theory.id}`);
+      await call('DELETE', `/v1/exams/${practical.id}`);
+    }
+  });
+});
+
 describe('who enters a subject’s marks', () => {
   it('keeps a subject to its own teacher when the school says so, and lets the class teacher enter any', async () => {
     const cls = await h.classId('8 A');

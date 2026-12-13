@@ -11,9 +11,9 @@ import { StreamService } from './stream.service.js';
 const Today = z.object({ students: z.string().default('') });
 const Day = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date like 2026-06-01').optional() });
 const Roll = z.object({ classId: z.string().min(1), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date like 2026-06-01') });
-const Subject = z.object({ subject: z.string().min(1).max(40) });
+const Subject = z.object({ subject: z.string().min(1).max(40), examId: z.string().max(40).optional() });
 // -1 is the app's mark for an absent student; `grades` carries a grade for a subject the school grades without marks.
-const Marks = z.object({ subject: z.string().min(1).max(40), values: z.record(z.string(), z.number().min(-1).max(200)), grades: z.record(z.string(), z.string().trim().min(1).max(12)).optional() });
+const Marks = z.object({ subject: z.string().min(1).max(40), examId: z.string().max(40).optional(), values: z.record(z.string(), z.number().min(-1).max(200)), grades: z.record(z.string(), z.string().trim().min(1).max(12)).optional() });
 const Submit = z.object({ studentId: z.string().min(1), fileName: z.string().max(200).optional(), fileIds: z.array(z.string()).max(5).default([]), answer: z.string().trim().max(5000).default('') });
 const Grade = z.object({ studentId: z.string().min(1), marks: z.number().int().min(0).max(100).nullable(), feedback: z.string().max(300).optional() });
 const Return = z.object({ studentId: z.string().min(1), note: z.string().trim().min(3, 'Say what to redo').max(300) });
@@ -122,7 +122,7 @@ export class FamilyController {
   @Get('results/:examId/:studentId') @RequireModule('exams.resultsInApp') result(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('examId') e: string, @Param('studentId') s: string) { return this.f.result(t, u, e, s); }
   @Post('results/:examId/:studentId/recheck') @RequireModule('exams.resultsInApp') @HttpCode(200) recheck(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('examId') e: string, @Param('studentId') s: string, @Body(new ZodPipe(Recheck)) b: z.infer<typeof Recheck>) { return this.f.askRecheck(t, u, e, s, b.subject, b.reason); }
   @Get('students/:id/results') @RequireModule('exams.resultsInApp') results(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.resultsOf(t, u, id); }
-  @Get('classes/:id/marks') @RequireModule('exams') marksDraft(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query(new ZodPipe(Subject)) q: z.infer<typeof Subject>) { return this.f.marksDraft(t, u, id, q.subject); }
+  @Get('classes/:id/marks') @RequireModule('exams') marksDraft(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query(new ZodPipe(Subject)) q: z.infer<typeof Subject>) { return this.f.marksDraft(t, u, id, q.subject, q.examId); }
   @Post('classes/:id/marks') @RequireModule('exams') @HttpCode(200) saveMarks(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(Marks)) b: z.infer<typeof Marks>) { return this.f.saveMarks(t, u, id, b); }
 
   @Get('students/:id/fees') @RequireModule('fees') fees(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.feesOf(t, u, id); }
