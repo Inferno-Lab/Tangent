@@ -206,7 +206,7 @@ export const MODULES: ModuleManifest[] = localized([
       F('Staff are added, given roles and invited', ['staff.write'], ['staff.read'], { tells: ['staff.invite'] }),
       F('An enquiry becomes an application and an offer, and the child is enrolled', ['admissions.write', 'family'], ['admissions.read', 'family'], { decided: 'admission', tells: ['admissions.received', 'admissions.stage', 'admissions.offer'] }),
     ],
-    blocks: { workflows: ['admission', 'photo'], templates: [], series: ['people.admissionNumber'], entities: ['student', 'staff'], vocabulary: ['student', 'guardian', 'teacher', 'class', 'section', 'house', 'rollNumber', 'admissionNumber'] },
+    blocks: { workflows: ['admission', 'photo'], templates: [], series: ['people.admissionNumber'], entities: ['student', 'guardian', 'staff'], vocabulary: ['student', 'guardian', 'teacher', 'class', 'section', 'house', 'rollNumber', 'admissionNumber'] },
     dashboard: [
       { kind: 'new', key: 'addStudent', label: 'Add student', blurb: 'A new student and their family', to: '/students?add=1', keys: 'N S', icon: 'students', anyOf: ['students.write'] },
     ],

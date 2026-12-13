@@ -192,10 +192,15 @@ describe('admissions', () => {
     expect((await send('PATCH', `/v1/admissions/${made.json.id}`, { score: 'A' })).status).toBe(400);
     expect((await send('PATCH', `/v1/admissions/${made.json.id}`, { note: 'Called back' })).json.stageAt).toBe(offer.json.stageAt);
     expect((await send('PATCH', `/v1/admissions/${made.json.id}`, { stage: 'enrolled' })).status).toBe(400);
+    // The other parent is kept on the application and becomes a guardian of their own at enrolment, without the bills.
+    expect((await send('PATCH', `/v1/admissions/${made.json.id}`, { second: { name: 'Meera Kulkarni', phone: '12' } })).json.fields).toHaveProperty(['second.phone']);
+    expect((await send('PATCH', `/v1/admissions/${made.json.id}`, { second: { name: 'Meera Kulkarni', phone: '98220 11112', relation: 'mother' } })).json.second).toMatchObject({ name: 'Meera Kulkarni', relation: 'mother' });
     const before = (await get('/v1/students/summary')).json.total;
     const enrolled = await send('POST', `/v1/admissions/${made.json.id}/enrol`, { classId: await h.classId('4 A'), dob: '2016-05-12' });
     expect(enrolled.status).toBe(200);
     expect(enrolled.json.name).toBe('Anvi Kulkarni');
+    expect(enrolled.json.guardians).toEqual([expect.objectContaining({ name: 'Rohit Kulkarni', isPrimary: true, getsBills: true, relation: 'parent' }),
+      expect.objectContaining({ name: 'Meera Kulkarni', isPrimary: false, getsBills: false, getsMessages: true, relation: 'mother' })]);
     expect((await get('/v1/students/summary')).json.total).toBe(before + 1);
     const done = (await get('/v1/admissions')).json.find((e: any) => e.id === made.json.id);
     expect(done).toMatchObject({ stage: 'enrolled', studentId: enrolled.json.id, admissionNo: enrolled.json.admissionNo });

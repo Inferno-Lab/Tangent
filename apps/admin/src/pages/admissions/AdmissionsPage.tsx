@@ -1,11 +1,12 @@
 import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AdmissionStages, DEFAULT_ADMISSION_STAGES, addDays, schoolToday, stageName, tx, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage } from '@tangent/contracts';
+import { AdmissionStages, DEFAULT_ADMISSION_STAGES, addDays, schoolToday, stageName, tx, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type ListItem } from '@tangent/contracts';
 import { EmptyNote, Checkbox, DateField, Dialog, Field, Icon, PhoneField, Select, SelectField, currentLanguage, useShake, EmptyState, t, tintFor, useUnsaved, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, dateLabel, problem, useCountry, useGrades, useSetting } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
+import { SecondParentFields, secondOf, type SecondDraft } from '../students/SecondParent';
 
 type Column = { stage: EnquiryStage; label: string; hint: string; def?: AdmissionStage };
 /** The school's stages (People → Settings), read the way the server reads them. */
@@ -174,11 +175,13 @@ function NewEnquiry({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   const sources = useSetting<string[]>('admissions.sources', [t('admin.admissions_page.walk_in')]);
   const country = useCountry();
   const [f, setF] = useState({ childName: '', gradeSought: '', guardianName: '', phone: '', email: '', source: '', note: '' });
+  const [second, setSecond] = useState<SecondDraft>(null);
+  const rels = useSetting<ListItem[]>('lists.relationships', []);
   const [err, setErr] = useState<Record<string, string>>({});
   const shake = useShake();
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const make = useMutation({
-    mutationFn: () => app.api.admissions.create({ childName: f.childName.trim(), gradeSought: Number(f.gradeSought || grades[0]?.value || 1), guardianName: f.guardianName.trim(), phone: f.phone.trim(), email: f.email.trim(), source: f.source || sources[0] || t('admin.admissions_page.walk_in'), note: f.note.trim() }),
+    mutationFn: () => app.api.admissions.create({ childName: f.childName.trim(), gradeSought: Number(f.gradeSought || grades[0]?.value || 1), guardianName: f.guardianName.trim(), phone: f.phone.trim(), email: f.email.trim(), source: f.source || sources[0] || t('admin.admissions_page.walk_in'), note: f.note.trim(), second: secondOf(second) }),
     onSuccess: onDone, onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   const go = () => {
@@ -202,6 +205,7 @@ function NewEnquiry({ onClose, onDone }: { onClose: () => void; onDone: () => vo
           <PhoneField country={country} label={t('admin.admissions_page.phone')} value={f.phone} onChange={set('phone')} error={err.phone} />
           <Field label={t('admin.admissions_page.email_optional')} type="email" value={f.email} onChange={set('email')} error={err.email} />
         </div>
+        <SecondParentFields value={second} onChange={setSecond} err={err} country={country} relations={rels} label={t('admin.second_parent.add')} />
         <SelectField label={t('admin.admissions_page.how_they_found_us')} value={f.source || sources[0] || ''} onChange={set('source')} options={sources.map((s) => ({ value: s, label: s }))} />
         <AreaField placeholder={t('admin.admissions_page.note_optional_example')} label={t('admin.admissions_page.note_optional')} value={f.note} onChange={set('note')} rows={2} maxLength={400} />
         <FormError err={err} />
@@ -281,7 +285,10 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const was = { childName: row.childName, gradeSought: String(row.gradeSought), guardianName: row.guardianName, phone: row.phone, email: row.email ?? '', source: row.source, note: row.note };
   const docsChanged = asked.filter((d) => docs[d] !== !!row.docs[d]);
-  const dirty = (Object.keys(f) as (keyof typeof f)[]).some((k) => f[k].trim() !== was[k]) || score.trim() !== (row.scores[row.stage] ?? '') || docsChanged.length > 0;
+  const rels = useSetting<ListItem[]>('lists.relationships', []);
+  const [second, setSecond] = useState<SecondDraft>(row.second ? { name: row.second.name, phone: row.second.phone, relation: row.second.relation ?? '' } : null);
+  const secondChanged = JSON.stringify(secondOf(second) ?? null) !== JSON.stringify(row.second ? secondOf({ name: row.second.name, phone: row.second.phone, relation: row.second.relation ?? '' }) : null);
+  const dirty = (Object.keys(f) as (keyof typeof f)[]).some((k) => f[k].trim() !== was[k]) || score.trim() !== (row.scores[row.stage] ?? '') || docsChanged.length > 0 || secondChanged;
   useUnsaved(dirty);
   const save = useMutation({
     mutationFn: () => {
@@ -295,6 +302,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
       if (f.note.trim() !== was.note) b.note = f.note.trim();
       if (here?.scored && score.trim() !== (row.scores[row.stage] ?? '')) b.score = score.trim();
       if (docsChanged.length) b.docs = Object.fromEntries(docsChanged.map((d) => [d, docs[d]!]));
+      if (secondChanged) b.second = secondOf(second) ?? null;
       return app.api.admissions.patch(row.id, b);
     },
     onSuccess: onSaved, onError: (e) => { setErr(problem(e)); shake.hit(); },
@@ -318,6 +326,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
           <div className="kv"><span>{t('admin.admissions_page.guardian')}</span><b>{row.guardianName}</b></div>
           <div className="kv"><span>{t('admin.admissions_page.phone')}</span><b>{row.phone || t('admin.admissions_page.not_given')}</b></div>
           {row.email && <div className="kv"><span>{t('admin.admissions_page.email')}</span><b>{row.email}</b></div>}
+          {row.second && <div className="kv"><span>{t('admin.second_parent.other_parent')}</span><b>{row.second.name} · {row.second.phone}</b></div>}
           <div className="kv"><span>{t('admin.admissions_page.found_us_through')}</span><b>{sourceLabel(row.source)}</b></div>
           {row.stageOn && <div className="kv"><span>{label(row.stage)}</span><b>{dateLabel(row.stageOn)}</b></div>}
           {Object.entries(row.scores).map(([k, v]) => <div key={k} className="kv"><span>{t('admin.admissions_page.score_at', { stage: label(k) })}</span><b>{v}</b></div>)}
@@ -334,6 +343,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
             <PhoneField country={country} label={t('admin.admissions_page.phone')} value={f.phone} onChange={set('phone')} error={err.phone} />
             <Field label={t('admin.admissions_page.email_optional')} type="email" value={f.email} onChange={set('email')} error={err.email} />
           </div>
+          <SecondParentFields value={second} onChange={setSecond} err={err} country={country} relations={rels} label={t('admin.second_parent.add')} />
           <SelectField label={t('admin.admissions_page.how_they_found_us')} value={f.source} onChange={set('source')} options={sourceOptions} />
           {row.stageOn && <div className="kv"><span>{label(row.stage)}</span><b>{dateLabel(row.stageOn)}</b></div>}
           {Object.entries(row.scores).map(([k, v]) => <div key={k} className="kv"><span>{t('admin.admissions_page.score_at', { stage: label(k) })}</span><b>{v}</b></div>)}

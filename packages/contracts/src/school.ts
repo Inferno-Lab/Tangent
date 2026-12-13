@@ -203,6 +203,13 @@ const StudentFields = {
   addressParts: AddressParts.optional(),
   custom: CustomValues.optional(),
 };
+/** A second parent given at admission or in an application: their own guardian record, reached by their own phone. */
+export const SecondParent = z.object({
+  name: z.string().trim().min(2, 'Enter the name').max(80),
+  phone: z.string().trim().min(1, 'Enter a phone number').max(24),
+  relation: z.string().trim().max(30).optional(),
+});
+export type SecondParent = z.infer<typeof SecondParent>;
 export const StudentCreate = z.object({
   ...StudentFields,
   // The full name, or a given and a family name to make it from.
@@ -211,6 +218,10 @@ export const StudentCreate = z.object({
   guardianPhone: z.string().trim().min(1, 'Enter a phone number').max(24),
   /** The guardian's email, where it is known (an application brings it). */
   guardianEmail: z.string().trim().email('Check the email').max(120).or(z.literal('')).optional(),
+  /** How the guardian is related (the school's list); a parent when not said. */
+  guardianRelation: z.string().trim().max(30).optional(),
+  /** The other parent, where the family gives both at admission. */
+  second: SecondParent.optional(),
 }).refine((b) => !!b.name || (!!b.givenName && !!b.familyName), { message: 'Enter the full name, or the given and family names', path: ['name'] });
 export type StudentCreate = z.infer<typeof StudentCreate>;
 /** Changes to a student's own record; a change of class keeps their marks and attendance. */
@@ -227,6 +238,8 @@ export const GuardiansPut = z.object({
     getsBills: z.boolean().optional(),
     // Channels this guardian asked not to be reached on; a message always keeps at least one of the school's channels.
     channelsOff: z.array(z.enum(CONTACT_CHANNELS)).max(4).optional(),
+    /** The school's own fields on a guardian (fields.custom.guardian); left out, they stay as they were. */
+    custom: CustomValues.optional(),
   })).min(1, 'A student needs at least one guardian').max(4),
 }).refine((b) => b.guardians.filter((g) => g.isPrimary).length === 1, { message: 'Choose one guardian to contact first.', path: ['guardians'] })
   .refine((b) => b.guardians.some((g) => g.getsMessages ?? g.isPrimary), { message: 'Choose at least one guardian to get the school’s messages.', path: ['guardians'] })
@@ -235,6 +248,8 @@ export type GuardiansPut = z.infer<typeof GuardiansPut>;
 export interface GuardianRow {
   id: string; name: string; phone: string; email: string; relation: string; canCollect: boolean; isPrimary: boolean; hasApp: boolean; /** The language they read; '' for the school's own. */ language: string;
   getsMessages: boolean; getsBills: boolean; channelsOff: ContactChannel[];
+  /** The school's own fields on them (empty to someone who may not see a family's contacts). */
+  custom: CustomValues;
 }
 
 /** A full name from a given and a family name, in the school's order (people.nameOrder). */

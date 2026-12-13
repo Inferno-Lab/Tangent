@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { nextNumber, commitImport, newId, previewImport, xlsx } from '@tangent/db';
-import { signInSteps, fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentFilter, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput, presentSql, attendancePct } from '@tangent/contracts';
+import { signInSteps, fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentFilter, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput, checkCustom, shownFields, type CustomFieldsSetting, type CustomValues, presentSql, attendancePct } from '@tangent/contracts';
 import { maskPhone } from '@tangent/security';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { keep, leaveWhen } from './approval-text.js';
@@ -247,7 +247,7 @@ export class StudentsService {
       },
       chips: { house: r.house }, recentActivity: acts, roll24: has.attendance ? roll24 : roll24.map(() => null),
       gender: extra?.gender ?? null, custom: extra?.custom ?? {}, addressParts: has.contacts ? extra?.address_parts ?? {} : {},
-      guardians: has.contacts ? guardians : guardians.map((g) => ({ ...g, phone: '', email: '' })),
+      guardians: has.contacts ? guardians : guardians.map((g) => ({ ...g, phone: '', email: '', custom: {} })),
       givenName: extra?.given_name ?? null, familyName: extra?.family_name ?? null, nameLocal: extra?.name_local ?? null, feeCategory: extra?.fee_category ?? null,
       left: extra?.status === 'left' && extra.left_on ? { on: extra.left_on, reason: extra.reason ?? '', kind: extra.kind ?? 'withdrawn', transferTo: extra.transfer_to } : null,
       appAccount: acc ? { phone: has.contacts && acc.phone ? maskPhone(acc.phone) : '', email: has.contacts ? acc.email ?? '' : '', lastSignIn: acc.last_login_at?.toISOString() ?? null } : null,
@@ -343,6 +343,21 @@ export class StudentsService {
     const id = newId('stu');
     const roll = body.rollNo || String(Number((await t.pool.query<{ n: string }>('select count(*) n from students where class_id = $1', [body.classId])).rows[0]!.n) + 1).padStart(2, '0');
     const digits = this.settings.phone(t, body.guardianPhone, 'guardianPhone');
+    // How each parent is related comes from the school's list; the first is a parent when not said.
+    const rels = await this.settings.value<ListItem[]>(t, 'lists.relationships', []);
+    const related = (word: string | undefined, field: string) => {
+      if (!word) return 'parent';
+      const key = listKey(rels, word);
+      if (!key) throw new ApiError('validation', tx('Choose how each guardian is related from the list.'), { fields: { [field]: tx('Choose from the list.') } });
+      return key;
+    };
+    // Both parents at admission: the second is a guardian of their own, told the school's messages but not sent the bills.
+    const parents = [{ name: body.guardianName, phone: digits, email: body.guardianEmail || null, relation: related(body.guardianRelation, 'guardianRelation'), first: true }];
+    if (body.second) {
+      const phone = this.settings.phone(t, body.second.phone, 'second.phone');
+      if (phone === digits) throw new ApiError('validation', tx('Two guardians have the same phone number.'), { fields: { 'second.phone': tx('Already given above.') } });
+      parents.push({ name: body.second.name, phone, email: null, relation: related(body.second.relation, 'second.relation'), first: false });
+    }
     const byPhone = 'phone = $1';
     const client = await t.pool.connect();
     try {
@@ -352,21 +367,23 @@ export class StudentsService {
         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
         [id, admissionNo, name, body.classId, roll, body.dob, body.bloodGroup ?? null, body.address || null, body.gender ?? null, body.house || null, schoolToday(), JSON.stringify(custom), JSON.stringify(body.addressParts ?? {}),
           body.givenName || null, body.familyName || null, body.nameLocal || null, body.feeCategory || null]);
-      // One family, one guardian: a brother or sister joins the guardian who already has that phone number.
-      let g = (await client.query<{ id: string; user_id: string | null }>(`select id, user_id from guardians where ${byPhone} limit 1`, [digits])).rows[0];
-      if (!g) {
-        g = { id: newId('gdn'), user_id: null };
-        await client.query("insert into guardians (id, name, phone, email, relation) values ($1,$2,$3,$4,'parent')", [g.id, body.guardianName, digits, body.guardianEmail || null]);
-      } else if (body.guardianEmail) await client.query('update guardians set email = coalesce(email, $2) where id = $1', [g.id, body.guardianEmail]);
-      await client.query('insert into student_guardians (student_id, guardian_id, is_primary) values ($1,$2,true)', [id, g.id]);
-      // The family's app account: signs in with a code to this phone, no password.
-      if (!g.user_id) {
-        let uid = (await client.query<{ id: string }>(`select id from users where ${byPhone} limit 1`, [digits])).rows[0]?.id;
-        if (!uid) {
-          uid = newId('usr');
-          await client.query("insert into users (id, kind, name, phone) values ($1,'guardian',$2,$3)", [uid, body.guardianName, digits]);
+      for (const parent of parents) {
+        // One family, one guardian: a brother or sister joins the guardian who already has that phone number.
+        let g = (await client.query<{ id: string; user_id: string | null }>(`select id, user_id from guardians where ${byPhone} limit 1`, [parent.phone])).rows[0];
+        if (!g) {
+          g = { id: newId('gdn'), user_id: null };
+          await client.query('insert into guardians (id, name, phone, email, relation) values ($1,$2,$3,$4,$5)', [g.id, parent.name, parent.phone, parent.email, parent.relation]);
+        } else if (parent.email) await client.query('update guardians set email = coalesce(email, $2) where id = $1', [g.id, parent.email]);
+        await client.query('insert into student_guardians (student_id, guardian_id, is_primary, gets_messages, gets_bills) values ($1,$2,$3,true,$3)', [id, g.id, parent.first]);
+        // The family's app account: signs in with a code to this phone, no password.
+        if (!g.user_id) {
+          let uid = (await client.query<{ id: string }>(`select id from users where ${byPhone} limit 1`, [parent.phone])).rows[0]?.id;
+          if (!uid) {
+            uid = newId('usr');
+            await client.query("insert into users (id, kind, name, phone) values ($1,'guardian',$2,$3)", [uid, parent.name, parent.phone]);
+          }
+          await client.query('update guardians set user_id = $2 where id = $1', [g.id, uid]);
         }
-        await client.query('update guardians set user_id = $2 where id = $1', [g.id, uid]);
       }
       await client.query('commit');
     } catch (err) {
@@ -413,12 +430,12 @@ export class StudentsService {
   }
 
   async guardians(t: TenantCtx, studentId: string): Promise<GuardianRow[]> {
-    const { rows } = await t.pool.query<{ id: string; name: string; phone: string | null; email: string | null; relation: string | null; language: string | null; can_collect: boolean; is_primary: boolean; gets_messages: boolean; gets_bills: boolean; channels_off: ContactChannel[]; user_id: string | null; login: Date | null }>(
-      `select g.id, g.name, g.phone, g.email, g.relation, g.language, sg.can_collect, sg.is_primary, sg.gets_messages, sg.gets_bills, g.channels_off, g.user_id, u.last_login_at login
+    const { rows } = await t.pool.query<{ id: string; name: string; phone: string | null; email: string | null; relation: string | null; language: string | null; can_collect: boolean; is_primary: boolean; gets_messages: boolean; gets_bills: boolean; channels_off: ContactChannel[]; custom: CustomValues | null; user_id: string | null; login: Date | null }>(
+      `select g.id, g.name, g.phone, g.email, g.relation, g.language, sg.can_collect, sg.is_primary, sg.gets_messages, sg.gets_bills, g.channels_off, g.custom, g.user_id, u.last_login_at login
        from student_guardians sg join guardians g on g.id = sg.guardian_id left join users u on u.id = g.user_id where sg.student_id = $1 order by sg.is_primary desc, g.name`, [studentId]);
     return rows.map((r) => ({
       id: r.id, name: r.name, phone: r.phone ? maskPhone(r.phone) : '', email: r.email ?? '', relation: r.relation ?? 'parent', language: r.language ?? '', canCollect: r.can_collect, isPrimary: r.is_primary, hasApp: !!r.login,
-      getsMessages: r.gets_messages, getsBills: r.gets_bills, channelsOff: r.channels_off ?? [],
+      getsMessages: r.gets_messages, getsBills: r.gets_bills, channelsOff: r.channels_off ?? [], custom: r.custom ?? {},
     }));
   }
 
@@ -441,6 +458,15 @@ export class StudentsService {
     const phones = b.guardians.map((g) => (g.id && /[^\d\s+()-]/.test(g.phone) ? `id:${g.id}` : this.settings.phone(t, g.phone)));
     const twice = phones.findIndex((p, i) => phones.indexOf(p) !== i);
     if (twice >= 0) throw new ApiError('validation', 'Two guardians have the same phone number.', { fields: { [`guardians.${twice}.phone`]: 'Already given above.' } });
+    // The school's own fields on each guardian, checked as a record's are; one not sent keeps what it had.
+    const defs = shownFields((await this.settings.value<CustomFieldsSetting>(t, 'fields.custom', {})).guardian);
+    const custom = b.guardians.map((g, i) => {
+      if (!g.custom) return null;
+      const r = checkCustom(defs, g.custom, false);
+      const bad = Object.entries(r.errors);
+      if (bad.length) throw new ApiError('validation', tx('Check the school’s own fields.'), { fields: Object.fromEntries(bad.map(([k, m]) => [`guardians.${i}.custom.${k}`, m])) });
+      return r.values;
+    });
     const client = await t.pool.connect();
     try {
       await client.query('begin');
@@ -452,12 +478,12 @@ export class StudentsService {
         const digits = phone;
         let id = known?.id ?? (await client.query<{ id: string }>(`select id from guardians where ${byPhone} limit 1`, [digits])).rows[0]?.id;
         if (id) {
-          await client.query('update guardians set name = $2, phone = $3, email = $4, relation = $5, language = case when $7 then $6 else language end, channels_off = coalesce($8, channels_off) where id = $1',
-            [id, g.name, phone, g.email || null, g.relation, g.language || null, g.language !== undefined, g.channelsOff ? JSON.stringify(g.channelsOff) : null]);
+          await client.query('update guardians set name = $2, phone = $3, email = $4, relation = $5, language = case when $7 then $6 else language end, channels_off = coalesce($8, channels_off), custom = custom || coalesce($9::jsonb, \'{}\') where id = $1',
+            [id, g.name, phone, g.email || null, g.relation, g.language || null, g.language !== undefined, g.channelsOff ? JSON.stringify(g.channelsOff) : null, JSON.stringify(custom[b.guardians.indexOf(g)] ?? {})]);
         }
         else {
           id = newId('gdn');
-          await client.query('insert into guardians (id, name, phone, email, relation, language, channels_off) values ($1,$2,$3,$4,$5,$6,$7)', [id, g.name, phone, g.email || null, g.relation, g.language || null, JSON.stringify(g.channelsOff ?? [])]);
+          await client.query('insert into guardians (id, name, phone, email, relation, language, channels_off, custom) values ($1,$2,$3,$4,$5,$6,$7,$8)', [id, g.name, phone, g.email || null, g.relation, g.language || null, JSON.stringify(g.channelsOff ?? []), JSON.stringify(custom[b.guardians.indexOf(g)] ?? {})]);
         }
         const d = digits;
         const has = (await client.query<{ user_id: string | null }>('select user_id from guardians where id = $1', [id])).rows[0]?.user_id;

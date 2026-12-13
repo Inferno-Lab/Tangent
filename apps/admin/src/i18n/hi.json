@@ -3158,5 +3158,14 @@
  "admin.student_fees.was_given": "{name} दी गई। आने वाले बिलों में दिखेगी।",
  "admin.student_fees.taken_back": "{name} वापस ली गई। आने वाले बिल फिर पूरे हैं।",
  "admin.student_fees.why": "क्यों",
- "admin.student_fees.why_example": "जैसे: राज्य की शतरंज टीम में पहला"
+ "admin.student_fees.why_example": "जैसे: राज्य की शतरंज टीम में पहला",
+ "admin.second_parent.add": "दूसरे पेरेंट जोड़ें",
+ "admin.second_parent.add_other": "बच्चे के दूसरे पेरेंट जोड़ें",
+ "admin.second_parent.name": "दूसरे पेरेंट का नाम",
+ "admin.second_parent.name_example": "मीना शाह",
+ "admin.second_parent.relation": "रिश्ता",
+ "admin.second_parent.not_said": "पेरेंट",
+ "admin.second_parent.phone": "उनका फ़ोन",
+ "admin.second_parent.remove": "हटाएँ",
+ "admin.second_parent.other_parent": "दूसरे पेरेंट"
 }

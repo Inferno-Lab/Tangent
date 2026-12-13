@@ -3158,5 +3158,14 @@
  "admin.student_fees.was_given": "{name} given. Bills still to come now show it.",
  "admin.student_fees.taken_back": "{name} taken back. Bills still to come are whole again.",
  "admin.student_fees.why": "Why",
- "admin.student_fees.why_example": "For example: first in the state chess team"
+ "admin.student_fees.why_example": "For example: first in the state chess team",
+ "admin.second_parent.add": "Add the other parent",
+ "admin.second_parent.add_other": "Add the child’s other parent",
+ "admin.second_parent.name": "Other parent’s name",
+ "admin.second_parent.name_example": "Ada Okafor",
+ "admin.second_parent.relation": "Relation",
+ "admin.second_parent.not_said": "Parent",
+ "admin.second_parent.phone": "Their phone",
+ "admin.second_parent.remove": "Remove",
+ "admin.second_parent.other_parent": "Other parent"
 }

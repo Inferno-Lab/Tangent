@@ -558,6 +558,9 @@
  "ui.unsaved.leave": "Leave",
  "ui.skeleton.loading": "Loading",
  "ui.custom_fields.not_right": "This does not look right. Check it and try again.",
+ "ui.custom_fields.issued_by": "{label}: issued by",
+ "ui.custom_fields.issued_by_example": "e.g. Passport Office",
+ "ui.custom_fields.valid_until": "{label}: valid until",
  "ui.login.enroll.copied": "Copied",
  "ui.login.enroll.copy": "Copy key",
  "ui.login.enroll.or_type": "Can't scan? Type this key",
@@ -648,5 +651,7 @@
  "ui.settings.standard_field": "Standard field",
  "ui.settings.standard_field_tip": "Your country’s records and returns read this field, so it stays. Rename it, make it needed, or hide it.",
  "ui.settings.field_hidden": "Hidden: not asked or shown",
+ "ui.settings.guardian_records": "Guardian records",
+ "ui.settings.field_document": "ID document: keep who issued it and when it runs out",
  "ui.login.view.you_re_in_name": "You’re in, {name}"
 }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { currencySymbol, readAmount, schoolToday, type ClassInfo, type AddressParts, type CustomValues } from '@tangent/contracts';
+import { currencySymbol, itemName, listOptions, readAmount, schoolToday, type ClassInfo, type AddressParts, type CustomValues, type ListItem } from '@tangent/contracts';
 import { DateField, Dialog, ErrorLine, Field, FilePick, PhoneField, SelectField, useShake, t as tr, saveFile } from '@tangent/web-ui';
 import { DialogActions as Actions, fieldsOf, messageOf, useFeeHeads } from '../../app/kit';
 import { useApp } from '../../app/context';
 import { NameFields, RecordFields, checkNames, emptyRec } from './StudentRecord';
+import { SecondParentFields, secondOf, type SecondDraft } from './SecondParent';
 import { useCountry, useSetting } from '../../app/kit';
 
 type Done = (message: string, openId?: string) => void;
@@ -12,7 +13,7 @@ export function AddStudentDialog({ classes, defaultClass, onClose, onDone }: { c
   const shake = useShake();
   const order = useSetting<string>('people.nameOrder', 'given-family');
   const country = useCountry();
-  const [f, setF] = useState({ name: '', givenName: '', familyName: '', nameLocal: '', classId: defaultClass ?? classes[0]?.id ?? '', rollNo: '', dob: '', guardianName: '', guardianPhone: '', ...emptyRec });
+  const [f, setF] = useState({ name: '', givenName: '', familyName: '', nameLocal: '', classId: defaultClass ?? classes[0]?.id ?? '', rollNo: '', dob: '', guardianName: '', guardianPhone: '', guardianRelation: '', ...emptyRec });
   // Opened before the classes arrived: take the first one when they do, as if it had been there.
   useEffect(() => { if (classes[0]) setF((s) => (s.classId ? s : { ...s, classId: classes[0]!.id })); }, [classes]);
   const [err, setErr] = useState<Record<string, string>>({});
@@ -21,6 +22,8 @@ export function AddStudentDialog({ classes, defaultClass, onClose, onDone }: { c
   const set = (k: keyof typeof f) => (v: string) => { setF((s) => ({ ...s, [k]: v })); setErr((e) => ({ ...e, [k]: '' })); };
   const [custom, setCustom] = useState<CustomValues>({});
   const [address, setAddress] = useState<AddressParts>({});
+  const [second, setSecond] = useState<SecondDraft>(null);
+  const rels = useSetting<ListItem[]>('lists.relationships', []);
   const submit = async (e: React.FormEvent) => { e.preventDefault();
     const named = checkNames(f, order);
     const local: Record<string, string> = { ...named.errors };
@@ -31,7 +34,7 @@ export function AddStudentDialog({ classes, defaultClass, onClose, onDone }: { c
     if (Object.keys(local).length) { setErr(local); shake.hit(); return; }
     setBusy(true);
     try { const both = !!(f.givenName.trim() && f.familyName.trim());
-      const s = await api.students.create({ ...f, name: named.name, givenName: both ? f.givenName.trim() : undefined, familyName: both ? f.familyName.trim() : undefined, nameLocal: f.nameLocal.trim() || undefined, rollNo: f.rollNo || undefined, bloodGroup: f.bloodGroup || undefined, address: f.address || undefined, gender: f.gender || undefined, house: f.house || undefined, admissionNo: f.admissionNo || undefined, custom, addressParts: address });
+      const s = await api.students.create({ ...f, guardianRelation: f.guardianRelation || undefined, second: secondOf(second), name: named.name, givenName: both ? f.givenName.trim() : undefined, familyName: both ? f.familyName.trim() : undefined, nameLocal: f.nameLocal.trim() || undefined, rollNo: f.rollNo || undefined, bloodGroup: f.bloodGroup || undefined, address: f.address || undefined, gender: f.gender || undefined, house: f.house || undefined, admissionNo: f.admissionNo || undefined, custom, addressParts: address });
       onDone(tr('admin.student_dialogs.was_added_to', { name: s.name, className: s.className }), s.id);
     } catch (x) { setBusy(false); setErr(fieldsOf(x)); setGeneral(Object.keys(fieldsOf(x)).length ? '' : messageOf(x)); shake.hit();
     }
@@ -48,8 +51,13 @@ export function AddStudentDialog({ classes, defaultClass, onClose, onDone }: { c
           <DateField label={tr('admin.student_dialogs.date_of_birth')} value={f.dob} onChange={set('dob')} error={err.dob} max={schoolToday()} />
         </div>
         <RecordFields f={f} set={set} err={err} adding custom={custom} onCustom={setCustom} address={address} onAddress={setAddress} />
-        <Field placeholder={tr('admin.student_dialogs.guardian_example')} label={tr('admin.student_dialogs.guardian')} value={f.guardianName} onChange={set('guardianName')} error={err.guardianName} />
+        <div className="two">
+          <Field placeholder={tr('admin.student_dialogs.guardian_example')} label={tr('admin.student_dialogs.guardian')} value={f.guardianName} onChange={set('guardianName')} error={err.guardianName} />
+          <SelectField label={tr('admin.second_parent.relation')} value={f.guardianRelation} onChange={set('guardianRelation')} error={err.guardianRelation}
+            options={[{ value: '', label: tr('admin.second_parent.not_said') }, ...listOptions(rels).map((r) => ({ value: r.key, label: itemName(r) }))]} />
+        </div>
         <PhoneField country={country} label={tr('admin.student_dialogs.guardian_s_phone')} value={f.guardianPhone} onChange={set('guardianPhone')} error={err.guardianPhone} hint={tr('admin.student_dialogs.they_sign_in_to_the')} />
+        <SecondParentFields value={second} onChange={(v) => { setSecond(v); setErr((e) => ({ ...e, 'second.name': '', 'second.phone': '', 'second.relation': '' })); }} err={err} country={country} relations={rels} label={tr('admin.second_parent.add')} />
         {general && <ErrorLine>{general}</ErrorLine>}
         <Actions onClose={onClose} busy={busy} label={tr('admin.student_dialogs.add_student')} />
       </form>

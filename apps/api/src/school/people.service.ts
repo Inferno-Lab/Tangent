@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { RoleError, commitImport, deleteRole, exportRows, newId, kindXlsx, ownKind, previewImport, saveRole } from '@tangent/db';
 import {
   PERMISSIONS, PERMISSION_CATALOG, initials, permissionAvailable, type ImportResult, type RoleDefSave,
-  type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx } from '@tangent/contracts';
+  type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx, type SecondParent } from '@tangent/contracts';
 import { hashPassword, randomToken } from '@tangent/security';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
@@ -267,21 +267,26 @@ export class PeopleService {
 
   // Admissions
 
-  private enquiryRow(r: { id: string; child_name: string; grade_sought: number; guardian_name: string; phone: string; email: string | null; source: string; stage: EnquiryStage; test_on: string | null; note: string; student_id: string | null; created_at: Date; scores: Record<string, string> | null; docs: Record<string, string> | null; dob: string | null; stage_at: Date; admission_no: string | null }): EnquiryRow {
+  private enquiryRow(r: { id: string; child_name: string; grade_sought: number; guardian_name: string; phone: string; email: string | null; source: string; stage: EnquiryStage; test_on: string | null; note: string; student_id: string | null; created_at: Date; scores: Record<string, string> | null; docs: Record<string, string> | null; dob: string | null; stage_at: Date; admission_no: string | null ; second_parent: SecondParent | null }): EnquiryRow {
     return {
       id: r.id, childName: r.child_name, initials: initials(r.child_name), gradeSought: r.grade_sought, guardianName: r.guardian_name, phone: r.phone, email: r.email, source: r.source,
       stage: r.stage, stageOn: r.test_on, scores: r.scores ?? {}, docs: r.docs ?? {}, dob: r.dob, note: r.note, studentId: r.student_id, createdAt: r.created_at.toISOString(),
-      stageAt: r.stage_at.toISOString(), admissionNo: r.admission_no,
+      stageAt: r.stage_at.toISOString(), admissionNo: r.admission_no, second: r.second_parent ?? null,
     };
   }
 
   private readonly enquirySql = `select e.id, e.child_name, e.grade_sought, e.guardian_name, e.phone, e.email, e.source, e.stage, e.test_on::text, e.note, e.student_id, e.created_at, e.scores, e.docs, e.dob::text,
-      e.stage_at, s.admission_no from enquiries e left join students s on s.id = e.student_id`;
+      e.stage_at, e.second_parent, s.admission_no from enquiries e left join students s on s.id = e.student_id`;
 
   /** The school's stages, read through the same rules as its settings (a list saved before stages were its own reads as the old three). */
   private async stagesOf(t: TenantCtx): Promise<AdmissionStage[]> {
     const parsed = AdmissionStages.safeParse(await this.settings.value<unknown>(t, 'admissions.stages', DEFAULT_ADMISSION_STAGES));
     return parsed.success ? parsed.data : DEFAULT_ADMISSION_STAGES;
+  }
+
+  /** The other parent as kept on an application: their phone in the school's form, checked now rather than at enrolment. */
+  private second(t: TenantCtx, p: SecondParent | null | undefined): string | null {
+    return p ? JSON.stringify({ ...p, phone: this.settings.phone(t, p.phone, 'second.phone') }) : null;
   }
 
   async enquiries(t: TenantCtx): Promise<EnquiryRow[]> {
@@ -297,8 +302,8 @@ export class PeopleService {
 
   async createEnquiry(t: TenantCtx, user: User, body: EnquiryCreate): Promise<EnquiryRow> {
     const id = newId('enq');
-    await t.pool.query('insert into enquiries (id, child_name, grade_sought, guardian_name, phone, email, source, note) values ($1,$2,$3,$4,$5,$6,$7,$8)',
-      [id, body.childName, body.gradeSought, body.guardianName, this.settings.phone(t, body.phone), body.email || null, body.source, body.note]);
+    await t.pool.query('insert into enquiries (id, child_name, grade_sought, guardian_name, phone, email, source, note, second_parent) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [id, body.childName, body.gradeSought, body.guardianName, this.settings.phone(t, body.phone), body.email || null, body.source, body.note, this.second(t, body.second)]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'admission.enquiry', entity: 'enquiry', entityId: id, detail: { child: body.childName } });
     return this.enquiry(t, id);
   }
@@ -336,9 +341,9 @@ export class PeopleService {
     await t.pool.query(
       `update enquiries set stage = $2, test_on = $3, note = $4, child_name = coalesce($5, child_name), grade_sought = coalesce($6, grade_sought), guardian_name = coalesce($7, guardian_name),
          phone = coalesce($8, phone), email = case when $9::text is null then email else nullif($9, '') end, source = coalesce($10, source), scores = $11, docs = $12, updated_at = now(),
-         stage_at = case when $13 then now() else stage_at end where id = $1`,
+         stage_at = case when $13 then now() else stage_at end, second_parent = case when $14 then $15::jsonb else second_parent end where id = $1`,
       [id, stage, stageOn, body.note ?? cur.note, body.childName ?? null, body.gradeSought ?? null, body.guardianName ?? null, body.phone ? this.settings.phone(t, body.phone) : null, body.email ?? null, body.source ?? null,
-        JSON.stringify(scores), JSON.stringify(docs), moving]);
+        JSON.stringify(scores), JSON.stringify(docs), moving, body.second !== undefined, this.second(t, body.second)]);
     if (moving && def?.tellFamily && (cur.phone || cur.email)) {
       const school = (await this.settings.effective(t)).school.name;
       await this.messenger.notify(t, stage === 'offer' ? 'admissions.offer' : 'admissions.stage',
@@ -353,7 +358,7 @@ export class PeopleService {
     if (e.stage === 'enrolled') throw new ApiError('conflict', tx('This child is already enrolled.'));
     if (e.stage === 'declined') throw new ApiError('conflict', tx('This application was declined. Move it back to a stage first.'));
     if (e.phone.trim().length < 8) throw new ApiError('validation', tx('Add the guardian’s phone number to the application first.'));
-    const student = await this.students.create(t, { name: e.childName, classId: body.classId, dob: body.dob, guardianName: e.guardianName, guardianPhone: e.phone, guardianEmail: e.email ?? '' }, { ...user, permissions: user.permissions ?? [] });
+    const student = await this.students.create(t, { name: e.childName, classId: body.classId, dob: body.dob, guardianName: e.guardianName, guardianPhone: e.phone, guardianEmail: e.email ?? '', second: e.second ?? undefined }, { ...user, permissions: user.permissions ?? [] });
     await t.pool.query("update enquiries set stage = 'enrolled', student_id = $2, updated_at = now(), stage_at = now() where id = $1", [id, student.id]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'admission.enrolled', entity: 'enquiry', entityId: id, detail: { child: e.childName, admissionNo: student.admissionNo } });
     return student;
@@ -392,8 +397,8 @@ export class PeopleService {
     const sources = await this.settings.value<string[]>(t, 'admissions.sources', []);
     const source = sources.find((x) => x.toLowerCase() === 'website') ?? 'Website';
     const id = newId('enq');
-    await t.pool.query('insert into enquiries (id, child_name, grade_sought, guardian_name, phone, email, source, note, stage, dob, from_hash) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
-      [id, body.childName, body.gradeSought, body.guardianName, phone, body.email || null, source, body.note, stages[0]?.key ?? 'enquiry', body.dob ?? null, hash]);
+    await t.pool.query('insert into enquiries (id, child_name, grade_sought, guardian_name, phone, email, source, note, stage, dob, from_hash, second_parent) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+      [id, body.childName, body.gradeSought, body.guardianName, phone, body.email || null, source, body.note, stages[0]?.key ?? 'enquiry', body.dob ?? null, hash, this.second(t, body.second)]);
     await this.audit.record(t, { actorId: null, actorName: body.guardianName, action: 'admission.applied', entity: 'enquiry', entityId: id, detail: { child: body.childName, online: true } });
     await this.messenger.notify(t, 'admissions.received', [{ to: phone, email: body.email || null, vars: { child: body.childName, school: info.school } }]);
     return { ok: true };

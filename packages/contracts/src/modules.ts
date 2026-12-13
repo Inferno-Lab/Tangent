@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { IsoDate } from './common.js';
 import { Permission } from './permissions.js';
-import type { FeeStatus } from './school.js';
+import { SecondParent, type FeeStatus } from './school.js';
 import { localized } from './i18n.js';
 import { CustomValues } from './fields.js';
 
@@ -240,6 +240,8 @@ export interface EnquiryRow {
   stageAt: string;
   /** The student's admission number, once enrolled. */
   admissionNo: string | null;
+  /** The other parent, where the family gave both. */
+  second: SecondParent | null;
 }
 
 export const EnquiryCreate = z.object({
@@ -252,6 +254,7 @@ export const EnquiryCreate = z.object({
   /** One of the school's own enquiry sources (`admissions.sources`). */
   source: z.string().trim().min(1).max(40).default('Walk-in'),
   note: z.string().trim().max(400).default(''),
+  second: SecondParent.optional(),
 });
 export type EnquiryCreate = z.infer<typeof EnquiryCreate>;
 
@@ -269,6 +272,8 @@ export const EnquiryPatch = z.object({
   /** Documents ticked (true) or unticked (false) as received. */
   docs: z.record(z.string().trim().min(1).max(40), z.boolean()).optional(),
   note: z.string().trim().max(400).optional(),
+  /** The other parent; null takes them off. */
+  second: SecondParent.nullable().optional(),
 });
 export type EnquiryPatch = z.infer<typeof EnquiryPatch>;
 
@@ -281,6 +286,7 @@ export const EnquiryApply = z.object({
   phone: z.string().trim().min(1, 'Enter a phone number').max(24),
   email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
   note: z.string().trim().max(400).default(''),
+  second: SecondParent.optional(),
   consent: z.literal(true, { message: 'Agree to the privacy notice to apply' }),
   website: z.string().max(200).optional(),
 });

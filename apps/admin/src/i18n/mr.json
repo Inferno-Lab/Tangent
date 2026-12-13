@@ -1794,5 +1794,14 @@
  "admin.student_fees.was_given": "{name} दिली. पुढच्या बिलांत दिसेल.",
  "admin.student_fees.taken_back": "{name} परत घेतली. पुढची बिले पुन्हा पूर्ण आहेत.",
  "admin.student_fees.why": "का",
- "admin.student_fees.why_example": "उदा.: राज्याच्या बुद्धिबळ संघात पहिला"
+ "admin.student_fees.why_example": "उदा.: राज्याच्या बुद्धिबळ संघात पहिला",
+ "admin.second_parent.add": "दुसरे पालक जोडा",
+ "admin.second_parent.add_other": "मुलाचे दुसरे पालक जोडा",
+ "admin.second_parent.name": "दुसऱ्या पालकाचे नाव",
+ "admin.second_parent.name_example": "मीना शाह",
+ "admin.second_parent.relation": "नाते",
+ "admin.second_parent.not_said": "पालक",
+ "admin.second_parent.phone": "त्यांचा फोन",
+ "admin.second_parent.remove": "काढा",
+ "admin.second_parent.other_parent": "दुसरे पालक"
 }

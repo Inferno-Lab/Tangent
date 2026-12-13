@@ -129,6 +129,7 @@ export function GuardiansDialog({ s, onClose, onDone }: { s: StudentDetail; onCl
   const shake = useShake();
   const rels = useSetting<ListItem[]>('lists.relationships', []);
   const country = useCountry();
+  const own = shownFields(useSetting<CustomFieldsSetting>('fields.custom', {}).guardian);
   // Relations typed before the list existed ("Mother") open as the list's item when one matches.
   const [list, setList] = useState<G[]>(s.guardians.map((g) => ({ ...g, relation: listKey(rels, g.relation) ?? g.relation, key: g.id })));
   const [err, setErr] = useState<Record<string, string>>({});
@@ -148,13 +149,15 @@ export function GuardiansDialog({ s, onClose, onDone }: { s: StudentDetail; onCl
         {list.map((g, i) => (
           <div key={g.key} className="card" style={{ padding: 16, display: 'grid', gap: 10 }}>
             <div className="two">
-              <Field placeholder={t('admin.student_record.name_example')} label={t('admin.student_record.name')} value={g.name} onChange={(name) => upd(i, { name })} maxLength={80} />
-              <SelectField label={t('admin.student_record.relation')} value={g.relation} onChange={(relation) => upd(i, { relation })} options={choices(rels, g.relation)} />
+              <Field placeholder={t('admin.student_record.name_example')} label={t('admin.student_record.name')} value={g.name} onChange={(name) => upd(i, { name })} maxLength={80} error={err[`guardians.${i}.name`]} />
+              <SelectField label={t('admin.student_record.relation')} value={g.relation} onChange={(relation) => upd(i, { relation })} options={choices(rels, g.relation)} error={err[`guardians.${i}.relation`]} />
             </div>
             <div className="two">
-              <PhoneField country={country} label={t('admin.student_record.phone')} value={g.phone} onChange={(phone) => upd(i, { phone })} hint={g.id ? t('admin.student_record.shown_hidden_type_a_new') : undefined} />
-              <Field label={t('admin.student_record.email_optional')} type="email" value={g.email} onChange={(email) => upd(i, { email })} maxLength={120} />
+              <PhoneField country={country} label={t('admin.student_record.phone')} value={g.phone} onChange={(phone) => upd(i, { phone })} hint={g.id ? t('admin.student_record.shown_hidden_type_a_new') : undefined} error={err[`guardians.${i}.phone`]} />
+              <Field label={t('admin.student_record.email_optional')} type="email" value={g.email} onChange={(email) => upd(i, { email })} maxLength={120} error={err[`guardians.${i}.email`]} />
             </div>
+            <CustomFieldInputs defs={own} values={g.custom} onChange={(custom) => upd(i, { custom })}
+              errors={Object.fromEntries(Object.entries(err).filter(([k]) => k.startsWith(`guardians.${i}.custom.`)).map(([k, m]) => [k.slice(`guardians.${i}.custom.`.length), m]))} />
             <SelectField label={t('admin.student_record.reads_messages_in')} value={g.language} onChange={(language) => upd(i, { language })}
               options={[{ value: '', label: t('admin.student_record.the_school_s_language') }, ...LANGUAGE_LIST.map((l) => ({ value: l.code, label: languageLabel(l.code) }))]} />
             <div className="tgrow">
@@ -174,9 +177,9 @@ export function GuardiansDialog({ s, onClose, onDone }: { s: StudentDetail; onCl
             </div>
           </div>
         ))}
-        {list.length < 4 && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setList([...list, { key: `new-${Date.now()}`, id: '', name: '', phone: '', email: '', relation: listOptions(rels).find((r) => r.key === 'parent')?.key ?? listOptions(rels)[0]?.key ?? '', canCollect: true, isPrimary: false, language: '', getsMessages: true, getsBills: false, channelsOff: [] }])}>{t('admin.student_record.add_a_guardian')}</button>}
+        {list.length < 4 && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setList([...list, { key: `new-${Date.now()}`, id: '', custom: {}, name: '', phone: '', email: '', relation: listOptions(rels).find((r) => r.key === 'parent')?.key ?? listOptions(rels)[0]?.key ?? '', canCollect: true, isPrimary: false, language: '', getsMessages: true, getsBills: false, channelsOff: [] }])}>{t('admin.student_record.add_a_guardian')}</button>}
         {!list.some((g) => g.getsMessages) && <p className="help" style={{ margin: 0 }}>{t('admin.student_record.nobody_gets_messages')}</p>}
-        {Object.values(err)[0] && <ErrorLine>{Object.values(err)[0]}</ErrorLine>}
+        <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.student_record.cancel')}</button>
           <button className="btn pri" disabled={busy} onClick={() => void save()}>{busy ? t('admin.student_record.saving') : t('admin.student_record.save_guardians')}</button>

@@ -3158,5 +3158,14 @@
  "admin.student_fees.was_given": "{name} આપી. આવનારા બિલમાં દેખાશે.",
  "admin.student_fees.taken_back": "{name} પાછી લીધી. આવનારા બિલ ફરી પૂરા છે.",
  "admin.student_fees.why": "કેમ",
- "admin.student_fees.why_example": "જેમ કે: રાજ્યની ચેસ ટીમમાં પહેલા"
+ "admin.student_fees.why_example": "જેમ કે: રાજ્યની ચેસ ટીમમાં પહેલા",
+ "admin.second_parent.add": "બીજા વાલી ઉમેરો",
+ "admin.second_parent.add_other": "બાળકના બીજા વાલી ઉમેરો",
+ "admin.second_parent.name": "બીજા વાલીનું નામ",
+ "admin.second_parent.name_example": "મીના શાહ",
+ "admin.second_parent.relation": "સંબંધ",
+ "admin.second_parent.not_said": "વાલી",
+ "admin.second_parent.phone": "તેમનો ફોન",
+ "admin.second_parent.remove": "કાઢો",
+ "admin.second_parent.other_parent": "બીજા વાલી"
 }

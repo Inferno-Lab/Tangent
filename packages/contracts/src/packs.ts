@@ -40,6 +40,8 @@ const method = (key: string, name: string, kind: PaymentMethod['kind']): Payment
 /** An identity number a country's schools keep (§3.3.6), as one of the school's own fields with the format it must have. */
 const part = (key: AddressFormat[number]['key'], label: string, example: string, pattern?: string, patternHint?: string) => ({ key, label, example, ...(pattern ? { pattern, patternHint } : {}) });
 const id = (key: string, label: string, example: string, pattern?: string, patternHint?: string): FieldDef => ({ key, label, kind: 'text', example, standard: true, ...(pattern ? { pattern, patternHint } : {}) });
+/** An ID document that runs out (a passport, a visa): its issuer and expiry are kept beside its number. */
+const doc = (f: FieldDef): FieldDef => ({ ...f, document: true });
 /** A standard field of another kind: a yes or no, a date, a line, or a choice from a list ([key, name] pairs). */
 const std = (key: string, label: string, kind: FieldDef['kind'], choices?: [string, string][] | string): FieldDef =>
   ({ key, label, kind, standard: true, ...(Array.isArray(choices) ? { options: choices.map(([k, name]) => ({ key: k, name })) } : choices ? { example: choices } : {}) });
@@ -58,7 +60,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'people.addressFormat': [part('line1', 'House and street', '12, Park Street'), part('line2', 'Area or locality', 'Near the post office'), part('city', 'City or town', 'Pune'), part('region', 'State', 'Maharashtra'), part('postcode', 'PIN code', '411001', '^\\d{6}$', 'A PIN code has 6 digits.')],
     'fields.custom': {
       // What the UDISE+ student form, the admission register and the TC ask for.
-      student: [id('aadhaar', 'Aadhaar number', '1234 5678 9012', '^\\d{12}$', 'An Aadhaar number has 12 digits.'), id('apaar', 'APAAR ID', '123456789012', '^\\d{12}$', 'An APAAR ID has 12 digits.'), id('passport', 'Passport number', 'A1234567'),
+      student: [id('aadhaar', 'Aadhaar number', '1234 5678 9012', '^\\d{12}$', 'An Aadhaar number has 12 digits.'), id('apaar', 'APAAR ID', '123456789012', '^\\d{12}$', 'An APAAR ID has 12 digits.'), doc(id('passport', 'Passport number', 'A1234567')),
         id('pen', 'PEN (UDISE+ student number)', '12345678901', '^\\d{11}$', 'A PEN has 11 digits.'),
         std('social_category', 'Social category', 'choice', [['general', 'General'], ['sc', 'SC'], ['st', 'ST'], ['obc', 'OBC'], ['ews', 'EWS']]),
         std('religion', 'Religion', 'choice', [['hindu', 'Hindu'], ['muslim', 'Muslim'], ['christian', 'Christian'], ['sikh', 'Sikh'], ['buddhist', 'Buddhist'], ['jain', 'Jain'], ['parsi', 'Parsi'], ['other', 'Other']]),
@@ -66,6 +68,8 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
         std('cwsn', 'Child with special needs', 'yesno'), std('cwsn_type', 'Kind of special need', 'text', 'Low vision'), std('bpl', 'Below the poverty line', 'yesno'),
         std('rte', 'Admitted under the RTE quota', 'yesno'), std('previous_school', 'Previous school', 'text', 'Green Field School, Pune'), std('previous_tc_no', 'Previous school’s TC number', 'text', '2025/118'),
         std('previous_tc_date', 'Previous school’s TC date', 'date'), std('first_class', 'Class first admitted to', 'text', 'Class 1'), id('caste_certificate', 'Caste certificate number', 'MH/2025/123456')],
+      // Each parent at admission, as the admission form and UDISE+ ask.
+      guardian: [std('occupation', 'Occupation', 'text', 'Engineer'), std('qualification', 'Highest qualification', 'text', 'Graduate'), std('annual_income', 'Yearly income', 'number', '360000')],
       staff: [id('pan', 'PAN', 'ABCDE1234F', '^[A-Z]{5}\\d{4}[A-Z]$', 'A PAN has 10 characters, like ABCDE1234F.'), id('aadhaar', 'Aadhaar number', '1234 5678 9012', '^\\d{12}$', 'An Aadhaar number has 12 digits.')],
     },
   },
@@ -86,6 +90,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
         id('former_upn', 'Former UPN', 'A12345678901B'), std('ethnicity', 'Ethnicity', 'text', 'White British'), std('first_language', 'First language', 'text', 'English'),
         std('sen', 'SEN provision', 'choice', [['n', 'No special educational need'], ['k', 'SEN support'], ['e', 'Education, health and care plan']]),
         std('fsm', 'Eligible for free school meals', 'yesno'), std('service_child', 'Service child', 'yesno')],
+      guardian: [std('parental_responsibility', 'Has parental responsibility', 'yesno')],
       staff: [id('ni', 'National Insurance number', 'QQ 12 34 56 C', '^[A-Z]{2}\\d{6}[A-D]$', 'Like QQ123456C.')],
     },
   },
@@ -110,8 +115,8 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'tax.name': 'VAT', 'tax.numberLabel': 'TRN', 'tax.ratePct': 5, 'tax.inclusive': true,
     'people.addressFormat': [part('line1', 'Building and street', 'Villa 12, Street 7'), part('line2', 'Area', 'Al Barsha 2'), part('city', 'City', 'Dubai'), part('region', 'Emirate', 'Dubai'), part('postcode', 'P.O. Box', '123456')],
     'fields.custom': {
-      student: [id('emirates_id', 'Emirates ID', '784-1990-1234567-1', '^784\\d{12}$', 'An Emirates ID has 15 digits and starts 784.'), id('passport', 'Passport number', 'A1234567'), id('visa', 'Residence visa number', '201/2026/1234567')],
-      staff: [id('emirates_id', 'Emirates ID', '784-1990-1234567-1', '^784\\d{12}$', 'An Emirates ID has 15 digits and starts 784.'), id('passport', 'Passport number', 'A1234567')],
+      student: [doc(id('emirates_id', 'Emirates ID', '784-1990-1234567-1', '^784\\d{12}$', 'An Emirates ID has 15 digits and starts 784.')), doc(id('passport', 'Passport number', 'A1234567')), doc(id('visa', 'Residence visa number', '201/2026/1234567'))],
+      staff: [doc(id('emirates_id', 'Emirates ID', '784-1990-1234567-1', '^784\\d{12}$', 'An Emirates ID has 15 digits and starts 784.')), doc(id('passport', 'Passport number', 'A1234567'))],
     },
   },
 };
@@ -137,7 +142,7 @@ export function keepStandardFields(value: CustomFieldsSetting, country: string):
     for (const d of defs ?? []) {
       const at = mine.findIndex((f) => f.key === d.key);
       if (at < 0) mine.push({ ...d, hidden: true });
-      else mine[at] = { ...mine[at]!, kind: d.kind, options: d.options ?? mine[at]!.options, pattern: d.pattern, patternHint: d.patternHint, standard: true };
+      else mine[at] = { ...mine[at]!, kind: d.kind, options: d.options ?? mine[at]!.options, pattern: d.pattern, patternHint: d.patternHint, document: d.document, standard: true };
     }
     out[entity] = mine.slice(0, 30);
   }

@@ -3144,5 +3144,9 @@
  "Previous school’s TC number": "पिछले स्कूल के TC का नंबर",
  "Previous school’s TC date": "पिछले स्कूल के TC की तारीख",
  "Class first admitted to": "पहली बार किस क्लास में एडमिशन हुआ",
- "Caste certificate number": "जाति प्रमाणपत्र नंबर"
+ "Caste certificate number": "जाति प्रमाणपत्र नंबर",
+ "Occupation": "पेशा",
+ "Highest qualification": "सबसे ऊँची पढ़ाई",
+ "Yearly income": "सालाना आमदनी",
+ "An ID document is a text field": "पहचान का दस्तावेज़ टेक्स्ट फ़ील्ड होता है"
 }

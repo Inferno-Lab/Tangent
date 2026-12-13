@@ -753,5 +753,10 @@
  "Previous school’s TC number": "आधीच्या शाळेच्या TC चा क्रमांक",
  "Previous school’s TC date": "आधीच्या शाळेच्या TC ची तारीख",
  "Class first admitted to": "पहिल्यांदा कोणत्या वर्गात प्रवेश झाला",
- "Caste certificate number": "जात प्रमाणपत्र क्रमांक"
+ "Caste certificate number": "जात प्रमाणपत्र क्रमांक",
+ "Occupation": "व्यवसाय",
+ "Highest qualification": "सर्वोच्च शिक्षण",
+ "Yearly income": "वार्षिक उत्पन्न",
+ "Check the school’s own fields.": "शाळेची स्वतःची फील्ड तपासा.",
+ "An ID document is a text field": "ओळखपत्र हे मजकूर फील्ड असते"
 }

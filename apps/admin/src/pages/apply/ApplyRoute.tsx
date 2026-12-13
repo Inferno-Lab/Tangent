@@ -4,6 +4,7 @@ import { useRouteContext } from '@tanstack/react-router';
 import { schoolToday } from '@tangent/contracts';
 import { Checkbox, DateField, EmptyCard, LogoImage, ErrorLine, Field, PhoneField, SelectField, useHue, useShake, t, Skeleton, FormError } from '@tangent/web-ui';
 import { AreaField, fieldsOf, messageOf } from '../../app/kit';
+import { SecondParentFields, secondOf, type SecondDraft } from '../students/SecondParent';
 
 /**
  * A family applies for a seat from the school's own address (People → Settings → "Families can apply online"). Nobody signs
@@ -15,6 +16,7 @@ export function ApplyRoute() {
   const info = useQuery({ queryKey: ['apply', slug], queryFn: client.api.apply.info });
   useHue(brand.data?.hue);
   const [f, setF] = useState({ childName: '', gradeSought: '', dob: '', guardianName: '', phone: '', email: '', note: '', website: '' });
+  const [second, setSecond] = useState<SecondDraft>(null);
   const [consent, setConsent] = useState(false);
   const [showNotice, setShowNotice] = useState(false);
   const [err, setErr] = useState<Record<string, string>>({});
@@ -25,7 +27,7 @@ export function ApplyRoute() {
   const send = useMutation({
     mutationFn: () => client.api.apply.send({
       childName: f.childName.trim(), gradeSought: Number(f.gradeSought || grades[0]?.value), dob: f.dob || undefined, guardianName: f.guardianName.trim(), phone: f.phone.trim(),
-      email: f.email.trim(), note: f.note.trim(), consent: true, website: f.website,
+      email: f.email.trim(), note: f.note.trim(), second: secondOf(second), consent: true, website: f.website,
     }),
     onSuccess: () => setDone(true),
     onError: (e) => { const fields = fieldsOf(e); setErr(Object.keys(fields).length ? fields : { _: messageOf(e) }); shake.hit(); },
@@ -75,6 +77,7 @@ export function ApplyRoute() {
           <PhoneField country={info.data?.country ?? ''} label={t('admin.apply.phone')} value={f.phone} onChange={set('phone')} error={err.phone} />
           <Field label={t('admin.apply.email_optional')} type="email" value={f.email} onChange={set('email')} error={err.email} autoComplete="email" />
         </div>
+        <SecondParentFields value={second} onChange={setSecond} err={err} country={info.data?.country ?? ''} label={t('admin.second_parent.add_other')} />
         <AreaField placeholder={t('admin.apply.anything_the_school_should_know_example')} label={t('admin.apply.anything_the_school_should_know')} value={f.note} onChange={set('note')} rows={3} maxLength={400} />
         {/* Left empty by people, who never see it; a robot filling every field gives itself away. */}
         <input name="website" value={f.website} onChange={(e) => set('website')(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', insetInlineStart: -9999, width: 1, height: 1, opacity: 0 }} />
