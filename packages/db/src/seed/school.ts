@@ -1,4 +1,4 @@
-import { COUNTRY_DEFAULTS, SCHOOL_YEAR_STARTS, addDays, toE164, packSettings, KEYS_TO_THE_SCHOOL, ROLE_TEMPLATES, withWholeSchool, type RoleTemplate, schoolToday } from '@tangent/contracts';
+import { COUNTRY_DEFAULTS, SCHOOL_YEAR_STARTS, addDays, toE164, packSettings, packVersion, KEYS_TO_THE_SCHOOL, ROLE_TEMPLATES, withWholeSchool, type RoleTemplate, schoolToday } from '@tangent/contracts';
 import type { Pool, PoolClient } from 'pg';
 import { newId } from '../ids.js';
 import { bulkInsert } from './bulk.js';
@@ -121,7 +121,7 @@ async function run(db: PoolClient, input: SeedInput): Promise<void> {
     ['settings.version', JSON.stringify(1)], ['timetable.version', JSON.stringify(1)], ['timetable.publishedAt', JSON.stringify(new Date().toISOString())],
     ['seeded.mode', JSON.stringify(input.data ?? 'empty')],
     // What the packs gave, so a newer pack can tell its own old value from one the school chose (console, Starter packs).
-    ['packs.given', JSON.stringify({ values: pack })],
+    ['packs.given', JSON.stringify({ values: pack, country: s.country, curriculum: input.curriculum ?? 'Other', version: packVersion(s.country, input.curriculum ?? 'Other'), at: new Date().toISOString() })],
   ]);
   await db.query("insert into audit_log (id, actor_id, actor_name, action, entity, detail) values ($1,$2,$3,'school.created','school',$4)", [
     newId('aud'), adminId, 'System', JSON.stringify({ name: s.name }),

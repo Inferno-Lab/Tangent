@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Patch, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
 import { activeFeatures, activeModules, moduleByKey, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import {
-  ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, type PackPart,
+  ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, packVersion, type PackGiven, type PackPart,
   type ActionRow, type ChangeRequestRow, type ConfigTemplateRow, type ConfigVersionRow, type EffectiveConfig, type EntitlementDoc, type RoleDef, type SchoolConfig } from '@tangent/contracts';
 import { RoleError, StaleSettings, deleteRole, newId, readSettings, recordSettingsVersion, saveRole, writeSettings, type pg } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
@@ -65,8 +65,9 @@ export class ConfigService implements OnModuleInit {
       const changes = Object.fromEntries(parts.flatMap((x) => x.changes.filter((c) => !c.own || p.replace.includes(c.key)).map((c) => [c.key, c.after])));
       if (!Object.keys(changes).length) return 'Nothing to change: the school already has those values, or its own.';
       const r = await this.apply(schoolId, by, { changes, note: p.note || `Re-applied ${p.groups.join(', ')} from the ${p.country}${p.curriculum ? ` ${p.curriculum}` : ''} pack` });
-      await this.school(schoolId, (q) => q.query(`insert into meta (key, value) values ('packs.given', $1) on conflict (key) do update set value = jsonb_build_object('values', coalesce(meta.value->'values', '{}'::jsonb) || (excluded.value->'values'))`,
-        [JSON.stringify({ values: changes })]));
+      const given: PackGiven = { country: p.country, curriculum: p.curriculum, version: packVersion(p.country, p.curriculum), at: new Date().toISOString() };
+      await this.school(schoolId, (q) => q.query(`insert into meta (key, value) values ('packs.given', $1) on conflict (key) do update set value = jsonb_build_object('values', coalesce(meta.value->'values', '{}'::jsonb) || (excluded.value->'values')) || (excluded.value - 'values')`,
+        [JSON.stringify({ values: changes, ...given })]));
       return `Re-applied ${Object.keys(changes).length} settings. The configuration is now version ${r.version}.`;
     });
     this.actions.handle('staff.authenticator', async (schoolId, params, by) => {
@@ -150,6 +151,7 @@ export class ConfigService implements OnModuleInit {
         locks: ent.locks.map((key) => ({ key, value: ent.overrides[key] ?? null, note: ent.lockNotes?.[key] ?? '' })),
         versions: versions.rows.map((v) => ({ id: v.id, version: v.version, changes: v.changes, note: v.note, by: v.by, at: v.at.toISOString() })),
         logoUrl: await this.logoUrl(schoolId, p, cur.values['brand.logoFileId']),
+        pack: (await p.query<{ v: PackGiven }>("select value - 'values' v from meta where key = 'packs.given' and value ? 'version'")).rows[0]?.v ?? null,
       };
     });
   }

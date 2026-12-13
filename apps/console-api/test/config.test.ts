@@ -1,3 +1,4 @@
+import { packVersion } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, wizardPayload, type Harness } from './harness.js';
 
@@ -192,6 +193,10 @@ describe('modules per school', () => {
     expect(after.some((p: { group: string }) => p.group === 'exams')).toBe(false);
     // The other parts were left as they were.
     expect(after.length).toBe(parts.length - 1);
+    // The school records which pack it was given and that pack's version then.
+    const cfg = (await h.c('GET', `/console/v1/schools/${id}/config`, { token: t })).json;
+    expect(cfg.pack).toMatchObject({ country: 'GB', curriculum: 'IB', version: packVersion('GB', 'IB') });
+    expect(packVersion('GB', 'IB')).not.toBe(packVersion('GB', 'British'));
   }, 60_000);
   it('bills in the contract’s currency at its rate, never mixing currencies, and keeps the data in its region', async () => {
     await push({ trialUntil: null });

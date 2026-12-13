@@ -2588,5 +2588,8 @@
  "console.integrations_hb.failed_through": "{n} of them through {name}",
  "console.integrations_hb.signature_note": "Someone called the address without the secret, or the secret changed at the provider",
  "console.school_page.daily": "daily",
- "console.format.never": "never"
+ "console.format.never": "never",
+ "console.config_tab.pack_given": "Last given",
+ "console.config_tab.pack_current": "The pack as it is now",
+ "console.config_tab.pack_changed": "The pack has changed since"
 }

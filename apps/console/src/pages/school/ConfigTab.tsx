@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, MODULES } from '@tangent/config-engine';
-import { COUNTRY_PACKS, curriculaFor, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
+import { COUNTRY_PACKS, CURRICULA, curriculaFor, packVersion, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
 import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst, FormError, problem } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
@@ -181,8 +181,9 @@ function History({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: str
  * second person approves before anything changes. Only what differs is written, worked out again when it is approved.
  */
 function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: string; can: boolean; say: Say }) { const app = useApp();
-  const [country, setCountry] = useState(String(cfg.values['school.country'] ?? '') || Object.keys(COUNTRY_PACKS)[0]!);
-  const [curriculum, setCurriculum] = useState('');
+  const [country, setCountry] = useState(cfg.pack?.country || String(cfg.values['school.country'] ?? '') || Object.keys(COUNTRY_PACKS)[0]!);
+  const [curriculum, setCurriculum] = useState(cfg.pack?.curriculum ?? '');
+  const given = cfg.pack;
   const [groups, setGroups] = useState<string[]>([]);
   const [replace, setReplace] = useState<string[]>([]);
   const [note, setNote] = useState('');
@@ -194,6 +195,8 @@ function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: strin
     <div className="card s12 rise">
       <div className="ch"><h2>{tr('console.config_tab.starter_packs')}</h2></div>
       <div className="help">{tr('console.config_tab.starter_packs_help')}</div>
+      {given && <div className="kv" style={{ marginTop: 10 }}>{tr('console.config_tab.pack_given')}<b>{[given.country, CURRICULA.find((c) => c.key === given.curriculum)?.name ?? given.curriculum].filter(Boolean).join(' · ')} · {ago(given.at)}
+        {' '}<span className={`st ${packVersion(given.country, given.curriculum) === given.version ? 'g' : 'a'}`}>{packVersion(given.country, given.curriculum) === given.version ? tr('console.config_tab.pack_current') : tr('console.config_tab.pack_changed')}</span></b></div>}
       <div className="fend" style={{ gap: 10, marginTop: 10 }}>
         <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('console.config_tab.country_pack')} value={country} onChange={(v) => { setCountry(v); setGroups([]); }} options={Object.keys(COUNTRY_PACKS).map((c) => ({ value: c, label: c }))} /></div>
         <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('console.config_tab.curriculum_pack')} value={curriculum} onChange={(v) => { setCurriculum(v); setGroups([]); }}

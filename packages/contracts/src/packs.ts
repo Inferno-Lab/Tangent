@@ -108,6 +108,16 @@ export function packSettings(country: string, curriculum: string): Record<string
   return { ...(COUNTRY_PACKS[country] ?? {}), ...(CURRICULA.find((c) => c.key === curriculum)?.settings ?? {}) };
 }
 
+/** A pack's version: a fingerprint of what it gives, so any change to a pack is a new version without anyone numbering it. */
+export function packVersion(country: string, curriculum: string): string {
+  let h = 0x811c9dc5;
+  for (const ch of JSON.stringify(packSettings(country, curriculum))) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/** What a school was last given from the packs (kept in its meta `packs.given`). */
+export interface PackGiven { country: string; curriculum: string; version: string; at: string }
+
 /**
  * The example for a school's own field or address part when its saved setting has none (saved before examples existed):
  * the country pack's, by key, else null.

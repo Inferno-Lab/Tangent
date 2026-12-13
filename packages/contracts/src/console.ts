@@ -4,6 +4,7 @@ import { phoneProblem } from './phones.js';
 import { formatProblem } from './formats.js';
 import { RESERVED_SLUGS, SLUG_RE } from './common.js';
 import type { Limits, ModuleDates } from './config.js';
+import type { PackGiven } from './packs.js';
 import { SCHOOL_AUDIT_WORDS } from './audit-words.js';
 import { isLanguage, localized, localizedLabels } from './i18n.js';
 
@@ -797,6 +798,8 @@ export interface SchoolConfig {
   /** Each member of staff's roles (a person may hold several); `roleId` is the first. */
   staff: { id: string; name: string; designation: string; roleId: string | null; roleIds: string[] }[];
   versions: ConfigVersionRow[];
+  /** The starter pack it was last given, and its version then (null: given before packs had versions). */
+  pack?: PackGiven | null;
   /** Settings Tangent locked for this school, with the locked value and why. */
   locks: { key: string; value: unknown; note: string }[];
   /**
