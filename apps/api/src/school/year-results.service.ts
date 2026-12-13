@@ -1,0 +1,324 @@
+import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
+import {
+  AreasPut, WaiverPut, areasFor, creditGpa, fmtNumber, gradeIn, itemName, pctOfGrade, roundPct, structureFor, tx, yearResult,
+  type AssessmentStructure, type ReportArea, type SubjectMarks, type YearOutcome, type YearResults, type YearStudent,
+} from '@tangent/contracts';
+import { fileName, newId, xlsx } from '@tangent/db';
+import { ApiError, ZodPipe, asXlsx, notFound } from '@tangent/nest-kit';
+import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
+import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
+import { ENV, type Env } from '../env.js';
+import { DocumentsService } from './documents.service.js';
+import type { DocLink } from './hooks.controller.js';
+import { requestLanguage } from '@tangent/tenancy';
+import { signLink } from '@tangent/integrations';
+import { FamilyService } from './family.service.js';
+import { sendPdf, type PdfLine } from './pdf.js';
+import { AuditService, Messenger, SettingsService, mayTeach, maySee } from './support.js';
+
+type User = { id: string; name: string };
+/** A result as it went out: the student's line with the names it was made with, so a card prints the same years later. */
+type Kept = YearStudent & { className: string; year: string; terms: YearResults['terms']; areaList: ReportArea[] };
+
+export const outcomes = (): Record<YearOutcome, string> => ({ passed: tx('Passed'), retake: tx('To retake the subjects not passed'), repeat: tx('To repeat the year'), incomplete: tx('Not complete yet') });
+
+/** The year's result by the school's own structure (assessment.ts): worked out live until it goes out, then kept as it was. */
+@Injectable()
+export class YearResultsService {
+  constructor(private readonly settings: SettingsService, private readonly docs: DocumentsService, private readonly audit: AuditService, private readonly messenger: Messenger) {}
+
+  private async year(t: TenantCtx): Promise<{ id: string; label: string; starts_on: string; ends_on: string }> {
+    const y = (await t.pool.query<{ id: string; label: string; starts_on: string; ends_on: string }>('select id, label, starts_on::text, ends_on::text from academic_years where current limit 1')).rows[0];
+    if (!y) throw new ApiError('conflict', tx('Add the school year first, in Academic year.'));
+    return y;
+  }
+
+  async ofClass(t: TenantCtx, classId: string): Promise<YearResults> {
+    const cls = (await t.pool.query<{ id: string; name: string; grade: number }>('select id, name, grade from classes where id = $1', [classId])).rows[0];
+    if (!cls) throw notFound(tx('That class'));
+    const y = await this.year(t);
+    const list = await this.settings.value<AssessmentStructure[]>(t, 'exams.structures', []);
+    const rules = structureFor(list, cls.grade);
+    // Ranked as each exam is: within the class, or across every class of the year group.
+    const wide = (await this.settings.value<string>(t, 'results.rankWithin', 'class')) === 'year';
+    const ids = wide ? (await t.pool.query<{ id: string }>('select c.id from classes c where c.grade = $1 and c.year_id is not distinct from (select year_id from classes where id = $2)', [cls.grade, classId])).rows.map((r) => r.id) : [classId];
+    const rows = (await Promise.all(ids.map(async (id) => (await this.work(t, id, cls.grade, y, list)).map((s) => ({ id, s }))))).flat();
+    const pcts = rows.flatMap((r) => (r.s.pct === null ? [] : [r.s.pct]));
+    const students = rows.filter((r) => r.id === classId).map(({ s }) => ({ ...s, rank: s.pct === null ? null : pcts.filter((p) => p > s.pct!).length + 1 }));
+    const [terms, out] = await Promise.all([
+      t.pool.query<{ id: string; name: string }>('select id, name from terms where year_id = $1 order by starts_on', [y.id]),
+      t.pool.query<{ at: Date | null }>('select min(released_at) at from year_results where class_id = $1 and year_id = $2', [classId, y.id]),
+    ]);
+    return {
+      classId, className: cls.name, year: y.label, structured: students.some((s) => s.subjects.length > 0), minAttendancePct: rules?.minAttendancePct ?? 0,
+      terms: terms.rows, areas: (await this.settings.effective(t)).features.includes('exams.hpc') ? areasFor(await this.settings.value<ReportArea[]>(t, 'results.areas', []), cls.grade) : [], releasedAt: out.rows[0]?.at?.toISOString() ?? null, students,
+    };
+  }
+
+  private async work(t: TenantCtx, classId: string, grade: number, y: { id: string; starts_on: string; ends_on: string }, list: AssessmentStructure[]): Promise<YearStudent[]> {
+    const [studs, takes, marks, days, areas, waivers, grading] = await Promise.all([
+      t.pool.query<{ id: string; name: string; roll_no: string }>("select id, name, roll_no from students where class_id = $1 and status = 'active' order by roll_no, name", [classId]),
+      t.pool.query<{ student_id: string; subject_id: string; name: string; kind: string; credits: string | null }>(
+        `select st.student_id, ct.subject_id, s.name, ct.kind, ct.credits from class_takes ct join subjects s on s.id = ct.subject_id
+           join student_takes st on st.subject_id = ct.subject_id join students x on x.id = st.student_id and x.class_id = ct.class_id and x.status = 'active'
+         where ct.class_id = $1 and ct.examined order by s.name`, [classId]),
+      // Every published mark of the year, in whichever class it was earned: a student who changed class keeps theirs.
+      t.pool.query<{ student_id: string; subject_id: string; kind: string; on: string; score: string | null; absent: boolean; grade: string | null; max: number }>(
+        `select m.student_id, m.subject_id, e.kind, coalesce(x.on_date, e.starts_on)::text "on", m.score, m.absent, m.grade, x.max_marks max from exam_marks m
+           join exams e on e.id = m.exam_id and e.status = 'published' and e.starts_on between $2 and $3 join exam_subjects x on x.exam_id = m.exam_id and x.subject_id = m.subject_id
+           join students s on s.id = m.student_id where s.class_id = $1`, [classId, y.starts_on, y.ends_on]),
+      t.pool.query<{ student_id: string; n: string; here: string }>(
+        `select m.student_id, count(*) n, count(*) filter (where m.status in ('present','late','half_day')) here from attendance_marks m join attendance_sessions x on x.id = m.session_id and x.date between $2 and $3
+           join students s on s.id = m.student_id where s.class_id = $1 group by 1`, [classId, y.starts_on, y.ends_on]),
+      t.pool.query<{ student_id: string; term_id: string | null; area: string; value: string }>('select a.student_id, a.term_id, a.area, a.value from student_areas a join students s on s.id = a.student_id where s.class_id = $1 and a.year_id = $2', [classId, y.id]),
+      t.pool.query<{ student_id: string; reason: string }>('select w.student_id, w.reason from attendance_waivers w join students s on s.id = w.student_id where s.class_id = $1 and w.year_id = $2', [classId, y.id]),
+      this.settings.grading(t, { grade }),
+    ]);
+    const mode = await this.settings.value<'nearest' | 'up' | 'down'>(t, 'results.rounding', 'nearest');
+    const decimals = await this.settings.value<number>(t, 'results.decimals', 0);
+    const min = structureFor(list, grade)?.minAttendancePct ?? 0;
+    return studs.rows.map((s): YearStudent => {
+      const subjects = takes.rows.filter((x) => x.student_id === s.id).map((x): SubjectMarks => ({
+        subjectId: x.subject_id, name: x.name, kind: x.kind, credits: x.credits === null ? null : Number(x.credits),
+        marks: marks.rows.filter((m) => m.student_id === s.id && m.subject_id === x.subject_id).map((m) => ({
+          kind: m.kind, on: m.on, absent: m.absent, pct: m.grade ? pctOfGrade(grading.schemeOf(x.subject_id), m.grade) ?? 0 : (Number(m.score ?? 0) / m.max) * 100,
+        })),
+      }));
+      const r = yearResult(list, grade, subjects, mode, decimals);
+      const graded = r.subjects.map((x) => { const g = x.pct === null ? null : gradeIn(grading.schemeOf(x.subjectId), roundPct(((x.total! + x.grace) / x.max) * 100, mode, decimals)); return { ...x, grade: g?.grade ?? '', points: g?.points ?? null }; });
+      const d = days.rows.find((x) => x.student_id === s.id);
+      const attendancePct = d ? Math.round((Number(d.here) / Number(d.n)) * 100) : null;
+      const own: YearStudent['areas'] = {};
+      for (const a of areas.rows.filter((x) => x.student_id === s.id && x.area)) (own[a.term_id ?? ''] ??= {})[a.area] = a.value;
+      return {
+        studentId: s.id, name: s.name, rollNo: s.roll_no, subjects: graded, pct: r.pct, grade: r.pct === null ? '' : grading.grade(r.pct), gpa: creditGpa(graded), rank: null, outcome: r.outcome,
+        attendancePct, short: attendancePct !== null && attendancePct < min, waiver: waivers.rows.find((x) => x.student_id === s.id)?.reason ?? null,
+        remark: areas.rows.find((x) => x.student_id === s.id && !x.area)?.value ?? '', areas: own,
+      };
+    });
+  }
+
+  /** Ratings of the areas beside the marks, and the year's remark (area ''); an empty value takes one back. */
+  async rate(t: TenantCtx, user: AuthedUser, body: AreasPut): Promise<YearResults> {
+    await mayTeach(t, user, body.classId);
+    const now = await this.ofClass(t, body.classId);
+    if (now.releasedAt) throw new ApiError('locked', tx('The year’s results are out. Take them back to change them.'));
+    const y = await this.year(t);
+    if (body.termId && !now.terms.some((x) => x.id === body.termId)) throw new ApiError('validation', tx('Choose a term of this year.'), { fields: { termId: tx('Choose a term.') } });
+    const students = new Set(now.students.map((s) => s.studentId));
+    for (const r of body.ratings) {
+      if (!students.has(r.studentId)) throw new ApiError('validation', tx('One of those students is not in this class.'));
+      const area = now.areas.find((a) => a.key === r.area);
+      if (r.area && !area) throw new ApiError('validation', tx('One of those areas is not rated in this class.'));
+      if (area?.scale.length && r.value && !area.scale.includes(r.value)) throw new ApiError('validation', tx('Choose one of the ratings for {area}.', { area: itemName(area) }));
+    }
+    const client = await t.pool.connect();
+    try {
+      await client.query('begin');
+      for (const r of body.ratings) {
+        // The year's remark belongs to no term.
+        const term = r.area ? body.termId : null;
+        await client.query("delete from student_areas where student_id = $1 and year_id = $2 and coalesce(term_id, '') = coalesce($3, '') and area = $4", [r.studentId, y.id, term, r.area]);
+        if (r.value) await client.query('insert into student_areas (id, student_id, year_id, term_id, area, value, by_name) values ($1,$2,$3,$4,$5,$6,$7)', [newId('are'), r.studentId, y.id, term, r.area, r.value, user.name]);
+      }
+      await client.query('commit');
+    } catch (err) {
+      await client.query('rollback').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'result.rated', entity: 'class', entityId: body.classId, detail: { entries: body.ratings.length } });
+    return this.ofClass(t, body.classId);
+  }
+
+  /** Lets a student below the school's attendance sit the finals, with why; an empty reason takes it back. */
+  async waive(t: TenantCtx, user: User, body: WaiverPut): Promise<YearResults> {
+    const classId = (await t.pool.query<{ class_id: string | null }>("select class_id from students where id = $1 and status = 'active'", [body.studentId])).rows[0]?.class_id;
+    if (!classId) throw notFound(tx('That student'));
+    const y = await this.year(t);
+    if (body.reason) {
+      await t.pool.query(`insert into attendance_waivers (student_id, year_id, reason, by_name) values ($1,$2,$3,$4)
+        on conflict (student_id, year_id) do update set reason = excluded.reason, by_name = excluded.by_name, created_at = now()`, [body.studentId, y.id, body.reason, user.name]);
+    } else await t.pool.query('delete from attendance_waivers where student_id = $1 and year_id = $2', [body.studentId, y.id]);
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'result.waived', entity: 'student', entityId: body.studentId, detail: { reason: body.reason } });
+    return this.ofClass(t, classId);
+  }
+
+  /** Sends the year's results to the families of a class, kept as they are now. */
+  async release(t: TenantCtx, user: User, classId: string): Promise<{ families: number; results: YearResults }> {
+    const r = await this.ofClass(t, classId);
+    if (!r.structured) throw new ApiError('conflict', tx('Say how the year’s result is made first, in Settings.'));
+    if (!r.students.length) throw new ApiError('conflict', tx('This class has no students.'));
+    const open = r.students.filter((s) => s.outcome === 'incomplete');
+    if (open.length) throw new ApiError('conflict', tx('{n, plural, one {# student has} other {# students have}} subjects without all their marks: {names}. Enter and publish those exams first.', { n: open.length, names: open.slice(0, 3).map((s) => s.name).join(', ') }));
+    const y = await this.year(t);
+    const client = await t.pool.connect();
+    try {
+      await client.query('begin');
+      for (const s of r.students) {
+        const kept: Kept = { ...s, className: r.className, year: r.year, terms: r.terms, areaList: r.areas };
+        await client.query(`insert into year_results (student_id, year_id, class_id, result, outcome, by_name) values ($1,$2,$3,$4,$5,$6)
+          on conflict (student_id, year_id) do update set class_id = excluded.class_id, result = excluded.result, outcome = excluded.outcome, released_at = now(), by_name = excluded.by_name`,
+        [s.studentId, y.id, classId, JSON.stringify(kept), s.outcome, user.name]);
+      }
+      await client.query('commit');
+    } catch (err) {
+      await client.query('rollback').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+    const g = await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
+      `select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.class_id = $1 and s.status = 'active'`, [classId]);
+    const families = await this.messenger.notify(t, 'exam.results', g.rows.filter((x) => x.phone || x.email).map((x) => ({ to: x.phone ?? '', email: x.email, vars: { student: x.name, exam: () => tx('The year’s result'), note: '' } })));
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'result.released', entity: 'class', entityId: classId, detail: { class: r.className } });
+    return { families, results: await this.ofClass(t, classId) };
+  }
+
+  /** Takes a class's results back to correct them: families no longer see them until they go out again. */
+  async takeBack(t: TenantCtx, user: User, classId: string): Promise<YearResults> {
+    const y = await this.year(t);
+    const gone = await t.pool.query('delete from year_results where class_id = $1 and year_id = $2', [classId, y.id]);
+    if (!gone.rowCount) throw new ApiError('conflict', tx('These results are not out.'));
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'result.takenBack', entity: 'class', entityId: classId, detail: {} });
+    return this.ofClass(t, classId);
+  }
+
+  /** What went out for one student, each year, newest first. */
+  async released(t: TenantCtx, studentId: string): Promise<(Kept & { yearId: string })[]> {
+    return (await t.pool.query<{ year_id: string; result: Kept }>('select r.year_id, r.result from year_results r join academic_years y on y.id = r.year_id where r.student_id = $1 order by y.starts_on desc', [studentId]))
+      .rows.map((r) => ({ ...r.result, yearId: r.year_id }));
+  }
+
+  /** Report cards of a class (or one student) in one file, each starting a page: as they went out, or as they stand for the office. */
+  async cards(t: TenantCtx, classId: string, studentId?: string): Promise<{ name: string; data: Buffer }> {
+    const r = await this.ofClass(t, classId);
+    const out = new Map(r.releasedAt ? (await t.pool.query<{ student_id: string; result: Kept }>('select student_id, result from year_results where class_id = $1 and year_id = $2', [classId, (await this.year(t)).id])).rows.map((x) => [x.student_id, x.result]) : []);
+    const some = r.students.filter((s) => !studentId || s.studentId === studentId);
+    if (!some.length) throw notFound(tx('That report card'));
+    return this.print(t, some.map((s) => out.get(s.studentId) ?? { ...s, className: r.className, year: r.year, terms: r.terms, areaList: r.areas }), studentId ? some[0]!.name : r.className);
+  }
+
+  /** One released year of a student, for the link the app opens. */
+  async card(t: TenantCtx, studentId: string, yearId: string): Promise<{ name: string; data: Buffer }> {
+    const r = (await this.released(t, studentId)).find((x) => x.yearId === yearId);
+    if (!r) throw notFound(tx('That report card'));
+    const rank = await this.settings.value<boolean>(t, 'results.showRank', false);
+    return this.print(t, [{ ...r, rank: rank ? r.rank : null }], `${r.name}-${r.year}`);
+  }
+
+  /** The class on one sheet, as a spreadsheet: every subject, the whole, attendance and who may not sit the finals. */
+  async sheet(t: TenantCtx, classId: string): Promise<{ name: string; data: Buffer }> {
+    const r = await this.ofClass(t, classId);
+    const subjects = [...new Map(r.students.flatMap((s) => s.subjects.map((x) => [x.subjectId, x.name] as const)))];
+    const head = [tx('Roll'), tx('Student'), ...subjects.flatMap(([, name]) => [name, tx('Grade')]), tx('Result, %'), tx('Grade'), tx('GPA'), tx('Rank'), tx('Attendance, %'), tx('What follows')];
+    const rows = r.students.map((s) => [s.rollNo, s.name, ...subjects.flatMap(([id]) => { const x = s.subjects.find((y) => y.subjectId === id); return [x?.total == null ? '' : x.total + x.grace, x?.grade ?? '']; }),
+      s.pct ?? '', s.grade, s.gpa ?? '', s.rank ?? '', s.attendancePct ?? '', [outcomes()[s.outcome], s.short && (s.waiver ? tx('may sit the finals: {reason}', { reason: s.waiver }) : tx('attendance too low for the finals'))].filter(Boolean).join(', ')]);
+    return { name: fileName(tx('The year’s result'), r.className, r.year), data: xlsx([{ name: r.className, title: `${tx('The year’s result')} · ${r.className}`, notes: [r.year], rows: [head, ...rows] }], await this.settings.look(t)) };
+  }
+
+  async print(t: TenantCtx, list: Kept[], name: string): Promise<{ name: string; data: Buffer }> {
+    const show = new Set(await this.settings.value<string[]>(t, 'results.card', []));
+    const info = new Map((await t.pool.query<{ id: string; admission_no: string }>('select id, admission_no from students where id = any($1)', [list.map((s) => s.studentId)])).rows.map((s) => [s.id, s.admission_no]));
+    const school = String((await this.settings.doc(t)).values['school.name'] ?? t.info.name);
+    const pages = list.map((s) => {
+      const items: PdfLine[] = [{ as: 'th', text: tx('Subject'), right: tx('Marks · grade'), bold: true }];
+      for (const x of s.subjects) {
+        items.push({ as: 'row', text: x.name, right: x.total === null ? tx('Not complete yet') : `${fmtNumber(x.total + x.grace)} / ${fmtNumber(x.max)} · ${x.grade}${x.grace ? ` · ${tx('{n} added', { n: fmtNumber(x.grace) })}` : ''}${x.pass ? '' : ` · ${tx('not passed')}`}` });
+        if (show.has('parts') && x.parts.length > 1) items.push({ as: 'row', size: 9, text: x.parts.map((p) => `${p.name}: ${p.got === null ? '–' : fmtNumber(p.got)} / ${fmtNumber(p.max)}`).join(' · ') });
+      }
+      if (show.has('areas')) {
+        for (const group of [...new Set(s.areaList.map((a) => a.group))]) {
+          const terms = s.terms.filter((x) => s.areas[x.id]).length ? s.terms.filter((x) => s.areas[x.id]) : [{ id: '', name: '' }];
+          const rated = s.areaList.filter((a) => a.group === group && terms.some((x) => s.areas[x.id]?.[a.key]));
+          if (!rated.length) continue;
+          items.push({ as: 'th', text: group || tx('Beside the marks'), right: terms.map((x) => x.name).join(' · '), bold: true });
+          for (const a of rated) {
+            if (a.scale.length) items.push({ as: 'row', text: itemName(a), right: terms.map((x) => s.areas[x.id]?.[a.key] ?? '–').join(' · ') });
+            else for (const x of terms) if (s.areas[x.id]?.[a.key]) items.push({ as: 'row', text: `${itemName(a)}${x.name ? ` (${x.name})` : ''}: ${s.areas[x.id]![a.key]}` });
+          }
+        }
+      }
+      if (show.has('attendance') && s.attendancePct !== null) items.push({ as: 'row', text: tx('Attendance'), right: `${s.attendancePct}%` });
+      const fill = {
+        school, student: s.name, class: s.className, admissionNo: info.get(s.studentId) ?? '', rollNo: s.rollNo || '-', exam: s.year, percent: s.pct === null ? '–' : fmtNumber(s.pct), grade: s.grade,
+        gpa: s.gpa === null ? '' : fmtNumber(s.gpa), result: show.has('outcome') ? outcomes()[s.outcome] : s.outcome === 'passed' ? tx('Passed') : tx('Needs support'), rank: s.rank === null ? '' : String(s.rank), classSize: String(list.length),
+        remark: show.has('remark') ? s.remark : '',
+      };
+      return { fill, items };
+    });
+    return { name: `${name.replace(/[^\p{L}\p{N}-]+/gu, '_')}.pdf`, ...(await this.docs.renderAll(t, 'reportCard', pages)) };
+  }
+}
+
+@Controller('v1/results/year')
+@RequireModule('exams.reportCards')
+export class YearResultsController {
+  constructor(private readonly results: YearResultsService) {}
+
+  @Get() @Require('exams.read')
+  async ofClass(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query('classId') classId: string): Promise<YearResults> {
+    await maySee(t, u, classId);
+    return this.results.ofClass(t, classId);
+  }
+
+  @Put('areas') @Require('exams.write')
+  rate(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(AreasPut)) b: AreasPut): Promise<YearResults> {
+    return this.results.rate(t, u, b);
+  }
+
+  @Put('waivers') @Require('exams.publish')
+  waive(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(WaiverPut)) b: WaiverPut): Promise<YearResults> {
+    return this.results.waive(t, u, b);
+  }
+
+  @Post(':classId/release') @Require('exams.publish') @HttpCode(200)
+  release(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('classId') classId: string) {
+    return this.results.release(t, u, classId);
+  }
+
+  @Post(':classId/take-back') @Require('exams.publish') @HttpCode(200)
+  takeBack(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('classId') classId: string): Promise<YearResults> {
+    return this.results.takeBack(t, u, classId);
+  }
+
+  @Get(':classId/sheet') @Require('exams.read')
+  async sheet(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('classId') classId: string, @Res({ passthrough: true }) reply: FastifyReply): Promise<Buffer> {
+    await maySee(t, u, classId);
+    const s = await this.results.sheet(t, classId);
+    asXlsx(reply, s.name);
+    return s.data;
+  }
+
+  @Get(':classId/cards') @Require('exams.read')
+  async cards(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('classId') classId: string, @Query('studentId') studentId: string | undefined, @Res() reply: FastifyReply): Promise<void> {
+    await maySee(t, u, classId);
+    sendPdf(reply, await this.results.cards(t, classId, studentId));
+  }
+}
+
+@Controller('v1/f/results/year')
+@RequireModule('exams.reportCards')
+export class FamilyYearResultsController {
+  constructor(private readonly results: YearResultsService, private readonly family: FamilyService, private readonly settings: SettingsService, @Inject(ENV) private readonly env: Env) {}
+
+  /** A child's years as they went out (the student's own, or their family's). */
+  @Get()
+  async mine(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query('studentId') studentId: string) {
+    await this.family.mayStudent(await this.family.who(t, u), studentId, t);
+    const [all, rank] = await Promise.all([this.results.released(t, studentId), this.settings.value<boolean>(t, 'results.showRank', false)]);
+    // Why a student was let sit with less attendance stays with the school.
+    return all.map(({ waiver: _w, short: _s, ...r }) => ({ ...r, rank: rank ? r.rank : null, outcomeName: outcomes()[r.outcome], areaList: r.areaList.map((a) => ({ ...a, name: itemName(a) })) }));
+  }
+
+  /** A ten-minute link to a year's card, opened outside the app. */
+  @Post(':yearId/link') @HttpCode(200)
+  async link(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('yearId') yearId: string, @Query('studentId') studentId: string, @Req() req: { headers: Record<string, string | string[] | undefined> }): Promise<{ url: string }> {
+    await this.family.mayStudent(await this.family.who(t, u), studentId, t);
+    if (!(await this.results.released(t, studentId)).some((r) => r.yearId === yearId)) throw notFound(tx('That report card'));
+    const token = signLink(this.env.SECRETS_KEY, { p: 'doc', slug: t.info.slug, kind: 'yearCard', id: studentId, exam: yearId, kids: [studentId], lang: requestLanguage(req.headers['accept-language']) } satisfies DocLink, 600);
+    return { url: `${this.env.API_BASE_URL.replace(/\/$/, '')}/hooks/doc/${token}` };
+  }
+}

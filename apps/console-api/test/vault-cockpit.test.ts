@@ -312,7 +312,7 @@ describe('sales and renewals', () => {
   it('lists each contract’s end and notice, and reminds once as it nears', async () => {
     const det = (await h.c('GET', `/console/v1/schools/${id}`, { token: t })).json;
     const ends = new Date(Date.now() + 50 * 86_400_000).toISOString().slice(0, 10);
-    const r = await h.c('PATCH', `/console/v1/schools/${id}/details`, { token: t, body: { contact: det.contact, gstin: det.gstin, board: det.board, residency: det.residency, contract: { ...det.contract, endsOn: ends, noticeDays: 60 } } });
+    const r = await h.c('PATCH', `/console/v1/schools/${id}/details`, { token: t, body: { contact: det.contact, taxNumber: det.gstin, board: det.board, residency: det.residency, contract: { ...det.contract, endsOn: ends, noticeDays: 60 } } });
     expect(r.status).toBe(200);
     const row = (await h.c('GET', '/console/v1/sales/renewals', { token: t })).json.find((x: { schoolId: string }) => x.schoolId === id);
     expect(row).toMatchObject({ endsOn: ends, state: 'notice', daysLeft: 50 });

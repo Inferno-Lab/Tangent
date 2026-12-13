@@ -13,7 +13,7 @@ import { AddBtn, problem, useFeeHeads, useSchoolConfig } from '../../app/kit';
 type Row = SetupSection['rows'][number];
 const PERIOD_KINDS = ['period', 'break', 'lunch', 'recess', 'assembly'];
 /** What people call a row: the fee's title, the subject's or holiday's name, the class, the period's label. */
-const nameOf = (r: Record<string, string>) => r.title || r.name || r.class || r.label || t('admin.setup_sections.it');
+const nameOf = (r: Record<string, string>) => r.title || r.name || r.class || r.label || r.choice || (r.for && r.subject ? `${r.subject} · ${r.for}` : '') || t('admin.setup_sections.it');
 const isDay = (key: string) => /_on$/.test(key);
 const isTime = (key: string) => /_at$/.test(key);
 /** Whether a column is shown: one from a list the school left empty (a school of one medium, no fee categories) is not. */
@@ -142,6 +142,7 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
     // A choice from one of the school's lists (a class's medium, a fee's category): picked from it, kept by its key.
     if (c.list) return pick([{ value: '', label: t('admin.setup_sections.none') }, ...listOptions(settings[c.list] as ListItem[] | undefined, f[c.key]).map((i) => ({ value: i.key, label: listLabel(settings[c.list!] as ListItem[], i.key, currentLanguage()) }))]);
     if (c.key === 'kind') return pick(PERIOD_KINDS.map((k) => ({ value: k, label: k[0]!.toUpperCase() + k.slice(1) })));
+    if (c.options && (s.kind === 'class_subjects' || s.kind === 'options')) return pick([{ value: '', label: t('admin.setup_sections.the_usual') }, ...c.options.map((v) => ({ value: v, label: t(`admin.setup_sections.choice_${v}`) }))]);
     if (c.key === 'current') return pick([{ value: '', label: t('admin.setup_sections.no') }, { value: 'yes', label: t('admin.setup_sections.yes_the_year_the_school') }]);
     if (isDay(c.key)) return <DateField key={c.key} error={err[c.key]} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} disabled={fixed} />;
     if (isTime(c.key)) return <TimeField key={c.key} error={err[c.key]} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} disabled={fixed} />;

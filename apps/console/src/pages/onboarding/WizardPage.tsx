@@ -22,7 +22,7 @@ type Key = 'basics' | 'plan' | 'branding' | 'placement' | 'admin' | 'data';
 type Data = Record<Key, Record<string, unknown>>;
 
 const DEFAULTS: Data = {
-  basics: { name: '', shortName: '', slug: '', board: 'Other', address: '', city: '', contactName: '', contactPhone: '', contactEmail: '', gstin: '', language: 'en', country: '', timezone: '', locale: '', currency: '' },
+  basics: { name: '', shortName: '', slug: '', board: 'Other', address: '', city: '', contactName: '', contactPhone: '', contactEmail: '', taxNumber: '', language: 'en', country: '', timezone: '', locale: '', currency: '' },
   plan: { plan: '', modules: [], students: 500 },
   branding: { color: DEFAULT_BRAND, logoText: '', appName: '', tagline: '', logo: null },
   placement: { target: '', cell: '', addressing: 'path', customDomain: '' },
@@ -171,7 +171,7 @@ export function WizardPage() {
             {f('basics', 'currency', tr('console.wizard_page.currency'), { placeholder: 'EUR', hint: tr('console.wizard_page.a_code_like_usd_gbp') })}
           </div>
           <PackLine country={str(data.basics.country)} curriculum={str(data.basics.board)} />
-          <div className="two">{f('basics', 'city', tr('console.wizard_page.town_or_city'), { placeholder: tr('console.wizard_page.city_example') })}{f('basics', 'gstin', tr('console.wizard_page.gstin_optional'), { placeholder: formatExample('taxNumber', str(data.basics.country)) || undefined })}</div>
+          <div className="two">{f('basics', 'city', tr('console.wizard_page.town_or_city'), { placeholder: tr('console.wizard_page.city_example') })}{f('basics', 'taxNumber', tr('console.wizard_page.tax_number_optional'), { placeholder: formatExample('taxNumber', str(data.basics.country)) || undefined })}</div>
           {f('basics', 'address', tr('console.wizard_page.address_optional'), { placeholder: tr('console.wizard_page.address_example') })}
           <div className="lbl" style={{ margin: '8px 0' }}>{tr('console.wizard_page.who_we_talk_to')}</div>
           <div className="two">{f('basics', 'contactName', tr('console.wizard_page.contact_name'), { placeholder: tr('console.wizard_page.contact_name_example') })}<PhoneField label={tr('console.wizard_page.phone')} country={str(data.basics.country)} value={str(data.basics.contactPhone)} onChange={(v) => set('basics', 'contactPhone', v)} error={errs['basics.contactPhone']} /></div>

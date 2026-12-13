@@ -177,10 +177,11 @@ function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: strin
   const [country, setCountry] = useState(String(cfg.values['school.country'] ?? '') || Object.keys(COUNTRY_PACKS)[0]!);
   const [curriculum, setCurriculum] = useState('');
   const [groups, setGroups] = useState<string[]>([]);
+  const [replace, setReplace] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const parts = useQuery({ queryKey: ['packs', schoolId, country, curriculum], queryFn: () => app.api.packPreview(schoolId, country, curriculum) });
-  const ask = useMutation({ mutationFn: () => app.api.packApply(schoolId, { country, curriculum, groups, note: note.trim() }),
-    onSuccess: (r) => { setGroups([]); setNote(''); say(r.status === 'pending_approval' ? tr('console.config_tab.pack_waits') : tr('console.config_tab.pack_applied')); },
+  const ask = useMutation({ mutationFn: () => app.api.packApply(schoolId, { country, curriculum, groups, replace, note: note.trim() }),
+    onSuccess: (r) => { setGroups([]); setReplace([]); setNote(''); say(r.status === 'pending_approval' ? tr('console.config_tab.pack_waits') : tr('console.config_tab.pack_applied')); },
     onError: (e) => say((e as Error).message, 'bad') });
   return (
     <div className="card s12 rise">
@@ -196,7 +197,10 @@ function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: strin
         : (parts.data ?? []).map((p) => (
           <div key={p.group} style={{ marginTop: 12 }}>
             <Checkbox label={`${groupLabel(p.group)} (${p.changes.length})`} checked={groups.includes(p.group)} disabled={!can} onChange={(on) => setGroups(on ? [...groups, p.group] : groups.filter((g) => g !== p.group))} />
-            <div style={{ paddingInlineStart: 32 }}><SettingChanges changes={p.changes} /></div>
+            <div style={{ paddingInlineStart: 32 }}><SettingChanges changes={p.changes.filter((c) => !c.own)} />
+              {p.changes.some((c) => c.own) && <div className="lbl" style={{ margin: '10px 0 6px' }}>{tr('console.config_tab.school_s_own')}</div>}
+              {p.changes.filter((c) => c.own).map((c) => <div key={c.key} style={{ marginBottom: 8 }}><SettingChanges changes={[c]} />
+                <Checkbox label={tr('console.config_tab.replace_with_the_pack_s')} checked={replace.includes(c.key)} disabled={!can || !groups.includes(p.group)} onChange={(on) => setReplace(on ? [...replace, c.key] : replace.filter((k) => k !== c.key))} /></div>)}</div>
           </div>
         ))}
       {can && groups.length > 0 && (

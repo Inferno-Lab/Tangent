@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { schoolToday, tx, type CustomFieldsSetting, type CustomValues, type StaffRow } from '@tangent/contracts';
-import { CustomFieldInputs, Dialog, Field, PhoneField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t as tr, saveFile, FormError } from '@tangent/web-ui';
+import { CustomFieldInputs, DateField, Dialog, Field, NumberField, PhoneField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t as tr, saveFile, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Avatar, Ico, problem, useCountry, useSchoolConfig, useSetting } from '../../app/kit';
@@ -118,16 +118,22 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
   // Someone who may only see staff reads the record; changing it is for staff.write, and for someone with at least as much access.
   const ro = !app.user.permissions.includes('staff.write') || !!person?.above;
   const country = useCountry();
-  const [f, setF] = useState({ name: person?.name ?? '', email: person?.email ?? '', phone: person?.phone ?? '', designation: person?.designation ?? tr('admin.staff_page.teacher'), department: person?.department ?? '', managerId: person?.managerId ?? '', machineId: person?.machineId ?? '' });
+  const usual = useSetting<number>('timetable.weeklyLimit', 30);
+  const [f, setF] = useState({ name: person?.name ?? '', email: person?.email ?? '', phone: person?.phone ?? '', designation: person?.designation ?? tr('admin.staff_page.teacher'), department: person?.department ?? '', managerId: person?.managerId ?? '', machineId: person?.machineId ?? '',
+    joinedOn: person ? person.joinedOn ?? '' : schoolToday(), maxPeriods: String(person?.maxPeriods ?? usual) });
   // Where the school's attendance machine records staff days, each person has their number on it (its punches name them by it).
   const checkIn = useSetting<string>('staffAttendance.checkIn', 'app');
   const mods = useShellChrome().shell?.modules ?? [];
+  const lessons = mods.includes('timetable');
   const machine = (checkIn === 'device' || checkIn === 'both') && mods.includes('staffAttendance');
   // A person may hold several roles (a teacher who also runs the library). A new one starts as a teacher where the school has
   // that role, else in the first.
   const [picked, setPicked] = useState<string[] | null>(person ? person.roles.map((r) => r.id) : null);
   const roleIds = picked ?? [(roles.data?.find((r) => r.key === 'teacher') ?? roles.data?.[0])?.id].filter((x): x is string => !!x);
-  const [looks, setLooks] = useState<string[]>(person?.looksAfter ?? []);
+  const wings = useSetting<{ key: string; name: string }[]>('classes.wings', []);
+  const [looked, setLooks] = useState<string[]>(person?.looksAfter ?? []);
+  // A wing the school has since removed is let go of with the next save.
+  const looks = looked.filter((x) => !x.startsWith('wing:') || wings.some((w) => x === `wing:${w.key}`));
   const [subs, setSubs] = useState<string[]>(person?.subjects.map((s) => s.id) ?? []);
   const own = useSetting<CustomFieldsSetting>('fields.custom', {}).staff ?? [];
   const [custom, setCustom] = useState<CustomValues>(person?.custom ?? {});
@@ -135,12 +141,12 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
   const shake = useShake();
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const fail = (e: unknown) => { setErr(problem(e)); shake.hit(); };
-  const save = useMutation({ mutationFn: () => { if (!person) return app.api.staff.create({ name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), designation: f.designation.trim() || tr('admin.staff_page.teacher'), department: f.department.trim() || undefined, subjectIds: subs, roleIds, looksAfter: looks, custom, managerId: f.managerId || null, ...(machine && f.machineId.trim() ? { machineId: f.machineId.trim() } : {}) });
+  const save = useMutation({ mutationFn: () => { if (!person) return app.api.staff.create({ name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), designation: f.designation.trim() || tr('admin.staff_page.teacher'), department: f.department.trim() || undefined, subjectIds: subs, roleIds, looksAfter: looks, custom, managerId: f.managerId || null, joinedOn: f.joinedOn || null, ...(lessons ? { maxPeriods: Number(f.maxPeriods) || 0 } : {}), ...(machine && f.machineId.trim() ? { machineId: f.machineId.trim() } : {}) });
       // Only what changed, so a save never touches roles nobody changed here.
       const changed = <T,>(now: T, was: T) => (now !== was ? now : undefined);
       const sameRoles = [...roleIds].sort().join() === person.roles.map((r) => r.id).sort().join();
       return app.api.staff.patch(person.id, { name: changed(f.name.trim(), person.name), email: changed(f.email.trim().toLowerCase(), person.email ?? ''), phone: changed(f.phone.trim(), person.phone ?? ''),
-        designation: f.designation.trim(), department: f.department.trim() || null, subjectIds: subs, custom, managerId: changed(f.managerId || null, person.managerId), ...(me || sameRoles ? {} : { roleIds }), machineId: machine ? changed(f.machineId.trim() || null, person.machineId) : undefined,
+        designation: f.designation.trim(), department: f.department.trim() || null, subjectIds: subs, custom, managerId: changed(f.managerId || null, person.managerId), joinedOn: changed(f.joinedOn || null, person.joinedOn), maxPeriods: lessons ? changed(Number(f.maxPeriods) || 0, person.maxPeriods) : undefined, ...(me || sameRoles ? {} : { roleIds }), machineId: machine ? changed(f.machineId.trim() || null, person.machineId) : undefined,
         ...([...looks].sort().join() === [...person.looksAfter].sort().join() ? {} : { looksAfter: looks }) });
     },
     onSuccess: (r) => onDone(person ? tr('admin.staff_page.was_updated', { name: r.name }) : tr('admin.staff_page.was_added_invite_sent_to', { name: r.name, email: r.email })),
@@ -173,6 +179,10 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
           <Field placeholder={tr('admin.staff_page.designation_example')} label={tr('admin.staff_page.designation')} value={f.designation} onChange={set('designation')} error={err.designation} maxLength={60} disabled={ro} />
           <Field placeholder={tr('admin.staff_page.department_optional_example')} label={tr('admin.staff_page.department_optional')} value={f.department} onChange={set('department')} maxLength={60} disabled={ro} />
         </div>
+        <div className={lessons ? 'two' : undefined}>
+          <DateField label={tr('admin.staff_page.joined_on')} value={f.joinedOn} onChange={set('joinedOn')} error={err.joinedOn} disabled={ro} />
+          {lessons && <NumberField label={tr('admin.staff_page.lessons_a_week_at_most')} value={f.maxPeriods} onChange={set('maxPeriods')} error={err.maxPeriods} min={0} max={60} disabled={ro} />}
+        </div>
         <div className={machine ? 'two' : undefined}>
           <SelectField label={tr('admin.staff_page.line_manager')} value={f.managerId} onChange={set('managerId')} error={err.managerId} disabled={ro}
             options={[{ value: '', label: tr('admin.staff_page.no_line_manager') }, ...(staff.data ?? []).filter((x) => x.id !== person?.id && (x.status === 'active' || x.id === f.managerId)).map((x) => ({ value: x.id, label: `${x.name} · ${x.designation}` }))]} />
@@ -200,7 +210,7 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
         <div className="fld">
           <label>{tr('admin.staff_page.looks_after')}</label>
           <div className="tgrow" data-ro={ro || undefined}>
-            {(classes.data ?? []).map((c) => { const on = looks.includes(c.id);
+            {[...wings.map((w) => ({ id: `wing:${w.key}`, name: w.name })), ...(classes.data ?? [])].map((c) => { const on = looks.includes(c.id);
               return <button type="button" key={c.id} className={`fp ${on ? 'on' : ''}`} aria-pressed={on} disabled={ro} onClick={() => setLooks(on ? looks.filter((x) => x !== c.id) : [...looks, c.id])}>{c.name}</button>;
             })}
           </div>

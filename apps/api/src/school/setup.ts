@@ -17,6 +17,8 @@ const REMOVE: Record<string, { sql: string; inUse: string; kept?: string; people
   classes: { sql: 'delete from classes where id = $1', inUse: tx('Students are still in this class. Move them to another class first.'),
     kept: tx('This class keeps its attendance, marks and homework, so it stays with its year.'), peopleIn: 'select 1 from students where class_id = $1 limit 1' },
   subjects: { sql: 'delete from subjects where id = $1', inUse: tx('The timetable, homework or exams still use this subject.') },
+  class_subjects: { sql: 'delete from class_subjects where id = $1', inUse: '' },
+  options: { sql: 'delete from option_choices where id = $1', inUse: '' },
   periods: { sql: "delete from periods where idx::text = $1", inUse: tx('The timetable still uses this period. Move those lessons first.') },
   fee_structures: { sql: 'delete from fee_structures where id = $1', inUse: tx('Something still uses this fee.') },
 };
@@ -53,11 +55,11 @@ export class SetupService {
   }
 
   async sections(t: TenantCtx): Promise<SetupSection[]> {
-    const modules = (await this.settings.effective(t)).modules;
+    const { modules, features } = await this.settings.effective(t);
     const out: SetupSection[] = [];
     for (const s of SETUP_KINDS) {
       const kind = importKind(s.key)!;
-      if (kind.module !== 'core' && !modules.includes(kind.module)) continue;
+      if (kind.module !== 'core' && !modules.includes(kind.module) && !features.includes(kind.module)) continue;
       const rows = (await exportRows(t.pool, s.key)) as SetupSection['rows'];
       out.push({ kind: s.key, label: kind.label, locked: (await this.settings.value<boolean>(t, s.lock, true)) === false, columns: kind.columns, rows });
     }
@@ -70,7 +72,8 @@ export class SetupService {
     const kind = importKind(key);
     if (!s || !kind) throw notFound('That part of setup');
     if (!maySetUp(key, perms)) throw forbidden(tx('You are not allowed to change this.'));
-    if (kind.module !== 'core' && !(await this.settings.effective(t)).modules.includes(kind.module)) throw new ApiError('locked', 'This feature is not part of your school’s plan.');
+    const on = await this.settings.effective(t);
+    if (kind.module !== 'core' && !on.modules.includes(kind.module) && !on.features.includes(kind.module)) throw new ApiError('locked', 'This feature is not part of your school’s plan.');
     if ((await this.settings.value<boolean>(t, s.lock, true)) === false) throw forbidden(LOCKED[s.lock]!);
   }
 
@@ -95,6 +98,7 @@ export class SetupService {
 
   async remove(t: TenantCtx, key: string, id: string, user: { id: string; name: string; permissions: readonly string[] }): Promise<SetupSection[]> {
     await this.open(t, key, user.permissions);
+    if (key === 'subjects' && (await t.pool.query('select 1 from option_choices where $1 = any(subject_ids)', [id])).rowCount) throw new ApiError('conflict', tx('Students choose this subject as an option. Take it off the option first.'));
     try {
       const { rowCount } = await t.pool.query(REMOVE[key]!.sql, [id]);
       if (!rowCount) throw notFound('That row');

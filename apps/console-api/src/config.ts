@@ -62,9 +62,11 @@ export class ConfigService implements OnModuleInit {
     this.actions.handle('pack.apply', async (schoolId, params, by) => {
       const p = PackApply.parse(params);
       const parts = (await this.packParts(schoolId, p.country, p.curriculum)).filter((x) => p.groups.includes(x.group));
-      const changes = Object.fromEntries(parts.flatMap((x) => x.changes.map((c) => [c.key, c.after])));
-      if (!Object.keys(changes).length) return 'Nothing to change: the school already has those values.';
+      const changes = Object.fromEntries(parts.flatMap((x) => x.changes.filter((c) => !c.own || p.replace.includes(c.key)).map((c) => [c.key, c.after])));
+      if (!Object.keys(changes).length) return 'Nothing to change: the school already has those values, or its own.';
       const r = await this.apply(schoolId, by, { changes, note: p.note || `Re-applied ${p.groups.join(', ')} from the ${p.country}${p.curriculum ? ` ${p.curriculum}` : ''} pack` });
+      await this.school(schoolId, (q) => q.query(`insert into meta (key, value) values ('packs.given', $1) on conflict (key) do update set value = jsonb_build_object('values', coalesce(meta.value->'values', '{}'::jsonb) || (excluded.value->'values'))`,
+        [JSON.stringify({ values: changes })]));
       return `Re-applied ${Object.keys(changes).length} settings. The configuration is now version ${r.version}.`;
     });
     this.actions.handle('staff.authenticator', async (schoolId, params, by) => {
@@ -82,15 +84,22 @@ export class ConfigService implements OnModuleInit {
     });
   }
 
-  /** A pack's values for this school, by part (each setting's group), only where the school has something else. */
+  /**
+   * A pack's values for this school, by part (each setting's group), only where the school has something else. What a pack
+   * gave is kept (meta `packs.given`), so a newer pack can tell its own old value from one the school chose.
+   */
   async packParts(schoolId: string, country: string, curriculum: string): Promise<PackPart[]> {
     const now = (await this.get(schoolId)).values;
+    const given = await this.school(schoolId, async (p) => (await p.query<{ values: Record<string, unknown> }>("select value->'values' as values from meta where key = 'packs.given'")).rows[0]?.values ?? {});
+    const shape = SchoolSettingsSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean; data?: unknown } }>;
+    const read = (key: string, v: unknown) => { const r = shape[key]?.safeParse(v ?? undefined); return JSON.stringify(r?.success ? r.data : v ?? null); };
     const by = new Map<string, PackPart>();
     for (const [key, after] of Object.entries(packSettings(country, curriculum))) {
       const meta = SETTINGS_META[key as keyof typeof SETTINGS_META];
-      if (!meta || JSON.stringify(now[key] ?? null) === JSON.stringify(after)) continue;
+      const have = read(key, now[key]);
+      if (!meta || have === read(key, after)) continue;
       const part = by.get(meta.group) ?? { group: meta.group, label: moduleByKey(meta.group)?.name ?? meta.group, changes: [] };
-      part.changes.push({ key, label: meta.label, before: now[key] ?? null, after });
+      part.changes.push({ key, label: meta.label, before: now[key] ?? null, after, own: have !== read(key, given[key]) });
       by.set(meta.group, part);
     }
     return [...by.values()];

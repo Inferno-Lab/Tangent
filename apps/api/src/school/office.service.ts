@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { fileName, newId, xlsx, type XlsxSheet } from '@tangent/db';
-import { localized, bestOf, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow } from '@tangent/contracts';
+import { localized, bestOf, structureFor, type AssessmentStructure, type YearStudent, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { maskPhone } from '@tangent/security';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, type MessageVars } from './support.js';
+import { YearResultsService, outcomes } from './year-results.service.js';
 import { LearningService } from './learning.service.js';
 import { ChatService } from './chat.service.js';
 
@@ -34,6 +35,7 @@ export class OfficeService {
     private readonly settings: SettingsService,
     private readonly chat: ChatService,
     private readonly learning: LearningService,
+    private readonly yearResults: YearResultsService,
   ) {}
 
   // Invoices and receipts
@@ -237,8 +239,8 @@ export class OfficeService {
       const mode = await this.settings.value<'nearest' | 'up' | 'down'>(t, 'results.rounding', 'nearest');
       const decimals = await this.settings.value<number>(t, 'results.decimals', 0);
       const weighted = Object.keys(weights).length > 0;
-      const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; grade: number; kind: string; pct: number }>(
-        `select s.id, s.name, c.name class_name, c.grade, e.kind, r.pct from exams e join classes c on c.id = e.class_id
+      const { rows } = await t.pool.query<{ id: string; name: string; class_id: string; class_name: string; grade: number; kind: string; pct: number }>(
+        `select s.id, s.name, c.id class_id, c.name class_name, c.grade, e.kind, r.pct from exams e join classes c on c.id = e.class_id
          join students s on s.class_id = c.id and s.status = 'active' join exam_results r on r.student_id = s.id and (r.exam_id = e.id or (r.exam_id is null and r.exam = e.name))
          where e.status = 'published' and e.starts_on >= coalesce((select starts_on from academic_years where current limit 1), '1900-01-01') and ($1::text is null or c.id = $1)`, [q.classId ?? null]);
       const by = new Map<string, { name: string; cls: string; grade: number; sum: number; w: number; n: number; kinds: Map<string, number[]> }>();
@@ -248,6 +250,10 @@ export class OfficeService {
         cur.kinds.set(r.kind, [...(cur.kinds.get(r.kind) ?? []), Number(r.pct)]);
         by.set(r.id, cur);
       }
+      // A year group whose result the school makes by its own structure (exams.structures) reads the same here as on its report cards.
+      const structures = (await this.settings.effective(t)).features.includes('exams.reportCards') ? await this.settings.value<AssessmentStructure[]>(t, 'exams.structures', []) : [];
+      const made = new Map<string, YearStudent>();
+      for (const id of new Set(rows.filter((r) => structureFor(structures, r.grade)).map((r) => r.class_id))) for (const s of (await this.yearResults.ofClass(t, id)).students) made.set(s.studentId, s);
       // Each kind: only its best so many (exams.bestOf), each counting the kind's weight.
       for (const v of by.values()) {
         for (const [kind, pcts] of v.kinds) {
@@ -259,15 +265,16 @@ export class OfficeService {
       const out = [];
       let sum = 0, counted = 0;
       for (const [studentId, v] of [...by].sort((a, b) => a[1].cls.localeCompare(b[1].cls) || a[1].name.localeCompare(b[1].name))) {
-        const pct = v.w ? roundPct(v.sum / v.w, mode, decimals) : null;
+        const own = made.get(studentId);
+        const pct = own ? own.pct : v.w ? roundPct(v.sum / v.w, mode, decimals) : null;
         if (pct !== null) { sum += pct; counted++; }
-        out.push({ _student: studentId, _sub: v.cls, student: v.name, class: v.cls, exams: v.n, pct: pct === null ? '–' : `${pct}%`, grade: pct === null ? '–' : (await this.settings.grading(t, { grade: v.grade })).grade(pct) });
+        out.push({ _student: studentId, _sub: v.cls, student: v.name, class: v.cls, exams: v.n, pct: pct === null ? '–' : `${pct}%`, grade: pct === null ? '–' : own ? own.grade : (await this.settings.grading(t, { grade: v.grade })).grade(pct), ...(made.size ? { follows: own ? outcomes()[own.outcome] : '–' } : {}) });
       }
       return { ...base, scope: scope(), rowsAre: 'student',
         summary: [fig(tx('Students'), fmtNumber(out.length), tx('with a published result')), fig(tx('Average'), counted ? `${roundPct(sum / counted, mode, decimals)}%` : '–'),
-          fig(tx('Counted'), weighted ? tx('By kind of exam') : tx('Every exam alike'))],
+          fig(tx('Counted'), made.size === out.length && made.size ? tx('By the school’s own rules') : weighted ? tx('By kind of exam') : tx('Every exam alike'))],
         columns: [{ key: 'student', label: tx('Student') }, { key: 'class', label: tx('Class'), screen: false }, { key: 'exams', label: tx('Exams'), align: 'right', w: 90 },
-          { key: 'pct', label: tx('Result'), align: 'right', strong: true, w: 90 }, { key: 'grade', label: tx('Grade'), align: 'right', w: 80 }],
+          { key: 'pct', label: tx('Result'), align: 'right', strong: true, w: 90 }, { key: 'grade', label: tx('Grade'), align: 'right', w: 80 }, ...(made.size ? [{ key: 'follows', label: tx('What follows') }] : [])],
         rows: out };
     }
     if (id === 'results') {

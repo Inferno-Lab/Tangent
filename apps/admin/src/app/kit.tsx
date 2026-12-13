@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Field, FilePick, tintFor, Icon, type IconName, t as tr, EmptyNote, currentLanguage } from '@tangent/web-ui';
 import { useApp } from './context';
 import { HttpError } from '@tangent/api-client';
-import { fmtDate, gradeChoices, listLabel, tx, type ListItem } from '@tangent/contracts';
+import { fmtDate, gradeChoices, listLabel, tx, type ListItem, type SubjectRow } from '@tangent/contracts';
 
 export const Ico = ({ d }: { d: IconName }) => <Icon name={d} />;
 
@@ -36,6 +36,15 @@ export { problem } from '@tangent/web-ui';
 
 export const dateLabel = (day: string) => fmtDate(day, 'day');
 export const stamp = (iso: string) => fmtDate(iso, 'stamp');
+
+/** The subjects these classes are taught (what a form offers); `keep` stays in the list, for a record made before that changed. */
+export function useTaughtSubjects(classIds: string[], keep: string[] = []): SubjectRow[] {
+  const { api } = useApp();
+  const subjects = useQuery({ queryKey: ['subjects'], queryFn: api.subjects, staleTime: 10 * 60_000 });
+  const taught = useQuery({ queryKey: ['taught'], queryFn: api.options.taught, staleTime: 5 * 60_000 });
+  const of = classIds.filter(Boolean);
+  return (subjects.data ?? []).filter((s) => !of.length || !taught.data || keep.includes(s.id) || taught.data.some((x) => x.subjectId === s.id && of.includes(x.classId)));
+}
 
 /** Find a student by name or admission number; the choice shows as a chip that clears with a click. */
 export function StudentPick({ label, value, onChange, error, alsoLeft }: { label: string; value: { id: string; name: string; className: string } | null; onChange: (s: { id: string; name: string; className: string } | null) => void; error?: string; /** Also finds students who have left (a leaving certificate). */ alsoLeft?: boolean }) {

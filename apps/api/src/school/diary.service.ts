@@ -5,7 +5,7 @@ import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { FamilyService } from './family.service.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, mustTake } from './support.js';
 
 type Who = { id: string; name: string; perms: readonly string[] };
 type Raw = { id: string; class_id: string; class_name: string; date: string; kind: string; subject_id: string | null; subject_name: string | null; text: string; file_ids: string[];
@@ -99,12 +99,12 @@ export class DiaryService {
     return Promise.all(rows.map((r) => this.row(t, r)));
   }
 
-  private async check(t: TenantCtx, who: Who, b: DiaryInput): Promise<void> {
+  private async check(t: TenantCtx, who: Who, b: DiaryInput, had?: string | null): Promise<void> {
     await this.mayWrite(t, who, b.classId, b.subjectId);
     if (!listOptions(await this.kinds(t)).some((k) => k.key === b.kind)) throw new ApiError('validation', tx('Choose one of the school’s kinds of entry.'), { fields: { kind: tx('Choose a kind.') } });
     const today = schoolToday();
     if (b.date < addDays(today, -30) || b.date > addDays(today, 30)) throw new ApiError('validation', tx('Write the diary for a day within a month of today.'), { fields: { date: tx('Pick a nearer day.') } });
-    if (b.subjectId && !(await t.pool.query('select 1 from subjects where id = $1', [b.subjectId])).rowCount) throw new ApiError('validation', tx('That subject does not exist.'), { fields: { subjectId: tx('Choose a subject.') } });
+    if (b.subjectId) await mustTake(t, b.classId, b.subjectId, had);
     if (b.remarks.length) {
       const ids = b.remarks.map((r) => r.studentId);
       if (new Set(ids).size !== ids.length) throw new ApiError('validation', tx('Write one remark for each student.'));
@@ -155,7 +155,7 @@ export class DiaryService {
     const was = await this.one(t, id);
     if (was.created_by !== who.id && !who.perms.includes('diary.read')) throw forbidden(tx('Only whoever wrote an entry changes it.'));
     if (was.class_id !== b.classId) throw new ApiError('validation', tx('An entry stays with its class: write a new one for another class.'));
-    await this.check(t, who, b);
+    await this.check(t, who, b, was.subject_id);
     const client = await t.pool.connect();
     try {
       await client.query('begin');

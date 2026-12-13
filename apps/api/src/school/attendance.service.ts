@@ -204,8 +204,8 @@ export class AttendanceService implements OnModuleInit {
     // The timetable day the date falls on in the school's cycle (none when it is closed), with that day's own bell times.
     const slotDay = (await this.settings.slotDay(t, date)) ?? 0;
     const [slots, marks, boss] = await Promise.all([
-      t.pool.query<{ period: number; label: string; starts_at: string; ends_at: string; subject: string; teacher_id: string; teacher_name: string }>(
-        `select ts.period, p.label, st.starts_at, st.ends_at, s.name subject, coalesce(sub.teacher_id, ts.cover_teacher_id, ts.teacher_id) teacher_id, u.name teacher_name
+      t.pool.query<{ id: string; students: string[]; period: number; label: string; starts_at: string; ends_at: string; subject: string; teacher_id: string; teacher_name: string }>(
+        `select ts.id, array(select ss.student_id from slot_students ss where ss.slot_id = ts.id) students, ts.period, p.label, st.starts_at, st.ends_at, s.name subject, coalesce(sub.teacher_id, ts.cover_teacher_id, ts.teacher_id) teacher_id, u.name teacher_name
          from live_slots ts join periods p on p.idx = ts.period join slot_times st on st.slot_id = ts.id join subjects s on s.id = ts.subject_id
            left join substitutions sub on sub.slot_id = ts.id and sub.date = $3 join users u on u.id = coalesce(sub.teacher_id, ts.cover_teacher_id, ts.teacher_id)
          where ts.class_id = $1 and ts.day = $2 order by st.starts_at`, [classId, slotDay, date]),
@@ -217,9 +217,9 @@ export class AttendanceService implements OnModuleInit {
       classId, date,
       students: day.marks.map((m) => ({ studentId: m.studentId, name: m.name, rollNo: m.rollNo, day: m.status })),
       periods: slots.rows.map((p) => {
-        const mine = marks.rows.filter((m) => m.period === p.period);
+        const mine = marks.rows.filter((m) => m.period === p.period && p.students.includes(m.student_id));
         return {
-          period: p.period, label: p.label, startsAt: p.starts_at, endsAt: p.ends_at, subject: p.subject, teacherId: p.teacher_id, teacherName: p.teacher_name,
+          slotId: p.id, studentIds: p.students, period: p.period, label: p.label, startsAt: p.starts_at, endsAt: p.ends_at, subject: p.subject, teacherId: p.teacher_id, teacherName: p.teacher_name,
           // Only someone who marks attendance marks a period: an approver who only reads it is not offered Save.
           mine: user.permissions.includes('attendance.mark') && (boss || p.teacher_id === user.id), markedBy: mine[0]?.marked_by ?? null, marks: Object.fromEntries(mine.map((m) => [m.student_id, m.status])),
         };
@@ -231,11 +231,12 @@ export class AttendanceService implements OnModuleInit {
   async putPeriod(t: TenantCtx, user: { id: string; name: string; permissions: readonly string[] }, body: PeriodMarksPut): Promise<PeriodRoll> {
     await this.markable(t, user.id, body.date);
     const roll = await this.periods(t, user, body.classId, body.date);
-    const p = roll.periods.find((x) => x.period === body.period);
+    // A split class has two lessons in a period: the one named, or the one these students are in.
+    const inIt = (x: PeriodRoll['periods'][number]) => x.period === body.period && (body.slotId ? x.slotId === body.slotId : true);
+    const p = roll.periods.find((x) => inIt(x) && body.marks.every((m) => x.studentIds.includes(m.studentId))) ?? roll.periods.find(inIt);
     if (!p) throw new ApiError('validation', 'The class has no lesson in that period that day.');
     if (!p.mine) throw forbidden(tx('{teacherName} marks this period.', { teacherName: p.teacherName }));
-    const ids = new Set(roll.students.map((s) => s.studentId));
-    if (body.marks.some((m) => !ids.has(m.studentId))) throw new ApiError('validation', 'One of those students is not in this class.');
+    if (body.marks.some((m) => !p.studentIds.includes(m.studentId))) throw new ApiError('validation', tx('One of those students is not in this lesson.'));
     const params: unknown[] = [body.classId, body.date, body.period, user.id];
     const tuples = body.marks.map((m) => { params.push(m.studentId, m.status); return `($1,$2,$3,$${params.length - 1},$${params.length},$4,now())`; });
     await t.pool.query(

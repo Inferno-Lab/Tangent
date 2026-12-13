@@ -4,14 +4,19 @@ import { addDays, listLabel, listOptions, schoolToday, type ExamRow, type ListIt
 import { AreaField, Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, TimeField, currentLanguage, useShake, useMore, EmptyState, t, EmptyNote, useUnsaved, Skeleton, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, Avatar, dateLabel, problem, useOpenParam, useSetting } from '../../app/kit';
+import { AddBtn, Avatar, dateLabel, problem, useOpenParam, useSetting, useTaughtSubjects } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
+import { YearResultsTab } from './YearResults';
 
 const TONE = { upcoming: 'n', marking: 'a', published: 'g' } as const;
 const LABEL = { upcoming: t('admin.exams_page.coming_up'), marking: t('admin.exams_page.marking'), published: t('admin.exams_page.published') } as const;
 const refresh = (qc: ReturnType<typeof useQueryClient>) => void qc.invalidateQueries({ predicate: (q) => ['exams', 'students', 'dashboard'].includes(String(q.queryKey[0])) });
 
-export function ExamsPage() { const { tabs } = usePageTabs('/exams');
+export function ExamsPage() { const { tab, tabs } = usePageTabs('/exams');
+  return tab === 'year-results' ? <YearResultsTab tabs={tabs} /> : <ExamList tabs={tabs} />;
+}
+
+function ExamList({ tabs }: { tabs: React.ReactNode }) {
   const app = useApp();
   const qc = useQueryClient();
   const { toast, say } = useToast();
@@ -78,7 +83,6 @@ type Paper = { on: string; from: string; to: string; room: string; max: string; 
 /** One form to add an exam or change it while its results are not out: each paper with its day, time, room and marks. */
 function ExamDialog({ exam, defaultClass, onClose, onDone }: { exam?: ExamRow; defaultClass: string; onClose: () => void; onDone: (e: ExamRow) => void }) { const app = useApp();
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
-  const subjects = useQuery({ queryKey: ['subjects'], queryFn: app.api.subjects, staleTime: 10 * 60_000 });
   const lead = useSetting<number>('exams.leadDays', 7);
   const outOf = useSetting<number>('exams.defaultMaxMarks', 100);
   const types = useSetting<ListItem[]>('exams.types', []);
@@ -87,6 +91,7 @@ function ExamDialog({ exam, defaultClass, onClose, onDone }: { exam?: ExamRow; d
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list(), enabled: seesStaff });
   const [f, setF] = useState({ name: exam?.name ?? '', kind: exam?.kind ?? '', classId: exam?.classId ?? defaultClass, startsOn: exam?.startsOn ?? addDays(schoolToday(), lead), endsOn: exam?.endsOn ?? addDays(schoolToday(), lead + 4) });
   const [also, setAlso] = useState<string[]>([]);
+  const subjects = useTaughtSubjects([f.classId, ...also], exam?.subjects.map((s) => s.subjectId));
   const [picked, setPicked] = useState<Record<string, Paper>>(() => Object.fromEntries((exam?.subjects ?? []).map((s) => [s.subjectId, { on: s.onDate ?? '', from: s.startsAt ?? '', to: s.endsAt ?? '', room: s.room, max: String(s.maxMarks), invigilator: s.invigilatorId ?? '' }])));
   const [err, setErr] = useState<Record<string, string>>({});
   const shake = useShake();
@@ -131,7 +136,7 @@ function ExamDialog({ exam, defaultClass, onClose, onDone }: { exam?: ExamRow; d
           <label>{t('admin.exams_page.papers')}</label>
           <div className="help" style={{ marginTop: 0 }}>{t('admin.exams_page.each_paper_s_day_time')}</div>
           <div className="exs">
-            {(subjects.data ?? []).map((s) => { const on = picked[s.id];
+            {subjects.map((s) => { const on = picked[s.id];
               return (
                 <div key={s.id} className={`exr ${on ? 'on' : ''}`} style={{ flexWrap: 'wrap' }}>
                   <Checkbox checked={!!on} onChange={() => toggle(s.id)} label={<span>{s.name}</span>} />
@@ -253,7 +258,8 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
                   <div className="mkr" key={s.studentId} style={{ '--n': ex.subjects.length } as React.CSSProperties}>
                     <span className="rn num">{s.rollNo || '–'}</span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}><Avatar name={s.name} size={26} /><b data-tip={s.name} style={{ font: '700 13px var(--fb)', overflowWrap: 'anywhere' }}>{s.name}</b></span>
-                    {ex.subjects.map((sub) => { const c = cell(s.studentId, sub.subjectId);
+                    {ex.subjects.map((sub) => { if (s.skips.includes(sub.subjectId)) return <span key={sub.subjectId} className="mkc" data-tip={t('admin.exams_page.does_not_take', { name: s.name, subject: sub.name })} style={{ color: 'var(--ink3)' }}>–</span>;
+                      const c = cell(s.studentId, sub.subjectId);
                       const over = c.score !== '' && Number(c.score) > sub.maxMarks;
                       return (
                         <span key={sub.subjectId} className="mkc">

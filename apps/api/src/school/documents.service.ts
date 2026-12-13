@@ -35,15 +35,26 @@ export class DocumentsService {
    * where it wrote them. `items` is the document's own lines.
    */
   async render(t: TenantCtx, kind: DocKind, fill: Record<string, string>, items: PdfLine[], draft?: DocTemplate, extra: { photo?: Buffer | null; qr?: string } = {}): Promise<{ data: Buffer }> {
+    return this.renderAll(t, kind, [{ fill, items, extra }], draft);
+  }
+
+  /** Several of one kind in one file, each starting a page (a class's report cards). */
+  async renderAll(t: TenantCtx, kind: DocKind, pages: { fill: Record<string, string>; items: PdfLine[]; extra?: { photo?: Buffer | null; qr?: string } }[], draft?: DocTemplate): Promise<{ data: Buffer }> {
     const own = draft ?? (await this.settings.value<DocTemplates>(t, 'documents.templates', {}))[kind];
     const tpl = own ?? DEFAULT_TEMPLATES[kind];
+    const header = tpl.blocks.some((b) => b.kind === 'school') ? await this.header(t) : [];
+    const lines = pages.flatMap((p, i) => [...(i ? [{ text: '', page: true } as PdfLine] : []), ...this.lines(tpl, p.fill, p.items, p.extra ?? {}, header)]);
+    return { data: await pdf(lines, { logo: await this.files.logoBytes(t), size: tpl.size, ...(await this.settings.look(t)) }) };
+  }
+
+  private lines(tpl: DocTemplate, fill: Record<string, string>, items: PdfLine[], extra: { photo?: Buffer | null; qr?: string }, header: PdfLine[]): PdfLine[] {
     const lang = schoolContext.getStore()?.lang ?? 'en';
     const say = (b: Block, field: 'text' | 'value') => tx(b.names?.[lang]?.[field] || b[field] || '', fill);
     const lines: PdfLine[] = [];
     for (const b of tpl.blocks) {
       if (b.when && ['', '0', 'none'].includes(fill[b.when] ?? '')) continue;
       const style = { size: b.size, bold: b.bold, align: b.align };
-      if (b.kind === 'school') lines.push(...(await this.header(t)));
+      if (b.kind === 'school') lines.push(...header);
       else if (b.kind === 'heading') lines.push({ as: 'title', text: say(b, 'text'), size: b.size ?? 18, bold: b.bold ?? true, gap: tpl.size === 'Card' ? undefined : 34, align: b.align });
       else if (b.kind === 'text') lines.push({ text: say(b, 'text'), ...style });
       else if (b.kind === 'fact') lines.push({ as: 'fact', text: say(b, 'text'), right: say(b, 'value'), ...style });
@@ -59,7 +70,7 @@ export class DocumentsService {
         for (let i = 0; i < names.length; i += 2) lines.push({ as: 'sign', text: names[i]!, right: names[i + 1], gap: 64, ...style });
       }
     }
-    return { data: await pdf(lines, { logo: await this.files.logoBytes(t), size: tpl.size, ...(await this.settings.look(t)) }) };
+    return lines;
   }
 
   /** A receipt for one payment; `students` limits it to a family's own children. */

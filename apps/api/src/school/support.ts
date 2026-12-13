@@ -288,6 +288,8 @@ export async function classScope(t: TenantCtx, user: { id: string; permissions: 
   const { rows } = await t.pool.query<{ id: string }>(
     `select id from classes where class_teacher_id = $1 union select class_id from live_slots where teacher_id = $1 or cover_teacher_id = $1
      union select unnest(looks_after) from staff where user_id = $1
+     union select c.id from staff s join settings k on k.key = 'classes.wings' cross join jsonb_array_elements(k.value) w join classes c on w->'grades' @> to_jsonb(c.grade)
+       where s.user_id = $1 and 'wing:' || (w->>'key') = any(s.looks_after)
      union select x.class_id from substitutions s join live_slots x on x.id = s.slot_id where s.teacher_id = $1 and s.date between $2::date - 14 and $2::date`,
     [user.id, schoolToday()]);
   return rows.map((r) => r.id);
@@ -302,6 +304,12 @@ export async function maySee(t: TenantCtx, user: { id: string; permissions: read
 export async function mayTeach(t: TenantCtx, user: { id: string; permissions: readonly string[] }, classId: string): Promise<void> {
   const scope = await classScope(t, user);
   if (scope && !scope.includes(classId)) throw forbidden(tx('You can do this only for the classes you teach.'));
+}
+
+/** Refuses a subject the class is not taught (the view class_takes: its own, its grade's, or every subject where nobody said); `had` is what the record already has. */
+export async function mustTake(t: TenantCtx, classId: string, subjectId: string, had?: string | null): Promise<void> {
+  if (subjectId === had || (await t.pool.query('select 1 from class_takes where class_id = $1 and subject_id = $2', [classId, subjectId])).rowCount) return;
+  throw new ApiError('validation', tx('This class is not taught that subject.'), { fields: { subjectId: tx('Choose from the list.') } });
 }
 
 export async function checkLeaveClash(q: { query: TenantCtx['pool']['query'] }, studentId: string, from: string, to: string, halfDay: string | null | undefined, except?: string): Promise<void> {

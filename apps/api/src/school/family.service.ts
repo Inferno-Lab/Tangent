@@ -83,7 +83,7 @@ export class FamilyService {
   }
 
   /** Staff see a student when their role reads students, or when they teach the student's class or drive their bus. */
-  private async mayStudent(w: Who, studentId: string, t: TenantCtx): Promise<void> {
+  async mayStudent(w: Who, studentId: string, t: TenantCtx): Promise<void> {
     if (w.children.includes(studentId)) return;
     if (w.kind === 'staff' && w.perms.includes('students.read') && w.perms.includes('classes.all')) return;
     if (w.kind === 'staff' && (await t.pool.query(
@@ -197,7 +197,9 @@ export class FamilyService {
   async school(t: TenantCtx): Promise<Record<string, unknown>> {
     const v = (await this.settings.doc(t)).values;
     const s = (k: string) => (typeof v[k] === 'string' ? (v[k] as string) : '');
-    const principal = (await t.pool.query<{ name: string }>("select u.name from staff st join users u on u.id = st.user_id where st.designation = 'Principal' limit 1")).rows[0]?.name ?? '';
+    const principal = (await t.pool.query<{ name: string }>(`select u.name from staff st join users u on u.id = st.user_id where u.status = 'active'
+       and (st.designation = 'Principal' or exists (select 1 from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = u.id and r.key = 'principal'))
+       order by exists (select 1 from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = u.id and r.key = 'principal') desc, u.name limit 1`)).rows[0]?.name ?? '';
     // The term the school is in, as its calendar says (terms start any month; none: empty).
     const term = (await t.pool.query<{ s: string }>('select starts_on::text s from terms where starts_on <= $1 and ends_on >= $1 order by starts_on desc limit 1', [schoolToday()])).rows[0]?.s ?? '';
     return {
@@ -212,15 +214,15 @@ export class FamilyService {
    * Whose week of lessons a calendar link gives (§5.1.2): a class this person may see (a family's child's, a teacher's), or the
    * teacher's own when no class is named. The lessons repeat weekly until the term (else the year) ends.
    */
-  async lessonsOf(t: TenantCtx, user: AuthedUser, classId?: string): Promise<{ classId?: string; teacherId?: string }> {
+  async lessonsOf(t: TenantCtx, user: AuthedUser, classId?: string): Promise<{ classId?: string; teacherId?: string; kids?: string[] }> {
     const w = await this.who(t, user);
-    if (classId) { await this.mayClass(t, w, classId); return { classId }; }
+    if (classId) { await this.mayClass(t, w, classId); return { classId, ...(w.kind === 'staff' ? {} : { kids: w.children }) }; }
     if (w.kind !== 'staff') throw new ApiError('validation', 'Say which class.');
     return { teacherId: w.id };
   }
 
   /** The lessons of `lessonsOf`, built when the calendar link is opened. */
-  async lessonEvents(t: TenantCtx, by: { classId?: string; teacherId?: string }): Promise<{ title: string; start: string; end: string; place?: string; weeklyUntil?: string }[]> {
+  async lessonEvents(t: TenantCtx, by: { classId?: string; teacherId?: string; kids?: string[] }): Promise<{ title: string; start: string; end: string; place?: string; weeklyUntil?: string }[]> {
     const classId = by.classId;
     const today = schoolToday();
     const until = (await t.pool.query<{ e: string }>(
@@ -228,7 +230,8 @@ export class FamilyService {
     const { rows } = await t.pool.query<{ day: number; subject: string; room: string | null; starts_at: string; ends_at: string; class_name: string }>(
       `select ts.day, coalesce(sub.name, ts.subject_id) subject, ts.room, st.starts_at, st.ends_at, c.name class_name from live_slots ts join slot_times st on st.slot_id = ts.id
          join classes c on c.id = ts.class_id left join subjects sub on sub.id = ts.subject_id
-       where ${classId ? 'ts.class_id = $1' : 'coalesce(ts.cover_teacher_id, ts.teacher_id) = $1'} order by ts.day, st.starts_at`, [classId ?? by.teacherId]);
+       where ${classId ? 'ts.class_id = $1' : 'coalesce(ts.cover_teacher_id, ts.teacher_id) = $1'}
+         and ($2::text[] is null or exists (select 1 from slot_students ss where ss.slot_id = ts.id and ss.student_id = any($2))) order by ts.day, st.starts_at`, [classId ?? by.teacherId, by.kids ?? null]);
     const title = (r: (typeof rows)[number]) => (classId ? r.subject : `${r.subject} · ${r.class_name}`);
     const cycle = await this.settings.cycle(t);
     if (cycle.kind === 'week') {
@@ -432,14 +435,18 @@ export class FamilyService {
   // Timetable
 
   async timetable(t: TenantCtx, user: AuthedUser, classId: string) {
-    await this.mayClass(t, await this.who(t, user), classId);
+    const w = await this.who(t, user);
+    await this.mayClass(t, w, classId);
+    // A family sees the lessons its own child is in: not the other half of a split class.
+    const kids = w.kind === 'staff' ? null : w.children;
     // Today's lessons name who takes them today: a colleague covering for an absent teacher, on that day only.
     const today = schoolToday();
     const todaySlot = (await this.settings.slotDay(t, today)) ?? -1;
     const [slots, periods, own] = await Promise.all([
-      t.pool.query<{ day: number; period: number; subject_id: string; teacher_id: string; room: string | null; starts_at: string; ends_at: string }>(
-        `select ts.day, ts.period, ts.subject_id, case when ts.day = $3 then coalesce(sub.teacher_id, ts.cover_teacher_id, ts.teacher_id) else coalesce(ts.cover_teacher_id, ts.teacher_id) end teacher_id,
-           ts.room, st.starts_at, st.ends_at from live_slots ts join slot_times st on st.slot_id = ts.id left join substitutions sub on sub.slot_id = ts.id and sub.date = $2 where ts.class_id = $1`, [classId, today, todaySlot]),
+      t.pool.query<{ day: number; period: number; subject_id: string; teacher_id: string; room: string | null; starts_at: string; ends_at: string; choice_id: string | null }>(
+        `select ts.day, ts.period, ts.subject_id, ts.choice_id, case when ts.day = $3 then coalesce(sub.teacher_id, ts.cover_teacher_id, ts.teacher_id) else coalesce(ts.cover_teacher_id, ts.teacher_id) end teacher_id,
+           ts.room, st.starts_at, st.ends_at from live_slots ts join slot_times st on st.slot_id = ts.id left join substitutions sub on sub.slot_id = ts.id and sub.date = $2
+         where ts.class_id = $1 and ($4::text[] is null or exists (select 1 from slot_students ss where ss.slot_id = ts.id and ss.student_id = any($4)))`, [classId, today, todaySlot, kids]),
       t.pool.query<{ idx: number; kind: string; starts_at: string; ends_at: string }>("select idx, kind, starts_at, ends_at from periods where kind <> 'period'"),
       // A break's own times on a day (the class's first, then the school's).
       t.pool.query<{ day: number; period: number; starts_at: string; ends_at: string }>('select day, period, starts_at, ends_at from period_times where class_id is null or class_id = $1 order by class_id nulls first', [classId]),
@@ -453,7 +460,7 @@ export class FamilyService {
       return {
         classId, day: k,
         periods: [
-          ...slots.rows.filter((s) => s.day === d).map((s) => ({ id: `${classId}-${k}-${s.period}`, subject: key(s.subject_id), teacherId: s.teacher_id, start: s.starts_at, end: s.ends_at, room: s.room ?? '', kind: 'class' })),
+          ...slots.rows.filter((s) => s.day === d).map((s) => ({ id: `${classId}-${k}-${s.period}${s.choice_id ? `-${s.choice_id}` : ''}`, subject: key(s.subject_id), teacherId: s.teacher_id, start: s.starts_at, end: s.ends_at, room: s.room ?? '', kind: 'class' })),
           ...periods.rows.map((p) => { const o = times.get(`${d}|${p.idx}`); return { id: `${classId}-${k}-b${p.idx}`, subject: 'break', start: o?.starts_at ?? p.starts_at, end: o?.ends_at ?? p.ends_at, room: '', kind: p.kind === 'lunch' ? 'recess' : 'break' }; }),
         ].sort((a, b) => a.start.localeCompare(b.start)),
       };
@@ -469,7 +476,10 @@ export class FamilyService {
   private async homeworkRows(t: TenantCtx, w: Who, where: string, params: unknown[]) {
     const hw = await t.pool.query<{ id: string; class_id: string; subject_id: string; title: string; description: string; assigned_on: string; due_on: string; max_marks: number; graded: boolean; status: string; created_by: string | null }>(
       `select id, class_id, subject_id, title, description, assigned_on::text, due_on::text, max_marks, graded, status, created_by from homework ${where}
-       and (status = 'set' or created_by = $${params.length + 1}) order by assigned_on desc, id limit 80`, [...params, w.id]);
+       and (status = 'set' or created_by = $${params.length + 1})
+       and ($${params.length + 2}::text[] is null or exists (select 1 from homework_submissions x where x.homework_id = homework.id and x.student_id = any($${params.length + 2}))
+         or exists (select 1 from students s where s.id = any($${params.length + 2}) and s.class_id = homework.class_id and not exists (select 1 from student_skips k where k.student_id = s.id and k.subject_id = homework.subject_id)))
+       order by assigned_on desc, id limit 80`, [...params, w.id, w.kind === 'staff' ? null : w.children]);
     if (!hw.rowCount) return [];
     const ids = hw.rows.map((h) => h.id);
     const subs = await t.pool.query<{ homework_id: string; student_id: string; handed_at: Date | null; score: number | null; feedback: string; returned_at: Date | null; return_note: string; answer: string; graded_at: Date | null }>(
@@ -619,8 +629,8 @@ export class FamilyService {
     if (res.exam.status !== 'published') throw notFound('That result');
     const row = res.rows.find((r) => r.studentId === studentId);
     if (!row) throw notFound('That result');
-    const marks = await t.pool.query<{ subject_id: string; score: string | null; max_marks: number }>(
-      'select m.subject_id, m.score, x.max_marks from exam_marks m join exam_subjects x on x.exam_id = m.exam_id and x.subject_id = m.subject_id where m.exam_id = $1 and m.student_id = $2', [examId, studentId]);
+    const marks = await t.pool.query<{ subject_id: string; score: string | null; absent: boolean; grade: string | null; max_marks: number }>(
+      'select m.subject_id, m.score, m.absent, m.grade, x.max_marks from exam_marks m join exam_subjects x on x.exam_id = m.exam_id and x.subject_id = m.subject_id where m.exam_id = $1 and m.student_id = $2', [examId, studentId]);
     await this.learning.keepMissing(t);
     // The last six results in the order they were sat.
     const trend = await t.pool.query<{ exam: string; pct: number }>(
@@ -631,7 +641,9 @@ export class FamilyService {
     const rank = (await this.settings.value<boolean>(t, 'results.showRank', false)) ? { rank: row.rank, totalStudents: res.rows.length } : { rank: 0, totalStudents: 0 };
     return {
       id: `res_${studentId}_${examId}`, examId, studentId, overallPercent: row.pct, grade: row.grade, gpa: row.gpa, ...rank,
-      subjects: marks.rows.map((m) => ({ subject: key(m.subject_id), marks: Math.round(Number(m.score ?? 0)), maxMarks: m.max_marks, grade: grading.of(Math.round((Number(m.score ?? 0) / m.max_marks) * 100), m.subject_id).grade })),
+      // As the school marked it: a half mark stays a half, an absence is said, and a subject graded without marks has its grade alone.
+      subjects: marks.rows.map((m) => ({ subject: key(m.subject_id), marks: m.score === null ? null : Number(m.score), absent: m.absent, maxMarks: m.max_marks,
+        grade: m.absent ? '' : m.grade ?? (m.score === null ? '' : grading.of(Math.round((Number(m.score) / m.max_marks) * 100), m.subject_id).grade) })),
       trend: trend.rows.map((x) => ({ label: x.exam, percent: x.pct })),
     };
   }
@@ -659,13 +671,15 @@ export class FamilyService {
     await this.mayClass(t, await this.who(t, user), classId);
     // The marks so far, and what the open exam marks this subject out of (the school's default before there is one).
     const e = await this.openExam(t, classId, subject);
-    if (!e) return { marks: {}, maxMarks: await this.settings.value<number>(t, 'exams.defaultMaxMarks', 100), grades: [], gradeMarks: {} };
+    if (!e) return { marks: {}, skips: [], maxMarks: await this.settings.value<number>(t, 'exams.defaultMaxMarks', 100), grades: [], gradeMarks: {} };
     const { rows } = await t.pool.query<{ student_id: string; score: string | null; absent: boolean; grade: string | null }>(
       'select student_id, score, absent, grade from exam_marks where exam_id = $1 and subject_id = $2', [e.id, `sub_${subject}`]);
     // A subject the school grades without marks sends its grades to pick from; an absent student is -1, as the app keeps it.
     const grades = (await this.learning.examSubjects(t, e.id)).find((s) => s.subjectId === `sub_${subject}`)?.grades ?? [];
     return {
-      marks: Object.fromEntries(rows.filter((r) => r.absent || r.score !== null).map((r) => [r.student_id, r.absent ? -1 : Math.round(Number(r.score))])),
+      marks: Object.fromEntries(rows.filter((r) => r.absent || r.score !== null).map((r) => [r.student_id, r.absent ? -1 : Number(r.score)])),
+      // Who does not take this subject (an option they did not choose), so nobody waits for their marks.
+      skips: (await t.pool.query<{ id: string }>('select k.student_id id from student_skips k join students s on s.id = k.student_id where s.class_id = $1 and k.subject_id = $2', [classId, `sub_${subject}`])).rows.map((r) => r.id),
       maxMarks: e.max_marks, grades,
       gradeMarks: Object.fromEntries(rows.filter((r) => r.grade).map((r) => [r.student_id, r.grade!])),
     };
@@ -677,9 +691,7 @@ export class FamilyService {
     const e = await this.openExam(t, classId, b.subject);
     if (!e) throw new ApiError('conflict', 'No exam is open for marks in this subject. Add one under Exams in the admin.');
     const subjectId = `sub_${b.subject}`;
-    // The app keeps whole marks: one that comes back as the rounded mark already kept (45.5 shown as 46) is not a change.
-    const kept = new Map((await t.pool.query<{ student_id: string; score: string | null }>('select student_id, score from exam_marks where exam_id = $1 and subject_id = $2', [e.id, subjectId])).rows.map((r) => [r.student_id, r.score]));
-    const marks = Object.entries(b.values).filter(([studentId, score]) => { const k = kept.get(studentId); return !(k != null && score >= 0 && Math.round(Number(k)) === score && Number(k) !== score); })
+    const marks = Object.entries(b.values)
       .map(([studentId, score]) => (score < 0 ? { studentId, subjectId, score: null, absent: true } : { studentId, subjectId, score, absent: false }));
     for (const [studentId, grade] of Object.entries(b.grades ?? {})) marks.push({ studentId, subjectId, score: null, absent: false, grade } as (typeof marks)[number]);
     if (marks.length) await this.learning.putMarks(t, user, e.id, { marks });
@@ -944,9 +956,11 @@ export class FamilyService {
     const w = await this.who(t, user);
     if (w.kind === 'staff') return [];
     const { rows } = await t.pool.query<{ id: string; name: string; subject: string | null; class_teacher: boolean }>(
-      `select u.id, u.name, max(sub.name) subject, bool_or(c.class_teacher_id = u.id) class_teacher from students s join classes c on c.id = s.class_id
-       join users u on u.kind = 'staff' and u.status = 'active' and (u.id = c.class_teacher_id or u.id in (select tt.teacher_id from live_slots tt where tt.class_id = c.id))
-       left join live_slots tts on tts.class_id = c.id and tts.teacher_id = u.id left join subjects sub on sub.id = tts.subject_id
+      // The lessons the child is in (not the other half of a split class), by whoever takes them now: a long cover stands in for the teacher.
+      `with mine as (select distinct ss.student_id, ls.subject_id, coalesce(ls.cover_teacher_id, ls.teacher_id) teacher_id from slot_students ss join live_slots ls on ls.id = ss.slot_id where ss.student_id = any($1))
+       select u.id, u.name, max(sub.name) subject, bool_or(c.class_teacher_id = u.id) class_teacher from students s join classes c on c.id = s.class_id
+       join users u on u.kind = 'staff' and u.status = 'active' and (u.id = c.class_teacher_id or u.id in (select m.teacher_id from mine m where m.student_id = s.id))
+       left join mine m on m.student_id = s.id and m.teacher_id = u.id left join subjects sub on sub.id = m.subject_id
        where s.id = any($1) group by u.id, u.name order by bool_or(c.class_teacher_id = u.id) desc, u.name`, [w.children.length ? w.children : ['none']]);
     // The school's rule for who families (or students) may write to: class teachers, subject teachers, or both.
     const may = await this.settings.value<string[]>(t, w.kind === 'student' ? 'chat.studentsWriteTo' : 'chat.familiesWriteTo', ['classTeacher', 'subjectTeachers']);

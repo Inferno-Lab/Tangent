@@ -13,7 +13,13 @@ afterAll(async () => {
 });
 
 const call = (method: string, path: string, body?: unknown) => h.call(method, path, { token, body });
-const subjects = async () => (await call('GET', '/v1/subjects')).json.map((s: any) => s.id) as string[];
+/** Subjects every class from grade 6 is taught and nobody chooses between, so any of them can sit a paper in one. */
+const subjects = async () => {
+  const taught = (await call('GET', '/v1/subjects/taught')).json as { classId: string; subjectId: string; examined: boolean; optional: boolean }[];
+  const classes = (await h.schoolSql<{ id: string }>('select id from classes where grade >= 6')).map((c) => c.id);
+  const fits = (id: string) => classes.every((c) => taught.some((x) => x.classId === c && x.subjectId === id && x.examined && !x.optional));
+  return [...new Set(taught.map((x) => x.subjectId))].filter(fits).sort();
+};
 
 describe('exams brought in from the old system', () => {
   it('count in the results report, though they came in already published', async () => {
@@ -137,7 +143,7 @@ describe('exams the school’s way', () => {
     }
   });
 
-  it('takes marks from the teachers’ app: absent as -1 both ways, a half mark kept when the app sends it back rounded, grades for a graded subject', async () => {
+  it('takes marks from the teachers’ app: absent as -1 both ways, a half mark kept whole on the way out and back, grades for a graded subject', async () => {
     // The teacher who teaches 8 A its maths, on the aSc timetable the school brought.
     const cls = await h.classId('8 A');
     const [{ id: maths }] = await h.schoolSql("select id from subjects where name = 'Mathematics'");
@@ -151,8 +157,8 @@ describe('exams the school’s way', () => {
     expect((await app('POST', `/classes/${cls}/marks`, { subject: key, values: { [a]: -1, [b]: 40 } })).status).toBe(200);
     expect((await app('GET', `/classes/${cls}/marks?subject=${key}`)).json.marks).toMatchObject({ [a]: -1, [b]: 40 });
     await call('PUT', `/v1/exams/${e.id}/marks`, { marks: [{ studentId: b, subjectId: maths, score: 45.5 }] });
-    expect((await app('GET', `/classes/${cls}/marks?subject=${key}`)).json.marks[b]).toBe(46);
-    await app('POST', `/classes/${cls}/marks`, { subject: key, values: { [b]: 46 } });
+    expect((await app('GET', `/classes/${cls}/marks?subject=${key}`)).json.marks[b]).toBe(45.5);
+    await app('POST', `/classes/${cls}/marks`, { subject: key, values: { [b]: 45.5 } });
     expect((await call('GET', `/v1/exams/${e.id}/marks`)).json.students.find((s: any) => s.studentId === b).marks[maths].score).toBe(45.5);
     await h.setSettings({ 'grading.schemes': [{ key: 'm', name: 'Maths', kind: 'bands', passPct: 40, entry: 'grade', subjects: [maths], bands: [{ grade: 'Secure', minPct: 60 }, { grade: 'Developing', minPct: 0 }] }] });
     try {

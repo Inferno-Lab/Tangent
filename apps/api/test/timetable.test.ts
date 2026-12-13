@@ -47,6 +47,41 @@ describe('how the timetable repeats', () => {
   });
 });
 
+describe('a teacher’s weekly limit', () => {
+  it('warns, keeps it to who publishes, refuses or lets it through, as the school decides; finds teachers by what they teach', async () => {
+    const classId = await h.classId('8 A');
+    const v = (await call('GET', `/v1/timetable?classId=${classId}`)).json;
+    const slot = v.slots[0];
+    const options = (await call('GET', `/v1/timetable/teachers?slotId=${slot.id}`)).json;
+    const to = options.find((o: any) => o.free && o.id !== slot.teacherId);
+    const give = (over?: true) => call('PATCH', `/v1/timetable/slots/${slot.id}`, { teacherId: to.id, over });
+    const was = (await h.schoolSql('select designation, max_periods_per_week from staff where user_id = $1', [to.id]))[0];
+    try {
+      // Their title is the school's own: they are still offered, because they teach. Their limit is set on their record.
+      const saved = await call('PATCH', `/v1/staff/${to.id}`, { designation: 'Head of Science', maxPeriods: 1, joinedOn: '2020-06-01' });
+      expect(saved.json, saved.text).toMatchObject({ maxPeriods: 1, joinedOn: '2020-06-01' });
+      expect((await call('GET', `/v1/timetable/teachers?slotId=${slot.id}`)).json.map((o: any) => o.id)).toContain(to.id);
+      const asked = await give();
+      expect(asked.status).toBe(409);
+      expect(asked.json.fields.over).toMatch(/their limit is 1/);
+      await h.setSettings({ 'timetable.overLimit': 'refuse' });
+      expect((await give(true)).json.fields.teacherId).toMatch(/their limit is 1/);
+      await h.setSettings({ 'timetable.overLimit': 'confirm' });
+      expect((await give(true)).status).toBe(204);
+      // Already theirs: changing it again asks nothing.
+      expect((await give()).status).toBe(204);
+      await h.setSettings({ 'timetable.overLimit': 'allow' });
+      expect((await call('PATCH', `/v1/timetable/slots/${slot.id}`, { teacherId: slot.teacherId })).status).toBe(204);
+      expect((await give()).status).toBe(204);
+    } finally {
+      await h.setSettings({ 'timetable.overLimit': 'allow' });
+      await call('PATCH', `/v1/timetable/slots/${slot.id}`, { teacherId: slot.teacherId });
+      await h.schoolSql("delete from settings where key = 'timetable.overLimit'"); await h.setSettings({});
+      await h.schoolSql('update staff set designation = $2, max_periods_per_week = $3 where user_id = $1', [to.id, was.designation, was.max_periods_per_week]);
+    }
+  });
+});
+
 describe('rooms and bookings', () => {
   it('keeps lessons to the school’s rooms, never two classes in one, follows a rename, and books only free times', async () => {
     const v = (await call('GET', `/v1/timetable?classId=${await h.classId('9 A')}`)).json;

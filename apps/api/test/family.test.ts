@@ -192,7 +192,7 @@ describe('learning', () => {
     expect((await f(teacher, `/classes/${cls}/exams`)).json.find((e: any) => e.id === mid)).toBeTruthy();
     expect((await post(teacher, `/classes/${cls}/marks`, { subject: sci.key, values: { [aarav]: 44, [diya]: 38 } })).status).toBe(200);
     const draft = (await f(teacher, `/classes/${cls}/marks?subject=${sci.key}`)).json;
-    expect(draft).toEqual({ marks: { [aarav]: 44, [diya]: 38 }, maxMarks: 100, grades: [], gradeMarks: {} });
+    expect(draft).toEqual({ marks: { [aarav]: 44, [diya]: 38 }, skips: [], maxMarks: 100, grades: [], gradeMarks: {} });
     // A subject the open exam does not have.
     const [other] = await h.schoolSql('select id from subjects where id <> $1 limit 1', [sci.id]);
     expect((await post(teacher, `/classes/${cls}/marks`, { subject: other.id.replace(/^sub_/, ''), values: { [aarav]: 10 } })).status).toBe(409);

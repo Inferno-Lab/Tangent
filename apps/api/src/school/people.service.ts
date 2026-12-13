@@ -79,7 +79,7 @@ export class PeopleService {
          (select count(*) from draft_slots ts where ts.teacher_id = u.id) periods
        from users u join staff s on s.user_id = u.id left join users m on m.id = s.manager_id
        where ($1::text is null or u.id = $1) and ($2::text is null or u.name ilike '%' || $2 || '%' or s.designation ilike '%' || $2 || '%' or s.department ilike '%' || $2 || '%')
-       order by (s.designation = 'Principal') desc, u.name limit 300`, [q.id ?? null, q.query?.replace(/[\\%_]/g, (c) => `\\${c}`) ?? null]);
+       order by exists (select 1 from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = u.id and r.key = 'principal') desc, u.name limit 300`, [q.id ?? null, q.query?.replace(/[\\%_]/g, (c) => `\\${c}`) ?? null]);
     if (!rows.length) return [];
     const ids = rows.map((r) => r.id);
     const [subs, roles] = await Promise.all([
@@ -108,8 +108,10 @@ export class PeopleService {
     return rows.map((r) => ({ id: r.id, name: r.name, designation: r.designation, subjects: r.subjects, hasEmail: !!r.email, teaches: r.teaches }));
   }
 
-  /** The classes someone looks after must be the school's. */
-  private async checkClasses(t: TenantCtx, ids: string[]): Promise<void> {
+  /** The classes and wings (`wing:` and its key) someone looks after must be the school's. */
+  private async checkClasses(t: TenantCtx, looksAfter: string[]): Promise<void> {
+    const wings = (await this.settings.value<{ key: string }[]>(t, 'classes.wings', [])).map((w) => `wing:${w.key}`);
+    const ids = looksAfter.filter((x) => !wings.includes(x));
     if (!ids.length) return;
     const n = Number((await t.pool.query<{ n: string }>('select count(*) n from classes where id = any($1)', [ids])).rows[0]!.n);
     if (n !== new Set(ids).size) throw new ApiError('validation', tx('Choose classes from the list.'), { fields: { looksAfter: tx('Choose classes from the list.') } });
@@ -138,8 +140,9 @@ export class PeopleService {
     try {
       await client.query('begin');
       await client.query("insert into users (id, kind, name, email, phone, password_hash, invited_at) values ($1,'staff',$2,$3,$4,$5,now())", [id, body.name, body.email, this.settings.phone(t, body.phone), await hashPassword(temp)]);
-      await client.query('insert into staff (user_id, designation, department, joined_on, custom, manager_id, looks_after, machine_id) values ($1,$2,$3,current_date,$4,$5,$6,$7)',
-        [id, body.designation, body.department ?? null, JSON.stringify(custom), body.managerId ?? null, body.looksAfter, body.machineId || null]);
+      await client.query('insert into staff (user_id, designation, department, joined_on, custom, manager_id, looks_after, machine_id, max_periods_per_week) values ($1,$2,$3,$8,$4,$5,$6,$7,$9)',
+        [id, body.designation, body.department ?? null, JSON.stringify(custom), body.managerId ?? null, body.looksAfter, body.machineId || null,
+          body.joinedOn === undefined ? schoolToday() : body.joinedOn, body.maxPeriods ?? (await this.settings.value<number>(t, 'timetable.weeklyLimit', 30))]);
       for (const s of known) await client.query('insert into staff_subjects (user_id, subject_id) values ($1,$2)', [id, s]);
       for (const r of picked) await client.query('insert into user_roles (user_id, role_id) values ($1,$2)', [id, r.id]);
       await client.query('commit');
@@ -180,6 +183,8 @@ export class PeopleService {
       await client.query('begin');
       if (body.managerId !== undefined) await client.query('update staff set manager_id = $2 where user_id = $1', [id, body.managerId]);
       if (body.looksAfter) await client.query('update staff set looks_after = $2 where user_id = $1', [id, body.looksAfter]);
+      if (body.joinedOn !== undefined) await client.query('update staff set joined_on = $2 where user_id = $1', [id, body.joinedOn]);
+      if (body.maxPeriods !== undefined) await client.query('update staff set max_periods_per_week = $2 where user_id = $1', [id, body.maxPeriods]);
       if (body.machineId !== undefined) await client.query('update staff set machine_id = $2 where user_id = $1', [id, body.machineId || null]);
       if (body.name || body.email || body.phone) {
         // A changed email is how they sign in from now on.

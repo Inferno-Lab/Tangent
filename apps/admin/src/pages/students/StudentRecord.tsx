@@ -186,21 +186,38 @@ export function GuardiansDialog({ s, onClose, onDone }: { s: StudentDetail; onCl
   );
 }
 
+export type LeavingForm = { leftOn: string; reason: string; kind: LeavingKind; transferTo: string };
+export const newLeaving = (): LeavingForm => ({ leftOn: schoolToday(), reason: '', kind: 'withdrawn', transferTo: '' });
+/** What is missing in it, by field; empty when it can be saved. */
+export const leavingErrors = (f: LeavingForm): Record<string, string> => ({
+  ...(f.reason.trim().length < 2 ? { reason: t('admin.student_record.say_why_for_the_record') } : {}),
+  ...(f.kind === 'transferred' && !f.transferTo.trim() ? { transferTo: t('admin.student_record.enter_the_school_they_moved') } : {}),
+});
+export const leavingInput = (f: LeavingForm) => ({ leftOn: f.leftOn, reason: f.reason.trim(), kind: f.kind, transferTo: f.kind === 'transferred' ? f.transferTo.trim() : undefined });
+
+/** The last day, why and where to: asked when a student leaves, on their record or with their leaving certificate. */
+export function LeavingFields({ f, err, onChange }: { f: LeavingForm; err: Record<string, string>; onChange: (f: LeavingForm) => void }) {
+  return <>
+    <DateField label={t('admin.student_record.last_day')} value={f.leftOn} onChange={(leftOn) => onChange({ ...f, leftOn })} error={err.leftOn} />
+    <SelectField label={t('admin.student_record.leaving_because')} value={f.kind} onChange={(kind) => onChange({ ...f, kind: kind as LeavingKind })} options={LEAVING_KINDS.map((k) => ({ value: k, label: LEAVING_KIND_LABELS[k] }))} />
+    {f.kind === 'transferred' && <Field placeholder={t('admin.student_record.the_school_they_moved_to_example')} label={t('admin.student_record.the_school_they_moved_to')} value={f.transferTo} onChange={(transferTo) => onChange({ ...f, transferTo })} error={err.transferTo} maxLength={120} />}
+    <AreaField label={t('admin.student_record.why')} value={f.reason} onChange={(reason) => onChange({ ...f, reason })} error={err.reason} rows={3} maxLength={200} placeholder={t('admin.student_record.moved_to_another_city')} />
+  </>;
+}
+
 /** Records that a student left: off the rolls and fee runs, records kept for the school's retention period, undone from Academic year. */
 export function LeaveDialog({ s, onClose, onDone }: { s: StudentDetail; onClose: () => void; onDone: (m: string) => void }) {
   const { api } = useApp();
   const shake = useShake();
-  const [f, setF] = useState<{ leftOn: string; reason: string; kind: LeavingKind; transferTo: string }>({ leftOn: schoolToday(), reason: '', kind: 'withdrawn', transferTo: '' });
+  const [f, setF] = useState(newLeaving);
   const [err, setErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const save = async () => {
-    const local: Record<string, string> = {};
-    if (f.reason.trim().length < 2) local.reason = t('admin.student_record.say_why_for_the_record');
-    if (f.kind === 'transferred' && !f.transferTo.trim()) local.transferTo = t('admin.student_record.enter_the_school_they_moved');
+    const local = leavingErrors(f);
     if (Object.keys(local).length) { setErr(local); shake.hit(); return; }
     setBusy(true);
     try {
-      await api.year.leaver({ studentId: s.id, leftOn: f.leftOn, reason: f.reason.trim(), kind: f.kind, transferTo: f.kind === 'transferred' ? f.transferTo.trim() : undefined });
+      await api.year.leaver({ studentId: s.id, ...leavingInput(f) });
       onDone(t('admin.student_record.is_recorded_as_left_academic', { name: s.name }));
     }
     catch (e) { setBusy(false); setErr(problem(e)); shake.hit(); }
@@ -208,10 +225,7 @@ export function LeaveDialog({ s, onClose, onDone }: { s: StudentDetail; onClose:
   return (
     <Dialog title={t('admin.student_record.is_leaving', { name: s.name })} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
-        <DateField label={t('admin.student_record.last_day')} value={f.leftOn} onChange={(leftOn) => setF({ ...f, leftOn })} error={err.leftOn} />
-        <SelectField label={t('admin.student_record.leaving_because')} value={f.kind} onChange={(kind) => { setF({ ...f, kind: kind as LeavingKind }); setErr({}); }} options={LEAVING_KINDS.map((k) => ({ value: k, label: LEAVING_KIND_LABELS[k] }))} />
-        {f.kind === 'transferred' && <Field placeholder={t('admin.student_record.the_school_they_moved_to_example')} label={t('admin.student_record.the_school_they_moved_to')} value={f.transferTo} onChange={(transferTo) => { setF({ ...f, transferTo }); setErr({}); }} error={err.transferTo} maxLength={120} />}
-        <AreaField label={t('admin.student_record.why')} value={f.reason} onChange={(reason) => { setF({ ...f, reason }); setErr({}); }} error={err.reason} rows={3} maxLength={200} placeholder={t('admin.student_record.moved_to_another_city')} />
+        <LeavingFields f={f} err={err} onChange={(x) => { setF(x); setErr({}); }} />
         <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.student_record.cancel')}</button>

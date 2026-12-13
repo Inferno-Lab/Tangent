@@ -5,7 +5,7 @@ import { uploadFile } from '@tangent/api-client';
 import { DateField, Dialog, EmptyNote, EmptyState, Select, SelectField, useShake, t, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
-import { AddBtn, AreaField, Attach, dateLabel, problem, useSetting } from '../../app/kit';
+import { AddBtn, AreaField, Attach, dateLabel, problem, useSetting, useTaughtSubjects } from '../../app/kit';
 
 /** The class diary: what each class did, what to bring, notes to families and remarks for one child, with who acknowledged. */
 export function DiaryPage() { const app = useApp();
@@ -68,7 +68,6 @@ type ClassChoice = { id: string; name: string; subjects: { id: string; name: str
 function EntryDialog({ entry, classes, onClose, onDone }: { entry: DiaryRow | null; classes: ClassChoice[]; onClose: () => void; onDone: (m: string) => void }) { const app = useApp();
   const shake = useShake();
   const kinds = listOptions(useSetting<ListItem[]>('diary.kinds', DEFAULT_DIARY_KINDS), entry?.kind);
-  const subjects = useQuery({ queryKey: ['subjects'], queryFn: app.api.subjects });
   const [f, setF] = useState<DiaryInput>(() => entry
     ? { classId: entry.classId, date: entry.date, kind: entry.kind, subjectId: entry.subjectId, text: entry.text, fileIds: entry.files.map((x) => x.id), remarks: entry.remarks.map((r) => ({ studentId: r.studentId, text: r.text })) }
     : { classId: classes[0]?.id ?? '', date: schoolToday(), kind: kinds[0]?.key ?? 'classwork', subjectId: null, text: '', fileIds: [], remarks: [] });
@@ -76,7 +75,8 @@ function EntryDialog({ entry, classes, onClose, onDone }: { entry: DiaryRow | nu
   const [err, setErr] = useState<Record<string, string>>({});
   const students = useQuery({ queryKey: ['class-students', f.classId], queryFn: () => app.api.students.list({ classId: f.classId, limit: 100, sort: 'name' }), enabled: !!f.classId });
   const cls = classes.find((c) => c.id === f.classId);
-  const subjectOptions = cls?.subjects ?? (subjects.data ?? []).map((s) => ({ id: s.id, name: s.name }));
+  const taught = useTaughtSubjects([f.classId], entry?.subjectId ? [entry.subjectId] : []);
+  const subjectOptions = cls?.subjects ?? taught.map((s) => ({ id: s.id, name: s.name }));
   const save = useMutation({
     mutationFn: async () => {
       const fileIds = [...f.fileIds];

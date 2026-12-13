@@ -152,6 +152,7 @@ export function TimetableView({ v }: { v: any }) {
                   </div>
                 </div>
               </div>
+              {v.halves}
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" } as CSSProperties}>
                 {v.sel.t && <span className="chip">{v.sel.t}</span>}
                 {v.sel.r && <span className="chip">{t('admin.timetable.view.room')}{' '}{v.sel.r}</span>}

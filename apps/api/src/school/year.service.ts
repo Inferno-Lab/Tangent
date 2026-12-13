@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { schoolToday, type LeaverInput, type NewYearInput, type PromotionInput, type PromotionPreview, type YearView, tx } from '@tangent/contracts';
+import { schoolToday, type LeaverInput, type LeavingDetails, type NewYearInput, type PromotionInput, type PromotionPreview, type YearView, tx } from '@tangent/contracts';
 import { newId, type Job } from '@tangent/db';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
@@ -116,6 +116,9 @@ export class YearService implements OnModuleInit {
         const to = pool.find((x) => x.section === c.section) ?? pool[0];
         return { fromClassId: c.id, fromName: c.name, toClassId: to?.id ?? null, toName: to?.name ?? null, students: c.n };
       }),
+      repeating: (await t.pool.query<{ id: string; name: string; className: string }>(
+        `select s.id, s.name, c.name "className" from year_results r join academic_years y on y.id = r.year_id and y.status = 'current' join students s on s.id = r.student_id and s.status = 'active'
+           join classes c on c.id = s.class_id where r.outcome = 'repeat' order by c.grade, c.section, s.name`)).rows,
       dues: Number(dues.total), duesStudents: Number(dues.n),
     };
   }
@@ -152,7 +155,7 @@ export class YearService implements OnModuleInit {
       client.release();
     }
     const left = moves.filter((m) => m.status === 'left').length;
-    await letGo(t, moves.filter((m) => m.status === 'left').map((m) => m.studentId));
+    await letGo(t.pool, moves.filter((m) => m.status === 'left').map((m) => m.studentId));
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'year.promoted', entity: 'year', entityId: b.toYear, detail: { moved: moves.length - left, left, detained: b.detained.length } });
     return { runId, moved: moves.length - left, left };
   }
@@ -182,16 +185,12 @@ export class YearService implements OnModuleInit {
   }
 
   async leaver(t: TenantCtx, user: User, b: LeaverInput): Promise<void> {
-    const r = await t.pool.query("update students set status = 'left', left_on = $2, leaving_reason = $3, leaving_kind = $4, transfer_to = $5 where id = $1 and status = 'active'",
-      [b.studentId, b.leftOn, b.reason, b.kind, b.kind === 'transferred' ? b.transferTo ?? null : null]);
-    if (!r.rowCount) throw notFound('That student');
-    await letGo(t, [b.studentId]);
+    await markLeft(t.pool, b.studentId, b);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.left', entity: 'student', entityId: b.studentId, detail: { leftOn: b.leftOn, reason: b.reason, kind: b.kind } });
   }
 
   async rejoin(t: TenantCtx, user: User, studentId: string): Promise<void> {
-    const r = await t.pool.query("update students set status = 'active', left_on = null, leaving_reason = null, leaving_kind = null, transfer_to = null where id = $1 and status = 'left' and erased_at is null", [studentId]);
-    if (!r.rowCount) throw notFound('That student');
+    await putBack(t.pool, studentId);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.rejoined', entity: 'student', entityId: studentId });
   }
 
@@ -221,19 +220,35 @@ export class YearService implements OnModuleInit {
   }
 }
 
+type Db = { query: (sql: string, values: unknown[]) => Promise<{ rowCount: number | null }> };
+
+/** Records that a student left: the day, why and where to; they come off the roll and give up what held a place for them. */
+export async function markLeft(db: Db, studentId: string, b: LeavingDetails): Promise<void> {
+  const r = await db.query("update students set status = 'left', left_on = $2, leaving_reason = $3, leaving_kind = $4, transfer_to = $5 where id = $1 and status = 'active'",
+    [studentId, b.leftOn, b.reason, b.kind, b.kind === 'transferred' ? b.transferTo ?? null : null]);
+  if (!r.rowCount) throw notFound('That student');
+  await letGo(db, [studentId]);
+}
+
+/** Puts a student who was marked as left back on the roll. */
+export async function putBack(db: Db, studentId: string): Promise<void> {
+  const r = await db.query("update students set status = 'active', left_on = null, leaving_reason = null, leaving_kind = null, transfer_to = null where id = $1 and status = 'left' and erased_at is null", [studentId]);
+  if (!r.rowCount) throw notFound('That student');
+}
+
 /**
  * A student who leaves gives up what holds a place for them: their seat on a bus, their places in the library's queue, their
  * meeting times still to come, and requests still waiting for leave or an early pick-up. What they owe (fees, books out) and
  * what they may still ask for (a transfer certificate) stay with the office.
  */
-async function letGo(t: TenantCtx, ids: string[]): Promise<void> {
+async function letGo(db: Db, ids: string[]): Promise<void> {
   if (!ids.length) return;
-  await t.pool.query('delete from transport_assignments where student_id = any($1)', [ids]);
-  await t.pool.query("update library_reservations set status = 'cancelled', cancel_reason = 'Left the school' where student_id = any($1) and status in ('waiting','ready')", [ids]);
-  await t.pool.query("update meeting_slots set student_id = null, booked_by = null, booked_mode = null, note = '', booked_at = null where student_id = any($1) and starts_at > now()", [ids]);
-  await t.pool.query(`update approvals set status = 'withdrawn', decided_at = now(), decision_note = 'Left the school'
+  await db.query('delete from transport_assignments where student_id = any($1)', [ids]);
+  await db.query("update library_reservations set status = 'cancelled', cancel_reason = 'Left the school' where student_id = any($1) and status in ('waiting','ready')", [ids]);
+  await db.query("update meeting_slots set student_id = null, booked_by = null, booked_mode = null, note = '', booked_at = null where student_id = any($1) and starts_at > now()", [ids]);
+  await db.query(`update approvals set status = 'withdrawn', decided_at = now(), decision_note = 'Left the school'
     where status = 'pending' and ((kind = 'leave' and payload->>'studentId' = any($1)) or (kind = 'gate_pass' and subject_ref = any($1)))`, [ids]);
-  await t.pool.query("update gate_passes set state = 'cancelled' where student_id = any($1) and state in ('consent','pending')", [ids]);
+  await db.query("update gate_passes set state = 'cancelled' where student_id = any($1) and state in ('consent','pending')", [ids]);
 }
 
 /** A title's year (2026-27, 2026–27, 2026/27, 2026-2027, or 2026 alone) moved from the year starting in `from` to the one starting in `to`. */

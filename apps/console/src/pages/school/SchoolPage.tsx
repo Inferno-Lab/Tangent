@@ -372,7 +372,7 @@ function GoLive({ d, say, onDone }: { d: SchoolDetail; say: (m: string, tone?: '
 function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () => void; onDone: () => void }) {
   const app = useApp();
   const shake = useShake();
-  const [f, setF] = useState({ name: d.contact.name, phone: d.contact.phone, email: d.contact.email, gstin: d.gstin, board: d.board,
+  const [f, setF] = useState({ name: d.contact.name, phone: d.contact.phone, email: d.contact.email, taxNumber: d.taxNumber, board: d.board,
     currency: d.contract.currency, rate: d.contract.rate == null ? '' : String(d.contract.rate), perStudentYear: d.contract.perStudentYear == null ? '' : String(d.contract.perStudentYear), residency: d.residency,
     endsOn: d.contract.endsOn ?? '', noticeDays: String(d.contract.noticeDays ?? 60) });
   const cells = useQuery({ queryKey: ['cells'], queryFn: app.api.cells, staleTime: 60_000 });
@@ -380,7 +380,7 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
   const [err, setErr] = useState<Record<string, string>>({});
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const save = useMutation({
-    mutationFn: () => app.api.setDetails(d.id, SchoolDetailsPatch.parse({ contact: { name: f.name, phone: f.phone, email: f.email }, gstin: f.gstin, board: f.board,
+    mutationFn: () => app.api.setDetails(d.id, SchoolDetailsPatch.parse({ contact: { name: f.name, phone: f.phone, email: f.email }, taxNumber: f.taxNumber, board: f.board,
       contract: { currency: f.currency.trim(), rate: f.rate === '' ? null : Number(f.rate), perStudentYear: f.perStudentYear === '' ? null : Number(f.perStudentYear),
         endsOn: f.endsOn || null, noticeDays: f.noticeDays === '' ? 60 : Number(f.noticeDays) }, residency: f.residency })),
     onSuccess: onDone,
@@ -396,7 +396,7 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
           <Field label={tr('console.school_page.email')} type="email" value={f.email} onChange={set('email')} error={err.email} />
         </div>
         <div className="two">
-          <Field label={tr('console.school_page.tax_number_gstin')} value={f.gstin} onChange={set('gstin')} error={err.gstin} maxLength={20} hint={tr('console.school_page.on_the_school_s_invoices')}
+          <Field label={tr('console.school_page.tax_number')} value={f.taxNumber} onChange={set('taxNumber')} error={err.taxNumber} maxLength={20} hint={tr('console.school_page.on_the_school_s_invoices')}
             placeholder={formatExample('taxNumber', d.country) || undefined} format={TAX_NUMBERS[d.country] ? { pattern: TAX_NUMBERS[d.country]!.pattern, message: TAX_NUMBERS[d.country]!.hint } : undefined} />
           <SelectField label={tr('console.school_page.curriculum')} value={f.board} onChange={set('board')} error={err.board} options={CURRICULA.map((c) => ({ value: c.key, label: c.name }))} />
         </div>

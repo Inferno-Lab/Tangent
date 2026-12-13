@@ -5,12 +5,14 @@ import {
   type ExamCreate, type ExamMarksPut, type ExamMarksView, type ExamResults, type ExamRow, type HomeworkCreate, type HomeworkDetail, type HomeworkMarks, type HomeworkRow, fmtDate, tx } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
-import { AuditService, Messenger, SettingsService, mayTeach } from './support.js';
+import { AuditService, Messenger, SettingsService, mayTeach, mustTake } from './support.js';
 import { claimFiles } from './files.service.js';
 
 type User = { id: string; name: string; permissions: readonly string[] };
-
-
+/** The papers of these exams a student of the class does not sit: an option they did not choose (a mark already given counts as sat). */
+const SKIPS = `select x.exam_id, k.student_id, k.subject_id from exam_subjects x join exams e on e.id = x.exam_id join students s on s.class_id = e.class_id and s.status = 'active'
+  join student_skips k on k.student_id = s.id and k.subject_id = x.subject_id
+  where x.exam_id = any($1) and not exists (select 1 from exam_marks m where m.exam_id = x.exam_id and m.student_id = s.id and m.subject_id = x.subject_id)`;
 /** Homework and exams: setting them, recording hand-ins and marks, and turning marks into results. */
 @Injectable()
 export class LearningService {
@@ -45,7 +47,7 @@ export class LearningService {
     const { rows } = await t.pool.query<{ student_id: string; name: string; roll_no: string; handed_at: Date | null; on_time: boolean; score: number | null; feedback: string; answer: string }>(
       `select s.id student_id, s.name, s.roll_no, sub.handed_at, coalesce(sub.on_time, false) on_time, sub.score, coalesce(sub.feedback, '') feedback, coalesce(sub.answer, '') answer
        from students s left join homework_submissions sub on sub.student_id = s.id and sub.homework_id = $1
-       where s.class_id = $2 and s.status = 'active' order by s.roll_no, s.name`, [id, row.classId]);
+       where s.class_id = $2 and s.status = 'active' and (sub.student_id is not null or not exists (select 1 from student_skips k where k.student_id = s.id and k.subject_id = $3)) order by s.roll_no, s.name`, [id, row.classId, row.subjectId]);
     // What the teacher attached, and what each student handed in from the app (files that passed their check only).
     const files = (await t.pool.query<{ id: string; name: string; mime: string; kind: string; owner_id: string }>(
       `select id, name, mime, kind, owner_id from files where status = 'clean' and deleted_at is null
@@ -75,14 +77,15 @@ export class LearningService {
 
   /** Changes homework already set (or still a draft); setting a draft tells the families. */
   async updateHomework(t: TenantCtx, user: User, id: string, body: HomeworkCreate): Promise<HomeworkDetail> {
-    const h = (await t.pool.query<{ created_by: string | null; status: string; class_id: string; due_on: string }>('select created_by, status, class_id, due_on::text from homework where id = $1', [id])).rows[0];
+    const h = (await t.pool.query<{ created_by: string | null; status: string; class_id: string; subject_id: string; due_on: string }>('select created_by, status, class_id, subject_id, due_on::text from homework where id = $1', [id])).rows[0];
     if (!h) throw notFound('That homework');
     if (h.class_id !== body.classId) throw new ApiError('validation', 'Homework stays with its class. Delete it and set it for the other class instead.');
-    await this.writeHomework(t, user, id, body, false, h.status, h.due_on);
+    await this.writeHomework(t, user, id, body, false, h);
     return this.homeworkDetail(t, id);
   }
 
-  private async writeHomework(t: TenantCtx, user: User, id: string, body: HomeworkCreate, isNew: boolean, was = 'draft', wasDue?: string): Promise<void> {
+  private async writeHomework(t: TenantCtx, user: User, id: string, body: HomeworkCreate, isNew: boolean, h?: { status: string; due_on: string; subject_id: string }): Promise<void> {
+    const was = h?.status ?? 'draft', wasDue = h?.due_on;
     await mayTeach(t, user, body.classId);
     const [cls, sub] = await Promise.all([
       t.pool.query<{ name: string }>('select name from classes where id = $1', [body.classId]),
@@ -90,6 +93,7 @@ export class LearningService {
     ]);
     if (!cls.rows[0]) throw new ApiError('validation', 'Choose a class from the list.', { fields: { classId: 'Choose a class from the list.' } });
     if (!sub.rows[0]) throw new ApiError('validation', 'Choose a subject from the list.', { fields: { subjectId: 'Choose a subject from the list.' } });
+    await mustTake(t, body.classId, body.subjectId, h?.subject_id);
     const today = schoolToday();
     // A due date already past stays as it was when other things are corrected; a new or moved one cannot be in the past.
     if (body.dueOn < today && body.dueOn !== wasDue) throw new ApiError('validation', 'The due date cannot be in the past.', { fields: { dueOn: 'Pick today or a later day.' } });
@@ -100,7 +104,7 @@ export class LearningService {
       if (isNew) {
         await client.query('insert into homework (id, class_id, subject_id, title, description, assigned_on, due_on, max_marks, created_by, status, graded) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
           [id, body.classId, body.subjectId, body.title, body.description, today, body.dueOn, body.maxMarks, user.id, status, body.graded]);
-        await client.query("insert into homework_submissions (homework_id, student_id) select $1, id from students where class_id = $2 and status = 'active'", [id, body.classId]);
+        await client.query("insert into homework_submissions (homework_id, student_id) select $1, s.id from students s where s.class_id = $2 and s.status = 'active' and not exists (select 1 from student_skips k where k.student_id = s.id and k.subject_id = $3)", [id, body.classId, body.subjectId]);
       } else {
         await client.query('update homework set subject_id = $2, title = $3, description = $4, due_on = $5, max_marks = $6, status = $7, graded = $8, assigned_on = case when status = $9 then $10 else assigned_on end where id = $1',
           [id, body.subjectId, body.title, body.description, body.dueOn, body.maxMarks, status, body.graded, 'draft', today]);
@@ -222,12 +226,14 @@ export class LearningService {
        order by e.starts_on desc, c.grade, c.section limit 100`, [classId ?? null, id ?? null, scope]);
     if (!rows.length) return [];
     const ids = rows.map((r) => r.id);
-    const [subs, entered] = await Promise.all([
+    const [subs, entered, skipped] = await Promise.all([
       t.pool.query<{ exam_id: string; subject_id: string; name: string; on_date: string | null; max_marks: number; starts_at: string | null; ends_at: string | null; room: string; invigilator_id: string | null; invigilator: string | null }>(
         `select x.exam_id, x.subject_id, s.name, x.on_date::text, x.max_marks, x.starts_at, x.ends_at, x.room, x.invigilator_id, u.name invigilator
          from exam_subjects x join subjects s on s.id = x.subject_id left join users u on u.id = x.invigilator_id where x.exam_id = any($1) order by x.on_date nulls last, x.starts_at nulls last, s.name`, [ids]),
       t.pool.query<{ exam_id: string; n: string }>('select exam_id, count(*) n from exam_marks where exam_id = any($1) and (score is not null or grade is not null or absent) group by exam_id', [ids]),
+      t.pool.query<{ exam_id: string; n: string }>(`select exam_id, count(*) n from (${SKIPS}) x group by exam_id`, [ids]),
     ]);
+    const skips = new Map(skipped.rows.map((e) => [e.exam_id, Number(e.n)]));
     const enteredBy = new Map(entered.rows.map((e) => [e.exam_id, Number(e.n)]));
     // A subject the school grades straight away (its scheme's entry is "grade") lists the grades to pick from.
     const gradings = new Map<number, Awaited<ReturnType<SettingsService['grading']>>>();
@@ -239,7 +245,7 @@ export class LearningService {
         return { subjectId: s.subject_id, name: s.name, onDate: s.on_date, maxMarks: s.max_marks, startsAt: s.starts_at, endsAt: s.ends_at, room: s.room, invigilatorId: s.invigilator_id, invigilatorName: s.invigilator, grades: scheme.entry === 'grade' ? gradesOf(scheme) : [],
           criteria: scheme.kind === 'rubric' ? scheme.criteria ?? [] : [] };
       });
-      return { id: r.id, name: r.name, kind: r.kind, classId: r.class_id, className: r.class_name, startsOn: r.starts_on, endsOn: r.ends_on, status: r.status === 'upcoming' && r.starts_on <= today ? 'marking' : r.status, subjects, entered: enteredBy.get(r.id) ?? 0, expected: Number(r.students) * subjects.length, reopenedNote: r.reopened_note };
+      return { id: r.id, name: r.name, kind: r.kind, classId: r.class_id, className: r.class_name, startsOn: r.starts_on, endsOn: r.ends_on, status: r.status === 'upcoming' && r.starts_on <= today ? 'marking' : r.status, subjects, entered: enteredBy.get(r.id) ?? 0, expected: Number(r.students) * subjects.length - (skips.get(r.id) ?? 0), reopenedNote: r.reopened_note };
     });
   }
 
@@ -290,6 +296,8 @@ export class LearningService {
     if (cls.rowCount !== classIds.length) throw new ApiError('validation', 'Choose classes from the list.', { fields: { classId: 'Choose a class from the list.' } });
     const known = await t.pool.query<{ id: string }>('select id from subjects where id = any($1)', [body.subjects.map((s) => s.subjectId)]);
     if (known.rowCount !== new Set(body.subjects.map((s) => s.subjectId)).size) throw new ApiError('validation', 'One of those subjects does not exist.', { fields: { subjects: 'Pick subjects from the list.' } });
+    // Each class sits only what it is taught: a class of another grade is given the papers of its own subjects.
+    const papers = await this.papers(t, classIds, body.subjects);
     // Every class gets its own exam (marks and results are per class), made together: all of them or none.
     const ids = classIds.map(() => newId('exm'));
     const id = ids[0]!;
@@ -298,7 +306,7 @@ export class LearningService {
       await client.query('begin');
       for (const [i, classId] of classIds.entries()) {
         await client.query('insert into exams (id, name, kind, class_id, starts_on, ends_on, created_by) values ($1,$2,$3,$4,$5,$6,$7)', [ids[i], body.name, body.kind, classId, body.startsOn, body.endsOn, user.id]);
-        for (const s of body.subjects) {
+        for (const s of papers.get(classId)!) {
           await client.query('insert into exam_subjects (exam_id, subject_id, on_date, max_marks, starts_at, ends_at, room, invigilator_id) values ($1,$2,$3,$4,$5,$6,$7,$8)',
             [ids[i], s.subjectId, s.onDate ?? null, s.maxMarks, s.startsAt ?? null, s.endsAt ?? null, s.room, s.invigilatorId ?? null]);
         }
@@ -315,6 +323,21 @@ export class LearningService {
     return this.exam(t, id);
   }
 
+  /** The papers each class sits, refusing a subject none of them is taught (where the school said what each grade is taught). */
+  private async papers(t: TenantCtx, classIds: string[], subjects: ExamCreate['subjects']): Promise<Map<string, ExamCreate['subjects']>> {
+    const { rows } = await t.pool.query<{ id: string; name: string; taught: string[] }>(
+      'select c.id, c.name, array_agg(ct.subject_id) taught from classes c join class_takes ct on ct.class_id = c.id and ct.examined where c.id = any($1) group by c.id, c.name', [classIds]);
+    const out = new Map(classIds.map((id) => [id, subjects.filter((s) => rows.find((r) => r.id === id)?.taught.includes(s.subjectId))]));
+    const none = subjects.find((s) => ![...out.values()].some((l) => l.includes(s)));
+    if (none) {
+      const name = (await t.pool.query<{ name: string }>('select name from subjects where id = $1', [none.subjectId])).rows[0]?.name ?? '';
+      throw new ApiError('validation', tx('{subject} is not an exam subject of this class. Set what each grade is taught in Academic year → Subjects.', { subject: name }), { fields: { subjects: tx('Not taught in this class.') } });
+    }
+    const empty = rows.find((r) => !out.get(r.id)!.length);
+    if (empty) throw new ApiError('validation', tx('{class} is taught none of these subjects.', { class: empty.name }), { fields: { classId: tx('Choose another class.') } });
+    return out;
+  }
+
   /** The families of the classes sitting an exam hear when it starts (on its making, and when its days or papers move). */
   private async tellTimetable(t: TenantCtx, classIds: string[], exam: string, startsOn: string): Promise<void> {
     const g = await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
@@ -324,10 +347,11 @@ export class LearningService {
 
   async marksView(t: TenantCtx, id: string): Promise<ExamMarksView> {
     const exam = await this.exam(t, id);
-    const [stu, marks, remarks] = await Promise.all([
+    const [stu, marks, remarks, skipped] = await Promise.all([
       t.pool.query<{ id: string; name: string; roll_no: string }>("select id, name, roll_no from students where class_id = $1 and status = 'active' order by roll_no, name", [exam.classId]),
       t.pool.query<{ student_id: string; subject_id: string; score: string | null; absent: boolean; grade: string | null; criteria: Record<string, number> | null }>('select student_id, subject_id, score, absent, grade, criteria from exam_marks where exam_id = $1', [id]),
       t.pool.query<{ student_id: string; remark: string }>('select student_id, remark from exam_remarks where exam_id = $1', [id]),
+      t.pool.query<{ student_id: string; subject_id: string }>(SKIPS, [[id]]),
     ]);
     const by = new Map<string, Record<string, { score: number | null; absent: boolean; grade: string | null; criteria: Record<string, number> | null }>>();
     for (const m of marks.rows) {
@@ -336,7 +360,7 @@ export class LearningService {
       by.set(m.student_id, cur);
     }
     const said = new Map(remarks.rows.map((r) => [r.student_id, r.remark]));
-    return { exam, students: stu.rows.map((s) => ({ studentId: s.id, name: s.name, rollNo: s.roll_no, marks: by.get(s.id) ?? {}, remark: said.get(s.id) ?? '' })) };
+    return { exam, students: stu.rows.map((s) => ({ studentId: s.id, name: s.name, rollNo: s.roll_no, marks: by.get(s.id) ?? {}, remark: said.get(s.id) ?? '', skips: skipped.rows.filter((x) => x.student_id === s.id).map((x) => x.subject_id) })) };
   }
 
   /**
@@ -352,6 +376,9 @@ export class LearningService {
     const gone = [...marked].filter((s) => !body.subjects.some((x) => x.subjectId === s));
     if (gone.length) throw new ApiError('conflict', 'A subject that already has marks cannot be taken out of the exam.');
     await this.checkPapers(t, body, [id]);
+    // A paper already in the exam stays; a new one is a subject the class is taught.
+    const fresh = body.subjects.filter((s) => !e.subjects.some((x) => x.subjectId === s.subjectId));
+    if (fresh.length) await this.papers(t, [e.classId], fresh);
     const client = await t.pool.connect();
     try {
       await client.query('begin');
@@ -397,6 +424,7 @@ export class LearningService {
     const max = new Map(exam.subjects.map((s) => [s.subjectId, s.maxMarks]));
     const students = new Set((await t.pool.query<{ id: string }>('select id from students where class_id = $1', [exam.classId])).rows.map((r) => r.id));
     const byGrade = new Map(exam.subjects.filter((s) => s.grades.length).map((s) => [s.subjectId, s.grades]));
+    const skips = new Set((await t.pool.query<{ student_id: string; subject_id: string }>(SKIPS, [[id]])).rows.map((x) => `${x.student_id}|${x.subject_id}`));
     const rubric = new Map(exam.subjects.filter((s) => s.criteria.length).map((s) => [s.subjectId, s.criteria]));
     for (const m of body.marks) {
       // A rubric subject: a level for every criterion within its top, and the score is their share of the paper's maximum.
@@ -413,6 +441,7 @@ export class LearningService {
         const most = crit.reduce((a, c) => a + c.max, 0);
         m.score = Math.round((sum / most) * max.get(m.subjectId)! * 100) / 100;
       } else if (!crit || m.absent) m.criteria = undefined;
+      if (skips.has(`${m.studentId}|${m.subjectId}`) && (m.score != null || m.grade || m.absent)) throw new ApiError('validation', tx('One of those students does not take this subject.'));
       const cap = max.get(m.subjectId);
       if (cap === undefined) throw new ApiError('validation', 'That subject is not part of this exam.');
       if (!students.has(m.studentId)) throw new ApiError('validation', 'One of those students is not in this class.');

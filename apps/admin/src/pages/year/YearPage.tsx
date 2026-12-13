@@ -9,6 +9,7 @@ import { StudentPick, dateLabel, problem } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 import { useShellChrome } from '../../app/Layout';
 import { BellsTab, ClassesTab, HolidaysTab, SubjectsTab, TermsTab } from './YearTabs';
+import { OptionsTab } from './OptionsTab';
 import { useSetupEditor } from './SetupSections';
 
 type Kid = { id: string; name: string; className: string };
@@ -20,6 +21,7 @@ export function YearPage() { const { tab, tabs } = usePageTabs('/year');
   if (tab === 'holidays') return <HolidaysTab tabs={tabs} />;
   if (tab === 'classes') return <ClassesTab tabs={tabs} />;
   if (tab === 'subjects') return <SubjectsTab tabs={tabs} />;
+  if (tab === 'options') return <OptionsTab tabs={tabs} />;
   // Bell times: the usual ones, and (with the timetable) days that keep their own.
   if (tab === 'bells') return <BellsTab tabs={tabs} timed={!!chrome.shell?.modules.includes('timetable')} />;
   return <TermsTab tabs={tabs} />;
@@ -157,7 +159,7 @@ function Promote({ years, onClose, onDone }: { years: YearRow[]; onClose: () => 
   const target = years.find((y) => y.status === 'draft');
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState('');
-  useEffect(() => { if (preview.data) setMoves(preview.data.classes); }, [preview.data]);
+  useEffect(() => { if (preview.data) { setMoves(preview.data.classes); setHeld(preview.data.repeating); } }, [preview.data]);
   const run = useMutation({ mutationFn: () => app.api.year.promote({ toYear: target!.id, moves: moves.map((m) => ({ fromClassId: m.fromClassId, toClassId: m.toClassId })), detained: held.map((k) => k.id), leaving: leaving.map((k) => k.id) }),
     onSuccess: (r) => onDone(t('admin.year_page.students_moved_up_and_left', { moved: r.moved, left: r.left })), onError: (e) => { setErr((e as Error).message); shake.hit(); } });
   const classes = preview.data?.classes ?? [];
@@ -178,6 +180,7 @@ function Promote({ years, onClose, onDone }: { years: YearRow[]; onClose: () => 
           </div>
           <div>
             <StudentPick label={t('admin.year_page.detained_stay_in_their_class')} value={null} onChange={(s) => s && setHeld((l) => (l.some((x) => x.id === s.id) ? l : [...l, s]))} />
+            {!!preview.data?.repeating.length && <p className="help" style={{ margin: '6px 0 0' }}>{t('admin.year_page.repeating_from_results')}</p>}
             {held.length > 0 && <div className="tgrow" style={{ marginTop: 8 }}>{held.map((k) => <button key={k.id} type="button" className="chip a" onClick={() => setHeld((l) => l.filter((x) => x.id !== k.id))}>{k.name} ×</button>)}</div>}
           </div>
           <div>

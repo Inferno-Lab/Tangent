@@ -6,7 +6,7 @@ import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, dateLabel, useMediums, useSetting } from '../../app/kit';
 import { BellDays, type BellDay } from './BellDays';
-import { useSetupEditor } from './SetupSections';
+import { useSetupEditor, useSetupSections } from './SetupSections';
 
 type Tab = { tabs: React.ReactNode };
 
@@ -295,7 +295,9 @@ export function SubjectsTab({ tabs }: Tab) { const app = useApp();
   const { toast, say } = useToast();
   const ed = useSetupEditor(say);
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: app.api.subjects });
-  const frame = (body: React.ReactNode) => <Frame tabs={tabs} toast={toast} sub={t('admin.year_tabs.sub_subjects')} overlays={ed.overlay}
+  // What each grade is taught, where that differs from the whole school's list.
+  const taught = useSetupSections(['class_subjects'], say);
+  const frame = (body: React.ReactNode) => <Frame tabs={tabs} toast={toast} sub={t('admin.year_tabs.sub_subjects')} overlays={<>{ed.overlay}{taught.overlay}</>}
     actions={ed.can('subjects') && <AddBtn onClick={() => ed.open('subjects')}>{t('admin.year_tabs.add_subject')}</AddBtn>}>{body}</Frame>;
   if (!ed.list.data || !subjects.data) return frame(subjects.isError ? <EmptyNote icon="warning" title={t('admin.year_tabs.didnt_load')} /> : <Loading ed={ed} />);
   if (!subjects.data.length) return frame(<EmptyState scene="subjects" onAction={ed.can('subjects') ? () => ed.open('subjects') : undefined} />);
@@ -317,6 +319,7 @@ export function SubjectsTab({ tabs }: Tab) { const app = useApp();
             : <div key={s.id} className="cc" style={look}>{body}</div>; })}
       </section>
       <p className="note">{t('admin.year_tabs.periods_note')}</p>
+      {taught.view}
     </div>
   );
 }

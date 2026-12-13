@@ -4,7 +4,7 @@ import { addDays, schoolToday, type HomeworkDetail, type HomeworkFile, type Home
 import { Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t, useUnsaved, Skeleton, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, AreaField, Attach, Avatar, dateLabel, problem, useOpenParam, useSetting } from '../../app/kit';
+import { AddBtn, AreaField, Attach, Avatar, dateLabel, problem, useOpenParam, useSetting, useTaughtSubjects } from '../../app/kit';
 import { uploadFile } from '@tangent/api-client';
 import { usePageTabs } from '../../app/tabs';
 
@@ -100,10 +100,10 @@ function Row({ r, today, onOpen }: { r: HomeworkRow; today: string; onOpen: () =
 function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetail; defaultClass: string; onClose: () => void; onDone: (d: HomeworkDetail, failed: string[]) => void }) {
   const app = useApp();
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
-  const subjects = useQuery({ queryKey: ['subjects'], queryFn: app.api.subjects, staleTime: 10 * 60_000 });
   const dueDays = useSetting<number>('homework.defaultDueDays', 2);
   const outOf = useSetting<number>('homework.defaultMarks', 20);
   const [f, setF] = useState({ classId: hw?.classId ?? defaultClass, subjectId: hw?.subjectId ?? '', title: hw?.title ?? '', description: hw?.description ?? '', dueOn: hw?.dueOn ?? addDays(schoolToday(), dueDays), maxMarks: String(hw?.maxMarks ?? outOf) });
+  const subjects = useTaughtSubjects([f.classId], hw ? [hw.subjectId] : []);
   const markedByDefault = useSetting<boolean>('homework.marked', true);
   const [graded, setGraded] = useState(hw?.graded ?? markedByDefault);
   const [err, setErr] = useState<Record<string, string>>({});
@@ -135,7 +135,7 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
       <div className="stack">
         <div className="two">
           {!hw && <SelectField label={t('admin.homework_page.class_2')} value={f.classId} onChange={set('classId')} error={err.classId} options={[{ value: '', label: t('admin.homework_page.pick_a_class') }, ...(classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.homework_page.class_3', { name: c.name }) }))]} />}
-          <SelectField label={t('admin.homework_page.subject')} value={f.subjectId} onChange={set('subjectId')} error={err.subjectId} options={[{ value: '', label: t('admin.homework_page.pick_a_subject') }, ...(subjects.data ?? []).map((s) => ({ value: s.id, label: s.name }))]} />
+          <SelectField label={t('admin.homework_page.subject')} value={f.subjectId} onChange={set('subjectId')} error={err.subjectId} options={[{ value: '', label: t('admin.homework_page.pick_a_subject') }, ...subjects.map((s) => ({ value: s.id, label: s.name }))]} />
         </div>
         <Field label={t('admin.homework_page.title')} value={f.title} onChange={set('title')} error={err.title} maxLength={120} placeholder={t('admin.homework_page.linear_equations_questions_1_to')} />
         <AreaField placeholder={t('admin.homework_page.what_to_do_optional_example')} label={t('admin.homework_page.what_to_do_optional')} value={f.description} onChange={set('description')} error={err.description} maxLength={1000} rows={3} />

@@ -71,7 +71,7 @@ export class Schools {
     const ent = r.entitlement;
     return {
       ...this.row(r),
-      contact: r.contact, gstin: r.gstin, board: r.board, contract: { currency: '', rate: null, perStudentYear: null, endsOn: null, noticeDays: 60, ...(r.contract as object) }, residency: r.residency, entitlement: {
+      contact: r.contact, taxNumber: r.taxNumber, board: r.board, contract: { currency: '', rate: null, perStudentYear: null, endsOn: null, noticeDays: 60, ...(r.contract as object) }, residency: r.residency, entitlement: {
         plan: r.plan, modules: closeModules(ent.modules), active: activeModules(ent), features: ent.features ?? {}, dates: ent.dates ?? {}, trialUntil: ent.trialUntil ?? null,
         limits: ent.limits, locks: ent.locks, version: ent.version,
       },
@@ -92,7 +92,7 @@ export class Schools {
     }
     // The contact's phone and email, and the tax number, have the shapes of the school's country.
     const country = String((r as { country?: string }).country ?? '');
-    const shapes = Object.entries({ phone: formatProblem('phone', b.contact.phone, country), email: formatProblem('email', b.contact.email, country), gstin: formatProblem('taxNumber', b.gstin, country) })
+    const shapes = Object.entries({ phone: formatProblem('phone', b.contact.phone, country), email: formatProblem('email', b.contact.email, country), taxNumber: formatProblem('taxNumber', b.taxNumber, country) })
       .filter((x): x is [string, string] => !!x[1]);
     if (shapes.length) throw new ApiError('validation', shapes[0]![1], { fields: Object.fromEntries(shapes) });
     // The data stays where the contract says: the school must already run in that region.
@@ -100,8 +100,9 @@ export class Schools {
     // A new end date (or notice) starts the renewal reminders again.
     const was = r.contract as { endsOn?: string | null; noticeDays?: number };
     const renewalMoved = (was.endsOn ?? null) !== b.contract.endsOn || (was.noticeDays ?? 60) !== b.contract.noticeDays;
+    // india-pack: the tax number column’s first name; every country’s is in it.
     await this.db.pool.query('update schools set contact = $2, gstin = $3, board = $4, contract = $5, residency = $6, renewal_reminded = case when $7 then null else renewal_reminded end where id = $1',
-      [r.id, JSON.stringify(b.contact), b.gstin, b.board, JSON.stringify(b.contract), b.residency, renewalMoved]);
+      [r.id, JSON.stringify(b.contact), b.taxNumber, b.board, JSON.stringify(b.contract), b.residency, renewalMoved]);
     await this.db.audit(user, 'school.details', 'school', r.id, { board: b.board, contract: b.contract, residency: b.residency });
   }
 

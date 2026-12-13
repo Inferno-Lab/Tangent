@@ -480,8 +480,57 @@ describe('certificates', () => {
       const again = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, purpose: '' });
       expect(again.status).toBe(409);
       expect(again.json.message).toContain(body.number);
+      // Lost: a duplicate keeps the first one's number and words, says it is a duplicate, and both stand.
+      const copy = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, purpose: '', duplicate: true });
+      expect(copy.status, copy.text).toBe(200);
+      expect((await decide(admin, await approvalOf('certificate', 'certificateId', copy.json.id), 'approve')).status).toBe(200);
+      const second = (await h.schoolSql('select body, number, state from certificates where id = $1', [copy.json.id]))[0];
+      expect(second).toMatchObject({ number: body.number, state: 'issued' });
+      expect(second.body).toContain(body.body);
+      expect(second.body).toMatch(/Duplicate, issued on/);
+      const mine = (await call(parent, 'GET', '/v1/f/certificates')).json;
+      expect(mine.types.find((x: any) => x.key === 'transfer').held).toContain(id);
+      // Where the school gives no duplicates, it is refused.
+      await h.setSettings({ 'certificates.types': types.map((x: any) => (x.key === 'transfer' ? { ...x, duplicates: false } : x)) });
+      expect((await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, duplicate: true })).status).toBe(400);
     } finally {
       await call(admin, 'POST', `/v1/year/leavers/${id}/rejoin`);
+      await h.schoolSql("delete from certificates where student_id = $1", [id]);
+      await h.schoolSql("delete from settings where key = 'certificates.types'"); await h.setSettings({});
+    }
+  });
+
+  it('marks a student as left by issuing their leaving certificate, from the day the request says, and puts them back when that is undone', async () => {
+    await h.schoolSql("delete from settings where key = 'certificates.types'"); await h.setSettings({});
+    const types = (await call(admin, 'GET', '/v1/certificates/types')).json;
+    await h.setSettings({ 'certificates.types': types.map((x: any) => (x.key === 'transfer' ? { ...x, noDues: false, text: '{student} left on {leftOn}: {leavingReason}, to {transferTo}.' } : x)) });
+    const id = (await h.schoolSql('select id from students where admission_no = $1', [h.people.parentOfTwo.children!.at(-1)!.admissionNo]))[0].id as string;
+    // The front desk asks, the head decides: nobody decides their own request.
+    const office = await h.login(h.people.frontDesk.email);
+    const ask = (leaving: object) => call(office, 'POST', '/v1/certificates', { type: 'transfer', studentId: id, purpose: '', leaving });
+    const status = async () => (await h.schoolSql('select status, left_on::text, transfer_to from students where id = $1', [id]))[0];
+    try {
+      const bad = await ask({ leftOn: today(), reason: 'Moving', kind: 'transferred' });
+      expect(bad.status).toBe(400);
+      expect(Object.keys(bad.json.fields)).toContain('leaving.transferTo');
+      // Not before their last day.
+      const soon = await ask({ leftOn: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), reason: 'Moving to Surat', kind: 'withdrawn' });
+      expect(soon.status, soon.text).toBe(200);
+      const wait = await decide(admin, await approvalOf('certificate', 'certificateId', soon.json.id), 'approve');
+      expect(wait.status, wait.text).toBe(409);
+      expect(wait.json.message).toMatch(/at school until/);
+      expect((await status()).status).toBe('active');
+      await call(admin, 'POST', `/v1/certificates/${soon.json.id}/cancel`);
+      const c = await ask({ leftOn: today(), reason: 'Moving to Surat', kind: 'transferred', transferTo: 'Riverside School' });
+      const approval = await approvalOf('certificate', 'certificateId', c.json.id);
+      expect((await decide(admin, approval, 'approve')).status).toBe(200);
+      expect(await status()).toMatchObject({ status: 'left', left_on: today(), transfer_to: 'Riverside School' });
+      expect((await h.schoolSql('select body from certificates where id = $1', [c.json.id]))[0].body).toContain('Moving to Surat, to Riverside School.');
+      expect((await decide(admin, approval, 'undo')).status).toBe(200);
+      expect(await status()).toMatchObject({ status: 'active', left_on: null, transfer_to: null });
+    } finally {
+      await h.schoolSql("update students set status = 'active', left_on = null, leaving_reason = null, leaving_kind = null, transfer_to = null where id = $1", [id]);
+      await h.schoolSql('delete from certificates where student_id = $1', [id]);
       await h.schoolSql("delete from settings where key = 'certificates.types'"); await h.setSettings({});
     }
   });
