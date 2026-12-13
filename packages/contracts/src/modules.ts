@@ -88,6 +88,11 @@ export const ExamMarksPut = z.object({
 });
 export type ExamMarksPut = z.infer<typeof ExamMarksPut>;
 
+/** Every chosen class's year report cards, made in the background into one PDF. */
+export const CardBatchStart = z.object({ classIds: z.array(z.string().min(1)).min(1, 'Pick at least one class').max(200) });
+export type CardBatchStart = z.infer<typeof CardBatchStart>;
+export interface CardBatchRow { id: string; status: 'waiting' | 'running' | 'done' | 'failed'; total: number; done: number; classNames: string[]; fileId: string | null; error: string | null; by: string; createdAt: string; doneAt: string | null }
+
 /** A seating plan for one sitting (a day and a start time, every class's papers then): the rooms filled in the order given. */
 export const SeatingInput = z.object({
   date: IsoDate,

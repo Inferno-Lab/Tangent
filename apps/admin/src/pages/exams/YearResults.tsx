@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { YEAR_OUTCOMES, fmtNumber, itemName, type ReportArea, type YearResults, type YearStudent } from '@tangent/contracts';
-import { AreaField, Dialog, EmptyNote, EmptyState, FormError, Select, SelectField, saveFile, t, useShake } from '@tangent/web-ui';
+import { AreaField, Checkbox, Dialog, EmptyNote, EmptyState, FormError, Select, SelectField, currentLanguage, saveFile, t, useShake } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { openPdf, problem, stamp } from '../../app/kit';
@@ -17,6 +17,7 @@ export function YearResultsTab({ tabs }: { tabs: React.ReactNode }) { const app 
   const [open, setOpen] = useState<string | null>(null);
   const [rating, setRating] = useState(false);
   const [asking, setAsking] = useState<'release' | 'back' | null>(null);
+  const [batch, setBatch] = useState(false);
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
   const classId = chosen || classes.data?.[0]?.id || '';
   const key = ['exams', 'year', classId];
@@ -41,9 +42,11 @@ export function YearResultsTab({ tabs }: { tabs: React.ReactNode }) { const app 
         {can('exams.write') && r.areas.length > 0 && !r.releasedAt && <button className="btn" onClick={() => setRating(true)}>{t('admin.year_results.rate_areas')}</button>}
         {r.students.length > 0 && <button className="btn" onClick={() => void app.api.exams.yearSheet(classId).then((b) => saveFile(b, `${r.className} - ${r.year}.xlsx`)).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.year_results.sheet')}</button>}
         {r.students.length > 0 && <button className="btn" onClick={() => pdf()}>{t('admin.year_results.print_cards')}</button>}
+        {can('exams.publish') && <button className="btn" onClick={() => setBatch(true)}>{t('admin.year_results.every_class')}</button>}
         {can('exams.publish') && r.students.length > 0 && <button className={`btn ${r.releasedAt ? '' : 'pri'}`} onClick={() => setAsking(r.releasedAt ? 'back' : 'release')}>{r.releasedAt ? t('admin.year_results.take_back') : t('admin.year_results.send')}</button>}
       </>}
       overlays={<>
+        {batch && <BatchDialog onClose={() => setBatch(false)} />}
         {student && r && <StudentDialog s={student} r={r} classId={classId} onClose={() => setOpen(null)} onPrint={() => pdf(student.studentId)} onSaved={(x) => { put(x); setOpen(null); say(t('admin.year_results.saved')); }} />}
         {rating && r && <RateDialog r={r} classId={classId} onClose={() => setRating(false)} onSaved={(x) => { put(x); setRating(false); say(t('admin.year_results.saved')); }} />}
         {asking && r && <Dialog title={asking === 'release' ? t('admin.year_results.send_title', { name: r.className }) : t('admin.year_results.take_back_title', { name: r.className })} onClose={() => setAsking(null)} width={460}>
@@ -169,6 +172,53 @@ function RateDialog({ r, classId, onClose, onSaved }: { r: YearResults; classId:
           <button className="btn" onClick={onClose}>{t('admin.year_results.cancel')}</button>
           <button className="btn pri" disabled={!changed.length || save.isPending} onClick={() => save.mutate()}>{save.isPending ? t('admin.year_results.working') : t('admin.year_results.save')}</button>
         </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Many classes' cards at once, made in the background into one PDF: what is being made, what was, and a new batch. */
+function BatchDialog({ onClose }: { onClose: () => void }) { const app = useApp();
+  const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
+  // Asked again every few seconds while a batch is under way, to show how far it has got.
+  const list = useQuery({ queryKey: ['exams', 'cardBatches'], queryFn: app.api.exams.cardBatches, refetchInterval: (q) => (q.state.data?.some((b) => b.status === 'waiting' || b.status === 'running') ? 2000 : false) });
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const chosen = picked ?? (classes.data ?? []).map((c) => c.id);
+  const [err, setErr] = useState<Record<string, string>>({});
+  const shake = useShake();
+  const qc = useQueryClient();
+  const start = useMutation({ mutationFn: () => app.api.exams.startCardBatch(chosen), onSuccess: (x) => { setErr({}); qc.setQueryData(['exams', 'cardBatches'], x); }, onError: (e) => { setErr(problem(e)); shake.hit(); } });
+  const busy = list.data?.some((b) => b.status === 'waiting' || b.status === 'running');
+  const download = (id: string) => void app.api.files.url(id, true).then((x) => { window.location.href = x.url; }).catch((e) => setErr(problem(e)));
+  return (
+    <Dialog title={t('admin.year_results.every_class_title')} onClose={onClose} width={620} shake={shake.cls}>
+      <div className="stack">
+        <p className="help" style={{ margin: 0 }}>{t('admin.year_results.every_class_help')}</p>
+        <div className="fld">
+          <label>{t('admin.year_results.classes')}</label>
+          <div className="tgrow">{(classes.data ?? []).map((c) => <Checkbox key={c.id} checked={chosen.includes(c.id)} label={c.name} onChange={(on) => { setPicked(on ? [...chosen, c.id] : chosen.filter((x) => x !== c.id)); setErr({}); }} />)}</div>
+          {err.classIds && <div className="emsg" role="alert">{err.classIds}</div>}
+        </div>
+        <FormError err={err} />
+        {(list.data ?? []).length > 0 && (
+          <div className="fld">
+            <label>{t('admin.year_results.made_lately')}</label>
+            {list.data!.map((b) => (
+              <div key={b.id} className="kv stk">
+                <span>{new Intl.ListFormat(currentLanguage(), { type: 'unit' }).format(b.classNames)}</span>
+                <b style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'flex-end' }}>
+                  {b.status === 'done' ? t('admin.year_results.batch_done', { when: stamp(b.doneAt ?? b.createdAt) }) : b.status === 'failed' ? (b.error ?? t('admin.year_results.batch_failed'))
+                    : t('admin.year_results.batch_making', { done: b.done, total: b.total })}
+                  {b.status === 'done' && b.fileId && <button className="btn sm" onClick={() => download(b.fileId!)}>{t('admin.year_results.download')}</button>}
+                </b>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+        <button className="btn" onClick={onClose}>{t('admin.year_results.close')}</button>
+        <button className="btn pri" disabled={start.isPending || busy || !chosen.length} data-tip={busy ? t('admin.year_results.batch_busy') : undefined} onClick={() => start.mutate()}>{t('admin.year_results.make_cards')}</button>
       </div>
     </Dialog>
   );

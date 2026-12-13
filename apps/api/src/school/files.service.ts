@@ -160,6 +160,8 @@ export class FilesService implements OnModuleInit {
         throw forbidden('You do not have access to this file.');
       }
       if (p && !user.permissions.includes(p)) throw forbidden('You do not have access to this file.');
+      // Many classes' cards made at once are the office's, who made them: not one class's teacher's.
+      if (f.kind === 'report_card' && f.owner_id?.startsWith('batch:')) { if (!user.permissions.includes('exams.publish')) throw forbidden('You do not have access to this file.'); return; }
       // A child's own files follow their class: staff without whole-school access open them only for the classes they teach.
       const student = f.kind === 'homework_submission' || f.kind === 'leave_attachment' ? f.owner_id?.split(':')[1] : ['student_photo', 'student_document', 'report_card'].includes(f.kind) ? f.owner_id : null;
       if (student && !whole) {

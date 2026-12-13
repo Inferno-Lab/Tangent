@@ -43,6 +43,7 @@ import { LibraryService } from './school/library.service.js';
 import { BirthdaysService } from './school/birthdays.service.js';
 import { FamilyFormsController, FormsController, FormsService } from './school/forms.service.js';
 import { PhotoZipController, PhotoZipService } from './school/photo-zip.js';
+import { CardBatches, CardBatchesController } from './school/card-batches.js';
 import { ReportSchedules, ReportSchedulesController } from './school/report-schedules.js';
 import { PaymentsService } from './school/payments.service.js';
 import { TransportService } from './school/transport.service.js';
@@ -82,7 +83,7 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [
-        FamilyAccountController, FormsController, FamilyFormsController, PhotoZipController, ReportSchedulesController,
+        FamilyAccountController, FormsController, FamilyFormsController, PhotoZipController, CardBatchesController, ReportSchedulesController,
         StaffTimeController, FamilyStaffTimeController, DiaryController, FamilyDiaryController, MeetingsController, FamilyMeetingsController, VisitorsController, FamilyVisitorsController,
         CertificatesController, FamilyCertificatesController, YearResultsController, FamilyYearResultsController, OptionsController, FamilyOptionsController,
         AuthController, MeController, ClassesController, StudentsController, AttendanceController, FeesController, ApprovalsController, NoticesController,
@@ -96,7 +97,7 @@ export class AppModule {
         { provide: OWNS, useValue: !shared },
         Shutdown,
         TenantService, AuthService, AuditService, Messenger, SettingsService, StudentsService, AttendanceService, FeesService, ApprovalsService, TimetableService, DashboardService, MetricsService, LearningService, PeopleService, OfficeService, FamilyService, StreamService, ChatService, NoticesService, SweepService, ErrorReports, SetupService, MovingInService,
-        HubService, FilesService, PaymentsService, DocumentsService, LibraryService, FormsService, PhotoZipService, ReportSchedules, TransportService, GalleryService, YearService,
+        HubService, FilesService, PaymentsService, DocumentsService, LibraryService, FormsService, PhotoZipService, CardBatches, ReportSchedules, TransportService, GalleryService, YearService,
         StaffTimeService, DiaryService, MeetingsService, VisitorsService, CertificatesService, YearResultsService, OptionsService, BirthdaysService,
         // Order matters: find the school, then the person, then what they may do.
         { provide: APP_GUARD, useClass: TenantGuard },

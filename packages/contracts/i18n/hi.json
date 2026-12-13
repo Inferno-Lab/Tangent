@@ -3497,5 +3497,12 @@
  "These rooms seat {seats}; {n} students sit then.": "इन कमरों में {seats} सीटें हैं; उस समय {n} स्टूडेंट्स पेपर देंगे।",
  "Who sits there": "कौन बैठेगा",
  "{class}: roll {from} to {to}": "{class}: रोल {from} से {to}",
- "{room} has no number of seats.": "{room} में सीटों की संख्या नहीं दी गई है।"
+ "{room} has no number of seats.": "{room} में सीटों की संख्या नहीं दी गई है।",
+ "Making the cards stopped. Try again.": "कार्ड बनाना रुक गया। फिर से करें।",
+ "None of those classes has a result to print yet.": "इनमें से किसी क्लास का रिज़ल्ट अभी प्रिंट के लिए तैयार नहीं है।",
+ "One of those classes is not in the school.": "इनमें से एक क्लास स्कूल में नहीं है।",
+ "Pick at least one class": "कम से कम एक क्लास चुनें",
+ "Pick the classes again.": "क्लास फिर से चुनें।",
+ "Report cards": "रिपोर्ट कार्ड",
+ "Report cards are being made already. Wait for them to finish.": "रिपोर्ट कार्ड पहले से बन रहे हैं। उनके पूरे होने का इंतज़ार करें।"
 }

@@ -1109,5 +1109,12 @@
  "Who sits there": "कोण बसेल",
  "{class}: roll {from} to {to}": "{class}: रोल {from} ते {to}",
  "{room} has no number of seats.": "{room} मध्ये जागांची संख्या दिलेली नाही.",
- "Rooms": "खोल्या"
+ "Rooms": "खोल्या",
+ "Making the cards stopped. Try again.": "कार्ड बनवणे थांबले. पुन्हा करा.",
+ "None of those classes has a result to print yet.": "यापैकी कोणत्याही वर्गाचा निकाल अजून प्रिंटसाठी तयार नाही.",
+ "One of those classes is not in the school.": "यापैकी एक वर्ग शाळेत नाही.",
+ "Pick at least one class": "किमान एक वर्ग निवडा",
+ "Pick the classes again.": "वर्ग पुन्हा निवडा.",
+ "Report cards": "प्रगतीपत्रके",
+ "Report cards are being made already. Wait for them to finish.": "प्रगतीपत्रके आधीच तयार होत आहेत. ती पूर्ण होईपर्यंत थांबा."
 }

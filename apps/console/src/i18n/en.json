@@ -2591,5 +2591,6 @@
  "console.format.never": "never",
  "console.config_tab.pack_given": "Last given",
  "console.config_tab.pack_current": "The pack as it is now",
- "console.config_tab.pack_changed": "The pack has changed since"
+ "console.config_tab.pack_changed": "The pack has changed since",
+ "console.health_page.job_year_cards": "Report cards made in bulk"
 }
