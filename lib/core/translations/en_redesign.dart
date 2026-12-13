@@ -414,6 +414,7 @@ const enRedesign = <String, String>{
   'fees.this_year': '@amount this year',
   'fees.progress': '@paid paid of @total',
   'fees.part_paid': '@paid of @total paid',
+  'fees.after_concession': '@full less @concession',
   'fees.pay_row': 'Pay @title, @amount',
   'fees.receipt_for': 'Receipt for @title',
   'fees.paid_newest': 'This year, newest first',

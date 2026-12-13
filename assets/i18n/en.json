@@ -473,6 +473,7 @@
  "exams.timetable": "Exam timetable",
  "exams.timetable_empty": "No exams coming up",
  "exams.timetable_empty_body": "When the school sets an exam, each paper's day, time and room show here.",
+ "fees.after_concession": "@full less @concession",
  "fees.all_paid": "All paid for this year",
  "fees.all_paid_body": "Receipts are saved under Receipts.",
  "fees.all_paid_title": "All paid",

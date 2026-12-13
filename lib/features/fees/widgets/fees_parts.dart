@@ -80,7 +80,11 @@ class FeesBody extends StatelessWidget {
               for (final i in items)
                 _Row(
                   title: i.title,
-                  line: i.due < i.amount ? 'fees.part_paid'.trp({'paid': Formatters.money(i.amount - i.due), 'total': Formatters.money(i.amount)}) : null,
+                  line: i.due < i.amount
+                      ? 'fees.part_paid'.trp({'paid': Formatters.money(i.amount - i.due), 'total': Formatters.money(i.amount)})
+                      : i.full == null
+                      ? null
+                      : 'fees.after_concession'.trp({'full': Formatters.money(i.full!), 'concession': i.concession}),
                   amount: i.due,
                   say: 'fees.pay_row'.trp({'title': i.title, 'amount': Formatters.money(i.due)}),
                   end: online ? Icon(PhosphorIconsBold.caretRight, size: 16, color: c.ink3) : null,

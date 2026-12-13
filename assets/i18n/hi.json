@@ -563,6 +563,7 @@
  "fees.total": "कुल",
  "fees.was_due": "@date तक भरनी थी",
  "fees.was_due_part": "@date तक भरनी थी · @amount भर दिए",
+ "fees.after_concession": "@full में से @concession घटाकर",
  "field.answer_example": "आपका जवाब",
  "field.code": "अभी-अभी भेजा हुआ 6 अंकों का कोड।",
  "field.current_password": "जिस पासवर्ड से आप अभी साइन इन करते हैं।",

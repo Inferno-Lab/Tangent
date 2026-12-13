@@ -18,6 +18,8 @@ Installment _$InstallmentFromJson(Map<String, dynamic> json) => Installment(
   method: json['method'] as String?,
   reference: json['reference'] as String?,
   balance: json['balance'] as num?,
+  full: json['full'] as num?,
+  concession: json['concession'] as String? ?? '',
 );
 
 Map<String, dynamic> _$InstallmentToJson(Installment instance) =>
@@ -31,6 +33,8 @@ Map<String, dynamic> _$InstallmentToJson(Installment instance) =>
       'method': ?instance.method,
       'reference': ?instance.reference,
       'balance': ?instance.balance,
+      'full': ?instance.full,
+      'concession': instance.concession,
     };
 
 Receipt _$ReceiptFromJson(Map<String, dynamic> json) => Receipt(
@@ -88,7 +92,7 @@ Notice _$NoticeFromJson(Map<String, dynamic> json) => Notice(
       .toList(),
   files:
       (json['files'] as List<dynamic>?)
-          ?.map((e) => Map<String, dynamic>.from(e as Map))
+          ?.map((e) => e as Map<String, dynamic>)
           .toList() ??
       [],
   needsAck: json['needsAck'] as bool? ?? false,
@@ -139,7 +143,9 @@ SchoolEvent _$SchoolEventFromJson(Map<String, dynamic> json) => SchoolEvent(
       .map((e) => Rsvp.fromJson(e as Map<String, dynamic>))
       .toList(),
   needsRsvp: json['needsRsvp'] as bool? ?? true,
-  rsvpBy: json['rsvpBy'] == null ? null : DateTime.parse(json['rsvpBy'] as String),
+  rsvpBy: json['rsvpBy'] == null
+      ? null
+      : DateTime.parse(json['rsvpBy'] as String),
 );
 
 Map<String, dynamic> _$SchoolEventToJson(SchoolEvent instance) =>
@@ -153,6 +159,8 @@ Map<String, dynamic> _$SchoolEventToJson(SchoolEvent instance) =>
       'category': instance.category,
       'imageUrl': instance.imageUrl,
       'rsvps': instance.rsvps.map((e) => e.toJson()).toList(),
+      'needsRsvp': instance.needsRsvp,
+      'rsvpBy': ?instance.rsvpBy?.toIso8601String(),
     };
 
 ChatThread _$ChatThreadFromJson(Map<String, dynamic> json) => ChatThread(
@@ -183,7 +191,9 @@ ChatMessage _$ChatMessageFromJson(Map<String, dynamic> json) => ChatMessage(
   text: json['text'] as String,
   sentAt: DateTime.parse(json['sentAt'] as String),
   read: json['read'] as bool,
-  files: (json['files'] as List<dynamic>?)?.map((e) => '$e').toList() ?? const [],
+  files:
+      (json['files'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const [],
 );
 
 Map<String, dynamic> _$ChatMessageToJson(ChatMessage instance) =>
@@ -194,6 +204,7 @@ Map<String, dynamic> _$ChatMessageToJson(ChatMessage instance) =>
       'text': instance.text,
       'sentAt': instance.sentAt.toIso8601String(),
       'read': instance.read,
+      'files': instance.files,
     };
 
 LibraryBook _$LibraryBookFromJson(Map<String, dynamic> json) => LibraryBook(
@@ -338,6 +349,7 @@ Map<String, dynamic> _$GalleryPhotoToJson(GalleryPhoto instance) =>
       'id': instance.id,
       'url': instance.url,
       'caption': instance.caption,
+      'thumbUrl': instance.thumbUrl,
       'tagged': instance.tagged,
     };
 

@@ -36,6 +36,8 @@ class Installment {
     this.method,
     this.reference,
     this.balance,
+    this.full,
+    this.concession = '',
   });
 
   factory Installment.fromJson(Map<String, dynamic> json) =>
@@ -53,6 +55,11 @@ class Installment {
 
   /// What is still to pay after any part payments (null from an older server: all of it until paid).
   final num? balance;
+
+  /// The fee before a concession, and the concession the school took off it; null where there was none.
+  final num? full;
+  @JsonKey(defaultValue: '')
+  final String concession;
 
   /// What the family still owes on it: what Pay charges.
   num get due => paid ? 0 : (balance ?? amount);
@@ -76,6 +83,8 @@ class Installment {
       method: method ?? this.method,
       reference: reference ?? this.reference,
       balance: balance,
+      full: full,
+      concession: concession,
     );
   }
 
