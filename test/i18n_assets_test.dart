@@ -34,6 +34,14 @@ void main() {
     }
   });
 
+  // The app fills @values (`.trp`); a {value} written the server's way shows as typed ("ask until {date}").
+  test('the app’s values are written @value, never {value}', () {
+    for (final f in Directory('assets/i18n').listSync().whereType<File>().where((f) => f.path.endsWith('.json'))) {
+      final words = Map<String, dynamic>.from(jsonDecode(f.readAsStringSync()) as Map);
+      expect(words.entries.where((e) => RegExp(r'\{\w+\}').hasMatch('${e.value}')).map((e) => e.key), isEmpty, reason: '${f.path}: write these values as @name');
+    }
+  });
+
   test('every other language keeps the app’s @values', () {
     final en = Map<String, String>.from(AppTranslations().keys['en']!);
     final names = (String s) => (RegExp(r'@(\w+)').allMatches(s).map((m) => m[1]!).toList()..sort()).join(',');
