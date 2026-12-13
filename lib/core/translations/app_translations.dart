@@ -222,6 +222,7 @@ const _en = <String, String>{
   'results.attended': '@n% attended',
   'results.gpa': 'GPA @n',
   'results.beside_marks': 'Beside the marks',
+  'results.not_passed': 'Not passed',
   'results.subjects': 'Subjects',
   'results.trend': 'How the term moved',
   'results.upcoming': 'Coming up',

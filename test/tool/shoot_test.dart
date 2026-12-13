@@ -24,6 +24,7 @@ import 'package:tangent/core/utils/app_locale.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
+import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/features/auth/widgets/welcome_overlay.dart';
 import 'package:tangent/features/dashboard/widgets/child_switcher.dart';
 import 'package:tangent/features/fees/controllers/fees_controller.dart';
@@ -337,6 +338,16 @@ void main() {
       final name = '${_roleName}_r${(i++).toString().padLeft(2, '0')}_${route.replaceAll(RegExp('[^a-z0-9]+'), '_')}';
       await _save(tester, name);
       await _scrolled(tester, '${name}_scrolled');
+      Get.back<void>();
+      await _settle(tester);
+    }
+    // Marks entry opens for one of the teacher's classes, so it needs the class from the school.
+    final teacherId = role == UserRole.teacher ? Get.find<AuthService>().user.value?.teacherId : null;
+    final mine = teacherId == null ? null : await real(tester, () => Get.find<DirectoryRepository>().classesForTeacher(teacherId));
+    if (mine != null && mine.isNotEmpty) {
+      Get.toNamed<void>(AppRoutes.teacherMarks.replaceFirst(':classId', mine.first.id))?.ignore();
+      await _settle(tester);
+      await _save(tester, '${_roleName}_r${(i++).toString().padLeft(2, '0')}_teacher_marks');
       Get.back<void>();
       await _settle(tester);
     }

@@ -92,7 +92,8 @@ class _YearSheet extends StatelessWidget {
           _row(
             context,
             s.name,
-            s.got == null ? '–' : '${s.got} / ${s.max}${s.grade.isEmpty ? '' : ' · ${s.grade}'}',
+            // Said in words as well as in red, for a reader who cannot tell the colour.
+            [if (s.got == null) '–' else '${s.got} / ${s.max}', if (s.grade.isNotEmpty) s.grade, if (!s.passed && s.got != null) 'results.not_passed'.tr].join(' · '),
             bad: !s.passed,
             sub: s.detail,
           ),

@@ -157,15 +157,33 @@ class ExamRepository {
   ];
 
   /// The marks entered so far and what the subject is marked out of; a subject graded without marks also has its grades
-  /// to pick from and the grades given so far.
-  Future<({Map<String, num> marks, Set<String> skips, int maxMarks, List<String> grades, Map<String, String> gradeMarks})> marksDraft(String classId, String subject) async {
-    final json = Map<String, dynamic>.from(await _remote.get('/classes/$classId/marks', query: {'subject': subject}) as Map);
+  /// to pick from and the grades given so far. Also the exams open in the subject (one per part it is marked in), the one
+  /// these marks are of, and the subjects this teacher may mark here (null: every one).
+  Future<
+    ({
+      Map<String, num> marks,
+      Set<String> skips,
+      int maxMarks,
+      List<String> grades,
+      Map<String, String> gradeMarks,
+      List<({String id, String name})> exams,
+      String? examId,
+      List<String>? markable,
+    })
+  >
+  marksDraft(String classId, String subject, {String? examId}) async {
+    final json = Map<String, dynamic>.from(
+      await _remote.get('/classes/$classId/marks', query: {'subject': subject, 'examId': ?examId}) as Map,
+    );
     return (
       marks: {for (final e in (json['marks'] as Map? ?? const {}).entries) e.key as String: e.value as num},
       skips: {for (final id in (json['skips'] as List? ?? const [])) '$id'},
       maxMarks: (json['maxMarks'] as num?)?.toInt() ?? SchoolConfig.defaultMaxMarks,
       grades: [for (final g in (json['grades'] as List? ?? const []) ) '$g'],
       gradeMarks: {for (final e in (json['gradeMarks'] as Map? ?? const {}).entries) e.key as String: '${e.value}'},
+      exams: [for (final e in json['exams'] as List? ?? const []) (id: '${(e as Map)['id']}', name: '${e['name']}')],
+      examId: json['examId'] as String?,
+      markable: (json['markable'] as List?)?.map((s) => '$s').toList(),
     );
   }
 
@@ -173,9 +191,11 @@ class ExamRepository {
     required String classId,
     required String subject,
     required Map<String, num> values,
+    String? examId,
     Map<String, String> grades = const {},
   }) => _remote.post('/classes/$classId/marks', {
     'subject': subject,
+    'examId': ?examId,
     'values': values,
     if (grades.isNotEmpty) 'grades': grades,
   });

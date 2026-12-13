@@ -542,6 +542,10 @@ class MarksEntryController extends GetxController with Loadable {
   List<Student> students = [];
   List<String> subjects = [];
   final subject = 'maths'.obs;
+
+  /// The exams open in the subject, one for each part it is marked in, and the one being entered.
+  final exams = <({String id, String name})>[].obs;
+  final examId = RxnString();
   final values = <String, num>{}.obs;
   final active = RxnString();
   final saving = false.obs;
@@ -571,14 +575,25 @@ class MarksEntryController extends GetxController with Loadable {
       // No exam set for the class yet: nothing to enter marks for (the screen's empty state says so).
       if (subjects.isEmpty) return;
       if (!subjects.contains(subject.value)) subject.value = subjects.first;
-      await _draft();
+      final markable = await _draft();
+      // Where the school has a subject's own teacher enter its marks, offer only theirs.
+      if (markable != null) {
+        subjects = [for (final s in subjects) if (markable.contains(s)) s];
+        if (subjects.isNotEmpty && !subjects.contains(subject.value)) {
+          subject.value = subjects.first;
+          await _draft();
+        }
+      }
     }, isEmpty: () => _class.isEmpty || subjects.isEmpty);
   }
 
-  Future<void> _draft() async {
+  /// Loads the chosen subject's marks (of the chosen exam, else the soonest open) and says which subjects may be marked.
+  Future<List<String>?> _draft({String? exam}) async {
     final id = _classId;
-    if (id == null) return;
-    final draft = await Get.find<ExamRepository>().marksDraft(id, subject.value);
+    if (id == null) return null;
+    final draft = await Get.find<ExamRepository>().marksDraft(id, subject.value, examId: exam);
+    exams.assignAll(draft.exams);
+    examId.value = draft.examId;
     maxMarks = draft.maxMarks;
     students = [for (final s in _class) if (!draft.skips.contains(s.id)) s];
     grades.assignAll(draft.grades);
@@ -590,6 +605,17 @@ class MarksEntryController extends GetxController with Loadable {
       if (i >= 0) values[e.key] = i;
     }
     active.value = students.where((s) => !values.containsKey(s.id)).firstOrNull?.id;
+    return draft.markable;
+  }
+
+  Future<void> pickExam(String id) async {
+    if (examId.value == id) return;
+    await save();
+    try {
+      await _draft(exam: id);
+    } on AppException catch (error) {
+      showProblem(error);
+    }
   }
 
   Future<void> pickSubject(String id) async {
@@ -625,11 +651,12 @@ class MarksEntryController extends GetxController with Loadable {
         await repo.saveMarks(
           classId: id,
           subject: subject.value,
+          examId: examId.value,
           values: {for (final e in values.entries) if (e.value < 0) e.key: e.value},
           grades: {for (final e in values.entries) if (e.value >= 0 && e.value < grades.length) e.key: grades[e.value.toInt()]},
         );
       } else {
-        await repo.saveMarks(classId: id, subject: subject.value, values: Map.of(values));
+        await repo.saveMarks(classId: id, subject: subject.value, examId: examId.value, values: Map.of(values));
       }
     } on AppException catch (error) {
       showProblem(error);
