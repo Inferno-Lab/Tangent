@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AssessmentStructure, creditGpa, structureFor, yearResult, type SubjectMarks } from './assessment.js';
+import { AssessmentStructure, creditGpa, outcomeWord, structureFor, yearResult, type SubjectMarks } from './assessment.js';
 
 const structure = (x: object = {}) => AssessmentStructure.parse({ key: 'a', name: 'A', passPct: 33, graceMarks: 5, graceSubjects: 1, retakeUpTo: 1,
   parts: [{ key: 'final', name: 'Final', max: 80, kinds: ['final'], passPct: 0 }, { key: 'internal', name: 'Internal', max: 20, kinds: ['unit'], how: 'best', best: 2 }], ...x });
@@ -35,5 +35,31 @@ describe('the year’s result', () => {
     expect([structureFor(list, 5)?.key, structureFor(list, 9)?.key, structureFor(list, 9, 'practical')?.key]).toEqual(['any', 'nine', 'lab']);
     expect(structureFor([structure({ grades: [9] })], 5)).toBeNull();
     expect(creditGpa([{ points: 4, credits: 3 }, { points: 2, credits: 1 }, { points: null, credits: 5 }])).toBe(3.5);
+  });
+
+  it('says passed with grace apart, and holds back only as the school’s detention rule allows', () => {
+    const graced = [subject('a', 30, [30, 30]), subject('c', 70, [70, 70])];
+    expect(yearResult([structure()], 9, graced).outcome).toBe('grace');
+    const failing = [subject('a', 10, [10, 10]), subject('b', 10, [10, 10])];
+    expect(yearResult([structure()], 9, failing).outcome, 'two failed, one retake allowed').toBe('repeat');
+    expect(yearResult([structure({ detention: 'never' })], 5, failing).outcome, 'no detention: they move up').toBe('passed');
+    expect(yearResult([structure({ detention: 'afterRetake' })], 8, failing).outcome, 'a re-exam first').toBe('retake');
+  });
+
+  it('lets a re-exam decide a subject not passed, and holds back after a failed one', () => {
+    const st = structure({ detention: 'afterRetake', retakeKind: 'reexam', graceMarks: 0 });
+    const re = (s: SubjectMarks, pct: number, absent = false): SubjectMarks => ({ ...s, marks: [...s.marks, { kind: 'reexam', pct, absent, on: '2026-05-01' }] });
+    const passedIt = yearResult([st], 8, [re(subject('a', 10, [10]), 40), subject('c', 70, [70])]);
+    expect(passedIt.subjects[0]).toMatchObject({ pass: true, retaken: true });
+    expect(passedIt.outcome).toBe('passed');
+    expect(yearResult([st], 8, [re(subject('a', 10, [10]), 20), subject('c', 70, [70])]).outcome).toBe('repeat');
+    expect(yearResult([st], 8, [re(subject('a', 10, [10]), 90, true)]).outcome, 'missing the re-exam fails it').toBe('repeat');
+    // A subject passed the first time is not touched by a re-exam mark.
+    expect(yearResult([st], 8, [re(subject('c', 70, [70]), 0)]).subjects[0]!.retaken).toBeUndefined();
+  });
+
+  it('calls each outcome by the school’s own word, or the usual one', () => {
+    const st = structure({ words: { passed: 'Promoted', repeat: 'Detained' } });
+    expect([outcomeWord(st, 'passed'), outcomeWord(st, 'repeat'), outcomeWord(st, 'grace'), outcomeWord(null, 'incomplete')]).toEqual(['Promoted', 'Detained', 'Passed with grace marks', 'Not complete yet']);
   });
 });

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTRY_PACKS, STARTER_FEE_HEADS, packSettings } from './packs.js';
+import { COUNTRY_PACKS, CURRICULA, STARTER_FEE_HEADS, packSettings } from './packs.js';
+import { structureFor, type AssessmentStructure } from './assessment.js';
+import type { ListItem } from './lists.js';
 import { SchoolSettingsSchema } from './config.js';
 import { CERTIFICATE_PLACEHOLDERS, CertificateTypes, type CertificateType } from './certificates.js';
 import { docKeys, type CustomFieldsSetting } from './fields.js';
@@ -37,6 +39,32 @@ describe('fee packs', () => {
       const v = packSettings(country, '');
       const shape = SchoolSettingsSchema.shape as Record<string, { safeParse: (x: unknown) => { success: boolean; error?: unknown } } | undefined>;
       for (const [k, x] of Object.entries(v)) expect(shape[k]?.safeParse(x).success ?? false, `${country} ${k}`).toBe(true);
+    }
+  });
+
+  it('make the year’s result only from kinds of exam and subject the school then has, and keep the usual kinds', () => {
+    const usual = SchoolSettingsSchema.shape['exams.types'].parse(undefined) as ListItem[];
+    let seen = 0;
+    for (const c of CURRICULA) for (const country of c.countries ?? Object.keys(COUNTRY_PACKS)) {
+      const v = packSettings(country, c.key);
+      const types = SchoolSettingsSchema.shape['exams.types'].parse(v['exams.types']) as ListItem[];
+      // Exams already made and marks moved in name these: a pack adds kinds, never takes one away.
+      expect(types, c.key).toEqual(expect.arrayContaining(usual));
+      const list = SchoolSettingsSchema.shape['exams.structures'].parse(v['exams.structures']) as AssessmentStructure[];
+      if (!list.length) continue;
+      seen++;
+      const kinds = types.map((t) => t.key);
+      const subjects = ((v['classes.subjectKinds'] ?? []) as ListItem[]).map((k) => k.key);
+      for (const st of list) {
+        expect(kinds, `${c.key} ${st.key}`).toEqual(expect.arrayContaining([...st.parts.flatMap((p) => p.kinds), ...(st.retakeKind ? [st.retakeKind] : [])]));
+        expect(subjects, `${c.key} ${st.key}`).toEqual(expect.arrayContaining(st.subjectKinds));
+      }
+    }
+    expect(seen).toBe(3);
+    for (const board of ['CBSE', 'ICSE', 'State']) {
+      const list = packSettings('IN', board)['exams.structures'] as AssessmentStructure[];
+      // RTE: 1 to 8 move up, 5 and 8 may be held back only after a re-exam; 9 on, by the board.
+      expect(Array.from({ length: 12 }, (_, i) => structureFor(list, i + 1)?.detention), board).toEqual(['never', 'never', 'never', 'never', 'afterRetake', 'never', 'never', 'afterRetake', 'yes', 'yes', 'yes', 'yes']);
     }
   });
 });

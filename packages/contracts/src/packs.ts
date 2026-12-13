@@ -3,6 +3,8 @@ import type { CustomFieldsSetting, FieldDef } from './fields.js';
 import type { AddressFormat } from './address.js';
 import type { GradingScheme } from './grading.js';
 import type { ReportDef } from './report-defs.js';
+import type { AssessmentPart, AssessmentStructure } from './assessment.js';
+import type { ListItem } from './lists.js';
 import { localized } from './i18n.js';
 import { DEFAULT_CERTIFICATE_TYPES, type CertificateType } from './certificates.js';
 
@@ -24,11 +26,53 @@ const scale = (...rows: [string, number][]): GradingScale => rows.map(([grade, m
 const pointsScheme = (key: string, name: string, passPct: number, rows: [string, number, number][], grades?: number[]): GradingScheme =>
   ({ key, name, kind: 'points', passPct, bands: rows.map(([grade, minPct, points]) => ({ grade, minPct, points })), ...(grades ? { grades } : {}) });
 
+/**
+ * How an Indian school's year is decided (docs/module-plan.md §4 F): the board's parts and pass marks, and the RTE rule that no
+ * child in classes 1 to 8 is held back, save in 5 and 8 after failing a re-exam as well. Every number is the school's to change.
+ */
+// The three usual kinds stay (a school's exams and its old system's marks name them); the board's own are added.
+const IN_EXAMS: ListItem[] = [
+  { key: 'unit', name: 'Unit test' }, { key: 'term', name: 'Term exam' }, { key: 'final', name: 'Final exam' }, { key: 'board', name: 'Board exam' },
+  { key: 'notebook', name: 'Notebook' }, { key: 'enrichment', name: 'Subject enrichment' }, { key: 'ma', name: 'Multiple assessment' }, { key: 'practical', name: 'Practical' },
+  { key: 'reexam', name: 'Re-exam' },
+];
+const paper = (key: string, name: string, max: number, kinds: string[], x: Partial<AssessmentPart> = {}): AssessmentPart => ({ key, name, max, kinds, how: 'average', best: 1, passPct: 0, ...x });
+const struct = (key: string, name: string, grades: number[], parts: AssessmentPart[], x: Partial<AssessmentStructure> = {}): AssessmentStructure => ({
+  key, name, grades, subjectKinds: [], parts, passPct: 33, overallPct: 0, graceMarks: 0, graceSubjects: 0, retakeUpTo: 0, minAttendancePct: 0, detention: 'yes', retakeKind: '', words: {}, ...x });
+const promoted = { passed: 'Promoted', grace: 'Promoted with grace', retake: 'Re-exam', repeat: 'Detained' };
+/** Classes 1 to 8 under the RTE Act: a term's tests and work, then the half-yearly and annual exams. */
+const elementary = (board: string, passPct: number): AssessmentStructure[] => {
+  // The two exams are parts of their own, so the year waits for the second.
+  const parts = [paper('internal', 'Internal assessment', 20, ['unit', 'notebook', 'enrichment']), paper('term', 'Half-yearly exam', 40, ['term']), paper('final', 'Annual exam', 40, ['final'])];
+  return [struct(`${board}-1-8`, 'Classes 1 to 8', [1, 2, 3, 4, 6, 7], parts, { passPct, detention: 'never', words: promoted }),
+    struct(`${board}-5-8`, 'Classes 5 and 8', [5, 8], parts, { passPct, detention: 'afterRetake', retakeKind: 'reexam', words: promoted })];
+};
+const board = (key: string, name: string, grades: number[], parts: AssessmentPart[], words: AssessmentStructure['words'], x: Partial<AssessmentStructure> = {}) =>
+  struct(key, name, grades, parts, { retakeKind: 'reexam', minAttendancePct: 75, words, ...x });
+const theory = (max: number, passPct: number) => paper('theory', 'Theory', max, ['final', 'board'], { how: 'latest', passPct });
+const CBSE_WORDS = { passed: 'Pass', grace: 'Pass with grace', retake: 'Compartment', repeat: 'Essential repeat' };
+const CISCE_WORDS = { passed: 'Pass', grace: 'Pass with grace', retake: 'Improvement exam', repeat: 'Repeat the year' };
+const STATE_WORDS = { passed: 'Pass', grace: 'Pass with grace', retake: 'Supplementary exam', repeat: 'Repeat the year' };
+const STRUCTURES: Record<'CBSE' | 'ICSE' | 'State', AssessmentStructure[]> = {
+  CBSE: [...elementary('cbse', 33),
+    board('cbse-9-10', 'Classes 9 and 10', [9, 10], [paper('internal', 'Internal assessment', 20, ['unit', 'notebook', 'enrichment', 'ma']), paper('exam', 'Annual or board exam', 80, ['final', 'board'], { how: 'latest' })], CBSE_WORDS, { retakeUpTo: 2 }),
+    board('cbse-11-12', 'Classes 11 and 12', [11, 12], [theory(80, 33), paper('internal', 'Internal assessment', 20, ['unit', 'ma'], { passPct: 33 })], CBSE_WORDS, { retakeUpTo: 1 }),
+    board('cbse-11-12-lab', 'Classes 11 and 12, with a practical', [11, 12], [theory(70, 33), paper('practical', 'Practical', 30, ['practical'], { how: 'latest', passPct: 33 })], CBSE_WORDS, { retakeUpTo: 1, subjectKinds: ['practical'] })],
+  ICSE: [...elementary('cisce', 33),
+    board('icse-9-10', 'Classes 9 and 10', [9, 10], [paper('internal', 'Internal assessment', 20, ['unit', 'practical', 'ma']), paper('exam', 'Annual or board exam', 80, ['final', 'board'], { how: 'latest' })], CISCE_WORDS, { retakeUpTo: 2 }),
+    board('isc-11-12', 'Classes 11 and 12', [11, 12], [theory(80, 35), paper('internal', 'Project work', 20, ['ma'])], CISCE_WORDS, { passPct: 35, retakeUpTo: 2 }),
+    board('isc-11-12-lab', 'Classes 11 and 12, with a practical', [11, 12], [theory(70, 35), paper('practical', 'Practical', 30, ['practical'], { how: 'latest', passPct: 35 })], CISCE_WORDS, { passPct: 35, retakeUpTo: 2, subjectKinds: ['practical'] })],
+  State: [...elementary('state', 35),
+    board('state-9-10', 'Classes 9 and 10', [9, 10], [paper('internal', 'Internal assessment', 20, ['unit', 'ma']), paper('exam', 'Annual or board exam', 80, ['final', 'board'], { how: 'latest' })], STATE_WORDS, { passPct: 35, retakeUpTo: 3 }),
+    board('state-11-12', 'Classes 11 and 12', [11, 12], [theory(100, 35)], STATE_WORDS, { passPct: 35, retakeUpTo: 3 }),
+    board('state-11-12-lab', 'Classes 11 and 12, with a practical', [11, 12], [theory(70, 35), paper('practical', 'Practical', 30, ['practical'], { how: 'latest', passPct: 35 })], STATE_WORDS, { passPct: 35, retakeUpTo: 3, subjectKinds: ['practical'] })],
+};
+
 export const CURRICULA: Curriculum[] = localized([
-  { key: 'CBSE', name: 'CBSE', countries: ['IN'], settings: { 'grading.scale': scale(['A1', 91], ['A2', 81], ['B1', 71], ['B2', 61], ['C1', 51], ['C2', 41], ['D', 33], ['E', 0]), 'grading.passPct': 33,
+  { key: 'CBSE', name: 'CBSE', countries: ['IN'], settings: { 'exams.types': IN_EXAMS, 'exams.structures': STRUCTURES.CBSE, 'grading.scale': scale(['A1', 91], ['A2', 81], ['B1', 71], ['B2', 61], ['C1', 51], ['C2', 41], ['D', 33], ['E', 0]), 'grading.passPct': 33,
     'grading.schemes': [pointsScheme('cgpa', 'Grade points (CGPA)', 33, [['A1', 91, 10], ['A2', 81, 9], ['B1', 71, 8], ['B2', 61, 7], ['C1', 51, 6], ['C2', 41, 5], ['D', 33, 4], ['E', 0, 0]], [9, 10])] } },
-  { key: 'ICSE', name: 'CISCE (ICSE and ISC)', countries: ['IN'], settings: { 'grading.scale': scale(['A+', 90], ['A', 75], ['B', 60], ['C', 45], ['D', 33], ['E', 0]), 'grading.passPct': 33 } },
-  { key: 'State', name: 'State board', countries: ['IN'], settings: { 'grading.scale': scale(['A+', 90], ['A', 75], ['B', 60], ['C', 45], ['D', 35], ['E', 0]), 'grading.passPct': 35 } },
+  { key: 'ICSE', name: 'CISCE (ICSE and ISC)', countries: ['IN'], settings: { 'exams.types': IN_EXAMS, 'exams.structures': STRUCTURES.ICSE, 'grading.scale': scale(['A+', 90], ['A', 75], ['B', 60], ['C', 45], ['D', 33], ['E', 0]), 'grading.passPct': 33 } },
+  { key: 'State', name: 'State board', countries: ['IN'], settings: { 'exams.types': IN_EXAMS, 'exams.structures': STRUCTURES.State, 'grading.scale': scale(['A+', 90], ['A', 75], ['B', 60], ['C', 45], ['D', 35], ['E', 0]), 'grading.passPct': 35 } },
   { key: 'British', name: 'English national curriculum (GCSE, A level)', countries: null, settings: { 'grading.scale': scale(['9', 90], ['8', 80], ['7', 70], ['6', 60], ['5', 50], ['4', 40], ['3', 30], ['2', 20], ['1', 10], ['U', 0]), 'grading.passPct': 40 } },
   { key: 'Cambridge', name: 'Cambridge International', countries: null, settings: { 'grading.scale': scale(['A*', 90], ['A', 80], ['B', 70], ['C', 60], ['D', 50], ['E', 40], ['U', 0]), 'grading.passPct': 40 } },
   { key: 'IB', name: 'International Baccalaureate', countries: null, settings: { 'grading.scale': scale(['7', 80], ['6', 70], ['5', 60], ['4', 50], ['3', 40], ['2', 25], ['1', 0]), 'grading.passPct': 50 } },
@@ -136,6 +180,10 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'privacy.consentAge': 18, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
     'privacy.notice': '{school} keeps the personal data it needs to run the school: who your child is, their attendance, homework, results, fees and messages. We use it only for that, never for advertising, and we do not sell it. We follow the Digital Personal Data Protection Act, 2023: a parent or guardian consents for a child under 18. You may ask for a summary of your data, its correction or its erasure, and name someone to act for you; write to our grievance officer, below.',
     'fees.paymentMethods': [method('cash', 'Cash', 'cash'), method('upi', 'UPI', 'wallet'), method('card', 'Card', 'card'), method('netbanking', 'Net banking', 'bank'), method('cheque', 'Cheque', 'cheque')],
+    // A subject's kind decides its structure (one with a practical is marked 70 and 30) and how the report card lists it.
+    'classes.subjectKinds': [{ key: 'scholastic', name: 'Scholastic' }, { key: 'practical', name: 'With a practical' }, { key: 'language1', name: 'First language' },
+      { key: 'language2', name: 'Second language' }, { key: 'language3', name: 'Third language' }, { key: 'additional', name: 'Additional subject' },
+      { key: 'coscholastic', name: 'Co-scholastic' }, { key: 'internal', name: 'Internal only' }],
     'calendar.weekStarts': 'mon', 'calendar.weeklyOff': ['sun'], 'leave.reasons': ['Unwell', 'Family function', 'Travel', 'Appointment', 'Other'],
     'visitors.idTypes': ['Aadhaar card', 'Driving licence', 'Passport', 'Voter ID', 'PAN card', 'Other'],
     'fees.refundApprovalAbove': 5000, 'app.languages': ['en', 'hi', 'gu'],

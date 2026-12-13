@@ -20,7 +20,7 @@ type User = { id: string; name: string };
 /** A result as it went out: the student's line with the names it was made with, so a card prints the same years later. */
 type Kept = YearStudent & { className: string; year: string; terms: YearResults['terms']; areaList: ReportArea[] };
 
-import { outcomes } from './student-values.js';
+import { outcomeName, outcomes } from './student-values.js';
 export { outcomes };
 
 /** The year's result by the school's own structure (assessment.ts): worked out live until it goes out, then kept as it was. */
@@ -77,7 +77,8 @@ export class YearResultsService {
     ]);
     const mode = await this.settings.value<'nearest' | 'up' | 'down'>(t, 'results.rounding', 'nearest');
     const decimals = await this.settings.value<number>(t, 'results.decimals', 0);
-    const min = structureFor(list, grade)?.minAttendancePct ?? 0;
+    const rules = structureFor(list, grade);
+    const min = rules?.minAttendancePct ?? 0;
     return studs.rows.map((s): YearStudent => {
       const subjects = takes.rows.filter((x) => x.student_id === s.id).map((x): SubjectMarks => ({
         subjectId: x.subject_id, name: x.name, kind: x.kind, credits: x.credits === null ? null : Number(x.credits),
@@ -94,6 +95,7 @@ export class YearResultsService {
       for (const a of areas.rows.filter((x) => x.student_id === s.id && x.area)) (own[a.term_id ?? ''] ??= {})[a.area] = a.value;
       return {
         studentId: s.id, name: s.name, rollNo: s.roll_no, subjects: graded, pct: r.pct, grade: r.pct === null ? '' : grading.grade(r.pct), gpa: creditGpa(graded), rank: null, outcome: r.outcome,
+        outcomeWord: (r.outcome !== 'incomplete' && rules?.words?.[r.outcome]) || '', outcomeName: outcomeName(r.outcome, r.outcome !== 'incomplete' ? rules?.words?.[r.outcome] : ''),
         attendancePct: attendance, short: attendance !== null && attendance < min, waiver: waivers.rows.find((x) => x.student_id === s.id)?.reason ?? null,
         remark: areas.rows.find((x) => x.student_id === s.id && !x.area)?.value ?? '', areas: own,
       };
@@ -190,7 +192,7 @@ export class YearResultsService {
   /** What went out for one student, each year, newest first. */
   async released(t: TenantCtx, studentId: string): Promise<(Kept & { yearId: string })[]> {
     return (await t.pool.query<{ year_id: string; result: Kept }>('select r.year_id, r.result from year_results r join academic_years y on y.id = r.year_id where r.student_id = $1 order by y.starts_on desc', [studentId]))
-      .rows.map((r) => ({ ...r.result, yearId: r.year_id }));
+      .rows.map((r) => ({ ...r.result, outcomeName: outcomeName(r.result.outcome, r.result.outcomeWord), yearId: r.year_id }));
   }
 
   /** Report cards of a class (or one student) in one file, each starting a page: as they went out, or as they stand for the office. */
@@ -216,7 +218,7 @@ export class YearResultsService {
     const subjects = [...new Map(r.students.flatMap((s) => s.subjects.map((x) => [x.subjectId, x.name] as const)))];
     const head = [tx('Roll'), tx('Student'), ...subjects.flatMap(([, name]) => [name, tx('Grade')]), tx('Result, %'), tx('Grade'), tx('GPA'), tx('Rank'), tx('Attendance, %'), tx('What follows')];
     const rows = r.students.map((s) => [s.rollNo, s.name, ...subjects.flatMap(([id]) => { const x = s.subjects.find((y) => y.subjectId === id); return [x?.total == null ? '' : x.total + x.grace, x?.grade ?? '']; }),
-      s.pct ?? '', s.grade, s.gpa ?? '', s.rank ?? '', s.attendancePct ?? '', [outcomes()[s.outcome], s.short && (s.waiver ? tx('may sit the finals: {reason}', { reason: s.waiver }) : tx('attendance too low for the finals'))].filter(Boolean).join(', ')]);
+      s.pct ?? '', s.grade, s.gpa ?? '', s.rank ?? '', s.attendancePct ?? '', [outcomeName(s.outcome, s.outcomeWord), s.short && (s.waiver ? tx('may sit the finals: {reason}', { reason: s.waiver }) : tx('attendance too low for the finals'))].filter(Boolean).join(', ')]);
     return { name: fileName(tx('The year’s result'), r.className, r.year), data: xlsx([{ name: r.className, title: `${tx('The year’s result')} · ${r.className}`, notes: [r.year], rows: [head, ...rows] }], await this.settings.look(t)) };
   }
 
@@ -245,7 +247,7 @@ export class YearResultsService {
       if (show.has('attendance') && s.attendancePct !== null) items.push({ as: 'row', text: tx('Attendance'), right: `${s.attendancePct}%` });
       const fill = {
         school, student: s.name, class: s.className, admissionNo: info.get(s.studentId) ?? '', rollNo: s.rollNo || '-', exam: s.year, percent: s.pct === null ? '–' : fmtNumber(s.pct), grade: s.grade,
-        gpa: s.gpa === null ? '' : fmtNumber(s.gpa), result: show.has('outcome') ? outcomes()[s.outcome] : s.outcome === 'passed' ? tx('Passed') : tx('Needs support'), rank: s.rank === null ? '' : String(s.rank), classSize: String(list.length),
+        gpa: s.gpa === null ? '' : fmtNumber(s.gpa), result: show.has('outcome') ? outcomeName(s.outcome, s.outcomeWord) : s.outcome === 'passed' || s.outcome === 'grace' ? tx('Passed') : tx('Needs support'), rank: s.rank === null ? '' : String(s.rank), classSize: String(list.length),
         remark: show.has('remark') ? s.remark : '',
       };
       return { fill, items, student: s.studentId };
@@ -311,7 +313,7 @@ export class FamilyYearResultsController {
     await this.family.mayStudent(await this.family.who(t, u), studentId, t);
     const [all, rank] = await Promise.all([this.results.released(t, studentId), this.settings.value<boolean>(t, 'results.showRank', false)]);
     // Why a student was let sit with less attendance stays with the school.
-    return all.map(({ waiver: _w, short: _s, ...r }) => ({ ...r, rank: rank ? r.rank : null, outcomeName: outcomes()[r.outcome], areaList: r.areaList.map((a) => ({ ...a, name: itemName(a) })) }));
+    return all.map(({ waiver: _w, short: _s, ...r }) => ({ ...r, rank: rank ? r.rank : null, outcomeName: outcomeName(r.outcome, r.outcomeWord), areaList: r.areaList.map((a) => ({ ...a, name: itemName(a) })) }));
   }
 
   /** A ten-minute link to a year's card, opened outside the app. */

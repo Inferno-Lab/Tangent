@@ -47,6 +47,9 @@ for (const p of C.rawOf(C.PERMISSION_CATALOG)) add(p.area);
 { const IN = C.COUNTRY_PACKS.IN; add(IN['privacy.notice']); [...IN['leave.reasons'], ...IN['visitors.idTypes']].forEach(add);
   for (const f of [...IN['people.addressFormat'], ...Object.values(IN['fields.custom']).flat()]) { add(f.label); add(f.patternHint); }
   for (const c of C.rawOf(C.CURRICULA)) if (!c.countries || c.countries.includes('IN')) for (const s of c.settings['grading.schemes'] ?? []) add(s.name); }
+// Each board's outcome words ("Compartment", "Detained"): read out in the reader's language.
+for (const c of C.rawOf(C.CURRICULA)) for (const st of c.settings['exams.structures'] ?? []) Object.values(st.words ?? {}).forEach(add);
+for (const k of Object.keys(C.COUNTRY_PACKS)) for (const x of C.COUNTRY_PACKS[k]['classes.subjectKinds'] ?? []) add(x.name);
 for (const s of [START['letters.family'], START['letters.student'], ...START['admissions.sources'], 'Form received', 'Entrance test booked', 'Seat offered; the family is told', START['tax.name'], START['tax.numberLabel'], ...['cash', 'upi', 'card', 'netbanking', 'cheque'].map((m) => `Paid by ${m}`), 'Leave answered', 'Certificate issued', 'Gate pass answered', 'Visitor answered', 'Tuition', 'Transport', 'Library', 'Certificates', 'Late fine', 'Walk in', 'Cash', 'UPI', 'Card', 'Net banking', 'Cheque']) add(s);
 // The usual wording of each message to families and staff (sent in each person's language).
 for (const e of C.rawOf(C.MESSAGE_EVENTS)) add(e.text);

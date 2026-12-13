@@ -8,7 +8,7 @@ beforeAll(async () => { h = await startHarness(); token = await h.login(); }, 24
 afterAll(async () => { await h?.close(); });
 const call = (method: string, url: string, body?: object, as = token) => h.call(method as 'GET', url, { token: as, body });
 
-const STRUCTURE = { key: 'upper', name: 'Upper', grades: [10], passPct: 40, graceMarks: 3, graceSubjects: 1, retakeUpTo: 1, minAttendancePct: 0,
+const STRUCTURE = { key: 'upper', name: 'Upper', grades: [10], passPct: 40, graceMarks: 3, graceSubjects: 1, retakeUpTo: 1, minAttendancePct: 0, words: { repeat: 'Detained' },
   parts: [{ key: 'final', name: 'Final paper', max: 80, kinds: ['yf'], how: 'latest' }, { key: 'class', name: 'Class tests', max: 20, kinds: ['yt'], how: 'best', best: 1 }] };
 
 describe('the year’s result', () => {
@@ -49,9 +49,11 @@ describe('the year’s result', () => {
     const of = (i: number) => now.students.find((s: any) => s.studentId === kids[i].studentId);
     expect(of(3).outcome).toBe('passed');
     expect(of(3).subjects[0].parts.map((p: any) => p.got)).toEqual([48, 12]);
-    expect(of(0)).toMatchObject({ outcome: 'passed' });
+    expect(of(0)).toMatchObject({ outcome: 'grace', outcomeName: 'Passed with grace marks' });
     expect(of(0).subjects[0]).toMatchObject({ grace: 2, pass: true });
     expect([of(1).outcome, of(2).outcome]).toEqual(['retake', 'repeat']);
+    // The school's own word for an outcome, the usual one where it has none.
+    expect([of(1).outcomeName, of(2).outcomeName, of(3).outcomeName]).toEqual(['To retake the subjects not passed', 'Detained', 'Passed']);
 
     const term = now.terms[0]?.id ?? null;
     const rate = (area: string, value: string) => call('PUT', '/v1/results/year/areas', { classId, termId: term, ratings: [{ studentId: kids[0].studentId, area, value }] });
@@ -73,7 +75,7 @@ describe('the year’s result', () => {
       const parent = await h.login(phone);
       const mine = await call('GET', `/v1/f/results/year?studentId=${kids[0].studentId}`, undefined, parent);
       expect(mine.status, mine.text).toBe(200);
-      expect(mine.json[0]).toMatchObject({ outcome: 'passed', remark: 'Keep it up.' });
+      expect(mine.json[0]).toMatchObject({ outcome: 'grace', outcomeName: 'Passed with grace marks', remark: 'Keep it up.' });
       expect(Object.keys(mine.json[0])).not.toContain('waiver');
       expect((await call('GET', `/v1/f/results/year?studentId=${kids[1].studentId}`, undefined, parent)).status).toBe(403);
       const link = await call('POST', `/v1/f/results/year/${mine.json[0].yearId}/link?studentId=${kids[0].studentId}`, undefined, parent);

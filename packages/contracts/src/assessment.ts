@@ -46,6 +46,15 @@ export const AssessmentStructure = z.object({
   retakeUpTo: z.number().int().min(0).max(15).default(0),
   /** The share of days a student must attend to sit the final exams; 0: none. */
   minAttendancePct: z.number().min(0).max(100).default(0),
+  /**
+   * Whether a student who does not pass may be held back: yes; only after a re-exam they also fail (India's rule for V and
+   * VIII); or never (no detention: they move up, their subjects say what they did not pass).
+   */
+  detention: z.enum(['yes', 'afterRetake', 'never']).default('yes'),
+  /** The kind of exam (exams.types) that is the re-exam: passing it passes the subject; ''  none. */
+  retakeKind: z.string().max(32).default(''),
+  /** The school's own words for each outcome ("Promoted", "Compartment", "Detained"); none: the usual ones. */
+  words: z.object(Object.fromEntries(['passed', 'grace', 'retake', 'repeat'].map((k) => [k, z.string().trim().max(60).optional()])) as Record<'passed' | 'grace' | 'retake' | 'repeat', z.ZodOptional<z.ZodString>>).default({}),
 }).refine((s) => new Set(s.parts.map((p) => p.key)).size === s.parts.length, { message: 'Two parts have the same key', path: ['parts'] });
 export type AssessmentStructure = z.infer<typeof AssessmentStructure>;
 export const AssessmentStructures = z.array(AssessmentStructure).max(30).refine((l) => new Set(l.map((s) => s.key)).size === l.length, 'Two have the same key');
@@ -76,8 +85,14 @@ export function structureFor(list: readonly AssessmentStructure[], grade: number
 
 export interface SubjectMarks { subjectId: string; name: string; kind: string; credits: number | null; marks: { kind: string; pct: number; absent: boolean; on: string }[] }
 export interface PartResult { key: string; name: string; max: number; got: number | null; pass: boolean }
-export interface SubjectResult { subjectId: string; name: string; credits: number | null; parts: PartResult[]; total: number | null; max: number; pct: number | null; grace: number; pass: boolean }
-export type YearOutcome = 'passed' | 'retake' | 'repeat' | 'incomplete';
+export interface SubjectResult {
+  subjectId: string; name: string; credits: number | null; parts: PartResult[]; total: number | null; max: number; pct: number | null; grace: number; pass: boolean;
+  /** Sat the re-exam (the structure's retakeKind): its result is what decides the subject now. */
+  retaken?: boolean;
+}
+/** passed with grace marks is `grace`; a school's own words for each come from its structure (`words`). */
+export type YearOutcome = 'passed' | 'grace' | 'retake' | 'repeat' | 'incomplete';
+export const YEAR_OUTCOMES = ['passed', 'grace', 'retake', 'repeat', 'incomplete'] as const satisfies readonly YearOutcome[];
 
 /** A student's year, subject by subject, by the school's own structure. Marks come in as percentages, so a paper out of 50 feeds a part of 20. */
 export function yearResult(list: readonly AssessmentStructure[], grade: number | null, subjects: readonly SubjectMarks[], round: 'nearest' | 'up' | 'down' = 'nearest', decimals = 0): {
@@ -100,8 +115,12 @@ export function yearResult(list: readonly AssessmentStructure[], grade: number |
     const max = parts.reduce((a, p) => a + p.max, 0);
     const total = marked.length === parts.length ? Math.round(marked.reduce((a, p) => a + p.got!, 0) * 100) / 100 : null;
     const raw = total === null ? null : (total / max) * 100;
+    const pass = raw !== null && raw >= st.passPct - 1e-9 && parts.every((p) => p.pass);
+    // Not passed, then sat the re-exam: the re-exam decides the subject (missing it is failing it).
+    const re = pass || !st.retakeKind ? undefined : s.marks.filter((m) => m.kind === st.retakeKind).sort((a, b) => a.on.localeCompare(b.on)).at(-1);
     return { subjectId: s.subjectId, name: s.name, credits: s.credits, parts, total, max, pct: raw === null ? null : roundPct(raw, round, decimals), grace: 0,
-      pass: raw !== null && raw >= st.passPct - 1e-9 && parts.every((p) => p.pass), needs: raw === null ? Infinity : st.passPct - raw, partsPass: parts.every((p) => p.pass) };
+      pass: pass || (!!re && !re.absent && re.pct >= st.passPct - 1e-9), ...(re ? { retaken: true } : {}),
+      needs: raw === null || re ? Infinity : st.passPct - raw, partsPass: parts.every((p) => p.pass) };
   });
   // Marks added to bring a subject to its pass go where the fewest are needed; a part failed on its own is never graced.
   let left = rules?.graceSubjects ?? 0;
@@ -112,10 +131,24 @@ export function yearResult(list: readonly AssessmentStructure[], grade: number |
   }
   const whole = out.length > 0 && out.every((s) => s.total !== null);
   const pct = whole ? roundPct((out.reduce((a, s) => a + s.total! + s.grace, 0) / out.reduce((a, s) => a + s.max, 0)) * 100, round, decimals) : null;
-  const failed = out.filter((s) => !s.pass).length;
-  const outcome: YearOutcome = !whole ? 'incomplete' : failed === 0 && pct! >= (rules?.overallPct ?? 0) ? 'passed' : failed > 0 && failed <= (rules?.retakeUpTo ?? 0) ? 'retake' : 'repeat';
+  const failed = out.filter((s) => !s.pass);
+  const graced = out.some((s) => s.grace > 0);
+  const met = failed.length === 0 && pct! >= (rules?.overallPct ?? 0);
+  // Held back as the school's rule allows: never (they move up), only once a re-exam is failed too, or as the retake limit says.
+  const held: YearOutcome = rules?.detention === 'never' ? 'passed'
+    : rules?.detention === 'afterRetake' ? (failed.some((s) => s.retaken) ? 'repeat' : 'retake')
+    : failed.length > 0 && failed.length <= (rules?.retakeUpTo ?? 0) ? 'retake' : 'repeat';
+  const outcome: YearOutcome = !whole ? 'incomplete' : met ? (graced ? 'grace' : 'passed') : held;
   return { subjects: out.map(({ needs: _n, partsPass: _p, ...s }) => s), pct, outcome };
 }
+
+/** What an outcome is called: the school's own word for it, or the usual one (English: the server reads it out in each language). */
+export function outcomeWord(st: Pick<AssessmentStructure, 'words'> | null | undefined, o: YearOutcome): string {
+  return (o !== 'incomplete' && st?.words?.[o]) || OUTCOME_WORDS[o];
+}
+export const OUTCOME_WORDS: Record<YearOutcome, string> = {
+  passed: 'Passed', grace: 'Passed with grace marks', retake: 'To retake the subjects not passed', repeat: 'To repeat the year', incomplete: 'Not complete yet',
+};
 
 /** A grade point average weighed by each subject's credits (alike where none are set). */
 export function creditGpa(rows: readonly { points: number | null; credits: number | null }[]): number | null {
@@ -130,6 +163,8 @@ export interface YearStudent {
   studentId: string; name: string; rollNo: string;
   subjects: (SubjectResult & { grade: string; points: number | null })[];
   pct: number | null; grade: string; gpa: number | null; rank: number | null; outcome: YearOutcome;
+  /** The school's own word for the outcome as it set it (kept with the result), and the outcome as the reader reads it. */
+  outcomeWord: string; outcomeName: string;
   /** Days attended, as a share of the days a roll was taken (null: none was). */
   attendancePct: number | null;
   /** Below what the school asks before the finals, and why they may sit them all the same. */

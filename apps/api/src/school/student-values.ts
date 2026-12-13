@@ -3,7 +3,9 @@ import { customText, dateInWords, fmtDate, fmtMoney, fmtNumber, joinAddress, lis
 import { schoolContext } from '@tangent/tenancy';
 
 /** The year's outcome in words (one home: the year's results, its sheet and every document read it). */
-export const outcomes = (): Record<YearOutcome, string> => ({ passed: tx('Passed'), retake: tx('To retake the subjects not passed'), repeat: tx('To repeat the year'), incomplete: tx('Not complete yet') });
+export const outcomes = (): Record<YearOutcome, string> => ({ passed: tx('Passed'), grace: tx('Passed with grace marks'), retake: tx('To retake the subjects not passed'), repeat: tx('To repeat the year'), incomplete: tx('Not complete yet') });
+/** An outcome in the reader's language: the school's own word for it (from its structure, kept with the result), or the usual one. */
+export const outcomeName = (o: YearOutcome, word?: string | null): string => (word && o !== 'incomplete' ? tx(word) : outcomes()[o] ?? '');
 
 type Db = { query: <R>(sql: string, params?: unknown[]) => Promise<{ rows: R[] }> };
 const long = (d: string | null | undefined) => (d ? fmtDate(d, 'long') : '');
@@ -91,12 +93,12 @@ export async function studentValues(db: Db, settings: Record<string, unknown>, s
       'select r.outcome, r.result, y.label from year_results r join academic_years y on y.id = r.year_id where r.student_id = $1 order by y.starts_on desc', [studentId])).rows;
     const pct = (x: { pct?: number | null }) => (x.pct == null ? '' : `${fmtNumber(Number(x.pct))}%`);
     const r = rs[0];
-    out.yearResult = r ? outcomes()[r.outcome] ?? '' : '';
-    out.promoted = r ? (r.outcome === 'passed' ? tx('Yes') : tx('No')) : '';
+    out.yearResult = r ? outcomeName(r.outcome, (r.result as { outcomeWord?: string }).outcomeWord) : '';
+    out.promoted = r ? (r.outcome === 'passed' || r.outcome === 'grace' ? tx('Yes') : tx('No')) : '';
     out.lastResult = r ? [r.label, pct(r.result), r.result.grade ?? ''].filter(Boolean).join(' · ') : '';
     out.results = rs.slice().reverse().map((x) => tx('{year}, {class}: {subjects}. {result}', {
       year: x.label, class: x.result.className ?? '', subjects: (x.result.subjects ?? []).map((sub) => `${sub.name} ${sub.grade ?? ''}`.trim()).join(', '),
-      result: [pct(x.result), x.result.grade ?? '', outcomes()[x.outcome] ?? ''].filter(Boolean).join(' · '),
+      result: [pct(x.result), x.result.grade ?? '', outcomeName(x.outcome, (x.result as { outcomeWord?: string }).outcomeWord)].filter(Boolean).join(' · '),
     })).join('\n');
   }
   return out;

@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fmtNumber, itemName, type ReportArea, type YearResults, type YearStudent } from '@tangent/contracts';
+import { YEAR_OUTCOMES, fmtNumber, itemName, type ReportArea, type YearResults, type YearStudent } from '@tangent/contracts';
 import { AreaField, Dialog, EmptyNote, EmptyState, FormError, Select, SelectField, saveFile, t, useShake } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { openPdf, problem, stamp } from '../../app/kit';
 
-const OUTCOME = {
-  passed: { text: t('admin.year_results.passed'), tone: 'g' }, retake: { text: t('admin.year_results.retake'), tone: 'a' },
-  repeat: { text: t('admin.year_results.repeat'), tone: 'c' }, incomplete: { text: t('admin.year_results.incomplete'), tone: '' },
-} as const;
+// The colour of each outcome; its words are the school's own (the server reads them out: outcomeName).
+const TONE = { passed: 'g', grace: 'g', retake: 'a', repeat: 'c', incomplete: '' } as const;
 
 /** The year's result of a class: made by the school's own rules from the year's exams, with the areas beside the marks, and sent to families once. */
 export function YearResultsTab({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
@@ -58,7 +56,7 @@ export function YearResultsTab({ tabs }: { tabs: React.ReactNode }) { const app 
         <div className="stack" style={{ gap: 16 }}>
           <div className="tgrow">
             <span className={`chip ${r.releasedAt ? 'g' : 'a'}`}>{r.releasedAt ? t('admin.year_results.out_since', { day: stamp(r.releasedAt) }) : t('admin.year_results.not_out')}</span>
-            {(['passed', 'retake', 'repeat', 'incomplete'] as const).filter((o) => count(o)).map((o) => <span key={o} className={`chip ${OUTCOME[o].tone}`}>{OUTCOME[o].text}: {fmtNumber(count(o))}</span>)}
+            {YEAR_OUTCOMES.filter((o) => count(o)).map((o) => <span key={o} className={`chip ${TONE[o]}`}>{r.students.find((s) => s.outcome === o)!.outcomeName}: {fmtNumber(count(o))}</span>)}
             {short > 0 && <span className="chip c">{t('admin.year_results.n_short', { n: short, pct: r.minAttendancePct })}</span>}
           </div>
           {!r.students.length ? <section className="card"><EmptyNote icon="people" title={t('admin.year_results.no_students')} body={t('admin.year_results.no_students_body')} /></section> : (
@@ -71,7 +69,7 @@ export function YearResultsTab({ tabs }: { tabs: React.ReactNode }) { const app 
                       <span className="num">{s.rollNo || '–'}</span><b style={{ font: '700 14px var(--fb)', overflowWrap: 'anywhere' }}>{s.name}</b>
                       <span className="num">{s.pct === null ? '–' : `${fmtNumber(s.pct)}%`}</span><span>{s.grade || '–'}</span>
                       <span className="num">{s.attendancePct === null ? '–' : `${fmtNumber(s.attendancePct)}%`}</span>
-                      <span className="tgrow"><span className={`chip ${OUTCOME[s.outcome].tone}`}>{OUTCOME[s.outcome].text}</span>{s.short && <span className={`chip ${s.waiver ? '' : 'c'}`}>{s.waiver ? t('admin.year_results.allowed') : t('admin.year_results.short')}</span>}</span>
+                      <span className="tgrow"><span className={`chip ${TONE[s.outcome]}`}>{s.outcomeName}</span>{s.short && <span className={`chip ${s.waiver ? '' : 'c'}`}>{s.waiver ? t('admin.year_results.allowed') : t('admin.year_results.short')}</span>}</span>
                     </div></button>
                   ))}
                 </div>
@@ -100,7 +98,7 @@ function StudentDialog({ s, r, classId, onClose, onPrint, onSaved }: { s: YearSt
     return out;
   }, onSuccess: onSaved, onError: (e) => { setErr(problem(e)); shake.hit(); } });
   return (
-    <Dialog title={s.name} tag={{ text: OUTCOME[s.outcome].text, tone: OUTCOME[s.outcome].tone || 'v' }} onClose={onClose} width={640} shake={shake.cls}>
+    <Dialog title={s.name} tag={{ text: s.outcomeName, tone: TONE[s.outcome] || 'v' }} onClose={onClose} width={640} shake={shake.cls}>
       <div className="stack">
         <div className="tgrow">
           <span className="chip v">{s.pct === null ? t('admin.year_results.incomplete') : `${fmtNumber(s.pct)}%`}{s.grade ? ` · ${s.grade}` : ''}</span>

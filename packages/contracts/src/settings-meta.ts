@@ -208,6 +208,10 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
       { key: 'passPct', label: 'Each subject passes at %', kind: 'number', min: 0, max: 100, decimals: true, start: 33 }, { key: 'overallPct', label: 'The whole passes at %', kind: 'number', min: 0, max: 100, decimals: true, start: 0 },
       { key: 'graceMarks', label: 'Marks that may be added', kind: 'number', min: 0, max: 20, decimals: true, start: 0 }, { key: 'graceSubjects', label: 'In up to so many subjects', kind: 'number', min: 0, max: 10, start: 0 },
       { key: 'retakeUpTo', label: 'Subjects that can be retaken', kind: 'number', min: 0, max: 15, start: 0 }, { key: 'minAttendancePct', label: 'Attendance needed for finals, %', kind: 'number', min: 0, max: 100, start: 0 },
+      { key: 'detention', label: 'Who does not pass may be held back', kind: 'enum', start: 'yes', options: [['yes', 'Yes, past the subjects that can be retaken'], ['afterRetake', 'Only after failing a re-exam too'], ['never', 'Never: they move up']] },
+      { key: 'retakeKind', label: 'The re-exam', kind: 'enum', from: 'exams.types', start: '', options: [['', 'None']] },
+      { key: 'words.passed', label: 'Passed is called', kind: 'text', example: 'Promoted' }, { key: 'words.grace', label: 'Passed with grace is called', kind: 'text', example: 'Promoted with grace' },
+      { key: 'words.retake', label: 'To retake is called', kind: 'text', example: 'Compartment' }, { key: 'words.repeat', label: 'To repeat the year is called', kind: 'text', example: 'Detained' },
       { key: 'subjectKinds', label: 'Only for these kinds of subject', kind: 'pick', from: 'classes.subjectKinds', start: [] },
       { key: 'parts', label: 'Parts of a subject', kind: 'rows', max: 10, start: [], rows: [
         { key: 'name', label: 'Part', kind: 'text', named: true, example: 'Written exam' }, { key: 'max', label: 'Counts', kind: 'number', min: 1, max: 1000, start: 100 },
@@ -226,7 +230,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   },
   'results.card': {
     group: 'exams', label: 'What the year’s report card shows', kind: 'multi',
-    options: [['parts', 'Each part of a subject'], ['areas', 'Areas beside the marks'], ['attendance', 'Attendance'], ['remark', 'The remark'], ['outcome', 'What follows: passed, retake or repeat']],
+    options: [['parts', 'Each part of a subject'], ['areas', 'Areas beside the marks'], ['attendance', 'Attendance'], ['remark', 'The remark'], ['outcome', 'What follows: passed, retake or repeat, in the school’s words']],
   },
   'exams.remarks': { group: 'exams', label: 'Remarks to pick from', kind: 'list', max: 60, help: 'Short remarks a teacher can pick for a student’s report card (they can still write their own). Each can be written in the school’s other languages.' },
   'exams.bestOf': { group: 'exams', label: 'Only the best so many count', kind: 'weights', max: 20, help: 'For a kind of exam, how many of a student’s best results count in the year’s result (3: the best three unit tests). Empty: every one.' },

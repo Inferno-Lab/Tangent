@@ -21,14 +21,19 @@ export function RowsEditor({ fields, value, max, disabled, values, languages, on
   languages: string[]; onChange: (v: Row[]) => void; depth?: number;
 }) {
   const put = (i: number, patch: Row) => onChange(value.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const choices = (f: RowField): { value: string; label: string }[] => f.from
-    ? ((values[f.from] as ListItem[] | undefined) ?? []).filter((x) => x.active !== false).map((x) => ({ value: x.key, label: x.name }))
-    : (f.options ?? []).map(([v, l]) => ({ value: v, label: l }));
+  // A field may sit one level in (`words.passed`): read and written inside its object.
+  const read = (row: Row, k: string): unknown => { const [a, b] = k.split('.') as [string, string?]; return b ? (row[a] as Row | undefined)?.[b] : row[a]; };
+  const write = (row: Row, k: string, x: unknown): Row => { const [a, b] = k.split('.') as [string, string?]; return b ? { [a]: { ...(row[a] as Row | undefined), [b]: x } } : { [a]: x }; };
+  // Another setting's list, after any fixed choices (a "none" first).
+  const choices = (f: RowField): { value: string; label: string }[] => [
+    ...(f.options ?? []).map(([v, l]) => ({ value: v, label: l })),
+    ...(f.from ? ((values[f.from] as ListItem[] | undefined) ?? []).filter((x) => x.active !== false).map((x) => ({ value: x.key, label: x.name })) : []),
+  ];
   const blank = (): Row => ({ key: `r${Date.now().toString(36)}${value.length}`, ...Object.fromEntries(fields.filter((f) => f.start !== undefined).map((f) => [f.key, f.start])) });
 
   const control = (f: RowField, row: Row, i: number) => {
-    const v = row[f.key];
-    const set = (x: unknown) => put(i, { [f.key]: x });
+    const v = read(row, f.key);
+    const set = (x: unknown) => put(i, write(row, f.key, x));
     switch (f.kind) {
       case 'text': return <div key={f.key} style={{ flex: '1 1 200px', minWidth: 0 }}><Field label={f.label} placeholder={f.example} value={String(v ?? '')} maxLength={f.max ?? 60} disabled={disabled} onChange={set} /></div>;
       case 'number': return <div key={f.key} style={{ width: 150 }}><NumberField label={f.label} min={f.min} max={f.max} decimals={f.decimals} value={v == null ? '' : String(v)} disabled={disabled} onChange={(x) => set(x === '' ? f.start ?? null : Number(x))} /></div>;
@@ -44,8 +49,8 @@ export function RowsEditor({ fields, value, max, disabled, values, languages, on
     }
   };
   const below = (f: RowField, row: Row, i: number) => {
-    const v = row[f.key];
-    const set = (x: unknown) => put(i, { [f.key]: x });
+    const v = read(row, f.key);
+    const set = (x: unknown) => put(i, write(row, f.key, x));
     if (f.kind === 'pick') { const on = (v as string[] | undefined) ?? []; const all = choices(f);
       return <div key={f.key} className="tgrow" role="group" aria-label={f.label}><span className="help" style={{ margin: 0 }}>{f.label}</span>
         {all.map((c) => <button key={c.value} type="button" className={`chip ${on.includes(c.value) ? 'v' : ''}`} aria-pressed={on.includes(c.value)} disabled={disabled} style={{ cursor: disabled ? 'default' : 'pointer' }}

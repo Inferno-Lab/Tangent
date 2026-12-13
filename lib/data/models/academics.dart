@@ -415,7 +415,7 @@ class YearResult {
       grade: j['grade'] as String? ?? '',
       gpa: j['gpa'] as num?,
       outcome: j['outcomeName'] as String? ?? '',
-      passed: j['outcome'] == 'passed',
+      passed: j['outcome'] == 'passed' || j['outcome'] == 'grace',
       attended: j['attendancePct'] as num?,
       remark: j['remark'] as String? ?? '',
       subjects: [
