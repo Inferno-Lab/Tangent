@@ -70,6 +70,9 @@ describe('blueprints', () => {
     const steps = (await h.c('GET', '/console/v1/blueprints', { token: t })).json.find((b: any) => b.key === 'default-local').steps.map((s: any) => (s.key === 'build-profile' ? { ...s, enabled: false } : s));
     const v2 = await h.c('POST', '/console/v1/blueprints', { token: t, body: { key: 'default-local', name: 'Standard setup (local)', target: 'local', plan: null, steps } });
     expect(v2.json.version).toBe(2);
+    // Saved again unchanged (a switch turned and turned back): no third version of the same recipe.
+    const same = await h.c('POST', '/console/v1/blueprints', { token: t, body: { key: 'default-local', name: 'Standard setup (local)', target: 'local', plan: null, steps } });
+    expect(same.json.version).toBe(2);
     const review = await h.c('POST', '/console/v1/wizard/review', { token: t, body: wizardPayload('reviewme') });
     expect(review.json.willDo.map((w: any) => w.key)).not.toContain('build-profile');
   });

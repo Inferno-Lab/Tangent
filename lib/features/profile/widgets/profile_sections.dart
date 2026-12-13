@@ -16,6 +16,7 @@ import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/ui.dart';
+import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/features/auth/widgets/account_sheets.dart';
 import 'package:tangent/features/auth/widgets/password_sheets.dart';
@@ -100,14 +101,15 @@ class _Figures extends StatelessWidget {
         onTap: onTap,
         label: '${label.tr} $value',
         child: Container(
-          height: 76,
+          // Room for a two-line label: "Attendance this month" and its Hindi and Gujarati do not fit one line on a phone.
+          height: 92,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.panel), border: Border.all(color: c.line)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.cap),
+              Text(label.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.cap),
               Text(
                 value,
                 maxLines: 1,
@@ -123,7 +125,7 @@ class _Figures extends StatelessWidget {
     final four = items.take(4).toList();
     if (four.isEmpty) return const SizedBox.shrink();
     return SizedBox(
-      height: four.length > 2 ? 160 : 76,
+      height: four.length > 2 ? 192 : 92,
       child: AnimatedSwitcher(
         duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
         child: Column(
@@ -133,9 +135,9 @@ class _Figures extends StatelessWidget {
               if (i > 0) const SizedBox(height: 8),
               Row(
                 children: [
+                  // An odd last figure takes the whole row rather than leave half of it empty.
                   Expanded(child: tile(four[i])),
-                  const SizedBox(width: 8),
-                  Expanded(child: i + 1 < four.length ? tile(four[i + 1]) : const SizedBox.shrink()),
+                  if (i + 1 < four.length) ...[const SizedBox(width: 8), Expanded(child: tile(four[i + 1]))],
                 ],
               ),
             ],
@@ -156,7 +158,7 @@ class ChildFigures extends StatelessWidget {
     return Obx(() {
       dash.state.value;
       final data = dash.snapshot;
-      if (data == null) return const SizedBox(height: 160);
+      if (data == null) return const SizedBox(height: 192);
       // A due line names its child by id, or only by first name (fees); a line naming neither is the child's own.
       final first = data.student.name.split(' ').first;
       final mine = data.due.where((d) => d.studentId != null ? d.studentId == data.student.id : (d.childName == null || d.childName == first));
@@ -166,9 +168,10 @@ class ChildFigures extends StatelessWidget {
       final teacher = data.teacherNames[data.schoolClass.classTeacherId] ?? '';
       return _Figures(id: data.student.id, items: [
         if (SchoolConfig.has('attendance'))
-          ('profile.tile_attendance', marked == 0 ? '—' : '${data.summary.percent.round()}%', marked == 0 ? null : AppColors.ok, () => Get.toNamed<void>(AppRoutes.attendance)),
+          ('profile.fig_attendance', marked == 0 ? '—' : '${data.summary.percent.round()}%', marked == 0 ? null : AppColors.ok, () => Get.toNamed<void>(AppRoutes.attendance)),
         if (SchoolConfig.has('homework')) ('profile.fig_homework', '$homework', null, () => Get.toNamed<void>(AppRoutes.homework)),
-        if (SchoolConfig.has('fees'))
+        // Fees are the family's: a student is never shown them (the server refuses them too).
+        if (SchoolConfig.has('fees') && Get.find<AuthService>().role == UserRole.parent)
           ('profile.fig_fees', fees == 0 ? 'profile.fig_none'.tr : Formatters.money(fees), fees == 0 ? null : context.app.badText, () => Get.toNamed<void>(AppRoutes.fees)),
         if (teacher.isNotEmpty) ('profile.fig_class_teacher', teacher, null, null),
       ]);
@@ -185,7 +188,7 @@ class TeacherFigures extends StatelessWidget {
     final t = Get.find<TeacherHomeController>();
     return Obx(() {
       t.state.value;
-      if (t.teacher == null) return const SizedBox(height: 160);
+      if (t.teacher == null) return const SizedBox(height: 192);
       final lessons = t.today.where((p) => p.slot.kind == PeriodKind.klass).length;
       return _Figures(id: t.teacher!.id, items: [
         ('profile.fig_classes', '${t.classes.length}', null, () => ShellController.showTab('classes')),

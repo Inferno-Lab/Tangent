@@ -227,6 +227,8 @@
  "ui.settings.only_at_set_hours": "Only at set hours",
  "ui.settings.only_when": "Only when it has",
  "ui.settings.only_when_nothing_is_owed": "Only when nothing is owed",
+ "ui.settings.only_for_students_who_left": "Only for students who have left",
+ "ui.settings.once_per_student": "Once per student",
  "ui.settings.other_languages": "Other languages",
  "ui.settings.own_numbering": "Its own numbering",
  "ui.settings.page_size": "Page size",

@@ -4,7 +4,7 @@ import {
   DataRequestCreate, DataRequestDecision, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EventSave, ExamCreate, ExamMarksPut, HomeworkCreate, HomeworkMarks, InvoiceListQuery, StaffCreate, StaffPatch,
   ThreadCreate, ThreadPatch, ThreadReply, ReportQuery, StudentImport, schoolToday, tx,
   type DataRequestRow, type EnquiryRow, type EventReply, type EventRow, type ExamMarksView, type ImportResult, type ExamResults, type ExamRow, type HomeworkDetail, type HomeworkRow, type InvoiceListRow, type InvoiceListSummary, type Paged,
-  type ReceiptRow, type ReportData, type ReportInfo, RoleDefSave, type RoleRow, type StaffRow, type SubjectRow, EnquiryApply, type ApplyInfo, ExamRemarksPut, type StudentDetail, type ThreadDetail, type ThreadRow,
+  type ReceiptRow, type ReportData, type ReportInfo, RoleDefSave, type RoleRow, type StaffRow, type StaffName, type SubjectRow, EnquiryApply, type ApplyInfo, ExamRemarksPut, type StudentDetail, type ThreadDetail, type ThreadRow,
 } from '@tangent/contracts';
 import { z } from 'zod';
 import { ZodPipe, asXlsx } from '@tangent/nest-kit';
@@ -133,6 +133,12 @@ export class PeopleController {
   @Get('staff') @Require('staff.read')
   staff(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(Q)) q: z.infer<typeof Q>): Promise<StaffRow[]> {
     return this.people.staff(t, q, u);
+  }
+
+  // Everyone on the staff picks colleagues by name (a lesson's teacher, a meeting's, a report's reader): no contacts in it.
+  @Get('staff/names')
+  staffNames(@Tenant() t: TenantCtx): Promise<StaffName[]> {
+    return this.people.names(t);
   }
 
   @Post('staff') @Require('staff.write')

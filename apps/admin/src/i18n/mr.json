@@ -432,7 +432,6 @@
  "admin.fee_structure.concessions_apply": "सवलती लागू",
  "admin.fee_structure.could_not_save": "जतन करता आले नाही.",
  "admin.fee_structure.discard_changes": "बदल रद्द करा",
- "admin.fee_structure.each_month_on_an_overdue": "थकित बीजकावर दरमहा {late}%",
  "admin.fee_structure.fee_head": "शुल्क प्रकार {p0}",
  "admin.fee_structure.fee_heads": "शुल्क प्रकार",
  "admin.fee_structure.fee_heads_saved": "शुल्क प्रकार जतन केले.",

@@ -122,6 +122,7 @@ describe('the account', () => {
   it('names devices in plain words', () => {
     expect(deviceOf('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36')).toBe('Chrome, Windows');
     expect(deviceOf('Dart/3.5 (dart:io)')).toBe('Tangent app');
+    expect(deviceOf('Dart/3.5 (dart:io)', 'Sunrise Valley')).toBe('Sunrise Valley');
     expect(deviceOf(null)).toBe('Unknown device');
   });
 

@@ -192,7 +192,11 @@ describe('the school’s own steps for a request', () => {
     expect(one.json).toMatchObject({ status: 'pending', step: { at: 2, of: 2, name: 'Head decides' } });
     // The one who took a step does not take the next.
     expect((await decide(office, 'approve')).status).toBe(403);
-    const two = await decide(principal, 'approve');
+    // A press made on step 1 as it was shown, after the office took it: refused, so the head does not take step 2 unseen.
+    const stale = await h.call('POST', `/v1/approvals/${leave}/decision`, { token: principal, body: { decision: 'approve', step: 1 } });
+    expect(stale.status).toBe(409);
+    expect(stale.json).toMatchObject({ code: 'conflict', message: 'Someone has already taken this step.' });
+    const two = await h.call('POST', `/v1/approvals/${leave}/decision`, { token: principal, body: { decision: 'approve', step: 2 } });
     expect(two.json.status).toBe('approved');
     expect(two.json.step.done.map((d: any) => d.name)).toEqual(['Office checks', 'Head decides']);
     const back = await decide(principal, 'undo');

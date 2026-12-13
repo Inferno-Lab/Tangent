@@ -432,7 +432,6 @@
  "admin.fee_structure.concessions_apply": "Se aplican descuentos",
  "admin.fee_structure.could_not_save": "No se pudo guardar.",
  "admin.fee_structure.discard_changes": "Descartar cambios",
- "admin.fee_structure.each_month_on_an_overdue": "{late} % al mes sobre una factura vencida",
  "admin.fee_structure.fee_head": "Concepto {p0}",
  "admin.fee_structure.fee_heads": "Conceptos de cuota",
  "admin.fee_structure.fee_heads_saved": "Conceptos guardados.",

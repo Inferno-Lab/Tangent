@@ -38,7 +38,7 @@ class MeetingsView extends GetView<MeetingsController> {
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.events,
           emptyTitle: 'meetings.empty',
-          emptyBody: 'meetings.empty_body',
+          emptyBody: 'meetings.empty_body'.own,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

@@ -415,7 +415,7 @@ export class Messenger {
     const out: OutMsg[] = [];
     for (const w of who.filter((x) => !off.has(digits(x.to)))) {
       const lang = langs.get(digits(w.to)) ?? schoolLang;
-      const vars = schoolContext.run({ ...schoolContext.getStore(), lang }, () => Object.fromEntries(Object.entries({ ...w.vars, school: w.vars.school ?? school }).map(([k, v]) => [k, String(typeof v === 'function' ? v() : v)])));
+      const vars = schoolContext.run({ ...schoolContext.getStore(), lang }, () => Object.fromEntries(Object.entries({ ...w.vars, school: w.vars.school ?? school, app: w.vars.app ?? t.info.appName }).map(([k, v]) => [k, String(typeof v === 'function' ? v() : v)])));
       const body = textIn(lang).replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
       const m = { key, vars, body, sendAfter, lang };
       const before = out.length;
@@ -429,7 +429,7 @@ export class Messenger {
       if (send.has('push')) out.push({ ...m, channel: 'push', to: w.to, subject: school });
       if (send.has('sms')) out.push({ ...m, channel: 'sms', to: w.to });
       if (send.has('whatsapp')) out.push({ ...m, channel: 'whatsapp', to: w.to });
-      if (send.has('email') && w.email) out.push({ ...m, channel: 'email', to: w.email, subject: (lang !== 'en' && serverCatalogue(lang)[english.label]) || english.label });
+      if (send.has('email') && w.email) out.push({ ...m, channel: 'email', to: w.email, subject: (lang !== 'en' && serverCatalogue(lang)[english.title ?? english.label]) || (english.title ?? english.label) });
       if (out.length > before) reached++;
     }
     await this.sendMany(t, out);

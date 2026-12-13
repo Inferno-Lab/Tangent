@@ -116,37 +116,34 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
               for (final (i, d) in days.indexed) ...[
                 if (i > 0) const SizedBox(width: 6),
                 Expanded(
-                  child: Semantics(
-                    button: true,
+                  child: Pressable(
                     selected: due != null && DateUtils.isSameDay(d, due),
                     label: DateFormat('EEEE d MMMM').format(d),
                     excludeSemantics: true,
-                    child: Pressable(
-                      onTap: () => controller.due.value = d,
-                      child: AnimatedContainer(
-                        duration: AppMotion.t2,
-                        curve: kEase,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          color: due != null && DateUtils.isSameDay(d, due) ? c.ink : c.paper,
-                          borderRadius: BorderRadius.circular(12),
-                          border: due != null && DateUtils.isSameDay(d, due) ? null : Border.all(color: c.line),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '${d.day}',
-                              style: AppText.t(color: due != null && DateUtils.isSameDay(d, due) ? c.chalk : c.ink, height: 1.1),
-                            ),
-                            Text(
-                              DateFormat('EEE').format(d).toUpperCase(),
-                              style: AppText.tiny(color: due != null && DateUtils.isSameDay(d, due)
-                                    ? c.chalk.withValues(alpha: .7)
-                                    : c.ink3, height: 1.1),
-                            ),
-                          ],
-                        ),
+                    onTap: () => controller.due.value = d,
+                    child: AnimatedContainer(
+                      duration: AppMotion.t2,
+                      curve: kEase,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        color: due != null && DateUtils.isSameDay(d, due) ? c.ink : c.paper,
+                        borderRadius: BorderRadius.circular(12),
+                        border: due != null && DateUtils.isSameDay(d, due) ? null : Border.all(color: c.line),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '${d.day}',
+                            style: AppText.t(color: due != null && DateUtils.isSameDay(d, due) ? c.chalk : c.ink, height: 1.1),
+                          ),
+                          Text(
+                            DateFormat('EEE').format(d).toUpperCase(),
+                            style: AppText.tiny(color: due != null && DateUtils.isSameDay(d, due)
+                                  ? c.chalk.withValues(alpha: .7)
+                                  : c.ink3, height: 1.1),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -290,18 +287,15 @@ class _Step extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
+  Widget build(BuildContext context) => Pressable(
     label: label.tr,
     excludeSemantics: true,
-    child: Pressable(
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(color: context.app.paper2, shape: BoxShape.circle),
-        child: Icon(icon, size: 18, color: context.app.ink),
-      ),
+    onTap: onTap,
+    child: Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(color: context.app.paper2, shape: BoxShape.circle),
+      child: Icon(icon, size: 18, color: context.app.ink),
     ),
   );
 }

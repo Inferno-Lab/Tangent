@@ -161,55 +161,52 @@ class _Kid extends StatelessWidget {
             _ => ('teacher.present_t'.tr, c.okSoft, c.okText, AppIcons.present),
           };
     final av = c.spectrumFor(_avatar[student.name.hashCode.abs() % _avatar.length]);
-    return Semantics(
-      button: true,
+    return Pressable(
       label: '${student.name}, $label. ${'teacher.tap_to_change'.tr}',
       excludeSemantics: true,
-      child: Pressable(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: c.line))),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: av.soft, shape: BoxShape.circle),
-                child: Text(Avatar.initialsOf(student.name), style: context.type.capB.copyWith(color: av.ink)),
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: c.line))),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: av.soft, shape: BoxShape.circle),
+              child: Text(Avatar.initialsOf(student.name), style: context.type.capB.copyWith(color: av.ink)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(student.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.t),
+                  Text('teacher.roll'.trp({'n': student.rollNo}), style: context.type.s),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(student.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.t),
-                    Text('teacher.roll'.trp({'n': student.rollNo}), style: context.type.s),
-                  ],
-                ),
+            ),
+            const SizedBox(width: 8),
+            AnimatedContainer(
+              duration: AppMotion.t2,
+              curve: kEase,
+              height: 40,
+              constraints: const BoxConstraints(minWidth: 104),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(AppRadius.md)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 16, color: ink),
+                  const SizedBox(width: 6),
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.ts.copyWith(color: ink)),
+                ],
               ),
-              const SizedBox(width: 8),
-              AnimatedContainer(
-                duration: AppMotion.t2,
-                curve: kEase,
-                height: 40,
-                constraints: const BoxConstraints(minWidth: 104),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(AppRadius.md)),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(icon, size: 16, color: ink),
-                    const SizedBox(width: 6),
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.ts.copyWith(color: ink)),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

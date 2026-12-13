@@ -295,9 +295,9 @@ function Preview({ cfg, schoolId }: { cfg: SchoolConfig; schoolId: string }) { c
             </div>
           )}
           <div className="lbl" style={{ margin: '20px 0 8px' }}>{tr('console.config_tab.the_app_for_each_role')}</div>
-          {/* Only the roles that use the app get a tile; the ones turned off are named on one line under them (an "Off" tile
-              stood nearly empty beside the full ones). */}
-          <div className={tiles}>
+          {/* Only the roles that use the app get a row; the ones turned off are named on one line under them. One role a row:
+              side by side, a driver's few tabs stood nearly empty beside a parent's long list. */}
+          <div className="stack" style={{ gap: 10 }}>
             {APP_ROLES.filter((r) => p.data!.app.roles.includes(r)).map((r) => {
               const l = p.data!.app.layout[r];
               return (

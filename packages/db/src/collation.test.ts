@@ -34,3 +34,21 @@ describe.each(['school', 'registry'] as MigrationSet[])('%s key columns', (set) 
     } finally { await pool.end(); }
   });
 });
+
+describe('roll numbers', () => {
+  it('sort as numbers, not as text', async () => {
+    const pool = new pg.Pool({ connectionString: await ensureDatabase(server.url, 'collation_rolls'), max: 2 });
+    try {
+      await migrate(pool, 'school');
+      const { rows } = await pool.query<{ r: string }>(
+        `select r from unnest(array['10', '2', '1', '12A', '9']::text[]) r order by r collate "default"`);
+      expect(rows.map((x) => x.r)).not.toEqual(['1', '2', '9', '10', '12A']);
+      const sorted = await pool.query<{ r: string }>(
+        `with v(r) as (select unnest(array['10', '2', '1', '12A', '9']::text[])) select r::text from v order by (r collate "numeric")`);
+      expect(sorted.rows.map((x) => x.r)).toEqual(['1', '2', '9', '10', '12A']);
+      const col = await pool.query<{ coll: string }>(
+        "select co.collname coll from pg_attribute a join pg_collation co on co.oid = a.attcollation where a.attrelid = 'students'::regclass and a.attname = 'roll_no'");
+      expect(col.rows[0]?.coll).toBe('numeric');
+    } finally { await pool.end(); }
+  });
+});

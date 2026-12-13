@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/theme_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/translations/app_translations.dart';
+import 'package:tangent/data/models/user.dart';
 
 extension AppContext on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
@@ -62,6 +64,10 @@ String roomLabel(String room) {
 }
 
 extension SafeTranslate on String {
+  /// This key as the signed-in person reads it: a student's own wording (`key_me`, "No bus for you") where the family's
+  /// ("No bus for this child") has one, else the key itself.
+  String get own => english.containsKey('${this}_me') && Get.isRegistered<AuthService>() && Get.find<AuthService>().role == UserRole.student ? '${this}_me' : this;
+
   /// Translates this key and fills `@name` placeholders.
   ///
   /// GetX's own `trParams` replaces keys in map order, so `@n` also rewrote the

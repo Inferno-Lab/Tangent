@@ -133,6 +133,17 @@ describe('staff and roles', () => {
     const pooja = list[0];
     const off = await send('PATCH', `/v1/staff/${pooja.id}`, { status: 'inactive', designation: 'Maths teacher' });
     expect(off.json).toMatchObject({ status: 'inactive', designation: 'Maths teacher' });
+    // The log reads what changed, never "[object Object]" for a value that is a list or a set of fields.
+    await send('PATCH', `/v1/staff/${pooja.id}`, { custom: {} });
+    const log = (await get('/v1/settings/audit')).json as { action: string; detail: string }[];
+    expect(log.filter((r) => r.action === 'staff.changed').map((r) => r.detail).join(' | ')).not.toContain('object Object');
+    // Switched off, the right password says so (it read "No account here uses this email"); a wrong one tells nothing.
+    const inbox = await h.registry.query("select body from sandbox_messages where school_slug = $1 and channel = 'email' and subject = 'Staff invite' and body like '%Pooja%' order by created_at desc limit 1", [h.slug]);
+    const temp = /password (\S+?)(?:,| then)/.exec(inbox.rows[0].body)?.[1];
+    const right = await h.call('POST', '/v1/auth/login', { body: { identifier: 'pooja.rane@sunrisevalley.example', password: temp } });
+    expect([right.status, right.json.message]).toEqual([403, 'Your school has switched this account off. Ask the school office to turn it back on.']);
+    const guess = await h.call('POST', '/v1/auth/login', { body: { identifier: 'pooja.rane@sunrisevalley.example', password: 'not-it-at-all' } });
+    expect([guess.status, guess.json.fields?.identifier]).toEqual([401, 'No account here uses this email. Check it for typing mistakes.']);
   });
   it('shows the school’s roles, and lets it put staff in them unless Tangent holds its roles', async () => {
     const roles = (await get('/v1/roles')).json;
@@ -386,11 +397,13 @@ describe('privacy and templates', () => {
     await h.setSettings({ 'templates.messages': { 'fees.reminder': { en: 'Hello! {student} has a fee waiting.', hi: 'नमस्ते! {student} की फ़ीस बाकी है। {school}' } } });
     await send('POST', '/v1/fees/reminders', { ids: [stu.id] });
     expect(await last()).toBe(`नमस्ते! ${child.name} की फ़ीस बाकी है। ${h.manifest.school.shortName}`);
-    await h.registry.query(`insert into translations (lang, surface, key, text, updated_by) values ('hi', 'text', 'Reminder: fees for {student} are due. Pay in the Tangent app to get an instant receipt.', '{student} की फ़ीस देय है। तुरंत रसीद के लिए Tangent ऐप में भुगतान करें।', 'test')`);
+    await h.registry.query(`insert into translations (lang, surface, key, text, updated_by) values ('hi', 'text', 'Reminder: fees for {student} are due. Pay in the {app} app to get an instant receipt.', '{student} की फ़ीस देय है। तुरंत रसीद के लिए {app} ऐप में भुगतान करें।', 'test')`);
     await refreshTranslations(h.registry);
     await h.setSettings({ 'templates.messages': {} });
     await send('POST', '/v1/fees/reminders', { ids: [stu.id] });
-    expect(await last()).toBe(`${child.name} की फ़ीस देय है। तुरंत रसीद के लिए Tangent ऐप में भुगतान करें।`);
+    // The message names the school's own app (what the family has on their phone), never Tangent.
+    const app = (await h.registry.query<{ n: string }>("select coalesce(nullif(trim(app_name), ''), name) n from schools where slug = $1", [h.slug])).rows[0]!.n;
+    expect(await last()).toBe(`${child.name} की फ़ीस देय है। तुरंत रसीद के लिए ${app} ऐप में भुगतान करें।`);
     // Owing again: the reminder says overdue. A fee three days late is added here, so the test does not depend on which of the
     // moved-in fees happen to be paid on the day the test school was built.
     for (const o of owing) await h.schoolSql('update fee_invoices set due_on = $2 where id = $1', [o.id, o.due_on]);

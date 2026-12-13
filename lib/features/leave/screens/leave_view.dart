@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/theme/app_colors.dart';
@@ -28,28 +29,26 @@ class LeaveView extends GetView<LeaveController> {
       controller.state.value;
       final items = controller.items;
       final unexplained = controller.unexplained;
+      final asks = Get.find<AuthService>().asksLeave;
       return PageFrame(
         leading: const BackGlass(),
         onRefresh: controller.load,
-        bottomBarHeight: 56,
-        bottomBar: Center(
+        bottomBarHeight: asks ? 56 : 0,
+        bottomBar: !asks ? null : Center(
           child: GlassPress(
             onTap: () => Get.toNamed<void>(AppRoutes.leaveApply),
-            child: Semantics(
-              button: true,
-              child: Glass(
-                width: 200,
-                height: 56,
-                radius: 999,
-                tint: context.app.brand,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(PhosphorIconsBold.plus, size: 22, color: context.app.onBrand),
-                    const SizedBox(width: 8),
-                    Text('leave.new'.tr, style: AppText.t(color: context.app.onBrand, height: 1)),
-                  ],
-                ),
+            child: Glass(
+              width: 200,
+              height: 56,
+              radius: 999,
+              tint: context.app.brand,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(PhosphorIconsBold.plus, size: 22, color: context.app.onBrand),
+                  const SizedBox(width: 8),
+                  Text('leave.new'.tr, style: AppText.t(color: context.app.onBrand, height: 1)),
+                ],
               ),
             ),
           ),
@@ -74,16 +73,16 @@ class LeaveView extends GetView<LeaveController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (unexplained != null) ...[
+                if (unexplained != null && asks) ...[
                   const SizedBox(height: 16),
                   Rise(index: 2, child: _Unexplained(date: unexplained)),
                 ],
                 const Rise(index: 3, child: SectionLabel('leave.requests')),
                 if (items.isEmpty)
-                  const EmptyState(
+                  EmptyState(
                     art: EmptyArt.leave,
                     title: 'leave.empty',
-                    body: 'leave.empty_body',
+                    body: 'leave.empty_body'.own,
                     hint: 'leave.empty_hint',
                   )
                 else
@@ -433,13 +432,11 @@ class _RangeCalendar extends StatelessWidget {
     final rows = (cells / 7).ceil();
     final n = controller.schoolDays;
     Widget arrow(IconData icon, int delta, String label) => controller.canShift(delta)
-        ? Semantics(
-            button: true,
-            label: label.tr,
-            child: Pressable(
-              onTap: () => controller.shift(delta),
-              child: SizedBox(width: 32, height: 32, child: Icon(icon, size: 16, color: c.ink)),),
-          )
+        ? Pressable(
+          label: label.tr,
+          onTap: () => controller.shift(delta),
+          child: SizedBox(width: 32, height: 32, child: Icon(icon, size: 16, color: c.ink)),
+        )
         : const SizedBox(width: 32, height: 32);
     return GestureDetector(
       onHorizontalDragEnd: (d) {
@@ -499,51 +496,48 @@ class _RangeCalendar extends StatelessWidget {
     final isEnd = e != null && d == e;
     final inRange = s != null && e != null && !d.isBefore(s) && !d.isAfter(e);
     final edge = isStart || isEnd;
-    return Semantics(
-      button: !off,
+    return Pressable(
       selected: inRange,
       label: DateFormat('d MMMM').format(d),
       excludeSemantics: true,
-      child: Pressable(
-        onTap: off ? null : () => controller.pick(d),
-        child: SizedBox(
-          height: _cell,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // The range is a marigold band; it starts and ends at the circles' centres.
-              if (inRange && s != e)
-                if (edge)
-                  Align(
-                    alignment: isStart ? Alignment.centerRight : Alignment.centerLeft,
-                    child: FractionallySizedBox(widthFactor: .5, heightFactor: 1, child: ColoredBox(color: c.mariSoft)),
-                  )
-                else
-                  Positioned.fill(child: ColoredBox(color: c.mariSoft)),
+      onTap: off ? null : () => controller.pick(d),
+      child: SizedBox(
+        height: _cell,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // The range is a marigold band; it starts and ends at the circles' centres.
+            if (inRange && s != e)
               if (edge)
-                Container(
-                  width: _cell,
-                  height: _cell,
-                  decoration: BoxDecoration(color: c.ink, shape: BoxShape.circle),
+                Align(
+                  alignment: isStart ? Alignment.centerRight : Alignment.centerLeft,
+                  child: FractionallySizedBox(widthFactor: .5, heightFactor: 1, child: ColoredBox(color: c.mariSoft)),
                 )
-              else if (d == today)
-                Container(
-                  width: _cell,
-                  height: _cell,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: c.line2, width: 1.5),
-                  ),
-                ),
-              Opacity(
-                opacity: off ? .45 : 1,
-                child: Text(
-                  '$day',
-                  style: AppText.chip(color: edge ? c.chalk : (off ? c.ink3 : c.ink), height: 1, tabular: true),
+              else
+                Positioned.fill(child: ColoredBox(color: c.mariSoft)),
+            if (edge)
+              Container(
+                width: _cell,
+                height: _cell,
+                decoration: BoxDecoration(color: c.ink, shape: BoxShape.circle),
+              )
+            else if (d == today)
+              Container(
+                width: _cell,
+                height: _cell,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.line2, width: 1.5),
                 ),
               ),
-            ],
-          ),
+            Opacity(
+              opacity: off ? .45 : 1,
+              child: Text(
+                '$day',
+                style: AppText.chip(color: edge ? c.chalk : (off ? c.ink3 : c.ink), height: 1, tabular: true),
+              ),
+            ),
+          ],
         ),
       ),
     );

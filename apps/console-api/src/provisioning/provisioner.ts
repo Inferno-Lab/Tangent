@@ -59,8 +59,13 @@ export class Blueprints {
   async save(user: string, input: BlueprintInput): Promise<BlueprintRow> {
     const problem = stepOrderProblem(input.steps);
     if (problem) throw new ApiError('validation', problem, { fields: { steps: problem } });
-    const latest = await this.db.pool.query<{ version: number }>('select coalesce(max(version),0) version from blueprints where key = $1', [input.key]);
-    const version = (latest.rows[0]?.version ?? 0) + 1;
+    // The same recipe saved again (a switch turned and turned back) is the version it already is, not a new one.
+    // jsonb compares the steps, whatever order their keys came in.
+    const last = (await this.db.query<typeof reg.blueprints.$inferSelect & { same: boolean }>(
+      'select *, (name = $2 and target = $3 and plan is not distinct from $4 and steps = $5::jsonb) same from blueprints where key = $1 order by version desc limit 1',
+      [input.key, input.name, input.target, input.plan ?? null, JSON.stringify(input.steps)])).rows[0];
+    if (last?.same) return this.row({ ...last, createdAt: new Date(last.createdAt), steps: last.steps });
+    const version = (last?.version ?? 0) + 1;
     const id = newId('bpt');
     await this.db.pool.query('update blueprints set active = false where key = $1', [input.key]);
     await this.db.pool.query('insert into blueprints (id, key, version, name, target, plan, steps, active, created_by) values ($1,$2,$3,$4,$5,$6,$7,true,$8)',

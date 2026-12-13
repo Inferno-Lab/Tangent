@@ -1,6 +1,6 @@
 import { createHttp, schoolApi, type Tokens } from '@tangent/api-client';
 import type { SessionUser } from '@tangent/contracts';
-import { t as tr } from '@tangent/web-ui';
+import { markStale, t as tr } from '@tangent/web-ui';
 
 const API = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 
@@ -81,6 +81,7 @@ export function makeClient(slug: string, onSignedOut: () => void) {
     refreshPath: '/v1/auth/refresh',
     cookieRefresh: true,
     onSignedOut: () => { session.write(slug, null); onSignedOut(); },
+    onStale: markStale,
   });
   return { http, api: schoolApi(http) };
 }

@@ -273,6 +273,7 @@
  "admin.certificates.keep": "Keep it",
  "admin.certificates.making": "Making the cards…",
  "admin.certificates.no_dues_note": "This certificate is issued only when nothing is owed: fees, and library books.",
+ "admin.certificates.leavers_note": "Issued once the student is marked as left on their record: it says the day they left, why, and their next school. It can be asked for before.",
  "admin.certificates.none_issued": "No certificates issued yet",
  "admin.certificates.nothing_waiting": "Nothing is waiting",
  "admin.certificates.print": "Print",
@@ -688,11 +689,9 @@
  "admin.exams_page.yes_remove": "Yes, remove",
  "admin.fee_structure.a_head_used_by_invoices": "A head used by invoices stays",
  "admin.fee_structure.add_a_fee_head": "Add a fee head",
- "admin.fee_structure.before_the_due_date": "{remind} {remind, plural, one {day} other {days}} before the due date",
  "admin.fee_structure.concessions_apply": "Concessions apply",
  "admin.fee_structure.could_not_save": "Could not save.",
  "admin.fee_structure.discard_changes": "Discard changes",
- "admin.fee_structure.each_month_on_an_overdue": "{late}% each month on an overdue invoice",
  "admin.fee_structure.fee_head": "Fee head {p0}",
  "admin.fee_structure.fee_heads": "Fee heads",
  "admin.fee_structure.fee_heads_saved": "Fee heads saved.",
@@ -707,7 +706,6 @@
  "admin.fee_structure.rules": "Rules",
  "admin.fee_structure.save_fee_heads": "Save fee heads",
  "admin.fee_structure.saving": "Saving…",
- "admin.fee_structure.tangent_sets_these_for_your": "Tangent sets these for your school. To change them, ask Tangent from School profile.",
  "admin.fee_structure.the_kinds_of_fee_on": "The kinds of fee on invoices and receipts, in this order. A head already used can be renamed but not removed. Concessions apply only to heads marked for them.",
  "admin.fee_structure.the_kinds_of_fee_on_2": "The kinds of fee on invoices and receipts. Tangent keeps them for your school; ask Tangent from School profile to change them.",
  "admin.fee_structure.the_kinds_of_fee_on_3": "The kinds of fee on invoices and receipts. Whoever sets up fees at your school changes them.",
@@ -3035,5 +3033,9 @@
  "admin.student_dialogs.file_ready": "{file} is ready to import.",
  "admin.events_page.one_class": "One {@class}",
  "admin.use_chrome.role_and_more": "{role} and {n} more",
- "admin.use_chrome.staff": "Staff"
+ "admin.use_chrome.staff": "Staff",
+ "admin.fee_structure.percent_of_what_is_owed": "{late}% of what is still owed",
+ "admin.fee_structure.charged": "Charged",
+ "admin.fee_structure.at_most": "At most",
+ "admin.fee_structure.change_them_in_fees_settings": "These are your school’s own rules. Change them in Fees → Settings."
 }

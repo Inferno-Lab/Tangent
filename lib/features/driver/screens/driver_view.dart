@@ -44,9 +44,9 @@ class DriverView extends GetView<DriverController> {
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
             emptyArt: EmptyArt.transport,
-            emptyTitle: 'driver.empty',
-            emptyBody: 'driver.empty_body',
-            emptyHint: 'driver.empty_hint',
+            emptyTitle: controller.off ? 'driver.off' : 'driver.empty',
+            emptyBody: controller.off ? 'driver.off_body' : 'driver.empty_body',
+            emptyHint: controller.off ? 'driver.off_hint' : 'driver.empty_hint',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [for (var i = 0; i < routes.length; i++) Rise(index: i + 1, child: _RouteCard(route: routes[i], controller: controller))],

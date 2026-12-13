@@ -46,25 +46,33 @@ class PrivacySheet extends StatefulWidget {
 class _PrivacySheetState extends State<PrivacySheet> {
   var _photos = false;
   var _busy = false;
+  /// A student decides for themself from the country's age of consent; below it their family does (the server's consentFor).
+  bool? _self;
 
-  /// Families and students change their answers here once they have agreed (live accounts only).
-  bool get _yours {
-    final role = Get.find<AuthService>().role;
-    return !widget.consent && (role == UserRole.parent || role == UserRole.student);
-  }
+  bool get _student => Get.find<AuthService>().role == UserRole.student;
+
+  String get _photosLabel => _student ? 'privacy.photos_me' : 'privacy.photos';
+
+  /// Families, and students old enough to agree for themselves, change their answers here once they have agreed.
+  bool get _yours => !widget.consent && (Get.find<AuthService>().role == UserRole.parent || (_student && _self == true));
 
   @override
   void initState() {
     super.initState();
-    if (_yours && SchoolConfig.photoConsent) unawaited(_loadPhotos());
+    final role = Get.find<AuthService>().role;
+    if (!widget.consent && (role == UserRole.parent || role == UserRole.student)) unawaited(_loadMe());
   }
 
-  Future<void> _loadPhotos() async {
+  Future<void> _loadMe() async {
     try {
       final me = Map<String, dynamic>.from(await Get.find<RemoteDataSource>().get('/v1/f/me') as Map);
-      if (mounted) setState(() => _photos = me['photoConsent'] == true);
+      if (!mounted) return;
+      setState(() {
+        _photos = me['photoConsent'] == true;
+        _self = me['consentFor'] == 'self';
+      });
     } on Object {
-      // Shown as off until it loads; changing it still saves.
+      // Shown as off until it loads; changing it still saves. A student's controls wait for the answer.
     }
   }
 
@@ -149,7 +157,9 @@ class _PrivacySheetState extends State<PrivacySheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final notice = AppConfig.privacyNotice.isEmpty ? 'privacy.default_notice'.tr : AppConfig.privacyNotice;
+    // The school's own notice is for everyone; the usual one is a family's, or a member of staff's.
+    final staff = const {UserRole.teacher, UserRole.driver}.contains(Get.find<AuthService>().role);
+    final notice = AppConfig.privacyNotice.isNotEmpty ? AppConfig.privacyNotice : (staff ? 'privacy.default_notice_staff' : 'privacy.default_notice').tr;
     return PopScope(
       canPop: !widget.consent,
       child: SheetBody(
@@ -195,6 +205,10 @@ class _PrivacySheetState extends State<PrivacySheet> {
               const SizedBox(height: 10),
               Text('privacy.officer'.trp({'who': AppConfig.privacyOfficer}), style: context.type.cap),
             ],
+            if (!widget.consent && _student && _self == false) ...[
+              const SizedBox(height: 16),
+              Text('privacy.family_decides'.tr, style: context.type.s.copyWith(color: c.ink2)),
+            ],
             if (_yours) ...[
               if (SchoolConfig.photoConsent) ...[
                 const SizedBox(height: 16),
@@ -204,13 +218,13 @@ class _PrivacySheetState extends State<PrivacySheet> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('privacy.photos'.tr, style: context.type.ts),
+                          Text(_photosLabel.tr, style: context.type.ts),
                           Text('privacy.photos_hint'.tr, style: context.type.cap),
                         ],
                       ),
                     ),
                     const SizedBox(width: 12),
-                    GlassSwitch(value: _photos, label: 'privacy.photos'.tr, onChanged: (v) => unawaited(_setPhotos(v))),
+                    GlassSwitch(value: _photos, label: _photosLabel.tr, onChanged: (v) => unawaited(_setPhotos(v))),
                   ],
                 ),
               ],
@@ -237,13 +251,13 @@ class _PrivacySheetState extends State<PrivacySheet> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('privacy.photos'.tr, style: context.type.ts),
+                          Text(_photosLabel.tr, style: context.type.ts),
                           Text('privacy.photos_hint'.tr, style: context.type.cap),
                         ],
                       ),
                     ),
                     const SizedBox(width: 12),
-                    GlassSwitch(value: _photos, label: 'privacy.photos'.tr, onChanged: (v) => setState(() => _photos = v)),
+                    GlassSwitch(value: _photos, label: _photosLabel.tr, onChanged: (v) => setState(() => _photos = v)),
                   ],
                 ),
               ],

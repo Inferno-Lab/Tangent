@@ -80,6 +80,9 @@ void main() {
     expect(_hits(features, RegExp(r"DateFormat\('(?!yyyy-MM-dd)[^']*',|DateFormat\.\w+\([^)]")), isEmpty, reason: 'leave the locale out');
     expect(_hits(_ui, RegExp(r"DateFormat\('yyyy-MM-dd'\)")), isEmpty, reason: "a date for the server is DateFormat('yyyy-MM-dd', 'en')");
     expect(_hits(_ui, RegExp(r"\['M', 'T'|\['Mon', ")), isEmpty, reason: 'use Formatters.weekdayLetters');
+    // A skeleton orders the day as US English does ("Dec 11, 2026"); every other date in the app is day first ("11 Dec 2026").
+    final lib = Directory('lib').listSync(recursive: true).whereType<File>().map((f) => f.path.replaceAll(r'\', '/')).where((p) => p.endsWith('.dart'));
+    expect(_hits(lib, RegExp(r'DateFormat\.\w*d\w*\(\)')), isEmpty, reason: "write the pattern: DateFormat('d MMM y'), 'd MMM', 'EEE d MMM'");
   });
 
   test('nothing is written in English in a screen', () {
@@ -152,5 +155,72 @@ void main() {
             '$f: ${m[1]}',
     ];
     expect(taps, isEmpty, reason: 'Pressable gives every tap the same press feedback and a semantics label');
+  });
+
+  test('a Pressable carries its own name and state', () {
+    // Two button nodes never merge: an outer Semantics(button:) leaves the Pressable's tap on a node with no name, and
+    // excludeSemantics there drops the tap. Give Pressable the label, selected, expanded or excludeSemantics instead.
+    final wrapped = <String>[
+      for (final f in _ui)
+        for (final m in RegExp(r'\bSemantics\(').allMatches(File(f).readAsStringSync()))
+          if (_call(File(f).readAsStringSync(), m.end - 1) case final call
+              when RegExp(r'\bchild:\s*(Pressable|GlassPress)\(').hasMatch(call) &&
+                  call.split(RegExp(r'\bchild:')).first.contains(RegExp(r'\b(button|excludeSemantics|label|selected):')) &&
+                  // A Semantics that speaks for a whole row (custom actions, say) is right when it takes the tap itself.
+                  !call.split(RegExp(r'\bchild:')).first.contains(RegExp(r'\bonTap:')))
+            '$f:${File(f).readAsStringSync().substring(0, m.start).split('\n').length}',
+    ];
+    // The other way round: a Semantics(button:) straight inside one splits from it the same way.
+    final inside = <String>[
+      for (final f in _ui)
+        for (final m in RegExp(r'\b(Pressable|GlassPress)\(').allMatches(File(f).readAsStringSync()))
+          if (RegExp(r'\bchild:\s*Semantics\(([^()]|\([^()]*\))*?\bbutton:').firstMatch(_call(File(f).readAsStringSync(), m.end - 1)) case final hit?
+              when !_call(File(f).readAsStringSync(), m.end - 1).substring(0, hit.start).contains(RegExp(r'\bchild:')))
+            '$f:${File(f).readAsStringSync().substring(0, m.start).split('\n').length}',
+    ];
+    expect(wrapped, isEmpty, reason: 'Pressable(label:, selected:, expanded:, excludeSemantics:) instead of a Semantics around it');
+    expect(inside, isEmpty, reason: 'name it on the Pressable or GlassPress (label:); keep only states it lacks (toggled:) on the Semantics');
+  });
+
+  test('semantics left out never take a control with them', () {
+    // excludeSemantics (or ExcludeSemantics) over a control drops its tap: a screen reader hears it and cannot press it.
+    final hidden = <String>[
+      for (final f in _ui)
+        for (final m in RegExp(r'\b(Semantics|ExcludeSemantics)\(').allMatches(File(f).readAsStringSync()))
+          if (_call(File(f).readAsStringSync(), m.end - 1) case final call
+              when (m[1] == 'ExcludeSemantics' || call.split(RegExp(r'\bchild:')).first.contains('excludeSemantics: true')) &&
+                  !call.split(RegExp(r'\bchild:')).first.contains(RegExp(r'\bonTap:')) &&
+                  call.split(RegExp(r'\bchild:')).skip(1).join().contains(RegExp(r'\bon(Tap|Pressed|Changed):')))
+            '$f:${File(f).readAsStringSync().substring(0, m.start).split('\n').length}',
+    ];
+    expect(hidden, isEmpty, reason: 'name the control itself (Pressable/GlassPress label:, Btn semanticLabel:), or give the Semantics the onTap');
+  });
+
+  test('an AnimatedSize always has a duration', () {
+    // With no duration it re-lays itself out in the middle of layout and throws; when motion is off, leave it out.
+    final zero = <String>[
+      for (final f in _ui)
+        for (final m in RegExp(r'\bAnimatedSize\(').allMatches(File(f).readAsStringSync()))
+          if (_call(File(f).readAsStringSync(), m.end - 1).split(RegExp(r'\bchild:')).first.contains('Duration.zero')) f,
+    ];
+    expect(zero, isEmpty, reason: 'context.reduceMotion ? child : AnimatedSize(duration: AppMotion.t2, ...)');
+  });
+
+  test('a watch on what outlives a controller ends with it', () {
+    // A bare ever() in a controller is never cancelled: each closed screen kept reloading on every write.
+    final bare = RegExp(r'^\s*(ever|everAll|once|debounce|interval)(<[^>]*>)?\(', multiLine: true);
+    final all = Directory('lib').listSync(recursive: true).whereType<File>().map((f) => f.path.replaceAll(r'\', '/'));
+    final found = [for (final f in all) if (f.endsWith('.dart') && !f.startsWith('lib/core/services/') && bare.hasMatch(File(f).readAsStringSync())) f];
+    expect(found, isEmpty, reason: 'Loadable.watch(…), or keep the Worker and dispose it in onClose/dispose');
+  });
+
+  test('a control is offered only when it has something to do', () {
+    // Results showed Download with no report card, and the press returned at once: nothing happened and nothing said why.
+    final idle = RegExp(r'(onTap|onPressed): \(\) (async )?\{\s*final (\w+) = [^;]+;\s*if \(\3 == null\) return;');
+    // Timetable's Add to calendar sent a parent's class while the week was still loading (schoolClass?.id): the server
+    // said "Say which class." A press that may pass a missing id is the same idle control.
+    final missing = RegExp(r'(onTap|onPressed|onChanged): [^\n]*\?\.id\b');
+    final found = [for (final f in _ui) if (idle.hasMatch(File(f).readAsStringSync()) || missing.hasMatch(File(f).readAsStringSync())) f];
+    expect(found, isEmpty, reason: 'leave the control out (if (x != null) Button(...)) instead of a press that returns or sends a missing id');
   });
 }

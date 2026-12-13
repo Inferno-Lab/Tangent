@@ -4,7 +4,9 @@
 # Needs `pnpm install` and a built workspace (`pnpm build`) once. The admin runs separately: `pnpm --filter @tangent/admin dev`.
 set -e
 cd "$(dirname "$0")/.."
-powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -like '*${PWD##*/}*' -and \$_.Name -in 'postgres.exe','node.exe' -and \$_.CommandLine -notlike '*vite*' -and \$_.CommandLine -notlike '*claude*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" >/dev/null 2>&1 || true
+# This checkout's own folder, not its name: a sibling checkout (Tangent-console) shares the name and runs its own server.
+W=$(pwd -W 2>/dev/null || pwd)
+powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { (\$_.CommandLine -like '*${W}/*' -or \$_.CommandLine -like '*${W//\//\\}\\*') -and \$_.Name -in 'postgres.exe','node.exe' -and \$_.CommandLine -notlike '*vite*' -and \$_.CommandLine -notlike '*claude*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" >/dev/null 2>&1 || true
 # Linux and macOS (CI): the same stop, by command line.
 command -v powershell.exe >/dev/null 2>&1 || { pkill -f "tsx src/dev-cli.ts"; pkill -f "tsx src/main.ts"; pkill -x postgres; } >/dev/null 2>&1 || true
 sleep 2

@@ -1,4 +1,4 @@
-import { addDays, schoolToday } from '@tangent/contracts';
+import { ROLE_TEMPLATES, addDays, schoolToday } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './harness.js';
 
@@ -180,6 +180,14 @@ describe('learning', () => {
     expect((await post(parent, `/notifications/${notes[0].id}/dismiss`)).status).toBe(200);
     expect((await f(parent, '/users/x/notifications')).json.find((n: any) => n.id === notes[0].id)).toBeUndefined();
   });
+  it('heads a notification with the words for its reader, not what the school calls the message', async () => {
+    // A student's list read "Invite a student to the app", the school's name for the message.
+    const [u] = await h.schoolSql<{ phone: string }>("select phone from users where regexp_replace(phone, '\\D', '', 'g') = regexp_replace($1, '\\D', '', 'g')", [h.people.parentOfTwo.phone]);
+    await h.registry.query(`insert into message_log (id, school_slug, channel, to_addr, message_key, body, status)
+      values ('msg_title_test', $1, 'sms', $2, 'family.invite', 'Sunrise Valley has its own app now. Title test.', 'sent')`, [h.slug, u!.phone]);
+    const note = (await f(parent, '/users/x/notifications')).json.find((n: any) => n.id === 'msg_title_test');
+    expect(note?.title).toBe('The school’s app is ready for you');
+  });
   it('lets a teacher enter marks for the open exam', async () => {
     expect((await f(teacher, `/classes/${cls}/exams`)).json.find((e: any) => e.id === mid)).toBeTruthy();
     expect((await post(teacher, `/classes/${cls}/marks`, { subject: sci.key, values: { [aarav]: 44, [diya]: 38 } })).status).toBe(200);
@@ -261,6 +269,14 @@ describe('money, notices, events', () => {
     expect((await post(parent, '/notices', { title: 'Not allowed', body: 'A parent cannot post.' })).status).toBe(403);
     const posted = await post(admin, '/notices', { title: 'Posted from the app', body: 'Bring your books on Monday.' });
     expect(posted.status).toBe(200);
+  });
+  it('answers a press on something no longer there as not found, never a server error', async () => {
+    // A notice taken down while the family had it open: the app reloads on a 404 and the notice leaves the list.
+    for (const url of ['/notices/ntc_gone000/acknowledge', '/notices/ntc_gone000/read']) {
+      const r = await post(parent, url);
+      expect(r.status, url).toBe(404);
+      expect(r.json.code).toBe('not_found');
+    }
   });
 });
 
@@ -403,6 +419,26 @@ describe('attendance every period', () => {
     expect(mine ?? other).toBeTruthy();
     expect((await f(parent, `/attendance/periods?classId=${cls}&date=${day}`)).status).toBe(403);
   });
+
+  it('offers no period to a head who approves but does not mark attendance', async () => {
+    // A principal set up today (the test school's was given every permission) reads attendance and decides requests.
+    const [was] = await h.schoolSql<{ permissions: string[] }>("select permissions from roles where key = 'principal'");
+    await h.schoolSql("update roles set permissions = $1 where key = 'principal'", [JSON.stringify(ROLE_TEMPLATES.find((r) => r.key === 'principal')!.permissions)]);
+    try {
+      const head = await h.login(h.people.principal.email);
+      let day = schoolToday();
+      let roll = await h.call('GET', `/v1/attendance/periods?classId=${cls}&date=${day}`, { token: head });
+      for (let back = 1; back < 7 && roll.status === 200 && !roll.json.periods.length; back++) {
+        day = addDays(schoolToday(), -back);
+        roll = await h.call('GET', `/v1/attendance/periods?classId=${cls}&date=${day}`, { token: head });
+      }
+      expect(roll.status).toBe(200);
+      expect(roll.json.periods.length).toBeGreaterThan(0);
+      expect(roll.json.periods.filter((p: any) => p.mine)).toEqual([]);
+    } finally {
+      await h.schoolSql("update roles set permissions = $1 where key = 'principal'", [JSON.stringify(was!.permissions)]);
+    }
+  });
 });
 
 describe('the school’s app link', () => {
@@ -456,6 +492,29 @@ describe('family accounts', () => {
 });
 
 describe('what the console sets reaches families and the office', () => {
+  it('leaves consent, its withdrawal and data requests to the family of a student below the age of consent', async () => {
+    await h.setSettings({ 'app.roles': ['parent', 'teacher', 'student'] });
+    const office = await h.login(h.people.office.email);
+    const kid = (await h.schoolSql('select id from students where admission_no = $1', [h.people.student.admissionNo]))[0].id as string;
+    const phone = '+919811100077';
+    expect((await h.call('POST', `/v1/students/${kid}/app-account`, { token: office, body: { phone } })).status).toBe(200);
+    const student = await h.login(phone);
+    try {
+      await h.setSettings({ 'privacy.consentAge': 99 });
+      expect((await f(student, '/me')).json.consentFor).toBe('guardian');
+      // Withdrawing would also file an erasure request with the school: never a young child's to make.
+      for (const r of [await post(student, '/consent', { photos: true }), await h.call('DELETE', '/v1/f/consent', { token: student }),
+        await post(student, '/data-requests', { kind: 'erasure', note: 'Delete me' })]) expect(r.status).toBe(403);
+      // Old enough to decide for themself: their own answers.
+      await h.setSettings({ 'privacy.consentAge': 1 });
+      expect((await f(student, '/me')).json.consentFor).toBe('self');
+      expect((await post(student, '/consent', { photos: false })).status).toBe(200);
+      expect((await h.call('DELETE', '/v1/f/consent', { token: student })).status).toBe(200);
+    } finally {
+      await h.setSettings({ 'privacy.consentAge': 16, 'app.roles': ['parent', 'teacher'] });
+    }
+  });
+
   it('records a family’s consent once, with the photo answer, and counts it in Moving in', async () => {
     expect((await f(parent, '/me')).json.consentedAt).toBeNull();
     const c = (await post(parent, '/consent', { photos: false })).json;

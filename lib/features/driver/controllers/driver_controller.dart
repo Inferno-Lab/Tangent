@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/toast.dart';
@@ -21,20 +22,17 @@ class DriverController extends GetxController with Loadable {
   DriverRepository get _repo => Get.find<DriverRepository>();
 
   @override
-  void onInit() {
-    super.onInit();
-    watchSession();
-    unawaited(load());
-  }
-
-  @override
   void onClose() {
     unawaited(_gps?.cancel());
     super.onClose();
   }
 
+  /// Trips are the school's live bus (console: the plan's Live bus tracking): without it the driver has no trips to run here.
+  bool get off => !SchoolConfig.hasFeature('transport.liveBus');
+
   @override
   Future<void> load() => run(() async {
+    if (off) return routes.clear();
     routes.assignAll(await _repo.day());
     // A trip still running (the app was closed mid-trip) keeps sharing where the bus is.
     final running = routes.map((r) => r.running).whereType<BusTrip>().firstOrNull;

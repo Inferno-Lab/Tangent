@@ -41,8 +41,8 @@ class TransportView extends GetView<TransportController> {
               state: controller.state.value,
               onRetry: controller.load,
               errorKey: controller.errorMessage.value,
-              emptyTitle: 'transport.empty',
-              emptyBody: 'transport.empty_body',
+              emptyTitle: 'transport.empty'.own,
+              emptyBody: 'transport.empty_body'.own,
               emptyArt: EmptyArt.transport,
               emptyHint: 'transport.empty_hint',
               emptyActions: [EmptyAction('common.ask_office', icon: PhosphorIconsRegular.lifebuoy, onTap: () => Get.toNamed<void>(AppRoutes.help))],
@@ -475,16 +475,13 @@ class _StopsSheet extends StatelessWidget {
               ] else
                 const Spacer(),
               if (route.call != null)
-                Semantics(
-                  label: 'transport.call_driver'.trp({'name': route.call!.name}),
-                  excludeSemantics: true,
-                  child: Btn(
-                    'transport.call',
-                    kind: BtnKind.quiet,
-                    small: true,
-                    icon: PhosphorIconsRegular.phone,
-                    onPressed: () => unawaited(controller.callDriver()),
-                  ),
+                Btn(
+                  'transport.call',
+                  semanticLabel: 'transport.call_driver'.trp({'name': route.call!.name}),
+                  kind: BtnKind.quiet,
+                  small: true,
+                  icon: PhosphorIconsRegular.phone,
+                  onPressed: () => unawaited(controller.callDriver()),
                 ),
             ],
           ),

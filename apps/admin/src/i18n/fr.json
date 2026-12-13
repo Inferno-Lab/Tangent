@@ -425,7 +425,6 @@
  "admin.fee_structure.concessions_apply": "Réductions appliquées",
  "admin.fee_structure.could_not_save": "Enregistrement impossible.",
  "admin.fee_structure.discard_changes": "Annuler les modifications",
- "admin.fee_structure.each_month_on_an_overdue": "{late} % par mois sur une facture en retard",
  "admin.fee_structure.fee_head": "Poste de frais {p0}",
  "admin.fee_structure.fee_heads": "Postes de frais",
  "admin.fee_structure.fee_heads_saved": "Postes de frais enregistrés.",

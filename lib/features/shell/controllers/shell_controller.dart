@@ -28,7 +28,6 @@ class ShellController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    SchoolConfig.applyRole((Get.find<AuthService>().role ?? UserRole.parent).name);
     // Live updates (chat, notifications, the bus) while the app is in front.
     if (Get.isRegistered<LiveStream>()) Get.find<LiveStream>().start();
     if (Get.isRegistered<PushService>()) unawaited(Get.find<PushService>().start());

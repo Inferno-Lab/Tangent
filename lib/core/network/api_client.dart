@@ -145,7 +145,7 @@ class ApiClient {
 
   static final _public = RegExp(r'^/v1/auth/(login|verify|code|refresh|reset/start|reset/finish)$');
 
-  static final _quiet = RegExp(r'^/v1/auth/|/(position|typing|read|link|calendar-link|order|devices)$|/devices/');
+  static final _quiet = RegExp(r'^/v1/auth/|/(position|typing|read|link|calendar-link|order|devices|prefs)$|/devices/');
 
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) => _send('GET', path, query: query);
 
@@ -235,7 +235,7 @@ class ApiClient {
         }
         if (Get.isRegistered<ConnectivityService>()) Get.find<ConnectivityService>().lastSynced.value = null;
         // A change on the server: every open screen reloads, as after a write to the sample data. Not for sign-in, the
-        // bus's position, typing, read receipts or share links, which change nothing on screen.
+        // bus's position, typing, read receipts, share links or a saved preference, which change nothing on screen.
         if (method != 'GET' && !_quiet.hasMatch(uri.path) && Get.isRegistered<SessionBus>()) Get.find<SessionBus>().bump();
         return json;
       }
@@ -247,6 +247,12 @@ class ApiClient {
         onSignedOut?.call();
       }
       if (res.statusCode == 423) onLocked?.call();
+      // A change refused because the screen was out of date (the thing is gone, or someone got there first): every open
+      // screen reloads too, so the stale row goes. A form's own error (400) changes nothing there.
+      if ((res.statusCode == 404 || res.statusCode == 409) && method != 'GET' && !_quiet.hasMatch(uri.path) &&
+          Get.isRegistered<SessionBus>()) {
+        Get.find<SessionBus>().bump();
+      }
       final message = json is Map && json['message'] is String ? json['message'] as String : 'errors.network';
       final fields = json is Map && json['fields'] is Map ? {for (final e in (json['fields'] as Map).entries) '${e.key}': '${e.value}'} : const <String, String>{};
       throw AppException(message, status: res.statusCode, fields: fields);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, schoolToday, type HomeworkDetail, type HomeworkFile, type HomeworkRow } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t, useUnsaved, Skeleton, FormError } from '@tangent/web-ui';
@@ -159,7 +159,10 @@ interface Draft { handed: boolean; score: string; feedback: string }
 
 function HomeworkSheet({ id, canWrite, onChange, onClose, onSaved, onRemoved }: { id: string; canWrite: boolean; onChange: (d: HomeworkDetail) => void; onClose: () => void; onSaved: (msg: string) => void; onRemoved: () => void }) {
   const app = useApp();
-  const detail = useQuery({ queryKey: ['homework', 'detail', id], queryFn: () => app.api.homework.detail(id) });
+  // Removed, the sheet fades out still showing it while the page refreshes: it keeps what it has, never asks for gone homework.
+  const gone = useRef(false);
+  const qc = useQueryClient();
+  const detail = useQuery({ queryKey: ['homework', 'detail', id], queryFn: ({ queryKey }) => (gone.current ? Promise.resolve(qc.getQueryData<Awaited<ReturnType<typeof app.api.homework.detail>>>(queryKey)!) : app.api.homework.detail(id)) });
   const [draft, setDraft] = useState<Record<string, Draft>>({});
   const [err, setErr] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -174,7 +177,7 @@ function HomeworkSheet({ id, canWrite, onChange, onClose, onSaved, onRemoved }: 
     onSuccess: (r) => { onSaved(t('admin.homework_page.saved_hand_ins_are_up')); setErr(''); setDraft(Object.fromEntries(r.students.map((s) => [s.studentId, { handed: !!s.handedAt, score: s.score == null ? '' : String(s.score), feedback: s.feedback }]))); void detail.refetch(); },
     onError: (e) => { setErr(Object.values(problem(e))[0]!); shake.hit(); },
   });
-  const remove = useMutation({ mutationFn: () => app.api.homework.remove(id), onSuccess: onRemoved, onError: (e) => { setErr((e as Error).message); setConfirm(false); } });
+  const remove = useMutation({ mutationFn: () => app.api.homework.remove(id), onSuccess: () => { gone.current = true; onRemoved(); }, onError: (e) => { setErr((e as Error).message); setConfirm(false); } });
   const dirty = d ? d.students.some((s) => { const x = draft[s.studentId]; return x && (x.handed !== !!s.handedAt || x.score !== (s.score == null ? '' : String(s.score)) || x.feedback !== s.feedback); }) : false;
   useUnsaved(dirty);
   const nothing = !dirty || save.isPending;

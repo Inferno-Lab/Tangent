@@ -112,13 +112,16 @@ class ProfileView extends GetView<ProfileController> {
       school: AppConfig.schoolName,
       kind: 'profile.kind_staff'.tr,
       name: t.name,
-      line: 'profile.teacher_of'.trp({'subject': subjectName(t.subject)}),
+      // A driver, or a teacher with no subject of their own, is named by their job, not as "@subject teacher" with none.
+      line: t.subject.isNotEmpty
+          ? 'profile.teacher_of'.trp({'subject': subjectName(t.subject)})
+          : (role == UserRole.driver ? 'transport.driver' : 'profile.teacher').tr,
       // Staff have no number of their own at the school: the card never shows the account's internal ID as one.
-      fields: [('profile.subject'.tr, subjectName(t.subject)), ('profile.year'.tr, year)],
+      fields: [if (t.subject.isNotEmpty) ('profile.subject'.tr, subjectName(t.subject)), ('profile.year'.tr, year)],
       code: '',
       codeTitle: '',
       back: [
-        ('profile.classes'.tr, controller.teaching.map((c) => c.label).join(', ')),
+        if (controller.teaching.isNotEmpty) ('profile.classes'.tr, controller.teaching.map((c) => c.label).join(', ')),
         if (t.phone.isNotEmpty) ('profile.phone'.tr, t.phone),
       ],
       photo: user?.avatarUrl,

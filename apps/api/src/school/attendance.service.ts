@@ -199,7 +199,7 @@ export class AttendanceService implements OnModuleInit {
   }
 
   /** A class's periods on one day (from the timetable for that day of the school's cycle), each with its teacher and the marks given so far. */
-  async periods(t: TenantCtx, user: { id: string }, classId: string, date: string): Promise<PeriodRoll> {
+  async periods(t: TenantCtx, user: { id: string; permissions: readonly string[] }, classId: string, date: string): Promise<PeriodRoll> {
     const day = await this.day(t, classId, date);
     // The timetable day the date falls on in the school's cycle (none when it is closed), with that day's own bell times.
     const slotDay = (await this.settings.slotDay(t, date)) ?? 0;
@@ -220,14 +220,15 @@ export class AttendanceService implements OnModuleInit {
         const mine = marks.rows.filter((m) => m.period === p.period);
         return {
           period: p.period, label: p.label, startsAt: p.starts_at, endsAt: p.ends_at, subject: p.subject, teacherId: p.teacher_id, teacherName: p.teacher_name,
-          mine: boss || p.teacher_id === user.id, markedBy: mine[0]?.marked_by ?? null, marks: Object.fromEntries(mine.map((m) => [m.student_id, m.status])),
+          // Only someone who marks attendance marks a period: an approver who only reads it is not offered Save.
+          mine: user.permissions.includes('attendance.mark') && (boss || p.teacher_id === user.id), markedBy: mine[0]?.marked_by ?? null, marks: Object.fromEntries(mine.map((m) => [m.student_id, m.status])),
         };
       }),
     };
   }
 
   /** Marks one period. A child missing from a period after being marked present for the day is the family's to know. */
-  async putPeriod(t: TenantCtx, user: { id: string; name: string }, body: PeriodMarksPut): Promise<PeriodRoll> {
+  async putPeriod(t: TenantCtx, user: { id: string; name: string; permissions: readonly string[] }, body: PeriodMarksPut): Promise<PeriodRoll> {
     await this.markable(t, user.id, body.date);
     const roll = await this.periods(t, user, body.classId, body.date);
     const p = roll.periods.find((x) => x.period === body.period);

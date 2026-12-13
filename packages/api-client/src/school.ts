@@ -1,6 +1,6 @@
 import type {
   FormInput, SessionRow, FormRow, FormResponseRow, ChangeRequestCreate, ChangeRequestRow, PasswordChange, ReportQuery, EventReply, InvoiceDetail, WaiverRequest, ReceiptCancel, SlotCreate, WeekOf, StudentPatch, GuardiansPut, GuardianRow, DataRequestCreate, DataRequestDecision, DataRequestRow, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EnquiryRow, EventRow, EventSave, ExamCreate, ExamMarksPut, ExamMarksView, ExamResults, ExamRow,
-  HomeworkCreate, HomeworkDetail, HomeworkMarks, HomeworkRow, InvoiceListQuery, InvoiceListRow, InvoiceListSummary, ReceiptRow, ReportData, ReportInfo, RoleDefSave, RoleRow, StudentLeaveInput, ApplyInfo, EnquiryApply, RegisterPart, RoomRow, RoomSave, RoomDay, RoomBookingCreate, PeriodTimesRow, PeriodTimesPut, ExamRemarksPut, StaffCreate, StaffPatch, StaffRow,
+  HomeworkCreate, HomeworkDetail, HomeworkMarks, HomeworkRow, InvoiceListQuery, InvoiceListRow, InvoiceListSummary, ReceiptRow, ReportData, ReportInfo, RoleDefSave, RoleRow, StudentLeaveInput, ApplyInfo, EnquiryApply, RegisterPart, RoomRow, RoomSave, RoomDay, RoomBookingCreate, PeriodTimesRow, PeriodTimesPut, ExamRemarksPut, StaffCreate, StaffPatch, StaffRow, StaffName,
   ThreadCreate, ThreadDetail, ThreadPatch, ThreadReply, ThreadRow,
   AttendanceDayPut, PeriodMarksPut, PeriodRoll, GalleryReportRow, ApprovalDecision, ApprovalKind, ApprovalRow, AssignFee, AttendanceDay, AuditRow, ClassInfo, SubjectRow, ContactReveal, CoverRequest, CoverRow, LessonOn, DashboardData, EffectiveConfig, FeeHead, FeeHeadsPut, FeeSummary, ImportResult, InvoiceRow,
   LoginChallenge, LoginRequest, LoginResponse, MessageRequest, NoticeClassReach, NoticeCreate, NoticeRow, Paged, PaymentCreate, SearchHit, SchoolSettingsPatch, SchoolSettingsView, SessionUser, SettingsResponse, ShellData, SlotPatch, StudentCreate, StudentDetail,
@@ -17,7 +17,7 @@ import type { SchoolBrand } from '@tangent/contracts';
 export type BrandInfo = SchoolBrand;
 
 export type StudentListQuery = {
-  query?: string; classId?: string; medium?: string; house?: string; feeStatus?: 'paid' | 'due' | 'overdue'; attendance?: 'low' | 'perfect'; newThisYear?: boolean;
+  query?: string; classId?: string; medium?: string; house?: string; feeStatus?: 'paid' | 'due' | 'overdue'; attendance?: 'low' | 'perfect'; newThisYear?: boolean; left?: boolean;
   sort?: 'name' | 'class' | 'attendance' | 'due'; dir?: 'asc' | 'desc'; page?: number; limit?: number;
 };
 
@@ -52,7 +52,7 @@ export function schoolApi(h: Http) {
       setGuardians: (id: string, b: GuardiansPut) => h.put<GuardianRow[]>(`/v1/students/${id}/guardians`, b),
       recordLeave: (id: string, b: StudentLeaveInput) => h.post<{ id: string }>(`/v1/students/${id}/leave`, b),
       list: (q: StudentListQuery) => h.get<Paged<StudentRow>>('/v1/students', q as Query),
-      summary: (q: Pick<StudentListQuery, 'classId' | 'medium' | 'house'>) => h.get<StudentSummary>('/v1/students/summary', q as Query),
+      summary: (q: Omit<StudentListQuery, 'sort' | 'dir' | 'page' | 'limit'>) => h.get<StudentSummary>('/v1/students/summary', q as Query),
       views: () => h.get<StudentViews>('/v1/students/views'),
       detail: (id: string) => h.get<StudentDetail>(`/v1/students/${id}`),
       reveal: (id: string) => h.post<ContactReveal>(`/v1/students/${id}/reveal`),
@@ -142,6 +142,7 @@ export function schoolApi(h: Http) {
     },
     staff: {
       list: (query?: string) => h.get<StaffRow[]>('/v1/staff', query ? { query } : undefined),
+      names: () => h.get<StaffName[]>('/v1/staff/names'),
       create: (b: StaffCreate) => h.post<StaffRow>('/v1/staff', b),
       patch: (id: string, b: StaffPatch) => h.patch<StaffRow>(`/v1/staff/${id}`, b),
       invite: (id: string) => h.post<{ to: string }>(`/v1/staff/${id}/invite`),

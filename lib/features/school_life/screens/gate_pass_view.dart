@@ -261,8 +261,9 @@ class _PersonSheetState extends State<_PersonSheet> {
   @override
   Widget build(BuildContext context) => SheetBody(
     padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-    footer: Obx(() => Btn('gate.add_person', expand: true, loading: _c.busy.value, onPressed: () async {
-      if (!SheetBody.valid() || _for.isEmpty) return;
+    // With every child unticked there is nobody to collect: Add waits for one, never presses into nothing.
+    footer: Obx(() => Btn('gate.add_person', expand: true, loading: _c.busy.value, onPressed: _for.isEmpty ? null : () async {
+      if (!SheetBody.valid()) return;
       final ok = await _c.addPerson(studentIds: _for.toList(), name: _name.text.trim(), relation: _relation.text.trim(), phone: _phone.text.trim());
       if (ok) Get.back<void>();
     })),

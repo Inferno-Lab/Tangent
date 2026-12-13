@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { RoleError, commitImport, deleteRole, exportRows, newId, kindXlsx, ownKind, previewImport, saveRole } from '@tangent/db';
 import {
   PERMISSIONS, PERMISSION_CATALOG, initials, permissionAvailable, type ImportResult, type RoleDefSave,
-  type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StudentDetail, tx } from '@tangent/contracts';
+  type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx } from '@tangent/contracts';
 import { hashPassword, randomToken } from '@tangent/security';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
@@ -95,6 +95,17 @@ export class PeopleService {
       periodsPerWeek: Number(r.periods), maxPeriods: r.max_periods, status: r.status === 'active' ? 'active' : 'inactive', joinedOn: r.joined_on,
       access: r.signed_in ? 'signed_in' : r.invited ? 'invited' : 'none', custom: r.custom ?? {}, managerId: r.manager_id, managerName: r.manager_name, looksAfter: r.looks_after ?? [], machineId: r.machine_id,
     }));
+  }
+
+  /** Active staff by name, with what they teach: what a picker needs and nothing more. */
+  async names(t: TenantCtx): Promise<StaffName[]> {
+    const { rows } = await t.pool.query<{ id: string; name: string; designation: string | null; email: string | null; subjects: { id: string; name: string }[]; teaches: boolean }>(
+      `select u.id, u.name, s.designation, u.email,
+         exists (select 1 from staff_subjects ss where ss.user_id = u.id) or exists (select 1 from draft_slots x where u.id in (x.teacher_id, x.cover_teacher_id))
+           or exists (select 1 from classes c where c.class_teacher_id = u.id) teaches,
+         coalesce((select json_agg(json_build_object('id', x.id, 'name', x.name) order by x.name) from staff_subjects ss join subjects x on x.id = ss.subject_id where ss.user_id = u.id), '[]') subjects
+       from users u join staff s on s.user_id = u.id where u.status = 'active' order by u.name`);
+    return rows.map((r) => ({ id: r.id, name: r.name, designation: r.designation, subjects: r.subjects, hasEmail: !!r.email, teaches: r.teaches }));
   }
 
   /** The classes someone looks after must be the school's. */
@@ -206,7 +217,7 @@ export class PeopleService {
       if (email && cur.email) await this.messenger.send(t, { channel: 'email', to: cur.email, subject: tx('Your sign-in email was changed'), body: said }).catch(() => undefined);
       if (phone && cur.phone) await this.messenger.send(t, { channel: 'sms', to: cur.phone, body: said }).catch(() => undefined);
     }
-    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'staff.changed', entity: 'staff', entityId: id, detail: Object.fromEntries(Object.entries(body).map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v)])) });
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'staff.changed', entity: 'staff', entityId: id, detail: body });
     return (await this.staff(t, { id }))[0]!;
   }
 

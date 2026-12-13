@@ -9,6 +9,7 @@ import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/schedule.dart';
+import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/page.dart';
@@ -34,12 +35,14 @@ class TimetableView extends GetView<TimetableController> {
       return PageFrame(
         leading: tab ? null : const BackGlass(),
         dockPage: tab,
+        // Offered once there is a week to add: a family's needs its child's class, a teacher's is their own.
         actions: [
-          GlassIconButton(
-            icon: PhosphorIconsRegular.calendarPlus,
-            label: 'timetable.add_calendar'.tr,
-            onTap: () => unawaited(addLessonsToCalendar(classId: controller.schoolClass?.id)),
-          ),
+          if (controller.state.value == ViewState.success && (cls != null || controller.forTeacher))
+            GlassIconButton(
+              icon: PhosphorIconsRegular.calendarPlus,
+              label: 'timetable.add_calendar'.tr,
+              onTap: () => unawaited(addLessonsToCalendar(classId: controller.forTeacher ? null : cls!.id)),
+            ),
         ],
         onRefresh: controller.load,
         bottomBarHeight: 60,
@@ -313,30 +316,28 @@ class _DayPicker extends StatelessWidget {
                   children: [
                     for (var i = 0; i < controller.keys.length; i++)
                       Expanded(
-                        child: Semantics(
-                          button: true,
+                        child: Pressable(
                           selected: i == index,
                           label: controller.dateOf(i) == null ? controller.dayLabel(i) : '${controller.dayLabel(i)} · ${DateFormat('d MMMM').format(controller.dateOf(i)!)}',
-                          child: Pressable(
-                            onTap: () => controller.dayIndex.value = i,
-                            child: SizedBox(
-                              height: 60,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    controller.dayLabel(i),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppText.capB(color: c.ink3, height: 1.1),
-                                  ),
-                                  Text(
-                                    controller.dateOf(i) == null ? '' : '${controller.dateOf(i)!.day}',
-                                    style: AppText.t(color: i == index ? c.ink : c.ink2, height: 1.1),
-                                  ),
-                                ],
-                              ),
-                            ),),
+                          onTap: () => controller.dayIndex.value = i,
+                          child: SizedBox(
+                            height: 60,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  controller.dayLabel(i),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.capB(color: c.ink3, height: 1.1),
+                                ),
+                                Text(
+                                  controller.dateOf(i) == null ? '' : '${controller.dateOf(i)!.day}',
+                                  style: AppText.t(color: i == index ? c.ink : c.ink2, height: 1.1),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                   ],

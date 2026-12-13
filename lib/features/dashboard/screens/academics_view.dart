@@ -102,36 +102,33 @@ class _Shelf extends StatelessWidget {
           final item = controller.shelf[i];
           final on = i == selected;
           final ink = on ? c.onBright : c.ink;
-          return Semantics(
-            button: true,
+          return Pressable(
             selected: on,
             label: subjectName(item.subject),
-            child: Pressable(
-              onTap: () => controller.selected.value = i,
-              child: AnimatedContainer(
-                duration: AppMotion.t2,
-                curve: kEase,
-                width: 120,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: on ? c.bright : c.paper, borderRadius: BorderRadius.circular(AppRadius.field)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(item.mark?.grade ?? '—', style: context.type.h2.copyWith(color: ink)),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(subjectName(item.subject), maxLines: 2, style: context.type.capB.copyWith(color: ink)),
-                        Text(
-                          item.pending.isEmpty ? ' ' : 'academics.n_due'.trp({'n': '${item.pending.length}'}),
-                          maxLines: 1,
-                          style: context.type.tiny.copyWith(color: on ? ink : c.ink2),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+            onTap: () => controller.selected.value = i,
+            child: AnimatedContainer(
+              duration: AppMotion.t2,
+              curve: kEase,
+              width: 120,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: on ? c.bright : c.paper, borderRadius: BorderRadius.circular(AppRadius.field)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(item.mark?.grade ?? '—', style: context.type.h2.copyWith(color: ink)),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(subjectName(item.subject), maxLines: 2, style: context.type.capB.copyWith(color: ink)),
+                      Text(
+                        item.pending.isEmpty ? ' ' : 'academics.n_due'.trp({'n': '${item.pending.length}'}),
+                        maxLines: 1,
+                        style: context.type.tiny.copyWith(color: on ? ink : c.ink2),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           );

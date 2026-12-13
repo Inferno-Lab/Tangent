@@ -337,7 +337,7 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
     case 'certificateTypes': {
       const types = (Array.isArray(value) && value.length ? value : DEFAULT_CERTIFICATE_TYPES) as CertificateType[];
       const put = (i: number, p: Partial<CertificateType>) => onChange(types.map((x, j) => (j === i ? { ...x, ...p } : x)));
-      const add = () => onChange([...types, { key: `ct${Date.now().toString(36).slice(-6)}`, name: '', text: '', series: '', fee: 0, noDues: false, families: true }]);
+      const add = () => onChange([...types, { key: `ct${Date.now().toString(36).slice(-6)}`, name: '', text: '', series: '', fee: 0, noDues: false, families: true, leavers: false, once: false }]);
       const saved = savedKeys(meta, ctx, DEFAULT_CERTIFICATE_TYPES);
       return box(
         <div className="stack" style={{ gap: 14 }}>
@@ -350,6 +350,8 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
                 <div style={{ width: 120 }}><NumberField label={tr('ui.settings.fee')} min={0} max={1000000} decimals value={String(x.fee)} disabled={disabled} onChange={(v) => put(i, { fee: Math.max(0, Number(v) || 0) })} /></div>
                 <Checkbox checked={x.noDues} disabled={disabled} label={tr('ui.settings.only_when_nothing_is_owed')} onChange={(on) => put(i, { noDues: on })} />
                 <Checkbox checked={x.families} disabled={disabled} label={tr('ui.settings.families_ask_in_the_app')} onChange={(on) => put(i, { families: on })} />
+                <Checkbox checked={!!x.leavers} disabled={disabled} label={tr('ui.settings.only_for_students_who_left')} onChange={(on) => put(i, { leavers: on })} />
+                <Checkbox checked={!!x.once} disabled={disabled} label={tr('ui.settings.once_per_student')} onChange={(on) => put(i, { once: on })} />
                 {saved.has(x.key)
                   ? <Checkbox checked={x.active !== false} disabled={disabled} label={tr('ui.settings.offered')} onChange={(on) => put(i, { active: on ? undefined : false })} />
                   : <button type="button" className="btn sm" disabled={disabled || types.length <= 1} onClick={() => onChange(types.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>}

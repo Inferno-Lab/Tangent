@@ -49,15 +49,13 @@ class ResultsView extends GetView<ResultsController> {
                 ),
               ),
             ),
-          GlassIconButton(
-            icon: PhosphorIconsRegular.downloadSimple,
-            label: 'results.download'.tr,
-            onTap: () {
-              final r = controller.result;
-              if (r == null) return;
-              unawaited(openFromServer((s) => s.post('/results/${r.examId}/${r.studentId}/link', {})));
-            },
-          ),
+          // Offered only with a report card to download: never a button that does nothing.
+          if (result != null)
+            GlassIconButton(
+              icon: PhosphorIconsRegular.downloadSimple,
+              label: 'results.download'.tr,
+              onTap: () => unawaited(openFromServer((s) => s.post('/results/${result.examId}/${result.studentId}/link', {}))),
+            ),
         ],
         onRefresh: controller.load,
         children: [

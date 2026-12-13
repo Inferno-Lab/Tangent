@@ -5,6 +5,7 @@ const enRedesign = <String, String>{
   'nav.more': 'More',
   'more.find_family': 'Bus, results, leave',
   'more.find_staff': 'Marks, leave, a student',
+  'more.find_driver': 'A notice, an event, a teacher',
   'more.footer': '@school · Tangent @version',
   'more.profile_line': 'Your profile and school ID',
   'more.class_teacher': 'Class teacher, @class · @subject',
@@ -33,6 +34,7 @@ const enRedesign = <String, String>{
   'more.bus_none': 'The route, its stops and where the bus is',
   'more.pickup_line': 'Let someone else collect @name',
   'more.leave_line': 'Tell the school @name will be away',
+  'more.leave_line_me': 'Your leave and the days you were away',
   'more.notices_line': 'What the school has sent',
   'more.events_line': 'What is coming up at school',
   'more.meetings_line': 'Book a time with a teacher',
@@ -210,6 +212,7 @@ const enRedesign = <String, String>{
   'home.viewing_child': 'Viewing @name. Tap to switch child.',
   'home.swipe_tip': 'Tip: swipe the name sideways to switch.',
   'home.profile_capsule': '@name, @class. Open profile.',
+  'home.profile_capsule_name': '@name. Open profile.',
   'home.empty_title': 'A quiet day',
   'home.empty_body': 'Nothing on the timetable today.',
 
@@ -423,7 +426,9 @@ const enRedesign = <String, String>{
 
   // bus
   'transport.empty': 'No bus for this child',
+  'transport.empty_me': 'No school bus for you',
   'transport.empty_body': 'This child does not use the school bus.',
+  'transport.empty_body_me': 'You do not use the school bus.',
   'transport.live': 'Live · @route',
   'transport.centre': 'Centre on bus',
   'transport.map_label': 'Map of @route',
@@ -497,6 +502,7 @@ const enRedesign = <String, String>{
   'gallery.empty': 'No albums yet',
   'gallery.empty_body': 'Photos from school events appear here.',
   'gallery.none_with': 'No photos with your child yet',
+  'gallery.none_with_me': 'No photos with you yet',
   'gallery.n_of': '@i of @n',
   'gallery.details': 'Photo details',
   'gallery.is_in': '@name is in this photo',
@@ -506,6 +512,7 @@ const enRedesign = <String, String>{
   'gallery.report_title': 'Report this photo?',
   'gallery.report_body': 'Say what is wrong. The school office reviews it and may take it down.',
   'gallery.reason_my_child': 'It shows my child and I want it removed',
+  'gallery.reason_my_child_me': 'It shows me and I want it removed',
   'gallery.reason_wrong_album': 'It is in the wrong album',
   'gallery.reason_other': 'Something else is wrong with it',
   'gallery.report': 'Report',
@@ -528,6 +535,7 @@ const enRedesign = <String, String>{
   'leave.sent_on': 'Sent @date',
   'leave.empty': 'No requests yet',
   'leave.empty_body': 'Ask for leave before a day off, or explain an absence after it.',
+  'leave.empty_body_me': 'When your family asks for leave for you, it shows here with the class teacher’s answer.',
   'leave.new': 'New request',
   'leave.upcoming': 'Upcoming',
   'leave.past': 'Past absence',
@@ -677,7 +685,7 @@ const enRedesign = <String, String>{
   'notifications.t_school': 'School',
 
   // search
-  'search.hint': 'Search homework, notices, people',
+  'search.hint': 'Homework, notices, people',
   'search.all_n': 'All · @n',
   'search.scope_all': 'All',
   'search.scope_homework': 'Homework',
@@ -755,6 +763,7 @@ const enRedesign = <String, String>{
   'help.faq1_a':
       'Open Fees, tap Pay now and slide to pay: the school’s payment page opens with the ways it takes. The receipt appears straight away and is saved under Receipts.',
   'help.faq2_q': "My child's attendance looks wrong",
+  'help.faq2_q_me': 'My attendance looks wrong',
   'help.faq2_a':
       'Open Attendance, tap the day and choose Ask for notes. The class teacher sees it and can correct the record.',
   'help.faq3_q': 'How do I switch between children?',
@@ -1122,9 +1131,15 @@ const enRedesign = <String, String>{
       'The school uses your family’s details only to run the school: attendance, fees, homework, results and messages. '
       'They are kept in Tangent’s databases for the school and are never sold or used for advertising. '
       'Ask the school office for its full privacy notice.',
+  'privacy.default_notice_staff':
+      'The school uses your details as a member of staff only to run the school: your timetable, attendance, leave and messages. '
+      'They are kept in Tangent’s databases for the school and are never sold or used for advertising. '
+      'Ask the school office for its full privacy notice.',
   'privacy.officer': 'Privacy officer: @who',
   'privacy.photos': 'The school may share photos of my child',
   'privacy.photos_hint': 'In the school’s gallery and newsletters. Ask the school office to change this later.',
+  'privacy.photos_me': 'The school may share photos of me',
+  'privacy.family_decides': 'Your parent or guardian decides these for you, from their own account.',
   'privacy.agree': 'I agree',
   'privacy.save_failed': 'That did not save. Check your connection and try again.',
   // Bus driver
@@ -1133,6 +1148,9 @@ const enRedesign = <String, String>{
   'driver.empty': 'No route is yours yet',
   'driver.empty_body': 'When the school office puts you on a bus route, its stops and the children who ride it appear here.',
   'driver.empty_hint': 'Ask the office to choose you as the route’s driver.',
+  'driver.off': 'Trips are not run from the app here',
+  'driver.off_body': 'Your school has not turned on the live bus, so there is no trip to start or children to tick off here. The school’s notices reach you as notifications.',
+  'driver.off_hint': 'Ask the school office if it should be on.',
   'driver.trips_done': '@n trips done today',
   'driver.trips_done_one': '1 trip done today',
   'driver.running': 'On the road',
@@ -1300,6 +1318,7 @@ const enRedesign = <String, String>{
   'meetings.title': 'Meetings',
   'meetings.empty': 'No meetings to book',
   'meetings.empty_body': 'When the school plans a parent-teacher meeting, you book a time with each of your child’s teachers here.',
+  'meetings.empty_body_me': 'When the school plans a parent-teacher meeting, the times your family books show here.',
   'meetings.booking_closed': 'Booking has closed.',
   'meetings.for_child': 'For @name',
   'meetings.booked_at': 'Booked at @time',
@@ -1454,7 +1473,6 @@ const enRedesign = <String, String>{
   'profile.parent_of': 'Parent of @names',
   'profile.teacher_of': '@subject teacher',
   'profile.edit': 'Edit',
-  'profile.tile_attendance': 'Attendance',
   'profile.fig_none': 'None',
   'profile.fig_class_teacher': 'Class teacher',
   'profile.fig_own_class': 'Class teacher of',

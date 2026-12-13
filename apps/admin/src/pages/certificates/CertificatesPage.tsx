@@ -103,10 +103,11 @@ function AskDialog({ studentId, onClose, onDone }: { studentId: string | null; o
   return (
     <Dialog title={t('admin.certificates.ask_for_one')} onClose={onClose} width={540} shake={shake.cls}>
       <div className="stack">
-        <StudentPick label={t('admin.certificates.student')} value={student} onChange={setStudent} error={err.studentId} />
+        <StudentPick alsoLeft label={t('admin.certificates.student')} value={student} onChange={setStudent} error={err.studentId} />
         <SelectField label={t('admin.certificates.certificate')} value={chosen?.key ?? ''} error={err.type} onChange={setType} options={offered.map((x) => ({ value: x.key, label: x.fee ? `${x.name} · ${fmtMoney(x.fee)}` : x.name }))} />
         <Field placeholder={t('admin.certificates.for_optional_example')} label={t('admin.certificates.for_optional')} value={purpose} onChange={setPurpose} maxLength={200} />
         {chosen?.noDues && <div className="help" style={{ marginTop: 0 }}>{t('admin.certificates.no_dues_note')}</div>}
+        {chosen?.leavers && <div className="help" style={{ marginTop: 0 }}>{t('admin.certificates.leavers_note')}</div>}
         <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

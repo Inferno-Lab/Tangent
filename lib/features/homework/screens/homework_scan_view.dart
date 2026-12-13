@@ -236,20 +236,17 @@ class _HomeworkScanViewState extends State<HomeworkScanView> with WidgetsBinding
                           ],
                         ),
                 ),
-                Semantics(
-                  button: true,
+                GlassPress(
                   label: 'scan.capture'.trp({'n': '$next'}),
-                  child: GlassPress(
-                    onTap: camera == null ? null : () => unawaited(_capture()),
-                    child: Container(
-                      width: 84,
-                      height: 84,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.white.withValues(alpha: 0.9), width: 4),
-                      ),
-                      child: const Glass(kind: GlassKind.lens, radius: 999, shadow: false),
+                  onTap: camera == null ? null : () => unawaited(_capture()),
+                  child: Container(
+                    width: 84,
+                    height: 84,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.white.withValues(alpha: 0.9), width: 4),
                     ),
+                    child: const Glass(kind: GlassKind.lens, radius: 999, shadow: false),
                   ),
                 ),
                 GlassPress(

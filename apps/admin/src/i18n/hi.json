@@ -273,6 +273,7 @@
  "admin.certificates.keep": "रहने दें",
  "admin.certificates.making": "कार्ड बन रहे हैं…",
  "admin.certificates.no_dues_note": "यह सर्टिफ़िकेट तभी मिलता है जब कुछ बाकी न हो: न फ़ीस, न लाइब्रेरी की किताबें।",
+ "admin.certificates.leavers_note": "स्टूडेंट को उसके रिकॉर्ड पर स्कूल छोड़ा हुआ दर्ज करने के बाद ही दिया जाता है: इसमें स्कूल छोड़ने का दिन, वजह और अगला स्कूल लिखा होता है। इसके लिए पहले से अर्ज़ी दी जा सकती है।",
  "admin.certificates.none_issued": "अभी कोई सर्टिफ़िकेट नहीं दिया",
  "admin.certificates.nothing_waiting": "कुछ बाकी नहीं",
  "admin.certificates.print": "प्रिंट करें",
@@ -688,11 +689,9 @@
  "admin.exams_page.yes_remove": "हाँ, हटाएँ",
  "admin.fee_structure.a_head_used_by_invoices": "इनवॉइस में लगा हेड नहीं हट सकता",
  "admin.fee_structure.add_a_fee_head": "फ़ीस हेड जोड़ें",
- "admin.fee_structure.before_the_due_date": "आख़िरी तारीख से {remind} दिन पहले",
  "admin.fee_structure.concessions_apply": "छूट लगती है",
  "admin.fee_structure.could_not_save": "सेव नहीं हुआ।",
  "admin.fee_structure.discard_changes": "बदलाव हटा दें",
- "admin.fee_structure.each_month_on_an_overdue": "लेट इनवॉइस पर हर महीने {late}%",
  "admin.fee_structure.fee_head": "फ़ीस हेड {p0}",
  "admin.fee_structure.fee_heads": "फ़ीस हेड",
  "admin.fee_structure.fee_heads_saved": "फ़ीस हेड सेव हो गए।",
@@ -707,7 +706,6 @@
  "admin.fee_structure.rules": "नियम",
  "admin.fee_structure.save_fee_heads": "फ़ीस हेड सेव करें",
  "admin.fee_structure.saving": "सेव हो रहा है…",
- "admin.fee_structure.tangent_sets_these_for_your": "ये आपके स्कूल के लिए Tangent सेट करता है। बदलवाना हो तो \"स्कूल प्रोफ़ाइल\" से Tangent को बताएँ।",
  "admin.fee_structure.the_kinds_of_fee_on": "इनवॉइस और रसीद पर दिखने वाली फ़ीस, इसी क्रम में। इस्तेमाल हो चुके हेड का नाम बदल सकते हैं, हटा नहीं सकते। छूट सिर्फ़ उन्हीं हेड पर लगती है जिन पर मार्क है।",
  "admin.fee_structure.the_kinds_of_fee_on_2": "इनवॉइस और रसीद पर दिखने वाली फ़ीस। ये Tangent आपके स्कूल के लिए रखता है; बदलवाने के लिए \"स्कूल प्रोफ़ाइल\" से कहें।",
  "admin.fee_structure.the_kinds_of_fee_on_3": "इनवॉइस और रसीद पर दिखने वाली फ़ीस। इन्हें वही बदलते हैं जो आपके स्कूल में फ़ीस सेट करते हैं।",
@@ -3035,5 +3033,9 @@
  "admin.student_dialogs.file_ready": "{file} इम्पोर्ट के लिए तैयार है।",
  "admin.events_page.one_class": "एक {@class}",
  "admin.use_chrome.role_and_more": "{role} और {n} और",
- "admin.use_chrome.staff": "स्टाफ़"
+ "admin.use_chrome.staff": "स्टाफ़",
+ "admin.fee_structure.percent_of_what_is_owed": "बाकी रकम का {late}%",
+ "admin.fee_structure.charged": "कब लगता है",
+ "admin.fee_structure.at_most": "ज़्यादा से ज़्यादा",
+ "admin.fee_structure.change_them_in_fees_settings": "ये आपके स्कूल के अपने नियम हैं। इन्हें फ़ीस → सेटिंग्स में बदलें।"
 }

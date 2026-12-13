@@ -166,23 +166,20 @@ class SettingsView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final code in offered)
-                      Semantics(
-                        button: true,
+                      Pressable(
                         selected: code == theme.locale.value.languageCode,
-                        child: Pressable(
-                          label: kLanguageNames[code],
-                          onTap: () {
-                            Haptics.selection();
-                            unawaited(theme.setLocale(Locale(code)));
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            child: Row(
-                              children: [
-                                Expanded(child: Text(kLanguageNames[code]!, style: context.type.b)),
-                                if (code == theme.locale.value.languageCode) Icon(AppIcons.check, size: 18, color: c.brand),
-                              ],
-                            ),
+                        label: kLanguageNames[code],
+                        onTap: () {
+                          Haptics.selection();
+                          unawaited(theme.setLocale(Locale(code)));
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          child: Row(
+                            children: [
+                              Expanded(child: Text(kLanguageNames[code]!, style: context.type.b)),
+                              if (code == theme.locale.value.languageCode) Icon(AppIcons.check, size: 18, color: c.brand),
+                            ],
                           ),
                         ),
                       ),
@@ -265,82 +262,79 @@ class _ThemeTile extends StatelessWidget {
       AppThemeMode.amoled => (AppColors.amoled.chalk, AppColors.amoled.paper, 'settings.theme_amoled'),
       AppThemeMode.system => (null, context.app.brand, 'settings.theme_auto'),
     };
-    return Semantics(
-      button: true,
+    return Pressable(
       selected: on,
       label: name.tr,
       excludeSemantics: true,
-      child: Pressable(
-        onTap: () {
-          Haptics.selection();
-          onTap();
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Column(
-            children: [
-              AnimatedContainer(
-                duration: AppMotion.t2,
-                curve: kEase,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: bg,
-                  gradient: bg == null
-                      ? LinearGradient(
-                          colors: [AppColors.light.chalk, AppColors.light.chalk, AppColors.amoled.chalk, AppColors.amoled.chalk],
-                          stops: const [0, .5, .5, 1],
-                        )
-                      : null,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: on ? c.ink : c.line2, width: on ? 2.5 : 1),
-                ),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      left: 8,
-                      top: 8,
-                      child: Container(
-                        width: 16,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: AppColors.subject('maths').fill,
-                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(2), right: Radius.circular(7)),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 28,
-                      top: 14,
-                      child: Container(
-                        width: 16,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: AppColors.subject('hindi').fill,
-                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(2), right: Radius.circular(7)),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 8,
-                      right: 8,
-                      bottom: 8,
-                      child: Container(
-                        height: 12,
-                        decoration: BoxDecoration(color: bar, borderRadius: BorderRadius.circular(7)),
-                      ),
-                    ),
-                  ],
-                ),
+      onTap: () {
+        Haptics.selection();
+        onTap();
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Column(
+          children: [
+            AnimatedContainer(
+              duration: AppMotion.t2,
+              curve: kEase,
+              height: 64,
+              decoration: BoxDecoration(
+                color: bg,
+                gradient: bg == null
+                    ? LinearGradient(
+                        colors: [AppColors.light.chalk, AppColors.light.chalk, AppColors.amoled.chalk, AppColors.amoled.chalk],
+                        stops: const [0, .5, .5, 1],
+                      )
+                    : null,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: on ? c.ink : c.line2, width: on ? 2.5 : 1),
               ),
-              const SizedBox(height: 6),
-              Text(
-                name.tr,
-                style: AppText.capB(color: c.ink, height: 1.2),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: 8,
+                    top: 8,
+                    child: Container(
+                      width: 16,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: AppColors.subject('maths').fill,
+                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(2), right: Radius.circular(7)),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 28,
+                    top: 14,
+                    child: Container(
+                      width: 16,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: AppColors.subject('hindi').fill,
+                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(2), right: Radius.circular(7)),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 8,
+                    child: Container(
+                      height: 12,
+                      decoration: BoxDecoration(color: bar, borderRadius: BorderRadius.circular(7)),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              name.tr,
+              style: AppText.capB(color: c.ink, height: 1.2),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );
@@ -532,7 +526,8 @@ class _HelpViewState extends State<HelpView> {
   // Help also opens from the sign-in page: signed out it reaches the office with the phone and email the brand gave.
   final _signedIn = Get.find<AuthService>().isLoggedIn;
 
-  static const _faqs = 4;
+  /// Each common question and who it is for: fees and switching children are a parent's; a teacher or driver has none yet.
+  static const _faqFor = {1: [UserRole.parent], 2: [UserRole.parent, UserRole.student], 3: [UserRole.parent], 4: [UserRole.parent, UserRole.student]};
 
   String get _phone => _school?.phone ?? AppConfig.schoolPhone;
   String get _email => _school?.email ?? AppConfig.schoolEmail;
@@ -572,9 +567,11 @@ class _HelpViewState extends State<HelpView> {
   Widget build(BuildContext context) {
     final c = context.app;
     final q = _query.text.trim().toLowerCase();
+    final role = Get.find<AuthService>().role;
+    final mine = [for (final MapEntry(key: i, value: who) in _faqFor.entries) if (who.contains(role)) i];
     final faqs = [
-      for (var i = 1; i <= _faqs; i++)
-        if (q.isEmpty || 'help.faq${i}_q'.tr.toLowerCase().contains(q) || 'help.faq${i}_a'.tr.toLowerCase().contains(q))
+      for (final i in mine)
+        if (q.isEmpty || 'help.faq${i}_q'.own.tr.toLowerCase().contains(q) || 'help.faq${i}_a'.tr.toLowerCase().contains(q))
           i,
     ];
     final phone = _phone;
@@ -623,31 +620,28 @@ class _HelpViewState extends State<HelpView> {
             for (final (i, t) in ways.indexed) ...[
               if (i > 0) const SizedBox(width: 8),
               Expanded(
-                child: Semantics(
-                  button: true,
+                child: Pressable(
                   label: t.$2.tr,
                   excludeSemantics: true,
-                  child: Pressable(
-                    onTap: t.$5,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
-                      decoration: BoxDecoration(
-                        color: c.paper,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: c.line),
-                      ),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(color: t.$3, shape: BoxShape.circle),
-                            child: Icon(t.$1, size: 18, color: t.$4),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(t.$2.tr, style: AppText.capB(color: c.ink, height: 1.2)),
-                        ],
-                      ),
+                  onTap: t.$5,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: c.paper,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: c.line),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(color: t.$3, shape: BoxShape.circle),
+                          child: Icon(t.$1, size: 18, color: t.$4),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(t.$2.tr, style: AppText.capB(color: c.ink, height: 1.2)),
+                      ],
                     ),
                   ),
                 ),
@@ -656,8 +650,10 @@ class _HelpViewState extends State<HelpView> {
           ],
         ),
         ],
-        SectionLabel('help.common'.tr, top: 20),
-        if (faqs.isEmpty)
+        if (mine.isNotEmpty) SectionLabel('help.common'.tr, top: 20),
+        if (mine.isEmpty)
+          const SizedBox.shrink()
+        else if (faqs.isEmpty)
           Text('help.no_match'.tr, style: context.type.cap)
         else
           EduCard(
@@ -666,7 +662,7 @@ class _HelpViewState extends State<HelpView> {
                 for (final (n, i) in faqs.indexed) ...[
                   if (n > 0) const Hr(),
                   _Faq(
-                    question: 'help.faq${i}_q'.tr,
+                    question: 'help.faq${i}_q'.own.tr,
                     answer: 'help.faq${i}_a'.tr,
                     open: _expanded == i || q.isNotEmpty,
                     onTap: () => setState(() => _expanded = _expanded == i ? 0 : i),
@@ -708,37 +704,39 @@ class _Faq extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Semantics(
-        button: true,
+      Pressable(
         expanded: open,
-        child: Pressable(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(child: Text(question, style: context.type.ts)),
-                AnimatedRotation(
-                  turns: open ? .5 : 0,
-                  duration: AppMotion.t2,
-                  curve: kEase,
-                  child: Icon(PhosphorIconsRegular.caretDown, size: 18, color: context.app.ink),
-                ),
-              ],
-            ),
-          ),),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Expanded(child: Text(question, style: context.type.ts)),
+              AnimatedRotation(
+                turns: open ? .5 : 0,
+                duration: AppMotion.t2,
+                curve: kEase,
+                child: Icon(PhosphorIconsRegular.caretDown, size: 18, color: context.app.ink),
+              ),
+            ],
+          ),
+        ),
       ),
-      AnimatedSize(
-        duration: context.reduceMotion ? Duration.zero : AppMotion.t3,
-        curve: const Cubic(.2, .8, .2, 1),
-        alignment: Alignment.topCenter,
-        child: open
-            ? Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: Text(answer, style: context.type.s),
-              )
-            : const SizedBox(width: double.infinity),
-      ),
+      if (context.reduceMotion)
+        // No AnimatedSize at all when motion is off: one with no duration re-lays itself out mid-layout and throws.
+        if (open) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text(answer, style: context.type.s)) else const SizedBox()
+      else
+        AnimatedSize(
+          duration: AppMotion.t3,
+          curve: const Cubic(.2, .8, .2, 1),
+          alignment: Alignment.topCenter,
+          child: open
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Text(answer, style: context.type.s),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
     ],
   );
 }

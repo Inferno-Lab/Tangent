@@ -135,9 +135,13 @@ export class FamilyService {
     return !!dob && hasReachedAge(dob, schoolToday(), age);
   }
 
-  async consent(t: TenantCtx, user: AuthedUser, photos: boolean | undefined): Promise<{ consentedAt: string; photoConsent: boolean | null }> {
-    const w = await this.who(t, user);
+  /** A student below the age of consent does not agree, withdraw or ask about their data: their family does, from its account. */
+  private async decidesOwnData(t: TenantCtx, w: Who): Promise<void> {
     if (w.kind === 'student' && !(await this.ofConsentAge(t, w.children[0]))) throw forbidden('Your parent or guardian agrees to this for you.');
+  }
+
+  async consent(t: TenantCtx, user: AuthedUser, photos: boolean | undefined): Promise<{ consentedAt: string; photoConsent: boolean | null }> {
+    await this.decidesOwnData(t, await this.who(t, user));
     // The photo answer can be changed at any time (Settings → Privacy); the consent itself is given once.
     const { rows } = await t.pool.query<{ consented_at: Date; photo_consent: boolean | null }>(
       'update users set consented_at = coalesce(consented_at, now()), photo_consent = case when $2::boolean is null then photo_consent else $2 end where id = $1 returning consented_at, photo_consent', [user.id, photos ?? null]);
@@ -150,6 +154,7 @@ export class FamilyService {
    * the app asks for consent again before it can be used.
    */
   async withdrawConsent(t: TenantCtx, user: AuthedUser) {
+    await this.decidesOwnData(t, await this.who(t, user));
     await t.pool.query('update users set consented_at = null, photo_consent = false where id = $1', [user.id]);
     await this.dataRequest(t, user, 'erasure', 'Withdrew consent in the app. Stop processing what is not required by law, and say what is kept.');
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'privacy.consent.withdrawn', entity: 'user', entityId: user.id });
@@ -159,6 +164,7 @@ export class FamilyService {
   /** Asks the school for a copy of the family's data, a correction, or its deletion; the office answers in Privacy requests. */
   async dataRequest(t: TenantCtx, user: AuthedUser, kind: 'access' | 'correction' | 'erasure', note: string) {
     const w = await this.who(t, user);
+    await this.decidesOwnData(t, w);
     const names = w.children.length ? (await t.pool.query<{ name: string }>('select name from students where id = any($1)', [w.children])).rows.map((r) => r.name) : [];
     const id = newId('dr');
     await t.pool.query('insert into data_requests (id, kind, subject_name, requested_by, note, user_id) values ($1,$2,$3,$4,$5,$6)',
@@ -615,6 +621,7 @@ export class FamilyService {
     if (!row) throw notFound('That result');
     const marks = await t.pool.query<{ subject_id: string; score: string | null; max_marks: number }>(
       'select m.subject_id, m.score, x.max_marks from exam_marks m join exam_subjects x on x.exam_id = m.exam_id and x.subject_id = m.subject_id where m.exam_id = $1 and m.student_id = $2', [examId, studentId]);
+    await this.learning.keepMissing(t);
     // The last six results in the order they were sat.
     const trend = await t.pool.query<{ exam: string; pct: number }>(
       'select * from (select coalesce(exam_name, exam) exam, pct, taken_on from exam_results where student_id = $1 order by taken_on desc nulls last limit 6) x order by taken_on nulls first', [studentId]);
@@ -704,7 +711,7 @@ export class FamilyService {
   /** Older app builds paid here directly; payments now go through the provider's checkout (POST fees/:id/order). */
   async pay(t: TenantCtx, user: AuthedUser, _invoiceId: string, b: { studentId: string; method: string }): Promise<never> {
     await this.mayStudent(await this.who(t, user), b.studentId, t);
-    throw new ApiError('conflict', 'Update the Tangent app to pay fees online.');
+    throw new ApiError('conflict', tx('Update the app to pay fees online.'));
   }
 
   /** Birthdays a person may see: a teacher's classes today and this week; a family's own children, nobody else's. */
@@ -1150,10 +1157,10 @@ export class FamilyService {
   }
 
   /** A member of staff answers one of their requests from the app; a decline says why (the family or colleague is told). */
-  async decideRequest(t: TenantCtx, user: AuthedUser, id: string, b: { decision: 'approve' | 'reject'; note?: string }) {
+  async decideRequest(t: TenantCtx, user: AuthedUser, id: string, b: { decision: 'approve' | 'reject'; note?: string; step?: number }) {
     if (!(await this.settings.value<boolean>(t, 'approvals.inApp', true))) throw forbidden(tx('Your school answers requests in the admin.'));
     if (b.decision === 'reject' && !b.note?.trim()) throw new ApiError('validation', tx('Say why, so they know.'), { fields: { note: tx('Say why.') } });
-    return this.approvals.decide(t, { id: user.id, name: user.name, permissions: user.permissions }, id, { decision: b.decision, note: b.note });
+    return this.approvals.decide(t, { id: user.id, name: user.name, permissions: user.permissions }, id, { decision: b.decision, note: b.note, step: b.step });
   }
 
   async reviewLeave(t: TenantCtx, user: AuthedUser, id: string, b: { status: string; note?: string }) {
@@ -1190,7 +1197,7 @@ export class FamilyService {
     return rows.filter((r) => by.get(r.id) !== 'dismissed' && !secret(r.message_key)).map((r) => ({ r, ev: MESSAGE_EVENTS.find((e) => e.key === r.message_key) }))
       .filter(({ ev }) => !ev || has(ev.needs))
       .sort((a, b) => b.r.created_at.getTime() - a.r.created_at.getTime()).map(({ r, ev }) => ({
-        id: r.id, userId: w.id, title: ev?.label ?? r.body.split(/[.:]/)[0]!.slice(0, 60), body: r.body, type: r.message_key ?? 'general', module: ev?.needs ?? null,
+        id: r.id, userId: w.id, title: ev?.title ?? ev?.label ?? r.body.split(/[.:]/)[0]!.slice(0, 60), body: r.body, type: r.message_key ?? 'general', module: ev?.needs ?? null,
         date: r.created_at.toISOString(), read: by.get(r.id) === 'read', route: (r.vars?.route as string | undefined) ?? ev?.opens ?? '/notifications',
       }));
   }

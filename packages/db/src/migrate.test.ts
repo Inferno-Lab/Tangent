@@ -172,5 +172,6 @@ describe('backups', () => {
     } finally {
       await Promise.all([old.end(), scratch.end(), live.end()]);
     }
-  });
+  // Three whole migration runs, longer with each new migration: past 60 s when the other packages test beside it.
+  }, 180_000);
 });

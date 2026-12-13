@@ -102,6 +102,9 @@ export const StudentQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(25),
 });
 export type StudentQuery = z.infer<typeof StudentQuery>;
+/** Which students a list shows, without its order and page: the list's summary takes the same filter. */
+export const StudentFilter = StudentQuery.omit({ sort: true, dir: true, page: true, limit: true });
+export type StudentFilter = z.infer<typeof StudentFilter>;
 
 export interface StudentSummary {
   inView: number;
@@ -457,7 +460,8 @@ export interface ApprovalRow {
   note?: string;
   fileIds?: string[];
 }
-export const ApprovalDecision = z.object({ decision: z.enum(['approve', 'reject', 'undo']), note: z.string().trim().max(300).optional() })
+// `step`: the step the person saw (ApprovalRow.step.at). Sent with a decision, it is refused if a colleague took that step first.
+export const ApprovalDecision = z.object({ decision: z.enum(['approve', 'reject', 'undo']), note: z.string().trim().max(300).optional(), step: z.number().int().positive().optional() })
   .refine((d) => d.decision !== 'reject' || !!d.note, { message: 'Say why, so the person who asked knows what to do next.', path: ['note'] });
 export type ApprovalDecision = z.infer<typeof ApprovalDecision>;
 
