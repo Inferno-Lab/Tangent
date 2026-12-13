@@ -188,7 +188,7 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'people', state: 'live', addOnPerStudentYear: 0, core: true, requires: ['school'], backend: true,
     name: 'People', blurb: 'Students, guardians and staff.',
-    features: [{ key: 'people.admissions', name: 'Admissions', state: 'live' }, { key: 'people.udise', name: 'UDISE+ export', state: 'planned' }], // india-pack: India's statutory census export.
+    features: [{ key: 'people.admissions', name: 'Admissions', state: 'live' }, { key: 'people.returns', name: 'Government returns', state: 'planned' }], // Each country's statutory returns, built from the standard fields.
     pages: [
       P('stu', 'Students', 'students', 'G S', '/students', 'People', ['students.read'], { tabs: [{ key: 'list', label: 'Students' }, { key: 'app', label: 'On the app' }] }),
       P('staff', 'Staff', 'staff', 'G F', '/staff', 'People', ['staff.read']),

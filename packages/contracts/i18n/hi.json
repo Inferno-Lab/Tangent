@@ -3112,5 +3112,6 @@
  "How a fee is paid in parts over the year, and what is taken off it for whom.": "फ़ीस साल भर में किस्तों में कैसे भरी जाती है, और किसे कितनी छूट मिलती है।",
  "Paid in parts is one of the school’s plans: {names}.": "किस्तें स्कूल की इनमें से एक हों: {names}।",
  "“{choice}” is not a choice here. Write it as Option: Choice.": "“{choice}” यहाँ कोई चॉइस नहीं है। ऐसे लिखें: ऑप्शन: चॉइस।",
- "The school year “{year}” is not set up.": "स्कूल का साल “{year}” बना नहीं है।"
+ "The school year “{year}” is not set up.": "स्कूल का साल “{year}” बना नहीं है।",
+ "Government returns": "सरकारी रिटर्न"
 }
