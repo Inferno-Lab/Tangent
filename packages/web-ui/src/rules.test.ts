@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { SCREEN_ONLY, hueCss, messageArgs } from '@tangent/contracts';
+import { COUNTRY_PACKS, SCREEN_ONLY, hueCss, messageArgs } from '@tangent/contracts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -316,6 +316,21 @@ describe('the design system', { timeout: 30_000 }, () => {
 
 // The console is for Tangent's own people, who read it in English: it has one catalogue, never asks for a language, and is
 // no surface on the Languages page. An agent adding a language to it brings back what the owner removed (12 December 2026).
+describe('the languages a pack offers', () => {
+  // A school starts with its pack's languages: one half translated would show its families half the app in English.
+  it('are whole on every surface a school reads', () => {
+    const json = (dir: string, lang: string): Record<string, string> => { try { return JSON.parse(read(path.join(root, dir, `${lang}.json`))); } catch { return {}; } };
+    const consoleOnly = new Set(JSON.parse(read(path.join(root, 'packages/contracts/i18n/console-only.json'))) as string[]);
+    const surfaces = ['apps/admin/src/i18n', 'packages/web-ui/src/i18n', 'packages/contracts/i18n', 'assets/i18n'];
+    const thin = Object.entries(COUNTRY_PACKS).flatMap(([country, pack]) => ((pack['app.languages'] ?? []) as string[]).filter((l) => l !== 'en').flatMap((lang) => surfaces.flatMap((dir) => {
+      const en = Object.keys(json(dir, 'en')).filter((k) => !consoleOnly.has(k)), has = json(dir, lang);
+      const missing = en.filter((k) => !has[k]?.trim()).length;
+      return missing ? [`${country} offers ${lang}: ${dir} lacks ${missing} of ${en.length}`] : [];
+    })));
+    expect(thin, 'a pack offers only a whole language; the console can still offer a partial one, marked').toEqual([]);
+  });
+});
+
 describe('the console in English only', () => {
   const consoleSrc = apps.filter((f) => /[\\/]apps[\\/]console[\\/]/.test(f));
 
