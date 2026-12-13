@@ -418,7 +418,7 @@
    open to change, its controls take the card. */
 .nest .setpart{gap:18px}
 .nest .setpart.on{border-color:var(--brand)}
-.nest .setread{display:flex;flex-direction:column}
+.nest .setread{display:flex;flex-direction:column;margin-top:12px}
 .nest .setline{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px 24px;align-items:baseline;padding:12px 0;border-top:1px solid var(--line)}
 .nest .setline:first-child{border-top:0;padding-top:4px}
 .nest .setl{font:600 14px/20px var(--fb);color:var(--ink2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;overflow-wrap:anywhere}

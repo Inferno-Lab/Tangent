@@ -28,8 +28,8 @@ export function OptionsTab({ tabs }: { tabs: React.ReactNode }) { const app = us
         <div className="stack" style={{ gap: 20 }}>
           <section className="cards">
             {groups.map((g) => (
-              <article key={g.id} className="card" style={{ gap: 14 }}>
-                <div className="ch" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 0 }}><h2 style={{ overflowWrap: 'anywhere' }}>{g.name}</h2><span className={`chip ${g.waiting ? 'a' : 'g'}`}>{g.waiting ? t('admin.options_tab.n_waiting', { n: g.waiting }) : t('admin.options_tab.everyone_chose')}</span></div>
+              <article key={g.id} className="card" style={{ display: 'grid', gap: 14, alignContent: 'start' }}>
+                <div className="ch" style={{ flexWrap: 'wrap', gap: 8, margin: 0 }}><h2 style={{ overflowWrap: 'anywhere' }}>{g.name}</h2><span className={`chip ${g.waiting ? 'a' : 'g'}`}>{g.waiting ? t('admin.options_tab.n_waiting', { n: g.waiting }) : t('admin.options_tab.everyone_chose')}</span></div>
                 <p className="help" style={{ margin: 0 }}>{[grades(g), t('admin.options_tab.choose_n', { n: g.choose }), g.chosenBy === 'families' ? t('admin.options_tab.families_choose') : t('admin.options_tab.office_chooses'), g.closesOn && t('admin.options_tab.closes', { date: dateLabel(g.closesOn) })].filter(Boolean).join(' · ')}</p>
                 <div>{g.choices.map((c) => (
                   <div key={c.id} className="kv" style={{ alignItems: 'center' }}>
