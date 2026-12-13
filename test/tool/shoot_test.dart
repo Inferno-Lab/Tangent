@@ -48,6 +48,7 @@ const _family = [
   AppRoutes.homework,
   AppRoutes.timetable,
   AppRoutes.results,
+  AppRoutes.examTimetable,
   AppRoutes.notices,
   AppRoutes.events,
   AppRoutes.library,
