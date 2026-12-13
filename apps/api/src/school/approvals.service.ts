@@ -376,11 +376,11 @@ export class ApprovalsService implements OnModuleInit {
     if (decision === 'approve') {
       const target = named ? String(payload.invoiceId) : ((await client.query(
         `select i.id from fee_invoices i where i.student_id = $1 and i.head in (select key from fee_heads where concession)
-           and i.amount - i.waived_amount > coalesce((select sum(amount - refunded) from payments where invoice_id = i.id),0) order by i.due_on limit 1`, [r.subject_ref])).rows[0] as { id: string } | undefined)?.id;
+           and invoice_owed(i) > 0 order by i.due_on limit 1`, [r.subject_ref])).rows[0] as { id: string } | undefined)?.id;
       if (!target) throw new ApiError('conflict', 'This student has no unpaid fee that takes concessions to reduce.');
       const inv = (await client.query('select amount, waived_amount from fee_invoices where id = $1 for update', [target])).rows[0] as { amount: number; waived_amount: number } | undefined;
       if (!inv) throw new ApiError('conflict', 'That invoice no longer exists.');
-      const paid = Number(((await client.query('select coalesce(sum(amount - refunded),0) p from payments where invoice_id = $1', [target])).rows[0] as { p: string }).p);
+      const paid = Number(((await client.query('select invoice_paid(i) p from fee_invoices i where i.id = $1', [target])).rows[0] as { p: string }).p);
       const add = named ? Number(payload.amount) : roundToCurrency((inv.amount * Number(payload.percent ?? 0)) / 100);
       const waived = Math.min(inv.amount - paid, inv.waived_amount + add);
       if (waived <= inv.waived_amount) throw new ApiError('conflict', 'Nothing is left to waive on this invoice.');

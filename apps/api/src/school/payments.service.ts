@@ -57,7 +57,7 @@ export class PaymentsService implements OnModuleInit {
   /** A checkout for what is still owed on one invoice. */
   async order(t: TenantCtx, user: AuthedUser, invoiceId: string, studentId: string): Promise<{ orderId: string; url: string; amount: number }> {
     const inv = (await t.pool.query<{ title: string; owed: number; student: string; phone: string | null; email: string | null }>(
-      `select i.title, (i.amount - i.waived_amount - coalesce((select sum(amount - refunded) from payments where invoice_id = i.id), 0)) owed, s.name student, g.phone, g.email
+      `select i.title, invoice_owed(i) owed, s.name student, g.phone, g.email
        from fee_invoices i join students s on s.id = i.student_id left join student_guardians sg on sg.student_id = s.id and sg.is_primary left join guardians g on g.id = sg.guardian_id
        where i.id = $1 and i.student_id = $2`, [invoiceId, studentId])).rows[0];
     if (!inv) throw notFound('That fee');

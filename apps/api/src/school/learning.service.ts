@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { newId } from '@tangent/db';
 import {
   schoolToday, gpaOf, roundPct, gradeIn, gradesOf, pctOfGrade, type ExamRemarksPut,
-  type ExamCreate, type ExamMarksPut, type ExamMarksView, type ExamResults, type ExamRow, type HomeworkCreate, type HomeworkDetail, type HomeworkMarks, type HomeworkRow, fmtDate, tx } from '@tangent/contracts';
+  type ExamCreate, type ExamMarksPut, type ExamMarksView, type ExamResults, type ExamRow, type HomeworkCreate, type HomeworkDetail, type HomeworkMarks, type HomeworkRow, fmtDate, tx, rankAmong } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, mayTeach, mustTake } from './support.js';
@@ -512,11 +512,8 @@ export class LearningService {
     // Ranked within the class, or among every class of the year group sitting an exam of the same name (results.rankWithin).
     const within = await this.settings.value<string>(t, 'results.rankWithin', 'class');
     const pool = within === 'year' ? await this.yearRows(t, exam, scored) : scored;
-    const order = [...new Set(pool.map((r) => r.pct))].sort((a, b) => b - a);
-    const ranks = new Map<number, number>();
-    let seen = 0;
-    for (const pct of order) { ranks.set(pct, seen + 1); seen += pool.filter((r) => r.pct === pct).length; }
-    scored.forEach((r) => { r.rank = ranks.get(r.pct) ?? 0; });
+    const pcts = pool.map((r) => r.pct);
+    scored.forEach((r) => { r.rank = rankAmong(pcts, r.pct); });
     return {
       exam,
       average: scored.length ? Math.round(scored.reduce((a, r) => a + r.pct, 0) / scored.length) : 0,

@@ -2,8 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Put, 
 import type { FastifyReply } from 'fastify';
 import {
   AreasPut, WaiverPut, areasFor, creditGpa, fmtNumber, gradeIn, itemName, pctOfGrade, roundPct, structureFor, tx, yearResult,
-  type AssessmentStructure, type ReportArea, type SubjectMarks, type YearOutcome, type YearResults, type YearStudent,
-} from '@tangent/contracts';
+  type AssessmentStructure, type ReportArea, type SubjectMarks, type YearOutcome, type YearResults, type YearStudent, presentSql, attendancePct, rankAmong } from '@tangent/contracts';
 import { fileName, newId, xlsx } from '@tangent/db';
 import { ApiError, ZodPipe, asXlsx, notFound } from '@tangent/nest-kit';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
@@ -45,7 +44,7 @@ export class YearResultsService {
     const ids = wide ? (await t.pool.query<{ id: string }>('select c.id from classes c where c.grade = $1 and c.year_id is not distinct from (select year_id from classes where id = $2)', [cls.grade, classId])).rows.map((r) => r.id) : [classId];
     const rows = (await Promise.all(ids.map(async (id) => (await this.work(t, id, cls.grade, y, list)).map((s) => ({ id, s }))))).flat();
     const pcts = rows.flatMap((r) => (r.s.pct === null ? [] : [r.s.pct]));
-    const students = rows.filter((r) => r.id === classId).map(({ s }) => ({ ...s, rank: s.pct === null ? null : pcts.filter((p) => p > s.pct!).length + 1 }));
+    const students = rows.filter((r) => r.id === classId).map(({ s }) => ({ ...s, rank: s.pct === null ? null : rankAmong(pcts, s.pct) }));
     const [terms, out] = await Promise.all([
       t.pool.query<{ id: string; name: string }>('select id, name from terms where year_id = $1 order by starts_on', [y.id]),
       t.pool.query<{ at: Date | null }>('select min(released_at) at from year_results where class_id = $1 and year_id = $2', [classId, y.id]),
@@ -69,7 +68,7 @@ export class YearResultsService {
            join exams e on e.id = m.exam_id and e.status = 'published' and e.starts_on between $2 and $3 join exam_subjects x on x.exam_id = m.exam_id and x.subject_id = m.subject_id
            join students s on s.id = m.student_id where s.class_id = $1`, [classId, y.starts_on, y.ends_on]),
       t.pool.query<{ student_id: string; n: string; here: string }>(
-        `select m.student_id, count(*) n, count(*) filter (where m.status in ('present','late','half_day')) here from attendance_marks m join attendance_sessions x on x.id = m.session_id and x.date between $2 and $3
+        `select m.student_id, count(*) n, count(*) filter (where ${presentSql('m.status')}) here from attendance_marks m join attendance_sessions x on x.id = m.session_id and x.date between $2 and $3
            join students s on s.id = m.student_id where s.class_id = $1 group by 1`, [classId, y.starts_on, y.ends_on]),
       t.pool.query<{ student_id: string; term_id: string | null; area: string; value: string }>('select a.student_id, a.term_id, a.area, a.value from student_areas a join students s on s.id = a.student_id where s.class_id = $1 and a.year_id = $2', [classId, y.id]),
       t.pool.query<{ student_id: string; reason: string }>('select w.student_id, w.reason from attendance_waivers w join students s on s.id = w.student_id where s.class_id = $1 and w.year_id = $2', [classId, y.id]),
@@ -88,12 +87,13 @@ export class YearResultsService {
       const r = yearResult(list, grade, subjects, mode, decimals);
       const graded = r.subjects.map((x) => { const g = x.pct === null ? null : gradeIn(grading.schemeOf(x.subjectId), roundPct(((x.total! + x.grace) / x.max) * 100, mode, decimals)); return { ...x, grade: g?.grade ?? '', points: g?.points ?? null }; });
       const d = days.rows.find((x) => x.student_id === s.id);
-      const attendancePct = d ? Math.round((Number(d.here) / Number(d.n)) * 100) : null;
+      // To one decimal, so 74.6% is short of a 75% minimum.
+      const attendance = d ? attendancePct(Number(d.here), Number(d.n)) : null;
       const own: YearStudent['areas'] = {};
       for (const a of areas.rows.filter((x) => x.student_id === s.id && x.area)) (own[a.term_id ?? ''] ??= {})[a.area] = a.value;
       return {
         studentId: s.id, name: s.name, rollNo: s.roll_no, subjects: graded, pct: r.pct, grade: r.pct === null ? '' : grading.grade(r.pct), gpa: creditGpa(graded), rank: null, outcome: r.outcome,
-        attendancePct, short: attendancePct !== null && attendancePct < min, waiver: waivers.rows.find((x) => x.student_id === s.id)?.reason ?? null,
+        attendancePct: attendance, short: attendance !== null && attendance < min, waiver: waivers.rows.find((x) => x.student_id === s.id)?.reason ?? null,
         remark: areas.rows.find((x) => x.student_id === s.id && !x.area)?.value ?? '', areas: own,
       };
     });

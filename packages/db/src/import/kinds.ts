@@ -747,7 +747,7 @@ const payments = kind<PayLookups>({
     return [{ label: tx('Payments'), value: String(rows.length) }, { label: tx('Total paid'), value: amountText([...methods.values()].reduce((a, b) => a + b, 0)) }, ...[...methods].map(([m, v]) => ({ label: tx('Paid by {m}', { m }), value: amountText(v) }))];
   },
   async notes(db) {
-    const { rows } = await db.query<{ n: string }>(`select count(*) n from fee_invoices i where i.amount - i.waived_amount < (select coalesce(sum(p.amount - p.refunded), 0) from payments p where p.invoice_id = i.id)`);
+    const { rows } = await db.query<{ n: string }>(`select count(*) n from fee_invoices i where invoice_paid(i) > i.amount - i.waived_amount`);
     const over = Number(rows[0]!.n);
     return over ? [tx('{over} fees now show more paid than due: check them against the old system before go-live.', { over })] : [];
   },

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { newId } from '@tangent/db';
-import { itemName, tx, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut, shownFields } from '@tangent/contracts';
+import { itemName, tx, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut, shownFields, presentSql, attendancePct } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { schoolContext, type Registry } from '@tangent/tenancy';
 import { keep, leaveWhen } from './approval-text.js';
@@ -305,7 +305,7 @@ export class FamilyService {
     const from = (await t.pool.query<{ d: string }>('select starts_on::text d from terms where starts_on <= $1 order by starts_on desc limit 1', [today])).rows[0]?.d ?? addDays(today, -120);
     const [att, res] = await Promise.all([
       t.pool.query<{ student_id: string; days: string; present: string; absent_today: boolean }>(
-        `select m.student_id, count(*) days, count(*) filter (where m.status in ('present','late','half_day')) present, coalesce(bool_or(x.date = $3 and m.status in ('absent','leave')), false) absent_today
+        `select m.student_id, count(*) days, count(*) filter (where ${presentSql('m.status')}) present, coalesce(bool_or(x.date = $3 and m.status in ('absent','leave')), false) absent_today
          from attendance_marks m join attendance_sessions x on x.id = m.session_id where x.class_id = $1 and x.date >= $2 group by m.student_id`, [classId, from, today]),
       t.pool.query<{ student_id: string; pct: string | null }>(
         `select m.student_id, avg(m.score * 100.0 / nullif(x.max_marks, 0)) pct from exam_marks m join exams e on e.id = m.exam_id
@@ -315,7 +315,7 @@ export class FamilyService {
     return list.map((s) => {
       const a = att.rows.find((x) => x.student_id === s.id);
       const p = res.rows.find((x) => x.student_id === s.id)?.pct;
-      return { ...s, attendancePct: a && Number(a.days) ? Math.round((Number(a.present) / Number(a.days)) * 100) : null, absentToday: a?.absent_today ?? false, resultsPct: p == null ? null : Math.round(Number(p)) };
+      return { ...s, attendancePct: a ? attendancePct(Number(a.present), Number(a.days)) : null, absentToday: a?.absent_today ?? false, resultsPct: p == null ? null : Math.round(Number(p)) };
     });
   }
 
@@ -704,8 +704,8 @@ export class FamilyService {
     const w = await this.who(t, user);
     if (w.kind === 'student') throw forbidden('Fees are for parents to see.');
     await this.mayStudent(w, studentId, t);
-    const inv = await t.pool.query<{ id: string; title: string; amount: number; waived_amount: number; full_amount: number | null; concession: string; due_on: string; paid: string; last: string | null; method: string | null; reference: string | null }>(
-      `select i.id, i.title, i.amount, i.waived_amount, i.full_amount, i.concession, i.due_on::text, coalesce((select sum(amount - refunded) from payments p where p.invoice_id = i.id), 0) paid,
+    const inv = await t.pool.query<{ id: string; title: string; amount: number; waived_amount: number; full_amount: number | null; concession: string; due_on: string; paid: string; owed: string; last: string | null; method: string | null; reference: string | null }>(
+      `select i.id, i.title, i.amount, i.waived_amount, i.full_amount, i.concession, i.due_on::text, invoice_paid(i) paid, invoice_owed(i) owed,
          (select paid_on::text from payments p where p.invoice_id = i.id order by paid_on desc limit 1) last, (select method from payments p where p.invoice_id = i.id order by paid_on desc limit 1) method,
          (select coalesce(reference, receipt_no) from payments p where p.invoice_id = i.id order by paid_on desc limit 1) reference
        from fee_invoices i where i.student_id = $1 order by i.due_on, i.id`, [studentId]);
@@ -715,7 +715,7 @@ export class FamilyService {
     return {
       studentId, academicYear: year,
       // What is left after part payments, so the app shows (and Pay charges) the same amount the checkout will.
-      installments: inv.rows.map((i) => { const due = i.amount - i.waived_amount; const paid = Number(i.paid) >= due; return { id: i.id, title: i.title, amount: due, balance: roundMoney(Math.max(0, due - Number(i.paid))), dueDate: i.due_on, paid, ...(i.full_amount === null ? {} : { full: i.full_amount, concession: i.concession }), ...(paid && i.last ? { paidOn: i.last, method: i.method, reference: i.reference } : {}) }; }),
+      installments: inv.rows.map((i) => { const due = i.amount - i.waived_amount; const paid = Number(i.owed) === 0; return { id: i.id, title: i.title, amount: due, balance: roundMoney(Number(i.owed)), dueDate: i.due_on, paid, ...(i.full_amount === null ? {} : { full: i.full_amount, concession: i.concession }), ...(paid && i.last ? { paidOn: i.last, method: i.method, reference: i.reference } : {}) }; }),
       receipts: pay.rows.map((p) => ({ id: p.id, number: p.receipt_no, installmentId: p.invoice_id, title: p.title, amount: p.amount, paidOn: p.paid_on, method: p.method, reference: p.reference })),
     };
   }

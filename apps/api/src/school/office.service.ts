@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { fileName, newId, xlsx, type XlsxSheet } from '@tangent/db';
-import { localized, bestOf, structureFor, type AssessmentStructure, type YearStudent, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow } from '@tangent/contracts';
+import { localized, bestOf, structureFor, type AssessmentStructure, type YearStudent, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow, presentSql } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { maskPhone } from '@tangent/security';
 import type { TenantCtx } from '../tenancy/tenant.js';
@@ -41,12 +41,11 @@ export class OfficeService {
   // Invoices and receipts
 
   private invoiceBase(): string {
-    return `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id),
-      inv as (
-        select i.id, i.student_id, s.name student_name, c.name class_name, i.head, i.title, i.amount, i.waived_amount waived, coalesce(paid.p, 0) paid, i.due_on::text due_on, i.due_on d,
-          greatest(i.amount - i.waived_amount - coalesce(paid.p, 0), 0) outstanding,
-          case when i.amount - i.waived_amount - coalesce(paid.p, 0) <= 0 then 'paid' when i.due_on < $1::date then 'overdue' when coalesce(paid.p, 0) > 0 then 'partial' else 'due' end status
-        from fee_invoices i join students s on s.id = i.student_id join classes c on c.id = s.class_id left join paid on paid.invoice_id = i.id)`;
+    return `with inv as (
+        select i.id, i.student_id, s.name student_name, c.name class_name, i.head, i.title, i.amount, i.waived_amount waived, invoice_paid(i) paid, i.due_on::text due_on, i.due_on d,
+          invoice_owed(i) outstanding,
+          case when invoice_owed(i) <= 0 then 'paid' when i.due_on < $1::date then 'overdue' when invoice_paid(i) > 0 then 'partial' else 'due' end status
+        from fee_invoices i join students s on s.id = i.student_id join classes c on c.id = s.class_id)`;
   }
 
   async invoiceList(t: TenantCtx, q: InvoiceListQuery): Promise<Paged<InvoiceListRow> & { summary: InvoiceListSummary }> {
@@ -152,10 +151,10 @@ export class OfficeService {
       const p = period([`${last.slice(0, 7)}-01`, last]);
       const goal = await this.settings.value<number>(t, 'attendance.goalPct', 95);
       const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; days: string; present: string; absent: string }>(
-        `select s.id, s.name, c.name class_name, count(*) days, count(*) filter (where m.status in ('present','late','half_day')) present, count(*) filter (where m.status = 'absent') absent
+        `select s.id, s.name, c.name class_name, count(*) days, count(*) filter (where ${presentSql('m.status')}) present, count(*) filter (where m.status = 'absent') absent
          from attendance_marks m join attendance_sessions x on x.id = m.session_id join students s on s.id = m.student_id and s.status = 'active' join classes c on c.id = s.class_id
          where x.date between $1 and $2 and m.status <> 'leave' and ($4::text is null or c.id = $4) group by s.id, s.name, c.name, c.grade, c.section
-         having count(*) filter (where m.status in ('present','late','half_day'))::float / count(*) < $3 order by 4 asc, s.name limit 500`, [p[0], p[1], goal / 100, q.classId ?? null]);
+         having count(*) filter (where ${presentSql('m.status')})::float / count(*) < $3 order by 4 asc, s.name limit 500`, [p[0], p[1], goal / 100, q.classId ?? null]);
       const rate = (r: (typeof rows)[number]) => pct(Number(r.present), Number(r.days));
       const low = lowest(rows, rate);
       return { ...base, scope: scope(p), rowsAre: 'student',
@@ -171,11 +170,11 @@ export class OfficeService {
       const p = period([start, last]);
       const below = await this.settings.value<number>(t, 'attendance.persistentPct', 90);
       const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; n: string; present: string }>(
-        `select s.id, s.name, c.name class_name, count(*) n, count(*) filter (where m.status in ('present','late','half_day')) present
+        `select s.id, s.name, c.name class_name, count(*) n, count(*) filter (where ${presentSql('m.status')}) present
          from attendance_marks m join attendance_sessions x on x.id = m.session_id join students s on s.id = m.student_id and s.status = 'active' join classes c on c.id = s.class_id
          where x.date between $1 and $2 and ($4::text is null or c.id = $4) group by s.id, s.name, c.name, c.grade, c.section
-         having count(*) filter (where m.status in ('present','late','half_day'))::float / count(*) < $3
-         order by count(*) filter (where m.status in ('present','late','half_day'))::float / count(*), s.name limit 500`, [p[0], p[1], below / 100, q.classId ?? null]);
+         having count(*) filter (where ${presentSql('m.status')})::float / count(*) < $3
+         order by count(*) filter (where ${presentSql('m.status')})::float / count(*), s.name limit 500`, [p[0], p[1], below / 100, q.classId ?? null]);
       const two = (await this.settings.value<string>(t, 'attendance.registers', 'day')) === 'ampm';
       const rate = (r: (typeof rows)[number]) => pct(Number(r.present), Number(r.n));
       const low = lowest(rows, rate);
@@ -188,8 +187,7 @@ export class OfficeService {
     }
     if (id === 'fees-collection') {
       const { rows } = await t.pool.query<{ head: string; head_name: string; billed: string; collected: string }>(
-        `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id)
-         select i.head, coalesce(h.name, i.head) head_name, sum(i.amount - i.waived_amount) billed, coalesce(sum(paid.p), 0) collected from fee_invoices i left join paid on paid.invoice_id = i.id
+        `select i.head, coalesce(h.name, i.head) head_name, sum(i.amount - i.waived_amount) billed, coalesce(sum(invoice_paid(i)), 0) collected from fee_invoices i
            left join fee_heads h on h.key = i.head join students s on s.id = i.student_id
          where ($1::date is null or i.due_on >= $1) and ($2::date is null or i.due_on <= $2) and ($3::text is null or s.class_id = $3)
          group by i.head, h.name, h.sort order by h.sort nulls last, i.head`, [q.from ?? null, q.to ?? null, q.classId ?? null]);
@@ -206,11 +204,10 @@ export class OfficeService {
     }
     if (id === 'fees-defaulters') {
       const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; guardian: string | null; phone: string | null; amount: string; oldest: string }>(
-        `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id)
-         select s.id, s.name, c.name class_name, g.name guardian, g.phone, sum(i.amount - i.waived_amount - coalesce(paid.p, 0)) amount, min(i.due_on)::text oldest
-         from fee_invoices i join students s on s.id = i.student_id join classes c on c.id = s.class_id left join paid on paid.invoice_id = i.id
+        `select s.id, s.name, c.name class_name, g.name guardian, g.phone, sum(invoice_owed(i)) amount, min(i.due_on)::text oldest
+         from fee_invoices i join students s on s.id = i.student_id join classes c on c.id = s.class_id
            left join student_guardians sg on sg.student_id = s.id and sg.is_primary left join guardians g on g.id = sg.guardian_id
-         where i.due_on < $1 and i.amount - i.waived_amount - coalesce(paid.p, 0) > 0 and s.status = 'active' and ($2::text is null or c.id = $2) group by s.id, s.name, c.name, g.name, g.phone order by 6 desc, s.name limit 1000`, [today, q.classId ?? null]);
+         where i.due_on < $1 and invoice_owed(i) > 0 and s.status = 'active' and ($2::text is null or c.id = $2) group by s.id, s.name, c.name, g.name, g.phone order by 6 desc, s.name limit 1000`, [today, q.classId ?? null]);
       // A family's number only for those who see contacts, and masked as everywhere else: the whole number is one audited reveal away.
       const contacts = perms.includes('students.contacts');
       const total = rows.reduce((a, r) => a + Number(r.amount), 0);
@@ -494,7 +491,7 @@ export class OfficeService {
       [tx('Guardians'), 'select distinct g.name, g.relation, g.phone, g.email, g.language from guardians g join student_guardians sg on sg.guardian_id = g.id where sg.student_id = any($2) or g.user_id = $1'],
       [tx('Attendance'), "select st.name student, x.date, x.part, m.status from attendance_marks m join attendance_sessions x on x.id = m.session_id join students st on st.id = m.student_id where m.student_id = any($2) order by x.date"],
       [tx('Marks'), 'select st.name student, e.name exam, sub.name subject, m.score, m.grade, m.absent from exam_marks m join exams e on e.id = m.exam_id join subjects sub on sub.id = m.subject_id join students st on st.id = m.student_id where m.student_id = any($2)'],
-      [tx('Fees'), 'select st.name student, i.title, i.amount, i.waived_amount, i.due_on, (select coalesce(sum(p.amount - p.refunded), 0) from payments p where p.invoice_id = i.id) paid from fee_invoices i join students st on st.id = i.student_id where i.student_id = any($2) order by i.due_on'],
+      [tx('Fees'), 'select st.name student, i.title, i.amount, i.waived_amount, i.due_on, invoice_paid(i) paid from fee_invoices i join students st on st.id = i.student_id where i.student_id = any($2) order by i.due_on'],
       [tx('Payments'), 'select p.receipt_no, p.amount, p.refunded, p.method, p.paid_on from payments p join fee_invoices i on i.id = p.invoice_id where i.student_id = any($2) order by p.paid_on'],
       [tx('Library'), 'select l.title, l.issued_on, l.due_on, l.returned_on, l.fine from library_loans l where l.student_id = any($2) or l.staff_user_id = $1'],
       [tx('Messages'), "select th.subject, m.sender_name, m.body, m.created_at from thread_messages m join threads th on th.id = m.thread_id where th.guardian_id in (select id from guardians where user_id = $1) or th.student_user_id = $1 order by m.created_at"],

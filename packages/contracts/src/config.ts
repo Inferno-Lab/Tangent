@@ -52,6 +52,14 @@ export const DEFAULT_STAFF_MARKS: AttendanceMarkDef[] = [
   { key: 'late', name: 'Late', meaning: 'late', code: 'L' }, { key: 'half_day', name: 'Half day', meaning: 'half_day', code: 'H' },
   { key: 'leave', name: 'On leave', meaning: 'leave', code: 'V' }, { key: 'duty', name: 'On duty elsewhere', meaning: 'present', code: 'D' },
 ];
+/** A place in a ranked list, shared on a tie (1, 2, 2, 4): the one home of rank for exams and the year's result. */
+export const rankAmong = (all: readonly number[], mine: number): number => all.filter((p) => p > mine).length + 1;
+/** The meanings that count as a day at school: the one home of that rule (attendance %, registers, eligibility). */
+export const PRESENT_MARKS: readonly AttendanceMark[] = ['present', 'late', 'half_day'];
+/** The same rule in SQL, for a column holding a mark's meaning. */
+export const presentSql = (col: string): string => `${col} in (${PRESENT_MARKS.map((m) => `'${m}'`).join(',')})`;
+/** A share of days present as a percentage to one decimal; null with no marked days. */
+export const attendancePct = (present: number, days: number): number | null => (days ? Math.round((present / days) * 1000) / 10 : null);
 /** The meaning of a mark the school uses; a meaning's own name (an app sending "present") stands for the first mark with it. */
 export function markMeaning(marks: readonly AttendanceMarkDef[], key: string): AttendanceMark | null {
   return marks.find((m) => m.key === key)?.meaning ?? ((ATTENDANCE_MARKS as readonly string[]).includes(key) && marks.some((m) => m.meaning === key) ? (key as AttendanceMark) : null);

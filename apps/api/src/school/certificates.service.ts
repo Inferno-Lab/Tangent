@@ -27,7 +27,7 @@ type Asked = { certificateId?: string; leaving?: LeavingDetails; left?: boolean 
 type Raw = { id: string; type: string; type_name: string; student_id: string; student_name: string; class_name: string; purpose: string; number: string | null; copy_of: string | null; state: CertificateRow['state'];
   invoice_id: string | null; token: string; body: string; requested_by_name: string; issued_at: Date | null; issued_by_name: string | null; note: string; created_at: Date; due: string | null };
 const SELECT = `select x.*, s.name student_name, c.name class_name, (select name from users u where u.id = x.issued_by) issued_by_name,
-  (select i.amount - i.waived_amount - coalesce((select sum(p.amount - p.refunded) from payments p where p.invoice_id = i.id), 0) from fee_invoices i where i.id = x.invoice_id) due
+  (select invoice_owed(i) from fee_invoices i where i.id = x.invoice_id) due
   from certificates x join students s on s.id = x.student_id join classes c on c.id = s.class_id`;
 const row = (r: Raw): CertificateRow => ({
   id: r.id, type: r.type, typeName: tx(r.type_name), studentId: r.student_id, studentName: r.student_name, className: r.class_name, purpose: r.purpose, number: r.number, duplicate: !!r.copy_of, state: r.state,
@@ -139,7 +139,7 @@ export class CertificatesService implements OnModuleInit {
     const cfg = await this.settings.effective(t);
     if (cfg.modules.includes('fees')) {
       const due = Number((await t.pool.query<{ n: string }>(
-        `select coalesce(sum(greatest(0, i.amount - i.waived_amount - coalesce((select sum(p.amount - p.refunded) from payments p where p.invoice_id = i.id), 0))), 0) n
+        `select coalesce(sum(invoice_owed(i)), 0) n
          from fee_invoices i where i.student_id = $1 and i.due_on <= $2`, [studentId, schoolToday()])).rows[0]!.n);
       if (due > 0) return tx('{amount} in fees is owed. The certificate is issued once nothing is owed.', { amount: fmtMoney(due) });
     }

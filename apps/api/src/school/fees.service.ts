@@ -39,15 +39,14 @@ export class FeesService {
     const [byHead, totals, daily, prev, target, headList] = await Promise.all([
       t.pool.query<{ head: string; due: string; collected: string }>(
         `select i.head, coalesce(sum(i.amount - i.waived_amount),0) due,
-           coalesce(sum((select coalesce(sum(p.amount - p.refunded),0) from payments p where p.invoice_id = i.id)),0) collected
+           coalesce(sum(invoice_paid(i)),0) collected
          from fee_invoices i where i.due_on >= $1 and i.due_on < $2 group by i.head`, [monthStart, nextMonth]),
       t.pool.query<{ collected: string; overdue: string; fam: string; pending: string }>(
-        `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id)
-         select (select coalesce(sum(amount - refunded),0) from payments where paid_on >= $1 and paid_on < $2) collected,
-           coalesce(sum(greatest(i.amount - i.waived_amount - coalesce(paid.p,0),0)) filter (where i.due_on < $3::date),0) overdue,
-           count(distinct i.student_id) filter (where i.due_on < $3::date and i.amount - i.waived_amount - coalesce(paid.p,0) > 0 and s.status = 'active') fam,
-           coalesce(sum(greatest(i.amount - i.waived_amount - coalesce(paid.p,0),0)) filter (where i.due_on >= $1 and i.due_on < $2),0) pending
-         from fee_invoices i left join paid on paid.invoice_id = i.id join students s on s.id = i.student_id`, [monthStart, nextMonth, today]),
+        `select (select coalesce(sum(amount - refunded),0) from payments where paid_on >= $1 and paid_on < $2) collected,
+           coalesce(sum(invoice_owed(i)) filter (where i.due_on < $3::date),0) overdue,
+           count(distinct i.student_id) filter (where i.due_on < $3::date and invoice_owed(i) > 0 and s.status = 'active') fam,
+           coalesce(sum(invoice_owed(i)) filter (where i.due_on >= $1 and i.due_on < $2),0) pending
+         from fee_invoices i join students s on s.id = i.student_id`, [monthStart, nextMonth, today]),
       t.pool.query<{ d: string; amount: string }>(
         `select to_char(paid_on,'YYYY-MM-DD') d, sum(amount - refunded) amount from payments where paid_on = any($1::date[]) group by 1`, [days]),
       t.pool.query<{ collected: string }>('select coalesce(sum(amount - refunded),0) collected from payments where paid_on >= $1 and paid_on < $2', [prevStart, monthStart]),
@@ -86,8 +85,9 @@ export class FeesService {
       'select id, receipt_no, amount, refunded, method, paid_on::text, cancelled_at, cancel_reason from payments where invoice_id = $1 order by paid_on, receipt_no', [id])).rows;
     const pending = (await t.pool.query<{ id: string; kind: ApprovalKind; title: string }>(
       "select id, kind, title from approvals where status = 'pending' and ((kind = 'fee_waiver' and payload->>'invoiceId' = $1) or (kind = 'receipt_cancel' and payload->>'invoiceId' = $1)) limit 1", [id])).rows[0] ?? null;
-    const paid = pays.reduce((a, p) => a + p.amount - p.refunded, 0);
-    const outstanding = Math.max(0, roundMoney(i.amount - i.waived_amount - paid));
+    const sums = (await t.pool.query<{ paid: string; owed: string }>('select invoice_paid(i) paid, invoice_owed(i) owed from fee_invoices i where i.id = $1', [id])).rows[0]!;
+    const paid = Number(sums.paid);
+    const outstanding = roundMoney(Number(sums.owed));
     return {
       id: i.id, studentId: i.student_id, title: i.title, amount: i.amount, full: i.full_amount, concession: i.concession, paid, dueOn: i.due_on, status: outstanding === 0 ? 'paid' : i.due_on < schoolToday() ? 'overdue' : paid ? 'partial' : 'due',
       studentName: i.name, className: i.class_name, head: i.head, headName: tx(i.head_name ?? i.head), waived: i.waived_amount, outstanding,
@@ -190,7 +190,7 @@ export class FeesService {
 
   async invoices(t: TenantCtx, studentId: string): Promise<InvoiceRow[]> {
     const { rows } = await t.pool.query<{ id: string; student_id: string; title: string; amount: number; waived: number; full: number | null; concession: string; paid: string; due_on: string }>(
-      `select i.id, i.student_id, i.title, i.amount, i.waived_amount waived, i.full_amount "full", i.concession, coalesce((select sum(amount - refunded) from payments where invoice_id = i.id),0) paid, to_char(i.due_on,'YYYY-MM-DD') due_on
+      `select i.id, i.student_id, i.title, i.amount, i.waived_amount waived, i.full_amount "full", i.concession, invoice_paid(i) paid, to_char(i.due_on,'YYYY-MM-DD') due_on
        from fee_invoices i where i.student_id = $1 order by i.due_on desc, i.title, i.id`, [studentId]);
     const today = schoolToday();
     return rows.map((r) => {
@@ -232,7 +232,7 @@ export class FeesService {
       // The invoice is held while what is left on it is counted, so a desk payment and an online one at once cannot both pay it.
       await client.query('select 1 from fee_invoices where id = $1 for update', [body.invoiceId]);
       inv = (await client.query<{ id: string; amount: number; waived: number; paid: string; title: string; head: string }>(
-        `select i.id, i.amount, i.waived_amount waived, coalesce((select sum(amount - refunded) from payments where invoice_id = i.id),0) paid, i.title, i.head
+        `select i.id, i.amount, i.waived_amount waived, invoice_paid(i) paid, i.title, i.head
          from fee_invoices i where i.id = $1 and i.student_id = $2`, [body.invoiceId, body.studentId])).rows[0];
       if (!inv) throw notFound('That invoice');
       outstanding = roundMoney(inv.amount - inv.waived - Number(inv.paid));
@@ -274,7 +274,7 @@ export class FeesService {
       const { rows } = await t.pool.query<{ id: string; phone: string | null; email: string | null; name: string }>(
         `select i.id, g.phone, g.email, s.name from fee_invoices i join students s on s.id = i.student_id and s.status = 'active'
          join student_guardians sg on sg.student_id = s.id and sg.gets_bills join guardians g on g.id = sg.guardian_id
-         where i.due_on = $1::date - $2::int and i.amount - i.waived_amount > coalesce((select sum(amount - refunded) from payments where invoice_id = i.id), 0)
+         where i.due_on = $1::date - $2::int and invoice_owed(i) > 0
            and not exists (select 1 from fee_reminders r where r.invoice_id = i.id and r.day = $1::date)`, [day, d]);
       for (const id of new Set(rows.map((r) => r.id))) await t.pool.query('insert into fee_reminders (invoice_id, day) values ($1,$2) on conflict do nothing', [id, day]);
       sent += await this.messenger.notify(t, d > 0 ? 'fees.overdue' : 'fees.reminder', rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name } })));
@@ -295,7 +295,7 @@ export class FeesService {
     const rule = (await this.settings.value<LateRule | null>(t, 'fees.lateRule', null)) ?? (pct ? { kind: 'percent' as const, amount: pct, every: 'month' as const, graceDays: 0, cap: 0, heads: [] } : null);
     if (!rule || !rule.amount) return 'There is no late fee.';
     const { rows } = await t.pool.query<{ id: string; student_id: string; title: string; head: string; due_on: string; owed: number }>(
-      `select i.id, i.student_id, i.title, i.head, i.due_on::text, (i.amount - i.waived_amount - coalesce((select sum(amount - refunded) from payments where invoice_id = i.id), 0)) owed
+      `select i.id, i.student_id, i.title, i.head, i.due_on::text, invoice_owed(i) owed
        from fee_invoices i join students s on s.id = i.student_id and s.status = 'active'
        where i.due_on + $2::int < $1::date and i.head <> 'fine' and ($3::text[] = '{}' or i.head = any($3))`, [day, rule.graceDays, rule.heads]);
     const smallest = 1 / 10 ** currencyDigits(schoolCurrency());
@@ -348,15 +348,13 @@ export class FeesService {
     // "Every overdue family": all of them, not only the ones a page happens to show.
     if (ids === 'overdue') {
       ids = (await t.pool.query<{ id: string }>(
-        `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id)
-         select distinct i.student_id id from fee_invoices i left join paid on paid.invoice_id = i.id join students s on s.id = i.student_id and s.status = 'active'
-         where i.due_on < $1 and i.amount - i.waived_amount - coalesce(paid.p, 0) > 0`, [schoolToday()])).rows.map((r) => r.id);
+        `select distinct i.student_id id from fee_invoices i join students s on s.id = i.student_id and s.status = 'active'
+         where i.due_on < $1 and invoice_owed(i) > 0`, [schoolToday()])).rows.map((r) => r.id);
     }
     // A family that owes a fee already past its day is told it is overdue, not that it is coming up.
     const { rows } = await t.pool.query<{ phone: string | null; email: string | null; name: string; late: boolean }>(
-      `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id)
-       select g.phone, g.email, s.name, exists (select 1 from fee_invoices i left join paid on paid.invoice_id = i.id where i.student_id = s.id and i.due_on < $2
-         and i.amount - i.waived_amount - coalesce(paid.p, 0) > 0) late
+      `select g.phone, g.email, s.name, exists (select 1 from fee_invoices i where i.student_id = s.id and i.due_on < $2
+         and invoice_owed(i) > 0) late
        from students s join student_guardians sg on sg.student_id = s.id and sg.gets_bills join guardians g on g.id = sg.guardian_id where s.id = any($1)`, [ids, schoolToday()]);
     const list = rows.filter((r) => r.phone || r.email);
     const as = (late: boolean) => list.filter((r) => r.late === late).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name } }));

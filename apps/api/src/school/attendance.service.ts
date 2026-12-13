@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { itemName, type AttendanceMarkDef, type RegisterPart, markMeaning, schoolInstant, schoolMinutes, schoolZone, addDays, dayName, schoolToday, type AttendanceDay, type AttendanceDayPut, type AttendanceWeekPoint, type PeriodMarksPut, type PeriodRoll, tx } from '@tangent/contracts';
+import { itemName, type AttendanceMarkDef, type RegisterPart, markMeaning, schoolInstant, schoolMinutes, schoolZone, addDays, dayName, schoolToday, type AttendanceDay, type AttendanceDayPut, type AttendanceWeekPoint, type PeriodMarksPut, type PeriodRoll, tx, presentSql, PRESENT_MARKS } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { enqueue as enqueueJob, newId, type Job } from '@tangent/db';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
@@ -245,7 +245,7 @@ export class AttendanceService implements OnModuleInit {
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'attendance.period', entity: 'class', entityId: body.classId, detail: { date: body.date, period: p.label, marks: body.marks.length } });
     const used = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []);
     const missing = body.marks.filter((m) => m.status === 'absent' && p.marks[m.studentId] !== 'absent'
-      && ['present', 'late', 'half_day'].includes(markMeaning(used, roll.students.find((s) => s.studentId === m.studentId)?.day ?? '') ?? ''));
+      && PRESENT_MARKS.includes(markMeaning(used, roll.students.find((s) => s.studentId === m.studentId)?.day ?? '') ?? 'absent'));
     if (missing.length && body.date === schoolToday() && (await this.settings.value<boolean>(t, 'attendance.notifyParents', true))) {
       const g = await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
         'select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.id = any($1)', [missing.map((m) => m.studentId)]);
@@ -260,7 +260,7 @@ export class AttendanceService implements OnModuleInit {
     const { last, days } = await this.settings.openDays(t, count);
     const before = days.map((d) => addDays(d, -7));
     const { rows } = await t.pool.query<{ d: string; present: string; total: string }>(
-      `select to_char(s.date,'YYYY-MM-DD') d, count(*) filter (where m.status in ('present','late','half_day')) present, count(*) total
+      `select to_char(s.date,'YYYY-MM-DD') d, count(*) filter (where ${presentSql('m.status')}) present, count(*) total
        from attendance_sessions s join attendance_marks m on m.session_id = s.id where s.date = any($1::date[]) and ($2::text[] is null or s.class_id = any($2::text[])) group by s.date`, [[...days, ...before], scope]);
     const by = new Map(rows.map((r) => [r.d, { present: Number(r.present), total: Number(r.total) }]));
     const pct = (d: string) => { const x = by.get(d); return x && x.total ? Math.round((x.present / x.total) * 1000) / 10 : null; };

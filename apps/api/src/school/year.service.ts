@@ -105,7 +105,7 @@ export class YearService implements OnModuleInit {
     const { rows } = await t.pool.query<{ id: string; name: string; grade: number; section: string; medium: string | null; n: number }>(
       "select c.id, c.name, c.grade, c.section, c.medium, (select count(*) from students s where s.class_id = c.id and s.status = 'active')::int n from classes c order by c.grade, c.section");
     const dues = (await t.pool.query<{ total: string; n: string }>(
-      `select coalesce(sum(owed), 0) total, count(distinct student_id) n from (select i.student_id, i.amount - i.waived_amount - coalesce((select sum(amount - refunded) from payments where invoice_id = i.id), 0) owed
+      `select coalesce(sum(owed), 0) total, count(distinct student_id) n from (select i.student_id, invoice_owed(i) owed
        from fee_invoices i join students s on s.id = i.student_id and s.status = 'active') x where owed > 0`)).rows[0]!;
     return {
       classes: rows.map((c) => {

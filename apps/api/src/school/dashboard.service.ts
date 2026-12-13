@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { tx, readLists, schoolZone, DEFAULT_BRAND, addDays, dayLabel, hueOf, dayMonth, dayName, schoolMinutes, schoolNow, schoolToday, type DashboardData, type Vocabulary, type FeeSummary, type SearchHit, type ShellData } from '@tangent/contracts';
+import { tx, readLists, schoolZone, DEFAULT_BRAND, addDays, dayLabel, hueOf, dayMonth, dayName, schoolMinutes, schoolNow, schoolToday, type DashboardData, type Vocabulary, type FeeSummary, type SearchHit, type ShellData, presentSql } from '@tangent/contracts';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { ApprovalsService } from './approvals.service.js';
 import { AttendanceService } from './attendance.service.js';
@@ -51,11 +51,11 @@ export class DashboardService {
       on('attendance', async () => (await this.attendance.unmarked(t)).filter((c) => !scope || scope.includes(c.id)), []),
       // The whole school's day (or the person's classes), never only the classes the roll-call grid shows.
       on('attendance', () => t.pool.query<{ present: string; on_time: string; late: string; absent: string; marked: string }>(
-        `select count(*) filter (where d.status in ('present','late','half_day')) present, count(*) filter (where d.status in ('present','half_day')) on_time,
+        `select count(*) filter (where ${presentSql('d.status')}) present, count(*) filter (where d.status in ('present','half_day')) on_time,
            count(*) filter (where d.status = 'late') late, count(*) filter (where d.status in ('absent','leave')) absent, count(d.status) marked
          from attendance_days d join students s on s.id = d.student_id and s.status = 'active' where d.date = $1 and ($2::text[] is null or d.class_id = any($2::text[]))`, [last, scope]),
         { rows: [{ present: '0', on_time: '0', late: '0', absent: '0', marked: '0' }] }),
-      on('attendance', () => t.pool.query<{ pct: number | null }>("select avg(case when m.status in ('present','late','half_day') then 1.0 else 0.0 end) pct from attendance_sessions s join attendance_marks m on m.session_id = s.id where s.date = $1 and ($2::text[] is null or s.class_id = any($2::text[]))", [addDays(last, -7), scope]), { rows: [{ pct: null }] }),
+      on('attendance', () => t.pool.query<{ pct: number | null }>(`select avg(case when ${presentSql('m.status')} then 1.0 else 0.0 end) pct from attendance_sessions s join attendance_marks m on m.session_id = s.id where s.date = $1 and ($2::text[] is null or s.class_id = any($2::text[]))`, [addDays(last, -7), scope]), { rows: [{ pct: null }] }),
       on('homework', () => this.homeworkWeek(t, days, scope), days.map(() => 0)),
       on('attendance', () => this.classRolls(t, last, rollIds, scope), []),
       on('events', () => t.pool.query<{ id: string; at: Date; title: string; note: string }>("select id, starts_at at, title, note from events where (starts_at at time zone $2)::date = $1 order by starts_at", [last, schoolZone()]), noRows),

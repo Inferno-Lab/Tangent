@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { nextNumber, commitImport, newId, previewImport, xlsx } from '@tangent/db';
-import { signInSteps, fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentFilter, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput } from '@tangent/contracts';
+import { signInSteps, fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentFilter, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput, presentSql, attendancePct } from '@tangent/contracts';
 import { maskPhone } from '@tangent/security';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { keep, leaveWhen } from './approval-text.js';
@@ -35,14 +35,13 @@ export class StudentsService {
 
   private baseSql(): string {
     return `
-      with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id),
-      fee as (
+      with fee as (
         select i.student_id,
-          coalesce(sum(greatest(i.amount - i.waived_amount - coalesce(paid.p, 0), 0)) filter (where i.due_on < $1::date), 0) overdue,
-          coalesce(sum(greatest(i.amount - i.waived_amount - coalesce(paid.p, 0), 0)) filter (where i.due_on >= $1::date and i.due_on <= $2::date), 0) due
-        from fee_invoices i left join paid on paid.invoice_id = i.id group by i.student_id),
+          coalesce(sum(invoice_owed(i)) filter (where i.due_on < $1::date), 0) overdue,
+          coalesce(sum(invoice_owed(i)) filter (where i.due_on >= $1::date and i.due_on <= $2::date), 0) due
+        from fee_invoices i group by i.student_id),
       att as (
-        select m.student_id, avg(case when m.status in ('present','late','half_day') then 1.0 else 0.0 end) pct
+        select m.student_id, avg(case when ${presentSql('m.status')} then 1.0 else 0.0 end) pct
         from attendance_marks m join attendance_sessions s on s.id = m.session_id group by m.student_id)
       select s.id, s.admission_no, s.name, s.class_id, c.name class_name, s.roll_no, s.house, s.status, g.name guardian_name,
         coalesce(fee.overdue, 0) overdue, coalesce(fee.due, 0) due, att.pct, count(*) over() total
@@ -125,7 +124,7 @@ export class StudentsService {
     return {
       id: r.id, admissionNo: r.admission_no, name: r.name, initials: initials(r.name), classId: r.class_id, className: r.class_name,
       rollNo: r.roll_no, house: r.house, guardianName: r.guardian_name ?? '', feeStatus, amountDue: overdue + due, attendance10,
-      attendancePct: Math.round((r.pct ?? 1) * 1000) / 10, status: r.status === 'active' ? 'active' : 'inactive',
+      attendancePct: attendancePct(r.pct ?? 1, 1) ?? 100, status: r.status === 'active' ? 'active' : 'inactive',
     };
   }
 
@@ -151,19 +150,18 @@ export class StudentsService {
     const w = 'where s.id = any($3::text[])';
     const split = addDays(last, -12);
     const { rows } = await t.pool.query<{ in_view: string; present: string; marked: string; since: string; overdue_amt: string; overdue_fam: string; a_now: number | null; a_prev: number | null }>(
-      `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id),
-       od as (select i.student_id, sum(greatest(i.amount - i.waived_amount - coalesce(paid.p,0),0)) amt from fee_invoices i left join paid on paid.invoice_id=i.id where i.due_on < $1::date group by i.student_id having sum(greatest(i.amount - i.waived_amount - coalesce(paid.p,0),0)) > 0)
+      `with od as (select i.student_id, sum(invoice_owed(i)) amt from fee_invoices i where i.due_on < $1::date group by i.student_id having sum(invoice_owed(i)) > 0)
        select count(*) in_view,
-         count(*) filter (where td.status in ('present','late','half_day')) present, count(td.status) marked,
-         count(*) filter (where td.status in ('present','late','half_day') and td.submitted_at >= ($2::date + time '03:30' )::timestamptz) since,
+         count(*) filter (where ${presentSql('td.status')}) present, count(td.status) marked,
+         count(*) filter (where ${presentSql('td.status')} and td.submitted_at >= ($2::date + time '03:30' )::timestamptz) since,
          coalesce(sum(od.amt),0) overdue_amt, count(od.student_id) overdue_fam,
          avg(a.now_pct) a_now, avg(a.prev_pct) a_prev
        from students s
        left join od on od.student_id = s.id
        left join lateral (select d.status, d.submitted_at from attendance_days d where d.student_id = s.id and d.date = $2::date) td on true
        left join lateral (select
-          avg(case when ses.date > '${split}' then (case when m.status in ('present','late','half_day') then 1.0 else 0.0 end) end) now_pct,
-          avg(case when ses.date <= '${split}' then (case when m.status in ('present','late','half_day') then 1.0 else 0.0 end) end) prev_pct
+          avg(case when ses.date > '${split}' then (case when ${presentSql('m.status')} then 1.0 else 0.0 end) end) now_pct,
+          avg(case when ses.date <= '${split}' then (case when ${presentSql('m.status')} then 1.0 else 0.0 end) end) prev_pct
           from attendance_marks m join attendance_sessions ses on ses.id = m.session_id where m.student_id = s.id) a on true
        ${w}`, params);
     const r = rows[0]!;
@@ -195,8 +193,7 @@ export class StudentsService {
     const pinnedId = [own.rows[0]?.value, taught?.rows[0]?.id, scope?.[0]].find((c) => c && (!scope || scope.includes(c))) ?? null;
     const [counts, pinned] = await Promise.all([
       t.pool.query<{ all: string; overdue: string; fresh: string; left: string }>(
-        `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id),
-         od as (select distinct i.student_id from fee_invoices i left join paid on paid.invoice_id=i.id where i.due_on < $1::date and i.amount - i.waived_amount - coalesce(paid.p,0) > 0)
+        `with od as (select distinct i.student_id from fee_invoices i where i.due_on < $1::date and invoice_owed(i) > 0)
          select (select count(*) from students where status = 'active' and ($2::text[] is null or class_id = any($2::text[]))) "all",
            (select count(*) from od join students s on s.id = od.student_id and s.status = 'active' and ($2::text[] is null or s.class_id = any($2::text[]))) overdue,
            (select count(*) from students where status = 'active' and ($2::text[] is null or class_id = any($2::text[])) and admitted_on >= (select starts_on from academic_years where current limit 1)) fresh,

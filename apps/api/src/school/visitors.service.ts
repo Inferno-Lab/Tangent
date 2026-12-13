@@ -3,8 +3,7 @@ import type { FastifyReply } from 'fastify';
 import { randomInt } from 'node:crypto';
 import {
   DEFAULT_ATTENDANCE_MARKS, DEFAULT_ID_TYPES, DEFAULT_STAFF_MARKS, DEFAULT_VISITOR_PURPOSES, GatePassInput, LateInput, PickupCheck, PickupInput, PickupRecord, VisitorInput, addDays, fmtDate,
-  itemName, listLabel, listOptions, schoolToday, tx, type AttendanceMarkDef, type GatePassRow, type ListItem, type PickupPerson, type RollCall, type VisitorRow,
-} from '@tangent/contracts';
+  itemName, listLabel, listOptions, schoolToday, tx, type AttendanceMarkDef, type GatePassRow, type ListItem, type PickupPerson, type RollCall, type VisitorRow, PRESENT_MARKS } from '@tangent/contracts';
 import { newId, nextNumber } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { keep } from './approval-text.js';
@@ -514,7 +513,7 @@ export class VisitorsService implements OnModuleInit {
     const today = schoolToday();
     const cfg = await this.settings.effective(t);
     const marks = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', DEFAULT_ATTENDANCE_MARKS);
-    const here = marks.filter((m) => ['present', 'late', 'half_day'].includes(m.meaning)).map((m) => m.key);
+    const here = marks.filter((m) => PRESENT_MARKS.includes(m.meaning)).map((m) => m.key);
     const { rows: students } = await t.pool.query<{ id: string; name: string; class_name: string; marked: boolean; status: string | null }>(
       `select s.id, s.name, c.name class_name, exists (select 1 from attendance_sessions x where x.class_id = s.class_id and x.date = $1) marked,
          (select m.status from attendance_marks m join attendance_sessions x on x.id = m.session_id where m.student_id = s.id and x.date = $1 order by x.submitted_at desc nulls last limit 1) status
@@ -530,7 +529,7 @@ export class VisitorsService implements OnModuleInit {
     let staffMarked = false;
     if (cfg.modules.includes('staffAttendance')) {
       const sm = await this.settings.value<AttendanceMarkDef[]>(t, 'staffAttendance.marks', DEFAULT_STAFF_MARKS);
-      const present = sm.filter((m) => ['present', 'late', 'half_day'].includes(m.meaning)).map((m) => m.key);
+      const present = sm.filter((m) => PRESENT_MARKS.includes(m.meaning)).map((m) => m.key);
       const rows = (await t.pool.query<{ id: string; name: string; status: string | null; check_in: Date | null; check_out: Date | null }>(
         `select u.id, u.name, a.status, a.check_in, a.check_out from users u join staff st on st.user_id = u.id left join staff_attendance a on a.user_id = u.id and a.date = $1
          where u.kind = 'staff' and u.status = 'active' order by u.name`, [today])).rows;
