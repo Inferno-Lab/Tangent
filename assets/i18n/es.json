@@ -388,6 +388,7 @@
  "home.pay": "Pagar",
  "home.pinned_notices": "Fijado",
  "home.profile_capsule": "@name, @class. Abrir perfil.",
+ "home.profile_capsule_name": "@name. Abrir perfil.",
  "home.quick": "Acciones rápidas",
  "home.reply_to": "Responder a @title",
  "home.school_over": "Las clases han terminado por hoy",

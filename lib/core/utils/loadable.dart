@@ -17,12 +17,18 @@ mixin Loadable on GetxController {
 
   Future<void> load();
 
+  final _watches = <Worker>[];
+
+  /// [ever] that ends with this controller. A plain [ever] on what outlives it (the session, the active child) kept a
+  /// closed screen's controller reloading, and toasting its failures, on every change for as long as the app ran.
+  void watch<T>(RxInterface<T> value, void Function(T) on) => _watches.add(ever<T>(value, on));
+
   void watchSession() {
     if (watchRevision && Get.isRegistered<SessionBus>()) {
-      ever(Get.find<SessionBus>().revision, (_) => load());
+      watch(Get.find<SessionBus>().revision, (_) => load());
     }
     if (Get.isRegistered<AuthService>()) {
-      ever(Get.find<AuthService>().activeStudentId, (_) => load());
+      watch(Get.find<AuthService>().activeStudentId, (_) => load());
     }
   }
 
@@ -71,5 +77,14 @@ mixin Loadable on GetxController {
     super.onInit();
     watchSession();
     unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    for (final w in _watches) {
+      w.dispose();
+    }
+    _watches.clear();
+    super.onClose();
   }
 }

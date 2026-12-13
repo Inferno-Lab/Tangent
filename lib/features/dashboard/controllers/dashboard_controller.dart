@@ -176,7 +176,8 @@ class DashboardController extends GetxController with Loadable {
         final child = id == studentId ? student : await directory.student(id);
         final r = await Future.wait<Object?>([
           if (id == studentId) Future<Object?>.value(schoolClass) else directory.schoolClass(child.classId),
-          Get.find<FeeRepository>().forStudent(id),
+          // Fees are the family's, and only where the school bills through Tangent: asking otherwise is refused and blanked Home.
+          if (parent && SchoolConfig.has('fees')) Get.find<FeeRepository>().forStudent(id) else Future<Object?>.value(),
           Get.find<HomeworkRepository>().forClass(child.classId),
           if (parent) id == studentId ? Future<Object?>.value(attendance) : Get.find<AttendanceRepository>().forStudent(id),
           if (parent) id == studentId ? Future<Object?>.value(days) : Get.find<TimetableRepository>().forClass(child.classId),

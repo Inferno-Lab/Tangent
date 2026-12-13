@@ -5,6 +5,7 @@ import { ApiError, notFound } from '@tangent/nest-kit';
 import { maskPhone } from '@tangent/security';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, type MessageVars } from './support.js';
+import { LearningService } from './learning.service.js';
 import { ChatService } from './chat.service.js';
 
 type User = { id: string; name: string };
@@ -32,6 +33,7 @@ export class OfficeService {
     private readonly messenger: Messenger,
     private readonly settings: SettingsService,
     private readonly chat: ChatService,
+    private readonly learning: LearningService,
   ) {}
 
   // Invoices and receipts
@@ -104,6 +106,7 @@ export class OfficeService {
   }
 
   async report(t: TenantCtx, id: string, q: ReportQuery, perms: readonly string[]): Promise<ReportData> {
+    if (id === 'results' || id === 'results-year') await this.learning.keepMissing(t);
     const info = (await this.reportList(t, perms)).find((r) => r.id === id);
     if (!info) throw notFound('That report');
     const today = schoolToday();
@@ -432,7 +435,7 @@ export class OfficeService {
       await t.pool.query('insert into events (id, title, starts_at, ends_at, kind, venue, note, audience, created_by, category, needs_rsvp, lat, lng, class_id, rsvp_by, max_adults, capacity) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)',
         [id, body.title, body.startsAt, body.endsAt ?? null, body.kind, body.venue, body.note, body.audience, user.id, body.category, body.needsRsvp, body.lat, body.lng, classId, rsvp.rsvpBy, rsvp.maxAdults, rsvp.capacity]);
       // A holiday says the school is closed; an event says whether a reply is wanted (it used to ask every time).
-      const ask = () => (body.kind === 'holiday' ? tx('The school is closed.') : body.needsRsvp ? tx('Tell us if you can come in the Tangent app.') : tx('Details are in the Tangent app.'));
+      const ask = () => (body.kind === 'holiday' ? tx('The school is closed.') : body.needsRsvp ? tx('Tell us if you can come in the {app} app.', { app: t.info.appName }) : tx('Details are in the {app} app.', { app: t.info.appName }));
       if (body.audience !== 'staff') await this.tellEvent(t, classId, 'event.created', { title: body.title, date: () => fmtDate(body.startsAt, 'day'), ask });
     }
     // Moved to another day or time, or another place: the families it is for hear (a change of words or numbers is not news).

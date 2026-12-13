@@ -153,7 +153,7 @@ export const MODULES: ModuleManifest[] = localized([
     pages: [
       P('dash', 'Dashboard', 'dashboard', 'G D', '/', 'Home', []),
       P('appr', 'Approvals', 'approvals', 'G Q', '/approvals', 'Home', ['approvals.read'], { settings: ['workflows.steps', 'approvals.inApp'], tabs: [{ key: 'waiting', label: 'Waiting for me' }, { key: 'sent', label: 'Sent by me' }, { key: 'decided', label: 'Decided' }] }),
-      P('forms', 'Forms', 'forms', 'G K', '/forms', 'Home', ['forms.manage']),
+      P('forms', 'Forms', 'forms', 'G K', '/forms', 'Home', ['forms.read']),
       P('rep', 'Reports', 'reports', 'G R', '/reports', 'Home', ['reports.read'], { tabs: [{ key: 'attendance', label: 'Attendance', feature: 'attendance', anyOf: ['attendance.read'] }, { key: 'money', label: 'Money', feature: 'fees', anyOf: ['fees.read'] }, { key: 'learning', label: 'Learning', anyOf: ['exams.read', 'homework.read'] }, { key: 'people', label: 'People', anyOf: ['students.read'] }] }),
       P('year', 'Academic year', 'year', 'G Y', '/year', 'School', ['settings.read', 'setup.write', 'year.manage'], {
         settings: ['calendar.weeklyOff', 'calendar.weekStarts', 'classes.mediums', 'dashboard.rollClasses', 'classes.schoolEdits', 'calendar.schoolEdits'],
@@ -169,7 +169,7 @@ export const MODULES: ModuleManifest[] = localized([
     ],
     app: [A('dock', 'home', 'Home', EVERYONE)],
     settings: ['classes.schoolEdits', 'classes.mediums', 'calendar.weeklyOff', 'calendar.weekStarts', 'calendar.schoolEdits', 'dashboard.rollClasses', 'workflows.steps', 'approvals.inApp', 'roles.schoolEdits'],
-    permissions: ['approvals.read', 'approvals.decide', 'settings.read', 'settings.manage', 'privacy.manage', 'audit.read', 'reports.read', 'setup.write', 'year.manage', 'forms.manage'],
+    permissions: ['approvals.read', 'approvals.decide', 'settings.read', 'settings.manage', 'privacy.manage', 'audit.read', 'reports.read', 'setup.write', 'year.manage', 'forms.read', 'forms.manage'],
     messages: ['privacy.answered', 'approval.waiting', 'approval.new', 'form.open'],
     imports: ['years', 'terms', 'reporting_periods', 'holidays', 'subjects', 'periods', 'classes'],
     approvals: ['settings'],
@@ -179,7 +179,7 @@ export const MODULES: ModuleManifest[] = localized([
       F('A risky change to the school’s settings waits for a second person', ['settings.manage'], ['settings.read'], { decided: 'settings' }),
       F('The year, terms, holidays, classes and bells are set up; at year-end students move up and the next year starts', ['setup.write', 'year.manage'], ['settings.read', 'students.read']),
       F('Reports are read, downloaded and sent on a schedule', ['reports.read'], ['reports.read']),
-      F('A form goes to families and its answers come back', ['forms.manage'], ['forms.manage', 'family'], { tells: ['form.open'] }),
+      F('A form goes to families and its answers come back', ['forms.manage'], ['forms.read', 'family'], { tells: ['form.open'] }),
       F('A family’s request for a copy, a correction or erasure of its data is logged and answered', ['privacy.manage', 'family'], ['privacy.manage', 'family'], { tells: ['privacy.answered'] }),
       F('What changed, and who changed it, is read in the audit log', ['audit.read'], ['audit.read']),
     ],

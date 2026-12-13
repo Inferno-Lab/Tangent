@@ -15,6 +15,15 @@ afterAll(async () => {
 const call = (method: string, path: string, body?: unknown) => h.call(method, path, { token, body });
 const subjects = async () => (await call('GET', '/v1/subjects')).json.map((s: any) => s.id) as string[];
 
+describe('exams brought in from the old system', () => {
+  it('count in the results report, though they came in already published', async () => {
+    const pub = (await call('GET', '/v1/exams')).json.filter((e: any) => e.status === 'published');
+    expect(pub.length).toBeGreaterThan(10);
+    const report = (await call('GET', '/v1/reports/results')).json;
+    expect(report.rows.length).toBeGreaterThanOrEqual(pub.length);
+  });
+});
+
 describe('subjects', () => {
   it('say how many periods a week, how many teachers and which grades the timetable has them in', async () => {
     const all = (await call('GET', '/v1/subjects')).json as { name: string; perWeek: number; teachers: number; gradeFrom: number | null; gradeTo: number | null }[];

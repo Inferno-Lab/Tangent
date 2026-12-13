@@ -13,7 +13,7 @@ export function PlaceDialog({ classId, day, dayName, period, label, onClose, onD
   const { api } = useApp();
   const shake = useShake();
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: api.subjects, staleTime: 5 * 60_000 });
-  const staff = useQuery({ queryKey: ['staff', ''], queryFn: () => api.staff.list() });
+  const staff = useQuery({ queryKey: ['staff-names'], queryFn: api.staff.names });
   const [f, setF] = useState({ subjectId: '', teacherId: '', room: '' });
   const [err, setErr] = useState<Record<string, string>>({});
   const place = useMutation({
@@ -21,7 +21,7 @@ export function PlaceDialog({ classId, day, dayName, period, label, onClose, onD
     onSuccess: () => onDone(t('admin.timetable_tools.lesson_placed_publish_to_tell')),
     onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
-  const teachers = (staff.data ?? []).filter((s) => !f.subjectId || !s.subjects.length || s.subjects.some((x) => x.id === f.subjectId));
+  const teachers = (staff.data ?? []).filter((s) => s.teaches && (!f.subjectId || !s.subjects.length || s.subjects.some((x) => x.id === f.subjectId)));
   return (
     <Dialog title={t('admin.timetable_tools.place_a_lesson', { p0: dayName, label })} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
@@ -83,7 +83,7 @@ export function WeekDialog({ days: shown, onClose }: { days: { day: number; name
   const { api } = useApp();
   const [by, setBy] = useState<'teacher' | 'room'>('teacher');
   const [pick, setPick] = useState('');
-  const staff = useQuery({ queryKey: ['staff', ''], queryFn: () => api.staff.list(), enabled: by === 'teacher' });
+  const staff = useQuery({ queryKey: ['staff-names'], queryFn: api.staff.names, enabled: by === 'teacher' });
   const rooms = useQuery({ queryKey: ['rooms'], queryFn: api.timetable.rooms, enabled: by === 'room' });
   const week = useQuery<WeekOf>({ queryKey: ['week-of', by, pick], queryFn: () => api.timetable.week(by === 'teacher' ? { teacherId: pick } : { room: pick }), enabled: !!pick });
   const w = week.data;
@@ -98,7 +98,7 @@ export function WeekDialog({ days: shown, onClose }: { days: { day: number; name
           <Segmented label={t('admin.timetable_tools.whose_week')} value={by} onChange={(v) => { setBy(v); setPick(''); }} options={[{ value: 'teacher', label: t('admin.timetable_tools.teacher') }, { value: 'room', label: t('admin.timetable_tools.room') }]} />
           <div style={{ minWidth: 240 }}>
             <SelectField label={by === 'teacher' ? t('admin.timetable_tools.teacher') : t('admin.timetable_tools.room')} value={pick} onChange={setPick}
-              options={[{ value: '', label: by === 'teacher' ? t('admin.timetable_tools.choose_a_teacher') : t('admin.timetable_tools.choose_a_room') }, ...(by === 'teacher' ? (staff.data ?? []).map((s) => ({ value: s.id, label: s.name })) : (rooms.data ?? []).map((r) => ({ value: r, label: r })))]} />
+              options={[{ value: '', label: by === 'teacher' ? t('admin.timetable_tools.choose_a_teacher') : t('admin.timetable_tools.choose_a_room') }, ...(by === 'teacher' ? (staff.data ?? []).filter((s) => s.teaches).map((s) => ({ value: s.id, label: s.name })) : (rooms.data ?? []).map((r) => ({ value: r, label: r })))]} />
           </div>
           {w && <button className="btn sm" onClick={print}>{t('admin.timetable_tools.print')}</button>}
         </div>

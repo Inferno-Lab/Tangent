@@ -12,7 +12,8 @@ import { AppLayout } from './app/Layout';
 import { PAGES } from './app/nav';
 
 // Every console page, sign-in included, wears the console's seed (cobalt), which hue.css carries.
-const root = createRootRoute({ component: Outlet, notFoundComponent: NotFoundPage });
+// The 404 asks which environment this is the way the menu does (one shared query), through the client made below.
+const root = createRootRoute({ component: Outlet, notFoundComponent: () => <NotFoundPage about={() => client.api.about()} /> });
 const login = createRoute({ getParentRoute: () => root, path: '/login', component: LoginRoute });
 const join = createRoute({ getParentRoute: () => root, path: '/join', component: JoinPage });
 

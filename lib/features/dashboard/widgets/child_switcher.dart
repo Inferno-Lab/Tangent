@@ -108,51 +108,48 @@ class _ChildCapsuleState extends State<ChildCapsule> {
       final label = '${current.$1.name.split(' ').first} · ${shortClass(current.$2)}';
       final short = widget.short;
       final c = context.app;
-      return Semantics(
-        button: true,
-        label: 'home.viewing_child'.trp({'name': label}),
-        child: GestureDetector(
-          onHorizontalDragEnd: (d) => _switchBy((d.primaryVelocity ?? 0) < 0 ? 1 : -1),
-          child: GlassPress(
-            // One child: nothing to switch to, so the capsule only names them.
-            onTap: _kids.length < 2 ? null : () => _open(context),
-            child: Container(
-              key: _anchor,
-              height: 48,
-              padding: EdgeInsetsDirectional.only(start: 6, end: short ? 12 : 16),
-              decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.pill), border: Border.all(color: c.line)),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Avatar(current.$1.name, initials: Avatar.siblingInitials(current.$1.name, family), size: 36, background: childColour(current.$1.name, family)),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+      return GestureDetector(
+        onHorizontalDragEnd: (d) => _switchBy((d.primaryVelocity ?? 0) < 0 ? 1 : -1),
+        child: GlassPress(
+          label: 'home.viewing_child'.trp({'name': label}),
+          // One child: nothing to switch to, so the capsule only names them.
+          onTap: _kids.length < 2 ? null : () => _open(context),
+          child: Container(
+            key: _anchor,
+            height: 48,
+            padding: EdgeInsetsDirectional.only(start: 6, end: short ? 12 : 16),
+            decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.pill), border: Border.all(color: c.line)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Avatar(current.$1.name, initials: Avatar.siblingInitials(current.$1.name, family), size: 36, background: childColour(current.$1.name, family)),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        current.$1.name.split(' ').first,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: short ? AppText.label(color: c.ink, height: 1.1) : AppText.t(color: c.ink, height: 1.1),
+                      ),
+                      if (!short)
                         Text(
-                          current.$1.name.split(' ').first,
+                          classLine(shortClass(current.$2)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: short ? AppText.label(color: c.ink, height: 1.1) : AppText.t(color: c.ink, height: 1.1),
+                          style: AppText.tiny(color: c.ink3, height: 1.2),
                         ),
-                        if (!short)
-                          Text(
-                            classLine(shortClass(current.$2)),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.tiny(color: c.ink3, height: 1.2),
-                          ),
-                      ],
-                    ),
+                    ],
                   ),
-                  if (_kids.length > 1) ...[
-                    const SizedBox(width: 10),
-                    Icon(PhosphorIconsBold.caretDown, size: short ? 15 : 13, color: c.ink3),
-                  ],
+                ),
+                if (_kids.length > 1) ...[
+                  const SizedBox(width: 10),
+                  Icon(PhosphorIconsBold.caretDown, size: short ? 15 : 13, color: c.ink3),
                 ],
-              ),
+              ],
             ),
           ),
         ),
@@ -267,34 +264,31 @@ class _Option extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    return Semantics(
+    return Pressable(
       selected: selected,
-      button: true,
-      child: Pressable(
-        onTap: onTap,
-        scale: .98,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? c.paper2 : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              avatar,
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: context.type.t, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text(subtitle, style: context.type.cap, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ],
-                ),
+      onTap: onTap,
+      scale: .98,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? c.paper2 : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            avatar,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: context.type.t, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(subtitle, style: context.type.cap, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
               ),
-              if (selected) Icon(PhosphorIconsBold.check, size: 18, color: c.ink),
-            ],
-          ),
+            ),
+            if (selected) Icon(PhosphorIconsBold.check, size: 18, color: c.ink),
+          ],
         ),
       ),
     );

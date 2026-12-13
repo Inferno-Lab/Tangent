@@ -2,7 +2,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { clearBusy, hasUnsaved, markBusy, markDone, markSaved, quietFields } from '@tangent/web-ui';
+import { clearBusy, hasUnsaved, markBusy, markDone, markSaved, onStale, quietFields } from '@tangent/web-ui';
 import './console.css';
 import { makeRouter } from './router';
 
@@ -19,6 +19,9 @@ const queryClient: QueryClient = new QueryClient({
     onSettled: (_d, _e, _v, _c, m) => clearBusy(m),
   }),
 });
+// A change refused because the screen was out of date (gone, or someone got there first: the HTTP client's onStale, however
+// the page made the call): the same refresh, so the stale row goes and is not pressed again.
+onStale(() => setTimeout(() => void queryClient.invalidateQueries(undefined, { cancelRefetch: false })));
 const router = makeRouter();
 
 quietFields();

@@ -16,6 +16,7 @@ import 'package:tangent/data/repositories/auth_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/features/auth/controllers/login_controller.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
+import 'package:tangent/features/driver/controllers/driver_controller.dart';
 import 'package:tangent/features/homework/controllers/homework_controller.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 
@@ -67,6 +68,23 @@ void main() {
     expect(home.state.value, ViewState.success);
     final names = [for (final c in person('parentOfTwo')['children'] as List) (c as Map)['name']];
     expect(names, contains(home.snapshot?.student.name));
+  });
+
+  testWidgets('a driver’s Home says trips are off where the school has no live bus, and runs them where it has', (tester) async {
+    await tester.pumpWidget(testApp(home: const SizedBox.shrink()));
+    await real(tester, () => signIn(UserRole.driver));
+    final trips = await put(tester, DriverController.new);
+    await real(tester, trips.load);
+    expect(trips.state.value, trips.off ? ViewState.empty : isNot(ViewState.error));
+  });
+
+  testWidgets('a student’s Home loads their own day, with no family fees to ask for', (tester) async {
+    await tester.pumpWidget(testApp(home: const SizedBox.shrink()));
+    final me = await real(tester, () => signIn(UserRole.student));
+    final home = await put(tester, () => DashboardController());
+    await real(tester, home.load);
+    expect(home.state.value, ViewState.success);
+    expect(home.snapshot?.student.id, me?.studentId);
   });
 
   testWidgets('a family hands in homework the class teacher set', (tester) async {

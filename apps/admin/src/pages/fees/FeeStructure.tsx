@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { tx, type FeeHead } from '@tangent/contracts';
-import { Checkbox, Field, useToast, t, Skeleton } from '@tangent/web-ui';
+import { tx, fmtMoney, fmtNumber, type FeeHead, type LateRule } from '@tangent/contracts';
+import { Checkbox, Field, useToast, t, Skeleton, currentLanguage } from '@tangent/web-ui';
 import { maySetUp } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
 import { Ico, problem, useSetting } from '../../app/kit';
@@ -74,17 +74,24 @@ function Heads({ say }: { say: (text: string, tone?: 'bad') => void }) { const a
   );
 }
 
-/** The rules Tangent set for the school's fees, so the office sees what families are charged and why. */
+/** The school's late-fee and reminder rules as the server applies them (fees.service: lateRule, else lateFeePct monthly; reminderDays, else remindDaysBefore). */
 function Rules() { const { shell } = useShellChrome();
-  const late = useSetting<number>('fees.lateFeePct', 0);
-  const remind = useSetting<number>('fees.remindDaysBefore', 3);
-  const fines = shell?.features.includes('fees.lateFines') ?? false;
-  const reminders = shell?.features.includes('fees.reminders') ?? false;
+  const rule = useSetting<LateRule | null>('fees.lateRule', null);
+  const pct = useSetting<number>('fees.lateFeePct', 0);
+  const days = useSetting<number[]>('fees.reminderDays', []);
+  const before = useSetting<number>('fees.remindDaysBefore', 3);
+  const late = shell?.features.includes('fees.lateFines') ? rule ?? (pct ? { kind: 'percent' as const, amount: pct, every: 'month' as const, graceDays: 0, cap: 0, heads: [] } : null) : null;
+  const when = days.length ? days : [-before];
+  const every = { once: 'ui.settings.once', day: 'ui.settings.every_day', week: 'ui.settings.every_week_late', month: 'ui.settings.every_month' } as const;
+  const day = (d: number) => (d < 0 ? t('ui.settings.days_before', { n: -d }) : d === 0 ? t('ui.settings.on_the_day') : t('ui.settings.days_after', { n: d }));
   return (
     <Card title={t('admin.fee_structure.rules')}>
-      <div className="kv"><span>{t('admin.fee_structure.late_fine')}</span><b>{fines && late > 0 ? t('admin.fee_structure.each_month_on_an_overdue', { late }) : t('admin.fee_structure.none')}</b></div>
-      <div className="kv"><span>{t('admin.fee_structure.reminders')}</span><b>{reminders ? t('admin.fee_structure.before_the_due_date', { remind }) : t('admin.fee_structure.not_sent')}</b></div>
-      <p className="help" style={{ marginBottom: 0 }}>{t('admin.fee_structure.tangent_sets_these_for_your')}</p>
+      <div className="kv"><span>{t('admin.fee_structure.late_fine')}</span><b>{!late || !late.amount ? t('admin.fee_structure.none') : late.kind === 'percent' ? t('admin.fee_structure.percent_of_what_is_owed', { late: late.amount }) : fmtMoney(late.amount)}</b></div>
+      {late && late.amount > 0 && <div className="kv"><span>{t('admin.fee_structure.charged')}</span><b>{t(every[late.every])}</b></div>}
+      {late && late.amount > 0 && late.graceDays > 0 && <div className="kv"><span>{t('ui.settings.grace_days')}</span><b>{fmtNumber(late.graceDays)}</b></div>}
+      {late && late.amount > 0 && late.cap > 0 && <div className="kv"><span>{t('admin.fee_structure.at_most')}</span><b>{fmtMoney(late.cap)}</b></div>}
+      <div className="kv"><span>{t('admin.fee_structure.reminders')}</span><b>{shell?.features.includes('fees.reminders') ? new Intl.ListFormat(currentLanguage(), { type: 'unit' }).format(when.map(day)) : t('admin.fee_structure.not_sent')}</b></div>
+      <p className="help" style={{ marginBottom: 0 }}>{t('admin.fee_structure.change_them_in_fees_settings')}</p>
     </Card>
   );
 }

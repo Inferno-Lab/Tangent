@@ -105,7 +105,7 @@ export function ImportDialog({ onClose, onDone, kind = 'students' }: { onClose: 
             if (/\.xlsx$/i.test(f.name)) { const r = new FileReader(); r.onload = () => { setCsv(String(r.result)); setFile(f.name); setErr(''); }; r.readAsDataURL(f); }
             else void f.text().then((t) => { setCsv(t); setFile(''); setErr(''); });
           }}>{tr('admin.student_dialogs.choose_a_file')}</FilePick>
-          <button type="button" className="btn sm" onClick={() => void template().then((b) => saveFile(b, `${kind}-template.xlsx`))}>{tr('admin.student_dialogs.download_the_template')}</button>
+          <button type="button" className="btn sm" onClick={() => void template().then((b) => saveFile(b, `${kind}-template.xlsx`), (e: Error) => setErr(e.message))}>{tr('admin.student_dialogs.download_the_template')}</button>
           {file && <span className="chip v">{file}</span>}
         </div>
         <Actions onClose={onClose} busy={busy} label={tr('admin.student_dialogs.import_2')} />

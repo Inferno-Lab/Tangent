@@ -339,7 +339,7 @@ export const emptysize = () => {
   const out = [];
   const nest = document.querySelector('.nest') ?? document.documentElement;
   const min = parseFloat(getComputedStyle(nest).getPropertyValue('--es-min'));
-  const cards = [...document.querySelectorAll('.es-host, article.es:not(.es-nf)')]
+  const cards = [...document.querySelectorAll('.es-host, article.es')]
     .filter((e) => !e.closest('.mod, .drw, .sheet, dialog, [role=dialog], .popm') && !e.parentElement?.closest('.es-host'))
     .map((e) => (e.matches('.es-host') ? e.shadowRoot?.querySelector('.es') ?? e : e))
     .filter((e) => e.getBoundingClientRect().height > 0);

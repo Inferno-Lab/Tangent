@@ -328,34 +328,34 @@ class _ProfileCapsule extends StatelessWidget {
     final cls = data == null ? '' : data!.schoolClass.label;
     return GlassPress(
       onTap: () => Get.toNamed<void>(AppRoutes.profile),
-      child: Semantics(
-        button: true,
-        label: 'home.profile_capsule'.trp({'name': name, 'class': cls}),
-        child: Glass(
-          height: 44,
-          // Frosted with ink text: over the ribbon the capsule meets pale hatching as well as colour.
-          padding: const EdgeInsets.only(left: 6, right: 16),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Avatar(name, size: 30, background: AppColors.light.paper, foreground: AppColors.light.ink),
-              const SizedBox(width: 8),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name.split(' ').first,
-                    style: AppText.chip(color: context.app.ink, height: 1.05),
-                  ),
-                  Text(
-                    cls,
-                    style: AppText.tiny(color: context.app.ink3, height: 1.05),
-                  ),
-                ],
-              ),
-            ],
-          ),
+      // Before the class is known, the name alone: never "Manoj, . Open profile."
+      label: cls.isEmpty
+          ? 'home.profile_capsule_name'.trp({'name': name})
+          : 'home.profile_capsule'.trp({'name': name, 'class': cls}),
+      child: Glass(
+        height: 44,
+        // Frosted with ink text: over the ribbon the capsule meets pale hatching as well as colour.
+        padding: const EdgeInsets.only(left: 6, right: 16),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Avatar(name, size: 30, background: AppColors.light.paper, foreground: AppColors.light.ink),
+            const SizedBox(width: 8),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name.split(' ').first,
+                  style: AppText.chip(color: context.app.ink, height: 1.05),
+                ),
+                Text(
+                  cls,
+                  style: AppText.tiny(color: context.app.ink3, height: 1.05),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

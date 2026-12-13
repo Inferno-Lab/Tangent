@@ -167,7 +167,8 @@ class TeacherHomeController extends GetxController with Loadable {
   /// Answers one request; Home reloads after the write (Loadable), so the answered one leaves the list.
   Future<void> decide(WaitingRequest request, {required bool approve, String? note}) async {
     try {
-      await Get.find<RequestsRepository>().decide(request.id, approve: approve, note: note == null || note.trim().isEmpty ? null : note.trim());
+      await Get.find<RequestsRepository>()
+          .decide(request.id, approve: approve, note: note == null || note.trim().isEmpty ? null : note.trim(), step: request.step);
       ToastHelper.show(approve ? 'teacher.request_approved' : 'teacher.request_declined', kind: ToastKind.success);
     } on AppException catch (error) {
       showProblem(error);
@@ -208,8 +209,7 @@ class MarkAttendanceController extends GetxController with Loadable {
     await run(() async {
       final directory = Get.find<DirectoryRepository>();
       schoolClass = await directory.schoolClass(id);
-      students = await directory.studentsIn(id)
-        ..sort((a, b) => a.rollNo.compareTo(b.rollNo));
+      students = await directory.studentsIn(id); // in roll order from the server (roll_no sorts as numbers)
       final now = Clock.now();
       date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
       final roll = await Get.find<AttendanceRepository>().rollCall(id, date);
@@ -556,8 +556,7 @@ class MarksEntryController extends GetxController with Loadable {
     await run(() async {
       final directory = Get.find<DirectoryRepository>();
       schoolClass = await directory.schoolClass(id);
-      students = await directory.studentsIn(id)
-        ..sort((a, b) => a.rollNo.compareTo(b.rollNo));
+      students = await directory.studentsIn(id); // in roll order from the server (roll_no sorts as numbers)
       final exams = await Get.find<ExamRepository>().forClass(id);
       final set = <String>{for (final e in exams) ...e.subjects};
       subjects = set.toList();

@@ -28,7 +28,15 @@ class MoreController extends GetxController {
     super.onInit();
     unawaited(_kids());
     // The active child decides most lines (their bus, their diary, their books).
-    ever(Get.find<AuthService>().activeStudentId, (_) => unawaited(glance.load()));
+    _child = ever(Get.find<AuthService>().activeStudentId, (_) => unawaited(glance.load()));
+  }
+
+  Worker? _child;
+
+  @override
+  void onClose() {
+    _child?.dispose();
+    super.onClose();
   }
 
   Future<void> _kids() async {

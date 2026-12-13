@@ -8,7 +8,7 @@ import { AddBtn, Avatar, Ico, problem, useCountry, useSchoolConfig, useSetting }
 import { ImportDialog } from '../students/StudentDialogs';
 import { useShellChrome } from '../../app/Layout';
 
-const refresh = (qc: ReturnType<typeof useQueryClient>) => void qc.invalidateQueries({ predicate: (q) => ['staff', 'dashboard', 'shell', 'roles', 'activation'].includes(String(q.queryKey[0])) });
+const refresh = (qc: ReturnType<typeof useQueryClient>) => void qc.invalidateQueries({ predicate: (q) => ['staff', 'staff-names', 'dashboard', 'shell', 'roles', 'activation'].includes(String(q.queryKey[0])) });
 const SEARCH = 'search';
 type Show = 'all' | 'active' | 'waiting' | 'off';
 /** Where a person stands: switched off, or active and signed in, invited, or not invited yet. */

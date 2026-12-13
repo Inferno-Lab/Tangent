@@ -38,10 +38,15 @@ export const dateLabel = (day: string) => fmtDate(day, 'day');
 export const stamp = (iso: string) => fmtDate(iso, 'stamp');
 
 /** Find a student by name or admission number; the choice shows as a chip that clears with a click. */
-export function StudentPick({ label, value, onChange, error }: { label: string; value: { id: string; name: string; className: string } | null; onChange: (s: { id: string; name: string; className: string } | null) => void; error?: string }) {
+export function StudentPick({ label, value, onChange, error, alsoLeft }: { label: string; value: { id: string; name: string; className: string } | null; onChange: (s: { id: string; name: string; className: string } | null) => void; error?: string; /** Also finds students who have left (a leaving certificate). */ alsoLeft?: boolean }) {
   const app = useApp();
   const [q, setQ] = useState('');
-  const found = useQuery({ queryKey: ['student-pick', q], queryFn: () => app.api.students.list({ query: q, limit: 6 }), enabled: q.trim().length >= 2, staleTime: 30_000 });
+  const found = useQuery({ queryKey: ['student-pick', q, !!alsoLeft], enabled: q.trim().length >= 2, staleTime: 30_000, queryFn: async () => {
+    const on = await app.api.students.list({ query: q, limit: 6 });
+    if (!alsoLeft) return on;
+    const left = await app.api.students.list({ query: q, limit: 6, left: true });
+    return { ...on, items: [...on.items, ...left.items] };
+  } });
   if (value) {
     return (
       <div className="fld">

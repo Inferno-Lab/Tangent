@@ -204,30 +204,28 @@ class _SubjectBar extends StatelessWidget {
           child: Row(
             children: [
               for (final id in controller.subjects)
-                Semantics(
+                Pressable(
                   selected: controller.subject.value == id,
-                  button: true,
-                  child: Pressable(
-                    onTap: () => onPick(id),
-                    child: AnimatedContainer(
-                      duration: AppMotion.t2,
-                      curve: kEase,
-                      height: 40,
-                      constraints: const BoxConstraints(minWidth: 72),
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      decoration: BoxDecoration(
-                        color: controller.subject.value == id ? AppColors.subject(id).fill : Colors.transparent,
-                        borderRadius: BorderRadius.circular(16),
+                  onTap: () => onPick(id),
+                  child: AnimatedContainer(
+                    duration: AppMotion.t2,
+                    curve: kEase,
+                    height: 40,
+                    constraints: const BoxConstraints(minWidth: 72),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: controller.subject.value == id ? AppColors.subject(id).fill : Colors.transparent,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      subjectName(id),
+                      style: AppText.chip(
+                        height: 1,
+                        color: controller.subject.value == id ? AppColors.subject(id).on : c.ink3,
                       ),
-                      child: Text(
-                        subjectName(id),
-                        style: AppText.chip(
-                          height: 1,
-                          color: controller.subject.value == id ? AppColors.subject(id).on : c.ink3,
-                        ),
-                      ),
-                    ),),
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -289,78 +287,76 @@ class _MarkRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.app;
     final absent = value == MarksEntryController.absentMark;
-    return Semantics(
-      button: !active,
+    return Pressable(
       label:
           '${student.name}, ${value == null
               ? 'teacher.no_marks'.tr
               : absent
               ? 'teacher.absent'.tr
               : shown}',
-      child: Pressable(
-        onTap: active ? null : onTap,
-        child: AnimatedContainer(
-          duration: AppMotion.t2,
-          curve: kEase,
-          color: active ? c.mariSoft : Colors.transparent,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: ProblemSpot([if (active) 'mark'], watch: (active, typed), child: Row(
-            children: [
-              SizedBox(
-                width: 26,
-                child: Text(student.rollNo, style: context.type.mono.copyWith(color: c.ink3)),
+      onTap: active ? null : onTap,
+      child: AnimatedContainer(
+        duration: AppMotion.t2,
+        curve: kEase,
+        color: active ? c.mariSoft : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: ProblemSpot([if (active) 'mark'], watch: (active, typed), child: Row(
+          children: [
+            SizedBox(
+              width: 26,
+              child: Text(student.rollNo, style: context.type.mono.copyWith(color: c.ink3)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(student.name, style: context.type.t, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            Container(
+              width: 64,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: active ? c.paper : c.paper2,
+                borderRadius: BorderRadius.circular(12),
+                border: active ? Border.all(color: c.ink, width: 2) : null,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(student.name, style: context.type.t, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-              Container(
-                width: 64,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active ? c.paper : c.paper2,
-                  borderRadius: BorderRadius.circular(12),
-                  border: active ? Border.all(color: c.ink, width: 2) : null,
-                ),
-                child: active
-                    ? TextField(
-                        controller: input,
-                        focusNode: focus,
-                        autofocus: true,
-                        textAlign: TextAlign.center,
-                        keyboardType: grades.isEmpty ? const TextInputType.numberWithOptions() : TextInputType.text,
-                        textInputAction: TextInputAction.next,
-                        inputFormatters: [
-                          if (grades.isEmpty) FilteringTextInputFormatter.allow(RegExp('[0-9aAbB]')),
-                          LengthLimitingTextInputFormatter(3),
-                        ],
-                        onSubmitted: onSubmit,
-                        onChanged: onChanged,
-                        style: AppText.t(color: c.ink, height: 1),
-                        cursorColor: c.ink,
-                        decoration: const InputDecoration(
-                          isCollapsed: true,
-                          filled: false,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                        ),
-                      )
-                    : Text(
-                        value == null
-                            ? '—'
-                            : absent
-                            ? 'Ab'
-                            : shown,
-                        style: value == null
-                            ? AppText.s(color: c.ink3, height: 1)
-                            : AppText.t(color: absent ? c.badText : c.ink, height: 1),
+              child: active
+                  ? TextField(
+                      controller: input,
+                      focusNode: focus,
+                      autofocus: true,
+                      textAlign: TextAlign.center,
+                      keyboardType: grades.isEmpty ? const TextInputType.numberWithOptions() : TextInputType.text,
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: [
+                        if (grades.isEmpty) FilteringTextInputFormatter.allow(RegExp('[0-9aAbB]')),
+                        LengthLimitingTextInputFormatter(3),
+                      ],
+                      onSubmitted: onSubmit,
+                      onChanged: onChanged,
+                      style: AppText.t(color: c.ink, height: 1),
+                      cursorColor: c.ink,
+                      decoration: const InputDecoration(
+                        isCollapsed: true,
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
                       ),
-              ),
-            ],
-          )),
-        ),),
+                    )
+                  : Text(
+                      value == null
+                          ? '—'
+                          : absent
+                          ? 'Ab'
+                          : shown,
+                      style: value == null
+                          ? AppText.s(color: c.ink3, height: 1)
+                          : AppText.t(color: absent ? c.badText : c.ink, height: 1),
+                    ),
+            ),
+          ],
+        )),
+      ),
     );
   }
 }

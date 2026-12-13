@@ -321,29 +321,27 @@ class _Tabs extends StatelessWidget {
             children: [
               for (final (i, (name, n)) in labels.indexed)
                 Expanded(
-                  child: Semantics(
+                  child: Pressable(
                     selected: i == index,
-                    child: Pressable(
-                      onTap: () {
-                        if (i == index) return;
-                        Haptics.selection();
-                        onChanged(i);
-                      },
-                      label: '$name, $n',
-                      scale: 1,
-                      child: SizedBox(
-                        height: 44,
-                        child: Center(
-                          child: Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(text: name),
-                                const WidgetSpan(child: SizedBox(width: 6)),
-                                TextSpan(text: '$n', style: context.type.s.copyWith(color: c.ink3)),
-                              ],
-                            ),
-                            style: context.type.label.copyWith(color: i == index ? c.ink : c.ink2),
+                    onTap: () {
+                      if (i == index) return;
+                      Haptics.selection();
+                      onChanged(i);
+                    },
+                    label: '$name, $n',
+                    scale: 1,
+                    child: SizedBox(
+                      height: 44,
+                      child: Center(
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(text: name),
+                              const WidgetSpan(child: SizedBox(width: 6)),
+                              TextSpan(text: '$n', style: context.type.s.copyWith(color: c.ink3)),
+                            ],
                           ),
+                          style: context.type.label.copyWith(color: i == index ? c.ink : c.ink2),
                         ),
                       ),
                     ),

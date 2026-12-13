@@ -7,7 +7,7 @@ import { useApp } from '../../app/context';
 const size = (b: number) => (b > 1024 * 1024 ? t('admin.student_files.mb', { p0: (b / 1024 / 1024).toFixed(1) }) : t('admin.student_files.kb', { p0: Math.max(1, Math.round(b / 1024)) }));
 
 /** A student's photo and papers (birth certificate, transfer certificate…), kept in the school's storage. */
-export function StudentFiles({ id, say }: { id: string; say: (m: string) => void }) {
+export function StudentFiles({ id, say }: { id: string; say: (m: string, tone?: 'ok' | 'bad') => void }) {
   const app = useApp();
   const qc = useQueryClient();
   const canWrite = app.user.permissions.includes('students.write');
@@ -18,9 +18,9 @@ export function StudentFiles({ id, say }: { id: string; say: (m: string) => void
   const refresh = () => void qc.invalidateQueries({ queryKey: ['files'] });
   const add = useMutation({
     mutationFn: ({ kind, file }: { kind: 'student_photo' | 'student_document'; file: File }) => uploadFile(app.api, kind, id, file),
-    onSuccess: (f) => { refresh(); say(f.kind === 'student_photo' ? t('admin.student_files.photo_saved') : t('admin.student_files.saved', { name: f.name })); }, onError: (e) => say((e as Error).message),
+    onSuccess: (f) => { refresh(); say(f.kind === 'student_photo' ? t('admin.student_files.photo_saved') : t('admin.student_files.saved', { name: f.name })); }, onError: (e) => say((e as Error).message, 'bad'),
   });
-  const open = async (f: FileRow) => { try { window.open((await app.api.files.url(f.id, true)).url, '_blank', 'noopener'); } catch (e) { say((e as Error).message); } };
+  const open = async (f: FileRow) => { try { window.open((await app.api.files.url(f.id, true)).url, '_blank', 'noopener'); } catch (e) { say((e as Error).message, 'bad'); } };
   const list = docs.data ?? [];
   return (
     <div>

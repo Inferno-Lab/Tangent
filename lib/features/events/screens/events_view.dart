@@ -295,44 +295,42 @@ class _MonthSheetState extends State<_MonthSheet> {
                         if (day < 1 || day > count) return const SizedBox(height: 40);
                         final d = DateTime(_month.year, _month.month, day);
                         final has = on(d);
-                        return Semantics(
-                          button: has.isNotEmpty,
+                        return Pressable(
                           label:
                               '${DateFormat('d MMMM').format(d)}${has.isEmpty ? '' : ', ${has.map((e) => e.title).join(', ')}'}',
                           excludeSemantics: true,
-                          child: Pressable(
-                            onTap: has.isEmpty
-                                ? null
-                                : () {
-                                    Get.back<void>();
-                                    _openEvent(has.first);
-                                  },
-                            child: SizedBox(
-                              height: 44,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    width: 32,
-                                    height: 32,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: has.isNotEmpty ? _pigment(has.first.category).fill : null,
-                                      border: d == today ? Border.all(color: c.line2, width: 1.5) : null,
-                                    ),
-                                    child: Text(
-                                      '$day',
-                                      style: (has.isNotEmpty ? AppText.chip : AppText.s)(
-                                        height: 1,
-                                        tabular: true,
-                                        color: has.isNotEmpty ? _pigment(has.first.category).on : c.ink2,
-                                      ),
+                          onTap: has.isEmpty
+                              ? null
+                              : () {
+                                  Get.back<void>();
+                                  _openEvent(has.first);
+                                },
+                          child: SizedBox(
+                            height: 44,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: has.isNotEmpty ? _pigment(has.first.category).fill : null,
+                                    border: d == today ? Border.all(color: c.line2, width: 1.5) : null,
+                                  ),
+                                  child: Text(
+                                    '$day',
+                                    style: (has.isNotEmpty ? AppText.chip : AppText.s)(
+                                      height: 1,
+                                      tabular: true,
+                                      color: has.isNotEmpty ? _pigment(has.first.category).on : c.ink2,
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),),
+                                ),
+                              ],
+                            ),
+                          ),
                         );
                       },
                     ),

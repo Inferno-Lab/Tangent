@@ -331,9 +331,11 @@ export function BellsTab({ tabs, timed }: Tab & { timed: boolean }) {
   const off = useOffDays();
   const [changing, setChanging] = useState(false);
   const [dayOpen, setDayOpen] = useState<BellDay | 'new' | null>(null);
+  // A day's own times are saved as timetable times, so only someone who may edit the timetable is offered them.
+  const ownDays = useApp().user.permissions.includes('timetable.edit');
   const rows = [...ed.rows('periods')].sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? ''));
   const frame = (body: React.ReactNode) => <Frame tabs={tabs} toast={toast} sub={t('admin.year_tabs.sub_bells')} overlays={ed.overlay}
-    actions={timed && rows.length > 0 && <button className="btn" onClick={() => setDayOpen('new')}><Icon name="plus" />{t('admin.year_tabs.own_times_day')}</button>}>{body}</Frame>;
+    actions={timed && ownDays && rows.length > 0 && <button className="btn" onClick={() => setDayOpen('new')}><Icon name="plus" />{t('admin.year_tabs.own_times_day')}</button>}>{body}</Frame>;
   if (!ed.list.data) return frame(<Loading ed={ed} />);
   if (!rows.length) return frame(<EmptyState scene="bells" onAction={ed.can('periods') ? () => ed.open('periods') : undefined} />);
   const len = (r: SetupRow) => minutes(r.ends_at ?? '') - minutes(r.starts_at ?? '');
@@ -385,7 +387,7 @@ export function BellsTab({ tabs, timed }: Tab & { timed: boolean }) {
       {timed ? <div className="g" style={{ gridTemplateColumns: 'minmax(0,1.2fr) minmax(0,1fr)' }} data-even="">
         {usual}
         <div className="vc" style={{ gap: 20 }}>
-          <BellDays say={say} open={dayOpen} onOpen={setDayOpen} onClose={() => setDayOpen(null)} />
+          <BellDays say={say} canEdit={ownDays} open={dayOpen} onOpen={setDayOpen} onClose={() => setDayOpen(null)} />
           {numbers}
         </div>
       </div> : <>{numbers}{usual}</>}

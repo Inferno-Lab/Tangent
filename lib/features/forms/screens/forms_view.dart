@@ -187,7 +187,7 @@ class _FormPageState extends State<_FormPage> {
             child: Row(
               children: [
                 Expanded(child: Text(label, style: context.type.ts)),
-                Text(v == null ? 'forms.pick_a_day'.tr : DateFormat.yMMMd().format(DateTime.parse(v)), style: context.type.cap),
+                Text(v == null ? 'forms.pick_a_day'.tr : DateFormat('d MMM y').format(DateTime.parse(v)), style: context.type.cap),
               ],
             ),
           ),

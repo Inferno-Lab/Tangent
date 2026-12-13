@@ -76,7 +76,8 @@ class _FindState extends State<_Find> {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final hint = Get.find<AuthService>().role == UserRole.teacher ? 'more.find_staff' : 'more.find_family';
+    final role = Get.find<AuthService>().role;
+    final hint = switch (role) { UserRole.teacher => 'more.find_staff', UserRole.driver => 'more.find_driver', _ => 'more.find_family' };
     return AnimatedContainer(
       duration: AppMotion.t1,
       curve: kFade,

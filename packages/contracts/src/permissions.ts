@@ -53,6 +53,7 @@ export const PERMISSIONS = [
   'gallery.read',
   'gallery.write',
   'year.manage',
+  'forms.read',
   'forms.manage',
   'staffAttendance.read',
   'staffAttendance.manage',
@@ -147,6 +148,7 @@ export const PERMISSION_CATALOG: PermissionInfo[] = localized([
   { key: 'gallery.read', area: 'Gallery', label: 'See albums' },
   { key: 'gallery.write', area: 'Gallery', label: 'Add albums and photos, publish them to families' },
   { key: 'year.manage', area: 'School setup', label: 'Promote students, start a new year and record leavers', sensitive: true },
+  { key: 'forms.read', area: 'Forms', label: 'See forms and their answers' },
   { key: 'forms.manage', area: 'Forms', label: 'Make forms and read their answers' },
   { key: 'staffAttendance.read', area: 'Staff attendance', label: 'See staff attendance, leave and balances' },
   { key: 'staffAttendance.manage', area: 'Staff attendance', label: 'Mark staff attendance, record leave and change balances', sensitive: true },
@@ -191,7 +193,7 @@ export const KEYS_TO_THE_SCHOOL: readonly Permission[] = ['settings.read', 'sett
 /** Everything a head reads across the school; doing the work stays with the people whose job it is. */
 const READ_ALL: Permission[] = ['students.read', 'staff.read', 'attendance.read', 'timetable.read', 'homework.read', 'exams.read', 'diary.read', 'notices.read', 'events.read',
   'messages.read', 'gallery.read', 'library.read', 'transport.read', 'staffAttendance.read', 'meetings.read', 'visitors.read', 'certificates.read', 'admissions.read', 'fees.read',
-  'reports.read', 'settings.read'];
+  'reports.read', 'settings.read', 'forms.read'];
 
 /**
  * The starting roles (product map D6): what the console's Blueprints → Starting roles begins with, never what a school is stuck
@@ -243,7 +245,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
   {
     key: 'office', name: 'Office manager', description: 'Staff records, staff attendance and leave, the calendar and classes, forms and the gallery.',
     permissions: ['staff.read', 'staff.write', 'staffAttendance.read', 'staffAttendance.manage', 'students.read', 'students.write', 'students.contacts', 'classes.all', 'setup.write', 'events.read',
-      'events.write', 'notices.read', 'notices.write', 'forms.manage', 'gallery.read', 'gallery.write', 'approvals.read', 'timetable.read'],
+      'events.write', 'notices.read', 'notices.write', 'forms.read', 'forms.manage', 'gallery.read', 'gallery.write', 'approvals.read', 'timetable.read'],
   },
   {
     key: 'teacher', name: 'Teacher', description: 'Their classes: attendance, homework, marks, the diary, families and the requests that come to them.',

@@ -239,17 +239,15 @@ class _SearchViewState extends State<SearchView> {
                         ),
                       ),
                     ),
-                    Semantics(
-                      button: true,
+                    Pressable(
                       label: _text.text.isEmpty ? 'common.close'.tr : 'common.clear'.tr,
-                      child: Pressable(
-                        onTap: _text.text.isEmpty ? () => Get.back<void>() : () => _set(''),
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(color: app.ink.withValues(alpha: .08), shape: BoxShape.circle),
-                          child: Icon(PhosphorIconsRegular.x, size: 18, color: app.ink),
-                        ),),
+                      onTap: _text.text.isEmpty ? () => Get.back<void>() : () => _set(''),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(color: app.ink.withValues(alpha: .08), shape: BoxShape.circle),
+                        child: Icon(PhosphorIconsRegular.x, size: 18, color: app.ink),
+                      ),
                     ),
                   ],
                 ),

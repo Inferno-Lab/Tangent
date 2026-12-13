@@ -92,17 +92,15 @@ class _PaySheetState extends State<PaySheet> {
                   ],
                 ),
               ),
-              Semantics(
-                button: true,
+              Pressable(
                 label: 'common.close'.tr,
-                child: Pressable(
-                  onTap: () => Get.back<void>(),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(color: c.paper2, shape: BoxShape.circle),
-                    child: Icon(PhosphorIconsRegular.x, size: 18, color: c.ink),
-                  ),),
+                onTap: () => Get.back<void>(),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(color: c.paper2, shape: BoxShape.circle),
+                  child: Icon(PhosphorIconsRegular.x, size: 18, color: c.ink),
+                ),
               ),
             ],
           ),
@@ -112,64 +110,61 @@ class _PaySheetState extends State<PaySheet> {
           for (final m in _methods)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: Semantics(
+              child: Pressable(
                 selected: _method == m.$1,
-                button: true,
-                child: Pressable(
-                  onTap: _busy ? null : () => setState(() => _method = m.$1),
-                  scale: .985,
-                  child: AnimatedContainer(
-                    duration: AppMotion.t2,
-                    curve: kEase,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: _method == m.$1 ? c.paper2 : Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: _method == m.$1 ? c.ink : Colors.transparent, width: 2),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: c.paper,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: c.line),
-                          ),
-                          child: m.$2 != null
-                              ? Text(m.$2!, style: AppText.o(color: c.ink))
-                              : Icon(
-                                  m.$1 == 'card' ? PhosphorIconsRegular.creditCard : m.$1 == 'online' ? PhosphorIconsRegular.globe : PhosphorIconsRegular.bank,
-                                  size: 18,
-                                  color: c.ink,
-                                ),
+                onTap: _busy ? null : () => setState(() => _method = m.$1),
+                scale: .985,
+                child: AnimatedContainer(
+                  duration: AppMotion.t2,
+                  curve: kEase,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: _method == m.$1 ? c.paper2 : Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _method == m.$1 ? c.ink : Colors.transparent, width: 2),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: c.paper,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: c.line),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(m.$3.tr, style: context.type.t),
-                              Text(m.$4.tr, style: context.type.cap),
-                            ],
-                          ),
+                        child: m.$2 != null
+                            ? Text(m.$2!, style: AppText.o(color: c.ink))
+                            : Icon(
+                                m.$1 == 'card' ? PhosphorIconsRegular.creditCard : m.$1 == 'online' ? PhosphorIconsRegular.globe : PhosphorIconsRegular.bank,
+                                size: 18,
+                                color: c.ink,
+                              ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(m.$3.tr, style: context.type.t),
+                            Text(m.$4.tr, style: context.type.cap),
+                          ],
                         ),
-                        const SizedBox(width: 12),
-                        Container(
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: _method == m.$1 ? c.ink : c.line2,
-                              width: _method == m.$1 ? 7 : 2,
-                            ),
+                      ),
+                      const SizedBox(width: 12),
+                      Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _method == m.$1 ? c.ink : c.line2,
+                            width: _method == m.$1 ? 7 : 2,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),

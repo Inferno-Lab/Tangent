@@ -171,6 +171,16 @@ describe('students', () => {
     expect(s).toMatchObject({ inView: inClass, total: h.manifest.expect.students, overdueAmount: expect.any(Number), overdueFamilies: expect.any(Number) });
     expect(s.presentToday).toBeLessThanOrEqual(inClass);
   });
+  it('counts in its summary the students its list shows, whatever the view', async () => {
+    // "Students in view" read 840 over the 8 who left: the summary took only class, medium and house.
+    for (const view of ['left=true', 'newThisYear=true', 'feeStatus=overdue', 'attendance=low', 'query=a', `classId=${cls8a}&feeStatus=paid`]) {
+      const list = (await h.call('GET', `/v1/students?${view}&limit=1`, { token })).json;
+      const sum = (await h.call('GET', `/v1/students/summary?${view}`, { token })).json;
+      expect({ view, inView: sum.inView }).toEqual({ view, inView: list.total });
+    }
+    const [{ n }] = await h.schoolSql<{ n: string }>("select count(*) n from students where status = 'active'");
+    expect((await h.call('GET', '/v1/students/summary?left=true', { token })).json.total).toBe(Number(n));
+  });
   it('hides the guardian number until it is revealed, and logs the reveal', async () => {
     const [rider] = await h.schoolSql("select s.id, r.name route from transport_assignments a join students s on s.id = a.student_id join transport_routes r on r.id = a.route_id where s.status = 'active' order by s.admission_no limit 1");
     const d = (await h.call('GET', `/v1/students/${rider.id}`, { token })).json;
@@ -275,6 +285,8 @@ describe('dashboard and approvals', () => {
     const asked = await h.call('POST', `/v1/fees/invoice/${inv.id}/waive`, { token: accounts, body: { amount: 500, reason: 'Sibling concession' } });
     expect(asked.status, asked.text).toBe(200);
     const waiting = (await h.call('GET', '/v1/approvals', { token })).json;
+    // The button that approves says so: a colleague's leave is approved by "Approve", never by a button that reads like a look.
+    expect(waiting.find((a: any) => a.kind === 'staff_leave' && a.title.includes('Casual'))?.action).toBe('Approve');
     waiver = { approval: waiting.find((a: any) => a.kind === 'fee_waiver' && a.title.startsWith('Waive ₹500')).id, studentId: inv.studentId, amount: 500 };
     const posted = await h.call('POST', '/v1/notices', { token: teacher, body: { title: 'Class 8 A picnic', body: 'Class 8 A goes to Lalbagh on Friday. Bring water and a cap.', audience: 'class', classId: await h.classId('8 A'), publish: true } });
     expect(posted.status, posted.text).toBe(201);
@@ -432,7 +444,10 @@ describe('timetable', () => {
     const week = (await h.call('GET', `/v1/timetable/week?teacherId=${slot.teacherId}`, { token })).json;
     expect(week.slots.some((s: any) => s.day === slot.day && s.period === slot.period && s.className)).toBe(true);
     const room = (await h.call('GET', `/v1/timetable/week?room=${encodeURIComponent(slot.room)}`, { token })).json;
-    expect(room.title).toBe(`Room ${slot.room}`);
+    // The school's own name for a room as written ("Room 8A" read "Room Room 8A"); only a bare number gets the word.
+    expect(room.title).toBe(/^\p{L}/u.test(slot.room) ? slot.room : `Room ${slot.room}`);
+    expect(room.title).not.toMatch(/^Room Room/);
+    expect((await h.call('GET', '/v1/timetable/week?room=12', { token })).json.title).toBe('Room 12');
     expect((await h.call('GET', '/v1/timetable/rooms', { token })).json).toContain(slot.room);
   });
 });

@@ -45,7 +45,7 @@ class ChatListController extends GetxController with Loadable, LiveListen {
     // A new message or a read receipt changes the list and its unread counts.
     listenLive('chat.', (_) => unawaited(load()));
     // The console can switch chat on or off while the app runs (or pause it for every school).
-    ever(SchoolConfig.modules, (_) => unawaited(load()));
+    watch(SchoolConfig.modules, (_) => unawaited(load()));
   }
 
   List<ChatThread> threads = [];

@@ -2,7 +2,7 @@
 .nest{--es-min:460px}
 /* An empty page, tab or card of its own is one size everywhere (--es-min, also the scenes'), its words in the middle: never a
    short one beside a tall one (tools/lib/scans.mjs emptysize fails the page). */
-.nest .es:not(.es-nf){min-height:var(--es-min)}
+.nest .es{min-height:var(--es-min)}
 /* Inside a popup an empty state is as small as its words. */
 .nest :is(.mod,.drw,.sheet,dialog){--es-min:0px}
 .nest .es{position:relative;background:var(--s1);border:1px solid var(--line);border-radius:28px;box-shadow:var(--sh1);overflow:hidden;display:flex;flex-direction:column;transition:transform var(--t3) var(--e),box-shadow var(--t3) var(--es);animation:nRise var(--t3) var(--e) both;animation-delay:var(--d)}
@@ -10,7 +10,7 @@
 .nest .eh{display:flex;align-items:center;gap:10px;padding:20px 24px;border-bottom:1px solid var(--line)}
 .nest .eh b{font:700 15px var(--fd);letter-spacing:-.02em;flex:1}
 /* A wide empty state puts the picture beside the words instead of floating them in the middle of a long card. */
-.nest .es:not(.es-nf){container-type:inline-size}
+.nest .es{container-type:inline-size}
 @container (min-width:680px){
   .nest .es .eb{display:grid;grid-template-columns:230px minmax(0,440px);column-gap:48px;justify-content:center;align-content:center;align-items:start;text-align:start;padding:32px 32px 40px}
   /* The picture or, without one, the icon tile holds the left column; the words stay together on the right. */
@@ -25,21 +25,12 @@
 .nest .eb h3{margin:0;font:700 22px/1.15 var(--fd);letter-spacing:-.03em}
 .nest .eb p{margin:0;font:500 14px/1.55 var(--fb);color:var(--ink2);max-width:310px}
 .nest .es-act{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;justify-content:center}
-.nest .es-nf{grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr) 300px;align-items:center;gap:10px;padding:32px 40px;background:var(--deep);color:var(--on-deep);border-radius:28px;overflow:hidden;position:relative}
-.nest .es-nf .n{font:700 190px/.9 var(--fd);letter-spacing:-.07em;background:none;color:var(--on-deep)}
-.nest .es-nf .n span{color:var(--brand)}
-.nest .es-nf h3{margin:6px 0 8px;font:700 28px/1.1 var(--fd);letter-spacing:-.03em}
-.nest .es-nf p{margin:0;font:500 15px/1.55 var(--fb);color:color-mix(in srgb,var(--on-deep) 72%,transparent);max-width:400px}
 .nest .es-err{border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
 .nest .in3{display:flex;align-items:center;gap:10px;height:42px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1);width:300px;transition:border-color var(--t2) var(--es),box-shadow var(--t3) var(--es)}
 .nest .in3:focus-within{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
 .nest .in3 input{flex:1;min-width:0;border:0;outline:0;background:none;font:700 14px var(--fb);color:var(--ink)}
 .nest .in3 svg{width:18px;height:18px;color:var(--ink3);flex:none}
 @media (max-width:760px){
-  .nest .es-nf{grid-template-columns:minmax(0,1fr);padding:24px 24px}
-  .nest .es-nf .n{font-size:120px}
-  .nest .es-nf h3{font-size:22px}
-  .nest .es-nf>div:last-child{max-width:220px;margin:0 auto}
 }
 /* An empty state inside a card is that card's body: no second frame and no second title row. */
 .nest .card .es{border:0;box-shadow:none;background:none;border-radius:0}
@@ -48,9 +39,6 @@
 /* An empty card's icon tile (Tangent Hue's icons) where the old design drew a picture. */
 .nest .eic{width:56px;height:56px;border-radius:16px;background:var(--s2);color:var(--ink2);display:grid;place-items:center;margin-bottom:6px}
 .nest .es-err .eic{background:var(--bad-s);color:var(--bad-i)}
-.nest .es-nf .es-act{justify-content:flex-start}
-.nest .es-nf .btn.ond{background:none;color:var(--on-deep);border-color:var(--deep3)}
-.nest .es-nf .btn.ond .kbd{background:var(--deep2);color:var(--on-deep2)}
 /* A page's empty scene (EmptyState) arrives and answers the pointer as the Nest empty cards did. */
 .nest .es-host{border-radius:28px;box-shadow:var(--sh1);animation:nRise var(--t3) var(--e) both;transition:transform var(--t3) var(--e),box-shadow var(--t3) var(--es)}
 .nest .es-host:hover{transform:translateY(-5px);box-shadow:var(--sh2)}

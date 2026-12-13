@@ -18,7 +18,7 @@ export function PhoneDashboard() { const app = useApp();
   const [done, setDone] = useState<Record<string, boolean>>({});
   const { toast, say } = useToast();
   const q = useQuery({ queryKey: ['dashboard', 6], queryFn: () => app.api.dashboard(6), refetchInterval: 20_000, placeholderData: keepPreviousData });
-  const decide = useMutation({ mutationFn: async (a: { n: ApprovalRow; decision: 'approve' | 'undo' }) => (a.n.kind === 'attendance' ? app.api.attendance.remind() : app.api.approvals.decide(a.n.id, { decision: a.decision })),
+  const decide = useMutation({ mutationFn: async (a: { n: ApprovalRow; decision: 'approve' | 'undo' }) => (a.n.kind === 'attendance' ? app.api.attendance.remind() : app.api.approvals.decide(a.n.id, { decision: a.decision, step: a.decision === 'undo' ? undefined : a.n.step?.at })),
     // The row was marked done before the server answered: put it back as it really is and say why.
     onError: (e, a) => { setDone((s) => ({ ...s, [a.n.id]: a.decision === 'undo' })); say(Object.values(problem(e))[0], 'bad'); },
     onSettled: () => void qc.invalidateQueries({ queryKey: ['dashboard'] }) });

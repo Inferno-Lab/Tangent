@@ -34,13 +34,13 @@ const fixed = (f: string) => /InvoicesPage|MovingInPage|TangentIcon|ColourPicker
 const definesColour = (line: string, f: string) => (/nest\.css$/.test(f) && /^(\.nest(\.dark)?\{)?--/.test(line.trim())) || /\bcpk/.test(line) || /mask/.test(line);
 const comment = (line: string) => /^\s*(\/\/|\/\*|\*)/.test(line);
 
-// The scales. Art numerals (the 404 page, illustrations) are drawings, not type; font-size 0 hides text.
+// The scales. The 404 pages' flip board (.nfa-) and illustrations are drawings, not type; font-size 0 hides text.
 // Tangent Hue's scales, as the approved boards use them (design/hue/base.css).
 const SIZES = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 30, 34, 38, 40, 44, 52, 56, 64, 72];
 const WEIGHTS = [400, 500, 600, 650, 700, 800];
 const RADII = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28, 999];
 const SPACE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 52, 56];
-const art = (line: string) => /\.es-nf \.n\b|\.il\b/.test(line);
+const art = (line: string) => /\.nfa-|\.il\b/.test(line);
 /** Whether any pixel number in the captured values is off the scale (percentages and `auto` are layout, not scale values). */
 const offScale = (line: string, re: RegExp, ok: (n: number) => boolean) => [...line.matchAll(re)].some((m) => [...m[1]!.matchAll(/(-?\d+(?:\.\d+)?)(px|%|em|rem|vh|vw|ch|s|ms)?/g)].some((x) => (x[2] ?? 'px') === 'px' && !ok(Math.abs(Number(x[1])))));
 
@@ -68,6 +68,13 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(allTsx, /alignItems:\s*'(flex-)?end'/, (l) => !/className="fx"/.test(l)), 'put the row in className="fend" (or "frow" when a message shows under a field), blocks.css').toEqual([]);
   });
 
+  it('fits the dock’s open tab to its whole label in every language, never a fixed width that cuts it', () => {
+    const dock = read(path.join(root, 'packages/web-ui/src/shell/shell.css'));
+    const rule = (sel: string) => [...dock.matchAll(new RegExp(`${sel.replace(/[.]/g, '\\.')}\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join(';');
+    expect(rule('.nest .dock'), 'the dock sizes to its buttons (left:50% alone caps it at half the window)').toMatch(/width:max-content/);
+    expect(rule('.nest .dock button.on'), 'the open tab grows with its label').not.toMatch(/(^|;)width:\d+px/);
+    expect(rule('.nest .dock button.on span'), 'the label is never capped at a fixed width').not.toMatch(/max-width:\d+px/);
+  });
   it('keeps an action a button and a hidden input hidden', () => {
     // A link that goes nowhere (href="#…" with preventDefault) is a button to a screen reader, and its 18px line is a poor target.
     expect(hits(allTsx, /<a[^>]*href="#/), 'use <button type="button" className="lnk">').toEqual([]);
@@ -293,12 +300,12 @@ describe('the design system', { timeout: 30_000 }, () => {
 
   it('rounds corners from the scale', () => {
     const radius = /(?:border(?:-(?:top|bottom)-(?:left|right))?-radius\s*:\s*|border(?:Top|Bottom)?(?:Left|Right)?Radius\s*:\s*)['"`]?([^;}'"`,\n]+)/g;
-    expect(hits(files, /adius/, (l) => offScale(l, radius, (n) => RADII.includes(n))), `radii are ${RADII.join(', ')} px or 50%`).toEqual([]);
+    expect(hits(files, /adius/, (l) => !art(l) && offScale(l, radius, (n) => RADII.includes(n))), `radii are ${RADII.join(', ')} px or 50%`).toEqual([]);
   });
 
   it('spaces things from the scale', () => {
     const space = /(?:(?<![\w-])(?:padding|margin)(?:-(?:top|right|bottom|left|inline|block))?\s*:\s*|(?<![\w-])(?:row-|column-)?gap\s*:\s*|\b(?:padding|margin)(?:Top|Right|Bottom|Left|Inline|Block)?\s*:\s*|\b(?:row|column)?[gG]ap\s*:\s*)['"`]?([^;}'"`,\n]+)/g;
-    expect(hits(files, /padding|margin|gap/i, (l) => offScale(l, space, (n) => n > 56 || SPACE.includes(n))), `spacing up to 56 px is ${SPACE.join(', ')}`).toEqual([]);
+    expect(hits(files, /padding|margin|gap/i, (l) => !art(l) && offScale(l, space, (n) => n > 56 || SPACE.includes(n))), `spacing up to 56 px is ${SPACE.join(', ')}`).toEqual([]);
   });
 });
 
@@ -437,5 +444,29 @@ describe('reads right to left too', () => {
     expect(hits(sheets, physical, (line) => !comment(line) && physical.test(allowed(line))), 'use margin-inline-start, inset-inline-end, text-align:start… (node tools/rtl-logical.mjs)').toEqual([]);
     const inline = /\b(marginLeft|marginRight|paddingLeft|paddingRight|borderLeft|borderRight)\s*:|textAlign\s*:\s*'(left|right)'/;
     expect(hits(allTsx, inline, (line) => !comment(line)), 'use marginInlineStart, paddingInlineEnd, textAlign: start…').toEqual([]);
+  });
+
+  it('says when a download fails, never drops it', () => {
+    // A download whose promise has no rejection handler fails in silence: the person presses Export and nothing happens.
+    const silent: string[] = [];
+    for (const f of [...apps, ...ui].filter((x) => /\.tsx?$/.test(x) && !/\.test\./.test(x))) {
+      if (!read(f).includes('saveFile(')) continue;
+      const src = ts.createSourceFile(f, read(f), ts.ScriptTarget.Latest, true, f.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+      const visit = (n: ts.Node) => {
+        if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'then' && n.arguments.length === 1 && n.arguments[0].getText().includes('saveFile(')) {
+          const after = n.parent;
+          const caught = ts.isPropertyAccessExpression(after) && after.name.text === 'catch';
+          if (!caught) silent.push(`${rel(f)}:${src.getLineAndCharacterOfPosition(n.getStart()).line + 1}`);
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(src);
+    }
+    expect(silent, 'give the .then(…saveFile…) a second argument that says the error (say(e.message, \'bad\'))').toEqual([]);
+  });
+
+  it('shows an error as an error', () => {
+    // An error's message in a toast without the bad tone reads as news that it worked, and goes in 3 s.
+    expect(hits([...tsx, ...ui], /\bsay\(\(?e( as Error)?\)?\.message\)/, (line) => !comment(line)), "say(e.message, 'bad')").toEqual([]);
   });
 });

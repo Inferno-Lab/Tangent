@@ -127,7 +127,7 @@ function Day({ meeting: m, canManage, classNames, onEdit, say }: { meeting: Meet
 function MeetingDialog({ meeting, onClose, onDone }: { meeting: MeetingRow | null; onClose: () => void; onDone: (m: string) => void }) { const app = useApp();
   const shake = useShake();
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes });
-  const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list() });
+  const staff = useQuery({ queryKey: ['staff-names'], queryFn: app.api.staff.names });
   const [f, setF] = useState<MeetingInput>(() => meeting
     ? { title: meeting.title, date: meeting.date, from: meeting.from, to: meeting.to, slotMinutes: meeting.slotMinutes, gapMinutes: meeting.gapMinutes, mode: meeting.mode, place: meeting.place, link: meeting.link,
       classIds: meeting.classIds, teacherIds: meeting.teacherIds, closesAt: meeting.closesAt, status: meeting.status }
@@ -163,7 +163,7 @@ function MeetingDialog({ meeting, onClose, onDone }: { meeting: MeetingRow | nul
           {err.classIds && <div className="emsg">{err.classIds}</div>}
         </div>
         <div className="fld"><label>{t('admin.meetings.teachers_none_means_class_teachers')}</label>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{(staff.data ?? []).map((s) => <Checkbox key={s.id} checked={f.teacherIds.includes(s.id)} label={s.name} onChange={() => put({ teacherIds: toggle(f.teacherIds, s.id) })} />)}</div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{(staff.data ?? []).filter((s) => s.teaches).map((s) => <Checkbox key={s.id} checked={f.teacherIds.includes(s.id)} label={s.name} onChange={() => put({ teacherIds: toggle(f.teacherIds, s.id) })} />)}</div>
           {err.teacherIds && <div className="emsg">{err.teacherIds}</div>}
         </div>
         <Segmented label={t('admin.meetings.state')} value={f.status} onChange={(v) => put({ status: v })} options={(['draft', 'open', 'closed'] as const).map((s) => ({ value: s, label: STATE[s].label }))} />

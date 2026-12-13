@@ -124,7 +124,7 @@ function EventItem({ e, canWrite, onOpen, dim }: { e: EventRow; canWrite: boolea
   );
 }
 
-/** A stored time as the school's day and clock (India Standard Time), whatever the browser's time zone. */
+/** A stored time as the school's day and clock (its own time zone), whatever the browser's time zone. */
 const local = (iso: string) => { const d = schoolNow(new Date(iso)).toISOString(); return { date: d.slice(0, 10), time: d.slice(11, 16) }; };
 
 function EventDialog({ event, defaultDay, onClose, onDone }: { event: EventRow | null; defaultDay: string | null; onClose: () => void; onDone: (msg: string) => void }) {
@@ -147,7 +147,7 @@ function EventDialog({ event, defaultDay, onClose, onDone }: { event: EventRow |
   const shake = useShake();
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const holiday = f.kind === 'holiday';
-  // Times are the school's (India Standard Time), whatever the browser's clock is set to.
+  // Times are the school's (its own time zone), whatever the browser's clock is set to.
   const body = () => ({
     title: f.title.trim(), kind: f.kind, venue: f.venue.trim(), note: f.note.trim(), audience: f.audience as 'everyone', classId: f.audience === 'class' ? f.classId : null, category: f.category, needsRsvp: !holiday && needsRsvp,
     lat: f.lat ? Number(f.lat) : null, lng: f.lng ? Number(f.lng) : null,

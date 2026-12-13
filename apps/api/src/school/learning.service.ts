@@ -524,6 +524,14 @@ export class LearningService {
     return this.marksView(t, id);
   }
 
+  /** Keeps the results of published exams that have marks but none kept: an import brings past exams in already published. */
+  async keepMissing(t: TenantCtx): Promise<void> {
+    const { rows } = await t.pool.query<{ id: string }>(
+      `select e.id from exams e where e.status = 'published' and exists (select 1 from exam_marks m where m.exam_id = e.id)
+         and not exists (select 1 from exam_results r where r.exam_id = e.id)`);
+    for (const r of rows) await keepResults(t.pool, await this.results(t, r.id));
+  }
+
   async publishExam(t: TenantCtx, user: User, id: string): Promise<{ families: number; exam: ExamRow }> {
     const res = await this.results(t, id);
     await mayTeach(t, user, res.exam.classId);
@@ -533,11 +541,7 @@ export class LearningService {
     try {
       await client.query('begin');
       await client.query("update exams set status = 'published', published_at = now() where id = $1", [id]);
-      for (const r of res.rows) {
-        // Kept by the exam itself (its name comes back every year), with its name and first day for the trend and the record.
-        await client.query(`insert into exam_results (student_id, exam, grade, pct, exam_id, exam_name, taken_on) values ($1,$2,$3,$4,$2,$5,$6)
-          on conflict (student_id, exam) do update set grade = excluded.grade, pct = excluded.pct, exam_name = excluded.exam_name, taken_on = excluded.taken_on`, [r.studentId, res.exam.id, r.grade, r.pct, res.exam.name, res.exam.startsOn]);
-      }
+      await keepResults(client, res);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
@@ -560,5 +564,13 @@ export class LearningService {
     if (e.status === 'published') throw new ApiError('conflict', 'Published results cannot be deleted. Ask Tangent if this exam was created by mistake.');
     await t.pool.query('delete from exams where id = $1', [id]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'exam.removed', entity: 'exam', entityId: id, detail: { name: e.name } });
+  }
+}
+
+/** Each student's result, kept by the exam itself (its name comes back every year), with its name and first day for the trend and the record. */
+async function keepResults(db: { query: (sql: string, values: unknown[]) => Promise<unknown> }, res: ExamResults): Promise<void> {
+  for (const r of res.rows) {
+    await db.query(`insert into exam_results (student_id, exam, grade, pct, exam_id, exam_name, taken_on) values ($1,$2,$3,$4,$2,$5,$6)
+      on conflict (student_id, exam) do update set grade = excluded.grade, pct = excluded.pct, exam_name = excluded.exam_name, taken_on = excluded.taken_on`, [r.studentId, res.exam.id, r.grade, r.pct, res.exam.name, res.exam.startsOn]);
   }
 }

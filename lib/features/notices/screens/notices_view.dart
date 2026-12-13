@@ -162,65 +162,62 @@ class _Slip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.app;
     final tilted = context.reduceMotion ? 0.0 : tilt;
-    return Semantics(
-      button: true,
+    return Pressable(
       label: '${'notices.pinned'.tr}, ${notice.title}',
-      child: Pressable(
-        onTap: () => _openNotice(notice),
-        child: Transform.rotate(
-          angle: tilted * 3.14159 / 180,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                decoration: BoxDecoration(
-                  color: c.paper,
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(color: c.line),
-                  boxShadow: [
-                    BoxShadow(color: AppColors.light.ink.withValues(alpha: 0.45), blurRadius: 24, spreadRadius: -14, offset: const Offset(0, 10)),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Stamp(noticeLabel(notice.category), color: noticeTone(context, notice.category), size: 10),
-                    const SizedBox(height: 10),
-                    Text(notice.title, style: context.type.t),
-                    const SizedBox(height: 6),
-                    Text(tidySeparators('${_when(notice.date)} · ${notice.author}'), style: context.type.cap),
-                  ],
-                ),
+      onTap: () => _openNotice(notice),
+      child: Transform.rotate(
+        angle: tilted * 3.14159 / 180,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              decoration: BoxDecoration(
+                color: c.paper,
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(color: c.line),
+                boxShadow: [
+                  BoxShadow(color: AppColors.light.ink.withValues(alpha: 0.45), blurRadius: 24, spreadRadius: -14, offset: const Offset(0, 10)),
+                ],
               ),
-              Positioned(
-                top: -7,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                    width: 16,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: pin,
-                      shape: BoxShape.circle,
-                      boxShadow: [BoxShadow(color: AppColors.amoled.chalk.withValues(alpha: 0.25), blurRadius: 6, offset: const Offset(0, 3))],
-                    ),
-                    foregroundDecoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        center: const Alignment(-.35, -.35),
-                        radius: .9,
-                        colors: [Colors.transparent, Colors.transparent, AppColors.amoled.chalk.withValues(alpha: 0.2)],
-                        stops: const [0, .6, 1],
-                      ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Stamp(noticeLabel(notice.category), color: noticeTone(context, notice.category), size: 10),
+                  const SizedBox(height: 10),
+                  Text(notice.title, style: context.type.t),
+                  const SizedBox(height: 6),
+                  Text(tidySeparators('${_when(notice.date)} · ${notice.author}'), style: context.type.cap),
+                ],
+              ),
+            ),
+            Positioned(
+              top: -7,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: pin,
+                    shape: BoxShape.circle,
+                    boxShadow: [BoxShadow(color: AppColors.amoled.chalk.withValues(alpha: 0.25), blurRadius: 6, offset: const Offset(0, 3))],
+                  ),
+                  foregroundDecoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      center: const Alignment(-.35, -.35),
+                      radius: .9,
+                      colors: [Colors.transparent, Colors.transparent, AppColors.amoled.chalk.withValues(alpha: 0.2)],
+                      stops: const [0, .6, 1],
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -256,57 +253,52 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final cat = _category(context, notice.category);
     final holiday = notice.category == 'holiday';
-    return Semantics(
-      button: true,
+    return Pressable(
       label: '${unread ? '${'notices.unread'.tr}, ' : ''}${notice.title}, ${_when(notice.date)}, ${notice.author}',
       excludeSemantics: true,
-      child: Pressable(
-        onTap: () => _openNotice(notice),
-        scale: .985,
-        child: Stack(
-          children: [
-            if (unread) Positioned(left: 5, top: 22, child: Dot(context.app.brand, size: 7)),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: cat.fill, borderRadius: BorderRadius.circular(AppRadius.md)),
-                    child: Icon(cat.icon, size: 20, color: cat.on),
+      onTap: () => _openNotice(notice),
+      scale: .985,
+      child: Stack(
+        children: [
+          if (unread) Positioned(left: 5, top: 22, child: Dot(context.app.brand, size: 7)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: cat.fill, borderRadius: BorderRadius.circular(AppRadius.md)),
+                  child: Icon(cat.icon, size: 20, color: cat.on),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(notice.title, style: context.type.t),
+                      Text(tidySeparators('${_when(notice.date)} · ${notice.author}'), style: context.type.cap),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(notice.title, style: context.type.t),
-                        Text(tidySeparators('${_when(notice.date)} · ${notice.author}'), style: context.type.cap),
-                      ],
+                ),
+                if (holiday) ...[
+                  const SizedBox(width: 8),
+                  Pressable(
+                    label: 'notices.add_calendar'.tr,
+                    onTap: () =>
+                        unawaited(addToCalendar(title: notice.title, first: notice.date, details: notice.body)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Stamp('notices.plus_cal'.tr, color: AppColors.off, size: 10),
                     ),
                   ),
-                  if (holiday) ...[
-                    const SizedBox(width: 8),
-                    Semantics(
-                      button: true,
-                      label: 'notices.add_calendar'.tr,
-                      child: Pressable(
-                        onTap: () =>
-                            unawaited(addToCalendar(title: notice.title, first: notice.date, details: notice.body)),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Stamp('notices.plus_cal'.tr, color: AppColors.off, size: 10),
-                        ),),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

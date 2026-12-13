@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/theme/app_colors.dart';
@@ -88,17 +89,15 @@ class _MonthArrow extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
+  Widget build(BuildContext context) => Pressable(
     label: label.tr,
-    enabled: onTap != null,
-    child: Pressable(
-      onTap: onTap,
-      child: SizedBox(
-        width: 40,
-        height: 44,
-        child: Icon(icon, size: 16, color: context.app.ink.withValues(alpha: onTap == null ? .35 : 1)),
-      ),),
+    button: true,
+    onTap: onTap,
+    child: SizedBox(
+      width: 40,
+      height: 44,
+      child: Icon(icon, size: 16, color: context.app.ink.withValues(alpha: onTap == null ? .35 : 1)),
+    ),
   );
 }
 
@@ -425,23 +424,21 @@ class _DayCell extends StatelessWidget {
           AttendanceStatus.holiday => 'attendance.holiday'.tr,
           null => future ? 'attendance.upcoming'.tr : 'attendance.not_marked'.tr,
         }}';
-    return Semantics(
-      button: true,
+    return Pressable(
       label: label,
-      child: Pressable(
-        onTap: () {
-          controller.picked.value = date;
-          if (record != null && record.status != AttendanceStatus.holiday) unawaited(_openDay(record));
-        },
-        child: Opacity(
-          opacity: future && off ? .6 : 1,
-          child: _Tile(
-            status: future && !off ? null : status,
-            day: date.day,
-            future: future,
-            today: date.isSameDay(today),
-          ),
-        ),),
+      onTap: () {
+        controller.picked.value = date;
+        if (record != null && record.status != AttendanceStatus.holiday) unawaited(_openDay(record));
+      },
+      child: Opacity(
+        opacity: future && off ? .6 : 1,
+        child: _Tile(
+          status: future && !off ? null : status,
+          day: date.day,
+          future: future,
+          today: date.isSameDay(today),
+        ),
+      ),
     );
   }
 
@@ -492,7 +489,7 @@ class _ProblemCard extends StatelessWidget {
               ],
             ),
           ),
-          if (absent && leave == null)
+          if (absent && leave == null && Get.find<AuthService>().asksLeave)
             Btn('attendance.explain', kind: BtnKind.quiet, small: true, onPressed: () => _explain(day.date)),
         ],
       ),

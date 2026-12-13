@@ -15,7 +15,10 @@ import { moduleForPath } from '../../app/nav';
 export function PlanGate({ children }: { children: ReactNode }) {
   const app = useApp();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const path = app.base && pathname.startsWith(app.base) ? pathname.slice(app.base.length) || '/' : pathname;
+  // Judged on the page the outlet draws, not the address it is going to: leaving a closed page for one that is open, the
+  // address changes a moment before the page does, and the closed page would be drawn (and ask the server) in between.
+  const drawn = useRouterState({ select: (s) => s.matches.at(-1)?.pathname ?? s.location.pathname });
+  const path = app.base && drawn.startsWith(app.base) ? drawn.slice(app.base.length) || '/' : drawn;
   const page = pageForPath(path);
   const shell = useQuery({ queryKey: ['shell'], queryFn: app.api.shell, staleTime: 30_000, enabled: !!page });
   const d = shell.data;

@@ -14,6 +14,8 @@ export interface TenantInfo {
   slug: string;
   name: string;
   shortName: string;
+  /** What the family app is called on a phone: the name Tangent built it under, else the school's. */
+  appName: string;
   status: string;
   plan: string;
   cell: string;
@@ -81,6 +83,7 @@ export class Registry {
         slug: row.slug,
         name: row.name,
         shortName: row.shortName,
+        appName: row.appName.trim() || row.name,
         status: row.status,
         plan: row.plan,
         cell: row.cell,

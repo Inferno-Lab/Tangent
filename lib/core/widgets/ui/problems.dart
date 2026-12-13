@@ -73,12 +73,12 @@ class ProblemRoom extends StatelessWidget {
   final String? message;
 
   @override
-  Widget build(BuildContext context) => AnimatedSize(
-    duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
-    curve: kEase,
-    alignment: AlignmentDirectional.topStart,
-    child: message == null ? const SizedBox(width: double.infinity) : ProblemLine(message!),
-  );
+  Widget build(BuildContext context) {
+    final line = message == null ? const SizedBox(width: double.infinity) : ProblemLine(message!);
+    // No AnimatedSize at all when motion is off: one with no duration re-lays itself out mid-layout and throws.
+    if (context.reduceMotion) return line;
+    return AnimatedSize(duration: AppMotion.t2, curve: kEase, alignment: AlignmentDirectional.topStart, child: line);
+  }
 }
 
 /// The line under a field that says what is wrong.

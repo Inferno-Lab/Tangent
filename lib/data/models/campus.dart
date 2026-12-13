@@ -460,6 +460,7 @@ class WaitingRequest {
     required this.from,
     this.note = '',
     this.files = const [],
+    this.step,
   });
 
   factory WaitingRequest.fromJson(Map<String, dynamic> json) => WaitingRequest(
@@ -470,6 +471,7 @@ class WaitingRequest {
     from: json['requesterName'] as String? ?? '',
     note: json['note'] as String? ?? '',
     files: [for (final f in (json['files'] as List?) ?? const []) LeaveFile.fromJson(Map<String, dynamic>.from(f as Map))],
+    step: (json['step'] as Map?)?['at'] as int?,
   );
 
   final String id;
@@ -481,6 +483,10 @@ class WaitingRequest {
   final String from;
   final String note;
   final List<LeaveFile> files;
+
+  /// The step of the school's steps shown (1 is the first): sent with the answer, so a step a colleague took first is not
+  /// taken again.
+  final int? step;
 }
 
 @JsonSerializable()

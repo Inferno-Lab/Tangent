@@ -68,7 +68,7 @@ export function BlueprintsPage() { const app = useApp();
                         </div>
                       );
                     })}
-                    {canBp && draft[bp.id] && <div className="tgrow" style={{ marginTop: 12 }}><button className="btn pri" disabled={save.isPending} onClick={() => save.mutate(bp)}>{tr('console.blueprints_page.save_as_a_new_version')}</button><button className="btn" onClick={() => setDraft({})}>{tr('console.blueprints_page.discard')}</button></div>}
+                    {canBp && draft[bp.id] && JSON.stringify(draft[bp.id]) !== JSON.stringify(bp.steps) && <div className="tgrow" style={{ marginTop: 12 }}><button className="btn pri" disabled={save.isPending} onClick={() => save.mutate(bp)}>{tr('console.blueprints_page.save_as_a_new_version')}</button><button className="btn" onClick={() => setDraft({})}>{tr('console.blueprints_page.discard')}</button></div>}
                   </div>
                 )}
               </Card>

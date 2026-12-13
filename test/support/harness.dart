@@ -107,7 +107,16 @@ Future<void> settle(WidgetTester tester) async {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump(const Duration(milliseconds: 100));
   }
-  await tester.pump(const Duration(seconds: 30));
+  await drain(tester);
+}
+
+/// The end of a test: every call still on its way to the school finishes (real time: a busy server answers late) and its
+/// timers run out, so none outlives the test however slow the server is.
+Future<void> drain(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
+    await tester.pump(const Duration(seconds: 30));
+  }
 }
 
 /// Puts a controller that loads from the school when it starts, outside the test's fake clock so its calls can finish.

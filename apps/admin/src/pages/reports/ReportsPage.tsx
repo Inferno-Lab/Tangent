@@ -172,7 +172,7 @@ function Schedules({ reportId, title, classId, onClose, say }: { reportId: strin
   const app = useApp();
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ['report-schedules'], queryFn: app.api.reports.schedules });
-  const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list() });
+  const staff = useQuery({ queryKey: ['staff-names'], queryFn: app.api.staff.names });
   const [every, setEvery] = useState<'week' | 'month'>('week');
   const [day, setDay] = useState('1');
   const [to, setTo] = useState<string[]>([]);
@@ -197,7 +197,7 @@ function Schedules({ reportId, title, classId, onClose, say }: { reportId: strin
         </div>
         <div className="fld">
           <label>{t('admin.reports_page.to_whom')}</label>
-          <div className="tgrow">{(staff.data ?? []).filter((p) => p.status === 'active' && p.email).map((p) => <Checkbox key={p.id} label={p.name} checked={to.includes(p.id)} onChange={(on) => setTo(on ? [...to, p.id] : to.filter((x) => x !== p.id))} />)}</div>
+          <div className="tgrow">{(staff.data ?? []).filter((p) => p.hasEmail).map((p) => <Checkbox key={p.id} label={p.name} checked={to.includes(p.id)} onChange={(on) => setTo(on ? [...to, p.id] : to.filter((x) => x !== p.id))} />)}</div>
           <div className="help">{t('admin.reports_page.schedule_help')}</div>
         </div>
         {err && <div className="emsg" role="alert">{err}</div>}

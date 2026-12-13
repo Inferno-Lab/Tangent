@@ -168,8 +168,11 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
   const [tab, setTab] = useState<'marks' | 'results' | 'remarks'>('marks');
   const bank = useSetting<ListItem[]>('exams.remarks', []);
   const [said, setSaid] = useState<Record<string, string>>({});
-  const marks = useQuery({ queryKey: ['exams', 'marks', id], queryFn: () => app.api.exams.marks(id) });
-  const results = useQuery({ queryKey: ['exams', 'results', id], queryFn: () => app.api.exams.results(id), enabled: tab === 'results' });
+  // Removed, the sheet fades out still showing it while the page refreshes: it keeps what it has, never asks for a gone exam.
+  const gone = useRef(false);
+  const qc = useQueryClient();
+  const marks = useQuery({ queryKey: ['exams', 'marks', id], queryFn: ({ queryKey }) => (gone.current ? Promise.resolve(qc.getQueryData<Awaited<ReturnType<typeof app.api.exams.marks>>>(queryKey)!) : app.api.exams.marks(id)) });
+  const results = useQuery({ queryKey: ['exams', 'results', id], queryFn: ({ queryKey }) => (gone.current ? Promise.resolve(qc.getQueryData<Awaited<ReturnType<typeof app.api.exams.results>>>(queryKey)!) : app.api.exams.results(id)), enabled: tab === 'results' });
   const [draft, setDraft] = useState<Record<string, Cell>>({});
   const [err, setErr] = useState('');
   const [confirm, setConfirm] = useState<'publish' | 'remove' | 'reopen' | null>(null);
@@ -201,7 +204,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
   const publish = useMutation({ mutationFn: () => app.api.exams.publish(id),
     onSuccess: (r) => { setConfirm(null); void marks.refetch(); void results.refetch(); onChanged(t('admin.exams_page.results_published_told', { families: r.families })); },
     onError: (e) => { setConfirm(null); setErr((e as Error).message); shake.hit(); } });
-  const remove = useMutation({ mutationFn: () => app.api.exams.remove(id), onSuccess: onRemoved, onError: (e) => { setConfirm(null); setErr((e as Error).message); shake.hit(); } });
+  const remove = useMutation({ mutationFn: () => app.api.exams.remove(id), onSuccess: () => { gone.current = true; onRemoved(); }, onError: (e) => { setConfirm(null); setErr((e as Error).message); shake.hit(); } });
   const reopen = useMutation({ mutationFn: () => app.api.exams.reopen(id, note.trim()),
     onSuccess: () => { setConfirm(null); setNote(''); void marks.refetch(); onChanged(t('admin.exams_page.results_reopened_marks_can_be')); },
     onError: (e) => { setErr(problem(e).note ?? (e as Error).message); shake.hit(); } });

@@ -10,6 +10,7 @@ import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/tokens.dart';
+import 'package:tangent/core/translations/app_translations.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/widgets/app_icons.dart';
@@ -145,15 +146,21 @@ class MoreView extends GetView<MoreController> {
     );
   }
 
+  /// Each language's words back to their English, for finding a page by its English name.
+  static final _inEnglish = <String, Map<String, String>>{};
+
   /// What the search found: this page's tiles first, then the school's notices, homework, events, fees and chats.
   List<Widget> _results(BuildContext context, List<MoreGroup> groups, String q) {
     final c = context.app;
     final s = controller.search;
     bool has(String text) => text.toLowerCase().contains(q.toLowerCase());
+    // A page is found by its English name too: many people type "bus" or "fees" whatever language the app is in.
+    final lang = Get.locale?.languageCode ?? 'en';
+    final inEnglish = lang == 'en' ? const <String, String>{} : (_inEnglish[lang] ??= {for (final e in english.entries) e.key.tr: e.value});
     final pages = [
       for (final g in groups)
         for (final t in g.tiles)
-          if (has(t.title) || has(g.name.tr))
+          if (has(t.title) || has(g.name.tr) || has(inEnglish[t.title] ?? ''))
             _Line(leading: _Square(t.icon, g.colour), title: t.title, line: g.name.tr, q: q, onTap: t.onTap, end: _caret(context)),
     ];
     final chat = Get.find<ChatListController>();

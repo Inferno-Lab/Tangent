@@ -156,7 +156,7 @@ export class FormsService {
 export class FormsController {
   constructor(private readonly forms: FormsService) {}
 
-  @Get() @Require('forms.manage')
+  @Get() @Require('forms.read')
   list(@Tenant() t: TenantCtx): Promise<FormRow[]> { return this.forms.list(t); }
 
   @Post() @HttpCode(200) @Require('forms.manage')
@@ -168,10 +168,10 @@ export class FormsController {
   @Delete(':id') @HttpCode(204) @Require('forms.manage')
   remove(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<void> { return this.forms.remove(t, u, id); }
 
-  @Get(':id/responses') @Require('forms.manage')
+  @Get(':id/responses') @Require('forms.read')
   responses(@Tenant() t: TenantCtx, @Param('id') id: string) { return this.forms.responses(t, id); }
 
-  @Get(':id/responses.xlsx') @Require('forms.manage')
+  @Get(':id/responses.xlsx') @Require('forms.read')
   async sheet(@Tenant() t: TenantCtx, @Param('id') id: string, @Res({ passthrough: true }) reply: FastifyReply): Promise<Buffer> {
     const c = await this.forms.sheet(t, id);
     asXlsx(reply, c.name);

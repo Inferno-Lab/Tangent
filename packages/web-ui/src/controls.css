@@ -78,7 +78,7 @@
 /* Calendar */
 .nest .dpk{width:280px;display:flex;flex-direction:column;gap:8px}
 .nest .dpkh{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.nest .dpkh b{font:700 15px var(--fb)}
+.nest .dpkh b{font:700 15px var(--fb);flex:1;text-align:center}
 .nest .dpkw,.nest .dpkd{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
 .nest .dpkw span{font:700 11px var(--fb);color:var(--ink3);text-align:center;padding:4px 0}
 .nest .dpkd button{height:36px;border:0;border-radius:10px;background:none;color:var(--ink);font:600 13px var(--fb);cursor:pointer;transition:background var(--t1) var(--es),color var(--t1) var(--es)}
