@@ -1179,7 +1179,7 @@ await flow('admin: transport adds a route with a stop and puts a student on it',
   await p.waitForURL(/\/transport\/riders/);
 });
 
-await flow('admin: a stop gets its band and riders are billed for the months they rode', { storage: staffAs.transport }, async (p) => {
+await flow('admin: a stop gets its band and the accountant bills riders for the months they rode', { storage: staffAs.transport }, async (p) => {
   // The school charges by stop band and by the month (both settings are the school's): set for this flow and put back after.
   const settings = async (changes) => {
     const token = await liveToken(adminStore);
@@ -1199,9 +1199,9 @@ await flow('admin: a stop gets its band and riders are billed for the months the
     await d.getByRole('button', { name: 'Save route' }).click();
     await expectVisible(p.getByText(new RegExp(`${route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} was saved`)), 'the saved route');
     await expectVisible(p.getByText('E2E near').first(), 'the stop’s band on its card');
-    // Someone who collects fees and sees transport (the principal here) bills the route's riders: each for the months they rode.
+    // The accountant bills the route's riders: each for the months they rode.
     const acc = await p.context().browser().newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-    await signInContext(acc, adminStore);
+    await signInContext(acc, staffAs.accountant);
     const q = await acc.newPage();
     await q.goto(A('/transport'), { waitUntil: 'networkidle' });
     await q.locator('.card').filter({ hasText: route }).getByRole('button', { name: 'Bill riders' }).click();
