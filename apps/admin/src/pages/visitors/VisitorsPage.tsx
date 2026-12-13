@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DEFAULT_ID_TYPES, DEFAULT_VISITOR_PURPOSES, listOptions, schoolInstant, schoolToday, type CustomFieldsSetting, type CustomValues, type GatePassRow, type ListItem, type VisitorInput, type VisitorRow } from '@tangent/contracts';
+import { DEFAULT_ID_TYPES, DEFAULT_VISITOR_PURPOSES, listOptions, schoolInstant, schoolToday, type CustomFieldsSetting, type CustomValues, type GatePassRow, type ListItem, type VisitorInput, type VisitorRow, shownFields } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
 import { AreaField, CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
@@ -89,7 +89,7 @@ function VisitorDialog({ invite, onClose, onDone }: { invite: boolean; onClose: 
   const shake = useShake();
   const purposes = listOptions(useSetting<ListItem[]>('visitors.purposes', DEFAULT_VISITOR_PURPOSES));
   const ids = listOptions(useSetting<ListItem[]>('visitors.idTypes', DEFAULT_ID_TYPES));
-  const defs = useSetting<CustomFieldsSetting>('fields.custom', {}).visitor ?? [];
+  const defs = shownFields(useSetting<CustomFieldsSetting>('fields.custom', {}).visitor);
   const country = useCountry();
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list() });
   const [f, setF] = useState<VisitorInput>({ name: '', phone: '', purpose: purposes[0]?.key ?? '', hostId: null, idType: '', idNumber: '', photoFileId: null, vehicle: '', note: '', custom: {}, expectedOn: invite ? schoolToday() : null });

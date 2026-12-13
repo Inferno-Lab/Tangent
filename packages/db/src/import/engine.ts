@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { checkCustom, customText, rawOf, fmtDate, schoolToday, IMPORT_KINDS, PREVIEW_ROWS, importKind, type CustomEntity, type ListItem, type FieldDef, type ImportBatchRow, type ImportInput, type ImportKind, type ImportPreview, type ImportRowCheck, tx } from '@tangent/contracts';
+import { checkCustom, customText, rawOf, fmtDate, schoolToday, IMPORT_KINDS, PREVIEW_ROWS, importKind, type CustomEntity, type ListItem, type FieldDef, type ImportBatchRow, type ImportInput, type ImportKind, type ImportPreview, type ImportRowCheck, tx, shownFields } from '@tangent/contracts';
 import { ImportError, readTable, toCsv, xlsx, zip, type XlsxLook } from './files.js';
 import { KINDS, type Impl, type Row, type Write } from './kinds.js';
 import { savedSetting } from '../numbers.js';
@@ -329,7 +329,7 @@ const CUSTOM: Record<string, { entity: CustomEntity; table: string; pk: string; 
 const customKey = (f: FieldDef) => `custom.${f.key}`;
 async function ownFields(db: Q, key: string): Promise<FieldDef[]> {
   const c = CUSTOM[key];
-  return c ? (await savedSetting(db, 'fields.custom'))[c.entity] ?? [] : [];
+  return c ? shownFields((await savedSetting(db, 'fields.custom'))[c.entity]) : [];
 }
 
 /** A kind as this school has it: its lists in the dropdowns, and a column for each of its own fields. */

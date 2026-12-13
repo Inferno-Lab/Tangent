@@ -31,12 +31,18 @@ export const FieldDef = z.object({
   patternHint: z.string().trim().max(120).optional(),
   /** What the box shows while empty: a made-up value in the right shape (an ID number like the country writes one). */
   example: z.string().trim().max(60).optional(),
+  /** A field the country's pack declares: exports, documents and returns read it by its key, so the key and kind stay; the school renames, requires or hides it. */
+  standard: z.boolean().optional(),
+  /** Kept but neither asked for nor shown (a standard field this school does not use). */
+  hidden: z.boolean().optional(),
 }).refine((f) => !['choice', 'multi'].includes(f.kind) || (f.options?.length ?? 0) > 0, { message: 'Give the choices', path: ['options'] });
 export type FieldDef = z.infer<typeof FieldDef>;
 
 const FieldList = z.array(FieldDef).max(30).refine((l) => new Set(l.map((f) => f.key)).size === l.length, 'Two fields have the same key').optional();
 export const CustomFieldsSetting = z.object(Object.fromEntries(CUSTOM_ENTITIES.map((e) => [e, FieldList])) as Record<CustomEntity, typeof FieldList>);
 export type CustomFieldsSetting = z.infer<typeof CustomFieldsSetting>;
+/** The fields a record asks for and shows: all but the hidden ones. */
+export const shownFields = (defs: readonly FieldDef[] | undefined): FieldDef[] => (defs ?? []).filter((f) => !f.hidden);
 
 export type CustomValue = string | number | boolean | string[] | null;
 export const CustomValues = z.record(z.string().max(32), z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(40)).max(40), z.null()]));

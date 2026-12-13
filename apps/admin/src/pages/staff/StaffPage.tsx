@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { schoolToday, tx, type CustomFieldsSetting, type CustomValues, type StaffRow } from '@tangent/contracts';
+import { schoolToday, tx, type CustomFieldsSetting, type CustomValues, type StaffRow, shownFields } from '@tangent/contracts';
 import { CustomFieldInputs, DateField, Dialog, Field, NumberField, PhoneField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t as tr, saveFile, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
@@ -135,7 +135,7 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
   // A wing the school has since removed is let go of with the next save.
   const looks = looked.filter((x) => !x.startsWith('wing:') || wings.some((w) => x === `wing:${w.key}`));
   const [subs, setSubs] = useState<string[]>(person?.subjects.map((s) => s.id) ?? []);
-  const own = useSetting<CustomFieldsSetting>('fields.custom', {}).staff ?? [];
+  const own = shownFields(useSetting<CustomFieldsSetting>('fields.custom', {}).staff);
   const [custom, setCustom] = useState<CustomValues>(person?.custom ?? {});
   const [err, setErr] = useState<Record<string, string>>({});
   const shake = useShake();

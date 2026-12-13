@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fmtNumber, fmtMoney, fmtDate, dayLabel, schoolToday, listLabel, LEAVING_KIND_LABELS, type CustomFieldsSetting, type ListItem, type StudentRow } from '@tangent/contracts';
+import { fmtNumber, fmtMoney, fmtDate, dayLabel, schoolToday, listLabel, LEAVING_KIND_LABELS, type CustomFieldsSetting, type ListItem, type StudentRow, shownFields } from '@tangent/contracts';
 import { EmptyCard, Menu, PageScope, Select, ToastSlot, rollDigits, tintFor, useToast, Icon, type IconName, currentLanguage, customLines, t as tr, saveFile } from '@tangent/web-ui';
 import type { StudentListQuery } from '@tangent/api-client';
 import { useApp } from '../../app/context';
@@ -56,7 +56,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
   const [medium, setMedium] = useState('');
   const houses = useSetting<{ key: string; name: string }[]>('people.houses', []);
   const rels = useSetting<ListItem[]>('lists.relationships', []);
-  const own = useSetting<CustomFieldsSetting>('fields.custom', {}).student ?? [];
+  const own = shownFields(useSetting<CustomFieldsSetting>('fields.custom', {}).student);
   const goal = useSetting<number>('attendance.goalPct', 95);
   const [fee, setFee] = useState<'' | 'paid' | 'due' | 'overdue'>('');
   const [att, setAtt] = useState<'' | 'low' | 'perfect'>('');

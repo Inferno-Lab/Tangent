@@ -1,5 +1,5 @@
 import type { GradingScale, PaymentMethod } from './config.js';
-import type { FieldDef } from './fields.js';
+import type { CustomFieldsSetting, FieldDef } from './fields.js';
 import type { AddressFormat } from './address.js';
 import type { GradingScheme } from './grading.js';
 import { localized } from './i18n.js';
@@ -39,7 +39,10 @@ export const CURRICULA: Curriculum[] = localized([
 const method = (key: string, name: string, kind: PaymentMethod['kind']): PaymentMethod => ({ key, name, kind });
 /** An identity number a country's schools keep (§3.3.6), as one of the school's own fields with the format it must have. */
 const part = (key: AddressFormat[number]['key'], label: string, example: string, pattern?: string, patternHint?: string) => ({ key, label, example, ...(pattern ? { pattern, patternHint } : {}) });
-const id = (key: string, label: string, example: string, pattern?: string, patternHint?: string): FieldDef => ({ key, label, kind: 'text', example, ...(pattern ? { pattern, patternHint } : {}) });
+const id = (key: string, label: string, example: string, pattern?: string, patternHint?: string): FieldDef => ({ key, label, kind: 'text', example, standard: true, ...(pattern ? { pattern, patternHint } : {}) });
+/** A standard field of another kind: a yes or no, a date, a line, or a choice from a list ([key, name] pairs). */
+const std = (key: string, label: string, kind: FieldDef['kind'], choices?: [string, string][] | string): FieldDef =>
+  ({ key, label, kind, standard: true, ...(Array.isArray(choices) ? { options: choices.map(([k, name]) => ({ key: k, name })) } : choices ? { example: choices } : {}) });
 
 /** A country's ways: how money is taken there, the school week and the words families expect. */
 export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
@@ -54,7 +57,15 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'tax.split': [{ name: 'CGST', sharePct: 50 }, { name: 'SGST', sharePct: 50 }],
     'people.addressFormat': [part('line1', 'House and street', '12, Park Street'), part('line2', 'Area or locality', 'Near the post office'), part('city', 'City or town', 'Pune'), part('region', 'State', 'Maharashtra'), part('postcode', 'PIN code', '411001', '^\\d{6}$', 'A PIN code has 6 digits.')],
     'fields.custom': {
-      student: [id('aadhaar', 'Aadhaar number', '1234 5678 9012', '^\\d{12}$', 'An Aadhaar number has 12 digits.'), id('apaar', 'APAAR ID', '123456789012', '^\\d{12}$', 'An APAAR ID has 12 digits.'), id('passport', 'Passport number', 'A1234567')],
+      // What the UDISE+ student form, the admission register and the TC ask for.
+      student: [id('aadhaar', 'Aadhaar number', '1234 5678 9012', '^\\d{12}$', 'An Aadhaar number has 12 digits.'), id('apaar', 'APAAR ID', '123456789012', '^\\d{12}$', 'An APAAR ID has 12 digits.'), id('passport', 'Passport number', 'A1234567'),
+        id('pen', 'PEN (UDISE+ student number)', '12345678901', '^\\d{11}$', 'A PEN has 11 digits.'),
+        std('social_category', 'Social category', 'choice', [['general', 'General'], ['sc', 'SC'], ['st', 'ST'], ['obc', 'OBC'], ['ews', 'EWS']]),
+        std('religion', 'Religion', 'choice', [['hindu', 'Hindu'], ['muslim', 'Muslim'], ['christian', 'Christian'], ['sikh', 'Sikh'], ['buddhist', 'Buddhist'], ['jain', 'Jain'], ['parsi', 'Parsi'], ['other', 'Other']]),
+        std('minority', 'From a minority community', 'yesno'), std('mother_tongue', 'Mother tongue', 'text', 'Marathi'), std('nationality', 'Nationality', 'text', 'Indian'),
+        std('cwsn', 'Child with special needs', 'yesno'), std('cwsn_type', 'Kind of special need', 'text', 'Low vision'), std('bpl', 'Below the poverty line', 'yesno'),
+        std('rte', 'Admitted under the RTE quota', 'yesno'), std('previous_school', 'Previous school', 'text', 'Green Field School, Pune'), std('previous_tc_no', 'Previous school’s TC number', 'text', '2025/118'),
+        std('previous_tc_date', 'Previous school’s TC date', 'date'), std('first_class', 'Class first admitted to', 'text', 'Class 1'), id('caste_certificate', 'Caste certificate number', 'MH/2025/123456')],
       staff: [id('pan', 'PAN', 'ABCDE1234F', '^[A-Z]{5}\\d{4}[A-Z]$', 'A PAN has 10 characters, like ABCDE1234F.'), id('aadhaar', 'Aadhaar number', '1234 5678 9012', '^\\d{12}$', 'An Aadhaar number has 12 digits.')],
     },
   },
@@ -70,7 +81,11 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'tax.name': 'VAT', 'tax.numberLabel': 'VAT registration number', 'tax.ratePct': 20, 'tax.inclusive': true,
     'people.addressFormat': [part('line1', 'Address line 1', '12 Park Road'), part('line2', 'Address line 2', 'Flat 4'), part('city', 'Town', 'Reading'), part('region', 'County', 'Berkshire'), part('postcode', 'Postcode', 'RG1 1AA', '^[A-Z]{1,2}\\d[A-Z\\d]? ?\\d[A-Z]{2}$', 'Like SW1A 1AA.')],
     'fields.custom': {
-      student: [id('upn', 'UPN', 'A12345678901B', '^[A-Z]\\d{11}[0-9A-Z]$', 'A UPN has 13 characters: a letter, 11 digits and a last digit or letter.'), id('uln', 'ULN', '1234567890', '^\\d{10}$', 'A ULN has 10 digits.')],
+      // What the school census asks for.
+      student: [id('upn', 'UPN', 'A12345678901B', '^[A-Z]\\d{11}[0-9A-Z]$', 'A UPN has 13 characters: a letter, 11 digits and a last digit or letter.'), id('uln', 'ULN', '1234567890', '^\\d{10}$', 'A ULN has 10 digits.'),
+        id('former_upn', 'Former UPN', 'A12345678901B'), std('ethnicity', 'Ethnicity', 'text', 'White British'), std('first_language', 'First language', 'text', 'English'),
+        std('sen', 'SEN provision', 'choice', [['n', 'No special educational need'], ['k', 'SEN support'], ['e', 'Education, health and care plan']]),
+        std('fsm', 'Eligible for free school meals', 'yesno'), std('service_child', 'Service child', 'yesno')],
       staff: [id('ni', 'National Insurance number', 'QQ 12 34 56 C', '^[A-Z]{2}\\d{6}[A-D]$', 'Like QQ123456C.')],
     },
   },
@@ -82,7 +97,9 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'visitors.idTypes': ['Driver’s license', 'State ID', 'Passport', 'Other'],
     'fees.refundApprovalAbove': 100, 'app.languages': ['en'], 'tax.name': 'Sales tax', 'tax.numberLabel': 'Tax ID',
     'people.addressFormat': [part('line1', 'Street address', '1200 Oak Street'), part('line2', 'Apartment, suite', 'Apt 4B'), part('city', 'City', 'Springfield'), part('region', 'State', 'IL'), part('postcode', 'ZIP code', '62701', '^\\d{5}(-\\d{4})?$', 'A ZIP code has 5 digits, or 5 and 4.')],
-    'fields.custom': { student: [id('state_id', 'State student ID', '1234567890')] },
+    // What state enrolment reports ask for.
+    'fields.custom': { student: [id('state_id', 'State student ID', '1234567890'), std('iep', 'Has an IEP', 'yesno'), std('plan_504', 'Has a 504 plan', 'yesno'),
+      std('english_learner', 'English learner', 'yesno'), std('home_language', 'Home language', 'text', 'Spanish')] },
   },
   AE: {
     'privacy.consentAge': 18, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
@@ -106,6 +123,25 @@ export const curriculaFor = (country: string): Curriculum[] =>
 /** What a new school starts with: its country's pack, then its curriculum's (curriculum wins where both set a value). */
 export function packSettings(country: string, curriculum: string): Record<string, unknown> {
   return { ...(COUNTRY_PACKS[country] ?? {}), ...(CURRICULA.find((c) => c.key === curriculum)?.settings ?? {}) };
+}
+
+/**
+ * The school's fields with every standard field its country's pack declares kept: one taken out comes back hidden, and each keeps
+ * the pack's key, kind and format, so what reads it by key (an export, a document, a return) always finds it.
+ */
+export function keepStandardFields(value: CustomFieldsSetting, country: string): CustomFieldsSetting {
+  const pack = (COUNTRY_PACKS[country]?.['fields.custom'] ?? {}) as CustomFieldsSetting;
+  const out: CustomFieldsSetting = { ...value };
+  for (const [entity, defs] of Object.entries(pack) as [keyof CustomFieldsSetting, FieldDef[] | undefined][]) {
+    const mine = [...(value[entity] ?? [])];
+    for (const d of defs ?? []) {
+      const at = mine.findIndex((f) => f.key === d.key);
+      if (at < 0) mine.push({ ...d, hidden: true });
+      else mine[at] = { ...mine[at]!, kind: d.kind, options: d.options ?? mine[at]!.options, pattern: d.pattern, patternHint: d.patternHint, standard: true };
+    }
+    out[entity] = mine.slice(0, 30);
+  }
+  return out;
 }
 
 /** A pack's version: a fingerprint of what it gives, so any change to a pack is a new version without anyone numbering it. */

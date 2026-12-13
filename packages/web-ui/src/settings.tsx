@@ -747,10 +747,13 @@ export function FieldListEditor({ list, setList, languages, disabled, inApp = tr
         <div key={f.key} className="card" style={{ padding: 12, marginTop: 8 }}>
           <div className="fend">
             <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.field_name_example')} label={tr('ui.settings.field_name')} value={f.label} maxLength={40} disabled={disabled} onChange={(v) => put(i, { label: v })} /></div>
-            <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.field_kind')} value={f.kind} disabled={disabled} onChange={(k) => put(i, { kind: k as FieldKind, options: k === 'choice' || k === 'multi' ? f.options ?? [{ key: 'one', name: tr('ui.settings.first_choice') }] : undefined })} options={FIELD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} /></div>
-            <button type="button" className="btn sm" disabled={disabled} onClick={() => setList(list.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
+            <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.field_kind')} value={f.kind} disabled={disabled || !!f.standard} onChange={(k) => put(i, { kind: k as FieldKind, options: k === 'choice' || k === 'multi' ? f.options ?? [{ key: 'one', name: tr('ui.settings.first_choice') }] : undefined })} options={FIELD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} /></div>
+            {!f.standard && <button type="button" className="btn sm" disabled={disabled} onClick={() => setList(list.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>}
           </div>
           <div className="tgrow" style={{ marginTop: 8 }}>
+            {/* A field the country's pack declares is read by its key (exports, documents, returns): hidden, never removed. */}
+            {f.standard && <span className="chip" data-tip={tr('ui.settings.standard_field_tip')}>{tr('ui.settings.standard_field')}</span>}
+            {f.standard && <Checkbox checked={!!f.hidden} disabled={disabled} label={tr('ui.settings.field_hidden')} onChange={(on) => put(i, { hidden: on || undefined })} />}
             <Checkbox checked={!!f.required} disabled={disabled} label={tr('ui.settings.needed')} onChange={(on) => put(i, { required: on || undefined })} />
             {inApp && <Checkbox checked={!!f.app} disabled={disabled} label={tr('ui.settings.shown_in_the_app')} onChange={(on) => put(i, { app: on || undefined })} />}
           </div>

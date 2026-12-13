@@ -4,6 +4,8 @@ import {
   TIGHTEN,
   formatMessage,
   formatProblem,
+  keepStandardFields,
+  type CustomFieldsSetting,
   importKind,
   wordsFor,
   settingOwner,
@@ -199,7 +201,8 @@ export function validateSettingsChanges(
     const shape2 = res.success && format && typeof res.data === 'string' ? formatProblem(format, res.data, where) : null;
     if (!res.success) problems.push({ key, message: res.error?.issues[0]?.message ?? 'That value is not allowed.' });
     else if (shape2) problems.push({ key, message: shape2 });
-    else values[key] = res.data;
+    // A school's fields keep its country's standard ones (taking one out hides it).
+    else values[key] = key === 'fields.custom' ? keepStandardFields(res.data as CustomFieldsSetting, where) : res.data;
   }
   return problems.length ? { ok: false, problems } : { ok: true, values };
 }

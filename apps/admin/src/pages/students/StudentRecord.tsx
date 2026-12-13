@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CONTACT_CHANNELS, LEAVING_KINDS, LEAVING_KIND_LABELS, composeName, languageLabel, LANGUAGE_LIST, listKey, listLabel, listOptions, schoolToday, type ContactChannel, type LeavingKind, DEFAULT_ADDRESS_FORMAT, type AddressFormat, type AddressParts, type CustomFieldsSetting, type CustomValues, type ListItem, type ClassInfo, type GuardianRow, type StudentDetail } from '@tangent/contracts';
+import { CONTACT_CHANNELS, LEAVING_KINDS, LEAVING_KIND_LABELS, composeName, languageLabel, LANGUAGE_LIST, listKey, listLabel, listOptions, schoolToday, type ContactChannel, type LeavingKind, DEFAULT_ADDRESS_FORMAT, type AddressFormat, type AddressParts, type CustomFieldsSetting, type CustomValues, type ListItem, type ClassInfo, type GuardianRow, type StudentDetail, shownFields } from '@tangent/contracts';
 import { AddressFields, Checkbox, CustomFieldInputs, DateField, Dialog, ErrorLine, Field, PhoneField, SelectField, currentLanguage, useShake, t, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AreaField, problem, useCountry, useSetting } from '../../app/kit';
@@ -52,7 +52,7 @@ export function RecordFields({ f, set, err, adding, custom, onCustom, address, o
   address: AddressParts; onAddress: (v: AddressParts) => void;
 }) {
   const format = useSetting<AddressFormat>('people.addressFormat', DEFAULT_ADDRESS_FORMAT);
-  const own = useSetting<CustomFieldsSetting>('fields.custom', {}).student ?? [];
+  const own = shownFields(useSetting<CustomFieldsSetting>('fields.custom', {}).student);
   const need = useSetting<string[]>('students.required', []);
   const houses = useSetting<{ key: string; name: string }[]>('people.houses', []);
   const genders = useSetting<ListItem[]>('lists.genders', []);
