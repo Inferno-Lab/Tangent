@@ -75,17 +75,20 @@ export function InvoiceSheet({ id, onClose, say, onCollect }: { id: string; onCl
             <div className="lbl" style={{ marginBottom: 6 }}>{t('admin.invoice_sheet.payments')}</div>
             {!d.payments.length && <EmptyNote icon="payments" title={t('admin.invoice_sheet.nothing_paid_yet')} body={t('admin.invoice_sheet.each_payment_against_this_invoice')} />}
             {d.payments.map((p) => (
-              <div key={p.id} className="kv" style={{ alignItems: 'center', gap: 8 }}>
+              // The amount beside the receipt; its actions on a line of their own, so a narrow sheet never squeezes the figure.
+              <div key={p.id}>
+              <div className="kv" style={{ alignItems: 'center', gap: 8 }}>
                 <span style={{ minWidth: 0 }}>{p.receiptNo} · {dateLabel(p.paidOn)} · {methods.find((m) => m.key === p.method)?.name ?? (p.method === 'credit' ? t('admin.invoice_sheet.credit') : t('admin.meetings.online'))}{p.reference ? ` · ${p.reference}` : ''}{p.bank ? ` · ${p.bank}` : ''}
                   {p.status === 'pending' && <small style={{ display: 'block' }}><span className="chip a">{t('admin.invoice_sheet.cheque_waiting')}</span></small>}
                   {p.cancelled && <small style={{ display: 'block', color: 'var(--bad)' }}>{p.status === 'bounced' ? t('admin.invoice_sheet.cheque_returned_short') : t('admin.invoice_sheet.cancelled')}{' '}{p.cancelReason}</small>}</span>
-                <b style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  {fmtMoney(p.amount)}
+                <b className="num">{fmtMoney(p.amount)}</b>
+              </div>
+                <div className="tgrow" style={{ justifyContent: 'flex-end', paddingBottom: 8 }}>
                   <button className="btn sm" onClick={() => pdf(p.id)}>{t('admin.invoice_sheet.receipt')}</button>
                   {banks && p.status === 'pending' && <><button className="btn sm" disabled={clear.isPending} onClick={() => clear.mutate(p.receiptNo)}>{t('admin.invoice_sheet.cleared')}</button>
                     <button className="btn sm" onClick={() => setAsk({ kind: 'bounce', paymentId: p.id, receiptNo: p.receiptNo })}>{t('admin.invoice_sheet.returned')}</button></>}
                   {may && !p.cancelled && p.status !== 'pending' && p.method !== 'online' && !d.pending && <button className="btn sm" onClick={() => setAsk({ kind: 'receipt', paymentId: p.id, receiptNo: p.receiptNo })}>{t('admin.invoice_sheet.cancel')}</button>}
-                </b>
+                </div>
               </div>
             ))}
           </div>
