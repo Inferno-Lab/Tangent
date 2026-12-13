@@ -73,14 +73,17 @@ export class OfficeService {
     const params = [query ? `%${esc(query)}%` : null];
     const where = `where ($1::text is null or s.name ilike $1 or p.receipt_no ilike $1)`;
     const from = 'from payments p join fee_invoices i on i.id = p.invoice_id join students s on s.id = i.student_id join classes c on c.id = s.class_id left join users u on u.id = p.recorded_by';
+    // One row per receipt: a receipt that paid several bills (a family's, at the desk or online) lists them under one number.
     const [{ rows }, total] = await Promise.all([
-      t.pool.query<{ id: string; receipt_no: string; name: string; class_name: string; title: string; amount: number; method: string; reference: string | null; paid_on: string; by: string | null; invoice_id: string; cancelled_at: Date | null; cancel_reason: string; status: ReceiptRow['status']; bank: string }>(
-        `select p.id, p.receipt_no, s.name, c.name class_name, i.title, p.amount, p.method, p.reference, p.paid_on::text, u.name "by", p.invoice_id, p.cancelled_at, p.cancel_reason, p.status, p.bank
-         ${from} ${where} order by p.paid_on desc, p.receipt_no desc limit ${limit} offset ${(page - 1) * limit}`, params),
-      t.pool.query<{ n: string }>(`select count(*) n ${from} ${where}`, params),
+      t.pool.query<{ id: string; receipt_no: string; name: string; class_name: string; title: string; lines: number; amount: number; method: string; reference: string | null; paid_on: string; by: string | null; invoice_id: string; cancelled_at: Date | null; cancel_reason: string; status: 'cleared' | 'pending' | 'bounced'; bank: string }>(
+        `select (array_agg(p.id order by p.id))[1] id, p.receipt_no, string_agg(distinct s.name, ', ') "name", string_agg(distinct c.name, ', ') class_name,
+           min(i.title) title, count(*)::int lines, sum(p.amount)::float8 amount, min(p.method) method, min(p.reference) reference, min(p.paid_on)::text paid_on,
+           min(u.name) "by", (array_agg(p.invoice_id order by p.id))[1] invoice_id, max(p.cancelled_at) cancelled_at, min(p.cancel_reason) cancel_reason, min(p.status) status, min(p.bank) bank
+         ${from} ${where} group by p.receipt_no order by min(p.paid_on) desc, p.receipt_no desc limit ${limit} offset ${(page - 1) * limit}`, params),
+      t.pool.query<{ n: string }>(`select count(distinct p.receipt_no) n ${from} ${where}`, params),
     ]);
     return {
-      items: rows.map((r) => ({ id: r.id, receiptNo: r.receipt_no, studentName: r.name, className: r.class_name, title: r.title, amount: r.amount, method: r.method, reference: r.reference, paidOn: r.paid_on, recordedBy: r.by ?? tx('Online'), invoiceId: r.invoice_id, cancelled: !!r.cancelled_at, cancelReason: r.cancel_reason, status: r.status, bank: r.bank })),
+      items: rows.map((r) => ({ id: r.id, receiptNo: r.receipt_no, studentName: r.name, className: r.class_name, title: r.lines > 1 ? tx('{n, plural, one {# fee} other {# fees}}', { n: r.lines }) : r.title, amount: r.amount, method: r.method, reference: r.reference, paidOn: r.paid_on, recordedBy: r.by ?? tx('Online'), invoiceId: r.invoice_id, cancelled: !!r.cancelled_at, cancelReason: r.cancel_reason, status: r.status, bank: r.bank })),
       total: Number(total.rows[0]!.n), page, limit,
     };
   }
