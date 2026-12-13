@@ -47,6 +47,15 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
     fields: { ...STUDENT, date: 'x.date', day: 'extract(day from x.date)::int', mark: `coalesce(nullif(m.code, ''), m.status)`, present: `case when m.status in ('present','late','half_day') then 1 else 0 end` },
     date: 'x.date', classId: 'x.class_id',
   },
+  // Every paper as scheduled, published or not: the date sheet and who invigilates.
+  papers: {
+    from: `exam_subjects x join exams e on e.id = x.exam_id join classes c on c.id = e.class_id join subjects sb on sb.id = x.subject_id left join users u on u.id = x.invigilator_id where true`,
+    fields: {
+      exam: 'e.name', kind: `coalesce(e.kind, '')`, class: 'c.name', subject: 'sb.name', date: 'coalesce(x.on_date, e.starts_on)', time: `coalesce(x.starts_at || '–' || x.ends_at, x.starts_at, '')`,
+      room: 'x.room', invigilator: `coalesce(u.name, '')`, maxMarks: 'x.max_marks',
+    },
+    date: 'coalesce(x.on_date, e.starts_on)', classId: 'e.class_id',
+  },
   marks: {
     from: `exam_marks m join exams e on e.id = m.exam_id join students s on s.id = m.student_id join classes c on c.id = e.class_id join subjects sb on sb.id = m.subject_id
       where e.status = 'published'`,
@@ -91,7 +100,7 @@ function span(def: ReportDef, q: ReportQuery): [string, string] | null {
 
 /** What one row of a list or a register is, for its count. */
 const rowsAre = (s: ReportSourceKey): string => ({
-  students: tx('Students'), payments: tx('Receipts'), invoices: tx('Fees'), certificates: tx('Certificates'), attendance: tx('Students'), marks: tx('Students'), books: tx('Books'), riders: tx('Riders'), staffAttendance: tx('Staff'),
+  students: tx('Students'), payments: tx('Receipts'), invoices: tx('Fees'), certificates: tx('Certificates'), attendance: tx('Students'), marks: tx('Students'), papers: tx('Papers'), books: tx('Books'), riders: tx('Riders'), staffAttendance: tx('Staff'),
 })[s];
 /** A class sorts as the school lists them (by grade, then name), not as text ("10 A" before "8 A"). */
 const CLASS_ORDER = 'c.grade, c.name';

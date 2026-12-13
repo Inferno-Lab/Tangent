@@ -63,6 +63,19 @@ describe('registers from the country pack', () => {
     expect(n(first._total)).toBe(Number(present!.c));
   });
 
+  it('lays the tabulation register out subject by subject with each total, and lists every paper on the date sheet', async () => {
+    const cls = await h.classId('8 A');
+    const t = (await get(admin, 'tabulation', `?classId=${cls}&from=2000-01-01&to=2099-12-31`)).json;
+    expect(t.columns.filter((c: { key: string }) => c.key.startsWith('x_')).length).toBeGreaterThan(1);
+    const row = t.rows[0] as Record<string, string | number>;
+    const [sum] = await h.schoolSql<{ s: string }>(`select coalesce(sum(m.score), 0) s from exam_marks m join exams e on e.id = m.exam_id join students s on s.id = m.student_id
+      where e.class_id = $1 and e.status = 'published' and e.name = $2 and s.name = $3`, [cls, row.exam, row.student]);
+    expect(n(row._total)).toBeCloseTo(Number(sum!.s), 2);
+    const d = (await get(admin, 'date-sheet', `?classId=${cls}&from=2000-01-01&to=2099-12-31`)).json;
+    const [papers] = await h.schoolSql<{ c: string }>('select count(*) c from exam_subjects x join exams e on e.id = x.exam_id where e.class_id = $1', [cls]);
+    expect(d.rows.length).toBe(Number(papers!.c));
+  });
+
   it('shows the school’s own names for what it keeps by key', async () => {
     const gender = (await get(admin, 'strength-gender')).json.rows.map((r: Record<string, string>) => r.gender);
     expect(gender).toContain('Female');

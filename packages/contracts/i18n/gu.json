@@ -3466,5 +3466,14 @@
  "Secondary": "સેકન્ડરી",
  "Senior secondary": "સિનિયર સેકન્ડરી",
  "Weight (kg)": "વજન (કિલો)",
- "Work education": "વર્ક એજ્યુકેશન"
+ "Work education": "વર્ક એજ્યુકેશન",
+ "Date sheet": "ડેટ શીટ",
+ "Each student’s marks in every subject of each exam, in roll order, with the total.": "દરેક પરીક્ષાના દરેક વિષયમાં દરેક સ્ટુડન્ટના માર્ક્સ, રોલ નંબરના ક્રમમાં, કુલ સાથે.",
+ "Each teacher’s papers to invigilate, day by day, with the room.": "દરેક ટીચરે કયા પેપરમાં નિરીક્ષણ કરવાનું છે, દિવસ પ્રમાણે, રૂમ સાથે.",
+ "Every paper by its day and time, with the class, the room and who invigilates.": "દરેક પેપર તેના દિવસ અને સમય પ્રમાણે, ધોરણ, રૂમ અને નિરીક્ષક સાથે.",
+ "Exam papers": "પરીક્ષાના પેપર",
+ "Invigilation duty": "નિરીક્ષણ ડ્યૂટી",
+ "Invigilator": "નિરીક્ષક",
+ "Papers": "પેપર",
+ "Time": "સમય"
 }

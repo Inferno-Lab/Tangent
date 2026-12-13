@@ -59,6 +59,10 @@ export const REPORT_SOURCES = {
     label: 'Exam marks', needs: 'exams', see: 'exams.read', dated: true, classed: true,
     fields: { ...STUDENT, exam: f('Exam'), kind: f('Kind of exam'), subject: f('Subject'), teacher: f('Subject teacher'), score: f('Marks', 'number'), grade: f('Grade'), absent: f('Absent') },
   },
+  papers: {
+    label: 'Exam papers', needs: 'exams', see: 'exams.read', dated: true, classed: true,
+    fields: { exam: f('Exam'), kind: f('Kind of exam'), class: f('Class'), subject: f('Subject'), date: f('Date', 'date'), time: f('Time'), room: f('Room'), invigilator: f('Invigilator'), maxMarks: f('Marks', 'number') },
+  },
   books: {
     label: 'Library catalogue', needs: 'library', see: 'library.read', dated: true, classed: false,
     fields: { accession: f('Accession number'), title: f('Title'), author: f('Author'), isbn: f('ISBN'), category: f('Subject'), shelf: f('Shelf'), itemType: f('Kind of item'), copies: f('Copies', 'number'), addedOn: f('Added on', 'date') },

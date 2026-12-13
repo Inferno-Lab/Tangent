@@ -1077,5 +1077,14 @@
  "Secondary": "माध्यमिक",
  "Senior secondary": "उच्च माध्यमिक",
  "Weight (kg)": "वजन (किलो)",
- "Work education": "कार्यानुभव"
+ "Work education": "कार्यानुभव",
+ "Date sheet": "वेळापत्रक",
+ "Each student’s marks in every subject of each exam, in roll order, with the total.": "प्रत्येक परीक्षेच्या प्रत्येक विषयातील प्रत्येक विद्यार्थ्याचे गुण, हजेरी क्रमांकानुसार, एकूणसह.",
+ "Each teacher’s papers to invigilate, day by day, with the room.": "प्रत्येक शिक्षकाला कोणत्या पेपरला पर्यवेक्षण करायचे, दिवसानुसार, खोलीसह.",
+ "Every paper by its day and time, with the class, the room and who invigilates.": "प्रत्येक पेपर त्याच्या दिवस व वेळेनुसार, वर्ग, खोली आणि पर्यवेक्षकासह.",
+ "Exam papers": "परीक्षेचे पेपर",
+ "Invigilation duty": "पर्यवेक्षण ड्युटी",
+ "Invigilator": "पर्यवेक्षक",
+ "Papers": "पेपर",
+ "Time": "वेळ"
 }
