@@ -148,7 +148,7 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
     case 'rows': {
       const v = ctx.values ?? {};
       const others = (Array.isArray(v['app.languages']) ? (v['app.languages'] as string[]) : []).filter((l) => l !== String(v['school.language'] ?? 'en'));
-      return box(<RowsEditor fields={meta.rows ?? []} value={(Array.isArray(value) ? value : []) as Record<string, unknown>[]} max={meta.max ?? 20} disabled={disabled} values={v} languages={others} onChange={onChange} />);
+      return box(<RowsEditor fields={meta.rows ?? []} value={(Array.isArray(value) ? value : []) as Record<string, unknown>[]} max={meta.max ?? 20} disabled={disabled} values={{ ...v, '@feeHeads': ctx.feeHeads.map((h) => ({ key: h.key, name: h.name })) }} languages={others} onChange={onChange} />);
     }
     case 'categories':
       return box(<CategoriesEditor value={(Array.isArray(value) ? value : []) as Category[]} max={meta.max ?? 16} disabled={disabled} onChange={onChange} roles={meta.byRole ? ctx.roles ?? [] : undefined} />);

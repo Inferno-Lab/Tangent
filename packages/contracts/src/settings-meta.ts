@@ -28,8 +28,8 @@ export interface RowField {
   /** grades: from one year group to another; pick: several of the choices; words: short words with commas; rows: a list inside the row. */
   kind: 'text' | 'long' | 'number' | 'bool' | 'enum' | 'date' | 'grades' | 'pick' | 'words' | 'rows';
   options?: [value: string, label: string][];
-  /** The choices are another setting's list (the kinds of exam). */
-  from?: SettingKey;
+  /** The choices are another setting's list (the kinds of exam), or the school's fee heads. */
+  from?: SettingKey | '@feeHeads';
   min?: number;
   max?: number;
   decimals?: true;
@@ -196,7 +196,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
       { key: 'kind', label: 'Taken off', kind: 'enum', start: 'percent', options: [['percent', 'A percentage'], ['fixed', 'An amount of each bill']] }, { key: 'amount', label: 'How much', kind: 'number', min: 0, max: 100_000_000, decimals: true, start: 10 },
       { key: 'grades', label: 'Grades', kind: 'grades', start: [] },
       { key: 'categories', label: 'Which categories', kind: 'pick', from: 'fees.categories', start: [], when: ['who', ['category']] },
-      { key: 'heads', label: 'Fee heads, separated by commas (none: every head that takes concessions)', kind: 'words', example: 'tuition', start: [] },
+      { key: 'heads', label: 'Only these fee heads (none: every head that takes concessions)', kind: 'pick', from: '@feeHeads', start: [] },
     ],
   },
   'fees.concessionsAddUp': { group: 'fees', label: 'Several concessions add up', kind: 'bool', help: 'When more than one fits a student: on takes off all of them, off takes off only the largest.' },
