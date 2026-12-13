@@ -13,7 +13,7 @@ export const SCHOOL_AUDIT_WORDS: Record<string, string> = localizedLabels({
   'contact.revealed': 'Looked at a family’s contact details',
   'diary.removed': 'Removed a diary entry', 'diary.written': 'Wrote in the diary',
   'event.removed': 'Removed an event', 'event.saved': 'Saved an event',
-  'result.rated': 'Rated areas beside the marks', 'result.waived': 'Let a student sit the finals with low attendance', 'result.released': 'Sent the year’s results to families', 'result.takenBack': 'Took the year’s results back',
+  'result.rated': 'Rated areas beside the marks', 'result.waived': 'Let a student sit the finals with low attendance', 'result.released': 'Sent the year’s results to families', 'result.cardsMade': 'Made report cards for many classes', 'result.takenBack': 'Took the year’s results back',
   'exam.changed': 'Changed an exam', 'exam.created': 'Added an exam', 'exam.marked': 'Entered exam marks', 'exam.published': 'Published exam results', 'exam.remarks': 'Wrote report card remarks',
   'exam.removed': 'Removed an exam', 'exam.reopened': 'Opened exam marks again', 'exam.sent_to_check': 'Sent exam results to be checked', 'exam.recheck_asked': 'Asked for a recheck',
   'family.invited': 'Invited families to the app', 'family.reminded': 'Reminded families about the app',

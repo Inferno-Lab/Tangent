@@ -35,7 +35,7 @@ export class CardBatches implements OnModuleInit {
     const id = newId('crb');
     await t.pool.query('insert into card_batches (id, class_ids, lang, class_count, by_id, by_name) values ($1,$2,$3,$4,$5,$6)', [id, [...known], lang, known.size, user.id, user.name]);
     await enqueue(this.hubs.hub.o.pool as never, 'exams.yearCards', t.info.id, { batchId: id });
-    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'yearCards.batch', entity: 'class', detail: { classes: known.size } });
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'result.cardsMade', entity: 'class', detail: { classes: known.size } });
     return this.list(t);
   }
 
