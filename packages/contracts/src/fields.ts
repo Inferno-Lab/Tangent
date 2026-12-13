@@ -38,8 +38,11 @@ export const FieldDef = z.object({
   hidden: z.boolean().optional(),
   /** An ID document (a passport, a visa): besides its number, who issued it and the day it runs out. */
   document: z.boolean().optional(),
+  /** A number that is the student's alone (an ID number, a board roll number): a file can name the student by it where it asks for an admission number. */
+  finds: z.boolean().optional(),
 }).refine((f) => !['choice', 'multi'].includes(f.kind) || (f.options?.length ?? 0) > 0, { message: 'Give the choices', path: ['options'] })
-  .refine((f) => !f.document || f.kind === 'text', { message: 'An ID document is a text field', path: ['document'] });
+  .refine((f) => !f.document || f.kind === 'text', { message: 'An ID document is a text field', path: ['document'] })
+  .refine((f) => !f.finds || f.kind === 'text', { message: 'Only a text field names a student', path: ['finds'] });
 export type FieldDef = z.infer<typeof FieldDef>;
 
 const FieldList = z.array(FieldDef).max(30).refine((l) => new Set(l.map((f) => f.key)).size === l.length, 'Two fields have the same key').optional();

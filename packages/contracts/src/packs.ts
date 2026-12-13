@@ -86,6 +86,8 @@ const method = (key: string, name: string, kind: PaymentMethod['kind']): Payment
 /** An identity number a country's schools keep (§3.3.6), as one of the school's own fields with the format it must have. */
 const part = (key: AddressFormat[number]['key'], label: string, example: string, pattern?: string, patternHint?: string) => ({ key, label, example, ...(pattern ? { pattern, patternHint } : {}) });
 const id = (key: string, label: string, example: string, pattern?: string, patternHint?: string): FieldDef => ({ key, label, kind: 'text', example, standard: true, ...(pattern ? { pattern, patternHint } : {}) });
+/** A student's own number: an import may name the student by it instead of the admission number. */
+const own = (f: FieldDef): FieldDef => ({ ...f, finds: true });
 /** An ID document that runs out (a passport, a visa): its issuer and expiry are kept beside its number. */
 const doc = (f: FieldDef): FieldDef => ({ ...f, document: true });
 /** A standard field of another kind: a yes or no, a date, a line, or a choice from a list ([key, name] pairs). */
@@ -232,8 +234,8 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'people.addressFormat': [part('line1', 'House and street', '12, Park Street'), part('line2', 'Area or locality', 'Near the post office'), part('city', 'City or town', 'Pune'), part('region', 'State', 'Maharashtra'), part('postcode', 'PIN code', '411001', '^\\d{6}$', 'A PIN code has 6 digits.')],
     'fields.custom': {
       // What the UDISE+ student form, the admission register and the TC ask for.
-      student: [id('aadhaar', 'Aadhaar number', '1234 5678 9012', '^\\d{12}$', 'An Aadhaar number has 12 digits.'), id('apaar', 'APAAR ID', '123456789012', '^\\d{12}$', 'An APAAR ID has 12 digits.'), doc(id('passport', 'Passport number', 'A1234567')),
-        id('pen', 'PEN (UDISE+ student number)', '12345678901', '^\\d{11}$', 'A PEN has 11 digits.'),
+      student: [own(id('aadhaar', 'Aadhaar number', '1234 5678 9012', '^\\d{12}$', 'An Aadhaar number has 12 digits.')), own(id('apaar', 'APAAR ID', '123456789012', '^\\d{12}$', 'An APAAR ID has 12 digits.')), doc(id('passport', 'Passport number', 'A1234567')),
+        own(id('pen', 'PEN (UDISE+ student number)', '12345678901', '^\\d{11}$', 'A PEN has 11 digits.')),
         std('social_category', 'Social category', 'choice', [['general', 'General'], ['sc', 'SC'], ['st', 'ST'], ['obc', 'OBC'], ['ews', 'EWS']]),
         std('religion', 'Religion', 'choice', [['hindu', 'Hindu'], ['muslim', 'Muslim'], ['christian', 'Christian'], ['sikh', 'Sikh'], ['buddhist', 'Buddhist'], ['jain', 'Jain'], ['parsi', 'Parsi'], ['other', 'Other']]),
         std('minority', 'From a minority community', 'yesno'), std('mother_tongue', 'Mother tongue', 'text', 'Marathi'), std('nationality', 'Nationality', 'text', 'Indian'),
@@ -265,7 +267,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'people.addressFormat': [part('line1', 'Address line 1', '12 Park Road'), part('line2', 'Address line 2', 'Flat 4'), part('city', 'Town', 'Reading'), part('region', 'County', 'Berkshire'), part('postcode', 'Postcode', 'RG1 1AA', '^[A-Z]{1,2}\\d[A-Z\\d]? ?\\d[A-Z]{2}$', 'Like SW1A 1AA.')],
     'fields.custom': {
       // What the school census asks for.
-      student: [id('upn', 'UPN', 'A12345678901B', '^[A-Z]\\d{11}[0-9A-Z]$', 'A UPN has 13 characters: a letter, 11 digits and a last digit or letter.'), id('uln', 'ULN', '1234567890', '^\\d{10}$', 'A ULN has 10 digits.'),
+      student: [own(id('upn', 'UPN', 'A12345678901B', '^[A-Z]\\d{11}[0-9A-Z]$', 'A UPN has 13 characters: a letter, 11 digits and a last digit or letter.')), id('uln', 'ULN', '1234567890', '^\\d{10}$', 'A ULN has 10 digits.'),
         id('former_upn', 'Former UPN', 'A12345678901B'), std('ethnicity', 'Ethnicity', 'text', 'White British'), std('first_language', 'First language', 'text', 'English'),
         std('sen', 'SEN provision', 'choice', [['n', 'No special educational need'], ['k', 'SEN support'], ['e', 'Education, health and care plan']]),
         std('fsm', 'Eligible for free school meals', 'yesno'), std('service_child', 'Service child', 'yesno'),
@@ -292,7 +294,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'fees.taxStatementHeads': ['tuition'], 'reports.registers': US_REGISTERS,
     'people.addressFormat': [part('line1', 'Street address', '1200 Oak Street'), part('line2', 'Apartment, suite', 'Apt 4B'), part('city', 'City', 'Springfield'), part('region', 'State', 'IL'), part('postcode', 'ZIP code', '62701', '^\\d{5}(-\\d{4})?$', 'A ZIP code has 5 digits, or 5 and 4.')],
     // What state enrolment reports ask for.
-    'fields.custom': { student: [id('state_id', 'State student ID', '1234567890'), std('iep', 'Has an IEP', 'yesno'), std('plan_504', 'Has a 504 plan', 'yesno'),
+    'fields.custom': { student: [own(id('state_id', 'State student ID', '1234567890')), std('iep', 'Has an IEP', 'yesno'), std('plan_504', 'Has a 504 plan', 'yesno'),
       std('english_learner', 'English learner', 'yesno'), std('home_language', 'Home language', 'text', 'Spanish')],
       school: [id('nces_id', 'NCES school ID', '170993000943', '^\\d{12}$', 'An NCES school ID has 12 digits.'), id('state_school_id', 'State school ID', '0123')] },
     // A transcript: every year's courses and grades, as the next school or a college asks.
@@ -307,7 +309,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'tax.name': 'VAT', 'tax.numberLabel': 'TRN', 'tax.ratePct': 5, 'tax.inclusive': true,
     'people.addressFormat': [part('line1', 'Building and street', 'Villa 12, Street 7'), part('line2', 'Area', 'Al Barsha 2'), part('city', 'City', 'Dubai'), part('region', 'Emirate', 'Dubai'), part('postcode', 'P.O. Box', '123456')],
     'fields.custom': {
-      student: [doc(id('emirates_id', 'Emirates ID', '784-1990-1234567-1', '^784\\d{12}$', 'An Emirates ID has 15 digits and starts 784.')), doc(id('passport', 'Passport number', 'A1234567')), doc(id('visa', 'Residence visa number', '201/2026/1234567'))],
+      student: [doc(own(id('emirates_id', 'Emirates ID', '784-1990-1234567-1', '^784\\d{12}$', 'An Emirates ID has 15 digits and starts 784.'))), doc(id('passport', 'Passport number', 'A1234567')), doc(id('visa', 'Residence visa number', '201/2026/1234567'))],
       staff: [doc(id('emirates_id', 'Emirates ID', '784-1990-1234567-1', '^784\\d{12}$', 'An Emirates ID has 15 digits and starts 784.')), doc(id('passport', 'Passport number', 'A1234567'))],
       // The licence the education regulator (KHDA, ADEK, SPEA or the ministry) issues, and the curriculum it is licensed for.
       school: [id('licence_no', 'Education licence number', '123456'), std('regulator', 'Regulator', 'text', 'KHDA')],
@@ -336,7 +338,7 @@ export function keepStandardFields(value: CustomFieldsSetting, country: string):
     for (const d of defs ?? []) {
       const at = mine.findIndex((f) => f.key === d.key);
       if (at < 0) mine.push({ ...d, hidden: true });
-      else mine[at] = { ...mine[at]!, kind: d.kind, options: d.options ?? mine[at]!.options, pattern: d.pattern, patternHint: d.patternHint, document: d.document, standard: true };
+      else mine[at] = { ...mine[at]!, kind: d.kind, options: d.options ?? mine[at]!.options, pattern: d.pattern, patternHint: d.patternHint, document: d.document, finds: d.finds, standard: true };
     }
     out[entity] = mine.slice(0, 30);
   }

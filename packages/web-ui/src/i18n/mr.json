@@ -303,6 +303,7 @@
  "ui.settings.commas_between": "प्रत्येकामध्ये स्वल्पविराम द्या.",
  "ui.settings.email": "ईमेल",
  "ui.settings.field_document": "ओळखपत्र: कोणी दिले आणि कधीपर्यंत वैध आहे तेही ठेवा",
+ "ui.settings.field_finds": "विद्यार्थ्याचा स्वतःचा नंबर: इम्पोर्टमध्ये विद्यार्थ्याला यानेही ओळखता येते",
  "ui.settings.field_hidden": "लपवलेले: विचारले जात नाही, दिसत नाही",
  "ui.settings.for": "“{p0}” साठी",
  "ui.settings.from": "पासून (%)",

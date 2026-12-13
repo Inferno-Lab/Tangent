@@ -95,6 +95,24 @@ describe('moving a school in', () => {
     expect(await n('select count(*) n from academic_years where ends_on >= current_date and starts_on <= current_date')).toBe(1);
   }, 240_000);
 
+  it('finds a student by a number of their own, as a board’s results file names them, never by one two students share', async () => {
+    const before = (await pool.query<{ value: unknown }>(`select value from settings where key = 'fields.custom'`)).rows[0]?.value;
+    await pool.query(`insert into settings (key, value) values ('fields.custom', $1) on conflict (key) do update set value = excluded.value`,
+      [JSON.stringify({ student: [{ key: 'board_roll', label: 'Board roll number', kind: 'text', finds: true }, { key: 'house_no', label: 'House number', kind: 'text' }] })]);
+    const [a, b, c] = (await pool.query<{ id: string }>('select id from students order by admission_no limit 3')).rows;
+    await pool.query(`update students set custom = custom || jsonb_build_object('board_roll', '7710 001', 'house_no', '4401', 'aadhaar', '1234 5678 9012') where id = $1`, [a!.id]);
+    await pool.query(`update students set custom = custom || jsonb_build_object('board_roll', '7710002') where id = any($1)`, [[b!.id, c!.id]]);
+    const [cls, sub] = [(await pool.query<{ name: string }>('select c.name from classes c join students s on s.class_id = c.id where s.id = $1', [a!.id])).rows[0]!.name,
+      (await pool.query<{ name: string }>('select name from subjects limit 1')).rows[0]!.name];
+    const csv = `exam,class,subject,admission_no,score\nBoard exam,${cls},${sub},7710001,81\nBoard exam,${cls},${sub},7710002,70\nBoard exam,${cls},${sub},4401,60\nBoard exam 2,${cls},${sub},123456789012,55\n`;
+    const p = await previewImport(pool, { kind: 'marks', csv, fileName: 'board-results.csv' });
+    // The school's saved fields leave the pack's Aadhaar out: the pack still makes it one of the student's own numbers.
+    expect(p.rows.map((r) => r.errors.length > 0)).toEqual([false, true, true, false]);
+    await pool.query(`update students set custom = custom - 'board_roll' - 'house_no' - 'aadhaar'`);
+    if (before === undefined) await pool.query(`delete from settings where key = 'fields.custom'`);
+    else await pool.query(`update settings set value = $1 where key = 'fields.custom'`, [JSON.stringify(before)]);
+  });
+
   it('a second import of the same file updates instead of adding again', async () => {
     const f = school.files.find((x) => x.kind === 'students')!;
     const again = await commitImport(pool, { kind: 'students', csv: f.csv, fileName: f.name }, 'Migration team');

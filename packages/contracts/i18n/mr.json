@@ -1116,5 +1116,8 @@
  "Pick at least one class": "किमान एक वर्ग निवडा",
  "Pick the classes again.": "वर्ग पुन्हा निवडा.",
  "Report cards": "प्रगतीपत्रके",
- "Report cards are being made already. Wait for them to finish.": "प्रगतीपत्रके आधीच तयार होत आहेत. ती पूर्ण होईपर्यंत थांबा."
+ "Report cards are being made already. Wait for them to finish.": "प्रगतीपत्रके आधीच तयार होत आहेत. ती पूर्ण होईपर्यंत थांबा.",
+ "Only a text field names a student": "फक्त मजकूर असलेले फील्डच विद्यार्थ्याला ओळखू शकते",
+ "Made report cards for many classes": "अनेक वर्गांची रिपोर्ट कार्ड बनवली",
+ "Exams and marks, so history and ranks carry over; a board’s results file may name students by a number of their own, such as an ID.": "परीक्षा आणि गुण, म्हणजे जुना रेकॉर्ड आणि रँक सोबत येतील; बोर्डाची निकाल फाइल विद्यार्थ्याला त्याच्या स्वतःच्या नंबरने, जसे एखादा ID, ओळखू शकते."
 }

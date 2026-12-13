@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { createHash } from 'node:crypto';
-import { PAY_METHODS, PERIOD_KINDS, PERMISSION_CATALOG, WEEKDAYS, fmtMoney, schoolInstant, schoolToday, schoolZone, phoneProblem, schoolCountry, toE164, listKey, tx, type ListItem, composeName, feeHeadStem } from '@tangent/contracts';
+import { PAY_METHODS, PERIOD_KINDS, PERMISSION_CATALOG, WEEKDAYS, fmtMoney, schoolInstant, schoolToday, schoolZone, phoneProblem, schoolCountry, toE164, listKey, keepStandardFields, tx, type ListItem, composeName, feeHeadStem } from '@tangent/contracts';
 import { newId } from '../ids.js';
 import { savedSetting, seriesFrom } from '../numbers.js';
 
@@ -110,9 +110,25 @@ async function classMap(db: Q) {
   const { rows } = await db.query<ClassRow>('select id, name, grade, section, class_teacher_id, year_id, medium from classes');
   return new Map(rows.map((r) => [classKey(r.name), r]));
 }
+/**
+ * Students by admission number, and by any number of their own the school's fields mark (`finds`: an ID number, a board roll
+ * number), so a file from elsewhere can name them its way. An admission number wins; a number two students share names neither.
+ */
 async function studentMap(db: Q) {
-  const { rows } = await db.query<{ id: string; admission_no: string; class_id: string }>('select id, admission_no, class_id from students');
-  return new Map(rows.map((r) => [lc(r.admission_no), r]));
+  const { rows } = await db.query<{ id: string; admission_no: string; class_id: string; custom: Record<string, unknown> | null }>('select id, admission_no, class_id, custom from students');
+  const byId = new Map(rows.map((r) => [r.id, { id: r.id, admission_no: r.admission_no, class_id: r.class_id }]));
+  const map = new Map(rows.map((r) => [lc(r.admission_no), byId.get(r.id)!]));
+  // The country's pack says which of its numbers are a student's own, for a school whose fields were saved before it did.
+  const fields = keepStandardFields(await savedSetting(db, 'fields.custom'), schoolCountry());
+  const keys = (fields.student ?? []).filter((f) => f.finds).map((f) => f.key);
+  const own = new Map<string, string | null>();
+  for (const r of rows) for (const k of keys) {
+    // A number is written with spaces or dashes in one file and without them in another (1234 5678 9012).
+    const raw = lc(String(r.custom?.[k] ?? ''));
+    for (const v of new Set([raw, raw.replace(/[\s-]/g, '')])) if (v && !map.has(v)) own.set(v, own.has(v) && own.get(v) !== r.id ? null : r.id);
+  }
+  for (const [v, id] of own) if (id) map.set(v, byId.get(id)!);
+  return map;
 }
 async function subjectMap(db: Q) {
   const { rows } = await db.query<{ id: string; name: string; color: string; per_week: number }>('select id, name, color, per_week from subjects');

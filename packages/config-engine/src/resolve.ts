@@ -54,6 +54,8 @@ export function resolveConfig({ settings, entitlement, audience, flags, live = t
     const p = shape[k]?.safeParse(merged[k]);
     if (p?.success) merged[k] = p.data;
   }
+  // The country's standard fields as its pack has them today, for a school whose fields were saved before the pack changed.
+  if (merged['fields.custom'] && typeof merged['school.country'] === 'string') merged['fields.custom'] = keepStandardFields(merged['fields.custom'] as CustomFieldsSetting, merged['school.country']);
 
   const entitled = activeModules(entitlement);
   // A console kill switch (`kill.<module>` or `kill.<feature>`) takes it away from every app until it is lifted.

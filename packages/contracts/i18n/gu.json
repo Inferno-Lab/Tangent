@@ -768,7 +768,6 @@
  "Exam to": "પરીક્ષા ક્યાં સુધી",
  "Example": "ઉદાહરણ",
  "Exams": "પરીક્ષા",
- "Exams and marks, so history and ranks carry over.": "પરીક્ષા અને માર્ક્સ, જેથી જૂનો રેકોર્ડ અને રૅન્ક સાથે આવે.",
  "Exams and results": "પરીક્ષા અને રિઝલ્ટ",
  "Exams and their weight": "પરીક્ષા અને તેમનું વેઇટેજ",
  "Exams officer": "પરીક્ષા ઑફિસર",
@@ -3504,5 +3503,8 @@
  "Pick at least one class": "ઓછામાં ઓછો એક ક્લાસ પસંદ કરો",
  "Pick the classes again.": "ક્લાસ ફરી પસંદ કરો.",
  "Report cards": "રિપોર્ટ કાર્ડ",
- "Report cards are being made already. Wait for them to finish.": "રિપોર્ટ કાર્ડ પહેલેથી બની રહ્યા છે. તે પૂરા થાય ત્યાં સુધી રાહ જુઓ."
+ "Report cards are being made already. Wait for them to finish.": "રિપોર્ટ કાર્ડ પહેલેથી બની રહ્યા છે. તે પૂરા થાય ત્યાં સુધી રાહ જુઓ.",
+ "Only a text field names a student": "ફક્ત ટેક્સ્ટવાળું ફીલ્ડ જ સ્ટુડન્ટને ઓળખી શકે",
+ "Made report cards for many classes": "ઘણા ક્લાસના રિપોર્ટ કાર્ડ બનાવ્યા",
+ "Exams and marks, so history and ranks carry over; a board’s results file may name students by a number of their own, such as an ID.": "પરીક્ષા અને માર્ક્સ, જેથી જૂનો રેકોર્ડ અને રેન્ક સાથે આવે; બોર્ડની રિઝલ્ટ ફાઇલ સ્ટુડન્ટને તેના પોતાના નંબર, જેમ કે કોઈ ID, થી પણ ઓળખી શકે."
 }

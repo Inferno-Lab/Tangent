@@ -738,14 +738,14 @@ function CustomFieldsEditor({ value, languages, disabled, onChange }: { value: C
   return (
     <div>
       <div style={{ maxWidth: 260 }}><Select value={entity} onChange={(e) => setEntity(e as CustomEntity)} aria-label={tr('ui.settings.records')} options={CUSTOM_ENTITIES.map((e) => ({ value: e, label: ENTITY_LABEL[e] }))} /></div>
-      <FieldListEditor list={list} setList={setList} languages={languages} disabled={disabled} />
+      <FieldListEditor list={list} setList={setList} languages={languages} disabled={disabled} finds={entity === 'student'} />
       <div className="help">{tr('ui.settings.removing_a_field_keeps')}</div>
     </div>
   );
 }
 
 /** A list of fields (or a form's questions): name, kind, needed, shown in the app, hint, names in other languages, choices. */
-export function FieldListEditor({ list, setList, languages, disabled, inApp = true, max = 30 }: { list: FieldDef[]; setList: (next: FieldDef[]) => void; languages: string[]; disabled: boolean; inApp?: boolean; max?: number }) {
+export function FieldListEditor({ list, setList, languages, disabled, inApp = true, max = 30, finds = false }: { list: FieldDef[]; setList: (next: FieldDef[]) => void; languages: string[]; disabled: boolean; inApp?: boolean; max?: number; finds?: boolean }) {
   const put = (i: number, patch: Partial<FieldDef>) => setList(list.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   const add = () => {
     let n = list.length + 1;
@@ -759,7 +759,7 @@ export function FieldListEditor({ list, setList, languages, disabled, inApp = tr
         <div key={f.key} className="card" style={{ padding: 12, marginTop: 8 }}>
           <div className="fend">
             <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.field_name_example')} label={tr('ui.settings.field_name')} value={f.label} maxLength={40} disabled={disabled} onChange={(v) => put(i, { label: v })} /></div>
-            <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.field_kind')} value={f.kind} disabled={disabled || !!f.standard} onChange={(k) => put(i, { document: k === 'text' ? f.document : undefined, kind: k as FieldKind, options: k === 'choice' || k === 'multi' ? f.options ?? [{ key: 'one', name: tr('ui.settings.first_choice') }] : undefined })} options={FIELD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} /></div>
+            <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.field_kind')} value={f.kind} disabled={disabled || !!f.standard} onChange={(k) => put(i, { document: k === 'text' ? f.document : undefined, finds: k === 'text' ? f.finds : undefined, kind: k as FieldKind, options: k === 'choice' || k === 'multi' ? f.options ?? [{ key: 'one', name: tr('ui.settings.first_choice') }] : undefined })} options={FIELD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} /></div>
             {!f.standard && <button type="button" className="btn sm" disabled={disabled} onClick={() => setList(list.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>}
           </div>
           <div className="tgrow" style={{ marginTop: 8 }}>
@@ -768,6 +768,7 @@ export function FieldListEditor({ list, setList, languages, disabled, inApp = tr
             {f.standard && <Checkbox checked={!!f.hidden} disabled={disabled} label={tr('ui.settings.field_hidden')} onChange={(on) => put(i, { hidden: on || undefined })} />}
             <Checkbox checked={!!f.required} disabled={disabled} label={tr('ui.settings.needed')} onChange={(on) => put(i, { required: on || undefined })} />
             {f.kind === 'text' && <Checkbox checked={!!f.document} disabled={disabled || !!f.standard} label={tr('ui.settings.field_document')} onChange={(on) => put(i, { document: on || undefined })} />}
+            {finds && f.kind === 'text' && <Checkbox checked={!!f.finds} disabled={disabled || !!f.standard} label={tr('ui.settings.field_finds')} onChange={(on) => put(i, { finds: on || undefined })} />}
             {inApp && <Checkbox checked={!!f.app} disabled={disabled} label={tr('ui.settings.shown_in_the_app')} onChange={(on) => put(i, { app: on || undefined })} />}
           </div>
           <div className="two" style={{ marginTop: 6 }}>
