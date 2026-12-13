@@ -65,7 +65,7 @@ describe('registers from the country pack', () => {
 
   it('lays the tabulation register out subject by subject with each total, and lists every paper on the date sheet', async () => {
     const cls = await h.classId('8 A');
-    const t = (await get(admin, 'tabulation', `?classId=${cls}&from=2000-01-01&to=2099-12-31`)).json;
+    const t = (await get(admin, 'tabulation-register', `?classId=${cls}&from=2000-01-01&to=2099-12-31`)).json;
     expect(t.columns.filter((c: { key: string }) => c.key.startsWith('x_')).length).toBeGreaterThan(1);
     const row = t.rows[0] as Record<string, string | number>;
     const [sum] = await h.schoolSql<{ s: string }>(`select coalesce(sum(m.score), 0) s from exam_marks m join exams e on e.id = m.exam_id join students s on s.id = m.student_id

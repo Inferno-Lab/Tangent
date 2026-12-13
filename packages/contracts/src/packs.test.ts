@@ -30,6 +30,17 @@ describe('country packs', () => {
   });
 });
 
+describe('registers in packs', () => {
+  // A register added again under another key showed twice in Reports, under one title.
+  it('each pack names every register once, by key and by title', () => {
+    for (const [country, pack] of Object.entries(COUNTRY_PACKS)) {
+      const regs = (pack['reports.registers'] ?? []) as { key: string; title: string }[];
+      const twice = (xs: string[]) => xs.filter((x, i) => xs.indexOf(x) !== i);
+      expect([country, twice(regs.map((r) => r.key)), twice(regs.map((r) => r.title))]).toEqual([country, [], []]);
+    }
+  });
+});
+
 describe('fee packs', () => {
   it('give every country valid starter heads and fee settings', () => {
     for (const [country, heads] of Object.entries(STARTER_FEE_HEADS)) {
