@@ -72,6 +72,32 @@ async function bill(t: TenantCtx, settings: SettingsService, fees: Fee[], o: { s
   return n;
 }
 
+type Q = { query: (q: string, p?: unknown[]) => Promise<{ rows: any[] }> };
+
+/**
+ * Credit taken back (its receipt cancelled or its cheque returned) that was already spent: the receipts that spent it are taken
+ * back too, newest first, so their bills are owed again rather than the credit going below nothing.
+ */
+export async function settleCredit(db: Q, studentId: string, reason: string, from: string): Promise<void> {
+  let left = -Number((await db.query('select coalesce(sum(amount), 0) n from fee_credits where student_id = $1', [studentId])).rows[0].n);
+  if (left <= 0) return;
+  const used = (await db.query(`select p.receipt_no, sum(p.amount)::float8 amount from payments p join fee_invoices i on i.id = p.invoice_id
+    where i.student_id = $1 and p.method = 'credit' and p.cancelled_at is null group by p.receipt_no order by max(p.created_at) desc`, [studentId])).rows as { receipt_no: string; amount: number }[];
+  for (const u of used) {
+    if (left <= 0) break;
+    await db.query('update payments set refunded = amount, cancelled_at = now(), cancel_reason = $2 where receipt_no = $1', [u.receipt_no, reason]);
+    await db.query('insert into fee_credits (id, student_id, amount, receipt_no, note) values ($1,$2,$3,$4,$5)', [newId('fcr'), studentId, u.amount, u.receipt_no, `returned:${from}`]);
+    left -= u.amount;
+  }
+}
+
+/** Undoes settleCredit for the receipt `from`: what it took back counts again. */
+export async function unsettleCredit(db: Q, from: string): Promise<void> {
+  const back = (await db.query('select receipt_no from fee_credits where note = $1', [`returned:${from}`])).rows as { receipt_no: string }[];
+  for (const b of back) await db.query("update payments set refunded = 0, cancelled_at = null, cancel_reason = '' where receipt_no = $1", [b.receipt_no]);
+  await db.query('delete from fee_credits where note = $1', [`returned:${from}`]);
+}
+
 export const feeOf = async (t: TenantCtx, id: string): Promise<Fee | undefined> => (await t.pool.query<Fee>(`${FEES} where f.id = $1`, [id])).rows[0];
 
 export const billFee = (t: TenantCtx, settings: SettingsService, fee: Fee): Promise<number> => bill(t, settings, [fee]);
@@ -91,7 +117,7 @@ export async function reprice(t: TenantCtx, settings: SettingsService, studentId
   const open = (await t.pool.query<{ id: string; head: string; title: string; structure_id: string; amount: number; full: number | null }>(
     `select i.id, i.head, i.title, i.structure_id, i.amount::float8 amount, i.full_amount::float8 "full" from fee_invoices i
      where i.student_id = $1 and i.structure_id is not null and i.waived_amount = 0 and i.due_on >= $2 and not exists (select 1 from payments p where p.invoice_id = i.id)
-       and not exists (select 1 from payment_orders o where o.invoice_id = i.id and o.status in ('created','review') and o.created_at > now() - interval '1 day')`, [studentId, schoolToday()])).rows;
+       and not exists (select 1 from payment_orders o where (o.invoice_id = i.id or o.lines @> jsonb_build_array(jsonb_build_object('invoiceId', i.id))) and o.status in ('created','review') and o.created_at > now() - interval '1 day')`, [studentId, schoolToday()])).rows;
   if (!open.length) return 0;
   const r = await rules(t, settings), who = (await payers(t, [studentId])).get(studentId);
   if (!who) return 0;

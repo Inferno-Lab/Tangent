@@ -291,6 +291,7 @@ export class YearController {
 
 const Device = z.object({ token: z.string().min(10).max(4096), platform: z.enum(['android', 'ios', 'web']), appVersion: z.string().max(20).optional() });
 const Order = z.object({ studentId: z.string().min(1) });
+const OrderMany = z.object({ studentId: z.string().min(1), invoiceIds: z.array(z.string().min(1)).min(1).max(40) });
 const Reserve = z.object({ studentId: z.string().min(1) });
 
 /** What the app adds for Phase 4: phones for notifications, paying online, documents, library, transport and the gallery. */
@@ -339,6 +340,13 @@ export class FamilyCampusController {
   async order(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(Order)) b: z.infer<typeof Order>) {
     await this.mine(t, u, b.studentId);
     return this.payments.order(t, u, id, b.studentId);
+  }
+
+  /** One checkout for several of the family's bills (a child's, or brothers' and sisters'). */
+  @Post('fees/order') @RequireModule('fees.onlinePayment') @HttpCode(200)
+  async orderMany(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(OrderMany)) b: z.infer<typeof OrderMany>) {
+    await this.mine(t, u, b.studentId);
+    return this.payments.orderMany(t, u, b.invoiceIds, b.studentId, (await this.kids(t, u)) ?? [b.studentId]);
   }
 
   @Get('orders/:id') @RequireModule('fees.onlinePayment')

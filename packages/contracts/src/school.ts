@@ -1,7 +1,7 @@
 import { ATTENDANCE_MARKS, type MenuGroup } from './config.js';
 import { isLanguage, localizedLabels, type Vocabulary } from './i18n.js';
 import { z } from 'zod';
-import { Money } from './locale.js';
+import { Money, MoneyOrZero } from './locale.js';
 import { IsoDate, type LeavingKind } from './common.js';
 import { CustomValues } from './fields.js';
 import { AddressParts } from './address.js';
@@ -363,6 +363,26 @@ export const PaymentCreate = z.object({
   reference: z.string().trim().max(60).optional(),
 });
 export type PaymentCreate = z.infer<typeof PaymentCreate>;
+/**
+ * One receipt at the desk: what goes on each bill (one student's or a family's), how it was paid, and anything paid beyond
+ * them kept as credit. Paid "credit" uses the student's credit instead of new money.
+ */
+export const ReceiptCreate = z.object({
+  lines: z.array(z.object({ invoiceId: z.string().min(1), amount: Money() })).max(60).default([]),
+  /** Paid beyond the bills, kept as this student's credit. */
+  toCredit: MoneyOrZero().default(0),
+  studentId: z.string().min(1),
+  method: z.string().regex(/^[a-z0-9-]{1,24}$/, 'Choose how it was paid'),
+  reference: z.string().trim().max(60).optional(),
+  /** A cheque's bank. */
+  bank: z.string().trim().max(60).optional(),
+}).refine((b) => b.lines.length > 0 || b.toCredit > 0, { message: 'Choose what is paid', path: ['lines'] })
+  .refine((b) => new Set(b.lines.map((l) => l.invoiceId)).size === b.lines.length, { message: 'A bill is listed twice', path: ['lines'] });
+export type ReceiptCreate = z.infer<typeof ReceiptCreate>;
+export interface ReceiptDone { receiptNo: string; total: number; credit: number; pending: boolean; paymentIds: string[] }
+/** A cheque cleared, or bounced (the receipt leaves the totals and the school's charge is billed). */
+export const ChequeResult = z.object({ cleared: z.boolean(), reason: z.string().trim().max(200).default('') });
+export type ChequeResult = z.infer<typeof ChequeResult>;
 
 export interface InvoiceRow {
   id: string;
@@ -377,6 +397,9 @@ export interface InvoiceRow {
   concession: string;
 }
 
+/** A student's credit: what is kept from paying beyond the bills, to use on the next. */
+export interface FeeCredit { balance: number; moves: { amount: number; receiptNo: string; note: string; at: string }[] }
+
 /** One invoice opened: what it is for, every payment against it, and any waiver asked for or given. */
 export interface InvoiceDetail extends InvoiceRow {
   studentName: string;
@@ -385,7 +408,7 @@ export interface InvoiceDetail extends InvoiceRow {
   headName: string;
   waived: number;
   outstanding: number;
-  payments: { id: string; receiptNo: string; amount: number; refunded: number; method: string; paidOn: string; cancelled: boolean; cancelReason: string }[];
+  payments: { id: string; receiptNo: string; amount: number; refunded: number; method: string; paidOn: string; cancelled: boolean; cancelReason: string; status: 'cleared' | 'pending' | 'bounced'; bank: string; reference: string | null }[];
   /** A waiver or cancellation waiting for a second person, if any. */
   pending: { id: string; title: string } | null;
 }

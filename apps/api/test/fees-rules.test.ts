@@ -113,6 +113,81 @@ describe('fees in parts, concessions and years', () => {
   });
 });
 
+describe('one receipt for many dues, cheques and credit', () => {
+  it('pays several bills on one number, keeps the rest as credit, and uses it later', async () => {
+    const stu = (await call('GET', `/v1/students?classId=${await h.classId('6 B')}`)).json.items[0].id;
+    const due = addDays(schoolToday(), 20);
+    await call('POST', '/v1/students/assign-fee', { ids: [stu], head: 'tuition', title: 'Lines A', amount: 300, dueOn: due });
+    await call('POST', '/v1/students/assign-fee', { ids: [stu], head: 'tuition', title: 'Lines B', amount: 200, dueOn: due });
+    await call('POST', '/v1/students/assign-fee', { ids: [stu], head: 'tuition', title: 'Lines C', amount: 150, dueOn: due });
+    const bills = (await call('GET', `/v1/fees/invoices?studentId=${stu}`)).json;
+    const id = (title: string) => bills.find((i: any) => i.title === title).id;
+    // Too much on a bill is said under that line.
+    const over = await call('POST', '/v1/fees/receipts', { studentId: stu, method: 'cash', lines: [{ invoiceId: id('Lines A'), amount: 301 }] });
+    expect(over.status).toBe(400);
+    expect(Object.keys(over.json.fields ?? {})).toContain('lines.0.amount');
+    const r = await call('POST', '/v1/fees/receipts', { studentId: stu, method: 'cash', lines: [{ invoiceId: id('Lines A'), amount: 300 }, { invoiceId: id('Lines B'), amount: 200 }], toCredit: 100 });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(r.json).toMatchObject({ total: 600, credit: 100, pending: false });
+    expect((await call('GET', `/v1/fees/credit?studentId=${stu}`)).json.balance).toBe(100);
+    // Credit pays the next bill, no more than there is.
+    expect((await call('POST', '/v1/fees/receipts', { studentId: stu, method: 'credit', lines: [{ invoiceId: id('Lines C'), amount: 150 }] })).status).toBe(400);
+    expect((await call('POST', '/v1/fees/receipts', { studentId: stu, method: 'credit', lines: [{ invoiceId: id('Lines C'), amount: 100 }] })).status).toBe(200);
+    expect((await call('GET', `/v1/fees/credit?studentId=${stu}`)).json.balance).toBe(0);
+    await h.setSettings({ 'fees.advances': false });
+    try {
+      expect((await call('POST', '/v1/fees/receipts', { studentId: stu, method: 'cash', lines: [], toCredit: 50 })).status).toBe(400);
+    } finally {
+      await h.setSettings({ 'fees.advances': true });
+    }
+    // The receipt is cancelled whole: both lines and its credit.
+    const pay = (await call('GET', `/v1/fees/invoice/${id('Lines A')}`)).json.payments[0];
+    // Someone else asks for it, the head decides.
+    const accountant = await h.login(h.people.accountant.email);
+    const ask = await h.call('POST', `/v1/fees/receipts/${pay.id}/cancel`, { token: accountant, body: { reason: 'Entered twice' } });
+    expect(ask.status, ask.text).toBe(200);
+    const t = await pool();
+    const [apr] = (await t.pool.query("select id from approvals where kind = 'receipt_cancel' and status = 'pending' and payload->>'paymentId' = $1", [pay.id])).rows;
+    const ok = await call('POST', `/v1/approvals/${apr.id}/decision`, { decision: 'approve' });
+    expect(ok.status, JSON.stringify(ok.json)).toBe(200);
+    const lines = (await t.pool.query('select cancelled_at is not null c from payments where receipt_no = $1', [r.json.receiptNo])).rows;
+    expect(lines).toEqual([{ c: true }, { c: true }]);
+    // The credit it left goes with it, and the receipt that spent it is taken back: that bill is owed again, never a balance below nothing.
+    const owed = async () => (await call('GET', `/v1/fees/invoices?studentId=${stu}`)).json;
+    expect((await call('GET', `/v1/fees/credit?studentId=${stu}`)).json.balance).toBe(0);
+    expect((await owed()).find((i: any) => i.title === 'Lines A').paid).toBe(0);
+    expect((await owed()).find((i: any) => i.title === 'Lines C').paid).toBe(0);
+    // Undone, everything counts again.
+    expect((await call('POST', `/v1/approvals/${apr.id}/decision`, { decision: 'undo' })).status).toBe(200);
+    expect((await owed()).find((i: any) => i.title === 'Lines C').paid).toBe(100);
+    expect((await call('GET', `/v1/fees/credit?studentId=${stu}`)).json.balance).toBe(0);
+  });
+
+  it('holds a cheque until it clears, and a bounce owes the bill again with the school’s charge', async () => {
+    const stu = (await call('GET', `/v1/students?classId=${await h.classId('6 B')}`)).json.items[1].id;
+    await call('POST', '/v1/students/assign-fee', { ids: [stu], head: 'tuition', title: 'Cheque check', amount: 400, dueOn: addDays(schoolToday(), 20) });
+    const inv = (await call('GET', `/v1/fees/invoices?studentId=${stu}`)).json.find((i: any) => i.title === 'Cheque check');
+    await h.setSettings({ 'fees.bounceCharge': 250 });
+    try {
+      const r = (await call('POST', '/v1/fees/receipts', { studentId: stu, method: 'cheque', reference: '004512', bank: 'City Bank', lines: [{ invoiceId: inv.id, amount: 400 }] })).json;
+      expect(r.pending).toBe(true);
+      const row = (await call('GET', `/v1/fees/receipts?query=${encodeURIComponent(r.receiptNo)}`)).json.items[0];
+      expect(row).toMatchObject({ status: 'pending', bank: 'City Bank' });
+      expect((await call('POST', `/v1/fees/receipts/${encodeURIComponent(r.receiptNo)}/cheque`, { cleared: false })).status).toBe(400);
+      expect((await call('POST', `/v1/fees/receipts/${encodeURIComponent(r.receiptNo)}/cheque`, { cleared: false, reason: 'Funds not sufficient' })).status).toBe(204);
+      const after = (await call('GET', `/v1/fees/invoices?studentId=${stu}`)).json;
+      expect(after.find((i: any) => i.id === inv.id)).toMatchObject({ paid: 0 });
+      expect(after.find((i: any) => i.title === `Cheque returned: ${r.receiptNo}`)).toMatchObject({ amount: 250 });
+      expect((await call('POST', `/v1/fees/receipts/${encodeURIComponent(r.receiptNo)}/cheque`, { cleared: true })).status).toBe(409);
+      const again = (await call('POST', '/v1/fees/receipts', { studentId: stu, method: 'cheque', lines: [{ invoiceId: inv.id, amount: 400 }] })).json;
+      expect((await call('POST', `/v1/fees/receipts/${encodeURIComponent(again.receiptNo)}/cheque`, { cleared: true })).status).toBe(204);
+      expect((await call('GET', `/v1/fees/receipts?query=${encodeURIComponent(again.receiptNo)}`)).json.items[0].status).toBe('cleared');
+    } finally {
+      await h.setSettings({ 'fees.bounceCharge': 0 });
+    }
+  });
+});
+
 describe('late fees and reminders', () => {
   it('charges a fee by the day after the grace days up to the cap, once per run, and catches up a missed run', async () => {
     const t = await pool();

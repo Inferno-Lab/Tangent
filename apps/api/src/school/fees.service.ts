@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { nextNumber, newId } from '@tangent/db';
-import { type ApprovalKind, type Concession, type ConcessionPut, type ConcessionRow, type LateRule, fmtDate, schoolCurrency, roundToCurrency, roundMoney, currencyDigits, fmtMoney, addDays, dayName, dayMonth, schoolToday, type FeeHead, type FeeHeadsPut, type FeeSummary, type InvoiceDetail, type InvoiceRow, type PaymentCreate, type ReceiptCancel, type WaiverRequest, type ReceiptTax, receiptTax, tx } from '@tangent/contracts';
+import { type ApprovalKind, type ChequeResult, type FeeCredit, type ReceiptCreate, type ReceiptDone, type Concession, type ConcessionPut, type ConcessionRow, type LateRule, fmtDate, schoolCurrency, roundToCurrency, roundMoney, currencyDigits, fmtMoney, addDays, dayName, dayMonth, schoolToday, type FeeHead, type FeeHeadsPut, type FeeSummary, type InvoiceDetail, type InvoiceRow, type PaymentCreate, type ReceiptCancel, type WaiverRequest, type ReceiptTax, receiptTax, tx } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { approvalText, keep } from './approval-text.js';
-import { reprice } from './billing.js';
+import { reprice, settleCredit } from './billing.js';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
 
@@ -81,8 +81,8 @@ export class FeesService {
       `select i.id, i.student_id, i.title, i.amount, i.waived_amount, i.full_amount, i.concession, i.due_on::text, i.head, s.name, c.name class_name, h.name head_name
        from fee_invoices i join students s on s.id = i.student_id join classes c on c.id = s.class_id left join fee_heads h on h.key = i.head where i.id = $1`, [id])).rows[0];
     if (!i) throw notFound('That invoice');
-    const pays = (await t.pool.query<{ id: string; receipt_no: string; amount: number; refunded: number; method: string; paid_on: string; cancelled_at: Date | null; cancel_reason: string }>(
-      'select id, receipt_no, amount, refunded, method, paid_on::text, cancelled_at, cancel_reason from payments where invoice_id = $1 order by paid_on, receipt_no', [id])).rows;
+    const pays = (await t.pool.query<{ id: string; receipt_no: string; amount: number; refunded: number; method: string; paid_on: string; cancelled_at: Date | null; cancel_reason: string; status: 'cleared' | 'pending' | 'bounced'; bank: string; reference: string | null }>(
+      'select id, receipt_no, amount, refunded, method, paid_on::text, cancelled_at, cancel_reason, status, bank, reference from payments where invoice_id = $1 order by paid_on, receipt_no', [id])).rows;
     const pending = (await t.pool.query<{ id: string; kind: ApprovalKind; title: string }>(
       "select id, kind, title from approvals where status = 'pending' and ((kind = 'fee_waiver' and payload->>'invoiceId' = $1) or (kind = 'receipt_cancel' and payload->>'invoiceId' = $1)) limit 1", [id])).rows[0] ?? null;
     const sums = (await t.pool.query<{ paid: string; owed: string }>('select invoice_paid(i) paid, invoice_owed(i) owed from fee_invoices i where i.id = $1', [id])).rows[0]!;
@@ -91,7 +91,7 @@ export class FeesService {
     return {
       id: i.id, studentId: i.student_id, title: i.title, amount: i.amount, full: i.full_amount, concession: i.concession, paid, dueOn: i.due_on, status: outstanding === 0 ? 'paid' : i.due_on < schoolToday() ? 'overdue' : paid ? 'partial' : 'due',
       studentName: i.name, className: i.class_name, head: i.head, headName: tx(i.head_name ?? i.head), waived: i.waived_amount, outstanding,
-      payments: pays.map((p) => ({ id: p.id, receiptNo: p.receipt_no, amount: p.amount, refunded: p.refunded, method: p.method, paidOn: p.paid_on, cancelled: !!p.cancelled_at, cancelReason: p.cancel_reason })),
+      payments: pays.map((p) => ({ id: p.id, receiptNo: p.receipt_no, amount: p.amount, refunded: p.refunded, method: p.method, paidOn: p.paid_on, cancelled: !!p.cancelled_at, cancelReason: p.cancel_reason, status: p.status, bank: p.bank, reference: p.reference })),
       pending: pending && { id: pending.id, title: approvalText({ ...pending, subtitle: '', payload: null }).title },
     };
   }
@@ -115,7 +115,8 @@ export class FeesService {
   /** Asks for a desk receipt to be cancelled (recorded by mistake); someone else who may refund decides. */
   async requestReceiptCancel(t: TenantCtx, user: { id: string; name: string }, paymentId: string, b: ReceiptCancel): Promise<InvoiceDetail> {
     const p = (await t.pool.query<{ invoice_id: string; receipt_no: string; amount: number; cancelled_at: Date | null; online: boolean }>(
-      "select invoice_id, receipt_no, amount, cancelled_at, (provider_payment_id is not null or method = 'online') online from payments where id = $1", [paymentId])).rows[0];
+      `select p.invoice_id, p.receipt_no, (select sum(x.amount) from payments x where x.receipt_no = p.receipt_no)::float8 amount, p.cancelled_at,
+        exists (select 1 from payments x where x.receipt_no = p.receipt_no and (x.provider_payment_id is not null or x.method = 'online')) online from payments p where p.id = $1`, [paymentId])).rows[0];
     if (!p) throw notFound('That receipt');
     if (p.cancelled_at) throw new ApiError('conflict', 'That receipt is already cancelled.');
     if (p.online) throw new ApiError('conflict', 'An online payment is refunded from Online payments, not cancelled.');
@@ -217,32 +218,69 @@ export class FeesService {
       codeLabel: String(v['tax.codeLabel'] ?? ''), ratePct: rate, inclusive: v['tax.inclusive'] !== false, split: (v['tax.split'] as { name: string; sharePct: number }[]) ?? [] }, amount, roundToCurrency);
   }
 
+  /** One bill paid (the online checkout, and older callers): a receipt of one line. */
   async pay(t: TenantCtx, user: { id: string; name: string }, body: PaymentCreate, online?: { providerPaymentId: string }): Promise<{ receiptNo: string; amount: number; outstanding: number; paymentId: string }> {
-    // Receipt numbers follow the school's own series (set from the console), one at a time so two payments never share a number.
+    const was = (await t.pool.query<{ owed: number }>('select invoice_owed(i)::float8 owed from fee_invoices i where i.id = $1 and i.student_id = $2', [body.invoiceId, body.studentId])).rows[0];
+    if (!was) throw notFound('That invoice');
+    const done = await this.receipt(t, user, { lines: [{ invoiceId: body.invoiceId, amount: body.amount }], toCredit: 0, studentId: body.studentId, method: body.method, reference: body.reference }, online);
+    return { receiptNo: done.receiptNo, amount: body.amount, outstanding: roundMoney(was.owed - body.amount), paymentId: done.paymentIds[0]! };
+  }
+
+  /**
+   * A receipt: one number for every bill it pays (a student's, or a family's), each line taxed as its fee head is, and anything
+   * paid beyond them kept as the student's credit. A cheque's lines wait to clear. Paid by "credit", the lines draw on the
+   * student's credit instead of new money.
+   */
+  async receipt(t: TenantCtx, user: { id: string; name: string }, b: ReceiptCreate, online?: { providerPaymentId: string }): Promise<ReceiptDone> {
+    const credit = b.method === 'credit';
+    if (!credit && !online) await this.checkMethod(t, b.method);
+    if (b.toCredit > 0 && (credit || !(await this.settings.value<boolean>(t, 'fees.advances', true)))) throw new ApiError('validation', tx('The school takes only what is due.'), { fields: { toCredit: tx('Take only what is due.') } });
+    const kind = (await this.settings.value<{ key: string; kind: string }[]>(t, 'fees.paymentMethods', [])).find((m) => m.key === b.method)?.kind;
+    const status = kind === 'cheque' ? 'pending' : 'cleared';
     const pattern = await this.settings.value<string>(t, 'fees.receiptPrefix', 'RCPT-{yyyy}-{seq:5}');
     const start = await this.settings.value<number>(t, 'fees.receiptStart', 1);
     const ay = (await t.pool.query<{ label: string }>('select label from academic_years where current limit 1')).rows[0]?.label ?? '';
-    const paymentId = newId('pay');
+    const ids = b.lines.map(() => newId('pay'));
+    const total = roundMoney(b.lines.reduce((a, l) => a + l.amount, 0));
     const client = await t.pool.connect();
     let receiptNo: string;
-    let inv: { id: string; amount: number; waived: number; paid: string; title: string; head: string } | undefined;
-    let outstanding = 0;
+    let students: string[] = [];
+    let titles: string[] = [];
     try {
       await client.query('begin');
-      // The invoice is held while what is left on it is counted, so a desk payment and an online one at once cannot both pay it.
-      await client.query('select 1 from fee_invoices where id = $1 for update', [body.invoiceId]);
-      inv = (await client.query<{ id: string; amount: number; waived: number; paid: string; title: string; head: string }>(
-        `select i.id, i.amount, i.waived_amount waived, invoice_paid(i) paid, i.title, i.head
-         from fee_invoices i where i.id = $1 and i.student_id = $2`, [body.invoiceId, body.studentId])).rows[0];
-      if (!inv) throw notFound('That invoice');
-      outstanding = roundMoney(inv.amount - inv.waived - Number(inv.paid));
-      if (outstanding <= 0) throw new ApiError('conflict', 'That invoice is already paid.');
-      if (body.amount > outstanding) throw new ApiError('validation', tx('The most that can be paid on this invoice is {p0}.', { p0: fmtMoney(outstanding) }), { fields: { amount: 'That is more than is due.' } });
-      const tax = await this.tax(t, inv.head, body.amount);
+      // The bills are held, in one order, while what is left on them is counted, so a desk payment and an online one at once cannot both pay one.
+      const bills = (await client.query<{ id: string; student_id: string; owed: number; head: string; title: string }>(
+        'select i.id, i.student_id, invoice_owed(i)::float8 owed, i.head, i.title from fee_invoices i where i.id = any($1) order by i.id for update', [b.lines.map((l) => l.invoiceId)])).rows;
+      // A family pays together: every bill is the student's or a brother's or sister's (they share a guardian).
+      const family = new Set((await client.query<{ id: string }>(
+        'select distinct b.student_id id from student_guardians a join student_guardians b on b.guardian_id = a.guardian_id where a.student_id = $1 union select $1', [b.studentId])).rows.map((r) => r.id));
+      const fields: Record<string, string> = {};
+      b.lines.forEach((l, i) => {
+        const bill = bills.find((x) => x.id === l.invoiceId);
+        if (!bill || !family.has(bill.student_id)) fields[`lines.${i}.amount`] = tx('That bill is not this family’s.');
+        else if (bill.owed <= 0) fields[`lines.${i}.amount`] = tx('{title} is already paid.', { title: bill.title });
+        else if (l.amount > bill.owed + 1e-9) fields[`lines.${i}.amount`] = tx('At most {p0}.', { p0: fmtMoney(bill.owed) });
+      });
+      if (Object.keys(fields).length) throw new ApiError('validation', Object.values(fields)[0]!, { fields });
+      if (credit) {
+        const have = Number((await client.query<{ n: string }>('select coalesce(sum(amount), 0) n from fee_credits where student_id = $1', [b.studentId])).rows[0]!.n);
+        if (total > have + 1e-9) throw new ApiError('validation', tx('Only {p0} of credit is left.', { p0: fmtMoney(have) }), { fields: { method: tx('Only {p0} of credit is left.', { p0: fmtMoney(have) }) } });
+      }
+      students = [...new Set(bills.map((x) => x.student_id))];
+      titles = bills.map((x) => x.title);
       // After the highest number in the series, not start + count: receipts imported from the old system keep their own numbers.
       receiptNo = await nextNumber(client, { pattern, start, day: schoolToday(), ay, table: 'payments', column: 'receipt_no' });
-      await client.query('insert into payments (id, invoice_id, amount, method, reference, receipt_no, paid_on, recorded_by, tax, provider_payment_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-        [paymentId, inv.id, body.amount, body.method, body.reference ?? null, receiptNo, schoolToday(), online ? null : user.id, tax ? JSON.stringify(tax) : null, online?.providerPaymentId ?? null]);
+      for (const [i, l] of b.lines.entries()) {
+        const tax = await this.tax(t, bills.find((x) => x.id === l.invoiceId)!.head, l.amount);
+        await client.query('insert into payments (id, invoice_id, amount, method, reference, receipt_no, paid_on, recorded_by, tax, provider_payment_id, status, bank) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+          [ids[i], l.invoiceId, l.amount, b.method, b.reference ?? null, receiptNo, schoolToday(), online ? null : user.id, tax ? JSON.stringify(tax) : null, online?.providerPaymentId ?? null, status, b.bank ?? '']);
+      }
+      if (credit) await client.query('insert into fee_credits (id, student_id, amount, receipt_no, note, by_name) values ($1,$2,$3,$4,$5,$6)', [newId('fcr'), b.studentId, -total, receiptNo, 'used', user.name]);
+      if (b.toCredit > 0) {
+        // A receipt of credit alone still takes a number in the series, so the money in hand is accounted for.
+        if (!b.lines.length) receiptNo = await nextNumber(client, { pattern, start, day: schoolToday(), ay, table: 'payments', column: 'receipt_no' });
+        await client.query('insert into fee_credits (id, student_id, amount, receipt_no, note, by_name) values ($1,$2,$3,$4,$5,$6)', [newId('fcr'), b.studentId, b.toCredit, receiptNo, 'paid', user.name]);
+      }
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
@@ -250,12 +288,57 @@ export class FeesService {
     } finally {
       client.release();
     }
-    const paidOn = inv!;
-    await this.audit.record(t, { actorId: online ? null : user.id, actorName: user.name, action: 'payment.recorded', entity: 'invoice', entityId: paidOn.id, detail: { amount: body.amount, receipt: receiptNo } });
-    // The receipt goes by email too where the school sends it so (it never did: only phones were looked up).
-    const g = await t.pool.query<{ phone: string | null; email: string | null }>('select g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.gets_bills', [body.studentId]);
-    await this.messenger.notify(t, 'fees.receipt', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { receipt: receiptNo, amount: () => fmtMoney(body.amount), title: paidOn.title } })));
-    return { receiptNo, amount: body.amount, outstanding: roundMoney(outstanding - body.amount), paymentId };
+    await this.audit.record(t, { actorId: online ? null : user.id, actorName: user.name, action: 'payment.recorded', entity: 'receipt', entityId: receiptNo, detail: { amount: total, credit: b.toCredit, receipt: receiptNo, lines: b.lines.length } });
+    // The receipt goes to whoever gets the bills of each child on it, by email too where the school sends it so.
+    const g = await t.pool.query<{ phone: string | null; email: string | null }>('select distinct g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = any($1) and sg.gets_bills', [students.length ? students : [b.studentId]]);
+    const all = roundMoney(total + b.toCredit);
+    await this.messenger.notify(t, 'fees.receipt', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { receipt: receiptNo, amount: () => fmtMoney(all), title: titles.length === 1 ? titles[0]! : tx('{n, plural, one {# fee} other {# fees}}', { n: titles.length }) } })));
+    return { receiptNo, total: all, credit: b.toCredit, pending: status === 'pending', paymentIds: ids };
+  }
+
+  /** The bills of a student and their brothers and sisters (who share a guardian), as the desk takes one payment for them. */
+  async family(t: TenantCtx, studentId: string): Promise<{ studentId: string; name: string; className: string; bills: InvoiceRow[] }[]> {
+    const kids = (await t.pool.query<{ id: string; name: string; class_name: string }>(
+      `select s.id, s.name, c.name class_name from students s join classes c on c.id = s.class_id where s.id = $1 or (s.status = 'active' and s.id in
+        (select b.student_id from student_guardians a join student_guardians b on b.guardian_id = a.guardian_id where a.student_id = $1)) order by s.id = $1 desc, c.grade desc, s.name`, [studentId])).rows;
+    if (!kids.length) throw notFound('That student');
+    return Promise.all(kids.map(async (k) => ({ studentId: k.id, name: k.name, className: k.class_name, bills: await this.invoices(t, k.id) })));
+  }
+
+  /** A student's credit and how it came and went. */
+  async credit(t: TenantCtx, studentId: string): Promise<FeeCredit> {
+    const { rows } = await t.pool.query<{ amount: string; receipt_no: string; note: string; created_at: Date }>('select amount, receipt_no, note, created_at from fee_credits where student_id = $1 order by created_at desc', [studentId]);
+    return { balance: roundMoney(rows.reduce((a, r) => a + Number(r.amount), 0)), moves: rows.map((r) => ({ amount: Number(r.amount), receiptNo: r.receipt_no, note: r.note, at: r.created_at.toISOString() })) };
+  }
+
+  /**
+   * A cheque cleared, or bounced: a bounce takes the whole receipt out of the totals (its bills are owed again, its credit goes
+   * back) and bills the school's charge as a fine. Either way it is said once.
+   */
+  async cheque(t: TenantCtx, user: { id: string; name: string }, receiptNo: string, r: ChequeResult): Promise<void> {
+    const lines = (await t.pool.query<{ id: string; student_id: string; status: string }>('select p.id, i.student_id, p.status from payments p join fee_invoices i on i.id = p.invoice_id where p.receipt_no = $1', [receiptNo])).rows;
+    if (!lines.length) throw notFound('That receipt');
+    if (lines.some((l) => l.status !== 'pending')) throw new ApiError('conflict', tx('This receipt is not waiting for a cheque to clear.'));
+    if (!r.cleared && r.reason.length < 3) throw new ApiError('validation', tx('Say why.'), { fields: { reason: tx('Say why.') } });
+    const client = await t.pool.connect();
+    try {
+      await client.query('begin');
+      if (r.cleared) await client.query("update payments set status = 'cleared', cleared_on = $2 where receipt_no = $1", [receiptNo, schoolToday()]);
+      else {
+        await client.query("update payments set status = 'bounced', refunded = amount, cancelled_at = now(), cancel_reason = $2 where receipt_no = $1", [receiptNo, r.reason]);
+        await client.query("insert into fee_credits (id, student_id, amount, receipt_no, note, by_name) select $1, student_id, -sum(amount), $2, 'bounced', $3 from fee_credits where receipt_no = $2 and note = 'paid' group by student_id having sum(amount) <> 0", [newId('fcr'), receiptNo, user.name]);
+        for (const s of new Set(lines.map((l) => l.student_id))) await settleCredit(client, s, tx('Its credit came from cheque {number}, which was returned.', { number: receiptNo }), receiptNo);
+        const charge = await this.settings.billed(t, 'fine', await this.settings.value<number>(t, 'fees.bounceCharge', 0));
+        if (charge > 0) await client.query("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,'fine',$3,$4,$5)", [newId('inv'), lines[0]!.student_id, tx('Cheque returned: {number}', { number: receiptNo }), charge, schoolToday()]);
+      }
+      await client.query('commit');
+    } catch (err) {
+      await client.query('rollback').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: r.cleared ? 'cheque.cleared' : 'cheque.bounced', entity: 'receipt', entityId: receiptNo, detail: r.cleared ? {} : { reason: r.reason } });
   }
 
   /**

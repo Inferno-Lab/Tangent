@@ -56,23 +56,32 @@ export class PaymentsService implements OnModuleInit {
 
   /** A checkout for what is still owed on one invoice. */
   async order(t: TenantCtx, user: AuthedUser, invoiceId: string, studentId: string): Promise<{ orderId: string; url: string; amount: number }> {
-    const inv = (await t.pool.query<{ title: string; owed: number; student: string; phone: string | null; email: string | null }>(
-      `select i.title, invoice_owed(i) owed, s.name student, g.phone, g.email
-       from fee_invoices i join students s on s.id = i.student_id left join student_guardians sg on sg.student_id = s.id and sg.is_primary left join guardians g on g.id = sg.guardian_id
-       where i.id = $1 and i.student_id = $2`, [invoiceId, studentId])).rows[0];
-    if (!inv) throw notFound('That fee');
-    if (inv.owed <= 0) throw new ApiError('conflict', 'That fee is already paid.');
+    return this.orderMany(t, user, [invoiceId], studentId);
+  }
+
+  /** One checkout for what is still owed on several of a family's bills; `studentId` is the child the app is showing. */
+  async orderMany(t: TenantCtx, user: AuthedUser, invoiceIds: string[], studentId: string, children: string[] | null = null): Promise<{ orderId: string; url: string; amount: number }> {
+    const bills = (await t.pool.query<{ id: string; title: string; owed: number; student_id: string; student: string }>(
+      'select i.id, i.title, invoice_owed(i)::float8 owed, i.student_id, s.name student from fee_invoices i join students s on s.id = i.student_id where i.id = any($1) order by i.due_on, i.id', [invoiceIds])).rows;
+    if (bills.length !== new Set(invoiceIds).size || bills.some((b) => (children ? !children.includes(b.student_id) : b.student_id !== studentId))) throw notFound('That fee');
+    const open = bills.filter((b) => b.owed > 0);
+    if (!open.length) throw new ApiError('conflict', bills.length === 1 ? 'That fee is already paid.' : tx('These fees are already paid.'));
+    const amount = roundMoney(open.reduce((a, b) => a + b.owed, 0));
+    const who = (await t.pool.query<{ phone: string | null; email: string | null }>(
+      'select g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.is_primary limit 1', [studentId])).rows[0];
     const r = await this.hubs.hub.resolve('payments', t.info.id, t.info.slug).catch((e: Error) => { throw new ApiError('school_unavailable', e.message); });
     if (!r.adapter.payments) throw new ApiError('school_unavailable', 'Online payment is not set up for this school yet.');
     const orderId = newId('ord');
+    const kids = [...new Set(open.map((b) => b.student))];
     const link = await r.adapter.payments.createLink(r.ctx, {
-      amountMinor: toMinor(inv.owed, t.info.currency), currency: t.info.currency, reference: `${t.info.slug}:${orderId}`, description: `${inv.title} · ${inv.student}`,
-      customer: { name: inv.student, phone: inv.phone ?? undefined, email: inv.email ?? undefined }, callbackUrl: `${this.base()}/hooks/paid/${t.info.slug}/${orderId}`,
+      amountMinor: toMinor(amount, t.info.currency), currency: t.info.currency, reference: `${t.info.slug}:${orderId}`,
+      description: `${open.length === 1 ? open[0]!.title : tx('{n, plural, one {# fee} other {# fees}}', { n: open.length })} · ${kids.join(', ')}`.slice(0, 250),
+      customer: { name: kids[0]!, phone: who?.phone ?? undefined, email: who?.email ?? undefined }, callbackUrl: `${this.base()}/hooks/paid/${t.info.slug}/${orderId}`,
       expiresAt: new Date(Date.now() + 24 * 3600_000),
     }).catch((e: Error) => { throw new ApiError('school_unavailable', tx('The payment page could not be opened: {message}', { message: e.message })); });
-    await t.pool.query('insert into payment_orders (id, invoice_id, student_id, amount, provider, provider_order_id, checkout_url, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8)',
-      [orderId, invoiceId, studentId, inv.owed, r.conn?.provider ?? 'sandbox', link.linkId, link.url, user.id]);
-    return { orderId, url: link.url, amount: inv.owed };
+    await t.pool.query('insert into payment_orders (id, invoice_id, student_id, amount, provider, provider_order_id, checkout_url, created_by, lines) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [orderId, open[0]!.id, studentId, amount, r.conn?.provider ?? 'sandbox', link.linkId, link.url, user.id, JSON.stringify(open.map((b) => ({ invoiceId: b.id, amount: b.owed })))]);
+    return { orderId, url: link.url, amount };
   }
 
   /** What the app polls while the family pays: the order and, once paid, its receipt as the app shows receipts. */
@@ -94,17 +103,20 @@ export class PaymentsService implements OnModuleInit {
       await t.pool.query("update payment_orders set status = 'failed' where id = $1 and status = 'created'", [orderId]);
       return `Payment failed for ${orderId}`;
     }
-    const claimed = (await t.pool.query<{ invoice_id: string; student_id: string; amount: number }>(
-      "update payment_orders set status = 'paid', provider_payment_id = $2, method = $3, paid_at = now() where id = $1 and status in ('created','failed') returning invoice_id, student_id, amount",
+    const claimed = (await t.pool.query<{ invoice_id: string; student_id: string; amount: number; lines: { invoiceId: string; amount: number }[] | null }>(
+      "update payment_orders set status = 'paid', provider_payment_id = $2, method = $3, paid_at = now() where id = $1 and status in ('created','failed') returning invoice_id, student_id, amount::float8, lines",
       [orderId, ev.providerPaymentId, ev.method ?? null])).rows[0];
     if (!claimed) return `Already applied: ${ev.providerPaymentId}`;
     // In the school's currency, from the provider's smallest unit (paise, cents, fils).
     const paid = roundMoney(ev.amountMinor / 10 ** currencyDigits(t.info.currency));
     try {
-      const done = await this.fees.pay(t, { id: 'online', name: 'Online payment' }, {
-        studentId: claimed.student_id, invoiceId: claimed.invoice_id, amount: paid, method: METHODS[ev.method ?? ''] ?? 'online', reference: ev.providerPaymentId.slice(0, 60),
+      // Several bills are paid as the order listed them, so only when what arrived is what was asked; one bill takes what came.
+      const lines = claimed.lines?.length ? claimed.lines : [{ invoiceId: claimed.invoice_id, amount: paid }];
+      if (claimed.lines?.length && Math.abs(paid - claimed.amount) > 1e-6) throw new Error(tx('{paid} arrived for an order of {amount}.', { paid: fmtMoney(paid), amount: fmtMoney(claimed.amount) }));
+      const done = await this.fees.receipt(t, { id: 'online', name: 'Online payment' }, {
+        studentId: claimed.student_id, lines, toCredit: 0, method: METHODS[ev.method ?? ''] ?? 'online', reference: ev.providerPaymentId.slice(0, 60),
       }, { providerPaymentId: ev.providerPaymentId });
-      await t.pool.query('update payment_orders set payment_id = $2 where id = $1', [orderId, done.paymentId]);
+      await t.pool.query('update payment_orders set payment_id = $2 where id = $1', [orderId, done.paymentIds[0]]);
       return `Paid ${fmtMoney(paid)}: receipt ${done.receiptNo}`;
     } catch (e) {
       // Money arrived but no receipt could be written (the invoice was settled at the desk meanwhile): listed for the office to refund,

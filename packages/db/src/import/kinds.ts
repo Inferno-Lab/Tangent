@@ -726,8 +726,9 @@ const METHOD: Record<string, string> = {
 const method = (v: string | undefined) => (v?.trim() ? METHOD[norm(v)] : 'cash');
 const payments = kind<PayLookups>({
   async load(db) {
-    const { rows } = await db.query<{ id: string; receipt_no: string }>('select id, receipt_no from payments');
-    return { students: await studentMap(db), invoices: await invoiceMap(db), payments: new Map(rows.map((r) => [r.receipt_no, r.id])) };
+    // A receipt can pay several fees: each line is its number and its fee.
+    const { rows } = await db.query<{ id: string; receipt_no: string; invoice_id: string }>('select id, receipt_no, invoice_id from payments');
+    return { students: await studentMap(db), invoices: await invoiceMap(db), payments: new Map(rows.map((r) => [`${r.receipt_no}|${r.invoice_id}`, r.id])) };
   },
   check(r, l) {
     const s = l.students.get(lc(r.admission_no!));
@@ -735,11 +736,13 @@ const payments = kind<PayLookups>({
     const errors = [...needStudent(l.students, r.admission_no!), ...(s && !l.invoices.has(`${s.id}|${lc(r.fee_title!)}`) ? [tx('This student has no fee “{fee_title}”: import opening dues first.', { fee_title: r.fee_title })] : []),
       ...(amount === null || amount <= 0 ? [tx('Amount is a number more than 0, like 18500 or 18,500.50.')] : []), ...(!isoDay(r.paid_on!) ? [tx('Write the payment date as 2026-06-10 or 10/06/2026.')] : []),
       ...(!method(r.method) ? [tx('Method is one of {p0} (UPI apps, NEFT and DD are read too).', { p0: PAY_METHODS.join(', ') })] : [])];
-    return ok(r.receipt_no!.trim(), errors, l.payments.has(r.receipt_no!.trim()));
+    const inv = s && l.invoices.get(`${s.id}|${lc(r.fee_title!)}`);
+    return ok(`${r.receipt_no!.trim()}|${inv?.id ?? lc(r.fee_title!)}`, errors, !!inv && l.payments.has(`${r.receipt_no!.trim()}|${inv.id}`));
   },
   writes: (rows, l) => [{ table: 'payments', pk: ['id'], cols: ['invoice_id', 'amount', 'method', 'reference', 'paid_on'], rows: rows.map((r) => {
     const sid = l.students.get(lc(r.admission_no!))!.id;
-    return { id: l.payments.get(r.receipt_no!.trim()) ?? newId('pay'), invoice_id: l.invoices.get(`${sid}|${lc(r.fee_title!)}`)!.id, amount: money(r.amount!), method: method(r.method),
+    const inv = l.invoices.get(`${sid}|${lc(r.fee_title!)}`)!.id;
+    return { id: l.payments.get(`${r.receipt_no!.trim()}|${inv}`) ?? newId('pay'), invoice_id: inv, amount: money(r.amount!), method: method(r.method),
       reference: r.reference || null, receipt_no: r.receipt_no!.trim(), paid_on: isoDay(r.paid_on!) };
   }) }],
   totals(rows) {

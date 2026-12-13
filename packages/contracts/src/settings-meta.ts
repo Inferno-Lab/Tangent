@@ -288,6 +288,8 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'tax.split': { group: 'fees', label: 'Parts of the tax on a receipt', kind: 'taxSplit', help: 'Where a country shows the tax in parts (central and state GST in India), each part and its share. Empty: one line.' }, // india-pack: an example
   'tax.heads': { group: 'fees', label: 'Fee heads that carry tax', kind: 'multi', help: 'From the school’s own fee heads.' },
   'fees.refundApprovalAbove': { group: 'fees', label: 'Refunds above this need a second person (in the school’s currency)', kind: 'number', min: 0, max: 10_000_000, risky: true, help: 'Raising it lets one person refund more on their own, so a change waits for a second person.' },
+  'fees.advances': { group: 'fees', label: 'Keep money paid beyond the bills as credit', kind: 'bool', help: 'On: the desk can take more than is due, and the rest is used on the student’s next bills. Off: it takes only what is due.' },
+  'fees.bounceCharge': { group: 'fees', label: 'A bounced cheque costs (in the school’s currency)', kind: 'number', min: 0, max: 100_000, help: 'Billed as a fine when a cheque bounces. 0: nothing is charged.' },
   'fees.dailyTarget': { group: 'fees', label: 'Daily fee collection target (in the school’s currency)', kind: 'number', min: 0, max: 100_000_000, help: 'The dashboard measures each day’s collection against it.' },
   'feeStructures.schoolEdits': { group: 'fees', label: 'The school may edit its fee heads and fee structures', kind: 'bool', help: 'Off: only Tangent changes what each grade pays. Who approves a fee waiver is whoever’s role may waive fees (Roles).' },
 

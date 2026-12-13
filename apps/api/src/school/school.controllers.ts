@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { ConcessionPut, type ConcessionRow,
+import { ChequeResult, ReceiptCreate, type FeeCredit, type ReceiptDone, ConcessionPut, type ConcessionRow,
   schoolToday, tx, SchoolSettingsPatch, type SchoolSettingsView, StudentLeaveInput, REGISTER_PARTS, RoomSave, RoomBookingCreate, PeriodTimesPut, type RoomRow, type RoomDay, type PeriodTimesRow, type CoverRow, type LessonOn,
   APPROVAL_KINDS, ApprovalDecision, AssignFee, FeeHeadsPut, AttendanceDayPut, PeriodMarksPut, CoverRequest, SlotCreate, WaiverRequest, ReceiptCancel, IsoDate, MessageRequest, NoticeCreate, PaymentCreate, SlotPatch, StudentCreate, StudentImport, StudentPatch, GuardiansPut, StudentQuery, StudentFilter,
   type ApprovalRow, type AttendanceDay, type AttendanceWeekPoint, type PeriodRoll, type AuditRow, type ClassInfo, type ContactReveal, type DashboardData, type FeeHead, type FeeSummary, type ImportResult, type InvoiceRow, type InvoiceDetail,
@@ -199,6 +199,27 @@ export class FeesController {
   @Get('invoices') @Require('fees.read')
   invoices(@Tenant() t: TenantCtx, @Query(new ZodPipe(InvoiceQuery)) q: z.infer<typeof InvoiceQuery>): Promise<InvoiceRow[]> {
     return this.fees.invoices(t, q.studentId);
+  }
+
+  @Post('receipts') @HttpCode(200) @Require('fees.collect')
+  receipt(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(ReceiptCreate)) body: ReceiptCreate): Promise<ReceiptDone> {
+    return this.fees.receipt(t, u, body);
+  }
+
+  @Get('family') @Require('fees.read')
+  family(@Tenant() t: TenantCtx, @Query(new ZodPipe(InvoiceQuery)) q: z.infer<typeof InvoiceQuery>) {
+    return this.fees.family(t, q.studentId);
+  }
+
+  @Get('credit') @Require('fees.read')
+  credit(@Tenant() t: TenantCtx, @Query(new ZodPipe(InvoiceQuery)) q: z.infer<typeof InvoiceQuery>): Promise<FeeCredit> {
+    return this.fees.credit(t, q.studentId);
+  }
+
+  // A cheque is cleared or bounced by whoever banks the school's money: someone who may refund.
+  @Post('receipts/:no/cheque') @HttpCode(204) @Require('fees.refund')
+  cheque(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('no') no: string, @Body(new ZodPipe(ChequeResult)) body: ChequeResult): Promise<void> {
+    return this.fees.cheque(t, u, no, body);
   }
 
   @Get('concessions') @RequireModule('fees.concessions') @Require('fees.read')

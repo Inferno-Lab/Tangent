@@ -364,6 +364,9 @@ export interface ReceiptRow {
   invoiceId: string;
   cancelled: boolean;
   cancelReason: string;
+  /** cleared, or a cheque waiting to clear, or one that bounced. */
+  status: 'cleared' | 'pending' | 'bounced';
+  bank: string;
 }
 
 // Reports

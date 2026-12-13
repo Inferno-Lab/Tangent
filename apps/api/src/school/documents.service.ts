@@ -81,25 +81,37 @@ export class DocumentsService {
     return lines;
   }
 
-  /** A receipt for one payment; `students` limits it to a family's own children. */
+  /** A receipt: every line under the payment's number, with any credit it kept; `students` limits it to a family's own children. */
   async receipt(t: TenantCtx, paymentId: string, students: string[] | null, draft?: DocTemplate): Promise<{ name: string; data: Buffer }> {
-    const p = (await t.pool.query<{ receipt_no: string; amount: number; refunded: number; method: string; reference: string | null; paid_on: string; title: string; student: string; student_id: string; admission_no: string; class: string; tax: Record<string, any> | null; cancelled_at: Date | null; cancel_reason: string }>(
-      `select p.receipt_no, p.amount, p.refunded, p.method, p.reference, p.paid_on::text, i.title, s.name student, s.id student_id, s.admission_no, c.name class, p.tax, p.cancelled_at, p.cancel_reason
-       from payments p join fee_invoices i on i.id = p.invoice_id join students s on s.id = i.student_id join classes c on c.id = s.class_id where p.id = $1`, [paymentId])).rows[0];
-    if (!p || (students && !students.includes(p.student_id))) throw notFound('That receipt');
-    const lines: PdfLine[] = [{ as: 'th', text: tx('Fee'), right: tx('Amount'), bold: true }, { as: 'row', text: p.title, right: fmtMoney(p.amount), bold: true, size: 12 }];
+    const all = (await t.pool.query<{ receipt_no: string; amount: number; refunded: number; method: string; reference: string | null; bank: string; status: string; paid_on: string; title: string; student: string; student_id: string; admission_no: string; class: string; tax: Record<string, any> | null; cancelled_at: Date | null; cancel_reason: string }>(
+      `select p.receipt_no, p.amount::float8 amount, p.refunded::float8 refunded, p.method, p.reference, p.bank, p.status, p.paid_on::text, i.title, s.name student, s.id student_id, s.admission_no, c.name class, p.tax, p.cancelled_at, p.cancel_reason
+       from payments p join fee_invoices i on i.id = p.invoice_id join students s on s.id = i.student_id join classes c on c.id = s.class_id
+       where p.receipt_no = (select receipt_no from payments where id = $1) order by s.name, p.id`, [paymentId])).rows;
+    const p = all[0];
+    if (!p || (students && !all.every((x) => students.includes(x.student_id)))) throw notFound('That receipt');
+    const kids = [...new Set(all.map((x) => x.student))];
+    const credit = Number((await t.pool.query<{ n: string }>("select coalesce(sum(amount), 0) n from fee_credits where receipt_no = $1 and note = 'paid'", [p.receipt_no])).rows[0]!.n);
+    const lines: PdfLine[] = [{ as: 'th', text: tx('Fee'), right: tx('Amount'), bold: true }];
+    for (const x of all) lines.push({ as: 'row', text: kids.length > 1 ? `${x.title} · ${x.student}` : x.title, right: fmtMoney(x.amount), bold: true, size: 12 });
+    if (credit > 0) lines.push({ as: 'row', text: tx('Kept as credit for the next bills'), right: fmtMoney(credit), size: 12 });
+    const total = all.reduce((a, x) => a + x.amount, 0) + credit;
+    if (all.length > 1 || credit > 0) lines.push({ as: 'row', text: tx('Total'), right: fmtMoney(total), bold: true, size: 12 });
     const methods = await this.settings.value<{ key: string; name: string }[]>(t, 'fees.paymentMethods', []);
-    const tax = readReceiptTax(p.tax);
-    if (tax) {
+    for (const x of all) {
+      const tax = readReceiptTax(x.tax);
+      if (!tax) continue;
       lines.push({ as: 'row', text: tax.code ? tx('Taxable value ({codeLabel} {code})', { codeLabel: tax.codeLabel, code: tax.code }) : tx('Taxable value'), right: fmtMoney(tax.taxable), size: 10 });
       for (const part of tax.parts) lines.push({ as: 'row', text: `${part.name} ${fmtNumber(part.pct)}%`, right: fmtMoney(part.amount), size: 10 });
       lines.push({ text: `${tax.numberLabel} ${tax.number}`, size: 10 });
     }
-    if (p.cancelled_at) lines.push({ text: tx('Cancelled on {day}: {reason}', { day: date(p.cancelled_at.toISOString().slice(0, 10)), reason: p.cancel_reason }), bold: true, size: 10 });
-    else if (p.refunded) lines.push({ as: 'row', text: tx('Refunded'), right: `- ${fmtMoney(p.refunded)}`, size: 10 });
-    const method = `${listLabel(methods, p.method)}${p.reference ? ` · ${p.reference}` : ''}`;
-    const fill = { school: String((await this.settings.doc(t)).values['school.name'] ?? t.info.name), student: p.student, class: p.class, admissionNo: p.admission_no, receiptNo: p.receipt_no,
-      date: date(p.paid_on), title: p.title, amount: fmtMoney(p.amount), method, reference: p.reference ?? '', taxName: tax?.name ?? 'none', taxNumber: tax?.number ?? '' };
+    const refunded = all.reduce((a, x) => a + x.refunded, 0);
+    if (p.cancelled_at) lines.push({ text: tx(p.status === 'bounced' ? 'The cheque was returned on {day}: {reason}' : 'Cancelled on {day}: {reason}', { day: date(p.cancelled_at.toISOString().slice(0, 10)), reason: p.cancel_reason }), bold: true, size: 10 });
+    else if (refunded) lines.push({ as: 'row', text: tx('Refunded'), right: `- ${fmtMoney(refunded)}`, size: 10 });
+    if (p.status === 'pending') lines.push({ text: tx('Subject to the cheque clearing.'), bold: true, size: 10 });
+    const method = [listLabel(methods, p.method) || (p.method === 'credit' ? tx('Credit') : p.method), p.reference, p.bank].filter(Boolean).join(' · ');
+    const fill = { school: String((await this.settings.doc(t)).values['school.name'] ?? t.info.name), student: kids.join(', '), class: [...new Set(all.map((x) => x.class))].join(', '), admissionNo: [...new Set(all.map((x) => x.admission_no))].join(', '),
+      receiptNo: p.receipt_no, date: date(p.paid_on), title: all.length === 1 ? p.title : tx('{n, plural, one {# fee} other {# fees}}', { n: all.length }), amount: fmtMoney(total), method, reference: p.reference ?? '',
+      taxName: readReceiptTax(p.tax)?.name ?? 'none', taxNumber: readReceiptTax(p.tax)?.number ?? '' };
     return { name: `${p.receipt_no}.pdf`, ...(await this.render(t, 'receipt', fill, lines, draft, {}, p.student_id)) };
   }
 

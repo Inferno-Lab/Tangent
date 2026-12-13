@@ -201,6 +201,24 @@ describe('learning', () => {
 });
 
 describe('money, notices, events', () => {
+  it('pays two children’s bills in one checkout, on one receipt', async () => {
+    for (const id of [aarav, ananya]) expect((await h.call('POST', '/v1/students/assign-fee', { token: admin, body: { ids: [id], head: 'lab', title: 'Trip for both', amount: 500, dueOn: '2099-02-01' } })).status).toBe(200);
+    const bill = async (id: string) => (await f(parent, `/students/${id}/fees`)).json.installments.find((i: any) => i.title === 'Trip for both');
+    const [a, b] = [await bill(aarav), await bill(ananya)];
+    // Another family's bill cannot ride along.
+    const [other] = await h.schoolSql("select i.id from fee_invoices i where i.student_id = $1 limit 1", [diya]);
+    if (other) expect((await post(parent, '/fees/order', { studentId: aarav, invoiceIds: [a.id, other.id] })).status).toBe(404);
+    const order = await post(parent, '/fees/order', { studentId: aarav, invoiceIds: [a.id, b.id] });
+    expect(order.json).toMatchObject({ amount: 1000 });
+    expect((await h.call('POST', new URL(order.json.url).pathname, { body: { outcome: 'paid' } })).status).toBe(303);
+    const done = (await f(parent, `/orders/${order.json.orderId}`)).json;
+    expect(done.status).toBe('paid');
+    const lines = await h.schoolSql('select receipt_no, invoice_id from payments where receipt_no = $1 order by invoice_id', [done.receipt.number]);
+    expect(lines.map((l: any) => l.invoice_id).sort()).toEqual([a.id, b.id].sort());
+    expect((await bill(ananya)).paid).toBe(true);
+    expect((await h.call('GET', `/v1/f/receipts/${done.receipt.id}/pdf`, { token: parent })).headers['content-type']).toContain('application/pdf');
+  });
+
   it('shows fees and takes a payment that the school sees', async () => {
     const assign = await h.call('POST', '/v1/students/assign-fee', { token: admin, body: { ids: [ananya], head: 'lab', title: 'Lab fee for the app', amount: 1200, dueOn: '2099-01-01' } });
     expect(assign.status).toBe(200);

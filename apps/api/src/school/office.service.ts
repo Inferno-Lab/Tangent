@@ -74,13 +74,13 @@ export class OfficeService {
     const where = `where ($1::text is null or s.name ilike $1 or p.receipt_no ilike $1)`;
     const from = 'from payments p join fee_invoices i on i.id = p.invoice_id join students s on s.id = i.student_id join classes c on c.id = s.class_id left join users u on u.id = p.recorded_by';
     const [{ rows }, total] = await Promise.all([
-      t.pool.query<{ id: string; receipt_no: string; name: string; class_name: string; title: string; amount: number; method: string; reference: string | null; paid_on: string; by: string | null; invoice_id: string; cancelled_at: Date | null; cancel_reason: string }>(
-        `select p.id, p.receipt_no, s.name, c.name class_name, i.title, p.amount, p.method, p.reference, p.paid_on::text, u.name "by", p.invoice_id, p.cancelled_at, p.cancel_reason
+      t.pool.query<{ id: string; receipt_no: string; name: string; class_name: string; title: string; amount: number; method: string; reference: string | null; paid_on: string; by: string | null; invoice_id: string; cancelled_at: Date | null; cancel_reason: string; status: ReceiptRow['status']; bank: string }>(
+        `select p.id, p.receipt_no, s.name, c.name class_name, i.title, p.amount, p.method, p.reference, p.paid_on::text, u.name "by", p.invoice_id, p.cancelled_at, p.cancel_reason, p.status, p.bank
          ${from} ${where} order by p.paid_on desc, p.receipt_no desc limit ${limit} offset ${(page - 1) * limit}`, params),
       t.pool.query<{ n: string }>(`select count(*) n ${from} ${where}`, params),
     ]);
     return {
-      items: rows.map((r) => ({ id: r.id, receiptNo: r.receipt_no, studentName: r.name, className: r.class_name, title: r.title, amount: r.amount, method: r.method, reference: r.reference, paidOn: r.paid_on, recordedBy: r.by ?? tx('Online'), invoiceId: r.invoice_id, cancelled: !!r.cancelled_at, cancelReason: r.cancel_reason })),
+      items: rows.map((r) => ({ id: r.id, receiptNo: r.receipt_no, studentName: r.name, className: r.class_name, title: r.title, amount: r.amount, method: r.method, reference: r.reference, paidOn: r.paid_on, recordedBy: r.by ?? tx('Online'), invoiceId: r.invoice_id, cancelled: !!r.cancelled_at, cancelReason: r.cancel_reason, status: r.status, bank: r.bank })),
       total: Number(total.rows[0]!.n), page, limit,
     };
   }

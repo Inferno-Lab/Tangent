@@ -243,7 +243,7 @@ export class CertificatesService implements OnModuleInit {
       await client.query("update approvals set status = 'withdrawn', decided_at = now(), decided_by = $2 where kind = 'certificate' and payload->>'certificateId' = $1 and status = 'pending'", [id, by.id]);
       // Its fee goes only while nothing was paid on it, nor begun online (the payment order keeps its invoice).
       await client.query(`delete from fee_invoices i where i.id = (select invoice_id from certificates where id = $1)
-        and not exists (select 1 from payments p where p.invoice_id = i.id) and not exists (select 1 from payment_orders o where o.invoice_id = i.id)`, [id]);
+        and not exists (select 1 from payments p where p.invoice_id = i.id) and not exists (select 1 from payment_orders o where o.invoice_id = i.id or o.lines @> jsonb_build_array(jsonb_build_object('invoiceId', i.id)))`, [id]);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);

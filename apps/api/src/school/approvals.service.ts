@@ -8,6 +8,7 @@ import { approvalText } from './approval-text.js';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
 import { AttendanceService, leaveOnRegister } from './attendance.service.js';
+import { settleCredit, unsettleCredit } from './billing.js';
 import { NoticesService } from './notices.service.js';
 import { AuditService, Messenger, SettingsService, approvalHooks, statusWord } from './support.js';
 
@@ -399,8 +400,21 @@ export class ApprovalsService implements OnModuleInit {
   /** Cancels a desk receipt: its money leaves the totals (as refunded), and the receipt stays, marked cancelled with why. */
   private async applyReceiptCancel(client: { query: (q: string, p?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> }, r: Row, decision: ApprovalDecision['decision']): Promise<void> {
     const p = r.payload as { paymentId?: string; reason?: string };
-    if (decision === 'approve') await client.query("update payments set refunded = amount, cancelled_at = now(), cancel_reason = $2 where id = $1 and cancelled_at is null", [p.paymentId, p.reason ?? '']);
-    if (decision === 'undo') await client.query("update payments set refunded = 0, cancelled_at = null, cancel_reason = '' where id = $1", [p.paymentId]);
+    // A receipt is every line under its number, and any credit it left goes with it.
+    const no = "(select receipt_no from payments where id = $1)";
+    if (decision === 'approve') {
+      await client.query(`update payments set refunded = amount, cancelled_at = now(), cancel_reason = $2 where receipt_no = ${no} and cancelled_at is null`, [p.paymentId, p.reason ?? '']);
+      await client.query(`insert into fee_credits (id, student_id, amount, receipt_no, note) select 'fcr_' || substr(md5(random()::text), 1, 12), student_id, -sum(amount), receipt_no, 'cancelled'
+        from fee_credits where receipt_no = ${no} group by student_id, receipt_no having sum(amount) <> 0`, [p.paymentId]);
+      const who = (await client.query(`select distinct student_id from fee_credits where receipt_no = ${no}`, [p.paymentId])).rows as { student_id: string }[];
+      const number = (await client.query(`select ${no} n`, [p.paymentId])).rows[0]?.n as string;
+      for (const s of who) await settleCredit(client, s.student_id, tx('Its credit came from receipt {number}, which was cancelled.', { number }), number);
+    }
+    if (decision === 'undo') {
+      await client.query(`update payments set refunded = 0, cancelled_at = null, cancel_reason = '' where receipt_no = ${no}`, [p.paymentId]);
+      await client.query(`delete from fee_credits where receipt_no = ${no} and note = 'cancelled'`, [p.paymentId]);
+      await unsettleCredit(client, (await client.query(`select ${no} n`, [p.paymentId])).rows[0]?.n as string);
+    }
   }
 
   /** A family holding a receipt the office cancelled hears it no longer counts, and why. */

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { AppMode } from './theme.js';
-import { COUNTRIES, isCurrency, isLocale, isZone } from './locale.js';
+import { COUNTRIES, MoneyOrZero, isCurrency, isLocale, isZone } from './locale.js';
 import { localizedLabels, VOCAB_CONCEPTS, isLanguage, tx, type Vocabulary } from './i18n.js';
 import { DEFAULT_BLOOD_GROUPS, DEFAULT_GENDERS, DEFAULT_LEAVE_REASONS, DEFAULT_RELATIONSHIPS, ListItem, schoolList } from './lists.js';
 import { CustomFieldsSetting, CustomValues } from './fields.js';
@@ -281,6 +281,10 @@ export const SchoolSettingsSchema = z.object({
   'fees.reminderDays': z.array(z.number().int().min(-60).max(120)).max(8).default([]),
   // The school's fee categories (staff child, scholarship, boarder…): a fee structure can be for one of them.
   'fees.categories': schoolList([], 0, 20),
+  /** Money paid beyond the bills is kept as the student's credit (off: the desk takes only what is due). */
+  'fees.advances': z.boolean().default(true),
+  /** What a bounced cheque costs the family, billed as a fine (0: nothing). */
+  'fees.bounceCharge': MoneyOrZero().default(0),
   /** The ways a fee is paid in parts over the year; a fee of the structure names one, or is due in one go. */
   'fees.plans': FeePlans.default([]),
   /** What is taken off a bill as it is made, and for whom. */
