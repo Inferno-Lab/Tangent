@@ -58,6 +58,15 @@ describe('who is signed in', () => {
     expect((await h.call('GET', '/v1/config', { token: parent })).status).toBe(200);
     expect((await h.call('GET', '/v1/dashboard', { token: admin })).status).toBe(200);
   });
+  it('names the school’s own fields in the reader’s language', async () => {
+    const fields = (await h.call('GET', '/v1/settings', { token: admin })).json.values['fields.custom'];
+    const shown = fields.student.map((x: { key: string }) => x.key === 'social_category' ? { ...x, app: true } : x);
+    await h.setSettings({ 'fields.custom': { ...fields, student: shown } });
+    await h.schoolSql(`update students set custom = coalesce(custom, '{}'::jsonb) || '{"social_category":"obc"}' where id = $1`, [aarav]);
+    const hi = (await h.call('GET', `/v1/f/students/${aarav}`, { token: parent, headers: { 'accept-language': 'hi' } })).json.fields;
+    expect(hi).toMatchObject({ 'सामाजिक वर्ग': 'ओबीसी' });
+    await h.setSettings({ 'fields.custom': fields });
+  });
   it('keeps each family to its own children', async () => {
     expect((await f(parent, `/students/${aarav}`)).status).toBe(200);
     expect((await f(parent, `/students/${diya}`)).status).toBe(403);

@@ -263,7 +263,7 @@ export class FamilyService {
     const full = w.children.includes(r.id) || (w.kind === 'staff' && w.perms.includes('students.read'));
     // The school's own fields it shows in the app (§3.6.3), named and written in the reader's language; only to those who see the full record.
     const lang = schoolContext.getStore()?.lang ?? 'en';
-    const fields = full ? Object.fromEntries(own.map((f) => [f.names?.[lang] || f.label, customText(f, r.custom?.[f.key], lang)]).filter(([, v]) => v)) : {};
+    const fields = full ? Object.fromEntries(own.map((f) => [f.names?.[lang] || tx(f.label), customText(f, r.custom?.[f.key], lang)]).filter(([, v]) => v)) : {};
     return {
       fields, admissionNo: r.admission_no ?? '', nameLocal: r.name_local ?? '',
       id: r.id, userId: r.user_id, name: r.name, classId: r.class_id, rollNo: r.roll_no, dob: full ? r.dob : '', bloodGroup: r.blood_group ?? '', house: r.house ?? '', avatarUrl: '',
