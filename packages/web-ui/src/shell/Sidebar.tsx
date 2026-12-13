@@ -1,9 +1,9 @@
-import type { PageIcon } from '../Icon';
+import type { IconName, PageIcon } from '../Icon';
 import { Icon } from '../Icon';
 import { tx, readableOn } from '@tangent/contracts';
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Menu } from '../Menu';
-import { TangentIcon } from '../TangentIcon';
+import { MARK_PATH, MARK_VIEW_BOX } from '../tangent-mark';
 import { t } from '../i18n';
 
 export interface NavItem {
@@ -24,91 +24,95 @@ export interface NavGroup {
 
 export interface SidebarProps {
   label: string;
-  collapsed: boolean;
   groups: NavGroup[];
   active: string;
   onNavigate: (href: string) => void;
-  /** The top block: the school (admin) or the workspace switcher (console). */
+  /** The card at the top: the school (admin) or the workspace (console). */
   header: ReactNode;
-  /** The contextual card above the person. */
+  /** The contextual card under the list, on a tall window. */
   promo?: ReactNode;
   me: { initials: string; name: string; role: string; bg: string; fg: string };
-  /** Pushes the person block to the bottom when there is no promo card. */
-  pushDown?: boolean;
-  /** Actions under the person's name, like signing out. */
-  meMenu?: { label: string; onPress: () => void }[];
+  /** What opens from the person's card. One with `on` is a switch: it stays open and shows its state. */
+  meMenu: { label: string; icon: IconName; onPress: () => void; on?: boolean }[];
 }
 
 const HAS_MODIFIER = (e: MouseEvent) => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0;
 
-/** The collapsible menu. Markup and class names are the design's; every item is a link so it works with the keyboard and a new tab. */
 let placedOnLoad = false;
 
-export function Sidebar({ label, collapsed, groups, active, onNavigate, header, promo, me, pushDown, meMenu }: SidebarProps) {
+/** The menu: the school's card, the pages (every one a link, so it works with the keyboard and a new tab) and the person's card. */
+export function Sidebar({ label, groups, active, onNavigate, header, promo, me, meMenu }: SidebarProps) {
   const [menu, setMenu] = useState(false);
   const meBtn = useRef<HTMLButtonElement>(null);
-  const side = useRef<HTMLElement>(null);
-  // A long menu scrolls: when the app opens on a page low in the menu, that page is brought into view, clear of the account block
-  // pinned below. Once per load: moving between pages keeps the menu where the person left it.
+  const nav = useRef<HTMLElement>(null);
+  // Which ends of the list have more behind them: they fade out. Set on the element, so a scroll draws nothing again.
+  const edges = () => {
+    const n = nav.current;
+    if (!n) return;
+    n.toggleAttribute('data-up', n.scrollTop > 4);
+    n.toggleAttribute('data-dn', n.scrollTop + n.clientHeight < n.scrollHeight - 4);
+  };
   useEffect(() => {
-    const on = side.current?.querySelector('.nv.on');
+    if (!nav.current) return;
+    const seen = new ResizeObserver(edges);
+    seen.observe(nav.current);
+    return () => seen.disconnect();
+  }, []);
+  useEffect(edges, [groups, promo]);
+  // When the app opens on a page low in the menu, that page is brought into view. Once per load: moving between pages keeps the
+  // menu where the person left it.
+  useEffect(() => {
+    const on = nav.current?.querySelector('.nv.on');
     if (placedOnLoad || !on) return;
     placedOnLoad = true;
     on.scrollIntoView({ block: 'nearest' });
   }, [active, groups]);
   return (
-    <aside ref={side} className={`sb ${collapsed ? 'col' : ''}`} aria-label={label}>
-      {header}
-      {groups.map((g) => (
-        <div key={g.name} style={{ display: 'contents' }}>
-          <div className="sl fade">{tx(g.name)}</div>
-          {g.items.map((n) => (
-            <a
-              key={n.id}
-              className={`nv ${n.id === active ? 'on' : ''}`}
-              href={n.href}
-              aria-label={n.label}
-              data-tip={collapsed ? (n.count ? t('ui.sidebar.waiting', { label: n.label, count: n.count }) : n.label) : undefined}
-              data-tip-side="right"
-              aria-current={n.id === active ? 'page' : undefined}
-              onClick={(e) => {
-                if (HAS_MODIFIER(e)) return;
-                e.preventDefault();
-                onNavigate(n.href);
-              }}
-            >
-              <Icon name={n.icon} on={n.id === active} />
-              <span className="fade">{n.label}</span>
-              {n.count ? <span className="ct fade">{n.count}</span> : <span className="kb">{n.keys}</span>}
-            </a>
+    <aside className="sb" aria-label={label}>
+      <div className="sbt">{header}</div>
+      <nav ref={nav} className="sbn" aria-label={label} onScroll={edges}>
+        {groups.map((g) => (
+          <div key={g.name} style={{ display: 'contents' }}>
+            <div className="sl">{tx(g.name)}</div>
+            {g.items.map((n) => (
+              <a
+                key={n.id}
+                className={`nv ${n.id === active ? 'on' : ''}`}
+                href={n.href}
+                aria-current={n.id === active ? 'page' : undefined}
+                onClick={(e) => {
+                  if (HAS_MODIFIER(e)) return;
+                  e.preventDefault();
+                  onNavigate(n.href);
+                }}
+              >
+                <Icon name={n.icon} on={n.id === active} />
+                <span>{n.label}</span>
+                {n.count ? <span className="ct">{n.count}</span> : <span className="kb" aria-hidden="true">{n.keys}</span>}
+              </a>
+            ))}
+          </div>
+        ))}
+        {promo}
+      </nav>
+      <div className="sbf">
+        <Menu open={menu} anchor={meBtn} onClose={() => setMenu(false)} className="acct" label={t('ui.sidebar.account')}>
+          {meMenu.map((m) => (
+            <button key={m.label} type="button" role={m.on === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={m.on} onClick={() => { if (m.on === undefined) setMenu(false); m.onPress(); }}>
+              <Icon name={m.icon} />{m.label}{m.on !== undefined && <span className="tgl"><i /></span>}
+            </button>
           ))}
-        </div>
-      ))}
-      {promo}
-      <div className="me" style={{ ...(pushDown ? { marginTop: 'auto' } : {}), position: 'relative' }}>
-        {/* Beside the button when the menu is collapsed, above it otherwise, so the narrow menu can never clip it. */}
-        {meMenu && (
-          <Menu open={menu} anchor={meBtn} onClose={() => setMenu(false)} side={collapsed ? 'right' : 'auto'} label={t('ui.sidebar.account')}>
-            {meMenu.map((m) => <button key={m.label} role="menuitem" onClick={() => { setMenu(false); m.onPress(); }}>{m.label}</button>)}
-          </Menu>
-        )}
-        {meMenu ? (
-          <button ref={meBtn} className="mebtn" aria-haspopup="menu" aria-expanded={menu} data-tip={collapsed && !menu ? `${me.name}\n${me.role}` : undefined} data-tip-side="right" onClick={() => setMenu((o) => !o)}>
-            <span className="av" style={{ background: me.bg, color: me.fg }}>{me.initials}</span>
-            <div className="fade"><div style={{ font: '700 14px var(--fb)' }}>{me.name}</div><div style={{ font: '600 12px var(--fb)', color: 'var(--ink3)' }}>{me.role}</div></div>
-          </button>
-        ) : (
-          <>
-            <span className="av" style={{ background: me.bg, color: me.fg }}>{me.initials}</span>
-            <div className="fade"><div style={{ font: '700 14px var(--fb)' }}>{me.name}</div><div style={{ font: '600 12px var(--fb)', color: 'var(--ink3)' }}>{me.role}</div></div>
-          </>
-        )}
+        </Menu>
+        <button ref={meBtn} type="button" className="mebtn" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((o) => !o)}>
+          <span className="av" style={{ background: me.bg, color: me.fg }}>{me.initials}</span>
+          <span className="who"><b>{me.name}</b><small>{me.role}</small></span>
+          <Icon name="caretUpDown" size={16} />
+        </button>
       </div>
     </aside>
   );
 }
 
-/** The school block at the top of the admin menu, and the button that collapses the menu. */
 /**
  * A school's logo image, or `fallback` (its letters, or nothing) while there is none or it cannot load: an expired link, storage
  * down, a file that is not an image. An image that failed before this mounted (from the cache) is caught too, so a broken
@@ -122,35 +126,31 @@ export function LogoImage({ src, fallback = null, className, style }: { src?: st
   return <img ref={ref} className={className} style={style} src={src} alt="" onError={() => setFailed(src)} />;
 }
 
-export function SchoolHeader({ logo, logoUrl, name, place, color, onToggle, collapsed }: { logo: string; logoUrl?: string | null; name: string; place: string; color?: string; onToggle: () => void; collapsed: boolean }) {
+/** The school's card at the top of the admin menu. */
+export function SchoolHeader({ logo, logoUrl, name, place, color }: { logo: string; logoUrl?: string | null; name: string; place: string; color?: string }) {
   // The mark wears the school's colour; a logo that loads covers it, one that cannot leaves the letters.
   return (
-    <div className="ws">
+    <div className="plate">
       <span className="lg" style={markStyle(color)}><LogoImage className="lgi" src={logoUrl} fallback={logo} /></span>
-      <div className="fade"><b>{name}</b><small>{place}</small></div>
-      <button className="colb" onClick={onToggle} aria-label={collapsed ? t('ui.sidebar.expand_the_menu') : t('ui.sidebar.collapse_the_menu')}>
-        <Icon name="sidebar" size={20} />
-      </button>
+      <div><b>{name}</b>{place && <small>{place}</small>}</div>
     </div>
   );
 }
 
-/** A school's mark in its own colour (console: Brand colour), with ink or white letters, whichever reads. */
 /** Another school's crest in its own colours (its brand colour's hue), where a page shows many schools. */
 export function markStyle(color?: string): CSSProperties | undefined {
   if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return undefined;
   return { background: color, color: readableOn(color) };
 }
 
-/** The workspace block at the top of the console menu, with the environment marked. */
-export function WorkspaceHeader({ env, onToggle, collapsed, envClass }: { env: string; onToggle: () => void; collapsed: boolean; envClass?: string }) {
+const ENV_TONE: Record<string, string> = { Production: 'r', 'Test track': 'o', Local: 'g' };
+
+/** The workspace's card at the top of the console menu, with the environment marked: red is the real one. */
+export function WorkspaceHeader({ env }: { env: string }) {
   return (
-    <div className="wsw">
-      <span className="lg" style={{ background: 'none' }}><TangentIcon /></span>
-      <div className="fade"><b>{t('ui.sidebar.tangent')}</b><small><span className={`pdot ${envClass ?? ''}`}></span>{env}</small></div>
-      <button className="colb" onClick={onToggle} aria-label={collapsed ? t('ui.sidebar.expand_the_menu') : t('ui.sidebar.collapse_the_menu')}>
-        <Icon name="sidebar" size={20} />
-      </button>
+    <div className="plate">
+      <span className="lg"><svg width="26" height="26" viewBox={MARK_VIEW_BOX} aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d={MARK_PATH} /></svg></span>
+      <div><b>{t('ui.sidebar.tangent')}</b>{env && <div><span className={`env ${ENV_TONE[env] ?? 'r'}`}>{env}</span></div>}</div>
     </div>
   );
 }

@@ -65,7 +65,9 @@ abstract final class SchoolConfig {
   /// Whether the school has a feature: a family cannot pay in the app, hand in homework or start a chat without its feature.
   static bool hasFeature(String key) => features.contains(key);
 
-  /// A guard for an action a screen should already have hidden: true when the school has [key], otherwise says so plainly.
+  /// A guard for an action a screen should already have hidden: true when the school has [key], otherwise says so plainly
+  /// (a toast). Only ever `if (!SchoolConfig.allows(key)) return`: deciding what a screen shows is [hasFeature], or the toast
+  /// pops on every build (`test/design_rules_test.dart`).
   static bool allows(String key) {
     if (hasFeature(key)) return true;
     ToastHelper.show('common.not_at_school');

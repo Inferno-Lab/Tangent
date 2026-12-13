@@ -11,15 +11,12 @@ const ITEMS = 'button:not(:disabled),[role=menuitem],a[href]';
 interface Box { left?: number; right?: number; minWidth: number; top?: number; bottom?: number; maxH: number; origin: string }
 
 /**
- * Where a popup goes: under its button, over it when there is no room below, or beside it (`right`, for the collapsed menu).
+ * Where a popup goes: under its button, or over it when there is no room below.
  * `size` is what the popup measures once drawn: a calendar is wider and taller than the field it opens from, so it is placed by
  * its own size (by the field's, it ran out of the window at the right edge and lost its last weeks at the bottom).
  */
-export function placeBy(anchor: HTMLElement, side: 'auto' | 'right', min = 220, size = { w: 0, h: 0, whole: false }): Box {
+export function placeBy(anchor: HTMLElement, min = 220, size = { w: 0, h: 0, whole: false }): Box {
   const r = anchor.getBoundingClientRect();
-  // Beside the whole menu rail, not just the button, so the popup never sits over the rail.
-  const rail = anchor.closest('.sb')?.getBoundingClientRect().right ?? r.right;
-  if (side === 'right') return { left: Math.max(r.right, rail) + 12, minWidth: min, bottom: window.innerHeight - r.bottom, maxH: r.bottom - EDGE, origin: 'left bottom' };
   const below = window.innerHeight - r.bottom - EDGE;
   const above = r.top - EDGE;
   const up = below - GAP < Math.max(240 - GAP, size.whole ? size.h : 0) && above > below;
@@ -46,7 +43,6 @@ export interface PopProps {
   onClose: () => void;
   /** Where focus goes on Escape (the anchor if it can take focus). */
   returnTo?: RefObject<HTMLElement | null>;
-  side?: 'auto' | 'right';
   /** `menu` and `listbox` move between their buttons with the arrow keys. */
   role?: 'menu' | 'listbox' | 'dialog';
   label?: string;
@@ -67,14 +63,14 @@ export function Pop(props: PopProps) {
   return <PopBox {...props} leaving={leaving} />;
 }
 
-function PopBox({ anchor, onClose, returnTo, side = 'auto', role = 'dialog', label, className = 'pvr', focus, minWidth, leaving, children }: PopProps & { leaving: boolean }) {
+function PopBox({ anchor, onClose, returnTo, role = 'dialog', label, className = 'pvr', focus, minWidth, leaving, children }: PopProps & { leaving: boolean }) {
   const [box, setBox] = useState<Box | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
   const arrows = role !== 'dialog';
   // A calendar or a colour picker is seen whole; a menu or a list scrolls inside itself.
-  const place = () => { if (anchor.current) setBox(placeBy(anchor.current, side, minWidth, { w: ref.current?.offsetWidth ?? 0, h: ref.current?.scrollHeight ?? 0, whole: !arrows })); };
+  const place = () => { if (anchor.current) setBox(placeBy(anchor.current, minWidth, { w: ref.current?.offsetWidth ?? 0, h: ref.current?.scrollHeight ?? 0, whole: !arrows })); };
   useLayoutEffect(place, [!box]); // eslint-disable-line react-hooks/exhaustive-deps -- once to draw it, once by the size it has
   useEffect(() => {
     if (leaving || !box) return;
@@ -115,8 +111,8 @@ function PopBox({ anchor, onClose, returnTo, side = 'auto', role = 'dialog', lab
 }
 
 /** A menu of actions from a button: moves with the arrow keys. */
-export function Menu({ open, anchor, onClose, side = 'auto', label, children }: { open: boolean; anchor: RefObject<HTMLElement | null>; onClose: () => void; side?: 'auto' | 'right'; label?: string; children: ReactNode }) {
-  return <Pop open={open} anchor={anchor} onClose={onClose} side={side} role="menu" label={label} className="popm">{children}</Pop>;
+export function Menu({ open, anchor, onClose, className, label, children }: { open: boolean; anchor: RefObject<HTMLElement | null>; onClose: () => void; className?: string; label?: string; children: ReactNode }) {
+  return <Pop open={open} anchor={anchor} onClose={onClose} role="menu" label={label} className={`popm ${className ?? ''}`}>{children}</Pop>;
 }
 
 /** A pill button that opens a menu under it: the same button and the same menu everywhere. */

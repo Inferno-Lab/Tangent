@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
@@ -292,4 +293,10 @@ class _SlideToPay extends StatelessWidget {
       },
     );
   }
+}
+
+Future<void> openPaySheet(Installment item) async {
+  // The school takes fees at the office only: say so instead of opening a payment the server would refuse.
+  if (!SchoolConfig.allows('fees.onlinePayment')) return;
+  await showSheet<void>(PaySheet(item: item));
 }

@@ -14,6 +14,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/routes/app_pages.dart';
 import 'package:tangent/core/routes/app_routes.dart';
+import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/services/theme_service.dart';
@@ -25,6 +26,7 @@ import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/auth/widgets/welcome_overlay.dart';
 import 'package:tangent/features/dashboard/widgets/child_switcher.dart';
+import 'package:tangent/features/fees/controllers/fees_controller.dart';
 import 'package:tangent/features/shell/controllers/shell_controller.dart';
 
 import '../support/harness.dart';
@@ -38,6 +40,8 @@ const _height = int.fromEnvironment('SHOOT_H', defaultValue: 844);
 const _lang = String.fromEnvironment('SHOOT_LANG', defaultValue: 'en');
 // SHOOT_SCROLL=true: each screen again, scrolled, to see that nothing runs under the status bar.
 const _scroll = bool.fromEnvironment('SHOOT_SCROLL');
+// SHOOT_TABS=true: only the tabs, with More searching (the screens a redesign of a tab reaches).
+const _tabsOnly = bool.fromEnvironment('SHOOT_TABS');
 
 const _family = [
   AppRoutes.attendance,
@@ -296,6 +300,32 @@ void main() {
     await tester.enterText(find.byType(TextField).last, '');
     FocusManager.instance.primaryFocus?.unfocus();
     await _settle(tester);
+    if (_tabsOnly) {
+      // Fees as its three boards: the Paid tab, then (a parent of two) the other child, who has a fee gone late.
+      final shell = Get.find<ShellController>();
+      if (shell.tabs.contains('fees')) {
+        shell.go(shell.tabs.indexOf('fees'));
+        await _settle(tester);
+        await tester.tap(find.textContaining('fees.paid'.tr).first);
+        await _settle(tester);
+        await _save(tester, '${_roleName}_fees_paid');
+        await tester.tap(find.textContaining('fees.to_pay'.tr).first);
+        await _settle(tester);
+        final auth = Get.find<AuthService>();
+        final kids = auth.user.value?.childIds ?? const <String>[];
+        if (kids.length > 1) {
+          await real(tester, () => auth.switchChild(kids.firstWhere((k) => k != auth.activeStudentId.value)));
+          // The reload the switch starts runs in the test's fake time; this one waits for the server.
+          await real(tester, Get.find<FeesController>().load);
+          await _settle(tester);
+          await _save(tester, '${_roleName}_fees_child2');
+          await _scrolled(tester, '${_roleName}_fees_child2_scrolled');
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 30));
+      return;
+    }
     var i = 0;
     for (final route in role == UserRole.teacher ? _teacher : role == UserRole.driver ? _driver : _family) {
       Get.toNamed<void>(route)?.ignore();

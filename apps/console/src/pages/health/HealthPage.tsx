@@ -74,7 +74,7 @@ export function HealthPage() { const app = useApp();
           </section>
 
           {look.length > 0 && (
-            <section className="card" style={{ gap: 12, boxShadow: `inset 0 0 0 1.5px var(--${look.some((s) => s.health === 'down') ? 'bad' : 'warn'})` }}>
+            <section className="card" style={{ gap: 12, borderColor: `var(--${look.some((s) => s.health === 'down') ? 'bad' : 'warn'})` }}>
               <div className="ch"><span className={`ht ${look.some((s) => s.health === 'down') ? 'bad' : 'warn'}`} aria-hidden="true"><Icon name="warning" /></span><h2>{tr('console.health_page.needs_a_look')}</h2></div>
               <div className="rows" style={{ margin: 0 }}>
                 {look.map((s) => {

@@ -26,7 +26,7 @@ export function statusOf(s: Pick<SchoolRow, 'status' | 'health'>): { text: strin
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
 export function ago(iso: string | null | undefined, now = Date.now()): string {
-  if (!iso) return 'never';
+  if (!iso) return t('console.format.never');
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
   if (s < 45) return t('console.format.just_now');
   if (s < 3600) return t('console.format.min_ago', { p0: Math.round(s / 60) });
@@ -39,17 +39,3 @@ export const when = (iso: string | null | undefined) => (iso ? fmtDate(iso, 'sta
 /** One of Tangent's own amounts (a price, an invoice to a school, a message's cost). */
 export const price = (n: number) => fmtMoney(Math.round(n), PRICE_CURRENCY);
 export const count = (n: number) => fmtNumber(n);
-
-/** A smooth line through hourly values, in the 600 by 240 box the chart draws in. */
-export function curve(values: number[], max: number, close = false): string {
-  if (!values.length) return '';
-  const step = values.length > 1 ? 600 / (values.length - 1) : 0;
-  const pts = values.map((v, i) => [i * step, 228 - (max ? (v / max) * 190 : 0)] as const);
-  const d = pts.map((p, i) => {
-    if (!i) return t('console.format.m', { p0: p[0], p1: p[1] });
-    const q = pts[i - 1]!;
-    const c = (q[0] + p[0]) / 2;
-    return t('console.format.c', { c, p1: q[1], c2: c, p3: p[1], p4: p[0], p5: p[1] });
-  }).join(' ');
-  return close ? `${d} L600 240 L0 240 Z` : d;
-}

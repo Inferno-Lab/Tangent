@@ -2,13 +2,11 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { tx, CONSOLE_ROLE_INFO, type ConsoleRole } from '@tangent/contracts';
-import { Dialog, Dock, Field, LanguageField, MoreSheet, Presence, SearchDialog, Sidebar, WorkspaceHeader, confirmFirst, tintFor, useShake, useTheme, type DockTab, type PaletteHit, Icon, t as tr, FormError, problem } from '@tangent/web-ui';
+import { Dialog, Dock, Field, MoreSheet, Presence, SearchDialog, Sidebar, WorkspaceHeader, confirmFirst, tintFor, useShake, useTheme, type DockTab, type PaletteHit, Icon, t as tr, FormError, problem } from '@tangent/web-ui';
 import { PAGES, SCHOOL_TABS, activeNav, consoleNav, shortcutTargets } from './nav';
 import { useApp } from './context';
 import { path } from './base';
 import { when } from './format';
-
-const COLLAPSE_KEY = 'tangent.console.menu.collapsed';
 
 /** What every console page shares: theme, menu, shortcuts and the search box. Called once, by the signed-in layout. */
 export function useChrome() {
@@ -20,7 +18,6 @@ export function useChrome() {
   const actions = useQuery({ queryKey: ['actions'], queryFn: api.actions.list, staleTime: 20_000 });
   const requests = useQuery({ queryKey: ['change-requests', 'open'], queryFn: () => api.changeRequests.list('open'), staleTime: 20_000 });
   const policy = useQuery({ queryKey: ['policy'], queryFn: api.policy.get, staleTime: 60_000 });
-  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(COLLAPSE_KEY) === '1'; } catch { return false; } });
   const [open, setOpen] = useState(false);
   const [more, setMore] = useState(false);
   const [account, setAccount] = useState(false);
@@ -104,11 +101,11 @@ export function useChrome() {
   const aside: ReactNode = (
     <>
     <Sidebar
-      label={tr('console.use_chrome.console_menu')} collapsed={collapsed} groups={groups} active={active}
+      label={tr('console.use_chrome.console_menu')} groups={groups} active={active}
       onNavigate={(href) => goRef.current(path(href))}
-      header={<WorkspaceHeader env={env} envClass={env === 'Production' ? '' : 'safe'} collapsed={collapsed} onToggle={() => setCollapsed((c) => { try { localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1'); } catch { /* ignore */ } return !c; })} />}
+      header={<WorkspaceHeader env={env} />}
       me={{ initials: user.initials, name: user.name, role: roleLabel(user.roles[0]), bg: t.bg, fg: t.fg }}
-      meMenu={[{ label: tr('console.use_chrome.my_account'), onPress: () => setAccount(true) }, { label: theme.theme === 'dark' ? tr('console.use_chrome.switch_to_light') : tr('console.use_chrome.switch_to_dark'), onPress: theme.toggle }, { label: tr('console.use_chrome.sign_out'), onPress: signOut }]}
+      meMenu={[{ label: tr('console.use_chrome.my_account'), icon: 'profile', onPress: () => setAccount(true) }, { label: tr('ui.sidebar.dark'), icon: 'dark', on: theme.theme === 'dark', onPress: theme.toggle }, { label: tr('console.use_chrome.sign_out'), icon: 'signOut', onPress: signOut }]}
     />
     <Dock tabs={dockTabs} active={dockActive} />
     </>
@@ -175,8 +172,7 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title={tr('console.use_chrome.my_account')} tag={{ text: user.email, tone: 'v' }} onClose={onClose} width={520} shake={shake.cls}>
       <div className="stack">
-        <LanguageField />
-        <h3 style={{ margin: '12px 0 0' }}>{tr('console.use_chrome.password')}</h3>
+        <h3 style={{ margin: 0 }}>{tr('console.use_chrome.password')}</h3>
         <Field label={tr('console.use_chrome.current_password')} type="password" value={f.current} onChange={set('current')} error={err.current} autoComplete="current-password" />
         <div className="two">
           <Field label={tr('console.use_chrome.new_password')} type="password" value={f.next} onChange={set('next')} error={err.next} autoComplete="new-password" hint={tr('console.use_chrome.at_least_10_characters')} />

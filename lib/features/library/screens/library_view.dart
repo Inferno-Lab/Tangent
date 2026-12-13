@@ -222,7 +222,7 @@ class _MineRow extends StatelessWidget {
     final due = book.dueDate;
     final days = due == null ? null : Formatters.daysUntil(due);
     final Widget trailing;
-    final canRenew = SchoolConfig.allows('library.reservations') && (book.renewalsLeft ?? 1) > 0;
+    final canRenew = SchoolConfig.hasFeature('library.reservations') && (book.renewalsLeft ?? 1) > 0;
     if (days != null && days < 0) {
       trailing = Stamp('library.overdue'.tr, color: c.badText);
     } else if (canRenew) {

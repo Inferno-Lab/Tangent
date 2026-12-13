@@ -13,6 +13,7 @@
 import { chromium } from '@playwright/test';
 import { ADMIN_PAGES } from '../packages/config-engine/dist/index.js';
 import { SCHOOL, adminKey, call, manifest, signInContext } from './dataset/session.mjs';
+import { settled } from './lib/audit.mjs';
 import { fields, level, looks } from './lib/scans.mjs';
 
 const ADMIN = process.env.ADMIN ?? 'http://127.0.0.1:5173';
@@ -37,7 +38,7 @@ const walk = async ([key, person]) => {
   const open = async (path) => {
     errors = [];
     await page.goto(`${ADMIN}/s/${SCHOOL}${path === '/' ? '' : path}`, { waitUntil: 'networkidle' }).catch((e) => errors.push(`goto ${e.message.slice(0, 80)}`));
-    await page.waitForFunction(() => !document.querySelector('.skc'), null, { timeout: 5000 }).catch(() => undefined);
+    await settled(page);
     await page.waitForTimeout(250);
   };
   const out = [];

@@ -1,4 +1,10 @@
 /* Empty, error and not-found states, from the Empties board. */
+.nest{--es-min:460px}
+/* An empty page, tab or card of its own is one size everywhere (--es-min, also the scenes'), its words in the middle: never a
+   short one beside a tall one (tools/lib/scans.mjs emptysize fails the page). */
+.nest .es:not(.es-nf){min-height:var(--es-min)}
+/* Inside a popup an empty state is as small as its words. */
+.nest :is(.mod,.drw,.sheet,dialog){--es-min:0px}
 .nest .es{position:relative;background:var(--s1);border:1px solid var(--line);border-radius:28px;box-shadow:var(--sh1);overflow:hidden;display:flex;flex-direction:column;transition:transform var(--t3) var(--e),box-shadow var(--t3) var(--es);animation:nRise var(--t3) var(--e) both;animation-delay:var(--d)}
 .nest .es:hover{transform:translateY(-5px);box-shadow:var(--sh2)}
 .nest .eh{display:flex;align-items:center;gap:10px;padding:20px 24px;border-bottom:1px solid var(--line)}
@@ -14,7 +20,7 @@
   .nest .es .eb p{max-width:none}
   .nest .es .eb .es-act{justify-content:flex-start}
 }
-.nest .eb{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:20px 32px 32px;gap:8px}
+.nest .eb{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px 32px 32px;gap:8px}
 .nest .eb .art{width:230px;margin-bottom:6px}
 .nest .eb h3{margin:0;font:700 22px/1.15 var(--fd);letter-spacing:-.03em}
 .nest .eb p{margin:0;font:500 14px/1.55 var(--fb);color:var(--ink2);max-width:310px}

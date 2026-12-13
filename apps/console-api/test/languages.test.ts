@@ -41,6 +41,13 @@ describe('languages', () => {
     expect(progress.reviewed - before.reviewed).toBe(1);
     expect(progress.translated - before.translated).toBeLessThanOrEqual(2);
     expect(progress.translated).toBeGreaterThanOrEqual(2);
+    // The console is English only: its errors stay English, its catalogue is not served, and it is no surface here.
+    await h.c('PUT', '/console/v1/languages/fr/text', { token: t, body: { key: 'There is no such part of Tangent to translate.', text: 'Cette partie n’existe pas.', reviewed: false } });
+    const asked = await h.console.inject({ method: 'GET', url: '/console/v1/languages/fr/nope', headers: { authorization: `Bearer ${t}`, 'accept-language': 'fr' } });
+    expect(asked.statusCode).toBe(404);
+    expect(JSON.parse(asked.body).message).toBe('There is no such part of Tangent to translate.');
+    expect((await h.s('GET', '/v1/i18n/console/fr')).status).toBe(404);
+    expect(Object.keys((await h.c('GET', '/console/v1/languages', { token: t })).json[0].surfaces)).not.toContain('console');
   });
 
   it('takes a translator’s sheet back, keeping only texts that keep their values', async () => {
