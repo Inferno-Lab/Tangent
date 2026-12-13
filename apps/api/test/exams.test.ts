@@ -129,7 +129,7 @@ describe('exams the school’s way', () => {
       await h.setSettings({ 'results.rankWithin': 'class' });
     }
     for (const id of ids) await call('POST', `/v1/exams/${id}/publish`);
-    await h.setSettings({ 'exams.weights': { term: 2, unit: 1 } });
+    await h.setSettings({ 'exams.structures': [], 'exams.weights': { term: 2, unit: 1 } });
     try {
       const r = (await call('GET', `/v1/reports/results-year?classId=${await h.classId('9 B')}`)).json;
       expect(r.columns.map((c: any) => c.key)).toEqual(['student', 'class', 'exams', 'pct', 'grade']);

@@ -51,6 +51,68 @@ describe('fee categories', () => {
   });
 });
 
+describe('fees in parts, concessions and years', () => {
+  const fees = async () => (await call('GET', '/v1/setup')).json.find((s: any) => s.kind === 'fee_structures').rows;
+  const bills = async (id: string) => (await call('GET', `/v1/fees/invoices?studentId=${id}`)).json;
+
+  it('bills a fee by its plan, takes a concession off, and works bills to come out again when one is given', async () => {
+    const today = schoolToday(), soon = addDays(today, 45);
+    await h.setSettings({
+      'fees.plans': [{ key: 'two', name: 'In two', parts: [{ key: 'a', name: 'First', month: 1, day: 1, share: 40 }, { key: 'b', name: 'Second', month: Number(soon.slice(5, 7)), day: Number(soon.slice(8)), share: 60 }] }],
+      'fees.concessions': [{ key: 'staff', name: 'Staff child', who: 'category', categories: ['staff'], amount: 25 }, { key: 'award', name: 'Award', who: 'chosen', amount: 50 }],
+      'fees.categories': [{ key: 'staff', name: 'Staff child' }],
+    });
+    try {
+      const [a, b] = (await call('GET', `/v1/students?classId=${await h.classId('4 A')}`)).json.items.map((s: any) => s.id);
+      await call('PATCH', `/v1/students/${a}`, { feeCategory: 'staff' });
+      const put = await call('PUT', '/v1/setup/fee_structures', { row: { grade: '4', head: 'tuition', title: 'Plan check', amount: '1000', due_on: soon, plan: 'In two' } });
+      expect(put.status, JSON.stringify(put.json)).toBe(200);
+      const fee = (await fees()).find((r: any) => r.title === 'Plan check');
+      expect(fee.plan).toBe('two');
+      expect((await call('POST', `/v1/setup/fee_structures/${fee.id}/apply`)).json.created).toBeGreaterThan(2);
+      expect((await call('POST', `/v1/setup/fee_structures/${fee.id}/apply`)).json.created).toBe(0);
+      const of = async (id: string, part: string) => (await bills(id)).find((i: any) => i.title === `Plan check · ${part}`);
+      expect(await of(a, 'Second')).toMatchObject({ amount: 450, full: 600, concession: 'Staff child', dueOn: soon });
+      expect(await of(b, 'First')).toMatchObject({ amount: 400, full: null, concession: '' });
+      // Given by hand: only what is still to come changes, and taking it back puts the bill right again.
+      expect((await call('PUT', '/v1/fees/concessions', { studentId: b, concession: 'award', given: true })).status).toBe(400);
+      expect((await call('PUT', '/v1/fees/concessions', { studentId: b, concession: 'award', given: true, reason: 'Chess team' })).json).toMatchObject([{ key: 'award', given: true }]);
+      expect(await of(b, 'Second')).toMatchObject({ amount: 300, full: 600, concession: 'Award' });
+      const detail = (await call('GET', `/v1/fees/invoice/${(await of(b, 'Second')).id}`)).json;
+      expect(detail).toMatchObject({ amount: 300, full: 600, outstanding: 300 });
+      await call('PUT', '/v1/fees/concessions', { studentId: b, concession: 'award', given: false });
+      expect(await of(b, 'Second')).toMatchObject({ amount: 600, full: null });
+      await call('PATCH', `/v1/students/${a}`, { feeCategory: '' });
+      expect(await of(a, 'Second')).toMatchObject({ amount: 600, full: null });
+      // A plan the school dropped stops the bill instead of charging the whole fee at once.
+      await h.setSettings({ 'fees.plans': [] });
+      expect((await call('POST', `/v1/setup/fee_structures/${fee.id}/apply`)).status).toBe(409);
+    } finally {
+      await h.setSettings({ 'fees.plans': [], 'fees.concessions': [], 'fees.categories': [] });
+    }
+  });
+
+  it('keeps each year its own fees: the draft copies them raised, and removing it takes only its own', async () => {
+    const year = (await call('GET', '/v1/year')).json.years.find((y: any) => y.status === 'current');
+    const was = await fees();
+    const n = Number(year.startsOn.slice(0, 4)) + 1;
+    const label = `${n}-${String(n + 1).slice(2)}`;
+    const made = await call('POST', '/v1/year', { label, startsOn: addDays(year.endsOn, 1), endsOn: addDays(year.endsOn, 360), raisePct: 10 });
+    expect(made.status, JSON.stringify(made.json)).toBeLessThan(300);
+    const draft = (await call('GET', '/v1/year')).json.years.find((y: any) => y.status === 'draft');
+    const rows = await fees();
+    const next = rows.filter((r: any) => r.year === label);
+    expect(next).toHaveLength(was.length);
+    expect(rows.filter((r: any) => r.year === year.label)).toEqual(was);
+    const one = was.find((r: any) => Number(r.amount) === 1000) ?? was[0];
+    expect(next.some((r: any) => r.grade === one.grade && Number(r.amount) === Math.round(Number(one.amount) * 110) / 100)).toBe(true);
+    // Nobody is in their new grade yet, so next year's fee cannot be billed.
+    expect((await call('POST', `/v1/setup/fee_structures/${next[0].id}/apply`)).status).toBe(409);
+    expect((await call('DELETE', `/v1/year/${draft.id}`)).status).toBeLessThan(300);
+    expect(await fees()).toEqual(was);
+  });
+});
+
 describe('late fees and reminders', () => {
   it('charges a fee by the day after the grace days up to the cap, once per run, and catches up a missed run', async () => {
     const t = await pool();

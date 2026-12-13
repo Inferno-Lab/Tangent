@@ -704,8 +704,8 @@ export class FamilyService {
     const w = await this.who(t, user);
     if (w.kind === 'student') throw forbidden('Fees are for parents to see.');
     await this.mayStudent(w, studentId, t);
-    const inv = await t.pool.query<{ id: string; title: string; amount: number; waived_amount: number; due_on: string; paid: string; last: string | null; method: string | null; reference: string | null }>(
-      `select i.id, i.title, i.amount, i.waived_amount, i.due_on::text, coalesce((select sum(amount - refunded) from payments p where p.invoice_id = i.id), 0) paid,
+    const inv = await t.pool.query<{ id: string; title: string; amount: number; waived_amount: number; full_amount: number | null; concession: string; due_on: string; paid: string; last: string | null; method: string | null; reference: string | null }>(
+      `select i.id, i.title, i.amount, i.waived_amount, i.full_amount, i.concession, i.due_on::text, coalesce((select sum(amount - refunded) from payments p where p.invoice_id = i.id), 0) paid,
          (select paid_on::text from payments p where p.invoice_id = i.id order by paid_on desc limit 1) last, (select method from payments p where p.invoice_id = i.id order by paid_on desc limit 1) method,
          (select coalesce(reference, receipt_no) from payments p where p.invoice_id = i.id order by paid_on desc limit 1) reference
        from fee_invoices i where i.student_id = $1 order by i.due_on, i.id`, [studentId]);
@@ -715,7 +715,7 @@ export class FamilyService {
     return {
       studentId, academicYear: year,
       // What is left after part payments, so the app shows (and Pay charges) the same amount the checkout will.
-      installments: inv.rows.map((i) => { const due = i.amount - i.waived_amount; const paid = Number(i.paid) >= due; return { id: i.id, title: i.title, amount: due, balance: roundMoney(Math.max(0, due - Number(i.paid))), dueDate: i.due_on, paid, ...(paid && i.last ? { paidOn: i.last, method: i.method, reference: i.reference } : {}) }; }),
+      installments: inv.rows.map((i) => { const due = i.amount - i.waived_amount; const paid = Number(i.paid) >= due; return { id: i.id, title: i.title, amount: due, balance: roundMoney(Math.max(0, due - Number(i.paid))), dueDate: i.due_on, paid, ...(i.full_amount === null ? {} : { full: i.full_amount, concession: i.concession }), ...(paid && i.last ? { paidOn: i.last, method: i.method, reference: i.reference } : {}) }; }),
       receipts: pay.rows.map((p) => ({ id: p.id, number: p.receipt_no, installmentId: p.invoice_id, title: p.title, amount: p.amount, paidOn: p.paid_on, method: p.method, reference: p.reference })),
     };
   }

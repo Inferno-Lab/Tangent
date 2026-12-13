@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { nextNumber, newId } from '@tangent/db';
-import { type ApprovalKind, type LateRule, fmtDate, schoolCurrency, roundToCurrency, roundMoney, currencyDigits, fmtMoney, addDays, dayName, dayMonth, schoolToday, type FeeHead, type FeeHeadsPut, type FeeSummary, type InvoiceDetail, type InvoiceRow, type PaymentCreate, type ReceiptCancel, type WaiverRequest, type ReceiptTax, receiptTax, tx } from '@tangent/contracts';
+import { type ApprovalKind, type Concession, type ConcessionPut, type ConcessionRow, type LateRule, fmtDate, schoolCurrency, roundToCurrency, roundMoney, currencyDigits, fmtMoney, addDays, dayName, dayMonth, schoolToday, type FeeHead, type FeeHeadsPut, type FeeSummary, type InvoiceDetail, type InvoiceRow, type PaymentCreate, type ReceiptCancel, type WaiverRequest, type ReceiptTax, receiptTax, tx } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { approvalText, keep } from './approval-text.js';
+import { reprice } from './billing.js';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
 
@@ -77,8 +78,8 @@ export class FeesService {
   }
 
   async invoice(t: TenantCtx, id: string): Promise<InvoiceDetail> {
-    const i = (await t.pool.query<{ id: string; student_id: string; title: string; amount: number; waived_amount: number; due_on: string; head: string; name: string; class_name: string; head_name: string | null }>(
-      `select i.id, i.student_id, i.title, i.amount, i.waived_amount, i.due_on::text, i.head, s.name, c.name class_name, h.name head_name
+    const i = (await t.pool.query<{ id: string; student_id: string; title: string; amount: number; waived_amount: number; full_amount: number | null; concession: string; due_on: string; head: string; name: string; class_name: string; head_name: string | null }>(
+      `select i.id, i.student_id, i.title, i.amount, i.waived_amount, i.full_amount, i.concession, i.due_on::text, i.head, s.name, c.name class_name, h.name head_name
        from fee_invoices i join students s on s.id = i.student_id join classes c on c.id = s.class_id left join fee_heads h on h.key = i.head where i.id = $1`, [id])).rows[0];
     if (!i) throw notFound('That invoice');
     const pays = (await t.pool.query<{ id: string; receipt_no: string; amount: number; refunded: number; method: string; paid_on: string; cancelled_at: Date | null; cancel_reason: string }>(
@@ -88,7 +89,7 @@ export class FeesService {
     const paid = pays.reduce((a, p) => a + p.amount - p.refunded, 0);
     const outstanding = Math.max(0, roundMoney(i.amount - i.waived_amount - paid));
     return {
-      id: i.id, studentId: i.student_id, title: i.title, amount: i.amount, paid, dueOn: i.due_on, status: outstanding === 0 ? 'paid' : i.due_on < schoolToday() ? 'overdue' : paid ? 'partial' : 'due',
+      id: i.id, studentId: i.student_id, title: i.title, amount: i.amount, full: i.full_amount, concession: i.concession, paid, dueOn: i.due_on, status: outstanding === 0 ? 'paid' : i.due_on < schoolToday() ? 'overdue' : paid ? 'partial' : 'due',
       studentName: i.name, className: i.class_name, head: i.head, headName: tx(i.head_name ?? i.head), waived: i.waived_amount, outstanding,
       payments: pays.map((p) => ({ id: p.id, receiptNo: p.receipt_no, amount: p.amount, refunded: p.refunded, method: p.method, paidOn: p.paid_on, cancelled: !!p.cancelled_at, cancelReason: p.cancel_reason })),
       pending: pending && { id: pending.id, title: approvalText({ ...pending, subtitle: '', payload: null }).title },
@@ -167,15 +168,35 @@ export class FeesService {
     return this.heads(t);
   }
 
+  /** The concessions the school picks students for, and which of them this student has. */
+  async concessions(t: TenantCtx, studentId: string): Promise<ConcessionRow[]> {
+    const rules = (await this.settings.value<Concession[]>(t, 'fees.concessions', [])).filter((c) => c.who === 'chosen');
+    const given = (await t.pool.query<{ concession: string; reason: string }>('select concession, reason from student_concessions where student_id = $1', [studentId])).rows;
+    return rules.map((c) => { const g = given.find((x) => x.concession === c.key); return { key: c.key, name: c.name, given: !!g, reason: g?.reason ?? '' }; });
+  }
+
+  /** Gives a student a concession or takes it back; their bills still to come follow at once, what is due or paid stays. */
+  async giveConcession(t: TenantCtx, user: { id: string; name: string }, b: ConcessionPut): Promise<ConcessionRow[]> {
+    const rule = (await this.settings.value<Concession[]>(t, 'fees.concessions', [])).find((c) => c.key === b.concession && c.who === 'chosen');
+    if (!rule) throw new ApiError('validation', tx('Choose one of the school’s concessions.'), { fields: { concession: tx('Choose from the list.') } });
+    if (!(await t.pool.query("select 1 from students where id = $1 and status = 'active'", [b.studentId])).rowCount) throw notFound('That student');
+    if (b.given && b.reason.length < 3) throw new ApiError('validation', tx('Say why.'), { fields: { reason: tx('Say why.') } });
+    if (b.given) await t.pool.query('insert into student_concessions (student_id, concession, reason, by_name) values ($1,$2,$3,$4) on conflict (student_id, concession) do update set reason = excluded.reason, by_name = excluded.by_name', [b.studentId, b.concession, b.reason, user.name]);
+    else await t.pool.query('delete from student_concessions where student_id = $1 and concession = $2', [b.studentId, b.concession]);
+    const changed = await reprice(t, this.settings, b.studentId);
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: b.given ? 'fee.concession_given' : 'fee.concession_taken', entity: 'student', entityId: b.studentId, detail: { name: rule.name, count: changed } });
+    return this.concessions(t, b.studentId);
+  }
+
   async invoices(t: TenantCtx, studentId: string): Promise<InvoiceRow[]> {
-    const { rows } = await t.pool.query<{ id: string; student_id: string; title: string; amount: number; waived: number; paid: string; due_on: string }>(
-      `select i.id, i.student_id, i.title, i.amount, i.waived_amount waived, coalesce((select sum(amount - refunded) from payments where invoice_id = i.id),0) paid, to_char(i.due_on,'YYYY-MM-DD') due_on
+    const { rows } = await t.pool.query<{ id: string; student_id: string; title: string; amount: number; waived: number; full: number | null; concession: string; paid: string; due_on: string }>(
+      `select i.id, i.student_id, i.title, i.amount, i.waived_amount waived, i.full_amount "full", i.concession, coalesce((select sum(amount - refunded) from payments where invoice_id = i.id),0) paid, to_char(i.due_on,'YYYY-MM-DD') due_on
        from fee_invoices i where i.student_id = $1 order by i.due_on desc, i.title, i.id`, [studentId]);
     const today = schoolToday();
     return rows.map((r) => {
       const net = roundMoney(r.amount - r.waived);
       const paid = roundMoney(Number(r.paid));
-      return { id: r.id, studentId: r.student_id, title: r.title, amount: net, paid, dueOn: r.due_on, status: paid >= net ? 'paid' : r.due_on < today ? 'overdue' : paid > 0 ? 'partial' : 'due' };
+      return { id: r.id, studentId: r.student_id, title: r.title, amount: net, full: r.full, concession: r.concession, paid, dueOn: r.due_on, status: paid >= net ? 'paid' : r.due_on < today ? 'overdue' : paid > 0 ? 'partial' : 'due' };
     });
   }
 

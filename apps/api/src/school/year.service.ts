@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { schoolToday, type LeaverInput, type LeavingDetails, type NewYearInput, type PromotionInput, type PromotionPreview, type YearView, tx } from '@tangent/contracts';
+import { roundToCurrency, schoolToday, type LeaverInput, type LeavingDetails, type NewYearInput, type PromotionInput, type PromotionPreview, type YearView, tx } from '@tangent/contracts';
 import { newId, type Job } from '@tangent/db';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
@@ -47,14 +47,15 @@ export class YearService implements OnModuleInit {
   async createYear(t: TenantCtx, user: User, b: NewYearInput): Promise<void> {
     if (b.endsOn <= b.startsOn) throw new ApiError('validation', 'The year must end after it starts.', { fields: { endsOn: 'After the start.' } });
     if ((await t.pool.query("select 1 from academic_years where status = 'draft'")).rowCount) throw new ApiError('conflict', 'A new year is already drafted. Start it or change it first.');
-    const cur = (await t.pool.query<{ ends_on: string }>("select ends_on::text from academic_years where status = 'current' limit 1")).rows[0];
+    const cur = (await t.pool.query<{ id: string; ends_on: string }>("select id, ends_on::text from academic_years where status = 'current' limit 1")).rows[0];
     if (cur && b.startsOn <= cur.ends_on) throw new ApiError('validation', 'The new year must start after the current one ends.', { fields: { startsOn: tx('After {ends_on}.', { ends_on: cur.ends_on }) } });
     const id = newId('yr');
     await t.pool.query("insert into academic_years (id, label, starts_on, ends_on, current, status) values ($1,$2,$3,$4,false,'draft')", [id, b.label, b.startsOn, b.endsOn]);
+    if (cur) await copyFees(t.pool, cur.id, id, b.raisePct);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'year.drafted', entity: 'year', entityId: id, detail: { label: b.label } });
   }
 
-  /** Starts the drafted year: its classes, terms (copied a year on) and fee due dates (a year on) move to it; the old year is archived. */
+  /** Starts the drafted year: its classes move to it and its terms are copied a year on; the old year is archived and keeps its own fees. */
   async startYear(t: TenantCtx, user: User, id: string): Promise<void> {
     const y = (await t.pool.query<{ status: string; starts_on: Date }>('select status, starts_on from academic_years where id = $1', [id])).rows[0];
     if (!y) throw notFound('That year');
@@ -73,14 +74,10 @@ export class YearService implements OnModuleInit {
         const shift = Math.round((y.starts_on.getTime() - old.starts_on.getTime()) / 86_400_000);
         await client.query(`insert into terms (id, year_id, name, starts_on, ends_on) select 'trm_' || substr(md5(random()::text), 1, 12), $2, name, starts_on + $3::int, ends_on + $3::int from terms where year_id = $1`, [old.id, id, shift]);
         await client.query(`insert into reporting_periods (id, year_id, name, starts_on, ends_on) select 'rpd_' || substr(md5(random()::text), 1, 12), $2, name, starts_on + $3::int, ends_on + $3::int from reporting_periods where year_id = $1`, [old.id, id, shift]);
-        await client.query('update fee_structures set due_on = due_on + $1::int', [shift]);
-        // A fee's title names its year (Tuition Q1 2026-27): it now names the new one, written as the school wrote it.
-        const from = old.starts_on.getUTCFullYear(), to = y.starts_on.getUTCFullYear();
-        for (const f of (await client.query<{ id: string; title: string }>('select id, title from fee_structures')).rows) {
-          const title = rollYear(f.title, from, to);
-          if (title !== f.title) await client.query('update fee_structures set title = $2 where id = $1', [f.id, title]);
-        }
+        // A year drafted before its fees were set, or added as a row, gets last year's now.
+        if (!(await client.query('select 1 from fee_structures where year_id = $1 limit 1', [id])).rowCount) await copyFees(client, old.id, id, 0);
       }
+      await client.query('update fee_structures set year_id = $1 where year_id is null', [id]);
       await client.query("update academic_years set status = 'current', current = true where id = $1", [id]);
       await client.query('commit');
     } catch (e) {
@@ -93,6 +90,8 @@ export class YearService implements OnModuleInit {
   }
 
   async deleteDraft(t: TenantCtx, user: User, id: string): Promise<void> {
+    await t.pool.query("delete from fee_structures where year_id = $1 and exists (select 1 from academic_years where id = $1 and status = 'draft') and not exists (select 1 from fee_invoices i join fee_structures f on f.id = i.structure_id where f.year_id = $1)", [id]);
+    if ((await t.pool.query("select 1 from fee_structures f join academic_years y on y.id = f.year_id where y.id = $1 and y.status = 'draft' limit 1", [id])).rowCount) throw new ApiError('conflict', tx('Students are already billed for this year, so the draft stays.'));
     const r = await t.pool.query("delete from academic_years where id = $1 and status = 'draft'", [id]);
     if (!r.rowCount) throw new ApiError('conflict', 'Only a drafted year can be removed.');
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'year.draft.deleted', entity: 'year', entityId: id });
@@ -249,6 +248,21 @@ async function letGo(db: Db, ids: string[]): Promise<void> {
   await db.query(`update approvals set status = 'withdrawn', decided_at = now(), decision_note = 'Left the school'
     where status = 'pending' and ((kind = 'leave' and payload->>'studentId' = any($1)) or (kind = 'gate_pass' and subject_ref = any($1)))`, [ids]);
   await db.query("update gate_passes set state = 'cancelled' where student_id = any($1) and state in ('consent','pending')", [ids]);
+}
+
+/**
+ * Next year's fees, from this year's: due a year on, each title naming the new year (Tuition Q1 2026-27) as the school wrote it, and
+ * raised by a percentage if asked. This year's stay as they were billed.
+ */
+async function copyFees(db: Db, from: string, to: string, raisePct: number): Promise<void> {
+  const { rows } = (await db.query(
+    `select f.head, f.title, f.amount::float8 amount, (f.due_on + (n.starts_on - y.starts_on))::text due_on, f.grade, f.category, f.plan, f.choice_id,
+       extract(year from y.starts_on)::int "from", extract(year from n.starts_on)::int "to" from fee_structures f join academic_years y on y.id = f.year_id, academic_years n where f.year_id = $1 and n.id = $2`, [from, to])) as unknown as { rows: Record<string, unknown>[] };
+  if (!rows.length) return;
+  await db.query(
+    `insert into fee_structures (id, year_id, head, title, amount, due_on, grade, category, plan, choice_id)
+     select id, $2, head, title, amount, due_on, grade, category, plan, choice_id from jsonb_to_recordset($1::jsonb) as x(id text, head text, title text, amount numeric, due_on date, grade int, category text, plan text, choice_id text)`,
+    [JSON.stringify(rows.map((f) => ({ ...f, id: newId('fst'), title: rollYear(f.title as string, f.from as number, f.to as number), amount: roundToCurrency((f.amount as number) * (1 + raisePct / 100)) }))), to]);
 }
 
 /** A title's year (2026-27, 2026–27, 2026/27, 2026-2027, or 2026 alone) moved from the year starting in `from` to the one starting in `to`. */

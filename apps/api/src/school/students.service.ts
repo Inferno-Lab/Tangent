@@ -8,7 +8,7 @@ import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, checkLeaveClash } from './support.js';
 import { LearningService } from './learning.service.js';
 import { leaveOnRegister } from './attendance.service.js';
-import { billJoiner } from './setup.js';
+import { billJoiner, reprice } from './billing.js';
 
 const FEE_HORIZON_DAYS = 30;
 
@@ -379,7 +379,7 @@ export class StudentsService {
       client.release();
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.created', entity: 'student', entityId: id, detail: { name } });
-    if ((await this.settings.effective(t)).modules.includes('fees')) await billJoiner(t, id, (head, amount) => this.settings.billed(t, head, amount));
+    if ((await this.settings.effective(t)).modules.includes('fees')) await billJoiner(t, this.settings, id);
     return this.detail(t, id, user.permissions);
   }
 
@@ -409,6 +409,8 @@ export class StudentsService {
     if (set.length) {
       await t.pool.query(`update students set ${set.map((k, i) => `${cols[k]} = $${i + 2}`).join(', ')} where id = $1`, [id, ...set.map((k) => (b[k] === '' ? null : b[k]))]);
     }
+    // Another fee category can carry another concession: bills still to come follow it.
+    if (b.feeCategory !== undefined && (await this.settings.effective(t)).features.includes('fees.concessions')) await reprice(t, this.settings, id);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: b.classId && b.classId !== was.class_id ? 'student.moved' : 'student.edited', entity: 'student', entityId: id, detail: { fields: set.join(', ') } });
     return this.detail(t, id, user.permissions);
   }

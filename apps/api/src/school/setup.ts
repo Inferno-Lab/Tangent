@@ -1,17 +1,19 @@
 import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Post, Put } from '@nestjs/common';
 import { SETUP_KINDS, SetupSave, importKind, schoolCountry, schoolToday, schoolZone, tx, type SetupSection } from '@tangent/contracts';
-import { commitImport, exportRows, newId, previewImport } from '@tangent/db';
+import { commitImport, exportRows, previewImport } from '@tangent/db';
 import { maySetUp } from '@tangent/config-engine';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { Core, CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, SettingsService } from './support.js';
 import { HubService } from './hub.service.js';
+import { billFee, feeOf } from './billing.js';
 
 // `kept`: what to say when the row is held by its records rather than by people still in it (`peopleIn` finds those people:
 // a delete blocked by several keys reports whichever fires first, and that order changes whenever a key is made again).
 const REMOVE: Record<string, { sql: string; inUse: string; kept?: string; peopleIn?: string }> = {
-  years: { sql: 'delete from academic_years where id = $1', inUse: tx('Classes still belong to this year. Move them to another year first.') },
+  years: { sql: 'delete from academic_years where id = $1', inUse: tx('Classes still belong to this year. Move them to another year first.'),
+    kept: tx('This year keeps its fees and results, so it stays.'), peopleIn: 'select 1 from classes where year_id = $1 limit 1' },
   terms: { sql: 'delete from terms where id = $1', inUse: tx('Something still uses this term.') },
   holidays: { sql: "delete from events where id = $1 and kind = 'holiday'", inUse: tx('Something still uses this holiday.') },
   classes: { sql: 'delete from classes where id = $1', inUse: tx('Students are still in this class. Move them to another class first.'),
@@ -99,6 +101,7 @@ export class SetupService {
   async remove(t: TenantCtx, key: string, id: string, user: { id: string; name: string; permissions: readonly string[] }): Promise<SetupSection[]> {
     await this.open(t, key, user.permissions);
     if (key === 'subjects' && (await t.pool.query('select 1 from option_choices where $1 = any(subject_ids)', [id])).rowCount) throw new ApiError('conflict', tx('Students choose this subject as an option. Take it off the option first.'));
+    if (key === 'fee_structures' && (await feeOf(t, id))?.status === 'archived') throw new ApiError('conflict', tx('{year} is over: its fees are kept as they were.', { year: (await feeOf(t, id))!.label! }));
     try {
       const { rowCount } = await t.pool.query(REMOVE[key]!.sql, [id]);
       if (!rowCount) throw notFound('That row');
@@ -115,24 +118,18 @@ export class SetupService {
     return this.sections(t);
   }
 
-  /** Bills every active student in the fee's grade (or every grade) once: a student who already has a fee with this name is left alone. */
+  /** Bills every active student the fee is for, once: a student who already has it this year is left alone. */
   async apply(t: TenantCtx, id: string, user: { id: string; name: string }): Promise<{ created: number }> {
-    const fee = (await t.pool.query<{ head: string; title: string; amount: number; due_on: string; grade: number | null; category: string | null }>('select head, title, amount, due_on::text, grade, category from fee_structures where id = $1', [id])).rows[0];
+    const fee = await feeOf(t, id);
     if (!fee) throw notFound('That fee');
-    // A category's own fee goes to that category only; the everyone fee goes to every other student, and to a category's
-    // students only where the category has no fee of its own for that head (for their grade or every grade).
-    const { rows } = await t.pool.query<{ id: string }>(
-      `select s.id from students s join classes c on c.id = s.class_id where s.status = 'active' and ($1::int is null or c.grade = $1)
-       and not exists (select 1 from fee_invoices i where i.student_id = s.id and lower(i.title) = lower($2))
-       and (case when $3::text is not null then s.fee_category = $3
-            else s.fee_category is null or not exists (select 1 from fee_structures o where o.category = s.fee_category and o.head = $4 and (o.grade is null or o.grade = c.grade)) end)`,
-      [fee.grade, fee.title, fee.category, fee.head]);
-    if (rows.length) {
-      await t.pool.query('insert into fee_invoices (id, student_id, head, title, amount, due_on) select unnest($1::text[]), unnest($2::text[]), $3, $4, $5, $6',
-        [rows.map(() => newId('inv')), rows.map((r) => r.id), fee.head, fee.title, await this.settings.billed(t, fee.head, fee.amount), fee.due_on]);
+    if (fee.status === 'archived') throw new ApiError('conflict', tx('{year} is over: its fees are kept as they were.', { year: fee.label! }));
+    // Next year's fee is for the grade a student moves up to, so it waits until they have.
+    if (fee.status === 'draft' && !(await t.pool.query('select 1 from promotion_runs where to_year = $1 and undone_at is null', [fee.year_id])).rowCount) {
+      throw new ApiError('conflict', tx('Promote students into {year} first, so each is billed for their new grade.', { year: fee.label! }));
     }
-    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'fee.assigned', entity: 'fee_structure', entityId: id, detail: { count: rows.length, title: fee.title, amount: fee.amount } });
-    return { created: rows.length };
+    const created = await billFee(t, this.settings, fee);
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'fee.assigned', entity: 'fee_structure', entityId: id, detail: { count: created, title: fee.title, amount: fee.amount } });
+    return { created };
   }
 }
 
@@ -166,24 +163,4 @@ export class SetupController {
   apply(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<{ created: number }> {
     return this.setup.apply(t, id, u);
   }
-}
-
-/**
- * A student who joins after the school billed a fee gets the fees still to come (due today or later) exactly as everyone else was
- * billed, by grade and category; a fee already due is the office's to decide (Fee structure: Apply), so nobody pays for a term
- * they missed without someone choosing it.
- */
-export async function billJoiner(t: TenantCtx, studentId: string, billed: (head: string, amount: number) => Promise<number>): Promise<number> {
-  const { rows } = await t.pool.query<{ head: string; title: string; amount: number; due_on: string }>(
-    `select f.head, f.title, f.amount, f.due_on::text from fee_structures f join students s on s.id = $1 join classes c on c.id = s.class_id
-     where f.due_on >= $2::date and (f.grade is null or f.grade = c.grade)
-       and exists (select 1 from fee_invoices x where lower(x.title) = lower(f.title) and x.student_id <> s.id)
-       and not exists (select 1 from fee_invoices i where i.student_id = s.id and lower(i.title) = lower(f.title))
-       and (case when f.category is not null then s.fee_category = f.category
-            else s.fee_category is null or not exists (select 1 from fee_structures o where o.category = s.fee_category and o.head = f.head and (o.grade is null or o.grade = c.grade)) end)`,
-    [studentId, schoolToday()]);
-  for (const f of rows) {
-    await t.pool.query('insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,$3,$4,$5,$6)', [newId('inv'), studentId, f.head, f.title, await billed(f.head, f.amount), f.due_on]);
-  }
-  return rows.length;
 }
