@@ -3190,5 +3190,13 @@
  "Marked a cheque cleared": "चेक क्लियर किया",
  "Marked a cheque bounced": "चेक लौटा दर्ज किया",
  "A bill is listed twice": "एक बिल दो बार है",
- "Choose what is paid": "चुनें क्या भरा गया"
+ "Choose what is paid": "चुनें क्या भरा गया",
+ "Fee heads taxed at their own rate": "अपनी अलग टैक्स दर वाले फ़ीस हेड",
+ "A head here is taxed at its own rate instead of the tax rate above (0: no tax on it). Empty: the fee heads that carry tax take the one rate.": "यहाँ लिखे हेड पर ऊपर की दर की जगह उसकी अपनी दर लगती है (0: कोई टैक्स नहीं)। खाली: टैक्स वाले सब हेड पर एक ही दर।",
+ "A fee head is listed twice": "एक फ़ीस हेड दो बार है",
+ "What a no-dues certificate checks": "नो-ड्यूज़ सर्टिफ़िकेट क्या जाँचता है",
+ "Fees already due": "जो फ़ीस देय हो चुकी है",
+ "Bills still to come": "आगे के बिल भी",
+ "Library items not returned": "लाइब्रेरी की लौटाई न गई चीज़ें",
+ "For certificate types that need nothing owed. None ticked: nothing is checked.": "उन सर्टिफ़िकेट के लिए जिनमें कुछ बाकी नहीं होना चाहिए। कुछ न चुना: कुछ नहीं जाँचा जाता।"
 }

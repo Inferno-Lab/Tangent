@@ -3,7 +3,7 @@ import { StaleSettings, newId, recordSettingsVersion, writeSettings } from '@tan
 import { checkSchoolChanges, maySetting, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import { ApiError, forbidden } from '@tangent/nest-kit';
 import type { Registry } from '@tangent/tenancy';
-import { AppSignIn, DEFAULT_APP_SIGN_IN, type AppRoleKey, type AppSignInRule, formatMessage, tx, type ApprovalKind, TimetableCycle, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc, shownFields } from '@tangent/contracts';
+import { taxRateOn, AppSignIn, DEFAULT_APP_SIGN_IN, type AppRoleKey, type AppSignInRule, formatMessage, tx, type ApprovalKind, TimetableCycle, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc, shownFields } from '@tangent/contracts';
 import { approvalText, keep } from './approval-text.js';
 import { REGISTRY, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
@@ -213,8 +213,8 @@ export class SettingsService {
   async billed(t: TenantCtx, head: string, amount: number): Promise<number> {
     const cfg = await this.effective(t);
     const v = cfg.settings;
-    if (!cfg.features.includes('fees.taxReceipts') || v['tax.inclusive'] !== false || !v['tax.number'] || !((v['tax.heads'] as string[] | undefined) ?? []).includes(head)) return amount;
-    return amount + roundToCurrency((amount * Number(v['tax.ratePct'] ?? 0)) / 100);
+    if (!cfg.features.includes('fees.taxReceipts') || v['tax.inclusive'] !== false || !v['tax.number']) return amount;
+    return amount + roundToCurrency((amount * taxRateOn(v, head)) / 100);
   }
 
   /** A record's custom-field values checked against the school's fields (§3.6.3); `whole` for a new record (required ones needed). */

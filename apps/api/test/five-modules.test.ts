@@ -456,6 +456,13 @@ describe('certificates', () => {
     const owed = await decide(admin, await approvalOf('certificate', 'certificateId', lc.json.id), 'approve');
     expect(owed.status).toBe(409);
     expect(owed.json.message).toMatch(/owed/);
+    // What counts is the school's: without fees on its list, the same request goes through.
+    await h.setSettings({ 'certificates.dues': ['library'] });
+    try {
+      expect((await decide(admin, await approvalOf('certificate', 'certificateId', lc.json.id), 'approve')).status).toBe(200);
+    } finally {
+      await h.setSettings({ 'certificates.dues': ['fees', 'library'] });
+    }
   });
 
   it('takes a leaving certificate request while the child is on the roll, issues it only once they are marked as left, and only once', async () => {

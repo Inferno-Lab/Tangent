@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readAmount, readReceiptTax, receiptTax, fmtDate, fmtMoney, fmtMoneyShort, isCurrency, isLocale, isZone, schoolInstant, schoolMinutes, schoolToday, zoneOffsetMinutes } from './locale.js';
+import { readAmount, readReceiptTax, receiptTax, taxRateOn, fmtDate, fmtMoney, fmtMoneyShort, isCurrency, isLocale, isZone, schoolInstant, schoolMinutes, schoolToday, zoneOffsetMinutes } from './locale.js';
 
 describe('a school’s own clock', () => {
   it('“today” is the school’s day, not the server’s', () => {
@@ -106,5 +106,16 @@ describe('an amount typed the school’s way', () => {
     expect(readAmount('12.5', 'ja-JP', 'JPY')).toBe(13);
     expect(readAmount('١٢٫٥', 'ar-AE', 'AED')).toBe(12.5);
     for (const bad of ['', 'abc', '-5', '1.2.3']) expect(readAmount(bad, 'en-GB', 'GBP')).toBeNaN();
+  });
+});
+
+describe('the tax rate on a fee head', () => {
+  it('takes a head’s own rate first, then the school’s rate on its taxed heads, else none', () => {
+    const v = { 'tax.ratePct': 18, 'tax.heads': ['transport', 'lab'], 'tax.headRates': [{ key: 'a', head: 'lab', ratePct: 5 }, { key: 'b', head: 'canteen', ratePct: 12 }] };
+    expect(taxRateOn(v, 'transport')).toBe(18);
+    expect(taxRateOn(v, 'lab')).toBe(5);
+    expect(taxRateOn(v, 'canteen')).toBe(12);
+    expect(taxRateOn(v, 'tuition')).toBe(0);
+    expect(taxRateOn({}, 'tuition')).toBe(0);
   });
 });

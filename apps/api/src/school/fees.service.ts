@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { nextNumber, newId } from '@tangent/db';
-import { type ApprovalKind, type ChequeResult, type FeeCredit, type ReceiptCreate, type ReceiptDone, type Concession, type ConcessionPut, type ConcessionRow, type LateRule, fmtDate, schoolCurrency, roundToCurrency, roundMoney, currencyDigits, fmtMoney, addDays, dayName, dayMonth, schoolToday, type FeeHead, type FeeHeadsPut, type FeeSummary, type InvoiceDetail, type InvoiceRow, type PaymentCreate, type ReceiptCancel, type WaiverRequest, type ReceiptTax, receiptTax, tx } from '@tangent/contracts';
+import { taxRateOn, type ApprovalKind, type ChequeResult, type FeeCredit, type ReceiptCreate, type ReceiptDone, type Concession, type ConcessionPut, type ConcessionRow, type LateRule, fmtDate, schoolCurrency, roundToCurrency, roundMoney, currencyDigits, fmtMoney, addDays, dayName, dayMonth, schoolToday, type FeeHead, type FeeHeadsPut, type FeeSummary, type InvoiceDetail, type InvoiceRow, type PaymentCreate, type ReceiptCancel, type WaiverRequest, type ReceiptTax, receiptTax, tx } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { approvalText, keep } from './approval-text.js';
 import { reprice, settleCredit } from './billing.js';
@@ -212,8 +212,8 @@ export class FeesService {
     const cfg = await this.settings.effective(t);
     if (!cfg.features.includes('fees.taxReceipts')) return null;
     const v = cfg.settings;
-    const rate = Number(v['tax.ratePct'] ?? 0);
-    if (!((v['tax.heads'] as string[] | undefined) ?? []).includes(head) || !rate || !v['tax.number']) return null;
+    const rate = taxRateOn(v, head);
+    if (!rate || !v['tax.number']) return null;
     return receiptTax({ name: String(v['tax.name']), number: String(v['tax.number']), numberLabel: String(v['tax.numberLabel']), code: String(v['tax.code'] ?? ''),
       codeLabel: String(v['tax.codeLabel'] ?? ''), ratePct: rate, inclusive: v['tax.inclusive'] !== false, split: (v['tax.split'] as { name: string; sharePct: number }[]) ?? [] }, amount, roundToCurrency);
   }

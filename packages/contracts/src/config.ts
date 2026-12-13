@@ -337,6 +337,9 @@ export const SchoolSettingsSchema = z.object({
   'tax.split': z.array(z.object({ name: z.string().trim().min(1).max(20), sharePct: z.number().min(0).max(100) })).max(4)
     .refine((l) => !l.length || Math.abs(l.reduce((a, x) => a + x.sharePct, 0) - 100) < 0.01, 'The parts add up to 100%').default([]),
   'tax.heads': z.array(z.string()).default([]),
+  // A head taxed at another rate than tax.ratePct (a reduced or zero rate), whether or not it is in tax.heads.
+  'tax.headRates': z.array(z.object({ key: z.string().trim().min(1).max(40), head: z.string().trim().min(1).max(40), ratePct: z.number().min(0).max(50) })).max(30)
+    .refine((l) => new Set(l.map((r) => r.head)).size === l.length, 'A fee head is listed twice').default([]),
   // Refunds above this amount (in the school’s currency) need a second person in the school (fees.refund on both).
   // 0: every refund needs a second person until the school sets an amount in its own currency.
   'fees.refundApprovalAbove': z.number().int().min(0).max(10_000_000).default(0),
@@ -468,6 +471,8 @@ export const SchoolSettingsSchema = z.object({
   'visitors.pickupCode': z.boolean().default(true),
   // Certificates: each kind's words, fee and checks, and the series they are numbered in.
   'certificates.types': CertificateTypes.default(DEFAULT_CERTIFICATE_TYPES),
+  // What a certificate that needs no dues (its type's noDues) checks: fees already due, every bill still to come, library items out.
+  'certificates.dues': z.array(z.enum(['fees', 'feesAhead', 'library'])).max(3).default(['fees', 'library']),
   'certificates.number': z.string().trim().min(1).max(40).superRefine(seriesCheck).default('CERT-{yyyy}-{seq:4}'),
   // Who signs in to the app, and what each role sees: its bottom tabs, Home cards and quick buttons.
   'app.roles': z.array(z.enum(APP_ROLE_KEYS)).default(['parent', 'teacher']),

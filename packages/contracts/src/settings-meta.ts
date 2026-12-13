@@ -287,6 +287,10 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'tax.inclusive': { group: 'fees', label: 'Fees include the tax', kind: 'bool', help: 'On: the receipt shows the tax inside each fee. Off: the tax is added on top of the fee when it is billed.' },
   'tax.split': { group: 'fees', label: 'Parts of the tax on a receipt', kind: 'taxSplit', help: 'Where a country shows the tax in parts (central and state GST in India), each part and its share. Empty: one line.' }, // india-pack: an example
   'tax.heads': { group: 'fees', label: 'Fee heads that carry tax', kind: 'multi', help: 'From the school’s own fee heads.' },
+  'tax.headRates': { group: 'fees', label: 'Fee heads taxed at their own rate', kind: 'rows', help: 'A head here is taxed at its own rate instead of the tax rate above (0: no tax on it). Empty: the fee heads that carry tax take the one rate.', rows: [
+    { key: 'head', label: 'Fee head', kind: 'enum', from: '@feeHeads' },
+    { key: 'ratePct', label: 'Tax rate (%)', kind: 'number', min: 0, max: 50, decimals: true },
+  ] },
   'fees.refundApprovalAbove': { group: 'fees', label: 'Refunds above this need a second person (in the school’s currency)', kind: 'number', min: 0, max: 10_000_000, risky: true, help: 'Raising it lets one person refund more on their own, so a change waits for a second person.' },
   'fees.advances': { group: 'fees', label: 'Keep money paid beyond the bills as credit', kind: 'bool', help: 'On: the desk can take more than is due, and the rest is used on the student’s next bills. Off: it takes only what is due.' },
   'fees.bounceCharge': { group: 'fees', label: 'A bounced cheque costs (in the school’s currency)', kind: 'number', min: 0, max: 100_000, help: 'Billed as a fine when a cheque bounces. 0: nothing is charged.' },
@@ -356,6 +360,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
 
   // Certificates
   'certificates.types': { group: 'certificates', label: 'Certificates', kind: 'certificateTypes', help: 'Each with its words and {placeholders}, its own numbering if it has one, its fee, and whether it needs nothing to be owed.' },
+  'certificates.dues': { group: 'certificates', label: 'What a no-dues certificate checks', kind: 'multi', options: [['fees', 'Fees already due'], ['feesAhead', 'Bills still to come'], ['library', 'Library items not returned']], help: 'For certificate types that need nothing owed. None ticked: nothing is checked.' },
   'certificates.number': { group: 'certificates', label: 'Certificate numbers', kind: 'text', example: 'CERT-{yyyy}-{seq:4}', help: 'For certificates without their own numbering. A pattern, like CERT-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
 });
 

@@ -317,7 +317,7 @@ export const MODULES: ModuleManifest[] = localized([
     app: [A('dock', 'fees', 'Fees', ['parent']), A('home', 'dueStack', 'Fees due', ['parent']), A('quick', 'payFees', 'Pay fees', ['parent'], 'fees.onlinePayment')],
     settings: [
       'fees.receiptPrefix', 'fees.receiptStart', 'fees.receiptNote', 'fees.paymentMethods', 'fees.categories', 'fees.plans', 'fees.concessions', 'fees.concessionsAddUp', 'fees.advances', 'fees.bounceCharge', 'fees.lateFeePct', 'fees.lateRule', 'fees.remindDaysBefore', 'fees.reminderDays', 'tax.name', 'tax.number', 'tax.numberLabel',
-      'tax.code', 'tax.codeLabel', 'tax.ratePct', 'tax.inclusive', 'tax.split', 'tax.heads', 'fees.refundApprovalAbove', 'fees.dailyTarget', 'feeStructures.schoolEdits',
+      'tax.code', 'tax.codeLabel', 'tax.ratePct', 'tax.inclusive', 'tax.split', 'tax.heads', 'tax.headRates', 'fees.refundApprovalAbove', 'fees.dailyTarget', 'feeStructures.schoolEdits',
     ],
     permissions: ['fees.read', 'fees.collect', 'fees.waive', 'fees.refund', 'fees.setup'],
     messages: ['fees.reminder', 'fees.overdue', 'fees.receipt', 'fees.receiptCancelled', 'fees.refunded'],
@@ -531,7 +531,7 @@ export const MODULES: ModuleManifest[] = localized([
     features: [],
     pages: [P('cert', 'Certificates', 'certificates', 'G C', '/certificates', 'People', ['certificates.read'], { tabs: [{ key: 'requests', label: 'Requests' }, { key: 'register', label: 'Issued' }, { key: 'cards', label: 'ID cards' }] })],
     app: [A('quick', 'certificates', 'Certificates', ['parent'])],
-    settings: ['certificates.types', 'certificates.number'],
+    settings: ['certificates.types', 'certificates.dues', 'certificates.number'],
     permissions: ['certificates.read', 'certificates.issue'],
     messages: ['certificate.ready', 'certificate.declined', 'certificate.revoked'],
     imports: [],

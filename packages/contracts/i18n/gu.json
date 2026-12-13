@@ -3190,5 +3190,13 @@
  "Marked a cheque cleared": "ચેક ક્લિયર કર્યો",
  "Marked a cheque bounced": "ચેક પાછો આવ્યો નોંધ્યું",
  "A bill is listed twice": "એક બિલ બે વાર છે",
- "Choose what is paid": "શું ભર્યું તે પસંદ કરો"
+ "Choose what is paid": "શું ભર્યું તે પસંદ કરો",
+ "Fee heads taxed at their own rate": "પોતાના અલગ ટેક્સ દરવાળા ફી હેડ",
+ "A head here is taxed at its own rate instead of the tax rate above (0: no tax on it). Empty: the fee heads that carry tax take the one rate.": "અહીં લખેલા હેડ પર ઉપરના દરને બદલે તેનો પોતાનો દર લાગે (0: કોઈ ટેક્સ નહીં). ખાલી: ટેક્સવાળા બધા હેડ પર એક જ દર.",
+ "A fee head is listed twice": "એક ફી હેડ બે વાર છે",
+ "What a no-dues certificate checks": "નો-ડ્યૂઝ સર્ટિફિકેટ શું તપાસે છે",
+ "Fees already due": "જે ફી ભરવાની થઈ ગઈ છે",
+ "Bills still to come": "આગળનાં બિલ પણ",
+ "Library items not returned": "લાઇબ્રેરીની પાછી ન આપેલી વસ્તુઓ",
+ "For certificate types that need nothing owed. None ticked: nothing is checked.": "જે સર્ટિફિકેટમાં કંઈ બાકી ન હોવું જોઈએ તેના માટે. કંઈ પસંદ ન કર્યું: કંઈ તપાસાતું નથી."
 }

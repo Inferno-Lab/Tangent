@@ -135,16 +135,17 @@ export class CertificatesService implements OnModuleInit {
     return rows.map(row);
   }
 
-  /** What stops a no-dues certificate: fees owed, or library items not returned. Null when nothing is owed. */
+  /** What stops a no-dues certificate, among what the school counts (certificates.dues): fees owed, or library items not returned. Null when nothing is owed. */
   private async owed(t: TenantCtx, studentId: string): Promise<string | null> {
     const cfg = await this.settings.effective(t);
-    if (cfg.modules.includes('fees')) {
+    const counts = (cfg.settings['certificates.dues'] as string[] | undefined) ?? ['fees', 'library'];
+    if (cfg.modules.includes('fees') && (counts.includes('fees') || counts.includes('feesAhead'))) {
       const due = Number((await t.pool.query<{ n: string }>(
         `select coalesce(sum(invoice_owed(i)), 0) n
-         from fee_invoices i where i.student_id = $1 and i.due_on <= $2`, [studentId, schoolToday()])).rows[0]!.n);
+         from fee_invoices i where i.student_id = $1 and ($3 or i.due_on <= $2)`, [studentId, schoolToday(), counts.includes('feesAhead')])).rows[0]!.n);
       if (due > 0) return tx('{amount} in fees is owed. The certificate is issued once nothing is owed.', { amount: fmtMoney(due) });
     }
-    if (cfg.modules.includes('library')) {
+    if (cfg.modules.includes('library') && counts.includes('library')) {
       const out = Number((await t.pool.query<{ n: string }>('select count(*) n from library_loans where student_id = $1 and returned_on is null', [studentId])).rows[0]!.n);
       if (out) return tx('{n} library items are not returned. The certificate is issued once nothing is owed.', { n: out });
     }
