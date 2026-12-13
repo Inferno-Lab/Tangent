@@ -321,6 +321,12 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   // Transport
   'transport.nearMinutes': { group: 'transport', label: 'Tell families the bus is near (minutes away)', kind: 'number', min: 2, max: 30 },
   'transport.sessions': { group: 'transport', label: 'Trips a day', kind: 'tripSessions', help: 'Each bus trip the school runs (morning, afternoon, late bus, activity bus) and from what time the driver’s app offers it. A route can run only some of them.' },
+  'transport.feeBy': { group: 'transport', label: 'A rider pays', kind: 'enum', options: [['route', 'Their route’s fee'], ['stop', 'Their stop’s band']], help: 'By band: each stop is in a band (by distance), and the band says what its riders pay. A stop with no band takes the route’s fee.' },
+  'transport.slabs': { group: 'transport', label: 'Bands for stops', kind: 'rows', max: 20, help: 'Each band and what its riders pay, like 0 to 5 km. Give each stop its band on its route.', rows: [
+    { key: 'name', label: 'Band', kind: 'text', example: '0 to 5 km' },
+    { key: 'amount', label: 'Fee', kind: 'number', min: 0, max: 10_000_000, decimals: true },
+  ] },
+  'transport.feePer': { group: 'transport', label: 'The fee is for', kind: 'enum', options: [['bill', 'Each bill (a term or the year)'], ['month', 'Each month ridden']], help: 'Each month ridden: a bill covers the months chosen, and a rider who joined later pays only from their month.' },
   'transport.familyCalls': { group: 'transport', label: 'Families call about the bus', kind: 'enum', options: [['office', 'The office'], ['attendant', 'The bus attendant'], ['none', 'Nobody: messages only']], help: 'Never the driver, who is driving.' },
 
   // Staff attendance and leave

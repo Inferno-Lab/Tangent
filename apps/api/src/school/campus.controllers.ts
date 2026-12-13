@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import {
-  AlbumInput, BookInput, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
+  AlbumInput, BookInput, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, RouteBill, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
   type AlbumRow, type BookRow, type BusRouteRow, type FileRow, type FileUpload, type LibraryView, type LoanRow, type OnlinePaymentRow, type PhotoRow, type PromotionPreview,
   type ReconRow, type RefundRow, type ReservationRow, type SchoolChannels, type TransportView, type YearView, CAPABILITY_LABELS, GiveBack, CancelReservation, DOC_KINDS, DocTemplate, type DocKind,
 } from '@tangent/contracts';
@@ -204,7 +204,7 @@ export class TransportController {
   routeMap(@Tenant() t: TenantCtx, @Param('id') id: string) { return this.tr.routeMap(t, id); }
 
   @Post('routes/:id/bill') @HttpCode(200) @RequireModule('fees') @Require('fees.collect')
-  bill(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(z.object({ title: z.string().trim().min(3, 'Name the fee').max(80), dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick the due date') }))) b: { title: string; dueOn: string }) {
+  bill(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(RouteBill)) b: RouteBill) {
     return this.tr.billRiders(t, u, id, b);
   }
 

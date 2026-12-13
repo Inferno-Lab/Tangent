@@ -438,6 +438,11 @@ export const SchoolSettingsSchema = z.object({
   // Families see how many are going to an event.
   'events.showGoing': z.boolean().default(false),
   // Who a family may call about the bus from the app (never the driver while driving).
+  // What a rider pays: the route's fee, or their stop's band (transport.slabs); and whether that is for a bill or for each month ridden.
+  'transport.feeBy': z.enum(['route', 'stop']).default('route'),
+  'transport.slabs': z.array(z.object({ key: z.string().trim().min(1).max(40), name: z.string().trim().min(1).max(40), amount: MoneyOrZero() })).max(20)
+    .refine((l) => new Set(l.map((s) => s.key)).size === l.length, 'Two bands have the same key').default([]),
+  'transport.feePer': z.enum(['bill', 'month']).default('bill'),
   'transport.familyCalls': z.enum(['attendant', 'office', 'none']).default('office'),
   // Staff attendance and leave: when staff may check in from the app, how near the school, and the year's leave types.
   'staffAttendance.checkIn': z.enum(STAFF_CHECK_IN).default('app'),

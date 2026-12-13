@@ -1179,6 +1179,45 @@ await flow('admin: transport adds a route with a stop and puts a student on it',
   await p.waitForURL(/\/transport\/riders/);
 });
 
+await flow('admin: a stop gets its band and riders are billed for the months they rode', { storage: staffAs.transport }, async (p) => {
+  // The school charges by stop band and by the month (both settings are the school's): set for this flow and put back after.
+  const settings = async (changes) => {
+    const token = await liveToken(adminStore);
+    const { version } = await call('/v1/settings', { token, school: slug });
+    await call('/v1/settings', { method: 'PATCH', body: { expectedVersion: version, changes }, token, school: slug });
+  };
+  await settings({ 'transport.feeBy': 'stop', 'transport.feePer': 'month', 'transport.slabs': [{ key: 'e2e-near', name: 'E2E near', amount: 900 }] });
+  try {
+    await p.goto(A('/transport'), { waitUntil: 'networkidle' });
+    const card = p.locator('.card').filter({ has: p.getByRole('button', { name: 'Edit', exact: true }) }).first();
+    const route = (await card.locator('h2, h3').first().textContent()).trim();
+    await card.getByRole('button', { name: 'Edit', exact: true }).click();
+    const d = p.getByRole('dialog');
+    // Each stop has its band; the first stop's is set.
+    await d.getByLabel('Band').first().click();
+    await p.getByRole('option', { name: 'E2E near · ₹900', exact: true }).click();
+    await d.getByRole('button', { name: 'Save route' }).click();
+    await expectVisible(p.getByText(new RegExp(`${route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} was saved`)), 'the saved route');
+    await expectVisible(p.getByText('E2E near').first(), 'the stop’s band on its card');
+    // Someone who collects fees and sees transport (the principal here) bills the route's riders: each for the months they rode.
+    const acc = await p.context().browser().newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await signInContext(acc, adminStore);
+    const q = await acc.newPage();
+    await q.goto(A('/transport'), { waitUntil: 'networkidle' });
+    await q.locator('.card').filter({ hasText: route }).getByRole('button', { name: 'Bill riders' }).click();
+    const b = q.getByRole('dialog');
+    await expectVisible(b.getByText(/billed by their stop’s band, for each month they rode/), 'how riders are billed');
+    await b.getByLabel('Fee name').fill(`E2E bus ${Date.now() % 100000}`);
+    await b.getByLabel('Due on').fill(new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10));
+    await q.keyboard.press('Tab');
+    await b.getByRole('button', { name: /^Bill / }).click();
+    await expectVisible(q.getByText(/billed, .* in all\./), 'the billed toast');
+    await acc.close();
+  } finally {
+    await settings({ 'transport.feeBy': 'route', 'transport.feePer': 'bill', 'transport.slabs': [] });
+  }
+});
+
 await flow('admin: gallery makes an album and opens it', { storage: staffAs.office }, async (p) => {
   await p.goto(A('/gallery'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'New album' }).first().click();

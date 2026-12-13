@@ -438,7 +438,7 @@ export const MODULES: ModuleManifest[] = localized([
       tabs: [{ key: 'routes', label: 'Routes' }, { key: 'riders', label: 'Riders' }, { key: 'live', label: 'Live bus', feature: 'transport.liveBus' }],
     })],
     app: [A('dock', 'transport', 'Transport', FAMILY), A('dock', 'trips', 'Trips', ['driver'], 'transport.liveBus')],
-    settings: ['transport.nearMinutes', 'transport.sessions', 'transport.familyCalls'],
+    settings: ['transport.nearMinutes', 'transport.sessions', 'transport.feeBy', 'transport.slabs', 'transport.feePer', 'transport.familyCalls'],
     permissions: ['transport.read', 'transport.write'],
     messages: ['bus.near', 'bus.late', 'bus.dropped'],
     imports: ['transport_routes', 'transport'],

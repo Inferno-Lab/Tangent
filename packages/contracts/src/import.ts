@@ -13,7 +13,7 @@ export interface ImportColumn {
   /** The only values it takes: the template offers them as a dropdown, and the importer accepts them (and its own variants). */
   options?: readonly string[];
   /** A school list (§3.6.5) the column's values come from: the school's own template offers that list instead of `options`. */
-  list?: 'lists.genders' | 'lists.bloodGroups' | 'lists.relationships' | 'fees.categories' | 'library.itemTypes' | 'classes.mediums' | 'classes.subjectKinds' | 'diary.kinds' | 'exams.types' | 'fees.plans';
+  list?: 'lists.genders' | 'lists.bloodGroups' | 'lists.relationships' | 'fees.categories' | 'library.itemTypes' | 'classes.mediums' | 'classes.subjectKinds' | 'diary.kinds' | 'exams.types' | 'fees.plans' | 'transport.slabs';
 }
 
 export const PERIOD_KINDS = ['period', 'break', 'lunch', 'recess', 'assembly'] as const;
@@ -107,7 +107,8 @@ export const IMPORT_KINDS: ImportKind[] = localized([
     columns: [req('route', 'Route', 'Route 4 · Baner', ['route name', 'bus route', 'route no']), req('stop', 'Stop', 'Baner Gaon', ['stop name', 'pickup point', 'stage']),
       c('order', 'Order', '1', { aliases: ['stop no', 'sequence', 'position'] }), c('pickup', 'Pick-up time', '07:10', { aliases: ['pickup', 'morning', 'pick up'] }),
       c('drop', 'Drop time', '14:55', { aliases: ['drop', 'evening', 'drop off'] }), c('vehicle', 'Bus', 'MH12 AB 1234', { aliases: ['bus no', 'vehicle no', 'bus number', 'vehicle'] }),
-      c('driver_email', 'Driver’s email', 'driver@school.in', { aliases: ['driver', 'driver email'] })] },
+      c('driver_email', 'Driver’s email', 'driver@school.in', { aliases: ['driver', 'driver email'] }),
+      c('band', 'Band (where riders pay by their stop)', '0 to 5 km', { aliases: ['slab', 'fee slab', 'distance band'], list: 'transport.slabs' })] },
   { key: 'transport', label: 'Bus riders', blurb: 'Which route each student takes, and their stop.', module: 'transport', matchOn: ['admission_no'],
     columns: [req('admission_no', 'Admission number', '2019/0412', ['admission no', 'admn no', 'adm no']), req('route', 'Route', 'Route 4 · Baner', ['route name', 'bus route', 'route no']),
       c('stop', 'Stop', 'Baner Gaon', { aliases: ['stop name', 'pickup point', 'stage'] })] },

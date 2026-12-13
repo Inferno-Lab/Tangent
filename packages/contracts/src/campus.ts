@@ -99,6 +99,8 @@ export const StopInput = z.object({
   name: z.string().trim().min(1, 'Name the stop.').max(80),
   pickup: z.string().regex(/^$|^\d{2}:\d{2}$/, 'Use a time like 07:20').default(''),
   dropTime: z.string().regex(/^$|^\d{2}:\d{2}$/, 'Use a time like 14:10').default(''),
+  /** Its band (transport.slabs), where riders pay by their stop; empty: the route's fee. */
+  slab: z.string().max(40).default(''),
   lat: z.number().min(-90).max(90).nullable().default(null),
   lng: z.number().min(-180).max(180).nullable().default(null),
 });
@@ -123,9 +125,17 @@ export const BusRouteInput = z.object({
 export type BusRouteInput = z.infer<typeof BusRouteInput>;
 export const RiderInput = z.object({ studentId: z.string().min(1), routeId: z.string().nullable(), stopId: z.string().nullable().default(null) });
 export type RiderInput = z.infer<typeof RiderInput>;
+/** Bills a route's riders: for a fee by the month, the months it covers (a rider who joined later pays from their month). */
+export const RouteBill = z.object({
+  title: z.string().trim().min(3, 'Name the fee').max(80),
+  dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date'),
+  from: z.string().regex(/^\d{4}-\d{2}$/, 'Choose a month').optional(),
+  to: z.string().regex(/^\d{4}-\d{2}$/, 'Choose a month').optional(),
+}).refine((b) => !b.from || !b.to || b.from <= b.to, { message: 'The last month comes after the first', path: ['to'] });
+export type RouteBill = z.infer<typeof RouteBill>;
 export const BusPosition = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 export type BusPosition = z.infer<typeof BusPosition>;
-export interface StopRow { id: string; name: string; position: number; pickup: string; dropTime: string; lat: number | null; lng: number | null; riders: number }
+export interface StopRow { id: string; name: string; position: number; pickup: string; dropTime: string; lat: number | null; lng: number | null; riders: number; slab: string }
 export interface BusRouteRow {
   id: string; name: string; vehicle: string; driverUserId: string | null; driverName: string; driverPhone: string; attendantName: string; attendantPhone: string; attendantUserId: string | null; trackerId: string;
   sessions: string[];

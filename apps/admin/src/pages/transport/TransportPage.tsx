@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_TRIP_SESSIONS, type BusRouteRow, type RiderRow, type StopInput, type TripSession } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Field, MonthField, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Ico, problem, stamp, useCountry, useSetting } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 import { useShellChrome } from '../../app/Layout';
-import { currencySymbol, fmtMoney } from '@tangent/contracts';
+import { currencySymbol, fmtMoney, schoolToday } from '@tangent/contracts';
 
 const UP = 'up';
 const DOWN = 'down';
@@ -25,6 +25,10 @@ export function TransportPage() {
   const [billing, setBilling] = useState<BusRouteRow | null>(null);
   const { shell } = useShellChrome();
   const canBill = app.user.permissions.includes('fees.collect') && !!shell?.modules.includes('fees');
+  // What a rider pays: the route's fee, or their stop's band; for a bill, or for each month ridden.
+  const byStop = useSetting<string>('transport.feeBy', 'route') === 'stop';
+  const monthly = useSetting<string>('transport.feePer', 'bill') === 'month';
+  const slabs = useSetting<{ key: string; name: string }[]>('transport.slabs', []);
   const view = useQuery({ queryKey: ['transport'], queryFn: app.api.transport.view, refetchInterval: 30_000 });
   const canWrite = app.user.permissions.includes('transport.write');
   const v = view.data;
@@ -60,14 +64,14 @@ export function TransportPage() {
               <Card key={r.id} title={r.name} chip={<>{r.bus ? <span className={`chip ${isLive(r.bus.at) ? 'g' : ''}`} data-tip={`${r.bus.lat.toFixed(4)}, ${r.bus.lng.toFixed(4)}`}>{isLive(r.bus.at) ? tr('admin.transport_page.live') : tr('admin.transport_page.seen', { stamp: stamp(r.bus.at) })}</span> : null}{canWrite && <button className="btn sm" onClick={() => setEdit(r)}>{tr('admin.transport_page.edit')}</button>}</>}>
                 <div className="kv">{tr('admin.transport_page.bus')}<b>{r.vehicle || '–'}</b></div>
                 <div className="kv">{tr('admin.transport_page.driver')}<b>{r.driverName ? `${r.driverName}${r.driverPhone ? ` · ${r.driverPhone}` : ''}` : '–'}</b></div>
-                <div className="kv">{tr('admin.transport_page.route_fee')}<b style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{r.fee ? tr('admin.transport_page.a_term', { amount: fmtMoney(r.fee) }) : tr('admin.transport_page.none')}{canBill && r.fee > 0 && r.riders > 0 && <button className="btn sm" onClick={() => setBilling(r)}>{tr('admin.transport_page.bill_riders')}</button>}</b></div>
+                <div className="kv">{tr('admin.transport_page.route_fee')}<b style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{r.fee ? tr(monthly ? 'admin.transport_page.a_month' : 'admin.transport_page.a_term', { amount: fmtMoney(r.fee) }) : byStop ? tr('admin.transport_page.by_band') : tr('admin.transport_page.none')}{canBill && (r.fee > 0 || byStop) && r.riders > 0 && <button className="btn sm" onClick={() => setBilling(r)}>{tr('admin.transport_page.bill_riders')}</button>}</b></div>
                 <div className="kv">{tr('admin.transport_page.riders')}<b>{r.riders}</b></div>
                 <div className="lbl" style={{ margin: '16px 0 8px' }}>{tr('admin.transport_page.stops_2')}</div>
                 <div className="lscroll" data-even-scroll="" style={{ maxHeight: 240 }}>
                   {!r.stops.length && <EmptyNote icon="route" title={tr('admin.transport_page.no_stops_yet')} body={tr('admin.transport_page.add_the_stops_in_the')} />}
                   {r.stops.map((s) => (
                     <div key={s.id} className="kv" style={{ alignItems: 'center' }}>
-                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }} data-tip={s.lat == null ? tr('admin.transport_page.not_on_the_map_no') : tr('admin.transport_page.on_the_map')}>{s.position}. {s.name}</span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }} data-tip={s.lat == null ? tr('admin.transport_page.not_on_the_map_no') : tr('admin.transport_page.on_the_map')}>{s.position}. {s.name}{byStop && s.slab && <small style={{ display: 'block' }}>{slabs.find((b) => b.key === s.slab)?.name ?? ''}</small>}</span>
                       <b className="num">{s.pickup || '–'}{s.dropTime ? ` / ${s.dropTime}` : ''} · {s.riders}</b>
                     </div>
                   ))}
@@ -118,7 +122,7 @@ function Riders({ routes, riders, canWrite, say }: { routes: BusRouteRow[]; ride
   );
 }
 
-type StopDraft = { id?: string; name: string; pickup: string; dropTime: string; lat: string; lng: string };
+type StopDraft = { id?: string; name: string; pickup: string; dropTime: string; lat: string; lng: string; slab: string };
 
 function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | null; maps: boolean; onClose: () => void; onDone: (m: string) => void }) {
   const app = useApp();
@@ -126,19 +130,22 @@ function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | nu
   const [f, setF] = useState({ name: route?.name ?? '', vehicle: route?.vehicle ?? '', driverUserId: route?.driverUserId ?? '', attendantName: route?.attendantName ?? '', attendantPhone: route?.attendantPhone ?? '', trackerId: route?.trackerId ?? '', fee: String(route?.fee ?? 0),
     attendantUserId: route?.attendantUserId ?? '' });
   const sessions = useSetting<TripSession[]>('transport.sessions', DEFAULT_TRIP_SESSIONS);
+  const byStop = useSetting<string>('transport.feeBy', 'route') === 'stop';
+  const monthly = useSetting<string>('transport.feePer', 'bill') === 'month';
+  const slabs = useSetting<{ key: string; name: string; amount: number }[]>('transport.slabs', []);
   const country = useCountry();
   // The trips this route runs; none ticked: all of them.
   const [runs, setRuns] = useState<string[]>(route?.sessions ?? []);
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list() });
   const [sure, setSure] = useState(false);
-  const [stops, setStops] = useState<StopDraft[]>(() => (route?.stops ?? []).map((s) => ({ id: s.id, name: s.name, pickup: s.pickup, dropTime: s.dropTime, lat: s.lat == null ? '' : String(s.lat), lng: s.lng == null ? '' : String(s.lng) })));
+  const [stops, setStops] = useState<StopDraft[]>(() => (route?.stops ?? []).map((s) => ({ id: s.id, name: s.name, pickup: s.pickup, dropTime: s.dropTime, lat: s.lat == null ? '' : String(s.lat), lng: s.lng == null ? '' : String(s.lng), slab: s.slab })));
   const [err, setErr] = useState<Record<string, string>>({});
   const set = (k: keyof typeof f) => (x: string) => { setF((o) => ({ ...o, [k]: x })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const setStop = (i: number, k: keyof StopDraft) => (x: string) => setStops((list) => list.map((s, j) => (j === i ? { ...s, [k]: x } : s)));
   const move = (i: number, by: -1 | 1) => setStops((list) => { const n = [...list]; [n[i + by], n[i]] = [n[i]!, n[i + by]!]; return n; });
   const [dropping, setDropping] = useState<number | null>(null);
   const ridersAt = (id?: string) => route?.stops.find((x) => x.id === id)?.riders ?? 0;
-  const body = () => ({ ...f, name: f.name.trim(), driverUserId: f.driverUserId || null, attendantUserId: f.attendantUserId || null, sessions: runs, fee: Number(f.fee || 0), stops: stops.filter((s) => s.name.trim()).map((s): StopInput => ({ id: s.id, name: s.name.trim(), pickup: s.pickup, dropTime: s.dropTime, lat: s.lat ? Number(s.lat) : null, lng: s.lng ? Number(s.lng) : null })) });
+  const body = () => ({ ...f, name: f.name.trim(), driverUserId: f.driverUserId || null, attendantUserId: f.attendantUserId || null, sessions: runs, fee: Number(f.fee || 0), stops: stops.filter((s) => s.name.trim()).map((s): StopInput => ({ id: s.id, name: s.name.trim(), pickup: s.pickup, dropTime: s.dropTime, slab: s.slab, lat: s.lat ? Number(s.lat) : null, lng: s.lng ? Number(s.lng) : null })) });
   const save = useMutation({ mutationFn: () => (route ? app.api.transport.save(route.id, body()) : app.api.transport.add(body())), onSuccess: (r) => onDone(tr('admin.transport_page.was_saved_with_stops', { name: r.name, length: r.stops.length })), onError: (e) => { setErr(problem(e)); shake.hit(); } });
   const del = useMutation({ mutationFn: () => app.api.transport.remove(route!.id), onSuccess: () => onDone(tr('admin.transport_page.was_removed', { name: route!.name })), onError: (e) => { setErr(problem(e)); shake.hit(); } });
   return (
@@ -164,7 +171,8 @@ function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | nu
         )}
         <div className="two"><Field label={tr('admin.transport_page.attendant')} value={f.attendantName} onChange={set('attendantName')} placeholder={tr('admin.transport_page.meena_kale')} /><PhoneField country={country} label={tr('admin.transport_page.attendant_s_phone')} value={f.attendantPhone} onChange={set('attendantPhone')} hint={tr('admin.transport_page.families_call_the_attendant_or')} /></div>
         <Field placeholder={tr('admin.transport_page.gps_tracker_number_optional_example')} label={tr('admin.transport_page.gps_tracker_number_optional')} value={f.trackerId} onChange={set('trackerId')} hint={tr('admin.transport_page.if_the_bus_has_a')} />
-        <NumberField placeholder="300" label={tr('admin.transport_page.route_fee_for_a_term', { currencySymbol: currencySymbol() })} value={f.fee} onChange={set('fee')} min={0} decimals />
+        <NumberField placeholder="300" label={tr(monthly ? 'admin.transport_page.route_fee_a_month' : 'admin.transport_page.route_fee_for_a_term', { currencySymbol: currencySymbol() })} value={f.fee} onChange={set('fee')} min={0} decimals
+          hint={byStop ? tr('admin.transport_page.band_fee_first') : undefined} />
         <div>
           <div className="lbl" style={{ marginBottom: 8 }}>{tr('admin.transport_page.stops_in_order')}</div>
           {stops.map((s, i) => (
@@ -177,10 +185,12 @@ function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | nu
               </div>
               {dropping === i && <div className="tgrow" style={{ marginTop: 8 }}><span className="help">{tr('admin.transport_page.this_stop_and_must_be', { n: ridersAt(s.id) })}</span><button type="button" className="btn sm dngf" onClick={() => { setStops((list) => list.filter((_, j) => j !== i)); setDropping(null); }}>{tr('admin.transport_page.remove_it')}</button><button type="button" className="btn sm" onClick={() => setDropping(null)}>{tr('admin.transport_page.keep')}</button></div>}
               <div className="two"><TimeField label={tr('admin.transport_page.pick_up')} value={s.pickup} onChange={setStop(i, 'pickup')} /><TimeField label={tr('admin.transport_page.drop')} value={s.dropTime} onChange={setStop(i, 'dropTime')} /></div>
+              {byStop && <div style={{ marginTop: 12 }}><SelectField label={tr('admin.transport_page.band')} value={s.slab} onChange={setStop(i, 'slab')}
+                options={[{ value: '', label: tr('admin.transport_page.no_band') }, ...slabs.map((b) => ({ value: b.key, label: `${b.name} · ${fmtMoney(b.amount)}` }))]} /></div>}
               {maps && <PlaceFind placed={!!s.lat} onPick={(p) => setStops((list) => list.map((x, j) => (j === i ? { ...x, lat: String(p.lat), lng: String(p.lng) } : x)))} />}
             </div>
           ))}
-          <button type="button" className="btn sm" onClick={() => setStops((l) => [...l, { name: '', pickup: '', dropTime: '', lat: '', lng: '' }])}>{tr('admin.transport_page.add_a_stop')}</button>
+          <button type="button" className="btn sm" onClick={() => setStops((l) => [...l, { name: '', pickup: '', dropTime: '', lat: '', lng: '', slab: '' }])}>{tr('admin.transport_page.add_a_stop')}</button>
           <div className="help" style={{ marginTop: 6 }}>{maps ? tr('admin.transport_page.with_a_stop_s_place') : tr('admin.transport_page.once_tangent_connects_maps_for')}</div>
         </div>
         <FormError err={err} />
@@ -257,22 +267,29 @@ function BillDialog({ route, onClose, onDone }: { route: BusRouteRow; onClose: (
   const { shell } = useShellChrome();
   const [title, setTitle] = useState(`${route.name} · ${shell?.term.name || tr('admin.transport_page.this_term')}`);
   const [dueOn, setDueOn] = useState('');
+  const byStop = useSetting<string>('transport.feeBy', 'route') === 'stop';
+  const monthly = useSetting<string>('transport.feePer', 'bill') === 'month';
+  // A fee by the month starts at this month; the office picks the last.
+  const [from, setFrom] = useState(schoolToday().slice(0, 7));
+  const [to, setTo] = useState(schoolToday().slice(0, 7));
   const [err, setErr] = useState<Record<string, string>>({});
   const bill = useMutation({
-    mutationFn: () => app.api.transport.bill(route.id, { title: title.trim(), dueOn }),
-    onSuccess: (r) => onDone(tr('admin.transport_page.billed', { created: r.created, amount: fmtMoney(route.fee), p3: r.skipped ? tr('admin.transport_page.n_already_had_it', { n: r.skipped }) : '' })),
+    mutationFn: () => app.api.transport.bill(route.id, { title: title.trim(), dueOn, ...(monthly ? { from, to } : {}) }),
+    onSuccess: (r) => onDone(tr('admin.transport_page.billed_in_all', { created: r.created, amount: fmtMoney(r.total), p3: r.skipped ? tr('admin.transport_page.n_already_had_it', { n: r.skipped }) : '' })),
     onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   return (
     <Dialog title={tr('admin.transport_page.bill_the_riders_of', { name: route.name })} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{tr('admin.transport_page.get_a_transport_fee_of', { n: route.riders, fee: fmtMoney(route.fee) })}</p>
+        <p className="help" style={{ margin: 0 }}>{byStop || monthly ? tr(byStop && monthly ? 'admin.transport_page.each_by_band_and_months' : byStop ? 'admin.transport_page.each_by_band' : 'admin.transport_page.each_by_months', { n: route.riders })
+          : tr('admin.transport_page.get_a_transport_fee_of', { n: route.riders, fee: fmtMoney(route.fee) })}</p>
         <Field placeholder={tr('admin.transport_page.fee_name_example')} label={tr('admin.transport_page.fee_name')} value={title} onChange={(v) => { setTitle(v); setErr({}); }} error={err.title} maxLength={80} />
+        {monthly && <div className="two"><MonthField label={tr('admin.transport_page.first_month')} value={from} onChange={(v) => { setFrom(v); setErr({}); }} /><MonthField label={tr('admin.transport_page.last_month')} value={to} onChange={(v) => { setTo(v); setErr({}); }} /></div>}
         <DateField label={tr('admin.transport_page.due_on')} value={dueOn} onChange={(v) => { setDueOn(v); setErr({}); }} error={err.dueOn} />
         <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{tr('admin.transport_page.cancel')}</button>
-          <button className="btn pri" disabled={bill.isPending || !dueOn || title.trim().length < 3} onClick={() => bill.mutate()}>{bill.isPending ? tr('admin.transport_page.billing') : tr('admin.transport_page.bill', { riders: route.riders })}</button>
+          <button className="btn pri" disabled={bill.isPending || !dueOn || title.trim().length < 3 || (monthly && (!from || !to))} onClick={() => bill.mutate()}>{bill.isPending ? tr('admin.transport_page.billing') : tr('admin.transport_page.bill', { riders: route.riders })}</button>
         </div>
       </div>
     </Dialog>

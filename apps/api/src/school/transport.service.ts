@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { itemName, listLabel, DEFAULT_TRIP_SESSIONS, fmtDate, schoolToday, type TripSession, type BusPosition, type BusRouteInput, type BusRouteRow, type RiderInput, type RiderRow, type TransportView, tx } from '@tangent/contracts';
+import { itemName, listLabel, roundMoney, type RouteBill, DEFAULT_TRIP_SESSIONS, fmtDate, schoolToday, type TripSession, type BusPosition, type BusRouteInput, type BusRouteRow, type RiderInput, type RiderRow, type TransportView, tx } from '@tangent/contracts';
 import { enqueue, newId, type Job } from '@tangent/db';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
@@ -70,7 +70,7 @@ export class TransportService implements OnModuleInit {
       id: r.id, name: r.name, vehicle: r.vehicle, driverUserId: r.driver_user_id, driverName: r.driver_user_name ?? r.driver_name, driverPhone: r.driver_user_phone ?? r.driver_phone,
       attendantName: r.attendant_name || (r.attendant_user_name ?? ''), attendantPhone: r.attendant_phone || (r.attendant_user_phone ?? ''), attendantUserId: r.attendant_user_id ?? null, sessions: r.sessions ?? [], trackerId: r.tracker_id, fee: r.fee, riders: n.get(r.id) ?? 0,
       trips: trips.rows.filter((x) => x.route_id === r.id).map((x) => ({ id: x.id, kind: x.kind, name: tripName(x.kind), startedAt: x.started_at.toISOString(), endedAt: x.ended_at?.toISOString() ?? null, lateMinutes: x.late_minutes, lateReason: x.late_reason, boarded: x.boarded, dropped: x.dropped, absent: x.absent })),
-      stops: stops.rows.filter((s) => s.route_id === r.id).map((s) => ({ id: s.id, name: s.name, position: s.position, pickup: s.pickup, dropTime: s.drop_time, lat: s.lat, lng: s.lng, riders: s.riders })),
+      stops: stops.rows.filter((s) => s.route_id === r.id).map((s) => ({ id: s.id, name: s.name, position: s.position, pickup: s.pickup, dropTime: s.drop_time, lat: s.lat, lng: s.lng, riders: s.riders, slab: s.slab ?? '' })),
       bus: pos.get(r.id) ? { lat: pos.get(r.id).lat, lng: pos.get(r.id).lng, at: iso(pos.get(r.id).at) } : null,
     }));
   }
@@ -112,9 +112,9 @@ export class TransportService implements OnModuleInit {
       await client.query('delete from transport_stops where route_id = $1 and not (id = any($2))', [id, keep]);
       for (const [i, s] of b.stops.entries()) {
         await client.query(
-          `insert into transport_stops (id, route_id, name, position, pickup, drop_time, lat, lng) values ($1,$2,$3,$4,$5,$6,$7,$8)
-           on conflict (id) do update set name = excluded.name, position = excluded.position, pickup = excluded.pickup, drop_time = excluded.drop_time, lat = excluded.lat, lng = excluded.lng`,
-          [s.id ?? newId('stp'), id, s.name, i + 1, s.pickup, s.dropTime, s.lat, s.lng]);
+          `insert into transport_stops (id, route_id, name, position, pickup, drop_time, lat, lng, slab) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+           on conflict (id) do update set name = excluded.name, position = excluded.position, pickup = excluded.pickup, drop_time = excluded.drop_time, lat = excluded.lat, lng = excluded.lng, slab = excluded.slab`,
+          [s.id ?? newId('stp'), id, s.name, i + 1, s.pickup, s.dropTime, s.lat, s.lng, s.slab]);
       }
       await client.query('update transport_assignments set route = $2 where route_id = $1', [id, b.name]);
       await client.query('commit');
@@ -145,8 +145,9 @@ export class TransportService implements OnModuleInit {
       if (!r) throw notFound('That route');
       if (b.stopId && !(await t.pool.query('select 1 from transport_stops where id = $1 and route_id = $2', [b.stopId, b.routeId])).rowCount) throw new ApiError('validation', 'That stop is not on this route.');
       await t.pool.query(
-        `insert into transport_assignments (student_id, route, route_id, stop_id) values ($1,$2,$3,$4)
-         on conflict (student_id) do update set route = excluded.route, route_id = excluded.route_id, stop_id = excluded.stop_id`, [b.studentId, r.name, b.routeId, b.stopId]);
+        `insert into transport_assignments (student_id, route, route_id, stop_id, since) values ($1,$2,$3,$4,$5)
+         on conflict (student_id) do update set route = excluded.route, route_id = excluded.route_id, stop_id = excluded.stop_id,
+           since = case when transport_assignments.route_id is distinct from excluded.route_id then excluded.since else transport_assignments.since end`, [b.studentId, r.name, b.routeId, b.stopId, schoolToday()]);
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'transport.rider', entity: 'student', entityId: b.studentId, detail: { routeId: b.routeId, stopId: b.stopId } });
   }
@@ -180,21 +181,36 @@ export class TransportService implements OnModuleInit {
    * Bills every rider of a route its fee, as a Transport fee (the route is the one home of what transport costs). A rider who
    * already has a fee with the same name is skipped, so billing twice adds nothing.
    */
-  async billRiders(t: TenantCtx, user: { id: string; name: string }, routeId: string, b: { title: string; dueOn: string }): Promise<{ created: number; skipped: number }> {
-    const r = (await t.pool.query<{ name: string; fee: number }>('select name, fee from transport_routes where id = $1', [routeId])).rows[0];
+  async billRiders(t: TenantCtx, user: { id: string; name: string }, routeId: string, b: RouteBill): Promise<{ created: number; skipped: number; total: number }> {
+    const r = (await t.pool.query<{ name: string; fee: number }>('select name, fee::float8 fee from transport_routes where id = $1', [routeId])).rows[0];
     if (!r) throw notFound('That route');
-    if (!r.fee) throw new ApiError('validation', 'This route has no fee. Set it on the route first.');
+    const [by, per, slabs] = await Promise.all([this.settings.value<string>(t, 'transport.feeBy', 'route'), this.settings.value<string>(t, 'transport.feePer', 'bill'),
+      this.settings.value<{ key: string; amount: number }[]>(t, 'transport.slabs', [])]);
+    if (per === 'month' && (!b.from || !b.to)) throw new ApiError('validation', tx('Choose the months this bill covers.'), { fields: { [b.from ? 'to' : 'from']: tx('Choose a month') } });
     await t.pool.query("insert into fee_heads (key, name, sort, concession) values ('transport', 'Transport', 800, false) on conflict (key) do nothing");
-    const riders = (await t.pool.query<{ student_id: string }>("select a.student_id from transport_assignments a join students s on s.id = a.student_id and s.status = 'active' where a.route_id = $1", [routeId])).rows.map((x) => x.student_id);
-    let created = 0;
-    const fee = await this.settings.billed(t, 'transport', r.fee);
-    for (const sid of riders) {
-      if ((await t.pool.query('select 1 from fee_invoices where student_id = $1 and title = $2', [sid, b.title])).rowCount) continue;
-      await t.pool.query("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,'transport',$3,$4,$5)", [newId('inv'), sid, b.title, fee, b.dueOn]);
+    const riders = (await t.pool.query<{ student_id: string; slab: string | null; since: string | null }>(
+      `select a.student_id, sp.slab, to_char(a.since, 'YYYY-MM') since from transport_assignments a join students s on s.id = a.student_id and s.status = 'active'
+       left join transport_stops sp on sp.id = a.stop_id where a.route_id = $1`, [routeId])).rows;
+    // Each rider's own fee: their stop's band where the school charges by band (a stop with none takes the route's), for each month they rode.
+    const owe = riders.map((x) => {
+      const each = (by === 'stop' && slabs.find((s) => s.key === x.slab)?.amount) || r.fee;
+      if (per !== 'month') return { ...x, amount: each };
+      const start = x.since && x.since > b.from! ? x.since : b.from!;
+      const months = start > b.to! ? 0 : (Number(b.to!.slice(0, 4)) - Number(start.slice(0, 4))) * 12 + Number(b.to!.slice(5)) - Number(start.slice(5)) + 1;
+      return { ...x, amount: roundMoney(each * months) };
+    });
+    if (!owe.some((x) => x.amount > 0)) throw new ApiError('validation', by === 'stop' ? tx('Neither this route nor its stops’ bands have a fee. Set one first.') : 'This route has no fee. Set it on the route first.');
+    let created = 0, total = 0;
+    for (const x of owe) {
+      if (!(x.amount > 0) || (await t.pool.query('select 1 from fee_invoices where student_id = $1 and title = $2', [x.student_id, b.title])).rowCount) continue;
+      const amount = await this.settings.billed(t, 'transport', x.amount);
+      await t.pool.query("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,'transport',$3,$4,$5)", [newId('inv'), x.student_id, b.title, amount, b.dueOn]);
       created++;
+      total += amount;
     }
+    const riders_ = riders.map((x) => x.student_id);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'transport.billed', entity: 'route', entityId: routeId, detail: { title: b.title, created } });
-    return { created, skipped: riders.length - created };
+    return { created, skipped: riders_.length - created, total: roundMoney(total) };
   }
 
   /** The driver of a route (or someone who may change transport) may run its trips. */

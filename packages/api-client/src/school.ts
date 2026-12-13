@@ -373,7 +373,7 @@ export function schoolApi(h: Http) {
       rider: (b: RiderInput) => h.put<void>('/v1/transport/riders', b),
       places: (q: string) => h.get<{ label: string; lat: number; lng: number }[]>('/v1/transport/places', { q }),
       map: (routeId: string) => h.get<{ url: string | null }>(`/v1/transport/routes/${routeId}/map`),
-      bill: (routeId: string, b: { title: string; dueOn: string }) => h.post<{ created: number; skipped: number }>(`/v1/transport/routes/${routeId}/bill`, b),
+      bill: (routeId: string, b: { title: string; dueOn: string; from?: string; to?: string }) => h.post<{ created: number; skipped: number; total: number }>(`/v1/transport/routes/${routeId}/bill`, b),
     },
     gallery: {
       albums: () => h.get<AlbumRow[]>('/v1/gallery'),

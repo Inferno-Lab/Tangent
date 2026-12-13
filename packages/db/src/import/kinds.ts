@@ -1050,11 +1050,11 @@ const libraryBooks = kind<{ ids: Map<string, string>; types: ListItem[] }>({
 // route and its name, so a rider's stop is found the same way the stops file made it.
 const routeId = (name: string) => `rte_${createHash('md5').update(name.trim()).digest('hex')}`;
 const stopId = (route: string, stop: string) => `stp_${createHash('md5').update(`${lc(route)}|${lc(stop)}`).digest('hex')}`;
-type StopLookups = { staff: Map<string, string>; named: Map<string, string>; stops: Set<string> };
+type StopLookups = { staff: Map<string, string>; named: Map<string, string>; stops: Set<string>; slabs: ListItem[] };
 const loadStops = async (db: Q) => {
   const named = (await db.query<{ id: string; name: string }>('select id, name from transport_routes')).rows;
   const stops = (await db.query<{ route: string; stop: string }>('select r.name route, s.name stop from transport_stops s join transport_routes r on r.id = s.route_id')).rows;
-  return { named: new Map(named.map((r) => [lc(r.name), r.id])), stops: new Set(stops.map((s) => stopId(s.route, s.stop))) };
+  return { named: new Map(named.map((r) => [lc(r.name), r.id])), stops: new Set(stops.map((s) => stopId(s.route, s.stop))), slabs: (await savedSetting(db, 'transport.slabs')) as ListItem[] };
 };
 const transportRoutes = kind<StopLookups>({
   async load(db) { return { staff: await staffMap(db), ...(await loadStops(db)) }; },
@@ -1063,6 +1063,7 @@ const transportRoutes = kind<StopLookups>({
       ...(r.order && whole(r.order) === null ? [tx('Write the stop’s order as a number, 1 for the first stop.')] : []),
       ...[r.pickup, r.drop].filter((x) => x && !hhmm(x)).map((x) => tx('Write the time {x} as 07:10.', { x })),
       ...(r.driver_email && !l.staff.has(lc(r.driver_email)) ? [tx('No member of staff has the email {driver_email}: import staff first.', { driver_email: r.driver_email })] : []),
+      ...(r.band?.trim() && !listKey(l.slabs, r.band) ? [at('band', tx('Band is one of the school’s: {names}.', { names: l.slabs.map((s) => s.name).join(', ') || '—' }))] : []),
     ];
     return ok(stopId(r.route!, r.stop!), errors, l.stops.has(stopId(r.route!, r.stop!)));
   },
@@ -1077,15 +1078,18 @@ const transportRoutes = kind<StopLookups>({
     }
     return [
       { table: 'transport_routes', pk: ['id'], cols: ['vehicle', 'driver_user_id'], rows: [...routes.values()] },
-      { table: 'transport_stops', pk: ['id'], cols: ['name', 'position', 'pickup', 'drop_time'], rows: rows.map((r, i) => ({
+      { table: 'transport_stops', pk: ['id'], cols: ['name', 'position', 'pickup', 'drop_time', 'slab'], rows: rows.map((r, i) => ({
         id: stopId(r.route!, r.stop!), route_id: id(r.route!), name: r.stop!.trim(), position: r.order ? whole(r.order) ?? i + 1 : i + 1, pickup: r.pickup ? hhmm(r.pickup) ?? '' : '', drop_time: r.drop ? hhmm(r.drop) ?? '' : '',
+        slab: (r.band?.trim() && listKey(l.slabs, r.band)) || '',
       })) },
     ];
   },
   totals: (rows) => [{ label: tx('Routes'), value: String(new Set(rows.map((r) => lc(r.route!))).size) }, { label: tx('Stops'), value: String(rows.length) }],
   async export(db) {
-    return (await db.query<Row>(`select r.name route, s.name stop, s.position::text "order", s.pickup, s.drop_time "drop", r.vehicle, coalesce(u.email, '') driver_email
-      from transport_stops s join transport_routes r on r.id = s.route_id left join users u on u.id = r.driver_user_id order by r.name, s.position`)).rows;
+    const slabs = (await savedSetting(db, 'transport.slabs')) as ListItem[];
+    return (await db.query<Row>(`select r.name route, s.name stop, s.position::text "order", s.pickup, s.drop_time "drop", r.vehicle, coalesce(u.email, '') driver_email, s.slab band
+      from transport_stops s join transport_routes r on r.id = s.route_id left join users u on u.id = r.driver_user_id order by r.name, s.position`)).rows
+      .map((r) => ({ ...r, band: slabs.find((x) => x.key === r.band)?.name ?? r.band ?? '' }));
   },
 });
 

@@ -265,6 +265,35 @@ describe('bus trips', () => {
   });
 });
 
+describe('transport fees', () => {
+  it('bills each rider by their stop’s band, for the months they rode, and the route’s fee where a stop has no band', async () => {
+    const route = (await call(admin, 'GET', '/v1/transport')).json.routes.find((r: any) => r.stops.length >= 2 && r.riders >= 2);
+    await h.setSettings({ 'transport.feeBy': 'stop', 'transport.feePer': 'month', 'transport.slabs': [{ key: 'near', name: '0 to 5 km', amount: 1000 }] });
+    try {
+      const [near, far] = route.stops;
+      const saved = await call(admin, 'PUT', `/v1/transport/routes/${route.id}`, { name: route.name, vehicle: route.vehicle, driverUserId: route.driverUserId, attendantName: '', attendantPhone: '', trackerId: route.trackerId, fee: 1500,
+        sessions: route.sessions, attendantUserId: route.attendantUserId, stops: route.stops.map((s: any) => ({ id: s.id, name: s.name, pickup: s.pickup, dropTime: s.dropTime, lat: s.lat, lng: s.lng, slab: s.id === near.id ? 'near' : '' })) });
+      expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+      expect(saved.json.stops.find((s: any) => s.id === near.id).slab).toBe('near');
+      // Two riders: one at the band's stop since before these months, one at the other stop who joined in the second month.
+      const riders = (await h.schoolSql('select student_id from transport_assignments where route_id = $1 order by student_id limit 2', [route.id])).map((r: any) => r.student_id);
+      const month = (n: number) => addDays(`${today().slice(0, 7)}-01`, n * 31).slice(0, 7);
+      await h.schoolSql('update transport_assignments set stop_id = $2, since = null where student_id = $1', [riders[0], near.id]);
+      await h.schoolSql('update transport_assignments set stop_id = $2, since = $3 where student_id = $1', [riders[1], far.id, `${month(1)}-10`]);
+      const title = `Bus ${month(0)} to ${month(2)}`;
+      // A bill by the month needs its months.
+      expect((await call(admin, 'POST', `/v1/transport/routes/${route.id}/bill`, { title, dueOn: addDays(today(), 10) })).status).toBe(400);
+      const r = await call(admin, 'POST', `/v1/transport/routes/${route.id}/bill`, { title, dueOn: addDays(today(), 10), from: month(0), to: month(2) });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      const owed = async (sid: string) => (await h.schoolSql('select amount::float8 amount from fee_invoices where student_id = $1 and title = $2', [sid, title]))[0]?.amount;
+      expect(await owed(riders[0])).toBe(3000); // the band, three months
+      expect(await owed(riders[1])).toBe(3000); // the route's fee, two months
+    } finally {
+      await h.setSettings({ 'transport.feeBy': 'route', 'transport.feePer': 'bill', 'transport.slabs': [] });
+    }
+  });
+});
+
 describe('reporting periods', () => {
   it('are kept apart from terms, offered to reports, and checked like terms', async () => {
     const year = (await h.schoolSql('select label from academic_years where current'))[0].label;
