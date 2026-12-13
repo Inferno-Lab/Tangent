@@ -2955,6 +2955,7 @@
  "admin.exams_page.yes_send": "હા, મોકલો",
  "admin.exams_page.rechecks_to_save": "{count} ફરી તપાસ મંજૂર: બોક્સમાં માર્ક સુધારો, પછી સેવ કરો.",
  "admin.exams_page.save_rechecked": "ફરી તપાસેલા માર્ક્સ સેવ કરો",
+ "admin.exams_page.admit_cards": "એડમિટ કાર્ડ",
  "admin.today_view.came_in": "આવ્યા",
  "admin.today_view.of_the_month_paid": "આ મહિનાના {due} ના બિલમાંથી {pct}% ભરાઈ ગયું",
  "admin.today_view.paid_earlier": "{amount} જૂનાં બિલના હતા",

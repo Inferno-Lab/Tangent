@@ -2955,6 +2955,7 @@
  "admin.exams_page.yes_send": "हाँ, भेजें",
  "admin.exams_page.rechecks_to_save": "{count} दोबारा जाँच मंज़ूर: बॉक्स में मार्क ठीक करें, फिर सेव करें।",
  "admin.exams_page.save_rechecked": "दोबारा जाँचे मार्क्स सेव करें",
+ "admin.exams_page.admit_cards": "एडमिट कार्ड",
  "admin.today_view.came_in": "आए",
  "admin.today_view.of_the_month_paid": "इस महीने के {due} के बिल में से {pct}% भर दिया गया",
  "admin.today_view.paid_earlier": "{amount} पुराने बिल के थे",

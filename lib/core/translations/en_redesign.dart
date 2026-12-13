@@ -1124,6 +1124,7 @@ const enRedesign = <String, String>{
   'privacy.ask_erasure': 'Ask to delete it',
   'exams.day_not_set': 'Day not set yet',
   'exams.no_papers_yet': 'The papers\' days and times are not out yet.',
+  'exams.admit_card': 'Admit card',
   'exams.out_of': 'Out of @n',
   'exams.timetable': 'Exam timetable',
   'exams.timetable_empty': 'No exams coming up',

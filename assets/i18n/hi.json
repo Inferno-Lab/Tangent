@@ -473,6 +473,7 @@
  "exams.timetable": "एग्ज़ाम टाइमटेबल",
  "exams.timetable_empty": "अभी कोई एग्ज़ाम नहीं है",
  "exams.timetable_empty_body": "स्कूल एग्ज़ाम तय करेगा, तब हर पेपर का दिन, समय और कमरा यहाँ दिखेगा।",
+ "exams.admit_card": "एडमिट कार्ड",
  "fees.all_paid": "इस साल की पूरी फ़ीस भर दी",
  "fees.all_paid_body": "रसीदें \"रसीदें\" में सेव हैं।",
  "fees.all_paid_title": "पूरी फ़ीस भर दी",

@@ -1086,5 +1086,13 @@
  "Invigilation duty": "पर्यवेक्षण ड्युटी",
  "Invigilator": "पर्यवेक्षक",
  "Papers": "पेपर",
- "Time": "वेळ"
+ "Time": "वेळ",
+ "Admit card": "प्रवेशपत्र",
+ "Admit card: {exam}": "प्रवेशपत्र: {exam}",
+ "Admit cards": "प्रवेशपत्रे",
+ "Bring this card to every paper.": "प्रत्येक पेपरला हे पत्र सोबत आणा.",
+ "Dates": "तारखा",
+ "Day to come": "दिवस नंतर कळवला जाईल",
+ "Day, time and room": "दिवस, वेळ आणि खोली",
+ "That admit card": "ते प्रवेशपत्र"
 }

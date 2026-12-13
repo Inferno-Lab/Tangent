@@ -250,4 +250,31 @@ describe('results checked before they go out', () => {
       await call('DELETE', `/v1/exams/${e.id}`);
     }
   });
+
+  it('prints admit cards for the class, gives a family its own child’s only, and stops when the school turns them off', async () => {
+    const [a] = await subjects();
+    const day = addDays(schoolToday(), 30);
+    const classId = await h.classId('8 A');
+    const e = (await call('POST', '/v1/exams', { name: `Admit ${Date.now()}`, kind: 'term', classId, startsOn: day, endsOn: day, subjects: [{ subjectId: a, onDate: day, startsAt: '09:00', endsAt: '11:00', room: 'Hall 1', maxMarks: 80 }] })).json;
+    const pdf = (path: string, as = token) => h.app.inject({ method: 'GET', url: path, headers: { 'x-school': h.slug, authorization: `Bearer ${as}` } });
+    const all = await pdf(`/v1/exams/${e.id}/admit-cards`);
+    expect([all.statusCode, all.rawPayload.subarray(0, 5).toString()]).toEqual([200, '%PDF-']);
+    const kids = await h.schoolSql<{ id: string; phone: string }>(`select s.id, g.phone from students s join student_guardians sg on sg.student_id = s.id join guardians g on g.id = sg.guardian_id
+      where s.class_id = $1 and s.status = 'active' and g.phone is not null order by s.roll_no limit 1`, [classId]);
+    const other = (await h.schoolSql<{ id: string }>("select id from students where class_id <> $1 and status = 'active' limit 1", [classId]))[0]!.id;
+    const parent = await h.login(kids[0]!.phone);
+    const link = await h.call('POST', `/v1/f/exams/${e.id}/admit-card/link?studentId=${kids[0]!.id}`, { token: parent });
+    expect(link.status, link.text).toBe(200);
+    const doc = await h.app.inject({ method: 'GET', url: link.json.url.replace(/^https?:\/\/[^/]+/, '') });
+    expect(doc.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    // Another family's child is not theirs to print.
+    expect((await h.call('POST', `/v1/f/exams/${e.id}/admit-card/link?studentId=${other}`, { token: parent })).status).toBeGreaterThanOrEqual(400);
+    await h.entitle({ features: { 'exams.admitCards': false } });
+    try {
+      expect((await pdf(`/v1/exams/${e.id}/admit-cards`)).statusCode).toBe(423);
+      expect((await h.call('POST', `/v1/f/exams/${e.id}/admit-card/link?studentId=${kids[0]!.id}`, { token: parent })).status).toBe(423);
+    } finally { await h.entitle({ features: {} }); }
+    await call('DELETE', `/v1/exams/${e.id}`);
+  });
 });
+

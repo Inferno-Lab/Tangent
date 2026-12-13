@@ -154,6 +154,13 @@ export class ReportCardsController {
     await maySee(t, u, (await t.pool.query<{ class_id: string }>('select class_id from exams where id = $1', [id])).rows[0]?.class_id);
     sendPdf(reply, await this.docs.reportCard(t, id, student, null));
   }
+
+  /** The exam's admit cards: its whole class, or one student. */
+  @Get(':id/admit-cards') @Require('exams.read') @RequireModule('exams.admitCards')
+  async admitCards(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query('studentId') student: string | undefined, @Res() reply: FastifyReply): Promise<void> {
+    await maySee(t, u, (await t.pool.query<{ class_id: string }>('select class_id from exams where id = $1', [id])).rows[0]?.class_id);
+    sendPdf(reply, await this.docs.admitCards(t, id, student || undefined));
+  }
 }
 
 @Controller('v1/library')
@@ -363,9 +370,10 @@ export class FamilyCampusController {
    * A ten-minute link to a receipt or report card the phone opens outside the app (to view, save or share it), for one the
    * person may read here: checked now as reading it in the app would be, for the same children, in the reader's language.
    */
-  private async link(t: TenantCtx, u: AuthedUser, lang: string | string[] | undefined, d: { kind: 'receipt' | 'report'; id: string; exam?: string }): Promise<{ url: string }> {
+  private async link(t: TenantCtx, u: AuthedUser, lang: string | string[] | undefined, d: { kind: 'receipt' | 'report' | 'admitCard'; id: string; exam?: string }): Promise<{ url: string }> {
     const kids = await this.kids(t, u, d.kind === 'receipt' ? 'fees.read' : 'exams.read');
     if (d.kind === 'receipt') await this.docs.receipt(t, d.id, kids);
+    else if (d.kind === 'admitCard') await this.docs.admitCards(t, d.exam!, d.id, kids ?? [d.id]);
     else await this.docs.reportCard(t, d.exam!, d.id, kids ?? [d.id]);
     const token = signLink(this.env.SECRETS_KEY, { p: 'doc', slug: t.info.slug, ...d, kids, lang: requestLanguage(lang) } satisfies DocLink, 600);
     return { url: `${this.env.API_BASE_URL.replace(/\/$/, '')}/hooks/doc/${token}` };
@@ -407,6 +415,12 @@ export class FamilyCampusController {
   @Post('results/:examId/:studentId/link') @RequireModule('exams.resultsInApp') @HttpCode(200)
   reportLink(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('examId') exam: string, @Param('studentId') id: string, @Req() req: { headers: Record<string, string | string[] | undefined> }): Promise<{ url: string }> {
     return this.link(t, u, req.headers['accept-language'], { kind: 'report', id, exam });
+  }
+
+  // A child's admit card for an exam, as a ten-minute link.
+  @Post('exams/:examId/admit-card/link') @RequireModule('exams.admitCards') @HttpCode(200)
+  admitCardLink(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('examId') exam: string, @Query('studentId') id: string, @Req() req: { headers: Record<string, string | string[] | undefined> }): Promise<{ url: string }> {
+    return this.link(t, u, req.headers['accept-language'], { kind: 'admitCard', id: id ?? '', exam });
   }
 
   @Get('receipts/:id/pdf') @RequireModule('fees')

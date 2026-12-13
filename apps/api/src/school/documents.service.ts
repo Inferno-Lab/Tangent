@@ -160,6 +160,10 @@ export class DocumentsService {
     } else if (kind === 'feeStatement') {
       const r = (await t.pool.query<{ student_id: string; paid_on: string }>("select i.student_id, p.paid_on::text from payments p join fee_invoices i on i.id = p.invoice_id where p.cancelled_at is null order by p.created_at desc limit 1")).rows[0];
       if (r) return this.feeStatement(t, r.student_id, taxYearOf(r.paid_on, await this.settings.value<string>(t, 'tax.yearStarts', '01-01')), null, draft);
+    } else if (kind === 'admitCard') {
+      const r = (await t.pool.query<{ exam: string; student: string }>(
+        "select e.id exam, s.id student from exams e join students s on s.class_id = e.class_id and s.status = 'active' order by e.starts_on desc, s.roll_no limit 1")).rows[0];
+      if (r) return this.admitCards(t, r.exam, r.student, null, draft);
     } else if (kind === 'reportCard') {
       const r = (await t.pool.query<{ exam: string; student: string }>(
         "select e.id exam, m.student_id student from exams e join exam_marks m on m.exam_id = e.id where e.status = 'published' order by e.published_at desc nulls last, m.student_id limit 1")).rows[0];
@@ -176,6 +180,27 @@ export class DocumentsService {
     const items: PdfLine[] = kind === 'receipt' ? [{ as: 'th', text: tx('Fee'), right: tx('Amount'), bold: true }, { as: 'row', text: fill.title!, right: fill.amount, bold: true, size: 12 }]
       : kind === 'reportCard' ? [{ as: 'th', text: tx('Subject'), right: tx('Marks · grade'), bold: true }, { as: 'row', text: tx('Mathematics'), right: '82 / 100 · A' }, { as: 'row', text: tx('Science'), right: '78 / 100 · B' }] : [];
     return { name: 'preview.pdf', ...(await this.render(t, kind, fill, items, draft, { qr: 'https://example.org/verify' })) };
+  }
+
+  /**
+   * Admit cards for an exam, each starting a page: every student of its class (or the one asked for, within `kids` for a
+   * family), with the days, times and rooms of the papers that student sits, and their photo.
+   */
+  async admitCards(t: TenantCtx, examId: string, studentId?: string, kids: string[] | null = null, draft?: DocTemplate): Promise<{ name: string; data: Buffer }> {
+    const v = await this.learning.marksView(t, examId);
+    const some = v.students.filter((s) => (!studentId || s.studentId === studentId) && (!kids || kids.includes(s.studentId)));
+    if (!some.length) throw notFound(tx('That admit card'));
+    const ids = new Map((await t.pool.query<{ id: string; admission_no: string }>('select id, admission_no from students where id = any($1)', [some.map((s) => s.studentId)])).rows.map((r) => [r.id, r.admission_no]));
+    const school = String((await this.settings.doc(t)).values['school.name'] ?? t.info.name);
+    const when = (p: (typeof v.exam.subjects)[number]) => [p.onDate ? fmtDate(p.onDate) : '', p.startsAt && p.endsAt ? `${p.startsAt}–${p.endsAt}` : '', p.room].filter(Boolean).join(' · ') || tx('Day to come');
+    const pages = [];
+    for (const s of some) pages.push({
+      student: s.studentId, extra: { photo: await this.files.photoOf(t, 'student_photo', s.studentId) },
+      fill: { school, student: s.name, class: v.exam.className, admissionNo: ids.get(s.studentId) ?? '', rollNo: s.rollNo || '-', exam: v.exam.name, from: fmtDate(v.exam.startsOn), to: fmtDate(v.exam.endsOn) },
+      items: [{ as: 'th', text: tx('Subject'), right: tx('Day, time and room'), bold: true } as PdfLine,
+        ...v.exam.subjects.filter((p) => !s.skips.includes(p.subjectId)).map((p): PdfLine => ({ as: 'row', text: p.name, right: when(p) }))],
+    });
+    return { name: `${(studentId ? some[0]!.name : v.exam.className)}-${v.exam.name}`.replace(/[^\p{L}\p{N}-]+/gu, '_') + '.pdf', ...(await this.renderAll(t, 'admitCard', pages, draft)) };
   }
 
   /** A report card for one student in one published exam. */

@@ -18,7 +18,7 @@ import { sendPdf } from './pdf.js';
 import { calendarFile, type CalEvent } from './ics.js';
 
 /** A document a family opens outside the app (docLink): the school, which document, whose children it may show, the reader's language. */
-export type DocLink = { p: 'doc'; slug: string; kind: 'receipt' | 'report' | 'certificate' | 'yearCard' | 'feeStatement'; id: string; exam?: string; year?: number; kids: string[] | null; lang: string }
+export type DocLink = { p: 'doc'; slug: string; kind: 'receipt' | 'report' | 'certificate' | 'yearCard' | 'feeStatement' | 'admitCard'; id: string; exam?: string; year?: number; kids: string[] | null; lang: string }
   | { p: 'doc'; slug: string; kind: 'ics'; events: CalEvent[]; zone: string }
   // A week of lessons, built when it is opened (the link only says whose).
   | { p: 'doc'; slug: string; kind: 'lessons'; classId?: string; teacherId?: string; kids?: string[] };
@@ -84,7 +84,7 @@ export class HooksController {
     if (d.kind === 'lessons') return ics(await this.family.lessonEvents(t, d), t.info.timezone);
     const store = schoolContext.getStore();
     if (store) store.lang = d.lang;
-    sendPdf(reply, d.kind === 'receipt' ? await this.docs.receipt(t, d.id, d.kids) : d.kind === 'feeStatement' ? await this.docs.feeStatement(t, d.id, d.year!, d.kids) : d.kind === 'yearCard' ? await this.yearResults.card(t, d.id, d.exam!) : d.kind === 'certificate' ? await this.certificates.pdf(t, d.id, d.kids) : await this.docs.reportCard(t, d.exam!, d.id, d.kids ?? [d.id]));
+    sendPdf(reply, d.kind === 'receipt' ? await this.docs.receipt(t, d.id, d.kids) : d.kind === 'feeStatement' ? await this.docs.feeStatement(t, d.id, d.year!, d.kids) : d.kind === 'yearCard' ? await this.yearResults.card(t, d.id, d.exam!) : d.kind === 'certificate' ? await this.certificates.pdf(t, d.id, d.kids) : d.kind === 'admitCard' ? await this.docs.admitCards(t, d.exam!, d.id, d.kids) : await this.docs.reportCard(t, d.exam!, d.id, d.kids ?? [d.id]));
   }
 
   // ── The school's app, from the QR code on a welcome letter ─────────────────

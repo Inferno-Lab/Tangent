@@ -4,7 +4,8 @@ import { addDays, listLabel, listOptions, schoolToday, type ExamRow, type ListIt
 import { AreaField, Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, TimeField, currentLanguage, useShake, useMore, EmptyState, t, EmptyNote, useUnsaved, Skeleton, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, Avatar, dateLabel, problem, useOpenParam, useSetting, useTaughtSubjects } from '../../app/kit';
+import { AddBtn, Avatar, dateLabel, openPdf, problem, useOpenParam, useSetting, useTaughtSubjects } from '../../app/kit';
+import { useShellChrome } from '../../app/Layout';
 import { usePageTabs } from '../../app/tabs';
 import { YearResultsTab } from './YearResults';
 
@@ -171,6 +172,7 @@ const levels = (c?: Record<string, string> | null) => JSON.stringify(Object.entr
 
 function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string; onClose: () => void; onChange: (e: ExamRow) => void; onChanged: (msg?: string) => void; onRemoved: () => void }) { const app = useApp();
   const [tab, setTab] = useState<'marks' | 'results' | 'remarks'>('marks');
+  const { shell } = useShellChrome();
   const bank = useSetting<ListItem[]>('exams.remarks', []);
   const [said, setSaid] = useState<Record<string, string>>({});
   // Removed, the sheet fades out still showing it while the page refreshes: it keeps what it has, never asks for a gone exam.
@@ -250,7 +252,11 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
         <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', margin: '4px 0 12px' }}>
             <Segmented value={tab} onChange={setTab} label={t('admin.exams_page.exam_view')} options={[{ value: 'marks', label: t('admin.exams_page.marks_2') }, { value: 'results', label: t('admin.exams_page.results') }, { value: 'remarks', label: t('admin.exams_page.remarks') }]} />
-            <span className="chip">{ex.entered} {t('admin.exams_page.of')}{' '}{ex.expected} {t('admin.exams_page.marks_entered_2')}</span>
+            <span className="tgrow">
+              <span className="chip">{ex.entered} {t('admin.exams_page.of')}{' '}{ex.expected} {t('admin.exams_page.marks_entered_2')}</span>
+              {/* Before the papers: each student's own days, times and rooms, with their photo. */}
+              {shell?.features.includes('exams.admitCards') && ex.status !== 'published' && <button className="btn sm" onClick={() => void openPdf(app.api.exams.admitCards(id)).catch((e) => setErr(Object.values(problem(e))[0]!))}>{t('admin.exams_page.admit_cards')}</button>}
+            </span>
           </div>
           {tab === 'marks' ? (
             <div className="lscroll" ref={grid} style={{ maxHeight: 'min(50dvh,440px)', border: '1px solid var(--line)', borderRadius: 16 }}>

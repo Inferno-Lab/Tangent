@@ -449,6 +449,7 @@
  "admin.exams_page.yes_send": "होय, पाठवा",
  "admin.exams_page.rechecks_to_save": "{count} पुनर्तपासणी मंजूर: बॉक्समधील गुण दुरुस्त करा, मग सेव्ह करा.",
  "admin.exams_page.save_rechecked": "पुन्हा तपासलेले गुण सेव्ह करा",
+ "admin.exams_page.admit_cards": "प्रवेशपत्रे",
  "admin.fee_structure.a_head_used_by_invoices": "बीजकांमध्ये वापरलेला प्रकार राहतो",
  "admin.fee_structure.add_a_fee_head": "शुल्क प्रकार जोडा",
  "admin.fee_structure.concessions_apply": "सवलती लागू",

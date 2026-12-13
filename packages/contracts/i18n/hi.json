@@ -3475,5 +3475,13 @@
  "Invigilation duty": "निगरानी ड्यूटी",
  "Invigilator": "निरीक्षक",
  "Papers": "पेपर",
- "Time": "समय"
+ "Time": "समय",
+ "Admit card": "एडमिट कार्ड",
+ "Admit card: {exam}": "एडमिट कार्ड: {exam}",
+ "Admit cards": "एडमिट कार्ड",
+ "Bring this card to every paper.": "हर पेपर में यह कार्ड साथ लाएँ।",
+ "Dates": "तारीखें",
+ "Day to come": "दिन बाद में बताया जाएगा",
+ "Day, time and room": "दिन, समय और कमरा",
+ "That admit card": "वह एडमिट कार्ड"
 }

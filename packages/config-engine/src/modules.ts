@@ -286,7 +286,7 @@ export const MODULES: ModuleManifest[] = localized([
     name: 'Exams and results', blurb: 'The exam timetable, marks, results and report cards.',
     features: [
       { key: 'exams.resultsInApp', name: 'Results in the app', state: 'live' }, { key: 'exams.reportCards', name: 'The year’s result and report cards', state: 'live' },
-      { key: 'exams.hpc', name: 'Areas rated beside the marks', state: 'live' },
+      { key: 'exams.hpc', name: 'Areas rated beside the marks', state: 'live' }, { key: 'exams.admitCards', name: 'Admit cards', state: 'live' },
     ],
     pages: [P('ex', 'Exams', 'exams', 'G X', '/exams', 'Teach', ['exams.read'], { tabs: [{ key: 'exams', label: 'Exams' }, { key: 'year-results', label: 'The year’s result', feature: 'exams.reportCards' }] })],
     app: [A('home', 'nextExam', 'Next exam', FAMILY), A('quick', 'enterMarks', 'Enter marks', ['teacher'])],
@@ -302,7 +302,7 @@ export const MODULES: ModuleManifest[] = localized([
       F('Where the school checks results first, the people in its results steps decide before families see them', ['exams.publish'], ['exams.read'], { decided: 'results', tells: ['exam.results'] }),
       F('A family asks for a subject’s marks to be rechecked; once the school accepts, that mark is corrected and the family told', ['family'], ['exams.read', 'family'], { decided: 'recheck', tells: ['exam.recheck', 'exam.recheckDeclined', 'exam.rechecked'] }),
     ],
-    blocks: { workflows: ['results', 'recheck'], templates: ['reportCard'], series: [], entities: [], vocabulary: ['reportCard'] },
+    blocks: { workflows: ['results', 'recheck'], templates: ['reportCard', 'admitCard'], series: [], entities: [], vocabulary: ['reportCard'] },
     dashboard: [{ kind: 'new', key: 'scheduleExam', label: 'Schedule an exam', blurb: 'Dates and subjects for a class', to: '/exams?new=1', keys: 'N E', icon: 'exams', anyOf: ['exams.write'] }],
   },
   {

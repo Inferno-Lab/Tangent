@@ -977,7 +977,7 @@ function tokens(text: string): ReactNode[] {
 }
 
 // Documents about a student, which fill the student's own fields (a visitor's badge does not).
-const STUDENT_DOCS: DocKind[] = ['receipt', 'reportCard', 'certificate', 'idCard', 'gatePass'];
+const STUDENT_DOCS: DocKind[] = ['receipt', 'reportCard', 'certificate', 'idCard', 'gatePass', 'admitCard'];
 /** The school's own fields and numbers, as a student document fills them: {custom.<key>} and {school.<key>}. */
 const ownPlaceholders = (v: Record<string, unknown>): string[] => {
   const f = (v['fields.custom'] ?? {}) as CustomFieldsSetting;

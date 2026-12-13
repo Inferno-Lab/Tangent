@@ -155,6 +155,7 @@ export function schoolApi(h: Http) {
       takeBackYear: (classId: string) => h.post<YearResults>(`/v1/results/year/${classId}/take-back`),
       yearSheet: (classId: string) => h.blob(`/v1/results/year/${classId}/sheet`),
       yearCards: (classId: string, studentId?: string) => h.blob(`/v1/results/year/${classId}/cards${studentId ? `?studentId=${encodeURIComponent(studentId)}` : ''}`),
+      admitCards: (examId: string, studentId?: string) => h.blob(`/v1/exams/${examId}/admit-cards${studentId ? `?studentId=${encodeURIComponent(studentId)}` : ''}`),
     },
     staff: {
       list: (query?: string) => h.get<StaffRow[]>('/v1/staff', query ? { query } : undefined),
