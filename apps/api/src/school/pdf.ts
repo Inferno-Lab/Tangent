@@ -221,8 +221,10 @@ export async function pdf(lines: PdfLine[], opts: { logo?: Buffer | null; size?:
     const parts = l.rule ? [''] : wrap(l.text, size, wide - (valueWidth ? valueWidth + 16 : 0), l.bold);
     const more = (Math.max(parts.length, values.length) - 1) * size * 1.35;
     const after = last === 'fact' || last === 'row';
+    // A line under a table's header bar (an empty table's note) keeps a row's distance, clear of the bar.
+    const table = row || last === 'th';
     last = l.as;
-    const gap = row ? Math.round(size * (card ? 1.6 : 2.1)) + (l.as === 'th' ? 10 : 0) : (l.gap ?? Math.round(size * 1.5)) + (after && !card && !l.rule ? 10 : 0);
+    const gap = table ? Math.round(size * (card ? 1.6 : 2.1)) + (l.as === 'th' ? 10 : 0) : (l.gap ?? Math.round(size * 1.5)) + (after && !card && !l.rule ? 10 : 0);
     if (y - gap - more < M) { page = doc.addPage([WIDTH, HEIGHT]); y = clear = HEIGHT - M; }
     y -= gap;
     if (l.rule) { if (!after) hair(page, y + size, 'brand-line'); continue; }
