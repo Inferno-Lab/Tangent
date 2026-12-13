@@ -216,6 +216,11 @@ describe('money, notices, events', () => {
     const lines = await h.schoolSql('select receipt_no, invoice_id from payments where receipt_no = $1 order by invoice_id', [done.receipt.number]);
     expect(lines.map((l: any) => l.invoice_id).sort()).toEqual([a.id, b.id].sort());
     expect((await bill(ananya)).paid).toBe(true);
+    // The app's receipt is the whole receipt: both children's lines and the total.
+    expect(done.receipt).toMatchObject({ amount: 1000, title: '2 fees' });
+    expect(done.receipt.lines.map((l: any) => l.amount)).toEqual([500, 500]);
+    const listed = (await f(parent, `/students/${ananya}/fees`)).json.receipts.find((r: any) => r.number === done.receipt.number);
+    expect(listed.lines).toHaveLength(2);
     expect((await h.call('GET', `/v1/f/receipts/${done.receipt.id}/pdf`, { token: parent })).headers['content-type']).toContain('application/pdf');
   });
 

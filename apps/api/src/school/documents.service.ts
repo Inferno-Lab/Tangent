@@ -86,11 +86,12 @@ export class DocumentsService {
     const all = (await t.pool.query<{ receipt_no: string; amount: number; refunded: number; method: string; reference: string | null; bank: string; status: string; paid_on: string; title: string; student: string; student_id: string; admission_no: string; class: string; tax: Record<string, any> | null; cancelled_at: Date | null; cancel_reason: string }>(
       `select p.receipt_no, p.amount::float8 amount, p.refunded::float8 refunded, p.method, p.reference, p.bank, p.status, p.paid_on::text, i.title, s.name student, s.id student_id, s.admission_no, c.name class, p.tax, p.cancelled_at, p.cancel_reason
        from payments p join fee_invoices i on i.id = p.invoice_id join students s on s.id = i.student_id join classes c on c.id = s.class_id
-       where p.receipt_no = (select receipt_no from payments where id = $1) order by s.name, p.id`, [paymentId])).rows;
+       where p.receipt_no = (select receipt_no from payments where id = $1) and ($2::text[] is null or s.id = any($2)) order by s.name, p.id`, [paymentId, students])).rows;
+    // A family reads the lines for its own children: a bill of a child it does not look after is left off.
     const p = all[0];
-    if (!p || (students && !all.every((x) => students.includes(x.student_id)))) throw notFound('That receipt');
+    if (!p) throw notFound('That receipt');
     const kids = [...new Set(all.map((x) => x.student))];
-    const credit = Number((await t.pool.query<{ n: string }>("select coalesce(sum(amount), 0) n from fee_credits where receipt_no = $1 and note = 'paid'", [p.receipt_no])).rows[0]!.n);
+    const credit = Number((await t.pool.query<{ n: string }>("select coalesce(sum(amount), 0) n from fee_credits where receipt_no = $1 and note = 'paid' and student_id = any($2)", [p.receipt_no, [...new Set(all.map((x) => x.student_id))]])).rows[0]!.n);
     const lines: PdfLine[] = [{ as: 'th', text: tx('Fee'), right: tx('Amount'), bold: true }];
     for (const x of all) lines.push({ as: 'row', text: kids.length > 1 ? `${x.title} · ${x.student}` : x.title, right: fmtMoney(x.amount), bold: true, size: 12 });
     if (credit > 0) lines.push({ as: 'row', text: tx('Kept as credit for the next bills'), right: fmtMoney(credit), size: 12 });

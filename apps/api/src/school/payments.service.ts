@@ -88,9 +88,17 @@ export class PaymentsService implements OnModuleInit {
   async orderStatus(t: TenantCtx, orderId: string, studentIds: string[] | null) {
     const o = (await t.pool.query<{ id: string; invoice_id: string; student_id: string; status: string; payment_id: string | null }>('select * from payment_orders where id = $1', [orderId])).rows[0];
     if (!o || (studentIds && !studentIds.includes(o.student_id))) throw notFound('That payment');
-    const p = o.payment_id ? (await t.pool.query<{ id: string; title: string; amount: number; paid_on: string; method: string; reference: string; receipt_no: string }>(
-      'select p.id, i.title, p.amount, p.paid_on::text, p.method, coalesce(p.reference, p.receipt_no) reference, p.receipt_no from payments p join fee_invoices i on i.id = p.invoice_id where p.id = $1', [o.payment_id])).rows[0] : undefined;
-    return { id: o.id, status: o.status, receipt: p ? { id: p.id, number: p.receipt_no, installmentId: o.invoice_id, title: p.title, amount: p.amount, paidOn: p.paid_on, method: p.method, reference: p.reference } : null };
+    // The whole receipt: an order for several bills paid them all under one number.
+    const lines = o.payment_id ? (await t.pool.query<{ id: string; title: string; student: string; amount: number; paid_on: string; method: string; reference: string; receipt_no: string }>(
+      `select p.id, i.title, s.name student, p.amount::float8 amount, p.paid_on::text, p.method, coalesce(p.reference, p.receipt_no) reference, p.receipt_no
+       from payments p join fee_invoices i on i.id = p.invoice_id join students s on s.id = i.student_id
+       where p.receipt_no = (select receipt_no from payments where id = $1) and ($2::text[] is null or s.id = any($2)) order by p.id = $1 desc, i.due_on, p.id`, [o.payment_id, studentIds])).rows : [];
+    const p = lines[0];
+    return { id: o.id, status: o.status, receipt: p ? {
+      id: p.id, number: p.receipt_no, installmentId: o.invoice_id, title: lines.length > 1 ? tx('{n, plural, one {# fee} other {# fees}}', { n: lines.length }) : p.title,
+      amount: roundMoney(lines.reduce((a, l) => a + l.amount, 0)), paidOn: p.paid_on, method: p.method, reference: p.reference,
+      lines: lines.length > 1 ? lines.map((l) => ({ title: l.title, student: l.student, amount: l.amount })) : [],
+    } : null };
   }
 
   /** A provider's payment event (from the webhook or the sandbox checkout). Applied once per provider payment ID. */
