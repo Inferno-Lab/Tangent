@@ -66,6 +66,15 @@ export const wholeFontkit: typeof fontkit = {
   ...fontkit,
   create: (...args: Parameters<typeof fontkit.create>) => {
     const font = fontkit.create(...args);
+    // pdf-lib lays a text out each time it measures or draws it, and wrapping measures every line as it grows: once per text
+    // is enough (Baloo Bhai 2's Gujarati took 25 ms a layout, a minute for a class's admit cards). pdf-lib only reads a run.
+    if ('layout' in font) {
+      const layout = font.layout.bind(font), done = new Map<string, ReturnType<typeof layout>>();
+      font.layout = ((text: string, features?: unknown) => {
+        const key = `${JSON.stringify(features ?? null)}\u0000${text}`;
+        return done.get(key) ?? done.set(key, layout(text, features as never)).get(key)!;
+      }) as typeof font.layout;
+    }
     const make = font.createSubset.bind(font);
     font.createSubset = () => {
       const sub = make() as ReturnType<typeof make> & { _addGlyph?: (gid: number) => number; glyf: Uint8Array[]; offset: number };
