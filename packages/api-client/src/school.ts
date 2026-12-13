@@ -1,4 +1,5 @@
 import type {
+  YearResults, AreasPut, WaiverPut, TaughtRow, OptionGroup, OptionStudent, OptionsPut,
   FormInput, SessionRow, FormRow, FormResponseRow, ChangeRequestCreate, ChangeRequestRow, PasswordChange, ReportQuery, EventReply, InvoiceDetail, WaiverRequest, ReceiptCancel, SlotCreate, WeekOf, StudentPatch, GuardiansPut, GuardianRow, DataRequestCreate, DataRequestDecision, DataRequestRow, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EnquiryRow, EventRow, EventSave, ExamCreate, ExamMarksPut, ExamMarksView, ExamResults, ExamRow,
   HomeworkCreate, HomeworkDetail, HomeworkMarks, HomeworkRow, InvoiceListQuery, InvoiceListRow, InvoiceListSummary, ReceiptRow, ReportData, ReportInfo, RoleDefSave, RoleRow, StudentLeaveInput, ApplyInfo, EnquiryApply, RegisterPart, RoomRow, RoomSave, RoomDay, RoomBookingCreate, PeriodTimesRow, PeriodTimesPut, ExamRemarksPut, StaffCreate, StaffPatch, StaffRow, StaffName,
   ThreadCreate, ThreadDetail, ThreadPatch, ThreadReply, ThreadRow,
@@ -139,6 +140,13 @@ export function schoolApi(h: Http) {
       results: (id: string) => h.get<ExamResults>(`/v1/exams/${id}/results`),
       publish: (id: string) => h.post<{ families: number; exam: ExamRow }>(`/v1/exams/${id}/publish`),
       remove: (id: string) => h.del<void>(`/v1/exams/${id}`),
+      year: (classId: string) => h.get<YearResults>('/v1/results/year', { classId }),
+      rate: (b: AreasPut) => h.put<YearResults>('/v1/results/year/areas', b),
+      waive: (b: WaiverPut) => h.put<YearResults>('/v1/results/year/waivers', b),
+      releaseYear: (classId: string) => h.post<{ families: number; results: YearResults }>(`/v1/results/year/${classId}/release`),
+      takeBackYear: (classId: string) => h.post<YearResults>(`/v1/results/year/${classId}/take-back`),
+      yearSheet: (classId: string) => h.blob(`/v1/results/year/${classId}/sheet`),
+      yearCards: (classId: string, studentId?: string) => h.blob(`/v1/results/year/${classId}/cards${studentId ? `?studentId=${encodeURIComponent(studentId)}` : ''}`),
     },
     staff: {
       list: (query?: string) => h.get<StaffRow[]>('/v1/staff', query ? { query } : undefined),
@@ -333,6 +341,12 @@ export function schoolApi(h: Http) {
       pickups: (day: string) => h.get<{ id: string; studentId: string; studentName: string; className: string; name: string; byCode: boolean; at: string }[]>('/v1/pickup', { day }),
       late: (b: LateInput) => h.post<{ ok: true }>('/v1/late-arrivals', b),
       lateList: (day: string) => h.get<{ id: string; studentId: string; studentName: string; className: string; at: string; reason: string }[]>('/v1/late-arrivals', { day }),
+    },
+    options: {
+      taught: () => h.get<TaughtRow[]>('/v1/subjects/taught'),
+      list: () => h.get<OptionGroup[]>('/v1/options'),
+      students: (id: string) => h.get<OptionStudent[]>(`/v1/options/${id}/students`),
+      choose: (id: string, b: OptionsPut) => h.put<OptionStudent[]>(`/v1/options/${id}/students`, b),
     },
     certificates: {
       list: (q: { state?: string; studentId?: string; q?: string } = {}) => h.get<CertificateRow[]>('/v1/certificates', q),

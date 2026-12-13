@@ -72,7 +72,8 @@ export const schools = pgTable(
       }>()
       .notNull(),
     contact: jsonb('contact').$type<{ name: string; phone: string; email: string }>().notNull(),
-    gstin: text('gstin').notNull().default(''),
+    // india-pack: the column's first name; every country's tax number is in it.
+    taxNumber: text('gstin').notNull().default(''),
     board: text('board').notNull().default('Other'),
     address: text('address').notNull().default(''),
     addressing: text('addressing').notNull().default('path'),

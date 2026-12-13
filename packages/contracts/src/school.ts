@@ -2,7 +2,7 @@ import { ATTENDANCE_MARKS, type MenuGroup } from './config.js';
 import { isLanguage, localizedLabels, type Vocabulary } from './i18n.js';
 import { z } from 'zod';
 import { Money } from './locale.js';
-import { IsoDate } from './common.js';
+import { IsoDate, type LeavingKind } from './common.js';
 import { CustomValues } from './fields.js';
 import { AddressParts } from './address.js';
 import type { StepDone } from './workflows.js';
@@ -243,9 +243,6 @@ export function composeName(given: string, family: string, order: 'given-family'
   return `${a.trim()} ${b.trim()}`.trim();
 }
 
-/** Why a student left: the school's records and reports (and, for graduates, its alumni) count them apart. */
-export const LEAVING_KINDS = ['withdrawn', 'transferred', 'graduated', 'other'] as const;
-export type LeavingKind = (typeof LEAVING_KINDS)[number];
 export const LEAVING_KIND_LABELS: Record<LeavingKind, string> = localizedLabels({ withdrawn: 'Withdrawn', transferred: 'Moved to another school', graduated: 'Finished school', other: 'Other' });
 
 /** Leave the office records itself (a long illness, a family move abroad): approved at once, the roll call starts with it. */
@@ -295,6 +292,8 @@ export const PeriodMarksPut = z.object({
   classId: z.string(),
   date: IsoDate,
   period: z.number().int().min(0).max(30),
+  /** Which lesson of the period, where a split class has two. */
+  slotId: z.string().max(60).optional(),
   marks: z.array(z.object({ studentId: z.string(), status: z.enum(PERIOD_MARKS) })).min(1).max(200),
 });
 export type PeriodMarksPut = z.infer<typeof PeriodMarksPut>;
@@ -305,6 +304,8 @@ export interface PeriodRoll {
   date: string;
   students: { studentId: string; name: string; rollNo: string; day: string | null }[];
   periods: {
+    /** The lesson itself: a split class has two in one period, each with its own students. */
+    slotId: string; studentIds: string[];
     period: number; label: string; startsAt: string; endsAt: string; subject: string; teacherId: string; teacherName: string;
     /** Whether the person asking may mark it: the period's teacher (or its cover), or someone who approves requests. */
     mine: boolean;
@@ -486,6 +487,11 @@ export interface SlotRow {
   room: string | null;
   substituteId: string | null;
   substituteName: string | null;
+  /** The choice it is for, where the class splits (a language, a lab batch); null for the whole class. */
+  choiceId: string | null;
+  choiceName: string | null;
+  /** Shared by the lessons one teacher gives to two classes at once. */
+  together: string | null;
 }
 export interface Clash {
   id: string;
@@ -519,11 +525,15 @@ export const SlotPatch = z.object({
   subjectId: z.string().optional(),
   teacherId: z.string().optional(),
   room: z.string().max(20).nullable().optional(),
+  /** Given though the teacher is at their weekly limit, once the person has said so (timetable.overLimit). */
+  over: z.literal(true).optional(),
+  /** The teacher's other classes of this subject in this period are taught with it, in one room. */
+  together: z.boolean().optional(),
 });
 export type SlotPatch = z.infer<typeof SlotPatch>;
 /** Puts a lesson in a free period of a class. */
 // `day` is a timetable day of the school's cycle (1–7 for a week, 1–14 for A/B weeks, 1–N for a cycle of days).
-export const SlotCreate = z.object({ classId: z.string().min(1), day: z.number().int().min(1).max(14), period: z.number().int().min(0), subjectId: z.string().min(1, 'Choose a subject'), teacherId: z.string().min(1, 'Choose a teacher'), room: z.string().max(20).nullable().optional() });
+export const SlotCreate = z.object({ classId: z.string().min(1), day: z.number().int().min(1).max(14), period: z.number().int().min(0), subjectId: z.string().min(1, 'Choose a subject'), teacherId: z.string().min(1, 'Choose a teacher'), room: z.string().max(20).nullable().optional(), over: z.literal(true).optional(), choiceId: z.string().max(60).nullable().optional(), together: z.literal(true).optional() });
 export type SlotCreate = z.infer<typeof SlotCreate>;
 /** One teacher's or one room's week, across classes. */
 export interface WeekOf { title: string; periods: PeriodDef[]; days: TimetableDay[]; slots: (SlotRow & { className: string })[] }
@@ -554,7 +564,7 @@ export const PeriodTimesPut = z.object({
 });
 export type PeriodTimesPut = z.infer<typeof PeriodTimesPut>;
 export interface PeriodTimesRow { day: number; classId: string | null; period: number; starts: string; ends: string }
-export const CoverRequest = z.object({ slotId: z.string(), teacherId: z.string(), date: IsoDate.optional() });
+export const CoverRequest = z.object({ slotId: z.string(), teacherId: z.string(), date: IsoDate.optional(), over: z.literal(true).optional() });
 export type CoverRequest = z.infer<typeof CoverRequest>;
 /** A lesson someone else takes on one day (a teacher away), as the timetable page lists them. */
 export interface CoverRow { slotId: string; date: string; className: string; subject: string; period: number; periodLabel: string; teacherId: string; teacherName: string; ownTeacherId: string; ownTeacherName: string }

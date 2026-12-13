@@ -33,6 +33,7 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
   school: [
     { key: 'week', title: 'The school week', help: 'The days the school is closed every week and the day a week starts.', keys: ['calendar.weeklyOff', 'calendar.weekStarts'] },
     { key: 'mediums', title: 'Mediums', help: 'The languages the school teaches in, where it has more than one. Each class is taught in one.', keys: ['classes.mediums'] },
+    { key: 'grouping', title: 'Wings and kinds of subject', help: 'How grades are grouped under a head, and how subjects are sorted.', keys: ['classes.wings', 'classes.subjectKinds'] },
     { key: 'requests', title: 'Requests and who decides them', help: 'The steps each request goes through, and whether staff answer them in the app.', keys: ['workflows.steps', 'approvals.inApp'] },
     { key: 'dashboard', title: 'The dashboard', help: 'What the dashboard shows the office.', keys: ['dashboard.rollClasses'] },
     { key: 'tangent', title: 'What the school changes itself', help: 'Parts of the school’s data that Tangent keeps for it, or lets it change.', keys: ['roles.schoolEdits', 'classes.schoolEdits', 'calendar.schoolEdits'] },
@@ -53,6 +54,8 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
   exams: [
     { key: 'kinds', title: 'Exams and their weight', help: 'The kinds of exam, how much each counts, and the usual marks and notice.', keys: ['exams.types', 'exams.weights', 'exams.bestOf', 'exams.defaultMaxMarks', 'exams.leadDays'] },
     { key: 'grading', title: 'Grades and passing', help: 'The grades marks turn into, and the mark that passes.', keys: ['grading.scale', 'grading.passPct', 'grading.schemes'] },
+    { key: 'year', title: 'The year’s result', help: 'The parts of a subject, what passes, marks that may be added, and what follows.', keys: ['exams.structures'] },
+    { key: 'card', title: 'The year’s report card', help: 'The areas rated beside the marks, and what the card shows.', keys: ['results.areas', 'results.card'] },
     { key: 'results', title: 'How results are worked out', help: 'Rounding, decimals and ranks on results and report cards.', keys: ['results.rounding', 'results.decimals', 'results.rankWithin', 'results.showRank'] },
     { key: 'remarks', title: 'Remarks', help: 'The remarks teachers pick from on a report card.', keys: ['exams.remarks'] },
   ],

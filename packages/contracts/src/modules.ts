@@ -114,7 +114,9 @@ export interface ExamRow {
 
 export interface ExamMarksView {
   exam: ExamRow;
-  students: { studentId: string; name: string; rollNo: string; marks: Record<string, { score: number | null; absent: boolean; grade: string | null; criteria?: Record<string, number> | null }>; remark: string }[];
+  students: { studentId: string; name: string; rollNo: string; marks: Record<string, { score: number | null; absent: boolean; grade: string | null; criteria?: Record<string, number> | null }>; remark: string;
+    /** The papers this student does not sit: options they did not choose. */
+    skips: string[] }[];
 }
 
 /** Each student's remark on an exam, written or picked from the school's remarks (exams.remarks); empty removes it. */
@@ -159,7 +161,7 @@ export interface StaffRow {
   /** Their line manager (workflow steps can go to them). */
   managerId: string | null;
   managerName: string | null;
-  /** Classes they look after without teaching every lesson (a coordinator's stage): their work reaches these classes too. */
+  /** Classes, and wings as `wing:` and the key (classes.wings), they look after without teaching every lesson: their work reaches them too. */
   looksAfter: string[];
   /** Their number on the school's attendance machine: the machine's punches name them by it. */
   machineId: string | null;
@@ -182,6 +184,9 @@ export const StaffCreate = z.object({
   roleIds: z.array(z.string().min(1)).min(1, 'Choose a role').max(5),
   managerId: z.string().min(1).nullable().optional(),
   looksAfter: z.array(z.string().min(1)).max(60).default([]),
+  joinedOn: IsoDate.nullable().optional(),
+  /** Lessons a week they may be given; none: the school's usual (timetable.weeklyLimit). */
+  maxPeriods: z.number().int().min(0).max(60).optional(),
   machineId: z.string().trim().max(24).regex(/^[\w.-]*$/, 'Letters and digits, as the machine shows it').nullable().optional(),
   custom: CustomValues.optional(),
 });
@@ -198,6 +203,8 @@ export const StaffPatch = z.object({
   status: z.enum(['active', 'inactive']).optional(),
   managerId: z.string().min(1).nullable().optional(),
   looksAfter: z.array(z.string().min(1)).max(60).optional(),
+  joinedOn: IsoDate.nullable().optional(),
+  maxPeriods: z.number().int().min(0).max(60).optional(),
   machineId: z.string().trim().max(24).regex(/^[\w.-]*$/, 'Letters and digits, as the machine shows it').nullable().optional(),
   custom: CustomValues.optional(),
   /** Their phone was lost: the authenticator is dropped and they add a new one at their next sign-in. */

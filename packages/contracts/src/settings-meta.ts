@@ -17,7 +17,30 @@ const regionName = (c: string): string => {
 export type SettingKind =
   | 'text' | 'textarea' | 'number' | 'place' | 'bool' | 'enum' | 'color' | 'time' | 'date' | 'language'
   | 'multi' | 'appRoles' | 'appLayout' | 'appSignIn' | 'notifyRules' | 'templates' | 'classes' | 'logo'
-  | 'houses' | 'categories' | 'strings' | 'gradingScale' | 'paymentMethods' | 'attendanceMarks' | 'vocabulary' | 'list' | 'customFields' | 'workflows' | 'taxSplit' | 'addressFormat' | 'gradingSchemes' | 'documentTemplates' | 'admissionStages' | 'timetableCycle' | 'weights' | 'lateRule' | 'reminderDays' | 'hours' | 'libraryTypes' | 'libraryMembers' | 'tripSessions' | 'leaveTypes' | 'certificateTypes';
+  | 'houses' | 'rows' | 'categories' | 'strings' | 'gradingScale' | 'paymentMethods' | 'attendanceMarks' | 'vocabulary' | 'list' | 'customFields' | 'workflows' | 'taxSplit' | 'addressFormat' | 'gradingSchemes' | 'documentTemplates' | 'admissionStages' | 'timetableCycle' | 'weights' | 'lateRule' | 'reminderDays' | 'hours' | 'libraryTypes' | 'libraryMembers' | 'tripSessions' | 'leaveTypes' | 'certificateTypes';
+
+/** One part of a row of a list setting (kind `rows`), drawn by RowsEditor: a new list needs only its schema and these. */
+export interface RowField {
+  key: string;
+  label: string;
+  help?: string;
+  example?: string;
+  /** grades: from one year group to another; pick: several of the choices; words: short words with commas; rows: a list inside the row. */
+  kind: 'text' | 'long' | 'number' | 'bool' | 'enum' | 'date' | 'grades' | 'pick' | 'words' | 'rows';
+  options?: [value: string, label: string][];
+  /** The choices are another setting's list (the kinds of exam). */
+  from?: SettingKey;
+  min?: number;
+  max?: number;
+  decimals?: true;
+  /** What a new row starts with. */
+  start?: unknown;
+  /** Shown only while another part of the row has one of these values. */
+  when?: [key: string, values: string[]];
+  /** Its name in the school's other languages is asked for too. */
+  named?: true;
+  rows?: RowField[];
+}
 
 export interface SettingMeta {
   /** One of the school-wide groups, or the key of the module that owns the setting (config-engine's MODULES lists it there too). */
@@ -34,6 +57,8 @@ export interface SettingMeta {
   notUsedYet?: true;
   /** A list of categories whose each item can say which roles use it (kind `categories`). */
   byRole?: true;
+  /** The parts of each row (kind `rows`). */
+  rows?: RowField[];
   /** What the box shows while empty: an example of a value, never a real school's. */
   example?: string;
   /** A shape that depends on the school's country (formats.ts): checked in the box and on the server, with its own example. */
@@ -137,6 +162,8 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'lists.relationships': { group: 'people', label: 'How guardians are related', kind: 'list', max: 40, help: 'Mother, grandparent, carer…: chosen on each guardian of a student.' },
   'lists.bloodGroups': { group: 'people', label: 'Blood groups', kind: 'list', max: 40 },
   'classes.mediums': { group: 'school', label: 'Mediums of instruction', kind: 'list', max: 12, help: 'The languages the school teaches in, where it has more than one (English, Gujarati, Hindi…). Each class is taught in one: set it on the class. With none, no medium is asked for or shown.' },
+  'classes.subjectKinds': { group: 'school', label: 'Kinds of subject', kind: 'list', max: 20, help: 'How the school sorts its subjects (a language, an elective, an activity). Say which kind each is under Subjects; results can then treat each kind its own way.' },
+  'classes.wings': { group: 'school', label: 'Wings of the school', kind: 'rows', max: 12, rows: [{ key: 'name', label: 'Wing', kind: 'text', max: 40, example: 'Primary' }, { key: 'grades', label: 'Grades', kind: 'grades', start: [1, 2, 3, 4, 5] }], help: 'Groups of grades under a name (Primary, Middle). A head of a wing sees every class in it, whatever the year.' },
   'people.houses': { group: 'people', label: 'Houses', kind: 'houses', max: 12, help: 'The school’s houses and their colours, if it has them: on student profiles, the roll-call grid and the app. Students are put in a house by import or on their profile.' },
   'admissions.sources': { group: 'people', label: 'Where enquiries come from', kind: 'strings', max: 16, help: 'The choices on a new enquiry, and how Admissions counts them.' },
   'admissions.stages': { group: 'people', label: 'Admission stages', kind: 'admissionStages', help: 'The steps between an enquiry and enrolment, in order, each with what it needs: a day (a test or an interview), a score, documents to collect, and whether the family is told. Enquiry, Enrolled and Declined are always there.' },
@@ -145,8 +172,37 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   // Attendance
   'attendance.notifyParents': { group: 'attendance', label: 'Tell families when a child is absent or late', kind: 'bool' },
   'timetable.cycle': { group: 'timetable', label: 'How the timetable repeats', kind: 'timetableCycle', help: 'Every week, two alternating weeks (A and B), or a cycle of school days (Day 1 to Day 6) that moves on only on days the school is open. Changing it keeps each lesson on the day with the same number.' },
+  'timetable.weeklyLimit': { group: 'timetable', label: 'A new teacher’s limit of lessons a week', kind: 'number', min: 1, max: 60, help: 'What a new member of staff starts with; each person’s own limit is on their record (Staff).' },
+  'timetable.overLimit': { group: 'timetable', label: 'One more lesson for a teacher at their limit', kind: 'enum', options: [['allow', 'Is placed'], ['confirm', 'Is placed after asking “are you sure?”'], ['publisher', 'Is placed only by someone who may publish the timetable'], ['refuse', 'Is refused']], help: 'Covering a lesson for one day is always allowed.' },
   'exams.types': { group: 'exams', label: 'Kinds of exam', kind: 'list', max: 12, help: 'Chosen when an exam is made; the year’s result weighs each kind as set below.' },
   'exams.weights': { group: 'exams', label: 'How much each kind counts in the year’s result', kind: 'weights', help: 'A number for each kind of exam (they need not add up to 100). A kind left out counts nothing; none at all: every exam counts the same.' },
+  'exams.structures': {
+    group: 'exams', label: 'How the year’s result is made', kind: 'rows', max: 30, help: 'For each year group: the parts of a subject, the exams that feed them, what passes and what follows. Every subject is marked by the first that fits it. None: each exam counts by its kind, as set above.',
+    rows: [
+      { key: 'name', label: 'Name', kind: 'text', named: true, example: 'Middle years' }, { key: 'grades', label: 'Grades', kind: 'grades', start: [] },
+      { key: 'passPct', label: 'Each subject passes at %', kind: 'number', min: 0, max: 100, decimals: true, start: 33 }, { key: 'overallPct', label: 'The whole passes at %', kind: 'number', min: 0, max: 100, decimals: true, start: 0 },
+      { key: 'graceMarks', label: 'Marks that may be added', kind: 'number', min: 0, max: 20, decimals: true, start: 0 }, { key: 'graceSubjects', label: 'In up to so many subjects', kind: 'number', min: 0, max: 10, start: 0 },
+      { key: 'retakeUpTo', label: 'Subjects that can be retaken', kind: 'number', min: 0, max: 15, start: 0 }, { key: 'minAttendancePct', label: 'Attendance needed for finals, %', kind: 'number', min: 0, max: 100, start: 0 },
+      { key: 'subjectKinds', label: 'Only for these kinds of subject', kind: 'pick', from: 'classes.subjectKinds', start: [] },
+      { key: 'parts', label: 'Parts of a subject', kind: 'rows', max: 10, start: [], rows: [
+        { key: 'name', label: 'Part', kind: 'text', named: true, example: 'Written exam' }, { key: 'max', label: 'Counts', kind: 'number', min: 1, max: 1000, start: 100 },
+        { key: 'how', label: 'From its exams', kind: 'enum', start: 'average', options: [['average', 'Their average'], ['best', 'The best so many'], ['latest', 'The latest']] },
+        { key: 'best', label: 'How many', kind: 'number', min: 1, max: 12, start: 1, when: ['how', ['best']] }, { key: 'passPct', label: 'Passes alone at %', kind: 'number', min: 0, max: 100, decimals: true, start: 0 },
+        { key: 'kinds', label: 'Exams that count', kind: 'pick', from: 'exams.types', start: [] },
+      ] },
+    ],
+  },
+  'results.areas': {
+    group: 'exams', label: 'Areas beside the marks', kind: 'rows', max: 80, help: 'What the report says besides marks: art, discipline, a skill, a reflection. Each is rated on its own scale, or written in a sentence, once a term.',
+    rows: [
+      { key: 'name', label: 'Area', kind: 'text', max: 80, named: true, example: 'Works well with others' }, { key: 'group', label: 'Under the heading', kind: 'text', example: 'Personal qualities', start: '' },
+      { key: 'grades', label: 'Grades', kind: 'grades', start: [] }, { key: 'scale', label: 'Ratings, best first (none: written in words)', kind: 'words', example: 'Always, Often, Sometimes', start: [] },
+    ],
+  },
+  'results.card': {
+    group: 'exams', label: 'What the year’s report card shows', kind: 'multi',
+    options: [['parts', 'Each part of a subject'], ['areas', 'Areas beside the marks'], ['attendance', 'Attendance'], ['remark', 'The remark'], ['outcome', 'What follows: passed, retake or repeat']],
+  },
   'exams.remarks': { group: 'exams', label: 'Remarks to pick from', kind: 'list', max: 60, help: 'Short remarks a teacher can pick for a student’s report card (they can still write their own). Each can be written in the school’s other languages.' },
   'exams.bestOf': { group: 'exams', label: 'Only the best so many count', kind: 'weights', max: 20, help: 'For a kind of exam, how many of a student’s best results count in the year’s result (3: the best three unit tests). Empty: every one.' },
   'results.rounding': { group: 'exams', label: 'Round percentages', kind: 'enum', options: [['nearest', 'To the nearest'], ['up', 'Always up'], ['down', 'Always down']] },
@@ -198,7 +254,9 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'fees.remindDaysBefore': { group: 'fees', label: 'Remind families this many days before a due date', kind: 'number', min: 0, max: 30, help: 'Sent each morning while the school has Fee reminders, once per invoice per day.' },
   'tax.name': { group: 'fees', label: 'What the tax is called', kind: 'text', example: 'VAT', help: 'VAT, GST, sales tax: printed on tax receipts.' }, // india-pack: examples from several countries
   'tax.number': { group: 'fees', label: 'The school’s tax registration', kind: 'text', format: 'taxNumber', help: 'Printed on receipts with the tax lines while the school has tax receipts. Receipts carry no tax until it is filled in.' },
+  // india-pack: India’s is one example among several countries’.
   'tax.numberLabel': { group: 'fees', label: 'What the registration is called', kind: 'text', example: 'VAT number', help: 'GSTIN, VAT number, TRN…' },
+  // india-pack: India’s is one example among several countries’.
   'tax.code': { group: 'fees', label: 'Service code', kind: 'text', example: '8521', help: 'Where the country asks for one on receipts (a SAC in India).' },
   'tax.codeLabel': { group: 'fees', label: 'What the service code is called', kind: 'text', example: 'Service code' },
   'tax.ratePct': { group: 'fees', label: 'Tax rate (%)', kind: 'number', min: 0, max: 50 },

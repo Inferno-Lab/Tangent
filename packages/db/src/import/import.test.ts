@@ -168,7 +168,7 @@ describe('moving a school in', () => {
   it('exports everything in the same templates, and the export imports back cleanly', async () => {
     const zip = await exportAll(pool);
     expect(zip.subarray(0, 2).toString()).toBe('PK');
-    const sheet = unzip(zip).get('09-students.xlsx')!;
+    const sheet = [...unzip(zip)].find(([name]) => name.endsWith('-students.xlsx'))![1];
     const p = await previewImport(pool, { kind: 'students', csv: `data:;base64,${sheet.toString('base64')}`, fileName: 'export.xlsx' });
     expect(p.rows.filter((r) => r.errors.length)).toEqual([]);
     expect(p.counts).toMatchObject({ create: 0, update: school.expect.students });

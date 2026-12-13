@@ -2,13 +2,14 @@ import { z } from 'zod';
 import type { AppMode } from './theme.js';
 import { COUNTRIES, isCurrency, isLocale, isZone } from './locale.js';
 import { localizedLabels, VOCAB_CONCEPTS, isLanguage, tx, type Vocabulary } from './i18n.js';
-import { DEFAULT_BLOOD_GROUPS, DEFAULT_GENDERS, DEFAULT_LEAVE_REASONS, DEFAULT_RELATIONSHIPS, schoolList } from './lists.js';
+import { DEFAULT_BLOOD_GROUPS, DEFAULT_GENDERS, DEFAULT_LEAVE_REASONS, DEFAULT_RELATIONSHIPS, ListItem, schoolList } from './lists.js';
 import { CustomFieldsSetting } from './fields.js';
 import { WorkflowsSetting } from './workflows.js';
 import { AdmissionStages, DEFAULT_ADMISSION_STAGES } from './admissions.js';
 import { TimetableCycle } from './cycles.js';
 import { AddressFormat, DEFAULT_ADDRESS_FORMAT } from './address.js';
 import { GradingSchemes } from './grading.js';
+import { AssessmentStructures, ReportAreas } from './assessment.js';
 import { DocTemplates } from './templates.js';
 import { DEFAULT_LEAVE_TYPES, LeaveTypes, readPlace, STAFF_CHECK_IN } from './staff-time.js';
 import { DEFAULT_DIARY_KINDS, DIARY_WRITERS } from './diary.js';
@@ -232,6 +233,11 @@ export const SchoolSettingsSchema = z.object({
   // How much each kind of exam counts towards the year's result (by its key, out of any total); none: every exam the same.
   'exams.weights': z.record(z.string().max(32), z.number().min(0).max(100)).default({}),
   // Per kind of exam: only the best so many count in the year's result (best 3 of 4 unit tests); none: all of them.
+  // How the year's result is made, per year group (assessment.ts); none: every kind of exam weighed as above.
+  'exams.structures': AssessmentStructures.default([]),
+  // Areas a report rates beside the marks, and what the year's report card shows.
+  'results.areas': ReportAreas.default([]),
+  'results.card': z.array(z.enum(['parts', 'areas', 'attendance', 'remark', 'outcome'])).max(5).default(['parts', 'areas', 'attendance', 'remark', 'outcome']),
   'exams.bestOf': z.record(z.string().max(32), z.number().int().min(0).max(20)).default({}),
   // How percentages are rounded in results: to the nearest, up or down, and the year's result to so many decimals.
   'results.rounding': z.enum(['nearest', 'up', 'down']).default('nearest'),
@@ -242,6 +248,9 @@ export const SchoolSettingsSchema = z.object({
   'results.rankWithin': z.enum(['class', 'year']).default('class'),
   // How the timetable repeats: every week, A and B weeks, or a cycle of school days (cycles.ts).
   'timetable.cycle': TimetableCycle.default({ kind: 'week', length: 6 }),
+  // A teacher's limit of lessons a week: what a new member of staff starts with, and what placing one more does.
+  'timetable.weeklyLimit': z.number().int().min(1).max(60).default(30),
+  'timetable.overLimit': z.enum(['allow', 'confirm', 'publisher', 'refuse']).default('confirm'),
   // One roll call a day, or a morning and an afternoon register (counted as sessions, as schools in England do).
   'attendance.rollBy': z.enum(['classTeacher', 'teachers']).default('classTeacher'),
   'attendance.registers': z.enum(['day', 'ampm']).default('day'),
@@ -351,6 +360,11 @@ export const SchoolSettingsSchema = z.object({
   // The languages the school teaches in, where it has more than one (English, Gujarati, Hindi…): each class is taught in one. None:
   // a school of one medium, which is never asked for one.
   'classes.mediums': schoolList([], 0, 12),
+  // What kinds of subject the school has (a language, a co-scholastic area, an elective): said on a grade's subject, from the board's pack.
+  'classes.subjectKinds': schoolList([], 0, 20),
+  // Named groups of grades (Primary: 1 to 5): who looks after them, and what is set for them, follows the grades from year to year.
+  'classes.wings': z.array(z.object({ key: ListItem.shape.key, name: z.string().trim().min(1, 'Name the wing').max(40), grades: z.array(z.number().int().min(-5).max(20)).min(1, 'Choose its grades').max(25) })).max(12)
+    .refine((l) => new Set(l.map((w) => w.key)).size === l.length, 'Two wings have the same key').default([]),
   // The school's own fields on its records (§3.6.3), per kind of record.
   'fields.custom': CustomFieldsSetting.default({}),
   // How addresses are written in the school's country (§3.3.5): its parts, names and postal code format.

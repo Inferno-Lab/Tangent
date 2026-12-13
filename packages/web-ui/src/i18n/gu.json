@@ -475,5 +475,13 @@
  "ui.settings.code_instead": "તેની જગ્યાએ વન-ટાઇમ કોડ પણ ચાલશે",
  "ui.settings.code_after_short": "પછી કોડ",
  "ui.settings.code_instead_short": "અથવા તેની જગ્યાએ કોડ",
+ "ui.settings.duplicates_if_lost": "ખોવાય તો ડુપ્લિકેટ",
+ "ui.settings.duplicate_fee": "ડુપ્લિકેટની ફી",
+ "ui.settings.from_grade": "ધોરણથી",
+ "ui.settings.to_grade": "ધોરણ સુધી",
+ "ui.settings.nothing_added_yet": "હજી કંઈ ઉમેર્યું નથી",
+ "ui.settings.nothing_added_body": "પહેલું ઉમેરો, સેવ કરતાં જ લાગુ થશે.",
+ "ui.settings.no_choices_yet": "પસંદ કરવા હજી કંઈ નથી: પહેલાં એ યાદીમાં ઉમેરો.",
+ "ui.settings.commas_between": "દરેકની વચ્ચે અલ્પવિરામ મૂકો.",
  "ui.login.view.you_re_in_name": "તમે અંદર આવી ગયા, {name}"
 }

@@ -114,11 +114,14 @@ async function run(db: PoolClient, input: SeedInput): Promise<void> {
   ];
   // Its country's and curriculum's starter pack, so a new school has nothing to set up (docs/one-shot-plan.md §3.2).
   const seen = new Set(settings.map(([k]) => k));
-  for (const [k, v] of Object.entries(packSettings(s.country, input.curriculum ?? 'Other'))) if (!seen.has(k)) settings.push([k, v]);
+  const pack = packSettings(s.country, input.curriculum ?? 'Other');
+  for (const [k, v] of Object.entries(pack)) if (!seen.has(k)) settings.push([k, v]);
   await bulkInsert(db, 'settings', ['key', 'value', 'updated_by'], settings.map(([k, v]) => [k, JSON.stringify(v), 'system']));
   await bulkInsert(db, 'meta', ['key', 'value'], [
     ['settings.version', JSON.stringify(1)], ['timetable.version', JSON.stringify(1)], ['timetable.publishedAt', JSON.stringify(new Date().toISOString())],
     ['seeded.mode', JSON.stringify(input.data ?? 'empty')],
+    // What the packs gave, so a newer pack can tell its own old value from one the school chose (console, Starter packs).
+    ['packs.given', JSON.stringify({ values: pack })],
   ]);
   await db.query("insert into audit_log (id, actor_id, actor_name, action, entity, detail) values ($1,$2,$3,'school.created','school',$4)", [
     newId('aud'), adminId, 'System', JSON.stringify({ name: s.name }),

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Money, MoneyOrZero } from './locale.js';
-import { LEAVING_KINDS, type LeavingKind } from './school.js';
+import { LEAVING_KINDS, type LeavingKind } from './common.js';
 
 // Phase 4: files, online payments and refunds, library, transport, gallery and year-end, as the admin and the app see them.
 
@@ -162,14 +162,20 @@ export const PromotionInput = z.object({
   leaving: z.array(z.string()).default([]),
 });
 export type PromotionInput = z.infer<typeof PromotionInput>;
-export interface PromotionPreview { classes: { fromClassId: string; fromName: string; toClassId: string | null; toName: string | null; students: number }[]; dues: number; duesStudents: number }
+export interface PromotionPreview { classes: { fromClassId: string; fromName: string; toClassId: string | null; toName: string | null; students: number }[]; /** Students whose year's result, as it went out, says to repeat the year: they start on the list of those who stay. */ repeating: { id: string; name: string; className: string }[]; dues: number; duesStudents: number }
 export interface PromotionRunRow { id: string; fromYear: string; toYear: string; students: number; createdAt: string; undoneAt: string | null }
-export const LeaverInput = z.object({
-  studentId: z.string().min(1), leftOn: day, reason: z.string().trim().min(2).max(200),
+const leaving = {
+  leftOn: day, reason: z.string().trim().min(2, 'Say why').max(200),
   kind: z.enum(LEAVING_KINDS).default('withdrawn'),
   // The school they moved to, for a transfer.
   transferTo: z.string().trim().max(120).optional(),
-}).refine((b) => b.kind !== 'transferred' || !!b.transferTo, { message: 'Enter the school they moved to', path: ['transferTo'] });
+};
+const namesSchool = (b: { kind: LeavingKind; transferTo?: string }) => b.kind !== 'transferred' || !!b.transferTo;
+const schoolNeeded = { message: 'Enter the school they moved to', path: ['transferTo'] };
+/** When and why a student leaves: recorded on their record, or with the request for their leaving certificate. */
+export const LeavingDetails = z.object(leaving).refine(namesSchool, schoolNeeded);
+export type LeavingDetails = z.infer<typeof LeavingDetails>;
+export const LeaverInput = z.object({ studentId: z.string().min(1), ...leaving }).refine(namesSchool, schoolNeeded);
 export type LeaverInput = z.infer<typeof LeaverInput>;
 export interface LeaverRow { id: string; name: string; admissionNo: string; leftOn: string; reason: string; kind: LeavingKind; transferTo: string | null; eraseAfter: string; due: boolean }
 export interface YearView { years: YearRow[]; runs: PromotionRunRow[]; leavers: LeaverRow[]; retentionMonths: number }

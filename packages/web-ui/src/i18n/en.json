@@ -475,5 +475,13 @@
  "ui.settings.code_instead": "May use a one-time code instead",
  "ui.settings.code_after_short": "then a code",
  "ui.settings.code_instead_short": "or a code instead",
+ "ui.settings.duplicates_if_lost": "Duplicate if lost",
+ "ui.settings.duplicate_fee": "Fee for a duplicate",
+ "ui.settings.from_grade": "From grade",
+ "ui.settings.to_grade": "To grade",
+ "ui.settings.nothing_added_yet": "Nothing added yet",
+ "ui.settings.nothing_added_body": "Add the first one, and it counts from the next save.",
+ "ui.settings.no_choices_yet": "Nothing to choose from yet: add some to that list first.",
+ "ui.settings.commas_between": "Put a comma between them.",
  "ui.login.view.you_re_in_name": "You’re in, {name}"
 }

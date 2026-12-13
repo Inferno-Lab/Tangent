@@ -238,14 +238,14 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
       marked++;
     }
   }
-  const exams = [{ name: 'Periodic Test 1', from: `${Y}-07-13`, to: `${Y}-07-17`, max: 20 }, { name: 'Half-Yearly Examination', from: `${Y}-09-21`, to: `${Y}-10-03`, max: 80 }].filter((e) => e.to < today);
-  const marks = [['Exam Name', 'Class', 'Subject', 'Admn No', 'Marks Obtained', 'Max Marks', 'starts_on', 'ends_on']];
+  const exams = [{ name: 'Periodic Test 1', kind: 'Unit test', from: `${Y}-07-13`, to: `${Y}-07-17`, max: 20 }, { name: 'Half-Yearly Examination', kind: 'Term exam', from: `${Y}-09-21`, to: `${Y}-10-03`, max: 80 }].filter((e) => e.to < today);
+  const marks = [['Exam Name', 'Class', 'Subject', 'Admn No', 'Marks Obtained', 'Max Marks', 'starts_on', 'ends_on', 'Exam type']];
   const scores = new Map();
   for (const e of exams) for (const st of students.filter((x) => x.status === 'active' && enrolledOn(x, e.from))) for (const sub of EXAMINED(st.grade, st.section)) {
     const absent = chance(0.012);
     const score = Math.max(0, Math.min(e.max, Math.round(e.max * (st.ability + (rnd() - 0.5) * 0.25))));
     scores.set(`${st.adm}|${e.name}|${sub}`, absent ? null : score);
-    marks.push([e.name, st.cls, sub, st.adm, absent ? 'AB' : String(score), String(e.max), e.from, e.to]);
+    marks.push([e.name, st.cls, sub, st.adm, absent ? 'AB' : String(score), String(e.max), e.from, e.to, e.kind]);
   }
   const quarters = [[`${Y}-04-10`, 'Q1'], [`${Y}-07-10`, 'Q2'], [`${Y}-10-10`, 'Q3'], [`${Y + 1}-01-10`, 'Q4']];
   const charges = (st) => {
@@ -326,10 +326,22 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
     ...staff.map((t) => [t.name, t.email, written(t.phone), t.designation, t.department, ddmmyyyy(t.joined, '-'), t.role ?? '', t.subjects.join('; ')])]) }]), { kind: 'staff', from: 'HR register, title rows above the headers' });
   put('08-classes.csv', toCsv([['class', 'grade', 'section', 'class_teacher'], ...classes.map((c) => [c.name, String(c.grade), c.section, c.teacher?.email ?? ''])]), { kind: 'classes', from: 'Tangent template' });
   const active = students.filter((x) => x.status === 'active');
+  // What each grade is taught: one row for the grade, or for a section where the two differ (11 and 12: Biology or Computer Science).
+  const KIND = (sub) => (['English', 'Kannada', 'Hindi'].includes(sub) ? 'Language' : ['Art', 'Physical Education', 'Library'].includes(sub) ? 'Activity' : 'Core');
+  const takes = [['Class', 'Subject', 'Periods per week', 'Type', 'In exams']];
+  for (let g = 1; g <= 12; g++) for (const sub of Object.keys({ ...PLAN(g, 'A'), ...PLAN(g, 'B') })) {
+    const a = PLAN(g, 'A')[sub], b = PLAN(g, 'B')[sub];
+    for (const [where, n] of a === b ? [[String(g), a]] : [[`${g} A`, a], [`${g} B`, b]]) if (n) takes.push([where, sub, String(n), KIND(sub), KIND(sub) === 'Activity' ? 'no' : 'yes']);
+  }
+  put('08-class-subjects.csv', toCsv(takes), { kind: 'class_subjects', from: 'The academic coordinator’s sheet' });
+  const CLUBS = ['Art club', 'Robotics club', 'Theatre club'];
+  put('08-options.csv', toCsv([['Option', 'Choice', 'Grades', 'Places', 'Who chooses', 'Choosing opens', 'Choosing closes'], ...CLUBS.map((c) => ['Saturday club', c, '6; 7; 8', '90', 'families', start, end])]), { kind: 'options', from: 'Tangent template' });
   put('09-students-fedena.csv', toCsv([['Admission no', 'First name', 'Middle name', 'Last name', 'Batch name', 'Roll number', 'Date of birth', 'Gender', 'Blood group', 'Admission date', 'Father name', 'Father mobile phone', 'Father email', 'Mother name', 'Mother mobile phone', 'House'],
     ...active.map((x) => { const f = x.family; const none = phoneless.includes(f); return [x.adm, x.first, '', x.last, `${x.grade}-${x.section}`, String(x.roll), ddmmyyyy(x.dob), x.girl ? 'Female' : 'Male', x.blood, ddmmyyyy(x.joined), f.father, none ? '' : written(f.fatherPhone), f.email, f.mother, none ? '' : f.motherPhone ? written(f.motherPhone) : '', x.house]; })]), { kind: 'students', from: 'Fedena student export' });
   put('10-students-left.csv', toCsv([['admission_no', 'name', 'class', 'roll_no', 'dob', 'admitted_on', 'status', 'guardian_name', 'guardian_phone', 'relation'],
     ...leavers.map((x) => [x.adm, x.name, x.cls, '', x.dob, x.joined, 'left', x.family.father, x.family.fatherPhone, 'Father'])]), { kind: 'students', from: 'Former students, Tangent template' });
+  // Two in three have chosen a Saturday club; the rest choose in the app.
+  put('10-clubs-chosen.csv', toCsv([['Admn No', 'Option', 'Choice'], ...active.filter((x) => Number(x.cls.split(' ')[0]) >= 6 && Number(x.cls.split(' ')[0]) <= 8).flatMap((x, i) => (i % 3 ? [[x.adm, 'Saturday club', CLUBS[i % 2 ? 0 : i % 4 ? 1 : 2]]] : []))]), { kind: 'student_options', from: 'The activity teacher’s list' });
   put('11-family-contacts.csv', toCsv([['Name', 'Given Name', 'Family Name', 'Group Membership', 'Phone 1 - Type', 'Phone 1 - Value'],
     ...phoneless.map((f) => [f.father, f.father.split(' ')[0], f.last, `* myContacts ::: Class ${f.children[0].cls} parents`, 'Mobile', `+91 ${f.fatherPhone.slice(0, 5)} ${f.fatherPhone.slice(5)}`])]), { kind: 'contacts', from: 'Google Contacts export of the class WhatsApp group' });
   const nextYear = `${Y + 1}-${pad((Y + 2) % 100)}`;
@@ -363,6 +375,37 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
   const photos = active.filter(() => chance(0.94)).map((x) => ({ name: `photos/${x.cls.replace(' ', '')}/${x.adm.replace(/\//g, '-')}.png`, content: png(['#c0392b', '#2471a3', '#1e8449', '#b7950b'][HOUSES.indexOf(x.house)]) }));
   for (let i = 0; i < 5; i++) photos.push({ name: `photos/unsorted/IMG_${2040 + i}.png`, content: png('#7f8c8d') });
   put('25-student-photos.zip', zip(photos), { kind: null, upload: 'photos', from: 'The photographer’s zip' });
+  // The last four weeks of homework and the class diary, as the old system kept them: each day's work from two of that day's
+  // lessons, most of it handed in, the older half marked. Picked by counting, so the made-up values above stay as they were.
+  const WORK = { Mathematics: ['Exercise {n}: questions 1 to 8', 'Word problems, page {n}'], English: ['Write a paragraph on chapter {n}', 'Grammar worksheet {n}'], Science: ['Draw and label the diagram on page {n}', 'Notes on chapter {n}'],
+    '': ['Revise chapter {n}', 'Answer the questions on page {n}'] };
+  const work = [['Class', 'Subject', 'Title', 'Given on', 'Due date', 'Out of', 'Teacher', 'Admn No', 'Submitted on', 'Marks', 'Remarks']];
+  const diary = [['Date', 'Class', 'Kind', 'Subject', 'Entry', 'Teacher']];
+  const NOTES = ['Library books are due back this week.', 'Wear the house T-shirt on Saturday.', 'Bring a water bottle: it is warm this week.', 'Report card signatures are due tomorrow.'];
+  const recent = schoolDays.filter((d) => d < today).slice(-24);
+  for (const [di, d] of recent.entries()) for (const [ci, c] of classes.entries()) {
+    const lessons = slots.filter((x) => x.cls === c.name && x.day === weekday(d) - 1 && !['Art', 'Physical Education', 'Library'].includes(x.sub));
+    const taught = [...new Map(lessons.map((x) => [x.sub, x])).values()];
+    for (const [i, x] of [taught[di % taught.length], taught[(di + 2) % taught.length]].filter((y, j, a) => y && a.indexOf(y) === j).entries()) {
+      const list = WORK[x.sub] ?? WORK[''];
+      const title = list[(di + i) % list.length].replace('{n}', String(2 + ((di * 3 + ci + i) % 40)));
+      const due = schoolDays[schoolDays.indexOf(d) + 2] ?? add(d, 2);
+      const marked = di < recent.length / 2;
+      for (const [k, st] of active.filter((y) => y.cls === c.name && enrolledOn(y, d)).entries()) {
+        const turn = (k * 7 + di * 3 + ci + i) % 20;
+        if (turn < 2 || (due >= today && turn < 12)) continue;
+        const on = turn < 4 ? add(due, 1) : add(d, 1);
+        if (on >= today) continue;
+        work.push([c.name, x.sub, title, ddmmyyyy(d, '-'), ddmmyyyy(due, '-'), '10', x.teacher.email, st.adm, ddmmyyyy(on, '-'), marked ? String(Math.max(3, Math.min(10, Math.round(st.ability * 10 + (turn % 3) - 1)))) : '', marked && turn > 17 ? 'Neat work.' : '']);
+      }
+      diary.push([ddmmyyyy(d, '-'), c.name, 'Done in class', x.sub, title.replace(/^Exercise/, 'Worked on exercise'), x.teacher.email]);
+    }
+    if ((di + ci) % 5 === 0) diary.push([ddmmyyyy(d, '-'), c.name, 'Note to families', '', NOTES[(di + ci) % NOTES.length], c.teacher?.email ?? '']);
+  }
+  if (recent.length) {
+    put('27-homework.csv', toCsv(work), { kind: 'homework', from: 'The old ERP’s homework report' });
+    put('28-class-diary.csv', toCsv(diary), { kind: 'diary', from: 'The old ERP’s class diary export' });
+  }
   const cards = [];
   if (exams.length) for (const x of active.filter((y) => !y.joinedMidYear)) cards.push({ name: `${x.adm.replace(/\//g, '-')} Report card Term 1.pdf`, content: reportCard(x, exams, scores, schoolDays.filter((d) => d <= `${Y}-09-30` && enrolledOn(x, d)).length, year) });
   for (const x of leavers) cards.push({ name: `${x.adm.replace(/\//g, '-')} Transfer certificate.pdf`, content: pdf([`Sunrise Valley School, Whitefield, Bengaluru`, 'TRANSFER CERTIFICATE', '', `Name of the student: ${x.name}`, `Admission number: ${x.adm}`, `Class last studied: ${x.cls}`, `Date of birth: ${ddmmyyyy(x.dob)}`, `Date of leaving: ${ddmmyyyy(x.leftOn)}`, 'Reason: Parents moving to another city', 'Conduct: Good', '', 'Principal']) });
@@ -380,13 +423,15 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
       color: '#1F6FB2', logoText: 'S', appName: 'Sunrise Valley', tagline: 'Learn. Lead. Serve.', contactName: principal.name, contactPhone: `+91 ${principal.phone}`, contactEmail: principal.email },
     // What Tangent sets for the school in the console before its files come in: the library keeps reference copies too, and
     // families, teachers and the bus drivers use the app.
-    settings: { 'library.itemTypes': [{ key: 'book', name: 'Book' }, { key: 'reference', name: 'Reference' }], 'app.roles': ['parent', 'teacher', 'student', 'driver'] },
+    settings: { 'library.itemTypes': [{ key: 'book', name: 'Book' }, { key: 'reference', name: 'Reference' }], 'app.roles': ['parent', 'teacher', 'student', 'driver'],
+      'classes.subjectKinds': [{ key: 'core', name: 'Core' }, { key: 'language', name: 'Language' }, { key: 'activity', name: 'Activity' }],
+      'classes.wings': [{ key: 'primary', name: 'Primary', grades: [1, 2, 3, 4, 5] }, { key: 'middle', name: 'Middle', grades: [6, 7, 8] }, { key: 'high', name: 'High school', grades: [9, 10, 11, 12] }] },
     modules: ['people', 'attendance', 'fees', 'notices', 'timetable', 'homework', 'events', 'exams', 'chat', 'transport', 'library', 'gallery', 'staffAttendance', 'diary', 'ptm', 'visitors', 'certificates'],
     // Each with the email and the phone (international form) their codes go to.
     people: {
       principal: who(principal),
       vicePrincipal: who(vice), office: who(office), accountant: who(accountant), frontDesk: who(frontDesk), librarian: who(librarian), transport: who(transport),
-      coordinator: { ...who(coordinator), looksAfter: ['6 A', '6 B', '7 A', '7 B', '8 A', '8 B'] }, examsOfficer: who(examsOfficer),
+      coordinator: { ...who(coordinator), looksAfter: 'wing:middle' }, examsOfficer: who(examsOfficer),
       classTeacher: { ...who(classTeacher), class: '8 A' }, mathsTeacher: { ...who(maths), classes: maths.classes },
       driver: { ...who(drivers[0]), route: ROUTES[0] },
       parentOfTwo: { name: twoKids.father, phone: `+91${twoKids.fatherPhone}`, email: twoKids.email, children: [...twoKids.children].sort((x, y) => Number(y.cls === '8 A') - Number(x.cls === '8 A')).map((k) => ({ name: k.name, admissionNo: k.adm, class: k.cls })) },

@@ -475,5 +475,13 @@
  "ui.settings.code_instead": "इसकी जगह वन-टाइम कोड भी चलेगा",
  "ui.settings.code_after_short": "फिर कोड",
  "ui.settings.code_instead_short": "या इसकी जगह कोड",
+ "ui.settings.duplicates_if_lost": "खोने पर डुप्लिकेट",
+ "ui.settings.duplicate_fee": "डुप्लिकेट की फ़ीस",
+ "ui.settings.from_grade": "ग्रेड से",
+ "ui.settings.to_grade": "ग्रेड तक",
+ "ui.settings.nothing_added_yet": "अभी कुछ नहीं जोड़ा",
+ "ui.settings.nothing_added_body": "पहला जोड़ें, सेव करते ही लागू हो जाएगा।",
+ "ui.settings.no_choices_yet": "चुनने के लिए अभी कुछ नहीं: पहले उस लिस्ट में जोड़ें।",
+ "ui.settings.commas_between": "हर एक के बीच कॉमा लगाएं।",
  "ui.login.view.you_re_in_name": "आप अंदर आ गए, {name}"
 }

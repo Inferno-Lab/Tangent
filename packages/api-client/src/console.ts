@@ -95,7 +95,7 @@ export function consoleApi(h: Http) {
     setChecklist: (id: string, key: string, state: 'done' | 'waiting' | 'todo') => h.patch<{ ok: true }>(`${base}/schools/${id}/checklist`, { key, state }),
     setDetails: (id: string, b: SchoolDetailsPatch) => h.patch<{ ok: true }>(`${base}/schools/${id}/details`, b),
     packPreview: (id: string, country: string, curriculum: string) => h.get<PackPart[]>(`${base}/schools/${id}/packs/preview`, { country, curriculum }),
-    packApply: (id: string, b: { country: string; curriculum: string; groups: string[]; note: string }) => h.post<{ actionId: string; status: string }>(`${base}/schools/${id}/packs/apply`, b),
+    packApply: (id: string, b: { country: string; curriculum: string; groups: string[]; replace: string[]; note: string }) => h.post<{ actionId: string; status: string }>(`${base}/schools/${id}/packs/apply`, b),
     plans: () => h.get<PlanRow[]>(`${base}/plans`),
     plan: {
       add: (b: PlanSave) => h.post<PlanRow[]>(`${base}/plans`, b),

@@ -4,6 +4,7 @@ import { ownText, AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_S
 import { Checkbox, DateField, FilePick, NumberField, Switch, TimeField } from './fields';
 import { ColourField } from './ColourPicker';
 import { AreaField, ErrorLine, Field, PhoneField, SelectField } from './forms';
+import { RowsEditor } from './RowsEditor';
 import { Select } from './Select';
 import { Icon } from './Icon';
 import { EmptyNote } from './EmptyCard';
@@ -60,7 +61,7 @@ type RowProps = {
 const FOLDED = new Set<SettingMeta['kind']>([
   'vocabulary', 'list', 'customFields', 'workflows', 'taxSplit', 'addressFormat', 'gradingSchemes', 'gradingScale', 'documentTemplates',
   'admissionStages', 'leaveTypes', 'certificateTypes', 'libraryTypes', 'libraryMembers', 'tripSessions', 'attendanceMarks', 'paymentMethods',
-  'houses', 'categories', 'notifyRules', 'templates', 'weights', 'appLayout', 'appSignIn', 'strings',
+  'houses', 'rows', 'categories', 'notifyRules', 'templates', 'weights', 'appLayout', 'appSignIn', 'strings',
 ]);
 
 /**
@@ -134,6 +135,11 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
       return box(<ListEditor items={list} max={meta.max ?? 12} disabled={disabled} placeholder={tr('ui.settings.add_one')} onChange={onChange} />);
     case 'houses':
       return box(<HousesEditor value={(Array.isArray(value) ? value : []) as { key: string; name: string; color: string }[]} max={meta.max ?? 12} disabled={disabled} onChange={onChange} />);
+    case 'rows': {
+      const v = ctx.values ?? {};
+      const others = (Array.isArray(v['app.languages']) ? (v['app.languages'] as string[]) : []).filter((l) => l !== String(v['school.language'] ?? 'en'));
+      return box(<RowsEditor fields={meta.rows ?? []} value={(Array.isArray(value) ? value : []) as Record<string, unknown>[]} max={meta.max ?? 20} disabled={disabled} values={v} languages={others} onChange={onChange} />);
+    }
     case 'categories':
       return box(<CategoriesEditor value={(Array.isArray(value) ? value : []) as Category[]} max={meta.max ?? 16} disabled={disabled} onChange={onChange} roles={meta.byRole ? ctx.roles ?? [] : undefined} />);
     case 'attendanceMarks':
@@ -337,7 +343,7 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
     case 'certificateTypes': {
       const types = (Array.isArray(value) && value.length ? value : DEFAULT_CERTIFICATE_TYPES) as CertificateType[];
       const put = (i: number, p: Partial<CertificateType>) => onChange(types.map((x, j) => (j === i ? { ...x, ...p } : x)));
-      const add = () => onChange([...types, { key: `ct${Date.now().toString(36).slice(-6)}`, name: '', text: '', series: '', fee: 0, noDues: false, families: true, leavers: false, once: false }]);
+      const add = () => onChange([...types, { key: `ct${Date.now().toString(36).slice(-6)}`, name: '', text: '', series: '', fee: 0, noDues: false, families: true, leavers: false, once: false, duplicates: true, duplicateFee: 0 }]);
       const saved = savedKeys(meta, ctx, DEFAULT_CERTIFICATE_TYPES);
       return box(
         <div className="stack" style={{ gap: 14 }}>
@@ -352,6 +358,8 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
                 <Checkbox checked={x.families} disabled={disabled} label={tr('ui.settings.families_ask_in_the_app')} onChange={(on) => put(i, { families: on })} />
                 <Checkbox checked={!!x.leavers} disabled={disabled} label={tr('ui.settings.only_for_students_who_left')} onChange={(on) => put(i, { leavers: on })} />
                 <Checkbox checked={!!x.once} disabled={disabled} label={tr('ui.settings.once_per_student')} onChange={(on) => put(i, { once: on })} />
+                {x.once && <Checkbox checked={x.duplicates !== false} disabled={disabled} label={tr('ui.settings.duplicates_if_lost')} onChange={(on) => put(i, { duplicates: on })} />}
+                {x.once && x.duplicates !== false && <div style={{ width: 150 }}><NumberField label={tr('ui.settings.duplicate_fee')} min={0} max={1000000} decimals value={String(x.duplicateFee ?? 0)} disabled={disabled} onChange={(v) => put(i, { duplicateFee: Math.max(0, Number(v) || 0) })} /></div>}
                 {saved.has(x.key)
                   ? <Checkbox checked={x.active !== false} disabled={disabled} label={tr('ui.settings.offered')} onChange={(on) => put(i, { active: on ? undefined : false })} />
                   : <button type="button" className="btn sm" disabled={disabled || types.length <= 1} onClick={() => onChange(types.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>}

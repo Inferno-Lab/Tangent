@@ -149,15 +149,15 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'school', state: 'live', addOnPerStudentYear: 0, core: true, requires: [], backend: true,
     name: 'School', blurb: 'The dashboard, approvals, reports, the academic year, the school profile and its records.',
-    features: [],
+    features: [{ key: 'school.options', name: 'Options and streams', state: 'live' }],
     pages: [
       P('dash', 'Dashboard', 'dashboard', 'G D', '/', 'Home', []),
       P('appr', 'Approvals', 'approvals', 'G Q', '/approvals', 'Home', ['approvals.read'], { settings: ['workflows.steps', 'approvals.inApp'], tabs: [{ key: 'waiting', label: 'Waiting for me' }, { key: 'sent', label: 'Sent by me' }, { key: 'decided', label: 'Decided' }] }),
       P('forms', 'Forms', 'forms', 'G K', '/forms', 'Home', ['forms.read']),
       P('rep', 'Reports', 'reports', 'G R', '/reports', 'Home', ['reports.read'], { tabs: [{ key: 'attendance', label: 'Attendance', feature: 'attendance', anyOf: ['attendance.read'] }, { key: 'money', label: 'Money', feature: 'fees', anyOf: ['fees.read'] }, { key: 'learning', label: 'Learning', anyOf: ['exams.read', 'homework.read'] }, { key: 'people', label: 'People', anyOf: ['students.read'] }] }),
       P('year', 'Academic year', 'year', 'G Y', '/year', 'School', ['settings.read', 'setup.write', 'year.manage'], {
-        settings: ['calendar.weeklyOff', 'calendar.weekStarts', 'classes.mediums', 'dashboard.rollClasses', 'classes.schoolEdits', 'calendar.schoolEdits'],
-        tabs: [{ key: 'terms', label: 'Years and terms' }, { key: 'holidays', label: 'Holidays' }, { key: 'classes', label: 'Classes' }, { key: 'subjects', label: 'Subjects' }, { key: 'bells', label: 'Bell times' }, { key: 'year-end', label: 'Year-end', anyOf: ['year.manage'] }],
+        settings: ['calendar.weeklyOff', 'calendar.weekStarts', 'classes.mediums', 'classes.subjectKinds', 'classes.wings', 'dashboard.rollClasses', 'classes.schoolEdits', 'calendar.schoolEdits'],
+        tabs: [{ key: 'terms', label: 'Years and terms' }, { key: 'holidays', label: 'Holidays' }, { key: 'classes', label: 'Classes' }, { key: 'subjects', label: 'Subjects' }, { key: 'options', label: 'Options', feature: 'school.options', anyOf: ['students.read'] }, { key: 'bells', label: 'Bell times' }, { key: 'year-end', label: 'Year-end', anyOf: ['year.manage'] }],
       }),
       P('profile', 'School profile', 'setup', 'G ,', '/profile', 'School', ['settings.read'], {
         // Sign-in, the app, messages and the privacy notice are Tangent's (TANGENT_GROUPS): the console sets them.
@@ -168,10 +168,10 @@ export const MODULES: ModuleManifest[] = localized([
       P('move', 'Moving in', 'moving', 'G U', '/moving-in', 'School', ['setup.write'], { untilLive: true }),
     ],
     app: [A('dock', 'home', 'Home', EVERYONE)],
-    settings: ['classes.schoolEdits', 'classes.mediums', 'calendar.weeklyOff', 'calendar.weekStarts', 'calendar.schoolEdits', 'dashboard.rollClasses', 'workflows.steps', 'approvals.inApp', 'roles.schoolEdits'],
+    settings: ['classes.schoolEdits', 'classes.mediums', 'classes.subjectKinds', 'classes.wings', 'calendar.weeklyOff', 'calendar.weekStarts', 'calendar.schoolEdits', 'dashboard.rollClasses', 'workflows.steps', 'approvals.inApp', 'roles.schoolEdits'],
     permissions: ['approvals.read', 'approvals.decide', 'settings.read', 'settings.manage', 'privacy.manage', 'audit.read', 'reports.read', 'setup.write', 'year.manage', 'forms.read', 'forms.manage'],
     messages: ['privacy.answered', 'approval.waiting', 'approval.new', 'form.open'],
-    imports: ['years', 'terms', 'reporting_periods', 'holidays', 'subjects', 'periods', 'classes'],
+    imports: ['years', 'terms', 'reporting_periods', 'holidays', 'subjects', 'periods', 'classes', 'class_subjects', 'options', 'student_options'],
     approvals: ['settings'],
     blocks: { workflows: [], templates: [], series: [], entities: [], vocabulary: ['principal', 'term'] },
     flows: [
@@ -249,7 +249,7 @@ export const MODULES: ModuleManifest[] = localized([
       A('dock', 'timetable', 'Timetable', ['parent', 'student', 'teacher']), A('home', 'dayRibbon', 'Today’s timetable', ['parent', 'student', 'teacher']),
       A('quick', 'timetable', 'Timetable', FAMILY),
     ],
-    settings: ['timetable.cycle', 'timetable.schoolEdits'],
+    settings: ['timetable.cycle', 'timetable.weeklyLimit', 'timetable.overLimit', 'timetable.schoolEdits'],
     permissions: ['timetable.read', 'timetable.edit', 'timetable.publish'],
     messages: ['timetable.published', 'timetable.cover'],
     imports: ['timetable'],
@@ -273,7 +273,7 @@ export const MODULES: ModuleManifest[] = localized([
     settings: ['homework.goalPct', 'homework.showClassProgress', 'homework.handedInBy', 'homework.handInWith', 'homework.defaultDueDays', 'homework.marked', 'homework.defaultMarks'],
     permissions: ['homework.read', 'homework.write'],
     messages: ['homework.new', 'homework.graded', 'homework.returned'],
-    imports: [],
+    imports: ['homework'],
     approvals: [],
     flows: [
       F('Homework is set, handed in from the app and graded', ['homework.write', 'family'], ['homework.read', 'family'], { tells: ['homework.new', 'homework.graded', 'homework.returned'] }),
@@ -285,18 +285,19 @@ export const MODULES: ModuleManifest[] = localized([
     key: 'exams', state: 'live', addOnPerStudentYear: 60, requires: ['people'], backend: true,
     name: 'Exams and results', blurb: 'The exam timetable, marks, results and report cards.',
     features: [
-      { key: 'exams.resultsInApp', name: 'Results in the app', state: 'live' }, { key: 'exams.reportCards', name: 'Report cards in board formats', state: 'planned' },
-      { key: 'exams.hpc', name: 'NEP Holistic Progress Card', state: 'planned' },
+      { key: 'exams.resultsInApp', name: 'Results in the app', state: 'live' }, { key: 'exams.reportCards', name: 'The year’s result and report cards', state: 'live' },
+      { key: 'exams.hpc', name: 'Areas rated beside the marks', state: 'live' },
     ],
-    pages: [P('ex', 'Exams', 'exams', 'G X', '/exams', 'Teach', ['exams.read'])],
+    pages: [P('ex', 'Exams', 'exams', 'G X', '/exams', 'Teach', ['exams.read'], { tabs: [{ key: 'exams', label: 'Exams' }, { key: 'year-results', label: 'The year’s result', feature: 'exams.reportCards' }] })],
     app: [A('home', 'nextExam', 'Next exam', FAMILY), A('quick', 'enterMarks', 'Enter marks', ['teacher'])],
-    settings: ['exams.types', 'exams.weights', 'exams.bestOf', 'exams.remarks', 'results.showRank', 'results.rankWithin', 'results.rounding', 'results.decimals', 'grading.scale', 'grading.passPct', 'grading.schemes', 'exams.defaultMaxMarks', 'exams.leadDays'],
+    settings: ['exams.types', 'exams.weights', 'exams.bestOf', 'exams.structures', 'results.areas', 'results.card', 'exams.remarks', 'results.showRank', 'results.rankWithin', 'results.rounding', 'results.decimals', 'grading.scale', 'grading.passPct', 'grading.schemes', 'exams.defaultMaxMarks', 'exams.leadDays'],
     permissions: ['exams.read', 'exams.write', 'exams.publish'],
     messages: ['exam.timetable', 'exam.results', 'exam.reopened'],
     imports: ['marks'],
     approvals: [],
     flows: [
       F('An exam is scheduled and its teachers enter marks', ['exams.write'], ['exams.read', 'family'], { tells: ['exam.timetable'] }),
+      F('The year’s result is made from the exams, checked and sent to families', ['exams.publish'], ['exams.read', 'family'], { tells: ['exam.results'] }),
       F('Results are published to families, and reopened with a reason', ['exams.publish'], ['exams.read', 'family'], { tells: ['exam.results', 'exam.reopened'] }),
     ],
     blocks: { workflows: [], templates: ['reportCard'], series: [], entities: [], vocabulary: ['reportCard'] },
@@ -479,7 +480,7 @@ export const MODULES: ModuleManifest[] = localized([
     settings: ['diary.kinds', 'diary.writers', 'diary.ack'],
     permissions: ['diary.read', 'diary.write'],
     messages: ['diary.entry'],
-    imports: [],
+    imports: ['diary'],
     approvals: [],
     flows: [
       F('A class’s diary is written and families acknowledge it', ['diary.write', 'family'], ['diary.read', 'family'], { tells: ['diary.entry'] }),

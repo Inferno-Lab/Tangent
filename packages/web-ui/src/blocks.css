@@ -93,6 +93,9 @@
 .nest .sset-t>span{color:var(--ink2);overflow-wrap:anywhere}
 .nest .sset-t>.help{margin:0}
 .nest .sset>.btn{flex:none}
+/* One row of a list setting with more than a line of parts. */
+.nest .rowset{gap:10px;padding:14px 16px;border:1px solid var(--line);border-radius:16px}
+.nest .rowset .rowset{padding:0;border:0;border-radius:0}
 .nest .lact{display:flex;gap:10px;align-items:center}
 .nest .lact>:first-child{flex:1 1 auto;min-width:0}
 .nest .lact>:not(:first-child){flex:none}

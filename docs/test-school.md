@@ -30,6 +30,9 @@ attendance runs from 1 April to yesterday, and its fees are billed up to this qu
 | `01-academic-year.csv` to `03-reporting-periods.csv` | year, terms, reporting periods | Tangent's templates |
 | `04-holiday-list.xlsx` | holidays | an office spreadsheet with title rows above the header |
 | `05-subjects.csv`, `06-bell-timings.csv` | subjects, the bell | Tangent's templates |
+| `08-class-subjects.csv` | what each grade is taught, with its kind and whether it is in exams | the coordinator's sheet |
+| `08-options.csv`, `10-clubs-chosen.csv` | the Saturday club of grades 6 to 8 (families choose in the app), and who has chosen | a template and the activity teacher's list |
+| `27-homework.csv`, `28-class-diary.csv` | the last four weeks of homework and the diary | the old ERP's exports |
 | `07-staff-register.xlsx` | staff | an HR register with title rows |
 | `08-classes.csv` | classes and class teachers | Tangent's template |
 | `09-students-fedena.csv` | students and both parents | a Fedena student export (dd/mm/yyyy, "9-B", phones written every way) |

@@ -2,6 +2,10 @@ import { z } from 'zod';
 
 export const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-10-14');
 
+/** Why a student left: the school's records and reports (and, for graduates, its alumni) count them apart. */
+export const LEAVING_KINDS = ['withdrawn', 'transferred', 'graduated', 'other'] as const;
+export type LeavingKind = (typeof LEAVING_KINDS)[number];
+
 export const Page = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(200).default(25),

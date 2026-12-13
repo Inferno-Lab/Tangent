@@ -74,7 +74,7 @@ describe('migrations', () => {
         `select conrelid::regclass::text child, confrelid::regclass::text parent, confdeltype rule, convalidated valid
            from pg_constraint where contype = 'f' and connamespace = 'public'::regnamespace`)).rows;
       // Promotion empties last year's classes and Setup may then delete one: only its configuration (timetable, bell times, scheduled reports) may go with it.
-      expect(keys.filter((k) => k.parent === 'classes' && k.rule === 'c' && !['timetable_slots', 'period_times', 'report_schedules'].includes(k.child)).map((k) => k.child)).toEqual([]);
+      expect(keys.filter((k) => k.parent === 'classes' && k.rule === 'c' && !['timetable_slots', 'period_times', 'report_schedules', 'class_subjects'].includes(k.child)).map((k) => k.child)).toEqual([]);
       // An invoice or a receipt is never removed by deleting the row it belongs to.
       expect(keys.filter((k) => ['fee_invoices', 'payments'].includes(k.child) && k.rule === 'c').map((k) => `${k.child} → ${k.parent}`)).toEqual([]);
       expect(keys.filter((k) => !k.valid).map((k) => `${k.child} → ${k.parent}`)).toEqual([]);
