@@ -430,6 +430,10 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
       'exams.structures': [{ key: 'year', name: 'The year', grades: [6, 7, 8, 9, 10, 11, 12], passPct: 33, graceMarks: 5, graceSubjects: 1, retakeUpTo: 2, minAttendancePct: 75, parts: [
         { key: 'tests', name: 'Unit tests', max: 10, kinds: ['unit'], how: 'best', best: 1 }, { key: 'half', name: 'Half-yearly', max: 30, kinds: ['term'], how: 'latest' }, { key: 'finals', name: 'Finals', max: 60, kinds: ['final'], how: 'latest' }] },
       { key: 'primary', name: 'Primary', grades: [1, 2, 3, 4, 5], parts: [{ key: 'tests', name: 'Unit tests', max: 20, kinds: ['unit'], how: 'average' }, { key: 'half', name: 'Half-yearly', max: 80, kinds: ['term'], how: 'latest' }] }],
+      // Its concessions: a tenth off tuition for a younger brother or sister, half for staff's children, and a merit award it gives by hand.
+      'fees.concessions': [{ key: 'sibling', name: 'Brother or sister', who: 'sibling', fromChild: 2, kind: 'percent', amount: 10, grades: [], categories: [], heads: ['tuition'] },
+        { key: 'staff', name: 'Staff child', who: 'staff', fromChild: 2, kind: 'percent', amount: 50, grades: [], categories: [], heads: ['tuition'] },
+        { key: 'merit', name: 'Merit award', who: 'chosen', fromChild: 2, kind: 'percent', amount: 25, grades: [], categories: [], heads: ['tuition'] }],
       'results.areas': [{ key: 'art', name: 'Art', group: 'Beside the marks', scale: ['A', 'B', 'C'] }, { key: 'health', name: 'Health and physical education', group: 'Beside the marks', scale: ['A', 'B', 'C'] },
         { key: 'discipline', name: 'Discipline', group: 'Beside the marks', scale: ['A', 'B', 'C'] }, { key: 'voice', name: 'In the student’s own words', group: 'The student', scale: [] }] },
     modules: ['people', 'attendance', 'fees', 'notices', 'timetable', 'homework', 'events', 'exams', 'chat', 'transport', 'library', 'gallery', 'staffAttendance', 'diary', 'ptm', 'visitors', 'certificates'],
