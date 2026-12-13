@@ -22,6 +22,7 @@
 .nest .nfa-l{position:absolute;inset:0}
 .nest .nfa-c i{position:absolute;inset-inline:0;height:50%;overflow:hidden;font-style:normal;display:block;backface-visibility:hidden;background:color-mix(in srgb,var(--deep2) 94%,var(--on-deep))}
 .nest .nfa-c i b{position:absolute;inset-inline:0;height:200%;display:grid;place-items:center;font:800 var(--nf-fs)/1 var(--fd);letter-spacing:0;color:var(--nf-tc,var(--on-deep))}
+.nest .nfa-c i b.w{font-size:calc(var(--nf-fs) * .62)}
 .nest .nfa-c .nfa-t{top:0;border-radius:var(--nf-r) var(--nf-r) 0 0;transform-origin:50% 100%}
 .nest .nfa-c .nfa-b{bottom:0;border-radius:0 0 var(--nf-r) var(--nf-r);transform-origin:50% 0;background:var(--deep2)}
 .nest .nfa-c .nfa-b b{top:-100%}
@@ -98,6 +99,9 @@
 }
 /* A phone. */
 @media (max-width:600px){
+  /* The board is zoomed down on a phone: taller rows, with no gap between them, keep each page a 24px target. */
+  .nest .nfa-rows{gap:0}
+  .nest .nfa-row{padding-block:9px}
   .nest.nf{padding:0}
   .nest .nf-pg{min-height:100dvh;border-radius:0;padding:16px 16px 24px}
   .nest .nf-pages{gap:24px;align-content:start;justify-items:stretch;padding:8px 0 0}

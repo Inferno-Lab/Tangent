@@ -24,14 +24,17 @@ const passing = (text: string, at: number, steps: number) => {
 const chars = (s: string) => [...new Intl.Segmenter().segment(s)].map((x) => x.segment);
 
 /** One tile: each layer's top half falls away to show the next character, whose bottom half falls into place. */
+// A letter of another script (a Hindi or Gujarati syllable with its marks) is wider than a Latin one: it takes a smaller size to fit its tile.
+const wide = (ch: string) => (/[^\u0000-\u024f]/.test(ch) ? 'w' : undefined);
+
 function Flap({ seq, t0, step, kind }: { seq: string[]; t0: number; step: number; kind: Kind }) {
   const n = seq.length - 1;
   return (
     <span className={`nfa-c ${kind}`}>
       {seq.map((ch, k) => (
         <span className="nfa-l" key={k}>
-          <i className={k < n ? 'nfa-t f' : 'nfa-t'} style={{ zIndex: 100 - k, animationDelay: k < n ? `${t0 + (k + 1) * step}ms` : undefined }}><b>{ch}</b></i>
-          <i className={k > 0 ? 'nfa-b f' : 'nfa-b'} style={{ zIndex: k + 1, animationDelay: k > 0 ? `${t0 + k * step + 70}ms` : undefined }}><b>{ch}</b></i>
+          <i className={k < n ? 'nfa-t f' : 'nfa-t'} style={{ zIndex: 100 - k, animationDelay: k < n ? `${t0 + (k + 1) * step}ms` : undefined }}><b className={wide(ch)}>{ch}</b></i>
+          <i className={k > 0 ? 'nfa-b f' : 'nfa-b'} style={{ zIndex: k + 1, animationDelay: k > 0 ? `${t0 + k * step + 70}ms` : undefined }}><b className={wide(ch)}>{ch}</b></i>
         </span>
       ))}
     </span>
@@ -289,7 +292,7 @@ export function SchoolNotFound({ slug, host, onGo }: {
             {shown.map((c, i) => (
               // A tile whose character changes is drawn again, so it flips in as the address is typed.
               <span key={`${i}${c}`} className={`nfa-c m${first.current ? ' first' : ''}`}>
-                <span className="nfa-l"><i className="nfa-t"><b>{c.trim() ? c : SPACE}</b></i><i className="nfa-b"><b>{c.trim() ? c : SPACE}</b></i></span>
+                <span className="nfa-l"><i className="nfa-t"><b className={wide(c)}>{c.trim() ? c : SPACE}</b></i><i className="nfa-b"><b className={wide(c)}>{c.trim() ? c : SPACE}</b></i></span>
               </span>
             ))}
           </div>
