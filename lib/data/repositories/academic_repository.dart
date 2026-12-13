@@ -146,12 +146,19 @@ class ExamRepository {
     ];
   }
 
+  /// The years whose result the school has sent out, newest first.
+  Future<List<YearResult>> yearsFor(String studentId) async => [
+    for (final item in await _remote.get('/results/year', query: {'studentId': studentId}) as List)
+      YearResult.fromJson(Map<String, dynamic>.from(item as Map)),
+  ];
+
   /// The marks entered so far and what the subject is marked out of; a subject graded without marks also has its grades
   /// to pick from and the grades given so far.
-  Future<({Map<String, int> marks, int maxMarks, List<String> grades, Map<String, String> gradeMarks})> marksDraft(String classId, String subject) async {
+  Future<({Map<String, num> marks, Set<String> skips, int maxMarks, List<String> grades, Map<String, String> gradeMarks})> marksDraft(String classId, String subject) async {
     final json = Map<String, dynamic>.from(await _remote.get('/classes/$classId/marks', query: {'subject': subject}) as Map);
     return (
-      marks: {for (final e in (json['marks'] as Map? ?? const {}).entries) e.key as String: (e.value as num).toInt()},
+      marks: {for (final e in (json['marks'] as Map? ?? const {}).entries) e.key as String: e.value as num},
+      skips: {for (final id in (json['skips'] as List? ?? const [])) '$id'},
       maxMarks: (json['maxMarks'] as num?)?.toInt() ?? SchoolConfig.defaultMaxMarks,
       grades: [for (final g in (json['grades'] as List? ?? const []) ) '$g'],
       gradeMarks: {for (final e in (json['gradeMarks'] as Map? ?? const {}).entries) e.key as String: '${e.value}'},
@@ -161,7 +168,7 @@ class ExamRepository {
   Future<void> saveMarks({
     required String classId,
     required String subject,
-    required Map<String, int> values,
+    required Map<String, num> values,
     Map<String, String> grades = const {},
   }) => _remote.post('/classes/$classId/marks', {
     'subject': subject,

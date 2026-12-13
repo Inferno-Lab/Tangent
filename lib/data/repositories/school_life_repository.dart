@@ -76,9 +76,16 @@ class SchoolLifeRepository {
 
   Future<void> cancelInvite(String id) => _r.post('/visitors/$id/cancel', const {});
 
+  /// What a child chooses between (subjects, a stream, a club), with what is chosen and whether choosing is open.
+  Future<List<SubjectOption>> options(String studentId) async => [for (final o in _list(await _r.get('/options', query: {'studentId': studentId}))) SubjectOption.fromJson(o)];
+
+  Future<void> choose({required String optionId, required String studentId, required List<String> choiceIds}) =>
+      _r.put('/options/$optionId', {'students': [{'studentId': studentId, 'choiceIds': choiceIds}]});
+
   Future<CertificatesView> certificates() async => CertificatesView.fromJson(_map(await _r.get('/certificates')));
 
-  Future<void> requestCertificate({required String type, required String studentId, String purpose = ''}) => _r.post('/certificates', {'type': type, 'studentId': studentId, 'purpose': purpose});
+  Future<void> requestCertificate({required String type, required String studentId, String purpose = '', bool duplicate = false, Map<String, dynamic>? leaving}) =>
+      _r.post('/certificates', {'type': type, 'studentId': studentId, 'purpose': purpose, 'duplicate': duplicate, 'leaving': ?leaving});
 
   Future<void> cancelCertificate(String id) => _r.post('/certificates/$id/cancel', const {});
 }

@@ -1,3 +1,4 @@
+import 'package:get/get_utils/get_utils.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 part 'academics.g.dart';
@@ -311,15 +312,22 @@ class SubjectMark {
     required this.marks,
     required this.maxMarks,
     required this.grade,
+    this.absent = false,
   });
 
   factory SubjectMark.fromJson(Map<String, dynamic> json) =>
       _$SubjectMarkFromJson(json);
 
   final String subject;
-  final int marks;
+
+  /// Null where the student was absent, or the subject is graded without marks.
+  final num? marks;
   final int maxMarks;
   final String grade;
+  final bool absent;
+
+  /// What a family reads: the marks, "Absent", or the grade of a subject that has no marks.
+  String get shown => marks != null ? '$marks/$maxMarks' : absent ? 'results.absent'.tr : grade;
 
   Map<String, dynamic> toJson() => _$SubjectMarkToJson(this);
 }
@@ -365,4 +373,66 @@ class ExamResult {
   final List<TrendPoint> trend;
 
   Map<String, dynamic> toJson() => _$ExamResultToJson(this);
+}
+
+/// A whole year's result as the school sent it: every subject, the whole, what the report rates beside the marks and what follows.
+class YearResult {
+  const YearResult({
+    required this.yearId,
+    required this.year,
+    required this.pct,
+    required this.grade,
+    required this.gpa,
+    required this.outcome,
+    required this.passed,
+    required this.attended,
+    required this.remark,
+    required this.subjects,
+    required this.areas,
+  });
+
+  factory YearResult.fromJson(Map<String, dynamic> j) {
+    final rated = j['areas'] as Map? ?? const {};
+    final terms = j['terms'] as List? ?? const [];
+    return YearResult(
+      yearId: j['yearId'] as String,
+      year: j['year'] as String? ?? '',
+      pct: j['pct'] as num?,
+      grade: j['grade'] as String? ?? '',
+      gpa: j['gpa'] as num?,
+      outcome: j['outcomeName'] as String? ?? '',
+      passed: j['outcome'] == 'passed',
+      attended: j['attendancePct'] as num?,
+      remark: j['remark'] as String? ?? '',
+      subjects: [
+        for (final s in j['subjects'] as List? ?? const [])
+          (
+            name: '${(s as Map)['name']}',
+            got: s['total'] == null ? null : (s['total'] as num) + (s['grace'] as num? ?? 0),
+            max: s['max'] as num? ?? 0,
+            grade: '${s['grade'] ?? ''}',
+            passed: s['pass'] == true,
+          ),
+      ],
+      areas: [
+        for (final a in j['areaList'] as List? ?? const [])
+          for (final (id, term) in terms.isEmpty ? [('', '')] : [for (final t in terms) ('${(t as Map)['id']}', '${t['name']}')])
+            if ((rated[id] as Map?)?[(a as Map)['key']] case final String value) (name: '${a['name']}', term: term, value: value),
+      ],
+    );
+  }
+
+  final String yearId;
+  final String year;
+  final num? pct;
+  final String grade;
+  final num? gpa;
+
+  /// What follows, in the reader's words: passed, to retake, to repeat.
+  final String outcome;
+  final bool passed;
+  final num? attended;
+  final String remark;
+  final List<({String name, num? got, num max, String grade, bool passed})> subjects;
+  final List<({String name, String term, String value})> areas;
 }

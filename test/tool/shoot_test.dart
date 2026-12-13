@@ -59,6 +59,7 @@ const _family = [
   AppRoutes.meetings,
   AppRoutes.gatePass,
   AppRoutes.certificates,
+  AppRoutes.options,
   AppRoutes.notifications,
   AppRoutes.search,
   AppRoutes.profile,

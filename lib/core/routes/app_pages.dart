@@ -35,6 +35,7 @@ import 'package:tangent/features/events/screens/events_view.dart';
 import 'package:tangent/features/exams_results/screens/results_view.dart';
 import 'package:tangent/features/forms/screens/forms_view.dart';
 import 'package:tangent/features/school_life/screens/certificates_view.dart';
+import 'package:tangent/features/school_life/screens/options_view.dart';
 import 'package:tangent/features/school_life/screens/diary_view.dart';
 import 'package:tangent/features/school_life/screens/gate_pass_view.dart';
 import 'package:tangent/features/school_life/screens/invite_view.dart';
@@ -110,6 +111,7 @@ class AppPages {
     _page(AppRoutes.gatePass, const GatePassScreen(), GatePassBinding()),
     _page(AppRoutes.inviteVisitor, const InviteView(), InviteBinding()),
     _page(AppRoutes.certificates, const CertificatesView(), CertificatesBinding()),
+    _page(AppRoutes.options, const OptionsView(), OptionsBinding()),
     _page(AppRoutes.teacherRoster, const RosterView(), RosterBinding()),
     _page(AppRoutes.fees, const FeesView(), FeesBinding()),
     GetPage(name: AppRoutes.receipt, page: () => const ReceiptView(), middlewares: [AuthMiddleware()], customTransition: const _Settle(), transitionDuration: AppMotion.t3),

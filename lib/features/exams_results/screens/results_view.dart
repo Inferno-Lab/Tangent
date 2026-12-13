@@ -15,6 +15,7 @@ import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/features/exams_results/controllers/results_controller.dart';
+import 'package:tangent/features/exams_results/widgets/year_result_card.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class ResultsView extends GetView<ResultsController> {
@@ -78,7 +79,13 @@ class ResultsView extends GetView<ResultsController> {
             emptyHint: 'results.empty_hint',
             emptyTitle: 'results.none_title',
             emptyBody: 'results.none',
-            child: result == null ? const SizedBox.shrink() : _Body(controller: controller, result: result),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final y in controller.years) Padding(padding: const EdgeInsets.only(bottom: 12), child: YearResultCard(year: y)),
+                if (result != null) _Body(controller: controller, result: result),
+              ],
+            ),
           ),
         ],
       );
@@ -131,8 +138,9 @@ class _Score extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final marks = result.subjects.fold<int>(0, (s, m) => s + m.marks);
-    final max = result.subjects.fold<int>(0, (s, m) => s + m.maxMarks);
+    final marks = result.subjects.fold<num>(0, (s, m) => s + (m.marks ?? 0));
+    // A subject graded without marks adds nothing to either side; one the student missed still counts.
+    final max = result.subjects.where((m) => m.marks != null || m.absent).fold<int>(0, (s, m) => s + m.maxMarks);
     final trend = result.trend;
     final change = trend.length > 1 ? (trend.last.percent - trend[trend.length - 2].percent).round() : null;
     final pct = result.overallPercent;
@@ -248,7 +256,7 @@ class _Body extends StatelessWidget {
                 for (final m in result.subjects) ...[
                   const SizedBox(height: 12),
                   Semantics(
-                    label: '${subjectName(m.subject)} ${m.marks} / ${m.maxMarks}',
+                    label: '${subjectName(m.subject)} ${m.shown}',
                     excludeSemantics: true,
                     child: Row(
                       children: [
@@ -268,7 +276,7 @@ class _Body extends StatelessWidget {
                                   FractionallySizedBox(
                                     alignment: Alignment.centerLeft,
                                     heightFactor: 1,
-                                    widthFactor: (m.marks / m.maxMarks).clamp(0, 1).toDouble(),
+                                    widthFactor: ((m.marks ?? 0) / m.maxMarks).clamp(0, 1).toDouble(),
                                     child: DecoratedBox(
                                       decoration: BoxDecoration(
                                         color: c.subjectFor(m.subject).fill,
@@ -283,8 +291,8 @@ class _Body extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         SizedBox(
-                          width: 52,
-                          child: Text('${m.marks}/${m.maxMarks}', textAlign: TextAlign.right, style: context.type.ts),
+                          width: 64,
+                          child: Text(m.shown, textAlign: TextAlign.right, style: context.type.ts),
                         ),
                       ],
                     ),

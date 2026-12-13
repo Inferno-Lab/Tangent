@@ -353,10 +353,67 @@ class CertificatesView {
   const CertificatesView({required this.types, required this.certificates});
 
   factory CertificatesView.fromJson(Map<String, dynamic> j) => CertificatesView(
-    types: [for (final t in _list(j['types'])) (key: '${t['key']}', name: '${t['name']}', fee: (t['fee'] as num? ?? 0).toDouble())],
+    types: [for (final t in _list(j['types'])) CertificateKind.fromJson(t)],
     certificates: [for (final c in _list(j['certificates'])) CertificateItem.fromJson(c)],
   );
 
-  final List<({String key, String name, double fee})> types;
+  final List<CertificateKind> types;
   final List<CertificateItem> certificates;
+}
+
+/// A certificate the school gives families, and what it asks for each of their children.
+class CertificateKind {
+  const CertificateKind({required this.key, required this.name, required this.fee, this.leaving = const [], this.held = const [], this.duplicates = false, this.duplicateFee = 0});
+
+  factory CertificateKind.fromJson(Map<String, dynamic> j) => CertificateKind(
+    key: '${j['key']}',
+    name: '${j['name']}',
+    fee: (j['fee'] as num? ?? 0).toDouble(),
+    leaving: [for (final id in j['leaving'] as List? ?? const []) '$id'],
+    held: [for (final id in j['held'] as List? ?? const []) '$id'],
+    duplicates: j['duplicates'] as bool? ?? false,
+    duplicateFee: (j['duplicateFee'] as num? ?? 0).toDouble(),
+  );
+
+  final String key;
+  final String name;
+  final double fee;
+
+  /// Children still at school: this certificate says when and why they leave.
+  final List<String> leaving;
+
+  /// Children who already have this once-only certificate: only a duplicate can be asked for, where the school gives one.
+  final List<String> held;
+  final bool duplicates;
+  final double duplicateFee;
+}
+
+/// A choice the family makes for a child: a second language, a stream, a club.
+class SubjectOption {
+  const SubjectOption({required this.id, required this.name, required this.choose, required this.open, required this.closesOn, required this.choices});
+
+  factory SubjectOption.fromJson(Map<String, dynamic> j) => SubjectOption(
+    id: j['id'] as String,
+    name: j['name'] as String? ?? '',
+    choose: j['choose'] as int? ?? 1,
+    open: j['open'] == true,
+    closesOn: j['closesOn'] as String?,
+    choices: [
+      for (final c in _list(j['choices']))
+        (id: '${c['id']}', name: '${c['name']}', subjects: [for (final s in (c['subjects'] as List? ?? const [])) '$s'], left: c['left'] as int?, chosen: c['chosen'] == true),
+    ],
+  );
+
+  final String id;
+  final String name;
+
+  /// How many of the choices each student takes.
+  final int choose;
+
+  /// Whether the family may choose now (the office chooses, or the days for it are over, otherwise).
+  final bool open;
+  final String? closesOn;
+  final List<({String id, String name, List<String> subjects, int? left, bool chosen})> choices;
+
+  Set<String> get chosen => {for (final c in choices) if (c.chosen) c.id};
 }

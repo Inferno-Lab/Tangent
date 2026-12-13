@@ -41,7 +41,7 @@ class _MarksEntryViewState extends State<MarksEntryView> {
   void _edit(Student s) {
     controller.active.value = s.id;
     final v = controller.values[s.id];
-    _input.text = v == null ? '' : (v == MarksEntryController.absentMark ? 'Ab' : controller.graded ? controller.grades[v] : '$v');
+    _input.text = v == null ? '' : (v == MarksEntryController.absentMark ? 'Ab' : controller.graded ? controller.grades[v.toInt()] : '$v');
     _input.selection = TextSelection(baseOffset: 0, extentOffset: _input.text.length);
     _focus.requestFocus();
   }
@@ -69,7 +69,8 @@ class _MarksEntryViewState extends State<MarksEntryView> {
       }
       controller.put(id, i);
     } else {
-      final n = int.tryParse(t);
+      // A whole mark stays whole ("17", not "17.0"); a half is typed with a point, or a comma where the keyboard has one.
+      final n = num.tryParse(t.replaceAll(',', '.'));
       if (n == null || n < 0 || n > controller.maxMarks) {
         showProblems({'mark': 'teacher.marks_range'.trp({'max': '${controller.maxMarks}'})});
         return false;
@@ -271,11 +272,11 @@ class _MarkRow extends StatelessWidget {
   final int typed;
 
   final Student student;
-  final int? value;
+  final num? value;
 
   /// A subject graded without marks: [value] is the grade's place in this list.
   final List<String> grades;
-  String get shown => grades.isNotEmpty && value != null && value! >= 0 && value! < grades.length ? grades[value!] : '$value';
+  String get shown => grades.isNotEmpty && value != null && value! >= 0 && value! < grades.length ? grades[value!.toInt()] : '$value';
   final bool active;
   final TextEditingController input;
   final FocusNode focus;
@@ -325,11 +326,11 @@ class _MarkRow extends StatelessWidget {
                       focusNode: focus,
                       autofocus: true,
                       textAlign: TextAlign.center,
-                      keyboardType: grades.isEmpty ? const TextInputType.numberWithOptions() : TextInputType.text,
+                      keyboardType: grades.isEmpty ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
                       textInputAction: TextInputAction.next,
                       inputFormatters: [
-                        if (grades.isEmpty) FilteringTextInputFormatter.allow(RegExp('[0-9aAbB]')),
-                        LengthLimitingTextInputFormatter(3),
+                        if (grades.isEmpty) FilteringTextInputFormatter.allow(RegExp('[0-9aAbB.,]')),
+                        LengthLimitingTextInputFormatter(grades.isEmpty ? 6 : 12),
                       ],
                       onSubmitted: onSubmit,
                       onChanged: onChanged,

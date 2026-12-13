@@ -301,6 +301,7 @@ class MoreView extends GetView<MoreController> {
         if (SchoolConfig.has('attendance') && !SchoolConfig.dock.contains('academics'))
           MoreTile(AppIcons.attendance, 'more.attendance'.tr, () => go(AppRoutes.attendance)),
         if (_open('diary')) MoreTile(AppIcons.diary, 'menu.diary'.tr, () => go(AppRoutes.diary)),
+        if (parent && SchoolConfig.hasFeature('school.options')) MoreTile(AppIcons.options, 'options.title'.tr, () => go(AppRoutes.options)),
       ]),
       (name: 'more.coming_going', colour: 'amber', tiles: [
         if (_open('transport')) MoreTile(AppIcons.transport, 'more.bus'.tr, () => go(AppRoutes.transport)),

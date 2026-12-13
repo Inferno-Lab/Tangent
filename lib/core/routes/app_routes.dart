@@ -20,6 +20,7 @@ abstract final class AppRoutes {
   static const gatePass = '/gate-pass';
   static const inviteVisitor = '/visitors/invite';
   static const certificates = '/certificates';
+  static const options = '/options';
   static const fees = '/fees';
   static const receipt = '/fees/receipt';
   static const notices = '/notices';

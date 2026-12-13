@@ -536,10 +536,13 @@ class MarksEntryController extends GetxController with Loadable {
   bool get watchRevision => false;
 
   SchoolClass? schoolClass;
+
+  /// The class, and those of it who take the subject being marked.
+  List<Student> _class = [];
   List<Student> students = [];
   List<String> subjects = [];
   final subject = 'maths'.obs;
-  final values = <String, int>{}.obs;
+  final values = <String, num>{}.obs;
   final active = RxnString();
   final saving = false.obs;
   Timer? _save;
@@ -556,7 +559,7 @@ class MarksEntryController extends GetxController with Loadable {
     await run(() async {
       final directory = Get.find<DirectoryRepository>();
       schoolClass = await directory.schoolClass(id);
-      students = await directory.studentsIn(id); // in roll order from the server (roll_no sorts as numbers)
+      students = _class = await directory.studentsIn(id); // in roll order from the server (roll_no sorts as numbers)
       final exams = await Get.find<ExamRepository>().forClass(id);
       final set = <String>{for (final e in exams) ...e.subjects};
       subjects = set.toList();
@@ -569,7 +572,7 @@ class MarksEntryController extends GetxController with Loadable {
       if (subjects.isEmpty) return;
       if (!subjects.contains(subject.value)) subject.value = subjects.first;
       await _draft();
-    }, isEmpty: () => students.isEmpty || subjects.isEmpty);
+    }, isEmpty: () => _class.isEmpty || subjects.isEmpty);
   }
 
   Future<void> _draft() async {
@@ -577,6 +580,7 @@ class MarksEntryController extends GetxController with Loadable {
     if (id == null) return;
     final draft = await Get.find<ExamRepository>().marksDraft(id, subject.value);
     maxMarks = draft.maxMarks;
+    students = [for (final s in _class) if (!draft.skips.contains(s.id)) s];
     grades.assignAll(draft.grades);
     values
       ..clear()
@@ -599,7 +603,7 @@ class MarksEntryController extends GetxController with Loadable {
     }
   }
 
-  void put(String studentId, int? value) {
+  void put(String studentId, num? value) {
     if (value == null) {
       values.remove(studentId);
     } else {
@@ -622,7 +626,7 @@ class MarksEntryController extends GetxController with Loadable {
           classId: id,
           subject: subject.value,
           values: {for (final e in values.entries) if (e.value < 0) e.key: e.value},
-          grades: {for (final e in values.entries) if (e.value >= 0 && e.value < grades.length) e.key: grades[e.value]},
+          grades: {for (final e in values.entries) if (e.value >= 0 && e.value < grades.length) e.key: grades[e.value.toInt()]},
         );
       } else {
         await repo.saveMarks(classId: id, subject: subject.value, values: Map.of(values));
@@ -644,11 +648,11 @@ class MarksEntryController extends GetxController with Loadable {
     return null;
   }
 
-  Iterable<int> get _scored => values.values.where((v) => v >= 0);
+  Iterable<num> get _scored => values.values.where((v) => v >= 0);
 
   double? get average => graded || _scored.isEmpty ? null : _scored.reduce((a, b) => a + b) / _scored.length;
 
-  int? get highest => graded || _scored.isEmpty ? null : _scored.reduce((a, b) => a > b ? a : b);
+  num? get highest => graded || _scored.isEmpty ? null : _scored.reduce((a, b) => a > b ? a : b);
 
   int get missing => students.where((s) => !values.containsKey(s.id)).length;
 

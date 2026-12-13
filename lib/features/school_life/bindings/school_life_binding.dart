@@ -6,6 +6,11 @@ class CertificatesBinding extends Bindings {
   void dependencies() => Get.lazyPut(CertificatesController.new, fenix: true);
 }
 
+class OptionsBinding extends Bindings {
+  @override
+  void dependencies() => Get.lazyPut(OptionsController.new, fenix: true);
+}
+
 class DiaryBinding extends Bindings {
   @override
   void dependencies() => Get.lazyPut(DiaryController.new, fenix: true);

@@ -309,9 +309,9 @@ class CertificatesController extends GetxController with Loadable {
     await _nameChildren(names);
   });
 
-  Future<bool> request({required String type, required String studentId, String purpose = ''}) async {
+  Future<bool> request({required String type, required String studentId, String purpose = '', bool duplicate = false, Map<String, dynamic>? leaving}) async {
     busy.value = true;
-    final ok = await _act(() => _repo.requestCertificate(type: type, studentId: studentId, purpose: purpose), done: 'certificates.asked');
+    final ok = await _act(() => _repo.requestCertificate(type: type, studentId: studentId, purpose: purpose, duplicate: duplicate, leaving: leaving), done: 'certificates.asked');
     busy.value = false;
     if (ok) await load();
     return ok;
@@ -320,5 +320,47 @@ class CertificatesController extends GetxController with Loadable {
   Future<void> cancel(CertificateItem c) async {
     if (!await confirmSheet(title: 'certificates.cancel_title', body: 'certificates.cancel_body', confirm: 'certificates.cancel_yes', icon: PhosphorIconsRegular.xCircle)) return;
     if (await _act(() => _repo.cancelCertificate(c.id), done: 'certificates.cancelled')) await load();
+  }
+}
+
+/// The active child's choices between subjects. What is ticked is kept here until it is saved.
+class OptionsController extends GetxController with Loadable {
+  final options = <SubjectOption>[].obs;
+  final picked = <String, Set<String>>{}.obs;
+  final busy = RxnString();
+
+  String? get _child => Get.find<AuthService>().activeStudentId.value;
+
+  @override
+  Future<void> load() => run(() async {
+    final id = _child;
+    options.value = id == null ? [] : await _repo.options(id);
+    picked.value = {for (final o in options) o.id: o.chosen};
+  }, isEmpty: () => options.isEmpty);
+
+  /// One choice swaps for another; where several are chosen, one more is taken only while there is room.
+  void toggle(SubjectOption o, String choiceId) {
+    final now = {...?picked[o.id]};
+    if (now.remove(choiceId)) {
+      picked[o.id] = now;
+    } else if (o.choose == 1) {
+      picked[o.id] = {choiceId};
+    } else if (now.length < o.choose) {
+      picked[o.id] = {...now, choiceId};
+    }
+  }
+
+  bool ready(SubjectOption o) {
+    final now = picked[o.id] ?? const <String>{};
+    return now.length == o.choose && !(now.length == o.chosen.length && now.containsAll(o.chosen));
+  }
+
+  Future<void> save(SubjectOption o) async {
+    final id = _child;
+    if (id == null || !ready(o)) return;
+    busy.value = o.id;
+    final ok = await _act(() => _repo.choose(optionId: o.id, studentId: id, choiceIds: picked[o.id]!.toList()), done: 'options.saved');
+    busy.value = null;
+    if (ok) await load();
   }
 }

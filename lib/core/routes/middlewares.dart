@@ -66,7 +66,7 @@ class AuthMiddleware extends GetMiddleware {
     // A page of a module the school does not have (switched off or paused in the console) is never opened, however it is
     // reached: an old notification, a link, a button left on another screen. Home says so instead.
     final module = moduleOfRoute(route);
-    if (module != null && SchoolConfig.modules.isNotEmpty && !SchoolConfig.has(module)) {
+    if (module != null && SchoolConfig.modules.isNotEmpty && !SchoolConfig.has(module) && !SchoolConfig.hasFeature(module)) {
       ToastHelper.show('common.not_at_school');
       return const RouteSettings(name: AppRoutes.shell);
     }
@@ -74,13 +74,13 @@ class AuthMiddleware extends GetMiddleware {
   }
 }
 
-/// The module a page belongs to, by its address (null: a page every school has).
+/// The module (or a feature of one) a page belongs to, by its address (null: a page every school has).
 String? moduleOfRoute(String? route) {
   final path = (route ?? '').split('?').first;
   for (final (prefix, module) in const [
     ('/chat', 'chat'), ('/library', 'library'), ('/transport', 'transport'), ('/gallery', 'gallery'), ('/events', 'events'),
     ('/fees', 'fees'), ('/diary', 'diary'), ('/teacher/diary', 'diary'), ('/meetings', 'ptm'), ('/teacher/meetings', 'ptm'),
-    ('/gate-pass', 'visitors'), ('/visitors', 'visitors'), ('/certificates', 'certificates'), ('/homework', 'homework'),
+    ('/gate-pass', 'visitors'), ('/visitors', 'visitors'), ('/certificates', 'certificates'), ('/options', 'school.options'), ('/homework', 'homework'),
     ('/teacher/homework', 'homework'), ('/teacher/grading', 'homework'), ('/results', 'exams'), ('/exams', 'exams'),
     ('/teacher/marks', 'exams'), ('/timetable', 'timetable'), ('/notices', 'notices'), ('/teacher/notice', 'notices'),
     ('/attendance', 'attendance'), ('/teacher/attendance', 'attendance'), ('/staff/me', 'staffAttendance'),

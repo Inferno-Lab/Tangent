@@ -201,17 +201,19 @@ Map<String, dynamic> _$ExamPaperToJson(ExamPaper instance) => <String, dynamic>{
 
 SubjectMark _$SubjectMarkFromJson(Map<String, dynamic> json) => SubjectMark(
   subject: json['subject'] as String,
-  marks: (json['marks'] as num).toInt(),
+  marks: json['marks'] as num?,
   maxMarks: (json['maxMarks'] as num).toInt(),
   grade: json['grade'] as String,
+  absent: json['absent'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$SubjectMarkToJson(SubjectMark instance) =>
     <String, dynamic>{
       'subject': instance.subject,
-      'marks': instance.marks,
+      'marks': ?instance.marks,
       'maxMarks': instance.maxMarks,
       'grade': instance.grade,
+      'absent': instance.absent,
     };
 
 TrendPoint _$TrendPointFromJson(Map<String, dynamic> json) => TrendPoint(
