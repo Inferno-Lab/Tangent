@@ -117,6 +117,8 @@ export interface ExamMarksView {
   students: { studentId: string; name: string; rollNo: string; marks: Record<string, { score: number | null; absent: boolean; grade: string | null; criteria?: Record<string, number> | null }>; remark: string;
     /** The papers this student does not sit: options they did not choose. */
     skips: string[] }[];
+  /** The subjects the reader may enter marks for (exams.marksBy); null: every one. */
+  markable: string[] | null;
 }
 
 /** Each student's remark on an exam, written or picked from the school's remarks (exams.remarks); empty removes it. */

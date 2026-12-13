@@ -422,6 +422,7 @@ export const SchoolSettingsSchema = z.object({
   'homework.handInWith': z.array(z.enum(HAND_IN_WITH)).min(1, 'Keep at least one way to hand in').default([...HAND_IN_WITH]),
   // Results: class rank shown to families; the grading scale (highest first) and the pass mark.
   'exams.defaultMaxMarks': z.number().int().min(1).max(200).default(100),
+  'exams.marksBy': z.enum(['teachers', 'subject']).default('teachers'),
   'exams.leadDays': z.number().int().min(0).max(120).default(7),
   'results.showRank': z.boolean().default(false),
   'grading.scale': z.array(z.object({ grade: z.string().min(1).max(4), minPct: z.number().min(0).max(100) })).min(1).max(12).default([

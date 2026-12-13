@@ -3,7 +3,7 @@ import { newId } from '@tangent/db';
 import {
   schoolToday, gpaOf, roundPct, gradeIn, gradesOf, pctOfGrade, type ExamRemarksPut,
   type ExamCreate, type ExamMarksPut, type ExamMarksView, type ExamResults, type ExamRow, type HomeworkCreate, type HomeworkDetail, type HomeworkMarks, type HomeworkRow, fmtDate, tx, rankAmong } from '@tangent/contracts';
-import { ApiError, notFound } from '@tangent/nest-kit';
+import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, mayTeach, mustTake } from './support.js';
 import { claimFiles } from './files.service.js';
@@ -345,7 +345,8 @@ export class LearningService {
     await this.messenger.notify(t, 'exam.timetable', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, exam, date: () => fmtDate(startsOn, 'day') } })));
   }
 
-  async marksView(t: TenantCtx, id: string): Promise<ExamMarksView> {
+  /** An exam's marks; with `user`, which subjects they may enter (`markable`). */
+  async marksView(t: TenantCtx, id: string, user?: User): Promise<ExamMarksView> {
     const exam = await this.exam(t, id);
     const [stu, marks, remarks, skipped] = await Promise.all([
       t.pool.query<{ id: string; name: string; roll_no: string }>("select id, name, roll_no from students where class_id = $1 and status = 'active' order by roll_no, name", [exam.classId]),
@@ -360,7 +361,7 @@ export class LearningService {
       by.set(m.student_id, cur);
     }
     const said = new Map(remarks.rows.map((r) => [r.student_id, r.remark]));
-    return { exam, students: stu.rows.map((s) => ({ studentId: s.id, name: s.name, rollNo: s.roll_no, marks: by.get(s.id) ?? {}, remark: said.get(s.id) ?? '', skips: skipped.rows.filter((x) => x.student_id === s.id).map((x) => x.subject_id) })) };
+    return { exam, markable: user ? await this.markable(t, user, exam.classId) : null, students: stu.rows.map((s) => ({ studentId: s.id, name: s.name, rollNo: s.roll_no, marks: by.get(s.id) ?? {}, remark: said.get(s.id) ?? '', skips: skipped.rows.filter((x) => x.student_id === s.id).map((x) => x.subject_id) })) };
   }
 
   /**
@@ -417,9 +418,21 @@ export class LearningService {
     return this.exam(t, id);
   }
 
+  /**
+   * The subjects of a class this person may enter marks for: every one, unless the school has a subject's own teacher enter its
+   * marks (exams.marksBy); then the subjects they take or cover in that class, and all of them for its class teacher.
+   */
+  async markable(t: TenantCtx, user: User, classId: string): Promise<string[] | null> {
+    if (user.permissions.includes('classes.all') || (await this.settings.value<string>(t, 'exams.marksBy', 'teachers')) !== 'subject') return null;
+    if ((await t.pool.query('select 1 from classes where id = $1 and class_teacher_id = $2', [classId, user.id])).rowCount) return null;
+    return (await t.pool.query<{ subject_id: string }>('select distinct subject_id from live_slots where class_id = $1 and $2 in (teacher_id, cover_teacher_id) and subject_id is not null', [classId, user.id])).rows.map((r) => r.subject_id);
+  }
+
   async putMarks(t: TenantCtx, user: User, id: string, body: ExamMarksPut): Promise<ExamMarksView> {
     const exam = await this.exam(t, id);
     await mayTeach(t, user, exam.classId);
+    const mine = await this.markable(t, user, exam.classId);
+    if (mine && body.marks.some((m) => !mine.includes(m.subjectId))) throw forbidden(tx('You enter marks only for the subjects you take this class.'));
     if (exam.status === 'published') throw new ApiError('locked', 'The results are out, so the marks are locked. Someone allowed to publish results can reopen them, saying why.');
     const max = new Map(exam.subjects.map((s) => [s.subjectId, s.maxMarks]));
     const students = new Set((await t.pool.query<{ id: string }>('select id from students where class_id = $1', [exam.classId])).rows.map((r) => r.id));
@@ -476,7 +489,7 @@ export class LearningService {
       client.release();
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'exam.marked', entity: 'exam', entityId: id, detail: { entries: body.marks.length } });
-    return this.marksView(t, id);
+    return this.marksView(t, id, user);
   }
 
   /** Each student's total, percentage, grade and GPA in one exam; a grade given straight away counts as the bottom of its band. */
@@ -547,7 +560,7 @@ export class LearningService {
         on conflict (exam_id, student_id) do update set remark = excluded.remark, by_id = excluded.by_id, updated_at = now()`, [id, r.studentId, r.remark, user.id]);
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'exam.remarks', entity: 'exam', entityId: id, detail: { remarks: body.remarks.length } });
-    return this.marksView(t, id);
+    return this.marksView(t, id, user);
   }
 
   /** Keeps the results of published exams that have marks but none kept: an import brings past exams in already published. */

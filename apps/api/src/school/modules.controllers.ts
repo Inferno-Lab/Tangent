@@ -93,7 +93,7 @@ export class LearningController {
 
   @Get('exams/:id/marks') @RequireModule('exams') @Require('exams.read')
   async marks(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<ExamMarksView> {
-    const v = await this.learning.marksView(t, id);
+    const v = await this.learning.marksView(t, id, u);
     await maySee(t, u, v.exam.classId);
     return v;
   }

@@ -3346,5 +3346,11 @@
  "Board registration list, IX and XI": "बोर्ड रजिस्ट्रेशन लिस्ट, IX और XI",
  "List of candidates, X and XII": "उम्मीदवारों की लिस्ट, X और XII",
  "Months unpaid": "बाकी महीने",
- "Students with fees past their due date: the months unpaid and what is owed.": "जिन स्टूडेंट्स की फ़ीस तारीख निकलने के बाद भी बाकी है: कितने महीने और कितनी रकम।"
+ "Students with fees past their due date: the months unpaid and what is owed.": "जिन स्टूडेंट्स की फ़ीस तारीख निकलने के बाद भी बाकी है: कितने महीने और कितनी रकम।",
+ "Entering marks": "मार्क्स भरना",
+ "People who work with every class can always enter marks.": "जो सभी क्लासों के साथ काम करते हैं, वे हमेशा मार्क्स भर सकते हैं।",
+ "The teacher who takes the subject, and the class teacher": "विषय पढ़ाने वाले टीचर, और क्लास टीचर",
+ "Who enters a subject’s marks": "किसी विषय के मार्क्स कौन भरे",
+ "Who enters each subject’s marks.": "हर विषय के मार्क्स कौन भरे।",
+ "You enter marks only for the subjects you take this class.": "आप इस क्लास में सिर्फ़ अपने पढ़ाए विषयों के मार्क्स भर सकते हैं।"
 }

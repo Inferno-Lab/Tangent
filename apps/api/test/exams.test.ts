@@ -172,3 +172,36 @@ describe('exams the school’s way', () => {
     }
   });
 });
+
+describe('who enters a subject’s marks', () => {
+  it('keeps a subject to its own teacher when the school says so, and lets the class teacher enter any', async () => {
+    const cls = await h.classId('8 A');
+    const [{ id: maths }] = await h.schoolSql("select id from subjects where name = 'Mathematics'");
+    const [{ id: other }] = await h.schoolSql('select subject_id id from live_slots where class_id = $1 and subject_id <> $2 and teacher_id <> (select teacher_id from live_slots where class_id = $1 and subject_id = $2 limit 1) limit 1', [cls, maths]);
+    const [{ email, id: mathsTeacher }] = await h.schoolSql('select u.email, u.id from live_slots s join users u on u.id = s.teacher_id where s.class_id = $1 and s.subject_id = $2 limit 1', [cls, maths]);
+    const [{ email: ctEmail }] = await h.schoolSql('select u.email from classes c join users u on u.id = c.class_teacher_id where c.id = $1', [cls]);
+    const day = addDays(schoolToday(), -1);
+    const e = (await call('POST', '/v1/exams', { name: `Who marks ${Date.now()}`, classId: cls, startsOn: day, endsOn: day, subjects: [{ subjectId: maths, maxMarks: 50 }, { subjectId: other, maxMarks: 50 }] })).json;
+    const [a] = (await call('GET', `/v1/exams/${e.id}/marks`)).json.students.map((s: any) => s.studentId);
+    const put = (tok: string, subjectId: string) => h.call('PUT', `/v1/exams/${e.id}/marks`, { token: tok, body: { marks: [{ studentId: a, subjectId, score: 30 }] } });
+    const teacher = await h.login(email);
+    const ct = await h.login(ctEmail);
+    try {
+      expect((await put(teacher, other)).status, 'any teacher of the class, by default').toBe(200);
+      await h.setSettings({ 'exams.marksBy': 'subject' });
+      const view = (await h.call('GET', `/v1/exams/${e.id}/marks`, { token: teacher })).json;
+      const ownClass = (await h.schoolSql<{ c: string }>('select count(*) c from classes where id = $1 and class_teacher_id = $2', [cls, mathsTeacher]))[0]!.c !== '0';
+      if (!ownClass) {
+        expect(view.markable).toContain(maths);
+        expect(view.markable).not.toContain(other);
+        expect((await put(teacher, other)).status).toBe(403);
+      }
+      expect((await put(teacher, maths)).status).toBe(200);
+      expect((await put(ct, other)).status).toBe(200);
+      expect((await call('GET', `/v1/exams/${e.id}/marks`)).json.markable).toBeNull();
+    } finally {
+      await h.setSettings({ 'exams.marksBy': 'teachers' });
+      await call('DELETE', `/v1/exams/${e.id}`);
+    }
+  });
+});

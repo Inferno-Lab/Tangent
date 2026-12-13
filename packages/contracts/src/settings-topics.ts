@@ -59,6 +59,7 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'year', title: 'The year’s result', help: 'The parts of a subject, what passes, marks that may be added, and what follows.', keys: ['exams.structures'] },
     { key: 'card', title: 'The year’s report card', help: 'The areas rated beside the marks, and what the card shows.', keys: ['results.areas', 'results.card'] },
     { key: 'results', title: 'How results are worked out', help: 'Rounding, decimals and ranks on results and report cards.', keys: ['results.rounding', 'results.decimals', 'results.rankWithin', 'results.showRank'] },
+    { key: 'entry', title: 'Entering marks', help: 'Who enters each subject’s marks.', keys: ['exams.marksBy'] },
     { key: 'remarks', title: 'Remarks', help: 'The remarks teachers pick from on a report card.', keys: ['exams.remarks'] },
   ],
   fees: [

@@ -290,7 +290,7 @@ export const MODULES: ModuleManifest[] = localized([
     ],
     pages: [P('ex', 'Exams', 'exams', 'G X', '/exams', 'Teach', ['exams.read'], { tabs: [{ key: 'exams', label: 'Exams' }, { key: 'year-results', label: 'The year’s result', feature: 'exams.reportCards' }] })],
     app: [A('home', 'nextExam', 'Next exam', FAMILY), A('quick', 'enterMarks', 'Enter marks', ['teacher'])],
-    settings: ['exams.types', 'exams.weights', 'exams.bestOf', 'exams.structures', 'results.areas', 'results.card', 'exams.remarks', 'results.showRank', 'results.rankWithin', 'results.rounding', 'results.decimals', 'grading.scale', 'grading.passPct', 'grading.schemes', 'exams.defaultMaxMarks', 'exams.leadDays'],
+    settings: ['exams.types', 'exams.weights', 'exams.bestOf', 'exams.structures', 'results.areas', 'results.card', 'exams.remarks', 'results.showRank', 'results.rankWithin', 'results.rounding', 'results.decimals', 'grading.scale', 'grading.passPct', 'grading.schemes', 'exams.defaultMaxMarks', 'exams.marksBy', 'exams.leadDays'],
     permissions: ['exams.read', 'exams.write', 'exams.publish'],
     messages: ['exam.timetable', 'exam.results', 'exam.reopened'],
     imports: ['marks'],

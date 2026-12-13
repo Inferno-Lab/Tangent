@@ -260,21 +260,25 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}><Avatar name={s.name} size={26} /><b data-tip={s.name} style={{ font: '700 13px var(--fb)', overflowWrap: 'anywhere' }}>{s.name}</b></span>
                     {ex.subjects.map((sub) => { if (s.skips.includes(sub.subjectId)) return <span key={sub.subjectId} className="mkc" data-tip={t('admin.exams_page.does_not_take', { name: s.name, subject: sub.name })} style={{ color: 'var(--ink3)' }}>–</span>;
                       const c = cell(s.studentId, sub.subjectId);
+                      // A subject someone else enters (exams.marksBy) shows its marks without the controls.
+                      const ed = editable && (!m.markable || m.markable.includes(sub.subjectId));
                       const over = c.score !== '' && Number(c.score) > sub.maxMarks;
+                      // What the person cannot change reads as text, not as a field they cannot use.
+                      if (!ed) return <span key={sub.subjectId} className="mkc"><span className="num">{c.absent ? t('admin.exams_page.abs') : (sub.grades.length ? c.grade : c.score) || '–'}</span></span>;
                       return (
                         <span key={sub.subjectId} className="mkc">
                           {sub.criteria.length ? (
-                            <button type="button" className="hws" style={{ cursor: editable && !c.absent ? 'pointer' : 'default' }} disabled={!editable || c.absent} aria-label={t('admin.exams_page.levels_for', { name: s.name, subject: sub.name })}
+                            <button type="button" className="hws" style={{ cursor: ed && !c.absent ? 'pointer' : 'default' }} disabled={!ed || c.absent} aria-label={t('admin.exams_page.levels_for', { name: s.name, subject: sub.name })}
                               onClick={() => setLevelsFor({ stu: s.studentId, name: s.name, sub: sub.subjectId })}>{c.absent ? t('admin.exams_page.abs') : c.criteria && Object.values(c.criteria).some((v) => v !== '') && levels(c.criteria) !== levels(saved(s.studentId, sub.subjectId).criteria) ? '…' : c.score || '–'}</button>
                           ) : sub.grades.length ? (
-                            <Select compact aria-label={`${s.name}, ${sub.name}`} value={c.absent ? '' : c.grade} disabled={!editable || c.absent}
+                            <Select compact aria-label={`${s.name}, ${sub.name}`} value={c.absent ? '' : c.grade} disabled={!ed || c.absent}
                               onChange={(grade) => setDraft({ ...draft, [key(s.studentId, sub.subjectId)]: { score: '', absent: false, grade } })}
                               options={[{ value: '', label: c.absent ? t('admin.exams_page.abs') : '–' }, ...sub.grades.map((g) => ({ value: g, label: g }))]} />
                           ) : (
-                          <input data-col={sub.subjectId} inputMode="decimal" aria-label={`${s.name}, ${sub.name}`} className={`hws ${over ? 'bad' : ''}`} disabled={!editable || c.absent} placeholder={c.absent ? t('admin.exams_page.abs') : '–'} value={c.score}
+                          <input data-col={sub.subjectId} inputMode="decimal" aria-label={`${s.name}, ${sub.name}`} className={`hws ${over ? 'bad' : ''}`} disabled={!ed || c.absent} placeholder={c.absent ? t('admin.exams_page.abs') : '–'} value={c.score}
                             onKeyDown={onKey} onChange={(e) => setDraft({ ...draft, [key(s.studentId, sub.subjectId)]: { score: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 5), absent: false, grade: '' } })} />
                           )}
-                          {editable && <button type="button" className={`abs ${c.absent ? 'on' : ''}`} data-tip={c.absent ? t('admin.exams_page.marked_absent_click_to_undo') : t('admin.exams_page.mark_absent')} aria-label={t('admin.exams_page.absent', { name: s.name, name1: sub.name })} aria-pressed={c.absent}
+                          {ed && <button type="button" className={`abs ${c.absent ? 'on' : ''}`} data-tip={c.absent ? t('admin.exams_page.marked_absent_click_to_undo') : t('admin.exams_page.mark_absent')} aria-label={t('admin.exams_page.absent', { name: s.name, name1: sub.name })} aria-pressed={c.absent}
                             onClick={() => setDraft({ ...draft, [key(s.studentId, sub.subjectId)]: { score: '', absent: !c.absent, grade: '' } })}>A</button>}
                         </span>
                       );

@@ -260,6 +260,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'homework.handedInBy': { group: 'homework', label: 'Who hands homework in from the app', kind: 'enum', options: [['either', 'The student or a parent'], ['student', 'The student only'], ['parent', 'A parent only']], help: 'Students hand in only when students use the app.' },
 
   // Exams and results
+  'exams.marksBy': { group: 'exams', label: 'Who enters a subject’s marks', kind: 'enum', options: [['teachers', 'Any teacher of the class'], ['subject', 'The teacher who takes the subject, and the class teacher']], help: 'People who work with every class can always enter marks.' },
   'exams.defaultMaxMarks': { group: 'exams', label: 'A new paper is out of', kind: 'number', min: 1, max: 200, help: 'The marks a new exam paper starts from; each paper can be changed.' },
   'exams.leadDays': { group: 'exams', label: 'A new exam starts after', kind: 'number', min: 0, max: 120, help: 'Days from today, as the first day a new exam starts from.' },
   'results.showRank': { group: 'exams', label: 'Families see the class rank', kind: 'bool' },
