@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PromotionPreview, YearRow } from '@tangent/contracts';
 import { fmtMoney, schoolToday } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, Icon, Select, useShake, EmptyNote, t, busyFor, Skeleton, FormError } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, Field, Icon, NumberField, Select, useShake, EmptyNote, t, busyFor, Skeleton, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { StudentPick, dateLabel, problem } from '../../app/kit';
@@ -131,15 +131,17 @@ function NewYear({ years, onClose, onDone }: { years: YearRow[]; onClose: () => 
   const shake = useShake();
   const cur = years.find((y) => y.status === 'current');
   const nextStart = cur ? `${Number(cur.endsOn.slice(0, 4))}-${cur.startsOn.slice(5)}` : schoolToday();
-  const [f, setF] = useState({ label: cur ? `${Number(cur.label.slice(0, 4)) + 1}-${String(Number(cur.label.slice(0, 4)) + 2).slice(2)}` : '', startsOn: nextStart > (cur?.endsOn ?? '') ? nextStart : '', endsOn: '' });
+  const [f, setF] = useState({ label: cur ? `${Number(cur.label.slice(0, 4)) + 1}-${String(Number(cur.label.slice(0, 4)) + 2).slice(2)}` : '', startsOn: nextStart > (cur?.endsOn ?? '') ? nextStart : '', endsOn: '', raisePct: '0' });
+  const fees = !!useShellChrome().shell?.modules.includes('fees');
   const [err, setErr] = useState<Record<string, string>>({});
   const set = (k: keyof typeof f) => (x: string) => { setF((o) => ({ ...o, [k]: x })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
-  const save = useMutation({ mutationFn: () => app.api.year.create(f), onSuccess: () => onDone(t('admin.year_page.is_drafted_promote_students_then', { label: f.label })), onError: (e) => { setErr(problem(e)); shake.hit(); } });
+  const save = useMutation({ mutationFn: () => app.api.year.create({ ...f, raisePct: Number(f.raisePct) || 0 }), onSuccess: () => onDone(t('admin.year_page.is_drafted_promote_students_then', { label: f.label })), onError: (e) => { setErr(problem(e)); shake.hit(); } });
   return (
     <Dialog title={t('admin.year_page.draft_next_year')} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
         <Field label={t('admin.year_page.name')} value={f.label} onChange={set('label')} error={err.label} placeholder="2027-28" />
         <div className="two"><DateField label={t('admin.year_page.starts')} value={f.startsOn} onChange={set('startsOn')} error={err.startsOn} /><DateField label={t('admin.year_page.ends')} value={f.endsOn} onChange={set('endsOn')} error={err.endsOn} /></div>
+        {fees && cur && <NumberField label={t('admin.year_page.raise_fees')} value={f.raisePct} onChange={set('raisePct')} error={err.raisePct} min={-50} max={100} decimals hint={t('admin.year_page.raise_fees_hint')} />}
         <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

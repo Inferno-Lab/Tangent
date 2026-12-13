@@ -13,6 +13,7 @@ import { StudentAccount } from './StudentAccount';
 import { usePageTabs } from '../../app/tabs';
 import { AwayDialog, EditStudentDialog, GuardiansDialog, LeaveDialog } from './StudentRecord';
 import { StudentFiles } from './StudentFiles';
+import { StudentFees } from './StudentFees';
 
 const IC_OK = 'check';
 const IC_CLK = 'time';
@@ -200,7 +201,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     bulkFee: () => setDialog({ kind: 'fee', ids: [...sel], label: tr('admin.students_page.selected', { size: sel.size }) }),
     bulkExport: () => void download([...sel]),
     bulkInvite: () => void app.api.students.invite([...sel]).then((r) => say(r.sent ? tr('admin.students_page.invited_to_the_app', { sent: r.sent }) : tr('admin.students_page.no_family_has_a_phone'))).catch((e: Error) => say(e.message, 'bad')),
-    drOn: !!openId, close: closeDrawer, files: openId ? <><StudentFiles id={openId} say={say} />{detail.data && <StudentAccount s={detail.data} say={(m) => say(m)} />}</> : null,
+    drOn: !!openId, close: closeDrawer, files: openId ? <><StudentFees id={openId} say={(m) => say(m)} /><StudentFiles id={openId} say={say} />{detail.data && <StudentAccount s={detail.data} say={(m) => say(m)} />}</> : null,
     canCollect: has.fees && app.user.permissions.includes('fees.collect') && !detail.data?.left,
     d: (() => { const s = detail.data;
       if (!s) return { n: '…', ini: '', bg: 'var(--s2)', fg: 'var(--ink3)', adm: '', roll: '', cls: '', house: null, route: null, fcls: 'due', fees: '', att: 0, exam: '–', examName: tr('admin.students_page.latest_test'), homework: '–', library: 0, show: { att: false, exam: false, hw: false, lib: false }, rollTitle: '', rollAria: '', gi: '', g: '', activity: [] as { label: string; sub: string; color: string }[] };

@@ -60,6 +60,8 @@ export function InvoiceSheet({ id, onClose, say, onCollect }: { id: string; onCl
           <div>
             <div className="kv"><span>{t('admin.invoice_sheet.kind_of_fee')}</span><b>{d.headName}</b></div>
             <div className="kv"><span>{t('admin.invoice_sheet.due')}</span><b>{dateLabel(d.dueOn)}</b></div>
+            {d.full !== null && <><div className="kv"><span>{t('admin.invoice_sheet.full_fee')}</span><b>{fmtMoney(d.full)}</b></div>
+              <div className="kv"><span>{d.concession}</span><b>− {fmtMoney(d.full - d.amount)}</b></div></>}
             <div className="kv"><span>{t('admin.invoice_sheet.billed')}</span><b>{fmtMoney(d.amount)}</b></div>
             {d.waived > 0 && <div className="kv"><span>{t('admin.invoice_sheet.waived')}</span><b>− {fmtMoney(d.waived)}</b></div>}
             <div className="kv"><span>{t('admin.invoice_sheet.paid')}</span><b>{fmtMoney(d.paid)}</b></div>
