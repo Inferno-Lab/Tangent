@@ -204,7 +204,9 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
     onError: (e) => { setErr(Object.values(problem(e))[0]!); shake.hit(); } });
   const dirty = Object.keys(draft).filter((k) => { const [a, b] = k.split('|') as [string, string]; const s = saved(a, b); const d = draft[k]!; return s.score !== d.score || s.absent !== d.absent || s.grade !== d.grade || levels(s.criteria) !== levels(d.criteria); });
   useUnsaved(dirty.length > 0);
-  const save = useMutation({ mutationFn: () => app.api.exams.putMarks(id, { marks: dirty.map((k) => { const [studentId, subjectId] = k.split('|') as [string, string]; const d = draft[k]!; return { studentId, subjectId, score: d.absent || d.criteria || d.score === '' ? null : Number(d.score), absent: d.absent, grade: d.absent || !d.grade ? undefined : d.grade,
+  // On results that are out, a recheck the school accepted is saved whether its mark changed or stands: saving finishes it.
+  const rechecks = m?.exam.status === 'published' ? m.rechecks.map((r) => key(r.studentId, r.subjectId)) : [];
+  const save = useMutation({ mutationFn: () => app.api.exams.putMarks(id, { marks: (rechecks.length ? rechecks : dirty).map((k) => { const [studentId, subjectId] = k.split('|') as [string, string]; const d = draft[k] ?? saved(studentId, subjectId); return { studentId, subjectId, score: d.absent || d.criteria || d.score === '' ? null : Number(d.score), absent: d.absent, grade: d.absent || !d.grade ? undefined : d.grade,
       // A rubric's levels: the server works the score out from them; none given clears the mark.
       ...(d.criteria && !d.absent && Object.values(d.criteria).some((v) => v !== '') ? { criteria: Object.fromEntries(Object.entries(d.criteria).filter(([, v]) => v !== '').map(([k, v]) => [k, Number(v)])) } : {}) }; }) }),
     onSuccess: () => { setErr(''); void marks.refetch(); void results.refetch(); onChanged(t('admin.exams_page.marks_saved')); },
@@ -264,7 +266,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
                     {ex.subjects.map((sub) => { if (s.skips.includes(sub.subjectId)) return <span key={sub.subjectId} className="mkc" data-tip={t('admin.exams_page.does_not_take', { name: s.name, subject: sub.name })} style={{ color: 'var(--ink3)' }}>–</span>;
                       const c = cell(s.studentId, sub.subjectId);
                       // A subject someone else enters (exams.marksBy) shows its marks without the controls.
-                      const ed = editable && (!m.markable || m.markable.includes(sub.subjectId));
+                      const ed = (editable || rechecks.includes(key(s.studentId, sub.subjectId))) && canWrite && (!m.markable || m.markable.includes(sub.subjectId));
                       const over = c.score !== '' && Number(c.score) > sub.maxMarks;
                       // What the person cannot change reads as text, not as a field they cannot use.
                       if (!ed) return <span key={sub.subjectId} className="mkc"><span className="num">{c.absent ? t('admin.exams_page.abs') : (sub.grades.length ? c.grade : c.score) || '–'}</span></span>;
@@ -334,8 +336,10 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
             <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
               {confirm === 'publish' && <span className="help">{sendsToCheck ? t('admin.exams_page.checked_before_families') : t('admin.exams_page.families_will_see_these_results')}</span>}
               {ex.checking && ex.status !== 'published' && <span className="help">{t('admin.exams_page.waiting_to_be_checked')}</span>}
+              {rechecks.length > 0 && canWrite && tab === 'marks' && <span className="help">{t('admin.exams_page.rechecks_to_save', { count: rechecks.length })}</span>}
               <button className="btn" onClick={onClose}>{t('admin.exams_page.close')}</button>
               {editable && tab === 'remarks' && <button className="btn" disabled={!remarksDirty.length || saveRemarks.isPending} onClick={() => saveRemarks.mutate()}>{saveRemarks.isPending ? t('admin.exams_page.saving') : t('admin.exams_page.save_remarks')}</button>}
+              {rechecks.length > 0 && canWrite && tab === 'marks' && <button className="btn pri" disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending ? t('admin.exams_page.saving') : t('admin.exams_page.save_rechecked')}</button>}
               {editable && tab !== 'remarks' && <button className="btn" disabled={!dirty.length || save.isPending} onClick={() => save.mutate()}>{save.isPending ? t('admin.exams_page.saving') : dirty.length ? t('admin.exams_page.save', { length: dirty.length }) : t('admin.exams_page.save_marks')}</button>}
               {(canPublish || sendsToCheck) && ex.status !== 'published' && !ex.checking && (confirm === 'publish'
                 ? <button className="btn pri" disabled={publish.isPending || dirty.length > 0} onClick={() => publish.mutate()}>{publish.isPending ? t('admin.exams_page.publishing') : sendsToCheck ? t('admin.exams_page.yes_send') : t('admin.exams_page.yes_publish')}</button>

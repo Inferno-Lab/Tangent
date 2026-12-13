@@ -80,7 +80,7 @@ async function bill(t: TenantCtx, settings: SettingsService, fees: Fee[], o: { s
 type Q = { query: (q: string, p?: unknown[]) => Promise<{ rows: any[] }> };
 
 /** The heads the server bills on its own, each added to the school's list the first time it is used, after the school's own. */
-const OWN_HEADS = { transport: ['Transport', 800], library: ['Library', 900], certificates: ['Certificates', 910], fine: ['Fines', 920] } as const;
+const OWN_HEADS = { transport: ['Transport', 800], library: ['Library', 900], certificates: ['Certificates', 910], fine: ['Fines', 920], exams: ['Exams', 930] } as const;
 export async function ownHead(db: Q, key: keyof typeof OWN_HEADS): Promise<void> {
   await db.query('insert into fee_heads (key, name, sort, concession) values ($1, $2, $3, false) on conflict (key) do nothing', [key, ...OWN_HEADS[key]]);
 }

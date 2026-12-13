@@ -205,6 +205,7 @@ SubjectMark _$SubjectMarkFromJson(Map<String, dynamic> json) => SubjectMark(
   maxMarks: (json['maxMarks'] as num).toInt(),
   grade: json['grade'] as String,
   absent: json['absent'] as bool? ?? false,
+  recheck: json['recheck'] as String? ?? '',
 );
 
 Map<String, dynamic> _$SubjectMarkToJson(SubjectMark instance) =>
@@ -214,6 +215,7 @@ Map<String, dynamic> _$SubjectMarkToJson(SubjectMark instance) =>
       'maxMarks': instance.maxMarks,
       'grade': instance.grade,
       'absent': instance.absent,
+      'recheck': instance.recheck,
     };
 
 TrendPoint _$TrendPointFromJson(Map<String, dynamic> json) => TrendPoint(
@@ -238,6 +240,8 @@ ExamResult _$ExamResultFromJson(Map<String, dynamic> json) => ExamResult(
   trend: (json['trend'] as List<dynamic>)
       .map((e) => TrendPoint.fromJson(e as Map<String, dynamic>))
       .toList(),
+  recheckUntil: json['recheckUntil'] as String?,
+  recheckFee: json['recheckFee'] as num? ?? 0,
 );
 
 Map<String, dynamic> _$ExamResultToJson(ExamResult instance) =>
@@ -251,4 +255,6 @@ Map<String, dynamic> _$ExamResultToJson(ExamResult instance) =>
       'totalStudents': instance.totalStudents,
       'subjects': instance.subjects.map((e) => e.toJson()).toList(),
       'trend': instance.trend.map((e) => e.toJson()).toList(),
+      'recheckUntil': ?instance.recheckUntil,
+      'recheckFee': instance.recheckFee,
     };

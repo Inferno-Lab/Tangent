@@ -138,6 +138,10 @@ class ExamRepository {
     return ExamResult.fromJson(Map<String, dynamic>.from(json as Map));
   }
 
+  /// Asks the school to check one subject's marks again (a parent, within the days the school allows).
+  Future<void> askRecheck({required String examId, required String studentId, required String subject, String reason = ''}) =>
+      _remote.post('/results/$examId/$studentId/recheck', {'subject': subject, 'reason': reason});
+
   Future<List<ExamResult>> resultsFor(String studentId) async {
     final json = await _remote.get('/students/$studentId/results');
     return [

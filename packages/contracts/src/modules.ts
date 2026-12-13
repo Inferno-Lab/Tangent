@@ -121,6 +121,8 @@ export interface ExamMarksView {
     skips: string[] }[];
   /** The subjects the reader may enter marks for (exams.marksBy); null: every one. */
   markable: string[] | null;
+  /** Rechecks accepted and not done yet: on published results, these marks alone may change. */
+  rechecks: { studentId: string; subjectId: string }[];
 }
 
 /** Each student's remark on an exam, written or picked from the school's remarks (exams.remarks); empty removes it. */
@@ -601,6 +603,9 @@ export const MESSAGE_EVENTS: MessageEvent[] = localized([
   { key: 'privacy.answered', label: 'Data request answered', to: 'families', vars: ['request', 'status', 'note'], text: 'Your request ({request}) was {status}. {note}', defaults: { push: true, sms: false, email: true }, needs: 'school', opens: '/settings' },
   { key: 'homework.returned', label: 'Homework sent back to redo', to: 'families', vars: ['student', 'subject', 'title', 'note', 'app'], text: '{student}’s {subject} homework “{title}” was sent back to redo: {note}. Hand it in again in the {app} app.', defaults: { push: true, sms: false, email: false }, opens: '/homework', needs: 'homework.grading' },
   { key: 'homework.graded', label: 'Homework graded', to: 'families', vars: ['student', 'subject', 'title', 'grade'], text: '{student}’s {subject} homework “{title}” was graded: {grade}.', defaults: { push: true, sms: false, email: false }, opens: '/homework', needs: 'homework.grading' },
+  { key: 'exam.recheck', label: 'Recheck accepted', to: 'families', vars: ['student', 'subject'], text: 'The school accepted the recheck of {subject} for {student}. You will hear once it is done.', defaults: { push: true, sms: false, email: true }, opens: '/results', needs: 'exams' },
+  { key: 'exam.recheckDeclined', label: 'Recheck not accepted', to: 'families', vars: ['student', 'subject', 'note'], text: 'The recheck of {subject} for {student} was not accepted: {note}', defaults: { push: true, sms: false, email: true }, opens: '/results', needs: 'exams' },
+  { key: 'exam.rechecked', label: 'Recheck done', to: 'families', vars: ['student', 'subject', 'marks', 'app'], text: '{subject} for {student} was rechecked: {marks}. See the result in the {app} app.', defaults: { push: true, sms: true, email: true }, opens: '/results', needs: 'exams' },
   { key: 'exam.reopened', label: 'Results corrected', to: 'families', vars: ['student', 'exam', 'note', 'app'], text: 'Results for {exam} were corrected: {note}. See {student}’s marks in the {app} app.', defaults: { push: true, sms: true, email: false }, opens: '/results', needs: 'exams' },
   { key: 'chat.message', label: 'New message in a conversation', to: 'families', vars: ['from', 'text'], text: '{from}: {text}', defaults: { push: true, sms: false, email: false }, opens: '/chat', needs: 'chat' },
   { key: 'form.open', label: 'A form to fill in', to: 'families', vars: ['title', 'closes', 'school', 'app'], text: 'A form from {school} to fill in: {title}{closes}. Answer it in the {app} app.', defaults: { push: true, sms: false, email: true }, opens: '/forms', needs: 'school' },

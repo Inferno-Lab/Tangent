@@ -328,6 +328,17 @@ const enRedesign = <String, String>{
   'results.down_from': 'Down from @parts.',
   'results.trend_part': '@p% in @label',
   'results.download': 'Download report card',
+  'results.ask_recheck': 'Ask for a recheck',
+  'results.recheck_until': 'You can ask until @date, one subject at a time.',
+  'results.recheck_fee': 'The school charges @amount for each subject. It is added to your fees and paid before the recheck starts.',
+  'results.recheck_free': 'Pick the subject whose marks the school should check again.',
+  'results.recheck_why': 'Why (optional)',
+  'results.send_recheck': 'Send to the school',
+  'results.recheck_sent': 'Sent. The school will let you know.',
+  'results.recheck_pending': 'Recheck asked: waiting for the school',
+  'results.recheck_approved': 'Recheck accepted: the teacher is checking',
+  'results.recheck_done': 'Rechecked',
+  'results.recheck_rejected': 'Recheck not accepted',
   'results.trend': 'How the term moved: @v percent',
 
   // timetable

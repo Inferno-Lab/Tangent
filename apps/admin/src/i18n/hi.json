@@ -2953,6 +2953,8 @@
  "admin.exams_page.waiting_to_be_checked": "मंज़ूरियों में जाँच का इंतज़ार है। कोई मार्क बदलने पर रिक्वेस्ट रद्द हो जाएगी।",
  "admin.exams_page.send_to_check": "जाँच के लिए भेजें",
  "admin.exams_page.yes_send": "हाँ, भेजें",
+ "admin.exams_page.rechecks_to_save": "{count} दोबारा जाँच मंज़ूर: बॉक्स में मार्क ठीक करें, फिर सेव करें।",
+ "admin.exams_page.save_rechecked": "दोबारा जाँचे मार्क्स सेव करें",
  "admin.today_view.came_in": "आए",
  "admin.today_view.of_the_month_paid": "इस महीने के {due} के बिल में से {pct}% भर दिया गया",
  "admin.today_view.paid_earlier": "{amount} पुराने बिल के थे",

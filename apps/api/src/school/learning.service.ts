@@ -2,10 +2,11 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { newId } from '@tangent/db';
 import {
   schoolToday, gpaOf, roundPct, gradeIn, gradesOf, pctOfGrade, type ExamRemarksPut,
-  type ExamCreate, type ExamMarksPut, type ExamMarksView, type ExamResults, type ExamRow, type HomeworkCreate, type HomeworkDetail, type HomeworkMarks, type HomeworkRow, fmtDate, tx, rankAmong } from '@tangent/contracts';
+  type ExamCreate, type ExamMarksPut, type ExamMarksView, type ExamResults, type ExamRow, type HomeworkCreate, type HomeworkDetail, type HomeworkMarks, type HomeworkRow, fmtDate, fmtMoney, tx, rankAmong } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, announceApproval, mayTeach, mustTake } from './support.js';
+import { ownHead } from './billing.js';
 import { ApprovalsService } from './approvals.service.js';
 import { keep } from './approval-text.js';
 import { claimFiles } from './files.service.js';
@@ -37,6 +38,88 @@ export class LearningService implements OnModuleInit {
       apply: async (client, r, decision, _by, t) => { if (decision === 'approve') await this.publishIn(client, await this.results(t, String(r.payload.examId ?? ''))); },
       tell: async (t, r, status) => { if (status === 'approved') await this.tellPublished(t, await this.results(t, String(r.payload.examId ?? ''))); },
     });
+    // A family's recheck of one subject: its fee paid first where the school charges one; the yes opens that one mark.
+    this.approvals.effect('recheck', {
+      done: 'Recheck accepted',
+      check: async (t, r, decision) => {
+        const p = r.payload as unknown as Recheck;
+        if (decision === 'undo' && p.done) throw new ApiError('conflict', tx('This recheck is done: the family has the corrected mark.'));
+        if (decision !== 'approve' || !p.invoiceId) return;
+        const due = Number((await t.pool.query<{ n: string }>('select invoice_owed(i) n from fee_invoices i where i.id = $1', [p.invoiceId])).rows[0]?.n ?? 0);
+        if (due > 0) throw new ApiError('conflict', tx('The fee for this recheck ({amount}) is not paid yet.', { amount: fmtMoney(due) }));
+      },
+      apply: async (client, r, decision) => {
+        const p = r.payload as unknown as Recheck;
+        // Declined: its fee goes while nothing was paid on it, nor begun online.
+        if (decision === 'reject' && p.invoiceId) await client.query(UNPAID_GOES, [p.invoiceId]);
+      },
+      tell: async (t, r, status) => {
+        const p = r.payload as unknown as Recheck;
+        if (status === 'approved') await this.tellRecheck(t, p, 'exam.recheck', {});
+        // Declined: told with the reason the decider gave.
+        if (status === 'rejected') await this.tellRecheck(t, p, 'exam.recheckDeclined', { note: (await t.pool.query<{ n: string }>('select decision_note n from approvals where id = $1', [r.id])).rows[0]?.n ?? '' });
+      },
+    });
+  }
+
+  /**
+   * A family asks for one subject's marks to be checked again, within the days the school allows after the results went out
+   * (exams.recheckDays), once for each subject, and billed where the school charges for it (exams.recheckFee).
+   */
+  async askRecheck(t: TenantCtx, by: { id: string; name: string }, examId: string, studentId: string, subjectId: string, reason: string): Promise<{ status: 'pending' }> {
+    const days = await this.settings.value<number>(t, 'exams.recheckDays', 0);
+    if (!days) throw forbidden(tx('The school does not take rechecks in the app.'));
+    const e = (await t.pool.query<{ name: string; open: boolean }>("select name, status = 'published' and published_at > now() - make_interval(days => $2) open from exams where id = $1", [examId, days])).rows[0];
+    if (!e) throw notFound('That exam');
+    if (!e.open) throw new ApiError('conflict', tx('Rechecks close {days, plural, one {# day} other {# days}} after the results go out.', { days }));
+    const m = (await t.pool.query<{ student: string; subject: string; score: string | null; max: number; grade: string | null; absent: boolean }>(
+      `select s.name student, j.name subject, m.score, x.max_marks max, m.grade, m.absent from exam_marks m join students s on s.id = m.student_id join subjects j on j.id = m.subject_id
+       join exam_subjects x on x.exam_id = m.exam_id and x.subject_id = m.subject_id where m.exam_id = $1 and m.student_id = $2 and m.subject_id = $3`, [examId, studentId, subjectId])).rows[0];
+    if (!m) throw notFound('That mark');
+    if (m.absent) throw new ApiError('conflict', tx('{name} missed this paper, so there is nothing to recheck.', { name: m.student }));
+    if ((await t.pool.query("select 1 from approvals where kind = 'recheck' and subject_ref = $1 and payload->>'studentId' = $2 and payload->>'subjectId' = $3 and status in ('pending','approved')", [examId, studentId, subjectId])).rowCount) {
+      throw new ApiError('conflict', tx('A recheck of {subject} is already asked for.', { subject: m.subject }));
+    }
+    const fee = await this.settings.value<number>(t, 'exams.recheckFee', 0);
+    const bill = fee > 0 && (await this.settings.effective(t)).modules.includes('fees');
+    const marks = m.grade ?? `${Number(m.score)} / ${m.max}`;
+    const aid = newId('apr');
+    const client = await t.pool.connect();
+    try {
+      await client.query('begin');
+      let invoiceId: string | null = null;
+      if (bill) {
+        invoiceId = newId('inv');
+        await ownHead(client, 'exams');
+        await client.query('insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,$3,$4,$5,$6)',
+          [invoiceId, studentId, 'exams', `${e.name} · ${m.subject}`.slice(0, 80), await this.settings.billed(t, 'exams', fee), schoolToday()]);
+      }
+      await client.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'recheck',$2,$3,$4,$5,$6,$7)",
+        [aid, keep('recheck', { subject: m.subject, name: m.student }), reason ? keep('recheckWhy', { exam: e.name, marks, reason }) : keep('recheckOf', { exam: e.name, marks }),
+          by.name, by.id, examId, JSON.stringify({ examId, studentId, subjectId, invoiceId } satisfies Recheck)]);
+      await client.query('commit');
+    } catch (err) {
+      await client.query('rollback').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+    await announceApproval(t, aid);
+    await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'exam.recheck_asked', entity: 'exam', entityId: examId, detail: { student: m.student, subject: m.subject } });
+    return { status: 'pending' };
+  }
+
+  /** Rechecks accepted and not done: on results that are out, these marks alone may change. */
+  private async openRechecks(t: TenantCtx, examId: string): Promise<(Recheck & { id: string })[]> {
+    return (await t.pool.query<{ id: string; payload: Recheck }>("select id, payload from approvals where kind = 'recheck' and subject_ref = $1 and status = 'approved' and not coalesce((payload->>'done')::boolean, false)", [examId]))
+      .rows.map((r) => ({ ...r.payload, id: r.id }));
+  }
+
+  private async tellRecheck(t: TenantCtx, p: Recheck, event: 'exam.recheck' | 'exam.recheckDeclined' | 'exam.rechecked', vars: Record<string, string | (() => string)>): Promise<void> {
+    const g = await t.pool.query<{ phone: string | null; email: string | null; name: string; subject: string }>(
+      `select g.phone, g.email, s.name, (select name from subjects where id = $2) subject from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages
+       join guardians g on g.id = sg.guardian_id where s.id = $1`, [p.studentId, p.subjectId]);
+    await this.messenger.notify(t, event, g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, subject: r.subject, ...vars } })));
   }
 
   // Homework
@@ -379,7 +462,7 @@ export class LearningService implements OnModuleInit {
       by.set(m.student_id, cur);
     }
     const said = new Map(remarks.rows.map((r) => [r.student_id, r.remark]));
-    return { exam, markable: user ? await this.markable(t, user, exam.classId) : null, students: stu.rows.map((s) => ({ studentId: s.id, name: s.name, rollNo: s.roll_no, marks: by.get(s.id) ?? {}, remark: said.get(s.id) ?? '', skips: skipped.rows.filter((x) => x.student_id === s.id).map((x) => x.subject_id) })) };
+    return { exam, markable: user ? await this.markable(t, user, exam.classId) : null, rechecks: (await this.openRechecks(t, id)).map((r) => ({ studentId: r.studentId, subjectId: r.subjectId })), students: stu.rows.map((s) => ({ studentId: s.id, name: s.name, rollNo: s.roll_no, marks: by.get(s.id) ?? {}, remark: said.get(s.id) ?? '', skips: skipped.rows.filter((x) => x.student_id === s.id).map((x) => x.subject_id) })) };
   }
 
   /**
@@ -451,7 +534,14 @@ export class LearningService implements OnModuleInit {
     await mayTeach(t, user, exam.classId);
     const mine = await this.markable(t, user, exam.classId);
     if (mine && body.marks.some((m) => !mine.includes(m.subjectId))) throw forbidden(tx('You enter marks only for the subjects you take this class.'));
-    if (exam.status === 'published') throw new ApiError('locked', 'The results are out, so the marks are locked. Someone allowed to publish results can reopen them, saying why.');
+    // Results that are out change only by a recheck the school accepted, one mark at a time; the rest stay locked.
+    const rechecks = exam.status === 'published' ? await this.openRechecks(t, id) : [];
+    const rechecked = rechecks.filter((r) => body.marks.some((m) => m.studentId === r.studentId && m.subjectId === r.subjectId));
+    if (exam.status === 'published' && (!rechecked.length || body.marks.some((m) => !rechecks.some((r) => m.studentId === r.studentId && m.subjectId === r.subjectId)))) {
+      throw new ApiError('locked', 'The results are out, so the marks are locked. Someone allowed to publish results can reopen them, saying why.');
+    }
+    const before = new Map((await t.pool.query<{ student_id: string; subject_id: string; score: string | null; grade: string | null }>(
+      'select student_id, subject_id, score, grade from exam_marks where exam_id = $1', [id])).rows.map((r) => [`${r.student_id}|${r.subject_id}`, r.grade ?? (r.score === null ? '' : String(Number(r.score)))]));
     const max = new Map(exam.subjects.map((s) => [s.subjectId, s.maxMarks]));
     const students = new Set((await t.pool.query<{ id: string }>('select id from students where class_id = $1', [exam.classId])).rows.map((r) => r.id));
     const byGrade = new Map(exam.subjects.filter((s) => s.grades.length).map((s) => [s.subjectId, s.grades]));
@@ -499,8 +589,9 @@ export class LearningService implements OnModuleInit {
       }
       // Marks that change while the results wait to be checked are not what was asked about: the request is called off.
       await client.query("update approvals set status = 'withdrawn', decided_at = now() where kind = 'results' and subject_ref = $1 and status = 'pending'", [id]);
-      // Marks that change after publishing no longer match what families see, so the exam goes back to marking.
-      await client.query("update exams set status = 'marking' where id = $1 and status in ('upcoming','published')", [id]);
+      // Marks entered once it has begun: it is being marked.
+      await client.query("update exams set status = 'marking' where id = $1 and status = 'upcoming'", [id]);
+      for (const r of rechecked) await client.query("update approvals set payload = payload || '{\"done\":true}'::jsonb where id = $1", [r.id]);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
@@ -509,6 +600,17 @@ export class LearningService implements OnModuleInit {
       client.release();
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'exam.marked', entity: 'exam', entityId: id, detail: { entries: body.marks.length } });
+    if (rechecked.length) {
+      // The results families see, kept again with the corrected marks, and each family told what the recheck found.
+      await keepResults(t.pool, await this.results(t, id));
+      const cap = new Map(exam.subjects.map((s) => [s.subjectId, s.maxMarks]));
+      for (const r of rechecked) {
+        const m = body.marks.find((x) => x.studentId === r.studentId && x.subjectId === r.subjectId)!;
+        const now = m.grade ?? (m.score == null ? '' : String(m.score));
+        const shown = m.grade ? now : `${now} / ${cap.get(r.subjectId)}`;
+        await this.tellRecheck(t, r, 'exam.rechecked', { marks: () => (before.get(`${r.studentId}|${r.subjectId}`) === now ? tx('unchanged at {marks}', { marks: shown }) : tx('now {marks}', { marks: shown })) });
+      }
+    }
     return this.marksView(t, id, user);
   }
 
@@ -662,6 +764,13 @@ export class LearningService implements OnModuleInit {
 }
 
 /** Each student's result, kept by the exam itself (its name comes back every year), with its name and first day for the trend and the record. */
+/** A family's recheck of one subject, as its request keeps it. */
+interface Recheck { examId: string; studentId: string; subjectId: string; invoiceId?: string | null; done?: boolean }
+
+/** A bill goes only while nothing was paid on it, nor begun online (the payment order keeps its invoice). */
+const UNPAID_GOES = `delete from fee_invoices i where i.id = $1 and not exists (select 1 from payments p where p.invoice_id = i.id)
+  and not exists (select 1 from payment_orders o where o.invoice_id = i.id or o.lines @> jsonb_build_array(jsonb_build_object('invoiceId', i.id)))`;
+
 async function keepResults(db: { query: (sql: string, values: unknown[]) => Promise<unknown> }, res: ExamResults): Promise<void> {
   for (const r of res.rows) {
     await db.query(`insert into exam_results (student_id, exam, grade, pct, exam_id, exam_name, taken_on) values ($1,$2,$3,$4,$2,$5,$6)

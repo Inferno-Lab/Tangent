@@ -22,6 +22,7 @@ const Assign = z.object({ classId: z.string().min(1), subject: z.string().min(1)
   graded: z.boolean().optional(), draft: z.boolean().optional(), fileIds: z.array(z.string()).max(5).optional() });
 const Consent = z.object({ photos: z.boolean().optional() });
 const Photo = z.object({ fileId: z.string().min(1) });
+const Recheck = z.object({ subject: z.string().regex(/^[a-z0-9_-]{1,40}$/), reason: z.string().trim().max(300).default('') });
 const DataAsk = z.object({ kind: z.enum(['access', 'correction', 'erasure']), note: z.string().trim().min(3, 'Say what you need').max(400) });
 const Pay = z.object({ studentId: z.string().min(1), method: z.string().max(20).default('upi') });
 const Rsvp = z.object({ status: z.string().min(1).max(10), studentIds: z.array(z.string()).max(10).optional(), adults: z.number().int().min(0).max(10).default(0) });
@@ -119,6 +120,7 @@ export class FamilyController {
 
   @Get('classes/:id/exams') @RequireModule('exams') exams(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.exams(t, u, id); }
   @Get('results/:examId/:studentId') @RequireModule('exams.resultsInApp') result(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('examId') e: string, @Param('studentId') s: string) { return this.f.result(t, u, e, s); }
+  @Post('results/:examId/:studentId/recheck') @RequireModule('exams.resultsInApp') @HttpCode(200) recheck(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('examId') e: string, @Param('studentId') s: string, @Body(new ZodPipe(Recheck)) b: z.infer<typeof Recheck>) { return this.f.askRecheck(t, u, e, s, b.subject, b.reason); }
   @Get('students/:id/results') @RequireModule('exams.resultsInApp') results(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.resultsOf(t, u, id); }
   @Get('classes/:id/marks') @RequireModule('exams') marksDraft(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query(new ZodPipe(Subject)) q: z.infer<typeof Subject>) { return this.f.marksDraft(t, u, id, q.subject); }
   @Post('classes/:id/marks') @RequireModule('exams') @HttpCode(200) saveMarks(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(Marks)) b: z.infer<typeof Marks>) { return this.f.saveMarks(t, u, id, b); }

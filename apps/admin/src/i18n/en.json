@@ -2953,6 +2953,8 @@
  "admin.exams_page.waiting_to_be_checked": "Waiting to be checked under Approvals. Changing a mark calls the request off.",
  "admin.exams_page.send_to_check": "Send to be checked",
  "admin.exams_page.yes_send": "Yes, send",
+ "admin.exams_page.rechecks_to_save": "{count, plural, one {Recheck accepted} other {# rechecks accepted}}: correct the mark in its box, then save.",
+ "admin.exams_page.save_rechecked": "Save rechecked marks",
  "admin.today_view.came_in": "came in",
  "admin.today_view.of_the_month_paid": "{pct}% of the {due} billed for this month is paid",
  "admin.today_view.paid_earlier": "{amount} paid earlier bills",

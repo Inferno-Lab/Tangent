@@ -3,6 +3,7 @@ import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/data/models/academics.dart';
+import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 
@@ -44,6 +45,19 @@ class ResultsController extends GetxController with Loadable {
     }
     out.sort((a, b) => b.$2.abs().compareTo(a.$2.abs()));
     return out;
+  }
+
+  /// The subjects of this result a family may still ask to have rechecked: marked, sat, and not asked about yet.
+  List<SubjectMark> get recheckable {
+    final r = result;
+    if (r == null || r.recheckUntil == null || Get.find<AuthService>().role != UserRole.parent) return const [];
+    return r.subjects.where((m) => (m.recheck.isEmpty || m.recheck == 'rejected') && !m.absent && (m.marks != null || m.grade.isNotEmpty)).toList();
+  }
+
+  Future<void> askRecheck(String subject, String reason) async {
+    final r = result!;
+    await Get.find<ExamRepository>().askRecheck(examId: r.examId, studentId: r.studentId, subject: subject, reason: reason);
+    await load();
   }
 
   @override

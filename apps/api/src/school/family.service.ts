@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { newId } from '@tangent/db';
-import { itemName, tx, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut, shownFields, presentSql, attendancePct } from '@tangent/contracts';
+import { itemName, tx, schoolZone, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut, shownFields, presentSql, attendancePct } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { schoolContext, type Registry } from '@tangent/tenancy';
 import { keep, leaveWhen } from './approval-text.js';
@@ -639,13 +639,28 @@ export class FamilyService {
     const grading = await this.settings.grading(t, { grade: year });
     // The class rank reaches families only when the console says so (results.showRank).
     const rank = (await this.settings.value<boolean>(t, 'results.showRank', false)) ? { rank: row.rank, totalStudents: res.rows.length } : { rank: 0, totalStudents: 0 };
+    // Until when a family may ask for a recheck (exams.recheckDays; null: not offered or closed), its fee, and where each subject's stands.
+    const days = await this.settings.value<number>(t, 'exams.recheckDays', 0);
+    const until = days ? (await t.pool.query<{ d: string | null }>("select case when published_at > now() - make_interval(days => $2) then ((published_at + make_interval(days => $2)) at time zone $3)::date::text end d from exams where id = $1", [examId, days, schoolZone()])).rows[0]?.d ?? null : null;
+    const fee = until && (await this.settings.effective(t)).modules.includes('fees') ? await this.settings.value<number>(t, 'exams.recheckFee', 0) : 0;
+    const asked = new Map((await t.pool.query<{ subject_id: string; state: string }>(
+      `select payload->>'subjectId' subject_id, case when status = 'approved' and coalesce((payload->>'done')::boolean, false) then 'done' else status end state
+       from approvals where kind = 'recheck' and subject_ref = $1 and payload->>'studentId' = $2 and status in ('pending','approved','rejected') order by created_at`, [examId, studentId])).rows.map((r) => [r.subject_id, r.state]));
     return {
-      id: `res_${studentId}_${examId}`, examId, studentId, overallPercent: row.pct, grade: row.grade, gpa: row.gpa, ...rank,
+      id: `res_${studentId}_${examId}`, examId, studentId, overallPercent: row.pct, grade: row.grade, gpa: row.gpa, ...rank, recheckUntil: until, recheckFee: fee,
       // As the school marked it: a half mark stays a half, an absence is said, and a subject graded without marks has its grade alone.
-      subjects: marks.rows.map((m) => ({ subject: key(m.subject_id), marks: m.score === null ? null : Number(m.score), absent: m.absent, maxMarks: m.max_marks,
+      subjects: marks.rows.map((m) => ({ subject: key(m.subject_id), marks: m.score === null ? null : Number(m.score), absent: m.absent, maxMarks: m.max_marks, recheck: asked.get(m.subject_id) ?? '',
         grade: m.absent ? '' : m.grade ?? (m.score === null ? '' : grading.of(Math.round((Number(m.score) / m.max_marks) * 100), m.subject_id).grade) })),
       trend: trend.rows.map((x) => ({ label: x.exam, percent: x.pct })),
     };
+  }
+
+  /** A parent asks for one subject's marks to be checked again (the school's own days and fee, exams.recheck*). */
+  async askRecheck(t: TenantCtx, user: AuthedUser, examId: string, studentId: string, subject: string, reason: string) {
+    const w = await this.who(t, user);
+    this.parentOnly(w);
+    await this.mayStudent(w, studentId, t);
+    return this.learning.askRecheck(t, { id: w.id, name: w.name }, examId, studentId, `sub_${subject}`, reason);
   }
 
   async result(t: TenantCtx, user: AuthedUser, examId: string, studentId: string) {
