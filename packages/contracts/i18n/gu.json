@@ -3352,5 +3352,22 @@
  "The teacher who takes the subject, and the class teacher": "વિષય ભણાવનાર ટીચર, અને ક્લાસ ટીચર",
  "Who enters a subject’s marks": "વિષયના માર્ક્સ કોણ ભરે",
  "Who enters each subject’s marks.": "દરેક વિષયના માર્ક્સ કોણ ભરે.",
- "You enter marks only for the subjects you take this class.": "તમે આ ધોરણમાં ફક્ત તમે ભણાવો છો એ વિષયોના માર્ક્સ ભરી શકો છો."
+ "You enter marks only for the subjects you take this class.": "તમે આ ધોરણમાં ફક્ત તમે ભણાવો છો એ વિષયોના માર્ક્સ ભરી શકો છો.",
+ "Results are checked before they go out": "રિઝલ્ટ જતાં પહેલાં તપાસાય છે",
+ "No: publishing sends them": "ના: જાહેર કરતાં જ મોકલાય છે",
+ "Yes: publishing asks the people in the results steps": "હા: જાહેર કરતાં રિઝલ્ટના સ્ટેપવાળા લોકોને પૂછાય છે",
+ "Who checks them is set under Approvals → Settings. Changing a mark while they wait calls the request off.": "કોણ તપાસે તે મંજૂરીઓ → સેટિંગ્સમાં નક્કી થાય છે. રાહ દરમિયાન કોઈ માર્ક બદલો તો રિક્વેસ્ટ રદ થાય છે.",
+ "Exam results before they go out": "જતાં પહેલાં પરીક્ષાનાં રિઝલ્ટ",
+ "{exam} results for {class}": "{class}નાં {exam} રિઝલ્ટ",
+ "Sent to be checked by {name}": "{name}એ તપાસ માટે મોકલ્યું",
+ "Results sent to families": "રિઝલ્ટ પરિવારોને મોકલ્યાં",
+ "These results went out to families. Reopen them under Exams, saying why.": "આ રિઝલ્ટ પરિવારોને જઈ ચૂક્યાં છે. પરીક્ષામાં કારણ આપીને ફરી ખોલો.",
+ "These results are out already.": "આ રિઝલ્ટ પહેલેથી જઈ ચૂક્યાં છે.",
+ "Sent exam results to be checked": "પરીક્ષાનાં રિઝલ્ટ તપાસ માટે મોકલ્યાં",
+ "Who enters each subject’s marks, and whether results are checked before they go out.": "દરેક વિષયના માર્ક્સ કોણ ભરે, અને રિઝલ્ટ જતાં પહેલાં તપાસાય કે નહીં.",
+ "Where the school checks results first, the people in its results steps decide before families see them": "જ્યાં સ્કૂલ પહેલાં રિઝલ્ટ તપાસે છે, ત્યાં પરિવારો જુએ તે પહેલાં રિઝલ્ટના સ્ટેપવાળા લોકો નક્કી કરે છે",
+ "No: only those allowed to publish send them out": "ના: જેમને જાહેર કરવાની મંજૂરી છે તે જ મોકલે છે",
+ "Yes: whoever enters the marks sends them to be checked": "હા: જે માર્ક્સ ભરે તે તપાસ માટે મોકલે છે",
+ "Someone allowed to publish still sends them out. Who checks the rest is set under Approvals → Settings; changing a mark while they wait calls the request off.": "જેમને જાહેર કરવાની મંજૂરી છે તે હજી સીધા મોકલે છે. બાકીનાં કોણ તપાસે તે મંજૂરીઓ → સેટિંગ્સમાં નક્કી થાય છે; રાહ દરમિયાન માર્ક બદલો તો રિક્વેસ્ટ રદ થાય છે.",
+ "You are not allowed to publish results.": "તમને રિઝલ્ટ જાહેર કરવાની મંજૂરી નથી."
 }

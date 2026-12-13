@@ -205,3 +205,46 @@ describe('who enters a subject’s marks', () => {
     }
   });
 });
+
+describe('results checked before they go out', () => {
+  it('the class teacher sends them once, a changed mark calls it off, and the yes sends them to families', async () => {
+    const cls = await h.classId('8 A');
+    const [{ id: maths }] = await h.schoolSql("select id from subjects where name = 'Mathematics'");
+    const day = addDays(schoolToday(), -1);
+    const teacher = await h.login(h.people.classTeacher.email);
+    const as = (tok: string) => (method: string, path: string, body?: unknown) => h.call(method, path, { token: tok, body });
+    const ct = as(teacher);
+    const e = (await call('POST', '/v1/exams', { name: `Checked ${Date.now()}`, classId: cls, startsOn: day, endsOn: day, subjects: [{ subjectId: maths, maxMarks: 20 }] })).json;
+    const kids = (await call('GET', `/v1/exams/${e.id}/marks`)).json.students.filter((s: any) => !s.skips.includes(maths)).map((s: any) => s.studentId) as string[];
+    await ct('PUT', `/v1/exams/${e.id}/marks`, { marks: kids.map((studentId) => ({ studentId, subjectId: maths, score: 15 })) });
+    const waiting = async () => (await h.schoolSql<{ id: string }>("select id from approvals where kind = 'results' and subject_ref = $1 and status = 'pending'", [e.id])).map((r) => r.id);
+    try {
+      expect((await ct('POST', `/v1/exams/${e.id}/publish`)).status, 'not theirs to publish while the school does not check').toBe(403);
+      await h.setSettings({ 'approvals.results': 'required' });
+      const asked = (await ct('POST', `/v1/exams/${e.id}/publish`)).json;
+      expect(asked).toMatchObject({ families: 0, exam: { status: 'marking', checking: true } });
+      await ct('POST', `/v1/exams/${e.id}/publish`);
+      expect(await waiting(), 'asked once').toHaveLength(1);
+      // A mark changed while it waits: what was asked about is gone.
+      await ct('PUT', `/v1/exams/${e.id}/marks`, { marks: [{ studentId: kids[0], subjectId: maths, score: 16 }] });
+      expect(await waiting()).toHaveLength(0);
+      expect((await call('GET', `/v1/exams/${e.id}/marks`)).json.exam.checking).toBe(false);
+      await ct('POST', `/v1/exams/${e.id}/publish`);
+      const [id] = await waiting();
+      const before = Number((await h.registry.query('select count(*) n from sandbox_messages where school_slug = $1', [h.slug])).rows[0].n);
+      expect((await call('POST', `/v1/approvals/${id}/decision`, { decision: 'approve' })).status).toBe(200);
+      expect((await call('GET', `/v1/exams/${e.id}/marks`)).json.exam).toMatchObject({ status: 'published', checking: false });
+      expect(Number((await h.registry.query('select count(*) n from sandbox_messages where school_slug = $1', [h.slug])).rows[0].n)).toBeGreaterThan(before);
+      expect((await call('POST', `/v1/approvals/${id}/decision`, { decision: 'undo' })).status, 'families were told').toBe(409);
+      // An exam removed while its results wait takes the request with it.
+      const gone = (await call('POST', '/v1/exams', { name: `Gone ${Date.now()}`, classId: cls, startsOn: day, endsOn: day, subjects: [{ subjectId: maths, maxMarks: 20 }] })).json;
+      await ct('PUT', `/v1/exams/${gone.id}/marks`, { marks: kids.map((studentId) => ({ studentId, subjectId: maths, score: 15 })) });
+      await ct('POST', `/v1/exams/${gone.id}/publish`);
+      expect((await call('DELETE', `/v1/exams/${gone.id}`)).status).toBeLessThan(300);
+      expect(await h.schoolSql("select 1 from approvals where kind = 'results' and subject_ref = $1 and status = 'pending'", [gone.id])).toHaveLength(0);
+    } finally {
+      await h.setSettings({ 'approvals.results': 'off' });
+      await call('DELETE', `/v1/exams/${e.id}`);
+    }
+  });
+});

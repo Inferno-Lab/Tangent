@@ -188,6 +188,9 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
   const m = marks.data;
   const canWrite = app.user.permissions.includes('exams.write');
   const canPublish = app.user.permissions.includes('exams.publish');
+  // Where the school checks results first, whoever enters the marks sends them to be checked (the server says the same).
+  const checked = useSetting<string>('approvals.results', 'off') === 'required';
+  const sendsToCheck = checked && !canPublish && app.user.permissions.includes('exams.write');
   const key = (stu: string, sub: string) => `${stu}|${sub}`;
   const saved = (stu: string, sub: string): Cell => { const x = m?.students.find((s) => s.studentId === stu)?.marks[sub];
     return { score: x?.score == null ? '' : String(x.score), absent: !!x?.absent, grade: x?.grade ?? '', criteria: x?.criteria ? Object.fromEntries(Object.entries(x.criteria).map(([k, v]) => [k, String(v)])) : undefined }; };
@@ -207,7 +210,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
     onSuccess: () => { setErr(''); void marks.refetch(); void results.refetch(); onChanged(t('admin.exams_page.marks_saved')); },
     onError: (e) => { setErr(Object.values(problem(e))[0]!); shake.hit(); } });
   const publish = useMutation({ mutationFn: () => app.api.exams.publish(id),
-    onSuccess: (r) => { setConfirm(null); void marks.refetch(); void results.refetch(); onChanged(t('admin.exams_page.results_published_told', { families: r.families })); },
+    onSuccess: (r) => { setConfirm(null); void marks.refetch(); void results.refetch(); onChanged(r.exam.checking ? t('admin.exams_page.sent_to_check') : t('admin.exams_page.results_published_told', { families: r.families })); },
     onError: (e) => { setConfirm(null); setErr((e as Error).message); shake.hit(); } });
   const remove = useMutation({ mutationFn: () => app.api.exams.remove(id), onSuccess: () => { gone.current = true; onRemoved(); }, onError: (e) => { setConfirm(null); setErr((e as Error).message); shake.hit(); } });
   const reopen = useMutation({ mutationFn: () => app.api.exams.reopen(id, note.trim()),
@@ -329,13 +332,14 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
                   <button className="btn sm pri" disabled={note.trim().length < 5 || reopen.isPending} onClick={() => reopen.mutate()}>{t('admin.exams_page.reopen')}</button><button className="btn sm" onClick={() => setConfirm(null)}>{t('admin.exams_page.keep_locked')}</button></span>
                 : <button className="btn" onClick={() => setConfirm('reopen')}>{t('admin.exams_page.reopen_to_correct')}</button>) : <span />}
             <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-              {confirm === 'publish' && <span className="help">{t('admin.exams_page.families_will_see_these_results')}</span>}
+              {confirm === 'publish' && <span className="help">{sendsToCheck ? t('admin.exams_page.checked_before_families') : t('admin.exams_page.families_will_see_these_results')}</span>}
+              {ex.checking && ex.status !== 'published' && <span className="help">{t('admin.exams_page.waiting_to_be_checked')}</span>}
               <button className="btn" onClick={onClose}>{t('admin.exams_page.close')}</button>
               {editable && tab === 'remarks' && <button className="btn" disabled={!remarksDirty.length || saveRemarks.isPending} onClick={() => saveRemarks.mutate()}>{saveRemarks.isPending ? t('admin.exams_page.saving') : t('admin.exams_page.save_remarks')}</button>}
               {editable && tab !== 'remarks' && <button className="btn" disabled={!dirty.length || save.isPending} onClick={() => save.mutate()}>{save.isPending ? t('admin.exams_page.saving') : dirty.length ? t('admin.exams_page.save', { length: dirty.length }) : t('admin.exams_page.save_marks')}</button>}
-              {canPublish && ex.status !== 'published' && (confirm === 'publish'
-                ? <button className="btn pri" disabled={publish.isPending || dirty.length > 0} onClick={() => publish.mutate()}>{publish.isPending ? t('admin.exams_page.publishing') : t('admin.exams_page.yes_publish')}</button>
-                : <button className="btn pri" disabled={dirty.length > 0} data-tip={dirty.length ? t('admin.exams_page.save_the_marks_first') : undefined} onClick={() => setConfirm('publish')}>{ex.reopenedNote ? t('admin.exams_page.publish_the_correction') : t('admin.exams_page.publish_results')}</button>)}
+              {(canPublish || sendsToCheck) && ex.status !== 'published' && !ex.checking && (confirm === 'publish'
+                ? <button className="btn pri" disabled={publish.isPending || dirty.length > 0} onClick={() => publish.mutate()}>{publish.isPending ? t('admin.exams_page.publishing') : sendsToCheck ? t('admin.exams_page.yes_send') : t('admin.exams_page.yes_publish')}</button>
+                : <button className="btn pri" disabled={dirty.length > 0} data-tip={dirty.length ? t('admin.exams_page.save_the_marks_first') : undefined} onClick={() => setConfirm('publish')}>{sendsToCheck ? t('admin.exams_page.send_to_check') : ex.reopenedNote ? t('admin.exams_page.publish_the_correction') : t('admin.exams_page.publish_results')}</button>)}
             </span>
           </div>
         </>

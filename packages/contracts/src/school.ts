@@ -483,7 +483,7 @@ export interface NoticeClassReach { classId: string; className: string; families
 
 // Approvals
 /** Every kind of request the approvals queue holds: the type and the API's filter read this one list. */
-export const APPROVAL_KINDS = ['leave', 'fee_waiver', 'admission', 'notice', 'attendance', 'photo', 'receipt_cancel', 'settings', 'staff_leave', 'gate_pass', 'certificate', 'visitor'] as const;
+export const APPROVAL_KINDS = ['leave', 'fee_waiver', 'admission', 'notice', 'attendance', 'photo', 'receipt_cancel', 'settings', 'staff_leave', 'gate_pass', 'certificate', 'visitor', 'results'] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 export interface ApprovalRow {
   id: string;

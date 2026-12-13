@@ -304,6 +304,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'feeStructures.schoolEdits': { group: 'fees', label: 'The school may edit its fee heads and fee structures', kind: 'bool', help: 'Off: only Tangent changes what each grade pays. Who approves a fee waiver is whoever’s role may waive fees (Roles).' },
 
   // Notices
+  'approvals.results': { group: 'exams', label: 'Results are checked before they go out', kind: 'enum', options: [['off', 'No: only those allowed to publish send them out'], ['required', 'Yes: whoever enters the marks sends them to be checked']], help: 'Someone allowed to publish still sends them out. Who checks the rest is set under Approvals → Settings; changing a mark while they wait calls the request off.' },
   'approvals.notice': { group: 'notices', label: 'Notices need approval before they go out', kind: 'enum', options: [['required', 'Yes, unless written by someone allowed to publish'], ['off', 'No']] },
   'notices.categories': { group: 'notices', label: 'Notice categories', kind: 'categories', max: 16, byRole: true, help: 'The same list for the people who write notices and the people who read them. A category can be kept to some roles (a Fees notice from the accounts office); with none chosen, anyone who writes notices uses it.' },
 

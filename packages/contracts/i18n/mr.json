@@ -963,5 +963,22 @@
  "The teacher who takes the subject, and the class teacher": "विषय शिकवणारे शिक्षक, आणि वर्गशिक्षक",
  "Who enters a subject’s marks": "विषयाचे गुण कोण भरेल",
  "Who enters each subject’s marks.": "प्रत्येक विषयाचे गुण कोण भरेल.",
- "You enter marks only for the subjects you take this class.": "तुम्ही या वर्गात फक्त तुम्ही शिकवता त्या विषयांचे गुण भरू शकता."
+ "You enter marks only for the subjects you take this class.": "तुम्ही या वर्गात फक्त तुम्ही शिकवता त्या विषयांचे गुण भरू शकता.",
+ "Results are checked before they go out": "निकाल जाण्यापूर्वी तपासले जातात",
+ "No: publishing sends them": "नाही: प्रसिद्ध करताच पाठवले जातात",
+ "Yes: publishing asks the people in the results steps": "होय: प्रसिद्ध केल्यावर निकालाच्या टप्प्यातील लोकांना विचारले जाते",
+ "Who checks them is set under Approvals → Settings. Changing a mark while they wait calls the request off.": "कोण तपासेल ते मंजुरी → सेटिंग्जमध्ये ठरते. वाट पाहताना गुण बदलल्यास विनंती रद्द होते.",
+ "Exam results before they go out": "जाण्यापूर्वी परीक्षेचे निकाल",
+ "{exam} results for {class}": "{class} चे {exam} निकाल",
+ "Sent to be checked by {name}": "{name} यांनी तपासणीसाठी पाठवले",
+ "Results sent to families": "निकाल कुटुंबांना पाठवले",
+ "These results went out to families. Reopen them under Exams, saying why.": "हे निकाल कुटुंबांकडे गेले आहेत. परीक्षेत कारण सांगून ते पुन्हा उघडा.",
+ "These results are out already.": "हे निकाल आधीच गेले आहेत.",
+ "Sent exam results to be checked": "परीक्षेचे निकाल तपासणीसाठी पाठवले",
+ "Who enters each subject’s marks, and whether results are checked before they go out.": "प्रत्येक विषयाचे गुण कोण भरेल, आणि निकाल जाण्यापूर्वी तपासले जातील का.",
+ "Where the school checks results first, the people in its results steps decide before families see them": "जिथे शाळा आधी निकाल तपासते, तिथे कुटुंबांनी पाहण्याआधी निकालाच्या टप्प्यातील लोक ठरवतात",
+ "No: only those allowed to publish send them out": "नाही: ज्यांना प्रसिद्ध करण्याची परवानगी आहे तेच पाठवतात",
+ "Yes: whoever enters the marks sends them to be checked": "होय: जो गुण भरतो तो तपासणीसाठी पाठवतो",
+ "Someone allowed to publish still sends them out. Who checks the rest is set under Approvals → Settings; changing a mark while they wait calls the request off.": "ज्यांना प्रसिद्ध करण्याची परवानगी आहे ते अजूनही थेट पाठवतात. बाकीचे कोण तपासेल ते मंजुरी → सेटिंग्जमध्ये ठरते; वाट पाहताना गुण बदलल्यास विनंती रद्द होते.",
+ "You are not allowed to publish results.": "तुम्हाला निकाल प्रसिद्ध करण्याची परवानगी नाही."
 }

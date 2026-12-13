@@ -1,11 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { newId } from '@tangent/db';
 import {
   schoolToday, gpaOf, roundPct, gradeIn, gradesOf, pctOfGrade, type ExamRemarksPut,
   type ExamCreate, type ExamMarksPut, type ExamMarksView, type ExamResults, type ExamRow, type HomeworkCreate, type HomeworkDetail, type HomeworkMarks, type HomeworkRow, fmtDate, tx, rankAmong } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
-import { AuditService, Messenger, SettingsService, mayTeach, mustTake } from './support.js';
+import { AuditService, Messenger, SettingsService, announceApproval, mayTeach, mustTake } from './support.js';
+import { ApprovalsService } from './approvals.service.js';
+import { keep } from './approval-text.js';
 import { claimFiles } from './files.service.js';
 
 type User = { id: string; name: string; permissions: readonly string[] };
@@ -15,12 +17,27 @@ const SKIPS = `select x.exam_id, k.student_id, k.subject_id from exam_subjects x
   where x.exam_id = any($1) and not exists (select 1 from exam_marks m where m.exam_id = x.exam_id and m.student_id = s.id and m.subject_id = x.subject_id)`;
 /** Homework and exams: setting them, recording hand-ins and marks, and turning marks into results. */
 @Injectable()
-export class LearningService {
+export class LearningService implements OnModuleInit {
   constructor(
     private readonly audit: AuditService,
     private readonly messenger: Messenger,
     private readonly settings: SettingsService,
+    private readonly approvals: ApprovalsService,
   ) {}
+
+  onModuleInit(): void {
+    // Results the school checks before they go out (approvals.results): the last step's yes sends them.
+    this.approvals.effect('results', {
+      done: 'Results sent to families',
+      check: async (t, r, decision) => {
+        // Families were told; results that went out are reopened from Exams, with a reason.
+        if (decision === 'undo' && (r as { status?: string }).status === 'approved') throw new ApiError('conflict', tx('These results went out to families. Reopen them under Exams, saying why.'));
+        if (decision === 'approve') await this.publishable(t, String(r.payload.examId ?? ''));
+      },
+      apply: async (client, r, decision, _by, t) => { if (decision === 'approve') await this.publishIn(client, await this.results(t, String(r.payload.examId ?? ''))); },
+      tell: async (t, r, status) => { if (status === 'approved') await this.tellPublished(t, await this.results(t, String(r.payload.examId ?? ''))); },
+    });
+  }
 
   // Homework
 
@@ -219,9 +236,10 @@ export class LearningService {
   async exams(t: TenantCtx, classId?: string, id?: string, scope: string[] | null = null): Promise<ExamRow[]> {
     // An exam that has begun is being marked, whether or not a mark is in yet (it is never "coming up" once written).
     const today = schoolToday();
-    const { rows } = await t.pool.query<{ id: string; name: string; kind: string; class_id: string; class_name: string; grade: number; starts_on: string; ends_on: string; status: ExamRow['status']; students: string; reopened_note: string }>(
+    const { rows } = await t.pool.query<{ id: string; name: string; kind: string; class_id: string; class_name: string; grade: number; starts_on: string; ends_on: string; status: ExamRow['status']; students: string; reopened_note: string; checking: boolean }>(
       `select e.id, e.name, e.kind, e.class_id, c.name class_name, c.grade, e.starts_on::text, e.ends_on::text, e.status, e.reopened_note,
-         (select count(*) from students s where s.class_id = e.class_id and s.status = 'active') students
+         (select count(*) from students s where s.class_id = e.class_id and s.status = 'active') students,
+         exists (select 1 from approvals a where a.kind = 'results' and a.subject_ref = e.id and a.status = 'pending') checking
        from exams e join classes c on c.id = e.class_id where ($1::text is null or e.class_id = $1) and ($2::text is null or e.id = $2) and ($3::text[] is null or e.class_id = any($3::text[]))
        order by e.starts_on desc, c.grade, c.section limit 100`, [classId ?? null, id ?? null, scope]);
     if (!rows.length) return [];
@@ -245,7 +263,7 @@ export class LearningService {
         return { subjectId: s.subject_id, name: s.name, onDate: s.on_date, maxMarks: s.max_marks, startsAt: s.starts_at, endsAt: s.ends_at, room: s.room, invigilatorId: s.invigilator_id, invigilatorName: s.invigilator, grades: scheme.entry === 'grade' ? gradesOf(scheme) : [],
           criteria: scheme.kind === 'rubric' ? scheme.criteria ?? [] : [] };
       });
-      return { id: r.id, name: r.name, kind: r.kind, classId: r.class_id, className: r.class_name, startsOn: r.starts_on, endsOn: r.ends_on, status: r.status === 'upcoming' && r.starts_on <= today ? 'marking' : r.status, subjects, entered: enteredBy.get(r.id) ?? 0, expected: Number(r.students) * subjects.length - (skips.get(r.id) ?? 0), reopenedNote: r.reopened_note };
+      return { checking: r.checking, id: r.id, name: r.name, kind: r.kind, classId: r.class_id, className: r.class_name, startsOn: r.starts_on, endsOn: r.ends_on, status: r.status === 'upcoming' && r.starts_on <= today ? 'marking' : r.status, subjects, entered: enteredBy.get(r.id) ?? 0, expected: Number(r.students) * subjects.length - (skips.get(r.id) ?? 0), reopenedNote: r.reopened_note };
     });
   }
 
@@ -479,6 +497,8 @@ export class LearningService {
            on conflict (exam_id, student_id, subject_id) do update set score = excluded.score, absent = excluded.absent, grade = excluded.grade, criteria = excluded.criteria`,
           [id, m.studentId, m.subjectId, m.absent ? null : m.score, m.absent, m.absent ? null : m.grade ?? null, m.criteria ? JSON.stringify(m.criteria) : null]);
       }
+      // Marks that change while the results wait to be checked are not what was asked about: the request is called off.
+      await client.query("update approvals set status = 'withdrawn', decided_at = now() where kind = 'results' and subject_ref = $1 and status = 'pending'", [id]);
       // Marks that change after publishing no longer match what families see, so the exam goes back to marking.
       await client.query("update exams set status = 'marking' where id = $1 and status in ('upcoming','published')", [id]);
       await client.query('commit');
@@ -571,16 +591,39 @@ export class LearningService {
     for (const r of rows) await keepResults(t.pool, await this.results(t, r.id));
   }
 
-  async publishExam(t: TenantCtx, user: User, id: string): Promise<{ families: number; exam: ExamRow }> {
+  /** Results ready to go out: every mark in, and not out already. */
+  private async publishable(t: TenantCtx, id: string): Promise<ExamResults> {
     const res = await this.results(t, id);
-    await mayTeach(t, user, res.exam.classId);
+    if (res.exam.status === 'published') throw new ApiError('conflict', tx('These results are out already.'));
     const missing = res.exam.expected - res.exam.entered;
     if (missing > 0) throw new ApiError('conflict', tx('{missing, plural, one {# mark is} other {# marks are}} still missing. Enter every mark, or mark the student absent, before publishing.', { missing }));
+    return res;
+  }
+
+  /**
+   * Sends the results to families. Where the school checks them first (approvals.results), whoever enters the marks and may not
+   * publish sends them to the people in its results steps instead, once: asking again finds the request already waiting.
+   */
+  async publishExam(t: TenantCtx, user: User, id: string): Promise<{ families: number; exam: ExamRow }> {
+    const res = await this.publishable(t, id);
+    await mayTeach(t, user, res.exam.classId);
+    if (!user.permissions.includes('exams.publish')) {
+      if (!user.permissions.includes('exams.write') || (await this.settings.value<string>(t, 'approvals.results', 'off')) !== 'required') throw forbidden(tx('You are not allowed to publish results.'));
+      if (!res.exam.checking) {
+        const aid = newId('apr');
+        await t.pool.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'results',$2,$3,$4,$5,$6,$7)",
+          [aid, keep('results', { exam: res.exam.name, class: res.exam.className }), keep('publishedBy', { name: user.name }), user.name, user.id, id, JSON.stringify({ examId: id })]);
+        await announceApproval(t, aid);
+        await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'exam.sent_to_check', entity: 'exam', entityId: id, detail: { name: res.exam.name, class: res.exam.className } });
+      }
+      return { families: 0, exam: await this.exam(t, id) };
+    }
     const client = await t.pool.connect();
     try {
       await client.query('begin');
-      await client.query("update exams set status = 'published', published_at = now() where id = $1", [id]);
-      await keepResults(client, res);
+      await this.publishIn(client, res);
+      // Sent out by someone allowed to: a request to check them has nothing left to decide.
+      await client.query("update approvals set status = 'withdrawn', decided_at = now() where kind = 'results' and subject_ref = $1 and status = 'pending'", [id]);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
@@ -588,13 +631,24 @@ export class LearningService {
     } finally {
       client.release();
     }
+    const families = await this.tellPublished(t, res);
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'exam.published', entity: 'exam', entityId: id, detail: { name: res.exam.name, class: res.exam.className } });
+    return { families, exam: await this.exam(t, id) };
+  }
+
+  private async publishIn(client: { query: (q: string, p?: unknown[]) => Promise<unknown> }, res: ExamResults): Promise<void> {
+    await client.query("update exams set status = 'published', published_at = now() where id = $1", [res.exam.id]);
+    await keepResults(client as Parameters<typeof keepResults>[0], res);
+  }
+
+  /** Tells each family their child's results are out (what changed, when they went out again after a correction). */
+  private async tellPublished(t: TenantCtx, res: ExamResults): Promise<number> {
     const g = await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
       `select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.class_id = $1 and s.status = 'active'`, [res.exam.classId]);
     // Results going out again after a correction say what changed.
     const again = !!res.exam.reopenedNote;
     const families = await this.messenger.notify(t, again ? 'exam.reopened' : 'exam.results', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name, exam: res.exam.name, note: res.exam.reopenedNote } })));
-    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'exam.published', entity: 'exam', entityId: id, detail: { name: res.exam.name, class: res.exam.className } });
-    return { families, exam: await this.exam(t, id) };
+    return families;
   }
 
   async deleteExam(t: TenantCtx, user: User, id: string): Promise<void> {
@@ -602,6 +656,7 @@ export class LearningService {
     await mayTeach(t, user, e.classId);
     if (e.status === 'published') throw new ApiError('conflict', 'Published results cannot be deleted. Ask Tangent if this exam was created by mistake.');
     await t.pool.query('delete from exams where id = $1', [id]);
+    await t.pool.query("update approvals set status = 'withdrawn', decided_at = now() where kind = 'results' and subject_ref = $1 and status = 'pending'", [id]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'exam.removed', entity: 'exam', entityId: id, detail: { name: e.name } });
   }
 }

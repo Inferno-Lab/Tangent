@@ -233,6 +233,7 @@ export const SchoolSettingsSchema = z.object({
   'brand.color': z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #6A4CF5'),
   'brand.logoText': z.string().max(2).default(''),
   'approvals.notice': z.enum(['required', 'off']).default('required'),
+  'approvals.results': z.enum(['required', 'off']).default('off'),
   // The school's own steps for each kind of request (§3.6.1); a kind without any is decided in one step.
   'workflows.steps': WorkflowsSetting.default({}),
   // The school's own reports and the registers its country's pack ships (report-defs.ts), read on Reports.

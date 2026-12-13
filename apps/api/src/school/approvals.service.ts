@@ -23,22 +23,23 @@ const SYSTEM = 'system';
 
 const TONE: Record<ApprovalKind, ApprovalRow['tone']> = {
   leave: 'blue', fee_waiver: 'mint', attendance: 'amber', notice: 'violet', admission: 'coral', photo: 'violet', receipt_cancel: 'coral', settings: 'amber',
-  staff_leave: 'blue', gate_pass: 'amber', certificate: 'mint', visitor: 'violet',
+  staff_leave: 'blue', gate_pass: 'amber', certificate: 'mint', visitor: 'violet', results: 'mint',
 };
 const ACTION = localizedLabels<Record<ApprovalKind, string>>({
   leave: 'Approve', fee_waiver: 'Approve', attendance: 'Remind', notice: 'Publish', admission: 'Approve', photo: 'Use photo', receipt_cancel: 'Cancel receipt', settings: 'Apply',
-  staff_leave: 'Approve', gate_pass: 'Approve', certificate: 'Issue', visitor: 'Approve',
+  staff_leave: 'Approve', gate_pass: 'Approve', certificate: 'Issue', visitor: 'Approve', results: 'Publish',
 });
 /** The module each kind belongs to (a school without it has none of them); null: every school. */
 const KIND_NEEDS: Record<ApprovalKind, string | null> = {
   leave: null, fee_waiver: 'fees', notice: 'notices', admission: 'people.admissions', attendance: 'attendance', photo: null, receipt_cancel: 'fees', settings: null,
-  staff_leave: 'staffAttendance', gate_pass: 'visitors', certificate: 'certificates', visitor: 'visitors',
+  staff_leave: 'staffAttendance', gate_pass: 'visitors', certificate: 'certificates', visitor: 'visitors', results: 'exams',
 };
 /** What a person needs to be allowed to decide each kind. */
 const NEEDS: Record<ApprovalKind, Permission[]> = {
   leave: ['approvals.decide'], fee_waiver: ['approvals.decide', 'fees.waive'], notice: ['approvals.decide', 'notices.publish'], admission: ['approvals.decide'], attendance: ['attendance.read', 'classes.all'],
   photo: ['approvals.decide', 'students.write'], receipt_cancel: ['approvals.decide', 'fees.refund'], settings: ['approvals.decide', 'settings.manage'],
   staff_leave: ['approvals.decide'], gate_pass: ['approvals.decide'], certificate: ['approvals.decide', 'certificates.issue'], visitor: ['approvals.decide'],
+  results: ['approvals.decide', 'exams.publish'],
 };
 type Client = { query: (q: string, p?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount: number | null }> };
 /**

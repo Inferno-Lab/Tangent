@@ -3352,5 +3352,22 @@
  "The teacher who takes the subject, and the class teacher": "विषय पढ़ाने वाले टीचर, और क्लास टीचर",
  "Who enters a subject’s marks": "किसी विषय के मार्क्स कौन भरे",
  "Who enters each subject’s marks.": "हर विषय के मार्क्स कौन भरे।",
- "You enter marks only for the subjects you take this class.": "आप इस क्लास में सिर्फ़ अपने पढ़ाए विषयों के मार्क्स भर सकते हैं।"
+ "You enter marks only for the subjects you take this class.": "आप इस क्लास में सिर्फ़ अपने पढ़ाए विषयों के मार्क्स भर सकते हैं।",
+ "Results are checked before they go out": "रिज़ल्ट जाने से पहले जाँचे जाते हैं",
+ "No: publishing sends them": "नहीं: जारी करते ही भेज दिए जाते हैं",
+ "Yes: publishing asks the people in the results steps": "हाँ: जारी करने पर रिज़ल्ट के स्टेप वाले लोगों से पूछा जाता है",
+ "Who checks them is set under Approvals → Settings. Changing a mark while they wait calls the request off.": "कौन जाँचे, यह मंज़ूरियाँ → सेटिंग्स में तय होता है। इंतज़ार के दौरान कोई मार्क बदलने पर रिक्वेस्ट रद्द हो जाती है।",
+ "Exam results before they go out": "जाने से पहले एग्ज़ाम रिज़ल्ट",
+ "{exam} results for {class}": "{class} के {exam} रिज़ल्ट",
+ "Sent to be checked by {name}": "{name} ने जाँच के लिए भेजा",
+ "Results sent to families": "रिज़ल्ट परिवारों को भेजे गए",
+ "These results went out to families. Reopen them under Exams, saying why.": "ये रिज़ल्ट परिवारों को जा चुके हैं। एग्ज़ाम में कारण बताकर इन्हें फिर से खोलें।",
+ "These results are out already.": "ये रिज़ल्ट पहले ही जा चुके हैं।",
+ "Sent exam results to be checked": "एग्ज़ाम रिज़ल्ट जाँच के लिए भेजे",
+ "Who enters each subject’s marks, and whether results are checked before they go out.": "हर विषय के मार्क्स कौन भरे, और रिज़ल्ट जाने से पहले जाँचे जाएँ या नहीं।",
+ "Where the school checks results first, the people in its results steps decide before families see them": "जहाँ स्कूल पहले रिज़ल्ट जाँचता है, वहाँ परिवारों के देखने से पहले रिज़ल्ट के स्टेप वाले लोग तय करते हैं",
+ "No: only those allowed to publish send them out": "नहीं: सिर्फ़ जिन्हें जारी करने की अनुमति है, वही भेजते हैं",
+ "Yes: whoever enters the marks sends them to be checked": "हाँ: जो मार्क्स भरता है, वह जाँच के लिए भेजता है",
+ "Someone allowed to publish still sends them out. Who checks the rest is set under Approvals → Settings; changing a mark while they wait calls the request off.": "जिन्हें जारी करने की अनुमति है, वे अब भी सीधे भेजते हैं। बाक़ी कौन जाँचे, यह मंज़ूरियाँ → सेटिंग्स में तय होता है; इंतज़ार के दौरान कोई मार्क बदलने पर रिक्वेस्ट रद्द हो जाती है।",
+ "You are not allowed to publish results.": "आपको रिज़ल्ट जारी करने की अनुमति नहीं है।"
 }

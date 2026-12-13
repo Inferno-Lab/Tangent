@@ -9,6 +9,7 @@ const TEXT = localizedLabels({
   cancelReceipt: 'Cancel receipt {number} ({amount}) for {name}', writtenBy: 'Written by {name}', writtenByFor: 'Written by {name}, to go out {when}', changedBy: 'Changed by {name}',
   staffLeave: '{name}: {type}', setting: 'Change a setting: {labels}', second: 'A second person confirms this change before it applies.',
   visitor: 'Visitor: {name}', invitedBy: 'invited by {name}', gatePass: '{name} leaves early', certificate: '{type} for {name}', fee: 'Fee {amount}', leaves: '{reason} (last day {day})', duplicate: 'A duplicate of the one already given',
+  results: '{exam} results for {class}', publishedBy: 'Sent to be checked by {name}',
 });
 type Key = keyof typeof TEXT;
 /** Which texts each kind's two lines can be, the closest fit first. */
@@ -16,6 +17,7 @@ const LINES: Partial<Record<ApprovalKind, { title?: Key[]; subtitle?: Key[] }>> 
   photo: { title: ['photo'], subtitle: ['sentBy'] }, leave: { title: ['leave'] }, fee_waiver: { title: ['waive', 'cancelInvoice'] }, receipt_cancel: { title: ['cancelReceipt'] },
   notice: { subtitle: ['writtenByFor', 'writtenBy', 'changedBy'] }, staff_leave: { title: ['staffLeave'] }, settings: { title: ['setting'], subtitle: ['second'] },
   visitor: { title: ['visitor'], subtitle: ['invitedBy'] }, gate_pass: { title: ['gatePass'] }, certificate: { title: ['certificate'], subtitle: ['leaves', 'duplicate', 'fee'] },
+  results: { title: ['results'], subtitle: ['publishedBy'] },
 };
 
 /** The English kept in the database. */

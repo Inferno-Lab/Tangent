@@ -114,7 +114,8 @@ export class LearningController {
     return this.learning.results(t, id);
   }
 
-  @Post('exams/:id/publish') @HttpCode(200) @RequireModule('exams') @Require('exams.publish')
+  // Who may publish, or send them to be checked, is the service's to say (approvals.results).
+  @Post('exams/:id/publish') @HttpCode(200) @RequireModule('exams') @Require('exams.read')
   publish(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<{ families: number; exam: ExamRow }> {
     return this.learning.publishExam(t, u, id);
   }

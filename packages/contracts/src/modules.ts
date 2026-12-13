@@ -107,6 +107,8 @@ export interface ExamRow {
   }[];
   /** Why published results were reopened (empty unless they were). */
   reopenedNote: string;
+  /** Sent to be checked before they go out (approvals.results), and not decided yet. */
+  checking: boolean;
   /** Marks entered out of marks expected (students × subjects). */
   entered: number;
   expected: number;
