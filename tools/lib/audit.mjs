@@ -34,7 +34,7 @@ export const auditPage = (page) => page.evaluate(() => {
       if (!tr.width || !br.width) continue;
       // A table or strip that scrolls sideways inside the box is meant to be wider than it.
       let side = false;
-      for (let q = el; q && q !== box; q = q.parentElement) { const o = getComputedStyle(q).overflowX; if ((o === 'auto' || o === 'scroll') && q.scrollWidth > q.clientWidth + 1) { side = true; break; } }
+      for (let q = el; q && q !== box.parentElement; q = q.parentElement) { const o = getComputedStyle(q).overflowX; if ((o === 'auto' || o === 'scroll') && q.scrollWidth > q.clientWidth + 1) { side = true; break; } }
       if (side) continue;
       if (tr.right > br.right + 1 || tr.left < br.left - 1) out.push(`text runs out of its ${name(box)}: ${Math.round(tr.left)}..${Math.round(tr.right)} past ${Math.round(br.left)}..${Math.round(br.right)} "${n.textContent.trim().slice(0, 40)}"`);
     }
