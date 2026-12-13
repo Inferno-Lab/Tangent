@@ -72,8 +72,8 @@ export function RowsEditor({ fields, value, max, disabled, values, languages, on
             <button type="button" className="btn sm" disabled={disabled} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
           </div>
           {shown(row).filter((f) => isBelow(f)).map((f) => below(f, row, i))}
-          {fields.some((f) => f.named) && languages.length > 0 && <div className="fend">{languages.map((l) => { const names = (row.names as Record<string, string> | undefined) ?? {};
-            return <div key={l} style={{ flex: '1 1 160px', minWidth: 0 }}><Field label={languageLabel(l)} placeholder={String(row.name ?? '')} value={names[l] ?? ''} maxLength={60} disabled={disabled}
+          {fields.some((f) => f.named) && languages.length > 0 && <div className="two">{languages.map((l) => { const names = (row.names as Record<string, string> | undefined) ?? {};
+            return <div key={l}><Field label={languageLabel(l)} placeholder={String(row.name ?? '')} value={names[l] ?? ''} maxLength={60} disabled={disabled}
               onChange={(x) => { const next = { ...names, [l]: x }; if (!x) delete next[l]; put(i, { names: Object.keys(next).length ? next : undefined }); }} /></div>; })}</div>}
         </div>
       ))}

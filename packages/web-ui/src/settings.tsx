@@ -699,8 +699,8 @@ function ListItemsEditor({ value, saved, languages, max, disabled, onChange }: {
                 ? <button type="button" className="btn sm" disabled={disabled || value.length <= 1} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
                 : <button type="button" className="btn sm" disabled={disabled || (!off && value.filter((x) => x.active !== false).length <= 1)} onClick={() => put(i, { active: off ? undefined : false })}>{off ? tr('ui.settings.bring_back') : tr('ui.settings.retire')}</button>}
             </div>
-            {open === i && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{languages.map((l) => (
-              <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} placeholder={it.name} value={it.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
+            {open === i && <div className="two" style={{ marginTop: 4 }}>{languages.map((l) => (
+              <div key={l}><Field label={languageLabel(l)} placeholder={it.name} value={it.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
                 const names = { ...it.names, [l]: v };
                 if (!v) delete names[l];
                 put(i, { names: Object.keys(names).length ? names : undefined });
@@ -770,8 +770,8 @@ export function FieldListEditor({ list, setList, languages, disabled, inApp = tr
             {/* What the box shows while empty; choices, dates and yes-or-no fields show their own. */}
             {['text', 'longText', 'number'].includes(f.kind) && <Field placeholder={tr('ui.settings.field_example_example')} label={tr('ui.settings.field_example')} value={f.example ?? ''} maxLength={60} disabled={disabled} onChange={(v) => put(i, { example: v || undefined })} />}
           </div>
-          {languages.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{languages.map((l) => (
-            <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} placeholder={f.label} value={f.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
+          {languages.length > 0 && <div className="two" style={{ marginTop: 4 }}>{languages.map((l) => (
+            <div key={l}><Field label={languageLabel(l)} placeholder={f.label} value={f.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
               const names = { ...f.names, [l]: v };
               if (!v) delete names[l];
               put(i, { names: Object.keys(names).length ? names : undefined });
@@ -821,8 +821,8 @@ function WorkflowsEditor({ value, languages, roles, staff, disabled, onChange }:
             <button type="button" className="btn sm" aria-label={tr('ui.settings.move_down')} disabled={disabled || i === steps.length - 1} onClick={() => move(i, 1)}><Icon name="caretDown" /></button>
             <button type="button" className="btn sm" disabled={disabled || steps.length <= 1} onClick={() => setSteps(steps.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
           </div>
-          {languages.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{languages.map((l) => (
-            <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} placeholder={s.name} value={s.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
+          {languages.length > 0 && <div className="two" style={{ marginTop: 4 }}>{languages.map((l) => (
+            <div key={l}><Field label={languageLabel(l)} placeholder={s.name} value={s.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
               const names = { ...s.names, [l]: v };
               if (!v) delete names[l];
               put(i, { names: Object.keys(names).length ? names : undefined });
@@ -943,8 +943,8 @@ function AdmissionStagesEditor({ value, languages, disabled, onChange }: { value
           </div>
           <div style={{ marginTop: 6 }}><CommaList label={tr('ui.settings.stage_documents')} placeholder={tr('ui.settings.stage_documents_example')} value={s.documents} disabled={disabled} hint={tr('ui.settings.stage_documents_hint')} max={12}
             onChange={(documents) => put(i, { documents })} /></div>
-          {languages.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{languages.map((l) => (
-            <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} placeholder={s.name} value={s.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
+          {languages.length > 0 && <div className="two" style={{ marginTop: 4 }}>{languages.map((l) => (
+            <div key={l}><Field label={languageLabel(l)} placeholder={s.name} value={s.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
               const names = { ...s.names, [l]: v };
               if (!v) delete names[l];
               put(i, { names: Object.keys(names).length ? names : undefined });
@@ -1003,8 +1003,8 @@ function DocumentTemplatesEditor({ value, languages, own: ownFills, preview, dis
     try { window.open(URL.createObjectURL(await preview(kind, tpl)), '_blank', 'noopener'); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   const words = (b: Block, field: 'text' | 'value') => languages.length > 0 && (
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{languages.map((l) => (
-      <div key={l} style={{ flex: 1, minWidth: 160 }}><Field label={languageLabel(l)} placeholder={(field === 'text' ? b.text : b.value) || undefined} value={b.names?.[l]?.[field] ?? ''} maxLength={field === 'text' ? 2000 : 400} disabled={disabled} onChange={(v) => {
+    <div className="two" style={{ marginTop: 4 }}>{languages.map((l) => (
+      <div key={l}><Field label={languageLabel(l)} placeholder={(field === 'text' ? b.text : b.value) || undefined} value={b.names?.[l]?.[field] ?? ''} maxLength={field === 'text' ? 2000 : 400} disabled={disabled} onChange={(v) => {
         const names = { ...b.names, [l]: { ...b.names?.[l], [field]: v || undefined } };
         put(blocks.indexOf(b), { names });
       }} /></div>
