@@ -83,6 +83,24 @@ describe('what students choose', () => {
     expect((await call('DELETE', `/v1/setup/subjects/${row.id}`)).status).toBe(409);
   });
 
+  it('bills an extra the school charges for to whoever chooses it, and drops its fee to come when it is given up', async () => {
+    // An option with no subjects is an extra (lunch, the swimming club); its fee is for the students who choose it.
+    expect((await setup('options', { option: 'Extras', choice: 'Lunch', grades: '9', subjects: '', places: '', choose: '2', chosen_by: 'office' })).status).toBe(200);
+    const year = (await call('GET', '/v1/setup')).json.find((s: any) => s.kind === 'years').rows.find((r: any) => r.current === 'yes' || r.current === true)?.label ?? '';
+    const due = addDays(schoolToday(), 20);
+    const fee = await setup('fee_structures', { grade: '9', head: 'activity', title: 'Lunch for the term', amount: '3000', due_on: due, option_choice: 'Extras: Lunch', ...(year ? { year } : {}) });
+    expect(fee.status, fee.text).toBe(200);
+    const g = await group('Extras');
+    const lunch = g.choices.find((c: any) => c.name === 'Lunch').id;
+    const kid = kids[2].studentId;
+    const bills = async () => (await call('GET', `/v1/fees/invoices?studentId=${kid}`)).json.filter((i: any) => i.title === 'Lunch for the term');
+    expect(await bills()).toHaveLength(0);
+    expect((await call('PUT', `/v1/options/${g.id}/students`, { students: [{ studentId: kid, choiceIds: [lunch] }] })).status).toBe(200);
+    expect(await bills()).toMatchObject([{ amount: 3000 }]);
+    expect((await call('PUT', `/v1/options/${g.id}/students`, { students: [{ studentId: kid, choiceIds: [] }] })).status).toBe(200);
+    expect(await bills()).toHaveLength(0);
+  });
+
   it('splits a lesson by choice, joins two classes under one teacher, and calls neither a clash', async () => {
     const g = await group('Second language');
     const [kannada, hindi] = ['Kannada', 'Hindi'].map((n) => g.choices.find((c: any) => c.name === n).id);

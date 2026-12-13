@@ -112,6 +112,23 @@ export async function billJoiner(t: TenantCtx, settings: SettingsService, studen
   return bill(t, settings, fees, { studentId, from: schoolToday() });
 }
 
+/**
+ * After students' choices changed (a stream, or an extra the school charges for such as lunch): the fees of what they now choose
+ * are billed from today on, as for a joiner, and a fee of a choice they gave up is taken off where nothing was paid on it and it is
+ * not yet due.
+ */
+export async function billChoices(t: TenantCtx, settings: SettingsService, studentIds: string[]): Promise<number> {
+  const fees = (await t.pool.query<Fee>(`${FEES} where f.choice_id is not null and y.current is not false`)).rows;
+  let n = 0;
+  for (const s of studentIds) n += await bill(t, settings, fees, { studentId: s, from: schoolToday() });
+  const gone = await t.pool.query(
+    `delete from fee_invoices i using fee_structures f where f.id = i.structure_id and f.choice_id is not null and i.student_id = any($1) and i.due_on >= $2
+       and not exists (select 1 from student_options so where so.student_id = i.student_id and so.choice_id = f.choice_id)
+       and not exists (select 1 from payments p where p.invoice_id = i.id) and i.waived_amount = 0
+       and not exists (select 1 from payment_orders o where o.invoice_id = i.id or o.lines @> jsonb_build_array(jsonb_build_object('invoiceId', i.id)))`, [studentIds, schoolToday()]);
+  return n + (gone.rowCount ?? 0);
+}
+
 /** What a student is still to pay (bills not yet due, with nothing paid and no checkout open) is worked out again, after a concession was given or taken back or their category changed. */
 export async function reprice(t: TenantCtx, settings: SettingsService, studentId: string): Promise<number> {
   const open = (await t.pool.query<{ id: string; head: string; title: string; structure_id: string; amount: number; full: number | null }>(

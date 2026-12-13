@@ -4,14 +4,15 @@ import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { Core, CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { FamilyService } from './family.service.js';
-import { AuditService, classScope } from './support.js';
+import { billChoices } from './billing.js';
+import { AuditService, SettingsService, classScope } from './support.js';
 
 type User = { id: string; name: string };
 
 /** What classes are taught and what students choose between. Both rules live in the views class_takes and student_takes. */
 @Injectable()
 export class OptionsService {
-  constructor(private readonly audit: AuditService) {}
+  constructor(private readonly audit: AuditService, private readonly settings: SettingsService) {}
 
   async taught(t: TenantCtx): Promise<TaughtRow[]> {
     return (await t.pool.query<TaughtRow>(`select ct.class_id "classId", ct.subject_id "subjectId", ct.per_week "perWeek", ct.code, ct.kind, ct.credits::float, ct.examined, ct.set,
@@ -71,6 +72,8 @@ export class OptionsService {
         and (select count(*) from student_options so join students s on s.id = so.student_id and s.status = 'active' join classes c on c.id = s.class_id where so.choice_id = o.id and c.grade = any($2)) > o.places`, [used, g.grades])).rows[0];
       if (full) throw new ApiError('conflict', tx('{name} is full: it has {n, plural, one {# place} other {# places}}.', { name: full.name, n: full.places }), { fields: { choiceIds: tx('Choose another one.') } });
       await client.query('commit');
+      // A choice the school charges for is billed, and one given up drops its fee still to come.
+      await billChoices(t, this.settings, ids);
       await this.audit.record(t, { actorId: who.id, actorName: who.name, action: 'option.chosen', entity: 'option', entityId: groupId, detail: { name: g.name, students: ids.length } });
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
