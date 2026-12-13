@@ -49,7 +49,7 @@
 
 /* The school admin: the board on the left, the words on the right. */
 .nest .nf-pages{flex:1;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:72px;padding:0 24px 0 16px}
-.nest .nf-artw{position:relative;min-width:0}
+.nest .nf-artw{position:relative;min-width:0;display:flex;justify-content:center}
 .nest .nfa-pages{min-width:676px;width:max-content;padding:36px 40px 30px;display:flex;flex-direction:column;gap:22px}
 .nest .nfa-bh{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .nest .nfa-rows{display:flex;flex-direction:column;gap:4px}
@@ -92,6 +92,7 @@
 /* A tablet: the admin's board above its words. */
 @media (max-width:1180px){
   .nest .nf-pages{grid-template-columns:minmax(0,1fr);gap:36px;align-content:center;justify-items:center;padding:24px 0 0}
+  .nest .nf-artw{justify-self:stretch}
   .nest .nf-pages .nf-words{max-width:620px;width:100%}
   .nest .nfa-status{grid-template-columns:minmax(0,1fr);gap:28px}
 }
@@ -100,7 +101,6 @@
   .nest.nf{padding:0}
   .nest .nf-pg{min-height:100dvh;border-radius:0;padding:16px 16px 24px}
   .nest .nf-pages{gap:24px;align-content:start;justify-items:stretch;padding:8px 0 0}
-  .nest .nf-artw{justify-self:center;max-width:100%}
   .nest .nf-pages .nf-h1,.nest .nf-school .nf-h1,.nest .nf-h1{font-size:30px;line-height:1.08}
   .nest .nf-eb{margin-bottom:12px}
   .nest .nf-lede{font-size:15px;margin-top:10px}

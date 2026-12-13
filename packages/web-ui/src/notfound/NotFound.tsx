@@ -79,9 +79,17 @@ function useFit<T extends HTMLElement>(own = false) {
       if (room > 0 && need > room + 1) el.style.zoom = String(room / need);
     };
     fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(box);
-    return () => ro.disconnect();
+    // Only a new width refits, and in the next frame: a zoom set inside the observer's own callback changes what it watches
+    // and the browser reports a ResizeObserver loop.
+    // The page's frame is watched, not the board's own box: that box shrinks with the board and would never grow back.
+    const page = el.closest('.nf-pg') ?? box;
+    let width = page.clientWidth, frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { if (page.clientWidth !== width) { width = page.clientWidth; fit(); } });
+    });
+    ro.observe(page);
+    return () => { ro.disconnect(); cancelAnimationFrame(frame); };
   }, [own]);
   return ref;
 }
