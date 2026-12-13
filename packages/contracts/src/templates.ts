@@ -18,15 +18,34 @@ export const BLOCK_KIND_LABELS: Record<BlockKind, string> = localizedLabels({
   signatures: 'Places to sign', rule: 'A line across', gap: 'Space', pageBreak: 'New page', photo: 'The person’s photo', qr: 'A QR code to check it',
 });
 
+/**
+ * What every document about a student can print (module plan gap C): the record, what is worked out from it (attendance,
+ * dues, subjects, the last exam and the year's result), values in words, and the school's own details. Beside these,
+ * {custom.<key>} prints any of the school's own student fields (an ID document's issuer and expiry too: {custom.<key>__by},
+ * {custom.<key>__until}) and {school.<key>} any of the school's own numbers (school.numbers).
+ */
+export const STUDENT_PLACEHOLDERS = ['student', 'givenName', 'familyName', 'nameLocal', 'admissionNo', 'rollNo', 'class', 'classInWords', 'dob', 'dobInWords',
+  'gender', 'bloodGroup', 'house', 'address', 'admittedOn', 'leftOn', 'leavingReason', 'transferTo', 'guardian', 'father', 'mother', 'workingDays', 'daysPresent',
+  'attendancePct', 'dues', 'feesPaidUpTo', 'concession', 'subjects', 'lastExam', 'lastResult', 'yearResult', 'promoted', 'results', 'school', 'schoolAddress', 'date', 'dateInWords'] as const;
+export type StudentPlaceholder = (typeof STUDENT_PLACEHOLDERS)[number];
+
 /** What each kind of document can fill in, as {placeholder}: the editor offers them, the server fills them. */
 export const DOC_PLACEHOLDERS: Record<DocKind, string[]> = {
-  receipt: ['school', 'student', 'class', 'admissionNo', 'receiptNo', 'date', 'title', 'amount', 'method', 'reference', 'taxName', 'taxNumber'],
-  reportCard: ['school', 'student', 'class', 'admissionNo', 'rollNo', 'exam', 'percent', 'grade', 'gpa', 'result', 'rank', 'classSize', 'remark'],
-  certificate: ['school', 'title', 'number', 'date', 'body', 'student', 'class', 'admissionNo'],
-  idCard: ['school', 'name', 'role', 'class', 'number', 'bloodGroup', 'phone', 'validUntil'],
+  receipt: [...new Set(['school', 'student', 'class', 'admissionNo', 'receiptNo', 'date', 'title', 'amount', 'method', 'reference', 'taxName', 'taxNumber', ...STUDENT_PLACEHOLDERS])],
+  reportCard: [...new Set(['school', 'student', 'class', 'admissionNo', 'rollNo', 'exam', 'percent', 'grade', 'gpa', 'result', 'rank', 'classSize', 'remark', ...STUDENT_PLACEHOLDERS])],
+  certificate: [...new Set(['school', 'title', 'number', 'date', 'body', 'student', 'class', 'admissionNo', ...STUDENT_PLACEHOLDERS])],
+  idCard: [...new Set(['school', 'name', 'role', 'class', 'number', 'bloodGroup', 'phone', 'validUntil', ...STUDENT_PLACEHOLDERS])],
   visitorBadge: ['school', 'name', 'purpose', 'host', 'number', 'date', 'time'],
-  gatePass: ['school', 'student', 'class', 'number', 'time', 'reason', 'collector', 'approvedBy'],
+  gatePass: [...new Set(['school', 'student', 'class', 'number', 'time', 'reason', 'collector', 'approvedBy', ...STUDENT_PLACEHOLDERS])],
 };
+
+/** What prints where a document has no value for a placeholder: a line to fill by hand, never the placeholder itself. */
+export const BLANK = '____________';
+/** A document's values with every missing or empty one read as BLANK. */
+export const withBlanks = (fill: Record<string, string>): Record<string, string> =>
+  new Proxy(fill, { get: (o, k) => (typeof k === 'string' ? o[k] || BLANK : undefined) });
+/** The placeholders a text uses ({name} and {name, select, …} alike), so a document works out only what it prints. */
+export const placeholdersIn = (text: string): string[] => [...text.matchAll(/\{\s*([\w.]+)\s*[,}]/g)].map((m) => m[1]!);
 
 export const Block = z.object({
   kind: z.enum(BLOCK_KINDS),

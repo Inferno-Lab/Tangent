@@ -15,7 +15,7 @@ const regionName = (c: string): string => {
 
 /** How the console edits a setting. The console builds its Configuration forms from this list, so a new setting needs no new screen. */
 export type SettingKind =
-  | 'text' | 'textarea' | 'number' | 'place' | 'bool' | 'enum' | 'color' | 'time' | 'date' | 'language'
+  | 'text' | 'textarea' | 'number' | 'ownValues' | 'place' | 'bool' | 'enum' | 'color' | 'time' | 'date' | 'language'
   | 'multi' | 'appRoles' | 'appLayout' | 'appSignIn' | 'notifyRules' | 'templates' | 'classes' | 'logo'
   | 'houses' | 'rows' | 'categories' | 'strings' | 'gradingScale' | 'paymentMethods' | 'attendanceMarks' | 'vocabulary' | 'list' | 'customFields' | 'workflows' | 'taxSplit' | 'addressFormat' | 'gradingSchemes' | 'documentTemplates' | 'admissionStages' | 'timetableCycle' | 'weights' | 'lateRule' | 'reminderDays' | 'hours' | 'libraryTypes' | 'libraryMembers' | 'tripSessions' | 'leaveTypes' | 'certificateTypes';
 
@@ -107,6 +107,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'school.phone': { group: 'School identity', label: 'Office phone', kind: 'text', format: 'phone', help: 'The app’s Help and the transport page call it.' },
   'school.email': { group: 'School identity', label: 'Office email', kind: 'text', format: 'email', help: 'The app’s Help writes to it.' },
   'school.address': { group: 'School identity', label: 'Address', kind: 'textarea', example: '12 Park Road, Springfield', help: 'On receipts, report cards and the app’s Help.' },
+  'school.numbers': { group: 'School identity', label: 'The school’s numbers', kind: 'ownValues', help: 'Its affiliation, registration and government codes, as documents and returns print them. Which numbers are kept is under the school’s own fields.' },
   'school.language': { group: 'School identity', label: 'Default language', kind: 'language', options: LANGUAGES },
   'school.country': { group: 'School identity', label: 'Country', kind: 'enum', options: COUNTRIES.map((c) => [c, regionName(c)]), help: 'Sets the rules that follow the country: tax, IDs, phone numbers, holidays and reports to the government.' },
   'school.timezone': { group: 'School identity', label: 'Time zone', kind: 'enum', options: ZONES.map((z) => [z, z.replace(/_/g, ' ')]), help: 'The school’s “today”: attendance, due dates, reminders and every time shown.' },

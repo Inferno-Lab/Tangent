@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, hasKey, type AppRole } from '@tangent/config-engine';
-import { ownText, AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, formatExample, AppSignIn, DEFAULT_APP_SIGN_IN, type AppSignInRule } from '@tangent/contracts';
+import { ownText, docKeys, shownFields, type CustomValues, AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, formatExample, AppSignIn, DEFAULT_APP_SIGN_IN, type AppSignInRule } from '@tangent/contracts';
 import { Checkbox, DateField, FilePick, NumberField, Switch, TimeField } from './fields';
 import { ColourField } from './ColourPicker';
 import { AreaField, ErrorLine, Field, PhoneField, SelectField } from './forms';
@@ -8,6 +8,7 @@ import { RowsEditor } from './RowsEditor';
 import { Select } from './Select';
 import { Icon } from './Icon';
 import { EmptyNote } from './EmptyCard';
+import { CustomFieldInputs } from './custom-fields';
 import { currentLanguage, t as tr } from './i18n';
 
 /** What a setting's editor picks from: the school's classes and fee heads, and what it has, so the app's choices fit its modules. */
@@ -164,6 +165,12 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
       const v = ctx.values ?? {};
       const others = (Array.isArray(v['app.languages']) ? (v['app.languages'] as string[]) : []).filter((l) => l !== String(v['school.language'] ?? 'en'));
       return box(<ListItemsEditor value={(Array.isArray(value) ? value : []) as ListItem[]} saved={savedKeys(meta, ctx)} languages={others} max={meta.max ?? 40} disabled={disabled} onChange={onChange} />);
+    }
+    case 'ownValues': {
+      // The school's own numbers, by the fields its country and it keep (fields.custom.school).
+      const defs = shownFields(((ctx.values?.['fields.custom'] ?? {}) as CustomFieldsSetting).school ?? []);
+      return box(defs.length ? <CustomFieldInputs defs={defs} values={(value ?? {}) as CustomValues} disabled={disabled} onChange={onChange} />
+        : <EmptyNote title={tr('ui.settings.no_school_numbers')} body={tr('ui.settings.add_school_numbers')} />);
     }
     case 'customFields': {
       const v = ctx.values ?? {};
@@ -356,7 +363,7 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
       const saved = savedKeys(meta, ctx, DEFAULT_CERTIFICATE_TYPES);
       return box(
         <div className="stack" style={{ gap: 14 }}>
-          <small className="help">{tr('ui.settings.certificate_words_help', { names: CERTIFICATE_PLACEHOLDERS.map((p) => `{${p}}`).join(' ') })}</small>
+          <Fills names={[...CERTIFICATE_PLACEHOLDERS, ...ownPlaceholders(ctx.values ?? {})]} />
           {types.map((x, i) => (
             <div key={x.key} className="stack" style={{ gap: 6 }}>
               <div className="fend">
@@ -411,7 +418,7 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
     case 'documentTemplates': {
       const v = ctx.values ?? {};
       const others = (Array.isArray(v['app.languages']) ? (v['app.languages'] as string[]) : []).filter((l) => l !== String(v['school.language'] ?? 'en'));
-      return box(<DocumentTemplatesEditor value={(value ?? {}) as DocTemplates} languages={others} preview={ctx.previewDocument} disabled={disabled} onChange={onChange} />);
+      return box(<DocumentTemplatesEditor value={(value ?? {}) as DocTemplates} languages={others} own={ownPlaceholders(v)} preview={ctx.previewDocument} disabled={disabled} onChange={onChange} />);
     }
     case 'gradingSchemes':
       return box(<GradingSchemesEditor value={(Array.isArray(value) ? value : []) as GradingScheme[]} subjects={ctx.subjects ?? []} disabled={disabled} onChange={onChange} />);
@@ -712,7 +719,7 @@ function ListItemsEditor({ value, saved, languages, max, disabled, onChange }: {
   );
 }
 
-const ENTITY_LABEL: Record<CustomEntity, string> = { student: tr('ui.settings.student_records'), guardian: tr('ui.settings.guardian_records'), staff: tr('ui.settings.staff_records'), visitor: tr('ui.settings.visitor_records') };
+const ENTITY_LABEL: Record<CustomEntity, string> = { student: tr('ui.settings.student_records'), guardian: tr('ui.settings.guardian_records'), staff: tr('ui.settings.staff_records'), visitor: tr('ui.settings.visitor_records'), school: tr('ui.settings.school_numbers_records') };
 const KIND_LABEL: Record<FieldKind, string> = {
   text: tr('ui.settings.kind_text'), longText: tr('ui.settings.kind_long_text'), number: tr('ui.settings.kind_number'), date: tr('ui.settings.kind_date'), choice: tr('ui.settings.kind_choice'),
   multi: tr('ui.settings.kind_multi'), yesno: tr('ui.settings.kind_yesno'), phone: tr('ui.settings.kind_phone'), email: tr('ui.settings.kind_email'),
@@ -964,8 +971,21 @@ function tokens(text: string): ReactNode[] {
   return text.split(/(\{\w+\})/g).map((part, i) => (/^\{\w+\}$/.test(part) ? <code key={i} className="dtk">{part}</code> : part));
 }
 
-function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange }: {
-  value: DocTemplates; languages: string[]; preview?: (kind: DocKind, template: DocTemplate) => Promise<Blob>; disabled: boolean; onChange: (v: unknown) => void;
+// Documents about a student, which fill the student's own fields (a visitor's badge does not).
+const STUDENT_DOCS: DocKind[] = ['receipt', 'reportCard', 'certificate', 'idCard', 'gatePass'];
+/** The school's own fields and numbers, as a student document fills them: {custom.<key>} and {school.<key>}. */
+const ownPlaceholders = (v: Record<string, unknown>): string[] => {
+  const f = (v['fields.custom'] ?? {}) as CustomFieldsSetting;
+  return [...shownFields(f.student ?? []).flatMap((d) => (d.document ? [d.key, docKeys(d.key).by, docKeys(d.key).until] : [d.key]).map((k) => `custom.${k}`)), ...shownFields(f.school ?? []).map((d) => `school.${d.key}`)];
+};
+
+/** Placeholders as chips under a caption, the way every editor of words that fill in shows them. */
+const Fills = ({ names }: { names: readonly string[] }) => (
+  <div className="dtf"><small>{tr('ui.settings.fill_in_caption')}</small><span>{names.map((p) => <code key={p} className="dtk">{`{${p}}`}</code>)}</span></div>
+);
+
+function DocumentTemplatesEditor({ value, languages, own: ownFills, preview, disabled, onChange }: {
+  value: DocTemplates; languages: string[]; own: string[]; preview?: (kind: DocKind, template: DocTemplate) => Promise<Blob>; disabled: boolean; onChange: (v: unknown) => void;
 }) {
   const [kind, setKind] = useState<DocKind>('receipt');
   const [busy, setBusy] = useState(false);
@@ -1007,7 +1027,7 @@ function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange
         {languages.length > 0 && <span style={{ marginInlineStart: 'auto' }}><Checkbox checked={langs} onChange={setLangs} label={tr('ui.settings.other_languages_too')} /></span>}
       </div>
       {error && <ErrorLine>{error}</ErrorLine>}
-      <div className="dtf"><small>{tr('ui.settings.fill_in_caption')}</small><span>{DOC_PLACEHOLDERS[kind].map((p) => <code key={p} className="dtk">{`{${p}}`}</code>)}</span></div>
+      <Fills names={[...DOC_PLACEHOLDERS[kind], ...(STUDENT_DOCS.includes(kind) ? ownFills : [])]} />
       <div className="dtl">
         {blocks.map((b, i) => (
           <div key={i} className={`dtb ${open === i ? 'on' : ''}`}>
@@ -1033,7 +1053,7 @@ function DocumentTemplatesEditor({ value, languages, preview, disabled, onChange
                       options={[{ value: 'start', label: tr('ui.settings.align_start') }, { value: 'center', label: tr('ui.settings.align_center') }, { value: 'end', label: tr('ui.settings.align_end') }]} /></div>
                   </>}
                   <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.only_when')} value={b.when ?? ''} disabled={disabled} onChange={(w) => put(i, { when: w || undefined })}
-                    options={[{ value: '', label: tr('ui.settings.always') }, ...DOC_PLACEHOLDERS[kind].map((p) => ({ value: p, label: `{${p}}` }))]} /></div>
+                    options={[{ value: '', label: tr('ui.settings.always') }, ...[...DOC_PLACEHOLDERS[kind], ...(STUDENT_DOCS.includes(kind) ? ownFills : [])].map((p) => ({ value: p, label: `{${p}}` }))]} /></div>
                   {['heading', 'text', 'fact', 'signatures'].includes(b.kind) && <div style={{ height: 42, display: 'flex', alignItems: 'center' }}><Checkbox checked={!!b.bold} disabled={disabled} label={tr('ui.settings.bold')} onChange={(on) => put(i, { bold: on || undefined })} /></div>}
                 </div>
                 {['heading', 'fact'].includes(b.kind) && <div style={{ marginTop: 10 }}><Field label={b.kind === 'fact' ? tr('ui.settings.label') : tr('ui.settings.words')} placeholder={b.kind === 'fact' ? tr('ui.settings.fact_example') : tr('ui.settings.heading_example')} value={b.text ?? ''} maxLength={200} disabled={disabled} onChange={(v) => put(i, { text: v })} /></div>}

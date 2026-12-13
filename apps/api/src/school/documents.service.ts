@@ -5,8 +5,9 @@ import { FilesService } from './files.service.js';
 import { LearningService } from './learning.service.js';
 import { pdf, type PdfLine } from './pdf.js';
 import { SettingsService } from './support.js';
-import { listLabel, DEFAULT_TEMPLATES, gradeIn, pctOfGrade, schoolToday, fmtDate, fmtMoney, fmtNumber, readReceiptTax, tx, type Block, type DocKind, type DocTemplate, type DocTemplates } from '@tangent/contracts';
+import { withBlanks, listLabel, DEFAULT_TEMPLATES, gradeIn, pctOfGrade, schoolToday, fmtDate, fmtMoney, fmtNumber, readReceiptTax, tx, type Block, type DocKind, type DocTemplate, type DocTemplates } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
+import { blocksUse, studentValues } from './student-values.js';
 
 // A receipt or report card is written in the school's own way: its currency, its dates.
 const date = (d: string) => fmtDate(d, 'long');
@@ -34,14 +35,18 @@ export class DocumentsService {
    * the starter layout. Words of the starter layout come from the catalogue; the school's own come in the reader's language
    * where it wrote them. `items` is the document's own lines.
    */
-  async render(t: TenantCtx, kind: DocKind, fill: Record<string, string>, items: PdfLine[], draft?: DocTemplate, extra: { photo?: Buffer | null; qr?: string } = {}): Promise<{ data: Buffer }> {
-    return this.renderAll(t, kind, [{ fill, items, extra }], draft);
+  async render(t: TenantCtx, kind: DocKind, fill: Record<string, string>, items: PdfLine[], draft?: DocTemplate, extra: { photo?: Buffer | null; qr?: string } = {}, student?: string): Promise<{ data: Buffer }> {
+    return this.renderAll(t, kind, [{ fill, items, extra, student }], draft);
   }
 
   /** Several of one kind in one file, each starting a page (a class's report cards). */
-  async renderAll(t: TenantCtx, kind: DocKind, pages: { fill: Record<string, string>; items: PdfLine[]; extra?: { photo?: Buffer | null; qr?: string } }[], draft?: DocTemplate): Promise<{ data: Buffer }> {
+  async renderAll(t: TenantCtx, kind: DocKind, pages: { fill: Record<string, string>; items: PdfLine[]; extra?: { photo?: Buffer | null; qr?: string }; student?: string }[], draft?: DocTemplate): Promise<{ data: Buffer }> {
     const own = draft ?? (await this.settings.value<DocTemplates>(t, 'documents.templates', {}))[kind];
     const tpl = own ?? DEFAULT_TEMPLATES[kind];
+    // A document about a student prints anything the student's record holds, besides the document's own values.
+    const need = blocksUse(tpl.blocks);
+    const settings = await this.settings.settingsOf(t);
+    for (const p of pages) if (p.student) p.fill = { ...(await studentValues(t.pool, settings, p.student, need)), ...Object.fromEntries(Object.entries(p.fill).filter(([, v]) => v !== '')) };
     const header = tpl.blocks.some((b) => b.kind === 'school') ? await this.header(t) : [];
     const lines = pages.flatMap((p, i) => [...(i ? [{ text: '', page: true } as PdfLine] : []), ...this.lines(tpl, p.fill, p.items, p.extra ?? {}, header)]);
     return { data: await pdf(lines, { logo: await this.files.logoBytes(t), size: tpl.size, ...(await this.settings.look(t)) }) };
@@ -49,14 +54,17 @@ export class DocumentsService {
 
   private lines(tpl: DocTemplate, fill: Record<string, string>, items: PdfLine[], extra: { photo?: Buffer | null; qr?: string }, header: PdfLine[]): PdfLine[] {
     const lang = schoolContext.getStore()?.lang ?? 'en';
-    const say = (b: Block, field: 'text' | 'value') => tx(b.names?.[lang]?.[field] || b[field] || '', fill);
+    // A value the document does not have prints as a line to fill by hand, never as {placeholder}.
+    const blanks = withBlanks(fill);
+    const say = (b: Block, field: 'text' | 'value') => tx(b.names?.[lang]?.[field] || b[field] || '', blanks);
     const lines: PdfLine[] = [];
     for (const b of tpl.blocks) {
       if (b.when && ['', '0', 'none'].includes(fill[b.when] ?? '')) continue;
       const style = { size: b.size, bold: b.bold, align: b.align };
       if (b.kind === 'school') lines.push(...header);
       else if (b.kind === 'heading') lines.push({ as: 'title', text: say(b, 'text'), size: b.size ?? 18, bold: b.bold ?? true, gap: tpl.size === 'Card' ? undefined : 34, align: b.align });
-      else if (b.kind === 'text') lines.push({ text: say(b, 'text'), ...style });
+      // A text keeps its own lines (a transcript's years, a leaving certificate's facts one under another).
+      else if (b.kind === 'text') for (const para of say(b, 'text').split('\n')) lines.push({ text: para, ...style });
       else if (b.kind === 'fact') lines.push({ as: 'fact', text: say(b, 'text'), right: say(b, 'value'), ...style });
       else if (b.kind === 'items') lines.push(...items);
       else if (b.kind === 'rule') lines.push({ text: '', rule: true, gap: 18 });
@@ -92,7 +100,7 @@ export class DocumentsService {
     const method = `${listLabel(methods, p.method)}${p.reference ? ` · ${p.reference}` : ''}`;
     const fill = { school: String((await this.settings.doc(t)).values['school.name'] ?? t.info.name), student: p.student, class: p.class, admissionNo: p.admission_no, receiptNo: p.receipt_no,
       date: date(p.paid_on), title: p.title, amount: fmtMoney(p.amount), method, reference: p.reference ?? '', taxName: tax?.name ?? 'none', taxNumber: tax?.number ?? '' };
-    return { name: `${p.receipt_no}.pdf`, ...(await this.render(t, 'receipt', fill, lines, draft)) };
+    return { name: `${p.receipt_no}.pdf`, ...(await this.render(t, 'receipt', fill, lines, draft, {}, p.student_id)) };
   }
 
   /**
@@ -152,6 +160,6 @@ export class DocumentsService {
       rank: showRank ? String(row.rank) : '', classSize: String(res.rows.length),
       remark: (await t.pool.query<{ remark: string }>('select remark from exam_remarks where exam_id = $1 and student_id = $2', [examId, studentId])).rows[0]?.remark ?? '',
     };
-    return { name: `${s.admission_no}-${res.exam.name.replace(/[^\w-]+/g, '_')}.pdf`, ...(await this.render(t, 'reportCard', fill, lines, draft)) };
+    return { name: `${s.admission_no}-${res.exam.name.replace(/[^\w-]+/g, '_')}.pdf`, ...(await this.render(t, 'reportCard', fill, lines, draft, {}, studentId)) };
   }
 }

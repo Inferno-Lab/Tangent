@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Header, HttpCode, Inject, Injectable, Param, Post, Query, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { FamilyInvite, IMPORT_KINDS, signInSteps, UploadCreate, importKind, ownText, tx, type Activation, type ImportBatchRow, type LetterRow, type UploadRow } from '@tangent/contracts';
+import { FamilyInvite, IMPORT_KINDS, fillCertificate, placeholdersIn, signInSteps, UploadCreate, importKind, ownText, tx, type Activation, type ImportBatchRow, type LetterRow, type UploadRow } from '@tangent/contracts';
 import { exportAll, listBatches, newId, ownKind, readTable, templateXlsx } from '@tangent/db';
 import { hashPassword } from '@tangent/security';
 import { ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
@@ -11,6 +11,7 @@ import { ENV, type Env } from '../env.js';
 import { pdf, sendPdf, type PdfLine } from './pdf.js';
 import { tempPassword } from './people.service.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
+import { studentValues } from './student-values.js';
 
 type Who = { id: string; name: string };
 const ClassQ = z.object({ classId: z.string().max(60).optional() });
@@ -126,14 +127,17 @@ export class MovingInService {
     // How the reader signs in is the console's rule for their role, never wording that assumes one way.
     const rule = (await this.settings.signInRules(t))[role === 'family' ? 'parent' : 'student'];
     const lines: PdfLine[] = [];
-    rows.forEach((r, i) => {
-      const vars: Record<string, string> = { school, student: r.student, class: r.className, guardian: r.guardian, phoneEnd: r.phoneEnd, link,
+    // A letter can print anything a student document can ({house}, {custom.…}), besides the letter's own values.
+    const need = new Set(placeholdersIn(words));
+    const settings = await this.settings.settingsOf(t);
+    for (const [i, r] of rows.entries()) {
+      const vars: Record<string, string> = { ...(await studentValues(t.pool, settings, r.studentId, need)), school, student: r.student, class: r.className, guardian: r.guardian, phoneEnd: r.phoneEnd, link,
         signIn: signInSteps(rule, role === 'family' ? r.phoneEnd : '') };
-      const text = words.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
+      const text = fillCertificate(words, vars);
       const who = `${r.student} · ${r.className} · ${r.admissionNo}`;
       lines.push({ as: 'head', text: school, size: 18, bold: true, page: i > 0 }, { as: 'head', text: role === 'family' ? tx('For the family of {who}', { who }) : who, size: 10 }, { text: '', qr: link, gap: 0 });
       for (const para of text.split('\n')) lines.push({ text: para, gap: para ? 16 : 8 });
-    });
+    }
     return { name: `${school} - letters${classId ? ` - ${rows[0]!.className}` : ''}.pdf`, data: await pdf(lines, await this.settings.look(t)) };
   }
 

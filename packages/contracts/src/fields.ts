@@ -12,7 +12,7 @@ import { phoneProblem } from './phones.js';
 export const FIELD_KINDS = ['text', 'longText', 'number', 'date', 'choice', 'multi', 'yesno', 'phone', 'email'] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 /** The records that take custom fields. */
-export const CUSTOM_ENTITIES = ['student', 'guardian', 'staff', 'visitor'] as const;
+export const CUSTOM_ENTITIES = ['student', 'guardian', 'staff', 'visitor', 'school'] as const;
 export type CustomEntity = (typeof CUSTOM_ENTITIES)[number];
 
 export const FieldDef = z.object({

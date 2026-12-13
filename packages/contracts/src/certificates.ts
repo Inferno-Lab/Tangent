@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isLanguage } from './i18n.js';
 import { LeavingDetails } from './campus.js';
+import { BLANK, STUDENT_PLACEHOLDERS } from './templates.js';
 
 /**
  * Certificates and ID cards (docs/one-shot-plan.md §6.24): each kind of certificate is the school's own wording with
@@ -13,7 +14,7 @@ export const CertificateType = z.object({
   name: z.string().trim().min(1, 'Name the certificate').max(60),
   names: z.record(z.string().refine(isLanguage), z.string().trim().max(60)).optional(),
   active: z.boolean().optional(),
-  /** The certificate's words, with {student}, {class}, {admissionNo}, {dob}, {guardian}, {admittedOn}, {leftOn}, {leavingReason}, {transferTo}, {purpose}, {date}, {school}. */
+  /** The certificate's words, with any of CERTIFICATE_PLACEHOLDERS, {custom.<field>} and {school.<number>}; one with no value prints a line to fill by hand. */
   text: z.string().trim().min(10, 'Write the certificate’s words').max(3000),
   /** Its own number series; empty uses the school's certificate series. */
   series: z.string().trim().max(40).default(''),
@@ -34,7 +35,7 @@ export const CertificateType = z.object({
 });
 export type CertificateType = z.infer<typeof CertificateType>;
 export const CertificateTypes = z.array(CertificateType).min(1).max(30).refine((l) => new Set(l.map((i) => i.key)).size === l.length, 'Two certificates have the same key');
-export const CERTIFICATE_PLACEHOLDERS = ['student', 'class', 'admissionNo', 'dob', 'guardian', 'admittedOn', 'leftOn', 'leavingReason', 'transferTo', 'purpose', 'date', 'school', 'number'] as const;
+export const CERTIFICATE_PLACEHOLDERS = [...STUDENT_PLACEHOLDERS, 'purpose', 'number', 'appliedOn'] as const;
 export const DEFAULT_CERTIFICATE_TYPES: CertificateType[] = [
   { key: 'bonafide', name: 'Enrolment certificate', text: 'This is to certify that {student}, admission number {admissionNo}, born on {dob}, is a student of {class} at {school} this year. This certificate is issued for {purpose}.', series: '', fee: 0, noDues: false, families: true, leavers: false, once: false, duplicates: true, duplicateFee: 0 },
   { key: 'character', name: 'Character certificate', text: 'This is to certify that {student}, admission number {admissionNo}, was a student of {school}. To the best of our knowledge they bear a good moral character.', series: '', fee: 0, noDues: false, families: true, leavers: false, once: false, duplicates: true, duplicateFee: 0 },
@@ -89,5 +90,5 @@ export type IdCardsInput = z.infer<typeof IdCardsInput>;
 /** What the public check of a certificate's QR code says: genuine (and not revoked), with only what identifies it. */
 export interface CertificateCheck { genuine: boolean; revoked: boolean; school: string; type?: string; number?: string; student?: string; issuedOn?: string }
 
-/** Fills {placeholders} in a certificate's words; one it does not know stays as written. */
-export const fillCertificate = (text: string, fill: Record<string, string>): string => text.replace(/\{(\w+)\}/g, (m, k: string) => fill[k] ?? m);
+/** Fills {placeholders} in a certificate's words; one with no value prints as a line to fill by hand. */
+export const fillCertificate = (text: string, fill: Record<string, string>): string => text.replace(/\{([\w.]+)\}/g, (_, k: string) => fill[k] || BLANK);

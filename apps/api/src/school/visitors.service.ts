@@ -381,7 +381,7 @@ export class VisitorsService implements OnModuleInit {
     if (!g.number || !['approved', 'left'].includes(g.state)) throw new ApiError('conflict', tx('A gate pass is printed once it is approved.'));
     const by = (await t.pool.query<{ name: string | null }>("select (select name from users u where u.id = a.decided_by) name from approvals a where a.kind = 'gate_pass' and a.payload->>'passId' = $1 order by a.created_at desc limit 1", [id])).rows[0]?.name ?? '';
     const fill = { school: t.info.name, student: g.studentName, class: g.className, number: g.number, time: fmtDate(g.leaveAt, 'stamp'), reason: g.reason, collector: g.collector, approvedBy: by };
-    return { name: `${g.number}.pdf`, ...(await this.documents.render(t, 'gatePass', fill, [])) };
+    return { name: `${g.number}.pdf`, ...(await this.documents.render(t, 'gatePass', fill, [], undefined, {}, g.studentId)) };
   }
 
   // ── Pick-up ────────────────────────────────────────────────────────────────

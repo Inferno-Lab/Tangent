@@ -285,7 +285,6 @@
  "ui.settings.cap_0_none": "At most in all (0: no cap)",
  "ui.settings.carries_over": "Carries over",
  "ui.settings.category": "Category",
- "ui.settings.certificate_words_help": "The words can use {names}.",
  "ui.settings.charged": "Charged",
  "ui.settings.choices": "Choices",
  "ui.settings.choose": "Choose…",
@@ -653,5 +652,8 @@
  "ui.settings.field_hidden": "Hidden: not asked or shown",
  "ui.settings.guardian_records": "Guardian records",
  "ui.settings.field_document": "ID document: keep who issued it and when it runs out",
+ "ui.settings.no_school_numbers": "No numbers to keep yet",
+ "ui.settings.add_school_numbers": "Add the numbers the school is known by (an affiliation or registration number) as fields of the school’s records, under the school’s own fields.",
+ "ui.settings.school_numbers_records": "The school’s numbers",
  "ui.login.view.you_re_in_name": "You’re in, {name}"
 }

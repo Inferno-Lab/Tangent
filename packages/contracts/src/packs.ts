@@ -3,6 +3,7 @@ import type { CustomFieldsSetting, FieldDef } from './fields.js';
 import type { AddressFormat } from './address.js';
 import type { GradingScheme } from './grading.js';
 import { localized } from './i18n.js';
+import { DEFAULT_CERTIFICATE_TYPES, type CertificateType } from './certificates.js';
 
 /**
  * Starter packs (docs/one-shot-plan.md §3.2): what a new school starts with, from its country and its curriculum, so it
@@ -47,6 +48,10 @@ const std = (key: string, label: string, kind: FieldDef['kind'], choices?: [stri
   ({ key, label, kind, standard: true, ...(Array.isArray(choices) ? { options: choices.map(([k, name]) => ({ key: k, name })) } : choices ? { example: choices } : {}) });
 
 /** A country's ways: how money is taken there, the school week and the words families expect. */
+/** A pack's certificates: the starter ones with the country's own names and wording, and any it adds. */
+const certificates = (own: Record<string, Partial<CertificateType>>, more: CertificateType[] = []): CertificateType[] =>
+  [...DEFAULT_CERTIFICATE_TYPES.map((t) => ({ ...t, ...own[t.key] })), ...more];
+
 export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   IN: {
     'privacy.consentAge': 18, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
@@ -67,11 +72,18 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
         std('minority', 'From a minority community', 'yesno'), std('mother_tongue', 'Mother tongue', 'text', 'Marathi'), std('nationality', 'Nationality', 'text', 'Indian'),
         std('cwsn', 'Child with special needs', 'yesno'), std('cwsn_type', 'Kind of special need', 'text', 'Low vision'), std('bpl', 'Below the poverty line', 'yesno'),
         std('rte', 'Admitted under the RTE quota', 'yesno'), std('previous_school', 'Previous school', 'text', 'Green Field School, Pune'), std('previous_tc_no', 'Previous school’s TC number', 'text', '2025/118'),
-        std('previous_tc_date', 'Previous school’s TC date', 'date'), std('first_class', 'Class first admitted to', 'text', 'Class 1'), id('caste_certificate', 'Caste certificate number', 'MH/2025/123456')],
+        std('previous_tc_date', 'Previous school’s TC date', 'date'), std('first_class', 'Class first admitted to', 'text', 'Class 1'), id('caste_certificate', 'Caste certificate number', 'MH/2025/123456'),
+        // What a transfer certificate says beside the record, filled in before it is issued.
+        std('activities', 'NCC, scouts or games', 'text', 'NCC cadet, school football team'), std('conduct', 'Conduct', 'text', 'Good')],
       // Each parent at admission, as the admission form and UDISE+ ask.
       guardian: [std('occupation', 'Occupation', 'text', 'Engineer'), std('qualification', 'Highest qualification', 'text', 'Graduate'), std('annual_income', 'Yearly income', 'number', '360000')],
+      // The numbers a board and UDISE+ know the school by, printed on a TC and in the returns.
+      school: [id('affiliation_no', 'Board affiliation number', '1130123'), id('school_code', 'Board school code', '12345'), id('udise', 'UDISE code', '27251234567', '^\\d{11}$', 'A UDISE code has 11 digits.'),
+        std('trust', 'Trust or society', 'text', 'Sunrise Education Trust')],
       staff: [id('pan', 'PAN', 'ABCDE1234F', '^[A-Z]{5}\\d{4}[A-Z]$', 'A PAN has 10 characters, like ABCDE1234F.'), id('aadhaar', 'Aadhaar number', '1234 5678 9012', '^\\d{12}$', 'An Aadhaar number has 12 digits.')],
     },
+    // The transfer certificate as Indian boards ask for it (CBSE's about 25 facts), one under another.
+    'certificates.types': certificates({ transfer: { name: 'Transfer certificate', text: 'Name: {student}\nAdmission number: {admissionNo}\nFather’s name: {father}\nMother’s name: {mother}\nNationality: {custom.nationality}\nSocial category: {custom.social_category}\nDate of birth: {dob} ({dobInWords})\nDate of admission: {admittedOn}\nClass last studied: {class} ({classInWords})\nLast exam and its result: {lastResult}\nSubjects studied: {subjects}\nQualified for promotion: {promoted}\nFees paid up to: {feesPaidUpTo}\nFee concession: {concession}\nWorking days: {workingDays}\nDays present: {daysPresent}\nNCC, scouts or games: {custom.activities}\nConduct: {custom.conduct}\nDate of application: {appliedOn}\nDate of leaving: {leftOn}\nReason for leaving: {leavingReason}\nDate of issue: {date}\nAffiliation number: {school.affiliation_no}\nUDISE code: {school.udise}' } }),
   },
   GB: {
     'privacy.consentAge': 13, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
@@ -89,10 +101,17 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
       student: [id('upn', 'UPN', 'A12345678901B', '^[A-Z]\\d{11}[0-9A-Z]$', 'A UPN has 13 characters: a letter, 11 digits and a last digit or letter.'), id('uln', 'ULN', '1234567890', '^\\d{10}$', 'A ULN has 10 digits.'),
         id('former_upn', 'Former UPN', 'A12345678901B'), std('ethnicity', 'Ethnicity', 'text', 'White British'), std('first_language', 'First language', 'text', 'English'),
         std('sen', 'SEN provision', 'choice', [['n', 'No special educational need'], ['k', 'SEN support'], ['e', 'Education, health and care plan']]),
-        std('fsm', 'Eligible for free school meals', 'yesno'), std('service_child', 'Service child', 'yesno')],
+        std('fsm', 'Eligible for free school meals', 'yesno'), std('service_child', 'Service child', 'yesno'),
+        // What a leaving report and a reference say beside the record.
+        std('conduct', 'Behaviour', 'text', 'Excellent'), std('activities', 'Clubs, sport and responsibilities', 'text', 'School council, netball team')],
       guardian: [std('parental_responsibility', 'Has parental responsibility', 'yesno')],
+      school: [id('urn', 'URN', '100000', '^\\d{6}$', 'A URN has 6 digits.'), id('dfe_number', 'DfE number', '123/4567', '^\\d{3}/?\\d{4}$', 'A DfE number is the authority’s 3 digits and the school’s 4.')],
       staff: [id('ni', 'National Insurance number', 'QQ 12 34 56 C', '^[A-Z]{2}\\d{6}[A-D]$', 'Like QQ123456C.')],
     },
+    // A leaving report and a reference, as schools in England write them for the next school or an employer.
+    'certificates.types': certificates({
+      transfer: { name: 'Leaving report', text: '{student} attended {school} from {admittedOn} to {leftOn}, leaving from {class}.\nAttendance this year: {attendancePct} ({daysPresent} of {workingDays} days).\nSubjects: {subjects}\nLast results: {lastResult}\nBehaviour: {custom.conduct}\nClubs, sport and responsibilities: {custom.activities}\nUPN: {custom.upn}. School URN: {school.urn}.' },
+    }, [{ key: 'reference', name: 'Reference', text: 'I am pleased to write about {student}, a pupil at {school} since {admittedOn}, now in {class}.\nAttendance this year: {attendancePct}.\nBehaviour: {custom.conduct}\nClubs, sport and responsibilities: {custom.activities}\nLast results: {lastResult}\nWritten for {purpose}.', series: '', fee: 0, noDues: false, families: true, leavers: true, once: false, duplicates: true, duplicateFee: 0 }]),
   },
   US: {
     'privacy.consentAge': 13, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
@@ -104,7 +123,10 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'people.addressFormat': [part('line1', 'Street address', '1200 Oak Street'), part('line2', 'Apartment, suite', 'Apt 4B'), part('city', 'City', 'Springfield'), part('region', 'State', 'IL'), part('postcode', 'ZIP code', '62701', '^\\d{5}(-\\d{4})?$', 'A ZIP code has 5 digits, or 5 and 4.')],
     // What state enrolment reports ask for.
     'fields.custom': { student: [id('state_id', 'State student ID', '1234567890'), std('iep', 'Has an IEP', 'yesno'), std('plan_504', 'Has a 504 plan', 'yesno'),
-      std('english_learner', 'English learner', 'yesno'), std('home_language', 'Home language', 'text', 'Spanish')] },
+      std('english_learner', 'English learner', 'yesno'), std('home_language', 'Home language', 'text', 'Spanish')],
+      school: [id('nces_id', 'NCES school ID', '170993000943', '^\\d{12}$', 'An NCES school ID has 12 digits.'), id('state_school_id', 'State school ID', '0123')] },
+    // A transcript: every year's courses and grades, as the next school or a college asks.
+    'certificates.types': certificates({}, [{ key: 'transcript', name: 'Transcript', text: 'Student: {student}, born {dob}. State student ID: {custom.state_id}\nEnrolled at {school} since {admittedOn}.\n{results}\nAttendance this year: {attendancePct}.\nNCES school ID: {school.nces_id}', series: 'TR-{yyyy}-{seq:4}', fee: 0, noDues: false, families: true, leavers: true, once: false, duplicates: true, duplicateFee: 0 }]),
   },
   AE: {
     'privacy.consentAge': 18, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
@@ -117,6 +139,8 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'fields.custom': {
       student: [doc(id('emirates_id', 'Emirates ID', '784-1990-1234567-1', '^784\\d{12}$', 'An Emirates ID has 15 digits and starts 784.')), doc(id('passport', 'Passport number', 'A1234567')), doc(id('visa', 'Residence visa number', '201/2026/1234567'))],
       staff: [doc(id('emirates_id', 'Emirates ID', '784-1990-1234567-1', '^784\\d{12}$', 'An Emirates ID has 15 digits and starts 784.')), doc(id('passport', 'Passport number', 'A1234567'))],
+      // The licence the education regulator (KHDA, ADEK, SPEA or the ministry) issues, and the curriculum it is licensed for.
+      school: [id('licence_no', 'Education licence number', '123456'), std('regulator', 'Regulator', 'text', 'KHDA')],
     },
   },
 };

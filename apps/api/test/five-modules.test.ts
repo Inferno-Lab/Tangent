@@ -545,3 +545,34 @@ describe('certificates', () => {
   });
 });
 
+
+describe('what a student document prints', () => {
+  it('fills from the record, the parents, the school numbers and the year, in words where asked, and leaves a line for what is not kept', async () => {
+    const v = (await call(admin, 'GET', '/v1/settings')).json;
+    // A UDISE code is checked for its shape; the school's own number is kept as written.
+    expect((await call(admin, 'PATCH', '/v1/settings', { expectedVersion: v.version, changes: { 'school.numbers': { udise: '123' } } })).json.message ?? '').toMatch(/11 digits/);
+    const types = (await call(admin, 'GET', '/v1/certificates/types')).json;
+    const text = 'Born {dob} ({dobInWords}). Father {father}, mother {mother}. UDISE {school.udise}. Trust {school.trust}. Here {daysPresent} of {workingDays} days ({attendancePct}). Owes {dues}. Class {classInWords}. Not kept {custom.nothing}.';
+    await h.setSettings({ 'certificates.types': types.map((x: any) => (x.key === 'bonafide' ? { ...x, text, fee: 0, once: false, noDues: false } : x)), 'school.numbers': { udise: '27251234567' } });
+    await h.schoolSql("update students set dob = '2016-05-12' where id = $1", [aarav]);
+    await h.schoolSql("update guardians g set relation = 'father' from student_guardians sg where sg.guardian_id = g.id and sg.student_id = $1 and sg.is_primary", [aarav]);
+    await h.schoolSql("insert into guardians (id, name, phone, relation) values ('gdn_mum_doc', 'Mina Doc', '9000000777', 'mother')");
+    await h.schoolSql("insert into student_guardians (student_id, guardian_id, is_primary) values ($1, 'gdn_mum_doc', false)", [aarav]);
+    const c = await call(parent, 'POST', '/v1/f/certificates', { type: 'bonafide', studentId: aarav, purpose: 'a passport' });
+    expect(c.status).toBe(200);
+    expect((await decide(admin, await approvalOf('certificate', 'certificateId', c.json.id), 'approve')).status).toBe(200);
+    const body: string = (await h.schoolSql('select body from certificates where id = $1', [c.json.id]))[0].body;
+    const father = (await h.schoolSql('select g.name from guardians g join student_guardians sg on sg.guardian_id = g.id where sg.student_id = $1 and sg.is_primary', [aarav]))[0].name;
+    expect(body).toContain('(Twelfth May Two Thousand and Sixteen)');
+    expect(body).toContain(`Father ${father}, mother Mina Doc.`);
+    expect(body).toContain('UDISE 27251234567.');
+    expect(body).toMatch(/Here \d+ of \d+ days \(\d+(\.\d)?%\)\./);
+    expect(body).toMatch(/Owes \S+/);
+    expect(body).toMatch(/Class (First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth)\b/);
+    // What the school does not keep prints as a line to fill by hand, never as {placeholder}.
+    expect(body).toContain('Trust ____________.');
+    expect(body).toContain('Not kept ____________.');
+    expect(body).not.toMatch(/\{/);
+    expect((await call(admin, 'GET', `/v1/certificates/${c.json.id}/certificate.pdf`)).headers['content-type']).toContain('pdf');
+  });
+});

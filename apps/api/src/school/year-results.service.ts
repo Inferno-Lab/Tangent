@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Put, 
 import type { FastifyReply } from 'fastify';
 import {
   AreasPut, WaiverPut, areasFor, creditGpa, fmtNumber, gradeIn, itemName, pctOfGrade, roundPct, structureFor, tx, yearResult,
-  type AssessmentStructure, type ReportArea, type SubjectMarks, type YearOutcome, type YearResults, type YearStudent, presentSql, attendancePct, rankAmong } from '@tangent/contracts';
+  type AssessmentStructure, type ReportArea, type SubjectMarks, type YearResults, type YearStudent, presentSql, attendancePct, rankAmong } from '@tangent/contracts';
 import { fileName, newId, xlsx } from '@tangent/db';
 import { ApiError, ZodPipe, asXlsx, notFound } from '@tangent/nest-kit';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
@@ -20,7 +20,8 @@ type User = { id: string; name: string };
 /** A result as it went out: the student's line with the names it was made with, so a card prints the same years later. */
 type Kept = YearStudent & { className: string; year: string; terms: YearResults['terms']; areaList: ReportArea[] };
 
-export const outcomes = (): Record<YearOutcome, string> => ({ passed: tx('Passed'), retake: tx('To retake the subjects not passed'), repeat: tx('To repeat the year'), incomplete: tx('Not complete yet') });
+import { outcomes } from './student-values.js';
+export { outcomes };
 
 /** The year's result by the school's own structure (assessment.ts): worked out live until it goes out, then kept as it was. */
 @Injectable()
@@ -247,7 +248,7 @@ export class YearResultsService {
         gpa: s.gpa === null ? '' : fmtNumber(s.gpa), result: show.has('outcome') ? outcomes()[s.outcome] : s.outcome === 'passed' ? tx('Passed') : tx('Needs support'), rank: s.rank === null ? '' : String(s.rank), classSize: String(list.length),
         remark: show.has('remark') ? s.remark : '',
       };
-      return { fill, items };
+      return { fill, items, student: s.studentId };
     });
     return { name: `${name.replace(/[^\p{L}\p{N}-]+/gu, '_')}.pdf`, ...(await this.docs.renderAll(t, 'reportCard', pages)) };
   }

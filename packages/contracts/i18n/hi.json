@@ -3148,5 +3148,21 @@
  "Occupation": "पेशा",
  "Highest qualification": "सबसे ऊँची पढ़ाई",
  "Yearly income": "सालाना आमदनी",
- "An ID document is a text field": "पहचान का दस्तावेज़ टेक्स्ट फ़ील्ड होता है"
+ "An ID document is a text field": "पहचान का दस्तावेज़ टेक्स्ट फ़ील्ड होता है",
+ "The school’s numbers": "स्कूल के नंबर",
+ "Its affiliation, registration and government codes, as documents and returns print them. Which numbers are kept is under the school’s own fields.": "इसका एफ़िलिएशन, रजिस्ट्रेशन और सरकारी कोड, जैसे डॉक्यूमेंट और रिटर्न में छपते हैं। कौन-से नंबर रखे जाते हैं, यह स्कूल के अपने फ़ील्ड में है।",
+ "Board affiliation number": "बोर्ड एफ़िलिएशन नंबर",
+ "Board school code": "बोर्ड स्कूल कोड",
+ "UDISE code": "UDISE कोड",
+ "A UDISE code has 11 digits.": "UDISE कोड में 11 अंक होते हैं।",
+ "Trust or society": "ट्रस्ट या सोसाइटी",
+ "{exam}, {day}": "{exam}, {day}",
+ "Registration numbers": "रजिस्ट्रेशन नंबर",
+ "The numbers the board and the government know the school by, printed on certificates and returns.": "बोर्ड और सरकार जिन नंबरों से स्कूल को पहचानते हैं; सर्टिफ़िकेट और रिटर्न पर छपते हैं।",
+ "Transfer certificate": "ट्रांसफ़र सर्टिफ़िकेट",
+ "Leaving report": "लीविंग रिपोर्ट",
+ "Transcript": "ट्रांसक्रिप्ट",
+ "NCC, scouts or games": "NCC, स्काउट या खेल",
+ "Conduct": "आचरण",
+ "{year}, {class}: {subjects}. {result}": "{year}, {class}: {subjects}. {result}"
 }

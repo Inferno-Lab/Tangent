@@ -758,5 +758,21 @@
  "Highest qualification": "सर्वोच्च शिक्षण",
  "Yearly income": "वार्षिक उत्पन्न",
  "Check the school’s own fields.": "शाळेची स्वतःची फील्ड तपासा.",
- "An ID document is a text field": "ओळखपत्र हे मजकूर फील्ड असते"
+ "An ID document is a text field": "ओळखपत्र हे मजकूर फील्ड असते",
+ "The school’s numbers": "शाळेचे नंबर",
+ "Its affiliation, registration and government codes, as documents and returns print them. Which numbers are kept is under the school’s own fields.": "तिचा एफिलिएशन, रजिस्ट्रेशन आणि सरकारी कोड, जसे डॉक्युमेंट आणि रिटर्नमध्ये छापले जातात. कोणते नंबर ठेवायचे ते शाळेच्या स्वतःच्या फील्डमध्ये आहे.",
+ "Board affiliation number": "बोर्ड एफिलिएशन नंबर",
+ "Board school code": "बोर्ड शाळा कोड",
+ "UDISE code": "UDISE कोड",
+ "A UDISE code has 11 digits.": "UDISE कोडमध्ये 11 अंक असतात.",
+ "Trust or society": "ट्रस्ट किंवा सोसायटी",
+ "{exam}, {day}": "{exam}, {day}",
+ "Registration numbers": "रजिस्ट्रेशन नंबर",
+ "The numbers the board and the government know the school by, printed on certificates and returns.": "बोर्ड आणि सरकार ज्या नंबरांनी शाळेला ओळखतात; सर्टिफिकेट आणि रिटर्नवर छापले जातात.",
+ "Transfer certificate": "ट्रान्सफर सर्टिफिकेट",
+ "Leaving report": "लीव्हिंग रिपोर्ट",
+ "Transcript": "ट्रान्सक्रिप्ट",
+ "NCC, scouts or games": "NCC, स्काउट किंवा खेळ",
+ "Conduct": "वर्तन",
+ "{year}, {class}: {subjects}. {result}": "{year}, {class}: {subjects}. {result}"
 }

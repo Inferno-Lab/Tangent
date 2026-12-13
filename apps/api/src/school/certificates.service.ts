@@ -2,10 +2,11 @@ import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Query
 import type { FastifyReply } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { itemName,
-  CertificateRequest, DEFAULT_CERTIFICATE_TYPES, IdCardsInput, fillCertificate, fmtDate, fmtMoney, schoolToday, tx, type CertificateCheck, type CertificateRow, type CertificateType, type LeavingDetails,
+  CertificateRequest, DEFAULT_CERTIFICATE_TYPES, IdCardsInput, fillCertificate, placeholdersIn, fmtDate, fmtMoney, schoolToday, tx, type CertificateCheck, type CertificateRow, type CertificateType, type LeavingDetails,
 } from '@tangent/contracts';
 import { newId, nextNumber } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
+import { studentValues } from './student-values.js';
 import { keep } from './approval-text.js';
 import { CurrentUser, Public, Require, RequireModule } from '../auth/guards.js';
 import { ENV, type Env } from '../env.js';
@@ -99,7 +100,7 @@ export class CertificatesService implements OnModuleInit {
         const ay = ((await client.query('select label from academic_years where current limit 1')).rows[0] as { label?: string } | undefined)?.label ?? '';
         // A certificate undone and issued again keeps its number.
         const number = c.number ?? (await nextNumber(client as never, { pattern, start: 1, day: schoolToday(), ay, table: 'certificates', column: 'number' }));
-        const body = fillCertificate(type?.text ?? '', { ...(await this.fill(t, c.studentId, c.purpose, client as never)), number });
+        const body = fillCertificate(type?.text ?? '', { ...(await this.fill(t, c, type?.text ?? '', client as never)), number });
         await client.query("update certificates set state = 'issued', number = $2, body = $3, issued_at = now(), issued_by = $4 where id = $1 and state = 'pending'", [id, number, body, by.id || null]);
       },
       tell: async (t, r, status) => {
@@ -175,20 +176,11 @@ export class CertificatesService implements OnModuleInit {
     }
   }
 
-  /** The values a certificate's words are filled with (read in the same step that marks a student as left). */
-  private async fill(t: TenantCtx, studentId: string, purpose: string, db: Pick<TenantCtx['pool'], 'query'>): Promise<Record<string, string>> {
-    const s = (await db.query<{ name: string; admission_no: string; dob: string | null; admitted_on: string | null; left_on: string | null; class: string; guardian: string | null; leaving_reason: string | null; transfer_to: string | null }>(
-      `select s.name, s.admission_no, s.dob::text dob, s.admitted_on::text admitted_on, s.left_on::text left_on, c.name class, s.leaving_reason, s.transfer_to,
-         (select g.name from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = s.id order by sg.is_primary desc limit 1) guardian
-       from students s join classes c on c.id = s.class_id where s.id = $1`, [studentId])).rows[0];
-    if (!s) throw notFound(tx('That student'));
-    const school = String((await this.settings.doc(t)).values['school.name'] ?? t.info.name);
-    return {
-      student: s.name, admissionNo: s.admission_no, dob: s.dob ? fmtDate(s.dob, 'long') : '', admittedOn: s.admitted_on ? fmtDate(s.admitted_on, 'long') : '',
-      leftOn: s.left_on ? fmtDate(s.left_on, 'long') : fmtDate(schoolToday(), 'long'), class: s.class, guardian: s.guardian ?? '', purpose: purpose || tx('the purpose asked for'),
-      leavingReason: s.leaving_reason ?? '', transferTo: s.transfer_to ?? '',
-      date: fmtDate(schoolToday(), 'long'), school,
-    };
+  /** The values a certificate's words are filled with: anything a student document prints (read in the same step that marks a student as left). */
+  private async fill(t: TenantCtx, c: CertificateRow, text: string, db: Pick<TenantCtx['pool'], 'query'>): Promise<Record<string, string>> {
+    const v = await studentValues(db as never, await this.settings.settingsOf(t), c.studentId, new Set(placeholdersIn(text)));
+    if (!v.student) throw notFound(tx('That student'));
+    return { ...v, leftOn: v.leftOn || fmtDate(schoolToday(), 'long'), purpose: c.purpose || tx('the purpose asked for'), appliedOn: fmtDate(c.createdAt, 'long') };
   }
 
   /**
@@ -288,7 +280,7 @@ export class CertificatesService implements OnModuleInit {
     const fill = { school: String((await this.settings.doc(t)).values['school.name'] ?? t.info.name), title: r.copy_of ? tx('{type} (duplicate)', { type: r.type_name }) : r.type_name, number: r.number ?? '', date: fmtDate(r.issued_at!.toISOString().slice(0, 10), 'long'),
       body: r.body, student: r.student_name, class: r.class_name, admissionNo: '' };
     const qr = `${this.env.API_BASE_URL}/s/${t.info.slug}/verify/${r.token}`;
-    return { name: `${r.number}${r.copy_of ? ` ${tx('duplicate')}` : ''}.pdf`, ...(await this.documents.render(t, 'certificate', fill, [], undefined, { qr })) };
+    return { name: `${r.number}${r.copy_of ? ` ${tx('duplicate')}` : ''}.pdf`, ...(await this.documents.render(t, 'certificate', fill, [], undefined, { qr }, r.student_id)) };
   }
 
   /** What the public page says for a certificate's QR code: genuine or not, and only what identifies it. */
@@ -318,7 +310,7 @@ export class CertificatesService implements OnModuleInit {
       const photo = await this.files.photoOf(t, b.staff ? 'staff_photo' : 'student_photo', p.id);
       const one = await this.documents.render(t, 'idCard', {
         school, name: p.name, role: b.staff ? p.role || tx('Staff') : tx('Student'), class: p.cls, number: b.staff ? '' : p.number, bloodGroup: p.blood ?? '', phone: p.phone ?? '', validUntil: until ? fmtDate(until) : '',
-      }, [], undefined, { photo, qr: `${t.info.slug}:${b.staff ? 'staff' : 'student'}:${b.staff ? p.id : p.number}` });
+      }, [], undefined, { photo, qr: `${t.info.slug}:${b.staff ? 'staff' : 'student'}:${b.staff ? p.id : p.number}` }, b.staff ? undefined : p.id);
       const doc = await PDFDocument.load(one.data);
       for (const page of await out.copyPages(doc, doc.getPageIndices())) out.addPage(page);
     }

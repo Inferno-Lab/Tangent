@@ -3,7 +3,7 @@ import type { AppMode } from './theme.js';
 import { COUNTRIES, isCurrency, isLocale, isZone } from './locale.js';
 import { localizedLabels, VOCAB_CONCEPTS, isLanguage, tx, type Vocabulary } from './i18n.js';
 import { DEFAULT_BLOOD_GROUPS, DEFAULT_GENDERS, DEFAULT_LEAVE_REASONS, DEFAULT_RELATIONSHIPS, ListItem, schoolList } from './lists.js';
-import { CustomFieldsSetting } from './fields.js';
+import { CustomFieldsSetting, CustomValues } from './fields.js';
 import { WorkflowsSetting } from './workflows.js';
 import { AdmissionStages, DEFAULT_ADMISSION_STAGES } from './admissions.js';
 import { TimetableCycle } from './cycles.js';
@@ -221,6 +221,8 @@ export const SchoolSettingsSchema = z.object({
   'school.phone': z.string().max(24).default(''),
   'school.email': z.string().max(120).default(''),
   'school.address': z.string().max(240).default(''),
+  // The school's own numbers (affiliation, registration, government codes), by the keys of fields.custom.school.
+  'school.numbers': CustomValues.default({}),
   'school.language': z.string().refine(isLanguage, 'Pick a language from the list').default('en'),
   // Where the school is and how it writes dates, numbers and money (locale.ts). The wizard sets them from the country.
   'school.country': z.string().trim().refine((c) => c === '' || COUNTRIES.includes(c), 'Choose a country from the list').default(''),

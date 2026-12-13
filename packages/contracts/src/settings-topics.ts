@@ -18,6 +18,7 @@ export interface SettingTopic {
 export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
   'School identity': [
     { key: 'name', title: 'Name and contact', help: 'How the school is named and reached, on the app, receipts and report cards.', keys: ['school.name', 'school.shortName', 'school.tagline', 'school.place', 'school.phone', 'school.email', 'school.address', 'brand.logoText', 'brand.logoFileId'] },
+    { key: 'numbers', title: 'Registration numbers', help: 'The numbers the board and the government know the school by, printed on certificates and returns.', keys: ['school.numbers'] },
     { key: 'region', title: 'Language, time and money', help: 'The school’s language, its clock and how dates, numbers and money are written.', keys: ['school.language', 'school.country', 'school.timezone', 'school.locale', 'school.currency'] },
     { key: 'documents', title: 'Printed documents', help: 'The layout and wording of receipts and report cards.', keys: ['documents.templates'] },
   ],

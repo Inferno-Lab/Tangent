@@ -3148,5 +3148,21 @@
  "Occupation": "વ્યવસાય",
  "Highest qualification": "સૌથી ઊંચું ભણતર",
  "Yearly income": "વાર્ષિક આવક",
- "An ID document is a text field": "ઓળખનો દસ્તાવેજ ટેક્સ્ટ ફીલ્ડ હોય છે"
+ "An ID document is a text field": "ઓળખનો દસ્તાવેજ ટેક્સ્ટ ફીલ્ડ હોય છે",
+ "The school’s numbers": "સ્કૂલના નંબર",
+ "Its affiliation, registration and government codes, as documents and returns print them. Which numbers are kept is under the school’s own fields.": "તેનો એફિલિએશન, રજિસ્ટ્રેશન અને સરકારી કોડ, જેમ ડોક્યુમેન્ટ અને રિટર્નમાં છપાય છે. કયા નંબર રાખવા તે સ્કૂલના પોતાના ફીલ્ડમાં છે.",
+ "Board affiliation number": "બોર્ડ એફિલિએશન નંબર",
+ "Board school code": "બોર્ડ સ્કૂલ કોડ",
+ "UDISE code": "UDISE કોડ",
+ "A UDISE code has 11 digits.": "UDISE કોડમાં 11 અંક હોય છે.",
+ "Trust or society": "ટ્રસ્ટ કે સોસાયટી",
+ "{exam}, {day}": "{exam}, {day}",
+ "Registration numbers": "રજિસ્ટ્રેશન નંબર",
+ "The numbers the board and the government know the school by, printed on certificates and returns.": "બોર્ડ અને સરકાર જે નંબરથી સ્કૂલને ઓળખે છે; સર્ટિફિકેટ અને રિટર્ન પર છપાય છે.",
+ "Transfer certificate": "ટ્રાન્સફર સર્ટિફિકેટ",
+ "Leaving report": "લીવિંગ રિપોર્ટ",
+ "Transcript": "ટ્રાન્સક્રિપ્ટ",
+ "NCC, scouts or games": "NCC, સ્કાઉટ કે રમતગમત",
+ "Conduct": "વર્તન",
+ "{year}, {class}: {subjects}. {result}": "{year}, {class}: {subjects}. {result}"
 }

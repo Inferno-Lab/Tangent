@@ -173,7 +173,7 @@ export const MODULES: ModuleManifest[] = localized([
     messages: ['privacy.answered', 'approval.waiting', 'approval.new', 'form.open'],
     imports: ['years', 'terms', 'reporting_periods', 'holidays', 'subjects', 'periods', 'classes', 'class_subjects', 'options', 'student_options'],
     approvals: ['settings'],
-    blocks: { workflows: [], templates: [], series: [], entities: [], vocabulary: ['principal', 'term'] },
+    blocks: { workflows: [], templates: [], series: [], entities: ['school'], vocabulary: ['principal', 'term'] },
     flows: [
       F('Someone decides a request the school’s steps send them; one that waits too long is escalated', ['approvals.read', 'approvals.decide'], ['approvals.read'], { tells: ['approval.new', 'approval.waiting'] }),
       F('A risky change to the school’s settings waits for a second person', ['settings.manage'], ['settings.read'], { decided: 'settings' }),

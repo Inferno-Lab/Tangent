@@ -5,6 +5,7 @@ import {
   formatMessage,
   formatProblem,
   keepStandardFields,
+  checkCustom,
   type CustomFieldsSetting,
   importKind,
   wordsFor,
@@ -202,7 +203,15 @@ export function validateSettingsChanges(
     if (!res.success) problems.push({ key, message: res.error?.issues[0]?.message ?? 'That value is not allowed.' });
     else if (shape2) problems.push({ key, message: shape2 });
     // A school's fields keep its country's standard ones (taking one out hides it).
-    else values[key] = key === 'fields.custom' ? keepStandardFields(res.data as CustomFieldsSetting, where) : res.data;
+    else if (key === 'school.numbers') {
+      // The country's own numbers (a UDISE code, a URN) must have their shape.
+      // shortcut: a pattern on one of the school's own numbers is checked only when its fields change in the same request; pass the school's settings here when one needs it.
+      const defs = keepStandardFields((changes['fields.custom'] ?? {}) as CustomFieldsSetting, where).school ?? [];
+      const { errors } = checkCustom(defs, res.data as Record<string, unknown>, false);
+      const bad = Object.keys(errors)[0];
+      if (bad) problems.push({ key, message: `${defs.find((f) => f.key === bad)?.label ?? bad}: ${errors[bad]}` });
+      else values[key] = res.data;
+    } else values[key] = key === 'fields.custom' ? keepStandardFields(res.data as CustomFieldsSetting, where) : res.data;
   }
   return problems.length ? { ok: false, problems } : { ok: true, values };
 }
