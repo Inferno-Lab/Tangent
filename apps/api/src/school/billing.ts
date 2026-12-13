@@ -4,15 +4,16 @@ import { ApiError } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import type { SettingsService } from './support.js';
 
-type Fee = { id: string; head: string; title: string; amount: number; due_on: string; grade: number | null; category: string | null; choice_id: string | null; plan: string | null; year_id: string | null; starts_on: string | null; label: string | null; status: string | null };
-const FEES = `select f.id, f.head, f.title, f.amount::float8 amount, f.due_on::text, f.grade, f.category, f.choice_id, f.plan, f.year_id, y.starts_on::text, y.label, y.status from fee_structures f left join academic_years y on y.id = f.year_id`;
+type Fee = { id: string; head: string; title: string; amount: number; due_on: string; grade: number | null; category: string | null; choice_id: string | null; plan: string | null; year_id: string | null; starts_on: string | null; label: string | null; status: string | null; at_joining: boolean };
+const FEES = `select f.id, f.head, f.title, f.amount::float8 amount, f.due_on::text, f.grade, f.category, f.choice_id, f.plan, f.year_id, y.starts_on::text, y.label, y.status, f.at_joining from fee_structures f left join academic_years y on y.id = f.year_id`;
 
 /**
  * Who a fee is for, among the students of its grade: a category's own fee only for that category; the everyone fee for the rest,
  * and for a category's students only where the category has no fee of its own for that head that year; a fee for one choice only
- * for those who chose it.
+ * for those who chose it; a fee charged at admission only for those admitted in its year.
  */
 const FOR = `s.status = 'active' and (f.grade is null or c.grade = f.grade)
+  and (not f.at_joining or s.admitted_on >= coalesce((select starts_on from academic_years where id = f.year_id), (select starts_on from academic_years where current), current_date))
   and (f.choice_id is null or exists (select 1 from student_options so where so.student_id = s.id and so.choice_id = f.choice_id))
   and (case when f.category is not null then s.fee_category = f.category
        else s.fee_category is null or not exists (select 1 from fee_structures o where o.category = s.fee_category and o.head = f.head and o.year_id is not distinct from f.year_id and (o.grade is null or o.grade = c.grade)) end)`;
@@ -50,9 +51,13 @@ async function bill(t: TenantCtx, settings: SettingsService, fees: Fee[], o: { s
     const { rows } = await t.pool.query<{ id: string }>(`select s.id from fee_structures f join students s on ($2::text is null or s.id = $2) join classes c on c.id = s.class_id where f.id = $1 and ${FOR}`, [fee.id, o.studentId ?? null]);
     const who = await payers(t, rows.map((x) => x.id));
     const plan = r.plans.find((p) => p.key === fee.plan) ?? null;
+    // A plan dropped before fees kept their plans: the office is told when it bills; a child joining is never held up by it.
+    if (fee.plan && !plan && o.studentId) continue;
     if (fee.plan && !plan) throw new ApiError('conflict', tx('The way “{title}” is paid in parts is no longer in the school’s list. Choose another on the fee first.', { title: fee.title }));
     for (const p of billParts({ title: fee.title, amount: fee.amount, dueOn: fee.due_on }, plan, fee.starts_on ?? fee.due_on)) {
-      if (o.from && p.dueOn < o.from) continue;
+      // A fee charged at admission is due when the student joins, never before.
+      if (fee.at_joining && o.from && p.dueOn < o.from) p.dueOn = o.from;
+      else if (o.from && p.dueOn < o.from) continue;
       const title = p.title.replaceAll('{ay}', fee.label ?? '').replaceAll('{month}', fmtDate(p.dueOn, 'month'));
       const full = await settings.billed(t, fee.head, p.amount);
       const lines = [...who.values()].map((s) => {
@@ -74,6 +79,12 @@ async function bill(t: TenantCtx, settings: SettingsService, fees: Fee[], o: { s
 
 type Q = { query: (q: string, p?: unknown[]) => Promise<{ rows: any[] }> };
 
+/** The heads the server bills on its own, each added to the school's list the first time it is used, after the school's own. */
+const OWN_HEADS = { transport: ['Transport', 800], library: ['Library', 900], certificates: ['Certificates', 910], fine: ['Fines', 920] } as const;
+export async function ownHead(db: Q, key: keyof typeof OWN_HEADS): Promise<void> {
+  await db.query('insert into fee_heads (key, name, sort, concession) values ($1, $2, $3, false) on conflict (key) do nothing', [key, ...OWN_HEADS[key]]);
+}
+
 /**
  * Credit taken back (its receipt cancelled or its cheque returned) that was already spent: the receipts that spent it are taken
  * back too, newest first, so their bills are owed again rather than the credit going below nothing.
@@ -91,6 +102,27 @@ export async function settleCredit(db: Q, studentId: string, reason: string, fro
   }
 }
 
+/**
+ * Students who leave get back what they paid on the school's refundable heads (a caution deposit) as credit: the office sets it
+ * against what they still owe or pays it back (Fees: Pay back). Only money that has cleared counts.
+ */
+export async function returnDeposits(db: Q, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const paid = (await db.query(`select i.student_id, sum(p.amount - p.refunded)::float8 amount from payments p join fee_invoices i on i.id = p.invoice_id
+    join fee_heads h on h.key = i.head and h.refundable where i.student_id = any($1) and p.cancelled_at is null and p.status = 'cleared' group by i.student_id`, [ids])).rows as { student_id: string; amount: number }[];
+  for (const r of paid) if (r.amount > 0) await db.query("insert into fee_credits (id, student_id, amount, note) values ($1,$2,$3,'deposit')", [newId('fcr'), r.student_id, roundMoney(r.amount)]);
+}
+
+/** A leaver who comes back owes their deposit again: what is left of it in their credit is taken back. */
+export async function takeBackDeposits(db: Q, ids: string[]): Promise<void> {
+  for (const id of ids) {
+    const r = (await db.query(`select coalesce(sum(amount) filter (where note in ('deposit','deposit back')), 0)::float8 deposit, coalesce(sum(amount), 0)::float8 balance
+      from fee_credits where student_id = $1`, [id])).rows[0] as { deposit: number; balance: number };
+    const back = roundMoney(Math.min(r.deposit, r.balance));
+    if (back > 0) await db.query("insert into fee_credits (id, student_id, amount, note) values ($1,$2,$3,'deposit back')", [newId('fcr'), id, -back]);
+  }
+}
+
 /** Undoes settleCredit for the receipt `from`: what it took back counts again. */
 export async function unsettleCredit(db: Q, from: string): Promise<void> {
   const back = (await db.query('select receipt_no from fee_credits where note = $1', [`returned:${from}`])).rows as { receipt_no: string }[];
@@ -105,10 +137,11 @@ export const billFee = (t: TenantCtx, settings: SettingsService, fee: Fee): Prom
 /**
  * A student who joins after the school billed a fee gets the parts still to come (due today or later) exactly as everyone else was
  * billed; a part already due is the office's to decide (Fee structure: Add to students), so nobody pays for a term they missed
- * without someone choosing it.
+ * without someone choosing it. A fee charged at admission (a registration fee, a deposit) is billed to them whether or not anyone
+ * else has it yet, due today at the earliest.
  */
 export async function billJoiner(t: TenantCtx, settings: SettingsService, studentId: string): Promise<number> {
-  const fees = (await t.pool.query<Fee>(`${FEES} where y.current is not false and exists (select 1 from fee_invoices x where x.student_id <> $1 and (x.structure_id = f.id or lower(x.title) = lower(f.title)))`, [studentId])).rows;
+  const fees = (await t.pool.query<Fee>(`${FEES} where y.current is not false and (f.at_joining or exists (select 1 from fee_invoices x where x.student_id <> $1 and (x.structure_id = f.id or lower(x.title) = lower(f.title))))`, [studentId])).rows;
   return bill(t, settings, fees, { studentId, from: schoolToday() });
 }
 

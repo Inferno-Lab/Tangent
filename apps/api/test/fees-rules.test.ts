@@ -84,10 +84,18 @@ describe('fees in parts, concessions and years', () => {
       expect(await of(b, 'Second')).toMatchObject({ amount: 600, full: null });
       await call('PATCH', `/v1/students/${a}`, { feeCategory: '' });
       expect(await of(a, 'Second')).toMatchObject({ amount: 600, full: null });
-      // A plan the school dropped stops the bill instead of charging the whole fee at once.
+      // A plan a fee uses cannot be dropped; one dropped before that rule stops the bill instead of charging the whole fee at
+      // once, and never stops a child being admitted.
+      const { version } = (await call('GET', '/v1/settings')).json;
+      const drop = await call('PATCH', '/v1/settings', { expectedVersion: version, changes: { 'fees.plans': [] } });
+      expect(drop.status, JSON.stringify(drop.json)).toBe(400);
+      expect(drop.json.fields['fees.plans']).toMatch(/In two is still used by 1 record/);
       await h.setSettings({ 'fees.plans': [] });
       expect((await call('POST', `/v1/setup/fee_structures/${fee.id}/apply`)).status).toBe(409);
+      const joiner = await call('POST', '/v1/students', { name: 'Plan Joiner', classId: await h.classId('4 A'), dob: '2016-04-02', guardianName: 'Pat Joiner', guardianPhone: '+91 90000 44999' });
+      expect(joiner.status, JSON.stringify(joiner.json)).toBe(201);
     } finally {
+      await (await pool()).pool.query("update fee_structures set plan = null where title = 'Plan check'");
       await h.setSettings({ 'fees.plans': [], 'fees.concessions': [], 'fees.categories': [] });
     }
   });
@@ -237,5 +245,60 @@ describe('late fees and reminders', () => {
       await h.setSettings({ 'fees.reminderDays': [] });
       await t.pool.query("delete from fee_invoices where id in ('inv_rem_a','inv_rem_b')");
     }
+  });
+});
+
+describe('admission fees and deposits', () => {
+  it('bills an admission fee and a deposit to a new student only, gives the deposit back as credit when they leave, and pays it back', async () => {
+    const heads = (await call('GET', '/v1/fees/heads')).json;
+    const put = await call('PUT', '/v1/fees/heads', { heads: [...heads.map((x: any) => ({ key: x.key, name: x.name, concession: x.concession })), { name: 'Caution deposit', concession: false, refundable: true }] });
+    expect(put.status, JSON.stringify(put.json)).toBe(200);
+    expect(put.json.find((x: any) => x.name === 'Caution deposit').refundable).toBe(true);
+    const due = addDays(schoolToday(), -5);
+    for (const row of [{ grade: '4', head: 'caution_deposit', title: 'Deposit check', amount: '5000', due_on: due, at_admission: 'yes' }, { grade: '4', head: 'tuition', title: 'Admission check', amount: '2500', due_on: due, at_admission: 'yes' }]) {
+      const r = await call('PUT', '/v1/setup/fee_structures', { row });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+    }
+    const rows = (await call('GET', '/v1/setup')).json.find((s: any) => s.kind === 'fee_structures').rows;
+    const fee = rows.find((r: any) => r.title === 'Admission check');
+    expect(fee.at_admission).toBe('yes');
+    // Billing it to the grade reaches nobody who was there before the year began.
+    const old = (await call('GET', `/v1/students?classId=${await h.classId('4 A')}`)).json.items[0].id;
+    await call('POST', `/v1/setup/fee_structures/${fee.id}/apply`);
+    const titles = async (id: string) => (await call('GET', `/v1/fees/invoices?studentId=${id}`)).json.map((i: any) => i.title);
+    expect(await titles(old)).not.toContain('Admission check');
+    // A child admitted now is billed both, due today though the fee's date has passed.
+    const made = await call('POST', '/v1/students', { name: 'Deposit Child', classId: await h.classId('4 A'), dob: '2016-03-02', guardianName: 'Dee Parent', guardianPhone: '+91 90000 44321' });
+    expect(made.status, JSON.stringify(made.json)).toBe(201);
+    const id = made.json.id;
+    const bills = (await call('GET', `/v1/fees/invoices?studentId=${id}`)).json;
+    const dep = bills.find((b: any) => b.title === 'Deposit check'), adm = bills.find((b: any) => b.title === 'Admission check');
+    expect(dep?.amount).toBe(5000);
+    expect(adm?.dueOn).toBe(schoolToday());
+    const paid = await call('POST', '/v1/fees/receipts', { studentId: id, method: 'cash', lines: [{ invoiceId: dep.id, amount: 5000 }, { invoiceId: adm.id, amount: 2500 }] });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    // Leaving: the deposit (not the admission fee) becomes credit; coming back takes it back; leaving again gives it again.
+    const credit = async () => (await call('GET', `/v1/fees/credit?studentId=${id}`)).json.balance;
+    const leave = () => call('POST', '/v1/year/leavers', { studentId: id, leftOn: schoolToday(), reason: 'Moved city', kind: 'withdrawn' });
+    expect((await leave()).status).toBe(204);
+    expect(await credit()).toBe(5000);
+    expect((await call('POST', `/v1/year/leavers/${id}/rejoin`)).status).toBe(204);
+    expect(await credit()).toBe(0);
+    await leave();
+    expect(await credit()).toBe(5000);
+    // Paid back at the desk, never more than the credit.
+    expect((await call('POST', `/v1/fees/credit/${id}/pay-back`, { amount: 6000, method: 'cash' })).status).toBe(400);
+    expect((await call('POST', `/v1/fees/credit/${id}/pay-back`, { amount: 5000, method: 'barter' })).status).toBe(400);
+    const back = await call('POST', `/v1/fees/credit/${id}/pay-back`, { amount: 5000, method: 'cash' });
+    expect(back.status, JSON.stringify(back.json)).toBe(200);
+    expect(back.json.balance).toBe(0);
+  });
+
+  it('keeps every head the school is billed to on its list, so the list can always be edited', async () => {
+    // Every test above has billed something (late fines and bounced cheques among them).
+    const db = await pool();
+    expect((await db.pool.query('select distinct head from fee_invoices i where not exists (select 1 from fee_heads h where h.key = i.head)')).rows).toEqual([]);
+    const heads = (await call('GET', '/v1/fees/heads')).json;
+    expect((await call('PUT', '/v1/fees/heads', { heads: heads.map((x: any) => ({ key: x.key, name: x.name, concession: x.concession })) })).status).toBe(200);
   });
 });

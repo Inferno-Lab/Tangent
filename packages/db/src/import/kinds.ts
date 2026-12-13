@@ -641,11 +641,11 @@ const feeHeads = kind<{ keys: Map<string, string>; names: { key: string; name: s
     const twin = !l.keys.has(key) && l.names.find((h) => feeHeadStem(h.name) === feeHeadStem(r.name!));
     return ok(key, !key ? [tx('A fee head needs a name, like Tuition.')] : twin ? [tx('“{p0}” is the same kind of fee as the school’s “{p1}”. Use that name.', { p0: r.name!.trim(), p1: twin.name })] : [], l.keys.has(key));
   },
-  writes: (rows, l) => [{ table: 'fee_heads', pk: ['key'], cols: ['name', 'sort', 'concession'], rows: rows.map((r, i) => ({
-    key: l.keys.get(headKey(r.name!)) ?? headKey(r.name!), name: r.name!.trim(), sort: r.order ? whole(r.order) ?? i + 1 : i + 1, concession: r.concession ? yes(r.concession) : false,
+  writes: (rows, l) => [{ table: 'fee_heads', pk: ['key'], cols: ['name', 'sort', 'concession', 'refundable'], rows: rows.map((r, i) => ({
+    key: l.keys.get(headKey(r.name!)) ?? headKey(r.name!), name: r.name!.trim(), sort: r.order ? whole(r.order) ?? i + 1 : i + 1, concession: r.concession ? yes(r.concession) : false, refundable: r.refundable ? yes(r.refundable) : false,
   })) }],
   totals: (rows) => [{ label: tx('Fee heads'), value: String(rows.length) }],
-  async export(db) { return (await db.query<Row>("select key, name, sort::text as order, case when concession then 'yes' else 'no' end as concession from fee_heads order by sort, name")).rows; },
+  async export(db) { return (await db.query<Row>("select key, name, sort::text as order, case when concession then 'yes' else 'no' end as concession, case when refundable then 'yes' else 'no' end as refundable from fee_heads order by sort, name")).rows; },
 });
 
 const feeKey = (grade: string, title: string) => `${whole(grade) ?? 0}|${lc(title)}`;
@@ -673,13 +673,13 @@ const feeStructures = kind<FeeLookups>({
     const key = feeId(l, r);
     return ok(key, errors, l.ids.has(key));
   },
-  writes: (rows, l) => [{ table: 'fee_structures', pk: ['id'], cols: ['head', 'amount', 'due_on', 'category', 'plan'], rows: rows.map((r) => {
+  writes: (rows, l) => [{ table: 'fee_structures', pk: ['id'], cols: ['head', 'amount', 'due_on', 'category', 'plan', 'at_joining'], rows: rows.map((r) => {
     const cat = catOf(l, r.fee_category) || null;
-    return { id: l.ids.get(feeId(l, r)) ?? newId('fst'), year_id: (r.year?.trim() ? l.years.get(lc(r.year))!.id : l.year) || null, choice_id: (r.option_choice?.trim() && l.choices.get(lc(r.option_choice))) || null, plan: (r.plan?.trim() && listKey(l.plans, r.plan)) || null, grade: r.grade ? whole(r.grade) : null, head: l.heads.get(headKey(r.head!)), title: r.title, amount: money(r.amount!), due_on: isoDay(r.due_on!), category: cat };
+    return { id: l.ids.get(feeId(l, r)) ?? newId('fst'), year_id: (r.year?.trim() ? l.years.get(lc(r.year))!.id : l.year) || null, choice_id: (r.option_choice?.trim() && l.choices.get(lc(r.option_choice))) || null, plan: (r.plan?.trim() && listKey(l.plans, r.plan)) || null, grade: r.grade ? whole(r.grade) : null, head: l.heads.get(headKey(r.head!)), title: r.title, amount: money(r.amount!), due_on: isoDay(r.due_on!), category: cat, at_joining: r.at_admission ? yes(r.at_admission) : false };
   }) }],
   totals: (rows) => [{ label: tx('Fees'), value: String(rows.length) }, { label: tx('Grades'), value: String(new Set(rows.map((r) => r.grade || 'all')).size) }],
   async export(db) { return (await db.query<Row>(`select f.id, coalesce(f.grade::text, '') as grade, f.head, f.title, trim_scale(f.amount)::text as amount, f.due_on::text, coalesce(f.category, '') as fee_category, coalesce(f.plan, '') as plan,
-      coalesce(g.name || ': ' || c.name, '') as option_choice, coalesce(y.label, '') as year from fee_structures f left join academic_years y on y.id = f.year_id left join option_choices c on c.id = f.choice_id left join option_groups g on g.id = c.group_id
+      coalesce(g.name || ': ' || c.name, '') as option_choice, coalesce(y.label, '') as year, case when f.at_joining then 'yes' else 'no' end as at_admission from fee_structures f left join academic_years y on y.id = f.year_id left join option_choices c on c.id = f.choice_id left join option_groups g on g.id = c.group_id
       order by y.starts_on desc nulls last, f.grade nulls first, f.due_on, f.title`)).rows; },
 });
 

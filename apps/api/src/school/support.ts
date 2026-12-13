@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { StaleSettings, newId, recordSettingsVersion, writeSettings } from '@tangent/db';
+import { ListInUse, StaleSettings, newId, recordSettingsVersion, writeSettings } from '@tangent/db';
 import { checkSchoolChanges, maySetting, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import { ApiError, forbidden } from '@tangent/nest-kit';
 import type { Registry } from '@tangent/tenancy';
@@ -93,7 +93,13 @@ export class SettingsService {
   /** Writes checked changes (the school's, or an approved request): the school's audit log, the console's history, the apps told. */
   async apply(t: TenantCtx, actor: { id: string; name: string }, changes: Record<string, unknown>, note: string, expectedVersion?: number): Promise<{ version: number }> {
     const after = await writeSettings(t.pool, { changes, note, expectedVersion, actorId: actor.id, actorName: actor.name })
-      .catch((e) => { throw e instanceof StaleSettings ? new ApiError('conflict', e.message) : e; });
+      .catch((e) => {
+        if (e instanceof ListInUse) {
+          const m = tx('{names} is still used by {count, plural, one {# record} other {# records}}. Keep it, or change those records first.', { names: e.names.join(', '), count: e.count });
+          throw new ApiError('validation', m, { fields: { [e.key]: m } });
+        }
+        throw e instanceof StaleSettings ? new ApiError('conflict', e.message) : e;
+      });
     this.cache.delete(t.info.slug);
     this.resolved.delete(t.info.slug);
     await recordSettingsVersion(this.registry.pool, t.info.id, after, note, `${actor.name} (school)`);

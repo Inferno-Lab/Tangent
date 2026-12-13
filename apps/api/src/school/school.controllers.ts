@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { ChequeResult, ReceiptCreate, type FeeCredit, type ReceiptDone, ConcessionPut, type ConcessionRow,
+import { ChequeResult, CreditPayBack, ReceiptCreate, type FeeCredit, type ReceiptDone, ConcessionPut, type ConcessionRow,
   schoolToday, tx, SchoolSettingsPatch, type SchoolSettingsView, StudentLeaveInput, REGISTER_PARTS, RoomSave, RoomBookingCreate, PeriodTimesPut, type RoomRow, type RoomDay, type PeriodTimesRow, type CoverRow, type LessonOn,
   APPROVAL_KINDS, ApprovalDecision, AssignFee, FeeHeadsPut, AttendanceDayPut, PeriodMarksPut, CoverRequest, SlotCreate, WaiverRequest, ReceiptCancel, IsoDate, MessageRequest, NoticeCreate, PaymentCreate, SlotPatch, StudentCreate, StudentImport, StudentPatch, GuardiansPut, StudentQuery, StudentFilter,
   type ApprovalRow, type AttendanceDay, type AttendanceWeekPoint, type PeriodRoll, type AuditRow, type ClassInfo, type ContactReveal, type DashboardData, type FeeHead, type FeeSummary, type ImportResult, type InvoiceRow, type InvoiceDetail,
@@ -214,6 +214,12 @@ export class FeesController {
   @Get('credit') @Require('fees.read')
   credit(@Tenant() t: TenantCtx, @Query(new ZodPipe(InvoiceQuery)) q: z.infer<typeof InvoiceQuery>): Promise<FeeCredit> {
     return this.fees.credit(t, q.studentId);
+  }
+
+  // Credit is paid back by someone who may refund.
+  @Post('credit/:studentId/pay-back') @HttpCode(200) @Require('fees.refund')
+  payBack(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('studentId') id: string, @Body(new ZodPipe(CreditPayBack)) body: CreditPayBack): Promise<FeeCredit> {
+    return this.fees.payBack(t, u, id, body);
   }
 
   // A cheque is cleared or bounced by whoever banks the school's money: someone who may refund.

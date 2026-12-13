@@ -156,11 +156,11 @@ export type MessageRequest = z.infer<typeof MessageRequest>;
 export const FeeHeadKey = z.string().regex(/^[a-z0-9_]{1,40}$/, 'Choose a kind of fee');
 
 /** A kind of fee the school charges. The list is the school's own data, edited with its fee structures. */
-export interface FeeHead { key: string; name: string; sort: number; concession: boolean }
+export interface FeeHead { key: string; name: string; sort: number; concession: boolean; refundable: boolean }
 /** A fee head's name reduced to what two spellings of one kind of fee share ("Activity", "activities", "Activities "), so a twin is caught. */
 export const feeHeadStem = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/ies$/, 'y').replace(/(s|x|z|ch|sh)es$/, '$1').replace(/([^s])s$/, '$1');
 export const FeeHeadsPut = z.object({
-  heads: z.array(z.object({ key: FeeHeadKey.optional(), name: z.string().trim().min(2, 'Name the fee head').max(40), concession: z.boolean().default(false) })).min(1).max(30)
+  heads: z.array(z.object({ key: FeeHeadKey.optional(), name: z.string().trim().min(2, 'Name the fee head').max(40), concession: z.boolean().default(false), refundable: z.boolean().optional() })).min(1).max(30)
     .superRefine((heads, ctx) => heads.forEach((h, i) => {
       const twin = heads.findIndex((o) => feeHeadStem(o.name) === feeHeadStem(h.name));
       if (twin < i) ctx.addIssue({ code: 'custom', path: [i, 'name'], message: `This is the same kind of fee as “${heads[twin]!.name}”. Keep one.` });
@@ -383,6 +383,10 @@ export interface ReceiptDone { receiptNo: string; total: number; credit: number;
 /** A cheque cleared, or bounced (the receipt leaves the totals and the school's charge is billed). */
 export const ChequeResult = z.object({ cleared: z.boolean(), reason: z.string().trim().max(200).default('') });
 export type ChequeResult = z.infer<typeof ChequeResult>;
+
+/** Credit (a deposit back, or money paid beyond the bills) given back to the family at the desk. */
+export const CreditPayBack = z.object({ amount: Money(), method: z.string().trim().min(1, 'Choose how it is paid back').max(40) });
+export type CreditPayBack = z.infer<typeof CreditPayBack>;
 
 export interface InvoiceRow {
   id: string;

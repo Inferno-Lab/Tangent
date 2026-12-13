@@ -1,4 +1,4 @@
-import type { ChequeResult, FeeCredit, ReceiptCreate, ReceiptDone, ConcessionPut, ConcessionRow,
+import type { ChequeResult, CreditPayBack, FeeCredit, ReceiptCreate, ReceiptDone, ConcessionPut, ConcessionRow,
   YearResults, AreasPut, WaiverPut, TaughtRow, OptionGroup, OptionStudent, OptionsPut,
   FormInput, SessionRow, FormRow, FormResponseRow, ChangeRequestCreate, ChangeRequestRow, PasswordChange, ReportQuery, EventReply, InvoiceDetail, WaiverRequest, ReceiptCancel, SlotCreate, WeekOf, StudentPatch, GuardiansPut, GuardianRow, DataRequestCreate, DataRequestDecision, DataRequestRow, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EnquiryRow, EventRow, EventSave, ExamCreate, ExamMarksPut, ExamMarksView, ExamResults, ExamRow,
   HomeworkCreate, HomeworkDetail, HomeworkMarks, HomeworkRow, InvoiceListQuery, InvoiceListRow, InvoiceListSummary, ReceiptRow, ReportData, ReportInfo, RoleDefSave, RoleRow, StudentLeaveInput, ApplyInfo, EnquiryApply, RegisterPart, RoomRow, RoomSave, RoomDay, RoomBookingCreate, PeriodTimesRow, PeriodTimesPut, ExamRemarksPut, StaffCreate, StaffPatch, StaffRow, StaffName,
@@ -80,6 +80,7 @@ export function schoolApi(h: Http) {
       receipt: (b: ReceiptCreate) => h.post<ReceiptDone>('/v1/fees/receipts', b),
       family: (studentId: string) => h.get<{ studentId: string; name: string; className: string; bills: InvoiceRow[] }[]>('/v1/fees/family', { studentId }),
       credit: (studentId: string) => h.get<FeeCredit>('/v1/fees/credit', { studentId }),
+      payBack: (studentId: string, b: CreditPayBack) => h.post<FeeCredit>(`/v1/fees/credit/${encodeURIComponent(studentId)}/pay-back`, b),
       cheque: (receiptNo: string, b: ChequeResult) => h.post<void>(`/v1/fees/receipts/${encodeURIComponent(receiptNo)}/cheque`, b),
       concessions: (studentId: string) => h.get<ConcessionRow[]>('/v1/fees/concessions', { studentId }),
       giveConcession: (b: ConcessionPut) => h.put<ConcessionRow[]>('/v1/fees/concessions', b),

@@ -3,7 +3,7 @@ import { activeFeatures, activeModules, moduleByKey, resolveConfig, validateSett
 import {
   ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, packVersion, type PackGiven, type PackPart,
   type ActionRow, type ChangeRequestRow, type ConfigTemplateRow, type ConfigVersionRow, type EffectiveConfig, type EntitlementDoc, type RoleDef, type SchoolConfig } from '@tangent/contracts';
-import { RoleError, StaleSettings, deleteRole, newId, readSettings, recordSettingsVersion, saveRole, writeSettings, type pg } from '@tangent/db';
+import { ListInUse, RoleError, StaleSettings, deleteRole, newId, readSettings, recordSettingsVersion, saveRole, writeSettings, type pg } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
 import { z } from 'zod';
 import { Actions } from './actions.js';
@@ -166,7 +166,13 @@ export class ConfigService implements OnModuleInit {
     const unknown = resets.find((k) => !(k in SETTINGS_META));
     if (unknown) throw new ApiError('validation', 'That setting does not exist.', { fields: { [unknown]: 'That setting does not exist.' } });
     const after = await this.school(schoolId, (p) => writeSettings(p, { changes: { ...checked.values, ...Object.fromEntries(resets.map((k) => [k, null])) }, expectedVersion: patch.expectedVersion, note: patch.note, actorId: null, actorName: `Tangent · ${by}` }))
-      .catch((e) => { throw e instanceof StaleSettings ? new ApiError('conflict', 'Someone else changed this school’s configuration a moment ago. Reload to see their change.') : e; });
+      .catch((e) => {
+        if (e instanceof ListInUse) {
+          const m = `${e.names.join(', ')} is still used by ${e.count} ${e.count === 1 ? 'record' : 'records'}. Keep it, or change those records first.`;
+          throw new ApiError('validation', m, { fields: { [e.key]: m } });
+        }
+        throw e instanceof StaleSettings ? new ApiError('conflict', 'Someone else changed this school’s configuration a moment ago. Reload to see their change.') : e;
+      });
     if (after.changes.length) {
       await recordSettingsVersion(this.db.pool, schoolId, after, patch.note ?? '', by);
       await this.db.audit(by, 'config.changed', 'school', schoolId, { keys: after.changes.map((c) => c.key).join(', ') });

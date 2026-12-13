@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { SchoolSettingsSchema, type SchoolSettings } from '@tangent/contracts';
 import { newId } from './ids.js';
 
 type Q = pg.Pool | pg.PoolClient;
@@ -23,6 +24,39 @@ export interface SettingsWrite {
   actorName: string;
 }
 
+/**
+ * The records that keep a list setting's keys: an item a record still names cannot be taken off the list (it would name nothing).
+ * A list with `active` turns an item off instead; one without is kept until those records change.
+ */
+const LIST_KEPT_IN: Partial<Record<keyof SchoolSettings, [table: string, column: string][]>> = {
+  'fees.categories': [['students', 'fee_category'], ['fee_structures', 'category']], 'fees.plans': [['fee_structures', 'plan']],
+  'transport.slabs': [['transport_stops', 'slab']], 'lists.relationships': [['guardians', 'relation']], 'lists.genders': [['students', 'gender']],
+  'lists.bloodGroups': [['students', 'blood_group']], 'classes.mediums': [['classes', 'medium']], 'classes.subjectKinds': [['class_subjects', 'kind']],
+  'exams.types': [['exams', 'kind']], 'library.itemTypes': [['library_books', 'item_type']], 'diary.kinds': [['diary_entries', 'kind']],
+};
+
+/** A list item taken off while records still name it. */
+export class ListInUse extends Error {
+  constructor(readonly key: string, readonly names: string[], readonly count: number) {
+    super(`${names.join(', ')} is still used by ${count} records.`);
+  }
+}
+
+async function keptItems(client: pg.PoolClient, before: Record<string, unknown>, changes: Record<string, unknown>): Promise<void> {
+  for (const key of Object.keys(changes) as (keyof SchoolSettings)[]) {
+    const uses = LIST_KEPT_IN[key];
+    if (!uses) continue;
+    const field = SchoolSettingsSchema.shape[key];
+    const items = (v: unknown) => { const r = field.safeParse(v ?? undefined); return ((r.success ? r.data : field.parse(undefined)) ?? []) as { key: string; name: string }[]; };
+    const after = new Set(items(changes[key]).map((i) => i.key));
+    const gone = items(before[key]).filter((i) => !after.has(i.key));
+    if (!gone.length) continue;
+    let count = 0;
+    for (const [table, column] of uses) count += Number((await client.query<{ n: string }>(`select count(*) n from ${table} where ${column} = any($1)`, [gone.map((i) => i.key)])).rows[0]!.n);
+    if (count) throw new ListInUse(key, gone.map((i) => i.name), count);
+  }
+}
+
 export class StaleSettings extends Error {
   constructor() {
     super('Someone else changed these settings a moment ago. Reload to see their change.');
@@ -40,6 +74,7 @@ export async function writeSettings(pool: pg.Pool, w: SettingsWrite): Promise<{ 
     await client.query("select pg_advisory_xact_lock(hashtext('settings'))");
     const before = await readSettings(client);
     if (w.expectedVersion !== undefined && w.expectedVersion !== before.version) throw new StaleSettings();
+    await keptItems(client, before.values, w.changes);
     const resets = Object.keys(w.changes).filter((k) => w.changes[k] === null);
     for (const [k, v] of Object.entries(w.changes)) {
       if (v === null) continue;

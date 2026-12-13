@@ -202,7 +202,8 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     bulkExport: () => void download([...sel]),
     bulkInvite: () => void app.api.students.invite([...sel]).then((r) => say(r.sent ? tr('admin.students_page.invited_to_the_app', { sent: r.sent }) : tr('admin.students_page.no_family_has_a_phone'))).catch((e: Error) => say(e.message, 'bad')),
     drOn: !!openId, close: closeDrawer, files: openId ? <><StudentFees id={openId} say={(m) => say(m)} /><StudentFiles id={openId} say={say} />{detail.data && <StudentAccount s={detail.data} say={(m) => say(m)} />}</> : null,
-    canCollect: has.fees && app.user.permissions.includes('fees.collect') && !detail.data?.left,
+    // A leaver still owing settles at the desk too (a deposit they get back is offered as credit).
+    canCollect: has.fees && app.user.permissions.includes('fees.collect') && (!detail.data?.left || (detail.data.amountDue ?? 0) > 0),
     d: (() => { const s = detail.data;
       if (!s) return { n: '…', ini: '', bg: 'var(--s2)', fg: 'var(--ink3)', adm: '', roll: '', cls: '', house: null, route: null, fcls: 'due', fees: '', att: 0, exam: '–', examName: tr('admin.students_page.latest_test'), homework: '–', library: 0, show: { att: false, exam: false, hw: false, lib: false }, rollTitle: '', rollAria: '', gi: '', g: '', activity: [] as { label: string; sub: string; color: string }[] };
       const t = tintFor(s.name);

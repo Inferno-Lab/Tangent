@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fmtMoney, type ConcessionRow, type InvoiceRow } from '@tangent/contracts';
-import { EmptyNote, FormError, Skeleton, t } from '@tangent/web-ui';
+import { amountText, currencySymbol, fmtMoney, readAmount, type ConcessionRow, type FeeCredit, type InvoiceRow } from '@tangent/contracts';
+import { EmptyNote, FormError, NumberField, SelectField, Skeleton, t } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AreaField, dateLabel, problem } from '../../app/kit';
 import { useShellChrome } from '../../app/Layout';
@@ -31,8 +31,43 @@ export function StudentFees({ id, say }: { id: string; say: (m: string) => void 
           ))}
         </div>
       )}
-      {(credit.data?.balance ?? 0) > 0 && <div className="kv"><span>{t('admin.student_fees.credit')}<small style={{ display: 'block' }}>{t('admin.student_fees.credit_body')}</small></span><b className="num">{fmtMoney(credit.data!.balance)}</b></div>}
+      {(credit.data?.balance ?? 0) > 0 && <Credit credit={credit.data!} studentId={id} say={say} may={app.user.permissions.includes('fees.refund')} />}
       {given.data?.map((c) => <Concession key={c.key} c={c} studentId={id} say={say} may={app.user.permissions.includes('fees.waive')} />)}
+    </div>
+  );
+}
+
+/** What the student has in credit (paid ahead, or a leaver's deposit back), and paying it back at the desk for someone who may refund. */
+function Credit({ credit, studentId, say, may }: { credit: FeeCredit; studentId: string; say: (m: string) => void; may: boolean }) {
+  const app = useApp();
+  const qc = useQueryClient();
+  const methods = useShellChrome().shell?.school.paymentMethods ?? [];
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState(amountText(credit.balance));
+  const [method, setMethod] = useState(methods[0]?.key ?? 'cash');
+  const [err, setErr] = useState<Record<string, string>>({});
+  const deposit = credit.moves.some((m) => m.note === 'deposit');
+  const save = useMutation({
+    mutationFn: () => app.api.fees.payBack(studentId, { amount: readAmount(amount) ?? 0, method }),
+    onSuccess: (c) => { qc.setQueryData(['invoices', 'credit', studentId], c); setOpen(false); setErr({}); say(t('admin.student_fees.paid_back', { amount: fmtMoney(readAmount(amount) ?? 0) })); },
+    onError: (e) => setErr(problem(e)),
+  });
+  return (
+    <div style={{ marginTop: 8 }}>
+      <div className="kv"><span>{t('admin.student_fees.credit')}<small style={{ display: 'block' }}>{t(deposit ? 'admin.student_fees.credit_deposit' : 'admin.student_fees.credit_body')}</small></span>
+        <b className="num">{fmtMoney(credit.balance)}</b></div>
+      {may && !open && <div className="tgrow" style={{ justifyContent: 'flex-end' }}><button className="btn sm" onClick={() => { setAmount(amountText(credit.balance)); setOpen(true); }}>{t('admin.student_fees.pay_back')}</button></div>}
+      {open && (
+        <div className="stack" style={{ marginTop: 8 }}>
+          <div className="two">
+            <NumberField label={t('admin.student_fees.amount', { currencySymbol: currencySymbol() })} placeholder={amountText(credit.balance)} value={amount} onChange={(x) => { setAmount(x); setErr({}); }} error={err.amount} min={0} decimals />
+            <SelectField label={t('admin.student_fees.paid_back_by')} value={method} onChange={(x) => { setMethod(x); setErr({}); }} error={err.method} options={methods.map((m) => ({ value: m.key, label: m.name }))} />
+          </div>
+          <FormError err={err} />
+          <div className="tgrow"><button className="btn" onClick={() => { setOpen(false); setErr({}); }}>{t('admin.student_account.cancel')}</button>
+            <button className="btn pri" disabled={save.isPending || !(readAmount(amount) ?? 0)} onClick={() => save.mutate()}>{t('admin.student_fees.pay_back')}</button></div>
+        </div>
+      )}
     </div>
   );
 }

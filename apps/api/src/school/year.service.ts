@@ -3,6 +3,7 @@ import { roundToCurrency, schoolToday, type LeaverInput, type LeavingDetails, ty
 import { newId, type Job } from '@tangent/db';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
+import { returnDeposits, takeBackDeposits } from './billing.js';
 import { HubService } from './hub.service.js';
 import { AuditService, SettingsService } from './support.js';
 
@@ -172,6 +173,7 @@ export class YearService implements OnModuleInit {
            leaving_reason = case when m.status = 'left' then null else s.leaving_reason end,
            leaving_kind = case when m.status = 'left' then null else s.leaving_kind end
          from jsonb_to_recordset($1::jsonb) as m("studentId" text, "fromClassId" text, status text) where s.id = m."studentId"`, [JSON.stringify(latest.moves)]);
+      await takeBackDeposits(client, latest.moves.filter((m) => m.status === 'left').map((m) => m.studentId));
       await client.query('update promotion_runs set undone_at = now() where id = $1', [runId]);
       await client.query('commit');
     } catch (e) {
@@ -219,7 +221,7 @@ export class YearService implements OnModuleInit {
   }
 }
 
-type Db = { query: (sql: string, values: unknown[]) => Promise<{ rowCount: number | null }> };
+type Db = { query: (sql: string, values?: unknown[]) => Promise<{ rowCount: number | null; rows: any[] }> };
 
 /** Records that a student left: the day, why and where to; they come off the roll and give up what held a place for them. */
 export async function markLeft(db: Db, studentId: string, b: LeavingDetails): Promise<void> {
@@ -233,15 +235,17 @@ export async function markLeft(db: Db, studentId: string, b: LeavingDetails): Pr
 export async function putBack(db: Db, studentId: string): Promise<void> {
   const r = await db.query("update students set status = 'active', left_on = null, leaving_reason = null, leaving_kind = null, transfer_to = null where id = $1 and status = 'left' and erased_at is null", [studentId]);
   if (!r.rowCount) throw notFound('That student');
+  await takeBackDeposits(db, [studentId]);
 }
 
 /**
  * A student who leaves gives up what holds a place for them: their seat on a bus, their places in the library's queue, their
  * meeting times still to come, and requests still waiting for leave or an early pick-up. What they owe (fees, books out) and
- * what they may still ask for (a transfer certificate) stay with the office.
+ * what they may still ask for (a transfer certificate) stay with the office; a deposit they paid becomes their credit.
  */
 async function letGo(db: Db, ids: string[]): Promise<void> {
   if (!ids.length) return;
+  await returnDeposits(db, ids);
   await db.query('delete from transport_assignments where student_id = any($1)', [ids]);
   await db.query("update library_reservations set status = 'cancelled', cancel_reason = 'Left the school' where student_id = any($1) and status in ('waiting','ready')", [ids]);
   await db.query("update meeting_slots set student_id = null, booked_by = null, booked_mode = null, note = '', booked_at = null where student_id = any($1) and starts_at > now()", [ids]);

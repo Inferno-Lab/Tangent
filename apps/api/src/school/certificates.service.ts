@@ -19,6 +19,7 @@ import { DocumentsService } from './documents.service.js';
 import { FamilyService } from './family.service.js';
 import { FilesService } from './files.service.js';
 import { pdf, sendPdf } from './pdf.js';
+import { ownHead } from './billing.js';
 import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
 import { markLeft, putBack } from './year.service.js';
 
@@ -211,7 +212,7 @@ export class CertificatesService implements OnModuleInit {
       let invoice: string | null = null;
       if (fees) {
         invoice = newId('inv');
-        await client.query("insert into fee_heads (key, name, sort, concession) values ('certificates', 'Certificates', 910, false) on conflict (key) do nothing");
+        await ownHead(client, 'certificates');
         await client.query('insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,$3,$4,$5,$6)',
           [invoice, b.studentId, 'certificates', type.name.slice(0, 80), await this.settings.billed(t, 'certificates', price), schoolToday()]);
       }

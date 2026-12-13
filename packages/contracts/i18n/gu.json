@@ -3218,5 +3218,13 @@
  "Neither this route nor its stops’ bands have a fee. Set one first.": "ન આ રૂટની કે ન તેના સ્ટોપના બેન્ડની કોઈ ફી છે. પહેલાં ફી લખો.",
  "The last month comes after the first": "છેલ્લો મહિનો પહેલા પછી આવે",
  "Choose a date": "તારીખ પસંદ કરો",
- "Band is one of the school’s: {names}.": "બેન્ડ શાળાનાં આમાંથી એક છે: {names}."
+ "Band is one of the school’s: {names}.": "બેન્ડ શાળાનાં આમાંથી એક છે: {names}.",
+ "Paid back when the student leaves (a deposit)": "સ્ટુડન્ટ જાય ત્યારે પાછી (ડિપોઝિટ)",
+ "no": "ના",
+ "Only when a student is admitted": "ફક્ત એડમિશન વખતે",
+ "At most {amount} can be paid back.": "વધુમાં વધુ {amount} પાછા આપી શકાય.",
+ "That is more than the credit.": "આ ક્રેડિટ કરતાં વધારે છે.",
+ "Paid credit back": "ક્રેડિટ પાછી આપી",
+ "Choose how it is paid back": "કેવી રીતે પાછું આપવું તે પસંદ કરો",
+ "{names} is still used by {count, plural, one {# record} other {# records}}. Keep it, or change those records first.": "{names} હજી {count, plural, one {# રેકોર્ડ} other {# રેકોર્ડ}}માં વપરાય છે. તેને રાખો, અથવા પહેલાં તે રેકોર્ડ બદલો."
 }

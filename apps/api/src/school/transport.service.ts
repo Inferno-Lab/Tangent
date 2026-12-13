@@ -5,6 +5,7 @@ import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
+import { ownHead } from './billing.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
 
 type User = { id: string; name: string };
@@ -187,7 +188,7 @@ export class TransportService implements OnModuleInit {
     const [by, per, slabs] = await Promise.all([this.settings.value<string>(t, 'transport.feeBy', 'route'), this.settings.value<string>(t, 'transport.feePer', 'bill'),
       this.settings.value<{ key: string; amount: number }[]>(t, 'transport.slabs', [])]);
     if (per === 'month' && (!b.from || !b.to)) throw new ApiError('validation', tx('Choose the months this bill covers.'), { fields: { [b.from ? 'to' : 'from']: tx('Choose a month') } });
-    await t.pool.query("insert into fee_heads (key, name, sort, concession) values ('transport', 'Transport', 800, false) on conflict (key) do nothing");
+    await ownHead(t.pool, 'transport');
     const riders = (await t.pool.query<{ student_id: string; slab: string | null; since: string | null }>(
       `select a.student_id, sp.slab, to_char(a.since, 'YYYY-MM') since from transport_assignments a join students s on s.id = a.student_id and s.status = 'active'
        left join transport_stops sp on sp.id = a.stop_id where a.route_id = $1`, [routeId])).rows;

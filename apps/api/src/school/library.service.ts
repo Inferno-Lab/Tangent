@@ -4,6 +4,7 @@ import { newId, type Job } from '@tangent/db';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
+import { ownHead } from './billing.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
 
 type User = { id: string; name: string };
@@ -199,7 +200,7 @@ export class LibraryService implements OnModuleInit {
     let invoiceId: string | null = null;
     // A student's fine goes on their family's fees (a "Library" fee head is added the first time); staff settle at the desk.
     if (fine > 0 && b.fine === 'bill' && l.student_id && (await this.settings.effective(t)).modules.includes('fees')) {
-      await t.pool.query("insert into fee_heads (key, name, sort, concession) values ('library', 'Library', 900, false) on conflict (key) do nothing");
+      await ownHead(t.pool, 'library');
       invoiceId = newId('inv');
       await t.pool.query('insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,$3,$4,$5,$6)',
         [invoiceId, l.student_id, 'library', (b.outcome === 'lost' ? tx('Lost book: {title}', { title: l.title }) : b.outcome === 'damaged' ? tx('Damaged book: {title}', { title: l.title }) : tx('Library fine: {title}', { title: l.title })).slice(0, 80), await this.settings.billed(t, 'library', fine), addDays(today, 14)]);

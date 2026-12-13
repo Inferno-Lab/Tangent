@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { nextNumber, newId } from '@tangent/db';
-import { taxRateOn, type ApprovalKind, type ChequeResult, type FeeCredit, type ReceiptCreate, type ReceiptDone, type Concession, type ConcessionPut, type ConcessionRow, type LateRule, fmtDate, schoolCurrency, roundToCurrency, roundMoney, currencyDigits, fmtMoney, addDays, dayName, dayMonth, schoolToday, type FeeHead, type FeeHeadsPut, type FeeSummary, type InvoiceDetail, type InvoiceRow, type PaymentCreate, type ReceiptCancel, type WaiverRequest, type ReceiptTax, receiptTax, tx } from '@tangent/contracts';
+import { taxRateOn, type ApprovalKind, type ChequeResult, type CreditPayBack, type FeeCredit, type ReceiptCreate, type ReceiptDone, type Concession, type ConcessionPut, type ConcessionRow, type LateRule, fmtDate, schoolCurrency, roundToCurrency, roundMoney, currencyDigits, fmtMoney, addDays, dayName, dayMonth, schoolToday, type FeeHead, type FeeHeadsPut, type FeeSummary, type InvoiceDetail, type InvoiceRow, type PaymentCreate, type ReceiptCancel, type WaiverRequest, type ReceiptTax, receiptTax, tx } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { approvalText, keep } from './approval-text.js';
-import { reprice, settleCredit } from './billing.js';
+import { ownHead, reprice, settleCredit } from './billing.js';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
 
@@ -132,7 +132,7 @@ export class FeesService {
 
   /** The school's fee heads, in its order. */
   async heads(t: TenantCtx): Promise<FeeHead[]> {
-    return (await t.pool.query<FeeHead>('select key, name, sort, concession from fee_heads order by sort, name')).rows;
+    return (await t.pool.query<FeeHead>('select key, name, sort, concession, refundable from fee_heads order by sort, name')).rows;
   }
 
   /**
@@ -142,7 +142,7 @@ export class FeesService {
   async setHeads(t: TenantCtx, body: FeeHeadsPut, by: { id: string; name: string }): Promise<FeeHead[]> {
     if (!(await this.settings.value<boolean>(t, 'feeStructures.schoolEdits', true))) throw new ApiError('forbidden', 'Tangent keeps this school’s fee heads. Ask Tangent to change them.');
     const slug = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'fee';
-    const next = body.heads.map((h, i) => ({ key: h.key ?? slug(h.name), name: h.name, sort: i + 1, concession: h.concession }));
+    const next = body.heads.map((h, i) => ({ key: h.key ?? slug(h.name), name: h.name, sort: i + 1, concession: h.concession, refundable: h.refundable ?? null }));
     if (new Set(next.map((h) => h.key)).size !== next.length) throw new ApiError('validation', 'Two fee heads have the same name.');
     const used = (await t.pool.query<{ head: string }>('select distinct head from fee_invoices union select distinct head from fee_structures')).rows.map((r) => r.head);
     const dropped = used.filter((k) => !next.some((h) => h.key === k));
@@ -156,7 +156,7 @@ export class FeesService {
       await client.query('begin');
       await client.query('delete from fee_heads where not (key = any($1::text[]))', [next.map((h) => h.key)]);
       for (const h of next) {
-        await client.query('insert into fee_heads (key, name, sort, concession, updated_at) values ($1,$2,$3,$4,now()) on conflict (key) do update set name = excluded.name, sort = excluded.sort, concession = excluded.concession, updated_at = now()', [h.key, h.name, h.sort, h.concession]);
+        await client.query('insert into fee_heads (key, name, sort, concession, refundable, updated_at) values ($1,$2,$3,$4,coalesce($5, false),now()) on conflict (key) do update set name = excluded.name, sort = excluded.sort, concession = excluded.concession, refundable = coalesce($5, fee_heads.refundable), updated_at = now()', [h.key, h.name, h.sort, h.concession, h.refundable]);
       }
       await client.query('commit');
     } catch (err) {
@@ -261,6 +261,8 @@ export class FeesService {
         else if (bill.owed <= 0) fields[`lines.${i}.amount`] = tx('{title} is already paid.', { title: bill.title });
         else if (l.amount > bill.owed + 1e-9) fields[`lines.${i}.amount`] = tx('At most {p0}.', { p0: fmtMoney(bill.owed) });
       });
+      // Every bill already paid (a second click, or paid online a moment ago) is a conflict, as the online checkout says it.
+      if (bills.length === b.lines.length && bills.every((x) => x.owed <= 0)) throw new ApiError('conflict', bills.length === 1 ? 'That fee is already paid.' : tx('These fees are already paid.'));
       if (Object.keys(fields).length) throw new ApiError('validation', Object.values(fields)[0]!, { fields });
       if (credit) {
         const have = Number((await client.query<{ n: string }>('select coalesce(sum(amount), 0) n from fee_credits where student_id = $1', [b.studentId])).rows[0]!.n);
@@ -312,6 +314,31 @@ export class FeesService {
   }
 
   /**
+   * Gives credit back at the desk: a leaver's deposit, or money paid beyond the bills. Never more than the credit there is.
+   * shortcut: a desk pay-back is not held for a second person above fees.refundApprovalAbove (that rule holds online refunds); add a
+   * request kind for it when a school asks.
+   */
+  async payBack(t: TenantCtx, user: { id: string; name: string }, studentId: string, b: CreditPayBack): Promise<FeeCredit> {
+    await this.checkMethod(t, b.method);
+    const client = await t.pool.connect();
+    try {
+      await client.query('begin');
+      if (!(await client.query('select 1 from students where id = $1 for update', [studentId])).rowCount) throw notFound('That student');
+      const have = Number((await client.query<{ n: string }>('select coalesce(sum(amount), 0) n from fee_credits where student_id = $1', [studentId])).rows[0]!.n);
+      if (b.amount <= 0 || b.amount > have) throw new ApiError('validation', tx('At most {amount} can be paid back.', { amount: fmtMoney(Math.max(0, have)) }), { fields: { amount: tx('That is more than the credit.') } });
+      await client.query("insert into fee_credits (id, student_id, amount, note, by_name) values ($1,$2,$3,$4,$5)", [newId('fcr'), studentId, -b.amount, `paid back:${b.method}`, user.name]);
+      await client.query('commit');
+    } catch (err) {
+      await client.query('rollback').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'fees.creditPaidBack', entity: 'student', entityId: studentId, detail: { amount: b.amount, method: b.method } });
+    return this.credit(t, studentId);
+  }
+
+  /**
    * A cheque cleared, or bounced: a bounce takes the whole receipt out of the totals (its bills are owed again, its credit goes
    * back) and bills the school's charge as a fine. Either way it is said once.
    */
@@ -329,6 +356,7 @@ export class FeesService {
         await client.query("insert into fee_credits (id, student_id, amount, receipt_no, note, by_name) select $1, student_id, -sum(amount), $2, 'bounced', $3 from fee_credits where receipt_no = $2 and note = 'paid' group by student_id having sum(amount) <> 0", [newId('fcr'), receiptNo, user.name]);
         for (const s of new Set(lines.map((l) => l.student_id))) await settleCredit(client, s, tx('Its credit came from cheque {number}, which was returned.', { number: receiptNo }), receiptNo);
         const charge = await this.settings.billed(t, 'fine', await this.settings.value<number>(t, 'fees.bounceCharge', 0));
+        if (charge > 0) await ownHead(client, 'fine');
         if (charge > 0) await client.query("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,'fine',$3,$4,$5)", [newId('inv'), lines[0]!.student_id, tx('Cheque returned: {number}', { number: receiptNo }), charge, schoolToday()]);
       }
       await client.query('commit');
@@ -410,6 +438,7 @@ export class FeesService {
             await client.query('update fee_fines set amount = $3 where invoice_id = $1 and month = $2', [r.id, key, want]);
           } else {
             const fineId = newId('inv');
+            await ownHead(client, 'fine');
             await client.query("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,'fine',$3,$4,$5)", [fineId, r.student_id, tx('Late fee: {title}', { title: label }), amount, day]);
             await client.query('insert into fee_fines (id, invoice_id, fine_invoice_id, month, amount) values ($1,$2,$3,$4,$5)', [newId('fin'), r.id, fineId, key, want]);
           }

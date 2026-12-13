@@ -33,7 +33,7 @@ export const SCHOOL_AUDIT_WORDS: Record<string, string> = localizedLabels({
   'message.handed': 'Handed a conversation to a colleague', 'message.sent': 'Sent a message', 'message.started': 'Started a conversation',
   'notice.deleted': 'Deleted a notice', 'notice.draft': 'Saved a notice as a draft', 'notice.edited': 'Changed a notice', 'notice.edited_for_approval': 'Changed a notice and sent it for approval',
   'notice.pending': 'Sent a notice for approval', 'notice.published': 'Sent out a notice', 'notice.reminded': 'Reminded families about a notice', 'notice.scheduled': 'Scheduled a notice',
-  'payment.recorded': 'Recorded a payment', 'cheque.cleared': 'Marked a cheque cleared', 'cheque.bounced': 'Marked a cheque bounced', 'photos.import': 'Added student photos',
+  'payment.recorded': 'Recorded a payment', 'cheque.cleared': 'Marked a cheque cleared', 'cheque.bounced': 'Marked a cheque bounced', 'fees.creditPaidBack': 'Paid credit back', 'photos.import': 'Added student photos',
   'pickup.named': 'Named someone who may collect a child', 'pickup.recorded': 'Recorded a pick-up', 'pickup.removed': 'Removed someone who may collect a child',
   'privacy.consent.withdrawn': 'Took back their privacy consent', 'privacy.consented': 'Agreed to the privacy notice', 'privacy.declined': 'Turned down a data request', 'privacy.done': 'Finished a data request',
   'privacy.exported': 'Downloaded a person’s data', 'privacy.request': 'Added a data request',
