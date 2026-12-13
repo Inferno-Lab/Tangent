@@ -102,6 +102,7 @@ function StudentDialog({ s, r, classId, onClose, onPrint, onSaved }: { s: YearSt
       <div className="stack">
         <div className="tgrow">
           <span className="chip v">{s.pct === null ? t('admin.year_results.incomplete') : `${fmtNumber(s.pct)}%`}{s.grade ? ` · ${s.grade}` : ''}</span>
+          {r.terms.length > 1 && r.terms.map((x) => s.termPcts?.[x.id]?.pct != null && <span key={x.id} className="chip">{t('admin.year_results.term_pct', { term: x.name, n: fmtNumber(s.termPcts[x.id]!.pct!) })}</span>)}
           {s.gpa !== null && <span className="chip">{t('admin.year_results.gpa', { n: fmtNumber(s.gpa) })}</span>}
           {s.rank !== null && <span className="chip">{t('admin.year_results.rank', { n: s.rank })}</span>}
           {s.attendancePct !== null && <span className={`chip ${s.short ? 'c' : ''}`}>{t('admin.year_results.n_attended', { n: s.attendancePct })}</span>}
@@ -111,7 +112,8 @@ function StudentDialog({ s, r, classId, onClose, onPrint, onSaved }: { s: YearSt
             {s.subjects.map((x) => (
               <div key={x.subjectId} className="kv" style={{ alignItems: 'center' }}>
                 <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{x.name}
-                  <small className="help" style={{ display: 'block', margin: 0 }}>{[...x.parts.map((p) => `${p.name}: ${p.got === null ? '–' : fmtNumber(p.got)} / ${fmtNumber(p.max)}`), ...(x.grace ? [t('admin.year_results.n_added', { n: fmtNumber(x.grace) })] : [])].join(' · ')}</small></span>
+                  <small className="help" style={{ display: 'block', margin: 0 }}>{[...x.parts.map((p) => `${p.name}: ${p.got === null ? '–' : fmtNumber(p.got)} / ${fmtNumber(p.max)}`),
+                    ...(r.terms.length > 1 ? r.terms.flatMap((y) => { const v = s.termPcts?.[y.id]?.subjects[x.subjectId]; return v == null ? [] : [t('admin.year_results.term_pct', { term: y.name, n: fmtNumber(v) })]; }) : []), ...(x.grace ? [t('admin.year_results.n_added', { n: fmtNumber(x.grace) })] : [])].join(' · ')}</small></span>
                 <b className="tgrow" style={{ justifyContent: 'flex-end' }}>{x.total === null ? '–' : `${fmtNumber(x.total + x.grace)} / ${fmtNumber(x.max)}`}{x.grade && <span className={`chip ${x.pass ? 'g' : 'c'}`}>{x.grade}</span>}</b>
               </div>
             ))}

@@ -1824,6 +1824,7 @@
  "admin.year_results.col_attendance": "हजेरी",
  "admin.year_results.col_follows": "पुढे काय",
  "admin.year_results.open": "{name}चे वर्ष उघडा",
+ "admin.year_results.term_pct": "{term}: {n}%",
  "admin.student_fees.fees": "{@Fees}",
  "admin.student_fees.paid": "भरली",
  "admin.student_fees.partial": "थोडी भरली",

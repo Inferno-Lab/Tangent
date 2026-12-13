@@ -58,6 +58,11 @@ C.REPORT_AREAS.forEach(add);
 for (const p of Object.values(C.COUNTRY_PACKS)) for (const r of p['reports.registers'] ?? []) { add(r.title); add(r.blurb); add(r.group?.count); add(r.pivot?.total); }
 // The labels of the shared building blocks, and the wording of the documents every school starts with (§3.6).
 for (const r of [C.PROCESS_LABELS, C.STEP_ACTOR_LABELS, C.STEP_TIMEOUT_LABELS, C.SCHEME_KIND_LABELS, C.ADDRESS_PART_LABELS, C.ADDRESS_PART_EXAMPLES, C.DOC_KIND_LABELS, C.BLOCK_KIND_LABELS]) Object.values(C.rawOf(r)).forEach(add);
+// The layouts, areas and wings each pack starts a school with.
+for (const p of Object.values(C.COUNTRY_PACKS)) {
+  for (const t of Object.values(p['documents.templates'] ?? {})) for (const b of t.blocks) { if (b.text) add(b.text); if (b.value && !/^\{[a-zA-Z]+\}$/.test(b.value)) add(b.value); }
+  for (const x of [...(p['results.areas'] ?? []), ...(p['classes.wings'] ?? [])]) { add(x.name); add(x.group); }
+}
 for (const t of Object.values(C.DEFAULT_TEMPLATES)) for (const b of t.blocks) { if (b.text) add(b.text); if (b.value && !/^\{[a-zA-Z]+\}$/.test(b.value)) add(b.value); }
 
 // 2. Server code and contracts: error messages, field problems, form checks (zod messages) and tx() calls.

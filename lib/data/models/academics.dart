@@ -408,6 +408,15 @@ class YearResult {
   factory YearResult.fromJson(Map<String, dynamic> j) {
     final rated = j['areas'] as Map? ?? const {};
     final terms = j['terms'] as List? ?? const [];
+    final byTerm = j['termPcts'] as Map? ?? const {};
+    // Under a subject: its parts where it has more than one, then where it stood each term.
+    String detail(Map<dynamic, dynamic> s) => [
+      if ((s['parts'] as List? ?? const []).length > 1)
+        for (final p in s['parts'] as List) '${(p as Map)['name']} ${p['got'] ?? '–'} / ${p['max']}',
+      if (terms.length > 1)
+        for (final t in terms)
+          if (((byTerm['${(t as Map)['id']}'] as Map?)?['subjects'] as Map?)?['${s['subjectId']}'] case final num v) '${t['name']} $v%',
+    ].join(' · ');
     return YearResult(
       yearId: j['yearId'] as String,
       year: j['year'] as String? ?? '',
@@ -426,6 +435,7 @@ class YearResult {
             max: s['max'] as num? ?? 0,
             grade: '${s['grade'] ?? ''}',
             passed: s['pass'] == true,
+            detail: detail(s),
           ),
       ],
       areas: [
@@ -447,6 +457,6 @@ class YearResult {
   final bool passed;
   final num? attended;
   final String remark;
-  final List<({String name, num? got, num max, String grade, bool passed})> subjects;
+  final List<({String name, num? got, num max, String grade, bool passed, String detail})> subjects;
   final List<({String name, String term, String value})> areas;
 }

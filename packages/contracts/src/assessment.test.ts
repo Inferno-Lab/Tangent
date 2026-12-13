@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AssessmentStructure, creditGpa, outcomeWord, structureFor, yearResult, type SubjectMarks } from './assessment.js';
+import { AssessmentStructure, creditGpa, outcomeWord, standing, structureFor, yearResult, type SubjectMarks } from './assessment.js';
 
 const structure = (x: object = {}) => AssessmentStructure.parse({ key: 'a', name: 'A', passPct: 33, graceMarks: 5, graceSubjects: 1, retakeUpTo: 1,
   parts: [{ key: 'final', name: 'Final', max: 80, kinds: ['final'], passPct: 0 }, { key: 'internal', name: 'Internal', max: 20, kinds: ['unit'], how: 'best', best: 2 }], ...x });
@@ -61,5 +61,14 @@ describe('the year’s result', () => {
   it('calls each outcome by the school’s own word, or the usual one', () => {
     const st = structure({ words: { passed: 'Promoted', repeat: 'Detained' } });
     expect([outcomeWord(st, 'passed'), outcomeWord(st, 'repeat'), outcomeWord(st, 'grace'), outcomeWord(null, 'incomplete')]).toEqual(['Promoted', 'Detained', 'Passed with grace marks', 'Not complete yet']);
+  });
+
+  it('says where a student stands in a term from the parts marked then, each to its own maximum', () => {
+    // A term with only the unit tests: the internal part (20) alone, 70 and 90 at best 2 → 80%.
+    const term = [{ ...subject('maths', 0, [70, 90]), marks: subject('maths', 0, [70, 90]).marks.filter((m) => m.kind === 'unit') }];
+    expect(standing([structure()], 9, term)).toEqual({ subjects: { maths: 80 }, pct: 80 });
+    // The whole term: the final (40 of 80) and the units (18 of 20) → 58%; nothing marked → null.
+    expect(standing([structure()], 9, [subject('maths', 50, [100, 80])]).pct).toBe(58);
+    expect(standing([structure()], 9, [{ ...subject('maths', 0, []), marks: [] }])).toEqual({ subjects: { maths: null }, pct: null });
   });
 });

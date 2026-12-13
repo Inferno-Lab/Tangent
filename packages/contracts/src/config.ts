@@ -254,7 +254,7 @@ export const SchoolSettingsSchema = z.object({
   'exams.structures': AssessmentStructures.default([]),
   // Areas a report rates beside the marks, and what the year's report card shows.
   'results.areas': ReportAreas.default([]),
-  'results.card': z.array(z.enum(['parts', 'areas', 'attendance', 'remark', 'outcome'])).max(5).default(['parts', 'areas', 'attendance', 'remark', 'outcome']),
+  'results.card': z.array(z.enum(['parts', 'terms', 'areas', 'attendance', 'remark', 'outcome'])).max(6).default(['parts', 'terms', 'areas', 'attendance', 'remark', 'outcome']),
   'exams.bestOf': z.record(z.string().max(32), z.number().int().min(0).max(20)).default({}),
   // How percentages are rounded in results: to the nearest, up or down, and the year's result to so many decimals.
   'results.rounding': z.enum(['nearest', 'up', 'down']).default('nearest'),

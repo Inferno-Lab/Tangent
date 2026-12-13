@@ -230,7 +230,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   },
   'results.card': {
     group: 'exams', label: 'What the year’s report card shows', kind: 'multi',
-    options: [['parts', 'Each part of a subject'], ['areas', 'Areas beside the marks'], ['attendance', 'Attendance'], ['remark', 'The remark'], ['outcome', 'What follows: passed, retake or repeat, in the school’s words']],
+    options: [['parts', 'Each part of a subject'], ['terms', 'Term by term'], ['areas', 'Areas beside the marks'], ['attendance', 'Attendance'], ['remark', 'The remark'], ['outcome', 'What follows: passed, retake or repeat, in the school’s words']],
   },
   'exams.remarks': { group: 'exams', label: 'Remarks to pick from', kind: 'list', max: 60, help: 'Short remarks a teacher can pick for a student’s report card (they can still write their own). Each can be written in the school’s other languages.' },
   'exams.bestOf': { group: 'exams', label: 'Only the best so many count', kind: 'weights', max: 20, help: 'For a kind of exam, how many of a student’s best results count in the year’s result (3: the best three unit tests). Empty: every one.' },

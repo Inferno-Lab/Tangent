@@ -3449,5 +3449,22 @@
  "With a practical": "प्रैक्टिकल वाला",
  "Yes, past the subjects that can be retaken": "हाँ, दोबारा दिए जा सकने वाले विषयों से ज़्यादा में",
  "Marks go to two decimals at most.": "मार्क्स में दशमलव के बाद ज़्यादा से ज़्यादा दो अंक हो सकते हैं।",
- "Two decimals at most.": "ज़्यादा से ज़्यादा दो दशमलव।"
+ "Two decimals at most.": "ज़्यादा से ज़्यादा दो दशमलव।",
+ "Term by term": "टर्म के हिसाब से",
+ "{term}, %": "{term}, %",
+ "The whole": "कुल",
+ "Art education": "आर्ट एजुकेशन",
+ "Co-scholastic areas": "सह-शैक्षिक क्षेत्र",
+ "Discipline": "अनुशासन",
+ "Health and physical education": "हेल्थ और फ़िज़िकल एजुकेशन",
+ "Health status": "सेहत",
+ "Height (cm)": "लंबाई (सेमी)",
+ "Holistic Progress Card: {exam}": "होलिस्टिक प्रोग्रेस कार्ड: {exam}",
+ "Middle": "मिडिल",
+ "Overall grade": "कुल ग्रेड",
+ "Pre-primary": "प्री-प्राइमरी",
+ "Secondary": "सेकेंडरी",
+ "Senior secondary": "सीनियर सेकेंडरी",
+ "Weight (kg)": "वज़न (किलो)",
+ "Work education": "वर्क एजुकेशन"
 }

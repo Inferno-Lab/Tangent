@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import {
-  AreasPut, WaiverPut, areasFor, creditGpa, fmtNumber, gradeIn, itemName, pctOfGrade, roundPct, structureFor, tx, yearResult,
+  AreasPut, WaiverPut, areasFor, creditGpa, standing, fmtNumber, gradeIn, itemName, pctOfGrade, roundPct, structureFor, tx, yearResult,
   type AssessmentStructure, type ReportArea, type SubjectMarks, type YearResults, type YearStudent, presentSql, attendancePct, rankAmong } from '@tangent/contracts';
 import { fileName, newId, xlsx } from '@tangent/db';
 import { ApiError, ZodPipe, asXlsx, notFound } from '@tangent/nest-kit';
@@ -57,7 +57,7 @@ export class YearResultsService {
   }
 
   private async work(t: TenantCtx, classId: string, grade: number, y: { id: string; starts_on: string; ends_on: string }, list: AssessmentStructure[]): Promise<YearStudent[]> {
-    const [studs, takes, marks, days, areas, waivers, grading] = await Promise.all([
+    const [studs, takes, marks, days, areas, waivers, grading, terms] = await Promise.all([
       t.pool.query<{ id: string; name: string; roll_no: string }>("select id, name, roll_no from students where class_id = $1 and status = 'active' order by roll_no, name", [classId]),
       t.pool.query<{ student_id: string; subject_id: string; name: string; kind: string; credits: string | null }>(
         `select st.student_id, ct.subject_id, s.name, ct.kind, ct.credits from class_takes ct join subjects s on s.id = ct.subject_id
@@ -74,6 +74,7 @@ export class YearResultsService {
       t.pool.query<{ student_id: string; term_id: string | null; area: string; value: string }>('select a.student_id, a.term_id, a.area, a.value from student_areas a join students s on s.id = a.student_id where s.class_id = $1 and a.year_id = $2', [classId, y.id]),
       t.pool.query<{ student_id: string; reason: string }>('select w.student_id, w.reason from attendance_waivers w join students s on s.id = w.student_id where s.class_id = $1 and w.year_id = $2', [classId, y.id]),
       this.settings.grading(t, { grade }),
+      t.pool.query<{ id: string; starts_on: string; ends_on: string }>('select id, starts_on::text, ends_on::text from terms where year_id = $1 order by starts_on', [y.id]),
     ]);
     const mode = await this.settings.value<'nearest' | 'up' | 'down'>(t, 'results.rounding', 'nearest');
     const decimals = await this.settings.value<number>(t, 'results.decimals', 0);
@@ -87,6 +88,8 @@ export class YearResultsService {
         })),
       }));
       const r = yearResult(list, grade, subjects, mode, decimals);
+      // Each term from its own marks, by the same structure.
+      const termPcts = Object.fromEntries(terms.rows.map((x) => [x.id, standing(list, grade, subjects.map((s) => ({ ...s, marks: s.marks.filter((m) => m.on >= x.starts_on && m.on <= x.ends_on) })), mode, decimals)]));
       const graded = r.subjects.map((x) => { const g = x.pct === null ? null : gradeIn(grading.schemeOf(x.subjectId), roundPct(((x.total! + x.grace) / x.max) * 100, mode, decimals)); return { ...x, grade: g?.grade ?? '', points: g?.points ?? null }; });
       const d = days.rows.find((x) => x.student_id === s.id);
       // To one decimal, so 74.6% is short of a 75% minimum.
@@ -95,7 +98,7 @@ export class YearResultsService {
       for (const a of areas.rows.filter((x) => x.student_id === s.id && x.area)) (own[a.term_id ?? ''] ??= {})[a.area] = a.value;
       return {
         studentId: s.id, name: s.name, rollNo: s.roll_no, subjects: graded, pct: r.pct, grade: r.pct === null ? '' : grading.grade(r.pct), gpa: creditGpa(graded), rank: null, outcome: r.outcome,
-        outcomeWord: (r.outcome !== 'incomplete' && rules?.words?.[r.outcome]) || '', outcomeName: outcomeName(r.outcome, r.outcome !== 'incomplete' ? rules?.words?.[r.outcome] : ''),
+        termPcts, outcomeWord: (r.outcome !== 'incomplete' && rules?.words?.[r.outcome]) || '', outcomeName: outcomeName(r.outcome, r.outcome !== 'incomplete' ? rules?.words?.[r.outcome] : ''),
         attendancePct: attendance, short: attendance !== null && attendance < min, waiver: waivers.rows.find((x) => x.student_id === s.id)?.reason ?? null,
         remark: areas.rows.find((x) => x.student_id === s.id && !x.area)?.value ?? '', areas: own,
       };
@@ -216,9 +219,9 @@ export class YearResultsService {
   async sheet(t: TenantCtx, classId: string): Promise<{ name: string; data: Buffer }> {
     const r = await this.ofClass(t, classId);
     const subjects = [...new Map(r.students.flatMap((s) => s.subjects.map((x) => [x.subjectId, x.name] as const)))];
-    const head = [tx('Roll'), tx('Student'), ...subjects.flatMap(([, name]) => [name, tx('Grade')]), tx('Result, %'), tx('Grade'), tx('GPA'), tx('Rank'), tx('Attendance, %'), tx('What follows')];
+    const head = [tx('Roll'), tx('Student'), ...subjects.flatMap(([, name]) => [name, tx('Grade')]), ...(r.terms.length > 1 ? r.terms.map((x) => tx('{term}, %', { term: x.name })) : []), tx('Result, %'), tx('Grade'), tx('GPA'), tx('Rank'), tx('Attendance, %'), tx('What follows')];
     const rows = r.students.map((s) => [s.rollNo, s.name, ...subjects.flatMap(([id]) => { const x = s.subjects.find((y) => y.subjectId === id); return [x?.total == null ? '' : x.total + x.grace, x?.grade ?? '']; }),
-      s.pct ?? '', s.grade, s.gpa ?? '', s.rank ?? '', s.attendancePct ?? '', [outcomeName(s.outcome, s.outcomeWord), s.short && (s.waiver ? tx('may sit the finals: {reason}', { reason: s.waiver }) : tx('attendance too low for the finals'))].filter(Boolean).join(', ')]);
+      ...(r.terms.length > 1 ? r.terms.map((x) => s.termPcts?.[x.id]?.pct ?? '') : []), s.pct ?? '', s.grade, s.gpa ?? '', s.rank ?? '', s.attendancePct ?? '', [outcomeName(s.outcome, s.outcomeWord), s.short && (s.waiver ? tx('may sit the finals: {reason}', { reason: s.waiver }) : tx('attendance too low for the finals'))].filter(Boolean).join(', ')]);
     return { name: fileName(tx('The year’s result'), r.className, r.year), data: xlsx([{ name: r.className, title: `${tx('The year’s result')} · ${r.className}`, notes: [r.year], rows: [head, ...rows] }], await this.settings.look(t)) };
   }
 
@@ -231,6 +234,13 @@ export class YearResultsService {
       for (const x of s.subjects) {
         items.push({ as: 'row', text: x.name, right: x.total === null ? tx('Not complete yet') : `${fmtNumber(x.total + x.grace)} / ${fmtNumber(x.max)} · ${x.grade}${x.grace ? ` · ${tx('{n} added', { n: fmtNumber(x.grace) })}` : ''}${x.pass ? '' : ` · ${tx('not passed')}`}` });
         if (show.has('parts') && x.parts.length > 1) items.push({ as: 'row', size: 9, text: x.parts.map((p) => `${p.name}: ${p.got === null ? '–' : fmtNumber(p.got)} / ${fmtNumber(p.max)}`).join(' · ') });
+      }
+      // Term by term, a column each: each subject's standing then, and the whole.
+      if (show.has('terms') && s.termPcts && s.terms.length > 1) {
+        const at = (x: { pct: number | null } | number | null | undefined) => { const v = typeof x === 'object' && x !== null ? x.pct : x; return v == null ? '–' : `${fmtNumber(v)}%`; };
+        items.push({ as: 'th', text: tx('Term by term'), right: s.terms.map((x) => x.name).join(' · '), bold: true });
+        for (const x of s.subjects) items.push({ as: 'row', text: x.name, right: s.terms.map((y) => at(s.termPcts![y.id]?.subjects[x.subjectId])).join(' · ') });
+        items.push({ as: 'row', bold: true, text: tx('The whole'), right: s.terms.map((y) => at(s.termPcts![y.id])).join(' · ') });
       }
       if (show.has('areas')) {
         for (const group of [...new Set(s.areaList.map((a) => a.group))]) {

@@ -49,6 +49,11 @@ describe('the year’s result', () => {
     const of = (i: number) => now.students.find((s: any) => s.studentId === kids[i].studentId);
     expect(of(3).outcome).toBe('passed');
     expect(of(3).subjects[0].parts.map((p: any) => p.got)).toEqual([48, 12]);
+    // Each term from its own marks: every mark of the fourth student is 60%, all sat yesterday.
+    const day = addDays(schoolToday(), -1);
+    const spans = await h.schoolSql<{ id: string; on: boolean }>('select id, $1::date between starts_on and ends_on "on" from terms where year_id = (select id from academic_years where current)', [day]);
+    expect(Object.keys(of(3).termPcts).sort()).toEqual(spans.map((x) => x.id).sort());
+    for (const x of spans) expect(of(3).termPcts[x.id].pct, x.id).toBe(x.on ? 60 : null);
     expect(of(0)).toMatchObject({ outcome: 'grace', outcomeName: 'Passed with grace marks' });
     expect(of(0).subjects[0]).toMatchObject({ grace: 2, pass: true });
     expect([of(1).outcome, of(2).outcome]).toEqual(['retake', 'repeat']);
@@ -95,5 +100,23 @@ describe('the year’s result', () => {
     expect(let_.json.students.find((s: any) => s.studentId === short.studentId)).toMatchObject({ short: true, waiver: 'In hospital' });
     await h.entitle({ features: { 'exams.hpc': false } });
     try { expect((await call('GET', `/v1/results/year?classId=${classId}`)).json.areas).toEqual([]); } finally { await h.entitle({ features: {} }); }
+  });
+
+  it('prints a block of a student’s document for the wings it names only', async () => {
+    await h.setSettings({ 'classes.wings': [{ key: 'primary', name: 'Primary', grades: [1, 2, 3, 4, 5] }, { key: 'senior', name: 'Senior', grades: [9, 10, 11, 12] }] });
+    const { DocumentsService } = await import('../src/school/documents.service.js');
+    const { TenantService } = await import('../src/tenancy/tenant.js');
+    const docs = h.app.get(DocumentsService) as any;
+    const tenant = await h.app.get(TenantService).resolve(h.slug);
+    const at = async (grade: number) => (await h.schoolSql<{ id: string }>("select s.id from students s join classes c on c.id = s.class_id where c.grade = $1 and s.status = 'active' limit 1", [grade]))[0]!.id;
+    const seen: string[][] = [];
+    const lines = docs.lines.bind(docs);
+    docs.lines = (...a: unknown[]) => { const out = lines(...a); seen.push(out.map((l: { text: string }) => l.text)); return out; };
+    try {
+      await docs.renderAll(tenant, 'reportCard', [{ fill: {}, items: [], student: await at(2) }, { fill: {}, items: [], student: await at(10) }, { fill: {}, items: [] }],
+        { size: 'A4', blocks: [{ kind: 'text', text: 'For the little ones', wings: ['primary'] }, { kind: 'text', text: 'For everyone' }] });
+    } finally { docs.lines = lines; }
+    // The primary child gets both, the senior one only what is for everyone, a page of no student (a preview) everything.
+    expect(seen.map((x) => x.filter((w) => w.startsWith('For ')))).toEqual([['For the little ones', 'For everyone'], ['For everyone'], ['For the little ones', 'For everyone']]);
   });
 });

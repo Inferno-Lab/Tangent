@@ -3187,6 +3187,7 @@
  "admin.year_results.col_attendance": "હાજરી",
  "admin.year_results.col_follows": "આગળ શું",
  "admin.year_results.open": "{name}નું વર્ષ ખોલો",
+ "admin.year_results.term_pct": "{term}: {n}%",
  "admin.student_fees.fees": "{@Fees}",
  "admin.student_fees.paid": "ભરાઈ ગઈ",
  "admin.student_fees.partial": "થોડી ભરી",

@@ -180,6 +180,35 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'privacy.consentAge': 18, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
     'privacy.notice': '{school} keeps the personal data it needs to run the school: who your child is, their attendance, homework, results, fees and messages. We use it only for that, never for advertising, and we do not sell it. We follow the Digital Personal Data Protection Act, 2023: a parent or guardian consents for a child under 18. You may ask for a summary of your data, its correction or its erasure, and name someone to act for you; write to our grievance officer, below.',
     'fees.paymentMethods': [method('cash', 'Cash', 'cash'), method('upi', 'UPI', 'wallet'), method('card', 'Card', 'card'), method('netbanking', 'Net banking', 'bank'), method('cheque', 'Cheque', 'cheque')],
+    // Wings as Indian schools name them; Nursery, LKG and UKG are grades -2 to 0.
+    'classes.wings': [{ key: 'preprimary', name: 'Pre-primary', grades: [-2, -1, 0] }, { key: 'primary', name: 'Primary', grades: [1, 2, 3, 4, 5] },
+      { key: 'middle', name: 'Middle', grades: [6, 7, 8] }, { key: 'secondary', name: 'Secondary', grades: [9, 10] }, { key: 'senior', name: 'Senior secondary', grades: [11, 12] }],
+    // Co-scholastic areas on the boards' scales (3 points to class 8, 5 from 9), and height and weight written in each term.
+    'results.areas': [
+      ...(['Work education', 'Art education', 'Health and physical education', 'Discipline'] as const).flatMap((name, i) => [
+        { key: `co${i}_1_8`, name, group: 'Co-scholastic areas', grades: [1, 2, 3, 4, 5, 6, 7, 8], scale: ['A', 'B', 'C'] },
+        { key: `co${i}_9_12`, name, group: 'Co-scholastic areas', grades: [9, 10, 11, 12], scale: ['A', 'B', 'C', 'D', 'E'] }]),
+      { key: 'height', name: 'Height (cm)', group: 'Health status', grades: [], scale: [] }, { key: 'weight', name: 'Weight (kg)', group: 'Health status', grades: [], scale: [] },
+    ],
+    // The NEP Holistic Progress Card to class 8, the board's report card after; one layout, a heading each.
+    'documents.templates': { reportCard: { size: 'A4', blocks: [
+      { kind: 'school' },
+      { kind: 'heading', text: 'Holistic Progress Card: {exam}', wings: ['preprimary', 'primary', 'middle'] },
+      { kind: 'heading', text: 'Report card: {exam}', wings: ['secondary', 'senior'] },
+      { kind: 'fact', text: 'Student', value: '{student} ({admissionNo})' },
+      { kind: 'fact', text: 'Class and roll number', value: '{class} · {rollNo}' },
+      { kind: 'fact', text: 'Date of birth', value: '{dob}' },
+      { kind: 'fact', text: 'Mother', value: '{mother}', when: 'mother' },
+      { kind: 'fact', text: 'Father', value: '{father}', when: 'father' },
+      { kind: 'rule' },
+      { kind: 'items' },
+      { kind: 'rule' },
+      { kind: 'fact', text: 'Overall', value: '{percent}% · grade {grade}', bold: true, wings: ['secondary', 'senior'] },
+      { kind: 'fact', text: 'Overall grade', value: '{grade}', bold: true, wings: ['preprimary', 'primary', 'middle'] },
+      { kind: 'fact', text: 'Result', value: '{result}' },
+      { kind: 'text', text: '{remark}', when: 'remark' },
+      { kind: 'signatures', value: 'Class teacher\n{@Principal}\n{@Guardian}' },
+    ] } },
     // A subject's kind decides its structure (one with a practical is marked 70 and 30) and how the report card lists it.
     'classes.subjectKinds': [{ key: 'scholastic', name: 'Scholastic' }, { key: 'practical', name: 'With a practical' }, { key: 'language1', name: 'First language' },
       { key: 'language2', name: 'Second language' }, { key: 'language3', name: 'Third language' }, { key: 'additional', name: 'Additional subject' },

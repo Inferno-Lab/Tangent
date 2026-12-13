@@ -3187,6 +3187,7 @@
  "admin.year_results.col_attendance": "हाज़िरी",
  "admin.year_results.col_follows": "आगे क्या",
  "admin.year_results.open": "{name} का साल खोलें",
+ "admin.year_results.term_pct": "{term}: {n}%",
  "admin.student_fees.fees": "{@Fees}",
  "admin.student_fees.paid": "भरी हुई",
  "admin.student_fees.partial": "कुछ भरी",

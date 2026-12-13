@@ -142,6 +142,20 @@ export function yearResult(list: readonly AssessmentStructure[], grade: number |
   return { subjects: out.map(({ needs: _n, partsPass: _p, ...s }) => s), pct, outcome };
 }
 
+/**
+ * Where a student stands over part of the year (a term): each subject from its parts that have marks then, each scaled to
+ * its own maximum, and the whole from those. Nothing marked yet: null.
+ */
+export function standing(list: readonly AssessmentStructure[], grade: number | null, subjects: readonly SubjectMarks[], round: 'nearest' | 'up' | 'down' = 'nearest', decimals = 0): {
+  subjects: Record<string, number | null>; pct: number | null;
+} {
+  const r = yearResult(list, grade, subjects, round, decimals);
+  const sum = (ps: PartResult[]) => ps.filter((p) => p.got !== null).reduce((a, p) => [a[0]! + p.got!, a[1]! + p.max], [0, 0]);
+  const pct = ([got, max]: number[]) => (max ? roundPct((got! / max) * 100, round, decimals) : null);
+  const all = r.subjects.map((s) => sum(s.parts));
+  return { subjects: Object.fromEntries(r.subjects.map((s, i) => [s.subjectId, pct(all[i]!)])), pct: pct(all.reduce((a, x) => [a[0]! + x[0]!, a[1]! + x[1]!], [0, 0])) };
+}
+
 /** What an outcome is called: the school's own word for it, or the usual one (English: the server reads it out in each language). */
 export function outcomeWord(st: Pick<AssessmentStructure, 'words'> | null | undefined, o: YearOutcome): string {
   return (o !== 'incomplete' && st?.words?.[o]) || OUTCOME_WORDS[o];
@@ -165,6 +179,8 @@ export interface YearStudent {
   pct: number | null; grade: string; gpa: number | null; rank: number | null; outcome: YearOutcome;
   /** The school's own word for the outcome as it set it (kept with the result), and the outcome as the reader reads it. */
   outcomeWord: string; outcomeName: string;
+  /** Each term's standing (standing()), the whole and by subject id; a result kept before terms were worked out has none. */
+  termPcts?: Record<string, { pct: number | null; subjects: Record<string, number | null> }>;
   /** Days attended, as a share of the days a roll was taken (null: none was). */
   attendancePct: number | null;
   /** Below what the school asks before the finals, and why they may sit them all the same. */

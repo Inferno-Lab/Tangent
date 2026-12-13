@@ -48,11 +48,17 @@ export class DocumentsService {
     const settings = await this.settings.settingsOf(t);
     for (const p of pages) if (p.student) p.fill = { ...(await studentValues(t.pool, settings, p.student, need)), ...Object.fromEntries(Object.entries(p.fill).filter(([, v]) => v !== '')) };
     const header = tpl.blocks.some((b) => b.kind === 'school') ? await this.header(t) : [];
-    const lines = pages.flatMap((p, i) => [...(i ? [{ text: '', page: true } as PdfLine] : []), ...this.lines(tpl, p.fill, p.items, p.extra ?? {}, header)]);
+    // The wings each student's grade is in, where a block prints for some wings only.
+    const wings = tpl.blocks.some((b) => b.wings?.length) ? await this.settings.value<{ key: string; grades: number[] }[]>(t, 'classes.wings', []) : [];
+    const grades = wings.length ? new Map((await t.pool.query<{ id: string; grade: number }>('select s.id, c.grade from students s join classes c on c.id = s.class_id where s.id = any($1)',
+      [pages.flatMap((p) => (p.student ? [p.student] : []))])).rows.map((r) => [r.id, r.grade])) : new Map<string, number>();
+    const inWings = (student?: string) => { const g = student ? grades.get(student) : undefined; return g === undefined ? null : wings.filter((w) => w.grades.includes(g)).map((w) => w.key); };
+    const lines = pages.flatMap((p, i) => [...(i ? [{ text: '', page: true } as PdfLine] : []), ...this.lines(tpl, p.fill, p.items, p.extra ?? {}, header, inWings(p.student))]);
     return { data: await pdf(lines, { logo: await this.files.logoBytes(t), size: tpl.size, ...(await this.settings.look(t)) }) };
   }
 
-  private lines(tpl: DocTemplate, fill: Record<string, string>, items: PdfLine[], extra: { photo?: Buffer | null; qr?: string }, header: PdfLine[]): PdfLine[] {
+  /** `wings`: the student's wings; null (a preview, a document of no student) prints every block. */
+  private lines(tpl: DocTemplate, fill: Record<string, string>, items: PdfLine[], extra: { photo?: Buffer | null; qr?: string }, header: PdfLine[], wings: string[] | null = null): PdfLine[] {
     const lang = schoolContext.getStore()?.lang ?? 'en';
     // A value the document does not have prints as a line to fill by hand, never as {placeholder}.
     const blanks = withBlanks(fill);
@@ -60,6 +66,7 @@ export class DocumentsService {
     const lines: PdfLine[] = [];
     for (const b of tpl.blocks) {
       if (b.when && ['', '0', 'none'].includes(fill[b.when] ?? '')) continue;
+      if (b.wings?.length && wings && !b.wings.some((w) => wings.includes(w))) continue;
       const style = { size: b.size, bold: b.bold, align: b.align };
       if (b.kind === 'school') lines.push(...header);
       else if (b.kind === 'heading') lines.push({ as: 'title', text: say(b, 'text'), size: b.size ?? 18, bold: b.bold ?? true, gap: tpl.size === 'Card' ? undefined : 34, align: b.align });

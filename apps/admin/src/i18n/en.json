@@ -3187,6 +3187,7 @@
  "admin.year_results.col_attendance": "Attendance",
  "admin.year_results.col_follows": "What follows",
  "admin.year_results.open": "Open {name}’s year",
+ "admin.year_results.term_pct": "{term}: {n}%",
  "admin.student_fees.fees": "{@Fees}",
  "admin.student_fees.paid": "Paid",
  "admin.student_fees.partial": "Part paid",

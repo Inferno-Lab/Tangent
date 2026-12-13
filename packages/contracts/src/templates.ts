@@ -61,6 +61,8 @@ export const Block = z.object({
   align: z.enum(['start', 'center', 'end']).optional(),
   /** Leave the block out when this placeholder is empty (a GPA where the year has none). */
   when: z.string().max(30).optional(),
+  /** Printed only for students of these wings (classes.wings): one layout serves the primary and the senior report card. */
+  wings: z.array(z.string().max(32)).max(12).optional(),
 });
 export type Block = z.infer<typeof Block>;
 

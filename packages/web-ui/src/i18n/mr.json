@@ -338,6 +338,7 @@
  "ui.settings.nothing_added_yet": "अजून काही जोडले नाही",
  "ui.settings.off": "बंद",
  "ui.settings.on": "चालू",
+ "ui.settings.only_for_wings": "फक्त या विंगसाठी (काहीही नाही: प्रत्येक विद्यार्थी)",
  "ui.settings.partly_translated": "अजून पूर्ण नाही: {languages}. यापैकी एखादी निवडणारी कुटुंबे बाकीचे भाषांतर होईपर्यंत इंग्लिशमध्ये वाचतील.",
  "ui.settings.placeholders": "· जागा:",
  "ui.settings.profile_is_always_last": " · प्रोफाइल नेहमी शेवटी",

@@ -423,7 +423,7 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
     case 'documentTemplates': {
       const v = ctx.values ?? {};
       const others = (Array.isArray(v['app.languages']) ? (v['app.languages'] as string[]) : []).filter((l) => l !== String(v['school.language'] ?? 'en'));
-      return box(<DocumentTemplatesEditor value={(value ?? {}) as DocTemplates} languages={others} own={ownPlaceholders(v)} preview={ctx.previewDocument} disabled={disabled} onChange={onChange} />);
+      return box(<DocumentTemplatesEditor value={(value ?? {}) as DocTemplates} languages={others} own={ownPlaceholders(v)} wings={Array.isArray(v['classes.wings']) ? (v['classes.wings'] as { key: string; name: string }[]) : []} preview={ctx.previewDocument} disabled={disabled} onChange={onChange} />);
     }
     case 'gradingSchemes':
       return box(<GradingSchemesEditor value={(Array.isArray(value) ? value : []) as GradingScheme[]} subjects={ctx.subjects ?? []} disabled={disabled} onChange={onChange} />);
@@ -989,8 +989,8 @@ const Fills = ({ names }: { names: readonly string[] }) => (
   <div className="dtf"><small>{tr('ui.settings.fill_in_caption')}</small><span>{names.map((p) => <code key={p} className="dtk">{`{${p}}`}</code>)}</span></div>
 );
 
-function DocumentTemplatesEditor({ value, languages, own: ownFills, preview, disabled, onChange }: {
-  value: DocTemplates; languages: string[]; own: string[]; preview?: (kind: DocKind, template: DocTemplate) => Promise<Blob>; disabled: boolean; onChange: (v: unknown) => void;
+function DocumentTemplatesEditor({ value, languages, own: ownFills, wings, preview, disabled, onChange }: {
+  value: DocTemplates; languages: string[]; own: string[]; wings: { key: string; name: string }[]; preview?: (kind: DocKind, template: DocTemplate) => Promise<Blob>; disabled: boolean; onChange: (v: unknown) => void;
 }) {
   const [kind, setKind] = useState<DocKind>('receipt');
   const [busy, setBusy] = useState(false);
@@ -1039,7 +1039,8 @@ function DocumentTemplatesEditor({ value, languages, own: ownFills, preview, dis
             <div className="dtb-h">
               <span className="dtb-n">{i + 1}</span>
               <button type="button" className="rowbtn" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
-                <b>{BLOCK_KIND_LABELS[b.kind]}{b.when ? <span className="chip" style={{ marginInlineStart: 8 }}>{tr('ui.settings.only_with', { p: `{${b.when}}` })}</span> : null}</b>
+                <b>{BLOCK_KIND_LABELS[b.kind]}{b.when ? <span className="chip" style={{ marginInlineStart: 8 }}>{tr('ui.settings.only_with', { p: `{${b.when}}` })}</span> : null}
+                  {b.wings?.length ? <span className="chip" style={{ marginInlineStart: 8 }}>{wings.filter((w) => b.wings!.includes(w.key)).map((w) => w.name).join(', ')}</span> : null}</b>
                 {summary(b) && <small>{tokens(summary(b))}</small>}
               </button>
               <span className="dtb-a">
@@ -1062,6 +1063,12 @@ function DocumentTemplatesEditor({ value, languages, own: ownFills, preview, dis
                   {['heading', 'text', 'fact', 'signatures'].includes(b.kind) && <div style={{ height: 42, display: 'flex', alignItems: 'center' }}><Checkbox checked={!!b.bold} disabled={disabled} label={tr('ui.settings.bold')} onChange={(on) => put(i, { bold: on || undefined })} /></div>}
                 </div>
                 {['heading', 'fact'].includes(b.kind) && <div style={{ marginTop: 10 }}><Field label={b.kind === 'fact' ? tr('ui.settings.label') : tr('ui.settings.words')} placeholder={b.kind === 'fact' ? tr('ui.settings.fact_example') : tr('ui.settings.heading_example')} value={b.text ?? ''} maxLength={200} disabled={disabled} onChange={(v) => put(i, { text: v })} /></div>}
+                {/* A student's document can print a block for some wings only: one layout, each wing its own report card. */}
+                {STUDENT_DOCS.includes(kind) && wings.length > 0 && <div className="tgrow" role="group" aria-label={tr('ui.settings.only_for_wings')} style={{ marginTop: 10 }}>
+                  <span className="help" style={{ margin: 0 }}>{tr('ui.settings.only_for_wings')}</span>
+                  {wings.map((w) => { const on = !!b.wings?.includes(w.key); return <button key={w.key} type="button" className={`chip ${on ? 'v' : ''}`} aria-pressed={on} disabled={disabled} style={{ cursor: disabled ? 'default' : 'pointer' }}
+                    onClick={() => { const next = on ? b.wings!.filter((x) => x !== w.key) : [...(b.wings ?? []), w.key]; put(i, { wings: next.length ? next : undefined }); }}>{w.name}</button>; })}
+                </div>}
                 {b.kind === 'text' && <div style={{ marginTop: 10 }}><AreaField rows={3} label={tr('ui.settings.words')} placeholder={tr('ui.settings.text_example')} value={b.text ?? ''} maxLength={2000} disabled={disabled} onChange={(v) => put(i, { text: v })} /></div>}
                 {langs && ['heading', 'text', 'fact'].includes(b.kind) && words(b, 'text')}
                 {b.kind === 'fact' && <div style={{ marginTop: 10 }}><Field placeholder={tr('ui.settings.value_at_the_end_example', { amount: '{amount}' })} label={tr('ui.settings.value_at_the_end')} value={b.value ?? ''} maxLength={200} disabled={disabled} onChange={(v) => put(i, { value: v })} /></div>}

@@ -47,6 +47,12 @@ describe('fee packs', () => {
     let seen = 0;
     for (const c of CURRICULA) for (const country of c.countries ?? Object.keys(COUNTRY_PACKS)) {
       const v = packSettings(country, c.key);
+      // Every value a country and board give together is one the settings take.
+      const shape = SchoolSettingsSchema.shape as Record<string, { safeParse: (x: unknown) => { success: boolean } } | undefined>;
+      for (const [k, x] of Object.entries(v)) expect(shape[k]?.safeParse(x).success ?? false, `${country} ${c.key} ${k}`).toBe(true);
+      // A layout prints for wings the school starts with, or it never prints.
+      const wings = ((v['classes.wings'] ?? []) as { key: string }[]).map((w) => w.key);
+      for (const t of Object.values((v['documents.templates'] ?? {}) as Record<string, { blocks: { wings?: string[] }[] }>)) for (const b of t.blocks) expect(wings, `${country} ${c.key}`).toEqual(expect.arrayContaining(b.wings ?? []));
       const types = SchoolSettingsSchema.shape['exams.types'].parse(v['exams.types']) as ListItem[];
       // Exams already made and marks moved in name these: a pack adds kinds, never takes one away.
       expect(types, c.key).toEqual(expect.arrayContaining(usual));

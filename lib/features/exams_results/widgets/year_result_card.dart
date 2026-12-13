@@ -50,11 +50,19 @@ class _YearSheet extends StatelessWidget {
 
   final YearResult year;
 
-  Widget _row(BuildContext context, String name, String value, {bool bad = false}) => Padding(
+  Widget _row(BuildContext context, String name, String value, {bool bad = false, String sub = ''}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Row(
       children: [
-        Expanded(child: Text(name, style: context.type.b)),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: context.type.b),
+              if (sub.isNotEmpty) Text(sub, style: context.type.s),
+            ],
+          ),
+        ),
         const SizedBox(width: 12),
         Flexible(child: Text(value, textAlign: TextAlign.end, style: bad ? context.type.ts.copyWith(color: context.app.badText) : context.type.ts)),
       ],
@@ -81,7 +89,13 @@ class _YearSheet extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         for (final s in year.subjects)
-          _row(context, s.name, s.got == null ? '–' : '${s.got} / ${s.max}${s.grade.isEmpty ? '' : ' · ${s.grade}'}', bad: !s.passed),
+          _row(
+            context,
+            s.name,
+            s.got == null ? '–' : '${s.got} / ${s.max}${s.grade.isEmpty ? '' : ' · ${s.grade}'}',
+            bad: !s.passed,
+            sub: s.detail,
+          ),
         if (year.areas.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text('results.beside_marks'.tr, style: context.type.h3),
