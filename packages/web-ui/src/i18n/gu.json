@@ -721,5 +721,8 @@
  "ui.report_defs.period_year": "આ વર્ષે",
  "ui.report_defs.largest_first": "સૌથી મોટું પહેલાં",
  "ui.report_defs.limit": "ફક્ત પહેલી લાઇન",
- "ui.report_defs.limit_example": "10"
+ "ui.report_defs.limit_example": "10",
+ "ui.report_defs.counts": "એ ગણે છે",
+ "ui.report_defs.counts_rows": "દરેક લાઇન",
+ "ui.report_defs.counts_of": "જુદા જુદા {name}"
 }

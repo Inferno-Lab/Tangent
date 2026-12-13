@@ -721,5 +721,8 @@
  "ui.report_defs.period_year": "This year",
  "ui.report_defs.largest_first": "Largest first",
  "ui.report_defs.limit": "Only the first rows",
- "ui.report_defs.limit_example": "10"
+ "ui.report_defs.limit_example": "10",
+ "ui.report_defs.counts": "It counts",
+ "ui.report_defs.counts_rows": "Every row",
+ "ui.report_defs.counts_of": "Different {name}"
 }

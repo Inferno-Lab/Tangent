@@ -130,7 +130,7 @@ export async function runReport(t: TenantCtx, def: ReportDef, q: ReportQuery, wo
   if (src.date && p) where.push(`${src.date} between ${bind(p[0])}::date and ${bind(p[1])}::date`);
   if (src.date && !p && def.period === 'year' && !(q.from || q.to)) where.push(`${src.date} between (select starts_on from academic_years where current limit 1) and (select ends_on from academic_years where current limit 1)`);
   if (src.classId && q.classId) where.push(`${src.classId} = ${bind(q.classId)}`);
-  const fieldsUsed = [...new Set([...def.columns, ...(def.group?.sum ?? []), ...(def.group?.avg ?? []), ...(def.pivot ? [def.pivot.across, def.pivot.value, ...(def.pivot.sumOf ? [def.pivot.sumOf] : [])] : []), ...def.sort.map((s) => s.field)])];
+  const fieldsUsed = [...new Set([...def.columns, ...(def.group?.sum ?? []), ...(def.group?.avg ?? []), ...(def.group?.countOf ? [def.group.countOf] : []), ...(def.pivot ? [def.pivot.across, def.pivot.value, ...(def.pivot.sumOf ? [def.pivot.sumOf] : [])] : []), ...def.sort.map((s) => s.field)])];
   const select = fieldsUsed.map((k, i) => `${expr(k)} as f${i}`).join(', ');
   const col = (k: string) => `f${fieldsUsed.indexOf(k)}`;
   const by = (k: string, desc = false) => (k === 'class' && src.fields.class === 'c.name' ? CLASS_ORDER.split(', ').map((e) => `${e} ${desc ? 'desc' : 'asc'}`).join(', ') : `${col(k)} ${desc ? 'desc' : 'asc'} nulls last`);
@@ -150,10 +150,11 @@ export async function runReport(t: TenantCtx, def: ReportDef, q: ReportQuery, wo
   const put = (row: ReportData['rows'][number], key: string, kind: ReportFieldKind, v: unknown) => { row[key] = show(kind, v); const n = raw(kind, v); if (n !== undefined) row[`#${key}`] = n; };
   for (const k of def.columns) columns.push({ key: k, label: label(k), ...(kindOf(def.source, k) !== 'text' ? { align: 'right' as const } : {}) });
   if (def.group) {
-    const groups = new Map<string, { first: Record<string, unknown>; n: number; sums: number[]; avgs: number[]; seen: number[] }>();
+    const groups = new Map<string, { first: Record<string, unknown>; n: number; of: Set<string>; sums: number[]; avgs: number[]; seen: number[] }>();
     for (const r of rows) {
-      const g = groups.get(keyOf(r)) ?? { first: r, n: 0, sums: def.group.sum.map(() => 0), avgs: def.group.avg.map(() => 0), seen: def.group.avg.map(() => 0) };
-      g.n++; def.group.sum.forEach((k, i) => { g.sums[i]! += Number(r[col(k)] ?? 0); });
+      const g = groups.get(keyOf(r)) ?? { first: r, n: 0, of: new Set(), sums: def.group.sum.map(() => 0), avgs: def.group.avg.map(() => 0), seen: def.group.avg.map(() => 0) };
+      g.n++; if (def.group.countOf) g.of.add(String(r[col(def.group.countOf)] ?? ''));
+      def.group.sum.forEach((k, i) => { g.sums[i]! += Number(r[col(k)] ?? 0); });
       // An average leaves out rows with no value (an absent student's marks).
       def.group.avg.forEach((k, i) => { const v = r[col(k)]; if (v !== null && v !== undefined) { g.avgs[i]! += Number(v); g.seen[i]!++; } });
       groups.set(keyOf(r), g);
@@ -164,7 +165,7 @@ export async function runReport(t: TenantCtx, def: ReportDef, q: ReportQuery, wo
     for (const g of groups.values()) {
       const row: ReportData['rows'][number] = {};
       for (const k of def.columns) put(row, k, kindOf(def.source, k), g.first[col(k)]);
-      if (def.group.count) put(row, '_count', 'number', g.n);
+      if (def.group.count) put(row, '_count', 'number', def.group.countOf ? g.of.size : g.n);
       def.group.sum.forEach((k, i) => put(row, `sum_${k}`, kindOf(def.source, k), g.sums[i]));
       def.group.avg.forEach((k, i) => put(row, `avg_${k}`, kindOf(def.source, k), g.seen[i] ? Math.round((g.avgs[i]! / g.seen[i]!) * 10) / 10 : null));
       out.push(row);

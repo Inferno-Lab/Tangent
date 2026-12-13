@@ -40,6 +40,15 @@ describe('registers from the country pack', () => {
     expect((await get(admin, 'day-book')).json.rows.length).toBe(Number(today!.c));
   });
 
+  it('counts each defaulter’s months unpaid, not the fees in them', async () => {
+    const [d] = await h.schoolSql<{ name: string; admission_no: string; months: string; owed: string }>(`select s.name, s.admission_no, count(distinct to_char(i.due_on, 'YYYY-MM')) months, sum(invoice_owed(i)) owed
+      from fee_invoices i join students s on s.id = i.student_id where invoice_owed(i) > 0 and i.due_on < current_date
+      group by s.id order by count(*) - count(distinct to_char(i.due_on, 'YYYY-MM')) desc limit 1`);
+    const row = (await get(admin, 'defaulters')).json.rows.find((r: Record<string, string>) => r.admissionNo === d!.admission_no);
+    expect(Number(row['#_count'])).toBe(Number(d!.months));
+    expect(Number(row['#sum_owed'])).toBeCloseTo(Number(d!.owed), 2);
+  });
+
   it('lays the attendance register out day by day, in roll order, with the days present', async () => {
     const cls = await h.classId('8 A');
     const [m] = await h.schoolSql<{ ym: string }>("select to_char(max(x.date), 'YYYY-MM') ym from attendance_sessions x where x.class_id = $1", [cls]);

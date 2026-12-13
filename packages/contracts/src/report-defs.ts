@@ -95,7 +95,8 @@ export const ReportDef = z.object({
   columns: z.array(FieldKey).min(1, 'Choose what it shows').max(40),
   where: z.array(ReportFilter).max(10).default([]),
   /** One row per group of the columns, counting the rows in it and adding up the fields named in `sum`. */
-  group: z.object({ count: z.string().trim().max(40).default(''), sum: z.array(FieldKey).max(8).default([]), avg: z.array(FieldKey).max(8).default([]) }).optional(),
+  /** `countOf`: the count is of different values of this field (months unpaid), not of rows. */
+  group: z.object({ count: z.string().trim().max(40).default(''), countOf: FieldKey.optional(), sum: z.array(FieldKey).max(8).default([]), avg: z.array(FieldKey).max(8).default([]) }).optional(),
   /** A register laid across: the columns stay down the side, each value of `across` becomes a column holding `value`. */
   /** `sumOf`: the total adds up this number instead of counting the cells (days present beside the day's marks). */
   pivot: z.object({ across: FieldKey, value: FieldKey, total: z.string().trim().max(40).default(''), sumOf: FieldKey.optional() }).optional(),
@@ -107,7 +108,7 @@ export const ReportDef = z.object({
 }).superRefine((d, ctx) => {
   const src = REPORT_SOURCES[d.source] as ReportSource;
   const known = (k: string) => k in src.fields || (!!src.custom && k.startsWith('custom.'));
-  const all = [...d.columns, ...d.where.map((w) => w.field), ...(d.group?.sum ?? []), ...(d.group?.avg ?? []), ...(d.pivot ? [d.pivot.across, d.pivot.value, ...(d.pivot.sumOf ? [d.pivot.sumOf] : [])] : []), ...d.sort.map((s) => s.field)];
+  const all = [...d.columns, ...d.where.map((w) => w.field), ...(d.group?.sum ?? []), ...(d.group?.avg ?? []), ...(d.group?.countOf ? [d.group.countOf] : []), ...(d.pivot ? [d.pivot.across, d.pivot.value, ...(d.pivot.sumOf ? [d.pivot.sumOf] : [])] : []), ...d.sort.map((s) => s.field)];
   for (const k of all) if (!known(k)) ctx.addIssue({ code: 'custom', path: ['columns'], message: `${src.label} has no ${k}` });
   if (d.group && d.pivot) ctx.addIssue({ code: 'custom', path: ['pivot'], message: 'Group or lay across, not both' });
 });

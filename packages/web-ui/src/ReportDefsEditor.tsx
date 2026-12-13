@@ -83,7 +83,11 @@ function One({ def, others, studentFields, disabled, onChange }: { def: ReportDe
       <Segmented label={tr('ui.report_defs.shape')} value={shape} onChange={(s) => !disabled && setShape(s)}
         options={[{ value: 'list', label: tr('ui.report_defs.shape_list') }, { value: 'group', label: tr('ui.report_defs.shape_group') }, { value: 'pivot', label: tr('ui.report_defs.shape_pivot') }]} />
       {def.group && <>
-        <Field label={tr('ui.report_defs.count')} value={def.group.count} maxLength={40} disabled={disabled} placeholder={tr('ui.report_defs.count_default')} onChange={(count) => set({ group: { ...def.group!, count } })} />
+        <div className="two">
+          <Field label={tr('ui.report_defs.count')} value={def.group.count} maxLength={40} disabled={disabled} placeholder={tr('ui.report_defs.count_default')} onChange={(count) => set({ group: { ...def.group!, count } })} />
+          <SelectField label={tr('ui.report_defs.counts')} value={def.group.countOf ?? ''} disabled={disabled} onChange={(k) => { const { countOf: _c, ...g } = def.group!; set({ group: k ? { ...g, countOf: k } : g }); }}
+            options={[{ value: '', label: tr('ui.report_defs.counts_rows') }, ...fields.map((f) => ({ value: f.key, label: tr('ui.report_defs.counts_of', { name: f.label }) }))]} />
+        </div>
         {numbers.length > 0 && <div className="tgrow" style={{ flexWrap: 'wrap' }}>
           {numbers.map((f) => <Checkbox key={`s${f.key}`} checked={def.group!.sum.includes(f.key)} disabled={disabled} label={tr('ui.report_defs.total_of', { name: f.label })} onChange={(on) => set({ group: { ...def.group!, sum: tick(def.group!.sum, f.key, on) } })} />)}
           {numbers.map((f) => <Checkbox key={`a${f.key}`} checked={def.group!.avg.includes(f.key)} disabled={disabled} label={tr('ui.report_defs.average_of', { name: f.label })} onChange={(on) => set({ group: { ...def.group!, avg: tick(def.group!.avg, f.key, on) } })} />)}
