@@ -4,7 +4,7 @@ import { DraftRequest, I18N_SURFACES, LANGUAGE_LIST, TranslationPut, isLanguage,
 import { readTable, xlsx } from '@tangent/db';
 import { keepsValues } from '@tangent/integrations';
 import { ApiError, ZodPipe, asXlsx } from '@tangent/nest-kit';
-import { catalogue, refreshTranslations, repoCatalogue } from '@tangent/tenancy';
+import { catalogue, consoleOnlyTexts, refreshTranslations, repoCatalogue } from '@tangent/tenancy';
 import { z } from 'zod';
 import { Db, Me, Needs, type ConsoleUser } from './core.js';
 import { PlatformHub } from './platform-hub.js';
@@ -21,8 +21,12 @@ type Stored = { key: string; text: string; reviewed: boolean; source: string; up
 export class Languages {
   constructor(private readonly db: Db, private readonly platform: PlatformHub) {}
 
+  /** The English a language is measured against: a shared text only the console shows is left out (the console stays English). */
   private english(surface: I18nSurface): Record<string, string> {
-    return repoCatalogue(surface, 'en');
+    const en = repoCatalogue(surface, 'en');
+    if (surface !== 'text') return en;
+    const own = consoleOnlyTexts();
+    return Object.fromEntries(Object.entries(en).filter(([k]) => !own.has(k)));
   }
 
   private check(lang: string, surface: string): asserts surface is I18nSurface {

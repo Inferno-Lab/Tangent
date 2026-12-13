@@ -237,6 +237,15 @@ export function repoCatalogue(surface: Surface, lang: string): Catalogue {
   return c;
 }
 
+let consoleOnly: Set<string> | undefined;
+/** The shared texts only the console shows (written by tools/i18n-text.mjs): English for good, so no language needs them. */
+export function consoleOnlyTexts(): Set<string> {
+  if (!consoleOnly) {
+    try { consoleOnly = new Set(JSON.parse(readFileSync(path.join(REPO, SURFACES.text, 'console-only.json'), 'utf8')) as string[]); } catch { consoleOnly = new Set(); }
+  }
+  return consoleOnly;
+}
+
 let stored = new Map<string, Catalogue>();
 let storedVersion = 0;
 /** Reads the registry's translations into memory (at start and every minute; the Languages page also calls it after a change). */

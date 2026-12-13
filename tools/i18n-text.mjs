@@ -4,7 +4,7 @@
 //           so the message can be looked up whatever the value;
 //   (always) lists every such English text in packages/contracts/i18n/en.json, the catalogue every language translates.
 // Build contracts and config-engine first (it reads their dist). Usage: node tools/i18n-text.mjs [--fix]
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -129,9 +129,12 @@ for (const f of DIRS.flatMap((d) => files(path.join(ROOT, d)))) {
 
 const file = path.join(ROOT, 'packages/contracts/i18n/en.json');
 const json = `${JSON.stringify(Object.fromEntries([...texts.keys()].sort().map((s) => [s, s])), null, 1)}\n`;
+// The texts only the console shows (English for good): the console's Languages page counts a language without them.
+const own = path.join(ROOT, 'packages/contracts/i18n/console-only.json');
+const ownJson = `${JSON.stringify([...texts].filter(([, seen]) => !seen).map(([s]) => s).sort(), null, 1)}\n`;
 // --check (CI): fail when the catalogue is out of date, instead of writing it.
 if (process.argv.includes('--check')) {
-  if (readFileSync(file, 'utf8') !== json) { console.error('packages/contracts/i18n/en.json is out of date: run node tools/i18n-text.mjs'); process.exit(1); }
+  if (readFileSync(file, 'utf8') !== json || (existsSync(own) ? readFileSync(own, 'utf8') : '') !== ownJson) { console.error('packages/contracts/i18n/en.json or console-only.json is out of date: run node tools/i18n-text.mjs'); process.exit(1); }
   // Hindi and Gujarati are whole (packages/web-ui/src/rules.test.ts checks the admin's own text, test/i18n_assets_test.dart the app's).
   for (const lang of ['hi', 'gu']) {
     const has = JSON.parse(readFileSync(path.join(ROOT, `packages/contracts/i18n/${lang}.json`), 'utf8'));
@@ -143,4 +146,5 @@ if (process.argv.includes('--check')) {
   process.exit(0);
 }
 writeFileSync(file, json);
+writeFileSync(own, ownJson);
 console.log(`${texts.size} shared texts in packages/contracts/i18n/en.json${fix ? `; ${rewritten} server messages put in tx()` : ''}`);

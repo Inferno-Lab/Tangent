@@ -20,6 +20,11 @@ describe('languages', () => {
     expect(fr.surfaces.text.total).toBeGreaterThan(1000);
     const missing = (await h.c('GET', '/console/v1/languages/fr/text?filter=missing&q=no%20catalogue', { token: t })).json;
     expect(missing[0]).toMatchObject({ key: 'There is no catalogue for that.', english: 'There is no catalogue for that.', text: '', source: 'missing' });
+    // A text only the console shows stays English for good, so no language is measured against it.
+    const own = (await h.c('GET', '/console/v1/languages/fr/text?filter=all&q=private%20key', { token: t })).json as { key: string }[];
+    expect(own.map((r) => r.key)).not.toContain('A certificate and its private key.');
+    const hi = all.find((l: { code: string }) => l.code === 'hi');
+    expect(hi.surfaces.text.translated).toBe(hi.surfaces.text.total);
   });
 
   it('refuses a translation that loses a value, and serves a good one to the apps and the server at once', async () => {
