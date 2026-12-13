@@ -232,7 +232,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
   },
   {
     key: 'accountant', name: 'Accountant', description: 'Fee structures, billing, collection, refunds and money reports; asks for waivers.',
-    permissions: ['fees.read', 'fees.collect', 'fees.refund', 'fees.setup', 'students.read', 'students.contacts', 'classes.all', 'reports.read', 'approvals.read', 'events.read', 'notices.read'],
+    permissions: ['fees.read', 'fees.collect', 'fees.refund', 'fees.setup', 'transport.read', 'students.read', 'students.contacts', 'classes.all', 'reports.read', 'approvals.read', 'events.read', 'notices.read'],
   },
   {
     key: 'librarian', name: 'Librarian', description: 'The catalogue, loans, fines and reservations.',

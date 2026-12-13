@@ -26,6 +26,11 @@ describe('the starting roles', () => {
     expect(me.permissions).not.toContain('attendance.mark');
   });
 
+  it('let one starting role do each piece of work that needs two modules at once', () => {
+    // The admin's controls gated on two modules' permissions (Transport → Bill riders); a new one goes here.
+    const together: [string, string[]][] = [['bill a route’s riders their bus fee', ['transport.read', 'fees.collect']]];
+    for (const [work, need] of together) expect(ROLE_TEMPLATES.some((r) => need.every((p) => (r.permissions as readonly string[]).includes(p))), `no starting role can ${work}`).toBe(true);
+  });
   it('send a child’s leave and early pick-up to the class teacher and a colleague’s leave to the line manager, escalating after days', () => {
     expect(defaultSteps('leave')[0]).toMatchObject({ who: 'classTeacher', then: 'escalate' });
     expect(defaultSteps('gate_pass')[0]).toMatchObject({ who: 'classTeacher', then: 'escalate' });
