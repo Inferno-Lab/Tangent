@@ -52,6 +52,19 @@ const std = (key: string, label: string, kind: FieldDef['kind'], choices?: [stri
 const certificates = (own: Record<string, Partial<CertificateType>>, more: CertificateType[] = []): CertificateType[] =>
   [...DEFAULT_CERTIFICATE_TYPES.map((t) => ({ ...t, ...own[t.key] })), ...more];
 
+/**
+ * The fee heads a school in the country usually bills, offered on Fees → Fee structure until it has them. Tuition keeps the key
+ * `tuition` the pack's tax certificate counts; a deposit is paid back when the child leaves.
+ */
+export interface StarterHead { key: string; name: string; concession: boolean; refundable: boolean }
+const head = (key: string, name: string, concession = false, refundable = false): StarterHead => ({ key, name, concession, refundable });
+export const STARTER_FEE_HEADS: Record<string, StarterHead[]> = {
+  IN: [head('registration', 'Registration fee'), head('admission', 'Admission fee'), head('tuition', 'Tuition fee', true), head('annual', 'Annual charges', true), head('caution_deposit', 'Caution deposit', false, true)],
+  GB: [head('registration', 'Registration fee'), head('acceptance_deposit', 'Acceptance deposit', false, true), head('tuition', 'Tuition fees', true)],
+  US: [head('application', 'Application fee'), head('enrollment', 'Enrollment fee'), head('tuition', 'Tuition', true)],
+  AE: [head('registration', 'Registration fee'), head('tuition', 'Tuition fees', true)],
+};
+
 export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   IN: {
     'privacy.consentAge': 18, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
@@ -61,6 +74,10 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'visitors.idTypes': ['Aadhaar card', 'Driving licence', 'Passport', 'Voter ID', 'PAN card', 'Other'],
     'fees.refundApprovalAbove': 5000, 'app.languages': ['en', 'hi', 'gu'],
     'tax.name': 'GST', 'tax.numberLabel': 'GSTIN', 'tax.code': '999293', 'tax.codeLabel': 'SAC', 'tax.ratePct': 18, 'tax.inclusive': true,
+    // An RTE free seat (Right to Education Act, section 12(1)(c)): the child pays nothing on any head that takes concessions; the
+    // school claims it back from the state (the RTE register).
+    'fees.categories': [{ key: 'rte', name: 'RTE free seat' }],
+    'fees.concessions': [{ key: 'rte', name: 'RTE free seat', who: 'category', fromChild: 2, categories: ['rte'], grades: [], heads: [], kind: 'percent', amount: 100 }],
     // The tuition fee certificate parents file for section 80C: April to March, tuition alone.
     'tax.yearStarts': '04-01', 'fees.taxStatementHeads': ['tuition'], 'fees.taxStatementTitle': 'Tuition fee certificate (section 80C)',
     'fees.taxStatementNote': 'Certified that the amounts above were paid as tuition fees for the full-time education of the child named. They do not include any development fee, donation, transport or other charge.',

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addDays, schoolToday } from '@tangent/contracts';
+import { STARTER_FEE_HEADS, addDays, feeHeadStem, schoolToday } from '@tangent/contracts';
 import { startHarness, type Harness } from './harness.js';
 
 let h: Harness;
@@ -300,5 +300,16 @@ describe('admission fees and deposits', () => {
     expect((await db.pool.query('select distinct head from fee_invoices i where not exists (select 1 from fee_heads h where h.key = i.head)')).rows).toEqual([]);
     const heads = (await call('GET', '/v1/fees/heads')).json;
     expect((await call('PUT', '/v1/fees/heads', { heads: heads.map((x: any) => ({ key: x.key, name: x.name, concession: x.concession })) })).status).toBe(200);
+  });
+
+  it('saves the country pack’s starter heads with their keys, a deposit marked to be paid back', async () => {
+    const heads = (await call('GET', '/v1/fees/heads')).json as { key: string; name: string; concession: boolean; refundable: boolean }[];
+    const add = STARTER_FEE_HEADS.IN!.filter((s) => !heads.some((h) => h.key === s.key || feeHeadStem(h.name) === feeHeadStem(s.name)));
+    const put = await call('PUT', '/v1/fees/heads', { heads: [...heads, ...add].map(({ key, name, concession, refundable }) => ({ key, name, concession, refundable })) });
+    expect(put.status, JSON.stringify(put.json)).toBe(200);
+    const saved = put.json as typeof heads;
+    for (const s of add) expect(saved.find((h) => h.key === s.key), s.key).toMatchObject({ name: s.name, refundable: s.refundable });
+    // Saving the list again without the deposit mark keeps it.
+    expect((await call('PUT', '/v1/fees/heads', { heads: saved.map(({ key, name, concession }) => ({ key, name, concession })) })).json.find((h: { key: string }) => h.key === 'caution_deposit')?.refundable).toBe(true);
   });
 });

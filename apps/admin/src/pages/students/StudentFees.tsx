@@ -26,7 +26,7 @@ export function StudentFees({ id, say }: { id: string; say: (m: string, tone?: '
           {q.data.map((i) => (
             <div className="kv" key={i.id}>
               <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{i.title}<small style={{ display: 'block' }}>{dateLabel(i.dueOn)}{i.full !== null && <> · {t('admin.student_fees.was', { full: fmtMoney(i.full), concession: i.concession })}</>}</small></span>
-              <b style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{fmtMoney(i.amount)}<span className={`chip ${TONE[i.status]}`}>{status[i.status]}</span></b>
+              <b className="num" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{fmtMoney(i.amount)}<span className={`chip ${TONE[i.status]}`}>{status[i.status]}</span></b>
             </div>
           ))}
         </div>

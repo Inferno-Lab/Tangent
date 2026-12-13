@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTRY_PACKS } from './packs.js';
+import { COUNTRY_PACKS, STARTER_FEE_HEADS, packSettings } from './packs.js';
+import { SchoolSettingsSchema } from './config.js';
 import { CERTIFICATE_PLACEHOLDERS, CertificateTypes, type CertificateType } from './certificates.js';
 import { docKeys, type CustomFieldsSetting } from './fields.js';
 import { placeholdersIn } from './templates.js';
@@ -24,5 +25,18 @@ describe('country packs', () => {
     const withNumbers = Object.entries(COUNTRY_PACKS).filter(([, p]) => ((p['fields.custom'] ?? {}) as Partial<CustomFieldsSetting>).school?.length).map(([c]) => c);
     expect(withNumbers.length).toBeGreaterThanOrEqual(2);
     expect(withNumbers.sort()).toEqual(Object.keys(COUNTRY_PACKS).sort());
+  });
+});
+
+describe('fee packs', () => {
+  it('give every country valid starter heads and fee settings', () => {
+    for (const [country, heads] of Object.entries(STARTER_FEE_HEADS)) {
+      expect(new Set(heads.map((h) => h.key)).size, country).toBe(heads.length);
+      // The pack's tax certificate counts heads the starter list has.
+      for (const k of (packSettings(country, '')['fees.taxStatementHeads'] as string[] | undefined) ?? []) expect(heads.map((h) => h.key), country).toContain(k);
+      const v = packSettings(country, '');
+      const shape = SchoolSettingsSchema.shape as Record<string, { safeParse: (x: unknown) => { success: boolean; error?: unknown } } | undefined>;
+      for (const [k, x] of Object.entries(v)) expect(shape[k]?.safeParse(x).success ?? false, `${country} ${k}`).toBe(true);
+    }
   });
 });
