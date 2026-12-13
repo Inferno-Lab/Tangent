@@ -31,7 +31,8 @@ export function ReportDefsEditor({ value, studentFields, disabled, onChange }: {
       {!value.length && <EmptyNote icon="reports" title={tr('ui.report_defs.none')} body={tr('ui.report_defs.none_body')} />}
       {value.map((d, i) => (
         <div key={d.key} style={{ borderTop: i ? '1px solid var(--line)' : 0, padding: '10px 0' }}>
-          <div className="kv" style={{ alignItems: 'center' }}>
+          {/* The title keeps room to read: on a phone the buttons go under it. */}
+          <div className="kv stk" style={{ alignItems: 'center' }}>
             <span style={{ minWidth: 0 }}><b>{ownText(d.title)}</b><small style={{ display: 'block' }}>{ownText(REPORT_SOURCES[d.source].label)} · {tr(`ui.report_defs.area_${d.area.toLowerCase()}`)}</small></span>
             <span className="tgrow" style={{ flexWrap: 'nowrap', flexShrink: 0 }}>
               <button type="button" className="btn sm" onClick={() => setOpen(open === i ? null : i)}>{open === i ? tr('ui.report_defs.close') : tr(disabled ? 'ui.report_defs.see' : 'ui.report_defs.edit')}</button>
