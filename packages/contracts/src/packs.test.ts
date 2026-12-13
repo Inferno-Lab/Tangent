@@ -6,6 +6,7 @@ import { SchoolSettingsSchema } from './config.js';
 import { CERTIFICATE_PLACEHOLDERS, CertificateTypes, type CertificateType } from './certificates.js';
 import { docKeys, type CustomFieldsSetting } from './fields.js';
 import { placeholdersIn } from './templates.js';
+import { BASE_REGISTERS } from './report-defs.js';
 
 describe('country packs', () => {
   it('word certificates only with what that country can fill: the record, its own fields and its school numbers', () => {
@@ -38,6 +39,15 @@ describe('registers in packs', () => {
       const twice = (xs: string[]) => xs.filter((x, i) => xs.indexOf(x) !== i);
       expect([country, twice(regs.map((r) => r.key)), twice(regs.map((r) => r.title))]).toEqual([country, [], []]);
     }
+  });
+
+  // The date sheet, the day book and the library's register were India's alone: a school elsewhere had none of them.
+  it('every country, and a school with no pack, has the registers every school keeps', () => {
+    const base = BASE_REGISTERS.map((r) => r.key);
+    expect(base.length).toBeGreaterThan(10);
+    const none = (SchoolSettingsSchema.shape['reports.registers'].parse(undefined) as { key: string }[]).map((r) => r.key);
+    for (const [country, keys] of [...Object.keys(COUNTRY_PACKS).map((c) => [c, (packSettings(c, '')['reports.registers'] as { key: string }[] | undefined)?.map((r) => r.key) ?? none] as const), ['none', none] as const])
+      expect([country, base.filter((k) => !keys.includes(k))]).toEqual([country, []]);
   });
 });
 
