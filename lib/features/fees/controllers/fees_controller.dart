@@ -25,6 +25,9 @@ Map<String, Object?> receiptArgs(Receipt r, FeesController controller) => {
       : controller.schoolClass!.label,
 };
 
+/// One name for a set of installments paid together.
+String payKey(List<Installment> items) => [for (final i in items) i.id].join(',');
+
 class FeesController extends GetxController with Loadable {
   FeeAccount? account;
   Student? student;
@@ -75,7 +78,7 @@ class FeesController extends GetxController with Loadable {
   /// True while the family is in the checkout: from opening it until they are back and the bank has had a moment.
   final away = false.obs;
 
-  /// The installment being paid now (its sheet shows the bank at work), or null.
+  /// The installments being paid now, their ids joined by commas ([payKey]; their sheet shows the bank at work), or null.
   final payingFor = RxnString();
 
   /// The last payment the bank confirmed: an open sheet for that fee closes into its receipt.
@@ -87,14 +90,14 @@ class FeesController extends GetxController with Loadable {
   /// Pays [item] online: opens its checkout and finishes when the bank answers ([confirmed]), when it fails (said already), or
   /// when the family came back without the bank confirming yet (the watch goes on). Asked again for the same fee while
   /// its order is open, it opens the same checkout again: one fee never gets two orders.
-  Future<void> pay(Installment item) async {
+  Future<void> pay(List<Installment> items) async {
     final id = Get.find<AuthService>().activeStudentId.value;
     if (id == null) return;
     final repo = Get.find<FeeRepository>();
     try {
       final open = _order;
-      if (open != null && open.installment != item.id) throw const AppException('fees.pay_another_open');
-      final ({String id, String url, String installment}) order = open ?? await repo.order(studentId: id, installmentId: item.id).then((o) => (id: o.id, url: o.url, installment: item.id));
+      if (open != null && open.installment != payKey(items)) throw const AppException('fees.pay_another_open');
+      final ({String id, String url, String installment}) order = open ?? await repo.order(studentId: id, installmentIds: [for (final i in items) i.id]).then((o) => (id: o.id, url: o.url, installment: payKey(items)));
       if (open == null) _start(order);
       away.value = true;
       if (!await repo.openCheckout(order.url)) {

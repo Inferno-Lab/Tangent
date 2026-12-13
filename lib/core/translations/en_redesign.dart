@@ -349,6 +349,9 @@ const enRedesign = <String, String>{
   // fees
   'fees.receipts': 'Receipts',
   'fees.pay_amount': 'Pay @amount',
+  'fees.pay_all': 'Or pay everything due, @amount',
+  'fees.n_fees': '@n fees',
+  'fees.n_fees_one': '1 fee',
   'fees.plan': 'This year',
   'fees.total': 'Total',
   'fees.all_receipts': 'All receipts',

@@ -45,7 +45,7 @@ class FeesBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 20),
-          Rise(child: _NextCard(next: next, total: controller.total, paid: controller.paid, year: account.academicYear)),
+          Rise(child: _NextCard(next: next, open: open, total: controller.total, paid: controller.paid, year: account.academicYear)),
           const SizedBox(height: 24),
           _Tabs(
             index: paidTab ? 1 : 0,
@@ -129,9 +129,10 @@ class FeesBody extends StatelessWidget {
 /// The deep card: the next fee, its amount, when it was or is due and the Pay button (or the office), then the year's
 /// progress; with nothing left, the year paid in full.
 class _NextCard extends StatelessWidget {
-  const _NextCard({required this.next, required this.total, required this.paid, required this.year});
+  const _NextCard({required this.next, required this.open, required this.total, required this.paid, required this.year});
 
   final Installment? next;
+  final List<Installment> open;
   final num total;
   final num paid;
   final String year;
@@ -179,7 +180,7 @@ class _NextCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(_when(next), style: context.type.b.copyWith(color: soft)),
               const SizedBox(height: 20),
-              if (SchoolConfig.hasFeature('fees.onlinePayment'))
+              if (SchoolConfig.hasFeature('fees.onlinePayment')) ...[
                 Btn(
                   'fees.pay_amount'.trp({'amount': Formatters.money(next.due)}),
                   kind: BtnKind.bright,
@@ -187,8 +188,22 @@ class _NextCard extends StatelessWidget {
                   height: 56,
                   pill: true,
                   onPressed: () => unawaited(openPaySheet(next)),
-                )
-              else
+                ),
+                // Everything still due, in one checkout and on one receipt.
+                if (open.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  // The card's own colour: a second, quieter way under the bright one.
+                  child: Btn(
+                    'fees.pay_all'.trp({'amount': Formatters.money(open.fold<num>(0, (a, i) => a + i.due))}),
+                    kind: BtnKind.ink,
+                    expand: true,
+                    height: 48,
+                    pill: true,
+                    onPressed: () => unawaited(openPaySheetFor(open)),
+                  ),
+                ),
+              ] else
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(color: c.onDeep.withValues(alpha: .1), borderRadius: BorderRadius.circular(AppRadius.field)),

@@ -14,8 +14,12 @@ class FeeRepository {
   }
 
   /// A checkout for what is still owed on [installmentId]: the order's id and the provider's page to open.
-  Future<({String id, String url})> order({required String studentId, required String installmentId}) async {
-    final json = Map<String, dynamic>.from(await _remote.post('/fees/$installmentId/order', {'studentId': studentId}) as Map);
+  /// Several installments of the child go in one checkout, paid on one receipt.
+  Future<({String id, String url})> order({required String studentId, required List<String> installmentIds}) async {
+    final body = installmentIds.length == 1 ? null : {'studentId': studentId, 'invoiceIds': installmentIds};
+    final json = Map<String, dynamic>.from(await (body == null
+        ? _remote.post('/fees/${installmentIds.first}/order', {'studentId': studentId})
+        : _remote.post('/fees/order', body)) as Map);
     return (id: json['orderId'] as String, url: json['url'] as String);
   }
 
