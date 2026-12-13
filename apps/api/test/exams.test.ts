@@ -69,6 +69,9 @@ describe('exams the school’s way', () => {
       expect((await call('PUT', `/v1/exams/${e.id}/marks`, { marks: [{ studentId: stu, subjectId: b, score: 40 }] })).status).toBe(400);
       expect((await call('PUT', `/v1/exams/${e.id}/marks`, { marks: [{ studentId: stu, subjectId: b, score: null, grade: 'Brilliant' }] })).status).toBe(400);
       expect((await call('PUT', `/v1/exams/${e.id}/marks`, { marks: [{ studentId: stu, subjectId: a, score: null, grade: 'Expected' }] })).status).toBe(400);
+      // Two decimals are kept; a third is refused under its field, never rounded away.
+      const third = await call('PUT', `/v1/exams/${e.id}/marks`, { marks: [{ studentId: stu, subjectId: a, score: 12.345 }] });
+      expect([third.status, third.json.fields?.score]).toEqual([400, 'Two decimals at most.']);
       const put = await call('PUT', `/v1/exams/${e.id}/marks`, { marks: [{ studentId: stu, subjectId: b, score: null, grade: 'expected' }, { studentId: stu, subjectId: a, score: 45.5 }] });
       expect(put.json.students.find((s: any) => s.studentId === stu).marks[b]).toMatchObject({ grade: 'Expected', score: null });
       // 45.5 of 50 and "Expected" (50%) of 50: 70.5 of 100.

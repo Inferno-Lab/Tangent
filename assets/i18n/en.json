@@ -1669,6 +1669,7 @@
  "teacher.marks": "Marks",
  "teacher.marks_chip": "Class test · out of @max",
  "teacher.marks_complete": "All marks entered",
+ "teacher.marks_decimals": "Marks go to two decimals at most.",
  "teacher.marks_due": "Marks to enter",
  "teacher.marks_line": "@class · @n of @total entered",
  "teacher.marks_off_hint": "Only checked when handed in, no marks",

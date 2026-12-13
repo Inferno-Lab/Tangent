@@ -575,6 +575,8 @@ export class LearningService implements OnModuleInit {
       } else {
         if (m.grade) throw new ApiError('validation', tx('This subject takes marks, not a grade.'), { fields: { grade: tx('Enter marks.') } });
         if (m.score != null && m.score > cap) throw new ApiError('validation', tx('Marks cannot be more than {cap}.', { cap }), { fields: { score: tx('The most is {cap}.', { cap }) } });
+        // Kept to two decimals: a third would be rounded away without a word.
+        if (m.score != null && Math.abs(m.score * 100 - Math.round(m.score * 100)) > 1e-6) throw new ApiError('validation', tx('Marks go to two decimals at most.'), { fields: { score: tx('Two decimals at most.') } });
       }
     }
     const client = await t.pool.connect();

@@ -75,6 +75,11 @@ class _MarksEntryViewState extends State<MarksEntryView> {
         showProblems({'mark': 'teacher.marks_range'.trp({'max': '${controller.maxMarks}'})});
         return false;
       }
+      // The school keeps two decimals; a third would be rounded away.
+      if (RegExp(r'[.,]\d{3}').hasMatch(t)) {
+        showProblems({'mark': 'teacher.marks_decimals'.tr});
+        return false;
+      }
       controller.put(id, n);
     }
     return true;

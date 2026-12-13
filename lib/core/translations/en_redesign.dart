@@ -967,6 +967,7 @@ const enRedesign = <String, String>{
   'teacher.all_entered': 'Everyone has marks',
   'teacher.next': 'Next',
   'teacher.marks_range': 'Marks go from 0 to @max. Type Ab for absent.',
+  'teacher.marks_decimals': 'Marks go to two decimals at most.',
   'teacher.marks_complete': 'All marks entered',
   'teacher.no_marks': 'no marks yet',
   'teacher.new_notice': 'New notice',

@@ -896,6 +896,7 @@
  "teacher.marks": "गुण",
  "teacher.marks_chip": "वर्ग चाचणी · @max पैकी",
  "teacher.marks_complete": "सर्व गुण नोंदवले",
+ "teacher.marks_decimals": "गुणांमध्ये दशांशानंतर जास्तीत जास्त दोन अंक असू शकतात.",
  "teacher.marks_due": "नोंदवायचे गुण",
  "teacher.marks_line": "@class · @total पैकी @n नोंदवले",
  "teacher.marks_range": "गुण 0 ते @max. गैरहजरसाठी Ab लिहा.",

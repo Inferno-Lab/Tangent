@@ -1793,6 +1793,7 @@
  "teacher.who": "कौन देखेगा",
  "teacher.written_answer": "लिखा हुआ जवाब",
  "teacher.your_class": "आपकी क्लास",
+ "teacher.marks_decimals": "मार्क्स में दशमलव के बाद ज़्यादा से ज़्यादा दो अंक हो सकते हैं।",
  "time.days_left": "@count दिन बाकी",
  "time.due_in_days": "@count दिन में देना है",
  "time.due_today": "आज आख़िरी दिन",

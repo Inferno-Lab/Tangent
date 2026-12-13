@@ -281,7 +281,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
                               options={[{ value: '', label: c.absent ? t('admin.exams_page.abs') : '–' }, ...sub.grades.map((g) => ({ value: g, label: g }))]} />
                           ) : (
                           <input data-col={sub.subjectId} inputMode="decimal" aria-label={`${s.name}, ${sub.name}`} className={`hws ${over ? 'bad' : ''}`} disabled={!ed || c.absent} placeholder={c.absent ? t('admin.exams_page.abs') : '–'} value={c.score}
-                            onKeyDown={onKey} onChange={(e) => setDraft({ ...draft, [key(s.studentId, sub.subjectId)]: { score: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 5), absent: false, grade: '' } })} />
+                            onKeyDown={onKey} onChange={(e) => setDraft({ ...draft, [key(s.studentId, sub.subjectId)]: { score: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').replace(/^(\d{0,3}(?:\.\d{0,2})?).*$/, '$1'), absent: false, grade: '' } })} />
                           )}
                           {ed && <button type="button" className={`abs ${c.absent ? 'on' : ''}`} data-tip={c.absent ? t('admin.exams_page.marked_absent_click_to_undo') : t('admin.exams_page.mark_absent')} aria-label={t('admin.exams_page.absent', { name: s.name, name1: sub.name })} aria-pressed={c.absent}
                             onClick={() => setDraft({ ...draft, [key(s.studentId, sub.subjectId)]: { score: '', absent: !c.absent, grade: '' } })}>A</button>}

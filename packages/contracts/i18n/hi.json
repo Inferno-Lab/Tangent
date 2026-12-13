@@ -3447,5 +3447,7 @@
  "What follows: passed, retake or repeat, in the school’s words": "आगे क्या: पास, दोबारा या साल दोहराना, स्कूल के शब्दों में",
  "Who does not pass may be held back": "जो पास नहीं होते, उन्हें रोका जा सकता है",
  "With a practical": "प्रैक्टिकल वाला",
- "Yes, past the subjects that can be retaken": "हाँ, दोबारा दिए जा सकने वाले विषयों से ज़्यादा में"
+ "Yes, past the subjects that can be retaken": "हाँ, दोबारा दिए जा सकने वाले विषयों से ज़्यादा में",
+ "Marks go to two decimals at most.": "मार्क्स में दशमलव के बाद ज़्यादा से ज़्यादा दो अंक हो सकते हैं।",
+ "Two decimals at most.": "ज़्यादा से ज़्यादा दो दशमलव।"
 }

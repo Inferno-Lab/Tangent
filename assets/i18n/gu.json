@@ -1793,6 +1793,7 @@
  "teacher.who": "કોણ જોશે",
  "teacher.written_answer": "લખેલો જવાબ",
  "teacher.your_class": "તમારો ક્લાસ",
+ "teacher.marks_decimals": "માર્ક્સમાં દશાંશ પછી વધુમાં વધુ બે અંક હોઈ શકે.",
  "time.days_left": "@count દિવસ બાકી",
  "time.due_in_days": "@count દિવસમાં આપવાનું",
  "time.due_today": "આજે છેલ્લો દિવસ",
