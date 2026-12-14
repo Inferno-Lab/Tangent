@@ -52,6 +52,10 @@ class DriverController extends GetxController with Loadable {
     return route.sessions.lastWhere((s) => s.from.compareTo(hm) <= 0, orElse: () => route.sessions.first);
   }
 
+  /// Which way a running trip goes, from its session (to school before noon when the server's list does not have it).
+  String tripWay(DriverRoute route, BusTrip trip) =>
+      route.sessions.where((s) => s.key == trip.kind).firstOrNull?.way ?? (trip.startedAt.toLocal().hour < 12 ? 'to' : 'from');
+
   String? markOf(DriverRoute route, String tripId, String studentId) =>
       route.marks.where((m) => m.tripId == tripId && m.studentId == studentId).firstOrNull?.event;
 

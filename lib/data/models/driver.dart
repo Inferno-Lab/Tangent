@@ -36,14 +36,21 @@ class DriverRoute {
 
 /// One of the school's trips a day, offered from its time ("HH:MM", the school's clock).
 class TripSession {
-  const TripSession({required this.key, required this.name, required this.from});
+  const TripSession({required this.key, required this.name, required this.from, this.way = 'to'});
 
-  factory TripSession.fromJson(Map<String, dynamic> j) =>
-      TripSession(key: j['key'] as String, name: j['name'] as String? ?? '', from: j['from'] as String? ?? '00:00');
+  factory TripSession.fromJson(Map<String, dynamic> j) => TripSession(
+    key: j['key'] as String,
+    name: j['name'] as String? ?? '',
+    from: j['from'] as String? ?? '00:00',
+    way: j['way'] as String? ?? 'to',
+  );
 
   final String key;
   final String name;
   final String from;
+
+  /// To school ('to') or home ('from').
+  final String way;
 }
 
 class DriverStop {
@@ -63,13 +70,20 @@ class DriverStop {
 }
 
 class Rider {
-  const Rider({required this.id, required this.name, required this.className});
+  const Rider({required this.id, required this.name, required this.className, this.way = 'both'});
 
-  factory Rider.fromJson(Map<String, dynamic> j) => Rider(id: j['id'] as String, name: j['name'] as String? ?? '', className: j['className'] as String? ?? '');
+  factory Rider.fromJson(Map<String, dynamic> j) =>
+      Rider(id: j['id'] as String, name: j['name'] as String? ?? '', className: j['className'] as String? ?? '', way: j['way'] as String? ?? 'both');
 
   final String id;
   final String name;
   final String className;
+
+  /// Picked up here ('to'), dropped here ('from'), or both.
+  final String way;
+
+  /// Whether this rider is on a trip that goes [tripWay].
+  bool rides(String tripWay) => way == 'both' || way == tripWay;
 }
 
 class BusTrip {

@@ -106,8 +106,9 @@ class _RouteCard extends StatelessWidget {
                 ),
               for (final stop in route.stops) ...[
                 SectionLabel(tidySeparators('${stop.time} · ${stop.name}'), top: 12),
-                if (stop.riders.isEmpty) Text('driver.no_riders'.tr, style: context.type.cap),
-                for (final rider in stop.riders) _RiderRow(route: route, trip: trip, stop: stop, rider: rider, controller: controller),
+                if (!stop.riders.any((r) => r.rides(controller.tripWay(route, trip)))) Text('driver.no_riders'.tr, style: context.type.cap),
+                for (final rider in stop.riders.where((r) => r.rides(controller.tripWay(route, trip))))
+                  _RiderRow(route: route, trip: trip, stop: stop, rider: rider, controller: controller),
               ],
               const SizedBox(height: 16),
               Row(

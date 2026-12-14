@@ -385,6 +385,7 @@ class _StopsSheet extends StatelessWidget {
                       // A route with no stops yet has nowhere to say it goes.
                       if (stops.isNotEmpty) ...[Overline('transport.to'.trp({'stop': stops.last.name})), const SizedBox(height: 8)],
                       Text(route.routeName, style: context.type.h3),
+                      if (route.rides.isNotEmpty) ...[const SizedBox(height: 4), Text(route.rides, style: context.type.s)],
                     ],
                   ),
                 ),
@@ -408,6 +409,7 @@ class _StopsSheet extends StatelessWidget {
                       ),
                       style: context.type.dl,
                     ),
+                    if (route.rides.isNotEmpty) Text(route.rides, style: context.type.s),
                   ],
                 ),
               ),

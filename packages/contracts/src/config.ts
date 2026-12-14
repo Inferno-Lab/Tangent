@@ -212,8 +212,12 @@ export const TripSession = z.object({
   key: z.string().trim().min(1).max(32).regex(/^[a-z0-9_-]+$/),
   name: z.string().trim().min(1).max(40),
   from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  /** To school or home; not said: a trip offered before noon goes to school. */
+  way: z.enum(['to', 'from']).optional(),
 });
 export type TripSession = z.infer<typeof TripSession>;
+/** Whether a trip takes children to school or home. */
+export const tripWay = (s: Pick<TripSession, 'from' | 'way'>): 'to' | 'from' => s.way ?? (s.from < '12:00' ? 'to' : 'from');
 export const DEFAULT_TRIP_SESSIONS: TripSession[] = [{ key: 'morning', name: 'Morning', from: '00:00' }, { key: 'afternoon', name: 'Afternoon', from: '12:00' }];
 
 export const SchoolSettingsSchema = z.object({

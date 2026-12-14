@@ -158,7 +158,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     // The Supreme Court's and CBSE's bus-safety rules: the vehicle's papers, a speed governor, a verified driver and a woman attendant.
     'transport.documents': [busDoc('registration', 'Registration certificate'), busDoc('fitness', 'Fitness certificate'), busDoc('permit', 'Permit'), busDoc('insurance', 'Insurance'),
       busDoc('puc', 'Pollution under control certificate', 'vehicle', 15), busDoc('speed_governor', 'Speed governor certificate'), busDoc('licence', 'Driving licence', 'driver'),
-      busDoc('police', 'Police verification', 'driver', 60), busDoc('attendant_police', 'Police verification', 'attendant', 60)],
+      busDoc('police', 'Police verification', 'driver', 60), busDoc('attendant_police', 'Attendant’s police verification', 'attendant', 60)],
     'privacy.consentAge': 18, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
     'privacy.notice': '{school} keeps the personal data it needs to run the school: who your child is, their attendance, homework, results, fees and messages. We use it only for that, never for advertising, and we do not sell it. We follow the Digital Personal Data Protection Act, 2023: a parent or guardian consents for a child under 18. You may ask for a summary of your data, its correction or its erasure, and name someone to act for you; write to our grievance officer, below.',
     'fees.paymentMethods': [method('cash', 'Cash', 'cash'), method('upi', 'UPI', 'wallet'), method('card', 'Card', 'card'), method('netbanking', 'Net banking', 'bank'), method('cheque', 'Cheque', 'cheque')],
@@ -232,7 +232,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   },
   GB: {
     'transport.documents': [busDoc('mot', 'MOT certificate'), busDoc('insurance', 'Insurance'), busDoc('operator', 'Operator licence or section 19 permit'),
-      busDoc('licence', 'Driving licence (D1 or D category)', 'driver'), busDoc('dbs', 'Enhanced DBS check', 'driver', 60), busDoc('escort_dbs', 'Enhanced DBS check', 'attendant', 60)],
+      busDoc('licence', 'Driving licence (D1 or D category)', 'driver'), busDoc('dbs', 'Enhanced DBS check', 'driver', 60), busDoc('escort_dbs', 'Escort’s enhanced DBS check', 'attendant', 60)],
     'privacy.consentAge': 13, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
     'privacy.notice': "{school} is the controller of the personal data it keeps to educate and look after your child: who they are, their attendance, work, results, fees and messages. We use it under UK GDPR and the Data Protection Act 2018, for our public task and to keep children safe, never for advertising. You may ask for a copy of your data, its correction or erasure, and complain to the Information Commissioner's Office. Our data protection officer's details are below.",
     'fees.paymentMethods': [method('cash', 'Cash', 'cash'), method('card', 'Card', 'card'), method('bank', 'Bank transfer', 'bank'), method('direct-debit', 'Direct Debit', 'bank'), method('cheque', 'Cheque', 'cheque')],

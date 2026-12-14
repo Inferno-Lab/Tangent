@@ -3568,5 +3568,14 @@
  "Bus supervisor certificate": "बस सुपरवाइज़र सर्टिफ़िकेट",
  "Use small letters, digits and _": "छोटे अक्षर, अंक और _ इस्तेमाल करें",
  "Name the document": "डॉक्यूमेंट का नाम लिखें",
- "Two documents have the same key": "दो डॉक्यूमेंट की key एक ही है"
+ "Two documents have the same key": "दो डॉक्यूमेंट की key एक ही है",
+ "Choose a stop on this route.": "इस रूट का कोई स्टॉप चुनें।",
+ "That stop is not on the route that drops them.": "यह स्टॉप उस रूट पर नहीं है जो उन्हें छोड़ता है।",
+ "Choose a stop on that route.": "उस रूट का कोई स्टॉप चुनें।",
+ "Only to school": "सिर्फ़ स्कूल आना",
+ "Only home": "सिर्फ़ घर जाना",
+ "Only home, by {route}{stop, select, none {} other {, dropped at {stop}}}": "सिर्फ़ घर जाना, {route} से{stop, select, none {} other {, {stop} पर उतरेंगे}}",
+ "Home by {route}{stop, select, none {} other {, dropped at {stop}}}": "घर {route} से{stop, select, none {} other {, {stop} पर उतरेंगे}}",
+ "Attendant’s police verification": "अटेंडेंट का पुलिस वेरिफ़िकेशन",
+ "Escort’s enhanced DBS check": "एस्कॉर्ट की एन्हांस्ड DBS जाँच"
 }

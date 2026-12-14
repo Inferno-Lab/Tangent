@@ -10,6 +10,7 @@ import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/academics.dart';
+import 'package:tangent/data/models/driver.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
 import 'package:tangent/data/repositories/auth_repository.dart';
@@ -76,6 +77,13 @@ void main() {
     final trips = await put(tester, DriverController.new);
     await real(tester, trips.load);
     expect(trips.state.value, trips.off ? ViewState.empty : isNot(ViewState.error));
+    // Every trip says which way it goes, and each child on it rides that way.
+    for (final route in trips.routes) {
+      expect(route.sessions.map((s) => s.way), everyElement(isIn(['to', 'from'])));
+      expect(route.stops.expand((s) => s.riders).map((r) => r.way), everyElement(isIn(['both', 'to', 'from'])));
+    }
+    expect(const Rider(id: 'x', name: '', className: '', way: 'to').rides('from'), isFalse);
+    expect(const Rider(id: 'x', name: '', className: '').rides('from'), isTrue);
   });
 
   testWidgets('a student’s Home loads their own day, with no family fees to ask for', (tester) async {

@@ -123,7 +123,14 @@ export const BusRouteInput = z.object({
   stops: z.array(StopInput).max(60).default([]),
 });
 export type BusRouteInput = z.infer<typeof BusRouteInput>;
-export const RiderInput = z.object({ studentId: z.string().min(1), routeId: z.string().nullable(), stopId: z.string().nullable().default(null) });
+/** How a child rides: both ways, only to school, or only home. */
+export const RIDER_WAYS = ['both', 'to', 'from'] as const;
+export const RiderInput = z.object({
+  studentId: z.string().min(1), routeId: z.string().nullable(), stopId: z.string().nullable().default(null),
+  ways: z.enum(RIDER_WAYS).default('both'),
+  /** Dropped home by another route or at another stop; null: the same route and stop. */
+  dropRouteId: z.string().nullable().default(null), dropStopId: z.string().nullable().default(null),
+});
 export type RiderInput = z.infer<typeof RiderInput>;
 /** Bills a route's riders: for a fee by the month, the months it covers (a rider who joined later pays from their month). */
 export const RouteBill = z.object({
@@ -164,7 +171,7 @@ export interface BusRouteRow {
 export const TripStart = z.object({ routeId: z.string().min(1), kind: z.string().min(1).max(32) });
 export const TripMark = z.object({ studentId: z.string().min(1), event: z.enum(['boarded', 'dropped', 'absent']), stopId: z.string().nullable().default(null) });
 export const TripDelay = z.object({ minutes: z.number().int().min(1).max(240), reason: z.string().trim().min(3, 'Say what happened').max(160) });
-export interface RiderRow { studentId: string; student: string; className: string; routeId: string | null; stopId: string | null }
+export interface RiderRow { studentId: string; student: string; className: string; routeId: string | null; stopId: string | null; ways: (typeof RIDER_WAYS)[number]; dropRouteId: string | null; dropStopId: string | null }
 export interface TransportView { routes: BusRouteRow[]; riders: RiderRow[]; /** A maps connection finds a stop's place by its name. */ maps: boolean }
 
 // ── Gallery ───────────────────────────────────────────────────────────────────

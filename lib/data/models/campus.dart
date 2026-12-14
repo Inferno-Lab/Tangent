@@ -454,6 +454,7 @@ class TransportInfo {
     this.running = false,
     this.live = false,
     this.lastSeen,
+    this.rides = '',
   });
 
   factory TransportInfo.fromJson(Map<String, dynamic> json) =>
@@ -475,6 +476,10 @@ class TransportInfo {
   @JsonKey(defaultValue: false)
   final bool live;
   final DateTime? lastSeen;
+
+  /// How the child rides when it is not both ways from one stop ("Only to school"), in the reader's language; '' otherwise.
+  @JsonKey(defaultValue: '')
+  final String rides;
 
   Map<String, dynamic> toJson() => _$TransportInfoToJson(this);
 }

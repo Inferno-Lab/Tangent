@@ -302,6 +302,7 @@ TransportInfo _$TransportInfoFromJson(Map<String, dynamic> json) =>
       lastSeen: json['lastSeen'] == null
           ? null
           : DateTime.parse(json['lastSeen'] as String),
+      rides: json['rides'] as String? ?? '',
     );
 
 Map<String, dynamic> _$TransportInfoToJson(TransportInfo instance) =>
@@ -317,6 +318,7 @@ Map<String, dynamic> _$TransportInfoToJson(TransportInfo instance) =>
       'running': instance.running,
       'live': instance.live,
       'lastSeen': ?instance.lastSeen?.toIso8601String(),
+      'rides': instance.rides,
     };
 
 LeaveRequest _$LeaveRequestFromJson(Map<String, dynamic> json) => LeaveRequest(

@@ -271,6 +271,45 @@ describe('bus documents', () => {
   });
 });
 
+describe('rider directions', () => {
+  it('carries a child only the ways they ride, and drops them at another route’s stop', async () => {
+    const driver = await h.userId(h.people.driver.email);
+    const mk = async (n: string) => (await call(admin, 'POST', '/v1/transport/routes', { name: `${n} ${Date.now()}`, vehicle: 'KA 01 X 1', driverUserId: driver,
+      stops: [{ name: `${n} one`, pickup: '07:00', dropTime: '15:00' }, { name: `${n} two`, pickup: '07:10', dropTime: '15:10' }] })).json;
+    const a = await mk('Ways A');
+    const b = await mk('Ways B');
+    const kid = (await call(admin, 'GET', '/v1/transport')).json.riders.find((r: any) => !r.routeId);
+    const ride = (x: Record<string, unknown>) => call(admin, 'PUT', '/v1/transport/riders', { studentId: kid.studentId, routeId: a.id, stopId: a.stops[0].id, ...x });
+    const svc = h.app.get((await import('../src/school/transport.service.js')).TransportService);
+    const tenant = await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug);
+    const onBus = async (route: any) => (await svc.driverDay(tenant, { id: driver } as never)).routes.find((r: any) => r.id === route.id)!.stops.flatMap((s: any) => s.riders.filter((x: any) => x.id === kid.studentId).map((x: any) => `${s.name}:${x.way}`));
+    try {
+      expect((await ride({ ways: 'both' })).status).toBe(204);
+      expect(await onBus(a)).toEqual([`${a.stops[0].name}:both`]);
+      const bad = await ride({ ways: 'both', dropRouteId: b.id, dropStopId: a.stops[1].id });
+      expect(bad.status, 'a drop stop must be on the route that drops them').toBe(400);
+      expect(bad.json.fields?.dropStopId).toBeTruthy();
+      expect((await ride({ ways: 'both', dropRouteId: b.id, dropStopId: b.stops[1].id })).status).toBe(204);
+      expect(await onBus(a), 'picked up by A').toEqual([`${a.stops[0].name}:to`]);
+      expect(await onBus(b), 'dropped by B').toEqual([`${b.stops[1].name}:from`]);
+      expect((await svc.forStudent(tenant, kid.studentId))!.rides).toBe(`Home by ${b.name}, dropped at ${b.stops[1].name}`);
+      const counts = (await call(admin, 'GET', '/v1/transport')).json.routes;
+      expect(counts.find((r: any) => r.id === b.id).riders, 'a route counts whom it drops').toBe(1);
+      // Only to school: no drop is kept, and the home trip does not carry them.
+      expect((await ride({ ways: 'to', dropRouteId: b.id, dropStopId: b.stops[1].id })).status).toBe(204);
+      expect(await onBus(b)).toEqual([]);
+      expect(await onBus(a)).toEqual([`${a.stops[0].name}:to`]);
+      expect((await svc.forStudent(tenant, kid.studentId))!.rides).toBe('Only to school');
+      expect((await ride({ ways: 'from' })).status).toBe(204);
+      expect(await onBus(a)).toEqual([`${a.stops[0].name}:from`]);
+    } finally {
+      await ride({ routeId: null, stopId: null });
+      await call(admin, 'DELETE', `/v1/transport/routes/${a.id}`);
+      await call(admin, 'DELETE', `/v1/transport/routes/${b.id}`);
+    }
+  });
+});
+
 describe('bus trips', () => {
   it('runs only the school’s trips the route runs, by its driver or attendant (a teaching attendant keeps the teachers’ app)', async () => {
     await h.setSettings({ 'transport.sessions': [{ key: 'morning', name: 'Morning', from: '00:00' }, { key: 'afternoon', name: 'Afternoon', from: '12:00' }, { key: 'late', name: 'Late bus', from: '16:30' }] });

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DEFAULT_TRIP_SESSIONS, addDays, itemName, type BusRouteRow, type RiderRow, type StopInput, type TransportDocType, type TripSession } from '@tangent/contracts';
+import { DEFAULT_TRIP_SESSIONS, RIDER_WAYS, addDays, itemName, type BusRouteRow, type RiderInput, type RiderRow, type StopInput, type TransportDocType, type TripSession } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, Field, MonthField, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
@@ -91,6 +91,8 @@ export function TransportPage() {
   );
 }
 
+const COLS = 'minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.3fr)';
+
 function Riders({ routes, riders, canWrite, say }: { routes: BusRouteRow[]; riders: RiderRow[]; canWrite: boolean; say: (m: string, tone?: 'bad') => void }) {
   const app = useApp();
   const qc = useQueryClient();
@@ -107,17 +109,26 @@ function Riders({ routes, riders, canWrite, say }: { routes: BusRouteRow[]; ride
   const shown = term ? riders.filter((r) => r.student.toLowerCase().includes(term)).slice(0, 60) : riders.filter((r) => r.className === cls);
   return (
     <Card title={tr('admin.transport_page.who_rides_which_bus')} chip={<span className="fend"><Field label={tr('admin.transport_page.find_a_student')} value={q} onChange={setQ} placeholder={tr('admin.transport_page.name')} />{!term && <SelectField fit label={tr('admin.transport_page.class')} value={cls} onChange={setCls} options={classes.map((c) => ({ value: c, label: c }))} />}</span>} style={{ padding: 0 }}>
-      <div className="tbl scroll-x"><div style={{ minWidth: 640 }} className="lscroll">
-        <div className="grd th" style={{ '--cols': 'minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.2fr)' } as React.CSSProperties}><span>{tr('admin.transport_page.student')}</span><span>{tr('admin.transport_page.route')}</span><span>{tr('admin.transport_page.stop')}</span></div>
+      <div className="tbl scroll-x"><div style={{ minWidth: 960 }} className="lscroll">
+        <div className="grd th" style={{ '--cols': COLS } as React.CSSProperties}><span>{tr('admin.transport_page.student')}</span><span>{tr('admin.transport_page.route')}</span><span>{tr('admin.transport_page.stop')}</span><span>{tr('admin.transport_page.rides')}</span><span>{tr('admin.transport_page.drops_at')}</span></div>
         {shown.map((r) => {
           const route = routes.find((x) => x.id === r.routeId);
+          const put = (p: Partial<RiderInput>) => set.mutate({ studentId: r.studentId, routeId: r.routeId, stopId: r.stopId, ways: r.ways, dropRouteId: r.dropRouteId, dropStopId: r.dropStopId, ...p });
           return (
-            <div key={r.studentId} className="grd rw" style={{ '--cols': 'minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.2fr)', height: 'auto', minHeight: 56, paddingBlock: 8 } as React.CSSProperties}>
+            <div key={r.studentId} className="grd rw" style={{ '--cols': COLS, height: 'auto', minHeight: 56, paddingBlock: 8 } as React.CSSProperties}>
               <b style={{ font: '700 13px var(--fb)', minWidth: 0, overflowWrap: 'anywhere' }}>{r.student}{term && <small className="help" style={{ display: 'block', margin: 0 }}>{r.className}</small>}</b>
-              <Select compact aria-label={tr('admin.transport_page.route_for', { student: r.student })} disabled={!canWrite} busy={busyFor(set, r.studentId)} value={r.routeId ?? ''} onChange={(x) => set.mutate({ studentId: r.studentId, routeId: x || null, stopId: null })}
+              <Select compact aria-label={tr('admin.transport_page.route_for', { student: r.student })} disabled={!canWrite} busy={busyFor(set, r.studentId)} value={r.routeId ?? ''} onChange={(x) => put({ routeId: x || null, stopId: null })}
                 options={[{ value: '', label: tr('admin.transport_page.does_not_ride') }, ...routes.map((x) => ({ value: x.id, label: x.name }))]} />
-              <Select compact aria-label={tr('admin.transport_page.stop_for', { student: r.student })} disabled={!canWrite || !route} busy={busyFor(set, r.studentId)} value={r.stopId ?? ''} onChange={(x) => set.mutate({ studentId: r.studentId, routeId: r.routeId, stopId: x || null })}
+              <Select compact aria-label={tr('admin.transport_page.stop_for', { student: r.student })} disabled={!canWrite || !route} busy={busyFor(set, r.studentId)} value={r.stopId ?? ''} onChange={(x) => put({ stopId: x || null })}
                 options={[{ value: '', label: route ? tr('admin.transport_page.choose_a_stop') : '–' }, ...(route?.stops ?? []).map((s) => ({ value: s.id, label: `${s.name}${s.pickup ? ` · ${s.pickup}` : ''}` }))]} />
+              <Select compact aria-label={tr('admin.transport_page.rides_for', { student: r.student })} disabled={!canWrite || !route} busy={busyFor(set, r.studentId)} value={r.ways} onChange={(x) => put({ ways: x as RiderInput['ways'] })}
+                options={route ? RIDER_WAYS.map((w) => ({ value: w, label: tr(`admin.transport_page.ways_${w}`) })) : [{ value: r.ways, label: '–' }]} />
+              {/* Dropped home at another stop, on this route or another: a grandparent's house, a day-care. */}
+              <Select compact aria-label={tr('admin.transport_page.drops_for', { student: r.student })} disabled={!canWrite || !route || r.ways === 'to'} busy={busyFor(set, r.studentId)}
+                value={r.ways === 'to' || (!r.dropRouteId && !r.dropStopId) ? '' : `${r.dropRouteId ?? r.routeId}|${r.dropStopId ?? ''}`}
+                onChange={(x) => { const [dr, ds] = x.split('|'); put(x ? { dropRouteId: dr === r.routeId ? null : dr!, dropStopId: ds || null } : { dropRouteId: null, dropStopId: null }); }}
+                options={[{ value: '', label: route && r.ways !== 'to' ? tr('admin.transport_page.same_stop') : '–' },
+                  ...routes.flatMap((x) => x.stops.filter((s) => !(x.id === r.routeId && s.id === r.stopId)).map((s) => ({ value: `${x.id}|${s.id}`, label: `${x.name} · ${s.name}${s.dropTime ? ` · ${s.dropTime}` : ''}` })))]} />
             </div>
           );
         })}

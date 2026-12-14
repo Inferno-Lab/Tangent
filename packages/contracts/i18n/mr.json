@@ -1184,5 +1184,15 @@
  "Bus supervisor certificate": "बस सुपरवायझर सर्टिफिकेट",
  "Use small letters, digits and _": "लहान अक्षरे, अंक आणि _ वापरा",
  "Name the document": "कागदपत्राचे नाव लिहा",
- "Two documents have the same key": "दोन कागदपत्रांची key सारखीच आहे"
+ "Two documents have the same key": "दोन कागदपत्रांची key सारखीच आहे",
+ "That stop is not on this route.": "हा थांबा या मार्गावर नाही.",
+ "Choose a stop on this route.": "या मार्गावरचा थांबा निवडा.",
+ "That stop is not on the route that drops them.": "हा थांबा त्यांना सोडणाऱ्या मार्गावर नाही.",
+ "Choose a stop on that route.": "त्या मार्गावरचा थांबा निवडा.",
+ "Only to school": "फक्त शाळेत येणे",
+ "Only home": "फक्त घरी जाणे",
+ "Only home, by {route}{stop, select, none {} other {, dropped at {stop}}}": "फक्त घरी जाणे, {route} ने{stop, select, none {} other {, {stop} येथे उतरतील}}",
+ "Home by {route}{stop, select, none {} other {, dropped at {stop}}}": "घरी {route} ने{stop, select, none {} other {, {stop} येथे उतरतील}}",
+ "Attendant’s police verification": "अटेंडंटचे पोलीस व्हेरिफिकेशन",
+ "Escort’s enhanced DBS check": "एस्कॉर्टची एन्हान्स्ड DBS तपासणी"
 }
