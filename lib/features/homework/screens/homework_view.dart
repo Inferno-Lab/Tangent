@@ -233,7 +233,8 @@ class _HomeworkRow extends StatelessWidget {
               children: [
                 Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.t),
                 const SizedBox(height: 2),
-                Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.cap),
+                // Holiday homework says which holiday it is for.
+                Text(item.breakName == null ? meta : '${item.breakName} · $meta', maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.cap),
               ],
             ),
           ),
@@ -339,7 +340,7 @@ class _Hero extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Overline(
-              teacher == null ? subjectName(hw.subject) : '${subjectName(hw.subject)} · $teacher',
+              [?hw.breakName, subjectName(hw.subject), ?teacher].join(' · '),
               color: pigment.on.withValues(alpha: .8),
             ),
             const SizedBox(height: 10),

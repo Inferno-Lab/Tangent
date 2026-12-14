@@ -3938,5 +3938,10 @@
  "People who work with every class can always set homework.": "जो लोग हर क्लास के साथ काम करते हैं, वे हमेशा होमवर्क दे सकते हैं।",
  "You set homework only for the subjects you take this class.": "आप इस क्लास को सिर्फ़ उन्हीं सब्जेक्ट का होमवर्क दे सकते हैं जो आप पढ़ाते हैं।",
  "Choose one of your subjects.": "अपना कोई सब्जेक्ट चुनें।",
- "Who sets it, when it is due, whether it is marked, and who records that it was handed in.": "कौन देता है, कब जमा करना है, उस पर मार्क्स मिलते हैं या नहीं, और जमा होने की बात कौन दर्ज करता है।"
+ "Who sets it, when it is due, whether it is marked, and who records that it was handed in.": "कौन देता है, कब जमा करना है, उस पर मार्क्स मिलते हैं या नहीं, और जमा होने की बात कौन दर्ज करता है।",
+ "Your school does not set holiday homework.": "आपका स्कूल छुट्टियों का होमवर्क नहीं देता।",
+ "Choose a holiday from the calendar.": "कैलेंडर से कोई छुट्टी चुनें।",
+ "Holiday homework is due after the holiday.": "छुट्टियों का होमवर्क छुट्टी के बाद जमा होता है।",
+ "Pick a day after {day}.": "{day} के बाद का कोई दिन चुनें।",
+ "Holiday homework, set for a break": "छुट्टियों का होमवर्क, किसी छुट्टी के लिए"
 }

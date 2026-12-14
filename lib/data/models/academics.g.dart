@@ -119,6 +119,7 @@ Homework _$HomeworkFromJson(Map<String, dynamic> json) => Homework(
   teacherId: json['teacherId'] as String,
   maxMarks: (json['maxMarks'] as num).toInt(),
   graded: json['graded'] as bool? ?? true,
+  breakName: json['breakName'] as String?,
   attachments: (json['attachments'] as List<dynamic>)
       .map((e) => e as String)
       .toList(),
@@ -143,6 +144,7 @@ Map<String, dynamic> _$HomeworkToJson(Homework instance) => <String, dynamic>{
   'teacherId': instance.teacherId,
   'maxMarks': instance.maxMarks,
   'graded': instance.graded,
+  'breakName': instance.breakName,
   'attachments': instance.attachments,
   'files': instance.files,
   'submissions': instance.submissions.map((e) => e.toJson()).toList(),

@@ -377,3 +377,40 @@ describe('who sets a subject’s homework', () => {
     }
   });
 });
+
+describe('holiday homework', () => {
+  it('is set for a holiday on the calendar, due after it, kept through a correction and printed as one set', async () => {
+    const cls = await h.classId('8 A');
+    const [{ id: maths }] = await h.schoolSql("select id from subjects where name = 'Mathematics'");
+    const from = addDays(schoolToday(), 10), to = addDays(schoolToday(), 14), id = `evt_hol${Date.now()}`;
+    await h.schoolSql("insert into events (id, title, starts_at, ends_at, kind) values ($1, 'Winter break', $2::date, $3::date + time '23:59', 'holiday')", [id, from, to]);
+    const base = { classId: cls, subjectId: maths, title: 'Fractions revision', dueOn: to, breakId: id };
+    let hw = '';
+    try {
+      expect((await call('GET', '/v1/homework/breaks')).json).toContainEqual({ id, name: 'Winter break', startsOn: from, endsOn: to });
+      const early = await call('POST', '/v1/homework', base);
+      expect([early.status, Object.keys(early.json.fields ?? {})]).toEqual([400, ['dueOn']]);
+      expect((await call('POST', '/v1/homework', { ...base, breakId: 'evt_none' })).json.fields?.breakId).toBe('Choose a holiday from the calendar.');
+      const made = await call('POST', '/v1/homework', { ...base, dueOn: addDays(to, 1) });
+      expect(made.status).toBe(201);
+      hw = made.json.id;
+      expect([made.json.breakId, made.json.breakName]).toEqual([id, 'Winter break']);
+      // A correction that leaves the holiday out keeps it; the set lists only that holiday's work.
+      const { breakId: _, ...fix } = base;
+      expect((await call('PUT', `/v1/homework/${hw}`, { ...fix, dueOn: addDays(to, 2) })).json.breakName).toBe('Winter break');
+      expect((await call('GET', `/v1/homework?classId=${cls}&breakId=${id}`)).json.map((r: any) => r.id)).toEqual([hw]);
+      const parent = await h.login(h.people.parentOfTwo.phone);
+      const [{ class_id: kidClass }] = await h.schoolSql('select class_id from students where admission_no = $1', [h.people.parentOfTwo.children![0]!.admissionNo]);
+      if (kidClass === cls) expect((await h.call('GET', `/v1/f/classes/${cls}/homework`, { token: parent })).json.find((x: any) => x.id === hw)?.breakName).toBe('Winter break');
+      else expect((await h.call('GET', `/v1/f/homework/${hw}`, { token: await h.login() })).json.breakName).toBe('Winter break');
+      await h.entitle({ features: { 'homework.holiday': false } });
+      try {
+        expect((await call('GET', '/v1/homework/breaks')).status).toBe(423);
+        expect((await call('POST', '/v1/homework', { ...base, dueOn: addDays(to, 1) })).json.fields?.breakId).toBe('Your school does not set holiday homework.');
+      } finally { await h.entitle({ features: {} }); }
+    } finally {
+      if (hw) await call('DELETE', `/v1/homework/${hw}`);
+      await h.schoolSql('delete from events where id = $1', [id]);
+    }
+  });
+});

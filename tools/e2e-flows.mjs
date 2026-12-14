@@ -601,6 +601,35 @@ await flow('admin: set homework, tick a hand-in and save it', { storage: staffAs
   await expectVisible(p.getByRole('dialog').getByText(/^1 of \d+ handed in$/), 'the count after saving');
 });
 
+await flow('admin: holiday homework is set for a holiday, due after it, and shows as that holiday’s set', { storage: staffAs.classTeacher }, async (p) => {
+  // Its own holiday a month out, so the flow never depends on today's calendar.
+  const office = { token: (await tokenOf('office')).accessToken, school: slug };
+  const on = (n) => new Date(Date.now() + n * 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
+  const hol = await call('/v1/events', { body: { title: 'Flow break', startsAt: `${on(30)}T00:00:00+05:30`, endsAt: `${on(34)}T23:59:00+05:30`, kind: 'holiday' }, ...office });
+  try {
+    await p.goto(A('/homework'), { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: 'Set homework' }).first().click();
+    const d = p.getByRole('dialog');
+    await pick(p, d, 'Class', 'Class 8 A');
+    await pick(p, d, 'Subject', 'Science');
+    await pick(p, d, 'Holiday homework', /^Flow break/);
+    await d.getByLabel('Title').fill('E2E holiday project');
+    await d.getByRole('button', { name: 'Set homework' }).click();
+    await expectVisible(p.getByText(/Homework set\./), 'the set toast');
+    await p.keyboard.press('Escape');
+    for (const [label, option] of [['Class', 'Class 8 A'], ['Holiday', 'For Flow break']]) {
+      await p.locator('.mn').getByRole('combobox', { name: label, exact: true }).click();
+      await p.getByRole('option', { name: option, exact: true }).click();
+    }
+    await expectVisible(p.getByText(/^For Flow break · Science/), 'the holiday on the row');
+    await expectVisible(p.getByRole('button', { name: 'Print the set', exact: true }), 'the set to print');
+  } finally {
+    const mine = await call(`/v1/homework?breakId=${hol.id}`, office).catch(() => []);
+    for (const h of mine) await call(`/v1/homework/${h.id}`, { method: 'DELETE', ...office }).catch(() => undefined);
+    await call(`/v1/events/${hol.id}`, { method: 'DELETE', ...office }).catch(() => undefined);
+  }
+});
+
 await flow('admin: exams show marking and open the marks grid and results', { storage: staffAs.examsOfficer }, async (p) => {
   await p.goto(A('/exams'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByRole('heading', { name: 'Marking' }), 'the marking group');

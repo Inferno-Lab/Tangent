@@ -1,8 +1,8 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { newId } from '@tangent/db';
 import {
-  schoolToday, gpaOf, roundPct, gradeIn, gradesOf, pctOfGrade, type ExamRemarksPut,
-  type ExamCreate, type ExamMarksPut, type ExamMarksView, type ExamResults, type ExamRow, type HomeworkCreate, type HomeworkDetail, type HomeworkMarks, type HomeworkRow, fmtDate, fmtMoney, tx, rankAmong } from '@tangent/contracts';
+  schoolToday, schoolZone, gpaOf, roundPct, gradeIn, gradesOf, pctOfGrade, type ExamRemarksPut,
+  type ExamCreate, type ExamMarksPut, type ExamMarksView, type ExamResults, type ExamRow, type HomeworkBreak, type HomeworkCreate, type HomeworkDetail, type HomeworkMarks, type HomeworkRow, fmtDate, fmtMoney, tx, rankAmong } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, announceApproval, mayTeach, mustTake, ownSubjects } from './support.js';
@@ -124,22 +124,29 @@ export class LearningService implements OnModuleInit {
 
   // Homework
 
-  async homework(t: TenantCtx, q: { classId?: string; subjectId?: string; draftsOf?: string; id?: string }, scope: string[] | null = null): Promise<HomeworkRow[]> {
+  async homework(t: TenantCtx, q: { classId?: string; subjectId?: string; draftsOf?: string; id?: string; breakId?: string }, scope: string[] | null = null): Promise<HomeworkRow[]> {
     const { rows } = await t.pool.query<{
       id: string; class_id: string; class_name: string; subject_id: string; subject_name: string; title: string; description: string; assigned_on: string; due_on: string; max_marks: number;
-      graded: boolean; handed: string; on_time: string; total: string; created_by: string | null; teacher_name: string | null;
+      graded: boolean; handed: string; on_time: string; total: string; created_by: string | null; teacher_name: string | null; break_id: string | null; break_name: string | null;
     }>(
-      `select h.id, h.class_id, c.name class_name, h.subject_id, s.name subject_name, h.title, h.description, h.assigned_on::text, h.due_on::text, h.max_marks, h.graded, h.created_by, tu.name teacher_name,
+      `select h.id, h.class_id, c.name class_name, h.subject_id, s.name subject_name, h.title, h.description, h.assigned_on::text, h.due_on::text, h.max_marks, h.graded, h.created_by, tu.name teacher_name, h.break_id, b.title break_name,
          count(*) filter (where sub.handed_at is not null) handed, count(*) filter (where sub.on_time) on_time, count(sub.student_id) total
-       from homework h join classes c on c.id = h.class_id join subjects s on s.id = h.subject_id left join users tu on tu.id = h.created_by left join homework_submissions sub on sub.homework_id = h.id
+       from homework h join classes c on c.id = h.class_id join subjects s on s.id = h.subject_id left join users tu on tu.id = h.created_by left join events b on b.id = h.break_id left join homework_submissions sub on sub.homework_id = h.id
        where ($1::text is null or h.class_id = $1) and ($2::text is null or h.subject_id = $2) and ($4::text is null or h.id = $4) and (h.status = 'set' or h.created_by = $3 or $4::text is not null)
-         and ($5::text[] is null or h.class_id = any($5::text[]))
-       group by h.id, c.id, s.id, tu.name order by h.assigned_on desc, c.grade, c.section, h.id limit 120`, [q.classId ?? null, q.subjectId ?? null, q.draftsOf ?? '', q.id ?? null, scope]);
+         and ($5::text[] is null or h.class_id = any($5::text[])) and ($6::text is null or h.break_id = $6)
+       group by h.id, c.id, s.id, tu.name, b.title order by h.assigned_on desc, c.grade, c.section, h.id limit 120`, [q.classId ?? null, q.subjectId ?? null, q.draftsOf ?? '', q.id ?? null, scope, q.breakId ?? null]);
     return rows.map((r) => ({
       id: r.id, classId: r.class_id, className: r.class_name, subjectId: r.subject_id, subjectName: r.subject_name, title: r.title, description: r.description,
       assignedOn: r.assigned_on, dueOn: r.due_on, maxMarks: r.max_marks, graded: r.graded, handedIn: Number(r.handed), onTime: Number(r.on_time), total: Number(r.total),
-      teacherId: r.created_by, teacherName: r.teacher_name ?? '',
+      teacherId: r.created_by, teacherName: r.teacher_name ?? '', breakId: r.break_id, breakName: r.break_name,
     }));
+  }
+
+  async homeworkBreaks(t: TenantCtx): Promise<HomeworkBreak[]> {
+    const today = schoolToday();
+    return (await t.pool.query<HomeworkBreak>(
+      `select id, title name, (starts_at at time zone $1)::date::text "startsOn", (coalesce(ends_at, starts_at) at time zone $1)::date::text "endsOn" from events
+       where kind = 'holiday' and (coalesce(ends_at, starts_at) at time zone $1)::date between $2::date - 90 and $2::date + 365 order by starts_at, id`, [schoolZone(), today])).rows;
   }
 
   async homeworkDetail(t: TenantCtx, id: string): Promise<HomeworkDetail> {
@@ -199,17 +206,24 @@ export class LearningService implements OnModuleInit {
     const today = schoolToday();
     // A due date already past stays as it was when other things are corrected; a new or moved one cannot be in the past.
     if (body.dueOn < today && body.dueOn !== wasDue) throw new ApiError('validation', 'The due date cannot be in the past.', { fields: { dueOn: 'Pick today or a later day.' } });
+    // Holiday homework names a holiday on the calendar and is due once the school is open again; left out, a correction keeps it.
+    if (body.breakId) {
+      if (!(await this.settings.effective(t)).features.includes('homework.holiday')) throw new ApiError('validation', tx('Your school does not set holiday homework.'), { fields: { breakId: tx('Your school does not set holiday homework.') } });
+      const b = (await t.pool.query<{ ends: string }>("select (coalesce(ends_at, starts_at) at time zone $2)::date::text ends from events where id = $1 and kind = 'holiday'", [body.breakId, schoolZone()])).rows[0];
+      if (!b) throw new ApiError('validation', tx('Choose a holiday from the calendar.'), { fields: { breakId: tx('Choose a holiday from the calendar.') } });
+      if (body.dueOn <= b.ends) throw new ApiError('validation', tx('Holiday homework is due after the holiday.'), { fields: { dueOn: tx('Pick a day after {day}.', { day: fmtDate(b.ends) }) } });
+    }
     const status = body.draft ? 'draft' : 'set';
     const client = await t.pool.connect();
     try {
       await client.query('begin');
       if (isNew) {
-        await client.query('insert into homework (id, class_id, subject_id, title, description, assigned_on, due_on, max_marks, created_by, status, graded) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
-          [id, body.classId, body.subjectId, body.title, body.description, today, body.dueOn, body.maxMarks, user.id, status, body.graded]);
+        await client.query('insert into homework (id, class_id, subject_id, title, description, assigned_on, due_on, max_marks, created_by, status, graded, break_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+          [id, body.classId, body.subjectId, body.title, body.description, today, body.dueOn, body.maxMarks, user.id, status, body.graded, body.breakId ?? null]);
         await client.query("insert into homework_submissions (homework_id, student_id) select $1, s.id from students s where s.class_id = $2 and s.status = 'active' and not exists (select 1 from student_skips k where k.student_id = s.id and k.subject_id = $3)", [id, body.classId, body.subjectId]);
       } else {
-        await client.query('update homework set subject_id = $2, title = $3, description = $4, due_on = $5, max_marks = $6, status = $7, graded = $8, assigned_on = case when status = $9 then $10 else assigned_on end where id = $1',
-          [id, body.subjectId, body.title, body.description, body.dueOn, body.maxMarks, status, body.graded, 'draft', today]);
+        await client.query('update homework set subject_id = $2, title = $3, description = $4, due_on = $5, max_marks = $6, status = $7, graded = $8, assigned_on = case when status = $9 then $10 else assigned_on end, break_id = case when $11 then $12 else break_id end where id = $1',
+          [id, body.subjectId, body.title, body.description, body.dueOn, body.maxMarks, status, body.graded, 'draft', today, body.breakId !== undefined, body.breakId ?? null]);
       }
       await claimFiles(client, 'homework_attachment', id, user.id, body.fileIds);
       await client.query('commit');

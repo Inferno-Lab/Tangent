@@ -19,6 +19,8 @@ export const HomeworkCreate = z.object({
   graded: z.boolean().default(true),
   /** Kept as the teacher's draft (only they see it) until set. */
   draft: z.boolean().default(false),
+  /** The holiday on the calendar this is set for (homework.holiday): due once the school is open again. */
+  breakId: z.string().min(1).nullish(),
   /** Files already uploaded (kind homework_attachment). */
   fileIds: z.array(z.string()).max(5).default([]),
 });
@@ -53,7 +55,13 @@ export interface HomeworkRow {
   /** Who set it. */
   teacherId: string | null;
   teacherName: string;
+  /** The holiday it was set for, if it is holiday homework. */
+  breakId: string | null;
+  breakName: string | null;
 }
+
+/** A holiday on the calendar that holiday homework can be set for. */
+export interface HomeworkBreak { id: string; name: string; startsOn: string; endsOn: string }
 
 export interface HomeworkFile { id: string; name: string; mime: string }
 export interface HomeworkDetail extends HomeworkRow {

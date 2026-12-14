@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { addDays, schoolToday, type HomeworkDetail, type HomeworkFile, type HomeworkRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t, useUnsaved, Skeleton, FormError } from '@tangent/web-ui';
+import { addDays, fmtDate, schoolToday, type HomeworkBreak, type HomeworkDetail, type HomeworkFile, type HomeworkRow } from '@tangent/contracts';
+import { Checkbox, DateField, Dialog, Field, Icon, NumberField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t, useUnsaved, Skeleton, FormError, printDoc } from '@tangent/web-ui';
+import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, Attach, Avatar, dateLabel, problem, useOpenParam, useSetting, useTaughtSubjects } from '../../app/kit';
@@ -22,12 +23,16 @@ export function HomeworkPage() {
   const [subjectId, setSubjectId] = useState('');
   const [state, setState] = useState<'open' | 'closed' | 'all'>('open');
   const [mine, setMine] = useState(false);
+  const [breakId, setBreakId] = useState('');
+  const chrome = useShellChrome();
+  const breaks = useBreaks();
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: app.api.subjects, staleTime: 10 * 60_000 });
-  const list = useQuery({ queryKey: ['homework', classId, subjectId], queryFn: () => app.api.homework.list({ ...(classId ? { classId } : {}), ...(subjectId ? { subjectId } : {}) }) });
+  const list = useQuery({ queryKey: ['homework', classId, subjectId, breakId], queryFn: () => app.api.homework.list({ ...(classId ? { classId } : {}), ...(subjectId ? { subjectId } : {}), ...(breakId ? { breakId } : {}) }) });
   const all = list.data ?? [];
   // A teacher's own homework comes first; "Mine" shows only theirs.
-  const rows = all.filter((r) => (state === 'all' || (state === 'open') === (r.dueOn >= schoolToday())) && (!mine || r.teacherId === app.user.id))
+  // A holiday's homework is one set: every piece of it shows, whatever its due date.
+  const rows = all.filter((r) => (breakId || state === 'all' || (state === 'open') === (r.dueOn >= schoolToday())) && (!mine || r.teacherId === app.user.id))
     .sort((a, b) => Number(b.teacherId === app.user.id) - Number(a.teacherId === app.user.id));
   const iSet = all.some((r) => r.teacherId === app.user.id);
   const canWrite = app.user.permissions.includes('homework.write');
@@ -36,6 +41,15 @@ export function HomeworkPage() {
   const onTime = rows.reduce((a, r) => a + r.onTime, 0);
   const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
   const today = schoolToday();
+  const holiday = breaks.find((b) => b.id === breakId);
+  const className = classes.data?.find((c) => c.id === classId)?.name ?? '';
+  // A class's homework for a holiday, printed as the one set families take home, subject by subject.
+  const printSet = () => holiday && printDoc({
+    title: t('admin.homework_page.set_title', { name: holiday.name, className }), by: chrome.shell?.school.name ?? '',
+    notes: [t('admin.homework_page.set_note', { from: fmtDate(holiday.startsOn), to: fmtDate(holiday.endsOn) })],
+    head: [t('admin.homework_page.subject'), t('admin.homework_page.homework'), t('admin.homework_page.due')],
+    rows: [...rows].sort((a, b) => a.subjectName.localeCompare(b.subjectName)).map((r) => [r.subjectName, { text: r.title, sub: r.description }, fmtDate(r.dueOn)]),
+  });
   return (
     <Page title={t('admin.homework_page.homework')} sub={classId ? t('admin.homework_page.class', { p0: classes.data?.find((c) => c.id === classId)?.name ?? '' }) : t('admin.homework_page.what_has_been_set_and')} tabs={tabs} toast={toast} loading={list.isLoading && !list.data}
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
@@ -57,9 +71,11 @@ export function HomeworkPage() {
             <div className="ch" style={{ padding: '24px 24px 12px', flexWrap: 'wrap', gap: 10 }}>
               <h2>{t('admin.homework_page.homework')}</h2><span className="chip v">{rows.length}</span>
               <span className="grow"></span>
-              <Segmented label={t('admin.homework_page.open_or_closed')} value={state} onChange={setState} options={[{ value: 'open', label: t('admin.homework_page.open') }, { value: 'closed', label: t('admin.homework_page.closed') }, { value: 'all', label: t('admin.homework_page.all') }]} />
+              {!breakId && <Segmented label={t('admin.homework_page.open_or_closed')} value={state} onChange={setState} options={[{ value: 'open', label: t('admin.homework_page.open') }, { value: 'closed', label: t('admin.homework_page.closed') }, { value: 'all', label: t('admin.homework_page.all') }]} />}
               <Select compact aria-label={t('admin.homework_page.subject')} value={subjectId} onChange={setSubjectId} options={[{ value: '', label: t('admin.homework_page.all_subjects') }, ...(subjects.data ?? []).map((s) => ({ value: s.id, label: s.name }))]} />
+              {breaks.length > 0 && <Select compact aria-label={t('admin.homework_page.holiday')} value={breakId} onChange={setBreakId} options={[{ value: '', label: t('admin.homework_page.any_homework') }, ...breaks.map((b) => ({ value: b.id, label: t('admin.homework_page.for_break', { name: b.name }) }))]} />}
               {iSet && <Checkbox checked={mine} onChange={setMine} label={t('admin.homework_page.only_mine')} />}
+              {holiday && classId && rows.length > 0 && <button className="btn sm" onClick={printSet}><Icon name="print" />{t('admin.homework_page.print_the_set')}</button>}
             </div>
             <div className="scroll-x lscroll" data-fill="">
               <div className="hwlw" style={{ minWidth: 640 }}>
@@ -77,6 +93,13 @@ export function HomeworkPage() {
 
 const COLS = 'minmax(0,1.7fr) 70px 90px minmax(120px,1fr) 90px';
 
+/** The calendar's holidays holiday homework can be set for, where the school sets it (homework.holiday). */
+function useBreaks(): HomeworkBreak[] {
+  const app = useApp();
+  const on = !!useShellChrome().shell?.features.includes('homework.holiday');
+  return useQuery({ queryKey: ['homework-breaks'], enabled: on, staleTime: 5 * 60_000, queryFn: app.api.homework.breaks }).data ?? [];
+}
+
 function Row({ r, today, onOpen }: { r: HomeworkRow; today: string; onOpen: () => void }) {
   const p = r.total ? Math.round((r.handedIn / r.total) * 100) : 0;
   const overdue = r.dueOn < today && r.handedIn < r.total;
@@ -85,7 +108,7 @@ function Row({ r, today, onOpen }: { r: HomeworkRow; today: string; onOpen: () =
       <div className="grd rw hwl" style={{ '--cols': COLS } as React.CSSProperties}>
         <span style={{ minWidth: 0 }}>
           <b data-tip={r.title} style={{ overflowWrap: 'anywhere', font: '700 14px/1.25 var(--fb)' }}>{r.title}</b>
-          <small style={{ color: 'var(--ink3)', font: '600 12px var(--fb)' }}>{r.subjectName} {t('admin.homework_page.set')}{' '}{dateLabel(r.assignedOn)}{r.teacherName ? t('admin.homework_page.by', { teacherName: r.teacherName }) : ''}</small>
+          <small style={{ color: 'var(--ink3)', font: '600 12px var(--fb)' }}>{r.breakName ? `${t('admin.homework_page.for_break', { name: r.breakName })} · ` : ''}{r.subjectName} {t('admin.homework_page.set')}{' '}{dateLabel(r.assignedOn)}{r.teacherName ? t('admin.homework_page.by', { teacherName: r.teacherName }) : ''}</small>
         </span>
         <span className="chip">{r.className}</span>
         <span className={`chip ${overdue ? 'c' : ''}`}>{t('admin.homework_page.due')}{' '}{dateLabel(r.dueOn)}</span>
@@ -102,7 +125,8 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
   const dueDays = useSetting<number>('homework.defaultDueDays', 2);
   const outOf = useSetting<number>('homework.defaultMarks', 20);
-  const [f, setF] = useState({ classId: hw?.classId ?? defaultClass, subjectId: hw?.subjectId ?? '', title: hw?.title ?? '', description: hw?.description ?? '', dueOn: hw?.dueOn ?? addDays(schoolToday(), dueDays), maxMarks: String(hw?.maxMarks ?? outOf) });
+  const breaks = useBreaks().filter((b) => b.endsOn >= schoolToday() || b.id === hw?.breakId);
+  const [f, setF] = useState({ breakId: hw?.breakId ?? '', classId: hw?.classId ?? defaultClass, subjectId: hw?.subjectId ?? '', title: hw?.title ?? '', description: hw?.description ?? '', dueOn: hw?.dueOn ?? addDays(schoolToday(), dueDays), maxMarks: String(hw?.maxMarks ?? outOf) });
   // Where the school keeps a subject's homework to its own teacher, only theirs are offered (the server holds the same rule).
   const mine = useQuery({ queryKey: ['homework-subjects', f.classId], enabled: !!f.classId, queryFn: () => app.api.homework.subjects(f.classId) });
   const subjects = useTaughtSubjects([f.classId], hw ? [hw.subjectId] : []).filter((s) => !mine.data?.mine || mine.data.mine.includes(s.id));
@@ -114,7 +138,7 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
   const [files, setFiles] = useState<File[]>([]);
   const make = useMutation({
     mutationFn: async () => {
-      const body = { classId: f.classId, subjectId: f.subjectId, title: f.title.trim(), description: f.description.trim(), dueOn: f.dueOn, maxMarks: Number(f.maxMarks) || outOf, graded, draft: false, fileIds: [] };
+      const body = { classId: f.classId, subjectId: f.subjectId, title: f.title.trim(), description: f.description.trim(), dueOn: f.dueOn, maxMarks: Number(f.maxMarks) || outOf, graded, draft: false, fileIds: [], breakId: f.breakId || null };
       const d = hw ? await app.api.homework.update(hw.id, body) : await app.api.homework.create(body);
       // Attached once the homework exists; one that fails is said by name, and the homework stays set.
       const failed: string[] = [];
@@ -139,6 +163,12 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
           {!hw && <SelectField label={t('admin.homework_page.class_2')} value={f.classId} onChange={set('classId')} error={err.classId} options={[{ value: '', label: t('admin.homework_page.pick_a_class') }, ...(classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.homework_page.class_3', { name: c.name }) }))]} />}
           <SelectField label={t('admin.homework_page.subject')} value={f.subjectId} onChange={set('subjectId')} error={err.subjectId} options={[{ value: '', label: t('admin.homework_page.pick_a_subject') }, ...subjects.map((s) => ({ value: s.id, label: s.name }))]} />
         </div>
+        {breaks.length > 0 && <SelectField label={t('admin.homework_page.holiday_homework')} value={f.breakId} error={err.breakId} onChange={(v) => {
+          // Due the day after the holiday unless a later day is already chosen.
+          const b = breaks.find((x) => x.id === v);
+          setF((x) => ({ ...x, breakId: v, dueOn: b && x.dueOn <= b.endsOn ? addDays(b.endsOn, 1) : x.dueOn }));
+          setErr((e) => ({ ...e, breakId: '', dueOn: '', _: '' }));
+        }} options={[{ value: '', label: t('admin.homework_page.not_for_a_holiday') }, ...breaks.map((b) => ({ value: b.id, label: t('admin.homework_page.break_dates', { name: b.name, from: fmtDate(b.startsOn), to: fmtDate(b.endsOn) }) }))]} />}
         <Field label={t('admin.homework_page.title')} value={f.title} onChange={set('title')} error={err.title} maxLength={120} placeholder={t('admin.homework_page.linear_equations_questions_1_to')} />
         <AreaField placeholder={t('admin.homework_page.what_to_do_optional_example')} label={t('admin.homework_page.what_to_do_optional')} value={f.description} onChange={set('description')} error={err.description} maxLength={1000} rows={3} />
         <div className="two">

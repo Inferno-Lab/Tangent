@@ -474,8 +474,9 @@ export class FamilyService {
    * many in the class have handed in only when the school allows it; staff see every student's; drafts only their author.
    */
   private async homeworkRows(t: TenantCtx, w: Who, where: string, params: unknown[]) {
-    const hw = await t.pool.query<{ id: string; class_id: string; subject_id: string; title: string; description: string; assigned_on: string; due_on: string; max_marks: number; graded: boolean; status: string; created_by: string | null }>(
-      `select id, class_id, subject_id, title, description, assigned_on::text, due_on::text, max_marks, graded, status, created_by from homework ${where}
+    const hw = await t.pool.query<{ id: string; class_id: string; subject_id: string; title: string; description: string; assigned_on: string; due_on: string; max_marks: number; graded: boolean; status: string; created_by: string | null; break_name: string | null }>(
+      `select id, class_id, subject_id, title, description, assigned_on::text, due_on::text, max_marks, graded, status, created_by,
+         (select b.title from events b where b.id = homework.break_id) break_name from homework ${where}
        and (status = 'set' or created_by = $${params.length + 1})
        and ($${params.length + 2}::text[] is null or exists (select 1 from homework_submissions x where x.homework_id = homework.id and x.student_id = any($${params.length + 2}))
          or exists (select 1 from students s where s.id = any($${params.length + 2}) and s.class_id = homework.class_id and not exists (select 1 from student_skips k where k.student_id = s.id and k.subject_id = homework.subject_id)))
@@ -495,7 +496,7 @@ export class FamilyService {
       const all = subs.rows.filter((x) => x.homework_id === h.id);
       return {
         id: h.id, classId: h.class_id, subject: key(h.subject_id), title: h.title, description: h.description, assignedOn: h.assigned_on, dueOn: h.due_on, teacherId: h.created_by ?? '',
-        maxMarks: h.max_marks, graded: h.graded, draft: h.status === 'draft',
+        maxMarks: h.max_marks, graded: h.graded, draft: h.status === 'draft', breakName: h.break_name,
         attachments: files(attached, h.id).map((f) => f.name), files: files(attached, h.id),
         classProgress: progress ? { handedIn: all.filter((x) => x.handed_at).length, total: all.length } : null,
         submissions: visible.filter((x) => x.homework_id === h.id).map((x) => ({

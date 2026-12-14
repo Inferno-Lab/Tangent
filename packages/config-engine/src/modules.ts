@@ -267,7 +267,8 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'homework', state: 'live', addOnPerStudentYear: 40, requires: ['people'], backend: true,
     name: 'Homework', blurb: 'Set, hand in, grade and review homework.',
-    features: [{ key: 'homework.onlineSubmission', name: 'Hand in from the app', state: 'live' }, { key: 'homework.grading', name: 'Grades and feedback', state: 'live' }],
+    features: [{ key: 'homework.onlineSubmission', name: 'Hand in from the app', state: 'live' }, { key: 'homework.grading', name: 'Grades and feedback', state: 'live' },
+      { key: 'homework.holiday', name: 'Holiday homework, set for a break', state: 'live' }],
     pages: [P('hw', 'Homework', 'homework', 'G H', '/homework', 'Teach', ['homework.read'])],
     app: [
       A('dock', 'homework', 'Homework', FAMILY), A('home', 'homework', 'Homework to do', FAMILY), A('quick', 'homework', 'Homework', FAMILY),
