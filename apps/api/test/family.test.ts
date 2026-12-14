@@ -273,6 +273,18 @@ describe('money, notices, events', () => {
     expect((await h.call('GET', `/v1/f/receipts/${done.receipt.id}/pdf`, { token: parent })).headers['content-type']).toContain('application/pdf');
   });
 
+  it('holds a payment for a bill settled at the desk meanwhile, and lists it for the office to refund', async () => {
+    expect((await h.call('POST', '/v1/students/assign-fee', { token: admin, body: { ids: [ananya], head: 'lab', title: 'Paid twice', amount: 300, dueOn: '2099-03-01' } })).status).toBe(200);
+    const open = (await f(parent, `/students/${ananya}/fees`)).json.installments.find((i: any) => i.title === 'Paid twice');
+    const order = await post(parent, `/fees/${open.id}/order`, { studentId: ananya });
+    expect((await h.call('POST', '/v1/fees/payments', { token: admin, body: { studentId: ananya, invoiceId: open.id, amount: 300, method: 'cash' } })).status).toBe(200);
+    expect((await h.call('POST', new URL(order.json.url).pathname, { body: { outcome: 'paid' } })).status).toBe(303);
+    expect((await f(parent, `/orders/${order.json.orderId}`)).json).toMatchObject({ status: 'review', receipt: null });
+    const [held] = await h.schoolSql<{ problem: string; provider_amount: number }>('select r.problem, r.provider_amount from reconciliation r join payment_orders o on o.provider_payment_id = r.provider_payment_id where o.id = $1', [order.json.orderId]);
+    expect(Number(held!.provider_amount)).toBe(300);
+    expect(held!.problem).toMatch(/not receipted/);
+  });
+
   it('shows fees and takes a payment that the school sees', async () => {
     const assign = await h.call('POST', '/v1/students/assign-fee', { token: admin, body: { ids: [ananya], head: 'lab', title: 'Lab fee for the app', amount: 1200, dueOn: '2099-01-01' } });
     expect(assign.status).toBe(200);
