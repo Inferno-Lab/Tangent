@@ -195,7 +195,8 @@ export const cutoff = () => {
       const hiddenBar = cs.scrollbarWidth === 'none' || getComputedStyle(el, '::-webkit-scrollbar').display === 'none';
       if (hiddenBar) out.push(`scrolls with no bar: ${name(el)}`);
     }
-    if (el.matches('input,textarea') && el.placeholder && cs.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 1) out.push(`input text cut: ${name(el)} "${el.placeholder}"`);
+    // An empty field's example must show whole; a typed value longer than its box scrolls inside it, as every input does.
+    if (el.matches('input,textarea') && el.placeholder && !el.value && cs.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 1) out.push(`input text cut: ${name(el)} "${el.placeholder}"`);
     if (el.matches('input[placeholder]') && !el.value) {
       const c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
       if (c.measureText(el.placeholder).width > el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) out.push(`placeholder cut: ${name(el)} "${el.placeholder}"`);
