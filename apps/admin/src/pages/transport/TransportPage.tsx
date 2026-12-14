@@ -25,6 +25,7 @@ export function TransportPage() {
   const [billing, setBilling] = useState<BusRouteRow | null>(null);
   const [papers, setPapers] = useState<BusRouteRow | null>(null);
   const docTypes = useSetting<TransportDocType[]>('transport.documents', []);
+  const needsAttendant = useSetting<boolean>('transport.needsAttendant', false);
   const { shell } = useShellChrome();
   const canBill = app.user.permissions.includes('fees.collect') && !!shell?.modules.includes('fees');
   // What a rider pays: the route's fee, or their stop's band; for a bill, or for each month ridden.
@@ -67,6 +68,7 @@ export function TransportPage() {
               <Card key={r.id} title={r.name} chip={<>{r.bus ? <span className={`chip ${isLive(r.bus.at) ? 'g' : ''}`} data-tip={`${r.bus.lat.toFixed(4)}, ${r.bus.lng.toFixed(4)}`}>{isLive(r.bus.at) ? tr('admin.transport_page.live') : tr('admin.transport_page.seen', { stamp: stamp(r.bus.at) })}</span> : null}{canWrite && <button className="btn sm" onClick={() => setEdit(r)}>{tr('admin.transport_page.edit')}</button>}</>}>
                 <div className="kv">{tr('admin.transport_page.bus')}<b>{r.vehicle || '–'}</b></div>
                 <div className="kv">{tr('admin.transport_page.driver')}<b>{r.driverName ? `${r.driverName}${r.driverPhone ? ` · ${r.driverPhone}` : ''}` : '–'}</b></div>
+                <div className="kv">{tr('admin.transport_page.attendant')}<b>{r.attendantName ? `${r.attendantName}${r.attendantPhone ? ` · ${r.attendantPhone}` : ''}` : needsAttendant ? <span className="chip c">{tr('admin.transport_page.no_attendant')}</span> : '–'}</b></div>
                 <div className="kv">{tr('admin.transport_page.route_fee')}<b style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{r.fee ? tr(monthly ? 'admin.transport_page.a_month' : 'admin.transport_page.a_term', { amount: fmtMoney(r.fee) }) : byStop ? tr('admin.transport_page.by_band') : tr('admin.transport_page.none')}{canBill && (r.fee > 0 || byStop) && r.riders > 0 && <button className="btn sm" onClick={() => setBilling(r)}>{tr('admin.transport_page.bill_riders')}</button>}</b></div>
                 <div className="kv">{tr('admin.transport_page.riders')}<b>{r.riders}</b></div>
                 {docTypes.length > 0 && <div className="kv">{tr('admin.transport_page.documents')}<b style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}><DocState route={r} types={docTypes} />{canWrite && <button className="btn sm" onClick={() => setPapers(r)}>{tr('admin.transport_page.edit')}</button>}</b></div>}

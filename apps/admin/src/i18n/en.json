@@ -2933,6 +2933,7 @@
  "admin.transport_page.ways_to": "Only to school",
  "admin.transport_page.ways_from": "Only home",
  "admin.transport_page.same_stop": "The same stop",
+ "admin.transport_page.no_attendant": "No attendant",
  "admin.visitors.cancel_visit_q": "Cancel this visit?",
  "admin.visitors.cancel_visit_q_body": "The pass stops working at the gate.",
  "admin.visitors.cancel_visit_q_yes": "Cancel the visit",

@@ -1739,6 +1739,7 @@
  "admin.transport_page.ways_to": "फक्त शाळेत येणे",
  "admin.transport_page.ways_from": "फक्त घरी जाणे",
  "admin.transport_page.same_stop": "त्याच थांब्यावर",
+ "admin.transport_page.no_attendant": "अटेंडंट नाही",
  "admin.type_rows.add_5_rows": "5 ओळी जोडा",
  "admin.type_rows.cancel": "रद्द करा",
  "admin.type_rows.choose": "निवडा",

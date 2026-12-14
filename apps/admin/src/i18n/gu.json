@@ -2933,6 +2933,7 @@
  "admin.transport_page.ways_to": "ફક્ત સ્કૂલ આવવું",
  "admin.transport_page.ways_from": "ફક્ત ઘરે જવું",
  "admin.transport_page.same_stop": "એ જ સ્ટૉપ પર",
+ "admin.transport_page.no_attendant": "કોઈ અટેન્ડન્ટ નથી",
  "admin.visitors.cancel_visit_q": "આ મુલાકાત રદ કરવી છે?",
  "admin.visitors.cancel_visit_q_body": "આ પાસ ગેટ પર નહીં ચાલે.",
  "admin.visitors.cancel_visit_q_yes": "મુલાકાત રદ કરો",

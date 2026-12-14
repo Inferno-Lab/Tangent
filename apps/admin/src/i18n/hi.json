@@ -2933,6 +2933,7 @@
  "admin.transport_page.ways_to": "सिर्फ़ स्कूल आना",
  "admin.transport_page.ways_from": "सिर्फ़ घर जाना",
  "admin.transport_page.same_stop": "उसी स्टॉप पर",
+ "admin.transport_page.no_attendant": "कोई अटेंडेंट नहीं",
  "admin.visitors.cancel_visit_q": "यह विज़िट रद्द करें?",
  "admin.visitors.cancel_visit_q_body": "यह पास गेट पर नहीं चलेगा।",
  "admin.visitors.cancel_visit_q_yes": "विज़िट रद्द करें",

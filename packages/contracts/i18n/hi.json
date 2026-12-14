@@ -3311,7 +3311,6 @@
  "Library accession register": "लाइब्रेरी एक्सेशन रजिस्टर",
  "Every book and item, by accession number.": "हर किताब और चीज़, एक्सेशन नंबर से।",
  "Route-wise strength": "रूट के हिसाब से संख्या",
- "Riders on each route and stop.": "हर रूट और स्टॉप पर आने वाले।",
  "Staff attendance register": "स्टाफ़ हाजिरी रजिस्टर",
  "Each member of staff’s mark for every day of the month.": "महीने के हर दिन हर स्टाफ़ की हाजिरी।",
  "UDISE+ student profile": "UDISE+ स्टूडेंट प्रोफ़ाइल",
@@ -3577,5 +3576,12 @@
  "Only home, by {route}{stop, select, none {} other {, dropped at {stop}}}": "सिर्फ़ घर जाना, {route} से{stop, select, none {} other {, {stop} पर उतरेंगे}}",
  "Home by {route}{stop, select, none {} other {, dropped at {stop}}}": "घर {route} से{stop, select, none {} other {, {stop} पर उतरेंगे}}",
  "Attendant’s police verification": "अटेंडेंट का पुलिस वेरिफ़िकेशन",
- "Escort’s enhanced DBS check": "एस्कॉर्ट की एन्हांस्ड DBS जाँच"
+ "Escort’s enhanced DBS check": "एस्कॉर्ट की एन्हांस्ड DBS जाँच",
+ "Rides": "कैसे जाते हैं",
+ "Home by": "घर किस रूट से",
+ "Dropped at": "कहाँ उतरते हैं",
+ "Both ways": "आना-जाना दोनों",
+ "Riders on each route and stop, by the ways they ride.": "हर रूट और स्टॉप के स्टूडेंट, वे कैसे आते-जाते हैं उसके हिसाब से।",
+ "Every bus has an attendant": "हर बस में एक अटेंडेंट हो",
+ "A bus with no attendant is shown as missing one. In India, CBSE asks for a woman attendant on every bus that carries children.": "जिस बस में अटेंडेंट नहीं है, उस पर यह दिखाया जाता है। भारत में CBSE बच्चों को ले जाने वाली हर बस में एक महिला अटेंडेंट माँगता है।"
 }

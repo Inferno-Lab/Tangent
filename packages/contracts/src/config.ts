@@ -467,6 +467,7 @@ export const SchoolSettingsSchema = z.object({
     .refine((l) => new Set(l.map((s) => s.key)).size === l.length, 'Two bands have the same key').default([]),
   'transport.feePer': z.enum(['bill', 'month']).default('bill'),
   'transport.familyCalls': z.enum(['attendant', 'office', 'none']).default('office'),
+  'transport.needsAttendant': z.boolean().default(false),
   'transport.documents': z.array(TransportDocType).max(30).refine((l) => new Set(l.map((d) => d.key)).size === l.length, 'Two documents have the same key').default([]),
   // Staff attendance and leave: when staff may check in from the app, how near the school, and the year's leave types.
   'staffAttendance.checkIn': z.enum(STAFF_CHECK_IN).default('app'),

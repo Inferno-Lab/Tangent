@@ -344,6 +344,8 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   ] },
   'transport.feePer': { group: 'transport', label: 'The fee is for', kind: 'enum', options: [['bill', 'Each bill (a term or the year)'], ['month', 'Each month ridden']], help: 'Each month ridden: a bill covers the months chosen, and a rider who joined later pays only from their month.' },
   'transport.familyCalls': { group: 'transport', label: 'Families call about the bus', kind: 'enum', options: [['office', 'The office'], ['attendant', 'The bus attendant'], ['none', 'Nobody: messages only']], help: 'Never the driver, who is driving.' },
+  'transport.needsAttendant': { group: 'transport', label: 'Every bus has an attendant', kind: 'bool',
+    help: 'A bus with no attendant is shown as missing one. In India, CBSE asks for a woman attendant on every bus that carries children.' },
   'transport.documents': { group: 'transport', label: 'Documents kept for each bus', kind: 'rows', max: 30, help: 'The papers the school keeps for each route’s vehicle, driver and attendant, and how many days before one runs out the transport office and the driver are reminded.', rows: [
     { key: 'name', label: 'Document', kind: 'text', example: 'Insurance' },
     { key: 'of', label: 'Of', kind: 'enum', start: 'vehicle', options: [['vehicle', 'The vehicle'], ['driver', 'The driver'], ['attendant', 'The attendant']] },

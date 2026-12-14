@@ -156,6 +156,7 @@ const busDoc = (key: string, name: string, of: 'vehicle' | 'driver' | 'attendant
 export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   IN: {
     // The Supreme Court's and CBSE's bus-safety rules: the vehicle's papers, a speed governor, a verified driver and a woman attendant.
+    'transport.needsAttendant': true,
     'transport.documents': [busDoc('registration', 'Registration certificate'), busDoc('fitness', 'Fitness certificate'), busDoc('permit', 'Permit'), busDoc('insurance', 'Insurance'),
       busDoc('puc', 'Pollution under control certificate', 'vehicle', 15), busDoc('speed_governor', 'Speed governor certificate'), busDoc('licence', 'Driving licence', 'driver'),
       busDoc('police', 'Police verification', 'driver', 60), busDoc('attendant_police', 'Attendant’s police verification', 'attendant', 60)],
