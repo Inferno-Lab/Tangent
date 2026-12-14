@@ -1,6 +1,6 @@
 import { ADDRESS_PART_EXAMPLES, customText, docKeys, fmtDate, listLabel, listOptions, packExample, schoolCountry, tx, type AddressFormat, type AddressParts, type CustomValue, type CustomValues, type FieldDef } from '@tangent/contracts';
 import { Checkbox, DateField, NumberField } from './fields';
-import { Field, PhoneField, SelectField } from './forms';
+import { AreaField, Field, PhoneField, SelectField } from './forms';
 import { currentLanguage, t as tr } from './i18n';
 
 const labelOf = (f: FieldDef) => f.names?.[currentLanguage()] || tx(f.label);
@@ -66,7 +66,10 @@ export function CustomFieldInputs({ defs, values, onChange, errors = {}, disable
                 </div>
               );
             }
-            return <Field key={f.key} {...common} hint={tx(f.hint || f.patternHint || '') || undefined} type={f.kind === 'email' ? 'email' : 'text'} maxLength={f.kind === 'longText' ? 2000 : 200}
+            // A long answer gets a box of lines across the row.
+            if (f.kind === 'longText') return <div key={f.key} style={{ gridColumn: '1 / -1' }}><AreaField {...common} hint={tx(f.hint || '') || undefined} rows={3} maxLength={2000}
+              placeholder={f.example || packExample(schoolCountry(), 'field', f.key) || undefined} value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} /></div>;
+            return <Field key={f.key} {...common} hint={tx(f.hint || f.patternHint || '') || undefined} type={f.kind === 'email' ? 'email' : 'text'} maxLength={200}
               placeholder={f.example || packExample(schoolCountry(), 'field', f.key) || undefined}
               format={f.pattern ? { pattern: f.pattern, message: tx(f.patternHint ?? '') || tr('ui.custom_fields.not_right') } : undefined}
               value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} />;
