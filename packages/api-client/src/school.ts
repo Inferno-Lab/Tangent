@@ -134,6 +134,7 @@ export function schoolApi(h: Http) {
     homework: {
       list: (q: { classId?: string; subjectId?: string } = {}) => h.get<HomeworkRow[]>('/v1/homework', q as Query),
       detail: (id: string) => h.get<HomeworkDetail>(`/v1/homework/${id}`),
+      subjects: (classId: string) => h.get<{ mine: string[] | null }>('/v1/homework/subjects', { classId }),
       create: (b: HomeworkCreate) => h.post<HomeworkDetail>('/v1/homework', b),
       update: (id: string, b: HomeworkCreate) => h.put<HomeworkDetail>(`/v1/homework/${id}`, b),
       mark: (id: string, b: HomeworkMarks) => h.put<HomeworkDetail>(`/v1/homework/${id}/marks`, b),

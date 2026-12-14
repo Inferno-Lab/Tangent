@@ -354,20 +354,25 @@ class AssignHomeworkController extends GetxController {
     if (id == null) return;
     due.value ??= days[1 < days.length ? 1 : 0];
     try {
-      final work = await Get.find<HomeworkRepository>().forClass(id);
+      final repo = Get.find<HomeworkRepository>();
+      final work = await repo.forClass(id);
       final map = <DateTime, List<String>>{};
       for (final h in work) {
         map.putIfAbsent(DateUtils.dateOnly(h.dueOn), () => []).add(h.subject);
       }
-      dueByDay.assignAll(map);
       final me = Get.find<AuthService>().user.value?.teacherId;
-      final taught = <String>{
+      // The school says whose subjects a teacher may set homework for (null: any the class has); their own comes first.
+      final mine = await repo.subjectsFor(id);
+      final lessons = [
         for (final d in await Get.find<TimetableRepository>().forClass(id))
           for (final p in d.periods)
-            if (p.kind == PeriodKind.klass && p.teacherId == me) p.subject,
-      }.toList()..sort();
-      subjects.assignAll(taught.isEmpty && _own.isNotEmpty ? [_own] : taught);
-      if (!subjects.contains(subject.value)) subject.value = subjects.firstOrNull ?? '';
+            if (p.kind == PeriodKind.klass) p,
+      ];
+      final own = {for (final p in lessons) if (p.teacherId == me) p.subject};
+      final taught = {for (final p in lessons) if (mine?.contains(p.subject) ?? true) p.subject}.toList()..sort();
+      dueByDay.assignAll(map);
+      subjects.assignAll(taught.isEmpty && _own.isNotEmpty && (mine?.contains(_own) ?? true) ? [_own] : taught);
+      if (!subjects.contains(subject.value)) subject.value = subjects.firstWhereOrNull(own.contains) ?? subjects.firstOrNull ?? '';
       roster.value = (await Get.find<DirectoryRepository>().studentsIn(id)).length;
     } on AppException {
       dueByDay.clear();

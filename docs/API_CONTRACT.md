@@ -73,6 +73,7 @@ Remote parsers currently expect the raw array (or a single object). When a backe
 | `TimetableRepository.forClass` | `GET /classes/:classId/timetable` → timetable[] |
 | `HomeworkRepository.forClass` | `GET /classes/:classId/homework` → homework[] |
 | `byId` | `GET /homework/:id` → homework |
+| `subjectsFor` | `GET /classes/:classId/homework-subjects` → `{ "subjects": [subject] \| null }` (null: any the class takes; the school's `homework.setBy`) |
 | `submit` | `POST /homework/:id/submissions` `{ "studentId", "fileName" }` |
 | `grade` | `POST /homework/:id/grades` `{ "studentId", "marks", "grade", "feedback" }` |
 | `assign` | `POST /homework` → homework object |

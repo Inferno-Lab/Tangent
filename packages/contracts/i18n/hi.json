@@ -3933,5 +3933,10 @@
  "Days with fewer lessons": "कम पीरियड वाले दिन",
  "A half day every week, such as Saturday: the timetable made for you uses only that day’s first lessons. In a cycle of days it is not used.": "हर हफ़्ते का आधा दिन, जैसे शनिवार: आपके लिए बना टाइमटेबल उस दिन के पहले पीरियड ही लेता है। दिनों के चक्र में यह लागू नहीं होता।",
  "Make the timetable for the school": "स्कूल का टाइमटेबल बनाना",
- "Made the timetable": "टाइमटेबल बनाया"
+ "Made the timetable": "टाइमटेबल बनाया",
+ "Who sets a subject’s homework": "किसी सब्जेक्ट का होमवर्क कौन देता है",
+ "People who work with every class can always set homework.": "जो लोग हर क्लास के साथ काम करते हैं, वे हमेशा होमवर्क दे सकते हैं।",
+ "You set homework only for the subjects you take this class.": "आप इस क्लास को सिर्फ़ उन्हीं सब्जेक्ट का होमवर्क दे सकते हैं जो आप पढ़ाते हैं।",
+ "Choose one of your subjects.": "अपना कोई सब्जेक्ट चुनें।",
+ "Who sets it, when it is due, whether it is marked, and who records that it was handed in.": "कौन देता है, कब जमा करना है, उस पर मार्क्स मिलते हैं या नहीं, और जमा होने की बात कौन दर्ज करता है।"
 }

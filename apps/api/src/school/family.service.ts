@@ -577,13 +577,17 @@ export class FamilyService {
     return { ok: true };
   }
 
-  /** The teacher's own subject for a class, from the timetable (a teacher may teach several). */
+  /** The subjects this person may set homework for in a class (null: any the class takes), as the school's homework.setBy says. */
+  async homeworkSubjects(t: TenantCtx, user: AuthedUser, classId: string) {
+    await this.mayClass(t, await this.who(t, user), classId);
+    return { subjects: (await this.learning.homeworkSubjects(t, user, classId))?.map((s) => s.replace(/^sub_/, '')) ?? null };
+  }
+
+  /** The subject homework is for: the one named (learning checks it is one this person may set), else their one subject in the class. */
   private async subjectFor(t: TenantCtx, user: AuthedUser, classId: string, wanted?: string): Promise<string> {
+    if (wanted) return wanted;
     const { rows } = await t.pool.query<{ subject_id: string }>('select distinct subject_id from live_slots where class_id = $1 and teacher_id = $2', [classId, user.id]);
-    // Someone who teaches nothing in the class names its subject only if they act on every class (an office or a principal).
-    if (wanted && (rows.some((r) => r.subject_id === wanted) || (!rows.length && user.permissions.includes('classes.all')))) return wanted;
     if (rows.length === 1) return rows[0]!.subject_id;
-    if (wanted) throw new ApiError('validation', 'You do not teach that subject to this class.');
     throw new ApiError('validation', 'Choose the subject.', { fields: { subject: 'Choose the subject.' } });
   }
 

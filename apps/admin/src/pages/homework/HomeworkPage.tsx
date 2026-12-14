@@ -103,7 +103,9 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
   const dueDays = useSetting<number>('homework.defaultDueDays', 2);
   const outOf = useSetting<number>('homework.defaultMarks', 20);
   const [f, setF] = useState({ classId: hw?.classId ?? defaultClass, subjectId: hw?.subjectId ?? '', title: hw?.title ?? '', description: hw?.description ?? '', dueOn: hw?.dueOn ?? addDays(schoolToday(), dueDays), maxMarks: String(hw?.maxMarks ?? outOf) });
-  const subjects = useTaughtSubjects([f.classId], hw ? [hw.subjectId] : []);
+  // Where the school keeps a subject's homework to its own teacher, only theirs are offered (the server holds the same rule).
+  const mine = useQuery({ queryKey: ['homework-subjects', f.classId], enabled: !!f.classId, queryFn: () => app.api.homework.subjects(f.classId) });
+  const subjects = useTaughtSubjects([f.classId], hw ? [hw.subjectId] : []).filter((s) => !mine.data?.mine || mine.data.mine.includes(s.id));
   const markedByDefault = useSetting<boolean>('homework.marked', true);
   const [graded, setGraded] = useState(hw?.graded ?? markedByDefault);
   const [err, setErr] = useState<Record<string, string>>({});

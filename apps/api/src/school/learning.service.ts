@@ -5,7 +5,7 @@ import {
   type ExamCreate, type ExamMarksPut, type ExamMarksView, type ExamResults, type ExamRow, type HomeworkCreate, type HomeworkDetail, type HomeworkMarks, type HomeworkRow, fmtDate, fmtMoney, tx, rankAmong } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
-import { AuditService, Messenger, SettingsService, announceApproval, mayTeach, mustTake } from './support.js';
+import { AuditService, Messenger, SettingsService, announceApproval, mayTeach, mustTake, ownSubjects } from './support.js';
 import { ownHead } from './billing.js';
 import { ApprovalsService } from './approvals.service.js';
 import { keep } from './approval-text.js';
@@ -194,6 +194,8 @@ export class LearningService implements OnModuleInit {
     if (!cls.rows[0]) throw new ApiError('validation', 'Choose a class from the list.', { fields: { classId: 'Choose a class from the list.' } });
     if (!sub.rows[0]) throw new ApiError('validation', 'Choose a subject from the list.', { fields: { subjectId: 'Choose a subject from the list.' } });
     await mustTake(t, body.classId, body.subjectId, h?.subject_id);
+    const mine = await this.homeworkSubjects(t, user, body.classId);
+    if (mine && !mine.includes(body.subjectId)) throw new ApiError('forbidden', tx('You set homework only for the subjects you take this class.'), { fields: { subjectId: tx('Choose one of your subjects.') } });
     const today = schoolToday();
     // A due date already past stays as it was when other things are corrected; a new or moved one cannot be in the past.
     if (body.dueOn < today && body.dueOn !== wasDue) throw new ApiError('validation', 'The due date cannot be in the past.', { fields: { dueOn: 'Pick today or a later day.' } });
@@ -242,7 +244,7 @@ export class LearningService implements OnModuleInit {
   async markHomework(t: TenantCtx, user: User, id: string, body: HomeworkMarks): Promise<HomeworkDetail> {
     const hw = (await t.pool.query<{ due_on: string; max_marks: number; class_id: string; graded: boolean }>('select due_on::text, max_marks, class_id, graded from homework where id = $1', [id])).rows[0];
     if (!hw) throw notFound('That homework');
-    await mayTeach(t, user, hw.class_id);
+    await this.mayTeachHomework(t, user, id);
     // Homework without marks is checked, not scored: a score sent for it is dropped, and saving it handed in is the check.
     if (!hw.graded) for (const m of body.marks) m.score = null;
     for (const m of body.marks) {
@@ -302,9 +304,11 @@ export class LearningService implements OnModuleInit {
 
   /** Homework is changed, graded or sent back only by someone who teaches its class (or acts on every class). */
   private async mayTeachHomework(t: TenantCtx, user: User, id: string): Promise<void> {
-    const h = (await t.pool.query<{ class_id: string }>('select class_id from homework where id = $1', [id])).rows[0];
+    const h = (await t.pool.query<{ class_id: string; subject_id: string }>('select class_id, subject_id from homework where id = $1', [id])).rows[0];
     if (!h) throw notFound('That homework');
     await mayTeach(t, user, h.class_id);
+    const mine = await this.homeworkSubjects(t, user, h.class_id);
+    if (mine && !mine.includes(h.subject_id)) throw forbidden(tx('You set homework only for the subjects you take this class.'));
   }
 
   async deleteHomework(t: TenantCtx, user: User, id: string): Promise<void> {
@@ -524,9 +528,14 @@ export class LearningService implements OnModuleInit {
    * marks (exams.marksBy); then the subjects they take or cover in that class, and all of them for its class teacher.
    */
   async markable(t: TenantCtx, user: User, classId: string): Promise<string[] | null> {
-    if (user.permissions.includes('classes.all') || (await this.settings.value<string>(t, 'exams.marksBy', 'teachers')) !== 'subject') return null;
-    if ((await t.pool.query('select 1 from classes where id = $1 and class_teacher_id = $2', [classId, user.id])).rowCount) return null;
-    return (await t.pool.query<{ subject_id: string }>('select distinct subject_id from live_slots where class_id = $1 and $2 in (teacher_id, cover_teacher_id) and subject_id is not null', [classId, user.id])).rows.map((r) => r.subject_id);
+    if ((await this.settings.value<string>(t, 'exams.marksBy', 'teachers')) !== 'subject') return null;
+    return ownSubjects(t, user, classId);
+  }
+
+  /** The subjects of a class this person may set homework for: every one, unless the school keeps a subject's homework to its teacher (homework.setBy). */
+  async homeworkSubjects(t: TenantCtx, user: User, classId: string): Promise<string[] | null> {
+    if ((await this.settings.value<string>(t, 'homework.setBy', 'teachers')) !== 'subject') return null;
+    return ownSubjects(t, user, classId);
   }
 
   async putMarks(t: TenantCtx, user: User, id: string, body: ExamMarksPut): Promise<ExamMarksView> {

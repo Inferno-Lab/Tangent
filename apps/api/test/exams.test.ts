@@ -341,3 +341,39 @@ describe('results checked before they go out', () => {
   });
 });
 
+
+describe('who sets a subject’s homework', () => {
+  it('keeps a subject’s homework to its own teacher when the school says so, in the admin and the app alike', async () => {
+    const cls = await h.classId('8 A');
+    const [{ id: maths }] = await h.schoolSql("select id from subjects where name = 'Mathematics'");
+    // A maths teacher of 8 A who is not its class teacher, and a subject of 8 A someone else takes.
+    const [{ email, id: mathsTeacher }] = await h.schoolSql('select u.email, u.id from live_slots s join users u on u.id = s.teacher_id join classes c on c.id = s.class_id where s.class_id = $1 and s.subject_id = $2 and c.class_teacher_id is distinct from s.teacher_id limit 1', [cls, maths]);
+    const [{ id: other }] = await h.schoolSql('select subject_id id from live_slots where class_id = $1 and subject_id is not null and subject_id not in (select subject_id from live_slots where class_id = $1 and $2 in (teacher_id, cover_teacher_id) and subject_id is not null) limit 1', [cls, mathsTeacher]);
+    const [{ email: ctEmail }] = await h.schoolSql('select u.email from classes c join users u on u.id = c.class_teacher_id where c.id = $1', [cls]);
+    const teacher = await h.login(email), ct = await h.login(ctEmail);
+    const dueOn = addDays(schoolToday(), 2), made: string[] = [];
+    const set = async (tok: string, subjectId: string) => { const r = await h.call('POST', '/v1/homework', { token: tok, body: { classId: cls, subjectId, title: `Who sets ${Date.now()}`, dueOn } }); if (r.status === 201) made.push(r.json.id); return r; };
+    try {
+      expect((await set(teacher, other)).status, 'any teacher of the class, by default').toBe(201);
+      expect((await h.call('GET', `/v1/homework/subjects?classId=${cls}`, { token: teacher })).json.mine).toBeNull();
+      expect((await h.call('GET', `/v1/f/classes/${cls}/homework-subjects`, { token: teacher })).json.subjects).toBeNull();
+      await h.setSettings({ 'homework.setBy': 'subject' });
+      const mine = (await h.call('GET', `/v1/homework/subjects?classId=${cls}`, { token: teacher })).json.mine;
+      expect(mine).toContain(maths);
+      expect(mine).not.toContain(other);
+      const app = (await h.call('GET', `/v1/f/classes/${cls}/homework-subjects`, { token: teacher })).json.subjects;
+      expect(app).toContain(maths.replace(/^sub_/, ''));
+      const refused = await set(teacher, other);
+      expect([refused.status, refused.json.fields?.subjectId]).toEqual([403, 'Choose one of your subjects.']);
+      // Nor can they change, grade or delete what another teacher set in a subject that is not theirs.
+      expect((await h.call('DELETE', `/v1/homework/${made[0]}`, { token: teacher })).status).toBe(403);
+      expect((await h.call('POST', '/v1/f/homework', { token: teacher, body: { classId: cls, subject: other.replace(/^sub_/, ''), title: 'From the app', dueOn } })).status).toBe(403);
+      expect((await set(teacher, maths)).status).toBe(201);
+      expect((await set(ct, other)).status, 'the class teacher sets any').toBe(201);
+      expect((await call('GET', `/v1/homework/subjects?classId=${cls}`)).json.mine, 'someone on every class sets any').toBeNull();
+    } finally {
+      await h.setSettings({ 'homework.setBy': 'teachers' });
+      for (const id of made) await call('DELETE', `/v1/homework/${id}`);
+    }
+  });
+});

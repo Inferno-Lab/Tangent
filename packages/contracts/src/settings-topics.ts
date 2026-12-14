@@ -76,7 +76,7 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'office', title: 'Refunds and the day’s target', help: 'When a refund needs a second person, and what the office aims to collect a day.', keys: ['fees.refundApprovalAbove', 'fees.dailyTarget', 'feeStructures.schoolEdits'] },
   ],
   homework: [
-    { key: 'setting', title: 'Setting homework', help: 'When it is due, whether it is marked, and who records that it was handed in.', keys: ['homework.defaultDueDays', 'homework.marked', 'homework.defaultMarks', 'homework.handedInBy', 'homework.handInWith'] },
+    { key: 'setting', title: 'Setting homework', help: 'Who sets it, when it is due, whether it is marked, and who records that it was handed in.', keys: ['homework.setBy', 'homework.defaultDueDays', 'homework.marked', 'homework.defaultMarks', 'homework.handedInBy', 'homework.handInWith'] },
     { key: 'progress', title: 'Progress', help: 'The hand-in rate the school aims for, and whether families see the class’s.', keys: ['homework.goalPct', 'homework.showClassProgress'] },
   ],
   library: [

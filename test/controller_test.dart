@@ -130,6 +130,40 @@ void main() {
     expect(homework.items.firstWhere((item) => item.id == set.id).forStudent(child)?.status, HomeworkStatus.submitted);
   });
 
+  testWidgets('a teacher sets homework for the subjects the school lets them, their own first', (tester) async {
+    await tester.pumpWidget(testApp(home: const SizedBox.shrink()));
+    final me = await real(tester, () => signIn(UserRole.teacher));
+    final classes = (await real(tester, () => Get.find<DirectoryRepository>().classesForTeacher(me!.id)))!;
+    // A class they take a subject in but are not the class teacher of: there the school's homework.setBy decides.
+    final cls = classes.firstWhere((c) => c.name != person('classTeacher')['class']).id;
+    final mine = {
+      for (final d in (await real(tester, () => Get.find<TimetableRepository>().forClass(cls)))!)
+        for (final p in d.periods)
+          if (p.kind == PeriodKind.klass && p.teacherId == me!.teacherId) p.subject,
+    };
+    Future<AssignHomeworkController> pick() async {
+      final c = await put(tester, AssignHomeworkController.new);
+      await real(tester, () => c.pickClass(cls));
+      return c;
+    }
+
+    final any = await pick();
+    expect(mine, contains(any.subject.value));
+    expect(any.subjects.length, greaterThan(mine.length), reason: 'any teacher of the class sets any of its subjects');
+    Future<void> setBy(String who) async {
+      final now = Map<String, dynamic>.from((await admin('GET', '/v1/settings')) as Map);
+      await admin('PATCH', '/v1/settings', {'expectedVersion': now['version'], 'changes': {'homework.setBy': who}});
+    }
+
+    await real(tester, () => setBy('subject'));
+    try {
+      await Get.delete<AssignHomeworkController>();
+      expect((await pick()).subjects.toSet(), mine);
+    } finally {
+      await real(tester, () => setBy('teachers'));
+    }
+  });
+
   testWidgets('a teacher takes the roll and enters marks for the open exam', (tester) async {
     await tester.pumpWidget(testApp(home: const SizedBox.shrink()));
     final me = await real(tester, () => signIn(UserRole.teacher));

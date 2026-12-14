@@ -80,6 +80,13 @@ class HomeworkRepository {
     ];
   }
 
+  /// The subjects this person may set homework for in a class; null when it is any the class takes (the school's homework.setBy).
+  Future<List<String>?> subjectsFor(String classId) async {
+    final json = await _remote.get('/classes/$classId/homework-subjects') as Map;
+    final subjects = json['subjects'];
+    return subjects == null ? null : [for (final s in subjects as List) s as String];
+  }
+
   Future<Homework?> byId(String id) async {
     final json = await _remote.get('/homework/$id');
     return Homework.fromJson(Map<String, dynamic>.from(json as Map));

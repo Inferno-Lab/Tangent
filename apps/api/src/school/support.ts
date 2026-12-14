@@ -332,6 +332,16 @@ export async function mayTeach(t: TenantCtx, user: { id: string; permissions: re
   if (scope && !scope.includes(classId)) throw forbidden(tx('You can do this only for the classes you teach.'));
 }
 
+/**
+ * The subjects of a class a person may work on where the school keeps a subject to its own teacher (exams.marksBy,
+ * homework.setBy): every one (null) for someone who acts on every class or is its class teacher, else those they take or cover there.
+ */
+export async function ownSubjects(t: TenantCtx, user: { id: string; permissions: readonly string[] }, classId: string): Promise<string[] | null> {
+  if (user.permissions.includes('classes.all')) return null;
+  if ((await t.pool.query('select 1 from classes where id = $1 and class_teacher_id = $2', [classId, user.id])).rowCount) return null;
+  return (await t.pool.query<{ subject_id: string }>('select distinct subject_id from live_slots where class_id = $1 and $2 in (teacher_id, cover_teacher_id) and subject_id is not null', [classId, user.id])).rows.map((r) => r.subject_id);
+}
+
 /** Refuses a subject the class is not taught (the view class_takes: its own, its grade's, or every subject where nobody said); `had` is what the record already has. */
 export async function mustTake(t: TenantCtx, classId: string, subjectId: string, had?: string | null): Promise<void> {
   if (subjectId === had || (await t.pool.query('select 1 from class_takes where class_id = $1 and subject_id = $2', [classId, subjectId])).rowCount) return;

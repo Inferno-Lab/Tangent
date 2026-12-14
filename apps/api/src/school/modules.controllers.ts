@@ -14,7 +14,7 @@ import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { LearningService } from './learning.service.js';
 import { OfficeService } from './office.service.js';
 import { PeopleService } from './people.service.js';
-import { classScope, maySee } from './support.js';
+import { classScope, maySee, mayTeach } from './support.js';
 
 /** Whose family conversations a person sees: everyone's with whole-school access (and Tangent's read-only support), else their own. */
 const mine = (u: AuthedUser): string | null => (u.permissions.includes('classes.all') || u.id.startsWith('support:') ? null : u.id);
@@ -47,6 +47,14 @@ export class LearningController {
   @Post('homework') @RequireModule('homework') @Require('homework.write')
   createHomework(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(HomeworkCreate)) b: HomeworkCreate): Promise<HomeworkDetail> {
     return this.learning.createHomework(t, u, b);
+  }
+
+  /** The subjects of a class this person may set homework for (null: any it takes), as the school's homework.setBy says. */
+  @Get('homework/subjects') @RequireModule('homework') @Require('homework.write')
+  async homeworkSubjects(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(ClassFilter)) q: z.infer<typeof ClassFilter>): Promise<{ mine: string[] | null }> {
+    if (!q.classId) return { mine: null };
+    await mayTeach(t, u, q.classId);
+    return { mine: await this.learning.homeworkSubjects(t, u, q.classId) };
   }
 
   @Get('homework/:id') @RequireModule('homework') @Require('homework.read')

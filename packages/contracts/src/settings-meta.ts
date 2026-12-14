@@ -297,6 +297,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'homework.marked': { group: 'homework', label: 'New homework is marked out of a number', kind: 'bool', help: 'Off: new homework is only checked when handed in, with no marks. A teacher can change it for each homework.' },
   'homework.defaultMarks': { group: 'homework', label: 'New marked homework is out of', kind: 'number', min: 1, max: 100, help: 'The marks a teacher starts from; they can change it.' },
   'homework.handInWith': { group: 'homework', label: 'Homework is handed in from the app as', kind: 'multi', options: [['photo', 'Photos of the work'], ['text', 'A written answer']], help: 'Tick one or both. Families and students see only the ways ticked; the teacher sees what was handed in either way.' },
+  'homework.setBy': { group: 'homework', label: 'Who sets a subject’s homework', kind: 'enum', options: [['teachers', 'Any teacher of the class'], ['subject', 'The teacher who takes the subject, and the class teacher']], help: 'People who work with every class can always set homework.' },
   'homework.handedInBy': { group: 'homework', label: 'Who hands homework in from the app', kind: 'enum', options: [['either', 'The student or a parent'], ['student', 'The student only'], ['parent', 'A parent only']], help: 'Students hand in only when students use the app.' },
 
   // Exams and results
