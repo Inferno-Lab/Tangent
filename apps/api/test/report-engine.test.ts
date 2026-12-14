@@ -82,6 +82,9 @@ describe('registers from the country pack', () => {
     expect(gender).not.toContain('female');
     const modes = (await get(admin, 'collection-by-mode', '?from=2000-01-01&to=2099-12-31')).json.rows.map((r: Record<string, string>) => r.method);
     expect(modes).toContain('Cash');
+    const rides = (await get(admin, 'route-strength')).json.rows.map((r: Record<string, string>) => r.rides);
+    expect(rides, 'how a child rides, in words').toContain('Both ways');
+    expect(rides).not.toContain('both');
     const att = (await get(admin, 'attendance-register', '?from=2000-01-01&to=2099-12-31')).json;
     const cells = new Set(att.rows.flatMap((r: Record<string, string>) => att.columns.filter((c: { key: string }) => c.key.startsWith('x_')).map((c: { key: string }) => r[c.key])).filter(Boolean));
     expect([...cells].every((c) => String(c).length <= 3), [...cells].join(',')).toBe(true);

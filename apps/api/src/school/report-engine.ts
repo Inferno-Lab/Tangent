@@ -72,8 +72,10 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
   },
   riders: {
     from: `transport_assignments a join students s on s.id = a.student_id join classes c on c.id = s.class_id left join transport_routes r on r.id = a.route_id
-      left join transport_stops st on st.id = a.stop_id where s.status = 'active'`,
-    fields: { ...STUDENT, route: `coalesce(r.name, a.route, '')`, stop: `coalesce(st.name, '')`, since: 'a.since' },
+      left join transport_stops st on st.id = a.stop_id left join transport_routes dr on dr.id = a.drop_route_id left join transport_stops ds on ds.id = a.drop_stop_id where s.status = 'active'`,
+    // The route and stop that drop a child home: their own unless another is set, and none when they ride only to school.
+    fields: { ...STUDENT, route: `coalesce(r.name, a.route, '')`, stop: `coalesce(st.name, '')`, rides: 'a.ways',
+      dropRoute: `case when a.ways = 'to' then '' else coalesce(dr.name, r.name, a.route, '') end`, dropStop: `case when a.ways = 'to' then '' else coalesce(ds.name, st.name, '') end`, since: 'a.since' },
     classId: 's.class_id',
   },
   staffAttendance: {

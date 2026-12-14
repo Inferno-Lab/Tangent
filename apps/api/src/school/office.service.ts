@@ -126,6 +126,7 @@ export class OfficeService {
     if (source === 'payments') { words.method = named(await v<PaymentMethod[]>('fees.paymentMethods')); words.status = fixed({ cleared: tx('Cleared'), pending: tx('Waiting'), bounced: tx('Bounced') }); }
     if (source === 'certificates') words.state = fixed({ issued: tx('Issued'), pending: tx('Waiting'), cancelled: tx('Cancelled'), revoked: tx('Revoked'), rejected: tx('Rejected') });
     if (source === 'attendance') words.mark = letter(await v<AttendanceMarkDef[]>('attendance.statuses'));
+    if (source === 'riders') words.rides = fixed({ both: tx('Both ways'), to: tx('Only to school'), from: tx('Only home') });
     if (source === 'staffAttendance') words.status = letter(await v<AttendanceMarkDef[]>('staffAttendance.marks'));
     return words;
   }

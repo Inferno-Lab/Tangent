@@ -69,7 +69,7 @@ export const REPORT_SOURCES = {
   },
   riders: {
     label: 'Bus riders', needs: 'transport', see: 'transport.read', dated: false, classed: true,
-    fields: { ...STUDENT, route: f('Route'), stop: f('Stop'), since: f('Rides since', 'date') },
+    fields: { ...STUDENT, route: f('Route'), stop: f('Stop'), rides: f('Rides'), dropRoute: f('Home by'), dropStop: f('Dropped at'), since: f('Rides since', 'date') },
   },
   staffAttendance: {
     label: 'Staff attendance', needs: 'staffAttendance', see: 'staffAttendance.read', dated: true, classed: false,
@@ -158,7 +158,7 @@ export const BASE_REGISTERS: ReportDef[] = [
     columns: ['exam', 'student', 'class'], group: { count: '', sum: ['score'], avg: [] }, limit: 10 }),
   reg({ key: 'accession-register', title: 'Library accession register', blurb: 'Every book and item, by accession number.', source: 'books',
     columns: ['accession', 'addedOn', 'title', 'author', 'isbn', 'category', 'shelf', 'copies'], sort: [{ field: 'accession', desc: false }] }),
-  reg({ key: 'route-strength', title: 'Route-wise strength', blurb: 'Riders on each route and stop.', source: 'riders', columns: ['route', 'stop'], group: { count: 'Riders', sum: [], avg: [] } }),
+  reg({ key: 'route-strength', title: 'Route-wise strength', blurb: 'Riders on each route and stop, by the ways they ride.', source: 'riders', columns: ['route', 'stop', 'rides'], group: { count: 'Riders', sum: [], avg: [] } }),
   reg({ key: 'staff-attendance-register', title: 'Staff attendance register', blurb: 'Each member of staff’s mark for every day of the month.', source: 'staffAttendance', period: 'month',
     columns: ['name', 'designation'], pivot: { across: 'day', value: 'status', total: '' } }),
 ];
