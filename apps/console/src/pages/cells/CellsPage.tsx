@@ -74,7 +74,7 @@ export function CellsPage() {
                 {moving.map((a) => {
                   const tint = tintFor(a.schoolName ?? '');
                   return (
-                    <div key={a.id} className="row" style={{ flexWrap: 'wrap' }}>
+                    <div key={a.id} className="row wrap">
                       <span className="av" style={{ background: tint.bg, color: tint.fg }} aria-hidden="true">{initials(a.schoolName ?? '')}</span>
                       <span className="grow" style={{ flex: '1 1 260px' }}><b>{a.schoolName}</b><small>{a.status === 'pending_approval' ? tr('console.cells_page.move_waiting', { asked: a.asked }) : a.asked}</small></span>
                       <span className={`tag ${a.status === 'pending_approval' ? 'warn' : 'info'}`}>{a.status === 'pending_approval' ? tr('console.cells_page.waiting_for_approval') : tr('console.format.moving')}</span>

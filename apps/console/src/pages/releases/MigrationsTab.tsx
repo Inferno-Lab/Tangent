@@ -94,7 +94,7 @@ export function MigrationsTab({ tabs }: { tabs: React.ReactNode }) {
                 {stops.map((s) => {
                   const tint = tintFor(s.name);
                   return (
-                    <div key={`${s.id}-${s.tag}`} className="row" style={{ flexWrap: 'wrap' }}>
+                    <div key={`${s.id}-${s.tag}`} className="row wrap">
                       <span className="av" style={{ background: tint.bg, color: tint.fg }} aria-hidden="true">{initials(s.name)}</span>
                       <span className="grow"><b>{s.name} · <span className="mono" style={{ overflowWrap: 'anywhere' }}>{breakable(s.tag)}</span></b><small>{s.error ?? t('console.migrations_tab.no_reason')}</small></span>
                       <a className="btn sm" href={url(`/schools/${s.id}/technical`)} onClick={(e) => { e.preventDefault(); open(s.id); }}>{t('console.migrations_tab.open_the_school')}</a>

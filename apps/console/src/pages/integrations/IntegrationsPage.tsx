@@ -141,7 +141,7 @@ function Gaps({ write }: { write: boolean }) {
         {list.map((g) => {
           const l = line(g);
           return (
-            <div key={g.text} className="row" style={{ minHeight: 52, flexWrap: 'wrap' }}>
+            <div key={g.text} className="row wrap" style={{ minHeight: 52 }}>
               <span className="ht warn" aria-hidden="true"><Icon name={l.icon} /></span>
               <span className="grow" style={{ flex: '1 1 220px' }}><b>{l.title}</b><small>{l.small}</small></span>
               {write && l.go && <button className="btn sm" onClick={() => app.go(l.go)}>{l.act}</button>}

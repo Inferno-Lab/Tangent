@@ -81,7 +81,7 @@ export function HealthPage() { const app = useApp();
                   const t = tintFor(s.name);
                   const down = s.health === 'down';
                   return (
-                    <div key={s.id} className="row" style={{ flexWrap: 'wrap' }}>
+                    <div key={s.id} className="row wrap">
                       <span className="av" style={{ background: t.bg, color: t.fg }} aria-hidden="true">{initials(s.name)}</span>
                       <span className="grow" style={{ flex: '1 1 240px' }}><b>{down ? tr('console.health_page.is_not_answering', { name: s.name }) : tr('console.health_page.is_slow', { name: s.name, ms: count(s.healthMs ?? 0) })}</b>
                         <small>{[s.cell, s.lastIncident ? tr('console.health_page.last_incident', { what: s.lastIncident }) : ''].filter(Boolean).join(' · ')}</small></span>

@@ -7,7 +7,7 @@
 .nest .hb .i{width:20px;height:20px;fill:currentColor;flex:none;display:block}
 .nest .hb .num{font-variant-numeric:lining-nums proportional-nums}
 .nest .hb .sp{flex:1}
-.nest .hb .grow{flex:1;min-width:0}
+.nest :is(.hb,.dlg) .grow{flex:1;min-width:0}
 .nest .hb .t2{color:var(--ink2)}
 .nest .hb .t3{color:var(--ink3)}
 .nest .hb .vc{display:flex;flex-direction:column;min-width:0}
@@ -68,22 +68,27 @@
 .nest .hb .ch a .i{width:14px;height:14px}
 .nest .hb .tag{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:999px;font:700 12px/1 var(--fb);background:var(--s2);color:var(--ink2);white-space:nowrap;flex:none}
 .nest .hb .tag .i{width:14px;height:14px}
-.nest .hb .tag.ok,.nest .hb .ht.ok{background:var(--ok-s);color:var(--ok-i)}
-.nest .hb .tag.warn,.nest .hb .ht.warn{background:var(--warn-s);color:var(--warn-i)}
-.nest .hb .tag.bad,.nest .hb .ht.bad{background:var(--bad-s);color:var(--bad-i)}
-.nest .hb .tag.info,.nest .hb .ht.info{background:var(--info-s);color:var(--info-i)}
+.nest :is(.hb,.dlg) .tag.ok,.nest :is(.hb,.dlg) .ht.ok{background:var(--ok-s);color:var(--ok-i)}
+.nest :is(.hb,.dlg) .tag.warn,.nest :is(.hb,.dlg) .ht.warn{background:var(--warn-s);color:var(--warn-i)}
+.nest :is(.hb,.dlg) .tag.bad,.nest :is(.hb,.dlg) .ht.bad{background:var(--bad-s);color:var(--bad-i)}
+.nest :is(.hb,.dlg) .tag.info,.nest :is(.hb,.dlg) .ht.info{background:var(--info-s);color:var(--info-i)}
 .nest .hb .tag.br{background:var(--brand-soft);color:var(--brand-ink)}
-.nest .hb .tag.sp,.nest .hb .ht.sp,.nest .hb .av.sp{background:var(--cs);color:var(--ci)}
+.nest :is(.hb,.dlg) .tag.sp,.nest :is(.hb,.dlg) .ht.sp,.nest :is(.hb,.dlg) .av.sp{background:var(--cs);color:var(--ci)}
 .nest .hb .dot{width:8px;height:8px;border-radius:50%;background:var(--c,var(--ink3));flex:none;display:inline-block}
-.nest .hb .ht{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-ink);flex:none;font:700 13px/1 var(--fb)}
+.nest :is(.hb,.dlg) .ht{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-ink);flex:none;font:700 13px/1 var(--fb)}
 .nest .hb .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:650 13px/1 var(--fb);background:var(--s3);color:var(--ink);flex:none}
 .nest .hb .av.lg{width:56px;height:56px;font-size:18px}
 .nest .hb .av.sm{width:28px;height:28px;font-size:11px}
-.nest .hb .row{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 0;border-top:1px solid var(--line)}
-.nest .hb .row:first-child{border-top:0}
-.nest .hb .row b{display:block;font-weight:600}
-.nest .hb .row small{display:block;color:var(--ink2);font-size:13px;line-height:18px}
-.nest .hb .rows{display:flex;flex-direction:column;margin:-10px 0}
+.nest :is(.hb,.dlg) .row{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 0;border-top:1px solid var(--line)}
+.nest :is(.hb,.dlg) .row:first-child{border-top:0}
+/* A row whose controls move under its text when narrow: the text keeps a readable width instead of shrinking to a sliver. */
+.nest :is(.hb,.dlg) .row.wrap{flex-wrap:wrap}
+.nest :is(.hb,.dlg) .row.wrap>.grow{flex:1 1 220px}
+.nest :is(.hb,.dlg) .row b{display:block;font-weight:600}
+.nest :is(.hb,.dlg) .row small{display:block;color:var(--ink2);font-size:13px;line-height:18px}
+.nest :is(.hb,.dlg) .rows{display:flex;flex-direction:column;margin:-10px 0}
+/* In a dialog the list keeps the space above it; its last row's padding still ends flush. */
+.nest .dlg .rows{margin:6px 0 -10px}
 .nest .hb .trow{display:grid;grid-template-columns:var(--cols);align-items:center;gap:16px;min-height:64px;padding:0 20px;border-top:1px solid var(--line);font-size:14px;line-height:20px}
 .nest .hb .trow.h{min-height:44px;font:600 12px/16px var(--fb);color:var(--ink3);border-top:0}
 .nest .hb .trow.sel{background:var(--brand-soft);box-shadow:inset 3px 0 0 var(--brand)}
@@ -217,7 +222,7 @@
 .nest .hb .cap{font-size:13px;line-height:18px;color:var(--ink2)}
 .nest .hb .swt{height:64px;border-radius:12px;display:flex;align-items:flex-end;padding:8px 10px;font:600 11px/14px var(--fb);min-width:0;flex:1}
 .nest .hb .frame{background:var(--bg);border-radius:20px}
-.nest .hb .tag.sp,.nest .hb .ht.sp,.nest .hb .av.sp{flex:none}
+.nest :is(.hb,.dlg) .tag.sp,.nest :is(.hb,.dlg) .ht.sp,.nest :is(.hb,.dlg) .av.sp{flex:none}
 .nest .hb .ib{position:relative}
 .nest .hb .doc, .nest .hb.doc{background:var(--bg)}
 .nest .hb .crumb{display:flex;align-items:center;gap:6px;font:500 13px/18px var(--fb);color:var(--ink2)}

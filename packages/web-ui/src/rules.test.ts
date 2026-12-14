@@ -70,6 +70,11 @@ describe('the design system', { timeout: 30_000 }, () => {
     for (const f of ['nest.css', 'hue-parts.css']) expect(/\.btn\{[^}]*max-width:100%/.test(read(path.join(root, 'packages/web-ui/src', f))), `${f}: a button is never wider than its place`).toBe(true);
   });
 
+  it('wraps a list row with .row.wrap, so its text keeps a readable width', () => {
+    // A row wrapped by hand let its text (.grow, no width of its own) shrink to a sliver while the buttons stayed beside it.
+    expect(hits(allTsx, /className="row"[^>]*flexWrap/), 'write className="row wrap" (hue-parts.css)').toEqual([]);
+  });
+
   it('lines controls up beside a field through the shared rows, never a row aligned by hand', () => {
     // A field's label and message move its box: only .fend and .frow keep the controls beside it level (charts' bars excepted).
     expect(hits(allTsx, /alignItems:\s*'(flex-)?end'/, (l) => !/className="fx"/.test(l)), 'put the row in className="fend" (or "frow" when a message shows under a field), blocks.css').toEqual([]);
