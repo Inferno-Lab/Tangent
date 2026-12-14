@@ -381,6 +381,9 @@ export const SchoolSettingsSchema = z.object({
   'library.fineGraceDays': z.number().int().min(0).max(30).default(0),
   'library.fineCap': z.number().min(0).max(100_000).default(0),
   'library.finesTo': z.enum(['fees', 'desk']).default('fees'),
+  'library.accessionPrefix': z.string().trim().max(10).regex(/^[A-Za-z0-9/-]*$/, 'Letters, digits, / and - only').default(''),
+  'library.classification': z.enum(['own', 'ddc']).default('own'),
+  'library.lostTimes': z.number().min(0).max(5).default(1),
   // Families are told the bus is near when it is this many minutes from their stop.
   'transport.nearMinutes': z.number().int().min(2).max(30).default(10),
   'transport.sessions': z.array(TripSession).min(1).max(8).refine((l) => new Set(l.map((s) => s.key)).size === l.length, 'Two trips have the same key').default(DEFAULT_TRIP_SESSIONS),

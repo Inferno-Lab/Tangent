@@ -301,11 +301,12 @@ const KOHA_TYPES: Record<string, string> = { BK: 'Book', REF: 'Reference', MAG: 
 
 /**
  * A MARC 21 file (ISO 2709, as Koha's Export catalog data writes it) as library catalogue rows: title and author from 245
- * and 100, ISBN from 020, category from 650, and one copy per 952 holding with its call number, barcode and item type.
+ * and 100, ISBN from 020, category from 650, publisher, edition and year from 260 (or 264) and 250, the class number from 082,
+ * and one copy per 952 holding with its call number, barcode (each copy's, in order), item type and cost.
  * Lengths in MARC count bytes, so the record is read as bytes.
  */
 export function marcCatalogue(buf: Buffer): string[][] {
-  const rows = [['title', 'author', 'isbn', 'category', 'shelf', 'copies', 'item_type', 'barcode']];
+  const rows = [['title', 'author', 'isbn', 'category', 'shelf', 'copies', 'item_type', 'barcode', 'publisher', 'edition', 'year', 'class_no', 'price']];
   const clean = (v: string) => v.replace(/[\s/:;,.=]+$/, '').trim();
   for (let at = 0; at + 24 < buf.length;) {
     const len = Number(buf.subarray(at, at + 5).toString('latin1'));
@@ -324,7 +325,9 @@ export function marcCatalogue(buf: Buffer): string[][] {
     if (!title) continue;
     const items = fields.filter(([t]) => t === '952');
     rows.push([title, clean(sub('100', 'a')[0] ?? ''), (sub('020', 'a')[0] ?? '').split(' ')[0]!, clean(sub('650', 'a')[0] ?? ''), sub('952', 'o')[0] ?? sub('082', 'a')[0] ?? '',
-      String(Math.max(1, items.length)), KOHA_TYPES[(sub('952', 'y')[0] ?? '').toUpperCase()] ?? '', sub('952', 'p')[0] ?? '']);
+      String(Math.max(1, items.length)), KOHA_TYPES[(sub('952', 'y')[0] ?? '').toUpperCase()] ?? '', sub('952', 'p').join(', '),
+      clean(sub('260', 'b')[0] ?? sub('264', 'b')[0] ?? ''), clean(sub('250', 'a')[0] ?? ''), /\d{4}/.exec(sub('260', 'c')[0] ?? sub('264', 'c')[0] ?? '')?.[0] ?? '',
+      clean(sub('082', 'a')[0] ?? ''), sub('952', 'g')[0] ?? '']);
   }
   if (rows.length === 1) throw new ImportError('This MARC file has no records with a title (field 245).');
   return rows;

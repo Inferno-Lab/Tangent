@@ -78,7 +78,8 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
   ],
   library: [
     { key: 'loans', title: 'Loans', help: 'How long a loan lasts, how many at a time and how often it can be renewed.', keys: ['library.loanDays', 'library.maxLoans', 'library.staffMaxLoans', 'library.maxRenewals'] },
-    { key: 'fines', title: 'Fines', help: 'What a late return costs, from when, up to what, and where fines are paid.', keys: ['library.finePerDay', 'library.fineGraceDays', 'library.fineCap', 'library.finesTo'] },
+    { key: 'fines', title: 'Fines', help: 'What a late return costs, from when, up to what, where fines are paid, and what a lost item costs.', keys: ['library.finePerDay', 'library.fineGraceDays', 'library.fineCap', 'library.finesTo', 'library.lostTimes'] },
+    { key: 'catalogue', title: 'Catalogue', help: 'How copies are numbered and books are classed.', keys: ['library.accessionPrefix', 'library.classification'] },
     { key: 'items', title: 'Items and members', help: 'The kinds of item and of member, each with its own rules.', keys: ['library.itemTypes', 'library.typeRules', 'library.memberTypes'] },
   ],
   staffAttendance: [

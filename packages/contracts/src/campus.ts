@@ -45,8 +45,38 @@ export const BookInput = z.object({
   /** One of the school's item types (library.itemTypes), and the code on its label. */
   itemType: z.string().trim().min(1).max(32).default('book'),
   barcode: z.string().trim().max(40).default(''),
+  /** The book's bibliographic details, and its class number (the school's own, or Dewey's where library.classification says). */
+  publisher: z.string().trim().max(120).default(''),
+  edition: z.string().trim().max(40).default(''),
+  year: z.number().int().min(1450).max(2100).nullable().default(null),
+  pages: z.number().int().min(1).max(20_000).nullable().default(null),
+  language: z.string().trim().max(40).default(''),
+  classNo: z.string().trim().max(40).default(''),
+  /** What a new copy cost and where it came from (a bill's number when bought): each copy added keeps its own. */
+  price: MoneyOrZero().default(0),
+  source: z.enum(['bought', 'donated']).default('bought'),
+  billNo: z.string().trim().max(40).default(''),
 });
 export type BookInput = z.infer<typeof BookInput>;
+/** Dewey's class number: three digits, then decimals, then the book's own mark (920 KAL, 823.914 ROW). */
+export const DDC_NUMBER = /^\d{3}(\.\d+)?(\s+\S.*)?$/;
+export const COPY_CONDITIONS = ['new', 'good', 'worn', 'damaged'] as const;
+/** One copy: its accession number, label, condition, where it came from, and whether it is in the library or withdrawn or lost. */
+export interface CopyRow {
+  id: string; accession: string; barcode: string; condition: (typeof COPY_CONDITIONS)[number]; status: 'shelf' | 'lost' | 'withdrawn';
+  addedOn: string; price: number; source: 'bought' | 'donated'; billNo: string; withdrawnOn: string | null; withdrawnWhy: string;
+  /** Who has it now, when it is out. */
+  loan: { student: string; dueOn: string } | null;
+}
+/** Changing a copy: its label and condition, or withdrawing it (saying why) or putting it back. */
+export const CopyPut = z.object({
+  barcode: z.string().trim().max(40).default(''),
+  condition: z.enum(COPY_CONDITIONS),
+  /** 'lost' only keeps a copy a loan lost as it is: found again, it is put back on the shelf. */
+  status: z.enum(['shelf', 'withdrawn', 'lost']),
+  why: z.string().trim().max(200).default(''),
+}).refine((b) => b.status !== 'withdrawn' || b.why.length >= 3, { message: 'Say why it is withdrawn', path: ['why'] });
+export type CopyPut = z.infer<typeof CopyPut>;
 /**
  * The forms a scanned or typed code may be stored in: as typed (no spaces or dashes), and an ISBN in both its 13- and
  * 10-digit forms (a scanner reads the 978 barcode; a catalogue may hold the old 10-digit number).
@@ -67,8 +97,12 @@ export function codeForms(code: string): string[] {
   return [...out];
 }
 export interface BookRow extends BookInput { id: string; out: number; waiting: number }
+/** A title found by a scanned code, and the copy whose label it was. */
+export interface ScannedBook extends BookRow { copyId: string | null; accession: string }
 /** A loan to a student, or to a member of staff. */
-export const IssueInput = z.object({ bookId: z.string().min(1), studentId: z.string().min(1).nullable().default(null), staffUserId: z.string().min(1).nullable().default(null), dueOn: day.optional() })
+export const IssueInput = z.object({ bookId: z.string().min(1), studentId: z.string().min(1).nullable().default(null), staffUserId: z.string().min(1).nullable().default(null), dueOn: day.optional(),
+  /** The copy lent (its label scanned); none: the next one in the library. */
+  copyId: z.string().min(1).nullable().default(null) })
   .refine((b) => !!b.studentId !== !!b.staffUserId, { message: 'Choose who is borrowing it.', path: ['studentId'] });
 export type IssueInput = z.infer<typeof IssueInput>;
 export interface LoanRow {
@@ -79,11 +113,13 @@ export interface LoanRow {
   maxRenewals: number;
   /** How it ended, and what happened to the fine. */
   outcome: 'returned' | 'lost' | 'damaged'; fineNote: string; billed: boolean;
+  /** The copy lent ('' for a loan moved in without one), and what it cost (the title's price where the copy has none). */
+  copyId: string | null; accession: string; price: number;
 }
 /** Taking a book back: how it came back, a charge for a lost or damaged book, and the fine put on the family's fees or waived (with why). */
 export const GiveBack = z.object({
   outcome: z.enum(['returned', 'lost', 'damaged']).default('returned'),
-  charge: z.number().int().min(0).max(100_000).default(0),
+  charge: MoneyOrZero().default(0),
   fine: z.enum(['bill', 'waive', 'paid']).default('bill'),
   reason: z.string().trim().max(200).default(''),
 }).refine((b) => b.fine !== 'waive' || b.reason.length >= 3, { message: 'Say why the fine is waived', path: ['reason'] });

@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { addDays, codeForms, fmtMoney, listKey, schoolToday, type ListItem, type LibraryMember, type LibraryTypeRule, type BookInput, type BookRow, type GiveBack, type IssueInput, type LibraryView, type LoanRow, type ReservationRow, tx } from '@tangent/contracts';
+import { DDC_NUMBER, addDays, codeForms, fmtMoney, listKey, schoolToday, type ListItem, type LibraryMember, type LibraryTypeRule, type BookInput, type BookRow, type CopyPut, type CopyRow, type GiveBack, type IssueInput, type LibraryView, type LoanRow, type ReservationRow, type ScannedBook, tx } from '@tangent/contracts';
 import { newId, type Job } from '@tangent/db';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
@@ -81,20 +81,65 @@ export class LibraryService implements OnModuleInit {
       `select b.*, (select count(*) from library_loans l where l.book_id = b.id and l.returned_on is null)::int out,
          (select count(*) from library_reservations r where r.book_id = b.id and r.status in ('waiting','ready'))::int waiting
        from library_books b where ($3::text[] is not null and b.id = any($3)) or $3::text[] is null and ($1 = '' or b.title ilike '%' || $1 || '%' or b.author ilike '%' || $1 || '%'
-         or upper(regexp_replace(b.isbn, '[\s-]', '', 'g')) = any($2) or (b.barcode <> '' and upper(regexp_replace(b.barcode, '[\s-]', '', 'g')) = any($2)))
+         or upper(regexp_replace(b.isbn, '[\s-]', '', 'g')) = any($2) or (b.barcode <> '' and upper(regexp_replace(b.barcode, '[\s-]', '', 'g')) = any($2))
+         or exists (select 1 from library_copies c where c.book_id = b.id and (upper(c.accession) = any($2) or (c.barcode <> '' and upper(regexp_replace(c.barcode, '[\s-]', '', 'g')) = any($2)))))
        order by b.title limit 500`, [s, s ? codeForms(s) : [], ids ?? null]);
-    return rows.map((b) => ({ id: b.id, title: b.title, author: b.author, isbn: b.isbn, category: b.category, shelf: b.shelf, copies: b.copies, itemType: b.item_type, barcode: b.barcode, out: b.out, waiting: b.waiting }));
+    return rows.map((b) => ({ id: b.id, title: b.title, author: b.author, isbn: b.isbn, category: b.category, shelf: b.shelf, copies: b.copies, itemType: b.item_type, barcode: b.barcode, out: b.out, waiting: b.waiting,
+      publisher: b.publisher, edition: b.edition, year: b.year, pages: b.pages, language: b.language, classNo: b.class_no, price: Number(b.price), source: b.source, billNo: b.bill_no }));
   }
 
-  /** The one title a scanned code is on (its barcode first, then its ISBN). */
-  async byCode(t: TenantCtx, code: string): Promise<BookRow> {
+  /** The one title a scanned code is on: a copy's label or accession number first (and that copy), then a title's barcode, then its ISBN. */
+  async byCode(t: TenantCtx, code: string): Promise<ScannedBook> {
     const forms = codeForms(code);
     if (!forms[0]) throw new ApiError('validation', tx('Scan or type a code.'));
-    const { rows } = await t.pool.query<{ id: string }>(
+    const copy = (await t.pool.query<{ id: string; book_id: string; accession: string; status: string }>(
+      `select id, book_id, accession, status from library_copies where upper(accession) = any($1) or (barcode <> '' and upper(regexp_replace(barcode, '[\s-]', '', 'g')) = any($1))
+       order by status = 'shelf' desc limit 1`, [forms])).rows[0];
+    if (copy && copy.status !== 'shelf') throw new ApiError('conflict', tx('Copy {accession} is no longer in the library.', { accession: copy.accession }));
+    const id = copy?.book_id ?? (await t.pool.query<{ id: string }>(
       `select id from library_books where (barcode <> '' and upper(regexp_replace(barcode, '[\s-]', '', 'g')) = any($1)) or upper(regexp_replace(isbn, '[\s-]', '', 'g')) = any($1)
-       order by (barcode <> '' and upper(regexp_replace(barcode, '[\s-]', '', 'g')) = any($1)) desc limit 1`, [forms]);
-    if (!rows[0]) throw notFound(tx('A title with that code'));
-    return (await this.books(t, '', [rows[0].id]))[0]!;
+       order by (barcode <> '' and upper(regexp_replace(barcode, '[\s-]', '', 'g')) = any($1)) desc limit 1`, [forms])).rows[0]?.id;
+    if (!id) throw notFound(tx('A title with that code'));
+    return { ...(await this.books(t, '', [id]))[0]!, copyId: copy?.id ?? null, accession: copy?.accession ?? '' };
+  }
+
+  /** A title's copies, every one it ever had: on the shelf (or out, and with whom), withdrawn or lost. */
+  async copies(t: TenantCtx, bookId: string): Promise<CopyRow[]> {
+    const { rows } = await t.pool.query(
+      `select c.*, c.added_on::text added, c.withdrawn_on::text withdrawn, l.due_on::text due, coalesce(s.name, u.name) who,
+         (select coalesce(s2.name, u2.name) from library_loans l2 left join students s2 on s2.id = l2.student_id left join users u2 on u2.id = l2.staff_user_id
+          where l2.copy_id = c.id and l2.outcome = 'lost' order by l2.returned_on desc limit 1) lost_by from library_copies c
+         left join library_loans l on l.copy_id = c.id and l.returned_on is null left join students s on s.id = l.student_id left join users u on u.id = l.staff_user_id
+       where c.book_id = $1 order by c.status = 'shelf' desc, c.added_on, c.accession`, [bookId]);
+    return rows.map((c) => ({ id: c.id, accession: c.accession, barcode: c.barcode, condition: c.condition, status: c.status, addedOn: c.added, price: Number(c.price), source: c.source, billNo: c.bill_no,
+      // Said in the reader's language: what Tangent wrote is kept as a marker, what the desk wrote as written.
+      withdrawnOn: c.withdrawn, withdrawnWhy: c.status === 'lost' ? (c.lost_by ? tx('Lost by {name}', { name: c.lost_by }) : tx('Lost')) : c.withdrawn_why === 'Fewer copies counted' ? tx('Fewer copies counted') : c.withdrawn_why, loan: c.due ? { student: c.who, dueOn: c.due } : null }));
+  }
+
+  /** Changes a copy's label or condition, or withdraws it (worn out, given away) or puts it back: the title's count follows. */
+  async putCopy(t: TenantCtx, user: User, id: string, b: CopyPut): Promise<CopyRow> {
+    const c = (await t.pool.query<{ book_id: string; status: string; accession: string; out: boolean }>(
+      'select book_id, status, accession, exists (select 1 from library_loans l where l.copy_id = c.id and l.returned_on is null) "out" from library_copies c where id = $1', [id])).rows[0];
+    if (!c) throw notFound(tx('That copy'));
+    if (b.status === 'lost' && c.status !== 'lost') throw new ApiError('validation', tx('A copy is marked lost when its loan is taken back as lost.'), { fields: { status: tx('Choose in the library or withdrawn.') } });
+    if (b.status === 'withdrawn' && c.out) throw new ApiError('conflict', tx('Copy {accession} is out on loan. Take it back first.', { accession: c.accession }));
+    if (b.barcode && (await t.pool.query('select 1 from library_copies where id <> $1 and (upper(barcode) = upper($2) or upper(accession) = upper($2))', [id, b.barcode])).rowCount) {
+      throw new ApiError('validation', tx('Another copy has this code.'), { fields: { barcode: tx('Already on another copy.') } });
+    }
+    const client = await t.pool.connect();
+    try {
+      await client.query('begin');
+      await client.query(`update library_copies set barcode = $2, condition = $3, status = $4, withdrawn_on = case when $4 = 'shelf' then null when status = 'shelf' then $5::date else withdrawn_on end,
+        withdrawn_why = case when $4 = 'shelf' then '' when $4 = 'lost' then withdrawn_why else $6 end where id = $1`, [id, b.barcode, b.condition, b.status, schoolToday(), b.why]);
+      // The title counts the copies in the library; library_keep_copies then finds nothing to add or take.
+      await client.query("update library_books set copies = (select count(*) from library_copies where book_id = $1 and status = 'shelf') where id = $1", [c.book_id]);
+      await client.query('commit');
+    } catch (e) { await client.query('rollback'); throw e; } finally { client.release(); }
+    if (b.status === 'withdrawn' && c.status === 'shelf' && !Number((await t.pool.query<{ copies: number }>('select copies from library_books where id = $1', [c.book_id])).rows[0]?.copies)) {
+      await this.dropQueue(t, c.book_id, tx('The library no longer has a copy.'));
+    }
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'library.copy', entity: 'book', entityId: c.book_id, detail: { accession: c.accession, condition: b.condition, status: b.status, why: b.why } });
+    return (await this.copies(t, c.book_id)).find((x) => x.id === id)!;
   }
 
   /** Open loans (the desk), or every loan of some students or one member of staff (the app's shelf and history). */
@@ -113,16 +158,18 @@ export class LibraryService implements OnModuleInit {
     const rules = await this.rules(t);
     const today = schoolToday();
     const { rows } = await t.pool.query(
-      `select l.*, l.due_on::text due, l.issued_on::text issued, l.returned_on::text returned, coalesce(s.name, u.name) student, coalesce(c.name, 'Staff') class_name, c.grade, b.item_type
+      `select l.*, l.due_on::text due, l.issued_on::text issued, l.returned_on::text returned, coalesce(s.name, u.name) student, coalesce(c.name, 'Staff') class_name, c.grade, b.item_type,
+         coalesce(cp.accession, '') accession, coalesce(nullif(cp.price, 0), b.price, 0) price
        from library_loans l left join students s on s.id = l.student_id left join classes c on c.id = s.class_id left join users u on u.id = l.staff_user_id
-       left join library_books b on b.id = l.book_id
+       left join library_books b on b.id = l.book_id left join library_copies cp on cp.id = l.copy_id
        where ${where}`, params);
     return rows.map((l) => {
       const late = l.returned ? 0 : Math.max(0, daysBetween(l.due, today));
       const own = loanRules(rules, { staff: !l.student_id, grade: l.grade ?? null }, l.item_type ?? null);
       const fine = lateFine(rules, late, own.finePerDay);
       return { id: l.id, bookId: l.book_id, title: l.title, studentId: l.student_id, staffUserId: l.staff_user_id, student: l.student, className: l.class_name, issuedOn: l.issued, dueOn: l.due, returnedOn: l.returned,
-        fine: l.returned ? Number(l.fine) : fine, overdueDays: late, maxRenewals: own.maxRenewals, renewals: l.renewals ?? 0, outcome: l.outcome ?? 'returned', fineNote: l.fine_note ?? '', billed: !!l.fine_invoice_id };
+        fine: l.returned ? Number(l.fine) : fine, overdueDays: late, maxRenewals: own.maxRenewals, renewals: l.renewals ?? 0, outcome: l.outcome ?? 'returned', fineNote: l.fine_note ?? '', billed: !!l.fine_invoice_id,
+        copyId: l.copy_id ?? null, accession: l.accession, price: Number(l.price) };
     });
   }
 
@@ -137,6 +184,9 @@ export class LibraryService implements OnModuleInit {
     const type = listKey((await this.rules(t)).itemTypes, b.itemType);
     if (!type) throw new ApiError('validation', tx('Choose one of the library’s item types.'), { fields: { itemType: tx('Choose from the list.') } });
     b = { ...b, itemType: type };
+    if (b.classNo && (await this.settings.value<string>(t, 'library.classification', 'own')) === 'ddc' && !DDC_NUMBER.test(b.classNo)) {
+      throw new ApiError('validation', tx('A Dewey class number starts with three digits, like 823.914 ROW.'), { fields: { classNo: tx('Three digits first, like 823.914.') } });
+    }
     // A barcode is one title's: two titles with the same label would lend the wrong one.
     if (b.barcode && (await t.pool.query('select 1 from library_books where upper(barcode) = upper($1) and id <> $2', [b.barcode, id ?? ''])).rowCount) {
       throw new ApiError('validation', tx('Another title has this barcode.'), { fields: { barcode: tx('Already on another title.') } });
@@ -144,14 +194,23 @@ export class LibraryService implements OnModuleInit {
     if (id) {
       const out = Number((await t.pool.query<{ n: string }>('select count(*) n from library_loans where book_id = $1 and returned_on is null', [id])).rows[0]!.n);
       if (b.copies < out) throw new ApiError('validation', tx('{out, plural, one {# copy} other {# copies}} are out on loan, so there must be at least {out1}.', { out, out1: out }), { fields: { copies: tx('At least {out}.', { out }) } });
-      const r = await t.pool.query('update library_books set title = $2, author = $3, isbn = $4, category = $5, shelf = $6, copies = $7, item_type = $8, barcode = $9 where id = $1', [id, b.title, b.author, b.isbn, b.category, b.shelf, b.copies, b.itemType, b.barcode]);
+      // The details first, so copies added by a higher count take this price and source.
+      const r = await t.pool.query(`update library_books set title = $2, author = $3, isbn = $4, category = $5, shelf = $6, item_type = $7, barcode = $8, publisher = $9, edition = $10, year = $11,
+        pages = $12, language = $13, class_no = $14, price = $15, source = $16, bill_no = $17 where id = $1`, [id, b.title, b.author, b.isbn, b.category, b.shelf, b.itemType, b.barcode, ...this.details(b)]);
       if (!r.rowCount) throw notFound('That book');
+      await t.pool.query('update library_books set copies = $2 where id = $1 and copies <> $2', [id, b.copies]);
     } else {
       id = newId('bok');
-      await t.pool.query('insert into library_books (id, title, author, isbn, category, shelf, copies, item_type, barcode) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, b.title, b.author, b.isbn, b.category, b.shelf, b.copies, b.itemType, b.barcode]);
+      // The title's own barcode labels its first copy.
+      await t.pool.query(`insert into library_books (id, title, author, isbn, category, shelf, copies, item_type, barcode, publisher, edition, year, pages, language, class_no, price, source, bill_no, copy_codes)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`, [id, b.title, b.author, b.isbn, b.category, b.shelf, b.copies, b.itemType, b.barcode, ...this.details(b), JSON.stringify(b.barcode ? [b.barcode] : [])]);
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'library.book.saved', entity: 'book', entityId: id, detail: { title: b.title, copies: b.copies } });
     return (await this.books(t, '', [id]))[0]!;
+  }
+
+  private details(b: BookInput) {
+    return [b.publisher, b.edition, b.year, b.pages, b.language, b.classNo, b.price, b.source, b.source === 'bought' ? b.billNo : ''];
   }
 
   async deleteBook(t: TenantCtx, user: User, id: string): Promise<void> {
@@ -182,16 +241,21 @@ export class LibraryService implements OnModuleInit {
     const today = schoolToday();
     if (b.dueOn && b.dueOn < today) throw new ApiError('validation', tx('The due date cannot be in the past.'), { fields: { dueOn: tx('Pick today or later.') } });
     const due = b.dueOn ?? addDays(today, rules.loanDays);
+    // The copy whose label was scanned, else the first in the library by accession number.
+    const free = `select c.id, c.accession from library_copies c where c.book_id = $1 and c.status = 'shelf' and not exists (select 1 from library_loans l where l.copy_id = c.id and l.returned_on is null)`;
+    const copy = (await t.pool.query<{ id: string; accession: string }>(`${free} and ($2::text is null or c.id = $2) order by c.added_on, c.accession limit 1`, [b.bookId, b.copyId])).rows[0];
+    if (b.copyId && !copy) throw new ApiError('conflict', tx('That copy is not free to lend: it is out, or no longer in the library.'));
     const id = newId('lon');
-    await t.pool.query('insert into library_loans (id, student_id, staff_user_id, title, due_on, book_id, issued_on) values ($1,$2,$3,$4,$5,$6,$7)', [id, b.studentId, b.staffUserId, book.title, due, b.bookId, today]);
+    await t.pool.query('insert into library_loans (id, student_id, staff_user_id, title, due_on, book_id, issued_on, copy_id) values ($1,$2,$3,$4,$5,$6,$7,$8)', [id, b.studentId, b.staffUserId, book.title, due, b.bookId, today, copy?.id ?? null]);
     if (b.studentId) await t.pool.query("update library_reservations set status = 'done' where book_id = $1 and student_id = $2 and status in ('waiting','ready')", [b.bookId, b.studentId]);
-    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'library.issued', entity: 'book', entityId: b.bookId, detail: { studentId: b.studentId, staffUserId: b.staffUserId, due } });
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'library.issued', entity: 'book', entityId: b.bookId, detail: { studentId: b.studentId, staffUserId: b.staffUserId, due, accession: copy?.accession ?? '' } });
     return (await this.loans(t, b.studentId ? [b.studentId] : undefined, b.staffUserId ?? undefined)).find((l) => l.id === id)!;
   }
 
   /** Takes a book back, fixes its fine, and tells the next family waiting that it is ready. */
   async giveBack(t: TenantCtx, user: User, loanId: string, b: GiveBack = { outcome: 'returned', charge: 0, fine: 'bill', reason: '' }): Promise<{ fine: number; billed: boolean }> {
-    const l = (await t.pool.query<{ book_id: string | null; due: string; student_id: string | null; title: string }>("select book_id, due_on::text due, student_id, title from library_loans where id = $1 and returned_on is null", [loanId])).rows[0];
+    const l = (await t.pool.query<{ book_id: string | null; due: string; student_id: string | null; title: string; copy_id: string | null }>(
+      'select book_id, due_on::text due, student_id, title, copy_id from library_loans where id = $1 and returned_on is null', [loanId])).rows[0];
     if (!l) throw notFound('That loan');
     const today = schoolToday();
     // A late fine by the item's and borrower's rules, plus what a lost or damaged item costs the school.
@@ -207,7 +271,11 @@ export class LibraryService implements OnModuleInit {
     }
     const note = fine === 0 ? '' : b.fine === 'waive' ? tx('Waived: {reason}', { reason: b.reason ?? '' }) : b.fine === 'paid' || !invoiceId ? tx('Paid at the desk') : tx('Added to the fees');
     await t.pool.query('update library_loans set returned_on = $2, fine = $3, outcome = $4, fine_note = $5, fine_invoice_id = $6 where id = $1', [loanId, today, fine, b.outcome, note, invoiceId]);
-    // A lost book is one copy fewer on the shelf.
+    // A damaged copy says so; a lost one is out of the library, one copy fewer on the shelf.
+    if (l.copy_id && b.outcome !== 'returned') {
+      await t.pool.query(`update library_copies set condition = case when $2 = 'damaged' then 'damaged' else condition end, status = case when $2 = 'lost' then 'lost' else status end,
+        withdrawn_on = case when $2 = 'lost' then $3::date else withdrawn_on end where id = $1`, [l.copy_id, b.outcome, today]);
+    }
     if (b.outcome === 'lost' && l.book_id) {
       const left = (await t.pool.query<{ copies: number }>('update library_books set copies = greatest(copies - 1, 0) where id = $1 returning copies', [l.book_id])).rows[0];
       // The last copy gone: nobody in its queue will ever get one, so they are told now.

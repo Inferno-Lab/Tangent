@@ -332,12 +332,13 @@ describe('files as other systems and offices write them', () => {
     expect(() => readTable('<timetable><lessons/></timetable>')).toThrow(/no lessons/);
   });
 
-  it('reads a Koha MARC export as the catalogue: title, author, ISBN, subject and a copy per holding', () => {
+  it('reads a Koha MARC export as the catalogue: title, author, ISBN, subject, the book’s details and a copy per holding with its code', () => {
     const record = marcRecord([['020', '  \x1fa9789351234567'], ['100', '1 \x1faNarayan, R. K.,'], ['245', '10\x1faMalgudi days /'], ['650', ' 0\x1faFiction'],
-      ['952', '  \x1foFIC-3\x1fpRV00001\x1fyBK'], ['952', '  \x1foFIC-3\x1fpRV00002\x1fyBK']]);
+      ['082', '04\x1fa823.912'], ['250', '  \x1fa2nd ed.'], ['260', '  \x1faChennai :\x1fbIndian Thought Publications,\x1fc1982.'],
+      ['952', '  \x1foFIC-3\x1fpRV00001\x1fyBK\x1fg195'], ['952', '  \x1foFIC-3\x1fpRV00002\x1fyBK\x1fg195']]);
     const rows = readTable(`data:application/marc;base64,${Buffer.concat([record, record]).toString('base64')}`);
     expect(rows).toHaveLength(3);
-    expect(rows[1]).toEqual(['Malgudi days', 'Narayan, R. K', '9789351234567', 'Fiction', 'FIC-3', '2', 'Book', 'RV00001']);
+    expect(rows[1]).toEqual(['Malgudi days', 'Narayan, R. K', '9789351234567', 'Fiction', 'FIC-3', '2', 'Book', 'RV00001, RV00002', 'Indian Thought Publications', '2nd ed', '1982', '823.912', '195']);
   });
 
   it('places a timetable row by its period’s start time as well as its number', async () => {

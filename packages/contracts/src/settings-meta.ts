@@ -332,6 +332,9 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'library.memberTypes': { group: 'library', label: 'Member types', kind: 'libraryMembers', help: 'Staff, or students of some year groups, with their own loan days and limit. A borrower is the first type that fits; with none, the numbers above.' },
   'library.fineGraceDays': { group: 'library', label: 'Late days not charged', kind: 'number', min: 0, max: 30 },
   'library.fineCap': { group: 'library', label: 'Most one loan’s late fine comes to (0: no cap)', kind: 'number', min: 0, max: 100000 },
+  'library.accessionPrefix': { group: 'library', label: 'Accession numbers start with', kind: 'text', example: 'LIB/', help: 'Each new copy takes the next number after it: LIB/1, LIB/2… Leave it empty for plain numbers. Copies already numbered keep theirs.' },
+  'library.classification': { group: 'library', label: 'Class numbers', kind: 'enum', options: [['own', 'The library’s own'], ['ddc', 'Dewey Decimal (DDC)']], help: 'With Dewey, a class number starts with its three digits, like 823.914 ROW.' },
+  'library.lostTimes': { group: 'library', label: 'A lost item costs its price times', kind: 'number', min: 0, max: 5, decimals: true, help: 'What the desk suggests charging for a lost item: 1 is its price, 1.5 adds half again. The desk can change it.' },
   'library.finesTo': { group: 'library', label: 'Fines go', kind: 'enum', options: [['fees', 'On the family’s fees'], ['desk', 'Paid at the desk']], help: 'What the desk offers first when an item comes back late; it can still choose the other.' },
 
   // Transport
@@ -345,7 +348,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'transport.feePer': { group: 'transport', label: 'The fee is for', kind: 'enum', options: [['bill', 'Each bill (a term or the year)'], ['month', 'Each month ridden']], help: 'Each month ridden: a bill covers the months chosen, and a rider who joined later pays only from their month.' },
   'transport.familyCalls': { group: 'transport', label: 'Families call about the bus', kind: 'enum', options: [['office', 'The office'], ['attendant', 'The bus attendant'], ['none', 'Nobody: messages only']], help: 'Never the driver, who is driving.' },
   'transport.needsAttendant': { group: 'transport', label: 'Every bus has an attendant', kind: 'bool',
-    help: 'A bus with no attendant is shown as missing one. In India, CBSE asks for a woman attendant on every bus that carries children.' },
+    help: 'A bus with no attendant is shown as missing one. Turn it on where the board or the law asks for an attendant (in some places, a woman) on every bus that carries children.' },
   'transport.documents': { group: 'transport', label: 'Documents kept for each bus', kind: 'rows', max: 30, help: 'The papers the school keeps for each route’s vehicle, driver and attendant, and how many days before one runs out the transport office and the driver are reminded.', rows: [
     { key: 'name', label: 'Document', kind: 'text', example: 'Insurance' },
     { key: 'of', label: 'Of', kind: 'enum', start: 'vehicle', options: [['vehicle', 'The vehicle'], ['driver', 'The driver'], ['attendant', 'The attendant']] },

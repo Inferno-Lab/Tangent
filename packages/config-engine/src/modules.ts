@@ -424,7 +424,7 @@ export const MODULES: ModuleManifest[] = localized([
     features: [{ key: 'library.reservations', name: 'Reserve and renew from the app', state: 'live' }],
     pages: [P('lib', 'Library', 'library', 'G B', '/library', 'Campus', ['library.read'], { tabs: [{ key: 'books', label: 'Books' }, { key: 'loans', label: 'Loans' }, { key: 'waiting', label: 'Waiting' }] })],
     app: [A('dock', 'library', 'Library', ['parent', 'student', 'teacher'])],
-    settings: ['library.loanDays', 'library.finePerDay', 'library.maxRenewals', 'library.maxLoans', 'library.staffMaxLoans', 'library.itemTypes', 'library.typeRules', 'library.memberTypes', 'library.fineGraceDays', 'library.fineCap', 'library.finesTo'],
+    settings: ['library.loanDays', 'library.finePerDay', 'library.maxRenewals', 'library.maxLoans', 'library.staffMaxLoans', 'library.itemTypes', 'library.typeRules', 'library.memberTypes', 'library.fineGraceDays', 'library.fineCap', 'library.finesTo', 'library.accessionPrefix', 'library.classification', 'library.lostTimes'],
     permissions: ['library.read', 'library.write'],
     messages: ['library.ready', 'library.overdue', 'library.cancelled'],
     imports: ['library_books', 'library_loans'],

@@ -117,7 +117,11 @@ const ACTIVE = { field: 'status', op: 'is', value: 'active' } as const;
 
 /** India: the registers its schools keep and inspectors ask for beyond every school's own (module plan §4 D), and the returns it files. */
 const IN_REGISTERS: ReportDef[] = [
-  ...BASE_REGISTERS,
+  ...BASE_REGISTERS.filter((r) => r.key !== 'accession-register'),
+  // The accession register in the columns an Indian school library keeps it in.
+  reg({ key: 'accession-register', title: 'Library accession register', blurb: 'Every copy the library has had, by accession number, with its bill and withdrawal.', source: 'copies',
+    columns: ['accession', 'addedOn', 'author', 'title', 'edition', 'publisher', 'year', 'pages', 'source', 'price', 'billNo', 'classNo', 'withdrawnOn', 'why'],
+    sort: [{ field: 'addedOn', desc: false }, { field: 'accession', desc: false }] }),
   reg({ key: 'rte-register', title: 'RTE register', blurb: 'Children on an RTE free seat (section 12(1)(c)).', source: 'students',
     columns: ['admissionNo', 'student', 'class', 'gender', 'dob', 'admittedOn', 'guardian', 'phone', 'custom.social_category'], where: [{ field: 'category', op: 'is', value: 'rte' }, ACTIVE], sort: [{ field: 'admissionNo', desc: false }] }),
   reg({ key: 'rte-claim', title: 'RTE reimbursement claim', blurb: 'The fees each RTE child was not charged this year: what the school claims back from the state.', source: 'invoices', period: 'year',
@@ -157,6 +161,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   IN: {
     // The Supreme Court's and CBSE's bus-safety rules: the vehicle's papers, a speed governor, a verified driver and a woman attendant.
     'transport.needsAttendant': true,
+    'library.classification': 'ddc',
     'transport.documents': [busDoc('registration', 'Registration certificate'), busDoc('fitness', 'Fitness certificate'), busDoc('permit', 'Permit'), busDoc('insurance', 'Insurance'),
       busDoc('puc', 'Pollution under control certificate', 'vehicle', 15), busDoc('speed_governor', 'Speed governor certificate'), busDoc('licence', 'Driving licence', 'driver'),
       busDoc('police', 'Police verification', 'driver', 60), busDoc('attendant_police', 'Attendant’s police verification', 'attendant', 60)],
@@ -232,6 +237,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'certificates.types': certificates({ transfer: { name: 'Transfer certificate', text: 'Name: {student}\nAdmission number: {admissionNo}\nFather’s name: {father}\nMother’s name: {mother}\nNationality: {custom.nationality}\nSocial category: {custom.social_category}\nDate of birth: {dob} ({dobInWords})\nDate of admission: {admittedOn}\nClass last studied: {class} ({classInWords})\nLast exam and its result: {lastResult}\nSubjects studied: {subjects}\nQualified for promotion: {promoted}\nFees paid up to: {feesPaidUpTo}\nFee concession: {concession}\nWorking days: {workingDays}\nDays present: {daysPresent}\nNCC, scouts or games: {custom.activities}\nConduct: {custom.conduct}\nDate of application: {appliedOn}\nDate of leaving: {leftOn}\nReason for leaving: {leavingReason}\nDate of issue: {date}\nAffiliation number: {school.affiliation_no}\nUDISE code: {school.udise}' } }),
   },
   GB: {
+    'library.classification': 'ddc',
     'transport.documents': [busDoc('mot', 'MOT certificate'), busDoc('insurance', 'Insurance'), busDoc('operator', 'Operator licence or section 19 permit'),
       busDoc('licence', 'Driving licence (D1 or D category)', 'driver'), busDoc('dbs', 'Enhanced DBS check', 'driver', 60), busDoc('escort_dbs', 'Escort’s enhanced DBS check', 'attendant', 60)],
     'privacy.consentAge': 13, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
@@ -262,6 +268,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     }, [{ key: 'reference', name: 'Reference', text: 'I am pleased to write about {student}, a pupil at {school} since {admittedOn}, now in {class}.\nAttendance this year: {attendancePct}.\nBehaviour: {custom.conduct}\nClubs, sport and responsibilities: {custom.activities}\nLast results: {lastResult}\nWritten for {purpose}.', series: '', fee: 0, noDues: false, families: true, leavers: true, once: false, duplicates: true, duplicateFee: 0 }]),
   },
   US: {
+    'library.classification': 'ddc',
     'transport.documents': [busDoc('inspection', 'Annual school bus inspection'), busDoc('registration', 'Registration'), busDoc('insurance', 'Insurance'),
       busDoc('cdl', 'Commercial driver’s license (S endorsement)', 'driver'), busDoc('medical', 'DOT medical card', 'driver'), busDoc('background', 'Background check', 'driver', 60)],
     'privacy.consentAge': 13, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
@@ -282,6 +289,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'certificates.types': certificates({}, [{ key: 'transcript', name: 'Transcript', text: 'Student: {student}, born {dob}. State student ID: {custom.state_id}\nEnrolled at {school} since {admittedOn}.\n{results}\nAttendance this year: {attendancePct}.\nNCES school ID: {school.nces_id}', series: 'TR-{yyyy}-{seq:4}', fee: 0, noDues: false, families: true, leavers: true, once: false, duplicates: true, duplicateFee: 0 }]),
   },
   AE: {
+    'library.classification': 'ddc',
     'transport.documents': [busDoc('registration', 'Vehicle registration (Mulkiya)'), busDoc('insurance', 'Insurance'), busDoc('rta', 'School transport permit'),
       busDoc('licence', 'Driving licence', 'driver'), busDoc('attendant_cert', 'Bus supervisor certificate', 'attendant')],
     'privacy.consentAge': 18, 'privacy.consentRequired': true, 'privacy.photoConsent': true,

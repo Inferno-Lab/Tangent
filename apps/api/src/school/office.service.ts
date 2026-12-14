@@ -126,6 +126,13 @@ export class OfficeService {
     if (source === 'payments') { words.method = named(await v<PaymentMethod[]>('fees.paymentMethods')); words.status = fixed({ cleared: tx('Cleared'), pending: tx('Waiting'), bounced: tx('Bounced') }); }
     if (source === 'certificates') words.state = fixed({ issued: tx('Issued'), pending: tx('Waiting'), cancelled: tx('Cancelled'), revoked: tx('Revoked'), rejected: tx('Rejected') });
     if (source === 'attendance') words.mark = letter(await v<AttendanceMarkDef[]>('attendance.statuses'));
+    if (source === 'copies') {
+      words.condition = fixed({ new: tx('New'), good: tx('Good'), worn: tx('Worn'), damaged: tx('Damaged') });
+      words.status = fixed({ shelf: tx('In the library'), lost: tx('Lost'), withdrawn: tx('Withdrawn') });
+      words.source = fixed({ bought: tx('Bought'), donated: tx('Donated') });
+      words.why = fixed({ lost: tx('Lost'), fewer: tx('Fewer copies counted') });
+    }
+    if (source === 'loans') { words.outcome = fixed({ out: tx('Still out'), returned: tx('Returned'), lost: tx('Lost'), damaged: tx('Damaged') }); words.class = fixed({ '~staff': tx('Staff') }); }
     if (source === 'riders') words.rides = fixed({ both: tx('Both ways'), to: tx('Only to school'), from: tx('Only home') });
     if (source === 'staffAttendance') words.status = letter(await v<AttendanceMarkDef[]>('staffAttendance.marks'));
     return words;

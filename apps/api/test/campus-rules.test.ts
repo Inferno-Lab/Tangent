@@ -241,6 +241,67 @@ describe('library rules', () => {
   });
 });
 
+describe('library copies', () => {
+  it('numbers each copy from the series, lends and loses a given copy, withdraws one, and keeps the title’s count with its copies', async () => {
+    const [kid] = await kids();
+    kid.name = (await h.schoolSql<{ name: string }>('select name from students where id = $1', [kid.id]))[0]!.name;
+    await h.setSettings({ 'library.accessionPrefix': 'T/', 'library.classification': 'ddc', 'library.lostTimes': 1.5 });
+    const add = (b: Record<string, unknown>) => call(admin, 'POST', '/v1/library/books', { author: 'R. K. Narayan', category: 'Fiction', shelf: '', copies: 3, ...b });
+    expect((await add({ title: 'No Dewey', classNo: 'FIC NAR' })).json.fields?.classNo, 'a Dewey library checks the class number').toBeTruthy();
+    const book = (await add({ title: `Swami ${Date.now()}`, classNo: '823.912 NAR', barcode: 'SW-1', price: 120, source: 'bought', billNo: 'B-77', publisher: 'Indian Thought', year: 1935 })).json;
+    try {
+      expect(book).toMatchObject({ copies: 3, classNo: '823.912 NAR', price: 120, publisher: 'Indian Thought', year: 1935 });
+      const copies = async () => (await call(admin, 'GET', `/v1/library/books/${book.id}/copies`)).json as any[];
+      const three = await copies();
+      expect(three.map((c) => c.accession)).toEqual(expect.arrayContaining([expect.stringMatching(/^T\/\d+$/)]));
+      const nums = three.map((c) => Number(c.accession.slice(2)));
+      expect(nums[1]! - nums[0]!, 'numbered one after another').toBe(1);
+      expect(three[0]).toMatchObject({ barcode: 'SW-1', price: 120, source: 'bought', billNo: 'B-77', status: 'shelf', loan: null });
+      // The second copy's accession number, scanned, lends that copy.
+      const scanned = (await call(admin, 'GET', `/v1/library/scan?code=${encodeURIComponent(three[1].accession)}`)).json;
+      expect(scanned).toMatchObject({ id: book.id, copyId: three[1].id, accession: three[1].accession });
+      await h.schoolSql('update library_loans set returned_on = $2 where student_id = $1 and returned_on is null', [kid.id, today()]);
+      const loan = (await call(admin, 'POST', '/v1/library/loans', { bookId: book.id, studentId: kid.id, copyId: three[1].id })).json;
+      expect(loan).toMatchObject({ copyId: three[1].id, accession: three[1].accession, price: 120 });
+      const put = (id: string, b: Record<string, unknown>) => call(admin, 'PUT', `/v1/library/copies/${id}`, { barcode: '', condition: 'good', status: 'shelf', why: '', ...b });
+      expect((await put(three[1].id, { status: 'withdrawn', why: 'Torn' })).status, 'a copy out on loan stays').toBe(409);
+      expect((await put(three[2].id, { status: 'withdrawn', why: '' })).status, 'withdrawing says why').toBe(400);
+      expect((await put(three[2].id, { barcode: 'SW-1' })).status, 'one code, one copy').toBe(400);
+      expect((await put(three[2].id, { status: 'withdrawn', why: 'Torn', condition: 'damaged' })).json).toMatchObject({ status: 'withdrawn', withdrawnWhy: 'Torn', withdrawnOn: today() });
+      const title = async () => (await call(admin, 'GET', '/v1/library')).json.books.find((b: any) => b.id === book.id);
+      expect((await title()).copies, 'the title counts the copies in the library').toBe(2);
+      expect((await call(admin, 'GET', `/v1/library/scan?code=${encodeURIComponent(three[2].accession)}`)).status, 'a withdrawn copy is not lent').toBe(409);
+      // Lost: that copy is marked lost by its borrower, and one copy fewer is in the library.
+      expect((await call(admin, 'POST', `/v1/library/loans/${loan.id}/return`, { outcome: 'lost', charge: 180, fine: 'paid' })).json.fine).toBe(180);
+      expect((await copies()).find((c) => c.id === three[1].id)).toMatchObject({ status: 'lost', withdrawnWhy: `Lost by ${kid.name}` });
+      expect((await title()).copies).toBe(1);
+      expect((await put(three[1].id, { status: 'lost' })).status, 'a lost copy may stay lost').toBe(200);
+      expect((await put(three[0].id, { status: 'lost' })).status, 'only a loan loses a copy').toBe(400);
+      // Found again; then the form counts five: two new copies take the next numbers.
+      await put(three[1].id, { status: 'shelf' });
+      expect((await title()).copies).toBe(2);
+      const saved = await call(admin, 'PUT', `/v1/library/books/${book.id}`, { ...book, copies: 5 });
+      expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+      const after = await copies();
+      expect(after.filter((c) => c.status === 'shelf')).toHaveLength(5);
+      expect(Math.max(...after.map((c) => Number(c.accession.slice(2))))).toBeGreaterThan(Math.max(...nums));
+      // Counted down to three: the newest unlent copies go, and the register still lists every copy the library had.
+      await call(admin, 'PUT', `/v1/library/books/${book.id}`, { ...book, copies: 3 });
+      expect((await copies()).filter((c) => c.status === 'shelf')).toHaveLength(3);
+      const reg = (await call(admin, 'GET', '/v1/reports/accession-register')).json;
+      const mine = reg.rows.filter((r: any) => r.title === book.title);
+      expect(mine.map((r: any) => r.accession)).toEqual(expect.arrayContaining(three.map((c) => c.accession)));
+      expect(mine.find((r: any) => r.accession === three[2].accession)).toMatchObject({ why: 'Torn' });
+      const issued = (await call(admin, 'GET', '/v1/reports/issue-register')).json.rows.find((r: any) => r.accession === three[1].accession);
+      expect(issued).toMatchObject({ title: book.title, borrower: kid.name, outcome: 'Lost' });
+    } finally {
+      await h.schoolSql('delete from library_loans where book_id = $1', [book.id]);
+      await call(admin, 'DELETE', `/v1/library/books/${book.id}`);
+      await h.setSettings({ 'library.accessionPrefix': '', 'library.classification': 'own', 'library.lostTimes': 1 });
+    }
+  });
+});
+
 describe('bus documents', () => {
   it('keeps each route’s papers by the kinds the school keeps, and reminds before one runs out', async () => {
     const types = (await call(admin, 'GET', '/v1/config')).json.settings['transport.documents'] as { key: string; name: string; remindDays: number }[];

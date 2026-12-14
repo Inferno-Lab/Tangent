@@ -99,7 +99,12 @@ export const IMPORT_KINDS: ImportKind[] = localized([
   { key: 'library_books', label: 'Library catalogue', blurb: 'Every title the library has, with its copies and shelf.', module: 'library', matchOn: ['title', 'author'],
     columns: [req('title', 'Title', 'Wings of Fire', ['book title', 'book name', 'name']), c('author', 'Author', 'A. P. J. Abdul Kalam', { aliases: ['writer', 'author name'] }), c('isbn', 'ISBN', '9788173711466'),
       c('category', 'Category', 'Biography', { aliases: ['subject', 'genre'] }), c('shelf', 'Shelf', 'B-3', { aliases: ['rack', 'location'] }), c('copies', 'Copies', '3', { aliases: ['quantity', 'qty', 'no of copies'] }),
-      c('item_type', 'Item type', 'Book', { aliases: ['type', 'item'], list: 'library.itemTypes' }), c('barcode', 'Barcode', '', { aliases: ['accession no', 'accession number', 'label'] })] },
+      c('item_type', 'Item type', 'Book', { aliases: ['type', 'item'], list: 'library.itemTypes' }),
+      // One code a copy, in the order of its copies: each copy's label (the first is also the title's).
+      c('barcode', 'Barcodes of its copies', '', { aliases: ['barcode', 'barcodes', 'accession no', 'accession number', 'label'] }),
+      c('publisher', 'Publisher', 'Universities Press', { aliases: ['publisher name', 'published by'] }), c('edition', 'Edition', '1st', { aliases: ['ed'] }),
+      c('year', 'Year', '1999', { aliases: ['year of publication', 'published'] }), c('class_no', 'Class number', '920 KAL', { aliases: ['call number', 'call no', 'ddc', 'class no'] }),
+      c('price', 'Price', '250', { aliases: ['cost', 'mrp', 'amount'] })] },
   { key: 'student_options', label: 'What students chose', blurb: 'Each student’s stream, second language or elective.', module: 'school.options', matchOn: ['admission_no', 'option', 'choice'],
     columns: [req('admission_no', 'Admission number', '2019/0412', ['admission no', 'admn no', 'adm no']), req('option', 'Option', 'Second language', ['group', 'option group', 'block']), req('choice', 'Choice', 'Sanskrit', ['stream', 'subject'])] },
   { key: 'contacts', label: 'Family phone numbers', blurb: 'A contact list (a phone’s, or a class WhatsApp group’s): each name is matched to a family that has no phone yet, so it can sign in.', module: 'core', matchOn: ['phone'],

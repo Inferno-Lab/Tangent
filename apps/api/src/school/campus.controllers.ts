@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import {
-  TaxStatementQuery, SeatingInput, type SeatingOptions, AlbumInput, BookInput, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, RouteBill, TransportDocsPut, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
-  type AlbumRow, type BookRow, type BusRouteRow, type FileRow, type FileUpload, type LibraryView, type LoanRow, type OnlinePaymentRow, type PhotoRow, type PromotionPreview,
+  TaxStatementQuery, SeatingInput, type SeatingOptions, AlbumInput, BookInput, CopyPut, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, RouteBill, TransportDocsPut, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
+  type AlbumRow, type BookRow, type CopyRow, type ScannedBook, type BusRouteRow, type FileRow, type FileUpload, type LibraryView, type LoanRow, type OnlinePaymentRow, type PhotoRow, type PromotionPreview,
   type ReconRow, type RefundRow, type ReservationRow, type SchoolChannels, type TransportView, type YearView, CAPABILITY_LABELS, GiveBack, CancelReservation, DOC_KINDS, DocTemplate, type DocKind,
 } from '@tangent/contracts';
 import { ApiError, ZodPipe, forbidden } from '@tangent/nest-kit';
@@ -184,9 +184,16 @@ export class LibraryController {
   @Get('history') @Require('library.read')
   history(@Tenant() t: TenantCtx, @Query('bookId') bookId?: string): Promise<LoanRow[]> { return this.lib.history(t, bookId ? String(bookId).slice(0, 60) : undefined); }
 
-  /** The title a scanned barcode or ISBN is on. */
+  /** The title a scanned barcode, accession number or ISBN is on, and the copy a copy's label names. */
   @Get('scan') @Require('library.read')
-  scan(@Tenant() t: TenantCtx, @Query('code') code = ''): Promise<BookRow> { return this.lib.byCode(t, String(code).slice(0, 60)); }
+  scan(@Tenant() t: TenantCtx, @Query('code') code = ''): Promise<ScannedBook> { return this.lib.byCode(t, String(code).slice(0, 60)); }
+
+  /** A title's copies: accession numbers, labels, condition, and which are out, withdrawn or lost. */
+  @Get('books/:id/copies') @Require('library.read')
+  copies(@Tenant() t: TenantCtx, @Param('id') id: string): Promise<CopyRow[]> { return this.lib.copies(t, id); }
+
+  @Put('copies/:id') @Require('library.write')
+  putCopy(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(CopyPut)) b: CopyPut): Promise<CopyRow> { return this.lib.putCopy(t, u, id, b); }
 
   @Post('books') @HttpCode(200) @Require('library.write')
   add(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(BookInput)) b: BookInput): Promise<BookRow> { return this.lib.saveBook(t, u, b); }

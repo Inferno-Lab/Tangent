@@ -1050,16 +1050,28 @@ const libraryBooks = kind<{ ids: Map<string, string>; types: ListItem[] }>({
     const problems = [
       ...(copies === null || copies < 0 ? [tx('Copies is a whole number, like 3.')] : []),
       ...(r.item_type?.trim() && !listKey(l.types, r.item_type) ? [tx('Item type is one of the library’s: {names}.', { names: l.types.map((x) => x.name).join(', ') })] : []),
+      ...(r.year?.trim() && !/^\d{4}$/.test(r.year.trim()) ? [tx('Year is four digits, like 1999.')] : []),
+      ...(r.price?.trim() && money(r.price) === null ? [tx('Price is an amount, like 250.')] : []),
     ];
     return ok(`${lc(r.title!)}|${lc(r.author ?? '')}`, problems, l.ids.has(`${lc(r.title!)}|${lc(r.author ?? '')}`));
   },
-  writes: (rows, l) => [{ table: 'library_books', pk: ['id'], cols: ['isbn', 'category', 'shelf', 'copies', 'item_type', 'barcode'], rows: rows.map((r) => ({
-    id: l.ids.get(`${lc(r.title!)}|${lc(r.author ?? '')}`) ?? newId('bok'), title: r.title!.trim(), author: (r.author ?? '').trim(), isbn: (r.isbn ?? '').trim(),
-    category: (r.category ?? '').trim() || 'General', shelf: (r.shelf ?? '').trim(), copies: r.copies ? whole(r.copies) : 1,
-    item_type: (r.item_type?.trim() && listKey(l.types, r.item_type)) || 'book', barcode: (r.barcode ?? '').trim().slice(0, 40),
-  })) }],
-  totals: (rows) => [{ label: tx('Titles'), value: String(rows.length) }, { label: tx('Copies'), value: String(rows.reduce((n, r) => n + (r.copies ? whole(r.copies) ?? 0 : 1), 0)) }],
-  async export(db) { return (await db.query<Row>('select title, author, isbn, category, shelf, copies::text, item_type, barcode from library_books order by title')).rows; },
+  // Each copy's code goes on its copy (library_keep_copies), the first also on the title so a search by it finds the title.
+  writes: (rows, l) => [{ table: 'library_books', pk: ['id'], cols: ['isbn', 'category', 'shelf', 'copies', 'item_type', 'barcode', 'copy_codes', 'publisher', 'edition', 'year', 'class_no', 'price'], rows: rows.map((r) => {
+    const codes = (r.barcode ?? '').split(/[,;]/).map((x) => x.trim().slice(0, 40)).filter(Boolean);
+    return {
+      id: l.ids.get(`${lc(r.title!)}|${lc(r.author ?? '')}`) ?? newId('bok'), title: r.title!.trim(), author: (r.author ?? '').trim(), isbn: (r.isbn ?? '').trim(),
+      category: (r.category ?? '').trim() || 'General', shelf: (r.shelf ?? '').trim(), copies: r.copies ? whole(r.copies) : Math.max(1, codes.length),
+      item_type: (r.item_type?.trim() && listKey(l.types, r.item_type)) || 'book', barcode: codes[0] ?? '', copy_codes: codes,
+      publisher: (r.publisher ?? '').trim().slice(0, 120), edition: (r.edition ?? '').trim().slice(0, 40), year: r.year?.trim() ? Number(r.year.trim()) : null,
+      class_no: (r.class_no ?? '').trim().slice(0, 40), price: r.price?.trim() ? money(r.price) ?? 0 : 0,
+    };
+  }) }],
+  totals: (rows) => [{ label: tx('Titles'), value: String(rows.length) }, { label: tx('Copies'), value: String(rows.reduce((n, r) => n + (r.copies ? whole(r.copies) ?? 0 : Math.max(1, (r.barcode ?? '').split(/[,;]/).filter((x) => x.trim()).length)), 0)) }],
+  async export(db) {
+    return (await db.query<Row>(`select b.title, b.author, b.isbn, b.category, b.shelf, b.copies::text, b.item_type,
+      coalesce((select string_agg(coalesce(nullif(c.barcode, ''), c.accession), ', ' order by c.added_on, c.accession) from library_copies c where c.book_id = b.id and c.status = 'shelf'), b.barcode) barcode,
+      b.publisher, b.edition, coalesce(b.year::text, '') as year, b.class_no, case when b.price = 0 then '' else b.price::text end as price from library_books b order by b.title`)).rows;
+  },
 });
 
 // A route's ID comes from its name, so the same route named on many rows (and in the admin) is one route; a stop's from its

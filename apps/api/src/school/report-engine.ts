@@ -70,6 +70,21 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
     fields: { accession: `coalesce(b.barcode, '')`, title: 'b.title', author: `coalesce(b.author, '')`, isbn: `coalesce(b.isbn, '')`, category: `coalesce(b.category, '')`, shelf: `coalesce(b.shelf, '')`, itemType: `coalesce(b.item_type, '')`, copies: 'b.copies', addedOn: 'b.created_at::date' },
     date: 'b.created_at::date',
   },
+  copies: {
+    from: `library_copies cp join library_books b on b.id = cp.book_id where true`,
+    fields: { accession: 'cp.accession', addedOn: 'cp.added_on', title: 'b.title', author: 'b.author', edition: 'b.edition', publisher: 'b.publisher', year: 'b.year', pages: 'b.pages', language: 'b.language',
+      classNo: 'b.class_no', category: 'b.category', itemType: 'b.item_type', source: 'cp.source', price: 'cp.price', billNo: 'cp.bill_no', barcode: 'cp.barcode', condition: 'cp.condition', status: 'cp.status',
+      withdrawnOn: 'cp.withdrawn_on', why: `case when cp.status = 'lost' then 'lost' when cp.withdrawn_why = 'Fewer copies counted' then 'fewer' else cp.withdrawn_why end` },
+    date: 'cp.added_on',
+  },
+  loans: {
+    from: `library_loans l left join students s on s.id = l.student_id left join classes c on c.id = s.class_id left join users u on u.id = l.staff_user_id
+      left join library_copies cp on cp.id = l.copy_id where true`,
+    fields: { issuedOn: 'coalesce(l.issued_on, l.due_on)', accession: `coalesce(cp.accession, '')`, title: 'l.title', borrower: 'coalesce(s.name, u.name)', admissionNo: `coalesce(s.admission_no, '')`,
+      class: `coalesce(c.name, '~staff')`, dueOn: 'l.due_on', returnedOn: 'l.returned_on', outcome: `case when l.returned_on is null then 'out' else l.outcome end`, fine: 'l.fine', fineNote: 'l.fine_note' },
+    date: 'coalesce(l.issued_on, l.due_on)',
+    classId: 's.class_id',
+  },
   riders: {
     from: `transport_assignments a join students s on s.id = a.student_id join classes c on c.id = s.class_id left join transport_routes r on r.id = a.route_id
       left join transport_stops st on st.id = a.stop_id left join transport_routes dr on dr.id = a.drop_route_id left join transport_stops ds on ds.id = a.drop_stop_id where s.status = 'active'`,
@@ -102,7 +117,7 @@ function span(def: ReportDef, q: ReportQuery): [string, string] | null {
 
 /** What one row of a list or a register is, for its count. */
 const rowsAre = (s: ReportSourceKey): string => ({
-  students: tx('Students'), payments: tx('Receipts'), invoices: tx('Fees'), certificates: tx('Certificates'), attendance: tx('Students'), marks: tx('Students'), papers: tx('Papers'), books: tx('Books'), riders: tx('Riders'), staffAttendance: tx('Staff'),
+  students: tx('Students'), payments: tx('Receipts'), invoices: tx('Fees'), certificates: tx('Certificates'), attendance: tx('Students'), marks: tx('Students'), papers: tx('Papers'), books: tx('Books'), copies: tx('Copies'), loans: tx('Loans'), riders: tx('Riders'), staffAttendance: tx('Staff'),
 })[s];
 /** A class sorts as the school lists them (by grade, then name), not as text ("10 A" before "8 A"). */
 const CLASS_ORDER = 'c.grade, c.name';
