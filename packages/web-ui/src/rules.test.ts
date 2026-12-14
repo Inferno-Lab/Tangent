@@ -63,6 +63,13 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(css, /\.dg\{[^}]*width:/), 'a rolling digit sizes to its digit (Roll.tsx), never a fixed width').toEqual([]);
   });
 
+  it('wraps a button’s label inside it when it cannot fit, never out of its card', () => {
+    // A long label (a Hindi one on a phone) ran out of its card: a button keeps its height as a minimum and stays in its place.
+    const every = [...css, path.join(root, 'packages/web-ui/src/hue-parts.css')];
+    expect(hits(every, /\.btn(\.[\w-]+)*\{[^}]*(?<![-\w])(height:|white-space:nowrap)/), 'give a button min-height, and let its label wrap (nest.css .btn)').toEqual([]);
+    for (const f of ['nest.css', 'hue-parts.css']) expect(/\.btn\{[^}]*max-width:100%/.test(read(path.join(root, 'packages/web-ui/src', f))), `${f}: a button is never wider than its place`).toBe(true);
+  });
+
   it('lines controls up beside a field through the shared rows, never a row aligned by hand', () => {
     // A field's label and message move its box: only .fend and .frow keep the controls beside it level (charts' bars excepted).
     expect(hits(allTsx, /alignItems:\s*'(flex-)?end'/, (l) => !/className="fx"/.test(l)), 'put the row in className="fend" (or "frow" when a message shows under a field), blocks.css').toEqual([]);

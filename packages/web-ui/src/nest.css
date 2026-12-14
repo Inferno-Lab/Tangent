@@ -43,7 +43,8 @@ font-family:var(--fb);color:var(--ink);background:var(--bd);-webkit-font-smoothi
 .nest .hd p{margin:6px 0 0;color:var(--ink2);font:500 15px var(--fb)}
 .nest .grow{flex:1}
 /* buttons */
-.nest .btn{flex:none;height:42px;padding:0 20px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1);color:var(--ink);font:700 14px var(--fb);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;text-decoration:none;transition:transform var(--t2) var(--e),background var(--t1) var(--es),box-shadow var(--t1) var(--es),border-color var(--t1) var(--es),color var(--t1) var(--es),opacity var(--t1) var(--es)}
+/* A button keeps its height on one line; a label too long for its place wraps inside it, never out of its card. */
+.nest .btn{flex:none;min-height:42px;max-width:100%;padding:4px 20px;border-radius:999px;border:1.5px solid var(--line2);background:var(--s1);color:var(--ink);font:700 14px var(--fb);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:normal;text-align:center;overflow-wrap:anywhere;text-decoration:none;transition:transform var(--t2) var(--e),background var(--t1) var(--es),box-shadow var(--t1) var(--es),border-color var(--t1) var(--es),color var(--t1) var(--es),opacity var(--t1) var(--es)}
 .nest .btn:hover{background:var(--s2);border-color:var(--ink3)}
 /* Buttons answer a press, quickly; nothing moves on hover. */
 .nest .btn:active,.nest .mini:active{transform:scale(.97);transition-duration:var(--t1)}
@@ -52,7 +53,7 @@ font-family:var(--fb);color:var(--ink);background:var(--bd);-webkit-font-smoothi
 .nest .btn.pri:hover{background:color-mix(in srgb,var(--ink) 86%,var(--s1));border-color:transparent}
 .nest .btn.wht{background:var(--on-deep);color:var(--deep);border-color:transparent}
 .nest .btn.wht:hover,.nest .btn.dngf:hover{filter:brightness(.92);border-color:transparent}
-.nest .btn.sm{height:34px;padding:0 16px;font-size:13px}
+.nest .btn.sm{min-height:34px;padding:0 16px;font-size:13px}
 .nest .btn.ghost{border-color:transparent;background:transparent}
 .nest .btn.ghost:hover{background:var(--s2);border-color:transparent}
 .nest .btn.dng{background:var(--bad-s);color:var(--bad-i);border-color:transparent}
@@ -200,7 +201,7 @@ html:has(.nest .scrim){overflow:hidden}
 .nest .toasts{position:fixed;inset-inline-start:0;inset-inline-end:0;bottom:calc(28px + env(safe-area-inset-bottom));z-index:80;display:flex;justify-content:center;pointer-events:none;padding:0 16px}
 .nest .toasts>.toast{pointer-events:auto;max-width:100%}
 @media (max-width:900px){.nest .toasts{bottom:calc(92px + env(safe-area-inset-bottom))}}
-.nest .toast .btn{height:38px}
+.nest .toast .btn{min-height:38px}
 .nest .xb{width:34px;height:34px;border-radius:50%;border:0;background:color-mix(in srgb,var(--on-deep) 10%,transparent);color:var(--on-deep);display:grid;place-items:center;cursor:pointer;flex:none;transition:background var(--t2) var(--es)}
 .nest .xb:hover{background:color-mix(in srgb,var(--on-deep) 20%,transparent)}
 .nest .bulk{position:absolute;left:50%;bottom:30px;z-index:20;display:flex;align-items:center;gap:6px;padding:8px;border-radius:999px;background:var(--deep);color:var(--on-deep);box-shadow:var(--sh3);transform:translate(-50%,160%) scale(.9);opacity:0;transition:transform var(--t3) var(--e),opacity var(--t3) var(--es)}

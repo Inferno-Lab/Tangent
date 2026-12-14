@@ -60,7 +60,7 @@
    else (a group of buttons, a row number) in a box of the field's height. For rows whose fields show no message under them;
    one that does uses .frow. */
 .nest .fend{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
-.nest :is(.fend,.frow)>.btn.sm{height:42px}
+.nest :is(.fend,.frow)>.btn.sm{min-height:42px}
 .nest :is(.fend,.frow)>.btn.sm.ico{width:42px}
 .nest .fend>.chip{margin-block:8px}
 .nest .fend>.cb{margin-block:10px}
