@@ -1333,5 +1333,14 @@
  "That slot": "ती वेळ",
  "Choose a stage": "टप्पा निवडा",
  "At most 80 characters": "जास्तीत जास्त 80 अक्षरे",
- "At most 500": "जास्तीत जास्त 500"
+ "At most 500": "जास्तीत जास्त 500",
+ "Application fee (in the school’s currency)": "अर्ज फी (शाळेच्या चलनात)",
+ "Paid online after a family applies, when the school takes payments online; otherwise the office marks it paid. 0: no fee.": "कुटुंबाने अर्ज केल्यावर ऑनलाइन भरली जाते, जर शाळा ऑनलाइन पेमेंट घेते; नाहीतर ऑफिस ती भरलेली म्हणून नोंदवते. 0: फी नाही.",
+ "Application fee · {child}": "अर्ज फी · {child}",
+ "This fee was paid online. Refund it through the payment provider.": "ही फी ऑनलाइन भरली होती. ती पेमेंट प्रोव्हायडरकडून परत करा.",
+ "Your school charges no application fee. Set one in Settings first.": "तुमची शाळा कोणतीही अर्ज फी घेत नाही. आधी सेटिंग्जमध्ये फी ठरवा.",
+ "An application fee was paid online": "अर्ज फी ऑनलाइन भरली",
+ "Thank you. The school has your application fee and will be in touch.": "धन्यवाद. शाळेला तुमची अर्ज फी मिळाली आहे आणि ते तुमच्याशी संपर्क करतील.",
+ "No money was taken. Open the payment link again to try once more, or pay at the school office.": "कोणतेही पैसे कापले गेले नाहीत. पुन्हा प्रयत्न करण्यासाठी पेमेंट लिंक पुन्हा उघडा, किंवा शाळेच्या ऑफिसमध्ये भरा.",
+ "This takes a few seconds. Reload this page to see whether it went through.": "याला काही सेकंद लागतात. पेमेंट झाले की नाही हे पाहण्यासाठी पेज रीलोड करा."
 }

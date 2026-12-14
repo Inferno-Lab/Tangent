@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
-import { schoolToday, tx, visibleFields, type CustomValues } from '@tangent/contracts';
+import { fmtMoney, schoolToday, tx, visibleFields, type CustomValues } from '@tangent/contracts';
 import { Checkbox, CustomFieldInputs, DateField, EmptyCard, FilePick, LogoImage, ErrorLine, Field, PhoneField, SelectField, useHue, useShake, t, Skeleton, FormError } from '@tangent/web-ui';
 import { AreaField, fieldsOf, messageOf } from '../../app/kit';
 import { SecondParentFields, secondOf, type SecondDraft } from '../students/SecondParent';
@@ -20,7 +20,8 @@ export function ApplyRoute() {
   const [consent, setConsent] = useState(false);
   const [showNotice, setShowNotice] = useState(false);
   const [err, setErr] = useState<Record<string, string>>({});
-  const [done, setDone] = useState(false);
+  // Sent: where to pay its fee (null when there is none to pay online), or false while not sent.
+  const [done, setDone] = useState<false | { payUrl: string | null; fee: number }>(false);
   const [answers, setAnswers] = useState<CustomValues>({});
   // Papers uploaded so far, by the document each is for.
   const [papers, setPapers] = useState<Record<string, { fileId: string; name: string }>>({});
@@ -43,7 +44,7 @@ export function ApplyRoute() {
       email: f.email.trim(), note: f.note.trim(), second: secondOf(second), consent: true, website: f.website,
       answers: form ? Object.fromEntries(visibleFields(form, answers).map((q) => [q.key, answers[q.key]])) : {}, files: Object.entries(papers).map(([doc, p]) => ({ doc, fileId: p.fileId })),
     }),
-    onSuccess: () => setDone(true),
+    onSuccess: (r) => setDone({ payUrl: r.payUrl, fee: r.fee }),
     // The admission form's questions show what is wrong under each (`answers.<key>` from the server).
     onError: (e) => { const fields = fieldsOf(e); setErr(Object.keys(fields).length ? Object.fromEntries(Object.entries(fields).map(([k, v]) => [k.startsWith('answers.') ? `custom.${k.slice(8)}` : k, v])) : { _: messageOf(e) }); shake.hit(); },
   });
@@ -78,7 +79,9 @@ export function ApplyRoute() {
     const reach = [b?.phone, b?.email].filter(Boolean).join(' · ');
     return frame(<EmptyCard title={t('admin.apply.apply_for_a_seat')} chip={{ text: t('admin.apply.closed'), tone: 'a' }} icon="calendar" heading={t('admin.apply.not_taking_applications_online')} body={reach ? t('admin.apply.contact_the_office', { reach }) : t('admin.apply.contact_the_school')} />);
   }
-  if (done) return frame(<EmptyCard title={t('admin.apply.apply_for_a_seat')} chip={{ text: t('admin.apply.sent'), tone: 'g' }} icon="check" heading={t('admin.apply.thank_you')} body={t('admin.apply.the_school_will_be_in_touch', { school })} />);
+  if (done) return frame(<EmptyCard title={t('admin.apply.apply_for_a_seat')} chip={{ text: t('admin.apply.sent'), tone: 'g' }} icon="check" heading={t('admin.apply.thank_you')}
+    body={done.fee <= 0 ? t('admin.apply.the_school_will_be_in_touch', { school }) : done.payUrl ? t('admin.apply.pay_the_fee_now', { school, fee: fmtMoney(done.fee) }) : t('admin.apply.pay_the_fee_at_school', { school, fee: fmtMoney(done.fee) })}
+    actions={done.payUrl ? <a className="btn pri" href={done.payUrl}>{t('admin.apply.pay_fee', { fee: fmtMoney(done.fee) })}</a> : undefined} />);
   return frame(
     <section className={`card ${shake.cls}`} style={{ padding: 20 }}>
       <h2 style={{ marginTop: 0 }}>{t('admin.apply.apply_for_a_seat')}</h2>
@@ -122,6 +125,7 @@ export function ApplyRoute() {
           {showNotice && b?.privacy.notice && <div className="help" role="region" aria-label={t('admin.apply.privacy_notice')} style={{ whiteSpace: 'pre-line', maxHeight: 240, overflow: 'auto' }}>{b.privacy.notice}</div>}
           {err.consent && <ErrorLine>{err.consent}</ErrorLine>}
         </div>
+        {(info.data?.fee ?? 0) > 0 && <p className="help" style={{ margin: 0 }}>{t('admin.apply.fee_note', { fee: fmtMoney(info.data!.fee) })}</p>}
         <FormError err={err} />
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button className="btn pri" disabled={send.isPending} onClick={go}>{send.isPending ? t('admin.apply.sending') : t('admin.apply.send_the_application')}</button>

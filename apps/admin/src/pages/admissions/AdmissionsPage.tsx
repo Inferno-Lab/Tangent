@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AdmissionStages, DEFAULT_ADMISSION_STAGES, addDays, fmtDate, itemName, schoolInstant, schoolMinutes, schoolToday, stageName, tx, visibleFields, type AdmissionSlotPut, type AdmissionSlotRow, type CustomValues, type FileRow, type AdmissionCategory, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type ListItem, type PointRule } from '@tangent/contracts';
+import { AdmissionStages, DEFAULT_ADMISSION_STAGES, addDays, fmtDate, fmtMoney, itemName, schoolInstant, schoolMinutes, schoolToday, stageName, tx, visibleFields, type AdmissionSlotPut, type AdmissionSlotRow, type CustomValues, type FileRow, type AdmissionCategory, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type ListItem, type PointRule } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
 import { EmptyNote, Checkbox, CustomFieldInputs, customLines, DateField, Dialog, ErrorLine, Field, FilePick, Icon, NumberField, PhoneField, Select, SelectField, TimeField, currentLanguage, useShake, EmptyState, t, tintFor, useUnsaved, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
@@ -45,6 +45,7 @@ export function AdmissionsPage() {
   // The school's stages, with any stage it removed that still holds a card (shown after its own, until it is empty).
   const stages = useStages();
   const online = useSetting<boolean>('admissions.onlineForm', false);
+  const feeAmount = useSetting<number>('admissions.applicationFee', 0);
   const label = (s: EnquiryStage) => labelOf(stages, s);
   const gone = [...new Set((list.data ?? []).map((r) => r.stage))].filter((s) => !['enquiry', 'enrolled', 'declined'].includes(s) && !stages.some((x) => x.key === s));
   const columns: Column[] = [
@@ -107,6 +108,8 @@ export function AdmissionsPage() {
     else if (r.acceptBy) out.push({ text: r.acceptBy < today ? t('admin.admissions_page.not_accepted_by', { date: dateLabel(r.acceptBy) }) : t('admin.admissions_page.accept_by', { date: dateLabel(r.acceptBy) }), tone: r.acceptBy < today ? 'warn' : 'info' });
     if (missing.length === 1) out.push({ text: t('admin.admissions_page.doc_missing', { doc: tx(missing[0]!) }), tone: 'warn' });
     if (missing.length > 1) out.push({ text: t('admin.admissions_page.docs_missing', { n: missing.length }), tone: 'warn' });
+    // The fee is taken when a family applies: a reminder only while the application is at that point.
+    if (feeAmount > 0 && !r.feePaid && (r.stage === 'enquiry' || r.stage === stages[0]?.key)) out.push({ text: t('admin.admissions_page.fee_due'), tone: 'warn' });
     if (r.scores[r.stage]) out.push({ text: t('admin.admissions_page.scored', { score: r.scores[r.stage] }), tone: 'ok' });
     else if (r.stageOn) out.push({ text: `${label(r.stage)} · ${r.slot ? slotWhen(r.slot.startsAt) : dateLabel(r.stageOn)}`, tone: 'info' });
     if (def?.tellFamily && days(r.stageAt, new Date().toISOString()) > 7) out.push({ text: t('admin.admissions_page.waiting_days', { n: days(r.stageAt, new Date().toISOString()) }), tone: 'warn' });
@@ -252,6 +255,11 @@ function StageDay({ row, stage, stageKey, onClose, onPick, busy }: { row: Enquir
     </Dialog>
   );
 }
+
+/** An application's fee in a line: paid (online or at the office, and when) or still to pay. */
+const feeWords = (row: EnquiryRow, fee: number) => row.feePaid
+  ? t(row.feePaid.online ? 'admin.admissions_page.fee_paid_online' : 'admin.admissions_page.fee_paid_office', { fee: fmtMoney(row.feePaid.amount), date: dateLabel(row.feePaid.on) })
+  : t('admin.admissions_page.fee_not_paid', { fee: fmtMoney(fee) });
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
@@ -402,6 +410,8 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
   const asked = [...new Set([...stages.slice(0, Math.max(reached, 0)).flatMap((d) => d.documents), ...Object.keys(row.docs)])];
   const [score, setScore] = useState(row.scores[row.stage] ?? '');
   const [slotId, setSlotId] = useState(row.slot?.id ?? '');
+  const feeAmount = useSetting<number>('admissions.applicationFee', 0);
+  const [feePaid, setFeePaid] = useState(!!row.feePaid);
   const [docs, setDocs] = useState<Record<string, boolean>>(Object.fromEntries(asked.map((d) => [d, !!row.docs[d]])));
   const grades = useGrades();
   const sources = useSetting<string[]>('admissions.sources', [t('admin.admissions_page.walk_in')]);
@@ -426,7 +436,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
   const [answers, setAnswers] = useState<CustomValues>(row.form?.answers ?? {});
   const given = form ? Object.fromEntries(visibleFields(form, answers).map((q) => [q.key, answers[q.key]])) : {};
   const answersChanged = !!form && JSON.stringify(given) !== JSON.stringify(row.form ? Object.fromEntries(visibleFields(row.form, row.form.answers).map((q) => [q.key, row.form!.answers[q.key]])) : {});
-  const dirty = (Object.keys(f) as (keyof typeof f)[]).some((k) => f[k].trim() !== was[k]) || score.trim() !== (row.scores[row.stage] ?? '') || docsChanged.length > 0 || secondChanged || claimChanged.length > 0 || accepted !== !!row.acceptedOn || answersChanged || slotId !== (row.slot?.id ?? '');
+  const dirty = (Object.keys(f) as (keyof typeof f)[]).some((k) => f[k].trim() !== was[k]) || score.trim() !== (row.scores[row.stage] ?? '') || docsChanged.length > 0 || secondChanged || claimChanged.length > 0 || accepted !== !!row.acceptedOn || answersChanged || slotId !== (row.slot?.id ?? '') || feePaid !== !!row.feePaid;
   useUnsaved(dirty);
   const save = useMutation({
     mutationFn: () => {
@@ -447,6 +457,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
       if (accepted !== !!row.acceptedOn) b.accepted = accepted;
       if (answersChanged) b.answers = given;
       if (slotId !== (row.slot?.id ?? '')) b.slotId = slotId || null;
+      if (feePaid !== !!row.feePaid) b.feePaid = feePaid;
       return app.api.admissions.patch(row.id, b);
     },
     onSuccess: onSaved, onError: (e) => { setErr(Object.fromEntries(Object.entries(problem(e)).map(([k, v]) => [k.startsWith('answers.') ? `custom.${k.slice(8)}` : k, v]))); shake.hit(); },
@@ -476,6 +487,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
           {Object.entries(row.scores).map(([k, v]) => <div key={k} className="kv"><span>{t('admin.admissions_page.score_at', { stage: label(k) })}</span><b>{v}</b></div>)}
           {row.dob && <div className="kv"><span>{t('admin.admissions_page.date_of_birth')}</span><b>{dateLabel(row.dob)}</b></div>}
           <ClaimLines row={row} />
+          {(row.feePaid || feeAmount > 0) && <div className="kv"><span>{t('admin.admissions_page.application_fee')}</span><b>{feeWords(row, feeAmount)}</b></div>}
           {row.form && customLines(row.form.fields, row.form.answers).map((l) => <div key={l.label} className="kv"><span>{l.label}</span><b style={{ overflowWrap: 'anywhere' }}>{l.text}</b></div>)}
           {row.stage !== 'enrolled' && <Papers id={row.id} canWrite={false} />}
           {asked.length > 0 && <div className="kv"><span>{t('admin.admissions_page.documents')}</span><b style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>{asked.map((d) => <span key={d} className={`chip ${row.docs[d] ? 'g' : ''}`} data-tip={row.docs[d] ? t('admin.admissions_page.doc_received') : t('admin.admissions_page.doc_not_yet')}>{row.docs[d] && <Icon name="check" size={12} />}{tx(d)}</span>)}</b></div>}
@@ -504,6 +516,9 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
           {here?.scored && <Field placeholder={t('admin.admissions_page.score_at_example')} label={t('admin.admissions_page.score_at', { stage: label(row.stage) })} value={score} onChange={(v) => { setScore(v); setErr({}); }} error={err.score} maxLength={20} hint={t('admin.admissions_page.a_mark_or_a_grade')} />}
           {form && <div className="stack" role="group" aria-label={form.title}><label className="help" style={{ margin: 0 }}>{form.title}</label>
             <CustomFieldInputs defs={visibleFields(form, answers)} values={answers} onChange={(v) => { setAnswers(v); setErr((e) => ({ ...e, _: '' })); }} errors={err} /></div>}
+          {(row.feePaid || feeAmount > 0) && <div className="fld"><label>{t('admin.admissions_page.application_fee')}</label>
+            {row.feePaid?.online ? <span className="help" style={{ margin: 0 }}>{feeWords(row, feeAmount)}</span>
+              : <Checkbox checked={feePaid} label={t('admin.admissions_page.fee_paid_at_office', { fee: fmtMoney(row.feePaid?.amount ?? feeAmount) })} onChange={setFeePaid} />}</div>}
           <Papers id={row.id} canWrite={canWrite} />
           {asked.length > 0 && (
             <div className="fld">

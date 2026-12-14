@@ -403,6 +403,7 @@ export const SchoolSettingsSchema = z.object({
   'admissions.categories': z.array(AdmissionCategory).max(12).refine((l) => l.reduce((a, c) => a + c.share, 0) <= 100, 'The shares add up to more than 100%').default([]),
   'admissions.points': z.array(PointRule).max(24).default([]),
   'admissions.acceptDays': z.number().int().min(0).max(90).default(0),
+  'admissions.applicationFee': MoneyOrZero().default(0),
   // The school's houses, if it has them: on student profiles, the roll-call grid and the app.
   /** The letters sent home to start families and students on the app (placeholders: {school} {student} {class} {guardian} {phoneEnd} {link}). */
   'letters.family': z.string().max(3000).default('Dear {guardian},\n\n{school} now has its own app. You can follow {student}’s school day on your phone: attendance, homework, results, fees and notices, as your school uses them.\n\n1. Scan the code, or open {link}, to get the {school} app.\n2. {signIn}\n\nIf your phone number has changed, tell the school office.'),

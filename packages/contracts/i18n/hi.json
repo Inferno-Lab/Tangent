@@ -3714,5 +3714,14 @@
  "At least 1": "कम से कम 1",
  "Choose a stage": "स्टेज चुनें",
  "At most 80 characters": "ज़्यादा से ज़्यादा 80 अक्षर",
- "At most 500": "ज़्यादा से ज़्यादा 500"
+ "At most 500": "ज़्यादा से ज़्यादा 500",
+ "Application fee (in the school’s currency)": "एप्लीकेशन फ़ीस (स्कूल की करेंसी में)",
+ "Paid online after a family applies, when the school takes payments online; otherwise the office marks it paid. 0: no fee.": "परिवार के एप्लाई करने के बाद ऑनलाइन भरी जाती है, अगर स्कूल ऑनलाइन पेमेंट लेता है; नहीं तो ऑफ़िस इसे भरी हुई मार्क करता है। 0: कोई फ़ीस नहीं।",
+ "Application fee · {child}": "एप्लीकेशन फ़ीस · {child}",
+ "This fee was paid online. Refund it through the payment provider.": "यह फ़ीस ऑनलाइन भरी गई थी। इसे पेमेंट प्रोवाइडर से रिफ़ंड करें।",
+ "Your school charges no application fee. Set one in Settings first.": "आपका स्कूल कोई एप्लीकेशन फ़ीस नहीं लेता। पहले सेटिंग्स में फ़ीस तय करें।",
+ "An application fee was paid online": "एप्लीकेशन फ़ीस ऑनलाइन भरी गई",
+ "Thank you. The school has your application fee and will be in touch.": "धन्यवाद। स्कूल को आपकी एप्लीकेशन फ़ीस मिल गई है और वे आपसे संपर्क करेंगे।",
+ "No money was taken. Open the payment link again to try once more, or pay at the school office.": "कोई पैसा नहीं कटा। फिर से कोशिश करने के लिए पेमेंट लिंक दोबारा खोलें, या स्कूल ऑफ़िस में भरें।",
+ "This takes a few seconds. Reload this page to see whether it went through.": "इसमें कुछ सेकंड लगते हैं। पेमेंट हुआ या नहीं, यह देखने के लिए पेज रीलोड करें।"
 }

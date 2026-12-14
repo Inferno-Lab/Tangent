@@ -4,7 +4,7 @@ import { localizedLabels, tx } from './i18n.js';
 export const SCHOOL_AUDIT_WORDS: Record<string, string> = localizedLabels({
   'account.email': 'Changed their email', 'account.phone': 'Changed their phone number',
   'admission.applied': 'Took in an admission form', 'admission.changed': 'Changed an enquiry', 'admission.enquiry': 'Added an enquiry',
-  'admission.enrolled': 'Enrolled a new student', 'admission.moved': 'Moved an enquiry to another stage', 'admission.drawn': 'Drew lots for a grade’s applications', 'admission.slot': 'Set a time for a test or interaction', 'admission.slot_removed': 'Removed a time for a test or interaction',
+  'admission.enrolled': 'Enrolled a new student', 'admission.moved': 'Moved an enquiry to another stage', 'admission.drawn': 'Drew lots for a grade’s applications', 'admission.fee_paid': 'An application fee was paid online', 'admission.slot': 'Set a time for a test or interaction', 'admission.slot_removed': 'Removed a time for a test or interaction',
   'approval.approve': 'Approved a request', 'approval.reject': 'Turned down a request', 'approval.step': 'Approved one step of a request', 'approval.undo': 'Took back a decision',
   'attendance.marked': 'Marked attendance', 'attendance.condonation_asked': 'Asked the school to excuse low attendance', 'attendance.period': 'Marked a period’s attendance', 'attendance.reminded': 'Reminded teachers to mark attendance',
   'auth.authenticator_added': 'Added an authenticator', 'auth.password_reset': 'Reset their password', 'auth.refresh_replayed': 'A stolen sign-in was stopped', 'auth.signed_in': 'Signed in',

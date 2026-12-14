@@ -322,6 +322,35 @@ describe('admissions', () => {
       await h.setSettings({ 'admissions.onlineForm': false, 'admissions.categories': [], 'admissions.stages': ['applied', 'test', 'offer'] });
     }
   }, 60_000);
+  it('takes an application fee online after the application, or marks it paid at the office', async () => {
+    await h.setSettings({ 'admissions.onlineForm': true, 'admissions.applicationFee': 0 });
+    const made: string[] = [];
+    try {
+      const pub = (body: unknown) => h.app.getHttpAdapter().getInstance().inject({ method: 'POST', url: '/v1/apply', headers: { 'x-school': h.slug, 'content-type': 'application/json', 'x-forwarded-for': '192.0.2.91' }, payload: JSON.stringify(body) });
+      const base = { gradeSought: 5, guardianName: 'Fee Parent', email: '', note: '', consent: true };
+      expect(JSON.parse((await pub({ ...base, childName: 'No Fee Child', phone: '9822077401' })).body)).toEqual({ ok: true, payUrl: null, fee: 0 });
+      await h.setSettings({ 'admissions.applicationFee': 500 });
+      const sent = JSON.parse((await pub({ ...base, childName: 'Fee Child', phone: '9822077402' })).body);
+      expect(sent).toMatchObject({ ok: true, fee: 500 });
+      expect(sent.payUrl).toBeTruthy();
+      const row = () => get('/v1/admissions').then((r) => r.json.find((e: any) => e.childName === 'Fee Child'));
+      made.push((await row()).id, (await get('/v1/admissions')).json.find((e: any) => e.childName === 'No Fee Child').id);
+      expect((await row()).feePaid).toBeNull();
+      // The family pays on the provider's page; the application is marked paid once, however often the provider repeats it.
+      for (let i = 0; i < 2; i++) expect((await h.call('POST', new URL(sent.payUrl).pathname, { body: { outcome: 'paid' } })).status).toBe(303);
+      expect((await row()).feePaid).toEqual({ amount: 500, on: schoolToday(), online: true });
+      expect((await send('PATCH', `/v1/admissions/${made[0]}`, { feePaid: false })).status).toBe(409);
+      // The office takes the other family's fee at the desk, and can take back its own mark.
+      expect((await send('PATCH', `/v1/admissions/${made[1]}`, { feePaid: true })).json.feePaid).toEqual({ amount: 500, on: schoolToday(), online: false });
+      expect((await send('PATCH', `/v1/admissions/${made[1]}`, { feePaid: false })).json.feePaid).toBeNull();
+      await h.setSettings({ 'admissions.applicationFee': 0 });
+      expect((await send('PATCH', `/v1/admissions/${made[1]}`, { feePaid: true })).status).toBe(400);
+    } finally {
+      for (const id of made) await send('PATCH', `/v1/admissions/${id}`, { stage: 'declined' });
+      await h.setSettings({ 'admissions.onlineForm': false, 'admissions.applicationFee': 0 });
+    }
+  }, 60_000);
+
   it('books children into the times a test is held, one seat each, and tells the family the time', async () => {
     await h.setSettings({ 'admissions.stages': [{ key: 'applied', name: 'Applied' }, { key: 'test', name: 'Entrance test', needsDate: true, scored: true, tellFamily: true }, { key: 'offer', name: 'Offer' }] });
     const made: string[] = [];

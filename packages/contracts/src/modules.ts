@@ -256,6 +256,8 @@ export interface EnquiryRow {
   stageOn: string | null;
   /** The slot booked at a stage held in slots (an entrance test at 10:00 in the hall). */
   slot: { id: string; startsAt: string; place: string } | null;
+  /** The application fee once paid: online (its payment's reference) or at the office. */
+  feePaid: { amount: number; on: string; online: boolean } | null;
   /** Scores written down at scored stages, by stage key. */
   scores: Record<string, string>;
   /** Documents received, by name, with the day each came in. */
@@ -323,6 +325,8 @@ export const EnquiryPatch = z.object({
   stageOn: IsoDate.nullable().optional(),
   /** A slot of the stage it is in; its day becomes the stage's day. Null takes the child out of it. */
   slotId: z.string().nullable().optional(),
+  /** The office took the application fee (true) or did not (false); a fee paid online stays. */
+  feePaid: z.boolean().optional(),
   /** The score at the stage it is in (a mark, a grade, "passed"); empty clears it. */
   score: z.string().trim().max(20).optional(),
   /** Documents ticked (true) or unticked (false) as received. */
@@ -366,7 +370,11 @@ export interface ApplyInfo {
   open: boolean; school: string; country: string; grades: { value: number; label: string }[]; ageGrades: number[];
   form: { title: string; intro: string; fields: FieldDef[]; conditions: Record<string, FormCondition> } | null;
   documents: string[];
+  /** The application fee (0: none), paid online after sending when the school takes payments online. */
+  fee: number;
 }
+/** What sending an application gives back: where to pay its fee, when there is one to pay online. */
+export interface ApplyResult { ok: true; payUrl: string | null; fee: number }
 /** A paper the family uploads with its application, before it is sent. */
 export const ApplyFileStart = z.object({ name: z.string().trim().min(1).max(200), mime: z.string().min(3).max(100), bytes: z.number().int().positive().max(15 * 1024 * 1024) });
 export type ApplyFileStart = z.infer<typeof ApplyFileStart>;

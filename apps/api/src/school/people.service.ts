@@ -3,13 +3,14 @@ import { Injectable } from '@nestjs/common';
 import { RoleError, commitImport, deleteRole, exportRows, newId, kindXlsx, ownKind, previewImport, saveRole } from '@tangent/db';
 import {
   PERMISSIONS, PERMISSION_CATALOG, initials, permissionAvailable, type ImportResult, type RoleDefSave,
-  type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, addDays, ageIssue, ageFor, MONTH_DAY, seatPools, seatPlaces, schoolZone, type AdmissionSlotPut, type AdmissionSlotRow, type AgeRule, type SeatRule, type AdmissionCategory, type PointRule, type AdmissionRanking, checkAnswers, type ApplyFileStart, type FieldDef, type FormCondition, type CustomValues, type ListItem, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx, type SecondParent } from '@tangent/contracts';
+  type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, addDays, ageIssue, ageFor, MONTH_DAY, seatPools, seatPlaces, schoolZone, type AdmissionSlotPut, type AdmissionSlotRow, type AgeRule, type SeatRule, type AdmissionCategory, type PointRule, type AdmissionRanking, checkAnswers, type ApplyFileStart, type ApplyResult, type FieldDef, type FormCondition, type CustomValues, type ListItem, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx, type SecondParent } from '@tangent/contracts';
 import { hashPassword, randomToken } from '@tangent/security';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuthService } from '../auth/auth.service.js';
 import { StudentsService } from './students.service.js';
 import { FilesService } from './files.service.js';
+import { PaymentsService } from './payments.service.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
 
 /** A first password a person can read out and type: they choose their own after signing in. */
@@ -54,6 +55,7 @@ export class PeopleService {
     private readonly auth: AuthService,
     private readonly settings: SettingsService,
     private readonly files: FilesService,
+    private readonly payments: PaymentsService,
   ) {}
 
   /** The school puts its staff into roles, unless Tangent holds its roles (roles.schoolEdits off): then Tangent does both. */
@@ -274,7 +276,7 @@ export class PeopleService {
 
   private enquiryRow(r: { id: string; child_name: string; grade_sought: number; guardian_name: string; phone: string; email: string | null; source: string; stage: EnquiryStage; test_on: string | null; note: string; student_id: string | null; created_at: Date; scores: Record<string, string> | null; docs: Record<string, string> | null; dob: string | null; stage_at: Date; admission_no: string | null ; second_parent: SecondParent | null;
     category: string; category_ref: string; points: string[]; draw_no: number | null; offered_on: string | null; accept_by: string | null; accepted_on: string | null;
-    slot_id: string | null; slot_at: Date | null; slot_place: string | null;
+    slot_id: string | null; slot_at: Date | null; slot_place: string | null; fee_paid: string | null; fee_paid_on: string | null; fee_ref: string;
     form_id: string | null; answers: CustomValues; form_title: string | null; form_fields: FieldDef[] | null; form_conditions: Record<string, FormCondition> | null }, rules: AdmissionRules): EnquiryRow {
     return {
       id: r.id, childName: r.child_name, initials: initials(r.child_name), gradeSought: r.grade_sought, guardianName: r.guardian_name, phone: r.phone, email: r.email, source: r.source,
@@ -283,6 +285,7 @@ export class PeopleService {
       category: r.category, categoryRef: r.category_ref, points: r.points, pointTotal: rules.points.filter((p) => r.points.includes(p.key)).reduce((a, p) => a + p.points, 0),
       drawNo: r.draw_no, offeredOn: r.offered_on, acceptBy: r.accept_by, acceptedOn: r.accepted_on,
       ageIssue: ageIssue(rules.ageRules, rules.cutoff, rules.yearStarts, r.grade_sought, r.dob),
+      feePaid: r.fee_paid !== null ? { amount: Number(r.fee_paid), on: r.fee_paid_on ?? '', online: !!r.fee_ref && r.fee_ref !== 'office' } : null,
       slot: r.slot_id ? { id: r.slot_id, startsAt: new Date(r.slot_at!).toISOString(), place: r.slot_place ?? '' } : null,
       form: r.form_id ? { id: r.form_id, title: r.form_title ?? '', fields: r.form_fields ?? [], conditions: r.form_conditions ?? {}, answers: r.answers ?? {} } : null,
     };
@@ -290,7 +293,7 @@ export class PeopleService {
 
   private readonly enquirySql = `select e.id, e.child_name, e.grade_sought, e.guardian_name, e.phone, e.email, e.source, e.stage, e.test_on::text, e.note, e.student_id, e.created_at, e.scores, e.docs, e.dob::text,
       e.stage_at, e.second_parent, s.admission_no, e.category, e.category_ref, e.points, e.draw_no, e.offered_on::text, e.accept_by::text, e.accepted_on::text,
-      e.form_id, e.answers, fm.title form_title, fm.fields form_fields, fm.conditions form_conditions, e.slot_id, sl.starts_at slot_at, sl.place slot_place
+      e.form_id, e.answers, fm.title form_title, fm.fields form_fields, fm.conditions form_conditions, e.slot_id, sl.starts_at slot_at, sl.place slot_place, e.fee_paid, e.fee_paid_on::text, e.fee_ref
       from enquiries e left join students s on s.id = e.student_id left join forms fm on fm.id = e.form_id left join admission_slots sl on sl.id = e.slot_id`;
 
   /** The times the school holds its dated stages, newest last, with how many children each has booked. */
@@ -484,6 +487,14 @@ export class PeopleService {
       if (got) docs[name] = docs[name] ?? schoolToday(); else delete docs[name];
     }
     const c = this.claims(rules, body, cur);
+    // The office takes the fee at the desk, or takes back its own mark; a fee paid online is the provider's record.
+    let fee = cur.feePaid;
+    if (body.feePaid !== undefined && body.feePaid !== !!cur.feePaid) {
+      if (cur.feePaid?.online) throw new ApiError('conflict', tx('This fee was paid online. Refund it through the payment provider.'));
+      const amount = Number(await this.settings.value<number>(t, 'admissions.applicationFee', 0)) || 0;
+      if (body.feePaid && amount <= 0) throw new ApiError('validation', tx('Your school charges no application fee. Set one in Settings first.'));
+      fee = body.feePaid ? { amount, on: schoolToday(), online: false } : null;
+    }
     // Answers go to the application's own form, else the school's open one; the family's response to it follows.
     let form = cur.form;
     if (body.answers !== undefined) {
@@ -513,10 +524,10 @@ export class PeopleService {
          phone = coalesce($8, phone), email = case when $9::text is null then email else nullif($9, '') end, source = coalesce($10, source), scores = $11, docs = $12, updated_at = now(),
          stage_at = case when $13 then now() else stage_at end, second_parent = case when $14 then $15::jsonb else second_parent end,
          dob = case when $16 then $17::date else dob end, category = $18, category_ref = $19, points = $20, offered_on = $21, accept_by = $22, accepted_on = $23,
-         form_id = $24, answers = $25, slot_id = $26 where id = $1`,
+         form_id = $24, answers = $25, slot_id = $26, fee_paid = $27, fee_paid_on = $28, fee_ref = case when $27::numeric is null then '' when $29 then 'office' else fee_ref end where id = $1`,
       [id, stage, stageOn, body.note ?? cur.note, body.childName ?? null, body.gradeSought ?? null, body.guardianName ?? null, body.phone ? this.settings.phone(t, body.phone) : null, body.email ?? null, body.source ?? null,
         JSON.stringify(scores), JSON.stringify(docs), moving, body.second !== undefined, this.second(t, body.second), body.dob !== undefined, body.dob ?? null,
-        c.category, c.ref, JSON.stringify(c.points), offer.on, offer.by, offer.accepted, form?.id ?? null, JSON.stringify(form?.answers ?? {}), slotId]);
+        c.category, c.ref, JSON.stringify(c.points), offer.on, offer.by, offer.accepted, form?.id ?? null, JSON.stringify(form?.answers ?? {}), slotId, fee?.amount ?? null, fee?.on || null, !!fee && !fee.online]);
     const slotAt = slotId ? (await t.pool.query<{ at: Date; place: string }>('select starts_at at, place from admission_slots where id = $1', [slotId])).rows[0] ?? null : null;
     if (moving && def?.tellFamily && (cur.phone || cur.email)) {
       const school = (await this.settings.effective(t)).school.name;
@@ -571,7 +582,8 @@ export class PeopleService {
     const form = await this.admissionForm(t);
     return { open: await this.applyOpen(t), school: (await this.settings.effective(t)).school.name, country: t.info.country ?? '', grades,
       ageGrades: MONTH_DAY.test(rules.cutoff) ? grades.map((g) => g.value).filter((g) => ageFor(rules.ageRules, g)) : [],
-      form: form && { title: form.title, intro: form.intro, fields: form.fields, conditions: form.conditions }, documents: (await this.stagesOf(t))[0]?.documents ?? [] };
+      form: form && { title: form.title, intro: form.intro, fields: form.fields, conditions: form.conditions }, documents: (await this.stagesOf(t))[0]?.documents ?? [],
+      fee: Number(await this.settings.value<number>(t, 'admissions.applicationFee', 0)) || 0 };
   }
 
   /**
@@ -579,9 +591,9 @@ export class PeopleService {
    * filled by a robot (the hidden field) looks accepted and is dropped; one address sends at most five an hour; the same child
    * and phone within a month is the same application.
    */
-  async apply(t: TenantCtx, body: EnquiryApply, from: string): Promise<{ ok: true }> {
+  async apply(t: TenantCtx, body: EnquiryApply, from: string): Promise<ApplyResult> {
     if (!(await this.applyOpen(t))) throw forbidden(tx('The school is not taking applications online. Please call the office.'));
-    if (body.website) return { ok: true };
+    if (body.website) return { ok: true, payUrl: null, fee: 0 };
     const info = await this.applyInfo(t);
     if (!info.grades.some((g) => g.value === body.gradeSought)) throw new ApiError('validation', tx('Choose one of the school’s grades.'), { fields: { gradeSought: tx('Choose from the list.') } });
     // The grade's age rule: the family gives the birthday, and a child outside the ages is not taken online (the office can still).
@@ -624,7 +636,9 @@ export class PeopleService {
     if (Object.keys(docs).length) await t.pool.query('update enquiries set docs = $2 where id = $1', [id, JSON.stringify(docs)]);
     await this.audit.record(t, { actorId: null, actorName: body.guardianName, action: 'admission.applied', entity: 'enquiry', entityId: id, detail: { child: body.childName, online: true } });
     await this.messenger.notify(t, 'admissions.received', [{ to: phone, email: body.email || null, vars: { child: body.childName, school: info.school } }]);
-    return { ok: true };
+    // The fee is paid on the provider's page; a school that takes no payments online collects it at the office.
+    const payUrl = info.fee > 0 ? await this.payments.applicationOrder(t, id, info.fee, { child: body.childName, phone, email: body.email || null }) : null;
+    return { ok: true, payUrl, fee: info.fee };
   }
 
   /** A paper uploaded with an online application, before it is sent: at most twelve an hour from one address. */

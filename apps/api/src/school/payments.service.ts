@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { toMinor, schoolCurrency, roundMoney, currencyDigits, schoolInstant, fmtMoney, addDays, schoolToday, type OnlinePaymentRow, type ReconRow, type RefundRow, tx } from '@tangent/contracts';
+import { toMinor, schoolCurrency, schoolZone, roundMoney, currencyDigits, schoolInstant, fmtMoney, addDays, schoolToday, type OnlinePaymentRow, type ReconRow, type RefundRow, tx } from '@tangent/contracts';
 import { newId, type Job } from '@tangent/db';
 import type { PaymentEvent } from '@tangent/integrations';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
@@ -84,6 +84,26 @@ export class PaymentsService implements OnModuleInit {
     return { orderId, url: link.url, amount };
   }
 
+  /**
+   * A checkout for an online application's fee: no bill or student yet, so the order is the application's. Null when the school
+   * takes no payments online (the office then marks the fee paid at the desk).
+   */
+  async applicationOrder(t: TenantCtx, enquiryId: string, amount: number, who: { child: string; phone: string; email: string | null }): Promise<string | null> {
+    const r = await this.hubs.hub.resolve('payments', t.info.id, t.info.slug).catch(() => null);
+    if (!r?.adapter.payments) return null;
+    const orderId = newId('ord');
+    const link = await r.adapter.payments.createLink(r.ctx, {
+      amountMinor: toMinor(amount, t.info.currency), currency: t.info.currency, reference: `${t.info.slug}:${orderId}`,
+      description: tx('Application fee · {child}', { child: who.child }).slice(0, 250),
+      customer: { name: who.child, phone: who.phone, email: who.email ?? undefined }, callbackUrl: `${this.base()}/hooks/paid/${t.info.slug}/${orderId}`,
+      expiresAt: new Date(Date.now() + 7 * 24 * 3600_000),
+    }).catch(() => null);
+    if (!link) return null;
+    await t.pool.query('insert into payment_orders (id, enquiry_id, amount, provider, provider_order_id, checkout_url) values ($1,$2,$3,$4,$5,$6)',
+      [orderId, enquiryId, amount, r.conn?.provider ?? 'sandbox', link.linkId, link.url]);
+    return link.url;
+  }
+
   /** What the app polls while the family pays: the order and, once paid, its receipt as the app shows receipts. */
   async orderStatus(t: TenantCtx, orderId: string, studentIds: string[] | null) {
     const o = (await t.pool.query<{ id: string; invoice_id: string; student_id: string; status: string; payment_id: string | null }>('select * from payment_orders where id = $1', [orderId])).rows[0];
@@ -111,12 +131,18 @@ export class PaymentsService implements OnModuleInit {
       await t.pool.query("update payment_orders set status = 'failed' where id = $1 and status = 'created'", [orderId]);
       return `Payment failed for ${orderId}`;
     }
-    const claimed = (await t.pool.query<{ invoice_id: string; student_id: string; amount: number; lines: { invoiceId: string; amount: number }[] | null }>(
-      "update payment_orders set status = 'paid', provider_payment_id = $2, method = $3, paid_at = now() where id = $1 and status in ('created','failed') returning invoice_id, student_id, amount::float8, lines",
+    const claimed = (await t.pool.query<{ invoice_id: string; student_id: string; enquiry_id: string | null; amount: number; lines: { invoiceId: string; amount: number }[] | null }>(
+      "update payment_orders set status = 'paid', provider_payment_id = $2, method = $3, paid_at = now() where id = $1 and status in ('created','failed') returning invoice_id, student_id, enquiry_id, amount::float8, lines",
       [orderId, ev.providerPaymentId, ev.method ?? null])).rows[0];
     if (!claimed) return `Already applied: ${ev.providerPaymentId}`;
     // In the school's currency, from the provider's smallest unit (paise, cents, fils).
     const paid = roundMoney(ev.amountMinor / 10 ** currencyDigits(t.info.currency));
+    // An application's fee: kept on the application (there is no student or bill yet), and in reconciliation by its payment.
+    if (claimed.enquiry_id) {
+      await t.pool.query("update enquiries set fee_paid = $2, fee_paid_on = $3, fee_ref = $4, updated_at = now() where id = $1", [claimed.enquiry_id, paid, schoolToday(), ev.providerPaymentId.slice(0, 60)]);
+      await this.audit.record(t, { actorName: 'Online payment', action: 'admission.fee_paid', entity: 'enquiry', entityId: claimed.enquiry_id, detail: { amount: paid } });
+      return `Application fee ${fmtMoney(paid)} paid`;
+    }
     try {
       // Several bills are paid as the order listed them, so only when what arrived is what was asked; one bill takes what came.
       const lines = claimed.lines?.length ? claimed.lines : [{ invoiceId: claimed.invoice_id, amount: paid }];
@@ -248,7 +274,10 @@ export class PaymentsService implements OnModuleInit {
     if (!route?.adapter.payments?.settlements || route.sandbox) return 'No provider to reconcile with.';
     const from = schoolInstant(day);
     const theirs = await route.adapter.payments.settlements(route.ctx, from, new Date(from.getTime() + 24 * 3600_000));
-    const ours = (await s.pool.query<{ provider_payment_id: string; amount: number }>('select provider_payment_id, amount from payments where paid_on = $1 and provider_payment_id is not null', [day])).rows;
+    // Receipts, and application fees (paid online before there is a student to receipt).
+    const ours = (await s.pool.query<{ provider_payment_id: string; amount: number }>(
+      `select provider_payment_id, amount::float8 from payments where paid_on = $1 and provider_payment_id is not null
+       union all select provider_payment_id, amount::float8 from payment_orders where enquiry_id is not null and status = 'paid' and (paid_at at time zone $2)::date = $1`, [day, schoolZone()])).rows;
     const mine = new Map(ours.map((o) => [o.provider_payment_id, o.amount]));
     const problems: [string, number | null, number | null, string][] = [];
     for (const p of theirs) {

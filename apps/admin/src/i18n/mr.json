@@ -147,6 +147,12 @@
  "admin.admissions_page.place_example": "मुख्य हॉल",
  "admin.admissions_page.place_optional": "कुठे (आवश्यक नाही)",
  "admin.admissions_page.children_it_takes": "किती मुले",
+ "admin.admissions_page.application_fee": "अर्ज फी",
+ "admin.admissions_page.fee_paid_online": "{fee} ऑनलाइन भरली, {date}",
+ "admin.admissions_page.fee_paid_office": "{fee} ऑफिसमध्ये भरली, {date}",
+ "admin.admissions_page.fee_not_paid": "{fee} अजून भरली नाही",
+ "admin.admissions_page.fee_paid_at_office": "ऑफिसमध्ये भरली ({fee})",
+ "admin.admissions_page.fee_due": "फी बाकी",
  "admin.approval_list.approvals": "मंजुरी",
  "admin.approval_list.approve": "मंजूर करा",
  "admin.approval_list.approved": "मंजूर",
@@ -2028,5 +2034,9 @@
  "admin.apply.change_file": "बदला",
  "admin.apply.upload": "अपलोड करा",
  "admin.apply.answer_this": "याचे उत्तर द्या",
+ "admin.apply.fee_note": "अर्जाची फी {fee} आहे, जी हे पाठवल्यानंतर भरायची आहे.",
+ "admin.apply.pay_the_fee_now": "{school} ला तुमचा अर्ज मिळाला आहे. तो पूर्ण करण्यासाठी आता {fee} ची अर्ज फी भरा.",
+ "admin.apply.pay_the_fee_at_school": "{school} ला तुमचा अर्ज मिळाला आहे. कृपया {fee} ची अर्ज फी शाळेच्या ऑफिसमध्ये भरा.",
+ "admin.apply.pay_fee": "{fee} भरा",
  "admin.forms_page.with_every_application": "प्रत्येक अर्जासोबत विचारला जातो"
 }
