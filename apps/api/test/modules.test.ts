@@ -421,7 +421,8 @@ describe('admissions', () => {
       expect(ra).toMatchObject({ offeredOn: schoolToday(), acceptBy: addDays(schoolToday(), 7), acceptedOn: null });
       const full = await rank();
       expect(full.pools).toEqual([{ category: '', seats: 3, taken: 3 }, { category: 'rte', seats: 1, taken: 1 }]);
-      expect(full.rows.map((r: any) => r.place)).toEqual(['held', 'held', 'held', 'held', 'wait']);
+      // By child, not by row: the two with no points are ordered by the draw, which is random.
+      expect(Object.fromEntries(full.rows.map((r: any) => [r.childName, r.place]))).toEqual({ 'Best Child': 'held', 'Near Child': 'held', 'Far Child': 'held', 'Rte Child': 'held', 'Last Child': 'wait' });
       expect((await h.registry.query("select 1 from message_log where message_key = 'admissions.offer' and body like $1", ['%Rte Child%accept it by%'])).rowCount).toBeGreaterThan(0);
       expect((await send('PATCH', `/v1/admissions/${b.id}`, { accepted: true })).json.acceptedOn).toBe(schoolToday());
       expect((await send('PATCH', `/v1/admissions/${e.id}`, { accepted: true })).status).toBe(400);
