@@ -1689,6 +1689,7 @@
  "teacher.class_work": "Class work",
  "teacher.classes": "Classes",
  "teacher.classes_sub": "@classes · @students · @day",
+ "teacher.covering": "Covering",
  "teacher.day_done": "No more classes today",
  "teacher.decline": "Decline",
  "teacher.decline_request_body": "Whoever asked is told, with your reason.",

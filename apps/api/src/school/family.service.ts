@@ -443,9 +443,9 @@ export class FamilyService {
     const today = schoolToday();
     const todaySlot = (await this.settings.slotDay(t, today)) ?? -1;
     const [slots, periods, own] = await Promise.all([
-      t.pool.query<{ day: number; period: number; subject_id: string; teacher_id: string; room: string | null; starts_at: string; ends_at: string; choice_id: string | null }>(
+      t.pool.query<{ day: number; period: number; subject_id: string; teacher_id: string; room: string | null; starts_at: string; ends_at: string; choice_id: string | null; covering: boolean }>(
         `select ts.day, ts.period, ts.subject_id, ts.choice_id, case when ts.day = $3 then coalesce(sub.teacher_id, ts.cover_teacher_id, ts.teacher_id) else coalesce(ts.cover_teacher_id, ts.teacher_id) end teacher_id,
-           ts.room, st.starts_at, st.ends_at from live_slots ts join slot_times st on st.slot_id = ts.id left join substitutions sub on sub.slot_id = ts.id and sub.date = $2
+           ts.room, st.starts_at, st.ends_at, ts.day = $3 and sub.teacher_id is not null covering from live_slots ts join slot_times st on st.slot_id = ts.id left join substitutions sub on sub.slot_id = ts.id and sub.date = $2
          where ts.class_id = $1 and ($4::text[] is null or exists (select 1 from slot_students ss where ss.slot_id = ts.id and ss.student_id = any($4)))`, [classId, today, todaySlot, kids]),
       t.pool.query<{ idx: number; kind: string; starts_at: string; ends_at: string }>("select idx, kind, starts_at, ends_at from periods where kind <> 'period'"),
       // A break's own times on a day (the class's first, then the school's).
@@ -460,7 +460,7 @@ export class FamilyService {
       return {
         classId, day: k,
         periods: [
-          ...slots.rows.filter((s) => s.day === d).map((s) => ({ id: `${classId}-${k}-${s.period}${s.choice_id ? `-${s.choice_id}` : ''}`, subject: key(s.subject_id), teacherId: s.teacher_id, start: s.starts_at, end: s.ends_at, room: s.room ?? '', kind: 'class' })),
+          ...slots.rows.filter((s) => s.day === d).map((s) => ({ id: `${classId}-${k}-${s.period}${s.choice_id ? `-${s.choice_id}` : ''}`, subject: key(s.subject_id), teacherId: s.teacher_id, start: s.starts_at, end: s.ends_at, room: s.room ?? '', kind: 'class', ...(s.covering ? { covering: true } : {}) })),
           ...periods.rows.map((p) => { const o = times.get(`${d}|${p.idx}`); return { id: `${classId}-${k}-b${p.idx}`, subject: p.kind, start: o?.starts_at ?? p.starts_at, end: o?.ends_at ?? p.ends_at, room: '', kind: p.kind === 'lunch' || p.kind === 'recess' ? 'recess' : 'break' }; }),
         ].sort((a, b) => a.start.localeCompare(b.start)),
       };

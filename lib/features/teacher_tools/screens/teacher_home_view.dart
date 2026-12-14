@@ -67,7 +67,10 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
                     subject: t.subject,
                     colourOf: (p) => classOf[p.id] == null ? c.subjectFor(p.subject) : c.classFor(classOf[p.id]!.id),
                     height: inset.top + 230,
-                    label: (p) => classOf[p.id] == null ? subjectName(p.subject) : classLabel(classOf[p.id]!),
+                    label: (p) => [
+                      if (classOf[p.id] == null) subjectName(p.subject) else classLabel(classOf[p.id]!),
+                      if (p.covering) 'teacher.covering'.tr,
+                    ].join(' · '),
                   )
                 else
                   SizedBox(height: inset.top + 64),
@@ -203,7 +206,13 @@ class _NowLesson extends StatelessWidget {
                 height: 24,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(color: ink.withValues(alpha: .18), borderRadius: BorderRadius.circular(AppRadius.pill)),
-                child: Center(widthFactor: 1, child: Text((live ? 'home.now' : 'teacher.next').tr, style: AppText.tiny(color: ink))),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    [(live ? 'home.now' : 'teacher.next').tr, if (period.slot.covering) 'teacher.covering'.tr].join(' · '),
+                    style: AppText.tiny(color: ink),
+                  ),
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(

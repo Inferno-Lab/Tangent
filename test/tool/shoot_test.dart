@@ -21,6 +21,7 @@ import 'package:tangent/core/services/theme_service.dart';
 import 'package:tangent/core/theme/app_theme.dart';
 import 'package:tangent/core/translations/app_translations.dart';
 import 'package:tangent/core/utils/app_locale.dart';
+import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
@@ -41,6 +42,8 @@ const _height = int.fromEnvironment('SHOOT_H', defaultValue: 844);
 const _lang = String.fromEnvironment('SHOOT_LANG', defaultValue: 'en');
 // SHOOT_SCROLL=true: each screen again, scrolled, to see that nothing runs under the status bar.
 const _scroll = bool.fromEnvironment('SHOOT_SCROLL');
+// SHOOT_AT=14:10: the time of day the screens are shot at, today (a lesson on now looks different from the evening).
+const _at = String.fromEnvironment('SHOOT_AT');
 // SHOOT_TABS=true: only the tabs, with More searching (the screens a redesign of a tab reaches).
 const _tabsOnly = bool.fromEnvironment('SHOOT_TABS');
 
@@ -247,6 +250,12 @@ void main() {
     // A phone's status bar, as the screens meet it on a device.
     tester.view.padding = const FakeViewPadding(top: 47 * 1.5);
     addTearDown(tester.view.reset);
+    if (_at.isNotEmpty) {
+      final [h, m] = _at.split(':').map(int.parse).toList();
+      final d = DateTime.now();
+      Clock.source = () => DateTime(d.year, d.month, d.day, h, m);
+      addTearDown(() => Clock.source = DateTime.now);
+    }
     if (!guest) await real(tester, () => signIn(role));
     // Home itself, not the one-time welcome or the privacy notice over it (the notice is shot from Profile).
     if (!guest) await real(tester, markWelcomeSeen);

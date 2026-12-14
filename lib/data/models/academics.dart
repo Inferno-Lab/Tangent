@@ -93,6 +93,7 @@ class PeriodSlot {
     required this.room,
     required this.kind,
     this.teacherId,
+    this.covering = false,
   });
 
   factory PeriodSlot.fromJson(Map<String, dynamic> json) =>
@@ -105,6 +106,10 @@ class PeriodSlot {
   final String end;
   final String room;
   final PeriodKind kind;
+
+  /// Today's lesson taken by someone other than its usual teacher (a cover arranged for the day).
+  @JsonKey(defaultValue: false)
+  final bool covering;
 
   Map<String, dynamic> toJson() => _$PeriodSlotToJson(this);
 }

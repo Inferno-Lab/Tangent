@@ -37,6 +37,7 @@ PeriodSlot _$PeriodSlotFromJson(Map<String, dynamic> json) => PeriodSlot(
   room: json['room'] as String,
   kind: $enumDecode(_$PeriodKindEnumMap, json['kind']),
   teacherId: json['teacherId'] as String?,
+  covering: json['covering'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$PeriodSlotToJson(PeriodSlot instance) =>
@@ -48,6 +49,7 @@ Map<String, dynamic> _$PeriodSlotToJson(PeriodSlot instance) =>
       'end': instance.end,
       'room': instance.room,
       'kind': _$PeriodKindEnumMap[instance.kind]!,
+      'covering': instance.covering,
     };
 
 const _$PeriodKindEnumMap = {

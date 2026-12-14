@@ -107,6 +107,23 @@ describe('learning', () => {
     expect(tt[0].periods.some((p: any) => p.kind === 'break')).toBe(true);
     // Each break names its own kind, so the app says Lunch or Assembly rather than calling every one a break.
     expect(tt[0].periods.filter((p: any) => p.kind !== 'class').map((p: any) => [p.subject, p.kind])).toEqual([['break', 'break'], ['lunch', 'recess']]);
+    // A lesson covered today says so, on today's lessons only (and none on a day the school is shut).
+    const { schoolToday } = await import('@tangent/contracts');
+    const { SettingsService } = await import('../src/school/support.js');
+    const tenant = await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug);
+    const todaySlot = await h.app.get(SettingsService).slotDay(tenant, schoolToday());
+    const lessons = await h.schoolSql<{ id: string }>('select id from live_slots where class_id = $1', [cls]);
+    const other = await h.userId(h.people.office.email);
+    for (const l of lessons) await h.schoolSql("insert into substitutions (id, slot_id, date, teacher_id) values ($1, $2, $3, $4)", [`sub_t${l.id}`, l.id, schoolToday(), other]);
+    try {
+      const cov = ((await f(parent, `/classes/${cls}/timetable`)).json as any[]).flatMap((d) => d.periods.filter((p: any) => p.covering).map((p: any) => [d.day, p.teacherId]));
+      const onToday = todaySlot === null ? 0 : (await h.schoolSql<{ n: string }>('select count(*) n from live_slots where class_id = $1 and day = $2', [cls, todaySlot]))[0]!.n;
+      expect(cov.length).toBe(Number(onToday));
+      expect(new Set(cov.map((c) => c[0])).size).toBeLessThanOrEqual(1);
+      for (const c of cov) expect(c[1]).toBe(other);
+    } finally {
+      await h.schoolSql("delete from substitutions where id like 'sub_t%'");
+    }
     const set = await post(teacher, '/homework', { classId: cls, subject: sci.key, title: 'Read chapter 5', dueOn: new Date(Date.now() + 2 * 86_400_000).toISOString() });
     expect(set.status).toBe(200);
     const hw = (await f(parent, `/classes/${cls}/homework`)).json;

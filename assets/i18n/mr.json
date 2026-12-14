@@ -923,6 +923,7 @@
  "teacher.clash_same": "@class ला त्या दिवशी आधीच @subject चा गृहपाठ देय आहे.",
  "teacher.class_n": "वर्ग @class",
  "teacher.classes": "वर्ग",
+ "teacher.covering": "बदली तास",
  "teacher.day_done": "आज आणखी वर्ग नाहीत",
  "teacher.decline": "नाकारा",
  "teacher.done_at": "@time ला पूर्ण",
