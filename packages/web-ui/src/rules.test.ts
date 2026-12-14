@@ -70,6 +70,11 @@ describe('the design system', { timeout: 30_000 }, () => {
     for (const f of ['nest.css', 'hue-parts.css']) expect(/\.btn\{[^}]*max-width:100%/.test(read(path.join(root, 'packages/web-ui/src', f))), `${f}: a button is never wider than its place`).toBe(true);
   });
 
+  it('takes the padding away only from the signed-in frame on a phone, never from a public page', () => {
+    // `.nest{padding:0!important}` for the shell's phone layout also put the apply page, sign-in and forms against the window's edge.
+    expect(hits(css, /(^|[\s,}])\.nest\s*\{[^}]*padding:\s*0/), 'scope it to the frame: .nest:has(>.fr)').toEqual([]);
+  });
+
   it('wraps a list row with .row.wrap, so its text keeps a readable width', () => {
     // A row wrapped by hand let its text (.grow, no width of its own) shrink to a sliver while the buttons stayed beside it.
     expect(hits(allTsx, /className="row"[^>]*flexWrap/), 'write className="row wrap" (hue-parts.css)').toEqual([]);
