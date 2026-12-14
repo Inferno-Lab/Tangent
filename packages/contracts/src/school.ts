@@ -534,7 +534,7 @@ export interface PeriodDef {
   label: string;
   starts: string;
   ends: string;
-  kind: 'period' | 'break' | 'lunch';
+  kind: 'period' | 'break' | 'lunch' | 'recess' | 'assembly';
 }
 export interface SlotRow {
   id: string;

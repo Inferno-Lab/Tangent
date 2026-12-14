@@ -105,6 +105,8 @@ describe('learning', () => {
     expect(tt[0].periods.filter((p: any) => p.kind === 'class').length).toBe(8);
     expect(tt[5].periods.filter((p: any) => p.kind === 'class').length).toBe(4);
     expect(tt[0].periods.some((p: any) => p.kind === 'break')).toBe(true);
+    // Each break names its own kind, so the app says Lunch or Assembly rather than calling every one a break.
+    expect(tt[0].periods.filter((p: any) => p.kind !== 'class').map((p: any) => [p.subject, p.kind])).toEqual([['break', 'break'], ['lunch', 'recess']]);
     const set = await post(teacher, '/homework', { classId: cls, subject: sci.key, title: 'Read chapter 5', dueOn: new Date(Date.now() + 2 * 86_400_000).toISOString() });
     expect(set.status).toBe(200);
     const hw = (await f(parent, `/classes/${cls}/homework`)).json;

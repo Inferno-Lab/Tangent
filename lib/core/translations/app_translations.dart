@@ -363,6 +363,8 @@ const _en = <String, String>{
   'subject.music': 'Music',
   'subject.break': 'Break',
   'subject.recess': 'Recess',
+  'subject.lunch': 'Lunch',
+  'subject.assembly': 'Assembly',
   'status.present': 'Present',
   'status.absent': 'Absent',
   'status.late': 'Late',
