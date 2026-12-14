@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTRY_PACKS, CURRICULA, STARTER_FEE_HEADS, packSettings } from './packs.js';
+import { COUNTRY_PACKS, CURRICULA, PACK_CHOICES, STARTER_FEE_HEADS, packSettings } from './packs.js';
 import { structureFor, type AssessmentStructure } from './assessment.js';
 import type { ListItem } from './lists.js';
 import { SchoolSettingsSchema } from './config.js';
@@ -92,6 +92,17 @@ describe('fee packs', () => {
       const list = packSettings('IN', board)['exams.structures'] as AssessmentStructure[];
       // RTE: 1 to 8 move up, 5 and 8 may be held back only after a re-exam; 9 on, by the board.
       expect(Array.from({ length: 12 }, (_, i) => structureFor(list, i + 1)?.detention), board).toEqual(['never', 'never', 'never', 'never', 'afterRetake', 'never', 'never', 'afterRetake', 'yes', 'yes', 'yes', 'yes']);
+    }
+  });
+});
+
+describe('pack choices', () => {
+  it('offers only values its setting accepts, and the pack’s own value among them', () => {
+    const shape = SchoolSettingsSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean } }>;
+    for (const [country, keys] of Object.entries(PACK_CHOICES)) for (const [key, choices] of Object.entries(keys)) {
+      for (const [value] of choices) expect(shape[key]!.safeParse(value).success, `${country} ${key} ${value}`).toBe(true);
+      const own = COUNTRY_PACKS[country]?.[key];
+      if (own !== undefined) expect(choices.map(([v]) => v), `${country} ${key}`).toContain(own);
     }
   });
 });

@@ -332,6 +332,20 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
 };
 
 /** The curricula offered for a country: its own first, then those taught anywhere. */
+/**
+ * Values a country names for a setting, offered as a choice with "another" for the rest. Dates are named by the rule or the
+ * places a published circular confirms; each state or district sets its own, so the school can always type its own.
+ */
+export const PACK_CHOICES: Record<string, Record<string, [value: string, label: string][]>> = {
+  IN: {
+    'admissions.ageCutoff': [['03-31', '31 March: NEP, Delhi and CBSE'], ['06-01', '1 June: Gujarat'], ['07-31', '31 July'], ['09-30', '30 September'], ['12-31', '31 December']],
+  },
+  US: {
+    'admissions.ageCutoff': [['09-01', 'September 1: the most common'], ['08-01', 'August 1'], ['08-31', 'August 31'], ['09-30', 'September 30'], ['10-15', 'October 15'], ['12-01', 'December 1'], ['01-01', 'January 1']],
+  },
+};
+export const packChoices = (country: string, key: string): [string, string][] | null => PACK_CHOICES[country]?.[key] ?? null;
+
 export const curriculaFor = (country: string): Curriculum[] =>
   [...CURRICULA.filter((c) => c.countries?.includes(country)), ...CURRICULA.filter((c) => !c.countries)];
 

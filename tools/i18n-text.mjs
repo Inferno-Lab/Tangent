@@ -44,7 +44,7 @@ const named = (v) => { if (!v || typeof v !== 'object') return; if (!Array.isArr
 for (const g of [...C.SETTING_GROUPS, ...E.ADMIN_GROUPS]) add(g);
 for (const p of C.rawOf(C.PERMISSION_CATALOG)) add(p.area);
 // What an Indian school starts with (the other countries' packs stay in English here), the letters sent home and the sources and fee heads every school has.
-{ const IN = C.COUNTRY_PACKS.IN; add(IN['privacy.notice']); [...IN['leave.reasons'], ...IN['visitors.idTypes'], ...IN['admissions.stages'].flatMap((s) => s.documents ?? [])].forEach(add);
+{ const IN = C.COUNTRY_PACKS.IN; add(IN['privacy.notice']); [...IN['leave.reasons'], ...IN['visitors.idTypes'], ...IN['admissions.stages'].flatMap((s) => s.documents ?? []), ...Object.values(C.PACK_CHOICES.IN).flat().map(([, l]) => l)].forEach(add);
   for (const f of [...IN['people.addressFormat'], ...Object.values(IN['fields.custom']).flat()]) { add(f.label); add(f.patternHint); }
   for (const c of C.rawOf(C.CURRICULA)) if (!c.countries || c.countries.includes('IN')) for (const s of c.settings['grading.schemes'] ?? []) add(s.name); }
 // Each board's outcome words ("Compartment", "Detained"): read out in the reader's language.

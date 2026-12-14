@@ -57,5 +57,8 @@ describe('settingText', () => {
     expect(settingText(custom, { student: [{ key: 'aadhaar', label: 'Aadhaar number' }, { key: 'apaar', label: 'APAAR ID' }], staff: [] })).toBe('Aadhaar number, APAAR ID');
     expect(settingText(custom, { student: [], staff: [] })).toBe('Not set');
     expect(settingText(SETTINGS_META['lists.genders'], [{ key: 'f', name: 'Female' }, { key: 'm', name: 'Male' }])).toBe('Female, Male');
+    // Rows with no name of their own read as their parts, never as their generated keys.
+    expect(settingText(SETTINGS_META['admissions.ageRules'], [{ key: 'r1', grades: [1], minYears: 6, maxYears: 0 }, { key: 'r2', grades: [-2, -1, 0], minYears: 3, maxYears: 5 }]))
+      .toBe('Grade 1, At least (years) 6; Grades -2 to 0, At least (years) 3, Under (years, 0: no limit) 5');
   });
 });

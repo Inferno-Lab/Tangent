@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, hasKey, type AppRole } from '@tangent/config-engine';
-import { ownText, type ReportDef, docKeys, shownFields, type CustomValues, AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, tripWay, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, formatExample, AppSignIn, DEFAULT_APP_SIGN_IN, type AppSignInRule } from '@tangent/contracts';
+import { ownText, type ReportDef, docKeys, shownFields, type CustomValues, AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, tripWay, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, packChoices, schoolCountry, type RowField, formatExample, AppSignIn, DEFAULT_APP_SIGN_IN, type AppSignInRule } from '@tangent/contracts';
 import { Checkbox, DateField, FilePick, NumberField, Switch, TimeField } from './fields';
 import { ColourField } from './ColourPicker';
 import { AreaField, ErrorLine, Field, PhoneField, SelectField } from './forms';
@@ -461,12 +461,27 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
       // A phone, an email or a tax registration is checked for the school's country, with that country's example.
       const country = String(ctx.values?.['school.country'] ?? '');
       const hintText = typeof help === 'string' ? help || undefined : undefined;
+      const named = packChoices(country, Object.keys(SETTINGS_META).find((k) => (SETTINGS_META as Record<string, SettingMeta>)[k] === meta) ?? '');
+      if (named) return <div style={{ marginTop: 12 }}><NamedOrOwn label={meta.label} choices={named} value={str} onChange={onChange} disabled={disabled} error={error} hint={hintText} example={meta.example} /></div>;
       if (meta.format === 'phone') return <div style={{ marginTop: 12 }}><PhoneField label={meta.label} country={country} value={str} onChange={onChange} disabled={disabled} error={error} hint={hintText} /></div>;
       const tax = meta.format === 'taxNumber' ? TAX_NUMBERS[country] : undefined;
       return <div style={{ marginTop: 12 }}><Field label={meta.label} value={str} onChange={onChange} disabled={disabled} error={error} hint={hintText} type={meta.format === 'email' ? 'email' : 'text'}
         placeholder={meta.format ? formatExample(meta.format, country) || undefined : meta.example} format={tax ? { pattern: tax.pattern, message: tax.hint } : undefined} /></div>;
     }
   }
+}
+
+/** A value the school's country names (a state's age cut-off), or the school's own typed in. Empty is offered only as "none". */
+function NamedOrOwn({ label, choices, value, onChange, disabled, error, hint, example }: { label: string; choices: [string, string][]; value: string; onChange: (v: string) => void; disabled: boolean; error?: string; hint?: string; example?: string }) {
+  const [own, setOwn] = useState(!!value && !choices.some(([v]) => v === value));
+  const options = [...choices.map(([v, l]) => ({ value: v, label: tx(l) })), { value: '*', label: tr('ui.settings.another_one') }, { value: '', label: tr('ui.settings.none_of_these') }];
+  return (
+    <>
+      <SelectField label={label} value={own ? '*' : value} onChange={(v) => { setOwn(v === '*'); if (v !== '*') onChange(v); }} disabled={disabled} options={options} error={own ? undefined : error} />
+      {!own && !error && hint && <div className="help">{hint}</div>}
+      {own && <div style={{ marginTop: 12 }}><Field label={tr('ui.settings.your_own')} value={value} onChange={onChange} disabled={disabled} error={error} hint={hint} placeholder={example} /></div>}
+    </>
+  );
 }
 
 /** A point on the earth as "lat, lng": typed or pasted from a map, or this device's own position (the browser asks first). */
@@ -1201,14 +1216,35 @@ const nameOf = (x: unknown): string => {
  * A setting's value in words a person reads, never its JSON: on or off, the option's name, a list's names, a number in the
  * school's way of writing it, or for a whole structure (message wording, steps, layouts) how many parts it has.
  */
+/** A row of a list setting in words: its name, or (a row with none: an age rule, a grade's seats) its parts' values. */
+function rowText(fields: RowField[], x: unknown): string {
+  const named = nameOf(x);
+  if (!x || typeof x !== 'object' || fields.some((f) => ['name', 'label', 'title', 'grade'].includes(f.key))) return named;
+  const o = x as Record<string, unknown>;
+  const part = (f: RowField): string => {
+    const v = o[f.key];
+    if (f.kind === 'grades' && Array.isArray(v) && v.length) return v.length > 1 ? tr('ui.settings.grades_span', { from: v[0], to: v[v.length - 1] }) : tr('ui.settings.grade_n', { n: v[0] });
+    // A part whose 0 means "none" (no upper age) says nothing.
+    if (typeof v === 'number') return v === 0 && f.start === 0 ? '' : `${f.label} ${fmtNumber(v)}`;
+    if (typeof v === 'string' && v) return f.options?.find(([k]) => k === v)?.[1] ?? tx(v);
+    return '';
+  };
+  return fields.map(part).filter(Boolean).join(', ') || named;
+}
+
 export function settingText(meta: SettingMeta | undefined, v: unknown): string {
   if (isEmpty(v)) return tr('ui.settings.not_set');
   if (meta?.kind === 'appSignIn') { const all = AppSignIn.safeParse(v).data ?? DEFAULT_APP_SIGN_IN; return APP_ROLES.map((r) => `${APP_ROLE_LABELS[r]}: ${signInText(all[r])}`).join('; '); }
   const opt = (x: string) => meta?.options?.find((o) => o[0] === x)?.[1] ?? (meta?.kind === 'language' ? languageLabel(x) : tx(x));
   if (typeof v === 'boolean') return v ? tr('ui.settings.on') : tr('ui.settings.off');
   if (typeof v === 'number') return fmtNumber(v);
-  if (typeof v === 'string') return meta?.options || meta?.kind === 'language' ? opt(v) : ownText(v);
-  if (Array.isArray(v)) return v.map((x) => (typeof x === 'string' ? opt(x) : nameOf(x))).filter(Boolean).join(', ') || tr('ui.settings.n_items', { n: v.length });
+  if (typeof v === 'string') {
+    // A value the school's country names (31 March: NEP…) reads as its name.
+    const key = meta && Object.keys(SETTINGS_META).find((k) => (SETTINGS_META as Record<string, SettingMeta>)[k] === meta);
+    const named = key ? packChoices(schoolCountry(), key)?.find(([c]) => c === v)?.[1] : undefined;
+    return named ? tx(named) : meta?.options || meta?.kind === 'language' ? opt(v) : ownText(v);
+  }
+  if (Array.isArray(v)) return v.map((x) => (typeof x === 'string' ? opt(x) : meta?.rows ? rowText(meta.rows, x) : nameOf(x))).filter(Boolean).join(meta?.rows && !meta.rows.some((f) => ['name', 'label', 'title', 'grade'].includes(f.key)) ? '; ' : ', ') || tr('ui.settings.n_items', { n: v.length });
   // A structure of named lists (the school's own fields, steps): their names; otherwise how many parts it has.
   const named = Object.values(v as Record<string, unknown>).flatMap((x) => (Array.isArray(x) ? x.map(nameOf) : [])).filter(Boolean);
   if (named.length) return named.join(', ');
