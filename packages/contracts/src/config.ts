@@ -7,6 +7,7 @@ import { CustomFieldsSetting, CustomValues } from './fields.js';
 import { WorkflowsSetting } from './workflows.js';
 import { BASE_REGISTERS, ReportDefs } from './report-defs.js';
 import { MONTH_WEEKS } from './cycles.js';
+import { TransportDocType } from './campus.js';
 import { AdmissionStages, DEFAULT_ADMISSION_STAGES } from './admissions.js';
 import { TimetableCycle } from './cycles.js';
 import { AddressFormat, DEFAULT_ADDRESS_FORMAT } from './address.js';
@@ -462,6 +463,7 @@ export const SchoolSettingsSchema = z.object({
     .refine((l) => new Set(l.map((s) => s.key)).size === l.length, 'Two bands have the same key').default([]),
   'transport.feePer': z.enum(['bill', 'month']).default('bill'),
   'transport.familyCalls': z.enum(['attendant', 'office', 'none']).default('office'),
+  'transport.documents': z.array(TransportDocType).max(30).refine((l) => new Set(l.map((d) => d.key)).size === l.length, 'Two documents have the same key').default([]),
   // Staff attendance and leave: when staff may check in from the app, how near the school, and the year's leave types.
   'staffAttendance.checkIn': z.enum(STAFF_CHECK_IN).default('app'),
   'staffAttendance.from': z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('07:00'),

@@ -344,6 +344,11 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   ] },
   'transport.feePer': { group: 'transport', label: 'The fee is for', kind: 'enum', options: [['bill', 'Each bill (a term or the year)'], ['month', 'Each month ridden']], help: 'Each month ridden: a bill covers the months chosen, and a rider who joined later pays only from their month.' },
   'transport.familyCalls': { group: 'transport', label: 'Families call about the bus', kind: 'enum', options: [['office', 'The office'], ['attendant', 'The bus attendant'], ['none', 'Nobody: messages only']], help: 'Never the driver, who is driving.' },
+  'transport.documents': { group: 'transport', label: 'Documents kept for each bus', kind: 'rows', max: 30, help: 'The papers the school keeps for each route’s vehicle, driver and attendant, and how many days before one runs out the transport office and the driver are reminded.', rows: [
+    { key: 'name', label: 'Document', kind: 'text', example: 'Insurance' },
+    { key: 'of', label: 'Of', kind: 'enum', start: 'vehicle', options: [['vehicle', 'The vehicle'], ['driver', 'The driver'], ['attendant', 'The attendant']] },
+    { key: 'remindDays', label: 'Remind this many days before', kind: 'number', min: 0, max: 180, start: 30 },
+  ] },
 
   // Staff attendance and leave
   'staffAttendance.checkIn': { group: 'staffAttendance', label: 'How staff attendance is taken', kind: 'enum', options: [['app', 'Staff check in and out on the app'], ['device', 'The school’s attendance machine'], ['both', 'The machine or the app'], ['office', 'Only the office marks staff']],

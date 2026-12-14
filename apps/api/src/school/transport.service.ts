@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { itemName, listLabel, roundMoney, type RouteBill, DEFAULT_TRIP_SESSIONS, fmtDate, schoolToday, type TripSession, type BusPosition, type BusRouteInput, type BusRouteRow, type RiderInput, type RiderRow, type TransportView, tx } from '@tangent/contracts';
+import { itemName, listLabel, roundMoney, type RouteBill, DEFAULT_TRIP_SESSIONS, fmtDate, schoolToday, type TripSession, type BusPosition, type BusRouteInput, type BusRouteRow, type TransportDocType, type TransportDocsPut, type RiderInput, type RiderRow, type TransportView, tx } from '@tangent/contracts';
 import { enqueue, newId, type Job } from '@tangent/db';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
@@ -46,6 +46,10 @@ export class TransportService implements OnModuleInit {
       if (still) await enqueue(this.hubs.hub.o.pool as never, 'transport.poll', s.id, { at: Date.now() }, new Date(Date.now() + 30_000));
       return `${moved} buses moved.`;
     });
+    this.hubs.handle('transport.documents', async (job: Job) => {
+      const s = await this.hubs.schoolPool(job.schoolId ?? '');
+      return s ? this.remindDocuments(await this.tenants.resolve(s.slug)) : 'School not found.';
+    });
   }
 
   async view(t: TenantCtx): Promise<TransportView> {
@@ -53,7 +57,7 @@ export class TransportService implements OnModuleInit {
   }
 
   async routes(t: TenantCtx, ids?: string[]): Promise<BusRouteRow[]> {
-    const [routes, stops, riders, bus, trips, sessions] = await Promise.all([
+    const [routes, stops, riders, bus, trips, sessions, docs] = await Promise.all([
       t.pool.query(`select r.*, u.name driver_user_name, u.phone driver_user_phone, au.name attendant_user_name, au.phone attendant_user_phone from transport_routes r
         left join users u on u.id = r.driver_user_id left join users au on au.id = r.attendant_user_id where ($1::text[] is null or r.id = any($1)) order by r.name`, [ids ?? null]),
       t.pool.query('select s.*, (select count(*) from transport_assignments a where a.stop_id = s.id)::int riders from transport_stops s order by route_id, position'),
@@ -63,6 +67,7 @@ export class TransportService implements OnModuleInit {
         (select count(*) filter (where m.event = 'dropped') from bus_trip_marks m where m.trip_id = b.id)::int dropped,
         (select count(*) filter (where m.event = 'absent') from bus_trip_marks m where m.trip_id = b.id)::int absent from bus_trips b where b.day = $1 order by b.started_at`, [schoolToday()]),
       this.sessions(t),
+      t.pool.query<{ route_id: string; type_key: string; number: string; expires_on: string | null }>('select route_id, type_key, number, expires_on::text from transport_documents'),
     ]);
     const tripName = (k: string) => listLabel(sessions, k);
     const n = new Map(riders.rows.map((r) => [r.route_id, r.n]));
@@ -73,7 +78,61 @@ export class TransportService implements OnModuleInit {
       trips: trips.rows.filter((x) => x.route_id === r.id).map((x) => ({ id: x.id, kind: x.kind, name: tripName(x.kind), startedAt: x.started_at.toISOString(), endedAt: x.ended_at?.toISOString() ?? null, lateMinutes: x.late_minutes, lateReason: x.late_reason, boarded: x.boarded, dropped: x.dropped, absent: x.absent })),
       stops: stops.rows.filter((s) => s.route_id === r.id).map((s) => ({ id: s.id, name: s.name, position: s.position, pickup: s.pickup, dropTime: s.drop_time, lat: s.lat, lng: s.lng, riders: s.riders, slab: s.slab ?? '' })),
       bus: pos.get(r.id) ? { lat: pos.get(r.id).lat, lng: pos.get(r.id).lng, at: iso(pos.get(r.id).at) } : null,
+      documents: docs.rows.filter((d) => d.route_id === r.id).map((d) => ({ type: d.type_key, number: d.number, expiresOn: d.expires_on })),
     }));
+  }
+
+  /** A route's documents as the office writes them: a kind left with no number and no date is taken away. */
+  async putDocuments(t: TenantCtx, user: User, routeId: string, b: TransportDocsPut): Promise<BusRouteRow> {
+    const types = await this.settings.value<TransportDocType[]>(t, 'transport.documents', []);
+    const route = (await t.pool.query<{ name: string }>('select name from transport_routes where id = $1', [routeId])).rows[0];
+    if (!route) throw notFound(tx('That route'));
+    if (b.docs.some((d) => !types.some((x) => x.key === d.type))) throw new ApiError('validation', tx('Choose one of the documents the school keeps, in Transport’s settings.'));
+    const client = await t.pool.connect();
+    try {
+      await client.query('begin');
+      for (const d of b.docs) {
+        if (!d.number && !d.expiresOn) await client.query('delete from transport_documents where route_id = $1 and type_key = $2', [routeId, d.type]);
+        else await client.query(`insert into transport_documents (route_id, type_key, number, expires_on, by_name) values ($1,$2,$3,$4,$5)
+          on conflict (route_id, type_key) do update set number = excluded.number, expires_on = excluded.expires_on, by_name = excluded.by_name, updated_at = now()`, [routeId, d.type, d.number, d.expiresOn, user.name]);
+      }
+      await client.query('commit');
+    } catch (err) {
+      await client.query('rollback').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'transport.documents', entity: 'route', entityId: routeId, detail: { name: route.name } });
+    return (await this.routes(t, [routeId]))[0]!;
+  }
+
+  /**
+   * Each morning: a document that runs out within its kind's days is told to the transport office and, for the vehicle's and their
+   * own, to the route's driver: on the first day it is within them, a week before, and on the day.
+   */
+  async remindDocuments(t: TenantCtx): Promise<string> {
+    const types = await this.settings.value<TransportDocType[]>(t, 'transport.documents', []);
+    if (!types.length) return 'No documents kept.';
+    const today = schoolToday();
+    const rows = (await t.pool.query<{ type_key: string; expires_on: string; route: string; driver_phone: string | null; driver_email: string | null; left: number }>(
+      `select d.type_key, d.expires_on::text, r.name route, u.phone driver_phone, u.email driver_email, (d.expires_on - $1::date) "left" from transport_documents d
+         join transport_routes r on r.id = d.route_id left join users u on u.id = r.driver_user_id and u.status = 'active' where d.expires_on is not null`, [today])).rows;
+    const due = rows.flatMap((r) => {
+      const ty = types.find((x) => x.key === r.type_key);
+      return ty && r.left >= 0 && r.left <= ty.remindDays && [ty.remindDays, 7, 0].includes(r.left) ? [{ ...r, ty }] : [];
+    });
+    if (!due.length) return 'Nothing runs out soon.';
+    const office = (await t.pool.query<{ phone: string | null; email: string | null }>(`select u.phone, u.email from users u where u.kind = 'staff' and u.status = 'active'
+      and exists (select 1 from user_roles ur join roles ro on ro.id = ur.role_id where ur.user_id = u.id and ro.permissions ? 'transport.write')`)).rows;
+    const sent = await this.messenger.notify(t, 'transport.documentDue', due.flatMap((d) => {
+      const to = [...office, ...(d.ty.of !== 'attendant' && (d.driver_phone || d.driver_email) ? [{ phone: d.driver_phone, email: d.driver_email }] : [])]
+        .filter((p, i, all) => (p.phone || p.email) && all.findIndex((q) => (q.phone ?? q.email) === (p.phone ?? p.email)) === i);
+      const vars = { document: itemName(d.ty), route: d.route, date: () => fmtDate(d.expires_on),
+        days: () => (d.left === 0 ? tx('today') : tx('in {n, plural, one {# day} other {# days}}', { n: d.left })) };
+      return to.map((p) => ({ to: p.phone ?? '', email: p.email, vars }));
+    }));
+    return `${due.length} documents run out soon, ${sent} told`;
   }
 
   async riders(t: TenantCtx): Promise<RiderRow[]> {

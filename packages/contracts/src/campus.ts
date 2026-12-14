@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Money, MoneyOrZero } from './locale.js';
-import { LEAVING_KINDS, type LeavingKind } from './common.js';
+import { IsoDate, LEAVING_KINDS, type LeavingKind } from './common.js';
 
 // Phase 4: files, online payments and refunds, library, transport, gallery and year-end, as the admin and the app see them.
 
@@ -136,10 +136,28 @@ export type RouteBill = z.infer<typeof RouteBill>;
 export const BusPosition = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 export type BusPosition = z.infer<typeof BusPosition>;
 export interface StopRow { id: string; name: string; position: number; pickup: string; dropTime: string; lat: number | null; lng: number | null; riders: number; slab: string }
+/** Whose paper a document of a route is: its vehicle's, its driver's or its attendant's. */
+export const TRANSPORT_DOC_HOLDERS = ['vehicle', 'driver', 'attendant'] as const;
+/** A kind of document the school keeps for each route (transport.documents), and how many days before it runs out to be reminded. */
+export const TransportDocType = z.object({
+  key: z.string().trim().regex(/^[a-z0-9_]{1,32}$/, 'Use small letters, digits and _'),
+  name: z.string().trim().min(1, 'Name the document').max(60),
+  of: z.enum(TRANSPORT_DOC_HOLDERS).default('vehicle'),
+  remindDays: z.number().int().min(0).max(180).default(30),
+});
+export type TransportDocType = z.infer<typeof TransportDocType>;
+/** A route's document as the school last wrote it: its number and when it runs out (null: it does not). */
+export interface TransportDocRow { type: string; number: string; expiresOn: string | null }
+export const TransportDocsPut = z.object({
+  docs: z.array(z.object({ type: z.string().max(32), number: z.string().trim().max(60).default(''), expiresOn: IsoDate.nullable().default(null) })).max(30),
+});
+export type TransportDocsPut = z.infer<typeof TransportDocsPut>;
+
 export interface BusRouteRow {
   id: string; name: string; vehicle: string; driverUserId: string | null; driverName: string; driverPhone: string; attendantName: string; attendantPhone: string; attendantUserId: string | null; trackerId: string;
   sessions: string[];
   fee: number; stops: StopRow[]; riders: number; bus: { lat: number; lng: number; at: string } | null;
+  documents: TransportDocRow[];
   /** Today's trips: which ran, when, and whether one is running now. */
   trips: { id: string; kind: string; name: string; startedAt: string; endedAt: string | null; lateMinutes: number; lateReason: string; boarded: number; dropped: number; absent: number }[];
 }

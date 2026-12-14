@@ -241,6 +241,36 @@ describe('library rules', () => {
   });
 });
 
+describe('bus documents', () => {
+  it('keeps each route’s papers by the kinds the school keeps, and reminds before one runs out', async () => {
+    const types = (await call(admin, 'GET', '/v1/config')).json.settings['transport.documents'] as { key: string; name: string; remindDays: number }[];
+    expect(types.map((x) => x.key), 'the India pack starts a school with the bus-safety papers').toEqual(expect.arrayContaining(['fitness', 'permit', 'puc', 'speed_governor', 'licence', 'police']));
+    const route = (await call(admin, 'POST', '/v1/transport/routes', { name: `Papers ${Date.now()}`, vehicle: 'KA 01 AB 1234', stops: [] })).json;
+    expect(route.documents).toEqual([]);
+    const put = (docs: unknown[]) => call(admin, 'PUT', `/v1/transport/routes/${route.id}/documents`, { docs });
+    try {
+      expect((await put([{ type: 'nope', number: '1' }])).status, 'only the kinds the school keeps').toBe(400);
+      const ins = types.find((x) => x.key === 'insurance')!;
+      const saved = await put([{ type: 'insurance', number: 'POL-77', expiresOn: addDays(today(), ins.remindDays) }, { type: 'fitness', number: 'FC-1', expiresOn: addDays(today(), 10) }]);
+      expect(saved.status).toBe(200);
+      expect(saved.json.documents).toEqual(expect.arrayContaining([{ type: 'insurance', number: 'POL-77', expiresOn: addDays(today(), ins.remindDays) }]));
+      // Insurance is due its first reminder today; fitness, ten days off, is between reminders.
+      const svc = h.app.get((await import('../src/school/transport.service.js')).TransportService);
+      const tenant = await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug);
+      const told = async (what: string) => Number((await h.registry.query("select count(*) n from message_log where message_key = 'transport.documentDue' and body like $1", [`%${what}%${route.name}%`])).rows[0].n);
+      await svc.remindDocuments(tenant);
+      expect(await told('Insurance')).toBeGreaterThan(0);
+      expect(await told('Fitness certificate')).toBe(0);
+      // Both left empty: the paper is taken away.
+      expect((await put([{ type: 'fitness', number: '', expiresOn: null }])).json.documents.map((d: any) => d.type)).toEqual(['insurance']);
+      await h.entitle({ features: { 'transport.routes': false } });
+      try { expect((await put([])).status).toBe(423); } finally { await h.entitle({ features: {} }); }
+    } finally {
+      await call(admin, 'DELETE', `/v1/transport/routes/${route.id}`);
+    }
+  });
+});
+
 describe('bus trips', () => {
   it('runs only the school’s trips the route runs, by its driver or attendant (a teaching attendant keeps the teachers’ app)', async () => {
     await h.setSettings({ 'transport.sessions': [{ key: 'morning', name: 'Morning', from: '00:00' }, { key: 'afternoon', name: 'Afternoon', from: '12:00' }, { key: 'late', name: 'Late bus', from: '16:30' }] });

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DEFAULT_TRIP_SESSIONS, type BusRouteRow, type RiderRow, type StopInput, type TripSession } from '@tangent/contracts';
+import { DEFAULT_TRIP_SESSIONS, addDays, itemName, type BusRouteRow, type RiderRow, type StopInput, type TransportDocType, type TripSession } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, Field, MonthField, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
@@ -23,6 +23,8 @@ export function TransportPage() {
   const tab = at || 'routes';
   const [edit, setEdit] = useState<BusRouteRow | 'new' | null>(null);
   const [billing, setBilling] = useState<BusRouteRow | null>(null);
+  const [papers, setPapers] = useState<BusRouteRow | null>(null);
+  const docTypes = useSetting<TransportDocType[]>('transport.documents', []);
   const { shell } = useShellChrome();
   const canBill = app.user.permissions.includes('fees.collect') && !!shell?.modules.includes('fees');
   // What a rider pays: the route's fee, or their stop's band; for a bill, or for each month ridden.
@@ -40,6 +42,7 @@ export function TransportPage() {
       overlays={<>
         {edit && <RouteDialog route={edit === 'new' ? null : edit} maps={!!view.data?.maps} onClose={() => setEdit(null)} onDone={done} />}
         {billing && <BillDialog route={billing} onClose={() => setBilling(null)} onDone={(m) => { setBilling(null); say(m); }} />}
+        {papers && <DocsDialog route={papers} types={docTypes} onClose={() => setPapers(null)} onDone={(m) => { setPapers(null); void qc.invalidateQueries({ queryKey: ['transport'] }); say(m); }} />}
       </>}>
       {v && (!v.routes.length ? (
         tab === 'riders' || tab === 'live' ? <div><EmptyState scene={tab} onAction={canWrite ? () => setEdit('new') : undefined} /></div>
@@ -66,6 +69,7 @@ export function TransportPage() {
                 <div className="kv">{tr('admin.transport_page.driver')}<b>{r.driverName ? `${r.driverName}${r.driverPhone ? ` · ${r.driverPhone}` : ''}` : '–'}</b></div>
                 <div className="kv">{tr('admin.transport_page.route_fee')}<b style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{r.fee ? tr(monthly ? 'admin.transport_page.a_month' : 'admin.transport_page.a_term', { amount: fmtMoney(r.fee) }) : byStop ? tr('admin.transport_page.by_band') : tr('admin.transport_page.none')}{canBill && (r.fee > 0 || byStop) && r.riders > 0 && <button className="btn sm" onClick={() => setBilling(r)}>{tr('admin.transport_page.bill_riders')}</button>}</b></div>
                 <div className="kv">{tr('admin.transport_page.riders')}<b>{r.riders}</b></div>
+                {docTypes.length > 0 && <div className="kv">{tr('admin.transport_page.documents')}<b style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}><DocState route={r} types={docTypes} />{canWrite && <button className="btn sm" onClick={() => setPapers(r)}>{tr('admin.transport_page.edit')}</button>}</b></div>}
                 <div className="lbl" style={{ margin: '16px 0 8px' }}>{tr('admin.transport_page.stops_2')}</div>
                 <div className="lscroll" data-even-scroll="" style={{ maxHeight: 240 }}>
                   {!r.stops.length && <EmptyNote icon="route" title={tr('admin.transport_page.no_stops_yet')} body={tr('admin.transport_page.add_the_stops_in_the')} />}
@@ -261,6 +265,54 @@ function RouteMap({ id, at }: { id: string; at: string }) {
 }
 
 /** Bills every rider of a route its fee as a Transport fee; billing twice under the same name adds nothing. */
+/** Where a route's papers stand: how many have run out, run out within their reminder days, or are not written yet. */
+function DocState({ route, types }: { route: BusRouteRow; types: TransportDocType[] }) {
+  const today = schoolToday();
+  const of = (k: string) => route.documents.find((d) => d.type === k);
+  const out = types.filter((t) => { const d = of(t.key)?.expiresOn; return !!d && d < today; }).length;
+  const soon = types.filter((t) => { const d = of(t.key)?.expiresOn; return !!d && d >= today && d <= addDays(today, t.remindDays); }).length;
+  const missing = types.filter((t) => !of(t.key)).length;
+  if (!out && !soon && !missing) return <span className="chip g">{tr('admin.transport_page.docs_in_date')}</span>;
+  return <>
+    {out > 0 && <span className="chip c">{tr('admin.transport_page.docs_run_out', { n: out })}</span>}
+    {soon > 0 && <span className="chip a">{tr('admin.transport_page.docs_soon', { n: soon })}</span>}
+    {missing > 0 && <span className="chip">{tr('admin.transport_page.docs_missing', { n: missing })}</span>}
+  </>;
+}
+
+/** A route's papers: each kind the school keeps, its number and when it runs out. */
+function DocsDialog({ route, types, onClose, onDone }: { route: BusRouteRow; types: TransportDocType[]; onClose: () => void; onDone: (m: string) => void }) {
+  const app = useApp();
+  const shake = useShake();
+  const [docs, setDocs] = useState(() => types.map((t) => { const d = route.documents.find((x) => x.type === t.key); return { type: t.key, number: d?.number ?? '', expiresOn: d?.expiresOn ?? '' }; }));
+  const [err, setErr] = useState<Record<string, string>>({});
+  const set = (i: number, k: 'number' | 'expiresOn', v: string) => { setDocs((l) => l.map((d, j) => (j === i ? { ...d, [k]: v } : d))); setErr({}); };
+  const holder = { vehicle: tr('admin.transport_page.of_vehicle'), driver: tr('admin.transport_page.of_driver'), attendant: tr('admin.transport_page.of_attendant') };
+  const save = useMutation({
+    mutationFn: () => app.api.transport.documents(route.id, { docs: docs.map((d) => ({ type: d.type, number: d.number.trim(), expiresOn: d.expiresOn || null })) }),
+    onSuccess: () => onDone(tr('admin.transport_page.docs_saved', { name: route.name })),
+    onError: (e) => { setErr(problem(e)); shake.hit(); },
+  });
+  return (
+    <Dialog title={tr('admin.transport_page.documents_of', { name: route.name })} onClose={onClose} width={640} shake={shake.cls}>
+      <div className="stack">
+        <p className="help" style={{ margin: 0 }}>{tr('admin.transport_page.documents_help')}</p>
+        {types.map((t, i) => (
+          <div key={t.key} className="two">
+            <Field label={`${itemName(t)} · ${holder[t.of]}`} value={docs[i]!.number} onChange={(v) => set(i, 'number', v)} placeholder={tr('admin.transport_page.doc_number')} maxLength={60} />
+            <DateField label={tr('admin.transport_page.runs_out_on')} value={docs[i]!.expiresOn} onChange={(v) => set(i, 'expiresOn', v)} />
+          </div>
+        ))}
+        <FormError err={err} />
+        <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
+          <button className="btn" onClick={onClose}>{tr('admin.transport_page.cancel')}</button>
+          <button className="btn pri" disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending ? tr('admin.transport_page.saving') : tr('admin.transport_page.save')}</button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 function BillDialog({ route, onClose, onDone }: { route: BusRouteRow; onClose: () => void; onDone: (m: string) => void }) {
   const app = useApp();
   const shake = useShake();

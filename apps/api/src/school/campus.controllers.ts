@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import {
-  TaxStatementQuery, SeatingInput, type SeatingOptions, AlbumInput, BookInput, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, RouteBill, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
+  TaxStatementQuery, SeatingInput, type SeatingOptions, AlbumInput, BookInput, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, RouteBill, TransportDocsPut, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
   type AlbumRow, type BookRow, type BusRouteRow, type FileRow, type FileUpload, type LibraryView, type LoanRow, type OnlinePaymentRow, type PhotoRow, type PromotionPreview,
   type ReconRow, type RefundRow, type ReservationRow, type SchoolChannels, type TransportView, type YearView, CAPABILITY_LABELS, GiveBack, CancelReservation, DOC_KINDS, DocTemplate, type DocKind,
 } from '@tangent/contracts';
@@ -237,6 +237,9 @@ export class TransportController {
 
   @Delete('routes/:id') @RequireModule('transport.routes') @HttpCode(204) @Require('transport.write')
   remove(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<void> { return this.tr.deleteRoute(t, u, id); }
+
+  @Put('routes/:id/documents') @RequireModule('transport.routes') @Require('transport.write')
+  documents(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(TransportDocsPut)) b: TransportDocsPut): Promise<BusRouteRow> { return this.tr.putDocuments(t, u, id, b); }
 
   @Put('riders') @HttpCode(204) @Require('transport.write')
   rider(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(RiderInput)) b: RiderInput): Promise<void> { return this.tr.setRider(t, u, b); }

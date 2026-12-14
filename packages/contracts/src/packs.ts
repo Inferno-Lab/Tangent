@@ -150,8 +150,15 @@ const US_REGISTERS: ReportDef[] = [
     columns: ['class', 'student'], group: { count: 'Days marked', sum: ['present'], avg: [] } }),
 ];
 
+/** A document a route's vehicle, driver or attendant must hold (transport.documents). */
+const busDoc = (key: string, name: string, of: 'vehicle' | 'driver' | 'attendant' = 'vehicle', remindDays = 30) => ({ key, name, of, remindDays });
+
 export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   IN: {
+    // The Supreme Court's and CBSE's bus-safety rules: the vehicle's papers, a speed governor, a verified driver and a woman attendant.
+    'transport.documents': [busDoc('registration', 'Registration certificate'), busDoc('fitness', 'Fitness certificate'), busDoc('permit', 'Permit'), busDoc('insurance', 'Insurance'),
+      busDoc('puc', 'Pollution under control certificate', 'vehicle', 15), busDoc('speed_governor', 'Speed governor certificate'), busDoc('licence', 'Driving licence', 'driver'),
+      busDoc('police', 'Police verification', 'driver', 60), busDoc('attendant_police', 'Police verification', 'attendant', 60)],
     'privacy.consentAge': 18, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
     'privacy.notice': '{school} keeps the personal data it needs to run the school: who your child is, their attendance, homework, results, fees and messages. We use it only for that, never for advertising, and we do not sell it. We follow the Digital Personal Data Protection Act, 2023: a parent or guardian consents for a child under 18. You may ask for a summary of your data, its correction or its erasure, and name someone to act for you; write to our grievance officer, below.',
     'fees.paymentMethods': [method('cash', 'Cash', 'cash'), method('upi', 'UPI', 'wallet'), method('card', 'Card', 'card'), method('netbanking', 'Net banking', 'bank'), method('cheque', 'Cheque', 'cheque')],
@@ -224,6 +231,8 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'certificates.types': certificates({ transfer: { name: 'Transfer certificate', text: 'Name: {student}\nAdmission number: {admissionNo}\nFather’s name: {father}\nMother’s name: {mother}\nNationality: {custom.nationality}\nSocial category: {custom.social_category}\nDate of birth: {dob} ({dobInWords})\nDate of admission: {admittedOn}\nClass last studied: {class} ({classInWords})\nLast exam and its result: {lastResult}\nSubjects studied: {subjects}\nQualified for promotion: {promoted}\nFees paid up to: {feesPaidUpTo}\nFee concession: {concession}\nWorking days: {workingDays}\nDays present: {daysPresent}\nNCC, scouts or games: {custom.activities}\nConduct: {custom.conduct}\nDate of application: {appliedOn}\nDate of leaving: {leftOn}\nReason for leaving: {leavingReason}\nDate of issue: {date}\nAffiliation number: {school.affiliation_no}\nUDISE code: {school.udise}' } }),
   },
   GB: {
+    'transport.documents': [busDoc('mot', 'MOT certificate'), busDoc('insurance', 'Insurance'), busDoc('operator', 'Operator licence or section 19 permit'),
+      busDoc('licence', 'Driving licence (D1 or D category)', 'driver'), busDoc('dbs', 'Enhanced DBS check', 'driver', 60), busDoc('escort_dbs', 'Enhanced DBS check', 'attendant', 60)],
     'privacy.consentAge': 13, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
     'privacy.notice': "{school} is the controller of the personal data it keeps to educate and look after your child: who they are, their attendance, work, results, fees and messages. We use it under UK GDPR and the Data Protection Act 2018, for our public task and to keep children safe, never for advertising. You may ask for a copy of your data, its correction or erasure, and complain to the Information Commissioner's Office. Our data protection officer's details are below.",
     'fees.paymentMethods': [method('cash', 'Cash', 'cash'), method('card', 'Card', 'card'), method('bank', 'Bank transfer', 'bank'), method('direct-debit', 'Direct Debit', 'bank'), method('cheque', 'Cheque', 'cheque')],
@@ -252,6 +261,8 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     }, [{ key: 'reference', name: 'Reference', text: 'I am pleased to write about {student}, a pupil at {school} since {admittedOn}, now in {class}.\nAttendance this year: {attendancePct}.\nBehaviour: {custom.conduct}\nClubs, sport and responsibilities: {custom.activities}\nLast results: {lastResult}\nWritten for {purpose}.', series: '', fee: 0, noDues: false, families: true, leavers: true, once: false, duplicates: true, duplicateFee: 0 }]),
   },
   US: {
+    'transport.documents': [busDoc('inspection', 'Annual school bus inspection'), busDoc('registration', 'Registration'), busDoc('insurance', 'Insurance'),
+      busDoc('cdl', 'Commercial driver’s license (S endorsement)', 'driver'), busDoc('medical', 'DOT medical card', 'driver'), busDoc('background', 'Background check', 'driver', 60)],
     'privacy.consentAge': 13, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
     'privacy.notice': "{school} keeps education records to run the school: who your child is, their attendance, work, grades, fees and messages. Under FERPA you may inspect your child's records, ask us to correct them, and consent before we share them, except as the law allows. We do not use them for advertising. For children under 13 we follow COPPA. Our records officer's details are below.",
     'fees.paymentMethods': [method('cash', 'Cash', 'cash'), method('card', 'Card', 'card'), method('check', 'Check', 'cheque'), method('ach', 'ACH transfer', 'bank')],
@@ -270,6 +281,8 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'certificates.types': certificates({}, [{ key: 'transcript', name: 'Transcript', text: 'Student: {student}, born {dob}. State student ID: {custom.state_id}\nEnrolled at {school} since {admittedOn}.\n{results}\nAttendance this year: {attendancePct}.\nNCES school ID: {school.nces_id}', series: 'TR-{yyyy}-{seq:4}', fee: 0, noDues: false, families: true, leavers: true, once: false, duplicates: true, duplicateFee: 0 }]),
   },
   AE: {
+    'transport.documents': [busDoc('registration', 'Vehicle registration (Mulkiya)'), busDoc('insurance', 'Insurance'), busDoc('rta', 'School transport permit'),
+      busDoc('licence', 'Driving licence', 'driver'), busDoc('attendant_cert', 'Bus supervisor certificate', 'attendant')],
     'privacy.consentAge': 18, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
     'privacy.notice': '{school} keeps the personal data it needs to run the school: who your child is, their attendance, work, results, fees and messages. We follow the Personal Data Protection Law (Federal Decree-Law No. 45 of 2021) and the rules of the education authority: a parent or guardian consents for a child under 18. You may ask for access to your data, its correction or erasure; write to our data protection officer, below.',
     'fees.paymentMethods': [method('cash', 'Cash', 'cash'), method('card', 'Card', 'card'), method('bank', 'Bank transfer', 'bank'), method('cheque', 'Cheque', 'cheque')],
