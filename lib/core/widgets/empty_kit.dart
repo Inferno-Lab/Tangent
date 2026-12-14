@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/tokens.dart';
@@ -27,6 +28,7 @@ enum EmptyArt {
   transport,
   library,
   leave,
+  service,
   notifications,
   teacher,
   rollCall,
@@ -620,6 +622,18 @@ Widget _scene(BuildContext context, EmptyArt art) {
           Container(height: 6, width: 220, decoration: BoxDecoration(color: c.line2, borderRadius: BorderRadius.circular(AppRadius.hair))),
           const SizedBox(height: 10),
           Beat(4, _tag(context, 'art.on_loan'.tr, c.lateSoft, c.lateText), pop: true),
+        ],
+      );
+    // A service book fills in: a degree, an increment, and a document that will need renewing.
+    case EmptyArt.service:
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Beat(1, _row(context, PhosphorIconsRegular.graduationCap, blue.soft, blue.ink, 'art.svc_degree'.tr, 'art.svc_degree_line'.tr)),
+          const SizedBox(height: 8),
+          Beat(2, _row(context, PhosphorIconsRegular.trendUp, c.okSoft, c.okText, 'art.svc_increment'.tr, 'art.svc_increment_line'.tr)),
+          const SizedBox(height: 8),
+          Beat(3, _row(context, PhosphorIconsRegular.identificationCard, c.lateSoft, c.lateText, 'art.svc_document'.tr, 'art.svc_document_line'.tr)),
         ],
       );
     // A request is written, sent and approved.

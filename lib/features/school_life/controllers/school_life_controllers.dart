@@ -364,3 +364,11 @@ class OptionsController extends GetxController with Loadable {
     if (ok) await load();
   }
 }
+
+/// A member of staff's own service book, as the office keeps it: read only.
+class ServiceBookController extends GetxController with Loadable {
+  List<ServiceEntry> entries = const [];
+
+  @override
+  Future<void> load() => run(() async => entries = await _repo.serviceBook(), isEmpty: () => entries.isEmpty);
+}

@@ -49,7 +49,7 @@ describe('a school gets only what it has', () => {
   const call = (r: (typeof ROUTES)[number]) => h.call(r.method, r.url.replace(/:\w+/g, 'x'), { token, body: r.method === 'GET' ? undefined : {} });
 
   it('with only the core module, every other route answers “not in your plan”', async () => {
-    await h.entitle({ modules: ['people'], features: { 'people.admissions': false, 'school.options': false } });
+    await h.entitle({ modules: ['people'], features: { 'people.admissions': false, 'people.serviceBook': false, 'school.options': false } });
     const gated = ROUTES.filter((r) => !r.open && r.module && r.module !== 'core' && r.module !== 'people');
     expect(gated.length).toBeGreaterThan(60);
     const leaks: string[] = [];

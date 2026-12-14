@@ -161,6 +161,19 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   IN: {
     // The Supreme Court's and CBSE's bus-safety rules: the vehicle's papers, a speed governor, a verified driver and a woman attendant.
     'transport.needsAttendant': true,
+    // A teacher's eligibility (NCTE: B.Ed or D.El.Ed with CTET or the state's TET) and the papers a school keeps on its staff.
+    'staff.qualifications': [{ key: 'bed', name: 'B.Ed' }, { key: 'deled', name: 'D.El.Ed' }, { key: 'med', name: 'M.Ed' }, { key: 'ntt', name: 'Nursery teacher training' },
+      { key: 'ctet', name: 'CTET' }, { key: 'tet', name: 'State TET' }, { key: 'pg', name: 'Postgraduate degree' }, { key: 'ug', name: 'Graduate degree' }],
+    'staff.documents': [{ key: 'police', name: 'Police verification', remindDays: 30 }, { key: 'medical', name: 'Medical fitness certificate', remindDays: 30 }],
+    // The Maternity Benefit Act's 26 weeks, child care leave, leave on duty and a day off for one worked: the last three keep no balance.
+    'staffLeave.types': [{ key: 'casual', name: 'Casual leave', days: 12, accrual: 'year', carry: 0, halfDays: true, paid: true },
+      { key: 'sick', name: 'Sick leave', days: 10, accrual: 'year', carry: 0, halfDays: true, paid: true },
+      { key: 'earned', name: 'Earned leave', days: 15, accrual: 'month', carry: 30, halfDays: false, paid: true },
+      { key: 'maternity', name: 'Maternity leave', days: 182, accrual: 'year', carry: 0, halfDays: false, paid: true },
+      { key: 'ccl', name: 'Child care leave', days: 0, accrual: 'year', carry: 0, halfDays: false, paid: true },
+      { key: 'duty', name: 'Duty leave', days: 0, accrual: 'year', carry: 0, halfDays: true, paid: true },
+      { key: 'comp', name: 'Compensatory off', days: 0, accrual: 'year', carry: 0, halfDays: true, paid: true },
+      { key: 'unpaid', name: 'Unpaid leave', days: 0, accrual: 'year', carry: 0, halfDays: true, paid: false }],
     'library.classification': 'ddc',
     // NEP 2020: Class 1 at six on the cut-off day (31 March here; each state sets its own, which the school changes).
     'admissions.ageCutoff': '03-31', 'admissions.ageRules': [{ key: 'nep', grades: [1], minYears: 6, maxYears: 0 }, { key: 'foundational', grades: [-2, -1, 0], minYears: 3, maxYears: 0 }],
@@ -251,6 +264,9 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   },
   GB: {
     'library.classification': 'ddc',
+    // Qualified teacher status and the checks KCSIE asks a school to keep on its staff (renewal is the school's policy).
+    'staff.qualifications': [{ key: 'qts', name: 'Qualified teacher status (QTS)' }, { key: 'pgce', name: 'PGCE' }, { key: 'npqh', name: 'NPQH' }, { key: 'degree', name: 'Degree' }],
+    'staff.documents': [{ key: 'dbs', name: 'Enhanced DBS check', remindDays: 60 }, { key: 'rtw', name: 'Right to work', remindDays: 60 }, { key: 'first_aid', name: 'First aid certificate', remindDays: 30 }],
     // In England a family has about two weeks to accept a place, and a child starts Reception the September after turning four.
     'admissions.acceptDays': 14, 'admissions.ageCutoff': '08-31', 'admissions.ageRules': [{ key: 'reception', grades: [0], minYears: 4, maxYears: 5 }],
     // The usual oversubscription order (looked-after children, then siblings, then staff), as points; some schools keep pupil premium places.
@@ -290,6 +306,9 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   },
   US: {
     'library.classification': 'ddc',
+    // A state's teaching license and the checks a district keeps: each renews on its own cycle.
+    'staff.qualifications': [{ key: 'license', name: 'State teaching license' }, { key: 'med', name: 'Master’s in education' }, { key: 'nbct', name: 'National Board Certification' }, { key: 'bachelor', name: 'Bachelor’s degree' }],
+    'staff.documents': [{ key: 'license', name: 'Teaching license', remindDays: 90 }, { key: 'background', name: 'Background check', remindDays: 60 }, { key: 'tb', name: 'TB test', remindDays: 30 }],
     // Most districts take kindergarten at five by 1 September; a school sets its own district's day.
     'admissions.ageCutoff': '09-01', 'admissions.ageRules': [{ key: 'k', grades: [0], minYears: 5, maxYears: 0 }], 'admissions.acceptDays': 10,
     'transport.documents': [busDoc('inspection', 'Annual school bus inspection'), busDoc('registration', 'Registration'), busDoc('insurance', 'Insurance'),

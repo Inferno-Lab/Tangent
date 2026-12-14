@@ -239,6 +239,29 @@ export const StaffPatch = z.object({
 });
 export type StaffPatch = z.infer<typeof StaffPatch>;
 
+/**
+ * A line in a member of staff's service book (docs/module-plan.md §5.10): a qualification (its type from staff.qualifications),
+ * confirmation, an increment or promotion (with the pay it brings), a transfer, a document they hold (its type from
+ * staff.documents, with when it runs out), or a note.
+ */
+export const SERVICE_KINDS = ['qualification', 'confirmation', 'increment', 'promotion', 'transfer', 'document', 'note'] as const;
+export type ServiceKind = (typeof SERVICE_KINDS)[number];
+export const ServiceEntryPut = z.object({
+  kind: z.enum(SERVICE_KINDS),
+  /** The qualification's or document's type key; empty for the other kinds. */
+  type: z.string().trim().max(40).default(''),
+  on: IsoDate.nullable().default(null),
+  /** When a document runs out (null: it does not). */
+  until: IsoDate.nullable().default(null),
+  /** The qualification's institution, the new designation, the place transferred to, the document's number. */
+  title: z.string().trim().max(120).default(''),
+  detail: z.string().trim().max(1000).default(''),
+  /** The monthly pay an increment or promotion brings. */
+  amount: z.number().min(0).max(10_000_000).nullable().default(null),
+});
+export type ServiceEntryPut = z.infer<typeof ServiceEntryPut>;
+export interface ServiceEntry { id: string; kind: ServiceKind; type: string; /** The type's name in the reader's language; the key for a type the school removed. */ typeName: string; on: string | null; until: string | null; title: string; detail: string; amount: number | null; byName: string }
+
 /** An enquiry's stage: 'enquiry', one of the school's own stages (admissions.stages), 'enrolled' or 'declined'. */
 export type EnquiryStage = string;
 
@@ -710,6 +733,7 @@ export const MESSAGE_EVENTS: MessageEvent[] = localized([
   { key: 'exam.rechecked', label: 'Recheck done', to: 'families', vars: ['student', 'subject', 'marks', 'app'], text: '{subject} for {student} was rechecked: {marks}. See the result in the {app} app.', defaults: { push: true, sms: true, email: true }, opens: '/results', needs: 'exams' },
   { key: 'attendance.condoned', label: 'Low attendance excused', to: 'families', vars: ['student'], text: 'The school excused {student}’s low attendance: {student} may sit the final exams.', defaults: { push: true, sms: false, email: true }, opens: '/attendance', needs: 'attendance.condonation' },
   { key: 'attendance.notCondoned', label: 'Low attendance not excused', to: 'families', vars: ['student', 'note'], text: 'The school did not excuse {student}’s low attendance: {note}', defaults: { push: true, sms: false, email: true }, opens: '/attendance', needs: 'attendance.condonation' },
+  { key: 'staff.documentDue', label: 'A staff document runs out soon', to: 'staff', vars: ['name', 'document', 'date', 'days'], text: '{name}’s {document} runs out on {date} ({days}). Renew it and write the new date in their service book.', defaults: { push: true, sms: false, email: true }, needs: 'people.serviceBook' },
   { key: 'transport.documentDue', label: 'A bus document runs out soon', to: 'staff', vars: ['document', 'route', 'date', 'days'], text: '{document} of {route} runs out on {date} ({days}). Renew it and write the new date in Transport.', defaults: { push: true, sms: false, email: true }, needs: 'transport.routes' },
   { key: 'exam.reopened', label: 'Results corrected', to: 'families', vars: ['student', 'exam', 'note', 'app'], text: 'Results for {exam} were corrected: {note}. See {student}’s marks in the {app} app.', defaults: { push: true, sms: true, email: false }, opens: '/results', needs: 'exams' },
   { key: 'chat.message', label: 'New message in a conversation', to: 'families', vars: ['from', 'text'], text: '{from}: {text}', defaults: { push: true, sms: false, email: false }, opens: '/chat', needs: 'chat' },

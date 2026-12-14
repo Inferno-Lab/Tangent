@@ -15,7 +15,7 @@ import { GradingSchemes } from './grading.js';
 import { AssessmentStructures, ReportAreas } from './assessment.js';
 import { Concessions, FeePlans } from './fee-plans.js';
 import { DocTemplates } from './templates.js';
-import { DEFAULT_LEAVE_TYPES, LeaveTypes, readPlace, STAFF_CHECK_IN } from './staff-time.js';
+import { DEFAULT_LEAVE_TYPES, LeaveTypes, readPlace, STAFF_CHECK_IN, StaffDocType } from './staff-time.js';
 import { DEFAULT_DIARY_KINDS, DIARY_WRITERS } from './diary.js';
 import { DEFAULT_ID_TYPES, DEFAULT_VISITOR_PURPOSES } from './visitors.js';
 import { CertificateTypes, DEFAULT_CERTIFICATE_TYPES } from './certificates.js';
@@ -413,6 +413,8 @@ export const SchoolSettingsSchema = z.object({
   'lists.genders': schoolList(DEFAULT_GENDERS),
   'lists.relationships': schoolList(DEFAULT_RELATIONSHIPS),
   'lists.bloodGroups': schoolList(DEFAULT_BLOOD_GROUPS),
+  'staff.qualifications': z.array(ListItem).max(60).default([]),
+  'staff.documents': z.array(StaffDocType).max(30).refine((l) => new Set(l.map((d) => d.key)).size === l.length, 'Two documents have the same key').default([]),
   // The languages the school teaches in, where it has more than one (English, Gujarati, Hindi…): each class is taught in one. None:
   // a school of one medium, which is never asked for one.
   'classes.mediums': schoolList([], 0, 12),

@@ -49,6 +49,7 @@ import { PaymentsService } from './school/payments.service.js';
 import { TransportService } from './school/transport.service.js';
 import { YearService } from './school/year.service.js';
 import { FamilyStaffTimeController, StaffTimeController, StaffTimeService } from './school/staff-time.js';
+import { FamilyServiceBookController, ServiceBookController, ServiceBookService } from './school/service-book.js';
 import { DiaryController, DiaryService, FamilyDiaryController } from './school/diary.service.js';
 import { FamilyMeetingsController, MeetingsController, MeetingsService } from './school/meetings.service.js';
 import { FamilyVisitorsController, VisitorsController, VisitorsService } from './school/visitors.service.js';
@@ -84,7 +85,7 @@ export class AppModule {
       module: AppModule,
       controllers: [
         FamilyAccountController, FormsController, FamilyFormsController, PhotoZipController, CardBatchesController, ReportSchedulesController,
-        StaffTimeController, FamilyStaffTimeController, DiaryController, FamilyDiaryController, MeetingsController, FamilyMeetingsController, VisitorsController, FamilyVisitorsController,
+        StaffTimeController, FamilyStaffTimeController, ServiceBookController, FamilyServiceBookController, DiaryController, FamilyDiaryController, MeetingsController, FamilyMeetingsController, VisitorsController, FamilyVisitorsController,
         CertificatesController, FamilyCertificatesController, YearResultsController, FamilyYearResultsController, FamilyStandingController, OptionsController, FamilyOptionsController,
         AuthController, MeController, ClassesController, StudentsController, AttendanceController, FeesController, ApprovalsController, NoticesController,
         TimetableController, DashboardController, SettingsController, HealthController, LearningController, PeopleController, OfficeController, FamilyController, ErrorsController, I18nController, ChangeRequestsController, SetupController, MovingInController,
@@ -98,7 +99,7 @@ export class AppModule {
         Shutdown,
         TenantService, AuthService, AuditService, Messenger, SettingsService, StudentsService, AttendanceService, FeesService, ApprovalsService, TimetableService, DashboardService, MetricsService, LearningService, PeopleService, OfficeService, FamilyService, StreamService, ChatService, NoticesService, SweepService, ErrorReports, SetupService, MovingInService,
         HubService, FilesService, PaymentsService, DocumentsService, LibraryService, FormsService, PhotoZipService, CardBatches, ReportSchedules, TransportService, GalleryService, YearService,
-        StaffTimeService, DiaryService, MeetingsService, VisitorsService, CertificatesService, YearResultsService, OptionsService, BirthdaysService,
+        StaffTimeService, ServiceBookService, DiaryService, MeetingsService, VisitorsService, CertificatesService, YearResultsService, OptionsService, BirthdaysService,
         // Order matters: find the school, then the person, then what they may do.
         { provide: APP_GUARD, useClass: TenantGuard },
         { provide: APP_GUARD, useClass: AuthGuard },

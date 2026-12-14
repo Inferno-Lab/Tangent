@@ -104,18 +104,20 @@ class MoreView extends GetView<MoreController> {
     ];
   }
 
-  /// A teacher's day: checking in and out, and their leave.
+  /// A teacher's day (checking in and out, and their leave) and their service book, as far as the school keeps them.
   Widget? _day(BuildContext context) {
-    if (!SchoolConfig.has('staffAttendance')) return null;
+    final days = SchoolConfig.has('staffAttendance');
+    final book = SchoolConfig.hasFeature('people.serviceBook');
+    if (!days && !book) return null;
     final time = Get.isRegistered<StaffTimeController>() ? Get.find<StaffTimeController>() : null;
     final d = time?.day.value;
     final balance = d?.balances.where((b) => b.available != null).firstOrNull;
     String hm(DateTime t) => DateFormat.jm().format(t);
     void go() => unawaited(Get.toNamed<void>(AppRoutes.staffMe));
     return _Card(
-      title: 'more.your_day'.tr,
+      title: days ? 'more.your_day'.tr : 'more.your_record'.tr,
       children: [
-        if (d != null)
+        if (days && d != null)
           _Line(
             leading: const _Square(PhosphorIconsRegular.clockUser, 'teal', size: 48),
             title: d.checkIn == null ? 'more.not_in'.tr : 'staff.in_at'.trp({'time': hm(d.checkIn!)}),
@@ -135,13 +137,22 @@ class MoreView extends GetView<MoreController> {
                 ? Obx(() => Btn('staff.check_out', small: true, height: 44, pill: true, kind: BtnKind.quiet, loading: time!.busy.value, action: time.checkOut))
                 : null,
           ),
-        _Line(
-          leading: const _Square(PhosphorIconsRegular.calendarX, 'teal', size: 48),
-          title: 'more.your_leave'.tr,
-          line: balance == null ? 'more.leave_ask'.tr : 'more.leave_left'.trp({'n': _days(balance.available!), 'type': balance.name}),
-          onTap: go,
-          end: _caret(context),
-        ),
+        if (days)
+          _Line(
+            leading: const _Square(PhosphorIconsRegular.calendarX, 'teal', size: 48),
+            title: 'more.your_leave'.tr,
+            line: balance == null ? 'more.leave_ask'.tr : 'more.leave_left'.trp({'n': _days(balance.available!), 'type': balance.name}),
+            onTap: go,
+            end: _caret(context),
+          ),
+        if (book)
+          _Line(
+            leading: const _Square(PhosphorIconsRegular.bookOpenText, 'teal', size: 48),
+            title: 'more.service_book'.tr,
+            line: 'more.service_book_line'.tr,
+            onTap: () => unawaited(Get.toNamed<void>(AppRoutes.serviceBook)),
+            end: _caret(context),
+          ),
       ],
     );
   }

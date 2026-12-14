@@ -36,6 +36,11 @@ class StaffTimeBinding extends Bindings {
   void dependencies() => Get.lazyPut(StaffTimeController.new, fenix: true);
 }
 
+class ServiceBookBinding extends Bindings {
+  @override
+  void dependencies() => Get.lazyPut(ServiceBookController.new, fenix: true);
+}
+
 class TeacherDiaryBinding extends Bindings {
   @override
   void dependencies() => Get.lazyPut(TeacherDiaryController.new, fenix: true);

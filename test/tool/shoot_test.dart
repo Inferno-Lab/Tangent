@@ -76,6 +76,7 @@ const _teacher = [
   AppRoutes.teacherGrade,
   AppRoutes.teacherNotice,
   AppRoutes.staffMe,
+  AppRoutes.serviceBook,
   AppRoutes.teacherDiary,
   AppRoutes.teacherMeetings,
   AppRoutes.inviteVisitor,

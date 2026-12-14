@@ -40,6 +40,7 @@ import 'package:tangent/features/school_life/screens/diary_view.dart';
 import 'package:tangent/features/school_life/screens/gate_pass_view.dart';
 import 'package:tangent/features/school_life/screens/invite_view.dart';
 import 'package:tangent/features/school_life/screens/meetings_view.dart';
+import 'package:tangent/features/school_life/screens/service_book_view.dart';
 import 'package:tangent/features/school_life/screens/staff_time_view.dart';
 import 'package:tangent/features/exams_results/screens/exam_timetable_view.dart';
 import 'package:tangent/features/teacher_tools/screens/roster_view.dart';
@@ -104,6 +105,7 @@ class AppPages {
     _page(AppRoutes.examTimetable, const ExamTimetableView(), ExamTimetableBinding()),
     _page(AppRoutes.forms, const FormsView(), FormsBinding()),
     _page(AppRoutes.staffMe, const StaffTimeView(), StaffTimeBinding()),
+    _page(AppRoutes.serviceBook, const ServiceBookView(), ServiceBookBinding()),
     _page(AppRoutes.diary, const DiaryView(), DiaryBinding()),
     _page(AppRoutes.teacherDiary, const TeacherDiaryView(), TeacherDiaryBinding()),
     _page(AppRoutes.meetings, const MeetingsView(), MeetingsBinding()),

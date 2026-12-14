@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { schoolToday, tx, type CustomFieldsSetting, type CustomValues, type StaffRow, shownFields } from '@tangent/contracts';
 import { CustomFieldInputs, DateField, Dialog, Field, NumberField, PhoneField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t as tr, saveFile, FormError } from '@tangent/web-ui';
+import { ServiceBook } from './ServiceBook';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Avatar, Ico, problem, useCountry, useSchoolConfig, useSetting } from '../../app/kit';
@@ -23,8 +24,11 @@ export function StaffPage() { const app = useApp();
   const [role, setRole] = useState('');
   const [show, setShow] = useState<Show>('all');
   const [editing, setEditing] = useState<StaffRow | 'new' | 'import' | null>(null);
+  const [book, setBook] = useState<StaffRow | null>(null);
   const list = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list() });
   const canWrite = app.user.permissions.includes('staff.write');
+  // The service book is the office's (staff.write), where the school keeps one.
+  const books = canWrite && !!cfg?.features.includes('people.serviceBook');
   // Periods a week come from the timetable, so the column is there only when the school has it.
   const periods = !!cfg?.modules.includes('timetable');
   const all = list.data ?? [];
@@ -55,7 +59,9 @@ export function StaffPage() { const app = useApp();
       </>}
       overlays={<>
         {editing === 'import' && <ImportDialog kind="staff" onClose={() => setEditing(null)} onDone={(msg) => { setEditing(null); refresh(qc); if (msg) say(msg); }} />}
-        {editing && editing !== 'import' && <StaffDialog person={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDone={(msg) => { setEditing(null); refresh(qc); say(msg); }} />}
+        {editing && editing !== 'import' && <StaffDialog person={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDone={(msg) => { setEditing(null); refresh(qc); say(msg); }}
+          onBook={books && editing !== 'new' ? () => { setBook(editing); setEditing(null); } : undefined} />}
+        {book && <ServiceBook person={book} onClose={() => setBook(null)} />}
       </>}>
       {all.length === 0 ? (
         <div><EmptyState scene="staff" onAction={canWrite ? () => setEditing('new') : undefined} onLink={canWrite ? () => setEditing('import') : undefined} /></div>
@@ -109,7 +115,7 @@ export function StaffPage() { const app = useApp();
   );
 }
 
-function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onClose: () => void; onDone: (msg: string) => void }) { const app = useApp();
+function StaffDialog({ person, onClose, onDone, onBook }: { person: StaffRow | null; onClose: () => void; onDone: (msg: string) => void; onBook?: () => void }) { const app = useApp();
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: app.api.subjects, staleTime: 10 * 60_000 });
   const roles = useQuery({ queryKey: ['roles'], queryFn: app.api.roles.list, staleTime: 60_000 });
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list() });
@@ -230,7 +236,8 @@ function StaffDialog({ person, onClose, onDone }: { person: StaffRow | null; onC
           <button className={`btn ${person.status === 'active' ? 'dng' : ''}`} disabled={toggle.isPending} onClick={() => toggle.mutate()}>{person.status === 'active' ? tr('admin.staff_page.switch_off') : tr('admin.staff_page.switch_on')}</button>
           {person.status === 'active' && person.access === 'signed_in' && <button className="btn" disabled={renew.isPending} onClick={() => renew.mutate()} data-tip={tr('admin.staff_page.new_authenticator_tip')}>{tr('admin.staff_page.new_authenticator')}</button>}
         </span> : <span />}
-        <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <span style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          {person && onBook && <button className="btn" onClick={onBook}>{tr('admin.staff_page.service_book')}</button>}
           <button className="btn" onClick={onClose}>{ro ? tr('admin.staff_page.close') : tr('admin.staff_page.cancel')}</button>
           {!ro && <button className="btn pri" disabled={save.isPending} onClick={go}>{save.isPending ? tr('admin.staff_page.saving') : person ? tr('admin.staff_page.save') : tr('admin.staff_page.add_and_send_invite')}</button>}
         </span>

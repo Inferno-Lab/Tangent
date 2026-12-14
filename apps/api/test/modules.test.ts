@@ -175,6 +175,49 @@ describe('staff and roles', () => {
   }, 30_000);
 });
 
+describe('service book', () => {
+  it('keeps a member of staff’s qualifications, pay changes and documents, reminds before one runs out, and shows them their own', async () => {
+    const cfg = (await get('/v1/config')).json.settings;
+    expect(cfg['staff.qualifications'].map((x: any) => x.key), 'the India pack names the teaching qualifications').toEqual(expect.arrayContaining(['bed', 'ctet', 'tet']));
+    expect(cfg['staffLeave.types'].map((x: any) => x.key)).toEqual(expect.arrayContaining(['maternity', 'ccl', 'duty', 'comp']));
+    const doc = cfg['staff.documents'].find((x: any) => x.key === 'police');
+    const id = await h.userId(h.people.classTeacher.email);
+    const teacher = await h.login(h.people.classTeacher.email);
+    const book = `/v1/staff/${id}/service`;
+    const made: string[] = [];
+    try {
+      expect((await send('POST', book, { kind: 'qualification', type: 'nope' })).json.fields, 'only the school’s types').toHaveProperty('type');
+      expect((await send('POST', book, { kind: 'note', amount: 100 })).json.fields).toHaveProperty('amount');
+      expect((await send('POST', book, { kind: 'document', type: 'police', on: '2026-06-01', until: '2026-05-01' })).json.fields).toHaveProperty('until');
+      const q = await send('POST', book, { kind: 'qualification', type: 'bed', on: '2015-05-30', title: 'Pune University' });
+      expect(q.status).toBe(201);
+      const inc = await send('POST', book, { kind: 'increment', on: '2025-04-01', amount: 42000, detail: 'Annual increment' });
+      const paper = await send('POST', book, { kind: 'document', type: 'police', on: schoolToday(), until: addDays(schoolToday(), doc.remindDays), title: 'PV/1' });
+      made.push(q.json.id, inc.json.id, paper.json.id);
+      expect((await get(book)).json.map((e: any) => e.kind)).toEqual(['document', 'increment', 'qualification']);
+      expect((await send('PUT', `${book}/${inc.json.id}`, { kind: 'increment', on: '2025-04-01', amount: 43000 })).json.amount).toBe(43000);
+      // The person reads their own book in the app; someone who may only see staff does not read anyone's.
+      expect((await h.call('GET', '/v1/f/staff/service', { token: teacher })).json).toHaveLength(3);
+      expect((await h.call('GET', book, { token: teacher })).status).toBe(403);
+      // Due its first reminder today: the office and the person are told.
+      const svc = h.app.get((await import('../src/school/service-book.js')).ServiceBookService);
+      const tenant = await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug);
+      expect(await svc.remind(tenant)).toMatch(/^1 staff documents run out soon, [1-9]\d* told$/);
+      // The school can turn the service book off: its routes close and nothing is reminded.
+      await h.entitle({ features: { 'people.serviceBook': false } });
+      try {
+        expect((await get(book)).status).toBe(423);
+        // A tenant resolved before the change holds the old entitlement, as the daily job never does.
+        const off = await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug);
+        expect(await svc.remind(off)).toBe('The service book is off.');
+      } finally { await h.entitle({ features: {} }); }
+    } finally {
+      for (const e of made) if (e) await send('DELETE', `${book}/${e}`);
+    }
+    expect((await get(book)).json).toEqual([]);
+  });
+});
+
 describe('admissions', () => {
   it('moves an application through the stages and enrols the child as a student', async () => {
     const list = (await get('/v1/admissions')).json;

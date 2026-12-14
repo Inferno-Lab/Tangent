@@ -13,6 +13,7 @@ abstract final class AppRoutes {
   static const examTimetable = '/exams/timetable';
   static const forms = '/forms';
   static const staffMe = '/staff/me';
+  static const serviceBook = '/staff/service';
   static const diary = '/diary';
   static const teacherDiary = '/teacher/diary';
   static const meetings = '/meetings';

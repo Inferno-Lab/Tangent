@@ -166,6 +166,11 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'lists.genders': { group: 'people', label: 'Genders', kind: 'list', max: 40, help: 'What the office can choose on a student’s record and in an import. Retire one rather than remove it, so records that use it keep their word.' },
   'lists.relationships': { group: 'people', label: 'How guardians are related', kind: 'list', max: 40, help: 'Mother, grandparent, carer…: chosen on each guardian of a student.' },
   'lists.bloodGroups': { group: 'people', label: 'Blood groups', kind: 'list', max: 40 },
+  'staff.qualifications': { group: 'people', label: 'Qualifications', kind: 'list', max: 60, help: 'The qualifications a service book records (a teaching degree, an eligibility test).' },
+  'staff.documents': { group: 'people', label: 'Documents kept for staff', kind: 'rows', max: 30, help: 'The papers the school keeps for each member of staff, and how many days before one runs out the office and the person are reminded.', rows: [
+    { key: 'name', label: 'Document', kind: 'text', example: 'Police verification' },
+    { key: 'remindDays', label: 'Remind this many days before', kind: 'number', min: 0, max: 365, start: 30 },
+  ] },
   'classes.mediums': { group: 'school', label: 'Mediums of instruction', kind: 'list', max: 12, help: 'The languages the school teaches in, where it has more than one (English, Gujarati, Hindi…). Each class is taught in one: set it on the class. With none, no medium is asked for or shown.' },
   'classes.subjectKinds': { group: 'school', label: 'Kinds of subject', kind: 'list', max: 20, help: 'How the school sorts its subjects (a language, an elective, an activity). Say which kind each is under Subjects; results can then treat each kind its own way.' },
   'classes.wings': { group: 'school', label: 'Wings of the school', kind: 'rows', max: 12, rows: [{ key: 'name', label: 'Wing', kind: 'text', max: 40, example: 'Primary' }, { key: 'grades', label: 'Grades', kind: 'grades', start: [1, 2, 3, 4, 5] }], help: 'Groups of grades under a name (Primary, Middle). A head of a wing sees every class in it, whatever the year.' },

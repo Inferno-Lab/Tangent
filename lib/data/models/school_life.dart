@@ -417,3 +417,32 @@ class SubjectOption {
 
   Set<String> get chosen => {for (final c in choices) if (c.chosen) c.id};
 }
+
+/// A line in a member of staff's own service book: a qualification, confirmation, increment, promotion, transfer, document or note.
+class ServiceEntry {
+  const ServiceEntry({required this.id, required this.kind, required this.typeName, required this.on, required this.until, required this.title, required this.detail, required this.amount});
+
+  factory ServiceEntry.fromJson(Map<String, dynamic> j) => ServiceEntry(
+    id: j['id'] as String,
+    kind: j['kind'] as String? ?? 'note',
+    typeName: j['typeName'] as String? ?? '',
+    on: j['on'] as String?,
+    until: j['until'] as String?,
+    title: j['title'] as String? ?? '',
+    detail: j['detail'] as String? ?? '',
+    amount: (j['amount'] as num?)?.toDouble(),
+  );
+
+  final String id;
+  final String kind;
+  final String typeName;
+
+  /// Days as the server keeps them (yyyy-MM-dd); [until] only for a document that runs out.
+  final String? on;
+  final String? until;
+  final String title;
+  final String detail;
+
+  /// The monthly pay an increment or promotion brings.
+  final double? amount;
+}
