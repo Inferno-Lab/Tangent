@@ -173,6 +173,27 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'admissions.sources': { group: 'people', label: 'Where enquiries come from', kind: 'strings', max: 16, help: 'The choices on a new enquiry, and how Admissions counts them.' },
   'admissions.stages': { group: 'people', label: 'Admission stages', kind: 'admissionStages', help: 'The steps between an enquiry and enrolment, in order, each with what it needs: a day (a test or an interview), a score, documents to collect, and whether the family is told. Enquiry, Enrolled and Declined are always there.' },
   'admissions.onlineForm': { group: 'people', label: 'Families can apply online', kind: 'bool', help: 'A page on the school’s address where a family applies; the application lands in the first stage, with how they found the school as “Website”.' },
+  'admissions.acceptDays': { group: 'people', label: 'Days a family has to accept an offer', kind: 'number', min: 0, max: 90, help: 'Counted from the day a seat is offered; the board shows offers not accepted in time. 0: no deadline.' },
+  'admissions.ageCutoff': { group: 'people', label: 'Age is counted on', kind: 'text', example: '03-31', help: 'Month and day, like 03-31 for 31 March, in the year the admission year starts. Empty: ages are not checked.' },
+  'admissions.ageRules': { group: 'people', label: 'Age for each grade', kind: 'rows', max: 30, help: 'The age a child must be on that day. Over a range of grades it steps up a year a grade. An online application outside it is refused; the office sees a warning.', rows: [
+    { key: 'grades', label: 'Grades', kind: 'grades', start: [1] },
+    { key: 'minYears', label: 'At least (years)', kind: 'number', min: 0, max: 25, decimals: true, start: 6 },
+    { key: 'maxYears', label: 'Under (years, 0: no limit)', kind: 'number', min: 0, max: 30, decimals: true, start: 0 },
+  ] },
+  'admissions.seats': { group: 'people', label: 'Seats for new children', kind: 'rows', max: 30, help: 'How many children each grade takes this admission year. An offer past them is refused. A grade not listed has no limit.', rows: [
+    { key: 'grades', label: 'Grades', kind: 'grades', start: [1] },
+    { key: 'seats', label: 'Seats in each grade', kind: 'number', min: 0, max: 5000, start: 40 },
+  ] },
+  'admissions.categories': { group: 'people', label: 'Seats kept for categories', kind: 'rows', max: 12, help: 'A share of each grade’s seats kept for a category. Its seats are offered only to its applications; the rest are open to all.', rows: [
+    { key: 'name', label: 'Category', kind: 'text', named: true, example: 'Staff children' },
+    { key: 'share', label: 'Share of seats (%)', kind: 'number', min: 0, max: 100, decimals: true, start: 10 },
+    { key: 'refLabel', label: 'Reference it needs', kind: 'text', example: 'Allotment number', help: 'Asked on each application of the category. Empty: none.' },
+  ] },
+  'admissions.points': { group: 'people', label: 'Points that rank applications', kind: 'rows', max: 24, help: 'What an application earns points for. The ranked list orders a grade by points, then score, then the draw. Of one group a child gets one.', rows: [
+    { key: 'name', label: 'For', kind: 'text', named: true, example: 'A sibling in the school' },
+    { key: 'points', label: 'Points', kind: 'number', min: 0, max: 1000, start: 10 },
+    { key: 'group', label: 'Group', kind: 'text', example: 'Distance', help: 'Rows with the same group: one of them.' },
+  ] },
 
   // Attendance
   'attendance.notifyParents': { group: 'attendance', label: 'Tell families when a child is absent or late', kind: 'bool' },

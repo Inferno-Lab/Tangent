@@ -274,7 +274,79 @@ describe('admissions', () => {
   it('shows the number waiting on the menu', async () => {
     const shell = (await get('/v1/shell')).json;
     expect(shell.badges.admissions).toBeGreaterThan(0);
-  });
+  });  it('checks age by grade, keeps seats and their categories, ranks by points and a recorded draw, and dates the offer', async () => {
+    const starts = (await h.schoolSql<{ starts: string }>('select starts_on::text starts from academic_years order by starts_on desc limit 1'))[0]!.starts;
+    // On 31 March of the admission year, a child born 3 February 2018 is this many years old.
+    const age = Number(starts.slice(0, 4)) - 2018;
+    // Grade 14 is no class's, so its seats are only this test's.
+    const rules = { 'admissions.ageCutoff': '03-31', 'admissions.seats': [{ key: 's', grades: [14], seats: 4 }], 'admissions.acceptDays': 7,
+      'admissions.categories': [{ key: 'rte', name: 'RTE', share: 25, refLabel: 'Allotment number' }],
+      'admissions.points': [{ key: 'near', name: 'Near', points: 40, group: 'Distance' }, { key: 'far', name: 'Far', points: 20, group: 'Distance' }, { key: 'sib', name: 'Sibling', points: 20, group: '' }] };
+    await h.setSettings({ ...rules, 'admissions.ageRules': [{ key: 'a', grades: [3], minYears: age + 1, maxYears: 0 }], 'admissions.onlineForm': true });
+    const made: string[] = [];
+    try {
+      // The family's page asks for the birthday of a grade whose age is checked, and refuses a child too young.
+      const pub = (body: unknown) => h.app.getHttpAdapter().getInstance().inject({ method: 'POST', url: '/v1/apply', headers: { 'x-school': h.slug, 'content-type': 'application/json', 'x-forwarded-for': '192.0.2.44' }, payload: JSON.stringify(body) });
+      expect(JSON.parse((await h.app.getHttpAdapter().getInstance().inject({ method: 'GET', url: '/v1/apply', headers: { 'x-school': h.slug } })).body).ageGrades).toEqual([3]);
+      const form = { childName: 'Ira Menon', gradeSought: 3, guardianName: 'Lekha Menon', phone: '9822077190', email: '', note: '', consent: true };
+      expect(JSON.parse((await pub(form)).body).fields).toHaveProperty('dob');
+      const young = await pub({ ...form, dob: '2018-02-03' });
+      expect(young.statusCode).toBe(400);
+      expect(JSON.parse(young.body).fields.dob).toContain(String(age + 1));
+      await h.setSettings({ 'admissions.ageRules': [{ key: 'a', grades: [2, 3], minYears: age - 1, maxYears: 0 }] });
+      expect((await pub({ ...form, dob: '2018-02-03' })).statusCode, 'a range steps up a year a grade').toBe(200);
+      const online = (await get('/v1/admissions')).json.find((e: any) => e.childName === 'Ira Menon');
+      made.push(online.id);
+      expect(online.ageIssue).toBeNull();
+      // The office may take a child outside the ages; the board warns.
+      const small = (await send('POST', '/v1/admissions', { childName: 'Tiny Tot', gradeSought: 3, guardianName: 'Tot Parent', phone: '+91 98220 77191', dob: '2023-01-01' })).json;
+      made.push(small.id);
+      expect(small.ageIssue).toMatchObject({ min: age, max: 0, on: `${starts.slice(0, 4)}-03-31` });
+
+      const add = async (b: Record<string, unknown>) => {
+        const r = await send('POST', '/v1/admissions', { gradeSought: 14, guardianName: 'A Parent', phone: '+91 98220 77192', ...b });
+        if (r.status === 201) made.push(r.json.id);
+        return r;
+      };
+      expect((await add({ childName: 'Rte Child', category: 'rte' })).json.fields).toHaveProperty('categoryRef');
+      expect((await add({ childName: 'Odd Child', category: 'nope' })).json.fields).toHaveProperty('category');
+      expect((await add({ childName: 'Two Ways', points: ['near', 'far'] })).json.fields).toHaveProperty('points');
+      const a = (await add({ childName: 'Rte Child', category: 'rte', categoryRef: 'ALLOT-1' })).json;
+      const b = (await add({ childName: 'Best Child', points: ['near', 'sib'] })).json;
+      const c = (await add({ childName: 'Near Child', points: ['near'] })).json;
+      const d = (await add({ childName: 'Far Child', points: ['far'] })).json;
+      const e = (await add({ childName: 'Last Child' })).json;
+      expect(b.pointTotal).toBe(60);
+      const rank = async () => (await get('/v1/admissions/ranking?grade=14')).json;
+      const first = await rank();
+      expect(first.rows.map((r: any) => r.childName)).toEqual(['Best Child', 'Near Child', 'Far Child', 'Rte Child', 'Last Child']);
+      expect(first.pools).toEqual([{ category: '', seats: 3, taken: 0 }, { category: 'rte', seats: 1, taken: 0 }]);
+      // Lots are drawn once, kept in the log, and break the tie between the two with no points.
+      const drawn = (await send('POST', '/v1/admissions/draw', { grade: 14 })).json;
+      expect(drawn.drawnOn).toBeTruthy();
+      expect(new Set(drawn.rows.map((r: any) => r.drawNo)).size).toBe(5);
+      const tied = drawn.rows.slice(3).map((r: any) => r.drawNo);
+      expect(tied[0]).toBeLessThan(tied[1]);
+      expect((await send('POST', '/v1/admissions/draw', { grade: 14 })).status).toBe(409);
+      expect((await h.schoolSql("select 1 from audit_log where action = 'admission.drawn' and entity_id = 'grade:14'")).length).toBe(1);
+      // Three open seats and one kept for RTE: a fourth open offer is refused, the RTE child takes the kept one.
+      const offer = (id: string) => send('PATCH', `/v1/admissions/${id}`, { stage: 'offer' });
+      for (const x of [b, c, d]) expect((await offer(x.id)).status).toBe(200);
+      expect((await offer(e.id)).status).toBe(409);
+      const ra = (await offer(a.id)).json;
+      expect(ra).toMatchObject({ offeredOn: schoolToday(), acceptBy: addDays(schoolToday(), 7), acceptedOn: null });
+      expect((await rank()).pools).toEqual([{ category: '', seats: 3, taken: 3 }, { category: 'rte', seats: 1, taken: 1 }]);
+      expect((await h.registry.query("select 1 from message_log where message_key = 'admissions.offer' and body like $1", ['%Rte Child%accept it by%'])).rowCount).toBeGreaterThan(0);
+      expect((await send('PATCH', `/v1/admissions/${b.id}`, { accepted: true })).json.acceptedOn).toBe(schoolToday());
+      expect((await send('PATCH', `/v1/admissions/${e.id}`, { accepted: true })).status).toBe(400);
+      // One offer goes back: its dates go with it, and its seat is free for the next.
+      expect((await send('PATCH', `/v1/admissions/${c.id}`, { stage: 'applied' })).json).toMatchObject({ offeredOn: null, acceptBy: null });
+      expect((await offer(e.id)).status).toBe(200);
+    } finally {
+      for (const id of made) await send('PATCH', `/v1/admissions/${id}`, { stage: 'declined' });
+      await h.setSettings({ 'admissions.ageCutoff': '', 'admissions.ageRules': [], 'admissions.seats': [], 'admissions.categories': [], 'admissions.points': [], 'admissions.acceptDays': 0, 'admissions.onlineForm': false });
+    }
+  }, 60_000);
 });
 
 describe('money lists and reports', () => {

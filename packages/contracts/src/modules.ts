@@ -268,7 +268,29 @@ export interface EnquiryRow {
   admissionNo: string | null;
   /** The other parent, where the family gave both. */
   second: SecondParent | null;
+  /** The category it applies under (admissions.categories), '' for none, and the reference the category asks for. */
+  category: string;
+  categoryRef: string;
+  /** The points it earns (admissions.points keys), and their total. */
+  points: string[];
+  pointTotal: number;
+  /** Its place in the grade's draw of lots, once drawn. */
+  drawNo: number | null;
+  /** When a seat was offered, the day to accept by, and when the family accepted. */
+  offeredOn: string | null;
+  acceptBy: string | null;
+  acceptedOn: string | null;
+  /** The child's age does not fit the grade (admissions.ageRules): the ages asked, the day counted on, and the child's months. */
+  ageIssue: { min: number; max: number; on: string; months: number } | null;
 }
+
+/** What the office records about an application beyond the family's details. */
+const EnquiryRules = {
+  dob: IsoDate.nullable().optional(),
+  category: z.string().max(32).optional(),
+  categoryRef: z.string().trim().max(40).optional(),
+  points: z.array(z.string().max(32)).max(24).optional(),
+};
 
 export const EnquiryCreate = z.object({
   childName: z.string().trim().min(2, 'Enter the child’s name').max(80),
@@ -281,6 +303,7 @@ export const EnquiryCreate = z.object({
   source: z.string().trim().min(1).max(40).default('Walk-in'),
   note: z.string().trim().max(400).default(''),
   second: SecondParent.optional(),
+  ...EnquiryRules,
 });
 export type EnquiryCreate = z.infer<typeof EnquiryCreate>;
 
@@ -300,6 +323,9 @@ export const EnquiryPatch = z.object({
   note: z.string().trim().max(400).optional(),
   /** The other parent; null takes them off. */
   second: SecondParent.nullable().optional(),
+  ...EnquiryRules,
+  /** The family accepted the seat offered (true), or that is taken back (false). */
+  accepted: z.boolean().optional(),
 });
 export type EnquiryPatch = z.infer<typeof EnquiryPatch>;
 
@@ -319,10 +345,23 @@ export const EnquiryApply = z.object({
 export type EnquiryApply = z.infer<typeof EnquiryApply>;
 /** What the application page shows before anyone signs in. */
 /** `country` lets the form check a phone number as the school will. */
-export interface ApplyInfo { open: boolean; school: string; country: string; grades: { value: number; label: string }[] }
+/** `ageGrades`: the grades whose age the school checks, where the child's date of birth is asked for. */
+export interface ApplyInfo { open: boolean; school: string; country: string; grades: { value: number; label: string }[]; ageGrades: number[] }
 
 export const EnquiryEnrol = z.object({ classId: z.string().min(1, 'Choose a class'), dob: IsoDate });
 export type EnquiryEnrol = z.infer<typeof EnquiryEnrol>;
+
+export const AdmissionGrade = z.object({ grade: z.number({ message: 'Choose a grade' }).int().min(-5).max(20) });
+export type AdmissionGrade = z.infer<typeof AdmissionGrade>;
+
+/** A grade's applications in order, and its seats: all of them, and each category's (key '' for the open seats). */
+export interface AdmissionRanking {
+  grade: number;
+  seats: number | null;
+  pools: { category: string; seats: number | null; taken: number }[];
+  rows: (EnquiryRow & { rank: number; score: string })[];
+  drawnOn: string | null;
+}
 
 export interface RoleRow {
   id: string;
@@ -594,7 +633,7 @@ export const MESSAGE_EVENTS: MessageEvent[] = localized([
   { key: 'event.cancelled', label: 'An event cancelled', to: 'families', vars: ['title', 'date'], text: '{title} on {date} is cancelled.', defaults: { push: true, sms: true, email: false }, opens: '/events', needs: 'events' },
   { key: 'admissions.stage', label: 'Admission moved to a stage the family hears about', title: 'Your application has moved on', to: 'families', vars: ['child', 'stage', 'date', 'school'], text: '{child}’s application at {school} has moved to: {stage}. {date}', defaults: { push: false, sms: true, email: true }, needs: 'people.admissions' },
   { key: 'admissions.received', label: 'Online application received', to: 'families', vars: ['child', 'school'], text: 'Thank you. {school} has received the application for {child} and will be in touch.', defaults: { push: false, sms: true, email: true }, needs: 'people.admissions' },
-  { key: 'admissions.offer', label: 'Admission offer', to: 'families', vars: ['child', 'school'], text: 'Good news: {child} has been offered a place at {school}. Please visit the office to complete admission.', defaults: { push: false, sms: true, email: true }, needs: 'people.admissions' },
+  { key: 'admissions.offer', label: 'Admission offer', to: 'families', vars: ['child', 'school', 'acceptBy'], text: 'Good news: {child} has been offered a place at {school}. Please visit the office to complete admission. {acceptBy}', defaults: { push: false, sms: true, email: true }, needs: 'people.admissions' },
   { key: 'staffLeave.decided', label: 'Staff leave answered', to: 'staff', vars: ['type', 'from', 'to', 'status'], text: 'Your {type} from {from} to {to} was {status}.', defaults: { push: true, sms: false, email: true }, opens: '/staff/me', needs: 'staffAttendance' },
   { key: 'diary.entry', label: 'New diary entry', to: 'families', vars: ['class', 'kind', 'text'], text: '{class} diary, {kind}: {text}', defaults: { push: true, sms: false, email: false }, opens: '/diary', needs: 'diary' },
   { key: 'meeting.open', label: 'Parent-teacher meeting open to book', to: 'families', vars: ['title', 'date', 'student', 'app'], text: '{title} on {date}: book a time with {student}’s teachers in the {app} app.', defaults: { push: true, sms: true, email: false }, opens: '/meetings', needs: 'ptm' },

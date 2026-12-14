@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { RoleError, commitImport, deleteRole, exportRows, newId, kindXlsx, ownKind, previewImport, saveRole } from '@tangent/db';
 import {
   PERMISSIONS, PERMISSION_CATALOG, initials, permissionAvailable, type ImportResult, type RoleDefSave,
-  type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx, type SecondParent } from '@tangent/contracts';
+  type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, addDays, ageIssue, ageFor, MONTH_DAY, seatPools, type AgeRule, type SeatRule, type AdmissionCategory, type PointRule, type AdmissionRanking, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx, type SecondParent } from '@tangent/contracts';
 import { hashPassword, randomToken } from '@tangent/security';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
@@ -34,6 +34,9 @@ interface StaffSql {
   id: string; name: string; email: string | null; phone: string | null; status: string; designation: string; department: string | null; joined_on: string | null; max_periods: number; periods: string;
   invited: boolean; signed_in: boolean; custom: StaffRow['custom'] | null; manager_id: string | null; manager_name: string | null; looks_after: string[] | null; machine_id: string | null;
 }
+
+/** The school's admission rules (admissions.*) and the academic year applications are for. */
+type AdmissionRules = { cutoff: string; ageRules: AgeRule[]; seats: SeatRule[]; categories: AdmissionCategory[]; points: PointRule[]; acceptDays: number; yearStarts: string; yearId: string | null };
 
 /** Staff, the admissions pipeline and the roles that decide what each person may do. */
 /** A role rule broken (packages/db roles.ts), as the API's error. */
@@ -267,16 +270,61 @@ export class PeopleService {
 
   // Admissions
 
-  private enquiryRow(r: { id: string; child_name: string; grade_sought: number; guardian_name: string; phone: string; email: string | null; source: string; stage: EnquiryStage; test_on: string | null; note: string; student_id: string | null; created_at: Date; scores: Record<string, string> | null; docs: Record<string, string> | null; dob: string | null; stage_at: Date; admission_no: string | null ; second_parent: SecondParent | null }): EnquiryRow {
+  private enquiryRow(r: { id: string; child_name: string; grade_sought: number; guardian_name: string; phone: string; email: string | null; source: string; stage: EnquiryStage; test_on: string | null; note: string; student_id: string | null; created_at: Date; scores: Record<string, string> | null; docs: Record<string, string> | null; dob: string | null; stage_at: Date; admission_no: string | null ; second_parent: SecondParent | null;
+    category: string; category_ref: string; points: string[]; draw_no: number | null; offered_on: string | null; accept_by: string | null; accepted_on: string | null }, rules: AdmissionRules): EnquiryRow {
     return {
       id: r.id, childName: r.child_name, initials: initials(r.child_name), gradeSought: r.grade_sought, guardianName: r.guardian_name, phone: r.phone, email: r.email, source: r.source,
       stage: r.stage, stageOn: r.test_on, scores: r.scores ?? {}, docs: r.docs ?? {}, dob: r.dob, note: r.note, studentId: r.student_id, createdAt: r.created_at.toISOString(),
       stageAt: r.stage_at.toISOString(), admissionNo: r.admission_no, second: r.second_parent ?? null,
+      category: r.category, categoryRef: r.category_ref, points: r.points, pointTotal: rules.points.filter((p) => r.points.includes(p.key)).reduce((a, p) => a + p.points, 0),
+      drawNo: r.draw_no, offeredOn: r.offered_on, acceptBy: r.accept_by, acceptedOn: r.accepted_on,
+      ageIssue: ageIssue(rules.ageRules, rules.cutoff, rules.yearStarts, r.grade_sought, r.dob),
     };
   }
 
   private readonly enquirySql = `select e.id, e.child_name, e.grade_sought, e.guardian_name, e.phone, e.email, e.source, e.stage, e.test_on::text, e.note, e.student_id, e.created_at, e.scores, e.docs, e.dob::text,
-      e.stage_at, e.second_parent, s.admission_no from enquiries e left join students s on s.id = e.student_id`;
+      e.stage_at, e.second_parent, s.admission_no, e.category, e.category_ref, e.points, e.draw_no, e.offered_on::text, e.accept_by::text, e.accepted_on::text
+      from enquiries e left join students s on s.id = e.student_id`;
+
+  /** The school's admission rules, and the year applications are for: the newest academic year it has set up. */
+  private async rules(t: TenantCtx): Promise<AdmissionRules> {
+    const v = <T>(k: string, d: T) => this.settings.value<T>(t, k as never, d);
+    const [cutoff, ageRules, seats, categories, points, acceptDays] = await Promise.all([v('admissions.ageCutoff', ''), v<AgeRule[]>('admissions.ageRules', []), v<SeatRule[]>('admissions.seats', []),
+      v<AdmissionCategory[]>('admissions.categories', []), v<PointRule[]>('admissions.points', []), v('admissions.acceptDays', 0)]);
+    const year = (await t.pool.query<{ id: string; starts: string }>('select id, starts_on::text starts from academic_years order by starts_on desc limit 1')).rows[0];
+    return { cutoff, ageRules, seats, categories, points, acceptDays, yearStarts: year?.starts ?? schoolToday(), yearId: year?.id ?? null };
+  }
+
+  /** The category and points an application claims, checked against the school's lists; a reference where the category asks for one. */
+  private claims(rules: AdmissionRules, b: { category?: string; categoryRef?: string; points?: string[] }, cur?: EnquiryRow): { category: string; ref: string; points: string[] } {
+    const fields: Record<string, string> = {};
+    const category = b.category ?? cur?.category ?? '';
+    const cat = rules.categories.find((c) => c.key === category);
+    // A category the school has since removed stays on the applications that have it, but none is given it anew.
+    if (b.category && b.category !== cur?.category && !cat) fields.category = tx('Choose one of the school’s categories.');
+    const ref = cat?.refLabel ? (b.categoryRef ?? cur?.categoryRef ?? '').trim() : '';
+    if (cat?.refLabel && !ref) fields.categoryRef = tx('Enter the {label}.', { label: cat.refLabel });
+    const points = [...new Set(b.points ?? cur?.points ?? [])];
+    if (b.points) {
+      if (b.points.some((k) => !rules.points.some((p) => p.key === k))) fields.points = tx('Choose from the school’s points.');
+      const groups = rules.points.filter((p) => p.group && points.includes(p.key)).map((p) => p.group);
+      const twice = groups.find((g, i) => groups.indexOf(g) !== i);
+      if (twice) fields.points = tx('Only one of “{group}”.', { group: twice });
+    }
+    if (Object.keys(fields).length) throw new ApiError('validation', Object.values(fields)[0]!, { fields });
+    return { category, ref, points };
+  }
+
+  /** A grade's seats and who holds them (offers and children enrolled into the admission year), without `except`; null: no limit. */
+  private async seats(t: TenantCtx, rules: AdmissionRules, grade: number, except = '') {
+    const rule = rules.seats.find((s) => s.grades.includes(grade));
+    if (!rule) return null;
+    const seatStages = (await this.stagesOf(t)).filter((s) => s.takesSeat).map((s) => s.key);
+    const taken = Object.fromEntries((await t.pool.query<{ category: string; n: number }>(
+      `select e.category, count(*)::int n from enquiries e left join students s on s.id = e.student_id left join classes c on c.id = s.class_id
+       where e.grade_sought = $1 and e.id <> $2 and (e.stage = any($3) or (e.stage = 'enrolled' and c.year_id = $4)) group by e.category`, [grade, except, seatStages, rules.yearId])).rows.map((r) => [r.category, r.n]));
+    return { seats: rule.seats, ...seatPools(rule.seats, rules.categories, taken) };
+  }
 
   /** The school's stages, read through the same rules as its settings (a list saved before stages were its own reads as the old three). */
   private async stagesOf(t: TenantCtx): Promise<AdmissionStage[]> {
@@ -290,20 +338,52 @@ export class PeopleService {
   }
 
   async enquiries(t: TenantCtx): Promise<EnquiryRow[]> {
+    const rules = await this.rules(t);
     const { rows } = await t.pool.query(`${this.enquirySql} order by e.created_at desc, e.id limit 300`);
-    return rows.map((r) => this.enquiryRow(r));
+    return rows.map((r) => this.enquiryRow(r, rules));
   }
 
-  private async enquiry(t: TenantCtx, id: string): Promise<EnquiryRow> {
+  private async enquiry(t: TenantCtx, id: string, rules?: AdmissionRules): Promise<EnquiryRow> {
     const { rows } = await t.pool.query(`${this.enquirySql} where e.id = $1`, [id]);
     if (!rows[0]) throw notFound('That application');
-    return this.enquiryRow(rows[0]);
+    return this.enquiryRow(rows[0], rules ?? await this.rules(t));
+  }
+
+  /**
+   * A grade's open applications in the order seats go: most points, then the best score at the latest scored stage, then the
+   * draw of lots, then who applied first; with the grade's seats by category.
+   */
+  async ranking(t: TenantCtx, grade: number): Promise<AdmissionRanking> {
+    const rules = await this.rules(t);
+    const stages = await this.stagesOf(t);
+    const scored = stages.filter((s) => s.scored).map((s) => s.key).reverse();
+    const all = (await t.pool.query(`${this.enquirySql} where e.grade_sought = $1 and e.stage not in ('enrolled', 'declined')`, [grade])).rows.map((r) => this.enquiryRow(r, rules));
+    const scoreOf = (r: EnquiryRow) => scored.map((k) => r.scores[k]).find((x) => x) ?? '';
+    const num = (s: string) => { const n = Number.parseFloat(s); return Number.isFinite(n) ? n : -Infinity; };
+    const rows = all.map((r) => ({ ...r, score: scoreOf(r) })).sort((a, b) => b.pointTotal - a.pointTotal || num(b.score) - num(a.score)
+      || (a.drawNo ?? Number.MAX_SAFE_INTEGER) - (b.drawNo ?? Number.MAX_SAFE_INTEGER) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).map((r, i) => ({ ...r, rank: i + 1 }));
+    const s = await this.seats(t, rules, grade);
+    const drawn = (await t.pool.query<{ at: Date | null }>("select max(drawn_at) at from enquiries where grade_sought = $1 and stage not in ('enrolled', 'declined')", [grade])).rows[0]?.at ?? null;
+    return { grade, seats: s?.seats ?? null, pools: s?.pools ?? [], rows, drawnOn: drawn ? drawn.toISOString() : null };
+  }
+
+  /** Draws lots once for a grade's open applications: each gets a place that breaks ties in the ranked list, kept in the log. */
+  async draw(t: TenantCtx, user: User, grade: number): Promise<AdmissionRanking> {
+    const open = (await t.pool.query<{ id: string; draw_no: number | null }>("select id, draw_no from enquiries where grade_sought = $1 and stage not in ('enrolled', 'declined') order by id", [grade])).rows;
+    if (!open.length) throw new ApiError('validation', tx('No open application in this grade to draw for.'));
+    if (open.some((r) => r.draw_no !== null)) throw new ApiError('conflict', tx('Lots were already drawn for this grade.'));
+    const order = open.map((r) => r.id);
+    for (let i = order.length - 1; i > 0; i--) { const j = randomInt(i + 1); [order[i], order[j]] = [order[j]!, order[i]!]; }
+    await t.pool.query('update enquiries set draw_no = d.n, drawn_at = now() from unnest($1::text[]) with ordinality d(id, n) where enquiries.id = d.id', [order]);
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'admission.drawn', entity: 'enquiry', entityId: `grade:${grade}`, detail: { grade, n: order.length } });
+    return this.ranking(t, grade);
   }
 
   async createEnquiry(t: TenantCtx, user: User, body: EnquiryCreate): Promise<EnquiryRow> {
     const id = newId('enq');
-    await t.pool.query('insert into enquiries (id, child_name, grade_sought, guardian_name, phone, email, source, note, second_parent) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-      [id, body.childName, body.gradeSought, body.guardianName, this.settings.phone(t, body.phone), body.email || null, body.source, body.note, this.second(t, body.second)]);
+    const c = this.claims(await this.rules(t), body);
+    await t.pool.query('insert into enquiries (id, child_name, grade_sought, guardian_name, phone, email, source, note, second_parent, dob, category, category_ref, points) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
+      [id, body.childName, body.gradeSought, body.guardianName, this.settings.phone(t, body.phone), body.email || null, body.source, body.note, this.second(t, body.second), body.dob ?? null, c.category, c.ref, JSON.stringify(c.points)]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'admission.enquiry', entity: 'enquiry', entityId: id, detail: { child: body.childName } });
     return this.enquiry(t, id);
   }
@@ -313,7 +393,8 @@ export class PeopleService {
    * scored stage, and which documents came in. Entering a stage the family hears about tells them.
    */
   async patchEnquiry(t: TenantCtx, user: User, id: string, body: EnquiryPatch): Promise<EnquiryRow> {
-    const cur = await this.enquiry(t, id);
+    const rules = await this.rules(t);
+    const cur = await this.enquiry(t, id, rules);
     if (cur.stage === 'enrolled') throw new ApiError('conflict', tx('This child is already enrolled. Change them from the Students page.'));
     if (body.stage === 'enrolled') throw new ApiError('validation', tx('Use “Enrol” to turn an application into a student.'));
     const stages = await this.stagesOf(t);
@@ -338,16 +419,35 @@ export class PeopleService {
       if (got && !asked.has(name)) throw new ApiError('validation', tx('“{name}” is not one of the documents your school asks for.', { name }));
       if (got) docs[name] = docs[name] ?? schoolToday(); else delete docs[name];
     }
+    const c = this.claims(rules, body, cur);
+    // An offer takes a seat: one must be left in the grade for the application's category (or an open one).
+    const grade = body.gradeSought ?? cur.gradeSought;
+    const seat = !!def?.takesSeat;
+    if (seat && (moving || grade !== cur.gradeSought || c.category !== cur.category)) {
+      const s = await this.seats(t, rules, grade, id);
+      if (s && !s.left(c.category)) throw new ApiError('conflict', tx('Every seat this application can take in its grade is offered or taken. Raise the seats in Settings, or decline another offer first.'));
+    }
+    // An offer's dates: offered today, to accept within the school's days; leaving the offer for another stage clears them.
+    const today = schoolToday();
+    let offer = { on: cur.offeredOn, by: cur.acceptBy, accepted: cur.acceptedOn };
+    if (moving) offer = seat ? { on: today, by: rules.acceptDays > 0 ? addDays(today, rules.acceptDays) : null, accepted: null } : { on: null, by: null, accepted: null };
+    if (body.accepted !== undefined) {
+      if (!seat) throw new ApiError('validation', tx('Only an offer is accepted.'));
+      offer.accepted = body.accepted ? offer.accepted ?? today : null;
+    }
     await t.pool.query(
       `update enquiries set stage = $2, test_on = $3, note = $4, child_name = coalesce($5, child_name), grade_sought = coalesce($6, grade_sought), guardian_name = coalesce($7, guardian_name),
          phone = coalesce($8, phone), email = case when $9::text is null then email else nullif($9, '') end, source = coalesce($10, source), scores = $11, docs = $12, updated_at = now(),
-         stage_at = case when $13 then now() else stage_at end, second_parent = case when $14 then $15::jsonb else second_parent end where id = $1`,
+         stage_at = case when $13 then now() else stage_at end, second_parent = case when $14 then $15::jsonb else second_parent end,
+         dob = case when $16 then $17::date else dob end, category = $18, category_ref = $19, points = $20, offered_on = $21, accept_by = $22, accepted_on = $23 where id = $1`,
       [id, stage, stageOn, body.note ?? cur.note, body.childName ?? null, body.gradeSought ?? null, body.guardianName ?? null, body.phone ? this.settings.phone(t, body.phone) : null, body.email ?? null, body.source ?? null,
-        JSON.stringify(scores), JSON.stringify(docs), moving, body.second !== undefined, this.second(t, body.second)]);
+        JSON.stringify(scores), JSON.stringify(docs), moving, body.second !== undefined, this.second(t, body.second), body.dob !== undefined, body.dob ?? null,
+        c.category, c.ref, JSON.stringify(c.points), offer.on, offer.by, offer.accepted]);
     if (moving && def?.tellFamily && (cur.phone || cur.email)) {
       const school = (await this.settings.effective(t)).school.name;
-      await this.messenger.notify(t, stage === 'offer' ? 'admissions.offer' : 'admissions.stage',
-        [{ to: cur.phone, email: cur.email, vars: { child: cur.childName, stage: def.name, date: () => stageOn ? fmtDate(stageOn, 'day') : '', school } }]);
+      await this.messenger.notify(t, seat ? 'admissions.offer' : 'admissions.stage',
+        [{ to: cur.phone, email: cur.email, vars: { child: cur.childName, stage: def.name, date: () => stageOn ? fmtDate(stageOn, 'day') : '', school,
+          acceptBy: () => offer.by ? tx('Please accept it by {date}.', { date: fmtDate(offer.by, 'day') }) : '' } }]);
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: moving ? 'admission.moved' : 'admission.changed', entity: 'enquiry', entityId: id, detail: { child: cur.childName, to: stage } });
     return this.enquiry(t, id);
@@ -373,7 +473,10 @@ export class PeopleService {
 
   async applyInfo(t: TenantCtx): Promise<ApplyInfo> {
     const classes = (await t.pool.query<{ grade: number; name: string; section: string }>('select grade, name, section from classes c join academic_years y on y.id = c.year_id and y.current')).rows;
-    return { open: await this.applyOpen(t), school: (await this.settings.effective(t)).school.name, country: t.info.country ?? '', grades: gradeChoices(classes).map((g) => ({ value: g.value, label: g.name })) };
+    const rules = await this.rules(t);
+    const grades = gradeChoices(classes).map((g) => ({ value: g.value, label: g.name }));
+    return { open: await this.applyOpen(t), school: (await this.settings.effective(t)).school.name, country: t.info.country ?? '', grades,
+      ageGrades: MONTH_DAY.test(rules.cutoff) ? grades.map((g) => g.value).filter((g) => ageFor(rules.ageRules, g)) : [] };
   }
 
   /**
@@ -386,6 +489,18 @@ export class PeopleService {
     if (body.website) return { ok: true };
     const info = await this.applyInfo(t);
     if (!info.grades.some((g) => g.value === body.gradeSought)) throw new ApiError('validation', tx('Choose one of the school’s grades.'), { fields: { gradeSought: tx('Choose from the list.') } });
+    // The grade's age rule: the family gives the birthday, and a child outside the ages is not taken online (the office can still).
+    const rules = await this.rules(t);
+    const age = ageFor(rules.ageRules, body.gradeSought);
+    if (age && MONTH_DAY.test(rules.cutoff)) {
+      if (!body.dob) throw new ApiError('validation', tx('Enter the child’s date of birth.'), { fields: { dob: tx('Enter the date of birth.') } });
+      const issue = ageIssue(rules.ageRules, rules.cutoff, rules.yearStarts, body.gradeSought, body.dob);
+      if (issue) {
+        const date = fmtDate(issue.on, 'day');
+        const say = issue.max ? tx('For this grade a child is {min} to under {max} years old on {date}.', { min: issue.min, max: issue.max, date }) : tx('For this grade a child is at least {min} years old on {date}.', { min: issue.min, date });
+        throw new ApiError('validation', say, { fields: { dob: say } });
+      }
+    }
     const phone = this.settings.phone(t, body.phone, 'phone');
     const hash = createHash('sha256').update(`${t.info.id}|${from}`).digest('hex');
     const recent = Number((await t.pool.query<{ n: string }>("select count(*) n from enquiries where from_hash = $1 and created_at > now() - interval '1 hour'", [hash])).rows[0]!.n);

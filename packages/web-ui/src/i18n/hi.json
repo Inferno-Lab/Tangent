@@ -500,6 +500,7 @@
  "ui.settings.trip_goes": "कहाँ जाती है",
  "ui.settings.trip_to_school": "स्कूल",
  "ui.settings.trip_home": "घर",
+ "ui.settings.stage_takes_seat": "इससे सीट मिलती है (ऑफ़र)",
  "ui.login.view.you_re_in_name": "आप अंदर आ गए, {name}",
  "ui.scene.dashboard.h": "आपके स्कूल का दिन, एक स्क्रीन पर",
  "ui.scene.dashboard.p": "अभी कुछ दर्ज नहीं हुआ, इसलिए जोड़ने को कुछ नहीं है। टीचर हाज़िरी लें और फ़ीस आने लगे, तो आज की हाज़िरी, पैसे और आपके लिए ज़रूरी काम यहाँ दिखेंगे।",

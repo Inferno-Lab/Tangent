@@ -162,6 +162,19 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     // The Supreme Court's and CBSE's bus-safety rules: the vehicle's papers, a speed governor, a verified driver and a woman attendant.
     'transport.needsAttendant': true,
     'library.classification': 'ddc',
+    // NEP 2020: Class 1 at six on the cut-off day (31 March here; each state sets its own, which the school changes).
+    'admissions.ageCutoff': '03-31', 'admissions.ageRules': [{ key: 'nep', grades: [1], minYears: 6, maxYears: 0 }, { key: 'foundational', grades: [-2, -1, 0], minYears: 3, maxYears: 0 }],
+    // RTE 12(1)(c): a quarter of the entry class kept for children the state's portal allots.
+    'admissions.categories': [{ key: 'rte', name: 'RTE (EWS/DG)', share: 25, refLabel: 'Allotment number' }],
+    // A starter set in the style of Delhi's nursery points; each school publishes its own.
+    'admissions.points': [{ key: 'near3', name: 'Lives within 3 km', points: 40, group: 'Distance' }, { key: 'near6', name: 'Lives 3 to 6 km away', points: 30, group: 'Distance' },
+      { key: 'near10', name: 'Lives 6 to 10 km away', points: 20, group: 'Distance' }, { key: 'sibling', name: 'A sibling in the school', points: 20, group: '' },
+      { key: 'alumni', name: 'A parent studied here', points: 10, group: '' }, { key: 'girl', name: 'Girl child', points: 5, group: '' }, { key: 'single', name: 'Single parent', points: 5, group: '' }],
+    'admissions.stages': [{ key: 'applied', name: 'Applied', hint: 'Form received', needsDate: false, scored: false, tellFamily: false, takesSeat: false,
+      documents: ['Birth certificate', 'Aadhaar card', 'Transfer certificate', 'Last report card', 'Caste certificate'] },
+      { key: 'test', name: 'Entrance test', hint: 'Entrance test or interaction booked', needsDate: true, scored: true, documents: [], tellFamily: false, takesSeat: false },
+      { key: 'offer', name: 'Offer', hint: 'Seat offered; the family is told', needsDate: false, scored: false, documents: [], tellFamily: true, takesSeat: true }],
+    'admissions.acceptDays': 7,
     'transport.documents': [busDoc('registration', 'Registration certificate'), busDoc('fitness', 'Fitness certificate'), busDoc('permit', 'Permit'), busDoc('insurance', 'Insurance'),
       busDoc('puc', 'Pollution under control certificate', 'vehicle', 15), busDoc('speed_governor', 'Speed governor certificate'), busDoc('licence', 'Driving licence', 'driver'),
       busDoc('police', 'Police verification', 'driver', 60), busDoc('attendant_police', 'Attendant’s police verification', 'attendant', 60)],
@@ -238,6 +251,14 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   },
   GB: {
     'library.classification': 'ddc',
+    // In England a family has about two weeks to accept a place, and a child starts Reception the September after turning four.
+    'admissions.acceptDays': 14, 'admissions.ageCutoff': '08-31', 'admissions.ageRules': [{ key: 'reception', grades: [0], minYears: 4, maxYears: 5 }],
+    // The usual oversubscription order (looked-after children, then siblings, then staff), as points; some schools keep pupil premium places.
+    'admissions.points': [{ key: 'looked_after', name: 'Looked-after child, now or before', points: 100, group: '' }, { key: 'sibling', name: 'A sibling at the school', points: 50, group: '' },
+      { key: 'staff', name: 'A parent works at the school', points: 25, group: '' }],
+    'admissions.categories': [{ key: 'pp', name: 'Pupil premium', share: 10, refLabel: '' }],
+    'admissions.stages': [{ key: 'applied', name: 'Applied', hint: 'Application received', needsDate: false, scored: false, tellFamily: false, takesSeat: false, documents: ['Birth certificate', 'Proof of address'] },
+      { key: 'offer', name: 'Offer', hint: 'Place offered; the family is told', needsDate: false, scored: false, documents: [], tellFamily: true, takesSeat: true }],
     'transport.documents': [busDoc('mot', 'MOT certificate'), busDoc('insurance', 'Insurance'), busDoc('operator', 'Operator licence or section 19 permit'),
       busDoc('licence', 'Driving licence (D1 or D category)', 'driver'), busDoc('dbs', 'Enhanced DBS check', 'driver', 60), busDoc('escort_dbs', 'Escort’s enhanced DBS check', 'attendant', 60)],
     'privacy.consentAge': 13, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
@@ -269,6 +290,8 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   },
   US: {
     'library.classification': 'ddc',
+    // Most districts take kindergarten at five by 1 September; a school sets its own district's day.
+    'admissions.ageCutoff': '09-01', 'admissions.ageRules': [{ key: 'k', grades: [0], minYears: 5, maxYears: 0 }], 'admissions.acceptDays': 10,
     'transport.documents': [busDoc('inspection', 'Annual school bus inspection'), busDoc('registration', 'Registration'), busDoc('insurance', 'Insurance'),
       busDoc('cdl', 'Commercial driver’s license (S endorsement)', 'driver'), busDoc('medical', 'DOT medical card', 'driver'), busDoc('background', 'Background check', 'driver', 60)],
     'privacy.consentAge': 13, 'privacy.consentRequired': true, 'privacy.photoConsent': true,

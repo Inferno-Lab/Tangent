@@ -1,9 +1,9 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
-  DataRequestCreate, DataRequestDecision, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EventSave, ExamCreate, ExamMarksPut, HomeworkCreate, HomeworkMarks, InvoiceListQuery, StaffCreate, StaffPatch,
+  DataRequestCreate, DataRequestDecision, AdmissionGrade, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EventSave, ExamCreate, ExamMarksPut, HomeworkCreate, HomeworkMarks, InvoiceListQuery, StaffCreate, StaffPatch,
   ThreadCreate, ThreadPatch, ThreadReply, ReportQuery, StudentImport, schoolToday, tx,
-  type DataRequestRow, type EnquiryRow, type EventReply, type EventRow, type ExamMarksView, type ImportResult, type ExamResults, type ExamRow, type HomeworkDetail, type HomeworkRow, type InvoiceListRow, type InvoiceListSummary, type Paged,
+  type DataRequestRow, type EnquiryRow, type AdmissionRanking, type EventReply, type EventRow, type ExamMarksView, type ImportResult, type ExamResults, type ExamRow, type HomeworkDetail, type HomeworkRow, type InvoiceListRow, type InvoiceListSummary, type Paged,
   type ReceiptRow, type ReportData, type ReportInfo, RoleDefSave, type RoleRow, type StaffRow, type StaffName, type SubjectRow, EnquiryApply, type ApplyInfo, ExamRemarksPut, type StudentDetail, type ThreadDetail, type ThreadRow,
 } from '@tangent/contracts';
 import { z } from 'zod';
@@ -186,6 +186,16 @@ export class PeopleController {
   @Patch('admissions/:id') @RequireModule('people.admissions') @Require('admissions.write')
   patchEnquiry(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(EnquiryPatch)) b: EnquiryPatch): Promise<EnquiryRow> {
     return this.people.patchEnquiry(t, u, id, b);
+  }
+
+  @Get('admissions/ranking') @RequireModule('people.admissions') @Require('admissions.read')
+  ranking(@Tenant() t: TenantCtx, @Query('grade') grade: string): Promise<AdmissionRanking> {
+    return this.people.ranking(t, AdmissionGrade.parse({ grade: Number(grade) }).grade);
+  }
+
+  @Post('admissions/draw') @RequireModule('people.admissions') @HttpCode(200) @Require('admissions.write')
+  draw(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(AdmissionGrade)) b: AdmissionGrade): Promise<AdmissionRanking> {
+    return this.people.draw(t, u, b.grade);
   }
 
   @Post('admissions/:id/enrol') @RequireModule('people.admissions') @HttpCode(200) @Require('admissions.write', 'students.write')

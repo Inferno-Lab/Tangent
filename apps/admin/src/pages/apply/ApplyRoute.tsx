@@ -24,6 +24,8 @@ export function ApplyRoute() {
   const shake = useShake();
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const grades = (info.data?.grades ?? []).map((g) => ({ value: String(g.value), label: /^\d+$/.test(g.label) ? t('admin.kit.grade', { name: g.label }) : g.label }));
+  // The school checks the age for this grade, so the birthday is asked for.
+  const needsDob = (info.data?.ageGrades ?? []).includes(Number(f.gradeSought || grades[0]?.value));
   const send = useMutation({
     mutationFn: () => client.api.apply.send({
       childName: f.childName.trim(), gradeSought: Number(f.gradeSought || grades[0]?.value), dob: f.dob || undefined, guardianName: f.guardianName.trim(), phone: f.phone.trim(),
@@ -35,6 +37,7 @@ export function ApplyRoute() {
   const go = () => {
     const p: Record<string, string> = {};
     if (f.childName.trim().length < 2) p.childName = t('admin.apply.enter_the_child_s_name');
+    if (needsDob && !f.dob) p.dob = t('admin.apply.enter_the_date_of_birth');
     if (f.guardianName.trim().length < 2) p.guardianName = t('admin.apply.enter_your_name');
     if (!f.phone.trim()) p.phone = t('admin.apply.enter_a_phone_number');
     if (f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim())) p.email = t('admin.apply.check_the_email');
@@ -71,7 +74,7 @@ export function ApplyRoute() {
           <Field placeholder={t('admin.apply.child_s_name_example')} label={t('admin.apply.child_s_name')} value={f.childName} onChange={set('childName')} error={err.childName} maxLength={80} autoComplete="off" />
           <SelectField label={t('admin.apply.grade')} value={f.gradeSought || grades[0]?.value || ''} onChange={set('gradeSought')} error={err.gradeSought} options={grades} />
         </div>
-        <DateField label={t('admin.apply.date_of_birth_optional')} value={f.dob} onChange={set('dob')} error={err.dob} max={schoolToday()} />
+        <DateField label={needsDob ? t('admin.apply.date_of_birth') : t('admin.apply.date_of_birth_optional')} value={f.dob} onChange={set('dob')} error={err.dob} max={schoolToday()} />
         <Field placeholder={t('admin.apply.your_name_example')} label={t('admin.apply.your_name')} value={f.guardianName} onChange={set('guardianName')} error={err.guardianName} maxLength={80} autoComplete="name" />
         <div className="two">
           <PhoneField country={info.data?.country ?? ''} label={t('admin.apply.phone')} value={f.phone} onChange={set('phone')} error={err.phone} />

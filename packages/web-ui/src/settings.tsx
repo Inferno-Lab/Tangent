@@ -929,7 +929,7 @@ function AdmissionStagesEditor({ value, languages, disabled, onChange }: { value
   const add = () => {
     let n = value.length + 1;
     while (value.some((s) => s.key === `stage-${n}`)) n++;
-    onChange([...value, { key: `stage-${n}`, name: tr('ui.settings.new_stage'), hint: '', needsDate: false, scored: false, documents: [], tellFamily: false }]);
+    onChange([...value, { key: `stage-${n}`, name: tr('ui.settings.new_stage'), hint: '', needsDate: false, scored: false, documents: [], tellFamily: false, takesSeat: false }]);
   };
   return (
     <div>
@@ -945,6 +945,7 @@ function AdmissionStagesEditor({ value, languages, disabled, onChange }: { value
             <Checkbox checked={s.needsDate} disabled={disabled} label={tr('ui.settings.stage_on_a_day')} onChange={(on) => put(i, { needsDate: on })} />
             <Checkbox checked={s.scored} disabled={disabled} label={tr('ui.settings.stage_scored')} onChange={(on) => put(i, { scored: on })} />
             <Checkbox checked={s.tellFamily} disabled={disabled} label={tr('ui.settings.stage_tells_family')} onChange={(on) => put(i, { tellFamily: on })} />
+            <Checkbox checked={s.takesSeat} disabled={disabled} label={tr('ui.settings.stage_takes_seat')} onChange={(on) => put(i, { takesSeat: on })} />
             <span className="grow"></span>
             <button type="button" className="btn sm" aria-label={tr('ui.settings.move_up')} disabled={disabled || i === 0} onClick={() => move(i, -1)}><Icon name="caretUp" /></button>
             <button type="button" className="btn sm" aria-label={tr('ui.settings.move_down')} disabled={disabled || i === value.length - 1} onClick={() => move(i, 1)}><Icon name="caretDown" /></button>

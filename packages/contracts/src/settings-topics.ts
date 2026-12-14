@@ -45,7 +45,9 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'choices', title: 'Choices on a student’s record', help: 'The lists the office picks from: genders, how guardians are related, blood groups and houses.', keys: ['lists.genders', 'lists.relationships', 'lists.bloodGroups', 'people.houses'] },
     { key: 'numbers', title: 'Admission numbers', help: 'How a new student’s number is made when none is typed in.', keys: ['people.admissionNumber', 'people.admissionStart'] },
     { key: 'words', title: 'Words and letters', help: 'What the school calls things, and the letters it prints about the app.', keys: ['vocab.words', 'letters.family', 'letters.student'] },
-    { key: 'admissions', title: 'Enquiries and admission', help: 'Where enquiries come from, the steps to enrolment and applying online.', keys: ['admissions.sources', 'admissions.stages', 'admissions.onlineForm'] },
+    { key: 'admissions', title: 'Enquiries and admission', help: 'Where enquiries come from, the steps to enrolment and applying online.', keys: ['admissions.sources', 'admissions.stages', 'admissions.onlineForm', 'admissions.acceptDays'] },
+    { key: 'admissionRules', title: 'Who gets a seat', help: 'The age each grade asks for, the seats each grade has, seats kept for categories, and points that rank applications.',
+      keys: ['admissions.ageCutoff', 'admissions.ageRules', 'admissions.seats', 'admissions.categories', 'admissions.points'] },
   ],
   attendance: [
     { key: 'roll', title: 'Taking the roll', help: 'Who takes it, how often a day, when the reminder goes and how long it stays open to change.', keys: ['attendance.rollBy', 'attendance.registers', 'attendance.pmFrom', 'attendance.remindAt', 'attendance.lockAfterDays'] },

@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AdmissionStages, DEFAULT_ADMISSION_STAGES, addDays, schoolToday, stageName, tx, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type ListItem } from '@tangent/contracts';
-import { EmptyNote, Checkbox, DateField, Dialog, Field, Icon, PhoneField, Select, SelectField, currentLanguage, useShake, EmptyState, t, tintFor, useUnsaved, confirmFirst, FormError } from '@tangent/web-ui';
+import { AdmissionStages, DEFAULT_ADMISSION_STAGES, addDays, itemName, schoolToday, stageName, tx, type AdmissionCategory, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type ListItem, type PointRule } from '@tangent/contracts';
+import { EmptyNote, Checkbox, DateField, Dialog, ErrorLine, Field, Icon, PhoneField, Select, SelectField, currentLanguage, useShake, EmptyState, t, tintFor, useUnsaved, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, dateLabel, problem, useCountry, useGrades, useSetting } from '../../app/kit';
@@ -34,6 +34,9 @@ export function AdmissionsPage() {
   const [sourceOf, setSourceOf] = useState('');
   const [longer, setLonger] = useState<Record<string, boolean>>({});
   const [declinedOpen, setDeclinedOpen] = useState(false);
+  const [ranked, setRanked] = useState(false);
+  const cats = useSetting<AdmissionCategory[]>('admissions.categories', []);
+  const pts = useSetting<PointRule[]>('admissions.points', []);
   const list = useQuery({ queryKey: ['admissions'], queryFn: app.api.admissions.list });
   const grades = useGrades();
   const grade = (g: number) => grades.find((x) => x.value === String(g))?.label ?? t('admin.admissions_page.grade', { g });
@@ -94,6 +97,12 @@ export function AdmissionsPage() {
     const out: { text: string; tone: string; done?: boolean }[] = [];
     if (r.stage === 'enrolled') return [{ text: dateLabel(r.stageAt.slice(0, 10)), tone: 'ok', done: true }];
     out.push({ text: sourceLabel(r.source), tone: '' });
+    const cat = cats.find((c) => c.key === r.category);
+    if (r.category) out.push({ text: cat ? itemName(cat, currentLanguage()) : r.category, tone: 'info' });
+    if (pts.length && r.pointTotal) out.push({ text: t('admin.admissions_page.n_points', { n: r.pointTotal }), tone: '' });
+    if (r.ageIssue) out.push({ text: t('admin.admissions_page.age_does_not_fit'), tone: 'warn' });
+    if (r.acceptedOn) out.push({ text: t('admin.admissions_page.accepted'), tone: 'ok' });
+    else if (r.acceptBy) out.push({ text: r.acceptBy < today ? t('admin.admissions_page.not_accepted_by', { date: dateLabel(r.acceptBy) }) : t('admin.admissions_page.accept_by', { date: dateLabel(r.acceptBy) }), tone: r.acceptBy < today ? 'warn' : 'info' });
     if (missing.length === 1) out.push({ text: t('admin.admissions_page.doc_missing', { doc: missing[0] }), tone: 'warn' });
     if (missing.length > 1) out.push({ text: t('admin.admissions_page.docs_missing', { n: missing.length }), tone: 'warn' });
     if (r.scores[r.stage]) out.push({ text: t('admin.admissions_page.scored', { score: r.scores[r.stage] }), tone: 'ok' });
@@ -110,6 +119,7 @@ export function AdmissionsPage() {
         {dlg?.kind === 'day' && dlg.to && <StageDay row={dlg.row} stage={label(dlg.to)} onClose={() => setDlg(null)} onPick={(d) => move.mutate({ id: dlg.row.id, stage: dlg.to!, stageOn: d })} busy={move.isPending} />}
         {dlg?.kind === 'enrol' && <Enrol row={dlg.row} onClose={() => setDlg(null)} onDone={(name, adm) => { setDlg(null); refresh(qc); say(t('admin.admissions_page.is_enrolled_admission_number', { name, adm })); }} />}
         {dlg?.kind === 'view' && <Details row={dlg.row} stages={stages} canWrite={canWrite} back={dlg.row.stage === 'declined' ? undefined : step(dlg.row.stage, -1)} next={dlg.row.stage === 'declined' ? undefined : step(dlg.row.stage, 1)} onClose={() => setDlg(null)} onMove={(stage) => act(dlg.row, stage)} onSaved={() => { refresh(qc); setDlg(null); say(t('admin.admissions_page.saved')); }} />}
+        {ranked && <Ranking first={Number(gradeOf || grades[0]?.value || 1)} stages={stages} canWrite={canWrite} onClose={() => setRanked(false)} onOpen={(r) => { setRanked(false); setDlg({ kind: 'view', row: r }); }} />}
         {declinedOpen && <Dialog title={t('admin.admissions_page.declined_n', { n: declined.length })} onClose={() => setDeclinedOpen(false)} width={520}>
           <div className="rows">{declined.map((r) => <div key={r.id} className="row"><span className="grow"><b>{r.childName}</b><small>{grade(r.gradeSought)} · {r.guardianName}</small></span><button className="btn sm" onClick={() => { setDeclinedOpen(false); setDlg({ kind: 'view', row: r }); }}>{t('admin.admissions_page.open_it')}</button></div>)}</div>
         </Dialog>}
@@ -133,6 +143,7 @@ export function AdmissionsPage() {
             <Select style={{ width: 160 }} aria-label={t('admin.admissions_page.grade_3')} value={gradeOf} onChange={setGradeOf} options={[{ value: '', label: t('admin.admissions_page.every_grade') }, ...grades]} />
             <Select style={{ width: 240 }} aria-label={t('admin.admissions_page.how_they_found_us')} value={sourceOf} onChange={setSourceOf} options={[{ value: '', label: t('admin.admissions_page.however_they_found_us') }, ...sources.map((x) => ({ value: x, label: sourceLabel(x) }))]} />
             <span className="sp"></span>
+            <button type="button" className="btn sm" onClick={() => setRanked(true)}><Icon name="sort" size={16} />{t('admin.admissions_page.ranked_list')}</button>
             {declined.length > 0 && <button type="button" className="lnk" style={{ color: 'var(--ink)' }} onClick={() => { setDeclinedOpen(true); }}>{t('admin.admissions_page.declined_n', { n: declined.length })}</button>}
           </div>
 
@@ -178,10 +189,12 @@ function NewEnquiry({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   const [second, setSecond] = useState<SecondDraft>(null);
   const rels = useSetting<ListItem[]>('lists.relationships', []);
   const [err, setErr] = useState<Record<string, string>>({});
+  const [claim, setClaim] = useState<Claim>({ dob: '', category: '', categoryRef: '', points: [] });
   const shake = useShake();
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const make = useMutation({
-    mutationFn: () => app.api.admissions.create({ childName: f.childName.trim(), gradeSought: Number(f.gradeSought || grades[0]?.value || 1), guardianName: f.guardianName.trim(), phone: f.phone.trim(), email: f.email.trim(), source: f.source || sources[0] || t('admin.admissions_page.walk_in'), note: f.note.trim(), second: secondOf(second) }),
+    mutationFn: () => app.api.admissions.create({ childName: f.childName.trim(), gradeSought: Number(f.gradeSought || grades[0]?.value || 1), guardianName: f.guardianName.trim(), phone: f.phone.trim(), email: f.email.trim(), source: f.source || sources[0] || t('admin.admissions_page.walk_in'), note: f.note.trim(), second: secondOf(second),
+      dob: claim.dob || null, category: claim.category, categoryRef: claim.categoryRef.trim(), points: claim.points }),
     onSuccess: onDone, onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   const go = () => {
@@ -206,6 +219,7 @@ function NewEnquiry({ onClose, onDone }: { onClose: () => void; onDone: () => vo
           <Field label={t('admin.admissions_page.email_optional')} type="email" value={f.email} onChange={set('email')} error={err.email} />
         </div>
         <SecondParentFields value={second} onChange={setSecond} err={err} country={country} relations={rels} label={t('admin.second_parent.add')} />
+        <ClaimFields v={claim} set={(p) => { setClaim((x) => ({ ...x, ...p })); setErr((e) => ({ ...e, ...Object.fromEntries(Object.keys(p).map((k) => [k, ''])), _: '' })); }} err={err} />
         <SelectField label={t('admin.admissions_page.how_they_found_us')} value={f.source || sources[0] || ''} onChange={set('source')} options={sources.map((s) => ({ value: s, label: s }))} />
         <AreaField placeholder={t('admin.admissions_page.note_optional_example')} label={t('admin.admissions_page.note_optional')} value={f.note} onChange={set('note')} rows={2} maxLength={400} />
         <FormError err={err} />
@@ -255,6 +269,7 @@ function Enrol({ row, onClose, onDone }: { row: EnquiryRow; onClose: () => void;
         <SelectField label={t('admin.admissions_page.class')} value={chosen} onChange={(v) => { setClassId(v); setErr({ ...err, classId: '' }); }} error={err.classId}
           options={(fit.length ? fit : classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.admissions_page.class_students', { name: c.name, studentCount: c.studentCount }) }))} />
         <DateField label={t('admin.admissions_page.date_of_birth')} value={dob} max={schoolToday()} onChange={(v) => { setDob(v); setErr({ ...err, dob: '' }); }} error={err.dob} />
+        {row.ageIssue && <div className="help" role="note">{ageWords(row.ageIssue)}</div>}
         <div className="help">{row.guardianName} · {row.phone || t('admin.admissions_page.no_phone_yet')} {t('admin.admissions_page.becomes_the_guardian_on_the')}</div>
         <FormError err={err} />
       </div>
@@ -288,7 +303,11 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
   const rels = useSetting<ListItem[]>('lists.relationships', []);
   const [second, setSecond] = useState<SecondDraft>(row.second ? { name: row.second.name, phone: row.second.phone, relation: row.second.relation ?? '' } : null);
   const secondChanged = JSON.stringify(secondOf(second) ?? null) !== JSON.stringify(row.second ? secondOf({ name: row.second.name, phone: row.second.phone, relation: row.second.relation ?? '' }) : null);
-  const dirty = (Object.keys(f) as (keyof typeof f)[]).some((k) => f[k].trim() !== was[k]) || score.trim() !== (row.scores[row.stage] ?? '') || docsChanged.length > 0 || secondChanged;
+  const claimWas: Claim = { dob: row.dob ?? '', category: row.category, categoryRef: row.categoryRef, points: row.points };
+  const [claim, setClaim] = useState<Claim>(claimWas);
+  const claimChanged = (Object.keys(claimWas) as (keyof Claim)[]).filter((k) => JSON.stringify(claim[k]) !== JSON.stringify(claimWas[k]));
+  const [accepted, setAccepted] = useState(!!row.acceptedOn);
+  const dirty = (Object.keys(f) as (keyof typeof f)[]).some((k) => f[k].trim() !== was[k]) || score.trim() !== (row.scores[row.stage] ?? '') || docsChanged.length > 0 || secondChanged || claimChanged.length > 0 || accepted !== !!row.acceptedOn;
   useUnsaved(dirty);
   const save = useMutation({
     mutationFn: () => {
@@ -303,6 +322,10 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
       if (here?.scored && score.trim() !== (row.scores[row.stage] ?? '')) b.score = score.trim();
       if (docsChanged.length) b.docs = Object.fromEntries(docsChanged.map((d) => [d, docs[d]!]));
       if (secondChanged) b.second = secondOf(second) ?? null;
+      if (claimChanged.includes('dob')) b.dob = claim.dob || null;
+      if (claimChanged.includes('category') || claimChanged.includes('categoryRef')) { b.category = claim.category; b.categoryRef = claim.categoryRef.trim(); }
+      if (claimChanged.includes('points')) b.points = claim.points;
+      if (accepted !== !!row.acceptedOn) b.accepted = accepted;
       return app.api.admissions.patch(row.id, b);
     },
     onSuccess: onSaved, onError: (e) => { setErr(problem(e)); shake.hit(); },
@@ -330,6 +353,8 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
           <div className="kv"><span>{t('admin.admissions_page.found_us_through')}</span><b>{sourceLabel(row.source)}</b></div>
           {row.stageOn && <div className="kv"><span>{label(row.stage)}</span><b>{dateLabel(row.stageOn)}</b></div>}
           {Object.entries(row.scores).map(([k, v]) => <div key={k} className="kv"><span>{t('admin.admissions_page.score_at', { stage: label(k) })}</span><b>{v}</b></div>)}
+          {row.dob && <div className="kv"><span>{t('admin.admissions_page.date_of_birth')}</span><b>{dateLabel(row.dob)}</b></div>}
+          <ClaimLines row={row} />
           {asked.length > 0 && <div className="kv"><span>{t('admin.admissions_page.documents')}</span><b>{asked.map((d) => `${row.docs[d] ? '✓' : '·'} ${d}`).join('  ')}</b></div>}
           {row.note && <div className="kv"><span>{t('admin.admissions_page.note')}</span><b>{row.note}</b></div>}
           {row.stage === 'enrolled' && <div className="help">{t('admin.admissions_page.enrolled_change_their_details_on')}</div>}
@@ -345,6 +370,11 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
           </div>
           <SecondParentFields value={second} onChange={setSecond} err={err} country={country} relations={rels} label={t('admin.second_parent.add')} />
           <SelectField label={t('admin.admissions_page.how_they_found_us')} value={f.source} onChange={set('source')} options={sourceOptions} />
+          <ClaimFields v={claim} set={(p) => { setClaim((x) => ({ ...x, ...p })); setErr((e) => ({ ...e, ...Object.fromEntries(Object.keys(p).map((k) => [k, ''])), _: '' })); }} err={err} />
+          {row.ageIssue && claim.dob === (row.dob ?? '') && <div className="help" role="note">{ageWords(row.ageIssue)}</div>}
+          {here?.takesSeat && row.offeredOn && <div className="fld"><label>{t('admin.admissions_page.offer')}</label>
+            <span className="help" style={{ margin: 0 }}>{row.acceptBy ? t('admin.admissions_page.offered_on_accept_by', { on: dateLabel(row.offeredOn), by: dateLabel(row.acceptBy) }) : t('admin.admissions_page.offered_on', { on: dateLabel(row.offeredOn) })}</span>
+            <Checkbox checked={accepted} label={t('admin.admissions_page.family_accepted')} onChange={setAccepted} /></div>}
           {row.stageOn && <div className="kv"><span>{label(row.stage)}</span><b>{dateLabel(row.stageOn)}</b></div>}
           {Object.entries(row.scores).map(([k, v]) => <div key={k} className="kv"><span>{t('admin.admissions_page.score_at', { stage: label(k) })}</span><b>{v}</b></div>)}
           {here?.scored && <Field placeholder={t('admin.admissions_page.score_at_example')} label={t('admin.admissions_page.score_at', { stage: label(row.stage) })} value={score} onChange={(v) => { setScore(v); setErr({}); }} error={err.score} maxLength={20} hint={t('admin.admissions_page.a_mark_or_a_grade')} />}
@@ -368,6 +398,92 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
           {!locked && next && <button className="btn" disabled={dirty} data-tip={dirty ? t('admin.admissions_page.save_first') : undefined} onClick={() => onMove(next)}>{next === 'enrolled' ? t('admin.admissions_page.enrol') : t('admin.admissions_page.move_to', { label: label(next) })}</button>}
           {!locked && <button className="btn pri" disabled={!dirty || save.isPending} onClick={go}>{save.isPending ? t('admin.admissions_page.saving') : t('admin.admissions_page.save')}</button>}
         </span>
+      </div>
+    </Dialog>
+  );
+}
+
+type Claim = { dob: string; category: string; categoryRef: string; points: string[] };
+
+/** The years and months a child is on the cut-off day, and what the grade asks for. */
+const ageWords = (a: NonNullable<EnquiryRow['ageIssue']>) => t(a.max ? 'admin.admissions_page.age_asks_range' : 'admin.admissions_page.age_asks_min',
+  { years: Math.floor(a.months / 12), months: a.months % 12, date: dateLabel(a.on), min: a.min, max: a.max });
+
+/** What the school's rules read: the birthday, the category with the reference it asks for, and the points earned. */
+function ClaimFields({ v, set, err }: { v: Claim; set: (p: Partial<Claim>) => void; err: Record<string, string> }) {
+  const cats = useSetting<AdmissionCategory[]>('admissions.categories', []);
+  const pts = useSetting<PointRule[]>('admissions.points', []);
+  const lang = currentLanguage();
+  const cat = cats.find((c) => c.key === v.category);
+  const total = pts.filter((p) => v.points.includes(p.key)).reduce((a, p) => a + p.points, 0);
+  // Of one group a child earns one: picking another of it takes the first off.
+  const pick = (p: PointRule) => set({ points: v.points.includes(p.key) ? v.points.filter((k) => k !== p.key) : [...v.points.filter((k) => !p.group || pts.find((x) => x.key === k)?.group !== p.group), p.key] });
+  const catSelect = <SelectField label={t('admin.admissions_page.category')} value={v.category} onChange={(x) => set({ category: x })} error={err.category}
+    options={[{ value: '', label: t('admin.admissions_page.no_category') }, ...cats.map((c) => ({ value: c.key, label: itemName(c, lang) })), ...(v.category && !cat ? [{ value: v.category, label: v.category }] : [])]} />;
+  return <>
+    <DateField label={t('admin.admissions_page.date_of_birth')} value={v.dob} max={schoolToday()} onChange={(x) => set({ dob: x })} error={err.dob} />
+    {(cats.length > 0 || v.category) && (cat?.refLabel ? <div className="two">{catSelect}
+      <Field label={tx(cat.refLabel)} placeholder={t('admin.admissions_page.ref_example')} value={v.categoryRef} onChange={(x) => set({ categoryRef: x })} error={err.categoryRef} maxLength={40} /></div> : catSelect)}
+    {pts.length > 0 && <div className="fld" role="group" aria-label={t('admin.admissions_page.points')}><label>{t('admin.admissions_page.points_total', { n: total })}</label>
+      <div className="tgrow">{pts.map((p) => <button key={p.key} type="button" className={`chip ${v.points.includes(p.key) ? 'v' : ''}`} aria-pressed={v.points.includes(p.key)} onClick={() => pick(p)}>{itemName(p, lang)} · {p.points}</button>)}</div>
+      {err.points && <ErrorLine>{err.points}</ErrorLine>}</div>}
+  </>;
+}
+
+/** The category, points and draw an application has, read only. */
+function ClaimLines({ row }: { row: EnquiryRow }) {
+  const cats = useSetting<AdmissionCategory[]>('admissions.categories', []);
+  const pts = useSetting<PointRule[]>('admissions.points', []);
+  const lang = currentLanguage();
+  const cat = cats.find((c) => c.key === row.category);
+  return <>
+    {row.category && <div className="kv"><span>{t('admin.admissions_page.category')}</span><b>{[cat ? itemName(cat, lang) : row.category, row.categoryRef].filter(Boolean).join(' · ')}</b></div>}
+    {row.points.length > 0 && <div className="kv"><span>{t('admin.admissions_page.points_total', { n: row.pointTotal })}</span><b>{pts.filter((p) => row.points.includes(p.key)).map((p) => itemName(p, lang)).join(', ')}</b></div>}
+    {row.drawNo !== null && <div className="kv"><span>{t('admin.admissions_page.drawn')}</span><b className="num">{row.drawNo}</b></div>}
+    {row.offeredOn && <div className="kv"><span>{t('admin.admissions_page.offer')}</span><b>{[t('admin.admissions_page.offered_on', { on: dateLabel(row.offeredOn) }), row.acceptedOn ? t('admin.admissions_page.accepted_on', { on: dateLabel(row.acceptedOn) }) : row.acceptBy ? t('admin.admissions_page.accept_by', { date: dateLabel(row.acceptBy) }) : ''].filter(Boolean).join(' · ')}</b></div>}
+  </>;
+}
+
+const RANK_COLS = '48px minmax(0,2fr) 80px 90px 70px minmax(0,1.2fr)';
+
+/** A grade's open applications in the order seats go, its seats by category, and the draw of lots that breaks ties. */
+function Ranking({ first, stages, canWrite, onClose, onOpen }: { first: number; stages: AdmissionStage[]; canWrite: boolean; onClose: () => void; onOpen: (r: EnquiryRow) => void }) {
+  const app = useApp();
+  const grades = useGrades();
+  const cats = useSetting<AdmissionCategory[]>('admissions.categories', []);
+  const lang = currentLanguage();
+  const [grade, setGrade] = useState(String(first));
+  const q = useQuery({ queryKey: ['admissions', 'ranking', grade], queryFn: () => app.api.admissions.ranking(Number(grade)) });
+  const qc = useQueryClient();
+  const [err, setErr] = useState('');
+  const draw = useMutation({ mutationFn: () => app.api.admissions.draw(Number(grade)), onSuccess: (r) => { qc.setQueryData(['admissions', 'ranking', grade], r); refresh(qc); }, onError: (e) => setErr((e as Error).message) });
+  const r = q.data;
+  const poolName = (k: string) => k ? itemName(cats.find((c) => c.key === k) ?? { name: k }, lang) : t('admin.admissions_page.open_seats');
+  return (
+    <Dialog title={t('admin.admissions_page.ranked_list')} onClose={onClose} width={820}>
+      <div className="stack">
+        <div className="fend"><SelectField fit label={t('admin.admissions_page.grade_3')} value={grade} onChange={(g) => { setGrade(g); setErr(''); }} options={grades} />
+          {canWrite && r && r.rows.length > 0 && !r.drawnOn && <button className="btn" disabled={draw.isPending} onClick={() => confirmFirst({ title: t('admin.admissions_page.draw_lots_q'), body: t('admin.admissions_page.draw_lots_body', { n: r.rows.length }), yes: t('admin.admissions_page.draw_lots') }, () => draw.mutate())}>{t('admin.admissions_page.draw_lots')}</button>}</div>
+        {r?.drawnOn && <p className="help" style={{ margin: 0 }}>{t('admin.admissions_page.lots_drawn_on', { date: dateLabel(r.drawnOn.slice(0, 10)) })}</p>}
+        {r && r.seats !== null && <div className="tgrow">{r.pools.map((p) => <span key={p.category} className={`chip ${p.taken >= (p.seats ?? 0) ? 'a' : 'g'}`}>{t('admin.admissions_page.pool_left', { pool: poolName(p.category), left: Math.max(0, (p.seats ?? 0) - p.taken), seats: p.seats ?? 0 })}</span>)}</div>}
+        {r && r.seats === null && <p className="help" style={{ margin: 0 }}>{t('admin.admissions_page.no_seat_limit')}</p>}
+        {err && <ErrorLine>{err}</ErrorLine>}
+        {q.isError ? <EmptyNote icon="warning" title={t('admin.admissions_page.ranking_did_not_load')} body={(q.error as Error).message} />
+          : !r ? <p className="help" style={{ margin: 0 }}>{t('admin.admissions_page.loading_ranking')}</p>
+          : !r.rows.length ? <EmptyNote icon="waiting" title={t('admin.admissions_page.no_open_applications')} body={t('admin.admissions_page.no_open_applications_body')} />
+          : <div className="tbl scroll-x"><div style={{ minWidth: 700 }} className="lscroll">
+            <div className="grd th" style={{ '--cols': RANK_COLS } as CSSProperties}><span>#</span><span>{t('admin.admissions_page.child')}</span><span>{t('admin.admissions_page.points')}</span><span>{t('admin.admissions_page.score')}</span><span>{t('admin.admissions_page.drawn')}</span><span>{t('admin.admissions_page.stage')}</span></div>
+            {r.rows.map((x) => (
+              <div key={x.id} className="grd rw" role="button" tabIndex={0} style={{ '--cols': RANK_COLS, height: 'auto', minHeight: 56, paddingBlock: 8, cursor: 'pointer' } as CSSProperties}
+                onClick={() => onOpen(x)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(x); } }}>
+                <b className="num">{x.rank}</b>
+                <span style={{ minWidth: 0 }}><b>{x.childName}</b><small className="help" style={{ display: 'block', overflowWrap: 'anywhere' }}>{[x.category ? poolName(x.category) : '', x.guardianName].filter(Boolean).join(' · ')}</small></span>
+                <span className="num">{x.pointTotal}</span><span className="num">{x.score || '–'}</span><span className="num">{x.drawNo ?? '–'}</span>
+                <span><span className="chip">{labelOf(stages, x.stage)}</span></span>
+              </div>
+            ))}
+          </div></div>}
+        <div className="tgrow" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>{t('admin.admissions_page.close')}</button></div>
       </div>
     </Dialog>
   );

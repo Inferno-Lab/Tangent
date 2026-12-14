@@ -8,7 +8,7 @@ import { WorkflowsSetting } from './workflows.js';
 import { BASE_REGISTERS, ReportDefs } from './report-defs.js';
 import { MONTH_WEEKS } from './cycles.js';
 import { TransportDocType } from './campus.js';
-import { AdmissionStages, DEFAULT_ADMISSION_STAGES } from './admissions.js';
+import { AdmissionCategory, AdmissionStages, AgeRule, DEFAULT_ADMISSION_STAGES, MONTH_DAY, PointRule, SeatRule } from './admissions.js';
 import { TimetableCycle } from './cycles.js';
 import { AddressFormat, DEFAULT_ADDRESS_FORMAT } from './address.js';
 import { GradingSchemes } from './grading.js';
@@ -397,6 +397,12 @@ export const SchoolSettingsSchema = z.object({
   'admissions.stages': AdmissionStages.default(DEFAULT_ADMISSION_STAGES),
   // Families can apply from a page on the school's address (off until the school turns it on).
   'admissions.onlineForm': z.boolean().default(false),
+  'admissions.ageCutoff': z.union([z.literal(''), z.string().regex(MONTH_DAY, 'Month and day, like 03-31')]).default(''),
+  'admissions.ageRules': z.array(AgeRule).max(30).default([]),
+  'admissions.seats': z.array(SeatRule).max(30).default([]),
+  'admissions.categories': z.array(AdmissionCategory).max(12).refine((l) => l.reduce((a, c) => a + c.share, 0) <= 100, 'The shares add up to more than 100%').default([]),
+  'admissions.points': z.array(PointRule).max(24).default([]),
+  'admissions.acceptDays': z.number().int().min(0).max(90).default(0),
   // The school's houses, if it has them: on student profiles, the roll-call grid and the app.
   /** The letters sent home to start families and students on the app (placeholders: {school} {student} {class} {guardian} {phoneEnd} {link}). */
   'letters.family': z.string().max(3000).default('Dear {guardian},\n\n{school} now has its own app. You can follow {student}’s school day on your phone: attendance, homework, results, fees and notices, as your school uses them.\n\n1. Scan the code, or open {link}, to get the {school} app.\n2. {signIn}\n\nIf your phone number has changed, tell the school office.'),
