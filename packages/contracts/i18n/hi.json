@@ -3919,5 +3919,11 @@
  "Provident fund (EPF)": "प्रोविडेंट फ़ंड (EPF)",
  "Qualified teacher status (QTS)": "क्वालिफ़ाइड टीचर स्टेटस (QTS)",
  "State insurance (ESI)": "स्टेट इंश्योरेंस (ESI)",
- "Vehicle registration (Mulkiya)": "गाड़ी का रजिस्ट्रेशन (मुल्किया)"
+ "Vehicle registration (Mulkiya)": "गाड़ी का रजिस्ट्रेशन (मुल्किया)",
+ "Lessons covered": "बदले में लिए गए पीरियड",
+ "Usual teacher": "रोज़ के टीचर",
+ "Covered by": "किसने लिया",
+ "Arranged by": "किसने तय किया",
+ "Arrangement register": "अरेंजमेंट रजिस्टर",
+ "The lessons covered on the day (or the dates chosen): whose class, which period and who took it.": "उस दिन (या चुनी गई तारीख़ों में) बदले में लिए गए पीरियड: किसकी क्लास, कौन-सा पीरियड और किसने लिया।"
 }

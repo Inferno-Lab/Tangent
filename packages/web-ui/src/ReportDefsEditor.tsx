@@ -15,8 +15,10 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
  * the fields chosen, as a list, grouped with counts and totals, or laid across as a register. The server reads only the
  * source's own fields, so nothing here can reach further than the source does.
  */
-export function ReportDefsEditor({ value, studentFields, disabled, onChange }: {
+export function ReportDefsEditor({ value, studentFields, disabled, onChange, presets = [] }: {
   value: ReportDef[]; studentFields: { key: string; label: string }[]; disabled?: boolean; onChange: (v: ReportDef[]) => void;
+  /** The registers the school's country starts with, offered again when the school's own list lacks one (a register added later). */
+  presets?: ReportDef[];
 }) {
   const [open, setOpen] = useState<number | null>(null);
   const put = (i: number, d: ReportDef) => onChange(value.map((x, j) => (j === i ? d : x)));
@@ -42,7 +44,14 @@ export function ReportDefsEditor({ value, studentFields, disabled, onChange }: {
           {open === i && <One def={d} others={value.filter((_, j) => j !== i).map((x) => x.key)} studentFields={studentFields} disabled={disabled} onChange={(x) => put(i, x)} />}
         </div>
       ))}
-      {!disabled && value.length < 60 && <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={add}>{tr('ui.report_defs.add')}</button>}
+      {!disabled && value.length < 60 && (() => {
+        const button = (alone: boolean) => <button type="button" className="btn sm" style={alone ? { marginTop: 8, alignSelf: 'flex-start' } : undefined} onClick={add}>{tr('ui.report_defs.add')}</button>;
+        const left = presets.filter((p) => !value.some((d) => d.key === p.key));
+        if (!left.length) return button(true);
+        return <div className="fend" style={{ marginTop: 8 }}>{button(false)}<div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.add_from_pack')} value=""
+          options={[{ value: '', label: tr('ui.settings.choose') }, ...left.map((p) => ({ value: p.key, label: ownText(p.title) }))]}
+          onChange={(k) => { const p = left.find((x) => x.key === k); if (p) onChange([...value, structuredClone(p)]); }} /></div></div>;
+      })()}
     </div>
   );
 }

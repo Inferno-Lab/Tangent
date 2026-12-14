@@ -86,6 +86,10 @@ export const REPORT_SOURCES = {
     label: 'Staff attendance', needs: 'staffAttendance', see: 'staffAttendance.read', dated: true, classed: false,
     fields: { name: f('Name'), designation: f('Designation'), department: f('Department'), date: f('Date', 'date'), day: f('Day', 'number'), status: f('Status'), late: f('Late') },
   },
+  covers: {
+    label: 'Lessons covered', needs: 'timetable.cover', see: 'timetable.read', dated: true, classed: true,
+    fields: { date: f('Date', 'date'), period: f('Period'), time: f('Time'), class: f('Class'), subject: f('Subject'), teacher: f('Usual teacher'), coveredBy: f('Covered by'), givenBy: f('Arranged by') },
+  },
 } satisfies Record<string, ReportSource>;
 export type ReportSourceKey = keyof typeof REPORT_SOURCES;
 export const REPORT_SOURCE_KEYS = Object.keys(REPORT_SOURCES) as ReportSourceKey[];
@@ -174,4 +178,6 @@ export const BASE_REGISTERS: ReportDef[] = [
   reg({ key: 'route-strength', title: 'Route-wise strength', blurb: 'Riders on each route and stop, by the ways they ride.', source: 'riders', columns: ['route', 'stop', 'rides'], group: { count: 'Riders', sum: [], avg: [] } }),
   reg({ key: 'staff-attendance-register', title: 'Staff attendance register', blurb: 'Each member of staff’s mark for every day of the month.', source: 'staffAttendance', period: 'month',
     columns: ['name', 'designation'], pivot: { across: 'day', value: 'status', total: '' } }),
+  reg({ key: 'arrangement-register', title: 'Arrangement register', blurb: 'The lessons covered on the day (or the dates chosen): whose class, which period and who took it.', source: 'covers', period: 'today',
+    columns: ['date', 'period', 'time', 'class', 'subject', 'teacher', 'coveredBy', 'givenBy'], sort: [{ field: 'date', desc: false }, { field: 'time', desc: false }, { field: 'class', desc: false }] }),
 ];

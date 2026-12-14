@@ -122,4 +122,23 @@ describe('registers from the country pack', () => {
     const teacher = await h.login(h.people.classTeacher.email);
     expect([403, 404]).toContain((await get(teacher, 'admission-register')).status);
   });
+
+  it('lists the day’s covered lessons on the arrangement register, and only where the school covers lessons', async () => {
+    const [slot] = await h.schoolSql<{ id: string; teacher: string; class: string }>(
+      'select x.id, u.name teacher, c.name class from live_slots x join users u on u.id = x.teacher_id join classes c on c.id = x.class_id order by x.id limit 1');
+    const [other] = await h.schoolSql<{ id: string; name: string }>("select u.id, u.name from users u join staff s on s.user_id = u.id where u.kind = 'staff' and u.status = 'active' and u.name <> $1 order by u.name limit 1", [slot!.teacher]);
+    await h.schoolSql("insert into substitutions (id, slot_id, date, teacher_id) values ('sub_reptest', $1, '2026-12-01', $2)", [slot!.id, other!.id]);
+    try {
+      const r = await get(admin, 'arrangement-register', '?from=2026-12-01&to=2026-12-01');
+      expect(r.status, r.text).toBe(200);
+      const keys = (r.json.columns as { key: string }[]).map((c) => c.key);
+      const rows = (r.json.rows as Record<string, unknown>[]).map((row) => keys.map((k) => row[k]));
+      expect(rows.some((row) => row.includes(slot!.class) && row.includes(slot!.teacher) && row.includes(other!.name))).toBe(true);
+      // A school that does not cover lessons has no such register to read.
+      await h.entitle({ features: { 'timetable.cover': false } });
+      try { expect((await get(admin, 'arrangement-register')).status).toBe(404); } finally { await h.entitle({ features: {} }); }
+    } finally {
+      await h.schoolSql("delete from substitutions where id = 'sub_reptest'");
+    }
+  });
 });

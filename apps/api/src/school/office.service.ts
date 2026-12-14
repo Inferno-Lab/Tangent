@@ -94,7 +94,7 @@ export class OfficeService {
 
   /** The reports the school's modules can fill and this person may read (each report names what reading it needs). */
   async reportList(t: TenantCtx, perms: readonly string[]): Promise<ReportInfo[]> {
-    const { modules } = await this.settings.effective(t);
+    const { modules, features } = await this.settings.effective(t);
     // Reports count the whole school, so they are for people who see every class (a role kept to some classes reads its own pages).
     // shortcut: no report narrowed to a person's own classes; add one with classScope if a school asks for it.
     if (!perms.includes('classes.all')) return [];
@@ -103,7 +103,7 @@ export class OfficeService {
     const fixed = REPORTS.filter((r) => (!r.needs || modules.includes(r.needs)) && perms.includes(r.see)).map((r) => (period[r.id] ? { ...r, period: period[r.id] } : r));
     return [...fixed, ...(await this.registers(t)).filter((d) => !fixed.some((r) => r.id === d.key)).flatMap((d): ReportInfo[] => {
       const src = REPORT_SOURCES[d.source] as ReportSource;
-      if ((src.needs && !modules.includes(src.needs)) || !perms.includes(src.see)) return [];
+      if ((src.needs && !modules.includes(src.needs) && !features.includes(src.needs)) || !perms.includes(src.see)) return [];
       const covers = { all: src.dated ? tx('Any dates') : undefined, today: tx('Today'), month: tx('This month'), year: tx('This year') }[d.period];
       return [{ id: d.key, title: ownText(d.title), blurb: ownText(d.blurb), area: d.area, filters: [...(src.dated ? ['dates' as const] : []), ...(src.classed ? ['class' as const] : [])], needs: src.needs, see: src.see, ...(covers ? { period: covers } : {}) }];
     })];

@@ -98,6 +98,14 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
     fields: { name: 'u.name', designation: `coalesce(sf.designation, '')`, department: `coalesce(sf.department, '')`, date: 'a.date', day: 'extract(day from a.date)::int', status: 'a.status', late: `case when a.late then 'yes' else 'no' end` },
     date: 'a.date',
   },
+  covers: {
+    from: `substitutions x join timetable_slots ts on ts.id = x.slot_id join classes c on c.id = ts.class_id join users uc on uc.id = x.teacher_id
+      left join subjects sb on sb.id = coalesce(ts.published_subject_id, ts.subject_id) left join users ut on ut.id = coalesce(ts.published_teacher_id, ts.teacher_id)
+      left join users ub on ub.id = x.created_by left join periods p on p.idx = ts.period left join slot_times st on st.slot_id = ts.id where true`,
+    fields: { date: 'x.date', period: `coalesce(p.label, ts.period::text)`, time: `coalesce(st.starts_at || '–' || st.ends_at, '')`, class: 'c.name', subject: `coalesce(sb.name, '')`,
+      teacher: `coalesce(ut.name, '')`, coveredBy: 'uc.name', givenBy: `coalesce(ub.name, '')` },
+    date: 'x.date', classId: 'ts.class_id',
+  },
 };
 
 const kindOf = (src: ReportSourceKey, key: string): ReportFieldKind => (REPORT_SOURCES[src].fields as Record<string, SourceField>)[key]?.kind ?? 'text';
@@ -117,7 +125,7 @@ function span(def: ReportDef, q: ReportQuery): [string, string] | null {
 
 /** What one row of a list or a register is, for its count. */
 const rowsAre = (s: ReportSourceKey): string => ({
-  students: tx('Students'), payments: tx('Receipts'), invoices: tx('Fees'), certificates: tx('Certificates'), attendance: tx('Students'), marks: tx('Students'), papers: tx('Papers'), books: tx('Books'), copies: tx('Copies'), loans: tx('Loans'), riders: tx('Riders'), staffAttendance: tx('Staff'),
+  students: tx('Students'), payments: tx('Receipts'), invoices: tx('Fees'), certificates: tx('Certificates'), attendance: tx('Students'), marks: tx('Students'), papers: tx('Papers'), books: tx('Books'), copies: tx('Copies'), loans: tx('Loans'), riders: tx('Riders'), staffAttendance: tx('Staff'), covers: tx('Lessons'),
 })[s];
 /** A class sorts as the school lists them (by grade, then name), not as text ("10 A" before "8 A"). */
 const CLASS_ORDER = 'c.grade, c.name';
