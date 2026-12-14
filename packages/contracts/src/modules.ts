@@ -471,7 +471,7 @@ export type ThreadPatch = z.infer<typeof ThreadPatch>;
 
 // Events
 
-export const EVENT_KINDS = ['event', 'holiday', 'exam', 'ptm', 'routine'] as const;
+export const EVENT_KINDS = ['event', 'holiday', 'exam', 'ptm', 'routine', 'staff'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 export const EventSave = z.object({

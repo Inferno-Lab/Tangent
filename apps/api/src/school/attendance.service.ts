@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { itemName, type AttendanceMarkDef, type RegisterPart, markMeaning, schoolInstant, schoolMinutes, schoolZone, addDays, dayName, schoolToday, type AttendanceDay, type AttendanceDayPut, type AttendanceWeekPoint, type PeriodMarksPut, type PeriodRoll, tx, presentSql, PRESENT_MARKS } from '@tangent/contracts';
+import { itemName, type AttendanceMarkDef, type RegisterPart, markMeaning, schoolInstant, schoolMinutes, addDays, dayName, schoolToday, type AttendanceDay, type AttendanceDayPut, type AttendanceWeekPoint, type PeriodMarksPut, type PeriodRoll, tx, presentSql, PRESENT_MARKS } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { enqueue as enqueueJob, newId, type Job } from '@tangent/db';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
@@ -113,12 +113,10 @@ export class AttendanceService implements OnModuleInit {
     if (lockDays > 0 && date < addDays(today, -lockDays) && !(await this.approves(t, userId))) {
       throw new ApiError('locked', tx('Attendance older than {lockDays, plural, one {# day} other {# days}} is locked. Someone who approves requests at your school can change it.', { lockDays }));
     }
-    // No roll call on a day the school is closed: a weekly off day or a holiday.
-    const off = await this.settings.offDays(t);
-    if (off.includes(new Date(`${date}T00:00:00Z`).getUTCDay())) throw new ApiError('validation', 'The school is closed every week on that day, so there is no roll call.');
-    const holiday = await t.pool.query<{ name: string }>(
-      "select title as name from events where kind = 'holiday' and (starts_at at time zone $2)::date <= $1 and (coalesce(ends_at, starts_at) at time zone $2)::date >= $1 limit 1", [date, schoolZone()]);
-    if (holiday.rows[0]) throw new ApiError('validation', tx('The school is closed that day ({name}), so there is no roll call.', { name: holiday.rows[0].name }));
+    // No roll call on a day students do not come: the week's days off, a holiday, a staff day.
+    const why = (await this.settings.closedWhy(t))(date);
+    if (why === '') throw new ApiError('validation', 'The school is closed every week on that day, so there is no roll call.');
+    if (why !== null) throw new ApiError('validation', tx('The school is closed that day ({name}), so there is no roll call.', { name: why }));
   }
 
   /**

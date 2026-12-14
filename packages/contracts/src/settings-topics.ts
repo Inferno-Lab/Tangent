@@ -32,7 +32,7 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'quiet', title: 'Quiet hours', help: 'When only urgent messages go out.', keys: ['notify.quietFrom', 'notify.quietTo'] },
   ],
   school: [
-    { key: 'week', title: 'The school week', help: 'The days the school is closed every week and the day a week starts.', keys: ['calendar.weeklyOff', 'calendar.weekStarts'] },
+    { key: 'week', title: 'The school week', help: 'When the school is closed: every week, in some weeks of the month, and the days students stay home; and the day a week starts.', keys: ['calendar.weeklyOff', 'calendar.weeksOffDay', 'calendar.weeksOff', 'calendar.studentsAway', 'calendar.weekStarts'] },
     { key: 'mediums', title: 'Mediums', help: 'The languages the school teaches in, where it has more than one. Each class is taught in one.', keys: ['classes.mediums'] },
     { key: 'grouping', title: 'Wings and kinds of subject', help: 'How grades are grouped under a head, and how subjects are sorted.', keys: ['classes.wings', 'classes.subjectKinds'] },
     { key: 'requests', title: 'Requests and who decides them', help: 'The steps each request goes through, and whether staff answer them in the app.', keys: ['workflows.steps', 'approvals.inApp'] },

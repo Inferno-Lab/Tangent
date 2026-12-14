@@ -342,10 +342,13 @@ function PackLine({ country, curriculum }: { country: string; curriculum: string
   const p = packSettings(country, curriculum);
   const scale = p['grading.scale'] as { grade: string }[] | undefined;
   const methods = p['fees.paymentMethods'] as { name: string }[] | undefined;
-  const off = p['calendar.weeklyOff'] as string[] | undefined;
+  const weeksDay = p['calendar.weeksOffDay'] as string | undefined, weeks = p['calendar.weeksOff'] as string[] | undefined;
+  // Every week's days off, then a day off in some weeks only (the 2nd and 4th Saturday).
+  const off = p['calendar.weeklyOff'] === undefined ? undefined
+    : [...(p['calendar.weeklyOff'] as string[]).map(dayOf), ...(weeksDay && weeks?.length ? [tr('console.wizard_page.weeks_off', { day: dayOf(weeksDay), weeks: listOf(weeks) })] : [])];
   const parts = [
     scale && tr('console.wizard_page.grades', { p0: listOf(scale.map((g) => g.grade)) }), p['grading.passPct'] !== undefined && tr('console.wizard_page.pass_at', { String: String(p['grading.passPct']) }),
-    methods && tr('console.wizard_page.paid_by', { p0: listOf(methods.map((m) => m.name), true) }), off && tr('console.wizard_page.closed', { p0: listOf(off.map(dayOf)) }),
+    methods && tr('console.wizard_page.paid_by', { p0: listOf(methods.map((m) => m.name), true) }), off && tr('console.wizard_page.closed', { p0: listOf(off) }),
   ].filter(Boolean);
   return <div className="help" style={{ margin: '0 0 12px' }}>{parts.length ? tr('console.wizard_page.starts_with_everything_can_be', { p0: parts.join('; ') }) : tr('console.wizard_page.starts_with_tangent_s_defaults')}</div>;
 }

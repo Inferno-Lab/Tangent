@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { addDays, fmtDate, parseDay, schoolToday, subjectColour, weekday } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyNote, EmptyState, Field, Icon, Segmented, Skeleton, rowFill, t } from '@tangent/web-ui';
+import { addDays, closedByWeek, closedRules, fmtDate, parseDay, schoolToday, subjectColour, type ClosedRules } from '@tangent/contracts';
+import { Checkbox, Dialog, EmptyNote, EmptyState, Field, Icon, Segmented, Skeleton, currentLanguage, rowFill, t } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, dateLabel, useMediums, useSetting } from '../../app/kit';
+import { AddBtn, dateLabel, useMediums, useSchoolConfig, useSetting } from '../../app/kit';
 import { BellDays, type BellDay } from './BellDays';
 import { useSetupEditor, useSetupSections } from './SetupSections';
 
@@ -32,10 +32,14 @@ function useOffDays(): number[] {
   return useSetting<string[]>('calendar.weeklyOff', ['sun']).map((d) => WEEK.indexOf(d)).filter((n) => n >= 0);
 }
 
-/** School days from `from` to `to`: not a weekly day off, not inside a holiday. */
-function schoolDays(from: string, to: string, off: number[], holidays: SetupRow[]): number {
+/** The week's rules that close the school (its weekly days off, a 2nd Saturday), as the server reads them. */
+const dayLong = (i: number) => fmtDate(addDays('2026-01-04', i), 'weekdayLong').split(/[ ,]/)[0];
+const useWeekRules = (): ClosedRules => closedRules(useSchoolConfig()?.settings ?? {});
+
+/** School days from `from` to `to`: not closed by the week's rules, not inside a holiday. */
+function schoolDays(from: string, to: string, week: ClosedRules, holidays: SetupRow[]): number {
   let n = 0;
-  for (let d = from; d <= to; d = addDays(d, 1)) if (!off.includes(weekday(d)) && !holidays.some((h) => d >= (h.starts_on ?? '') && d <= (h.ends_on || h.starts_on || ''))) n++;
+  for (let d = from; d <= to; d = addDays(d, 1)) if (!closedByWeek(week, d) && !holidays.some((h) => d >= (h.starts_on ?? '') && d <= (h.ends_on || h.starts_on || ''))) n++;
   return n;
 }
 
@@ -117,7 +121,7 @@ function Ribbon({ year, bands, holidays }: { year: SetupRow; bands: { name: stri
 export function TermsTab({ tabs }: Tab) { const app = useApp();
   const { toast, say } = useToast();
   const ed = useSetupEditor(say);
-  const off = useOffDays();
+  const off = useWeekRules();
   const frame = (body: React.ReactNode) => <Frame tabs={tabs} toast={toast} sub={t('admin.year_tabs.sub_terms')} overlays={ed.overlay}>{body}</Frame>;
   if (!ed.list.data) return frame(<Loading ed={ed} />);
   const years = [...ed.rows('years')].sort(byStart).reverse();
@@ -148,7 +152,7 @@ export function TermsTab({ tabs }: Tab) { const app = useApp();
             {term
               ? <div className="kpi"><span className="lbl">{t('admin.year_tabs.term_week', { term: term.name })}</span><b className="num">{t('admin.year_tabs.n_of', { n: Math.min(weeks(term), Math.floor(daysIn(term.starts_on ?? '', today) / 7) + 1), of: weeks(term) })}</b><small>{t('admin.year_tabs.ends', { day: day(term.ends_on ?? '') })}</small></div>
               : <div className="kpi"><span className="lbl">{t('admin.year_tabs.terms')}</span><b className="num">{terms.length}</b><small>{t('admin.year_tabs.between_terms')}</small></div>}
-            <div className="kpi"><span className="lbl">{t('admin.year_tabs.school_days_left')}</span><b className="num">{left}</b><small>{t('admin.year_tabs.days_a_week', { n: 7 - off.length })}</small></div>
+            <div className="kpi"><span className="lbl">{t('admin.year_tabs.school_days_left')}</span><b className="num">{left}</b><small>{t('admin.year_tabs.days_a_week', { n: 7 - off.weeklyOff.length })}</small></div>
             <div className="kpi"><span className="lbl">{t('admin.year_tabs.next_holiday')}</span><b>{next ? day(next.starts_on ?? '') : '–'}</b>
               <small>{next ? t('admin.year_tabs.name_days', { name: next.name, n: daysIn(next.starts_on ?? '', next.ends_on ?? '') }) : t('admin.year_tabs.none_left')}</small></div>
           </div>
@@ -179,7 +183,7 @@ export function TermsTab({ tabs }: Tab) { const app = useApp();
 export function HolidaysTab({ tabs }: Tab) { const app = useApp();
   const { toast, say } = useToast();
   const ed = useSetupEditor(say);
-  const off = useOffDays();
+  const off = useWeekRules();
   const [past, setPast] = useState(false);
   const [bringing, setBringing] = useState(false);
   const can = ed.can('holidays');
@@ -199,7 +203,7 @@ export function HolidaysTab({ tabs }: Tab) { const app = useApp();
   const lost = all.reduce((n, h) => n + schoolDays(h.starts_on ?? '', end(h), off, []), 0);
   const until = next ? daysIn(today, next.starts_on ?? today) - 1 : 0;
   const card = (h: SetupRow, old: boolean, fill?: React.CSSProperties) => { const n = daysIn(h.starts_on ?? '', end(h)); const s = h.starts_on ?? '';
-    const onOff = n === 1 && off.includes(weekday(s));
+    const onOff = n === 1 && closedByWeek(off, s);
     const body = <>
       <div className="fx" style={{ gap: 12 }}>
         <span className={`ht date${old ? '' : ' warn'}`} style={old ? { background: 'var(--s2)', color: 'var(--t2)' } : undefined}>{dayNo(s)}<small>{mon(s)}</small></span>
@@ -225,7 +229,7 @@ export function HolidaysTab({ tabs }: Tab) { const app = useApp();
           <div className="kpis" style={{ minWidth: 'min(600px, 100%)' }}>
             <div className="kpi"><span className="lbl">{t('admin.year_tabs.closed_this_year')}</span><b className="num">{t('admin.year_tabs.n_days', { n: closed })}</b><small>{t('admin.year_tabs.school_days_of_them', { n: lost })}</small></div>
             <div className="kpi"><span className="lbl">{t('admin.year_tabs.still_to_come')}</span><b className="num">{coming.length}</b><small>{t('admin.year_tabs.of_holidays', { n: all.length })}</small></div>
-            <div className="kpi"><span className="lbl">{t('admin.year_tabs.weekly_days_off')}</span><b>{off.length ? off.map((d) => fmtDate(addDays('2026-01-04', d), 'weekdayLong').split(/[ ,]/)[0]).join(', ') : '–'}</b><small>{t('admin.year_tabs.not_counted')}</small></div>
+            <div className="kpi"><span className="lbl">{t('admin.year_tabs.weekly_days_off')}</span><b>{[...off.weeklyOff.map((d) => dayLong(WEEK.indexOf(d))), ...(off.weeksOffDay && off.weeksOff?.length ? [t('admin.year_tabs.some_weeks', { day: dayLong(WEEK.indexOf(off.weeksOffDay)), weeks: new Intl.ListFormat(currentLanguage(), { type: 'conjunction' }).format(off.weeksOff.map((w) => (w === 'last' ? t('admin.year_tabs.last_week') : w))) })] : [])].join(', ') || '–'}</b><small>{t('admin.year_tabs.not_counted')}</small></div>
           </div>
         </div>
         {cur && <Ribbon year={cur} holidays={all} bands={[{ name: t('admin.year_tabs.terms'), rows: ed.rows('terms').filter((r) => r.year === cur.label).sort(byStart), tone: 'term' }]} />}

@@ -293,5 +293,8 @@ abstract final class SchoolConfig {
     weeklyOffDays
       ..clear()
       ..addAll(List<String>.from((_settings['calendar.weeklyOff'] as List?) ?? const ['sun']).map((d) => days[d]).whereType<int>());
+    closedDates
+      ..clear()
+      ..addAll([for (final d in json['closed'] as List? ?? const []) ?DateTime.tryParse('$d')]);
   }
 }

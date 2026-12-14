@@ -343,7 +343,7 @@ class AssignHomeworkController extends GetxController {
     var d = DateUtils.dateOnly(Clock.now());
     while (out.length < 5) {
       d = DateTime(d.year, d.month, d.day + 1);
-      if (!isWeeklyOff(d)) out.add(d);
+      if (!isClosedDay(d)) out.add(d);
     }
     return out;
   }

@@ -264,7 +264,7 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
       initialDate: controller.due.value ?? today,
       firstDate: today,
       lastDate: DateTime(today.year + 1, today.month, today.day),
-      selectableDayPredicate: (d) => !isWeeklyOff(d),
+      selectableDayPredicate: (d) => !isClosedDay(d),
     );
     if (picked != null) controller.due.value = picked;
   }

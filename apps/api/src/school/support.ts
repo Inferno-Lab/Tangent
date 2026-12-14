@@ -3,7 +3,7 @@ import { ListInUse, StaleSettings, newId, recordSettingsVersion, writeSettings }
 import { checkSchoolChanges, maySetting, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import { ApiError, forbidden } from '@tangent/nest-kit';
 import type { Registry } from '@tangent/tenancy';
-import { taxRateOn, AppSignIn, DEFAULT_APP_SIGN_IN, type AppRoleKey, type AppSignInRule, formatMessage, tx, type ApprovalKind, TimetableCycle, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc, shownFields } from '@tangent/contracts';
+import { taxRateOn, AppSignIn, DEFAULT_APP_SIGN_IN, type AppRoleKey, type AppSignInRule, formatMessage, tx, type ApprovalKind, TimetableCycle, closedByWeek, closedRules, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc, shownFields } from '@tangent/contracts';
 import { approvalText, keep } from './approval-text.js';
 import { REGISTRY, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
@@ -143,14 +143,34 @@ export class SettingsService {
     return read.success ? read.data : { kind: 'week', length: 6 };
   }
 
-  /** Whether the school is closed on a date: a weekly off day or a holiday on its calendar. */
-  async closed(t: TenantCtx): Promise<(date: string) => boolean> {
-    const off = await this.offDays(t);
-    const { rows } = await t.pool.query<{ s: string; e: string }>(
-      "select (starts_at at time zone $1)::date::text s, (coalesce(ends_at, starts_at) at time zone $1)::date::text e from events where kind = 'holiday'", [schoolZone()]);
-    const holidays = new Set<string>();
-    for (const r of rows) for (let d = r.s; d <= r.e && holidays.size < 5000; d = addDays(d, 1)) holidays.add(d);
-    return (date) => off.includes(new Date(`${date}T00:00:00Z`).getUTCDay()) || holidays.has(date);
+  /**
+   * Why the school is closed on a date, or null when it is open: '' for its week's rules (a weekly day off, the 2nd Saturday),
+   * else the calendar's day that closes it (a holiday; for students also a staff day or another kind they stay home on).
+   * Every count of school days reads this one rule.
+   */
+  async closedWhy(t: TenantCtx, who: 'students' | 'staff' = 'students'): Promise<(date: string) => string | null> {
+    const v = await this.settingsOf(t);
+    const rules = closedRules(v);
+    const kinds = ['holiday', ...(who === 'students' ? ((v['calendar.studentsAway'] as string[] | undefined) ?? ['staff']) : [])];
+    const { rows } = await t.pool.query<{ s: string; e: string; title: string }>(
+      'select (starts_at at time zone $1)::date::text s, (coalesce(ends_at, starts_at) at time zone $1)::date::text e, title from events where kind = any($2)', [schoolZone(), kinds]);
+    const days = new Map<string, string>();
+    for (const r of rows) for (let d = r.s; d <= r.e && days.size < 5000; d = addDays(d, 1)) if (!days.has(d)) days.set(d, r.title);
+    return (date) => (closedByWeek(rules, date) ? '' : days.get(date) ?? null);
+  }
+
+  /** Whether the school is closed on a date for students (or for staff): closedWhy as a yes or no. */
+  async closed(t: TenantCtx, who: 'students' | 'staff' = 'students'): Promise<(date: string) => boolean> {
+    const why = await this.closedWhy(t, who);
+    return (date) => why(date) !== null;
+  }
+
+  /** The dates from two weeks back to two months ahead the school is closed for students, for the apps' calendars and Home. */
+  async closedDates(t: TenantCtx): Promise<string[]> {
+    const closed = await this.closed(t);
+    const out: string[] = [];
+    for (let d = addDays(schoolToday(), -14); d <= addDays(schoolToday(), 60); d = addDays(d, 1)) if (closed(d)) out.push(d);
+    return out;
   }
 
   /**

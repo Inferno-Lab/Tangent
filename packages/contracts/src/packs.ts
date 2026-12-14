@@ -188,7 +188,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'classes.subjectKinds': [{ key: 'scholastic', name: 'Scholastic' }, { key: 'practical', name: 'With a practical' }, { key: 'language1', name: 'First language' },
       { key: 'language2', name: 'Second language' }, { key: 'language3', name: 'Third language' }, { key: 'additional', name: 'Additional subject' },
       { key: 'coscholastic', name: 'Co-scholastic' }, { key: 'internal', name: 'Internal only' }],
-    'calendar.weekStarts': 'mon', 'calendar.weeklyOff': ['sun'], 'leave.reasons': ['Unwell', 'Family function', 'Travel', 'Appointment', 'Other'],
+    'calendar.weekStarts': 'mon', 'calendar.weeklyOff': ['sun'], 'calendar.weeksOffDay': 'sat', 'calendar.weeksOff': ['2', '4'], 'leave.reasons': ['Unwell', 'Family function', 'Travel', 'Appointment', 'Other'],
     'visitors.idTypes': ['Aadhaar card', 'Driving licence', 'Passport', 'Voter ID', 'PAN card', 'Other'],
     'fees.refundApprovalAbove': 5000, 'app.languages': ['en', 'hi', 'gu'],
     'tax.name': 'GST', 'tax.numberLabel': 'GSTIN', 'tax.code': '999293', 'tax.codeLabel': 'SAC', 'tax.ratePct': 18, 'tax.inclusive': true,

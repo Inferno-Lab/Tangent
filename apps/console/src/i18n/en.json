@@ -1653,6 +1653,7 @@
  "console.wizard_page.choose_another": "Choose another",
  "console.wizard_page.classes_students_fees_and_a": "{@Classes}, {@students}, {@fees} and a timetable, so everything can be tried straight away. Only on the test track.",
  "console.wizard_page.closed": "closed {p0}",
+ "console.wizard_page.weeks_off": "{day} in weeks {weeks} of the month",
  "console.wizard_page.connected_under_integrations": "{n, plural, one {Only this is} other {Only these are}} connected under Integrations",
  "console.wizard_page.contact_name": "Contact name",
  "console.wizard_page.continue": "Continue",

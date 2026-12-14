@@ -423,7 +423,8 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
       color: '#1F6FB2', logoText: 'S', appName: 'Sunrise Valley', tagline: 'Learn. Lead. Serve.', contactName: principal.name, contactPhone: `+91 ${principal.phone}`, contactEmail: principal.email },
     // What Tangent sets for the school in the console before its files come in: the library keeps reference copies too, and
     // families, teachers and the bus drivers use the app.
-    settings: { 'library.itemTypes': [{ key: 'book', name: 'Book' }, { key: 'reference', name: 'Reference' }], 'app.roles': ['parent', 'teacher', 'student', 'driver'],
+    // Open every Saturday, as its old timetables show: not the 2nd and 4th Saturday off the India pack starts a school with.
+    settings: { 'calendar.weeksOff': [], 'library.itemTypes': [{ key: 'book', name: 'Book' }, { key: 'reference', name: 'Reference' }], 'app.roles': ['parent', 'teacher', 'student', 'driver'],
       'classes.subjectKinds': [{ key: 'core', name: 'Core' }, { key: 'language', name: 'Language' }, { key: 'activity', name: 'Activity' }],
       'classes.wings': [{ key: 'primary', name: 'Primary', grades: [1, 2, 3, 4, 5] }, { key: 'middle', name: 'Middle', grades: [6, 7, 8] }, { key: 'high', name: 'High school', grades: [9, 10, 11, 12] }],
       // How its year adds up: the better unit test, the half-yearly and the finals, with a third to pass and a second chance in two subjects.

@@ -110,7 +110,7 @@
 .nest .cald{display:flex;gap:2px;height:6px}
 .nest .cald i,.nest .evk{display:block;border-radius:50%}
 .nest .cald i{width:6px;height:6px}
-.nest .k-event{background:var(--brand)}.nest .k-ptm{background:var(--ink)}.nest .k-exam{background:var(--warn)}.nest .k-holiday{background:var(--ok)}.nest .k-routine{background:var(--ink3)}.nest .k-cover{background:var(--brand)}
+.nest .k-event{background:var(--brand)}.nest .k-ptm{background:var(--ink)}.nest .k-exam{background:var(--warn)}.nest .k-holiday{background:var(--ok)}.nest .k-routine{background:var(--ink3)}.nest .k-staff{background:var(--deep)}.nest .k-cover{background:var(--brand)}
 .nest .calc.sel .cald i{background:var(--on-brand)}
 .nest .evi{display:flex;gap:12px;align-items:flex-start;width:100%;padding:16px 4px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer;transition:background var(--t2) var(--es)}
 .nest .evi:first-child{border-top:0}

@@ -370,6 +370,7 @@
  "admin.events_page.which_class": "कोणता {@class}",
  "admin.events_page.who_is_told": "कोणाला कळवले जाते",
  "admin.events_page.yes_remove": "होय, काढा",
+ "admin.events_page.staff_day": "कर्मचारी दिवस",
  "admin.exams_page.a_paper_must_end_after": "पेपर सुरू झाल्यानंतरच संपला पाहिजे.",
  "admin.exams_page.abs": "गैर.",
  "admin.exams_page.absent": "अनुपस्थित: {name}, {name1}",
@@ -1882,5 +1883,7 @@
  "admin.second_parent.not_said": "पालक",
  "admin.second_parent.phone": "त्यांचा फोन",
  "admin.second_parent.remove": "काढा",
- "admin.second_parent.other_parent": "दुसरे पालक"
+ "admin.second_parent.other_parent": "दुसरे पालक",
+ "admin.year_tabs.some_weeks": "{day}, महिन्याचे आठवडे {weeks}",
+ "admin.year_tabs.last_week": "शेवटचा"
 }

@@ -382,7 +382,7 @@ class SiblingRow extends StatelessWidget {
       AttendanceStatus.lateArrival => 'home.status_late'.tr,
       AttendanceStatus.absent => 'home.status_absent'.tr,
       AttendanceStatus.holiday => 'home.status_holiday'.tr,
-      null => (isWeeklyOff(Clock.now()) ? 'home.status_closed' : 'home.status_not_marked').tr,
+      null => (isClosedDay(Clock.now()) ? 'home.status_closed' : 'home.status_not_marked').tr,
     };
     return '$status · ${due == 0 ? 'home.nothing_due_short'.tr : 'home.n_due'.trn(due)}';
   }

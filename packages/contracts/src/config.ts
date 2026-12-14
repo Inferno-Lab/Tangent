@@ -6,6 +6,7 @@ import { DEFAULT_BLOOD_GROUPS, DEFAULT_GENDERS, DEFAULT_LEAVE_REASONS, DEFAULT_R
 import { CustomFieldsSetting, CustomValues } from './fields.js';
 import { WorkflowsSetting } from './workflows.js';
 import { BASE_REGISTERS, ReportDefs } from './report-defs.js';
+import { MONTH_WEEKS } from './cycles.js';
 import { AdmissionStages, DEFAULT_ADMISSION_STAGES } from './admissions.js';
 import { TimetableCycle } from './cycles.js';
 import { AddressFormat, DEFAULT_ADDRESS_FORMAT } from './address.js';
@@ -321,6 +322,11 @@ export const SchoolSettingsSchema = z.object({
   'calendar.schoolEdits': z.boolean().default(true),
   // The days the school is closed every week (holidays and second Saturdays are calendar entries). At least one day is a school day.
   'calendar.weeklyOff': z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])).max(6).default(['sat', 'sun']),
+  // A day off in some weeks of the month only (the 2nd and 4th Saturday): the day, then the weeks (cycles.ts closedByWeek).
+  'calendar.weeksOffDay': z.enum(['', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']).default(''),
+  'calendar.weeksOff': z.array(z.enum(MONTH_WEEKS)).max(6).default([]),
+  // The kinds of day students stay home: no roll call and no lessons, while staff still come (a staff day, a parents' meeting day).
+  'calendar.studentsAway': z.array(z.enum(['staff', 'ptm', 'exam'])).max(3).default(['staff']),
   'feeStructures.schoolEdits': z.boolean().default(true),
   // Receipt numbers: {year} becomes the year. The start lets a school arriving from another system keep its numbering.
   // Number series (packages/db numbers.ts): {yyyy} {yy} {mm} {ay} and {seq} or {seq:5}; without {seq} it goes at the end.
@@ -610,6 +616,8 @@ export interface EffectiveConfig {
   app: { roles: AppRoleKey[]; layout: Record<AppRoleKey, AppLayout> };
   /** The timetable's days (mon… / mon-a… / d1…), and for a cycle that is not weekly each nearby date's day (the apps' config only). */
   timetable?: { keys: string[]; dates: Record<string, string> | null };
+  /** The dates from two weeks back to two months ahead the school is closed for students: its week's rules, holidays, staff days (the apps' config only). */
+  closed?: string[];
   /** The school's own subjects, by the key the app's routes use (the id without `sub_`): their names as the school writes them. */
   subjects?: Record<string, string>;
   privacy: { notice: string; officerName: string; officerEmail: string; officerPhone: string };

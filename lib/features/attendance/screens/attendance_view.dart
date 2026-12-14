@@ -414,7 +414,7 @@ class _DayCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final record = controller.on(date);
     final future = date.isAfter(today);
-    final off = isWeeklyOff(date);
+    final off = isClosedDay(date);
     final status = record?.status ?? (off ? AttendanceStatus.holiday : null);
     final label =
         '${DateFormat('d MMMM').format(date)}, ${record?.label?.isNotEmpty ?? false ? record!.label : switch (status) {

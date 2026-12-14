@@ -63,3 +63,39 @@ describe('persistent absence', () => {
     }
   });
 });
+
+describe('days the school is closed', () => {
+  it('has no roll call on a week the rules close or on a staff day, and the app is told which days those are', async () => {
+    const today = (await call('GET', '/v1/dashboard')).json.day.date as string;
+    const cls = await h.classId('5 B');
+    const roll = async () => {
+      const marks = (await call('GET', `/v1/attendance/day?classId=${cls}&date=${today}`)).json.marks ?? [];
+      return call('PUT', '/v1/attendance/day', { classId: cls, date: today, marks: marks.map((m: any) => ({ studentId: m.studentId, status: 'present' })) });
+    };
+    const config = async () => (await call('GET', '/v1/config')).json.closed as string[];
+    const day = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(`${today}T00:00:00Z`).getUTCDay()]!;
+    const week = String(Math.ceil(Number(today.slice(8)) / 7));
+    expect(await config()).not.toContain(today);
+    // Today's weekday in today's week of the month (as the 2nd Saturday is to India's schools).
+    await h.setSettings({ 'calendar.weeksOffDay': day, 'calendar.weeksOff': [week] });
+    try {
+      expect((await roll()).status).toBe(400);
+      expect(await config()).toContain(today);
+    } finally {
+      await h.setSettings({ 'calendar.weeksOffDay': '', 'calendar.weeksOff': [] });
+    }
+    // A staff day: students stay home, so no roll call, and it is said by its name.
+    const e = (await call('POST', '/v1/events', { title: 'INSET day', kind: 'staff', audience: 'everyone', startsAt: `${today}T00:00:00.000Z` })).json;
+    try {
+      const r = await roll();
+      expect([r.status, JSON.stringify(r.json)]).toEqual([400, expect.stringContaining('INSET day')]);
+      expect(await config()).toContain(today);
+      // A school whose students come on staff days.
+      await h.setSettings({ 'calendar.studentsAway': [] });
+      expect(await config()).not.toContain(today);
+    } finally {
+      await h.setSettings({ 'calendar.studentsAway': ['staff'] });
+      await call('DELETE', `/v1/events/${e.id}`);
+    }
+  });
+});

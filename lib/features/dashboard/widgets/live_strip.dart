@@ -108,7 +108,7 @@ class _LiveStripState extends State<LiveStrip> with SingleTickerProviderStateMix
       AttendanceStatus.lateArrival => ('home.status_late', AppColors.late),
       AttendanceStatus.absent => ('home.status_absent', AppColors.bad),
       AttendanceStatus.holiday => ('home.status_holiday', night.ink3),
-      null => (isWeeklyOff(Clock.now()) ? 'home.status_closed' : 'home.status_not_marked', night.ink3),
+      null => (isClosedDay(Clock.now()) ? 'home.status_closed' : 'home.status_not_marked', night.ink3),
     };
     final still = context.reduceMotion;
 

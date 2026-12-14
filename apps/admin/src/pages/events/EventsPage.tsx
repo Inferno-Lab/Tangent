@@ -8,7 +8,7 @@ import { AddBtn, AreaField, Ico, problem, useSetting } from '../../app/kit';
 import { useShellChrome } from '../../app/Layout';
 import { usePageTabs } from '../../app/tabs';
 
-const KIND: Record<EventKind, { label: string; tone: string }> = { event: { label: tr('admin.events_page.event'), tone: 'v' }, holiday: { label: tr('admin.events_page.holiday'), tone: 'g' }, exam: { label: tr('admin.events_page.exams'), tone: 'a' }, ptm: { label: tr('admin.events_page.parent_meeting'), tone: 'k' }, routine: { label: tr('admin.events_page.routine'), tone: '' } };
+const KIND: Record<EventKind, { label: string; tone: string }> = { event: { label: tr('admin.events_page.event'), tone: 'v' }, holiday: { label: tr('admin.events_page.holiday'), tone: 'g' }, exam: { label: tr('admin.events_page.exams'), tone: 'a' }, ptm: { label: tr('admin.events_page.parent_meeting'), tone: 'k' }, routine: { label: tr('admin.events_page.routine'), tone: '' }, staff: { label: tr('admin.events_page.staff_day'), tone: 'c' } };
 const AUDIENCE: Record<string, string> = { everyone: tr('admin.events_page.everyone'), parents: tr('admin.events_page.parents'), staff: tr('admin.events_page.staff_only'), class: tr('admin.events_page.one_class') };
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 /** A weekday's short name in the reader's language (0 is Sunday, as Date.getDay counts). */
@@ -88,7 +88,7 @@ export function EventsPage() {
                 </button>
               ) : <span key={`b${i}`}></span>)}
             </div>
-            <div className="tgrow" style={{ marginTop: 12, gap: 12 }}>{(['event', 'ptm', 'exam', 'holiday'] as EventKind[]).map((k) => <span key={k} className="lgd"><i className={`k-${k}`} style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', marginInlineEnd: 6 }}></i>{KIND[k].label}</span>)}</div>
+            <div className="tgrow" style={{ marginTop: 12, gap: 12 }}>{(['event', 'ptm', 'exam', 'holiday', 'staff'] as EventKind[]).map((k) => <span key={k} className="lgd"><i className={`k-${k}`} style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', marginInlineEnd: 6 }}></i>{KIND[k].label}</span>)}</div>
           </div>
           </div>
           <div className="card rise evl" style={{ '--d': '.06s' } as React.CSSProperties}>
