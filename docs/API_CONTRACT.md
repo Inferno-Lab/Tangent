@@ -104,8 +104,8 @@ Remote parsers currently expect the raw array (or a single object). When a backe
 | `LibraryRepository.all` | `GET /library/books` → book[] |
 | `reserve` | `POST /library/books/:bookId/reserve` `{ "studentId" }` → reservation |
 | `renew` | `POST /library/books/:bookId/renew` `{}` (the child's open loan of that book) |
-| `TransportRepository.forStudent` | `GET /students/:studentId/transport` → transport (stops with `reached`, the bus's ETA when it is live) |
-| `DriverRepository` | `GET /driver/day` (the routes this staff member drives today); `POST /driver/trips` starts a trip; `POST /driver/trips/:id/position` `{ "lat", "lng" }`, `/marks`, `/delay`, `/end` (`transport.liveBus`) |
+| `TransportRepository.forStudent` | `GET /students/:studentId/transport` → transport (stops with `reached`, the bus's ETA when it is live, and `rides`: how the child rides when it is not both ways from one stop, in the reader's language, else `''`) |
+| `DriverRepository` | `GET /driver/day` (the routes this staff member drives today; each trip in `sessions` has its `way`, `to` school or `from` it, and each stop's riders their `way`, `both`, `to` or `from`: the app lists a rider on the trips that go their way); `POST /driver/trips` starts a trip; `POST /driver/trips/:id/position` `{ "lat", "lng" }`, `/marks`, `/delay`, `/end` (`transport.liveBus`) |
 | `LeaveRepository.forStudent` | `GET /students/:studentId/leave` → leave[] |
 | `apply` | `POST /leave` → leave object |
 | `GalleryRepository.all` | `GET /gallery` → album[] (shared albums; photo `url`s last five minutes; photos with a child without photo consent are left out) |
