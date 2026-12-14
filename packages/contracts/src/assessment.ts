@@ -11,13 +11,16 @@ import { isLanguage } from './i18n.js';
 const Names = z.record(z.string().refine(isLanguage), z.string().trim().max(60)).optional();
 const Key = z.string().regex(/^[a-z0-9_-]{1,32}$/i);
 
+/** What a part names, beside the kinds of exam, to count the subject's marked homework (a notebook or portfolio mark). */
+export const HOMEWORK_MARKS = 'homework';
+
 export const AssessmentPart = z.object({
   key: Key,
   name: z.string().trim().min(1, 'Name the part').max(60),
   names: Names,
   /** What the part counts in the subject's total: 80 and 20, or 70 and 30. */
   max: z.number().min(1).max(1000),
-  /** The kinds of exam (exams.types) whose marks feed it. */
+  /** The kinds of exam (exams.types) whose marks feed it, and HOMEWORK_MARKS for the subject's marked homework. */
   kinds: z.array(z.string().max(32)).min(1, 'Choose the exams that count').max(12),
   how: z.enum(['average', 'best', 'latest']).default('average'),
   /** With `best`: how many of them count. */

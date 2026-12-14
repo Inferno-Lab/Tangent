@@ -3946,5 +3946,6 @@
  "Holiday homework, set for a break": "छुट्टियों का होमवर्क, किसी छुट्टी के लिए",
  "A day is busy with this much homework due": "इतना होमवर्क जमा होने पर दिन व्यस्त माना जाए",
  "A teacher setting homework is told when the class already has this much due that day, or sits an exam paper. 0: only exam days.": "होमवर्क देते समय टीचर को बताया जाता है कि उस दिन क्लास का इतना होमवर्क पहले से जमा होना है, या उसका एग्ज़ाम है। 0: सिर्फ़ एग्ज़ाम वाले दिन।",
- "Choose a day.": "कोई दिन चुनें।"
+ "Choose a day.": "कोई दिन चुनें।",
+ "What counts": "क्या गिना जाता है"
 }

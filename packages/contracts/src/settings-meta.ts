@@ -253,7 +253,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
         { key: 'name', label: 'Part', kind: 'text', named: true, example: 'Written exam' }, { key: 'max', label: 'Counts', kind: 'number', min: 1, max: 1000, start: 100 },
         { key: 'how', label: 'From its exams', kind: 'enum', start: 'average', options: [['average', 'Their average'], ['best', 'The best so many'], ['latest', 'The latest']] },
         { key: 'best', label: 'How many', kind: 'number', min: 1, max: 12, start: 1, when: ['how', ['best']] }, { key: 'passPct', label: 'Passes alone at %', kind: 'number', min: 0, max: 100, decimals: true, start: 0 },
-        { key: 'kinds', label: 'Exams that count', kind: 'pick', from: 'exams.types', start: [] },
+        { key: 'kinds', label: 'What counts', kind: 'pick', from: 'exams.types', options: [['homework', 'Marked homework']], start: [] },
       ] },
     ],
   },

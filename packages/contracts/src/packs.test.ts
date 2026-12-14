@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COUNTRY_PACKS, CURRICULA, PACK_CHOICES, STARTER_FEE_HEADS, packSettings } from './packs.js';
-import { structureFor, type AssessmentStructure } from './assessment.js';
+import { HOMEWORK_MARKS, structureFor, type AssessmentStructure } from './assessment.js';
 import type { ListItem } from './lists.js';
 import { SchoolSettingsSchema } from './config.js';
 import { CERTIFICATE_PLACEHOLDERS, CertificateTypes, type CertificateType } from './certificates.js';
@@ -80,7 +80,8 @@ describe('fee packs', () => {
       const list = SchoolSettingsSchema.shape['exams.structures'].parse(v['exams.structures']) as AssessmentStructure[];
       if (!list.length) continue;
       seen++;
-      const kinds = types.map((t) => t.key);
+      // Marked homework is a source every school has, beside its kinds of exam.
+      const kinds = [...types.map((t) => t.key), HOMEWORK_MARKS];
       const subjects = ((v['classes.subjectKinds'] ?? []) as ListItem[]).map((k) => k.key);
       for (const st of list) {
         expect(kinds, `${c.key} ${st.key}`).toEqual(expect.arrayContaining([...st.parts.flatMap((p) => p.kinds), ...(st.retakeKind ? [st.retakeKind] : [])]));

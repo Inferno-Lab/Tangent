@@ -91,6 +91,35 @@ describe('the year’s result', () => {
     expect((await call('POST', `/v1/results/year/${classId}/take-back`)).status).toBe(409);
   }, 60_000);
 
+  it('counts marked homework where a part names it: each piece by its marks, work not handed in by its day as nothing', async () => {
+    const classId = await h.classId('10 A');
+    const had = (await h.schoolSql<{ value: object[] }>("select value from settings where key = 'exams.structures'"))[0]?.value ?? [];
+    await h.setSettings({ 'exams.structures': [{ key: 'nb', name: 'Notebook', grades: [10], passPct: 0, parts: [{ key: 'nb', name: 'Notebook', max: 10, kinds: ['homework'], how: 'average' }] }] });
+    let hw = '';
+    try {
+      const view = async () => (await call('GET', `/v1/results/year?classId=${classId}`)).json.students as any[];
+      const kids = await view();
+      const subjectId = kids[0].subjects[0].subjectId as string;
+      // This file's own copy of the school: the subject's other homework goes, so the part reads this piece alone.
+      await h.schoolSql('delete from homework where class_id = $1 and subject_id = $2', [classId, subjectId]);
+      const made = await call('POST', '/v1/homework', { classId, subjectId, title: 'Notebook check', dueOn: schoolToday(), maxMarks: 20 });
+      expect(made.status, made.text).toBe(201);
+      hw = made.json.id;
+      expect((await call('PUT', `/v1/homework/${hw}/marks`, { marks: [{ studentId: kids[0].studentId, handed: true, score: 15 }, { studentId: kids[2].studentId, handed: true }] })).status).toBe(200);
+      const got = (list: any[], i: number) => list.find((s) => s.studentId === kids[i].studentId).subjects.find((x: any) => x.subjectId === subjectId)?.parts[0].got;
+      // Not due yet: only what is marked counts.
+      let now = await view();
+      expect([got(now, 0), got(now, 1), got(now, 2)]).toEqual([7.5, null, null]);
+      await h.schoolSql('update homework set due_on = $2 where id = $1', [hw, addDays(schoolToday(), -1)]);
+      now = await view();
+      // Past its day: not handed in counts as nothing; handed in and waiting for marks does not count yet.
+      expect([got(now, 0), got(now, 1), got(now, 2)]).toEqual([7.5, 0, null]);
+    } finally {
+      await h.setSettings({ 'exams.structures': had });
+      if (hw) await call('DELETE', `/v1/homework/${hw}`);
+    }
+  });
+
   it('says who is short of the attendance asked, and lets one sit with a reason', async () => {
     const classId = await h.classId('10 A');
     await h.setSettings({ 'exams.structures': [{ ...STRUCTURE, minAttendancePct: 100 }] });

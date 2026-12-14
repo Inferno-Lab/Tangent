@@ -55,7 +55,7 @@ const CISCE_WORDS = { passed: 'Pass', grace: 'Pass with grace', retake: 'Improve
 const STATE_WORDS = { passed: 'Pass', grace: 'Pass with grace', retake: 'Supplementary exam', repeat: 'Repeat the year' };
 const STRUCTURES: Record<'CBSE' | 'ICSE' | 'State', AssessmentStructure[]> = {
   CBSE: [...elementary('cbse', 33),
-    board('cbse-9-10', 'Classes 9 and 10', [9, 10], [paper('internal', 'Internal assessment', 20, ['unit', 'notebook', 'enrichment', 'ma']), paper('exam', 'Annual or board exam', 80, ['final', 'board'], { how: 'latest' })], CBSE_WORDS, { retakeUpTo: 2 }),
+    board('cbse-9-10', 'Classes 9 and 10', [9, 10], [paper('internal', 'Internal assessment', 20, ['unit', 'notebook', 'enrichment', 'ma', 'homework']), paper('exam', 'Annual or board exam', 80, ['final', 'board'], { how: 'latest' })], CBSE_WORDS, { retakeUpTo: 2 }),
     board('cbse-11-12', 'Classes 11 and 12', [11, 12], [theory(80, 33), paper('internal', 'Internal assessment', 20, ['unit', 'ma'], { passPct: 33 })], CBSE_WORDS, { retakeUpTo: 1 }),
     board('cbse-11-12-lab', 'Classes 11 and 12, with a practical', [11, 12], [theory(70, 33), paper('practical', 'Practical', 30, ['practical'], { how: 'latest', passPct: 33 })], CBSE_WORDS, { retakeUpTo: 1, subjectKinds: ['practical'] })],
   ICSE: [...elementary('cisce', 33),

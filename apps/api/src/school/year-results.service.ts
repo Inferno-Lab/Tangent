@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import {
-  AreasPut, CondonationAsk, WaiverPut, areasFor, creditGpa, standing, fmtNumber, gradeIn, itemName, pctOfGrade, roundPct, structureFor, tx, yearResult,
+  AreasPut, CondonationAsk, HOMEWORK_MARKS, WaiverPut, areasFor, schoolToday, creditGpa, standing, fmtNumber, gradeIn, itemName, pctOfGrade, roundPct, structureFor, tx, yearResult,
   type AssessmentStructure, type AttendanceStanding, type ReportArea, type SubjectMarks, type YearResults, type YearStudent, presentSql, attendancePct, rankAmong } from '@tangent/contracts';
 import { fileName, newId, xlsx } from '@tangent/db';
 import { ApiError, ZodPipe, asXlsx, forbidden, notFound } from '@tangent/nest-kit';
@@ -143,6 +143,12 @@ export class YearResultsService {
       this.settings.grading(t, { grade }),
       t.pool.query<{ id: string; starts_on: string; ends_on: string }>('select id, starts_on::text, ends_on::text from terms where year_id = $1 order by starts_on', [y.id]),
     ]);
+    // Marked homework counts where a part names it (a notebook mark): each piece as a percentage, work not handed in by its due day as nothing.
+    const homework = list.some((st) => st.parts.some((p) => p.kinds.includes(HOMEWORK_MARKS))) ? (await t.pool.query<{ student_id: string; subject_id: string; on: string; score: number | null; max: number }>(
+      `select sub.student_id, h.subject_id, h.due_on::text "on", sub.score, h.max_marks max from homework h join homework_submissions sub on sub.homework_id = h.id
+         join students s on s.id = sub.student_id and s.class_id = $1
+       where h.status = 'set' and h.graded and h.due_on between $2 and $3 and (sub.score is not null or (sub.handed_at is null and h.due_on < $4))`,
+      [classId, y.starts_on, y.ends_on, schoolToday()])).rows : [];
     const mode = await this.settings.value<'nearest' | 'up' | 'down'>(t, 'results.rounding', 'nearest');
     const decimals = await this.settings.value<number>(t, 'results.decimals', 0);
     const rules = structureFor(list, grade);
@@ -152,7 +158,9 @@ export class YearResultsService {
         subjectId: x.subject_id, name: x.name, kind: x.kind, credits: x.credits === null ? null : Number(x.credits),
         marks: marks.rows.filter((m) => m.student_id === s.id && m.subject_id === x.subject_id).map((m) => ({
           kind: m.kind, on: m.on, absent: m.absent, pct: m.grade ? pctOfGrade(grading.schemeOf(x.subject_id), m.grade) ?? 0 : (Number(m.score ?? 0) / m.max) * 100,
-        })),
+        })).concat(homework.filter((h) => h.student_id === s.id && h.subject_id === x.subject_id).map((h) => ({
+          kind: HOMEWORK_MARKS, on: h.on, absent: h.score === null, pct: ((h.score ?? 0) / h.max) * 100,
+        }))),
       }));
       const r = yearResult(list, grade, subjects, mode, decimals);
       // Each term from its own marks, by the same structure.
