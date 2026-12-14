@@ -137,3 +137,49 @@ describe('a day with its own bell times', () => {
     expect((await call('GET', '/v1/timetable/times')).json).toEqual([]);
   });
 });
+
+describe('making the timetable', () => {
+  const view = async (cls: string) => (await call('GET', `/v1/timetable?classId=${cls}`)).json;
+  const missing = (v: any) => v.unplaced.reduce((n: number, u: any) => n + u.missing, 0);
+  const live = async () => (await h.schoolSql<{ n: string }>('select count(*) n from live_slots'))[0]!.n;
+
+  it('fills a class’s gaps, starts classes again with no clash, and changes nothing families see until it is published', async () => {
+    const cls = await h.classId('8 A');
+    const families = await live();
+    const two = (await view(cls)).slots.filter((s: any) => !s.choiceId && !s.together).slice(0, 2);
+    for (const s of two) expect((await call('DELETE', `/v1/timetable/slots/${s.id}`)).status).toBe(204);
+    const gap = missing(await view(cls));
+    expect(gap).toBeGreaterThan(0);
+    const fill = await call('POST', '/v1/timetable/generate', { classIds: [cls] });
+    expect(fill.status, fill.text).toBe(200);
+    const leftOver = fill.json.left.reduce((n: number, l: any) => n + l.n, 0);
+    expect(fill.json.placed + leftOver).toBe(gap);
+    let v = await view(cls);
+    expect(v.clashes).toEqual([]);
+    expect(missing(v)).toBe(leftOver);
+
+    const both = [cls, await h.classId('8 B')];
+    const fresh = await call('POST', '/v1/timetable/generate', { classIds: both, fresh: true });
+    expect(fresh.status, fresh.text).toBe(200);
+    expect(fresh.json.placed).toBeGreaterThan(0);
+    for (const c of both) {
+      v = await view(c);
+      expect(v.clashes, c).toEqual([]);
+      // Each lesson it could not place is one the class still lacks, and nothing is placed twice.
+      const left = fresh.json.left.filter((l: any) => l.className === v.className && l.why !== 'option').reduce((n: number, l: any) => n + l.n, 0);
+      expect(v.unplaced.filter((u: any) => !fresh.json.left.some((l: any) => l.className === v.className && l.subjectName === u.name && l.why === 'option')).reduce((n: number, u: any) => n + u.missing, 0)).toBe(left);
+      expect(v.unplaced.every((u: any) => u.missing > 0)).toBe(true);
+    }
+    expect(await live()).toBe(families);
+  });
+
+  it('is for those who edit the timetable, and only where the school has it', async () => {
+    const teacher = await h.login(h.people.classTeacher.email);
+    const body = { classIds: [await h.classId('8 A')] };
+    expect((await h.call('POST', '/v1/timetable/generate', { token: teacher, body })).status).toBe(403);
+    expect((await call('POST', '/v1/timetable/generate', { classIds: [] })).status).toBe(400);
+    expect((await call('POST', '/v1/timetable/generate', { classIds: ['cls_none'] })).status).toBe(404);
+    await h.entitle({ features: { 'timetable.generate': false } });
+    try { expect((await call('POST', '/v1/timetable/generate', body)).status).toBe(423); } finally { await h.entitle({ features: {} }); }
+  });
+});

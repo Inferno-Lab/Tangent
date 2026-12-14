@@ -50,7 +50,7 @@ export const SCHOOL_AUDIT_WORDS: Record<string, string> = localizedLabels({
   'student.late': 'Recorded a late arrival', 'student.leave': 'Recorded a student’s leave', 'student.left': 'Marked a student as left', 'student.moved': 'Moved a student to another class', 'student.rejoined': 'Brought a student back',
   'students.imported': 'Imported students',
   'timetable.cover_day': 'Arranged a day’s substitutes', 'timetable.cover_removed': 'Removed a substitute', 'timetable.cover_set': 'Set a substitute', 'timetable.published': 'Published the timetable',
-  'timetable.slot_changed': 'Changed a lesson', 'timetable.slot_freed': 'Freed a lesson', 'timetable.slot_placed': 'Placed a lesson', 'timetable.times': 'Changed the period times',
+  'timetable.slot_changed': 'Changed a lesson', 'timetable.slot_freed': 'Freed a lesson', 'timetable.slot_placed': 'Placed a lesson', 'timetable.generated': 'Made the timetable', 'timetable.times': 'Changed the period times',
   'transport.billed': 'Billed bus fees', 'transport.documents': 'Changed a bus’s documents', 'transport.delay': 'Told families the bus is late', 'transport.rider': 'Changed a student’s bus', 'transport.route.deleted': 'Deleted a bus route', 'transport.route.saved': 'Saved a bus route',
   'visitor.changed': 'Changed a visitor', 'visitor.in': 'Checked in a visitor', 'visitor.invited': 'Invited a visitor', 'visitor.out': 'Checked out a visitor',
   'year.draft.deleted': 'Deleted a draft year', 'year.drafted': 'Drafted the next year', 'year.promoted': 'Moved students up a year', 'year.promotion.undone': 'Undid moving students up', 'year.started': 'Started the new year',

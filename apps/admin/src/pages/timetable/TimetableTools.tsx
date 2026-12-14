@@ -1,12 +1,72 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import type { SlotRow, WeekOf } from '@tangent/contracts';
+import type { SlotRow, TimetableGenerated, WeekOf } from '@tangent/contracts';
 import { Dialog, Field, Segmented, SelectField, useShake, t, Skeleton, printDoc, FormError, confirmFirst } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { problem, useTaughtSubjects } from '../../app/kit';
 
 const DAY = ['', t('admin.timetable_tools.monday'), t('admin.timetable_tools.tuesday'), t('admin.timetable_tools.wednesday'), t('admin.timetable_tools.thursday'), t('admin.timetable_tools.friday'), t('admin.timetable_tools.saturday'), t('admin.timetable_tools.sunday')];
+
+/**
+ * Makes the draft timetable of this class, its grade or every class: fills the gaps round the lessons placed, or starts them
+ * again. Then says what it placed and what is left for a person, and why. Families see nothing until it is published.
+ */
+export function GenerateDialog({ classId, className, grade, classes, onClose, onDone }: {
+  classId: string; className: string; grade: number; classes: { id: string; grade: number }[]; onClose: () => void; onDone: (m: string) => void;
+}) {
+  const { api } = useApp();
+  const shake = useShake();
+  const [who, setWho] = useState('class');
+  const [how, setHow] = useState('fill');
+  const [err, setErr] = useState<Record<string, string>>({});
+  const ids = who === 'class' ? [classId] : who === 'grade' ? classes.filter((c) => c.grade === grade).map((c) => c.id) : classes.map((c) => c.id);
+  const make = useMutation({ mutationFn: () => api.timetable.generate({ classIds: ids, fresh: how === 'fresh' }), onError: (e) => { setErr(problem(e)); shake.hit(); } });
+  const r: TimetableGenerated | undefined = make.data;
+  const go = () => (how === 'fresh'
+    ? confirmFirst({ title: t('admin.timetable_tools.start_again_q'), body: t('admin.timetable_tools.start_again_body'), yes: t('admin.timetable_tools.start_again'), danger: false }, () => make.mutate())
+    : make.mutate());
+  const done = () => onDone(t('admin.timetable_tools.made_toast', { n: r?.placed ?? 0 }));
+  return (
+    <Dialog title={t('admin.timetable_tools.make_title')} onClose={r ? done : onClose} width={520} shake={shake.cls}>
+      {r ? (
+        <div className="stack">
+          <p>{r.placed ? t('admin.timetable_tools.made', { n: r.placed }) : t('admin.timetable_tools.made_none')}</p>
+          {r.left.length > 0 && <>
+            <b>{t('admin.timetable_tools.left_title')}</b>
+            <div className="rows lscroll">{r.left.map((l, i) => (
+              <div key={i} className="row wrap" style={{ gap: 8 }}>
+                <span className="grow">
+                  <b>{t('admin.timetable_tools.left_line', { className: l.className, subject: l.subjectName })}</b>
+                  <small>{l.why === 'teacher' ? t('admin.timetable_tools.why_teacher') : l.why === 'option' ? t('admin.timetable_tools.why_option') : t('admin.timetable_tools.why_room', { name: l.teacherName ?? '' })}</small>
+                </span>
+                <span className="chip a">{t('admin.timetable_tools.n_lessons', { n: l.n })}</span>
+              </div>
+            ))}</div>
+          </>}
+          <div className="tgrow" style={{ justifyContent: 'flex-end' }}><button className="btn pri" onClick={done}>{t('admin.timetable_tools.done')}</button></div>
+        </div>
+      ) : (
+        <div className="stack">
+          <SelectField label={t('admin.timetable_tools.which_classes')} value={who} onChange={setWho} options={[
+            { value: 'class', label: t('admin.timetable_tools.this_class', { name: className }) },
+            { value: 'grade', label: t('admin.timetable_tools.this_grade', { grade }) },
+            { value: 'all', label: t('admin.timetable_tools.every_class') },
+          ]} />
+          <SelectField label={t('admin.timetable_tools.lessons_placed')} value={how} onChange={setHow} options={[
+            { value: 'fill', label: t('admin.timetable_tools.fill_gaps') }, { value: 'fresh', label: t('admin.timetable_tools.start_again') },
+          ]} />
+          <p className="muted" style={{ margin: 0 }}>{how === 'fresh' ? t('admin.timetable_tools.fresh_help') : t('admin.timetable_tools.fill_help')}</p>
+          <FormError err={err} />
+          <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn" onClick={onClose}>{t('admin.timetable_tools.cancel')}</button>
+            <button className="btn pri" disabled={make.isPending} onClick={go}>{make.isPending ? t('admin.timetable_tools.making') : t('admin.timetable_tools.make_it')}</button>
+          </div>
+        </div>
+      )}
+    </Dialog>
+  );
+}
 
 /** Puts a lesson in a free period: subject, teacher (only those free then are accepted), room. */
 export function PlaceDialog({ classId, grade, there, day, dayName, period, label, onClose, onDone }: { classId: string; grade: number; there: SlotRow[]; day: number; dayName: string; period: number; label: string; onClose: () => void; onDone: (m: string) => void }) {

@@ -204,6 +204,12 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   // Attendance
   'attendance.notifyParents': { group: 'attendance', label: 'Tell families when a child is absent or late', kind: 'bool' },
   'timetable.cycle': { group: 'timetable', label: 'How the timetable repeats', kind: 'timetableCycle', help: 'Every week, two alternating weeks (A and B), or a cycle of school days (Day 1 to Day 6) that moves on only on days the school is open. Changing it keeps each lesson on the day with the same number.' },
+  'timetable.maxInARow': { group: 'timetable', label: 'Most periods a teacher teaches running', kind: 'number', min: 1, max: 12, help: 'When the timetable is made for you, no teacher is given more periods than this one after another.' },
+  'timetable.maxADay': { group: 'timetable', label: 'Most lessons of a subject a class has in a day', kind: 'number', min: 1, max: 6, help: 'When the timetable is made for you, a subject is spread over the week. A subject with more lessons a week than there are days gets more.' },
+  'timetable.shortDays': { group: 'timetable', label: 'Days with fewer lessons', kind: 'rows', max: 7, help: 'A half day every week, such as Saturday: the timetable made for you uses only that day’s first lessons. In a cycle of days it is not used.', rows: [
+    { key: 'day', label: 'Day', kind: 'enum', options: [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']], start: 'sat' },
+    { key: 'lessons', label: 'Lessons', kind: 'number', min: 0, max: 20, start: 4 },
+  ] },
   'timetable.weeklyLimit': { group: 'timetable', label: 'A new teacher’s limit of lessons a week', kind: 'number', min: 1, max: 60, help: 'What a new member of staff starts with; each person’s own limit is on their record (Staff).' },
   'timetable.overLimit': { group: 'timetable', label: 'One more lesson for a teacher at their limit', kind: 'enum', options: [['allow', 'Is placed'], ['confirm', 'Is placed after asking “are you sure?”'], ['publisher', 'Is placed only by someone who may publish the timetable'], ['refuse', 'Is refused']], help: 'Covering a lesson for one day is always allowed.' },
   'exams.types': { group: 'exams', label: 'Kinds of exam', kind: 'list', max: 12, help: 'Chosen when an exam is made; the year’s result weighs each kind as set below.' },

@@ -220,6 +220,17 @@ await flow('admin: timetable clash can be fixed and published', { storage: staff
   } else await expectVisible(p.getByText('published', { exact: true }), 'the published version');
 });
 
+await flow('admin: the timetable is made for a class, with what it placed and what is left', { storage: staffAs.vicePrincipal }, async (p) => {
+  await p.goto(`${ADMIN}/s/${slug}/timetable`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: 'Make the timetable', exact: true }).click();
+  const d = p.getByRole('dialog').filter({ hasText: 'Which classes' });
+  await expectVisible(d.getByText(/^Each subject gets the lessons a week it still needs/), 'what filling the gaps does');
+  await d.getByRole('button', { name: 'Make it', exact: true }).click();
+  await expectVisible(p.getByRole('dialog').getByText(/lessons were placed in the draft|Nothing needed placing/), 'what it did');
+  await p.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+  await expectVisible(p.getByText(/lessons placed\. Publish to tell families and teachers\./), 'the toast');
+});
+
 await flow('admin: roll call can be changed and saved', { storage: staffAs.classTeacher }, async (p) => {
   await p.goto(`${ADMIN}/s/${slug}/attendance`, { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('Roll call'), 'the roll call');

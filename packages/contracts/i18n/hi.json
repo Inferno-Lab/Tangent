@@ -3925,5 +3925,13 @@
  "Covered by": "किसने लिया",
  "Arranged by": "किसने तय किया",
  "Arrangement register": "अरेंजमेंट रजिस्टर",
- "The lessons covered on the day (or the dates chosen): whose class, which period and who took it.": "उस दिन (या चुनी गई तारीख़ों में) बदले में लिए गए पीरियड: किसकी क्लास, कौन-सा पीरियड और किसने लिया।"
+ "The lessons covered on the day (or the dates chosen): whose class, which period and who took it.": "उस दिन (या चुनी गई तारीख़ों में) बदले में लिए गए पीरियड: किसकी क्लास, कौन-सा पीरियड और किसने लिया।",
+ "Most periods a teacher teaches running": "एक टीचर लगातार ज़्यादा से ज़्यादा कितने पीरियड पढ़ाएँ",
+ "When the timetable is made for you, no teacher is given more periods than this one after another.": "जब टाइमटेबल आपके लिए बनाया जाता है, किसी टीचर को लगातार इससे ज़्यादा पीरियड नहीं मिलते।",
+ "Most lessons of a subject a class has in a day": "एक दिन में एक क्लास का एक सब्जेक्ट ज़्यादा से ज़्यादा कितनी बार",
+ "When the timetable is made for you, a subject is spread over the week. A subject with more lessons a week than there are days gets more.": "जब टाइमटेबल आपके लिए बनाया जाता है, सब्जेक्ट पूरे हफ़्ते में फैलाया जाता है। जिस सब्जेक्ट के हफ़्ते में दिनों से ज़्यादा पीरियड हों, उसे ज़्यादा मिलते हैं।",
+ "Days with fewer lessons": "कम पीरियड वाले दिन",
+ "A half day every week, such as Saturday: the timetable made for you uses only that day’s first lessons. In a cycle of days it is not used.": "हर हफ़्ते का आधा दिन, जैसे शनिवार: आपके लिए बना टाइमटेबल उस दिन के पहले पीरियड ही लेता है। दिनों के चक्र में यह लागू नहीं होता।",
+ "Make the timetable for the school": "स्कूल का टाइमटेबल बनाना",
+ "Made the timetable": "टाइमटेबल बनाया"
 }

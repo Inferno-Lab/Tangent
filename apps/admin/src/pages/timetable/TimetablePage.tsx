@@ -7,7 +7,7 @@ import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { useSetting } from '../../app/kit';
 import { TimetableView } from './timetable.view';
-import { ChangeDialog, PlaceDialog, WeekDialog, overLimit } from './TimetableTools';
+import { ChangeDialog, GenerateDialog, PlaceDialog, WeekDialog, overLimit } from './TimetableTools';
 import { RoomsTab } from './RoomsTab';
 import { usePageTabs } from '../../app/tabs';
 
@@ -35,7 +35,7 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
   const weekDays = (Object.entries(WEEK) as [string, number][]).filter(([k]) => !off.includes(k)).map(([, n]) => n);
   const { toast, say } = useToast();
   const [chooser, setChooser] = useState(false);
-  const [tool, setTool] = useState<'place' | 'change' | 'week' | null>(null);
+  const [tool, setTool] = useState<'place' | 'change' | 'week' | 'make' | null>(null);
   useEffect(() => { const off = () => setClsOpen(false); document.addEventListener('click', off); return () => document.removeEventListener('click', off); }, []);
 
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
@@ -162,6 +162,8 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
       suggest: clash?.suggestion ? firstName(clash.suggestion.teacherName) : null },
     canEdit, canPublish: app.user.permissions.includes('timetable.publish'),
     openWeek: () => setTool('week'), print,
+    // Making the timetable is a feature the console switches on, for those who edit it.
+    openMake: canEdit && chrome.shell?.features.includes('timetable.generate') ? () => setTool('make') : null,
     halves: here.length > 1 ? <Segmented label={tr('admin.timetable_page.which_group')} value={cur!.id} onChange={(slotId: string) => setSel({ ...at, slotId })} options={here.map((s) => ({ value: s.id, label: s.choiceName ?? s.subjectName }))} /> : null,
     periodTools: canEdit && curDef?.kind === 'period' ? <>
       <button className="btn sm" onClick={() => setTool(cur ? 'change' : 'place')}>{cur ? tr('admin.timetable_page.change_subject_or_room') : tr('admin.timetable_page.place_a_lesson')}</button>
@@ -176,6 +178,7 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
     toast,
     dialog: tool === 'place' && curDef ? <PlaceDialog classId={classId} grade={classList.find((c) => c.id === classId)?.grade ?? 0} there={here} day={at.day} dayName={nameOf(at.day)} period={at.period} label={curDef.label} onClose={() => setTool(null)} onDone={(m) => { setTool(null); refresh(); say(m); }} />
       : tool === 'change' && cur ? <ChangeDialog slot={cur} dayName={nameOf(cur.day)} onClose={() => setTool(null)} onDone={(m) => { setTool(null); refresh(); say(m); }} />
+      : tool === 'make' ? <GenerateDialog classId={classId} className={data.className} grade={classList.find((c) => c.id === classId)?.grade ?? 0} classes={classList} onClose={() => setTool(null)} onDone={(m) => { setTool(null); refresh(); say(m); }} />
       : tool === 'week' ? <WeekDialog days={DAYS.map((d) => ({ day: d, name: nameOf(d) }))} onClose={() => setTool(null)} />
       : chooser && cur ? <TeacherChooser slot={cur} onClose={() => setChooser(false)} onPick={(id) => { setChooser(false); give(cur.id, id); }} /> : null };
   return <TimetableView v={v} />;
@@ -189,8 +192,9 @@ function TeacherChooser({ slot, onClose, onPick }: { slot: SlotRow; onClose: () 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 340, overflow: 'auto', marginBottom: 12 }}>
         {q.isLoading && <Skeleton kind="rows" rows={3} />}
         {(q.data ?? []).map((t) => (
-          <button key={t.id} className="btn" disabled={!t.free && t.id !== slot.teacherId} onClick={() => onPick(t.id)} style={{ justifyContent: 'space-between', height: 48, borderRadius: 12, opacity: t.free ? 1 : 0.55 }}>
-            <span>{t.name}<small style={{ marginInlineStart: 8, color: 'var(--ink3)', fontWeight: 600 }}>{t.subjects.join(', ')}</small></span>
+          <button key={t.id} className="btn" disabled={!t.free && t.id !== slot.teacherId} onClick={() => onPick(t.id)} style={{ justifyContent: 'space-between', gap: 8, height: 'auto', minHeight: 48, padding: '6px 16px', borderRadius: 12, textAlign: 'start', opacity: t.free ? 1 : 0.55 }}>
+            {/* The subjects go under the name, so a long one wraps between words on a phone. */}
+            <span style={{ minWidth: 0 }}>{t.name}<small style={{ display: 'block', color: 'var(--ink3)', fontWeight: 600 }}>{t.subjects.join(', ')}</small></span>
             <span className="chip" style={{ height: 24 }}>{t.free ? `${t.load} / ${t.max}` : tr('admin.timetable_page.busy_then')}</span>
           </button>
         ))}

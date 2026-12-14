@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { slotDays, tx, type Clash, type CoverRequest, type CoverRow, type LessonOn, type PeriodDef, type PeriodTimesPut, type PeriodTimesRow, type RoomBookingCreate, type RoomDay, type RoomRow, type RoomSave, type SlotCreate, type SlotPatch, type SlotRow, type TeacherLoad, type TeacherOption, type TimetableDay, type TimetableView, type WeekOf , type ClassInfo } from '@tangent/contracts';
+import { slotDays, tx, type TimetableGenerate, type TimetableGenerated, type Clash, type CoverRequest, type CoverRow, type LessonOn, type PeriodDef, type PeriodTimesPut, type PeriodTimesRow, type RoomBookingCreate, type RoomDay, type RoomRow, type RoomSave, type SlotCreate, type SlotPatch, type SlotRow, type TeacherLoad, type TeacherOption, type TimetableDay, type TimetableView, type WeekOf , type ClassInfo } from '@tangent/contracts';
 import { newId } from '@tangent/db';
 import { fmtDate, schoolToday } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, mustTake } from './support.js';
+import { generateTimetable, type GenBusy, type GenLesson } from './timetable-generate.js';
 
 interface PeriodRow { idx: number; label: string; starts_at: string; ends_at: string; kind: PeriodDef['kind'] }
 interface SlotQ {
@@ -227,6 +228,87 @@ export class TimetableService {
     if (busy.length) await this.join(t, id);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'timetable.slot_placed', entity: 'slot', entityId: id, detail: { class: b.classId, day: b.day, period: b.period } });
     return { id };
+  }
+
+  /**
+   * Makes the draft timetable of some classes (Timetable → Make the timetable): each subject a class is taught gets its lessons a
+   * week in free periods, by the teacher who already takes it there (else the least busy who teaches the subject), round every
+   * other class's lessons. Split lessons (students' choices) and classes taught together stay as they are, and are placed by
+   * hand. Nothing reaches families or teachers until the timetable is published.
+   */
+  async generate(t: TenantCtx, user: Editor, b: TimetableGenerate): Promise<TimetableGenerated> {
+    await this.editable(t);
+    const classes = (await t.pool.query<{ id: string; name: string; grade: number }>('select id, name, grade from classes where id = any($1)', [b.classIds])).rows;
+    if (classes.length !== new Set(b.classIds).size) throw notFound('That class');
+    const ids = new Set(classes.map((c) => c.id));
+    const teach = (await this.periods(t)).filter((p) => p.kind === 'period').map((p) => p.idx);
+    const short = await this.settings.value<{ day: string; lessons: number }[]>(t, 'timetable.shortDays', []);
+    // A short day teaches its first lessons only (a half Saturday), in every week of the cycle that day falls in.
+    const days = (await this.days(t)).map((d) => { const s = short.find((x) => d.key === x.day || d.key.startsWith(`${x.day}-`)); return { day: d.day, periods: s ? teach.slice(0, s.lessons) : teach }; });
+    const draft = (await t.pool.query<{ id: string; class_id: string; subject_id: string; teacher_id: string; cover_teacher_id: string | null; room: string | null; day: number; period: number; choice_id: string | null; together: string | null; published: boolean }>(
+      'select id, class_id, subject_id, teacher_id, cover_teacher_id, room, day, period, choice_id, together, published_subject_id is not null published from draft_slots')).rows;
+    const listed = new Set((await t.pool.query<{ n: string }>('select lower(name) n from rooms')).rows.map((r) => r.n));
+    const clash = (room: string | null) => (room && listed.has(room.toLowerCase()) ? room : null);
+    const redo = (s: (typeof draft)[number]) => b.fresh && ids.has(s.class_id) && !s.choice_id && !s.together;
+    const busy: GenBusy[] = draft.filter((s) => !redo(s)).map((s) => ({ classId: s.class_id, subjectId: s.subject_id, teacherId: s.cover_teacher_id ?? s.teacher_id, room: clash(s.room), day: s.day, period: s.period }));
+
+    // Who takes a subject in a class, and where: whoever does now (most of its lessons), else the least busy who teaches it.
+    const most = <T>(xs: T[]): T | undefined => { const n = new Map<T, number>(); for (const x of xs) n.set(x, (n.get(x) ?? 0) + 1); return [...n].sort((a, z) => z[1] - a[1])[0]?.[0]; };
+    const takes = (await t.pool.query<{ class_id: string; subject_id: string; per_week: number; name: string }>(
+      'select ct.class_id, ct.subject_id, ct.per_week, s.name from class_takes ct join subjects s on s.id = ct.subject_id where ct.class_id = any($1) and ct.per_week > 0 order by ct.class_id, s.name', [[...ids]])).rows;
+    const options = (await t.pool.query<{ grade: number; subject_id: string }>('select distinct gr grade, sj subject_id from option_groups g join option_choices o on o.group_id = g.id, unnest(g.grades) gr, unnest(o.subject_ids) sj')).rows;
+    const staff = (await t.pool.query<{ id: string; name: string; max: number; subjects: string[] }>(
+      `select u.id, u.name, st.max_periods_per_week max, array(select ss.subject_id from staff_subjects ss where ss.user_id = u.id) subjects
+       from users u join staff st on st.user_id = u.id where u.kind = 'staff' and u.status = 'active'`)).rows;
+    const load = new Map<string, number>();
+    for (const x of busy) if (x.teacherId) load.set(x.teacherId, (load.get(x.teacherId) ?? 0) + 1);
+    const lessons: GenLesson[] = [];
+    const rooms = new Map<string, string | null>();
+    const left: TimetableGenerated['left'] = [];
+    const className = (id: string) => classes.find((c) => c.id === id)!.name;
+    for (const k of takes) {
+      const grade = classes.find((c) => c.id === k.class_id)!.grade;
+      const had = draft.filter((s) => s.class_id === k.class_id && s.subject_id === k.subject_id && !s.choice_id);
+      const placed = new Set(busy.filter((x) => x.classId === k.class_id && x.subjectId === k.subject_id).map((x) => `${x.day}|${x.period}`)).size;
+      const count = k.per_week - placed;
+      if (count <= 0) continue;
+      if (options.some((o) => o.grade === grade && o.subject_id === k.subject_id)) { left.push({ className: className(k.class_id), subjectName: k.name, teacherName: null, n: count, why: 'option' }); continue; }
+      const now = most(had.map((s) => s.teacher_id).filter((id) => staff.some((u) => u.id === id)));
+      const free = (u: (typeof staff)[number]) => (load.get(u.id) ?? 0) + count <= u.max;
+      const can = staff.filter((u) => u.subjects.includes(k.subject_id)).sort((a, z) => Number(free(z)) - Number(free(a)) || (load.get(a.id) ?? 0) - (load.get(z.id) ?? 0) || a.name.localeCompare(z.name));
+      const teacher = now ?? can[0]?.id;
+      if (!teacher) { left.push({ className: className(k.class_id), subjectName: k.name, teacherName: null, n: count, why: 'teacher' }); continue; }
+      load.set(teacher, (load.get(teacher) ?? 0) + count);
+      const room = most(had.map((s) => s.room)) ?? null;
+      rooms.set(`${k.class_id}|${k.subject_id}`, room);
+      lessons.push({ classId: k.class_id, subjectId: k.subject_id, teacherId: teacher, room: clash(room), count });
+    }
+    const made = generateTimetable({ days, busy, lessons, maxInARow: await this.settings.value<number>(t, 'timetable.maxInARow', 4), maxADay: await this.settings.value<number>(t, 'timetable.maxADay', 1) });
+    const subjectName = new Map(takes.map((k) => [k.subject_id, k.name]));
+    const who = new Map(staff.map((u) => [u.id, u.name]));
+    for (const l of made.left) left.push({ className: className(l.classId), subjectName: subjectName.get(l.subjectId) ?? '', teacherName: who.get(l.teacherId) ?? null, n: l.n, why: 'room' });
+
+    const client = await t.pool.connect();
+    try {
+      await client.query('begin');
+      // A period that had a lesson takes the new one in its own row; the rest are freed as removeSlot frees them.
+      const old = new Map(draft.filter(redo).map((s) => [`${s.class_id}|${s.day}|${s.period}`, s]));
+      for (const p of made.placed) {
+        const room = rooms.get(`${p.classId}|${p.subjectId}`) ?? null;
+        const o = old.get(`${p.classId}|${p.day}|${p.period}`);
+        old.delete(`${p.classId}|${p.day}|${p.period}`);
+        const back = o ? o.id : (await client.query<{ id: string }>('select id from timetable_slots where class_id = $1 and day = $2 and period = $3 and removed and choice_id is null', [p.classId, p.day, p.period])).rows[0]?.id;
+        if (back) await client.query('update timetable_slots set subject_id = $2, teacher_id = $3, room = $4, cover_teacher_id = null, together = null, removed = false where id = $1', [back, p.subjectId, p.teacherId, room]);
+        else await client.query('insert into timetable_slots (id, class_id, day, period, subject_id, teacher_id, room) values ($1,$2,$3,$4,$5,$6,$7)', [newId('slt'), p.classId, p.day, p.period, p.subjectId, p.teacherId, room]);
+      }
+      for (const o of old.values()) {
+        if (o.published) await client.query('update timetable_slots set removed = true where id = $1', [o.id]);
+        else await client.query('delete from timetable_slots where id = $1', [o.id]);
+      }
+      await client.query('commit');
+    } catch (e) { await client.query('rollback').catch(() => undefined); throw e; } finally { client.release(); }
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'timetable.generated', entity: 'timetable', detail: { classes: ids.size, placed: made.placed.length, fresh: b.fresh } });
+    return { placed: made.placed.length, left };
   }
 
   /** Frees a period: the class has no lesson then. A lesson families already see stays theirs until the timetable is published. */

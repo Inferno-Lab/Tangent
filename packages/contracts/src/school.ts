@@ -626,6 +626,11 @@ export const PeriodTimesPut = z.object({
 });
 export type PeriodTimesPut = z.infer<typeof PeriodTimesPut>;
 export interface PeriodTimesRow { day: number; classId: string | null; period: number; starts: string; ends: string }
+/** Make the timetable of these classes: `fresh` starts their lessons again (all but split and joined lessons), else only the gaps are filled. */
+export const TimetableGenerate = z.object({ classIds: z.array(z.string().min(1)).min(1, 'Choose a class').max(200), fresh: z.boolean().default(false) });
+export type TimetableGenerate = z.infer<typeof TimetableGenerate>;
+/** What making it did: lessons placed, and those left for a person, with why (no teacher teaches it, no free period, or a choice students make). */
+export interface TimetableGenerated { placed: number; left: { className: string; subjectName: string; teacherName: string | null; n: number; why: 'teacher' | 'room' | 'option' }[] }
 export const CoverRequest = z.object({ slotId: z.string(), teacherId: z.string(), date: IsoDate.optional(), over: z.literal(true).optional() });
 export type CoverRequest = z.infer<typeof CoverRequest>;
 /** A lesson someone else takes on one day (a teacher away), as the timetable page lists them. */

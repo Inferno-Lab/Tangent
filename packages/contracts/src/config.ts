@@ -275,6 +275,11 @@ export const SchoolSettingsSchema = z.object({
   // A teacher's limit of lessons a week: what a new member of staff starts with, and what placing one more does.
   'timetable.weeklyLimit': z.number().int().min(1).max(60).default(30),
   'timetable.overLimit': z.enum(['allow', 'confirm', 'publisher', 'refuse']).default('confirm'),
+  // Making the timetable (Timetable → Make the timetable): a teacher's most periods running, the most lessons of one subject a
+  // class has in a day (more when its week needs them), and days with fewer lessons (a half Saturday: its first lessons only).
+  'timetable.maxInARow': z.number().int().min(1).max(12).default(4),
+  'timetable.maxADay': z.number().int().min(1).max(6).default(1),
+  'timetable.shortDays': z.array(z.object({ day: z.enum(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']), lessons: z.number().int().min(0).max(20) })).max(7).default([]),
   // One roll call a day, or a morning and an afternoon register (counted as sessions, as schools in England do).
   'attendance.rollBy': z.enum(['classTeacher', 'teachers']).default('classTeacher'),
   'attendance.registers': z.enum(['day', 'ampm']).default('day'),

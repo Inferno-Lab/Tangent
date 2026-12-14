@@ -24,6 +24,7 @@ export function TimetableView({ v }: { v: any }) {
             </p>
           </div>
           <div className="ha">
+          {v.openMake && <button className="btn" onClick={v.openMake}><Icon name="bolt" />{t('admin.timetable.view.make')}</button>}
           <button className="btn" onClick={v.openWeek}>{t('admin.timetable.view.a_teacher_s_or_room')}</button>
           <button className="btn" onClick={v.print}>{t('admin.timetable.view.print')}</button>
           {/* Publishing tells every family and teacher: only when there is something new to publish. */}
