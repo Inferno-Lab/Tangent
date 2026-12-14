@@ -274,7 +274,55 @@ describe('admissions', () => {
   it('shows the number waiting on the menu', async () => {
     const shell = (await get('/v1/shell')).json;
     expect(shell.badges.admissions).toBeGreaterThan(0);
-  });  it('checks age by grade, keeps seats and their categories, ranks by points and a recorded draw, and dates the offer', async () => {
+  });  it('asks the school’s admission form and takes papers with an application, then fills the student and moves the papers', async () => {
+    const form = (await send('POST', '/v1/forms', { title: 'Admission form', intro: '', audience: 'admission', status: 'open', fields: [
+      { key: 'previous_school', label: 'Previous school', kind: 'text', required: true },
+      { key: 'gender', label: 'Gender', kind: 'choice', options: [{ key: 'female', name: 'Female' }, { key: 'male', name: 'Male' }] },
+      { key: 'shoe', label: 'Shoe size', kind: 'number' }] })).json;
+    expect(form.audience).toBe('admission');
+    await h.setSettings({ 'admissions.onlineForm': true, 'admissions.categories': [{ key: 'rte', name: 'RTE', share: 25, refLabel: '' }],
+      'admissions.stages': [{ key: 'applied', name: 'Applied', documents: ['Birth certificate'] }, { key: 'offer', name: 'Offer' }] });
+    try {
+      const pub = (method: string, url: string, body?: unknown, ip = '192.0.2.77') => h.app.getHttpAdapter().getInstance().inject({ method, url, headers: { 'x-school': h.slug, 'content-type': 'application/json', 'x-forwarded-for': ip }, payload: body ? JSON.stringify(body) : undefined });
+      const info = JSON.parse((await pub('GET', '/v1/apply')).body);
+      expect(info).toMatchObject({ form: { title: 'Admission form' }, documents: ['Birth certificate'] });
+      // A paper goes first: an upload address, the bytes into storage, then its check, which only the address that began it may ask for.
+      const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000000020001e221bc330000000049454e44ae426082', 'hex');
+      const start = JSON.parse((await pub('POST', '/v1/apply/files', { name: 'bc.png', mime: 'image/png', bytes: png.length })).body);
+      expect(start.fileId).toMatch(/^fil_/);
+      const { HubService } = await import('../src/school/hub.service.js');
+      const school = (await h.registry.query('select id from schools where slug = $1', [h.slug])).rows[0].id;
+      const r = await h.app.get(HubService).hub.resolve('storage', school, h.slug);
+      await r.adapter.storage!.put(r.ctx, (await h.schoolSql<{ k: string }>('select storage_key k from files where id = $1', [start.fileId]))[0]!.k, png, 'image/png');
+      expect((await pub('POST', `/v1/apply/files/${start.fileId}/done`, {}, '198.51.100.77')).statusCode).toBe(404);
+      expect((await pub('POST', `/v1/apply/files/${start.fileId}/done`, {})).statusCode).toBe(200);
+      expect((await pub('POST', '/v1/apply/files', { name: 'x.exe', mime: 'application/x-msdownload', bytes: 100 })).statusCode).toBe(400);
+      const base = { childName: 'Kavya Rao', gradeSought: 4, guardianName: 'Sunita Rao', phone: '9822077201', email: '', note: '', consent: true };
+      expect(JSON.parse((await pub('POST', '/v1/apply', base)).body).fields).toHaveProperty(['answers.previous_school']);
+      expect((await pub('POST', '/v1/apply', { ...base, answers: { previous_school: 'Little Flowers' }, files: [{ doc: 'Passport', fileId: start.fileId }] })).statusCode).toBe(400);
+      expect((await pub('POST', '/v1/apply', { ...base, answers: { previous_school: 'Little Flowers', gender: 'female', shoe: 2 }, files: [{ doc: 'Birth certificate', fileId: start.fileId }] })).statusCode).toBe(200);
+      const row = (await get('/v1/admissions')).json.find((e: any) => e.childName === 'Kavya Rao');
+      expect(row.form).toMatchObject({ id: form.id, answers: { previous_school: 'Little Flowers', gender: 'female', shoe: 2 } });
+      expect(row.docs['Birth certificate']).toBe(schoolToday());
+      expect((await get(`/v1/files?kind=student_document&owner=${row.id}`)).json).toEqual([expect.objectContaining({ name: 'Birth certificate · bc.png' })]);
+      // The family's answer is the form's response; the office's change reaches it.
+      expect((await send('PATCH', `/v1/admissions/${row.id}`, { answers: { previous_school: '' } })).json.fields).toHaveProperty(['answers.previous_school']);
+      await send('PATCH', `/v1/admissions/${row.id}`, { answers: { previous_school: 'Little Flowers School', gender: 'female' }, category: 'rte' });
+      const responses = (await get(`/v1/forms/${form.id}/responses`)).json.rows;
+      expect(responses).toEqual([expect.objectContaining({ by: 'Sunita Rao', answers: { previous_school: 'Little Flowers School', gender: 'female' } })]);
+      // Enrolled: the student's own fields, gender and fee category come from the application, and its papers are theirs.
+      const made = (await send('POST', `/v1/admissions/${row.id}/enrol`, { classId: await h.classId('4 A'), dob: '2017-06-01' })).json;
+      const student = (await get(`/v1/students/${made.id}`)).json;
+      expect(student).toMatchObject({ gender: 'female', feeCategory: 'rte' });
+      expect(student.custom.previous_school).toBe('Little Flowers School');
+      expect(student.custom.shoe).toBeUndefined();
+      expect((await get(`/v1/files?kind=student_document&owner=${made.id}`)).json.map((f: any) => f.name)).toContain('Birth certificate · bc.png');
+    } finally {
+      await send('PUT', `/v1/forms/${form.id}`, { title: 'Admission form', intro: '', audience: 'admission', status: 'closed', fields: form.fields });
+      await h.setSettings({ 'admissions.onlineForm': false, 'admissions.categories': [], 'admissions.stages': ['applied', 'test', 'offer'] });
+    }
+  }, 60_000);
+  it('checks age by grade, keeps seats and their categories, ranks by points and a recorded draw, and dates the offer', async () => {
     const starts = (await h.schoolSql<{ starts: string }>('select starts_on::text starts from academic_years order by starts_on desc limit 1'))[0]!.starts;
     // On 31 March of the admission year, a child born 3 February 2018 is this many years old.
     const age = Number(starts.slice(0, 4)) - 2018;

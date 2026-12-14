@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
-  DataRequestCreate, DataRequestDecision, AdmissionGrade, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EventSave, ExamCreate, ExamMarksPut, HomeworkCreate, HomeworkMarks, InvoiceListQuery, StaffCreate, StaffPatch,
+  DataRequestCreate, DataRequestDecision, AdmissionGrade, ApplyFileStart, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EventSave, ExamCreate, ExamMarksPut, HomeworkCreate, HomeworkMarks, InvoiceListQuery, StaffCreate, StaffPatch,
   ThreadCreate, ThreadPatch, ThreadReply, ReportQuery, StudentImport, schoolToday, tx,
   type DataRequestRow, type EnquiryRow, type AdmissionRanking, type EventReply, type EventRow, type ExamMarksView, type ImportResult, type ExamResults, type ExamRow, type HomeworkDetail, type HomeworkRow, type InvoiceListRow, type InvoiceListSummary, type Paged,
   type ReceiptRow, type ReportData, type ReportInfo, RoleDefSave, type RoleRow, type StaffRow, type StaffName, type SubjectRow, EnquiryApply, type ApplyInfo, ExamRemarksPut, type StudentDetail, type ThreadDetail, type ThreadRow,
@@ -213,6 +213,18 @@ export class PeopleController {
   apply(@Tenant() t: TenantCtx, @Req() req: FastifyRequest, @Body(new ZodPipe(EnquiryApply)) b: EnquiryApply): Promise<{ ok: true }> {
     return this.people.apply(t, b, req.ip);
   }
+
+  /** A paper sent with the application: an upload address first, then done once the browser has sent it. */
+  @Public() @Core() @Post('apply/files') @HttpCode(200)
+  applyFile(@Tenant() t: TenantCtx, @Req() req: FastifyRequest, @Body(new ZodPipe(ApplyFileStart)) b: ApplyFileStart) {
+    return this.people.applyFile(t, b, req.ip);
+  }
+
+  @Public() @Core() @Post('apply/files/:id/done') @HttpCode(200)
+  applyFileDone(@Tenant() t: TenantCtx, @Req() req: FastifyRequest, @Param('id') id: string) {
+    return this.people.applyFileDone(t, id, req.ip);
+  }
+
 
   @Get('roles') @Require('staff.read')
   roles(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<RoleRow[]> {

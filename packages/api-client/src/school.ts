@@ -193,6 +193,13 @@ export function schoolApi(h: Http) {
     apply: {
       info: () => h.get<ApplyInfo>('/v1/apply'),
       send: (b: EnquiryApply) => h.post<{ ok: true }>('/v1/apply', b),
+      /** A paper for the application: its upload address, the upload itself, then its check. */
+      file: async (file: File) => {
+        const { fileId, upload } = await h.post<FileUpload>('/v1/apply/files', { name: file.name, mime: file.type, bytes: file.size });
+        const res = await fetch(upload.url, { method: upload.method, headers: upload.headers, body: file });
+        if (!res.ok) throw new Error('The upload did not go through. Try again.');
+        return h.post<{ id: string; name: string; bytes: number }>(`/v1/apply/files/${fileId}/done`);
+      },
     },
     roles: {
       list: () => h.get<RoleRow[]>('/v1/roles'),

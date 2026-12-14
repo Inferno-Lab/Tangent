@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
-import { schoolToday } from '@tangent/contracts';
-import { Checkbox, DateField, EmptyCard, LogoImage, ErrorLine, Field, PhoneField, SelectField, useHue, useShake, t, Skeleton, FormError } from '@tangent/web-ui';
+import { schoolToday, tx, visibleFields, type CustomValues } from '@tangent/contracts';
+import { Checkbox, CustomFieldInputs, DateField, EmptyCard, FilePick, LogoImage, ErrorLine, Field, PhoneField, SelectField, useHue, useShake, t, Skeleton, FormError } from '@tangent/web-ui';
 import { AreaField, fieldsOf, messageOf } from '../../app/kit';
 import { SecondParentFields, secondOf, type SecondDraft } from '../students/SecondParent';
 
@@ -21,18 +21,31 @@ export function ApplyRoute() {
   const [showNotice, setShowNotice] = useState(false);
   const [err, setErr] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
+  const [answers, setAnswers] = useState<CustomValues>({});
+  // Papers uploaded so far, by the document each is for.
+  const [papers, setPapers] = useState<Record<string, { fileId: string; name: string }>>({});
+  const [sending, setSending] = useState('');
+  const upload = async (doc: string, file: File) => {
+    setSending(doc); setErr((e) => ({ ...e, [`paper.${doc}`]: '' }));
+    try { const f = await client.api.apply.file(file); setPapers((p) => ({ ...p, [doc]: { fileId: f.id, name: file.name } })); }
+    catch (e) { setErr((x) => ({ ...x, [`paper.${doc}`]: messageOf(e) })); }
+    finally { setSending(''); }
+  };
   const shake = useShake();
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const grades = (info.data?.grades ?? []).map((g) => ({ value: String(g.value), label: /^\d+$/.test(g.label) ? t('admin.kit.grade', { name: g.label }) : g.label }));
+  const form = info.data?.form ?? null;
   // The school checks the age for this grade, so the birthday is asked for.
   const needsDob = (info.data?.ageGrades ?? []).includes(Number(f.gradeSought || grades[0]?.value));
   const send = useMutation({
     mutationFn: () => client.api.apply.send({
       childName: f.childName.trim(), gradeSought: Number(f.gradeSought || grades[0]?.value), dob: f.dob || undefined, guardianName: f.guardianName.trim(), phone: f.phone.trim(),
       email: f.email.trim(), note: f.note.trim(), second: secondOf(second), consent: true, website: f.website,
+      answers: form ? Object.fromEntries(visibleFields(form, answers).map((q) => [q.key, answers[q.key]])) : {}, files: Object.entries(papers).map(([doc, p]) => ({ doc, fileId: p.fileId })),
     }),
     onSuccess: () => setDone(true),
-    onError: (e) => { const fields = fieldsOf(e); setErr(Object.keys(fields).length ? fields : { _: messageOf(e) }); shake.hit(); },
+    // The admission form's questions show what is wrong under each (`answers.<key>` from the server).
+    onError: (e) => { const fields = fieldsOf(e); setErr(Object.keys(fields).length ? Object.fromEntries(Object.entries(fields).map(([k, v]) => [k.startsWith('answers.') ? `custom.${k.slice(8)}` : k, v])) : { _: messageOf(e) }); shake.hit(); },
   });
   const go = () => {
     const p: Record<string, string> = {};
@@ -42,6 +55,7 @@ export function ApplyRoute() {
     if (!f.phone.trim()) p.phone = t('admin.apply.enter_a_phone_number');
     if (f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim())) p.email = t('admin.apply.check_the_email');
     if (!consent) p.consent = t('admin.apply.agree_to_apply');
+    for (const q of form ? visibleFields(form, answers) : []) if (q.required && (answers[q.key] === undefined || answers[q.key] === null || answers[q.key] === '' || (Array.isArray(answers[q.key]) && !(answers[q.key] as unknown[]).length))) p[`custom.${q.key}`] = t('admin.apply.answer_this');
     setErr(p);
     if (Object.keys(p).length) shake.hit(); else send.mutate();
   };
@@ -81,6 +95,24 @@ export function ApplyRoute() {
           <Field label={t('admin.apply.email_optional')} type="email" value={f.email} onChange={set('email')} error={err.email} autoComplete="email" />
         </div>
         <SecondParentFields value={second} onChange={setSecond} err={err} country={info.data?.country ?? ''} label={t('admin.second_parent.add_other')} />
+        {form && <div className="stack" role="group" aria-label={form.title}>
+          <h3 style={{ margin: 0 }}>{form.title}</h3>
+          {form.intro && <p className="help" style={{ margin: 0, whiteSpace: 'pre-line' }}>{form.intro}</p>}
+          <CustomFieldInputs defs={visibleFields(form, answers)} values={answers} onChange={(v) => { setAnswers(v); setErr((e) => ({ ...e, _: '' })); }} errors={err} />
+        </div>}
+        {(info.data?.documents.length ?? 0) > 0 && <div className="fld" role="group" aria-label={t('admin.apply.papers')}>
+          <label>{t('admin.apply.papers')}</label>
+          <p className="help" style={{ margin: 0 }}>{t('admin.apply.papers_help')}</p>
+          {info.data!.documents.map((doc) => (
+            <div key={doc} className="kv" style={{ alignItems: 'center' }}><span>{tx(doc)}</span>
+              <b style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                {papers[doc] && <span className="chip g" style={{ overflowWrap: 'anywhere' }}>{papers[doc]!.name}</span>}
+                <FilePick accept="application/pdf,image/jpeg,image/png" className="btn sm" disabled={!!sending} onPick={(file) => void upload(doc, file)}>{sending === doc ? t('admin.apply.uploading') : papers[doc] ? t('admin.apply.change_file') : t('admin.apply.upload')}</FilePick>
+              </b>
+              {err[`paper.${doc}`] && <ErrorLine>{err[`paper.${doc}`]}</ErrorLine>}
+            </div>
+          ))}
+        </div>}
         <AreaField placeholder={t('admin.apply.anything_the_school_should_know_example')} label={t('admin.apply.anything_the_school_should_know')} value={f.note} onChange={set('note')} rows={3} maxLength={400} />
         {/* Left empty by people, who never see it; a robot filling every field gives itself away. */}
         <input name="website" value={f.website} onChange={(e) => set('website')(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', insetInlineStart: -9999, width: 1, height: 1, opacity: 0 }} />

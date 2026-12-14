@@ -7,7 +7,8 @@ import { tx } from './i18n.js';
  * Built from the same field kinds as the school's own fields; a field can show only when another has a given answer. A form
  * is for families (in the app, once per child or once per family), for staff (in the app), or for anyone with its link.
  */
-export const FORM_AUDIENCES = ['families', 'staff', 'link'] as const;
+/** 'admission': asked with every application, on the school's application page and by the office (the newest open one). */
+export const FORM_AUDIENCES = ['families', 'staff', 'link', 'admission'] as const;
 export type FormAudience = (typeof FORM_AUDIENCES)[number];
 export const FORM_STATES = ['draft', 'open', 'closed'] as const;
 export type FormState = (typeof FORM_STATES)[number];

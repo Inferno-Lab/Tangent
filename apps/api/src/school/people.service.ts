@@ -3,12 +3,13 @@ import { Injectable } from '@nestjs/common';
 import { RoleError, commitImport, deleteRole, exportRows, newId, kindXlsx, ownKind, previewImport, saveRole } from '@tangent/db';
 import {
   PERMISSIONS, PERMISSION_CATALOG, initials, permissionAvailable, type ImportResult, type RoleDefSave,
-  type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, addDays, ageIssue, ageFor, MONTH_DAY, seatPools, type AgeRule, type SeatRule, type AdmissionCategory, type PointRule, type AdmissionRanking, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx, type SecondParent } from '@tangent/contracts';
+  type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, addDays, ageIssue, ageFor, MONTH_DAY, seatPools, type AgeRule, type SeatRule, type AdmissionCategory, type PointRule, type AdmissionRanking, checkAnswers, type ApplyFileStart, type FieldDef, type FormCondition, type CustomValues, type ListItem, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx, type SecondParent } from '@tangent/contracts';
 import { hashPassword, randomToken } from '@tangent/security';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuthService } from '../auth/auth.service.js';
 import { StudentsService } from './students.service.js';
+import { FilesService } from './files.service.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
 
 /** A first password a person can read out and type: they choose their own after signing in. */
@@ -52,6 +53,7 @@ export class PeopleService {
     private readonly students: StudentsService,
     private readonly auth: AuthService,
     private readonly settings: SettingsService,
+    private readonly files: FilesService,
   ) {}
 
   /** The school puts its staff into roles, unless Tangent holds its roles (roles.schoolEdits off): then Tangent does both. */
@@ -271,7 +273,8 @@ export class PeopleService {
   // Admissions
 
   private enquiryRow(r: { id: string; child_name: string; grade_sought: number; guardian_name: string; phone: string; email: string | null; source: string; stage: EnquiryStage; test_on: string | null; note: string; student_id: string | null; created_at: Date; scores: Record<string, string> | null; docs: Record<string, string> | null; dob: string | null; stage_at: Date; admission_no: string | null ; second_parent: SecondParent | null;
-    category: string; category_ref: string; points: string[]; draw_no: number | null; offered_on: string | null; accept_by: string | null; accepted_on: string | null }, rules: AdmissionRules): EnquiryRow {
+    category: string; category_ref: string; points: string[]; draw_no: number | null; offered_on: string | null; accept_by: string | null; accepted_on: string | null;
+    form_id: string | null; answers: CustomValues; form_title: string | null; form_fields: FieldDef[] | null; form_conditions: Record<string, FormCondition> | null }, rules: AdmissionRules): EnquiryRow {
     return {
       id: r.id, childName: r.child_name, initials: initials(r.child_name), gradeSought: r.grade_sought, guardianName: r.guardian_name, phone: r.phone, email: r.email, source: r.source,
       stage: r.stage, stageOn: r.test_on, scores: r.scores ?? {}, docs: r.docs ?? {}, dob: r.dob, note: r.note, studentId: r.student_id, createdAt: r.created_at.toISOString(),
@@ -279,12 +282,27 @@ export class PeopleService {
       category: r.category, categoryRef: r.category_ref, points: r.points, pointTotal: rules.points.filter((p) => r.points.includes(p.key)).reduce((a, p) => a + p.points, 0),
       drawNo: r.draw_no, offeredOn: r.offered_on, acceptBy: r.accept_by, acceptedOn: r.accepted_on,
       ageIssue: ageIssue(rules.ageRules, rules.cutoff, rules.yearStarts, r.grade_sought, r.dob),
+      form: r.form_id ? { id: r.form_id, title: r.form_title ?? '', fields: r.form_fields ?? [], conditions: r.form_conditions ?? {}, answers: r.answers ?? {} } : null,
     };
   }
 
   private readonly enquirySql = `select e.id, e.child_name, e.grade_sought, e.guardian_name, e.phone, e.email, e.source, e.stage, e.test_on::text, e.note, e.student_id, e.created_at, e.scores, e.docs, e.dob::text,
-      e.stage_at, e.second_parent, s.admission_no, e.category, e.category_ref, e.points, e.draw_no, e.offered_on::text, e.accept_by::text, e.accepted_on::text
-      from enquiries e left join students s on s.id = e.student_id`;
+      e.stage_at, e.second_parent, s.admission_no, e.category, e.category_ref, e.points, e.draw_no, e.offered_on::text, e.accept_by::text, e.accepted_on::text,
+      e.form_id, e.answers, fm.title form_title, fm.fields form_fields, fm.conditions form_conditions
+      from enquiries e left join students s on s.id = e.student_id left join forms fm on fm.id = e.form_id`;
+
+  /** The school's admission form: the newest open form asked with every application, still before its closing day. */
+  private async admissionForm(t: TenantCtx): Promise<{ id: string; title: string; intro: string; fields: FieldDef[]; conditions: Record<string, FormCondition> } | null> {
+    return (await t.pool.query(`select id, title, intro, fields, conditions from forms where audience = 'admission' and status = 'open' and (closes_on is null or closes_on >= $1)
+      order by created_at desc, id limit 1`, [schoolToday()])).rows[0] ?? null;
+  }
+
+  /** Answers checked against a form, with what is wrong named under each question (`answers.<key>`). */
+  private answers(form: { fields: FieldDef[]; conditions: Record<string, FormCondition> }, given: Record<string, unknown>): CustomValues {
+    const { values, errors } = checkAnswers(form, given);
+    if (Object.keys(errors).length) throw new ApiError('validation', Object.values(errors)[0]!, { fields: Object.fromEntries(Object.entries(errors).map(([k, v]) => [`answers.${k}`, v])) });
+    return values;
+  }
 
   /** The school's admission rules, and the year applications are for: the newest academic year it has set up. */
   private async rules(t: TenantCtx): Promise<AdmissionRules> {
@@ -420,6 +438,15 @@ export class PeopleService {
       if (got) docs[name] = docs[name] ?? schoolToday(); else delete docs[name];
     }
     const c = this.claims(rules, body, cur);
+    // Answers go to the application's own form, else the school's open one; the family's response to it follows.
+    let form = cur.form;
+    if (body.answers !== undefined) {
+      const f = cur.form ?? await this.admissionForm(t);
+      if (!f) throw new ApiError('validation', tx('The school has no admission form open.'));
+      form = { id: f.id, title: f.title, fields: f.fields, conditions: f.conditions, answers: this.answers(f, body.answers) };
+      await t.pool.query(`insert into form_responses (id, form_id, by_name, answers, enquiry_id) values ($1,$2,$3,$4,$5)
+        on conflict (enquiry_id) where enquiry_id is not null do update set answers = excluded.answers`, [newId('frs'), form.id, body.guardianName ?? cur.guardianName, JSON.stringify(form.answers), id]);
+    }
     // An offer takes a seat: one must be left in the grade for the application's category (or an open one).
     const grade = body.gradeSought ?? cur.gradeSought;
     const seat = !!def?.takesSeat;
@@ -439,10 +466,11 @@ export class PeopleService {
       `update enquiries set stage = $2, test_on = $3, note = $4, child_name = coalesce($5, child_name), grade_sought = coalesce($6, grade_sought), guardian_name = coalesce($7, guardian_name),
          phone = coalesce($8, phone), email = case when $9::text is null then email else nullif($9, '') end, source = coalesce($10, source), scores = $11, docs = $12, updated_at = now(),
          stage_at = case when $13 then now() else stage_at end, second_parent = case when $14 then $15::jsonb else second_parent end,
-         dob = case when $16 then $17::date else dob end, category = $18, category_ref = $19, points = $20, offered_on = $21, accept_by = $22, accepted_on = $23 where id = $1`,
+         dob = case when $16 then $17::date else dob end, category = $18, category_ref = $19, points = $20, offered_on = $21, accept_by = $22, accepted_on = $23,
+         form_id = $24, answers = $25 where id = $1`,
       [id, stage, stageOn, body.note ?? cur.note, body.childName ?? null, body.gradeSought ?? null, body.guardianName ?? null, body.phone ? this.settings.phone(t, body.phone) : null, body.email ?? null, body.source ?? null,
         JSON.stringify(scores), JSON.stringify(docs), moving, body.second !== undefined, this.second(t, body.second), body.dob !== undefined, body.dob ?? null,
-        c.category, c.ref, JSON.stringify(c.points), offer.on, offer.by, offer.accepted]);
+        c.category, c.ref, JSON.stringify(c.points), offer.on, offer.by, offer.accepted, form?.id ?? null, JSON.stringify(form?.answers ?? {})]);
     if (moving && def?.tellFamily && (cur.phone || cur.email)) {
       const school = (await this.settings.effective(t)).school.name;
       await this.messenger.notify(t, seat ? 'admissions.offer' : 'admissions.stage',
@@ -458,10 +486,28 @@ export class PeopleService {
     if (e.stage === 'enrolled') throw new ApiError('conflict', tx('This child is already enrolled.'));
     if (e.stage === 'declined') throw new ApiError('conflict', tx('This application was declined. Move it back to a stage first.'));
     if (e.phone.trim().length < 8) throw new ApiError('validation', tx('Add the guardian’s phone number to the application first.'));
-    const student = await this.students.create(t, { name: e.childName, classId: body.classId, dob: body.dob, guardianName: e.guardianName, guardianPhone: e.phone, guardianEmail: e.email ?? '', second: e.second ?? undefined }, { ...user, permissions: user.permissions ?? [] });
+    const student = await this.students.create(t, { name: e.childName, classId: body.classId, dob: body.dob, guardianName: e.guardianName, guardianPhone: e.phone, guardianEmail: e.email ?? '', second: e.second ?? undefined,
+      ...(await this.fromApplication(t, e)) }, { ...user, permissions: user.permissions ?? [] });
     await t.pool.query("update enquiries set stage = 'enrolled', student_id = $2, updated_at = now(), stage_at = now() where id = $1", [id, student.id]);
+    // Its papers become the student's.
+    await t.pool.query("update files set owner_id = $2 where kind = 'student_document' and owner_id = $1", [id, student.id]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'admission.enrolled', entity: 'enquiry', entityId: id, detail: { child: e.childName, admissionNo: student.admissionNo } });
     return student;
+  }
+
+  /**
+   * What an application brings to the student record: answers to questions whose key is one of the student's own fields
+   * (Settings → Fields), and a gender, blood group or address asked as `gender`, `blood_group` or `address` where the
+   * school's lists have the answer; its admission category where the school has a fee category of the same key.
+   */
+  private async fromApplication(t: TenantCtx, e: EnquiryRow): Promise<{ custom?: CustomValues; gender?: string; bloodGroup?: string; address?: string; feeCategory?: string }> {
+    const a = e.form?.answers ?? {};
+    const own = (await this.settings.value<{ student?: FieldDef[] }>(t, 'fields.custom', {})).student ?? [];
+    const custom = Object.fromEntries(Object.entries(a).filter(([k]) => own.some((f) => f.key === k)));
+    const listed = async (setting: string, v: unknown) => typeof v === 'string' && (await this.settings.value<ListItem[]>(t, setting as never, [])).some((x) => x.key === v) ? v : undefined;
+    const fees = (await this.settings.value<ListItem[]>(t, 'fees.categories' as never, [])).some((x) => x.key === e.category) ? e.category : undefined;
+    return { ...(Object.keys(custom).length ? { custom } : {}), gender: await listed('lists.genders', a.gender), bloodGroup: await listed('lists.bloodGroups', a.blood_group),
+      ...(typeof a.address === 'string' && a.address.trim() ? { address: a.address.trim().slice(0, 200) } : {}), ...(fees ? { feeCategory: fees } : {}) };
   }
 
   // The online application (admissions.onlineForm)
@@ -475,8 +521,10 @@ export class PeopleService {
     const classes = (await t.pool.query<{ grade: number; name: string; section: string }>('select grade, name, section from classes c join academic_years y on y.id = c.year_id and y.current')).rows;
     const rules = await this.rules(t);
     const grades = gradeChoices(classes).map((g) => ({ value: g.value, label: g.name }));
+    const form = await this.admissionForm(t);
     return { open: await this.applyOpen(t), school: (await this.settings.effective(t)).school.name, country: t.info.country ?? '', grades,
-      ageGrades: MONTH_DAY.test(rules.cutoff) ? grades.map((g) => g.value).filter((g) => ageFor(rules.ageRules, g)) : [] };
+      ageGrades: MONTH_DAY.test(rules.cutoff) ? grades.map((g) => g.value).filter((g) => ageFor(rules.ageRules, g)) : [],
+      form: form && { title: form.title, intro: form.intro, fields: form.fields, conditions: form.conditions }, documents: (await this.stagesOf(t))[0]?.documents ?? [] };
   }
 
   /**
@@ -509,14 +557,44 @@ export class PeopleService {
       throw new ApiError('conflict', tx('We already have an application for {child} from this phone number. The school will be in touch.', { child: body.childName }));
     }
     const stages = await this.stagesOf(t);
+    const form = await this.admissionForm(t);
+    const answers = form ? this.answers(form, body.answers) : {};
+    // Each paper is for a document the first stage asks for, and one this address uploaded.
+    const asked = stages[0]?.documents ?? [];
+    const bad = body.files.find((f) => !asked.includes(f.doc));
+    if (bad) throw new ApiError('validation', tx('“{name}” is not one of the documents your school asks for.', { name: bad.doc }));
     const sources = await this.settings.value<string[]>(t, 'admissions.sources', []);
     const source = sources.find((x) => x.toLowerCase() === 'website') ?? 'Website';
     const id = newId('enq');
-    await t.pool.query('insert into enquiries (id, child_name, grade_sought, guardian_name, phone, email, source, note, stage, dob, from_hash, second_parent) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
-      [id, body.childName, body.gradeSought, body.guardianName, phone, body.email || null, source, body.note, stages[0]?.key ?? 'enquiry', body.dob ?? null, hash, this.second(t, body.second)]);
+    await t.pool.query('insert into enquiries (id, child_name, grade_sought, guardian_name, phone, email, source, note, stage, dob, from_hash, second_parent, form_id, answers) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
+      [id, body.childName, body.gradeSought, body.guardianName, phone, body.email || null, source, body.note, stages[0]?.key ?? 'enquiry', body.dob ?? null, hash, this.second(t, body.second), form?.id ?? null, JSON.stringify(answers)]);
+    if (form) await t.pool.query('insert into form_responses (id, form_id, by_name, answers, from_hash, enquiry_id) values ($1,$2,$3,$4,$5,$6)', [newId('frs'), form.id, body.guardianName, JSON.stringify(answers), hash, id]);
+    const docs: Record<string, string> = {};
+    for (const f of body.files) {
+      const got = await t.pool.query("update files set owner_id = $1, name = $2 || ' · ' || name where id = $3 and kind = 'student_document' and owner_id = $4 and deleted_at is null", [id, f.doc, f.fileId, `apply:${hash}`]);
+      if (got.rowCount) docs[f.doc] = schoolToday();
+    }
+    if (Object.keys(docs).length) await t.pool.query('update enquiries set docs = $2 where id = $1', [id, JSON.stringify(docs)]);
     await this.audit.record(t, { actorId: null, actorName: body.guardianName, action: 'admission.applied', entity: 'enquiry', entityId: id, detail: { child: body.childName, online: true } });
     await this.messenger.notify(t, 'admissions.received', [{ to: phone, email: body.email || null, vars: { child: body.childName, school: info.school } }]);
     return { ok: true };
+  }
+
+  /** A paper uploaded with an online application, before it is sent: at most twelve an hour from one address. */
+  async applyFile(t: TenantCtx, b: ApplyFileStart, from: string) {
+    if (!(await this.applyOpen(t))) throw forbidden(tx('The school is not taking applications online. Please call the office.'));
+    const owner = `apply:${createHash('sha256').update(`${t.info.id}|${from}`).digest('hex')}`;
+    const recent = Number((await t.pool.query<{ n: string }>("select count(*) n from files where owner_id = $1 and created_at > now() - interval '1 hour'", [owner])).rows[0]!.n);
+    if (recent >= 12) throw new ApiError('rate_limited', tx('Too many files from here. Try again in an hour.'), { retryAfter: 3600 });
+    return this.files.startApplication(t, owner, b);
+  }
+
+  /** The upload of an application's paper finished: checked like any upload, and only by the address that started it. */
+  async applyFileDone(t: TenantCtx, id: string, from: string) {
+    const owner = `apply:${createHash('sha256').update(`${t.info.id}|${from}`).digest('hex')}`;
+    if (!(await t.pool.query('select 1 from files where id = $1 and owner_id = $2', [id, owner])).rowCount) throw notFound('That file');
+    const f = await this.files.done(t, null, id);
+    return { id: f.id, name: f.name, bytes: f.bytes };
   }
 
   // Roles

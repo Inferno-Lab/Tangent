@@ -114,6 +114,13 @@
  "admin.admissions_page.score": "स्कोअर",
  "admin.admissions_page.stage": "टप्पा",
  "admin.admissions_page.ref_example": "ALLOT-2027-0142",
+ "admin.admissions_page.papers": "कागदपत्रे",
+ "admin.admissions_page.open_paper": "उघडा",
+ "admin.admissions_page.paper_being_checked": "तपासले जात आहे; थोड्या वेळात उघडेल",
+ "admin.admissions_page.uploading": "अपलोड होत आहे…",
+ "admin.admissions_page.add_a_paper": "कागदपत्र जोडा",
+ "admin.admissions_page.doc_received": "मिळाले",
+ "admin.admissions_page.doc_not_yet": "अजून मिळाले नाही",
  "admin.approval_list.approvals": "मंजुरी",
  "admin.approval_list.approve": "मंजूर करा",
  "admin.approval_list.approved": "मंजूर",
@@ -1988,5 +1995,12 @@
  "admin.year_tabs.some_weeks": "{day}, महिन्याचे आठवडे {weeks}",
  "admin.year_tabs.last_week": "शेवटचा",
  "admin.apply.date_of_birth": "जन्मतारीख",
- "admin.apply.enter_the_date_of_birth": "जन्मतारीख लिहा"
+ "admin.apply.enter_the_date_of_birth": "जन्मतारीख लिहा",
+ "admin.apply.papers": "कागदपत्रे",
+ "admin.apply.papers_help": "जे आत्ता तुमच्याकडे आहेत, ते PDF किंवा फोटो म्हणून अपलोड करा. बाकीचे शाळेत आणू शकता.",
+ "admin.apply.uploading": "अपलोड होत आहे…",
+ "admin.apply.change_file": "बदला",
+ "admin.apply.upload": "अपलोड करा",
+ "admin.apply.answer_this": "याचे उत्तर द्या",
+ "admin.forms_page.with_every_application": "प्रत्येक अर्जासोबत विचारला जातो"
 }

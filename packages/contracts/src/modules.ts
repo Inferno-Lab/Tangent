@@ -3,7 +3,8 @@ import { IsoDate } from './common.js';
 import { Permission } from './permissions.js';
 import { SecondParent, type FeeStatus } from './school.js';
 import { localized } from './i18n.js';
-import { CustomValues } from './fields.js';
+import { CustomValues, type FieldDef } from './fields.js';
+import type { FormCondition } from './forms.js';
 
 // Homework
 
@@ -282,6 +283,8 @@ export interface EnquiryRow {
   acceptedOn: string | null;
   /** The child's age does not fit the grade (admissions.ageRules): the ages asked, the day counted on, and the child's months. */
   ageIssue: { min: number; max: number; on: string; months: number } | null;
+  /** The admission form it was asked (Forms, “With every application”) and its answers; null when it has none. */
+  form: { id: string; title: string; fields: FieldDef[]; conditions: Record<string, FormCondition>; answers: CustomValues } | null;
 }
 
 /** What the office records about an application beyond the family's details. */
@@ -326,6 +329,8 @@ export const EnquiryPatch = z.object({
   ...EnquiryRules,
   /** The family accepted the seat offered (true), or that is taken back (false). */
   accepted: z.boolean().optional(),
+  /** Answers to the admission form (the application's own, else the school's open one). */
+  answers: z.record(z.string().max(32), z.unknown()).optional(),
 });
 export type EnquiryPatch = z.infer<typeof EnquiryPatch>;
 
@@ -341,12 +346,26 @@ export const EnquiryApply = z.object({
   second: SecondParent.optional(),
   consent: z.literal(true, { message: 'Agree to the privacy notice to apply' }),
   website: z.string().max(200).optional(),
+  /** Answers to the school's admission form. */
+  answers: z.record(z.string().max(32), z.unknown()).default({}),
+  /** Papers uploaded first (apply.file), each for one of the documents the school asks for. */
+  files: z.array(z.object({ doc: z.string().trim().min(1).max(40), fileId: z.string().min(1).max(40) })).max(12).default([]),
 });
 export type EnquiryApply = z.infer<typeof EnquiryApply>;
 /** What the application page shows before anyone signs in. */
 /** `country` lets the form check a phone number as the school will. */
-/** `ageGrades`: the grades whose age the school checks, where the child's date of birth is asked for. */
-export interface ApplyInfo { open: boolean; school: string; country: string; grades: { value: number; label: string }[]; ageGrades: number[] }
+/**
+ * `ageGrades`: the grades whose age the school checks, where the child's date of birth is asked for; `form`: the school's
+ * admission form; `documents`: the papers the first stage asks for, which the family may upload now.
+ */
+export interface ApplyInfo {
+  open: boolean; school: string; country: string; grades: { value: number; label: string }[]; ageGrades: number[];
+  form: { title: string; intro: string; fields: FieldDef[]; conditions: Record<string, FormCondition> } | null;
+  documents: string[];
+}
+/** A paper the family uploads with its application, before it is sent. */
+export const ApplyFileStart = z.object({ name: z.string().trim().min(1).max(200), mime: z.string().min(3).max(100), bytes: z.number().int().positive().max(15 * 1024 * 1024) });
+export type ApplyFileStart = z.infer<typeof ApplyFileStart>;
 
 export const EnquiryEnrol = z.object({ classId: z.string().min(1, 'Choose a class'), dob: IsoDate });
 export type EnquiryEnrol = z.infer<typeof EnquiryEnrol>;
