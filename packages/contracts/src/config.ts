@@ -19,6 +19,7 @@ import { DEFAULT_LEAVE_TYPES, LeaveTypes, readPlace, STAFF_CHECK_IN, StaffDocTyp
 import { DEFAULT_DIARY_KINDS, DIARY_WRITERS } from './diary.js';
 import { DEFAULT_ID_TYPES, DEFAULT_VISITOR_PURPOSES } from './visitors.js';
 import { CertificateTypes, DEFAULT_CERTIFICATE_TYPES } from './certificates.js';
+import { PAY_DAY_BASES, PayHeads, PayRules } from './payroll.js';
 
 
 /** Attendance marks the data model knows; a school picks which it uses (`attendance.statuses`). */
@@ -415,6 +416,16 @@ export const SchoolSettingsSchema = z.object({
   'lists.bloodGroups': schoolList(DEFAULT_BLOOD_GROUPS),
   'staff.qualifications': z.array(ListItem).max(60).default([]),
   'staff.documents': z.array(StaffDocType).max(30).refine((l) => new Set(l.map((d) => d.key)).size === l.length, 'Two documents have the same key').default([]),
+  // Payroll (contracts payroll.ts): the heads, the deductions the law asks for (from the country's pack), the days a month's pay
+  // is shared over when a day is unpaid, and whether someone other than the one who ran it approves it.
+  'payroll.heads': PayHeads.default([{ key: 'basic', name: 'Basic pay', kind: 'earning' }]),
+  'payroll.rules': PayRules.default([]),
+  'payroll.dayBasis': z.enum(PAY_DAY_BASES).default('calendar'),
+  'payroll.secondPerson': z.boolean().default(true),
+  'payroll.bankCodeName': z.string().trim().min(1).max(30).default('Bank code'),
+  'payroll.taxFormTitle': z.string().trim().min(1).max(80).default('Pay and tax for the year'),
+  // The school's own staff field (fields.custom) that holds each person's tax number, printed on the year's form.
+  'payroll.taxNumberField': z.string().max(32).default(''),
   // The languages the school teaches in, where it has more than one (English, Gujarati, Hindi…): each class is taught in one. None:
   // a school of one medium, which is never asked for one.
   'classes.mediums': schoolList([], 0, 12),

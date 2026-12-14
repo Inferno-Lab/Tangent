@@ -17,7 +17,7 @@ export const PAGES = {
   vault: 'vault', cockpit: 'gauge', sales: 'briefcase',
   // school admin pages added since the boards
   audit: 'list-magnifying-glass', privacy: 'lock-key',
-  forms: 'clipboard-text', staffTime: 'clock-user', diary: 'book-open-text', meetings: 'handshake', visitors: 'door-open', certificates: 'certificate', options: 'list-checks',
+  forms: 'clipboard-text', staffTime: 'clock-user', diary: 'book-open-text', meetings: 'handshake', visitors: 'door-open', certificates: 'certificate', options: 'list-checks', payroll: 'money-wavy',
   // app tabs and header
   home: 'house', classes: 'chalkboard-teacher', profile: 'user-circle', notifications: 'bell',
 };

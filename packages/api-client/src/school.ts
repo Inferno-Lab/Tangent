@@ -1,3 +1,4 @@
+import type { PayRun, PayRunDetail, StaffPay, StaffPayPut } from '@tangent/contracts';
 import type { CardBatchRow, SeatingInput, SeatingOptions, ChequeResult, CreditPayBack, FeeCredit, ReceiptCreate, ReceiptDone, ConcessionPut, ConcessionRow,
   YearResults, AreasPut, WaiverPut, TaughtRow, OptionGroup, OptionStudent, OptionsPut,
   FormInput, SessionRow, FormRow, FormResponseRow, ChangeRequestCreate, ChangeRequestRow, PasswordChange, ReportQuery, EventReply, InvoiceDetail, WaiverRequest, ReceiptCancel, SlotCreate, WeekOf, StudentPatch, GuardiansPut, GuardianRow, DataRequestCreate, DataRequestDecision, DataRequestRow, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EnquiryRow, AdmissionRanking, AdmissionSlotPut, AdmissionSlotRow, EventRow, EventSave, ExamCreate, ExamMarksPut, ExamMarksView, ExamResults, ExamRow,
@@ -318,6 +319,20 @@ export function schoolApi(h: Http) {
       giveBack: (id: string, b: GiveBack) => h.post<{ fine: number; billed: boolean }>(`/v1/library/loans/${id}/return`, b),
       renew: (id: string) => h.post<LoanRow>(`/v1/library/loans/${id}/renew`),
       cancel: (id: string, reason: string) => h.post<void>(`/v1/library/reservations/${id}/cancel`, { reason }),
+    },
+    payroll: {
+      pays: () => h.get<StaffPay[]>('/v1/payroll/pay'),
+      setPay: (userId: string, b: StaffPayPut) => h.put<StaffPay>(`/v1/payroll/pay/${userId}`, b),
+      runs: () => h.get<PayRun[]>('/v1/payroll/runs'),
+      run: (id: string) => h.get<PayRunDetail>(`/v1/payroll/runs/${id}`),
+      make: (month: string) => h.post<PayRunDetail>('/v1/payroll/runs', { month }),
+      remove: (id: string) => h.del<void>(`/v1/payroll/runs/${id}`),
+      approve: (id: string) => h.post<PayRunDetail>(`/v1/payroll/runs/${id}/approve`),
+      paid: (id: string) => h.post<PayRunDetail>(`/v1/payroll/runs/${id}/paid`),
+      bankFile: (id: string) => h.blob(`/v1/payroll/runs/${id}/bank.xlsx`),
+      register: (id: string) => h.blob(`/v1/payroll/runs/${id}/register.xlsx`),
+      slip: (id: string) => h.blob(`/v1/payroll/slips/${id}.pdf`),
+      taxForm: (userId: string, year: number) => h.blob(`/v1/payroll/tax-form/${userId}.pdf?year=${year}`),
     },
     staffTime: {
       day: (date: string) => h.get<StaffDayRow[]>('/v1/staff-attendance', { date }),

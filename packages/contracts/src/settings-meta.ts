@@ -399,6 +399,37 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'staffLeave.types': { group: 'staffAttendance', label: 'Leave types', kind: 'leaveTypes', help: 'Days a year (0 keeps no balance, like unpaid leave), given at the start of the year or a twelfth a month, what carries over, and whether half days and pay apply.' },
   'staffLeave.year': { group: 'staffAttendance', label: 'The leave year', kind: 'enum', options: [['academic', 'The academic year'], ['calendar', 'The calendar year']] },
 
+  // Payroll
+  'payroll.heads': { group: 'payroll', label: 'Salary heads', kind: 'rows', max: 30, help: 'What each month’s pay is made of: basic pay and allowances, and anything taken off it, like an advance being repaid. Set each person’s amounts on Payroll → Staff pay.', rows: [
+    { key: 'name', label: 'Head', kind: 'text', named: true, example: 'House rent allowance' },
+    { key: 'kind', label: 'It is', kind: 'enum', options: [['earning', 'Paid'], ['deduction', 'Taken off']], start: 'earning' },
+  ] },
+  'payroll.rules': { group: 'payroll', label: 'Deductions the law asks for', kind: 'rows', max: 20, help: 'Each worked out from the pay: a share up to a ceiling, a fixed amount by slab, a share of each slice of the month’s pay, or income tax on the year’s pay. The country’s rates come filled in; check them each tax year.', rows: [
+    { key: 'name', label: 'Deduction', kind: 'text', named: true, example: 'Provident fund' },
+    { key: 'kind', label: 'Worked out as', kind: 'enum', options: [['rate', 'A share of pay'], ['slab', 'A fixed amount by slab'], ['bands', 'A share of each slice of the month’s pay'], ['tax', 'Income tax on the year’s pay']], start: 'rate' },
+    { key: 'rate', label: 'Taken from pay (%)', kind: 'number', min: 0, max: 100, decimals: true, start: 0, when: ['kind', ['rate']] },
+    { key: 'employerRate', label: 'The school adds (%)', kind: 'number', min: 0, max: 100, decimals: true, start: 0, when: ['kind', ['rate']] },
+    { key: 'ceiling', label: 'Pay it stops at (0: none)', kind: 'number', min: 0, max: 1e9, start: 0, when: ['kind', ['rate']] },
+    { key: 'onlyUpTo', label: 'Only for pay up to (0: everyone)', kind: 'number', min: 0, max: 1e9, start: 0, when: ['kind', ['rate']] },
+    { key: 'allowance', label: 'Taken off the year’s pay first', kind: 'number', min: 0, max: 1e9, start: 0, when: ['kind', ['tax']] },
+    { key: 'noTaxUpTo', label: 'No tax on a year’s taxable pay up to (0: none)', kind: 'number', min: 0, max: 1e9, start: 0, when: ['kind', ['tax']] },
+    { key: 'cess', label: 'Added on the tax (%)', kind: 'number', min: 0, max: 100, decimals: true, start: 0, when: ['kind', ['tax']] },
+    { key: 'month', label: 'In month (1 to 12, 0: none)', kind: 'number', min: 0, max: 12, start: 0, when: ['kind', ['slab']] },
+    { key: 'monthAmount', label: 'The top slab’s amount that month', kind: 'number', min: 0, max: 1e9, start: 0, when: ['kind', ['slab']] },
+    { key: 'on', label: 'Worked on (none: every head paid)', kind: 'pick', from: 'payroll.heads' },
+    { key: 'bands', label: 'Slabs: the month’s pay from', kind: 'rows', max: 20, when: ['kind', ['slab']], rows: [
+      { key: 'from', label: 'Pay from', kind: 'number', min: 0, max: 1e9, start: 0 }, { key: 'amount', label: 'Amount', kind: 'number', min: 0, max: 1e9, decimals: true, start: 0 }] },
+    { key: 'bands', label: 'Slices: the share of pay above each', kind: 'rows', max: 20, when: ['kind', ['bands', 'tax']], rows: [
+      { key: 'from', label: 'Pay from', kind: 'number', min: 0, max: 1e9, start: 0 }, { key: 'rate', label: 'Share (%)', kind: 'number', min: 0, max: 100, decimals: true, start: 0 }] },
+    { key: 'employerBands', label: 'What the school adds, by slice', kind: 'rows', max: 20, when: ['kind', ['bands']], rows: [
+      { key: 'from', label: 'Pay from', kind: 'number', min: 0, max: 1e9, start: 0 }, { key: 'rate', label: 'Share (%)', kind: 'number', min: 0, max: 100, decimals: true, start: 0 }] },
+  ] },
+  'payroll.dayBasis': { group: 'payroll', label: 'An unpaid day takes off', kind: 'enum', options: [['calendar', 'A day of the month’s days'], ['working', 'A day of the school’s working days that month'], ['30', 'A thirtieth of the month'], ['26', 'A twenty-sixth of the month']], help: 'Absence and unpaid leave on the staff attendance register come off each paid head this way.' },
+  'payroll.secondPerson': { group: 'payroll', label: 'Someone else approves each month’s pay', kind: 'bool', risky: true, help: 'The month’s pay waits in Approvals for a second person before it can be paid. Off: whoever runs it approves it.' },
+  'payroll.bankCodeName': { group: 'payroll', label: 'What the bank file calls a branch', kind: 'text', example: 'IFSC', help: 'The column beside each account number in the bank file.' },
+  'payroll.taxNumberField': { group: 'payroll', label: 'The staff field with each person’s tax number (its key)', kind: 'text', example: 'pan', help: 'One of the school’s own staff fields; its value prints on the year’s form.' },
+  'payroll.taxFormTitle': { group: 'payroll', label: 'The year’s pay and tax form is called', kind: 'text', example: 'Form 16, Part B', help: 'Printed at the top of each person’s form for the tax year.' },
+
   // Diary
   'diary.kinds': { group: 'diary', label: 'Kinds of diary entry', kind: 'list', max: 20 },
   'diary.writers': { group: 'diary', label: 'Who writes a class’s diary', kind: 'enum', options: [['classTeacher', 'The class teacher'], ['subjectTeachers', 'Every teacher of the class']] },

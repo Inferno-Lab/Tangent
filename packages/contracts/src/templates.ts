@@ -7,9 +7,9 @@ import { isLanguage, localizedLabels } from './i18n.js';
  * prints the one every school starts with. `school` (its name, address and logo) and `items` (the document's own table:
  * a receipt's fee and tax lines, a report card's subjects) are drawn from the record; the rest is the school's text.
  */
-export const DOC_KINDS = ['receipt', 'reportCard', 'certificate', 'idCard', 'visitorBadge', 'gatePass', 'feeStatement', 'admitCard'] as const;
+export const DOC_KINDS = ['receipt', 'reportCard', 'certificate', 'idCard', 'visitorBadge', 'gatePass', 'feeStatement', 'admitCard', 'payslip', 'payTaxForm'] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
-export const DOC_KIND_LABELS: Record<DocKind, string> = localizedLabels({ receipt: 'Fee receipt', reportCard: 'Report card', certificate: 'Certificate', idCard: 'Identity card', visitorBadge: 'Visitor badge', gatePass: 'Gate pass', feeStatement: 'Fee certificate for tax', admitCard: 'Admit card' });
+export const DOC_KIND_LABELS: Record<DocKind, string> = localizedLabels({ receipt: 'Fee receipt', reportCard: 'Report card', certificate: 'Certificate', idCard: 'Identity card', visitorBadge: 'Visitor badge', gatePass: 'Gate pass', feeStatement: 'Fee certificate for tax', admitCard: 'Admit card', payslip: 'Payslip', payTaxForm: 'The year’s pay and tax form' });
 
 export const BLOCK_KINDS = ['school', 'heading', 'text', 'fact', 'items', 'signatures', 'rule', 'gap', 'pageBreak', 'photo', 'qr'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
@@ -39,6 +39,8 @@ export const DOC_PLACEHOLDERS: Record<DocKind, string[]> = {
   gatePass: [...new Set(['school', 'student', 'class', 'number', 'time', 'reason', 'collector', 'approvedBy', ...STUDENT_PLACEHOLDERS])],
   feeStatement: [...new Set(['school', 'title', 'student', 'class', 'admissionNo', 'guardian', 'from', 'to', 'year', 'amount', 'note', ...STUDENT_PLACEHOLDERS])],
   admitCard: [...new Set(['school', 'student', 'class', 'admissionNo', 'rollNo', 'exam', 'from', 'to', ...STUDENT_PLACEHOLDERS])],
+  payslip: ['school', 'schoolAddress', 'name', 'designation', 'month', 'days', 'paidDays', 'gross', 'deductions', 'net', 'netInWords', 'account', 'date'],
+  payTaxForm: ['school', 'schoolAddress', 'title', 'name', 'designation', 'taxNumber', 'from', 'to', 'year', 'gross', 'tax', 'net', 'date'],
 };
 
 /** What prints where a document has no value for a placeholder: a line to fill by hand, never the placeholder itself. */
@@ -194,6 +196,43 @@ export const DEFAULT_TEMPLATES: Record<DocKind, DocTemplate> = {
       { kind: 'rule' },
       { kind: 'fact', text: 'Paid in the year', value: '{amount}', bold: true },
       { kind: 'text', text: '{note}', size: 10, when: 'note' },
+      { kind: 'signatures', value: '{@Principal}\nSchool seal' },
+    ],
+  },
+  // The month's heads and deductions in the items, what is paid in words for the bank's and the person's records.
+  payslip: {
+    size: 'A4',
+    blocks: [
+      { kind: 'school' },
+      { kind: 'heading', text: 'Payslip: {month}' },
+      { kind: 'fact', text: 'Name', value: '{name}' },
+      { kind: 'fact', text: 'Designation', value: '{designation}' },
+      { kind: 'fact', text: 'Days paid', value: '{paidDays} of {days}' },
+      { kind: 'fact', text: 'Paid into', value: '{account}' },
+      { kind: 'rule' },
+      { kind: 'items' },
+      { kind: 'rule' },
+      { kind: 'fact', text: 'Earned', value: '{gross}' },
+      { kind: 'fact', text: 'Taken off', value: '{deductions}' },
+      { kind: 'fact', text: 'Paid', value: '{net}', bold: true },
+      { kind: 'text', text: '{netInWords}', size: 10 },
+    ],
+  },
+  // A tax year's pay and tax, month by month in the items, under the country's own name for it (Form 16, P60, W-2).
+  payTaxForm: {
+    size: 'A4',
+    blocks: [
+      { kind: 'school' },
+      { kind: 'heading', text: '{title}' },
+      { kind: 'fact', text: 'Name', value: '{name}' },
+      { kind: 'fact', text: 'Designation', value: '{designation}' },
+      { kind: 'fact', text: 'Tax number', value: '{taxNumber}' },
+      { kind: 'fact', text: 'Tax year', value: '{from} to {to}' },
+      { kind: 'rule' },
+      { kind: 'items' },
+      { kind: 'rule' },
+      { kind: 'fact', text: 'Paid in the year', value: '{gross}' },
+      { kind: 'fact', text: 'Tax taken off', value: '{tax}', bold: true },
       { kind: 'signatures', value: '{@Principal}\nSchool seal' },
     ],
   },

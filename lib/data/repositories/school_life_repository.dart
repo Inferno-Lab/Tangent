@@ -17,6 +17,9 @@ class SchoolLifeRepository {
   /// The member of staff's own service book, newest first.
   Future<List<ServiceEntry>> serviceBook() async => [for (final e in _list(await _r.get('/staff/service'))) ServiceEntry.fromJson(e)];
 
+  /// The member of staff's own payslips for the months paid, newest first.
+  Future<List<Payslip>> payslips() async => [for (final e in _list(await _r.get('/payslips'))) Payslip.fromJson(e)];
+
   Future<MyStaffDay> checkIn({double? lat, double? lng, double? accuracy}) async =>
       MyStaffDay.fromJson(_map(await _r.post('/staff/check-in', {'lat': ?lat, 'lng': ?lng, 'accuracy': ?accuracy})));
 

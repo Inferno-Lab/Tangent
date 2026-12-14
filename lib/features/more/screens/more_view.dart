@@ -84,7 +84,8 @@ class MoreView extends GetView<MoreController> {
   }
 
   List<Widget> _browse(BuildContext context, List<MoreGroup> groups) {
-    final day = Get.find<AuthService>().role == UserRole.teacher ? _day(context) : null;
+    // Drivers are staff too: their day, leave, service book and pay are theirs as a teacher's are.
+    final day = const [UserRole.teacher, UserRole.driver].contains(Get.find<AuthService>().role) ? _day(context) : null;
     return [
       const SizedBox(height: 12),
       const Rise(child: _ProfileCard()),
@@ -104,11 +105,12 @@ class MoreView extends GetView<MoreController> {
     ];
   }
 
-  /// A teacher's day (checking in and out, and their leave) and their service book, as far as the school keeps them.
+  /// A member of staff's day (checking in and out, and their leave), service book and payslips, as far as the school keeps them.
   Widget? _day(BuildContext context) {
     final days = SchoolConfig.has('staffAttendance');
     final book = SchoolConfig.hasFeature('people.serviceBook');
-    if (!days && !book) return null;
+    final pay = SchoolConfig.hasFeature('payroll.appSlips');
+    if (!days && !book && !pay) return null;
     final time = Get.isRegistered<StaffTimeController>() ? Get.find<StaffTimeController>() : null;
     final d = time?.day.value;
     final balance = d?.balances.where((b) => b.available != null).firstOrNull;
@@ -151,6 +153,14 @@ class MoreView extends GetView<MoreController> {
             title: 'more.service_book'.tr,
             line: 'more.service_book_line'.tr,
             onTap: () => unawaited(Get.toNamed<void>(AppRoutes.serviceBook)),
+            end: _caret(context),
+          ),
+        if (pay)
+          _Line(
+            leading: const _Square(PhosphorIconsRegular.moneyWavy, 'teal', size: 48),
+            title: 'more.payslips'.tr,
+            line: 'more.payslips_line'.tr,
+            onTap: () => unawaited(Get.toNamed<void>(AppRoutes.payslips)),
             end: _caret(context),
           ),
       ],

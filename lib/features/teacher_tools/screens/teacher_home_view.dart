@@ -340,6 +340,7 @@ class _Body extends StatelessWidget {
               'writeDiary': (PhosphorIconsRegular.notebook, 'teacher.qa_diary', () => Get.toNamed<void>(AppRoutes.teacherDiary), 'amber'),
               'mySlots': (PhosphorIconsRegular.calendarDots, 'teacher.qa_slots', () => Get.toNamed<void>(AppRoutes.teacherMeetings), 'cyan'),
               'inviteVisitor': (PhosphorIconsRegular.userPlus, 'teacher.qa_visitor', () => Get.toNamed<void>(AppRoutes.inviteVisitor), 'pink'),
+              'payslips': (PhosphorIconsRegular.moneyWavy, 'teacher.qa_payslips', () => Get.toNamed<void>(AppRoutes.payslips), 'teal'),
             };
             return QuickTiles(
               items: [

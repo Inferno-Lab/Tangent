@@ -1,4 +1,4 @@
-import { languageLabel, type ListItem, type RowField } from '@tangent/contracts';
+import { languageLabel, tx, type ListItem, type RowField } from '@tangent/contracts';
 import { EmptyNote } from './EmptyCard';
 import { Checkbox, DateField, NumberField } from './fields';
 import { AreaField, Field, SelectField } from './forms';
@@ -14,8 +14,10 @@ const span = (from: number, to: number) => Array.from({ length: Math.max(1, Math
  * school, a report's columns. Drawn from the field list alone, so a new one needs no editor of its own. A row keeps its key
  * when renamed, so whatever was recorded under it still is.
  */
-export function RowsEditor({ fields, value, max, disabled, values, languages, onChange, depth = 0 }: {
+export function RowsEditor({ fields, value, max, disabled, values, languages, onChange, depth = 0, presets = [] }: {
   fields: RowField[]; value: Row[]; max: number; disabled: boolean;
+  /** Ready-made rows the school's country offers (a state's professional tax), each added once. */
+  presets?: Row[];
   /** The settings as they are now: a field may choose from another setting's list. */
   values: Record<string, unknown>;
   languages: string[]; onChange: (v: Row[]) => void; depth?: number;
@@ -82,7 +84,15 @@ export function RowsEditor({ fields, value, max, disabled, values, languages, on
               onChange={(x) => { const next = { ...names, [l]: x }; if (!x) delete next[l]; put(i, { names: Object.keys(next).length ? next : undefined }); }} /></div>; })}</div>}
         </div>
       ))}
-      {value.length < max && <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} disabled={disabled} onClick={() => onChange([...value, blank()])}><Icon name="plus" />{tr('ui.settings.add')}</button>}
+      {value.length < max && (() => {
+        // Alone it sits at the start; beside the pack's choice the row lines it up with that box.
+        const add = (alone: boolean) => <button type="button" className="btn sm" style={alone ? { alignSelf: 'flex-start' } : undefined} disabled={disabled} onClick={() => onChange([...value, blank()])}><Icon name="plus" />{tr('ui.settings.add')}</button>;
+        const left = presets.filter((p) => !value.some((r) => r.key === p.key));
+        if (!left.length) return add(true);
+        return <div className="fend">{add(false)}<div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.add_from_pack')} value="" disabled={disabled}
+          options={[{ value: '', label: tr('ui.settings.choose') }, ...left.map((p) => ({ value: String(p.key), label: tx(String(p.name)) }))]}
+          onChange={(k) => { const p = left.find((x) => x.key === k); if (p) onChange([...value, structuredClone(p)]); }} /></div></div>;
+      })()}
     </div>
   );
 }

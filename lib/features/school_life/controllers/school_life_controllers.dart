@@ -372,3 +372,11 @@ class ServiceBookController extends GetxController with Loadable {
   @override
   Future<void> load() => run(() async => entries = await _repo.serviceBook(), isEmpty: () => entries.isEmpty);
 }
+
+/// A member of staff's own payslips, each opened as the school's PDF outside the app.
+class PayslipsController extends GetxController with Loadable {
+  List<Payslip> slips = const [];
+
+  @override
+  Future<void> load() => run(() async => slips = await _repo.payslips(), isEmpty: () => slips.isEmpty);
+}

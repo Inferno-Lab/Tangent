@@ -14,12 +14,15 @@ import { DocumentsService } from './documents.service.js';
 import { FamilyService } from './family.service.js';
 import { YearResultsService } from './year-results.service.js';
 import { CertificatesService } from './certificates.service.js';
+import { PayrollService } from './payroll.js';
 import { sendPdf } from './pdf.js';
 import { calendarFile, type CalEvent } from './ics.js';
 
 /** A document a family opens outside the app (docLink): the school, which document, whose children it may show, the reader's language. */
 export type DocLink = { p: 'doc'; slug: string; kind: 'receipt' | 'report' | 'certificate' | 'yearCard' | 'feeStatement' | 'admitCard'; id: string; exam?: string; year?: number; kids: string[] | null; lang: string }
   | { p: 'doc'; slug: string; kind: 'ics'; events: CalEvent[]; zone: string }
+  // A member of staff's own paid payslip.
+  | { p: 'doc'; slug: string; kind: 'payslip'; id: string; own: string; lang: string }
   // A week of lessons, built when it is opened (the link only says whose).
   | { p: 'doc'; slug: string; kind: 'lessons'; classId?: string; teacherId?: string; kids?: string[] };
 
@@ -63,6 +66,7 @@ export class HooksController {
     private readonly certificates: CertificatesService,
     private readonly staffTime: StaffTimeService,
     private readonly yearResults: YearResultsService,
+    private readonly payroll: PayrollService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -84,6 +88,7 @@ export class HooksController {
     if (d.kind === 'lessons') return ics(await this.family.lessonEvents(t, d), t.info.timezone);
     const store = schoolContext.getStore();
     if (store) store.lang = d.lang;
+    if (d.kind === 'payslip') return sendPdf(reply, await this.payroll.payslipPdf(t, d.id, d.own));
     sendPdf(reply, d.kind === 'receipt' ? await this.docs.receipt(t, d.id, d.kids) : d.kind === 'feeStatement' ? await this.docs.feeStatement(t, d.id, d.year!, d.kids) : d.kind === 'yearCard' ? await this.yearResults.card(t, d.id, d.exam!) : d.kind === 'certificate' ? await this.certificates.pdf(t, d.id, d.kids) : d.kind === 'admitCard' ? await this.docs.admitCards(t, d.exam!, d.id, d.kids) : await this.docs.reportCard(t, d.exam!, d.id, d.kids ?? [d.id]));
   }
 

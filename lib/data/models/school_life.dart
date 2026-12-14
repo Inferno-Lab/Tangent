@@ -446,3 +446,47 @@ class ServiceEntry {
   /// The monthly pay an increment or promotion brings.
   final double? amount;
 }
+
+/// One line of a payslip: a head paid, or something taken off it.
+class PayLine {
+  const PayLine({required this.name, required this.kind, required this.amount});
+
+  factory PayLine.fromJson(Map<String, dynamic> j) =>
+      PayLine(name: j['name'] as String? ?? '', kind: j['kind'] as String? ?? 'earning', amount: (j['amount'] as num?)?.toDouble() ?? 0);
+
+  final String name;
+
+  /// earning, deduction (the school's own, like an advance) or statutory (what the law asks for).
+  final String kind;
+  final double amount;
+}
+
+/// A member of staff's own payslip for a month the school has paid.
+class Payslip {
+  const Payslip({required this.id, required this.month, required this.days, required this.paidDays, required this.lines, required this.gross, required this.deductions, required this.net});
+
+  factory Payslip.fromJson(Map<String, dynamic> j) {
+    final days = Map<String, dynamic>.from(j['days'] as Map? ?? const {});
+    return Payslip(
+      id: j['id'] as String,
+      month: j['month'] as String,
+      days: (days['base'] as num?)?.toInt() ?? 0,
+      paidDays: (days['paid'] as num?)?.toDouble() ?? 0,
+      lines: [for (final l in j['lines'] as List? ?? const []) PayLine.fromJson(Map<String, dynamic>.from(l as Map))],
+      gross: (j['gross'] as num?)?.toDouble() ?? 0,
+      deductions: (j['deductions'] as num?)?.toDouble() ?? 0,
+      net: (j['net'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  final String id;
+
+  /// yyyy-MM.
+  final String month;
+  final int days;
+  final double paidDays;
+  final List<PayLine> lines;
+  final double gross;
+  final double deductions;
+  final double net;
+}

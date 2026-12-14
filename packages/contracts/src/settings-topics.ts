@@ -85,6 +85,11 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'catalogue', title: 'Catalogue', help: 'How copies are numbered and books are classed.', keys: ['library.accessionPrefix', 'library.classification'] },
     { key: 'items', title: 'Items and members', help: 'The kinds of item and of member, each with its own rules.', keys: ['library.itemTypes', 'library.typeRules', 'library.memberTypes'] },
   ],
+  payroll: [
+    { key: 'pay', title: 'What pay is made of', help: 'The heads each month’s pay is set out in, and how an unpaid day comes off it.', keys: ['payroll.heads', 'payroll.dayBasis'] },
+    { key: 'law', title: 'Deductions the law asks for', help: 'The country’s deductions and their rates: check them as each tax year starts.', keys: ['payroll.rules'] },
+    { key: 'run', title: 'Approving and paying', help: 'Who approves the month’s pay, and the bank file and tax form it makes.', keys: ['payroll.secondPerson', 'payroll.bankCodeName', 'payroll.taxFormTitle', 'payroll.taxNumberField'] },
+  ],
   staffAttendance: [
     { key: 'how', title: 'How staff mark their day', help: 'Through the school’s attendance machine, by checking in on the app, or by the office.', keys: ['staffAttendance.checkIn'] },
     { key: 'in', title: 'Checking in', help: 'When checking in opens, when it is late, and when it closes.', keys: ['staffAttendance.from', 'staffAttendance.lateAfter', 'staffAttendance.until'] },

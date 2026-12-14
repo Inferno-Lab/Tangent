@@ -65,6 +65,8 @@ export const PERMISSIONS = [
   'visitors.manage',
   'certificates.read',
   'certificates.issue',
+  'payroll.read',
+  'payroll.manage',
 ] as const;
 export const Permission = z.enum(PERMISSIONS);
 export type Permission = z.infer<typeof Permission>;
@@ -94,6 +96,7 @@ export const PERMISSION_NEEDS: Partial<Record<Permission, string>> = {
   'gallery.read': 'gallery', 'gallery.write': 'gallery',
   'staffAttendance.read': 'staffAttendance', 'staffAttendance.manage': 'staffAttendance', 'diary.read': 'diary', 'diary.write': 'diary',
   'meetings.read': 'ptm', 'meetings.manage': 'ptm', 'visitors.read': 'visitors', 'visitors.manage': 'visitors', 'certificates.read': 'certificates', 'certificates.issue': 'certificates',
+  'payroll.read': 'payroll', 'payroll.manage': 'payroll',
 };
 
 /** Whether a school with these modules and features can use the permission. */
@@ -152,6 +155,8 @@ export const PERMISSION_CATALOG: PermissionInfo[] = localized([
   { key: 'forms.manage', area: 'Forms', label: 'Make forms and read their answers' },
   { key: 'staffAttendance.read', area: 'Staff attendance', label: 'See staff attendance, leave and balances' },
   { key: 'staffAttendance.manage', area: 'Staff attendance', label: 'Mark staff attendance, record leave and change balances', sensitive: true },
+  { key: 'payroll.read', area: 'Payroll', label: 'See everyone’s pay, payslips and the month’s payroll', sensitive: true },
+  { key: 'payroll.manage', area: 'Payroll', label: 'Set staff pay and run the month’s payroll', sensitive: true },
   { key: 'diary.read', area: 'Diary', label: 'Read every class’s diary' },
   { key: 'diary.write', area: 'Diary', label: 'Write in the diary of classes they teach' },
   { key: 'meetings.read', area: 'Meetings', label: 'See parent-teacher meetings and bookings' },
@@ -193,7 +198,7 @@ export const KEYS_TO_THE_SCHOOL: readonly Permission[] = ['settings.read', 'sett
 /** Everything a head reads across the school; doing the work stays with the people whose job it is. */
 const READ_ALL: Permission[] = ['students.read', 'staff.read', 'attendance.read', 'timetable.read', 'homework.read', 'exams.read', 'diary.read', 'notices.read', 'events.read',
   'messages.read', 'gallery.read', 'library.read', 'transport.read', 'staffAttendance.read', 'meetings.read', 'visitors.read', 'certificates.read', 'admissions.read', 'fees.read',
-  'reports.read', 'settings.read', 'forms.read'];
+  'reports.read', 'settings.read', 'forms.read', 'payroll.read'];
 
 /**
  * The starting roles (product map D6): what the console's Blueprints → Starting roles begins with, never what a school is stuck
@@ -231,8 +236,8 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
     permissions: ['visitors.read', 'visitors.manage', 'students.read', 'students.contacts', 'classes.all', 'attendance.read', 'certificates.read', 'events.read', 'notices.read', 'staff.read', 'approvals.read'],
   },
   {
-    key: 'accountant', name: 'Accountant', description: 'Fee structures, billing, collection, refunds and money reports; asks for waivers.',
-    permissions: ['fees.read', 'fees.collect', 'fees.refund', 'fees.setup', 'transport.read', 'students.read', 'students.contacts', 'classes.all', 'reports.read', 'approvals.read', 'events.read', 'notices.read'],
+    key: 'accountant', name: 'Accountant', description: 'Fee structures, billing, collection, refunds and money reports; staff pay and the month’s payroll; asks for waivers.',
+    permissions: ['fees.read', 'fees.collect', 'fees.refund', 'fees.setup', 'payroll.read', 'payroll.manage', 'transport.read', 'students.read', 'students.contacts', 'classes.all', 'reports.read', 'approvals.read', 'events.read', 'notices.read'],
   },
   {
     key: 'librarian', name: 'Librarian', description: 'The catalogue, loans, fines and reservations.',

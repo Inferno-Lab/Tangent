@@ -183,8 +183,16 @@ export class DocumentsService {
       ...(kind === 'certificate' ? { title: tx('Enrolment certificate') } : {}), ...(kind === 'feeStatement' ? { title: tx('Fees paid in the year'), guardian: 'Sam Morgan', from: date('2026-04-01'), to: date('2027-03-31'), year: '2026-27', note: '' } : {}), number: 'CERT-2026-0001', body: tx('This is to certify that Alex Morgan, admission number 2026/0001, is a student of 5 A this year.'),
       name: 'Alex Morgan', role: tx('Student'), bloodGroup: 'O+', phone: '', validUntil: date(schoolToday()), purpose: tx('Meeting a member of staff'), host: 'Sam Lee', time: '10:30',
       reason: tx('Unwell'), collector: tx('Mother'), approvedBy: tx('Class teacher'),
+      // A payslip and the year's pay and tax form, for a teacher on a full month.
+      ...(kind === 'payslip' || kind === 'payTaxForm' ? { name: 'Sam Lee', designation: tx('Teacher'), month: fmtDate(`${schoolToday().slice(0, 7)}-01`, 'month'), days: '30', paidDays: '30',
+        gross: fmtMoney(40000), deductions: fmtMoney(1800), net: fmtMoney(38200), netInWords: '', account: '•••• 4471', tax: fmtMoney(0), taxNumber: '',
+        year: String(taxYearOf(schoolToday(), '01-01')), from: date(schoolToday().slice(0, 4) + '-01-01'), to: date(schoolToday().slice(0, 4) + '-12-31') } : {}),
+      ...(kind === 'payTaxForm' ? { title: tx('Pay and tax for the year'), gross: fmtMoney(480000), net: fmtMoney(458400) } : {}),
     };
     const items: PdfLine[] = kind === 'receipt' ? [{ as: 'th', text: tx('Fee'), right: tx('Amount'), bold: true }, { as: 'row', text: fill.title!, right: fill.amount, bold: true, size: 12 }]
+      : kind === 'payslip' ? [{ as: 'th', text: tx('Head'), right: tx('Amount'), bold: true }, { as: 'row', text: tx('Basic pay'), right: fill.gross!, size: 11 },
+        { as: 'row', text: tx('{name} (taken off)', { name: tx('Provident fund') }), right: fill.deductions!, size: 11 }]
+      : kind === 'payTaxForm' ? [{ as: 'th', text: tx('Month'), right: tx('Earned · tax taken off'), bold: true }, { as: 'row', text: fill.month!, right: `${fmtMoney(40000)} · ${fmtMoney(0)}`, size: 11 }]
       : kind === 'reportCard' ? [{ as: 'th', text: tx('Subject'), right: tx('Marks · grade'), bold: true }, { as: 'row', text: tx('Mathematics'), right: '82 / 100 · A' }, { as: 'row', text: tx('Science'), right: '78 / 100 · B' }] : [];
     return { name: 'preview.pdf', ...(await this.render(t, kind, fill, items, draft, { qr: 'https://example.org/verify' })) };
   }

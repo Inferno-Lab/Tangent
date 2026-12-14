@@ -157,6 +157,50 @@ const US_REGISTERS: ReportDef[] = [
 /** A document a route's vehicle, driver or attendant must hold (transport.documents). */
 const busDoc = (key: string, name: string, of: 'vehicle' | 'driver' | 'attendant' = 'vehicle', remindDays = 30) => ({ key, name, of, remindDays });
 
+/** A slice of pay from `from` taxed at `rate` per cent, or a slab's fixed `amount`. */
+const band = (from: number, rate: number, amount = 0) => ({ from, rate, amount });
+const payHead = (key: string, name: string, kind: 'earning' | 'deduction' = 'earning') => ({ key, name, kind });
+const payRule = (key: string, name: string, kind: 'rate' | 'slab' | 'bands' | 'tax', r: Record<string, unknown>) =>
+  ({ key, name, kind, on: [], rate: 0, employerRate: 0, ceiling: 0, onlyUpTo: 0, bands: [], employerBands: [], allowance: 0, cess: 0, noTaxUpTo: 0, month: 0, monthAmount: 0, ...r });
+const slabs = (key: string, state: string, bands: [number, number][], feb = 0) =>
+  payRule(key, `Professional tax (${state})`, 'slab', { bands: bands.map(([from, amount]) => band(from, 0, amount)), ...(feb ? { month: 2, monthAmount: feb } : {}) });
+
+// India, 2026-27: EPF on basic and DA up to ₹15,000 (the school may pay on more), ESI for pay up to ₹21,000, and TDS under the
+// new regime (₹75,000 standard deduction, no tax up to ₹12 lakh under section 87A, 4% cess).
+// shortcut: no marginal relief just above ₹12 lakh and no surcharge above ₹50 lakh; add them when a school pays that much.
+const IN_PAY_RULES = [
+  payRule('epf', 'Provident fund (EPF)', 'rate', { on: ['basic', 'da'], rate: 12, employerRate: 12, ceiling: 15000 }),
+  payRule('esi', 'State insurance (ESI)', 'rate', { rate: 0.75, employerRate: 3.25, onlyUpTo: 21000 }),
+  payRule('tds', 'Income tax (TDS)', 'tax', { allowance: 75000, noTaxUpTo: 1200000, cess: 4,
+    bands: [band(0, 0), band(400000, 5), band(800000, 10), band(1200000, 15), band(1600000, 20), band(2000000, 25), band(2400000, 30)] }),
+];
+// Professional tax is a state's: the school adds its own state's from these (monthly slabs; Maharashtra's are its men's, women earning up to ₹25,000 pay none).
+const IN_PROFESSIONAL_TAX = [
+  slabs('pt_ka', 'Karnataka', [[0, 0], [25000, 200]], 300), slabs('pt_mh', 'Maharashtra', [[0, 0], [7501, 175], [10001, 200]], 300),
+  slabs('pt_gj', 'Gujarat', [[0, 0], [12000, 200]]), slabs('pt_wb', 'West Bengal', [[0, 0], [10001, 110], [15001, 130], [25001, 150], [40001, 200]]),
+  slabs('pt_tg', 'Telangana', [[0, 0], [15001, 150], [20001, 200]]), slabs('pt_ap', 'Andhra Pradesh', [[0, 0], [15001, 150], [20001, 200]]),
+  slabs('pt_as', 'Assam', [[0, 0], [15001, 180], [25001, 208]]),
+];
+// The UK, 2026-27: PAYE on pay above the £12,570 personal allowance, employee and employer National Insurance by the month's
+// thresholds, and auto-enrolment's 5% and 3% on qualifying pay (£520 to £4,189 a month).
+// shortcut: no taper of the allowance above £100,000, tax codes or the Teachers' Pension Scheme's tiers; the school edits the rules for those.
+const GB_PAY_RULES = [
+  payRule('paye', 'Income tax (PAYE)', 'tax', { allowance: 12570, bands: [band(0, 20), band(37700, 40), band(125140, 45)] }),
+  payRule('ni', 'National Insurance', 'bands', { bands: [band(0, 0), band(1048, 8), band(4189, 2)], employerBands: [band(0, 0), band(417, 15)] }),
+  payRule('pension', 'Workplace pension', 'bands', { bands: [band(0, 0), band(520, 5), band(4189, 0)], employerBands: [band(0, 0), band(520, 3), band(4189, 0)] }),
+];
+// The US, 2026: federal withholding for a single filer after the $16,100 standard deduction, Social Security up to its $184,500
+// wage base (a twelfth a month) and Medicare. State income tax is each state's: flat-rate states below, the rest the school adds.
+// shortcut: no W-4 allowances, filing status or the 0.9% additional Medicare tax; the school edits the rules for those.
+const US_PAY_RULES = [
+  payRule('federal', 'Federal income tax', 'tax', { allowance: 16100, bands: [band(0, 10), band(12400, 12), band(50400, 22), band(105700, 24), band(201775, 32), band(256225, 35), band(640600, 37)] }),
+  payRule('ss', 'Social Security', 'rate', { rate: 6.2, employerRate: 6.2, ceiling: 15375 }),
+  payRule('medicare', 'Medicare', 'rate', { rate: 1.45, employerRate: 1.45 }),
+];
+const flatState = (key: string, state: string, rate: number) => payRule(key, `${state} income tax`, 'tax', { bands: [band(0, rate)] });
+const US_STATE_TAX = [flatState('st_az', 'Arizona', 2.5), flatState('st_co', 'Colorado', 4.4), flatState('st_il', 'Illinois', 4.95), flatState('st_ma', 'Massachusetts', 5),
+  flatState('st_mi', 'Michigan', 4.25), flatState('st_pa', 'Pennsylvania', 3.07)];
+
 export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   IN: {
     // The Supreme Court's and CBSE's bus-safety rules: the vehicle's papers, a speed governor, a verified driver and a woman attendant.
@@ -165,6 +209,10 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'staff.qualifications': [{ key: 'bed', name: 'B.Ed' }, { key: 'deled', name: 'D.El.Ed' }, { key: 'med', name: 'M.Ed' }, { key: 'ntt', name: 'Nursery teacher training' },
       { key: 'ctet', name: 'CTET' }, { key: 'tet', name: 'State TET' }, { key: 'pg', name: 'Postgraduate degree' }, { key: 'ug', name: 'Graduate degree' }],
     'staff.documents': [{ key: 'police', name: 'Police verification', remindDays: 30 }, { key: 'medical', name: 'Medical fitness certificate', remindDays: 30 }],
+    // Pay as Indian schools set it out; Form 16's Part B is the year's salary and tax the school deducted.
+    'payroll.heads': [payHead('basic', 'Basic pay'), payHead('da', 'Dearness allowance'), payHead('hra', 'House rent allowance'), payHead('transport', 'Transport allowance'),
+      payHead('special', 'Special allowance'), payHead('advance', 'Advance recovered', 'deduction')],
+    'payroll.rules': IN_PAY_RULES, 'payroll.bankCodeName': 'IFSC', 'payroll.taxFormTitle': 'Form 16, Part B: salary and tax deducted', 'payroll.taxNumberField': 'pan',
     // The Maternity Benefit Act's 26 weeks, child care leave, leave on duty and a day off for one worked: the last three keep no balance.
     'staffLeave.types': [{ key: 'casual', name: 'Casual leave', days: 12, accrual: 'year', carry: 0, halfDays: true, paid: true },
       { key: 'sick', name: 'Sick leave', days: 10, accrual: 'year', carry: 0, halfDays: true, paid: true },
@@ -267,6 +315,8 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     // Qualified teacher status and the checks KCSIE asks a school to keep on its staff (renewal is the school's policy).
     'staff.qualifications': [{ key: 'qts', name: 'Qualified teacher status (QTS)' }, { key: 'pgce', name: 'PGCE' }, { key: 'npqh', name: 'NPQH' }, { key: 'degree', name: 'Degree' }],
     'staff.documents': [{ key: 'dbs', name: 'Enhanced DBS check', remindDays: 60 }, { key: 'rtw', name: 'Right to work', remindDays: 60 }, { key: 'first_aid', name: 'First aid certificate', remindDays: 30 }],
+    'payroll.heads': [payHead('salary', 'Salary'), payHead('tlr', 'TLR payment'), payHead('allowance', 'Allowance')],
+    'payroll.rules': GB_PAY_RULES, 'payroll.bankCodeName': 'Sort code', 'payroll.taxFormTitle': 'P60: end of year certificate', 'payroll.taxNumberField': 'ni',
     // In England a family has about two weeks to accept a place, and a child starts Reception the September after turning four.
     'admissions.acceptDays': 14, 'admissions.ageCutoff': '08-31', 'admissions.ageRules': [{ key: 'reception', grades: [0], minYears: 4, maxYears: 5 }],
     // The usual oversubscription order (looked-after children, then siblings, then staff), as points; some schools keep pupil premium places.
@@ -309,6 +359,8 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     // A state's teaching license and the checks a district keeps: each renews on its own cycle.
     'staff.qualifications': [{ key: 'license', name: 'State teaching license' }, { key: 'med', name: 'Master’s in education' }, { key: 'nbct', name: 'National Board Certification' }, { key: 'bachelor', name: 'Bachelor’s degree' }],
     'staff.documents': [{ key: 'license', name: 'Teaching license', remindDays: 90 }, { key: 'background', name: 'Background check', remindDays: 60 }, { key: 'tb', name: 'TB test', remindDays: 30 }],
+    'payroll.heads': [payHead('base', 'Base salary'), payHead('stipend', 'Stipend')],
+    'payroll.rules': US_PAY_RULES, 'payroll.bankCodeName': 'Routing number', 'payroll.taxFormTitle': 'W-2 summary: wages and tax withheld',
     // Most districts take kindergarten at five by 1 September; a school sets its own district's day.
     'admissions.ageCutoff': '09-01', 'admissions.ageRules': [{ key: 'k', grades: [0], minYears: 5, maxYears: 0 }], 'admissions.acceptDays': 10,
     'transport.documents': [busDoc('inspection', 'Annual school bus inspection'), busDoc('registration', 'Registration'), busDoc('insurance', 'Insurance'),
@@ -332,6 +384,9 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   },
   AE: {
     'library.classification': 'ddc',
+    // No income tax: pay is basic with housing and transport, paid through the Wage Protection System to an IBAN.
+    'payroll.heads': [payHead('basic', 'Basic salary'), payHead('housing', 'Housing allowance'), payHead('transport', 'Transport allowance')],
+    'payroll.rules': [], 'payroll.bankCodeName': 'IBAN', 'payroll.taxFormTitle': 'Salary certificate',
     'transport.documents': [busDoc('registration', 'Vehicle registration (Mulkiya)'), busDoc('insurance', 'Insurance'), busDoc('rta', 'School transport permit'),
       busDoc('licence', 'Driving licence', 'driver'), busDoc('attendant_cert', 'Bus supervisor certificate', 'attendant')],
     'privacy.consentAge': 18, 'privacy.consentRequired': true, 'privacy.photoConsent': true,
@@ -364,6 +419,21 @@ export const PACK_CHOICES: Record<string, Record<string, [value: string, label: 
   },
 };
 export const packChoices = (country: string, key: string): [string, string][] | null => PACK_CHOICES[country]?.[key] ?? null;
+
+/** Rows a country offers for a list setting beside the ones it starts with: each state's professional tax, a state's income tax. */
+export const PACK_ROWS: Record<string, Record<string, { key: string; name: string }[]>> = {
+  IN: { 'payroll.rules': IN_PROFESSIONAL_TAX },
+  US: { 'payroll.rules': US_STATE_TAX },
+};
+/**
+ * The rows a school may add to a list setting from its country: the pack's own (so a school that had the setting before the
+ * pack filled it, or took one out, can add it back) and the extra ones a school picks from (a state's professional tax).
+ */
+export const packRows = (country: string, key: string): Record<string, unknown>[] => {
+  const own = COUNTRY_PACKS[country]?.[key];
+  const keyed = Array.isArray(own) ? own.filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && typeof (r as { key?: unknown }).key === 'string') : [];
+  return [...keyed, ...(PACK_ROWS[country]?.[key] ?? [])];
+};
 
 export const curriculaFor = (country: string): Curriculum[] =>
   [...CURRICULA.filter((c) => c.countries?.includes(country)), ...CURRICULA.filter((c) => !c.countries)];

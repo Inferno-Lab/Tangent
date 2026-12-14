@@ -17,7 +17,9 @@ const fix = process.argv.includes('--fix');
 // nor do time zones and a language's own name.
 const texts = new Map();
 let school = true;
-const add = (s) => { if (typeof s === 'string' && /[A-Za-z]{2,}/.test(s)) texts.set(s, texts.get(s) || (school && !/^[A-Z][A-Za-z]+\/\S/.test(s) && !/^\S.* \([A-Z][a-zA-Z ]+\)$/.test(s) || false)); };
+// A language or locale is named in its own words (the editor's lists), never translated; anything else in brackets is text.
+const OWN_NAMES = new Set([...C.LOCALES.map(([, label]) => label), ...C.LANGUAGE_LIST.map((l) => C.languageLabel(l.code))]);
+const add = (s) => { if (typeof s === 'string' && /[A-Za-z]{2,}/.test(s)) texts.set(s, texts.get(s) || (school && !/^[A-Z][A-Za-z]+\/\S/.test(s) && !OWN_NAMES.has(s) || false)); };
 const CONSOLE_CODE = /apps\/console-api\/|packages\/integrations\/|contracts\/src\/(console|cockpit|vault|integrations)\.ts$/;
 
 // 1. The shared tables, as wrapped by localized(): every label-like field and option label.
@@ -45,7 +47,8 @@ for (const g of [...C.SETTING_GROUPS, ...E.ADMIN_GROUPS]) add(g);
 for (const p of C.rawOf(C.PERMISSION_CATALOG)) add(p.area);
 // What an Indian school starts with (the other countries' packs stay in English here), the letters sent home and the sources and fee heads every school has.
 { const IN = C.COUNTRY_PACKS.IN; add(IN['privacy.notice']); [...IN['leave.reasons'], ...IN['visitors.idTypes'], ...IN['admissions.stages'].flatMap((s) => s.documents ?? []), ...Object.values(C.PACK_CHOICES.IN).flat().map(([, l]) => l),
-    ...[...IN['staff.qualifications'], ...IN['staff.documents'], ...IN['staffLeave.types']].map((x) => x.name)].forEach(add);
+    ...[...IN['staff.qualifications'], ...IN['staff.documents'], ...IN['staffLeave.types'], ...IN['payroll.heads'], ...IN['payroll.rules'], ...C.PACK_ROWS.IN['payroll.rules']].map((x) => x.name),
+    IN['payroll.bankCodeName'], IN['payroll.taxFormTitle'], 'Basic pay', 'Bank code', 'Pay and tax for the year'].forEach(add);
   for (const f of [...IN['people.addressFormat'], ...Object.values(IN['fields.custom']).flat()]) { add(f.label); add(f.patternHint); }
   for (const c of C.rawOf(C.CURRICULA)) if (!c.countries || c.countries.includes('IN')) for (const s of c.settings['grading.schemes'] ?? []) add(s.name); }
 // Each board's outcome words ("Compartment", "Detained"): read out in the reader's language.

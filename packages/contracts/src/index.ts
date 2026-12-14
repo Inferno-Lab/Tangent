@@ -33,6 +33,7 @@ export * from './hue.js';
 export * from './integrations.js';
 export * from './campus.js';
 export * from './staff-time.js';
+export * from './payroll.js';
 export * from './diary.js';
 export * from './meetings.js';
 export * from './visitors.js';

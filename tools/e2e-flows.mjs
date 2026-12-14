@@ -1255,6 +1255,25 @@ await flow('admin: staff attendance takes a mark and saves it', { storage: staff
   await expectVisible(p.getByText(/^Leave year /), 'the balances');
 });
 
+await flow('admin: payroll sets a person’s pay, works out the month and removes it again', { storage: staffAs.accountant }, async (p) => {
+  await p.goto(A('/payroll/pay'), { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: /^(Set|Change) pay$/ }).first().click();
+  const pay = p.getByRole('dialog');
+  await pay.getByLabel('Basic pay', { exact: true }).fill('20000');
+  await expectVisible(pay.getByText(/^A full month: earned /), 'the month worked out as it is typed');
+  await pay.getByRole('button', { name: 'Save', exact: true }).click();
+  await expectVisible(p.getByText(/’s pay is saved$/), 'the saved toast');
+  await p.goto(A('/payroll'), { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: 'Work out a month' }).first().click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Work it out', exact: true }).click();
+  const run = p.getByRole('dialog').filter({ hasText: /^Pay for / });
+  await expectVisible(run.getByText('Worked out', { exact: true }).first(), 'the month, worked out');
+  await expectVisible(run.getByRole('button', { name: 'Payslip', exact: true }).first(), 'its payslips');
+  await run.getByRole('button', { name: 'Remove', exact: true }).click();
+  await p.getByRole('dialog').filter({ hasText: 'Remove this month’s pay?' }).getByRole('button', { name: 'Remove', exact: true }).click();
+  await expectVisible(p.getByText('Removed', { exact: true }), 'the removed toast');
+});
+
 await flow('admin: the diary takes an entry', { storage: staffAs.classTeacher }, async (p) => {
   await p.goto(A('/diary'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Write an entry' }).first().click();

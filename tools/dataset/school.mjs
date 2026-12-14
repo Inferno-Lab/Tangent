@@ -437,7 +437,7 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
         { key: 'merit', name: 'Merit award', who: 'chosen', fromChild: 2, kind: 'percent', amount: 25, grades: [], categories: [], heads: ['tuition'] }],
       'results.areas': [{ key: 'art', name: 'Art', group: 'Beside the marks', scale: ['A', 'B', 'C'] }, { key: 'health', name: 'Health and physical education', group: 'Beside the marks', scale: ['A', 'B', 'C'] },
         { key: 'discipline', name: 'Discipline', group: 'Beside the marks', scale: ['A', 'B', 'C'] }, { key: 'voice', name: 'In the student’s own words', group: 'The student', scale: [] }] },
-    modules: ['people', 'attendance', 'fees', 'notices', 'timetable', 'homework', 'events', 'exams', 'chat', 'transport', 'library', 'gallery', 'staffAttendance', 'diary', 'ptm', 'visitors', 'certificates'],
+    modules: ['people', 'attendance', 'fees', 'notices', 'timetable', 'homework', 'events', 'exams', 'chat', 'transport', 'library', 'gallery', 'staffAttendance', 'diary', 'ptm', 'visitors', 'certificates', 'payroll'],
     // Each with the email and the phone (international form) their codes go to.
     people: {
       principal: who(principal),

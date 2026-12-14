@@ -50,3 +50,8 @@ class TeacherMeetingsBinding extends Bindings {
   @override
   void dependencies() => Get.lazyPut(TeacherMeetingsController.new, fenix: true);
 }
+
+class PayslipsBinding extends Bindings {
+  @override
+  void dependencies() => Get.lazyPut(PayslipsController.new, fenix: true);
+}
