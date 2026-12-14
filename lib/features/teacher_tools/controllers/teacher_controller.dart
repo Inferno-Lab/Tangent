@@ -331,7 +331,8 @@ class AssignHomeworkController extends GetxController {
       classes = await directory.classesForTeacher(teacherId);
       final args = Get.arguments;
       final preferred = args is Map ? args['classId'] as String? : null;
-      await pickClass(preferred ?? classes.firstOrNull?.id);
+      // A class the teacher chose while this loaded stays chosen.
+      if (classId.value == null) await pickClass(preferred ?? classes.firstOrNull?.id);
     } on AppException catch (error) {
       showProblem(error);
     }
@@ -370,12 +371,15 @@ class AssignHomeworkController extends GetxController {
       ];
       final own = {for (final p in lessons) if (p.teacherId == me) p.subject};
       final taught = {for (final p in lessons) if (mine?.contains(p.subject) ?? true) p.subject}.toList()..sort();
+      final count = (await Get.find<DirectoryRepository>().studentsIn(id)).length;
+      // Another class was chosen while this one loaded: its answers are not this class's.
+      if (classId.value != id) return;
       dueByDay.assignAll(map);
       subjects.assignAll(taught.isEmpty && _own.isNotEmpty && (mine?.contains(_own) ?? true) ? [_own] : taught);
       if (!subjects.contains(subject.value)) subject.value = subjects.firstWhereOrNull(own.contains) ?? subjects.firstOrNull ?? '';
-      roster.value = (await Get.find<DirectoryRepository>().studentsIn(id)).length;
+      roster.value = count;
     } on AppException {
-      dueByDay.clear();
+      if (classId.value == id) dueByDay.clear();
     }
   }
 
@@ -748,8 +752,8 @@ class PostNoticeController extends GetxController {
       final directory = Get.find<DirectoryRepository>();
       final taught = await directory.classesForTeacher(teacherId);
       classes.assignAll(taught);
-      own = taught.where((c) => c.classTeacherId == teacherId).firstOrNull ?? taught.firstOrNull;
-      await pickClass(own?.id);
+      // Their own class first; a class the teacher chose while this loaded stays chosen.
+      if (classId.value == null) await pickClass((taught.where((c) => c.classTeacherId == teacherId).firstOrNull ?? taught.firstOrNull)?.id);
     } on AppException {
       // Counts are a nicety; posting still works without them.
     }
@@ -764,8 +768,10 @@ class PostNoticeController extends GetxController {
     counted.value = false;
     if (id == null) return;
     try {
-      students = (await Get.find<DirectoryRepository>().studentsIn(id)).length;
-      families = students;
+      final count = (await Get.find<DirectoryRepository>().studentsIn(id)).length;
+      // Another class was chosen while this one was counted.
+      if (classId.value != id) return;
+      students = families = count;
       counted.value = true;
     } on AppException {
       // Counts are a nicety; posting still works without them.
