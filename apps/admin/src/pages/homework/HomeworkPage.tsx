@@ -130,6 +130,9 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
   // Where the school keeps a subject's homework to its own teacher, only theirs are offered (the server holds the same rule).
   const mine = useQuery({ queryKey: ['homework-subjects', f.classId], enabled: !!f.classId, queryFn: () => app.api.homework.subjects(f.classId) });
   const subjects = useTaughtSubjects([f.classId], hw ? [hw.subjectId] : []).filter((s) => !mine.data?.mine || mine.data.mine.includes(s.id));
+  // What the class already has that day, so work does not pile onto one day (a correction leaves itself out).
+  const load = useQuery({ queryKey: ['homework-day', f.classId, f.dueOn], enabled: !!f.classId && !!f.dueOn, queryFn: () => app.api.homework.day(f.classId, f.dueOn) });
+  const others = (load.data?.homework ?? []).filter((h) => !(hw && h.title === hw.title && h.subjectId === hw.subjectId));
   const markedByDefault = useSetting<boolean>('homework.marked', true);
   const [graded, setGraded] = useState(hw?.graded ?? markedByDefault);
   const [err, setErr] = useState<Record<string, string>>({});
@@ -175,6 +178,15 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
           <DateField label={t('admin.homework_page.due_on')} value={f.dueOn} min={schoolToday()} onChange={set('dueOn')} error={err.dueOn} />
           {graded ? <NumberField label={t('admin.homework_page.marks_out_of')} min={1} max={100} value={f.maxMarks} onChange={set('maxMarks')} error={err.maxMarks} /> : <div className="help" style={{ alignSelf: 'center' }}>{t('admin.homework_page.checked_when_handed_in_not')}</div>}
         </div>
+        {load.data && (
+          <p className="help" style={{ margin: 0 }}>
+            {load.data.busy && <span className="chip c" style={{ marginInlineEnd: 8 }}>{t('admin.homework_page.busy_day')}</span>}
+            {[
+              others.length ? t('admin.homework_page.due_that_day', { n: others.length, subjects: [...new Set(others.map((h) => h.subjectName))].join(', ') }) : t('admin.homework_page.nothing_due_that_day'),
+              ...(load.data.papers.length ? [t('admin.homework_page.papers_that_day', { papers: load.data.papers.map((p) => `${p.subjectName} (${p.examName})`).join(', ') })] : []),
+            ].join(' ')}
+          </p>
+        )}
         <Checkbox checked={graded} onChange={setGraded} label={t('admin.homework_page.marked_out_of_a_number')} />
         <Attach files={files} onChange={setFiles} />
         <FormError err={err} />

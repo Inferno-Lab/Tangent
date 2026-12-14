@@ -274,7 +274,7 @@ export const MODULES: ModuleManifest[] = localized([
       A('dock', 'homework', 'Homework', FAMILY), A('home', 'homework', 'Homework to do', FAMILY), A('quick', 'homework', 'Homework', FAMILY),
       A('quick', 'assignHomework', 'Set homework', ['teacher']), A('quick', 'grade', 'Grade', ['teacher'], 'homework.grading'),
     ],
-    settings: ['homework.goalPct', 'homework.showClassProgress', 'homework.handedInBy', 'homework.handInWith', 'homework.defaultDueDays', 'homework.marked', 'homework.defaultMarks', 'homework.setBy'],
+    settings: ['homework.goalPct', 'homework.showClassProgress', 'homework.handedInBy', 'homework.handInWith', 'homework.defaultDueDays', 'homework.marked', 'homework.defaultMarks', 'homework.setBy', 'homework.busyDay'],
     permissions: ['homework.read', 'homework.write'],
     messages: ['homework.new', 'homework.graded', 'homework.returned'],
     imports: ['homework'],

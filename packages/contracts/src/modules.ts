@@ -60,6 +60,9 @@ export interface HomeworkRow {
   breakName: string | null;
 }
 
+/** What a class has on a day: homework due and exam papers sat; busy once it has a paper or as much homework as the school's homework.busyDay. */
+export interface HomeworkDayLoad { homework: { subjectId: string; subjectName: string; title: string }[]; papers: { examName: string; subjectId: string; subjectName: string }[]; busy: boolean }
+
 /** A holiday on the calendar that holiday homework can be set for. */
 export interface HomeworkBreak { id: string; name: string; startsOn: string; endsOn: string }
 

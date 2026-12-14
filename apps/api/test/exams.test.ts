@@ -414,3 +414,37 @@ describe('holiday homework', () => {
     }
   });
 });
+
+describe('a class’s busy day', () => {
+  it('names the homework due and the papers sat on a day, busy past the school’s homework.busyDay or on an exam day', async () => {
+    const cls = await h.classId('8 A');
+    const [{ id: maths }] = await h.schoolSql("select id from subjects where name = 'Mathematics'");
+    const [{ id: sci }] = await h.schoolSql("select id from subjects where name = 'Science'");
+    const quiet = addDays(schoolToday(), 40), exam = addDays(schoolToday(), 41);
+    const made: string[] = [];
+    const e = (await call('POST', '/v1/exams', { name: `Busy ${Date.now()}`, classId: cls, startsOn: exam, endsOn: exam, subjects: [{ subjectId: sci, maxMarks: 20 }] })).json;
+    try {
+      const day = async (d: string) => (await call('GET', `/v1/homework/day?classId=${cls}&day=${d}`)).json;
+      const before = await day(quiet);
+      made.push((await call('POST', '/v1/homework', { classId: cls, subjectId: maths, title: 'Busy day sums', dueOn: quiet })).json.id);
+      const after = await day(quiet);
+      expect(after.homework.length).toBe(before.homework.length + 1);
+      expect(after.homework.map((x: any) => x.title)).toContain('Busy day sums');
+      await h.setSettings({ 'homework.busyDay': after.homework.length });
+      expect((await day(quiet)).busy, 'as much homework as the school counts busy').toBe(true);
+      await h.setSettings({ 'homework.busyDay': 0 });
+      expect((await day(quiet)).busy, '0: only exam days').toBe(false);
+      const onExam = await day(exam);
+      expect([onExam.busy, onExam.papers.map((p: any) => p.subjectName)]).toEqual([true, ['Science']]);
+      // The app reads the same day, its subjects by key.
+      const [{ email }] = await h.schoolSql('select u.email from classes c join users u on u.id = c.class_teacher_id where c.id = $1', [cls]);
+      const app = (await h.call('GET', `/v1/f/classes/${cls}/homework-day?day=${exam}`, { token: await h.login(email) })).json;
+      expect([app.busy, app.papers]).toEqual([true, [{ subject: sci.replace(/^sub_/, ''), exam: e.name }]]);
+      expect((await call('GET', `/v1/homework/day?classId=${cls}&day=someday`)).status).toBe(400);
+    } finally {
+      await h.setSettings({ 'homework.busyDay': 3 });
+      for (const id of made) await call('DELETE', `/v1/homework/${id}`);
+      await call('DELETE', `/v1/exams/${e.id}`);
+    }
+  });
+});

@@ -80,6 +80,15 @@ class HomeworkRepository {
     ];
   }
 
+  /// What a class has on a day: whether it is busy, and the exam papers it sits (subject key and exam name).
+  Future<({bool busy, List<({String subject, String exam})> papers})> dayLoad(String classId, String day) async {
+    final json = Map<String, dynamic>.from(await _remote.get('/classes/$classId/homework-day?day=$day') as Map);
+    return (
+      busy: json['busy'] == true,
+      papers: [for (final p in json['papers'] as List) (subject: (p as Map)['subject'] as String, exam: p['exam'] as String)],
+    );
+  }
+
   /// The subjects this person may set homework for in a class; null when it is any the class takes (the school's homework.setBy).
   Future<List<String>?> subjectsFor(String classId) async {
     final json = await _remote.get('/classes/$classId/homework-subjects') as Map;

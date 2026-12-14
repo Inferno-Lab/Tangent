@@ -3943,5 +3943,8 @@
  "Choose a holiday from the calendar.": "કેલેન્ડરમાંથી કોઈ રજા પસંદ કરો.",
  "Holiday homework is due after the holiday.": "રજાનું હોમવર્ક રજા પછી જમા થાય છે.",
  "Pick a day after {day}.": "{day} પછીનો કોઈ દિવસ પસંદ કરો.",
- "Holiday homework, set for a break": "રજાનું હોમવર્ક, કોઈ રજા માટે"
+ "Holiday homework, set for a break": "રજાનું હોમવર્ક, કોઈ રજા માટે",
+ "A day is busy with this much homework due": "આટલું હોમવર્ક જમા થવાનું હોય ત્યારે દિવસ વ્યસ્ત ગણાય",
+ "A teacher setting homework is told when the class already has this much due that day, or sits an exam paper. 0: only exam days.": "હોમવર્ક આપતી વખતે ટીચરને જણાવાય છે કે એ દિવસે ક્લાસનું આટલું હોમવર્ક પહેલેથી જમા થવાનું છે, અથવા તેની પરીક્ષા છે. 0: ફક્ત પરીક્ષાના દિવસો.",
+ "Choose a day.": "કોઈ દિવસ પસંદ કરો."
 }

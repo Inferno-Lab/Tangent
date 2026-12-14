@@ -1830,6 +1830,7 @@
  "teacher.exam": "एग्ज़ाम",
  "teacher.qa_payslips": "पे-स्लिप",
  "teacher.covering": "बदले में",
+ "teacher.clash_papers": "उस दिन @class का एग्ज़ाम है: @papers।",
  "time.days_left": "@count दिन बाकी",
  "time.due_in_days": "@count दिन में देना है",
  "time.due_today": "आज आख़िरी दिन",

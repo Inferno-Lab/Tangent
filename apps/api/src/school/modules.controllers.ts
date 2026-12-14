@@ -2,8 +2,8 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Pu
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   DataRequestCreate, DataRequestDecision, AdmissionGrade, AdmissionSlotPut, type AdmissionSlotRow, ApplyFileStart, type ApplyResult, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EventSave, ExamCreate, ExamMarksPut, HomeworkCreate, HomeworkMarks, InvoiceListQuery, StaffCreate, StaffPatch,
-  ThreadCreate, ThreadPatch, ThreadReply, ReportQuery, StudentImport, schoolToday, tx,
-  type DataRequestRow, type EnquiryRow, type AdmissionRanking, type EventReply, type EventRow, type HomeworkBreak, type ExamMarksView, type ImportResult, type ExamResults, type ExamRow, type HomeworkDetail, type HomeworkRow, type InvoiceListRow, type InvoiceListSummary, type Paged,
+  ThreadCreate, ThreadPatch, ThreadReply, ReportQuery, StudentImport, schoolToday, tx, IsoDate,
+  type DataRequestRow, type EnquiryRow, type AdmissionRanking, type EventReply, type EventRow, type HomeworkBreak, type HomeworkDayLoad, type ExamMarksView, type ImportResult, type ExamResults, type ExamRow, type HomeworkDetail, type HomeworkRow, type InvoiceListRow, type InvoiceListSummary, type Paged,
   type ReceiptRow, type ReportData, type ReportInfo, RoleDefSave, type RoleRow, type StaffRow, type StaffName, type SubjectRow, EnquiryApply, type ApplyInfo, ExamRemarksPut, type StudentDetail, type ThreadDetail, type ThreadRow,
 } from '@tangent/contracts';
 import { z } from 'zod';
@@ -19,6 +19,7 @@ import { classScope, maySee, mayTeach } from './support.js';
 /** Whose family conversations a person sees: everyone's with whole-school access (and Tangent's read-only support), else their own. */
 const mine = (u: AuthedUser): string | null => (u.permissions.includes('classes.all') || u.id.startsWith('support:') ? null : u.id);
 
+const DayQuery = z.object({ classId: z.string().min(1), day: IsoDate });
 const ClassFilter = z.object({ classId: z.string().optional(), subjectId: z.string().optional(), breakId: z.string().optional() });
 const Q = z.object({ query: z.string().trim().max(80).optional() });
 
@@ -55,6 +56,13 @@ export class LearningController {
     if (!q.classId) return { mine: null };
     await mayTeach(t, u, q.classId);
     return { mine: await this.learning.homeworkSubjects(t, u, q.classId) };
+  }
+
+  /** What a class has on a day (homework due, exam papers), for whoever sets homework due then. */
+  @Get('homework/day') @RequireModule('homework') @Require('homework.write')
+  async homeworkDay(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(DayQuery)) q: z.infer<typeof DayQuery>): Promise<HomeworkDayLoad> {
+    await mayTeach(t, u, q.classId);
+    return this.learning.dayLoad(t, q.classId, q.day);
   }
 
   /** The holidays on the calendar holiday homework can be set for: from three months back (a set to print) to the year ahead. */

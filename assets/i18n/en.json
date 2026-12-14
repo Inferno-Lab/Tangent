@@ -1683,6 +1683,7 @@
  "teacher.capsule_line": "@subject · class teacher @class",
  "teacher.clash_none": "Nothing else is due for @class that day.",
  "teacher.clash_other": "No @subject homework is due for @class that day. @others has one.",
+ "teacher.clash_papers": "@class sits @papers that day.",
  "teacher.clash_same": "@class already has @subject homework due that day.",
  "teacher.class_list": "Class list",
  "teacher.class_n": "Class @class",

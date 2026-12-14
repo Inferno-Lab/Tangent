@@ -2,7 +2,7 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { newId } from '@tangent/db';
 import {
   schoolToday, schoolZone, gpaOf, roundPct, gradeIn, gradesOf, pctOfGrade, type ExamRemarksPut,
-  type ExamCreate, type ExamMarksPut, type ExamMarksView, type ExamResults, type ExamRow, type HomeworkBreak, type HomeworkCreate, type HomeworkDetail, type HomeworkMarks, type HomeworkRow, fmtDate, fmtMoney, tx, rankAmong } from '@tangent/contracts';
+  type ExamCreate, type ExamMarksPut, type ExamMarksView, type ExamResults, type ExamRow, type HomeworkBreak, type HomeworkDayLoad, type HomeworkCreate, type HomeworkDetail, type HomeworkMarks, type HomeworkRow, fmtDate, fmtMoney, tx, rankAmong } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, announceApproval, mayTeach, mustTake, ownSubjects } from './support.js';
@@ -140,6 +140,21 @@ export class LearningService implements OnModuleInit {
       assignedOn: r.assigned_on, dueOn: r.due_on, maxMarks: r.max_marks, graded: r.graded, handedIn: Number(r.handed), onTime: Number(r.on_time), total: Number(r.total),
       teacherId: r.created_by, teacherName: r.teacher_name ?? '', breakId: r.break_id, breakName: r.break_name,
     }));
+  }
+
+  /** What a class has on a day, for whoever sets homework due then: the homework already due and the exam papers it sits. */
+  async dayLoad(t: TenantCtx, classId: string, day: string): Promise<HomeworkDayLoad> {
+    const [hw, papers, most] = await Promise.all([
+      t.pool.query<{ subjectId: string; subjectName: string; title: string }>(
+        `select h.subject_id "subjectId", s.name "subjectName", h.title from homework h join subjects s on s.id = h.subject_id
+         where h.class_id = $1 and h.due_on = $2 and h.status = 'set' order by s.name, h.id`, [classId, day]),
+      // A paper on its own date, or a one-day exam whose papers have none.
+      t.pool.query<{ examName: string; subjectId: string; subjectName: string }>(
+        `select e.name "examName", x.subject_id "subjectId", s.name "subjectName" from exam_subjects x join exams e on e.id = x.exam_id join subjects s on s.id = x.subject_id
+         where e.class_id = $1 and coalesce(x.on_date, case when e.starts_on = e.ends_on then e.starts_on end) = $2 order by s.name`, [classId, day]),
+      this.settings.value<number>(t, 'homework.busyDay', 3),
+    ]);
+    return { homework: hw.rows, papers: papers.rows, busy: papers.rowCount! > 0 || (most > 0 && hw.rowCount! >= most) };
   }
 
   async homeworkBreaks(t: TenantCtx): Promise<HomeworkBreak[]> {

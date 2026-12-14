@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
@@ -302,6 +303,9 @@ class AssignHomeworkController extends GetxController {
 
   /// Homework already due per day for the chosen class, by subject.
   final dueByDay = <DateTime, List<String>>{}.obs;
+  /// The chosen day's exam papers for the class, and whether the school counts that day as busy (homework.busyDay).
+  final duePapers = <({String subject, String exam})>[].obs;
+  final dueBusy = false.obs;
   /// How many hear of it; null until the class is counted, so the bar never reads "0 students" while it loads.
   final roster = RxnInt();
 
@@ -319,7 +323,24 @@ class AssignHomeworkController extends GetxController {
 
     title.addListener(touched);
     body.addListener(touched);
+    ever(due, (_) => unawaited(_loadDay()));
     unawaited(_load());
+  }
+
+  /// What the chosen class has on the chosen day; an answer for a day or class no longer chosen is dropped.
+  Future<void> _loadDay() async {
+    final id = classId.value;
+    final day = due.value;
+    if (id == null || day == null) return;
+    try {
+      final l = await Get.find<HomeworkRepository>().dayLoad(id, DateFormat('yyyy-MM-dd', 'en').format(day));
+      if (classId.value != id || due.value != day) return;
+      duePapers.assignAll(l.papers);
+      dueBusy.value = l.busy;
+    } on AppException {
+      duePapers.clear();
+      dueBusy.value = false;
+    }
   }
 
   Future<void> _load() async {
@@ -378,6 +399,7 @@ class AssignHomeworkController extends GetxController {
       subjects.assignAll(taught.isEmpty && _own.isNotEmpty && (mine?.contains(_own) ?? true) ? [_own] : taught);
       if (!subjects.contains(subject.value)) subject.value = subjects.firstWhereOrNull(own.contains) ?? subjects.firstOrNull ?? '';
       roster.value = count;
+      await _loadDay();
     } on AppException {
       if (classId.value == id) dueByDay.clear();
     }

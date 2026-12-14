@@ -920,6 +920,7 @@
  "teacher.body_field": "तपशील",
  "teacher.clash_none": "त्या दिवशी @class साठी इतर काहीही देय नाही.",
  "teacher.clash_other": "त्या दिवशी @class साठी @subject चा गृहपाठ देय नाही. @others कडे एक आहे.",
+ "teacher.clash_papers": "त्या दिवशी @class ची परीक्षा आहे: @papers.",
  "teacher.clash_same": "@class ला त्या दिवशी आधीच @subject चा गृहपाठ देय आहे.",
  "teacher.class_n": "वर्ग @class",
  "teacher.classes": "वर्ग",

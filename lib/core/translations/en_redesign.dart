@@ -920,6 +920,7 @@ const enRedesign = <String, String>{
   'teacher.clash_none': 'Nothing else is due for @class that day.',
   'teacher.clash_same': '@class already has @subject homework due that day.',
   'teacher.clash_other': 'No @subject homework is due for @class that day. @others has one.',
+  'teacher.clash_papers': '@class sits @papers that day.',
   'teacher.fewer': 'Fewer marks',
   'teacher.marks_on_hint': 'Marked out of a number when you check it',
   'teacher.marks_off_hint': 'Only checked when handed in, no marks',

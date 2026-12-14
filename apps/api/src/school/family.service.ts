@@ -578,6 +578,15 @@ export class FamilyService {
     return { ok: true };
   }
 
+  /** What a class has on a day, for a teacher setting homework due then (subjects by their key, as the app names them). */
+  async homeworkDay(t: TenantCtx, user: AuthedUser, classId: string, day: string) {
+    if (!user.permissions.includes('homework.write')) throw forbidden('You are not allowed to set homework.');
+    await mayTeach(t, user, classId);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day ?? '')) throw new ApiError('validation', 'Choose a day.', { fields: { day: 'Choose a day.' } });
+    const l = await this.learning.dayLoad(t, classId, day);
+    return { busy: l.busy, homework: l.homework.map((h) => ({ subject: key(h.subjectId), title: h.title })), papers: l.papers.map((p) => ({ subject: key(p.subjectId), exam: p.examName })) };
+  }
+
   /** The subjects this person may set homework for in a class (null: any the class takes), as the school's homework.setBy says. */
   async homeworkSubjects(t: TenantCtx, user: AuthedUser, classId: string) {
     await this.mayClass(t, await this.who(t, user), classId);
