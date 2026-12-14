@@ -212,6 +212,9 @@ Future<void> _scrolled(WidgetTester tester, String name) async {
   await tester.dragFrom(const Offset(_width / 2, _height * .7), const Offset(0, -480));
   await _settle(tester);
   await _save(tester, name);
+  // Back to the top: what comes next finds the screen as it opened (More's search box leaves a lazy list scrolled past it).
+  await tester.dragFrom(const Offset(_width / 2, _height * .3), const Offset(0, 480));
+  await _settle(tester);
 }
 
 /// Lets the screen's calls to the school come back (real time) and draws its frames (the test's time).

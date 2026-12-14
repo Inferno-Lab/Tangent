@@ -102,6 +102,43 @@ describe('the year’s result', () => {
     try { expect((await call('GET', `/v1/results/year?classId=${classId}`)).json.areas).toEqual([]); } finally { await h.entitle({ features: {} }); }
   });
 
+  it('lets a family ask the school to excuse attendance below the minimum, and the yes lets the student sit', async () => {
+    const classId = await h.classId('10 A');
+    await h.setSettings({ 'exams.structures': [{ ...STRUCTURE, minAttendancePct: 100 }] });
+    const kids = (await call('GET', `/v1/results/year?classId=${classId}`)).json.students as any[];
+    const kid = kids.find((s) => s.short && !s.waiver)!;
+    expect(kid, 'a student short of 100% and not yet let sit').toBeTruthy();
+    const [g] = await h.schoolSql<{ phone: string }>(`select u.phone from student_guardians sg join guardians g on g.id = sg.guardian_id join users u on u.kind = 'guardian' and u.phone = g.phone
+      where sg.student_id = $1 limit 1`, [kid.studentId]);
+    const parent = await h.login(g!.phone);
+    const standing = async () => (await call('GET', `/v1/f/attendance/standing?studentId=${kid.studentId}`, undefined, parent)).json;
+    const ask = (reason: string, as = parent) => call('POST', '/v1/f/attendance/standing', { studentId: kid.studentId, reason }, as);
+    const first = await standing();
+    expect(first).toMatchObject({ minPct: 100, short: true, excused: false, request: null, canAsk: true });
+    expect(first.terms.length).toBeGreaterThan(0);
+    expect(first.workingDays).toBeGreaterThan(first.present);
+    expect((await ask('', parent)).status, 'says why').toBe(400);
+    expect((await ask('In hospital', token)).status, 'a parent asks').toBe(403);
+    await h.entitle({ features: { 'attendance.condonation': false } });
+    try {
+      expect((await ask('In hospital')).status, 'the school does not take these requests').toBe(423);
+      expect((await standing()).canAsk).toBe(false);
+    } finally { await h.entitle({ features: {} }); }
+    expect((await ask('In hospital for three weeks')).status).toBe(200);
+    expect((await ask('Again')).status, 'asked once').toBe(409);
+    const [r] = await h.schoolSql<{ id: string; title: string }>("select id, title from approvals where kind = 'condonation' and status = 'pending' and payload->>'studentId' = $1", [kid.studentId]);
+    expect(r!.title).toContain(kid.name);
+    const decide = (decision: string) => call('POST', `/v1/approvals/${r!.id}/decision`, { decision, ...(decision === 'reject' ? { note: 'Bring the doctor’s note' } : {}) });
+    expect((await decide('approve')).status).toBe(200);
+    expect(await standing()).toMatchObject({ excused: true, canAsk: false, request: { status: 'approved' } });
+    expect((await call('GET', `/v1/results/year?classId=${classId}`)).json.students.find((s: any) => s.studentId === kid.studentId).waiver).toBe('In hospital for three weeks');
+    // Taken back: the student is short again and the request waits for a new decision; declined, the family hears why and may ask again.
+    expect((await decide('undo')).status).toBe(200);
+    expect(await standing()).toMatchObject({ excused: false, canAsk: false, request: { status: 'pending' } });
+    expect((await decide('reject')).status).toBe(200);
+    expect(await standing()).toMatchObject({ excused: false, canAsk: true, request: { status: 'rejected', note: 'Bring the doctor’s note' } });
+  });
+
   it('prints a block of a student’s document for the wings it names only', async () => {
     await h.setSettings({ 'classes.wings': [{ key: 'primary', name: 'Primary', grades: [1, 2, 3, 4, 5] }, { key: 'senior', name: 'Senior', grades: [9, 10, 11, 12] }] });
     const { DocumentsService } = await import('../src/school/documents.service.js');

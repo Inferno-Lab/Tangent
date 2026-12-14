@@ -67,6 +67,8 @@ Remote parsers currently expect the raw array (or a single object). When a backe
 | `AttendanceRepository.forStudent` | `GET /students/:studentId/attendance` → attendance[] |
 | `summary` | Derived on the client from `forStudent`. No extra route. |
 | `todayForClass` | `GET /attendance/today?students=id,id` → `{ "stu_aarav": "present" }` |
+| `standing` | `GET /attendance/standing?studentId=` → `{ "terms": [{ "name", "workingDays", "present" }], "workingDays", "present", "pct", "minPct", "short", "excused", "request": { "status", "note" } \| null, "canAsk" }`: the year against the minimum to sit the finals (`exams.structures`) |
+| `askExcuse` | `POST /attendance/standing` `{ "studentId", "reason" }` → the standing: a parent asks the school to excuse a shortfall (the `attendance.condonation` feature; 423 when off, 409 when not short, excused or already waiting); it goes to the school's `condonation` steps in Approvals |
 | `markToday` | `POST /attendance` `{ "<studentId>": "present" }` |
 | `TimetableRepository.forClass` | `GET /classes/:classId/timetable` → timetable[] |
 | `HomeworkRepository.forClass` | `GET /classes/:classId/homework` → homework[] |

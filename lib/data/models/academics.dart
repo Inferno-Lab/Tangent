@@ -460,3 +460,53 @@ class YearResult {
   final List<({String name, num? got, num max, String grade, bool passed, String detail})> subjects;
   final List<({String name, String term, String value})> areas;
 }
+
+/// A student's attendance this year by term, against the minimum to sit the finals, and the family's request to excuse it.
+class AttendanceStanding {
+  const AttendanceStanding({
+    required this.terms,
+    required this.workingDays,
+    required this.present,
+    required this.pct,
+    required this.minPct,
+    required this.short,
+    required this.excused,
+    required this.request,
+    required this.note,
+    required this.canAsk,
+  });
+
+  factory AttendanceStanding.fromJson(Map<String, dynamic> json) {
+    final r = json['request'] as Map?;
+    return AttendanceStanding(
+      terms: [
+        for (final t in (json['terms'] as List? ?? const []).cast<Map<dynamic, dynamic>>())
+          (name: '${t['name']}', present: (t['present'] as num?)?.toInt() ?? 0, workingDays: (t['workingDays'] as num?)?.toInt() ?? 0),
+      ],
+      workingDays: (json['workingDays'] as num?)?.toInt() ?? 0,
+      present: (json['present'] as num?)?.toInt() ?? 0,
+      pct: json['pct'] as num?,
+      minPct: json['minPct'] as num? ?? 0,
+      short: json['short'] == true,
+      excused: json['excused'] == true,
+      request: r == null ? '' : '${r['status']}',
+      note: r == null ? '' : '${r['note'] ?? ''}',
+      canAsk: json['canAsk'] == true,
+    );
+  }
+
+  final List<({String name, int present, int workingDays})> terms;
+  final int workingDays;
+  final int present;
+  final num? pct;
+
+  /// The % the school asks to sit the finals; 0: none.
+  final num minPct;
+  final bool short;
+  final bool excused;
+
+  /// Where the family's request stands: '' (none), pending, approved or rejected, with the school's reason when declined.
+  final String request;
+  final String note;
+  final bool canAsk;
+}

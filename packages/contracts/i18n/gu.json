@@ -3521,5 +3521,20 @@
  "Exam days": "પરીક્ષાના દિવસો",
  "Days of these kinds on the calendar have no roll call and no lessons; staff still come.": "કેલેન્ડર પર આવા દિવસોમાં હાજરી પણ નથી અને ક્લાસ પણ નથી; સ્ટાફ તો પણ આવે છે.",
  "That exam is no longer taking marks in this subject.": "આ પરીક્ષા હવે આ વિષયના માર્ક્સ લેતી નથી.",
- "When the school is closed: every week, in some weeks of the month, and the days students stay home; and the day a week starts.": "સ્કૂલ ક્યારે બંધ રહે છે: દર અઠવાડિયે, મહિનાના અમુક અઠવાડિયામાં, અને જે દિવસોમાં સ્ટુડન્ટ ઘરે રહે છે; અને અઠવાડિયું કયા દિવસે શરૂ થાય છે."
+ "When the school is closed: every week, in some weeks of the month, and the days students stay home; and the day a week starts.": "સ્કૂલ ક્યારે બંધ રહે છે: દર અઠવાડિયે, મહિનાના અમુક અઠવાડિયામાં, અને જે દિવસોમાં સ્ટુડન્ટ ઘરે રહે છે; અને અઠવાડિયું કયા દિવસે શરૂ થાય છે.",
+ "Low attendance excused": "ઓછી હાજરી માફ",
+ "Low attendance not excused": "ઓછી હાજરી માફ નહીં",
+ "Families ask to excuse low attendance": "વાલી ઓછી હાજરી માફ કરવા કહે",
+ "The school excused {student}’s low attendance: {student} may sit the final exams.": "સ્કૂલે {student}ની ઓછી હાજરી માફ કરી છે: {student} ફાઇનલ પરીક્ષા આપી શકે છે.",
+ "The school did not excuse {student}’s low attendance: {note}": "સ્કૂલે {student}ની ઓછી હાજરી માફ નથી કરી: {note}",
+ "Low attendance families ask the school to excuse": "ઓછી હાજરી, જે વાલી માફ કરવા કહે",
+ "Excuse {name}’s attendance ({pct}%)": "{name}ની હાજરી માફ કરો ({pct}%)",
+ "Below the {min}% to sit the finals: {reason}": "ફાઇનલ પરીક્ષા માટે જરૂરી {min}%થી ઓછી: {reason}",
+ "Excuse": "માફ કરો",
+ "{name}’s attendance is not below the school’s minimum.": "{name}ની હાજરી સ્કૂલની ઓછામાં ઓછી હાજરીથી ઓછી નથી.",
+ "The school has already excused {name}’s attendance.": "સ્કૂલ {name}ની હાજરી પહેલેથી માફ કરી ચૂકી છે.",
+ "A request to excuse {name}’s attendance is already waiting.": "{name}ની હાજરી માફ કરવાની રિક્વેસ્ટ પહેલેથી રાહ જુએ છે.",
+ "A parent asks this from their own account.": "આ વાલી પોતાના અકાઉન્ટથી પૂછે છે.",
+ "Asked the school to excuse low attendance": "સ્કૂલને ઓછી હાજરી માફ કરવા કહ્યું",
+ "Say why, such as an illness with a doctor’s note": "કારણ કહો, જેમ કે ડૉક્ટરની નોંધ સાથે બીમારી"
 }

@@ -1135,5 +1135,20 @@
  "Exam days": "परीक्षेचे दिवस",
  "Days of these kinds on the calendar have no roll call and no lessons; staff still come.": "दिनदर्शिकेवरील अशा दिवशी हजेरी नाही आणि तासही नाहीत; कर्मचारी मात्र येतात.",
  "That exam is no longer taking marks in this subject.": "ही परीक्षा आता या विषयाचे गुण घेत नाही.",
- "When the school is closed: every week, in some weeks of the month, and the days students stay home; and the day a week starts.": "शाळा कधी बंद असते: दर आठवड्याला, महिन्याच्या काही आठवड्यांत, आणि ज्या दिवशी विद्यार्थी घरी राहतात; आणि आठवडा कोणत्या दिवशी सुरू होतो."
+ "When the school is closed: every week, in some weeks of the month, and the days students stay home; and the day a week starts.": "शाळा कधी बंद असते: दर आठवड्याला, महिन्याच्या काही आठवड्यांत, आणि ज्या दिवशी विद्यार्थी घरी राहतात; आणि आठवडा कोणत्या दिवशी सुरू होतो.",
+ "Low attendance excused": "कमी हजेरी माफ",
+ "Low attendance not excused": "कमी हजेरी माफ नाही",
+ "Families ask to excuse low attendance": "पालक कमी हजेरी माफ करायला सांगतात",
+ "The school excused {student}’s low attendance: {student} may sit the final exams.": "शाळेने {student} ची कमी हजेरी माफ केली आहे: {student} अंतिम परीक्षा देऊ शकतात.",
+ "The school did not excuse {student}’s low attendance: {note}": "शाळेने {student} ची कमी हजेरी माफ केली नाही: {note}",
+ "Low attendance families ask the school to excuse": "कमी हजेरी, जी पालक माफ करायला सांगतात",
+ "Excuse {name}’s attendance ({pct}%)": "{name} ची हजेरी माफ करा ({pct}%)",
+ "Below the {min}% to sit the finals: {reason}": "अंतिम परीक्षेसाठी लागणाऱ्या {min}% पेक्षा कमी: {reason}",
+ "Excuse": "माफ करा",
+ "{name}’s attendance is not below the school’s minimum.": "{name} ची हजेरी शाळेच्या किमान हजेरीपेक्षा कमी नाही.",
+ "The school has already excused {name}’s attendance.": "शाळेने {name} ची हजेरी आधीच माफ केली आहे.",
+ "A request to excuse {name}’s attendance is already waiting.": "{name} ची हजेरी माफ करण्याची विनंती आधीच वाट पाहत आहे.",
+ "A parent asks this from their own account.": "हे पालक त्यांच्या स्वतःच्या अकाउंटमधून विचारतात.",
+ "Asked the school to excuse low attendance": "शाळेला कमी हजेरी माफ करायला सांगितले",
+ "Say why, such as an illness with a doctor’s note": "कारण सांगा, जसे डॉक्टरांच्या चिठ्ठीसह आजार"
 }

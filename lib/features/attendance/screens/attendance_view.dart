@@ -10,12 +10,15 @@ import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
+import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/schedule.dart';
+import 'package:tangent/core/utils/validators.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/states.dart';
+import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/features/attendance/controllers/attendance_controller.dart';
@@ -184,6 +187,10 @@ class _Body extends StatelessWidget {
             ],
           ),
         ),
+        if (controller.standing case final st? when st.workingDays > 0) ...[
+          const SizedBox(height: 16),
+          Rise(index: 4, child: _YearCard(standing: st, controller: controller)),
+        ],
         const SizedBox(height: 16),
         if (problems.isEmpty)
           EduCard(
@@ -206,6 +213,95 @@ class _Body extends StatelessWidget {
           ),
       ],
     );
+  }
+}
+
+/// The year so far, term by term, against the minimum the school asks to sit the finals; a parent may ask to excuse a shortfall.
+class _YearCard extends StatelessWidget {
+  const _YearCard({required this.standing, required this.controller});
+
+  final AttendanceStanding standing;
+  final AttendanceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.app;
+    final st = standing;
+    final status = !st.short
+        ? null
+        : st.excused
+            ? ('attendance.excused'.tr, AppColors.ok)
+            : switch (st.request) {
+                'pending' => ('attendance.excuse_waiting'.tr, c.ink2),
+                'rejected' => ('attendance.excuse_declined'.trp({'note': st.note}), c.badText),
+                _ => ('attendance.short'.trp({'min': '${st.minPct}'}), c.badText),
+              };
+    return EduCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('attendance.this_year'.tr, style: context.type.t)),
+              if (st.pct != null) Text('${st.pct}%', style: context.type.t),
+            ],
+          ),
+          for (final t in st.terms)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  Expanded(child: Text(t.name, style: context.type.s)),
+                  Text('attendance.days_of'.trp({'n': '${t.present}', 'of': '${t.workingDays}'}), style: context.type.s),
+                ],
+              ),
+            ),
+          if (st.minPct > 0) ...[
+            const SizedBox(height: 8),
+            Text('attendance.min_to_sit'.trp({'min': '${st.minPct}'}), style: context.type.cap),
+          ],
+          if (status != null) ...[
+            const SizedBox(height: 8),
+            Text(status.$1, style: context.type.s.copyWith(color: status.$2)),
+          ],
+          if (controller.mayAskExcuse) ...[
+            const SizedBox(height: 12),
+            Btn('attendance.ask_excuse', kind: BtnKind.quiet, expand: true, onPressed: () => unawaited(_ask(context))),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _ask(BuildContext context) async {
+    final why = TextEditingController();
+    final send = await showSheet<bool>(
+      SheetBody(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+        footer: Btn('attendance.send_excuse', expand: true, onPressed: () {
+          if (SheetBody.valid()) Get.back<bool>(result: true);
+        }),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('attendance.ask_excuse'.tr, style: context.type.h2),
+            const SizedBox(height: 8),
+            Text('attendance.excuse_body'.trp({'min': '${standing.minPct}', 'pct': '${standing.pct ?? 0}'}), style: context.type.s),
+            const SizedBox(height: 16),
+            Field(controller: why, name: 'reason', label: 'attendance.excuse_why'.tr, keyboard: TextInputType.multiline, maxLines: 3, maxLength: 300, validator: Validators.text(max: 300)),
+          ],
+        ),
+      ),
+    );
+    if (send != true) return;
+    try {
+      await controller.askExcuse(why.text.trim());
+      ToastHelper.show('attendance.excuse_sent', kind: ToastKind.success);
+    } on AppException catch (e) {
+      showProblem(e);
+    }
   }
 }
 

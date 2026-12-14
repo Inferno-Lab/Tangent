@@ -52,7 +52,7 @@ import { FamilyStaffTimeController, StaffTimeController, StaffTimeService } from
 import { DiaryController, DiaryService, FamilyDiaryController } from './school/diary.service.js';
 import { FamilyMeetingsController, MeetingsController, MeetingsService } from './school/meetings.service.js';
 import { FamilyVisitorsController, VisitorsController, VisitorsService } from './school/visitors.service.js';
-import { FamilyYearResultsController, YearResultsController, YearResultsService } from './school/year-results.service.js';
+import { FamilyStandingController, FamilyYearResultsController, YearResultsController, YearResultsService } from './school/year-results.service.js';
 import { FamilyOptionsController, OptionsController, OptionsService } from './school/options.service.js';
 import { CertificatesController, CertificatesService, FamilyCertificatesController } from './school/certificates.service.js';
 import { POOLS, REGISTRY, TenantGuard, TenantService } from './tenancy/tenant.js';
@@ -85,7 +85,7 @@ export class AppModule {
       controllers: [
         FamilyAccountController, FormsController, FamilyFormsController, PhotoZipController, CardBatchesController, ReportSchedulesController,
         StaffTimeController, FamilyStaffTimeController, DiaryController, FamilyDiaryController, MeetingsController, FamilyMeetingsController, VisitorsController, FamilyVisitorsController,
-        CertificatesController, FamilyCertificatesController, YearResultsController, FamilyYearResultsController, OptionsController, FamilyOptionsController,
+        CertificatesController, FamilyCertificatesController, YearResultsController, FamilyYearResultsController, FamilyStandingController, OptionsController, FamilyOptionsController,
         AuthController, MeController, ClassesController, StudentsController, AttendanceController, FeesController, ApprovalsController, NoticesController,
         TimetableController, DashboardController, SettingsController, HealthController, LearningController, PeopleController, OfficeController, FamilyController, ErrorsController, I18nController, ChangeRequestsController, SetupController, MovingInController,
         HooksController, FilesController, SchoolLogoController, ChannelsController, FeesOnlineController, ReportCardsController, LibraryController, TransportController, GalleryController, YearController, FamilyCampusController, FinderController,

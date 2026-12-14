@@ -217,6 +217,7 @@ export const MODULES: ModuleManifest[] = localized([
     features: [
       { key: 'attendance.parentAlerts', name: 'Absence alerts to families', state: 'live' }, { key: 'attendance.teacherApp', name: 'Teachers mark from the app', state: 'live' },
       { key: 'attendance.periodWise', name: 'Attendance every period', state: 'live' },
+      { key: 'attendance.condonation', name: 'Families ask to excuse low attendance', state: 'live' },
       { key: 'attendance.biometric', name: 'Biometric and RFID', state: 'planned' },
     ],
     pages: [P('att', 'Attendance', 'attendance', 'G A', '/attendance', 'Teach', ['attendance.read'], { tabs: [{ key: 'roll', label: 'Roll call' }, { key: 'periods', label: 'Every period', feature: 'attendance.periodWise' }, { key: 'leave', label: 'Leave requests', anyOf: ['approvals.read'] }] })],
@@ -226,15 +227,16 @@ export const MODULES: ModuleManifest[] = localized([
     ],
     settings: ['attendance.notifyParents', 'attendance.rollBy', 'attendance.registers', 'attendance.pmFrom', 'attendance.lockAfterDays', 'attendance.remindAt', 'attendance.goalPct', 'attendance.persistentPct', 'attendance.statuses', 'leave.reasons'],
     permissions: ['attendance.read', 'attendance.mark'],
-    messages: ['attendance.absent', 'attendance.corrected', 'attendance.reminder', 'leave.decided'],
+    messages: ['attendance.absent', 'attendance.corrected', 'attendance.reminder', 'leave.decided', 'attendance.condoned', 'attendance.notCondoned'],
     imports: ['attendance'],
-    approvals: ['leave', 'attendance'],
+    approvals: ['leave', 'attendance', 'condonation'],
     flows: [
       F('The class teacher takes the daily roll call (the school says who); families hear of an absence', ['attendance.mark'], ['attendance.read', 'family'], { tells: ['attendance.absent', 'attendance.corrected', 'attendance.reminder'] }),
       F('A family asks for a child’s leave and the class teacher decides', ['family'], ['attendance.read', 'family'], { decided: 'leave', tells: ['leave.decided'] }),
       F('Classes that have not taken their roll call are reminded', ['attendance.read', 'classes.all'], ['attendance.read'], { decided: 'attendance' }),
+      F('A family asks the school to excuse a child’s attendance below the minimum, so the child may sit the finals; the school’s steps decide', ['family'], ['attendance.read', 'family'], { decided: 'condonation', tells: ['attendance.condoned', 'attendance.notCondoned'] }),
     ],
-    blocks: { workflows: ['leave'], templates: [], series: [], entities: [], vocabulary: [] },
+    blocks: { workflows: ['leave', 'condonation'], templates: [], series: [], entities: [], vocabulary: [] },
     dashboard: [
       { kind: 'widget', key: 'rolls', label: 'Class rolls', blurb: 'Attendance of each class today' },
       { kind: 'new', key: 'markAttendance', label: 'Mark attendance', blurb: 'Today’s roll call', to: '/attendance', keys: 'N A', icon: 'attendance', anyOf: ['attendance.mark'] },

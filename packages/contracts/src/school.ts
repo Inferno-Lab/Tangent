@@ -289,6 +289,19 @@ export const AttendanceDayPut = z.object({
 });
 export type AttendanceDayPut = z.infer<typeof AttendanceDayPut>;
 
+/** A student's attendance this year, each term's and the year's, against the minimum to sit the finals, and a family's request to excuse it. */
+export interface AttendanceStanding {
+  terms: { name: string; workingDays: number; present: number }[];
+  workingDays: number; present: number; pct: number | null;
+  /** The minimum % the year group's result asks (exams.structures); 0: none. */
+  minPct: number; short: boolean; excused: boolean;
+  request: { status: 'pending' | 'approved' | 'rejected'; note: string } | null;
+  /** A family may ask the school to excuse it now. */
+  canAsk: boolean;
+}
+export const CondonationAsk = z.object({ studentId: z.string().min(1).max(40), reason: z.string().trim().min(1, 'Say why, such as an illness with a doctor’s note').max(300) });
+export type CondonationAsk = z.infer<typeof CondonationAsk>;
+
 export interface AttendanceDay {
   classId: string;
   date: string;
@@ -483,7 +496,7 @@ export interface NoticeClassReach { classId: string; className: string; families
 
 // Approvals
 /** Every kind of request the approvals queue holds: the type and the API's filter read this one list. */
-export const APPROVAL_KINDS = ['leave', 'fee_waiver', 'admission', 'notice', 'attendance', 'photo', 'receipt_cancel', 'settings', 'staff_leave', 'gate_pass', 'certificate', 'visitor', 'results', 'recheck'] as const;
+export const APPROVAL_KINDS = ['leave', 'fee_waiver', 'admission', 'notice', 'attendance', 'photo', 'receipt_cancel', 'settings', 'staff_leave', 'gate_pass', 'certificate', 'visitor', 'results', 'recheck', 'condonation'] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 export interface ApprovalRow {
   id: string;

@@ -21,6 +21,13 @@ class AttendanceRepository {
     return AttendanceSummary.from(days);
   }
 
+  Future<AttendanceStanding> standing(String studentId) async =>
+      AttendanceStanding.fromJson(Map<String, dynamic>.from(await _remote.get('/attendance/standing', query: {'studentId': studentId}) as Map));
+
+  /// A parent asks the school to excuse attendance below its minimum; it goes to the school's steps in Approvals.
+  Future<AttendanceStanding> askExcuse(String studentId, String reason) async =>
+      AttendanceStanding.fromJson(Map<String, dynamic>.from(await _remote.post('/attendance/standing', {'studentId': studentId, 'reason': reason}) as Map));
+
   Future<Map<String, AttendanceStatus>> todayForClass(
     List<String> studentIds,
   ) async {

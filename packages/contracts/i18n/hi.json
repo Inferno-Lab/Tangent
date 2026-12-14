@@ -3521,5 +3521,20 @@
  "Exam days": "एग्ज़ाम के दिन",
  "Days of these kinds on the calendar have no roll call and no lessons; staff still come.": "कैलेंडर पर इन तरह के दिनों में न हाज़िरी होती है, न क्लास; स्टाफ़ फिर भी आता है।",
  "That exam is no longer taking marks in this subject.": "यह एग्ज़ाम अब इस सब्जेक्ट के मार्क्स नहीं ले रहा।",
- "When the school is closed: every week, in some weeks of the month, and the days students stay home; and the day a week starts.": "स्कूल कब बंद रहता है: हर हफ़्ते, महीने के कुछ हफ़्तों में, और जिन दिनों स्टूडेंट घर पर रहते हैं; और हफ़्ता किस दिन शुरू होता है।"
+ "When the school is closed: every week, in some weeks of the month, and the days students stay home; and the day a week starts.": "स्कूल कब बंद रहता है: हर हफ़्ते, महीने के कुछ हफ़्तों में, और जिन दिनों स्टूडेंट घर पर रहते हैं; और हफ़्ता किस दिन शुरू होता है।",
+ "Low attendance excused": "कम हाज़िरी माफ़",
+ "Low attendance not excused": "कम हाज़िरी माफ़ नहीं",
+ "Families ask to excuse low attendance": "पेरेंट्स कम हाज़िरी माफ़ करने को कहें",
+ "The school excused {student}’s low attendance: {student} may sit the final exams.": "स्कूल ने {student} की कम हाज़िरी माफ़ कर दी है: {student} फ़ाइनल एग्ज़ाम दे सकते हैं।",
+ "The school did not excuse {student}’s low attendance: {note}": "स्कूल ने {student} की कम हाज़िरी माफ़ नहीं की: {note}",
+ "Low attendance families ask the school to excuse": "कम हाज़िरी, जिसे पेरेंट्स माफ़ करने को कहें",
+ "Excuse {name}’s attendance ({pct}%)": "{name} की हाज़िरी माफ़ करें ({pct}%)",
+ "Below the {min}% to sit the finals: {reason}": "फ़ाइनल एग्ज़ाम के लिए ज़रूरी {min}% से कम: {reason}",
+ "Excuse": "माफ़ करें",
+ "{name}’s attendance is not below the school’s minimum.": "{name} की हाज़िरी स्कूल की न्यूनतम हाज़िरी से कम नहीं है।",
+ "The school has already excused {name}’s attendance.": "स्कूल {name} की हाज़िरी पहले ही माफ़ कर चुका है।",
+ "A request to excuse {name}’s attendance is already waiting.": "{name} की हाज़िरी माफ़ करने की रिक्वेस्ट पहले से इंतज़ार में है।",
+ "A parent asks this from their own account.": "यह पेरेंट अपने अकाउंट से पूछते हैं।",
+ "Asked the school to excuse low attendance": "स्कूल से कम हाज़िरी माफ़ करने को कहा",
+ "Say why, such as an illness with a doctor’s note": "वजह बताएँ, जैसे डॉक्टर के नोट के साथ बीमारी"
 }

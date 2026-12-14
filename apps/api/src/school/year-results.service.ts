@@ -1,10 +1,10 @@
 import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import {
-  AreasPut, WaiverPut, areasFor, creditGpa, standing, fmtNumber, gradeIn, itemName, pctOfGrade, roundPct, structureFor, tx, yearResult,
-  type AssessmentStructure, type ReportArea, type SubjectMarks, type YearResults, type YearStudent, presentSql, attendancePct, rankAmong } from '@tangent/contracts';
+  AreasPut, CondonationAsk, WaiverPut, areasFor, creditGpa, standing, fmtNumber, gradeIn, itemName, pctOfGrade, roundPct, structureFor, tx, yearResult,
+  type AssessmentStructure, type AttendanceStanding, type ReportArea, type SubjectMarks, type YearResults, type YearStudent, presentSql, attendancePct, rankAmong } from '@tangent/contracts';
 import { fileName, newId, xlsx } from '@tangent/db';
-import { ApiError, ZodPipe, asXlsx, notFound } from '@tangent/nest-kit';
+import { ApiError, ZodPipe, asXlsx, forbidden, notFound } from '@tangent/nest-kit';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { ENV, type Env } from '../env.js';
@@ -14,7 +14,9 @@ import { requestLanguage } from '@tangent/tenancy';
 import { signLink } from '@tangent/integrations';
 import { FamilyService } from './family.service.js';
 import { sendPdf, type PdfLine } from './pdf.js';
-import { AuditService, Messenger, SettingsService, mayTeach, maySee } from './support.js';
+import { AuditService, Messenger, SettingsService, announceApproval, mayTeach, maySee } from './support.js';
+import { ApprovalsService } from './approvals.service.js';
+import { keep } from './approval-text.js';
 
 type User = { id: string; name: string };
 /** A result as it went out: the student's line with the names it was made with, so a card prints the same years later. */
@@ -26,7 +28,72 @@ export { outcomes };
 /** The year's result by the school's own structure (assessment.ts): worked out live until it goes out, then kept as it was. */
 @Injectable()
 export class YearResultsService {
-  constructor(private readonly settings: SettingsService, private readonly docs: DocumentsService, private readonly audit: AuditService, private readonly messenger: Messenger) {}
+  constructor(private readonly settings: SettingsService, private readonly docs: DocumentsService, private readonly audit: AuditService, private readonly messenger: Messenger,
+    approvals: ApprovalsService) {
+    // A family's request to excuse low attendance: the yes lets the student sit the finals, as the office's own waiver does.
+    approvals.effect('condonation', {
+      done: 'Attendance excused',
+      apply: async (client, r, decision, by) => {
+        const p = r.payload as { studentId: string; yearId: string; reason: string };
+        if (decision === 'approve') {
+          await client.query(`insert into attendance_waivers (student_id, year_id, reason, by_name) values ($1,$2,$3,$4)
+            on conflict (student_id, year_id) do update set reason = excluded.reason, by_name = excluded.by_name, created_at = now()`, [p.studentId, p.yearId, p.reason, by.name]);
+        }
+        if (decision === 'undo') await client.query('delete from attendance_waivers where student_id = $1 and year_id = $2', [p.studentId, p.yearId]);
+      },
+      tell: async (t, r, status) => {
+        const p = r.payload as { studentId: string };
+        const note = status === 'rejected' ? (await t.pool.query<{ n: string }>('select decision_note n from approvals where id = $1', [r.id])).rows[0]?.n ?? '' : '';
+        if (status !== 'approved' && status !== 'rejected') return;
+        const g = await t.pool.query<{ phone: string | null; email: string | null; name: string }>(
+          `select g.phone, g.email, s.name from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id where s.id = $1`, [p.studentId]);
+        await this.messenger.notify(t, status === 'approved' ? 'attendance.condoned' : 'attendance.notCondoned', g.rows.filter((x) => x.phone || x.email).map((x) => ({ to: x.phone ?? '', email: x.email, vars: { student: x.name, note } })));
+      },
+    });
+  }
+
+  /** A student's attendance this year by term, against the minimum to sit the finals, and where a family's request to excuse it stands. */
+  async standing(t: TenantCtx, studentId: string): Promise<AttendanceStanding & { name: string; yearId: string }> {
+    const s = (await t.pool.query<{ name: string; grade: number }>("select s.name, c.grade from students s join classes c on c.id = s.class_id where s.id = $1 and s.status = 'active'", [studentId])).rows[0];
+    if (!s) throw notFound(tx('That student'));
+    const y = await this.year(t);
+    const counted = (from: string, to: string) => t.pool.query<{ n: string; here: string }>(
+      `select count(*) n, count(*) filter (where ${presentSql('m.status')}) here from attendance_marks m join attendance_sessions x on x.id = m.session_id and x.date between $2 and $3 where m.student_id = $1`, [studentId, from, to]);
+    const [terms, year, waiver, asked, list, cfg] = await Promise.all([
+      t.pool.query<{ name: string; starts_on: string; ends_on: string }>('select name, starts_on::text, ends_on::text from terms where year_id = $1 order by starts_on', [y.id]),
+      counted(y.starts_on, y.ends_on),
+      t.pool.query('select 1 from attendance_waivers where student_id = $1 and year_id = $2', [studentId, y.id]),
+      t.pool.query<{ status: 'pending' | 'approved' | 'rejected'; note: string | null }>(
+        "select status, decision_note note from approvals where kind = 'condonation' and subject_ref = $1 and payload->>'studentId' = $2 and status in ('pending','approved','rejected') order by created_at desc limit 1", [y.id, studentId]),
+      this.settings.value<AssessmentStructure[]>(t, 'exams.structures', []),
+      this.settings.effective(t),
+    ]);
+    const byTerm = await Promise.all(terms.rows.map(async (x) => { const r = (await counted(x.starts_on, x.ends_on)).rows[0]!; return { name: x.name, workingDays: Number(r.n), present: Number(r.here) }; }));
+    const n = Number(year.rows[0]!.n), here = Number(year.rows[0]!.here);
+    const pct = n ? attendancePct(here, n) : null;
+    const minPct = structureFor(list, s.grade)?.minAttendancePct ?? 0;
+    const short = pct !== null && pct < minPct, excused = waiver.rows.length > 0;
+    const last = asked.rows[0];
+    const request = last ? { status: last.status, note: last.status === 'rejected' ? last.note ?? '' : '' } : null;
+    return { name: s.name, yearId: y.id, terms: byTerm, workingDays: n, present: here, pct, minPct, short, excused, request,
+      canAsk: cfg.features.includes('attendance.condonation') && short && !excused && last?.status !== 'pending' && last?.status !== 'approved' };
+  }
+
+  /** A family asks the school to excuse attendance below the minimum, with why; it goes to the school's steps in Approvals. */
+  async askCondonation(t: TenantCtx, by: User, body: CondonationAsk): Promise<AttendanceStanding> {
+    const st = await this.standing(t, body.studentId);
+    if (!st.short) throw new ApiError('conflict', tx('{name}’s attendance is not below the school’s minimum.', { name: st.name }));
+    if (st.excused) throw new ApiError('conflict', tx('The school has already excused {name}’s attendance.', { name: st.name }));
+    if (st.request?.status === 'pending') throw new ApiError('conflict', tx('A request to excuse {name}’s attendance is already waiting.', { name: st.name }));
+    const id = newId('apr');
+    await t.pool.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'condonation',$2,$3,$4,$5,$6,$7)",
+      [id, keep('condonation', { name: st.name, pct: String(st.pct) }), keep('condonationWhy', { min: String(st.minPct), reason: body.reason }), by.name, by.id, st.yearId,
+        JSON.stringify({ studentId: body.studentId, yearId: st.yearId, reason: body.reason })]);
+    await announceApproval(t, id);
+    await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'attendance.condonation_asked', entity: 'student', entityId: body.studentId, detail: { pct: st.pct } });
+    const { name: _n, yearId: _y, ...out } = await this.standing(t, body.studentId);
+    return out;
+  }
 
   private async year(t: TenantCtx): Promise<{ id: string; label: string; starts_on: string; ends_on: string }> {
     const y = (await t.pool.query<{ id: string; label: string; starts_on: string; ends_on: string }>('select id, label, starts_on::text, ends_on::text from academic_years where current limit 1')).rows[0];
@@ -309,6 +376,27 @@ export class YearResultsController {
   async cards(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('classId') classId: string, @Query('studentId') studentId: string | undefined, @Res() reply: FastifyReply): Promise<void> {
     await maySee(t, u, classId);
     sendPdf(reply, await this.results.cards(t, classId, studentId));
+  }
+}
+
+/** A child's attendance against the minimum to sit the finals, and the family's request to excuse it. */
+@Controller('v1/f/attendance/standing')
+export class FamilyStandingController {
+  constructor(private readonly results: YearResultsService, private readonly family: FamilyService) {}
+
+  @Get() @RequireModule('attendance')
+  async get(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query('studentId') studentId: string): Promise<AttendanceStanding> {
+    await this.family.mayStudent(await this.family.who(t, u), studentId, t);
+    const { name: _n, yearId: _y, ...out } = await this.results.standing(t, studentId);
+    return out;
+  }
+
+  @Post() @RequireModule('attendance.condonation') @HttpCode(200)
+  async ask(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(CondonationAsk)) b: CondonationAsk): Promise<AttendanceStanding> {
+    const w = await this.family.who(t, u);
+    if (w.kind !== 'guardian') throw forbidden(tx('A parent asks this from their own account.'));
+    await this.family.mayStudent(w, b.studentId, t);
+    return this.results.askCondonation(t, { id: w.id, name: w.name }, b);
   }
 }
 
