@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
-  DataRequestCreate, DataRequestDecision, AdmissionGrade, ApplyFileStart, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EventSave, ExamCreate, ExamMarksPut, HomeworkCreate, HomeworkMarks, InvoiceListQuery, StaffCreate, StaffPatch,
+  DataRequestCreate, DataRequestDecision, AdmissionGrade, AdmissionSlotPut, type AdmissionSlotRow, ApplyFileStart, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EventSave, ExamCreate, ExamMarksPut, HomeworkCreate, HomeworkMarks, InvoiceListQuery, StaffCreate, StaffPatch,
   ThreadCreate, ThreadPatch, ThreadReply, ReportQuery, StudentImport, schoolToday, tx,
   type DataRequestRow, type EnquiryRow, type AdmissionRanking, type EventReply, type EventRow, type ExamMarksView, type ImportResult, type ExamResults, type ExamRow, type HomeworkDetail, type HomeworkRow, type InvoiceListRow, type InvoiceListSummary, type Paged,
   type ReceiptRow, type ReportData, type ReportInfo, RoleDefSave, type RoleRow, type StaffRow, type StaffName, type SubjectRow, EnquiryApply, type ApplyInfo, ExamRemarksPut, type StudentDetail, type ThreadDetail, type ThreadRow,
@@ -191,6 +191,26 @@ export class PeopleController {
   @Get('admissions/ranking') @RequireModule('people.admissions') @Require('admissions.read')
   ranking(@Tenant() t: TenantCtx, @Query('grade') grade: string): Promise<AdmissionRanking> {
     return this.people.ranking(t, AdmissionGrade.parse({ grade: Number(grade) }).grade);
+  }
+
+  @Get('admissions/slots') @RequireModule('people.admissions') @Require('admissions.read')
+  slots(@Tenant() t: TenantCtx): Promise<AdmissionSlotRow[]> {
+    return this.people.slots(t);
+  }
+
+  @Post('admissions/slots') @RequireModule('people.admissions') @HttpCode(200) @Require('admissions.write')
+  addSlot(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(AdmissionSlotPut)) b: AdmissionSlotPut): Promise<AdmissionSlotRow[]> {
+    return this.people.putSlot(t, u, null, b);
+  }
+
+  @Put('admissions/slots/:id') @RequireModule('people.admissions') @Require('admissions.write')
+  putSlot(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(AdmissionSlotPut)) b: AdmissionSlotPut): Promise<AdmissionSlotRow[]> {
+    return this.people.putSlot(t, u, id, b);
+  }
+
+  @Delete('admissions/slots/:id') @RequireModule('people.admissions') @Require('admissions.write')
+  deleteSlot(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<AdmissionSlotRow[]> {
+    return this.people.deleteSlot(t, u, id);
   }
 
   @Post('admissions/draw') @RequireModule('people.admissions') @HttpCode(200) @Require('admissions.write')

@@ -1,8 +1,8 @@
 import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AdmissionStages, DEFAULT_ADMISSION_STAGES, addDays, itemName, schoolToday, stageName, tx, visibleFields, type CustomValues, type FileRow, type AdmissionCategory, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type ListItem, type PointRule } from '@tangent/contracts';
+import { AdmissionStages, DEFAULT_ADMISSION_STAGES, addDays, fmtDate, itemName, schoolInstant, schoolMinutes, schoolToday, stageName, tx, visibleFields, type AdmissionSlotPut, type AdmissionSlotRow, type CustomValues, type FileRow, type AdmissionCategory, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type ListItem, type PointRule } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
-import { EmptyNote, Checkbox, CustomFieldInputs, customLines, DateField, Dialog, ErrorLine, Field, FilePick, Icon, PhoneField, Select, SelectField, currentLanguage, useShake, EmptyState, t, tintFor, useUnsaved, confirmFirst, FormError } from '@tangent/web-ui';
+import { EmptyNote, Checkbox, CustomFieldInputs, customLines, DateField, Dialog, ErrorLine, Field, FilePick, Icon, NumberField, PhoneField, Select, SelectField, TimeField, currentLanguage, useShake, EmptyState, t, tintFor, useUnsaved, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, dateLabel, problem, useCountry, useGrades, useSetting } from '../../app/kit';
@@ -36,6 +36,7 @@ export function AdmissionsPage() {
   const [longer, setLonger] = useState<Record<string, boolean>>({});
   const [declinedOpen, setDeclinedOpen] = useState(false);
   const [ranked, setRanked] = useState(false);
+  const [times, setTimes] = useState(false);
   const cats = useSetting<AdmissionCategory[]>('admissions.categories', []);
   const pts = useSetting<PointRule[]>('admissions.points', []);
   const list = useQuery({ queryKey: ['admissions'], queryFn: app.api.admissions.list });
@@ -57,7 +58,7 @@ export function AdmissionsPage() {
   const canWrite = app.user.permissions.includes('admissions.write');
   const rows = list.data ?? [];
   const move = useMutation({
-    mutationFn: (v: { id: string; stage: EnquiryStage; stageOn?: string }) => app.api.admissions.patch(v.id, { stage: v.stage, stageOn: v.stageOn }),
+    mutationFn: (v: { id: string; stage: EnquiryStage; stageOn?: string; slotId?: string | null }) => app.api.admissions.patch(v.id, { stage: v.stage, stageOn: v.stageOn, slotId: v.slotId }),
     onSuccess: (r) => { refresh(qc); say(stages.find((d) => d.key === r.stage)?.tellFamily ? t('admin.admissions_page.moved_and_told', { childName: r.childName, label: label(r.stage), guardianName: r.guardianName }) : t('admin.admissions_page.moved_to', { childName: r.childName, label: label(r.stage) })); setDlg(null); },
     onError: (e) => say((e as Error).message, 'bad'),
   });
@@ -104,10 +105,10 @@ export function AdmissionsPage() {
     if (r.ageIssue) out.push({ text: t('admin.admissions_page.age_does_not_fit'), tone: 'warn' });
     if (r.acceptedOn) out.push({ text: t('admin.admissions_page.accepted'), tone: 'ok' });
     else if (r.acceptBy) out.push({ text: r.acceptBy < today ? t('admin.admissions_page.not_accepted_by', { date: dateLabel(r.acceptBy) }) : t('admin.admissions_page.accept_by', { date: dateLabel(r.acceptBy) }), tone: r.acceptBy < today ? 'warn' : 'info' });
-    if (missing.length === 1) out.push({ text: t('admin.admissions_page.doc_missing', { doc: missing[0] }), tone: 'warn' });
+    if (missing.length === 1) out.push({ text: t('admin.admissions_page.doc_missing', { doc: tx(missing[0]!) }), tone: 'warn' });
     if (missing.length > 1) out.push({ text: t('admin.admissions_page.docs_missing', { n: missing.length }), tone: 'warn' });
     if (r.scores[r.stage]) out.push({ text: t('admin.admissions_page.scored', { score: r.scores[r.stage] }), tone: 'ok' });
-    else if (r.stageOn) out.push({ text: `${label(r.stage)} · ${dateLabel(r.stageOn)}`, tone: 'info' });
+    else if (r.stageOn) out.push({ text: `${label(r.stage)} · ${r.slot ? slotWhen(r.slot.startsAt) : dateLabel(r.stageOn)}`, tone: 'info' });
     if (def?.tellFamily && days(r.stageAt, new Date().toISOString()) > 7) out.push({ text: t('admin.admissions_page.waiting_days', { n: days(r.stageAt, new Date().toISOString()) }), tone: 'warn' });
     return out;
   };
@@ -117,9 +118,10 @@ export function AdmissionsPage() {
       actions={<>{online && <a className="btn" href={`${app.base}/apply`} target="_blank" rel="noreferrer"><Icon name="link" />{t('admin.admissions_page.the_page_families_apply_from')}</a>}{canWrite && <AddBtn onClick={() => setAdding(true)}>{t('admin.admissions_page.new_enquiry')}</AddBtn>}</>}
       overlays={<>
         {adding && <NewEnquiry onClose={() => setAdding(false)} onDone={() => { setAdding(false); refresh(qc); say(t('admin.admissions_page.enquiry_added')); }} />}
-        {dlg?.kind === 'day' && dlg.to && <StageDay row={dlg.row} stage={label(dlg.to)} onClose={() => setDlg(null)} onPick={(d) => move.mutate({ id: dlg.row.id, stage: dlg.to!, stageOn: d })} busy={move.isPending} />}
+        {dlg?.kind === 'day' && dlg.to && <StageDay row={dlg.row} stage={label(dlg.to)} onClose={() => setDlg(null)} stageKey={dlg.to} onPick={(d, slotId) => move.mutate({ id: dlg.row.id, stage: dlg.to!, stageOn: d, slotId })} busy={move.isPending} />}
         {dlg?.kind === 'enrol' && <Enrol row={dlg.row} onClose={() => setDlg(null)} onDone={(name, adm) => { setDlg(null); refresh(qc); say(t('admin.admissions_page.is_enrolled_admission_number', { name, adm })); }} />}
         {dlg?.kind === 'view' && <Details row={dlg.row} stages={stages} canWrite={canWrite} back={dlg.row.stage === 'declined' ? undefined : step(dlg.row.stage, -1)} next={dlg.row.stage === 'declined' ? undefined : step(dlg.row.stage, 1)} onClose={() => setDlg(null)} onMove={(stage) => act(dlg.row, stage)} onSaved={() => { refresh(qc); setDlg(null); say(t('admin.admissions_page.saved')); }} />}
+        {times && <Times stages={stages.filter((d) => d.needsDate)} canWrite={canWrite} onClose={() => setTimes(false)} />}
         {ranked && <Ranking first={Number(gradeOf || grades[0]?.value || 1)} stages={stages} canWrite={canWrite} onClose={() => setRanked(false)} onOpen={(r) => { setRanked(false); setDlg({ kind: 'view', row: r }); }} />}
         {declinedOpen && <Dialog title={t('admin.admissions_page.declined_n', { n: declined.length })} onClose={() => setDeclinedOpen(false)} width={520}>
           <div className="rows">{declined.map((r) => <div key={r.id} className="row"><span className="grow"><b>{r.childName}</b><small>{grade(r.gradeSought)} · {r.guardianName}</small></span><button className="btn sm" onClick={() => { setDeclinedOpen(false); setDlg({ kind: 'view', row: r }); }}>{t('admin.admissions_page.open_it')}</button></div>)}</div>
@@ -144,6 +146,7 @@ export function AdmissionsPage() {
             <Select style={{ width: 160 }} aria-label={t('admin.admissions_page.grade_3')} value={gradeOf} onChange={setGradeOf} options={[{ value: '', label: t('admin.admissions_page.every_grade') }, ...grades]} />
             <Select style={{ width: 240 }} aria-label={t('admin.admissions_page.how_they_found_us')} value={sourceOf} onChange={setSourceOf} options={[{ value: '', label: t('admin.admissions_page.however_they_found_us') }, ...sources.map((x) => ({ value: x, label: sourceLabel(x) }))]} />
             <span className="sp"></span>
+            {stages.some((d) => d.needsDate) && <button type="button" className="btn sm" onClick={() => setTimes(true)}><Icon name="time" size={16} />{t('admin.admissions_page.test_times')}</button>}
             <button type="button" className="btn sm" onClick={() => setRanked(true)}><Icon name="sort" size={16} />{t('admin.admissions_page.ranked_list')}</button>
             {declined.length > 0 && <button type="button" className="lnk" style={{ color: 'var(--ink)' }} onClick={() => { setDeclinedOpen(true); }}>{t('admin.admissions_page.declined_n', { n: declined.length })}</button>}
           </div>
@@ -233,14 +236,122 @@ function NewEnquiry({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   );
 }
 
-function StageDay({ row, stage, onClose, onPick, busy }: { row: EnquiryRow; stage: string; onClose: () => void; onPick: (d: string) => void; busy: boolean }) {
+function StageDay({ row, stage, stageKey, onClose, onPick, busy }: { row: EnquiryRow; stage: string; stageKey: string; onClose: () => void; onPick: (d: string, slotId: string | null) => void; busy: boolean }) {
   const [d, setD] = useState(addDays(schoolToday(), 3));
+  const [slotId, setSlotId] = useState('');
   return (
     <Dialog title={stage} tag={{ text: row.childName, tone: 'v' }} onClose={onClose} width={440}>
-      <DateField label={t('admin.admissions_page.which_day')} value={d} onChange={setD} />
+      <div className="stack">
+        <SlotPick stage={stageKey} grade={row.gradeSought} value={slotId} onChange={setSlotId} />
+        {!slotId && <DateField label={t('admin.admissions_page.which_day')} value={d} onChange={setD} />}
+      </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('admin.admissions_page.cancel')}</button>
-        <button className="btn pri" disabled={busy || !d} onClick={() => onPick(d)}>{busy ? t('admin.admissions_page.saving') : t('admin.admissions_page.move_on_that_day')}</button>
+        <button className="btn pri" disabled={busy || (!d && !slotId)} onClick={() => onPick(d, slotId || null)}>{busy ? t('admin.admissions_page.saving') : slotId ? t('admin.admissions_page.book_this_time') : t('admin.admissions_page.move_on_that_day')}</button>
+      </div>
+    </Dialog>
+  );
+}
+
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/** When a slot is held, in the reader's way: "Sat 14 Dec · 10:00 · Hall". */
+const slotWhen = (at: string, place = '') => [fmtDate(at, 'weekday'), fmtDate(at, 'time'), place].filter(Boolean).join(' · ');
+
+/** The slots a stage is held in for a grade, with what is left in each; nothing when the school keeps no slots for it. */
+function SlotPick({ stage, grade, value, keep, onChange, error }: { stage: string; grade: number; value: string; keep?: string; onChange: (v: string) => void; error?: string }) {
+  const app = useApp();
+  const q = useQuery({ queryKey: ['admissions', 'slots'], queryFn: app.api.admissions.slots });
+  const today = schoolInstant(schoolToday()).toISOString();
+  const mine = (q.data ?? []).filter((s) => s.stage === stage && (s.grade === null || s.grade === grade) && (s.startsAt >= today || s.id === keep || s.id === value));
+  if (!mine.length) return null;
+  return <SelectField label={t('admin.admissions_page.time')} value={value} onChange={onChange} error={error}
+    options={[{ value: '', label: t('admin.admissions_page.no_time_just_a_day') }, ...mine.map((s) => {
+      const left = s.seats - s.booked + (s.id === keep ? 1 : 0);
+      return { value: s.id, label: t('admin.admissions_page.slot_left', { when: slotWhen(s.startsAt, s.place), n: Math.max(0, left) }), disabled: left <= 0 && s.id !== value };
+    })]} />;
+}
+
+/** The times the school holds its tests and interactions: each with its stage, grade, place and how many it takes. */
+function Times({ stages, canWrite, onClose }: { stages: AdmissionStage[]; canWrite: boolean; onClose: () => void }) {
+  const app = useApp();
+  const qc = useQueryClient();
+  const grades = useGrades();
+  const q = useQuery({ queryKey: ['admissions', 'slots'], queryFn: app.api.admissions.slots });
+  const [edit, setEdit] = useState<AdmissionSlotRow | 'new' | null>(null);
+  const [err, setErr] = useState('');
+  const done = (r: AdmissionSlotRow[]) => { qc.setQueryData(['admissions', 'slots'], r); void qc.invalidateQueries({ queryKey: ['admissions'] }); setEdit(null); setErr(''); };
+  const drop = useMutation({ mutationFn: (id: string) => app.api.admissions.deleteSlot(id), onSuccess: done, onError: (e) => setErr((e as Error).message) });
+  const gradeName = (g: number | null) => g === null ? t('admin.admissions_page.every_grade') : grades.find((x) => x.value === String(g))?.label ?? String(g);
+  const rows = q.data ?? [];
+  return (
+    <Dialog title={t('admin.admissions_page.test_times')} onClose={onClose} width={720}>
+      <div className="stack">
+        <p className="help" style={{ margin: 0 }}>{t('admin.admissions_page.test_times_help')}</p>
+        {err && <ErrorLine>{err}</ErrorLine>}
+        {q.isError ? <EmptyNote icon="warning" title={t('admin.admissions_page.times_did_not_load')} body={(q.error as Error).message} />
+          : !rows.length ? <EmptyNote icon="calendar" title={t('admin.admissions_page.no_times_yet')} body={t('admin.admissions_page.no_times_yet_body')} />
+          : <div className="rows lscroll">{rows.map((s) => (
+            <div key={s.id} className="row wrap" style={{ gap: 8 }}>
+              <span className="grow"><b>{slotWhen(s.startsAt, s.place)}</b><small style={{ overflowWrap: 'anywhere' }}>{[labelOf(stages, s.stage), gradeName(s.grade)].join(' · ')}</small></span>
+              <span className={`chip ${s.booked >= s.seats ? 'a' : 'g'}`}>{t('admin.admissions_page.booked_of', { n: s.booked, seats: s.seats })}</span>
+              {canWrite && <button type="button" className="btn sm" onClick={() => setEdit(s)}>{t('admin.admissions_page.edit')}</button>}
+              {canWrite && <button type="button" className="btn sm dng" disabled={drop.isPending} onClick={() => confirmFirst({ title: t('admin.admissions_page.remove_time_q'), body: s.booked ? t('admin.admissions_page.remove_time_booked', { n: s.booked }) : t('admin.admissions_page.remove_time_body'), yes: t('admin.admissions_page.remove'), danger: true }, () => drop.mutate(s.id))}>{t('admin.admissions_page.remove')}</button>}
+            </div>))}</div>}
+        <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
+          {canWrite && <button type="button" className="btn pri" onClick={() => setEdit('new')}><Icon name="plus" size={16} />{t('admin.admissions_page.add_a_time')}</button>}
+          <button type="button" className="btn" onClick={onClose}>{t('admin.admissions_page.close')}</button>
+        </div>
+      </div>
+      {edit && <TimeEdit slot={edit === 'new' ? null : edit} stages={stages} onClose={() => setEdit(null)} onDone={done} />}
+    </Dialog>
+  );
+}
+
+function TimeEdit({ slot, stages, onClose, onDone }: { slot: AdmissionSlotRow | null; stages: AdmissionStage[]; onClose: () => void; onDone: (r: AdmissionSlotRow[]) => void }) {
+  const app = useApp();
+  const grades = useGrades();
+  const shake = useShake();
+  const at = slot ? new Date(slot.startsAt) : null;
+  const [f, setF] = useState({ stage: slot?.stage ?? stages[0]?.key ?? '', grade: slot?.grade === null || !slot ? '' : String(slot.grade), day: at ? schoolToday(at) : addDays(schoolToday(), 7),
+    time: at ? hhmm(schoolMinutes(at)) : '10:00', place: slot?.place ?? '', seats: String(slot?.seats ?? 20) });
+  const [err, setErr] = useState<Record<string, string>>({});
+  const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
+  const save = useMutation({
+    mutationFn: () => {
+      const b: AdmissionSlotPut = { stage: f.stage, grade: f.grade === '' ? null : Number(f.grade), startsAt: schoolInstant(f.day, f.time).toISOString(), place: f.place.trim(), seats: Number(f.seats) };
+      return app.api.admissions.putSlot(slot?.id ?? null, b);
+    },
+    onSuccess: onDone, onError: (e) => { setErr(problem(e)); shake.hit(); },
+  });
+  const go = () => {
+    const p: Record<string, string> = {};
+    if (!f.day) p.day = t('admin.admissions_page.pick_the_day');
+    if (!f.time) p.time = t('admin.admissions_page.pick_the_time');
+    if (!(Number(f.seats) >= 1)) p.seats = t('admin.admissions_page.at_least_one_child');
+    setErr(p);
+    if (Object.keys(p).length) shake.hit(); else save.mutate();
+  };
+  return (
+    <Dialog title={slot ? t('admin.admissions_page.change_time') : t('admin.admissions_page.add_a_time')} onClose={onClose} width={520} shake={shake.cls}>
+      <div className="stack">
+        <div className="two">
+          <SelectField label={t('admin.admissions_page.stage')} value={f.stage} onChange={set('stage')} error={err.stage} options={stages.map((d) => ({ value: d.key, label: labelOf(stages, d.key) }))} />
+          <SelectField label={t('admin.admissions_page.grade_3')} value={f.grade} onChange={set('grade')} options={[{ value: '', label: t('admin.admissions_page.every_grade') }, ...grades]} />
+        </div>
+        <div className="two">
+          <DateField label={t('admin.admissions_page.which_day')} value={f.day} onChange={set('day')} error={err.day} />
+          <TimeField label={t('admin.admissions_page.time')} value={f.time} onChange={set('time')} error={err.time} />
+        </div>
+        <div className="two">
+          <Field placeholder={t('admin.admissions_page.place_example')} label={t('admin.admissions_page.place_optional')} value={f.place} onChange={set('place')} error={err.place} maxLength={80} />
+          <NumberField label={t('admin.admissions_page.children_it_takes')} min={1} max={500} value={f.seats} onChange={set('seats')} error={err.seats} />
+        </div>
+        <FormError err={err} />
+        <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="btn" onClick={onClose}>{t('admin.admissions_page.cancel')}</button>
+          <button type="button" className="btn pri" disabled={save.isPending} onClick={go}>{save.isPending ? t('admin.admissions_page.saving') : t('admin.admissions_page.save')}</button>
+        </div>
       </div>
     </Dialog>
   );
@@ -290,6 +401,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
   const reached = row.stage === 'enrolled' ? stages.length : stages.findIndex((d) => d.key === row.stage) + 1;
   const asked = [...new Set([...stages.slice(0, Math.max(reached, 0)).flatMap((d) => d.documents), ...Object.keys(row.docs)])];
   const [score, setScore] = useState(row.scores[row.stage] ?? '');
+  const [slotId, setSlotId] = useState(row.slot?.id ?? '');
   const [docs, setDocs] = useState<Record<string, boolean>>(Object.fromEntries(asked.map((d) => [d, !!row.docs[d]])));
   const grades = useGrades();
   const sources = useSetting<string[]>('admissions.sources', [t('admin.admissions_page.walk_in')]);
@@ -314,7 +426,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
   const [answers, setAnswers] = useState<CustomValues>(row.form?.answers ?? {});
   const given = form ? Object.fromEntries(visibleFields(form, answers).map((q) => [q.key, answers[q.key]])) : {};
   const answersChanged = !!form && JSON.stringify(given) !== JSON.stringify(row.form ? Object.fromEntries(visibleFields(row.form, row.form.answers).map((q) => [q.key, row.form!.answers[q.key]])) : {});
-  const dirty = (Object.keys(f) as (keyof typeof f)[]).some((k) => f[k].trim() !== was[k]) || score.trim() !== (row.scores[row.stage] ?? '') || docsChanged.length > 0 || secondChanged || claimChanged.length > 0 || accepted !== !!row.acceptedOn || answersChanged;
+  const dirty = (Object.keys(f) as (keyof typeof f)[]).some((k) => f[k].trim() !== was[k]) || score.trim() !== (row.scores[row.stage] ?? '') || docsChanged.length > 0 || secondChanged || claimChanged.length > 0 || accepted !== !!row.acceptedOn || answersChanged || slotId !== (row.slot?.id ?? '');
   useUnsaved(dirty);
   const save = useMutation({
     mutationFn: () => {
@@ -334,6 +446,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
       if (claimChanged.includes('points')) b.points = claim.points;
       if (accepted !== !!row.acceptedOn) b.accepted = accepted;
       if (answersChanged) b.answers = given;
+      if (slotId !== (row.slot?.id ?? '')) b.slotId = slotId || null;
       return app.api.admissions.patch(row.id, b);
     },
     onSuccess: onSaved, onError: (e) => { setErr(Object.fromEntries(Object.entries(problem(e)).map(([k, v]) => [k.startsWith('answers.') ? `custom.${k.slice(8)}` : k, v]))); shake.hit(); },
@@ -359,7 +472,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
           {row.email && <div className="kv"><span>{t('admin.admissions_page.email')}</span><b>{row.email}</b></div>}
           {row.second && <div className="kv"><span>{t('admin.second_parent.other_parent')}</span><b>{row.second.name} · {row.second.phone}</b></div>}
           <div className="kv"><span>{t('admin.admissions_page.found_us_through')}</span><b>{sourceLabel(row.source)}</b></div>
-          {row.stageOn && <div className="kv"><span>{label(row.stage)}</span><b>{dateLabel(row.stageOn)}</b></div>}
+          {row.stageOn && <div className="kv"><span>{label(row.stage)}</span><b>{row.slot ? slotWhen(row.slot.startsAt, row.slot.place) : dateLabel(row.stageOn)}</b></div>}
           {Object.entries(row.scores).map(([k, v]) => <div key={k} className="kv"><span>{t('admin.admissions_page.score_at', { stage: label(k) })}</span><b>{v}</b></div>)}
           {row.dob && <div className="kv"><span>{t('admin.admissions_page.date_of_birth')}</span><b>{dateLabel(row.dob)}</b></div>}
           <ClaimLines row={row} />
@@ -385,7 +498,8 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
           {here?.takesSeat && row.offeredOn && <div className="fld"><label>{t('admin.admissions_page.offer')}</label>
             <span className="help" style={{ margin: 0 }}>{row.acceptBy ? t('admin.admissions_page.offered_on_accept_by', { on: dateLabel(row.offeredOn), by: dateLabel(row.acceptBy) }) : t('admin.admissions_page.offered_on', { on: dateLabel(row.offeredOn) })}</span>
             <Checkbox checked={accepted} label={t('admin.admissions_page.family_accepted')} onChange={setAccepted} /></div>}
-          {row.stageOn && <div className="kv"><span>{label(row.stage)}</span><b>{dateLabel(row.stageOn)}</b></div>}
+          {row.stageOn && <div className="kv"><span>{label(row.stage)}</span><b>{row.slot ? slotWhen(row.slot.startsAt, row.slot.place) : dateLabel(row.stageOn)}</b></div>}
+          {here?.needsDate && <SlotPick stage={row.stage} grade={Number(f.gradeSought || row.gradeSought)} value={slotId} keep={row.slot?.id} onChange={(v) => { setSlotId(v); setErr((e) => ({ ...e, slotId: '' })); }} error={err.slotId} />}
           {Object.entries(row.scores).map(([k, v]) => <div key={k} className="kv"><span>{t('admin.admissions_page.score_at', { stage: label(k) })}</span><b>{v}</b></div>)}
           {here?.scored && <Field placeholder={t('admin.admissions_page.score_at_example')} label={t('admin.admissions_page.score_at', { stage: label(row.stage) })} value={score} onChange={(v) => { setScore(v); setErr({}); }} error={err.score} maxLength={20} hint={t('admin.admissions_page.a_mark_or_a_grade')} />}
           {form && <div className="stack" role="group" aria-label={form.title}><label className="help" style={{ margin: 0 }}>{form.title}</label>
@@ -492,7 +606,9 @@ function Ranking({ first, stages, canWrite, onClose, onOpen }: { first: number; 
                 <b className="num">{x.rank}</b>
                 <span style={{ minWidth: 0 }}><b>{x.childName}</b><small className="help" style={{ display: 'block', overflowWrap: 'anywhere' }}>{[x.category ? poolName(x.category) : '', x.guardianName].filter(Boolean).join(' · ')}</small></span>
                 <span className="num">{x.pointTotal}</span><span className="num">{x.score || '–'}</span><span className="num">{x.drawNo ?? '–'}</span>
-                <span><span className="chip">{labelOf(stages, x.stage)}</span></span>
+                <span className="tgrow" style={{ gap: 6 }}><span className="chip">{labelOf(stages, x.stage)}</span>
+                  {x.place === 'seat' && <span className="chip g" data-tip={t('admin.admissions_page.within_seats_tip')}>{t('admin.admissions_page.within_seats')}</span>}
+                  {x.place === 'wait' && <span className="chip a">{t('admin.admissions_page.waitlist_n', { n: x.waitNo ?? 0 })}</span>}</span>
               </div>
             ))}
           </div></div>}

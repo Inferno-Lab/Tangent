@@ -130,3 +130,20 @@ export function seatPools(seats: number, categories: readonly AdmissionCategory[
   const left = (category: string): boolean => { const k = kept.find((x) => x.category === category); return (!!k && k.taken < k.seats) || openTaken < openSeats; };
   return { pools, left };
 }
+
+/**
+ * Where each application in a ranked list stands: an offer already holds its seat; the rest, in order, take a seat kept for
+ * their category, else an open one, while any is left; the others wait, numbered in the same order.
+ */
+export function seatPlaces(pools: readonly { category: string; seats: number | null; taken: number }[], rows: readonly { category: string; holds: boolean }[]):
+  { place: 'held' | 'seat' | 'wait'; waitNo: number | null }[] {
+  const left = new Map(pools.map((p) => [p.category, Math.max(0, (p.seats ?? 0) - p.taken)]));
+  let waiting = 0;
+  return rows.map((r) => {
+    if (r.holds) return { place: 'held', waitNo: null };
+    const pool = r.category && (left.get(r.category) ?? 0) > 0 ? r.category : (left.get('') ?? 0) > 0 ? '' : null;
+    if (pool === null) return { place: 'wait', waitNo: ++waiting };
+    left.set(pool, left.get(pool)! - 1);
+    return { place: 'seat', waitNo: null };
+  });
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, stageName } from './admissions.js';
+import { AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, seatPlaces, seatPools, stageName } from './admissions.js';
 
 describe('a school’s own admission stages', () => {
   it('reads a list saved before stages were its own, and keeps the start and the end for itself', () => {
@@ -12,5 +12,16 @@ describe('a school’s own admission stages', () => {
   it('names grades the school’s way, from its classes', () => {
     expect(gradeChoices([{ grade: 8, name: '8 A', section: 'A' }, { grade: 8, name: '8 B', section: 'B' }, { grade: -1, name: 'Nursery Rose', section: 'Rose' }]))
       .toEqual([{ value: -1, name: 'Nursery' }, { value: 8, name: '8' }]);
+  });
+});
+
+describe('seats and the waitlist', () => {
+  it('gives seats in rank order, a category’s kept seats first, and numbers the rest waiting', () => {
+    // 4 seats, a quarter kept for RTE: 1 RTE seat and 3 open; one open seat is already offered.
+    const { pools } = seatPools(4, [{ key: 'rte', name: 'RTE', share: 25, refLabel: '' }], { '': 1 });
+    expect(seatPlaces(pools, [
+      { category: '', holds: true }, { category: 'rte', holds: false }, { category: 'rte', holds: false },
+      { category: '', holds: false }, { category: '', holds: false }, { category: 'rte', holds: false },
+    ]).map((p) => p.place === 'wait' ? `wait ${p.waitNo}` : p.place)).toEqual(['held', 'seat', 'seat', 'seat', 'wait 1', 'wait 2']);
   });
 });

@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { RoleError, commitImport, deleteRole, exportRows, newId, kindXlsx, ownKind, previewImport, saveRole } from '@tangent/db';
 import {
   PERMISSIONS, PERMISSION_CATALOG, initials, permissionAvailable, type ImportResult, type RoleDefSave,
-  type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, addDays, ageIssue, ageFor, MONTH_DAY, seatPools, type AgeRule, type SeatRule, type AdmissionCategory, type PointRule, type AdmissionRanking, checkAnswers, type ApplyFileStart, type FieldDef, type FormCondition, type CustomValues, type ListItem, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx, type SecondParent } from '@tangent/contracts';
+  type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, fmtDate, schoolToday, addDays, ageIssue, ageFor, MONTH_DAY, seatPools, seatPlaces, schoolZone, type AdmissionSlotPut, type AdmissionSlotRow, type AgeRule, type SeatRule, type AdmissionCategory, type PointRule, type AdmissionRanking, checkAnswers, type ApplyFileStart, type FieldDef, type FormCondition, type CustomValues, type ListItem, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx, type SecondParent } from '@tangent/contracts';
 import { hashPassword, randomToken } from '@tangent/security';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
@@ -274,6 +274,7 @@ export class PeopleService {
 
   private enquiryRow(r: { id: string; child_name: string; grade_sought: number; guardian_name: string; phone: string; email: string | null; source: string; stage: EnquiryStage; test_on: string | null; note: string; student_id: string | null; created_at: Date; scores: Record<string, string> | null; docs: Record<string, string> | null; dob: string | null; stage_at: Date; admission_no: string | null ; second_parent: SecondParent | null;
     category: string; category_ref: string; points: string[]; draw_no: number | null; offered_on: string | null; accept_by: string | null; accepted_on: string | null;
+    slot_id: string | null; slot_at: Date | null; slot_place: string | null;
     form_id: string | null; answers: CustomValues; form_title: string | null; form_fields: FieldDef[] | null; form_conditions: Record<string, FormCondition> | null }, rules: AdmissionRules): EnquiryRow {
     return {
       id: r.id, childName: r.child_name, initials: initials(r.child_name), gradeSought: r.grade_sought, guardianName: r.guardian_name, phone: r.phone, email: r.email, source: r.source,
@@ -282,14 +283,43 @@ export class PeopleService {
       category: r.category, categoryRef: r.category_ref, points: r.points, pointTotal: rules.points.filter((p) => r.points.includes(p.key)).reduce((a, p) => a + p.points, 0),
       drawNo: r.draw_no, offeredOn: r.offered_on, acceptBy: r.accept_by, acceptedOn: r.accepted_on,
       ageIssue: ageIssue(rules.ageRules, rules.cutoff, rules.yearStarts, r.grade_sought, r.dob),
+      slot: r.slot_id ? { id: r.slot_id, startsAt: new Date(r.slot_at!).toISOString(), place: r.slot_place ?? '' } : null,
       form: r.form_id ? { id: r.form_id, title: r.form_title ?? '', fields: r.form_fields ?? [], conditions: r.form_conditions ?? {}, answers: r.answers ?? {} } : null,
     };
   }
 
   private readonly enquirySql = `select e.id, e.child_name, e.grade_sought, e.guardian_name, e.phone, e.email, e.source, e.stage, e.test_on::text, e.note, e.student_id, e.created_at, e.scores, e.docs, e.dob::text,
       e.stage_at, e.second_parent, s.admission_no, e.category, e.category_ref, e.points, e.draw_no, e.offered_on::text, e.accept_by::text, e.accepted_on::text,
-      e.form_id, e.answers, fm.title form_title, fm.fields form_fields, fm.conditions form_conditions
-      from enquiries e left join students s on s.id = e.student_id left join forms fm on fm.id = e.form_id`;
+      e.form_id, e.answers, fm.title form_title, fm.fields form_fields, fm.conditions form_conditions, e.slot_id, sl.starts_at slot_at, sl.place slot_place
+      from enquiries e left join students s on s.id = e.student_id left join forms fm on fm.id = e.form_id left join admission_slots sl on sl.id = e.slot_id`;
+
+  /** The times the school holds its dated stages, newest last, with how many children each has booked. */
+  async slots(t: TenantCtx): Promise<AdmissionSlotRow[]> {
+    const { rows } = await t.pool.query<{ id: string; stage: string; grade: number | null; starts_at: Date; place: string; seats: number; booked: number }>(
+      `select s.*, (select count(*)::int from enquiries e where e.slot_id = s.id and e.stage = s.stage) booked from admission_slots s order by s.starts_at, s.id`);
+    return rows.map((r) => ({ id: r.id, stage: r.stage, grade: r.grade, startsAt: r.starts_at.toISOString(), place: r.place, seats: r.seats, booked: r.booked }));
+  }
+
+  async putSlot(t: TenantCtx, user: User, id: string | null, b: AdmissionSlotPut): Promise<AdmissionSlotRow[]> {
+    const def = (await this.stagesOf(t)).find((s) => s.key === b.stage);
+    if (!def?.needsDate) throw new ApiError('validation', tx('Slots are for a stage held on a day.'), { fields: { stage: tx('Choose a stage held on a day.') } });
+    if (id) {
+      const booked = Number((await t.pool.query<{ n: string }>('select count(*) n from enquiries where slot_id = $1 and stage = (select stage from admission_slots where id = $1)', [id])).rows[0]!.n);
+      if (booked > b.seats) throw new ApiError('conflict', tx('{n} children are booked in this slot already.', { n: booked }), { fields: { seats: tx('At least {n}.', { n: booked }) } });
+      const got = await t.pool.query('update admission_slots set stage = $2, grade = $3, starts_at = $4, place = $5, seats = $6 where id = $1', [id, b.stage, b.grade, b.startsAt, b.place, b.seats]);
+      if (!got.rowCount) throw notFound('That slot');
+    } else await t.pool.query('insert into admission_slots (id, stage, grade, starts_at, place, seats) values ($1,$2,$3,$4,$5,$6)', [newId('asl'), b.stage, b.grade, b.startsAt, b.place, b.seats]);
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'admission.slot', entity: 'admission_slot', entityId: id ?? undefined, detail: { stage: def.name, at: b.startsAt, seats: b.seats } });
+    return this.slots(t);
+  }
+
+  /** A slot goes; the children booked in it keep their day and are left to be booked again. */
+  async deleteSlot(t: TenantCtx, user: User, id: string): Promise<AdmissionSlotRow[]> {
+    const got = await t.pool.query('delete from admission_slots where id = $1', [id]);
+    if (!got.rowCount) throw notFound('That slot');
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'admission.slot_removed', entity: 'admission_slot', entityId: id });
+    return this.slots(t);
+  }
 
   /** The school's admission form: the newest open form asked with every application, still before its closing day. */
   private async admissionForm(t: TenantCtx): Promise<{ id: string; title: string; intro: string; fields: FieldDef[]; conditions: Record<string, FormCondition> } | null> {
@@ -378,9 +408,13 @@ export class PeopleService {
     const all = (await t.pool.query(`${this.enquirySql} where e.grade_sought = $1 and e.stage not in ('enrolled', 'declined')`, [grade])).rows.map((r) => this.enquiryRow(r, rules));
     const scoreOf = (r: EnquiryRow) => scored.map((k) => r.scores[k]).find((x) => x) ?? '';
     const num = (s: string) => { const n = Number.parseFloat(s); return Number.isFinite(n) ? n : -Infinity; };
-    const rows = all.map((r) => ({ ...r, score: scoreOf(r) })).sort((a, b) => b.pointTotal - a.pointTotal || num(b.score) - num(a.score)
-      || (a.drawNo ?? Number.MAX_SAFE_INTEGER) - (b.drawNo ?? Number.MAX_SAFE_INTEGER) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).map((r, i) => ({ ...r, rank: i + 1 }));
+    const sorted = all.map((r) => ({ ...r, score: scoreOf(r) })).sort((a, b) => b.pointTotal - a.pointTotal || num(b.score) - num(a.score)
+      || (a.drawNo ?? Number.MAX_SAFE_INTEGER) - (b.drawNo ?? Number.MAX_SAFE_INTEGER) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
     const s = await this.seats(t, rules, grade);
+    // The seats count offers already made, so a holder's seat is in `taken` and the walk passes over it.
+    const holding = new Set(stages.filter((x) => x.takesSeat).map((x) => x.key));
+    const places = s ? seatPlaces(s.pools, sorted.map((r) => ({ category: r.category, holds: holding.has(r.stage) }))) : [];
+    const rows = sorted.map((r, i) => ({ ...r, rank: i + 1, place: places[i]?.place ?? null, waitNo: places[i]?.waitNo ?? null }));
     const drawn = (await t.pool.query<{ at: Date | null }>("select max(drawn_at) at from enquiries where grade_sought = $1 and stage not in ('enrolled', 'declined')", [grade])).rows[0]?.at ?? null;
     return { grade, seats: s?.seats ?? null, pools: s?.pools ?? [], rows, drawnOn: drawn ? drawn.toISOString() : null };
   }
@@ -421,10 +455,22 @@ export class PeopleService {
     if (moving && !['enquiry', 'declined', ...stages.map((s) => s.key)].includes(body.stage!)) throw new ApiError('validation', tx('Your school does not use that stage.'));
     const stage = body.stage ?? cur.stage;
     const def = stages.find((s) => s.key === stage);
+    // A slot belongs to the stage too: booking one gives the stage its day; moving on leaves the last one.
+    let slotId = moving ? body.slotId ?? null : body.slotId === undefined ? cur.slot?.id ?? null : body.slotId;
+    let slotOn: string | null = null;
+    if (slotId && (moving || slotId !== cur.slot?.id)) {
+      const sl = (await t.pool.query<{ stage: string; grade: number | null; seats: number; day: string; booked: number }>(
+        `select s.stage, s.grade, s.seats, (s.starts_at at time zone $3)::date::text as day, (select count(*)::int from enquiries e where e.slot_id = s.id and e.id <> $2 and e.stage = s.stage) booked
+         from admission_slots s where s.id = $1`, [slotId, id, schoolZone()])).rows[0];
+      if (!sl) throw new ApiError('validation', tx('That slot is no longer there. Pick another.'), { fields: { slotId: tx('Pick another slot.') } });
+      if (sl.stage !== stage || (sl.grade !== null && sl.grade !== (body.gradeSought ?? cur.gradeSought))) throw new ApiError('validation', tx('That slot is for another stage or grade.'), { fields: { slotId: tx('Pick another slot.') } });
+      if (sl.booked >= sl.seats) throw new ApiError('conflict', tx('That slot is full. Pick another, or add seats to it.'), { fields: { slotId: tx('This slot is full.') } });
+      slotOn = sl.day;
+    } else if (slotId) slotOn = cur.stageOn;
     // The day belongs to the stage: moving on clears the last one's, and a stage that happens on a day needs one.
-    let stageOn = moving ? body.stageOn ?? null : body.stageOn === undefined ? cur.stageOn : body.stageOn;
+    let stageOn = slotOn ?? (moving ? body.stageOn ?? null : body.stageOn === undefined ? cur.stageOn : body.stageOn);
     if (def?.needsDate && !stageOn) throw new ApiError('validation', tx('Pick the day of “{stage}”.', { stage: def.name }), { fields: { stageOn: tx('Pick the day.') } });
-    if (!def?.needsDate) stageOn = null;
+    if (!def?.needsDate) { stageOn = null; slotId = null; }
     const scores = { ...cur.scores };
     if (body.score !== undefined) {
       if (!def?.scored) throw new ApiError('validation', tx('This stage has no score.'), { fields: { score: tx('No score here.') } });
@@ -467,14 +513,15 @@ export class PeopleService {
          phone = coalesce($8, phone), email = case when $9::text is null then email else nullif($9, '') end, source = coalesce($10, source), scores = $11, docs = $12, updated_at = now(),
          stage_at = case when $13 then now() else stage_at end, second_parent = case when $14 then $15::jsonb else second_parent end,
          dob = case when $16 then $17::date else dob end, category = $18, category_ref = $19, points = $20, offered_on = $21, accept_by = $22, accepted_on = $23,
-         form_id = $24, answers = $25 where id = $1`,
+         form_id = $24, answers = $25, slot_id = $26 where id = $1`,
       [id, stage, stageOn, body.note ?? cur.note, body.childName ?? null, body.gradeSought ?? null, body.guardianName ?? null, body.phone ? this.settings.phone(t, body.phone) : null, body.email ?? null, body.source ?? null,
         JSON.stringify(scores), JSON.stringify(docs), moving, body.second !== undefined, this.second(t, body.second), body.dob !== undefined, body.dob ?? null,
-        c.category, c.ref, JSON.stringify(c.points), offer.on, offer.by, offer.accepted, form?.id ?? null, JSON.stringify(form?.answers ?? {})]);
+        c.category, c.ref, JSON.stringify(c.points), offer.on, offer.by, offer.accepted, form?.id ?? null, JSON.stringify(form?.answers ?? {}), slotId]);
+    const slotAt = slotId ? (await t.pool.query<{ at: Date; place: string }>('select starts_at at, place from admission_slots where id = $1', [slotId])).rows[0] ?? null : null;
     if (moving && def?.tellFamily && (cur.phone || cur.email)) {
       const school = (await this.settings.effective(t)).school.name;
       await this.messenger.notify(t, seat ? 'admissions.offer' : 'admissions.stage',
-        [{ to: cur.phone, email: cur.email, vars: { child: cur.childName, stage: def.name, date: () => stageOn ? fmtDate(stageOn, 'day') : '', school,
+        [{ to: cur.phone, email: cur.email, vars: { child: cur.childName, stage: def.name, date: () => slotAt ? tx('{day} at {time}{place}', { day: fmtDate(slotAt.at, 'day'), time: fmtDate(slotAt.at, 'time'), place: slotAt.place ? ` · ${slotAt.place}` : '' }) : stageOn ? fmtDate(stageOn, 'day') : '', school,
           acceptBy: () => offer.by ? tx('Please accept it by {date}.', { date: fmtDate(offer.by, 'day') }) : '' } }]);
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: moving ? 'admission.moved' : 'admission.changed', entity: 'enquiry', entityId: id, detail: { child: cur.childName, to: stage } });

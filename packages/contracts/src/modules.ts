@@ -254,6 +254,8 @@ export interface EnquiryRow {
   stage: EnquiryStage;
   /** The day of the stage it is in, when that stage happens on a day (a test, an interview). */
   stageOn: string | null;
+  /** The slot booked at a stage held in slots (an entrance test at 10:00 in the hall). */
+  slot: { id: string; startsAt: string; place: string } | null;
   /** Scores written down at scored stages, by stage key. */
   scores: Record<string, string>;
   /** Documents received, by name, with the day each came in. */
@@ -319,6 +321,8 @@ export const EnquiryPatch = z.object({
   source: z.string().trim().min(1).max(40).optional(),
   stage: z.string().trim().min(1).max(24).optional(),
   stageOn: IsoDate.nullable().optional(),
+  /** A slot of the stage it is in; its day becomes the stage's day. Null takes the child out of it. */
+  slotId: z.string().nullable().optional(),
   /** The score at the stage it is in (a mark, a grade, "passed"); empty clears it. */
   score: z.string().trim().max(20).optional(),
   /** Documents ticked (true) or unticked (false) as received. */
@@ -370,6 +374,17 @@ export type ApplyFileStart = z.infer<typeof ApplyFileStart>;
 export const EnquiryEnrol = z.object({ classId: z.string().min(1, 'Choose a class'), dob: IsoDate });
 export type EnquiryEnrol = z.infer<typeof EnquiryEnrol>;
 
+/** A time a stage is held (an entrance test, an interaction), for a grade or any, with how many children it takes. */
+export const AdmissionSlotPut = z.object({
+  stage: z.string().min(1, 'Choose a stage'),
+  grade: z.number().int().min(-5).max(20).nullable().default(null),
+  startsAt: z.string().datetime({ offset: true, message: 'Pick the day and time' }),
+  place: z.string().trim().max(80, 'At most 80 characters').default(''),
+  seats: z.number({ message: 'How many children' }).int().min(1, 'At least 1').max(500, 'At most 500'),
+});
+export type AdmissionSlotPut = z.infer<typeof AdmissionSlotPut>;
+export interface AdmissionSlotRow extends AdmissionSlotPut { id: string; booked: number }
+
 export const AdmissionGrade = z.object({ grade: z.number({ message: 'Choose a grade' }).int().min(-5).max(20) });
 export type AdmissionGrade = z.infer<typeof AdmissionGrade>;
 
@@ -378,7 +393,8 @@ export interface AdmissionRanking {
   grade: number;
   seats: number | null;
   pools: { category: string; seats: number | null; taken: number }[];
-  rows: (EnquiryRow & { rank: number; score: string })[];
+  /** `place`: where each stands against the seats (null when the grade has no limit); `waitNo` its place on the waitlist. */
+  rows: (EnquiryRow & { rank: number; score: string; place: 'held' | 'seat' | 'wait' | null; waitNo: number | null })[];
   drawnOn: string | null;
 }
 

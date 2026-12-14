@@ -322,6 +322,40 @@ describe('admissions', () => {
       await h.setSettings({ 'admissions.onlineForm': false, 'admissions.categories': [], 'admissions.stages': ['applied', 'test', 'offer'] });
     }
   }, 60_000);
+  it('books children into the times a test is held, one seat each, and tells the family the time', async () => {
+    await h.setSettings({ 'admissions.stages': [{ key: 'applied', name: 'Applied' }, { key: 'test', name: 'Entrance test', needsDate: true, scored: true, tellFamily: true }, { key: 'offer', name: 'Offer' }] });
+    const made: string[] = [];
+    try {
+      expect((await send('POST', '/v1/admissions/slots', { stage: 'applied', startsAt: '2031-01-11T04:30:00Z', seats: 2 })).json.fields).toHaveProperty('stage');
+      const slots = (await send('POST', '/v1/admissions/slots', { stage: 'test', grade: 6, startsAt: '2031-01-11T04:30:00Z', place: 'Main hall', seats: 1 })).json;
+      const slot = slots.find((x: any) => x.startsAt === '2031-01-11T04:30:00.000Z');
+      expect(slot).toMatchObject({ stage: 'test', grade: 6, seats: 1, booked: 0 });
+      const kid = async (name: string, grade = 6) => { const r = (await send('POST', '/v1/admissions', { childName: name, gradeSought: grade, guardianName: 'Slot Parent', phone: '+91 98220 77301' })).json; made.push(r.id); return r; };
+      const [a, b, c] = [await kid('Slot One'), await kid('Slot Two'), await kid('Slot Three', 7)];
+      const booked = (await send('PATCH', `/v1/admissions/${a.id}`, { stage: 'test', slotId: slot.id })).json;
+      expect(booked.slot, JSON.stringify(booked)).toMatchObject({ id: slot.id, place: 'Main hall' });
+      expect(booked.stageOn).toBe(schoolToday(new Date('2031-01-11T04:30:00Z')));
+      expect((await h.registry.query("select 1 from message_log where message_key = 'admissions.stage' and body like $1", ['%Slot One%Main hall%'])).rowCount).toBeGreaterThan(0);
+      const full = await send('PATCH', `/v1/admissions/${b.id}`, { stage: 'test', slotId: slot.id });
+      expect(full.status).toBe(409);
+      expect(full.json.fields).toHaveProperty('slotId');
+      expect((await send('PATCH', `/v1/admissions/${c.id}`, { stage: 'test', slotId: slot.id })).json.fields, 'a slot for grade 6 only').toHaveProperty('slotId');
+      expect((await get('/v1/admissions/slots')).json.find((x: any) => x.id === slot.id).booked).toBe(1);
+      expect((await send('PUT', `/v1/admissions/slots/${slot.id}`, { stage: 'test', grade: 6, startsAt: slot.startsAt, place: 'Main hall', seats: 0 })).status).toBe(400);
+      await send('PUT', `/v1/admissions/slots/${slot.id}`, { stage: 'test', grade: 6, startsAt: slot.startsAt, place: 'Main hall', seats: 2 });
+      expect((await send('PATCH', `/v1/admissions/${b.id}`, { stage: 'test', slotId: slot.id })).status).toBe(200);
+      // Moving on leaves the slot, and its seat is free again.
+      expect((await send('PATCH', `/v1/admissions/${a.id}`, { stage: 'offer' })).json.slot).toBeNull();
+      expect((await get('/v1/admissions/slots')).json.find((x: any) => x.id === slot.id).booked).toBe(1);
+      // A removed slot leaves the child's day.
+      await send('DELETE', `/v1/admissions/slots/${slot.id}`);
+      expect((await get('/v1/admissions')).json.find((e: any) => e.id === b.id)).toMatchObject({ slot: null, stageOn: booked.stageOn });
+    } finally {
+      for (const id of made) await send('PATCH', `/v1/admissions/${id}`, { stage: 'declined' });
+      await h.setSettings({ 'admissions.stages': ['applied', 'test', 'offer'] });
+    }
+  }, 60_000);
+
   it('checks age by grade, keeps seats and their categories, ranks by points and a recorded draw, and dates the offer', async () => {
     const starts = (await h.schoolSql<{ starts: string }>('select starts_on::text starts from academic_years order by starts_on desc limit 1'))[0]!.starts;
     // On 31 March of the admission year, a child born 3 February 2018 is this many years old.
@@ -369,6 +403,8 @@ describe('admissions', () => {
       const first = await rank();
       expect(first.rows.map((r: any) => r.childName)).toEqual(['Best Child', 'Near Child', 'Far Child', 'Rte Child', 'Last Child']);
       expect(first.pools).toEqual([{ category: '', seats: 3, taken: 0 }, { category: 'rte', seats: 1, taken: 0 }]);
+      // In this order the three open seats and the RTE one are filled; the fifth child waits first in line.
+      expect(first.rows.map((r: any) => r.place === 'wait' ? `wait ${r.waitNo}` : r.place)).toEqual(['seat', 'seat', 'seat', 'seat', 'wait 1']);
       // Lots are drawn once, kept in the log, and break the tie between the two with no points.
       const drawn = (await send('POST', '/v1/admissions/draw', { grade: 14 })).json;
       expect(drawn.drawnOn).toBeTruthy();
@@ -383,7 +419,9 @@ describe('admissions', () => {
       expect((await offer(e.id)).status).toBe(409);
       const ra = (await offer(a.id)).json;
       expect(ra).toMatchObject({ offeredOn: schoolToday(), acceptBy: addDays(schoolToday(), 7), acceptedOn: null });
-      expect((await rank()).pools).toEqual([{ category: '', seats: 3, taken: 3 }, { category: 'rte', seats: 1, taken: 1 }]);
+      const full = await rank();
+      expect(full.pools).toEqual([{ category: '', seats: 3, taken: 3 }, { category: 'rte', seats: 1, taken: 1 }]);
+      expect(full.rows.map((r: any) => r.place)).toEqual(['held', 'held', 'held', 'held', 'wait']);
       expect((await h.registry.query("select 1 from message_log where message_key = 'admissions.offer' and body like $1", ['%Rte Child%accept it by%'])).rowCount).toBeGreaterThan(0);
       expect((await send('PATCH', `/v1/admissions/${b.id}`, { accepted: true })).json.acceptedOn).toBe(schoolToday());
       expect((await send('PATCH', `/v1/admissions/${e.id}`, { accepted: true })).status).toBe(400);
