@@ -210,6 +210,17 @@ class ExamRepository {
     );
   }
 
+  /// A class's ratings beside the marks and each child's remark, for its teacher (exams.reportCards).
+  Future<ReportAreas> reportAreas(String classId) async =>
+      ReportAreas.fromJson(Map<String, dynamic>.from(await _remote.get('/classes/$classId/report-areas') as Map));
+
+  /// Saves one child's ratings for a term and their remark (area ''); an empty value takes one away.
+  Future<ReportAreas> rate(String classId, {required String? termId, required List<({String studentId, String area, String value})> ratings}) async =>
+      ReportAreas.fromJson(Map<String, dynamic>.from(await _remote.put('/classes/$classId/report-areas', {
+        'termId': termId,
+        'ratings': [for (final r in ratings) {'studentId': r.studentId, 'area': r.area, 'value': r.value}],
+      }) as Map));
+
   Future<void> saveMarks({
     required String classId,
     required String subject,

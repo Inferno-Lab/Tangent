@@ -533,3 +533,52 @@ class AttendanceStanding {
   final String note;
   final bool canAsk;
 }
+
+/// A class's report-card ratings beside the marks, as its teacher keeps them: the terms, the areas the school rates (each with
+/// its scale, or none for a sentence), and every child's ratings by term and their remark for the year.
+class ReportAreas {
+  const ReportAreas({required this.className, required this.terms, required this.areas, required this.released, required this.students});
+
+  factory ReportAreas.fromJson(Map<String, dynamic> j) => ReportAreas(
+    className: j['className'] as String? ?? '',
+    terms: [for (final t in j['terms'] as List? ?? const []) (id: '${(t as Map)['id']}', name: '${t['name']}')],
+    areas: [
+      for (final a in j['areas'] as List? ?? const [])
+        (key: '${(a as Map)['key']}', name: '${a['name']}', group: '${a['group'] ?? ''}', scale: [for (final v in a['scale'] as List? ?? const []) '$v']),
+    ],
+    released: j['releasedAt'] != null,
+    students: [
+      for (final s in j['students'] as List? ?? const [])
+        ReportAreasStudent(
+          id: '${(s as Map)['studentId']}',
+          name: '${s['name']}',
+          rollNo: '${s['rollNo'] ?? ''}',
+          remark: '${s['remark'] ?? ''}',
+          ratings: {
+            for (final e in (s['areas'] as Map? ?? const {}).entries)
+              '${e.key}': {for (final r in (e.value as Map).entries) '${r.key}': '${r.value}'},
+          },
+        ),
+    ],
+  );
+
+  final String className;
+  final List<({String id, String name})> terms;
+  final List<({String key, String name, String group, List<String> scale})> areas;
+
+  /// The year's results are out to families: nothing changes until the office takes them back.
+  final bool released;
+  final List<ReportAreasStudent> students;
+}
+
+class ReportAreasStudent {
+  const ReportAreasStudent({required this.id, required this.name, required this.rollNo, required this.remark, required this.ratings});
+
+  final String id;
+  final String name;
+  final String rollNo;
+  final String remark;
+
+  /// What each area was rated, by term id ('' where the school has no terms) and area key.
+  final Map<String, Map<String, String>> ratings;
+}

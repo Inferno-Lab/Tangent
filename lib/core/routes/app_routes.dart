@@ -47,6 +47,7 @@ abstract final class AppRoutes {
   static const teacherAssign = '/teacher/homework/assign';
   static const teacherGrade = '/teacher/grading';
   static const teacherMarks = '/teacher/marks/:classId';
+  static const teacherReport = '/teacher/report/:classId';
   static const teacherNotice = '/teacher/notice';
   static const teacherRoster = '/teacher/class/:classId';
 }

@@ -296,6 +296,9 @@ class MoreView extends GetView<MoreController> {
           if (_open('timetable')) MoreTile(AppIcons.timetable, 'quick.timetable'.tr, () => go(AppRoutes.timetable)),
           if (SchoolConfig.has('exams') && cls != null)
             MoreTile(AppIcons.exams, 'more.marks'.tr, () => go(AppRoutes.teacherMarks.replaceFirst(':classId', cls.id))),
+          // The report beside the marks is the class teacher's to write: their own class only.
+          if (SchoolConfig.hasFeature('exams.reportCards') && staff?.own != null)
+            MoreTile(AppIcons.reportCard, 'more.report'.tr, () => go(AppRoutes.teacherReport.replaceFirst(':classId', staff!.own!.id))),
           if (_open('diary')) MoreTile(AppIcons.diary, 'menu.diary'.tr, () => go(AppRoutes.teacherDiary)),
           if (SchoolConfig.has('ptm')) MoreTile(AppIcons.meetings, 'menu.meetings'.tr, () => go(AppRoutes.teacherMeetings)),
           if (cls != null) MoreTile(AppIcons.students, 'more.students'.tr, () => go(AppRoutes.teacherRoster.replaceFirst(':classId', cls.id))),

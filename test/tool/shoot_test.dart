@@ -30,6 +30,7 @@ import 'package:tangent/features/auth/widgets/welcome_overlay.dart';
 import 'package:tangent/features/dashboard/widgets/child_switcher.dart';
 import 'package:tangent/features/fees/controllers/fees_controller.dart';
 import 'package:tangent/features/shell/controllers/shell_controller.dart';
+import 'package:tangent/features/teacher_tools/controllers/report_areas_controller.dart';
 
 import '../support/harness.dart';
 
@@ -364,6 +365,20 @@ void main() {
       Get.toNamed<void>(AppRoutes.teacherMarks.replaceFirst(':classId', mine.first.id))?.ignore();
       await _settle(tester);
       await _save(tester, '${_roleName}_r${(i++).toString().padLeft(2, '0')}_teacher_marks');
+      Get.back<void>();
+      await _settle(tester);
+      // The report beside the marks, and one child's ratings and remark (exams.reportCards).
+      Get.toNamed<void>(AppRoutes.teacherReport.replaceFirst(':classId', mine.first.id))?.ignore();
+      await _settle(tester);
+      await _save(tester, '${_roleName}_r${(i++).toString().padLeft(2, '0')}_teacher_report');
+      final first = Get.isRegistered<ReportAreasController>() ? Get.find<ReportAreasController>().view?.students.firstOrNull?.name : null;
+      if (const bool.fromEnvironment('SHOOT_POPUPS') && first != null && find.text(first).evaluate().isNotEmpty) {
+        await tester.tap(find.text(first).first);
+        await _settle(tester);
+        await _save(tester, '${_roleName}_popup_report_rate');
+        Get.back<void>();
+        await _settle(tester);
+      }
       Get.back<void>();
       await _settle(tester);
     }

@@ -341,6 +341,34 @@ export class YearResultsService {
   }
 }
 
+/** A teacher rates their class's areas (co-scholastic, personal qualities) and writes each child's remark from the app. */
+@Controller('v1/f/classes/:classId/report-areas')
+@RequireModule('exams.reportCards')
+export class TeacherAreasController {
+  constructor(private readonly results: YearResultsService) {}
+
+  @Get()
+  async get(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('classId') classId: string): Promise<AreasView> {
+    if (!u.permissions.includes('exams.write')) throw forbidden(tx('You are not allowed to enter marks.'));
+    await mayTeach(t, u, classId);
+    return areasView(await this.results.ofClass(t, classId));
+  }
+
+  @Put()
+  async put(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('classId') classId: string, @Body(new ZodPipe(AreasPut.omit({ classId: true }))) b: Omit<AreasPut, 'classId'>): Promise<AreasView> {
+    if (!u.permissions.includes('exams.write')) throw forbidden(tx('You are not allowed to enter marks.'));
+    return areasView(await this.results.rate(t, u, { ...b, classId }));
+  }
+}
+/** What the app needs to rate a class: its terms, the areas in the reader's language, and each child's ratings and remark. */
+type AreasView = { className: string; terms: { id: string; name: string }[]; areas: { key: string; name: string; group: string; scale: string[] }[]; releasedAt: string | null;
+  students: { studentId: string; name: string; rollNo: string; remark: string; areas: Record<string, Record<string, string>> }[] };
+const areasView = (r: YearResults): AreasView => ({
+  className: r.className, terms: r.terms, releasedAt: r.releasedAt,
+  areas: r.areas.map((a) => ({ key: a.key, name: itemName(a), group: a.group, scale: a.scale })),
+  students: r.students.map((s) => ({ studentId: s.studentId, name: s.name, rollNo: s.rollNo, remark: s.remark, areas: s.areas })),
+});
+
 @Controller('v1/results/year')
 @RequireModule('exams.reportCards')
 export class YearResultsController {

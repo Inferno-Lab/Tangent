@@ -67,6 +67,21 @@ describe('the year’s result', () => {
     expect((await rate('art', 'A')).status).toBe(200);
     expect((await rate('', 'Keep it up.')).json.students.find((s: any) => s.studentId === kids[0].studentId)).toMatchObject({ remark: 'Keep it up.', areas: { [term ?? '']: { art: 'A' } } });
 
+    // A class teacher rates their own class from the app and writes each child's remark; another class is not theirs.
+    const teacher = await h.login(h.people.classTeacher.email);
+    const own = (await h.schoolSql<{ id: string }>('select c.id from classes c join users u on u.id = c.class_teacher_id where lower(u.email) = lower($1) limit 1', [h.people.classTeacher.email]))[0]!.id;
+    const other = (await h.schoolSql<{ id: string }>('select id from classes where id <> $1 and coalesce(class_teacher_id, \'\') <> (select class_teacher_id from classes where id = $1) limit 1', [own]))[0]!.id;
+    const mine = await call('GET', `/v1/f/classes/${own}/report-areas`, undefined, teacher);
+    expect(mine.status, mine.text).toBe(200);
+    expect(mine.json.areas.map((a: any) => a.key)).toContain('art');
+    expect(Object.keys(mine.json.students[0])).not.toContain('subjects');
+    const child = mine.json.students[0].studentId;
+    const put = await call('PUT', `/v1/f/classes/${own}/report-areas`, { termId: mine.json.terms[0]?.id ?? null, ratings: [{ studentId: child, area: 'art', value: 'B' }, { studentId: child, area: '', value: 'Reads well.' }] }, teacher);
+    expect(put.status, put.text).toBe(200);
+    expect(put.json.students.find((x: any) => x.studentId === child)).toMatchObject({ remark: 'Reads well.', areas: { [mine.json.terms[0]?.id ?? '']: { art: 'B' } } });
+    expect((await call('GET', `/v1/f/classes/${other}/report-areas`, undefined, teacher)).status).toBe(403);
+    expect((await call('PUT', `/v1/f/classes/${other}/report-areas`, { termId: null, ratings: [{ studentId: child, area: '', value: 'x' }] }, teacher)).status).toBe(403);
+
     const out = await call('POST', `/v1/results/year/${classId}/release`);
     expect(out.status, out.text).toBe(200);
     expect(out.json.results.releasedAt).toBeTruthy();

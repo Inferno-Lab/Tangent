@@ -1170,6 +1170,7 @@
  "more.service_book_line": "क्वालिफ़िकेशन, इंक्रीमेंट और डॉक्यूमेंट",
  "more.payslips": "आपकी पे-स्लिप",
  "more.payslips_line": "हर महीने की सैलरी, और उससे क्या कटा",
+ "more.report": "रिपोर्ट कार्ड",
  "nav.academics": "पढ़ाई",
  "nav.chat": "चैट",
  "nav.classes": "क्लास",
@@ -1994,5 +1995,17 @@
  "correct.field_blood_group": "ब्लड ग्रुप",
  "correct.status_pending": "स्कूल का इंतज़ार",
  "correct.status_approved": "सुधार दिया",
- "correct.status_rejected": "सुधारा नहीं गया"
+ "correct.status_rejected": "सुधारा नहीं गया",
+ "report.title": "रिपोर्ट कार्ड",
+ "report.empty": "इस क्लास में अभी कोई स्टूडेंट नहीं है",
+ "report.empty_body": "स्कूल आपकी क्लास में स्टूडेंट जोड़ दे, तो यहाँ हर एक को रेटिंग दें और उनका रिमार्क लिखें।",
+ "report.released": "साल का रिज़ल्ट पेरेंट्स को भेजा जा चुका है। कुछ बदलना हो तो ऑफ़िस से उसे वापस लेने को कहें।",
+ "report.rated": "@of में से @n रेट किए",
+ "report.remark_written": "रिमार्क लिखा",
+ "report.no_remark": "अभी रिमार्क नहीं",
+ "report.area_hint": "रिपोर्ट के लिए एक वाक्य",
+ "report.remark": "साल का रिमार्क",
+ "report.remark_hint": "जो पेरेंट्स रिपोर्ट कार्ड पर पढ़ेंगे",
+ "report.save": "सेव करें",
+ "report.saved": "सेव हो गया"
 }

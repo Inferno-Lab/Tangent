@@ -150,6 +150,7 @@ class AppPages {
     _teacher(AppRoutes.teacherAssign, const AssignHomeworkView(), AssignHomeworkBinding()),
     _teacher(AppRoutes.teacherGrade, const GradingView(), GradingBinding()),
     _teacher(AppRoutes.teacherMarks, const MarksEntryView(), MarksEntryBinding()),
+    _teacher(AppRoutes.teacherReport, const ReportAreasView(), ReportAreasBinding()),
     _teacher(AppRoutes.teacherNotice, const PostNoticeView(), PostNoticeBinding()),
   ];
 

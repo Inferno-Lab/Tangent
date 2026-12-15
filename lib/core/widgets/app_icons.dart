@@ -9,6 +9,7 @@ abstract final class AppIcons {
   static const IconData timetable = PhosphorIconsRegular.table;
   static const IconData homework = PhosphorIconsRegular.notebook;
   static const IconData exams = PhosphorIconsRegular.exam;
+  static const IconData reportCard = PhosphorIconsRegular.clipboardText;
   static const IconData students = PhosphorIconsRegular.student;
   static const IconData staff = PhosphorIconsRegular.identificationBadge;
   static const IconData admissions = PhosphorIconsRegular.userPlus;

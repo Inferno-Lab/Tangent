@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import 'package:tangent/features/teacher_tools/controllers/report_areas_controller.dart';
 import 'package:tangent/features/teacher_tools/controllers/roster_controller.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 
@@ -25,6 +26,11 @@ class GradingBinding extends Bindings {
 class MarksEntryBinding extends Bindings {
   @override
   void dependencies() => Get.lazyPut(MarksEntryController.new, fenix: true);
+}
+
+class ReportAreasBinding extends Bindings {
+  @override
+  void dependencies() => Get.lazyPut(ReportAreasController.new, fenix: true);
 }
 
 class PostNoticeBinding extends Bindings {

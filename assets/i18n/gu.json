@@ -1170,6 +1170,7 @@
  "more.service_book_line": "લાયકાત, ઇન્ક્રીમેન્ટ અને ડૉક્યુમેન્ટ",
  "more.payslips": "તમારી પે-સ્લિપ",
  "more.payslips_line": "દર મહિનાનો પગાર, અને તેમાંથી શું કપાયું",
+ "more.report": "રિપોર્ટ કાર્ડ",
  "nav.academics": "ભણતર",
  "nav.chat": "ચૅટ",
  "nav.classes": "ક્લાસ",
@@ -1994,5 +1995,17 @@
  "correct.field_blood_group": "બ્લડ ગ્રુપ",
  "correct.status_pending": "સ્કૂલની રાહ",
  "correct.status_approved": "સુધારી દીધું",
- "correct.status_rejected": "સુધાર્યું નથી"
+ "correct.status_rejected": "સુધાર્યું નથી",
+ "report.title": "રિપોર્ટ કાર્ડ",
+ "report.empty": "આ વર્ગમાં હજી કોઈ સ્ટુડન્ટ નથી",
+ "report.empty_body": "સ્કૂલ તમારા વર્ગમાં સ્ટુડન્ટ ઉમેરે પછી અહીં દરેકને રેટિંગ આપો અને તેમનો રિમાર્ક લખો.",
+ "report.released": "વર્ષનું પરિણામ વાલીઓને મોકલાઈ ગયું છે. કંઈ બદલવું હોય તો ઑફિસને તે પાછું લેવા કહો.",
+ "report.rated": "@of માંથી @n રેટ કર્યા",
+ "report.remark_written": "રિમાર્ક લખ્યો",
+ "report.no_remark": "હજી રિમાર્ક નથી",
+ "report.area_hint": "રિપોર્ટ માટે એક વાક્ય",
+ "report.remark": "વર્ષનો રિમાર્ક",
+ "report.remark_hint": "જે વાલી રિપોર્ટ કાર્ડ પર વાંચશે",
+ "report.save": "સેવ કરો",
+ "report.saved": "સેવ થયું"
 }
