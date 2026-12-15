@@ -3256,6 +3256,7 @@
  "admin.year_page.repeating_from_results": "જેમના વર્ષના રિઝલ્ટમાં વર્ષ ફરી ભણવાનું છે, તેઓ અહીં પહેલેથી છે. આગળ મોકલવા નામ પર ટૅપ કરો.",
  "admin.year_page.raise_fees": "ફી કેટલા % વધારવી",
  "admin.year_page.raise_fees_hint": "આવતા વર્ષની ફી આ વર્ષ પરથી શરૂ થાય છે. વર્ષ શરૂ થાય તે પહેલાં ફી → ફી સ્ટ્રક્ચરમાં દરેક બદલી શકો.",
+ "admin.year_page.retaking_move_up": "{n, plural, one {# સ્ટુડન્ટ} other {# સ્ટુડન્ટ}} ફરી પરીક્ષાની રાહ જુએ છે અને ક્લાસ સાથે આગળ જશે: {names}. જેમને રોકવાના છે તેમને ઉમેરો.",
  "admin.year_tabs.open": "{name} ખોલો",
  "admin.year_tabs.didnt_load": "લોડ થયું નહીં",
  "admin.year_tabs.now_small": "હમણાં",

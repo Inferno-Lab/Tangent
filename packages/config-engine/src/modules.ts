@@ -158,7 +158,7 @@ export const MODULES: ModuleManifest[] = localized([
       P('forms', 'Forms', 'forms', 'G K', '/forms', 'Home', ['forms.read']),
       P('rep', 'Reports', 'reports', 'G R', '/reports', 'Home', ['reports.read'], { tabs: [{ key: 'attendance', label: 'Attendance', feature: 'attendance', anyOf: ['attendance.read'] }, { key: 'money', label: 'Money', feature: 'fees', anyOf: ['fees.read'] }, { key: 'learning', label: 'Learning', anyOf: ['exams.read', 'homework.read'] }, { key: 'people', label: 'People', anyOf: ['students.read'] }, { key: 'registers', label: 'Registers' }, { key: 'government', label: 'Government' }], settings: ['reports.registers'] }),
       P('year', 'Academic year', 'year', 'G Y', '/year', 'School', ['settings.read', 'setup.write', 'year.manage'], {
-        settings: ['calendar.weeklyOff', 'calendar.weeksOffDay', 'calendar.weeksOff', 'calendar.studentsAway', 'calendar.weekStarts', 'classes.mediums', 'classes.subjectKinds', 'classes.wings', 'dashboard.rollClasses', 'classes.schoolEdits', 'calendar.schoolEdits'],
+        settings: ['calendar.weeklyOff', 'calendar.weeksOffDay', 'calendar.weeksOff', 'calendar.studentsAway', 'calendar.weekStarts', 'classes.mediums', 'classes.subjectKinds', 'classes.wings', 'dashboard.rollClasses', 'classes.schoolEdits', 'calendar.schoolEdits', 'year.rollOrder'],
         tabs: [{ key: 'terms', label: 'Years and terms' }, { key: 'holidays', label: 'Holidays' }, { key: 'classes', label: 'Classes' }, { key: 'subjects', label: 'Subjects' }, { key: 'options', label: 'Options', feature: 'school.options', anyOf: ['students.read'] }, { key: 'bells', label: 'Bell times' }, { key: 'year-end', label: 'Year-end', anyOf: ['year.manage'] }],
       }),
       P('profile', 'School profile', 'setup', 'G ,', '/profile', 'School', ['settings.read'], {
@@ -170,7 +170,7 @@ export const MODULES: ModuleManifest[] = localized([
       P('move', 'Moving in', 'moving', 'G U', '/moving-in', 'School', ['setup.write'], { untilLive: true }),
     ],
     app: [A('dock', 'home', 'Home', EVERYONE)],
-    settings: ['classes.schoolEdits', 'classes.mediums', 'classes.subjectKinds', 'classes.wings', 'calendar.weeklyOff', 'calendar.weeksOffDay', 'calendar.weeksOff', 'calendar.studentsAway', 'calendar.weekStarts', 'calendar.schoolEdits', 'dashboard.rollClasses', 'reports.registers', 'workflows.steps', 'approvals.inApp', 'roles.schoolEdits'],
+    settings: ['year.rollOrder', 'classes.schoolEdits', 'classes.mediums', 'classes.subjectKinds', 'classes.wings', 'calendar.weeklyOff', 'calendar.weeksOffDay', 'calendar.weeksOff', 'calendar.studentsAway', 'calendar.weekStarts', 'calendar.schoolEdits', 'dashboard.rollClasses', 'reports.registers', 'workflows.steps', 'approvals.inApp', 'roles.schoolEdits'],
     permissions: ['approvals.read', 'approvals.decide', 'settings.read', 'settings.manage', 'privacy.manage', 'audit.read', 'reports.read', 'setup.write', 'year.manage', 'forms.read', 'forms.manage'],
     messages: ['privacy.answered', 'approval.waiting', 'approval.new', 'form.open'],
     imports: ['years', 'terms', 'reporting_periods', 'holidays', 'subjects', 'periods', 'classes', 'class_subjects', 'options', 'student_options'],

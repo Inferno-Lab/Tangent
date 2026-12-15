@@ -4082,5 +4082,12 @@
  "Local body": "स्थानीय निकाय",
  "Management": "मैनेजमेंट",
  "Recognised by the state on": "राज्य से मान्यता की तारीख",
- "Affiliation valid until": "एफ़िलिएशन कब तक मान्य"
+ "Affiliation valid until": "एफ़िलिएशन कब तक मान्य",
+ "Roll numbers when students move up": "स्टूडेंट आगे जाने पर रोल नंबर",
+ "Keep each student’s number": "हर स्टूडेंट का नंबर वही रखें",
+ "Number each class anew by name": "हर क्लास में नाम के क्रम से नए नंबर दें",
+ "Number each class anew, girls first, each by name": "हर क्लास में नए नंबर दें, पहले लड़कियाँ, नाम के क्रम से",
+ "Number each class anew by admission number": "हर क्लास में एडमिशन नंबर के क्रम से नए नंबर दें",
+ "Done as the promotion runs; undoing it puts the old numbers back.": "प्रमोशन के समय होता है; उसे वापस लेने पर पुराने नंबर लौट आते हैं।",
+ "What changes as students move up to the next year.": "स्टूडेंट अगले साल में जाने पर क्या बदलता है।"
 }

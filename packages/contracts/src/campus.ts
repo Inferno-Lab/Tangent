@@ -237,7 +237,8 @@ export const PromotionInput = z.object({
   leaving: z.array(z.string()).default([]),
 });
 export type PromotionInput = z.infer<typeof PromotionInput>;
-export interface PromotionPreview { classes: { fromClassId: string; fromName: string; toClassId: string | null; toName: string | null; students: number }[]; /** Students whose year's result, as it went out, says to repeat the year: they start on the list of those who stay. */ repeating: { id: string; name: string; className: string }[]; dues: number; duesStudents: number }
+export interface PromotionPreview { classes: { fromClassId: string; fromName: string; toClassId: string | null; toName: string | null; students: number }[]; /** Students whose year's result, as it went out, says to repeat the year: they start on the list of those who stay. */ repeating: { id: string; name: string; className: string }[];
+  /** Students waiting on a re-exam (a compartment): they move up with their class and are held back on their record if they fail it. */ retaking: { id: string; name: string; className: string }[]; dues: number; duesStudents: number }
 export interface PromotionRunRow { id: string; fromYear: string; toYear: string; students: number; createdAt: string; undoneAt: string | null }
 const leaving = {
   leftOn: day, reason: z.string().trim().min(2, 'Say why').max(200),

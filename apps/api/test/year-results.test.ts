@@ -70,6 +70,11 @@ describe('the year’s result', () => {
     const out = await call('POST', `/v1/results/year/${classId}/release`);
     expect(out.status, out.text).toBe(200);
     expect(out.json.results.releasedAt).toBeTruthy();
+    // Promotion starts from the results that went out: the detained student stays, the one retaking moves up and is named.
+    const preview = (await call('GET', '/v1/year/promotion')).json;
+    expect(preview.repeating.map((k: any) => k.id)).toContain(kids[2].studentId);
+    expect(preview.retaking.map((k: any) => k.id)).toEqual(expect.arrayContaining([kids[1].studentId]));
+    expect(preview.retaking.map((k: any) => k.id)).not.toContain(kids[2].studentId);
     expect((await rate('art', 'B')).status).toBe(423);
     const pdf = await h.app.inject({ method: 'GET', url: `/v1/results/year/${classId}/cards`, headers: { 'x-school': h.slug, authorization: `Bearer ${token}` } });
     expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');

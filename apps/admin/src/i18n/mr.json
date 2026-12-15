@@ -1952,6 +1952,7 @@
  "admin.year_page.repeating_from_results": "ज्यांच्या निकालात वर्ष पुन्हा करायचे आहे, ते इथे आधीच आहेत. पुढे पाठवण्यासाठी नावावर टॅप करा.",
  "admin.year_page.raise_fees": "फी किती % वाढवायची",
  "admin.year_page.raise_fees_hint": "पुढच्या वर्षाची फी या वर्षावरून सुरू होते. वर्ष सुरू होण्याआधी फी → फी स्ट्रक्चरमध्ये प्रत्येक बदलता येते.",
+ "admin.year_page.retaking_move_up": "{n, plural, one {# विद्यार्थी} other {# विद्यार्थी}} पुन्हा परीक्षेची वाट पाहत आहेत आणि वर्गासोबत पुढे जातील: {names}. ज्यांना थांबवायचे आहे त्यांना जोडा.",
  "admin.options_tab.sub": "{@students} कशातून निवडतात आणि कोणाला अजून निवडायचे आहे",
  "admin.options_tab.add": "पर्याय जोडा",
  "admin.options_tab.grades": "इयत्ता {grades}",

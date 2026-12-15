@@ -183,6 +183,7 @@ function Promote({ years, onClose, onDone }: { years: YearRow[]; onClose: () => 
           <div>
             <StudentPick label={t('admin.year_page.detained_stay_in_their_class')} value={null} onChange={(s) => s && setHeld((l) => (l.some((x) => x.id === s.id) ? l : [...l, s]))} />
             {!!preview.data?.repeating.length && <p className="help" style={{ margin: '6px 0 0' }}>{t('admin.year_page.repeating_from_results')}</p>}
+            {!!preview.data?.retaking.length && <p className="help" style={{ margin: '6px 0 0' }}>{t('admin.year_page.retaking_move_up', { n: preview.data.retaking.length, names: preview.data.retaking.map((k) => k.name).join(', ') })}</p>}
             {held.length > 0 && <div className="tgrow" style={{ marginTop: 8 }}>{held.map((k) => <button key={k.id} type="button" className="chip a" onClick={() => setHeld((l) => l.filter((x) => x.id !== k.id))}>{k.name} ×</button>)}</div>}
           </div>
           <div>

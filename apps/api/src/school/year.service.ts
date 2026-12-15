@@ -8,7 +8,9 @@ import { HubService } from './hub.service.js';
 import { AuditService, SettingsService } from './support.js';
 
 type User = { id: string; name: string };
-type Move = { studentId: string; fromClassId: string; toClassId: string | null; status: string; kind?: 'graduated' | 'withdrawn' };
+type Move = { studentId: string; fromClassId: string; toClassId: string | null; status: string; kind?: 'graduated' | 'withdrawn'; roll?: string };
+// How a class is numbered anew at year-end (year.rollOrder).
+const ROLL_ORDER = { name: 's.name, s.id', girlsFirst: "s.gender is distinct from 'female', s.name, s.id", admissionNo: 's.admission_no, s.id' } as const;
 
 /**
  * Year-end. Classes are lasting sections (Grade 5 A is Grade 5 A every year): promotion moves students up to the next grade's
@@ -105,6 +107,9 @@ export class YearService implements OnModuleInit {
   async preview(t: TenantCtx): Promise<PromotionPreview> {
     const { rows } = await t.pool.query<{ id: string; name: string; grade: number; section: string; medium: string | null; n: number }>(
       "select c.id, c.name, c.grade, c.section, c.medium, (select count(*) from students s where s.class_id = c.id and s.status = 'active')::int n from classes c order by c.grade, c.section");
+    const outcome = async (o: 'repeat' | 'retake') => (await t.pool.query<{ id: string; name: string; className: string }>(
+      `select s.id, s.name, c.name "className" from year_results r join academic_years y on y.id = r.year_id and y.status = 'current' join students s on s.id = r.student_id and s.status = 'active'
+         join classes c on c.id = s.class_id where r.outcome = $1 order by c.grade, c.section, s.name`, [o])).rows;
     const dues = (await t.pool.query<{ total: string; n: string }>(
       `select coalesce(sum(owed), 0) total, count(distinct student_id) n from (select i.student_id, invoice_owed(i) owed
        from fee_invoices i join students s on s.id = i.student_id and s.status = 'active') x where owed > 0`)).rows[0]!;
@@ -116,9 +121,8 @@ export class YearService implements OnModuleInit {
         const to = pool.find((x) => x.section === c.section) ?? pool[0];
         return { fromClassId: c.id, fromName: c.name, toClassId: to?.id ?? null, toName: to?.name ?? null, students: c.n };
       }),
-      repeating: (await t.pool.query<{ id: string; name: string; className: string }>(
-        `select s.id, s.name, c.name "className" from year_results r join academic_years y on y.id = r.year_id and y.status = 'current' join students s on s.id = r.student_id and s.status = 'active'
-           join classes c on c.id = s.class_id where r.outcome = 'repeat' order by c.grade, c.section, s.name`)).rows,
+      repeating: await outcome('repeat'),
+      retaking: await outcome('retake'),
       dues: Number(dues.total), duesStudents: Number(dues.n),
     };
   }
@@ -130,11 +134,12 @@ export class YearService implements OnModuleInit {
     if (to.status !== 'draft') throw new ApiError('conflict', 'Draft the next year first: students are promoted into it.');
     const from = (await t.pool.query<{ id: string; ends_on: string }>("select id, ends_on::text from academic_years where status = 'current' limit 1")).rows[0];
     const map = new Map(b.moves.map((m) => [m.fromClassId, m.toClassId]));
-    const students = (await t.pool.query<{ id: string; class_id: string }>("select id, class_id from students where status = 'active' and class_id = any($1)", [[...map.keys()]])).rows;
+    const students = (await t.pool.query<{ id: string; class_id: string; roll_no: string }>("select id, class_id, roll_no from students where status = 'active' and class_id = any($1)", [[...map.keys()]])).rows;
+    const order = await this.settings.value<'keep' | keyof typeof ROLL_ORDER>(t, 'year.rollOrder', 'keep');
     const moves: Move[] = students.map((s) => {
       const finished = !b.detained.includes(s.id) && map.get(s.class_id) === null;
       const leaving = b.leaving.includes(s.id) || finished;
-      return { studentId: s.id, fromClassId: s.class_id, toClassId: b.detained.includes(s.id) || leaving ? s.class_id : map.get(s.class_id)!, status: leaving ? 'left' : 'active', ...(leaving ? { kind: finished ? 'graduated' : 'withdrawn' } : {}) };
+      return { studentId: s.id, fromClassId: s.class_id, toClassId: b.detained.includes(s.id) || leaving ? s.class_id : map.get(s.class_id)!, status: leaving ? 'left' : 'active', ...(leaving ? { kind: finished ? 'graduated' : 'withdrawn' } : {}), roll: s.roll_no };
     });
     const leftOn = from?.ends_on ?? schoolToday();
     const runId = newId('prm');
@@ -146,6 +151,11 @@ export class YearService implements OnModuleInit {
            leaving_reason = case when m.kind = 'graduated' then 'Completed the school' when m.status = 'left' then 'Left at the end of the year' else s.leaving_reason end,
            leaving_kind = case when m.status = 'left' then m.kind else s.leaving_kind end
          from jsonb_to_recordset($1::jsonb) as m("studentId" text, "toClassId" text, status text, kind text) where s.id = m."studentId"`, [JSON.stringify(moves), leftOn]);
+      // Each class the students now sit in is numbered anew, where the school numbers its rolls by a rule.
+      if (order !== 'keep') {
+        await client.query(`update students s set roll_no = r.n::text from (select s.id, row_number() over (partition by s.class_id order by ${ROLL_ORDER[order]}) n from students s
+          where s.id = any($1) and s.status = 'active') r where s.id = r.id`, [moves.filter((m) => m.status === 'active').map((m) => m.studentId)]);
+      }
       await client.query('insert into promotion_runs (id, from_year, to_year, moves, created_by) values ($1,$2,$3,$4,$5)', [runId, from?.id ?? '', b.toYear, JSON.stringify(moves), user.id]);
       await client.query('commit');
     } catch (e) {
@@ -169,10 +179,10 @@ export class YearService implements OnModuleInit {
     try {
       await client.query('begin');
       await client.query(
-        `update students s set class_id = m."fromClassId", status = 'active', left_on = case when m.status = 'left' then null else s.left_on end,
+        `update students s set class_id = m."fromClassId", status = 'active', roll_no = coalesce(m.roll, s.roll_no), left_on = case when m.status = 'left' then null else s.left_on end,
            leaving_reason = case when m.status = 'left' then null else s.leaving_reason end,
            leaving_kind = case when m.status = 'left' then null else s.leaving_kind end
-         from jsonb_to_recordset($1::jsonb) as m("studentId" text, "fromClassId" text, status text) where s.id = m."studentId"`, [JSON.stringify(latest.moves)]);
+         from jsonb_to_recordset($1::jsonb) as m("studentId" text, "fromClassId" text, status text, roll text) where s.id = m."studentId"`, [JSON.stringify(latest.moves)]);
       await takeBackDeposits(client, latest.moves.filter((m) => m.status === 'left').map((m) => m.studentId));
       await client.query('update promotion_runs set undone_at = now() where id = $1', [runId]);
       await client.query('commit');

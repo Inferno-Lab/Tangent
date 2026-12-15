@@ -325,7 +325,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'visitors.require': ['photo', 'id'],
     'visitors.pickupNamedOnly': true,
     'visitors.pickupPhoto': true,
-    'fees.refundApprovalAbove': 5000, 'app.languages': ['en', 'hi', 'gu'],
+    'fees.refundApprovalAbove': 5000, 'app.languages': ['en', 'hi', 'gu'], 'year.rollOrder': 'name',
     'tax.name': 'GST', 'tax.numberLabel': 'GSTIN', 'tax.code': '999293', 'tax.codeLabel': 'SAC', 'tax.ratePct': 18, 'tax.inclusive': true,
     // An RTE free seat (Right to Education Act, section 12(1)(c)): the child pays nothing on any head that takes concessions; the
     // school claims it back from the state (the RTE register).

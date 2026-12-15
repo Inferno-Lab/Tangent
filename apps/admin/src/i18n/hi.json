@@ -3256,6 +3256,7 @@
  "admin.year_page.repeating_from_results": "जिनके साल के रिज़ल्ट में साल दोहराना है, वे यहाँ पहले से हैं। आगे भेजने के लिए नाम पर टैप करें।",
  "admin.year_page.raise_fees": "फ़ीस कितने % बढ़ानी है",
  "admin.year_page.raise_fees_hint": "अगले साल की फ़ीस इस साल से शुरू होती है। साल शुरू होने से पहले फ़ीस → फ़ीस स्ट्रक्चर में हर एक बदल सकते हैं।",
+ "admin.year_page.retaking_move_up": "{n, plural, one {# स्टूडेंट} other {# स्टूडेंट}} दोबारा एग्ज़ाम का इंतज़ार कर रहे हैं और क्लास के साथ आगे जाएँगे: {names}। जिन्हें रुकना है उन्हें जोड़ें।",
  "admin.year_tabs.open": "{name} खोलें",
  "admin.year_tabs.didnt_load": "लोड नहीं हुआ",
  "admin.year_tabs.now_small": "अभी",

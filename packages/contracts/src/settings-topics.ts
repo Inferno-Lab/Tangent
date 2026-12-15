@@ -35,6 +35,7 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'week', title: 'The school week', help: 'When the school is closed: every week, in some weeks of the month, and the days students stay home; and the day a week starts.', keys: ['calendar.weeklyOff', 'calendar.weeksOffDay', 'calendar.weeksOff', 'calendar.studentsAway', 'calendar.weekStarts'] },
     { key: 'mediums', title: 'Mediums', help: 'The languages the school teaches in, where it has more than one. Each class is taught in one.', keys: ['classes.mediums'] },
     { key: 'grouping', title: 'Wings and kinds of subject', help: 'How grades are grouped under a head, and how subjects are sorted.', keys: ['classes.wings', 'classes.subjectKinds'] },
+    { key: 'yearEnd', title: 'Year-end', help: 'What changes as students move up to the next year.', keys: ['year.rollOrder'] },
     { key: 'requests', title: 'Requests and who decides them', help: 'The steps each request goes through, and whether staff answer them in the app.', keys: ['workflows.steps', 'approvals.inApp'] },
     { key: 'reports', title: 'Registers and reports', help: 'The registers the school keeps and its own reports, on the Reports page.', keys: ['reports.registers'] },
     { key: 'dashboard', title: 'The dashboard', help: 'What the dashboard shows the office.', keys: ['dashboard.rollClasses'] },

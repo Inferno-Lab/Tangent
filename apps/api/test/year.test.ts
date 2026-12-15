@@ -58,6 +58,20 @@ describe('year-end', () => {
     expect((await h.call('POST', '/v1/year', { token, body: { label: 'Next year', startsOn, endsOn: addDays(startsOn, 364) } })).status).toBe(204);
     const draft = (await h.call('GET', '/v1/year', { token })).json.years.find((y: any) => y.status === 'draft');
     expect((await h.call('POST', `/v1/year/${draft.id}/start`, { token })).status).toBe(409);
+    // The school numbers its rolls by name (its pack): each class it moves into is numbered 1, 2… in order of name, and undo puts the old numbers back.
+    const rolls = () => h.schoolSql<{ id: string; class_id: string; roll_no: string; name: string }>("select id, class_id, roll_no, name from students where status = 'active' order by id");
+    const before = await rolls();
+    const first = await h.call('POST', '/v1/year/promotion', { token, body: { toYear: draft.id, moves, detained: [], leaving: [] } });
+    expect(first.status).toBe(200);
+    const numbered = await rolls();
+    for (const cls of new Set(numbered.map((s) => s.class_id))) {
+      const inIt = numbered.filter((s) => s.class_id === cls).sort((a, b) => Number(a.roll_no) - Number(b.roll_no));
+      expect(inIt.map((s) => s.roll_no)).toEqual(inIt.map((_, i) => String(i + 1)));
+      const byName = await h.schoolSql<{ id: string }>("select id from students where class_id = $1 and status = 'active' order by name, id", [cls]);
+      expect(inIt.map((s) => s.id)).toEqual(byName.map((s) => s.id));
+    }
+    expect((await h.call('POST', `/v1/year/promotion/${first.json.runId}/undo`, { token })).status).toBeLessThan(300);
+    expect(await rolls()).toEqual(before);
     const run = await h.call('POST', '/v1/year/promotion', { token, body: { toYear: draft.id, moves, detained: [], leaving: [] } });
     expect(run.status).toBe(200);
     expect(run.json.moved + run.json.left).toBeGreaterThan(0);

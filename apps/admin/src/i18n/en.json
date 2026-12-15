@@ -3256,6 +3256,7 @@
  "admin.year_page.repeating_from_results": "Those whose year’s result says to repeat are already here. Tap a name to let them move up.",
  "admin.year_page.raise_fees": "Raise the fees by %",
  "admin.year_page.raise_fees_hint": "Next year’s fees start from this year’s. You can change each one in Fees → Fee structure before the year starts.",
+ "admin.year_page.retaking_move_up": "{n, plural, one {# student waits} other {# students wait}} for a re-exam and {n, plural, one {moves} other {move}} up with the class: {names}. Add any who should stay.",
  "admin.year_tabs.open": "Open {name}",
  "admin.year_tabs.didnt_load": "That didn't load",
  "admin.year_tabs.now_small": "now",
