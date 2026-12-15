@@ -3961,5 +3961,9 @@
  "Anyone": "कोई भी",
  "A woman": "महिला",
  "A man": "पुरुष",
- "A bus whose attendant is not, or not yet said to be, is shown on its route. Some boards and laws ask for a woman attendant on every bus that carries children.": "जिस बस का अटेंडेंट ऐसा नहीं है, या अभी बताया नहीं गया, वह उसके रूट पर दिखती है। कुछ बोर्ड और कानून बच्चों को ले जाने वाली हर बस में महिला अटेंडेंट माँगते हैं।"
+ "A bus whose attendant is not, or not yet said to be, is shown on its route. Some boards and laws ask for a woman attendant on every bus that carries children.": "जिस बस का अटेंडेंट ऐसा नहीं है, या अभी बताया नहीं गया, वह उसके रूट पर दिखती है। कुछ बोर्ड और कानून बच्चों को ले जाने वाली हर बस में महिला अटेंडेंट माँगते हैं।",
+ "Circular numbers": "सर्कुलर नंबर",
+ "Circular No. {seq}/{ay}": "Circular No. {seq}/{ay}",
+ "Where the school numbers its circulars, each notice takes the next number when it goes out. A pattern, like Circular No. {seq}/{ay}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.": "जहाँ स्कूल अपने सर्कुलर पर नंबर डालता है, वहाँ हर नोटिस भेजते समय अगला नंबर लेता है। पैटर्न, जैसे Circular No. {seq}/{ay}। टोकन: {yyyy} {yy} {mm} {ay} {seq}।",
+ "Numbered circulars": "नंबर वाले सर्कुलर"
 }

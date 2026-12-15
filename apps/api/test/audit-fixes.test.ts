@@ -114,6 +114,39 @@ describe('notices', () => {
   });
 });
 
+describe('numbered circulars', () => {
+  it('number each notice as it goes out, only where Tangent turned it on, and keep the number when it is sent again', async () => {
+    // The vice principal publishes notices for the school.
+    const publisher = await h.login(h.people.vicePrincipal.email);
+    const send = async (title: string, publish = true) => {
+      const r = await call(publisher, 'POST', '/v1/notices', { title, body: 'Details inside.', audience: 'everyone', publish });
+      expect(r.status, r.text).toBe(201);
+      return r.json;
+    };
+    // Off until Tangent turns it on: a notice goes out with no number.
+    expect((await send('Plain notice')).number).toBeNull();
+    await h.entitle({ features: { 'notices.numbered': true } });
+    await h.setSettings({ 'notices.number': 'CIRC/{seq:3}/{ay}' });
+    try {
+      const ay = (await h.schoolSql<{ label: string }>('select label from academic_years where current'))[0]!.label;
+      const first = await send('Annual day');
+      expect([first.status, first.number]).toEqual(['published', `CIRC/001/${ay}`]);
+      expect((await send('Sports day')).number).toBe(`CIRC/002/${ay}`);
+      // A draft has none yet; a correction sent again keeps its own.
+      expect((await send('Still a draft', false)).number).toBeNull();
+      const again = await call(publisher, 'PUT', `/v1/notices/${first.id}`, { title: 'Annual day', body: 'New time: 10 am.', audience: 'everyone', tellAgain: true });
+      expect(again.json.number).toBe(`CIRC/001/${ay}`);
+      // Families read it with its number.
+      const parent = await h.login(h.people.parentOfTwo.phone);
+      expect((await call(parent, 'GET', '/v1/f/notices')).json.find((n: any) => n.id === first.id).number).toBe(`CIRC/001/${ay}`);
+      // A pattern the series cannot use is refused.
+      expect((await call(admin, 'PATCH', '/v1/settings', { values: { 'notices.number': 'CIRC/{seq}/{seq}' } })).status).toBe(400);
+    } finally {
+      await h.entitle({ features: {} });
+    }
+  });
+});
+
 describe('sign-in codes', () => {
   // Families who may sign in with a code instead of their password (app.signIn).
   beforeAll(() => h.setSettings({ 'app.signIn': { parent: { codeInstead: true } } }));

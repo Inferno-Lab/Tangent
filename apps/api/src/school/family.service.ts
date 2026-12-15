@@ -792,7 +792,7 @@ export class FamilyService {
       f.mime.startsWith('image/') ? { ...f, url: await this.files.url(t, user, f.id).catch(() => '') } : f;
     for (const n of list) n.files = await Promise.all(n.files.map(shown));
     return list.map((n) => ({
-      id: n.id, title: n.title, body: n.body, category: n.category, audience: n.audience === 'staff' ? 'teachers' : n.audience, pinned: n.pinned,
+      id: n.id, title: n.title, body: n.body, category: n.category, audience: n.audience === 'staff' ? 'teachers' : n.audience, pinned: n.pinned, number: n.number,
       date: (n.publishedAt ?? n.createdAt).slice(0, 10), publishedAt: n.publishedAt, editedAt: n.editedAt, author: n.author,
       attachments: n.files.map((f) => f.name), files: n.files, needsAck: n.needsAck, read: n.read, acked: n.acked,
     }));

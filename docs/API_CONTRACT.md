@@ -94,7 +94,7 @@ Remote parsers currently expect the raw array (or a single object). When a backe
 | open outside the app | `POST /receipts/:paymentId/link` or `POST /results/:examId/:studentId/link` → `{ "url" }`: a ten-minute signed link (`/hooks/doc/:token`) the phone opens in its browser to view, save or share the PDF, for the same children the app may read |
 | phone's calendar | `POST /calendar/link` `{ "events": [{ "title", "start", "end"?, "details"?, "place"?, "alarmMinutes"? }] }` (at most two; `start` a day or a day and time on the school's clock) → `{ "url" }`; `POST /timetable/calendar-link` `{ "classId"? }` (a class's week, or the teacher's own) → `{ "url" }`. The link serves a calendar file (`text/calendar`) the phone opens in its calendar app; lessons repeat weekly until the term ends |
 | file to open | `GET /v1/files/:id/url?download=1` → `{ "url" }` (homework and notice files carry `files: [{ "id", "name" }]`) |
-| `NoticeRepository.all` | `GET /notices` → notice[] |
+| `NoticeRepository.all` | `GET /notices` → notice[]; `number` is its circular number where the school numbers them (feature `notices.numbered`), else null |
 | `post` | `POST /notices` → notice object |
 | `EventRepository.all` | `GET /events` → event[] |
 | `rsvp` | `POST /events/:eventId/rsvp` `{ "userId", "status" }` |

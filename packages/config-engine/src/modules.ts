@@ -85,6 +85,8 @@ export interface FeatureDef {
   key: string;
   name: string;
   state: CatalogueState;
+  /** Off until Tangent turns it on for a school: a way of working only some schools keep (numbered circulars). */
+  off?: boolean;
 }
 
 /**
@@ -346,13 +348,13 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'notices', state: 'live', addOnPerStudentYear: 20, requires: [], backend: true,
     name: 'Notices', blurb: 'Announcements to families and staff: scheduled, acknowledged and approved.',
-    features: [{ key: 'notices.teacherPosts', name: 'Teachers post from the app', state: 'live' }],
+    features: [{ key: 'notices.teacherPosts', name: 'Teachers post from the app', state: 'live' }, { key: 'notices.numbered', name: 'Numbered circulars', state: 'live', off: true }],
     pages: [P('notice', 'Notices', 'notices', 'G N', '/notices', 'Reach', ['notices.read'])],
     app: [
       A('dock', 'notices', 'Notices', ['parent', 'student', 'teacher']), A('home', 'notices', 'Latest notices', ['parent', 'student', 'teacher']),
       A('quick', 'postNotice', 'Post a notice', ['teacher'], 'notices.teacherPosts'),
     ],
-    settings: ['approvals.notice', 'notices.categories'],
+    settings: ['approvals.notice', 'notices.categories', 'notices.number'],
     permissions: ['notices.read', 'notices.write', 'notices.publish', 'notices.pin'],
     messages: ['notice.published', 'notice.reminder'],
     imports: [],
@@ -360,7 +362,7 @@ export const MODULES: ModuleManifest[] = localized([
     flows: [
       F('A notice is written, approved where the school asks, published and pinned', ['notices.write', 'notices.publish', 'notices.pin'], ['notices.read', 'family', 'staff'], { decided: 'notice', tells: ['notice.published', 'notice.reminder'] }),
     ],
-    blocks: { workflows: ['notice'], templates: [], series: [], entities: [], vocabulary: [] },
+    blocks: { workflows: ['notice'], templates: [], series: ['notices.number'], entities: [], vocabulary: [] },
     dashboard: [{ kind: 'new', key: 'postNotice', label: 'Post a notice', blurb: 'To families, a class or staff', to: '/notices?new=1', keys: 'N N', icon: 'notices', anyOf: ['notices.write'] }],
   },
   {
@@ -623,9 +625,14 @@ export function activeModules(ent: Pick<EntitlementDoc, 'modules' | 'dates'>, to
 }
 
 /** Features the school has inside `modules`: built ones are on unless the console switched them off; planned ones never are. */
+/** Whether a school has a feature: what Tangent set for it, or the feature's own default (on, unless it is declared off). */
+export function featureOn(key: string, features: Record<string, boolean> | undefined): boolean {
+  return features?.[key] ?? !MODULES.some((m) => m.features.some((f) => f.key === key && f.off));
+}
+
 export function activeFeatures(ent: Pick<EntitlementDoc, 'features'>, modules: readonly string[]): string[] {
   return MODULES.filter((m) => modules.includes(m.key)).flatMap((m) => m.features)
-    .filter((f) => f.state !== 'planned' && ent.features?.[f.key] !== false).map((f) => f.key);
+    .filter((f) => f.state !== 'planned' && featureOn(f.key, ent.features)).map((f) => f.key);
 }
 
 /** Modules that would stop working if `key` were switched off. */

@@ -25,6 +25,15 @@ describe('modules', () => {
     expect(activeFeatures({}, ['fees'])).toEqual(['fees.onlinePayment', 'fees.reminders', 'fees.lateFines', 'fees.concessions', 'fees.taxReceipts', 'fees.refunds', 'fees.taxStatement']);
     expect(activeFeatures({ features: { 'fees.onlinePayment': false, 'fees.concessions': false, 'fees.tally': true } }, ['fees'])).toEqual(['fees.reminders', 'fees.lateFines', 'fees.taxReceipts', 'fees.refunds', 'fees.taxStatement']);
   });
+  it('keeps a feature declared off away until Tangent turns it on, and keeps that choice', () => {
+    expect(activeFeatures({}, ['notices'])).not.toContain('notices.numbered');
+    expect(activeFeatures({ features: { 'notices.numbered': true } }, ['notices'])).toContain('notices.numbered');
+    const cur = { plan: 'premium', modules: ['notices'], features: {}, limits: { students: 1, storageGb: 1, smsPerMonth: 1 }, version: 1 } as never;
+    const on = changeEntitlement(cur, { features: { 'notices.numbered': true } });
+    expect([on.next.features, on.added]).toEqual([{ 'notices.numbered': true }, ['notices.numbered']]);
+    // Switched back to its default, it leaves the document.
+    expect(changeEntitlement(on.next, { features: { 'notices.numbered': false } }).next.features).toEqual({});
+  });
   it('every catalogue key is unique and every feature is named after its module', () => {
     const keys = [...MODULES.map((m) => m.key), ...MODULES.flatMap((m) => m.features.map((f) => f.key))];
     expect(new Set(keys).size).toBe(keys.length);

@@ -43,7 +43,7 @@ export function NoticesPage() {
   const mayChange = (n: NoticeRow) => canWrite && (n.authorId === app.user.id || app.user.permissions.includes('notices.publish'));
   const done = (msg: string) => { setDlg(null); void qc.invalidateQueries({ predicate: (q) => ['notices', 'dashboard', 'shell', 'notice-classes'].includes(String(q.queryKey[0])) }); say(msg); };
   const words = find.trim().toLowerCase();
-  const shown = rows.filter((n) => (show === 'all' || n.status === show) && (!kind || n.category === kind) && (!words || `${n.title} ${n.body}`.toLowerCase().includes(words)));
+  const shown = rows.filter((n) => (show === 'all' || n.status === show) && (!kind || n.category === kind) && (!words || `${n.number ?? ''} ${n.title} ${n.body}`.toLowerCase().includes(words)));
   const n = shown.find((x) => x.id === picked) ?? shown[0];
   const byClass = useQuery({ queryKey: ['notice-classes', n?.id], queryFn: () => app.api.notices.byClass(n!.id), enabled: n?.status === 'published' && n.audience !== 'staff' && n.audience !== 'students' });
   const pin = useMutation({
@@ -105,6 +105,7 @@ export function NoticesPage() {
                           <span className="grow"><b style={{ overflowWrap: 'anywhere' }}>{x.title}</b><small style={{ overflowWrap: 'anywhere' }}>{lead(x.body)}</small>
                             <span className="fx" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                               {catOf(x) && <span className="tag xs" style={tint(catOf(x)!.name)}>{catOf(x)!.name}</span>}
+                              {x.number && <span className="tag xs">{x.number}</span>}
                               <span className="tag xs">{whom(x)}</span><span className="sp"></span>{state(x)}
                             </span></span>
                         </div>
@@ -121,6 +122,7 @@ export function NoticesPage() {
                   <div className="fx" style={{ gap: 10, flexWrap: 'wrap' }}>
                     <span className={`tag ${n.status === 'published' ? 'ok' : n.status === 'pending' ? 'warn' : n.status === 'scheduled' ? 'info' : ''}`}>{n.status === 'published' && <Icon name="check" size={14} />}{LABEL[n.status]}</span>
                     {catOf(n) && <span className="tag" style={tint(catOf(n)!.name)}>{catOf(n)!.name}</span>}
+                    {n.number && <span className="tag">{n.number}</span>}
                     <span className="tag">{whom(n)}</span>
                     <span className="fx" style={{ gap: 8, flexWrap: 'wrap', marginInlineStart: 'auto' }}>
                     {canPin && n.status === 'published' && <button className="btn sm" disabled={pin.isPending} onClick={() => pin.mutate(n)}><Icon name="pin" size={16} />{n.pinned ? t('admin.notices_page.unpin') : t('admin.notices_page.pin')}</button>}

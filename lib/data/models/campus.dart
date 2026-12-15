@@ -189,6 +189,7 @@ class Notice {
     this.files = const [],
     this.needsAck = false,
     this.acked = false,
+    this.number,
   });
 
   factory Notice.fromJson(Map<String, dynamic> json) => _$NoticeFromJson(json);
@@ -215,6 +216,9 @@ class Notice {
   final bool needsAck;
   @JsonKey(defaultValue: false)
   final bool acked;
+
+  /// Its circular number, where the school numbers its circulars ("Circular No. 45/2026-27").
+  final String? number;
 
   Map<String, dynamic> toJson() => _$NoticeToJson(this);
 }

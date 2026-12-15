@@ -146,7 +146,7 @@ export function seriesProblem(pattern: string): string | null {
   return pattern.length > 40 ? 'Keep the pattern under 40 characters.' : null;
 }
 /** The settings that hold a number series' pattern (each module declares its own in its building blocks). */
-export const NUMBER_SERIES = ['fees.receiptPrefix', 'people.admissionNumber', 'certificates.number', 'visitors.badgeNumber', 'visitors.gatePassNumber'] as const;
+export const NUMBER_SERIES = ['fees.receiptPrefix', 'people.admissionNumber', 'certificates.number', 'visitors.badgeNumber', 'visitors.gatePassNumber', 'notices.number'] as const;
 const seriesCheck = (v: string, ctx: z.RefinementCtx) => {
   const problem = seriesProblem(v);
   if (problem) ctx.addIssue({ code: 'custom', message: problem });
@@ -527,6 +527,7 @@ export const SchoolSettingsSchema = z.object({
   'visitors.purposes': schoolList(DEFAULT_VISITOR_PURPOSES, 1, 30),
   'visitors.idTypes': schoolList(DEFAULT_ID_TYPES, 1, 20),
   'visitors.invitesNeedApproval': z.boolean().default(false),
+  'notices.number': z.string().trim().min(1).max(40).superRefine(seriesCheck).default('Circular No. {seq}/{ay}'),
   'visitors.badgeNumber': z.string().trim().min(1).max(40).superRefine(seriesCheck).default('VIS-{yyyy}-{seq:4}'),
   'visitors.gatePassNumber': z.string().trim().min(1).max(40).superRefine(seriesCheck).default('GP-{yyyy}-{seq:4}'),
   'visitors.passConsent': z.boolean().default(true),

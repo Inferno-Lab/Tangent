@@ -116,6 +116,7 @@ Notice _$NoticeFromJson(Map<String, dynamic> json) => Notice(
       [],
   needsAck: json['needsAck'] as bool? ?? false,
   acked: json['acked'] as bool? ?? false,
+  number: json['number'] as String?,
 );
 
 Map<String, dynamic> _$NoticeToJson(Notice instance) => <String, dynamic>{
@@ -131,6 +132,7 @@ Map<String, dynamic> _$NoticeToJson(Notice instance) => <String, dynamic>{
   'files': instance.files,
   'needsAck': instance.needsAck,
   'acked': instance.acked,
+  'number': instance.number,
 };
 
 Rsvp _$RsvpFromJson(Map<String, dynamic> json) => Rsvp(

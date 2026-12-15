@@ -481,6 +481,8 @@ export interface NoticeRow {
   pinned: boolean;
   needsAck: boolean;
   status: 'draft' | 'pending' | 'scheduled' | 'published';
+  /** Its circular number, where the school numbers them (notices.numbered); null before it goes out or where it does not. */
+  number: string | null;
   author: string;
   authorId: string | null;
   publishedAt: string | null;

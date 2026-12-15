@@ -1,5 +1,5 @@
 import type { EntitlementDoc, Limits, ModuleDates } from '@tangent/contracts';
-import { activeFeatures, activeModules, closeModules, featureByKey, moduleByKey, CORE_MODULES } from './modules.js';
+import { activeFeatures, activeModules, closeModules, featureByKey, featureOn, moduleByKey, CORE_MODULES } from './modules.js';
 
 /** What the console may change in one push. Fields left out keep their current value. */
 export interface EntitlementChange {
@@ -41,7 +41,7 @@ export function changeEntitlement(cur: EntitlementDoc, change: EntitlementChange
 
   const modules = change.modules ? closeModules(change.modules) : cur.modules;
   // A feature switched back to its default is dropped, so the document only lists real differences.
-  const features = Object.fromEntries(Object.entries({ ...cur.features, ...change.features }).filter(([, on]) => on === false));
+  const features = Object.fromEntries(Object.entries({ ...cur.features, ...change.features }).filter(([k, on]) => on !== featureOn(k, undefined)));
   const dates = Object.fromEntries(Object.entries({ ...cur.dates, ...change.dates }).filter(([, d]) => d.from || d.until));
   const trialUntil = change.trialUntil === undefined ? cur.trialUntil : change.trialUntil || undefined;
   const next: EntitlementDoc = {
