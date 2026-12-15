@@ -284,7 +284,7 @@ export class DocumentsService {
     const classes = [...groupBy(who, (s) => s.class_id).values()].sort((a, z) => a[0]!.class.localeCompare(z[0]!.class, undefined, { numeric: true })).map((c) => c.sort(byRoll));
     const seats = rooms.reduce((n, r) => n + r.capacity!, 0);
     const plan = seat(classes, rooms.map((r) => ({ id: r.id, capacity: r.capacity! })), b.mix);
-    if (!plan) throw new ApiError('validation', tx('These rooms seat {seats}; {n} students sit then.', { seats, n: who.length }), { fields: { roomIds: tx('Pick rooms for {n} more.', { n: who.length - seats }) } });
+    if (!plan) throw new ApiError('validation', tx('These rooms seat {seats}; {n, plural, one {# student sits} other {# students sit}} then.', { seats, n: who.length }), { fields: { roomIds: tx('Pick rooms for {n} more.', { n: who.length - seats }) } });
     const header = await this.header(t);
     const when = `${date(b.date)} · ${b.startsAt}`;
     const lines: PdfLine[] = [...header, { as: 'title', text: tx('Seating plan'), size: 18, bold: true }, { as: 'fact', text: tx('Sitting'), right: when }, { as: 'th', text: tx('Room'), right: tx('Who sits there'), bold: true }];

@@ -592,7 +592,7 @@ const students = kind<StudentLookups>({
   },
   async notes(db) {
     const n = await withoutPhone(db);
-    return n ? [tx('{n} students have no family phone yet, so their families cannot sign in. Import a class contact list as Family phone numbers, or add the phones.', { n })] : [];
+    return n ? [tx('{n, plural, one {# student has} other {# students have}} no family phone yet, so their families cannot sign in. Import a class contact list as Family phone numbers, or add the phones.', { n })] : [];
   },
   async export(db) {
     return (await db.query<Row>(`select s.admission_no, s.name, c.name as class, s.roll_no, s.dob::text, coalesce(s.blood_group, '') as blood_group, coalesce(s.house, '') as house, coalesce(s.address, '') as address,
@@ -1241,7 +1241,7 @@ const contacts = kind<ContactLookups>({
   },
   async notes(db) {
     const n = await withoutPhone(db);
-    return n ? [tx('{n} students still have no family phone. Their families cannot sign in until one is added.', { n })] : [];
+    return n ? [tx('{n, plural, one {# student still has} other {# students still have}} no family phone. Their families cannot sign in until one is added.', { n })] : [];
   },
   async export(db) {
     return (await db.query<Row>(`select distinct on (g.id) g.name, g.phone, s.name as student, c.name as class from guardians g join student_guardians sg on sg.guardian_id = g.id

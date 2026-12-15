@@ -458,6 +458,8 @@ describe('certificates', () => {
     expect(owed.json.message).toMatch(/owed/);
     // What counts is the school's: without fees on its list, the same request goes through.
     await h.setSettings({ 'certificates.dues': ['library'] });
+    // Whether a book of the child's is out depends on the day the data was made: they are all back here.
+    await h.schoolSql('update library_loans set returned_on = current_date where student_id = $1 and returned_on is null', [aarav]);
     try {
       expect((await decide(admin, await approvalOf('certificate', 'certificateId', lc.json.id), 'approve')).status).toBe(200);
     } finally {

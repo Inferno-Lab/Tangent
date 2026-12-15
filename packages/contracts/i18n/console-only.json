@@ -234,7 +234,7 @@
  "America/Whitehorse",
  "America/Winnipeg",
  "America/Yakutat",
- "An item keeps at most {n} files.",
+ "An item keeps at most {n, plural, one {# file} other {# files}}.",
  "Andorra",
  "Angola",
  "Anguilla",

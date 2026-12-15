@@ -156,6 +156,9 @@ if (process.argv.includes('--check')) {
     const missing = [...texts].filter(([s, seen]) => seen && !has[s]).map(([s]) => s);
     if (missing.length) { console.error(`packages/contracts/i18n/${lang}.json lacks ${missing.length} text${missing.length === 1 ? '' : 's'} a school sees:\n  ${missing.join('\n  ')}`); process.exitCode = 1; }
   }
+  // A count says its noun in a plural ({n, plural, one {# day} other {# days}}): a bare "{n} students" reads "1 students".
+  const bare = [...texts.keys()].filter((s) => /\{n\} (?:[a-z]+ )?[a-z]+s\b/.test(s.replace(/\{n, plural,[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, '')));
+  if (bare.length) { console.error(`Say these counts with a plural, as {n, plural, one {# day} other {# days}}:\n  ${bare.join('\n  ')}`); process.exitCode = 1; }
   if (process.exitCode) process.exit();
   console.log('The shared-text catalogue is up to date, and whole in Hindi and Gujarati.');
   process.exit(0);

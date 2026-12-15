@@ -887,7 +887,7 @@ export class FamilyService {
         const others = Number((await client.query<{ n: string }>("select count(*) n from event_rsvps where event_id = $1 and status = 'going' and not (student_id = any($2))", [eventId, who])).rows[0]!.n);
         if (others + who.length > e.capacity) {
           const left = Math.max(0, e.capacity - others);
-          throw new ApiError('conflict', left ? tx('Only {n} places are left.', { n: left }) : tx('This event is full.'));
+          throw new ApiError('conflict', left ? tx('{n, plural, one {Only # place is left.} other {Only # places are left.}}', { n: left }) : tx('This event is full.'));
         }
       }
       for (const s of who) {

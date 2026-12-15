@@ -3947,5 +3947,10 @@
  "A day is busy with this much homework due": "આટલું હોમવર્ક જમા થવાનું હોય ત્યારે દિવસ વ્યસ્ત ગણાય",
  "A teacher setting homework is told when the class already has this much due that day, or sits an exam paper. 0: only exam days.": "હોમવર્ક આપતી વખતે ટીચરને જણાવાય છે કે એ દિવસે ક્લાસનું આટલું હોમવર્ક પહેલેથી જમા થવાનું છે, અથવા તેની પરીક્ષા છે. 0: ફક્ત પરીક્ષાના દિવસો.",
  "Choose a day.": "કોઈ દિવસ પસંદ કરો.",
- "What counts": "શું ગણાય છે"
+ "What counts": "શું ગણાય છે",
+ "{n, plural, one {# library item is} other {# library items are}} not returned. The certificate is issued once nothing is owed.": "લાઇબ્રેરીની {n} આઇટમ પાછી આવી નથી. બધું પાછું આવે પછી જ સર્ટિફિકેટ મળે છે.",
+ "These rooms seat {seats}; {n, plural, one {# student sits} other {# students sit}} then.": "આ રૂમમાં {seats} સીટ છે; તે સમયે {n} સ્ટુડન્ટ પેપર આપશે.",
+ "{n, plural, one {Only # place is left.} other {Only # places are left.}}": "ફક્ત {n} જગ્યા બાકી છે.",
+ "{n, plural, one {# student has} other {# students have}} no family phone yet, so their families cannot sign in. Import a class contact list as Family phone numbers, or add the phones.": "{n} સ્ટુડન્ટ્સના પરિવારનો ફોન હજી નથી, તેથી તેઓ સાઇન ઇન ન કરી શકે. ક્લાસની કૉન્ટેક્ટ લિસ્ટ “પરિવારોના ફોન નંબર” થી ઇમ્પોર્ટ કરો, કે ફોન ઉમેરો.",
+ "{n, plural, one {# student still has} other {# students still have}} no family phone. Their families cannot sign in until one is added.": "{n} સ્ટુડન્ટ્સના પરિવારનો ફોન હજી પણ નથી. ફોન ઉમેરાય ત્યાં સુધી તેઓ સાઇન ઇન ન કરી શકે."
 }

@@ -226,7 +226,7 @@ export class Vault implements OnModuleInit {
     const bytes = Buffer.from(f.data, 'base64');
     if (!bytes.length) throw new ApiError('validation', tx('That file is empty.'));
     if (bytes.length > VAULT_FILE_MAX) throw new ApiError('validation', tx('A file can be at most {mb} MB.', { mb: VAULT_FILE_MAX / 1024 / 1024 }));
-    if (Number(r.files) >= FILES_PER_ITEM) throw new ApiError('validation', tx('An item keeps at most {n} files.', { n: FILES_PER_ITEM }));
+    if (Number(r.files) >= FILES_PER_ITEM) throw new ApiError('validation', tx('An item keeps at most {n, plural, one {# file} other {# files}}.', { n: FILES_PER_ITEM }));
     const fid = newId('vlf');
     await this.db.pool.query('insert into vault_files (id, item_id, name, mime, size, sealed, created_by) values ($1,$2,$3,$4,$5,$6,$7)',
       [fid, id, f.name.replace(/[\\/\r\n]/g, '_'), f.mime, bytes.length, seal(bytes.toString('base64'), this.env.SECRETS_KEY), me.email]);

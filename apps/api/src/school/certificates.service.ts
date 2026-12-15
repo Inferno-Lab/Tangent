@@ -148,7 +148,7 @@ export class CertificatesService implements OnModuleInit {
     }
     if (cfg.modules.includes('library') && counts.includes('library')) {
       const out = Number((await t.pool.query<{ n: string }>('select count(*) n from library_loans where student_id = $1 and returned_on is null', [studentId])).rows[0]!.n);
-      if (out) return tx('{n} library items are not returned. The certificate is issued once nothing is owed.', { n: out });
+      if (out) return tx('{n, plural, one {# library item is} other {# library items are}} not returned. The certificate is issued once nothing is owed.', { n: out });
     }
     return null;
   }
