@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTRY_PACKS, CURRICULA, PACK_CHOICES, STARTER_FEE_HEADS, packSettings } from './packs.js';
+import { COUNTRY_PACKS, CURRICULA, PACK_CHOICES, ROLE_PACKS, STARTER_FEE_HEADS, packSettings, rolesFor } from './packs.js';
+import { PERMISSIONS, ROLE_TEMPLATES } from './permissions.js';
 import { HOMEWORK_MARKS, structureFor, type AssessmentStructure } from './assessment.js';
 import type { ListItem } from './lists.js';
 import { SchoolSettingsSchema } from './config.js';
@@ -105,5 +106,23 @@ describe('pack choices', () => {
       const own = COUNTRY_PACKS[country]?.[key];
       if (own !== undefined) expect(choices.map(([v]) => v), `${country} ${key}`).toContain(own);
     }
+  });
+});
+
+describe('a country’s starting roles', () => {
+  it('rename only the roles the console kept, add the country’s own once, and grant only real permissions', () => {
+    const known = new Set<string>(PERMISSIONS);
+    for (const [country, pack] of Object.entries(ROLE_PACKS)) {
+      for (const { key } of pack.names) expect(ROLE_TEMPLATES.some((r) => r.key === key), `${country} renames ${key}`).toBe(true);
+      for (const r of pack.add) for (const p of r.permissions) expect(known.has(p), `${r.key}: ${p}`).toBe(true);
+      const roles = rolesFor(country, ROLE_TEMPLATES);
+      expect(new Set(roles.map((r) => r.key)).size).toBe(roles.length);
+      expect(rolesFor(country, roles)).toEqual(roles);
+    }
+    expect(rolesFor('IN', ROLE_TEMPLATES).find((r) => r.key === 'front_desk')!.name).toBe('Receptionist');
+    // A name the console changed stays the console's.
+    const own = ROLE_TEMPLATES.map((r) => (r.key === 'front_desk' ? { ...r, name: 'Gate desk' } : r));
+    expect(rolesFor('IN', own).find((r) => r.key === 'front_desk')!.name).toBe('Gate desk');
+    expect(rolesFor('ZZ', ROLE_TEMPLATES)).toBe(ROLE_TEMPLATES);
   });
 });

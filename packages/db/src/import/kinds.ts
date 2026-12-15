@@ -1,8 +1,10 @@
 import type pg from 'pg';
 import { createHash } from 'node:crypto';
-import { PAY_METHODS, PERIOD_KINDS, PERMISSION_CATALOG, WEEKDAYS, fmtMoney, schoolInstant, schoolToday, schoolZone, phoneProblem, schoolCountry, toE164, listKey, keepStandardFields, tx, type ListItem, composeName, feeHeadStem } from '@tangent/contracts';
+import { PAY_METHODS, ROLE_TEMPLATES, PERIOD_KINDS, PERMISSION_CATALOG, WEEKDAYS, fmtMoney, schoolInstant, schoolToday, schoolZone, phoneProblem, schoolCountry, toE164, listKey, keepStandardFields, tx, type ListItem, composeName, feeHeadStem } from '@tangent/contracts';
 import { newId } from '../ids.js';
 import { savedSetting, seriesFrom } from '../numbers.js';
+
+const STARTING_NAME = new Map(ROLE_TEMPLATES.map((r) => [r.key, r.name]));
 
 type Q = pg.Pool | pg.PoolClient;
 export type Row = Record<string, string>;
@@ -421,7 +423,8 @@ const staff = kind<StaffLookups>({
     return {
       tooHigh: new Set(roles.filter((r) => beyond(r.permissions)).map((r) => r.id)), above: new Set(held.filter((h) => beyond(h.perms)).map((h) => h.user_id)),
       byEmail: new Map(users.filter((u) => u.email).map((u) => [lc(u.email!), u])), byPhone: new Map(users.filter((u) => u.phone).map((u) => [digits(u.phone!), u.id])),
-      roles: new Map(roles.flatMap((r) => [[lc(r.name), r.id], [lc(r.key), r.id]] as [string, string][])), subjects: await subjectMap(db), staff: new Map(st.map((s) => [s.user_id, s])),
+      // A role by its name, its key, or the starting name a country renamed (an old system's "Front desk" is India's Receptionist).
+      roles: new Map(roles.flatMap((r) => [[lc(STARTING_NAME.get(r.key) ?? r.key), r.id], [lc(r.name), r.id], [lc(r.key), r.id]] as [string, string][])), subjects: await subjectMap(db), staff: new Map(st.map((s) => [s.user_id, s])),
       machine: new Map(st.filter((s) => s.machine_id).map((s) => [lc(String(s.machine_id)), s.user_id])),
     };
   },

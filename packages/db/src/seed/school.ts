@@ -1,4 +1,4 @@
-import { COUNTRY_DEFAULTS, SCHOOL_YEAR_STARTS, addDays, toE164, packSettings, packVersion, KEYS_TO_THE_SCHOOL, ROLE_TEMPLATES, withWholeSchool, type RoleTemplate, schoolToday } from '@tangent/contracts';
+import { COUNTRY_DEFAULTS, SCHOOL_YEAR_STARTS, addDays, toE164, packSettings, packVersion, KEYS_TO_THE_SCHOOL, ROLE_TEMPLATES, rolesFor, withWholeSchool, type RoleTemplate, schoolToday } from '@tangent/contracts';
 import type { Pool, PoolClient } from 'pg';
 import { newId } from '../ids.js';
 import { bulkInsert } from './bulk.js';
@@ -93,7 +93,7 @@ async function run(db: PoolClient, input: SeedInput): Promise<void> {
     'yr_current', month === 1 ? String(startY) : `${startY}–${String(startY + 1).slice(2)}`, starts, ends,
   ]);
   await bulkInsert(db, 'roles', ['id', 'key', 'name', 'description', 'permissions', 'locked'],
-    (input.roleTemplates?.length ? input.roleTemplates : ROLE_TEMPLATES).map((t) => [`role_${t.key}`, t.key, t.name, t.description, JSON.stringify(t.key === 'principal' ? [...new Set([...withWholeSchool(t.permissions), ...KEYS_TO_THE_SCHOOL])] : withWholeSchool(t.permissions)), t.key === 'principal']));
+    rolesFor(input.school.country, input.roleTemplates?.length ? input.roleTemplates : ROLE_TEMPLATES).map((t) => [`role_${t.key}`, t.key, t.name, t.description, JSON.stringify(t.key === 'principal' ? [...new Set([...withWholeSchool(t.permissions), ...KEYS_TO_THE_SCHOOL])] : withWholeSchool(t.permissions)), t.key === 'principal']));
   if (input.data !== 'import') {
     await bulkInsert(db, 'periods', ['idx', 'label', 'starts_at', 'ends_at', 'kind'], PERIOD_ROWS);
     await bulkInsert(db, 'subjects', ['id', 'name', 'color', 'per_week'], SUBJECTS.map((s) => [s.id, s.name, s.color, s.perWeek]));

@@ -13,8 +13,9 @@ levels, not jobs.
 1. **A role is a job, not a level.** The starting roles are the pack in `packages/contracts/src/permissions.ts`
    (`ROLE_TEMPLATES`): principal, vice principal, coordinator, exams officer, admissions officer, front desk, accountant,
    librarian, transport manager, office manager and teacher. They are data. The console's Blueprints → Starting roles keeps
-   each school type's pack, and the school renames, splits or merges them (School profile → Roles). A person may hold
-   several roles.
+   each school type's pack, and the school renames, splits or merges them (School profile → Roles). A new school's country
+   renames the jobs it calls otherwise and adds its own (`ROLE_PACKS`: India's Receptionist, PET, counsellor and nurse; the UK's
+   head of year, bursar and SENCo; the US registrar and counselor). A person may hold several roles.
 2. **The head oversees and decides; the person whose job it is does the work.** The principal reads the whole school, holds
    the keys to the school (`KEYS_TO_THE_SCHOOL`: settings, roles, staff, approvals, audit), decides what is escalated or needs
    the head's signature, and does not mark rolls, collect fees or write the diary unless the school gives the role that.

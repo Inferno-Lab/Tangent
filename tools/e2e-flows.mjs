@@ -759,7 +759,7 @@ await flow('admin: an event is added, shown on the calendar and removed', { stor
 
 await flow('admin: the school sets up its roles from its profile, and data requests are answered', { storage: adminStore }, async (p) => {
   await p.goto(A('/profile/roles'), { waitUntil: 'networkidle' });
-  await expectVisible(p.getByRole('tab', { name: /Office manager/ }), 'the role list');
+  await expectVisible(p.getByRole('tab', { name: /Office superintendent/ }), 'the role list');
   // The app's layout and the messages are Tangent's now (TANGENT_GROUPS): the profile has no tab for them.
   await p.goto(A('/profile/plan'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('What your school has'), 'the parts of Tangent the school has');

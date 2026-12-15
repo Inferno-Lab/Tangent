@@ -7,6 +7,7 @@ import type { AssessmentPart, AssessmentStructure } from './assessment.js';
 import type { ListItem } from './lists.js';
 import { localized } from './i18n.js';
 import { DEFAULT_CERTIFICATE_TYPES, type CertificateType } from './certificates.js';
+import { ROLE_TEMPLATES, type Permission, type RoleTemplate } from './permissions.js';
 
 /**
  * Starter packs (docs/one-shot-plan.md §3.2): what a new school starts with, from its country and its curriculum, so it
@@ -111,6 +112,49 @@ export const STARTER_FEE_HEADS: Record<string, StarterHead[]> = {
   US: [head('application', 'Application fee'), head('enrollment', 'Enrollment fee'), head('tuition', 'Tuition', true)],
   AE: [head('registration', 'Registration fee'), head('tuition', 'Tuition fees', true)],
 };
+
+// The people who look after children's wellbeing and health read every child's record and family, and meet families.
+const CARE: Permission[] = ['students.read', 'students.contacts', 'classes.all', 'attendance.read', 'exams.read', 'diary.read', 'notices.read', 'messages.read', 'messages.write',
+  'meetings.read', 'meetings.manage', 'approvals.read'];
+const TEACHES = ROLE_TEMPLATES.find((r) => r.key === 'teacher')!.permissions;
+
+/**
+ * The jobs schools in a country have (module plan §14): what they call the starting roles they share, and the ones they add.
+ * A new school starts with these; the console's Starting roles stay the base, and a name the console changed is kept.
+ */
+export const ROLE_PACKS: Record<string, { names: { key: string; name: string }[]; add: RoleTemplate[] }> = {
+  IN: {
+    names: [{ key: 'office', name: 'Office superintendent' }, { key: 'exams_officer', name: 'Exam in-charge' }, { key: 'transport', name: 'Transport in-charge' }, { key: 'front_desk', name: 'Receptionist' }],
+    add: [
+      { key: 'pet', name: 'Physical education teacher', description: 'Games and physical education: their classes, sports days and the events they run.', permissions: [...TEACHES, 'events.write'] },
+      { key: 'counsellor', name: 'Counsellor', description: 'Every child’s wellbeing: reads their record and attendance, and meets their family.', permissions: CARE },
+      { key: 'nurse', name: 'Nurse', description: 'The sick room: reads every child’s record and family, and sends a child home with the office.', permissions: [...CARE, 'visitors.read'] },
+    ],
+  },
+  GB: {
+    names: [{ key: 'principal', name: 'Head teacher' }, { key: 'coordinator', name: 'Head of year' }, { key: 'accountant', name: 'Bursar' }],
+    add: [{ key: 'senco', name: 'SENCo', description: 'Children with special educational needs: their records, progress and the meetings with their families.', permissions: [...CARE, 'homework.read'] }],
+  },
+  US: {
+    names: [{ key: 'admissions', name: 'Registrar' }],
+    add: [{ key: 'counselor', name: 'Counselor', description: 'Every student’s wellbeing and course choices: reads their record and grades, and meets their family.', permissions: CARE }],
+  },
+};
+
+/** The starting roles of a new school in the country: the console's list, renamed and added to by the country's pack. */
+export function rolesFor(country: string, roles: RoleTemplate[]): RoleTemplate[] {
+  const pack = ROLE_PACKS[country];
+  if (!pack) return roles;
+  const builtIn = new Map(ROLE_TEMPLATES.map((r) => [r.key, r.name]));
+  const keys = new Set(roles.map((r) => r.key));
+  return [
+    ...roles.map((r) => {
+      const own = pack.names.find((n) => n.key === r.key);
+      return own && builtIn.get(r.key) === r.name ? { ...r, name: own.name } : r;
+    }),
+    ...pack.add.filter((r) => !keys.has(r.key)),
+  ];
+}
 
 const reg = ENGINE_REG;
 const ACTIVE = { field: 'status', op: 'is', value: 'active' } as const;
