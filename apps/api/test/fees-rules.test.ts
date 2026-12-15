@@ -120,6 +120,8 @@ describe('fees in parts, concessions and years', () => {
       expect((await call('GET', `/v1/students/${b}`)).json.siblings).toContainEqual(expect.objectContaining({ id: a, linked: true }));
       expect(before).toBe(0);
       expect(await off()).toBe(1);
+      // The desk takes one payment for the family, the linked child's bills with it.
+      expect((await call('GET', `/v1/fees/family?studentId=${a}`)).json.map((k: any) => k.studentId)).toContain(b);
       expect((await call('POST', `/v1/students/${a}/siblings`, { otherId: a })).status).toBe(400);
       expect((await call('DELETE', `/v1/students/${a}/siblings/${b}`)).json).not.toContainEqual(expect.objectContaining({ id: b }));
       expect(await off()).toBe(0);

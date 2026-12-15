@@ -1,4 +1,4 @@
-import { REPORT_SOURCES, fieldLabel, fmtDate, fmtMoney, fmtNumber, ownText, schoolToday, schoolZone, tx, type ReportFieldKind, type ReportData, type ReportDef, type ReportFilter, type ReportQuery, type ReportSourceKey, type SourceField } from '@tangent/contracts';
+import { REPORT_SOURCES, fieldLabel, presentSql, fmtDate, fmtMoney, fmtNumber, ownText, schoolToday, schoolZone, tx, type ReportFieldKind, type ReportData, type ReportDef, type ReportFilter, type ReportQuery, type ReportSourceKey, type SourceField } from '@tangent/contracts';
 import type { TenantCtx } from '../tenancy/tenant.js';
 
 /**
@@ -32,7 +32,7 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
     fields: {
       ...STUDENT, category: 's.fee_category', head: `coalesce((select h.name from fee_heads h where h.key = i.head), i.head)`, fee: 'i.title', dueOn: 'i.due_on',
       month: `to_char(i.due_on, 'YYYY-MM')`, full: 'coalesce(i.full_amount, i.amount)', concessionAmount: '(coalesce(i.full_amount, i.amount) - i.amount)', concession: `coalesce(i.concession, '')`,
-      billed: 'i.amount', waived: 'i.waived_amount', owed: 'invoice_owed(i)', paid: `(select coalesce(sum(p.amount - p.refunded), 0) from payments p where p.invoice_id = i.id and p.cancelled_at is null)`,
+      billed: 'i.amount', waived: 'i.waived_amount', owed: 'invoice_owed(i)', paid: 'invoice_paid(i)',
       overdue: `case when invoice_owed(i) > 0 and i.due_on < current_date then 'yes' else 'no' end`,
     },
     date: 'i.due_on', classId: 's.class_id',
@@ -44,7 +44,7 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
   },
   attendance: {
     from: `attendance_marks m join attendance_sessions x on x.id = m.session_id join students s on s.id = m.student_id join classes c on c.id = x.class_id where s.erased_at is null`,
-    fields: { ...STUDENT, date: 'x.date', day: 'extract(day from x.date)::int', mark: `coalesce(nullif(m.code, ''), m.status)`, present: `case when m.status in ('present','late','half_day') then 1 else 0 end` },
+    fields: { ...STUDENT, date: 'x.date', day: 'extract(day from x.date)::int', mark: `coalesce(nullif(m.code, ''), m.status)`, present: `case when ${presentSql('m.status')} then 1 else 0 end` },
     date: 'x.date', classId: 'x.class_id',
   },
   // Every paper as scheduled, published or not: the date sheet and who invigilates.

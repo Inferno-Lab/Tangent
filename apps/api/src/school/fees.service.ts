@@ -3,7 +3,7 @@ import { nextNumber, newId } from '@tangent/db';
 import { taxRateOn, type ApprovalKind, type ChequeResult, type CreditPayBack, type FeeCredit, type ReceiptCreate, type ReceiptDone, type Concession, type ConcessionPut, type ConcessionRow, type LateRule, fmtDate, schoolCurrency, roundToCurrency, roundMoney, currencyDigits, fmtMoney, addDays, dayName, dayMonth, schoolToday, type FeeHead, type FeeHeadsPut, type FeeSummary, type InvoiceDetail, type InvoiceRow, type PaymentCreate, type ReceiptCancel, type WaiverRequest, type ReceiptTax, receiptTax, tx } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { approvalText, keep } from './approval-text.js';
-import { ownHead, reprice, settleCredit } from './billing.js';
+import { SIBLINGS_SQL, ownHead, reprice, settleCredit } from './billing.js';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
 
@@ -251,9 +251,9 @@ export class FeesService {
       // The bills are held, in one order, while what is left on them is counted, so a desk payment and an online one at once cannot both pay one.
       const bills = (await client.query<{ id: string; student_id: string; owed: number; head: string; title: string }>(
         'select i.id, i.student_id, invoice_owed(i)::float8 owed, i.head, i.title from fee_invoices i where i.id = any($1) order by i.id for update', [b.lines.map((l) => l.invoiceId)])).rows;
-      // A family pays together: every bill is the student's or a brother's or sister's (they share a guardian).
+      // A family pays together: every bill is the student's or a brother's or sister's (sharing a guardian, or linked by the school).
       const family = new Set((await client.query<{ id: string }>(
-        'select distinct b.student_id id from student_guardians a join student_guardians b on b.guardian_id = a.guardian_id where a.student_id = $1 union select $1', [b.studentId])).rows.map((r) => r.id));
+        `select $1::text id union ${SIBLINGS_SQL('$1')}`, [b.studentId])).rows.map((r) => r.id));
       const fields: Record<string, string> = {};
       b.lines.forEach((l, i) => {
         const bill = bills.find((x) => x.id === l.invoiceId);
@@ -298,11 +298,11 @@ export class FeesService {
     return { receiptNo, total: all, credit: b.toCredit, pending: status === 'pending', paymentIds: ids };
   }
 
-  /** The bills of a student and their brothers and sisters (who share a guardian), as the desk takes one payment for them. */
+  /** The bills of a student and their brothers and sisters (sharing a guardian, or linked by the school), as the desk takes one payment for them. */
   async family(t: TenantCtx, studentId: string): Promise<{ studentId: string; name: string; className: string; bills: InvoiceRow[] }[]> {
     const kids = (await t.pool.query<{ id: string; name: string; class_name: string }>(
       `select s.id, s.name, c.name class_name from students s join classes c on c.id = s.class_id where s.id = $1 or (s.status = 'active' and s.id in
-        (select b.student_id from student_guardians a join student_guardians b on b.guardian_id = a.guardian_id where a.student_id = $1)) order by s.id = $1 desc, c.grade desc, s.name`, [studentId])).rows;
+        (${SIBLINGS_SQL('$1')})) order by s.id = $1 desc, c.grade desc, s.name`, [studentId])).rows;
     if (!kids.length) throw notFound('That student');
     return Promise.all(kids.map(async (k) => ({ studentId: k.id, name: k.name, className: k.class_name, bills: await this.invoices(t, k.id) })));
   }

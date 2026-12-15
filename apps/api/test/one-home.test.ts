@@ -26,4 +26,8 @@ describe('one home for each rule', () => {
   it('a place in a ranked list: rankAmong', () => {
     expect(copies(/filter\(\(\w+\) => \w+ > [\w.!]+\)\.length \+ 1|ranks\.set\(/, path.join('contracts', 'src', 'config.ts'))).toEqual([]);
   });
+  it('who a student\'s brothers and sisters are: SIBLINGS_SQL', () => {
+    // Children sharing a guardian found by hand, which leaves out those the school linked (sibling_links).
+    expect(copies(/join student_guardians b on b\.guardian_id = a\.guardian_id/, path.join('school', 'billing.ts'))).toEqual([]);
+  });
 });
