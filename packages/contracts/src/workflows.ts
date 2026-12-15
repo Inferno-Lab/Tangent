@@ -58,6 +58,7 @@ export const DEFAULT_WORKFLOWS: Partial<Record<WorkflowProcess, StepDef[]>> = {
   staff_leave: [{ key: 'line-manager', name: 'Line manager', who: 'lineManager', days: 2, then: 'escalate' }],
   // A child leaving takes their transfer certificate once the accounts say nothing is owed (a school with no accountant skips to the next).
   // What a family sends about their child's record goes to the office that keeps it; the head takes what waits too long.
+  photo: [{ key: 'office', name: 'Office', who: 'role', ref: 'office', days: 2, then: 'escalate' }],
   correction: [{ key: 'office', name: 'Office', who: 'role', ref: 'office', days: 2, then: 'escalate' }],
   withdrawal: [{ key: 'dues', name: 'Accounts check the dues', who: 'role', ref: 'accountant', days: 2, then: 'escalate' }, { key: 'issue', name: 'Issue', who: 'permission' }],
 };
