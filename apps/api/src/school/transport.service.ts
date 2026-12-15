@@ -324,9 +324,19 @@ export class TransportService implements OnModuleInit {
          order by x.name`, [routes]),
       t.pool.query<{ trip_id: string; student_id: string; event: string }>('select m.trip_id, m.student_id, m.event from bus_trip_marks m join bus_trips b on b.id = m.trip_id where b.day = $1 and b.route_id = any($2)', [schoolToday(), routes]),
     ]);
+    // The papers this person carries that run out soon or already have: the bus's and their own to a driver, an attendant's own to them.
+    const types = await this.settings.value<TransportDocType[]>(t, 'transport.documents', []);
+    const today = schoolToday();
+    const due = (r: BusRouteRow) => r.documents.flatMap((d) => {
+      const ty = types.find((x) => x.key === d.type);
+      if (!ty || !d.expiresOn || (ty.of === 'attendant') === (r.driverUserId === user.id)) return [];
+      const left = Math.round((Date.parse(d.expiresOn) - Date.parse(today)) / 86_400_000);
+      return left <= ty.remindDays ? [{ name: itemName(ty), expiresOn: d.expiresOn, left }] : [];
+    });
     return {
       routes: rows.map((r) => ({
         ...r,
+        documentsDue: due(r),
         // The trips this route runs, with from when each is offered (the app starts the one it is time for).
         sessions: all.filter((s) => !r.sessions.length || r.sessions.includes(s.key)).map((s) => ({ ...s, way: tripWay(s) })),
         // A rider's way: the app lists them on the trips that go that way.

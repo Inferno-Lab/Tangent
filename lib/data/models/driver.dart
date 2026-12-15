@@ -8,6 +8,7 @@ class DriverRoute {
     required this.trips,
     required this.marks,
     this.sessions = const [],
+    this.papersDue = const [],
   });
 
   factory DriverRoute.fromJson(Map<String, dynamic> j) => DriverRoute(
@@ -18,6 +19,10 @@ class DriverRoute {
     trips: [for (final t in (j['trips'] as List? ?? const [])) BusTrip.fromJson(Map<String, dynamic>.from(t as Map))],
     marks: [for (final m in (j['marks'] as List? ?? const [])) TripMark.fromJson(Map<String, dynamic>.from(m as Map))],
     sessions: [for (final s in (j['sessions'] as List? ?? const [])) TripSession.fromJson(Map<String, dynamic>.from(s as Map))],
+    papersDue: [
+      for (final d in (j['documentsDue'] as List? ?? const []))
+        (name: '${(d as Map)['name']}', expiresOn: DateTime.parse('${d['expiresOn']}'), left: (d['left'] as num).toInt()),
+    ],
   );
 
   final String id;
@@ -29,6 +34,9 @@ class DriverRoute {
 
   /// The school's trips this route runs (morning, afternoon, late bus…), in the order they run.
   final List<TripSession> sessions;
+
+  /// The papers this person carries for the route (the bus's and their licence, or an attendant's own) that run out soon or have.
+  final List<({String name, DateTime expiresOn, int left})> papersDue;
 
   /// The trip under way now, if one is.
   BusTrip? get running => trips.where((t) => t.endedAt == null).firstOrNull;

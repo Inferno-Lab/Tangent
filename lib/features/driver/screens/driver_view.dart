@@ -72,6 +72,7 @@ class _RouteCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: EduCard(
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -89,6 +90,14 @@ class _RouteCard extends StatelessWidget {
                 if (trip != null) Chip2('driver.running'.tr, background: c.okSoft, foreground: c.ink),
               ],
             ),
+            for (final p in route.papersDue)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  (p.left < 0 ? 'driver.paper_gone' : 'driver.paper_due').trp({'paper': p.name, 'date': DateFormat('d MMM y').format(p.expiresOn)}),
+                  style: context.type.s.copyWith(color: p.left < 0 ? c.badText : c.lateText),
+                ),
+              ),
             const SizedBox(height: 16),
             if (trip == null)
               Btn(

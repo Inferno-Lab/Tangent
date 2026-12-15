@@ -460,6 +460,8 @@
  "driver.off": "Trips are not run from the app here",
  "driver.off_body": "Your school has not turned on the live bus, so there is no trip to start or children to tick off here. The school’s notices reach you as notifications.",
  "driver.off_hint": "Ask the school office if it should be on.",
+ "driver.paper_due": "@paper runs out on @date. Ask the office to renew it.",
+ "driver.paper_gone": "@paper ran out on @date. Tell the office today.",
  "driver.running": "On the road",
  "driver.start_trip": "Start the trip: @name",
  "driver.started": "Trip started. Families can see the bus now.",

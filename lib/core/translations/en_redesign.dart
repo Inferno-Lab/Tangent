@@ -1213,6 +1213,8 @@ const enRedesign = <String, String>{
   'privacy.save_failed': 'That did not save. Check your connection and try again.',
   // Bus driver
   'nav.trips': 'Trips',
+  'driver.paper_due': '@paper runs out on @date. Ask the office to renew it.',
+  'driver.paper_gone': '@paper ran out on @date. Tell the office today.',
   'driver.title': 'Today’s trips',
   'driver.empty': 'No route is yours yet',
   'driver.empty_body': 'When the school office puts you on a bus route, its stops and the children who ride it appear here.',

@@ -441,6 +441,8 @@
  "driver.title": "आज की ट्रिप",
  "driver.trips_done": "आज @n ट्रिप पूरी हुईं",
  "driver.trips_done_one": "आज 1 ट्रिप पूरी हुई",
+ "driver.paper_due": "@paper की मियाद @date को खत्म हो रही है। ऑफ़िस से रिन्यू करने को कहें।",
+ "driver.paper_gone": "@paper की मियाद @date को खत्म हो गई। आज ही ऑफ़िस को बताएँ।",
  "empty.body": "जब कुछ आएगा, इसी स्क्रीन पर दिखेगा।",
  "empty.examples": "उदाहरण",
  "empty.title": "यहाँ अभी कुछ नहीं है",

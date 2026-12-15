@@ -267,6 +267,8 @@
  "driver.minutes": "@n मिनिटे",
  "driver.no_location": "स्थान बंद आहे, त्यामुळे कुटुंबांना बस दिसत नाही. फोनच्या सेटिंग्जमध्ये चालू करा.",
  "driver.no_riders": "इथे कोणी चढत नाही.",
+ "driver.paper_due": "@paper ची मुदत @date ला संपते. ऑफिसला नूतनीकरण करायला सांगा.",
+ "driver.paper_gone": "@paper ची मुदत @date ला संपली. आजच ऑफिसला कळवा.",
  "driver.running": "रस्त्यावर",
  "driver.started": "फेरी सुरू. कुटुंबे आता बस पाहू शकतात.",
  "driver.title": "आजच्या फेऱ्या",

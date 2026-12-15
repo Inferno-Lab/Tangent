@@ -393,6 +393,17 @@ describe('bus trips', () => {
     expect((await f(crew, '/me')).json.role ?? 'teacher').not.toBe('driver');
     const day = (await f(crew, '/driver/day')).json.routes.find((r: any) => r.id === route.id);
     expect(day.sessions.map((s: any) => s.key)).toEqual(['late']);
+    // The attendant sees the papers they carry that run out soon, not the bus's or the driver's (those reach the driver).
+    const papers = (docs: unknown[]) => call(admin, 'PUT', `/v1/transport/routes/${route.id}/documents`, { docs });
+    const kept = route.documents ?? [];
+    try {
+      expect((await papers([{ type: 'insurance', number: 'P', expiresOn: addDays(today(), 3) }, { type: 'attendant_police', number: 'AP', expiresOn: addDays(today(), 5) },
+        { type: 'licence', number: 'L', expiresOn: addDays(today(), -2) }])).status).toBe(200);
+      const due = (await f(crew, '/driver/day')).json.routes.find((r: any) => r.id === route.id).documentsDue;
+      expect(due).toEqual([{ name: 'Attendant’s police verification', expiresOn: addDays(today(), 5), left: 5 }]);
+    } finally {
+      await papers(kept.length ? kept : [{ type: 'insurance', number: '', expiresOn: null }, { type: 'attendant_police', number: '', expiresOn: null }, { type: 'licence', number: '', expiresOn: null }]);
+    }
     expect((await post(crew, '/driver/trips', { routeId: route.id, kind: 'morning' })).status).toBe(400);
     const trip = await post(crew, '/driver/trips', { routeId: route.id, kind: 'late' });
     expect(trip.status).toBe(200);
