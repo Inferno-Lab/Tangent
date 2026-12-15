@@ -417,6 +417,7 @@ export const SchoolSettingsSchema = z.object({
   'letters.family': z.string().max(3000).default('Dear {guardian},\n\n{school} now has its own app. You can follow {student}’s school day on your phone: attendance, homework, results, fees and notices, as your school uses them.\n\n1. Scan the code, or open {link}, to get the {school} app.\n2. {signIn}\n\nIf your phone number has changed, tell the school office.'),
   'letters.student': z.string().max(3000).default('Dear {student},\n\n{school} now has its own app for you: your timetable, homework, results and notices.\n\n1. Scan the code, or open {link}, to get the {school} app.\n2. {signIn}\n\nAsk your class teacher if you need help.'),
   'students.required': z.array(z.enum(['gender', 'house', 'admissionNo', 'bloodGroup', 'address'])).default([]),
+  'students.correctable': z.array(z.enum(['name', 'nameLocal', 'dob', 'bloodGroup'])).default(['name', 'dob', 'bloodGroup']),
   // School lists (§3.6.5) the people records use.
   'lists.genders': schoolList(DEFAULT_GENDERS),
   'lists.relationships': schoolList(DEFAULT_RELATIONSHIPS),

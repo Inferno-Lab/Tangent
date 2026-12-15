@@ -494,3 +494,37 @@ class Payslip {
   final double deductions;
   final double net;
 }
+
+/// A correction a family asked for on their child's record, and where it stands (pending, approved or rejected).
+class CorrectionAsk {
+  const CorrectionAsk({required this.field, required this.from, required this.value, required this.status, required this.answer});
+
+  factory CorrectionAsk.fromJson(Map<String, dynamic> j) => CorrectionAsk(
+    field: j['field'] as String? ?? '',
+    from: j['from'] as String? ?? '',
+    value: j['value'] as String? ?? '',
+    status: j['status'] as String? ?? '',
+    answer: j['answer'] as String? ?? '',
+  );
+
+  final String field;
+  final String from;
+  final String value;
+  final String status;
+
+  /// Why the school said no.
+  final String answer;
+}
+
+/// What a family may correct on their child's record (the fields the school takes, with what they hold) and what they asked.
+class CorrectionsView {
+  const CorrectionsView({required this.fields, required this.asks});
+
+  factory CorrectionsView.fromJson(Map<String, dynamic> j) => CorrectionsView(
+    fields: [for (final f in j['fields'] as List? ?? const []) ((f as Map)['key'] as String, f['value'] as String? ?? '')],
+    asks: [for (final a in j['asks'] as List? ?? const []) CorrectionAsk.fromJson(Map<String, dynamic>.from(a as Map))],
+  );
+
+  final List<(String, String)> fields;
+  final List<CorrectionAsk> asks;
+}

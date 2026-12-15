@@ -227,6 +227,20 @@ export type StudentCreate = z.infer<typeof StudentCreate>;
 /** Changes to a student's own record; a change of class keeps their marks and attendance. */
 export const StudentPatch = z.object(StudentFields).partial();
 export type StudentPatch = z.infer<typeof StudentPatch>;
+/** What on a child's record a family may ask the school to correct (students.correctable says which the school takes). */
+export const CORRECTABLE_FIELDS = ['name', 'nameLocal', 'dob', 'bloodGroup'] as const;
+export type CorrectableField = (typeof CORRECTABLE_FIELDS)[number];
+export const CorrectionAsk = z.object({
+  field: z.enum(CORRECTABLE_FIELDS),
+  value: z.string().trim().min(1, 'Write what it should be').max(80),
+  note: z.string().trim().max(300).default(''),
+});
+export type CorrectionAsk = z.infer<typeof CorrectionAsk>;
+/** A child's record as a family may correct it: the fields the school takes with what they hold, and what the family asked. */
+export interface CorrectionsView {
+  fields: { key: CorrectableField; value: string }[];
+  asks: { id: string; field: CorrectableField; from: string; value: string; status: string; answer: string; at: string }[];
+}
 /** A student's guardians, all at once: who they are, which one is first, and who may collect the child. */
 export const GuardiansPut = z.object({
   guardians: z.array(z.object({
@@ -498,7 +512,7 @@ export interface NoticeClassReach { classId: string; className: string; families
 
 // Approvals
 /** Every kind of request the approvals queue holds: the type and the API's filter read this one list. */
-export const APPROVAL_KINDS = ['leave', 'fee_waiver', 'admission', 'notice', 'attendance', 'photo', 'receipt_cancel', 'settings', 'staff_leave', 'gate_pass', 'certificate', 'visitor', 'results', 'recheck', 'condonation', 'payroll'] as const;
+export const APPROVAL_KINDS = ['leave', 'fee_waiver', 'admission', 'notice', 'attendance', 'photo', 'receipt_cancel', 'settings', 'staff_leave', 'gate_pass', 'certificate', 'visitor', 'results', 'recheck', 'condonation', 'payroll', 'correction'] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 export interface ApprovalRow {
   id: string;

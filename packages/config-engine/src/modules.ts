@@ -190,26 +190,27 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'people', state: 'live', addOnPerStudentYear: 0, core: true, requires: ['school'], backend: true,
     name: 'People', blurb: 'Students, guardians and staff.',
-    features: [{ key: 'people.admissions', name: 'Admissions', state: 'live' }, { key: 'people.serviceBook', name: 'Staff service book', state: 'live' }, { key: 'people.returns', name: 'Government returns', state: 'planned' }], // Each country's statutory returns, built from the standard fields.
+    features: [{ key: 'people.admissions', name: 'Admissions', state: 'live' }, { key: 'people.serviceBook', name: 'Staff service book', state: 'live' }, { key: 'people.corrections', name: 'Corrections from families', state: 'live', off: true }, { key: 'people.returns', name: 'Government returns', state: 'planned' }], // Each country's statutory returns, built from the standard fields.
     pages: [
       P('stu', 'Students', 'students', 'G S', '/students', 'People', ['students.read'], { tabs: [{ key: 'list', label: 'Students' }, { key: 'app', label: 'On the app' }] }),
       P('staff', 'Staff', 'staff', 'G F', '/staff', 'People', ['staff.read'], { settings: ['staff.qualifications', 'staff.documents'] }),
       P('adm', 'Admissions', 'admissions', 'G M', '/admissions', 'People', ['admissions.read'], { feature: 'people.admissions', settings: ['admissions.sources', 'admissions.stages', 'admissions.onlineForm', 'admissions.applicationFee', 'admissions.acceptDays', 'admissions.ageCutoff', 'admissions.ageRules', 'admissions.seats', 'admissions.categories', 'admissions.points'] }),
     ],
     app: [A('dock', 'academics', 'Academics', FAMILY), A('dock', 'classes', 'My classes', ['teacher'])],
-    settings: ['vocab.words', 'people.nameOrder', 'people.admissionNumber', 'people.admissionStart', 'people.houses', 'students.required', 'lists.genders', 'lists.relationships', 'lists.bloodGroups', 'fields.custom', 'people.addressFormat', 'letters.family', 'letters.student', 'admissions.sources', 'admissions.stages', 'admissions.onlineForm', 'admissions.applicationFee', 'admissions.acceptDays', 'admissions.ageCutoff', 'admissions.ageRules', 'admissions.seats', 'admissions.categories', 'admissions.points', 'staff.qualifications', 'staff.documents'],
+    settings: ['vocab.words', 'people.nameOrder', 'people.admissionNumber', 'people.admissionStart', 'people.houses', 'students.required', 'students.correctable', 'lists.genders', 'lists.relationships', 'lists.bloodGroups', 'fields.custom', 'people.addressFormat', 'letters.family', 'letters.student', 'admissions.sources', 'admissions.stages', 'admissions.onlineForm', 'admissions.applicationFee', 'admissions.acceptDays', 'admissions.ageCutoff', 'admissions.ageRules', 'admissions.seats', 'admissions.categories', 'admissions.points', 'staff.qualifications', 'staff.documents'],
     permissions: ['students.read', 'students.write', 'students.contacts', 'staff.read', 'staff.write', 'classes.all', 'admissions.read', 'admissions.write'],
-    messages: ['admissions.offer', 'admissions.stage', 'admissions.received', 'family.invite', 'student.invite', 'staff.invite', 'office.message', 'student.birthday', 'staff.documentDue'],
+    messages: ['admissions.offer', 'admissions.stage', 'admissions.received', 'family.invite', 'student.invite', 'staff.invite', 'office.message', 'student.birthday', 'staff.documentDue', 'student.corrected', 'student.notCorrected'],
     imports: ['staff', 'students', 'contacts', 'admissions'],
-    approvals: ['admission', 'photo'],
+    approvals: ['admission', 'photo', 'correction'],
     flows: [
       F('Students are added and kept with their families; families are invited to the app', ['students.write'], ['students.read', 'students.contacts', 'classes.all'], { tells: ['family.invite', 'student.invite', 'office.message', 'student.birthday'] }),
       F('A family sends a new photo of their child, and the school decides', ['family'], ['students.read'], { decided: 'photo' }),
+      F('A family asks to correct their child’s record (the name, the date of birth…); the school’s steps decide and the record changes', ['family'], ['students.read', 'family'], { decided: 'correction', tells: ['student.corrected', 'student.notCorrected'] }),
       F('Staff are added, given roles and invited', ['staff.write'], ['staff.read'], { tells: ['staff.invite'] }),
       F('A member of staff’s service book is kept: qualifications, confirmation, increments, transfers and documents, with reminders before one runs out', ['staff.write'], ['staff.write', 'staff'], { tells: ['staff.documentDue'] }),
       F('An enquiry becomes an application and an offer, and the child is enrolled', ['admissions.write', 'family'], ['admissions.read', 'family'], { decided: 'admission', tells: ['admissions.received', 'admissions.stage', 'admissions.offer'] }),
     ],
-    blocks: { workflows: ['admission', 'photo'], templates: [], series: ['people.admissionNumber'], entities: ['student', 'guardian', 'staff'], vocabulary: ['student', 'guardian', 'teacher', 'class', 'section', 'house', 'rollNumber', 'admissionNumber'] },
+    blocks: { workflows: ['admission', 'photo', 'correction'], templates: [], series: ['people.admissionNumber'], entities: ['student', 'guardian', 'staff'], vocabulary: ['student', 'guardian', 'teacher', 'class', 'section', 'house', 'rollNumber', 'admissionNumber'] },
     dashboard: [
       { kind: 'new', key: 'addStudent', label: 'Add student', blurb: 'A new student and their family', to: '/students?add=1', keys: 'N S', icon: 'students', anyOf: ['students.write'] },
     ],

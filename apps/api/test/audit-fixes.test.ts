@@ -169,3 +169,52 @@ describe('results', () => {
     expect(e?.name).toBeTruthy();
   });
 });
+
+describe('a family asks to correct their child’s record', () => {
+  it('only where the school takes it, on the fields it lists, through its steps, and undo puts it back', async () => {
+    const parent = await h.login(h.people.parentOfTwo.phone);
+    const child = h.people.parentOfTwo.children![0]!;
+    const [s] = await h.schoolSql<{ id: string; name: string; dob: string; given_name: string | null }>('select id, name, dob::text dob, given_name from students where admission_no = $1', [child.admissionNo]);
+    const url = `/v1/f/students/${s!.id}/corrections`;
+    // Off until Tangent turns it on.
+    expect((await call(parent, 'GET', url)).status).toBe(423);
+    await h.entitle({ features: { 'people.corrections': true } });
+    try {
+      const view = (await call(parent, 'GET', url)).json;
+      expect(view.fields.map((f: any) => f.key)).toEqual(['name', 'dob', 'bloodGroup']);
+      expect(view.fields.find((f: any) => f.key === 'dob').value).toBe(s!.dob);
+      // Not a field the school takes, not another family's child, not a date to come, not what it already says.
+      expect((await call(parent, 'POST', url, { field: 'nameLocal', value: 'आरव' })).status).toBe(403);
+      const other = (await h.schoolSql<{ id: string }>("select id from students where status = 'active' and admission_no <> all($1) limit 1", [h.people.parentOfTwo.children!.map((c) => c.admissionNo)]))[0]!.id;
+      expect((await call(parent, 'POST', `/v1/f/students/${other}/corrections`, { field: 'dob', value: '2015-01-01' })).status).toBe(403);
+      const future = await call(parent, 'POST', url, { field: 'dob', value: '2099-01-01' });
+      expect([future.status, Object.keys(future.json.fields ?? {})]).toEqual([400, ['value']]);
+      expect((await call(parent, 'POST', url, { field: 'dob', value: s!.dob })).status).toBe(400);
+      const asked = await call(parent, 'POST', url, { field: 'dob', value: '2016-02-29', note: 'The birth certificate says the 29th' });
+      expect(asked.status, asked.text).toBe(200);
+      const [a] = await h.schoolSql<{ id: string; title: string; subtitle: string }>("select id, title, subtitle from approvals where kind = 'correction' and subject_ref = $1 and status = 'pending'", [s!.id]);
+      expect(a!.title).toBe(`Correct ${s!.name}’s date of birth`);
+      expect(a!.subtitle).toBe(`“${s!.dob}” to “2016-02-29”: The birth certificate says the 29th`);
+      // Nothing changes until it is approved; it is the office's step (the head takes it once it waits too long).
+      expect((await h.schoolSql('select dob::text dob from students where id = $1', [s!.id]))[0].dob).toBe(s!.dob);
+      expect((await call(admin, 'POST', `/v1/approvals/${a!.id}/decision`, { decision: 'approve', note: '' })).status).toBe(403);
+      const office = await h.login(h.people.office.email);
+      expect((await call(office, 'POST', `/v1/approvals/${a!.id}/decision`, { decision: 'approve', note: '' })).status).toBe(200);
+      expect((await h.schoolSql('select dob::text dob from students where id = $1', [s!.id]))[0].dob).toBe('2016-02-29');
+      expect((await call(parent, 'GET', url)).json.asks[0]).toMatchObject({ field: 'dob', from: s!.dob, value: '2016-02-29', status: 'approved' });
+      expect((await call(admin, 'POST', `/v1/approvals/${a!.id}/decision`, { decision: 'undo', note: '' })).status).toBe(200);
+      expect((await h.schoolSql('select dob::text dob from students where id = $1', [s!.id]))[0].dob).toBe(s!.dob);
+      // A name: asked twice, the second replaces the first; declined, the family reads why.
+      await call(parent, 'POST', url, { field: 'name', value: 'Aarav K. Sharma' });
+      await call(parent, 'POST', url, { field: 'name', value: 'Aarav Kumar Sharma' });
+      const names = await h.schoolSql<{ id: string; status: string }>("select id, status from approvals where kind = 'correction' and subject_ref = $1 and payload->>'field' = 'name' order by created_at", [s!.id]);
+      expect(names.map((n) => n.status)).toEqual(['withdrawn', 'pending']);
+      expect((await call(office, 'POST', `/v1/approvals/${names[1]!.id}/decision`, { decision: 'reject', note: 'Bring the birth certificate' })).status).toBe(200);
+      expect((await call(parent, 'GET', url)).json.asks[0]).toMatchObject({ field: 'name', status: 'rejected', answer: 'Bring the birth certificate' });
+      expect((await h.schoolSql('select name from students where id = $1', [s!.id]))[0].name).toBe(s!.name);
+    } finally {
+      await h.schoolSql('update students set dob = $2 where id = $1', [s!.id, s!.dob]);
+      await h.entitle({ features: {} });
+    }
+  });
+});

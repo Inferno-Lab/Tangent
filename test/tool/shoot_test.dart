@@ -203,6 +203,8 @@ Future<void> _popups(WidgetTester tester, UserRole role) async {
     await on(AppRoutes.fees, [('pay', find.textContaining(RegExp('^Pay ')), false)]);
     await on(AppRoutes.attendance, [('explain', text('attendance.explain'), true)]);
     await on(AppRoutes.profile, [
+      // Where the school takes corrections from families (people.corrections).
+      if (role == UserRole.parent) ('correction', text('correct.ask'), true),
       ('contact', text('account.phone_email'), true),
       ('devices', text('account.devices'), false),
       ('privacy', text('privacy.title'), false),

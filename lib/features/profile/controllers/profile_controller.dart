@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
+import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/models/school_life.dart';
 import 'package:tangent/data/models/user.dart';
@@ -22,6 +24,9 @@ class ProfileController extends GetxController with Loadable {
   String? pickupCode;
   List<PickupPerson> pickups = [];
 
+  /// What a parent may ask the school to correct on this child's record, where the school takes corrections.
+  CorrectionsView? corrections;
+
   @override
   Future<void> load() async {
     final auth = Get.find<AuthService>();
@@ -37,6 +42,7 @@ class ProfileController extends GetxController with Loadable {
       var nextTeaching = <SchoolClass>[];
       String? code;
       var people = <PickupPerson>[];
+      CorrectionsView? fixes;
       if (id != null) {
         nextStudent = await directory.student(id);
         nextClass = await directory.schoolClass(nextStudent.classId);
@@ -49,6 +55,9 @@ class ProfileController extends GetxController with Loadable {
             // shortcut: the card falls back to the ID number; the gate pass page shows the error.
           }
         }
+        if (SchoolConfig.hasFeature('people.corrections') && auth.role == UserRole.parent) {
+          fixes = await Get.find<SchoolLifeRepository>().corrections(id);
+        }
       } else if (teacherId != null) {
         nextTeacher = await directory.teacher(teacherId);
         nextTeaching = await directory.classesForTeacher(teacherId);
@@ -59,7 +68,21 @@ class ProfileController extends GetxController with Loadable {
       teaching = nextTeaching;
       pickupCode = code;
       pickups = people;
+      corrections = fixes;
     }, isEmpty: () => false);
+  }
+
+  /// Sends a correction to the school; false (the problem shown) when the school refuses it.
+  Future<bool> askCorrection(String field, String value, String note) async {
+    try {
+      await Get.find<SchoolLifeRepository>().askCorrection(student!.id, field: field, value: value, note: note);
+      ToastHelper.show('correct.sent', kind: ToastKind.success);
+      await load();
+      return true;
+    } on AppException catch (e) {
+      showProblem(e);
+      return false;
+    }
   }
 
   Future<void> editPhoto() async {

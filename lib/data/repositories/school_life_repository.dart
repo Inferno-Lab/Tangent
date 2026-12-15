@@ -91,6 +91,12 @@ class SchoolLifeRepository {
   Future<void> choose({required String optionId, required String studentId, required List<String> choiceIds}) =>
       _r.put('/options/$optionId', {'students': [{'studentId': studentId, 'choiceIds': choiceIds}]});
 
+  /// What a parent may ask the school to correct on their child's record, and what they asked (people.corrections).
+  Future<CorrectionsView> corrections(String studentId) async => CorrectionsView.fromJson(_map(await _r.get('/students/$studentId/corrections')));
+
+  Future<void> askCorrection(String studentId, {required String field, required String value, String note = ''}) =>
+      _r.post('/students/$studentId/corrections', {'field': field, 'value': value, 'note': note});
+
   Future<CertificatesView> certificates() async => CertificatesView.fromJson(_map(await _r.get('/certificates')));
 
   Future<void> requestCertificate({required String type, required String studentId, String purpose = '', bool duplicate = false, Map<String, dynamic>? leaving}) =>

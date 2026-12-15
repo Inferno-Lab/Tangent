@@ -46,7 +46,7 @@ export const SCHOOL_AUDIT_WORDS: Record<string, string> = localizedLabels({
   'staff.added': 'Added a staff member', 'staff.changed': 'Changed a staff member', 'staff.imported': 'Imported staff', 'staff.invited': 'Invited staff to sign in', 'staff.reminded': 'Reminded staff to sign in',
   'staffAttendance.marked': 'Marked staff attendance',
   'staffLeave.adjusted': 'Changed a leave balance', 'staffLeave.asked': 'Asked for leave', 'staffLeave.cancelled': 'Cancelled leave', 'staffLeave.recorded': 'Recorded a colleague’s leave',
-  'student.account': 'Gave a student a sign-in', 'student.created': 'Added a student', 'student.edited': 'Changed a student’s details', 'student.guardians': 'Changed a student’s guardians',
+  'student.account': 'Gave a student a sign-in', 'student.created': 'Added a student', 'student.correction_asked': 'Asked to correct a child’s record', 'student.edited': 'Changed a student’s details', 'student.guardians': 'Changed a student’s guardians',
   'student.late': 'Recorded a late arrival', 'student.leave': 'Recorded a student’s leave', 'student.left': 'Marked a student as left', 'student.moved': 'Moved a student to another class', 'student.rejoined': 'Brought a student back',
   'students.imported': 'Imported students',
   'timetable.cover_day': 'Arranged a day’s substitutes', 'timetable.cover_removed': 'Removed a substitute', 'timetable.cover_set': 'Set a substitute', 'timetable.published': 'Published the timetable',

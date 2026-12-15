@@ -41,7 +41,7 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'tangent', title: 'What the school changes itself', help: 'Parts of the school’s data that Tangent keeps for it, or lets it change.', keys: ['roles.schoolEdits', 'classes.schoolEdits', 'calendar.schoolEdits'] },
   ],
   people: [
-    { key: 'record', title: 'What you keep about each student', help: 'What the office must fill in, the school’s own fields, and how names and addresses are written.', keys: ['students.required', 'fields.custom', 'people.nameOrder', 'people.addressFormat'] },
+    { key: 'record', title: 'What you keep about each student', help: 'What the office must fill in, the school’s own fields, and how names and addresses are written.', keys: ['students.required', 'fields.custom', 'people.nameOrder', 'people.addressFormat', 'students.correctable'] },
     { key: 'choices', title: 'Choices on a student’s record', help: 'The lists the office picks from: genders, how guardians are related, blood groups and houses.', keys: ['lists.genders', 'lists.relationships', 'lists.bloodGroups', 'people.houses'] },
     { key: 'numbers', title: 'Admission numbers', help: 'How a new student’s number is made when none is typed in.', keys: ['people.admissionNumber', 'people.admissionStart'] },
     { key: 'serviceBook', title: 'Service book', help: 'The qualifications and documents recorded for each member of staff.', keys: ['staff.qualifications', 'staff.documents'] },

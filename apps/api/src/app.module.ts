@@ -58,6 +58,7 @@ import { FamilyStandingController, FamilyYearResultsController, YearResultsContr
 import { FamilyOptionsController, OptionsController, OptionsService } from './school/options.service.js';
 import { CertificatesController, CertificatesService, FamilyCertificatesController } from './school/certificates.service.js';
 import { EventResultsController, EventResultsService } from './school/event-results.service.js';
+import { CorrectionsService, FamilyCorrectionsController } from './school/corrections.service.js';
 import { POOLS, REGISTRY, TenantGuard, TenantService } from './tenancy/tenant.js';
 
 const OWNS = Symbol('OWNS');
@@ -88,7 +89,7 @@ export class AppModule {
       controllers: [
         FamilyAccountController, FormsController, FamilyFormsController, PhotoZipController, CardBatchesController, ReportSchedulesController,
         StaffTimeController, FamilyStaffTimeController, ServiceBookController, FamilyServiceBookController, PayrollController, FamilyPayrollController, DiaryController, FamilyDiaryController, EventResultsController, MeetingsController, FamilyMeetingsController, VisitorsController, FamilyVisitorsController,
-        CertificatesController, FamilyCertificatesController, YearResultsController, FamilyYearResultsController, FamilyStandingController, OptionsController, FamilyOptionsController,
+        CertificatesController, FamilyCertificatesController, FamilyCorrectionsController, YearResultsController, FamilyYearResultsController, FamilyStandingController, OptionsController, FamilyOptionsController,
         AuthController, MeController, ClassesController, StudentsController, AttendanceController, FeesController, ApprovalsController, NoticesController,
         TimetableController, DashboardController, SettingsController, HealthController, LearningController, PeopleController, OfficeController, FamilyController, ErrorsController, I18nController, ChangeRequestsController, SetupController, MovingInController,
         HooksController, FilesController, SchoolLogoController, ChannelsController, FeesOnlineController, ReportCardsController, LibraryController, TransportController, GalleryController, YearController, FamilyCampusController, FinderController,
@@ -101,7 +102,7 @@ export class AppModule {
         Shutdown,
         TenantService, AuthService, AuditService, Messenger, SettingsService, StudentsService, AttendanceService, FeesService, ApprovalsService, TimetableService, DashboardService, MetricsService, LearningService, PeopleService, OfficeService, FamilyService, StreamService, ChatService, NoticesService, SweepService, ErrorReports, SetupService, MovingInService,
         HubService, FilesService, PaymentsService, DocumentsService, LibraryService, FormsService, PhotoZipService, CardBatches, ReportSchedules, TransportService, GalleryService, YearService,
-        StaffTimeService, ServiceBookService, PayrollService, DiaryService, EventResultsService, MeetingsService, VisitorsService, CertificatesService, YearResultsService, OptionsService, BirthdaysService,
+        StaffTimeService, ServiceBookService, PayrollService, DiaryService, EventResultsService, CorrectionsService, MeetingsService, VisitorsService, CertificatesService, YearResultsService, OptionsService, BirthdaysService,
         // Order matters: find the school, then the person, then what they may do.
         { provide: APP_GUARD, useClass: TenantGuard },
         { provide: APP_GUARD, useClass: AuthGuard },
