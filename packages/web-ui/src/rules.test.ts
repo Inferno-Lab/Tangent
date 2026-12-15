@@ -105,6 +105,11 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(/unsavedNames\(\)/.test(read(path.join(root, 'packages/web-ui/src/Dialog.tsx'))), 'the leave question names what is unsaved').toBe(true);
   });
 
+  it('never breaks a chip’s word apart (“Pa / id”): it wraps between words', () => {
+    // overflow-wrap:anywhere lets a chip in a narrow row shrink below its own word; break-word keeps the word whole until it cannot fit at all.
+    expect(hits(css, /\.chip\b[^{]*\{[^}]*overflow-wrap\s*:\s*anywhere/), 'use overflow-wrap:break-word on a chip').toEqual([]);
+  });
+
   it('cuts no text with an ellipsis or a line clamp', () => {
     expect(hits([...css, ...allTsx], /text-overflow\s*:\s*ellipsis|textOverflow\s*:\s*["']ellipsis|line-clamp|lineClamp/i, (l) => !comment(l)), 'let the text wrap (overflow-wrap:anywhere)').toEqual([]);
   });

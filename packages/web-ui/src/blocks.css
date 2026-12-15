@@ -100,7 +100,7 @@
 .nest .lact>:first-child{flex:1 1 auto;min-width:0}
 .nest .lact>:not(:first-child){flex:none}
 /* A chip wider than its whole row wraps its words, never runs out of the card (which clips it). */
-.nest :is(.tgrow,.kv b)>.chip{max-width:100%;height:auto;min-height:26px;padding-block:4px;white-space:normal;overflow-wrap:anywhere}
+.nest :is(.tgrow,.kv b)>.chip{max-width:100%;height:auto;min-height:26px;padding-block:4px;white-space:normal;overflow-wrap:break-word}
 .nest .opt{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:18px;border:1.5px solid var(--line2);background:var(--s1);cursor:pointer;text-align:start;width:100%;transition:border-color var(--t2) var(--es),background var(--t2) var(--es),transform var(--t3) var(--e)}
 .nest .opt:hover{transform:translateY(-2px)}
 .nest .opt.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--s1))}

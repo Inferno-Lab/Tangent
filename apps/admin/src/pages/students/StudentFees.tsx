@@ -80,7 +80,7 @@ function TaxStatement({ studentId, starts, say }: { studentId: string; starts: s
   const [year, setYear] = useState(String(now));
   return (
     <div className="fend" style={{ gap: 10, marginTop: 12 }}>
-      <div style={{ flex: 1, minWidth: 0 }}><SelectField label={t('admin.student_fees.tax_year')} value={year} onChange={setYear} options={[0, 1, 2].map((n) => ({ value: String(now - n), label: taxYearSpan(now - n, starts).label }))} /></div>
+      <SelectField fit label={t('admin.student_fees.tax_year')} value={year} onChange={setYear} options={[0, 1, 2].map((n) => ({ value: String(now - n), label: taxYearSpan(now - n, starts).label }))} />
       <button className="btn" onClick={() => void openPdf(app.api.fees.taxStatement(studentId, Number(year))).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.student_fees.tax_statement')}</button>
     </div>
   );
