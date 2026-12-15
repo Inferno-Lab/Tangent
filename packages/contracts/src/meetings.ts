@@ -84,3 +84,22 @@ export function meetingSlots(from: string, to: string, slot: number, gap: number
   for (let at = m(from); at + slot <= m(to) && out.length < 200; at += slot + gap) out.push([hm(at), hm(at + slot)]);
   return out;
 }
+
+/** Who came to a meeting day, child by child (feature ptm.register): booked or not, came or not, and who came for them. */
+export const MeetingRegisterPut = z.object({
+  classId: z.string().min(1).max(60),
+  rows: z.array(z.object({
+    studentId: z.string().min(1).max(60),
+    /** null: not marked. */
+    came: z.boolean().nullable(),
+    /** Who came for the child: a key of the school's relationships list (lists.relationships). */
+    who: z.string().trim().max(60).default(''),
+  })).max(200),
+});
+export type MeetingRegisterPut = z.infer<typeof MeetingRegisterPut>;
+export interface MeetingRegister {
+  /** The meeting's classes the reader sees; the register is of `classId`, the first of them unless one was asked for. */
+  classes: { id: string; name: string }[];
+  classId: string | null;
+  students: { studentId: string; name: string; rollNo: string; booked: boolean; came: boolean | null; who: string }[];
+}

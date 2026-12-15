@@ -501,7 +501,7 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'ptm', state: 'live', addOnPerStudentYear: 10, requires: ['people'], backend: true,
     name: 'Parent-teacher meetings', blurb: 'Meeting days with each teacher’s slots, booked by families in the app, in person or online, with reminders.',
-    features: [],
+    features: [{ key: 'ptm.register', name: 'A register of who came', state: 'live' }],
     pages: [P('ptm', 'Meetings', 'meetings', 'G Z', '/meetings', 'Reach', ['meetings.read'])],
     app: [A('quick', 'bookMeeting', 'Book a meeting', ['parent']), A('quick', 'mySlots', 'My meeting slots', ['teacher'])],
     settings: ['ptm.remind', 'ptm.familiesCancel'],
@@ -511,6 +511,7 @@ export const MODULES: ModuleManifest[] = localized([
     approvals: [],
     flows: [
       F('A meeting day is planned and families book a time with each teacher', ['meetings.manage', 'family'], ['meetings.read', 'staff', 'family'], { tells: ['meeting.open', 'meeting.reminder', 'meeting.cancelled'] }),
+      F('Who came on the day is marked for each class, booked or not', ['meetings.read'], ['meetings.read']),
     ],
     blocks: { workflows: [], templates: [], series: [], entities: [], vocabulary: [] },
     dashboard: [],

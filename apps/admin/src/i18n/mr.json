@@ -2211,5 +2211,17 @@
  "admin.diary.leave_and_late": "रजा आणि उशिरा येण्याची नोंद",
  "admin.diary.roll": "रोल {rollNo}",
  "admin.diary.days_on_leave": "{n, plural, one {# दिवस रजा} other {# दिवस रजा}}",
- "admin.diary.days_late": "{n, plural, one {# दिवस उशिरा} other {# दिवस उशिरा}}"
+ "admin.diary.days_late": "{n, plural, one {# दिवस उशिरा} other {# दिवस उशिरा}}",
+ "admin.meetings.who_came": "कोण आले",
+ "admin.meetings.who_came_title": "कोण आले: {title}",
+ "admin.meetings.class": "वर्ग",
+ "admin.meetings.not_marked": "मार्क केले नाही",
+ "admin.meetings.did_not_come": "आले नाहीत",
+ "admin.meetings.came": "आले",
+ "admin.meetings.came_with": "आले: {who}",
+ "admin.meetings.no_children": "या वर्गात अजून कोणी विद्यार्थी नाही",
+ "admin.meetings.register_counts": "{n} पैकी {came} आले · {booked} जणांनी वेळ बुक केली होती",
+ "admin.meetings.register_saved": "सेव्ह झाले: {n} पैकी {came} आले.",
+ "admin.meetings.reg_row": "{roll}. {name}",
+ "admin.meetings.reg_booked": "{roll}. {name} · वेळ बुक केली"
 }

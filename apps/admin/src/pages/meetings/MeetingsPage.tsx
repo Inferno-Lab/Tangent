@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MEETING_MODES, MeetingInput, fmtDate, schoolToday, type MeetingRow, type MeetingSlotRow } from '@tangent/contracts';
+import { DEFAULT_RELATIONSHIPS, MEETING_MODES, MeetingInput, fmtDate, itemName, listOptions, schoolToday, type ListItem, type MeetingRegister, type MeetingRow, type MeetingSlotRow } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, EmptyNote, Field, NumberField, Segmented, SelectField, TimeField, useShake, t, EmptyState, busyFor, confirmFirst, rowFill, tintFor, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
+import { useShellChrome } from '../../app/Layout';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, problem, stamp } from '../../app/kit';
+import { AddBtn, problem, stamp, useSetting } from '../../app/kit';
 
 const MODE = { inPerson: t('admin.meetings.in_person'), online: t('admin.meetings.online'), either: t('admin.meetings.in_person_or_online') } as const;
 const STATE = { draft: { label: t('admin.meetings.draft'), tone: '' }, open: { label: t('admin.meetings.open_to_book'), tone: 'ok' }, closed: { label: t('admin.meetings.closed'), tone: 'warn' } } as const;
@@ -74,6 +75,8 @@ export function MeetingsPage() { const app = useApp();
 /** The chosen day: its hours, whose families book, and each teacher's times in a grid; the office closes booking or cancels a booking (the family is told). */
 function Day({ meeting: m, canManage, classNames, onEdit, say }: { meeting: MeetingRow; canManage: boolean; classNames: string[]; onEdit: () => void; say: (m: string, tone?: 'ok' | 'bad') => void }) { const app = useApp();
   const qc = useQueryClient();
+  const { shell } = useShellChrome();
+  const [register, setRegister] = useState(false);
   const q = useQuery({ queryKey: ['meeting-slots', m.id], queryFn: () => app.api.meetings.slots(m.id) });
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['meeting-slots', m.id] }); void qc.invalidateQueries({ queryKey: ['meetings'] }); };
   const cancel = useMutation({ mutationFn: (s: MeetingSlotRow) => app.api.meetings.cancel(s.id), onSuccess: () => { refresh(); say(t('admin.meetings.booking_cancelled')); },
@@ -95,8 +98,10 @@ function Day({ meeting: m, canManage, classNames, onEdit, say }: { meeting: Meet
         <span className="sp" />
         {canManage && !over && m.status === 'open' && <button className="btn" disabled={status.isPending} onClick={() => status.mutate('closed')}>{t('admin.meetings.close_booking')}</button>}
         {canManage && !over && m.status !== 'open' && <button className="btn" disabled={status.isPending} onClick={() => status.mutate('open')}>{t('admin.meetings.open_booking')}</button>}
+        {shell?.features.includes('ptm.register') && m.date <= schoolToday() && <button className="btn" onClick={() => setRegister(true)}>{t('admin.meetings.who_came')}</button>}
         {canManage && <button className="btn" onClick={onEdit}>{t('admin.meetings.change')}</button>}
       </div>
+      {register && <RegisterDialog meeting={m} onClose={() => setRegister(false)} onDone={(msg) => { setRegister(false); say(msg); }} />}
       {!teachers.length ? <EmptyNote icon="calendarAdd" title={t('admin.meetings.no_times')} /> : <>
         <div className="fx" style={{ gap: 18, fontSize: 13, color: 'var(--t2)', flexWrap: 'wrap' }}>
           {legend.map(([k, label]) => <span key={k} className="fx" style={{ gap: 8 }}><i className={`slot ${k}`} style={{ minHeight: 14, width: 22, padding: 0, borderRadius: 5 }} />{label}</span>)}
@@ -121,6 +126,48 @@ function Day({ meeting: m, canManage, classNames, onEdit, say }: { meeting: Meet
         </div>
       </>}
     </section>
+  );
+}
+
+/** Who came on the day, class by class: each child not marked, did not come, or who came for them (the school's relationships). */
+function RegisterDialog({ meeting: m, onClose, onDone }: { meeting: MeetingRow; onClose: () => void; onDone: (m: string) => void }) { const app = useApp();
+  const [classId, setClassId] = useState<string | undefined>();
+  const q = useQuery({ queryKey: ['meeting-register', m.id, classId], queryFn: () => app.api.meetings.register(m.id, classId) });
+  const rels = useSetting<ListItem[]>('lists.relationships', DEFAULT_RELATIONSHIPS);
+  const [marks, setMarks] = useState<Record<string, string>>({});
+  const [err, setErr] = useState<Record<string, string>>({});
+  const shake = useShake();
+  const reg: MeetingRegister | undefined = q.data;
+  // '' not marked, 'no' did not come, else the key of who came ('came' when the school left it blank).
+  const mark = (s: MeetingRegister['students'][number]) => marks[s.studentId] ?? (s.came === null ? '' : !s.came ? 'no' : s.who || 'came');
+  const options = [{ value: '', label: t('admin.meetings.not_marked') }, { value: 'no', label: t('admin.meetings.did_not_come') }, { value: 'came', label: t('admin.meetings.came') },
+    ...listOptions(rels).map((r) => ({ value: r.key, label: t('admin.meetings.came_with', { who: itemName(r) }) }))];
+  const save = useMutation({
+    mutationFn: () => app.api.meetings.putRegister(m.id, { classId: reg!.classId!, rows: Object.entries(marks).map(([studentId, v]) => ({ studentId, came: v === '' ? null : v !== 'no', who: v === 'no' || v === 'came' ? '' : v })) }),
+    onSuccess: (r) => onDone(t('admin.meetings.register_saved', { came: r.students.filter((s) => s.came).length, n: r.students.length })),
+    onError: (e) => { setErr(problem(e)); shake.hit(); },
+  });
+  const pick = (v: string) => { setMarks({}); setClassId(v); };
+  return (
+    <Dialog title={t('admin.meetings.who_came_title', { title: m.title })} onClose={onClose} width={640} shake={shake.cls}>
+      <div className="stack">
+        {(reg?.classes.length ?? 0) > 1 && <SelectField label={t('admin.meetings.class')} value={reg!.classId ?? ''} onChange={pick} options={reg!.classes.map((c) => ({ value: c.id, label: c.name }))} />}
+        {q.isLoading ? null : !reg?.students.length ? <EmptyNote icon="people" title={t('admin.meetings.no_children')} /> : <>
+          <div className="help" style={{ marginTop: 0 }}>{t('admin.meetings.register_counts', { came: reg.students.filter((s) => !['', 'no'].includes(mark(s))).length, booked: reg.students.filter((s) => s.booked).length, n: reg.students.length })}</div>
+          <div className="lscroll" style={{ maxHeight: '52vh' }}>
+            <div className="two">{reg.students.map((s) => (
+              <SelectField key={s.studentId} label={s.booked ? t('admin.meetings.reg_booked', { roll: s.rollNo, name: s.name }) : t('admin.meetings.reg_row', { roll: s.rollNo, name: s.name })}
+                value={mark(s)} onChange={(v) => setMarks((x) => ({ ...x, [s.studentId]: v }))} options={options} />
+            ))}</div>
+          </div>
+        </>}
+        <FormError err={err} />
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+        <button className="btn" onClick={onClose}>{t('admin.meetings.cancel')}</button>
+        <button className="btn pri" disabled={save.isPending || !Object.keys(marks).length || !reg?.classId} onClick={() => save.mutate()}>{t('admin.meetings.save')}</button>
+      </div>
+    </Dialog>
   );
 }
 

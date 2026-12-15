@@ -3965,5 +3965,11 @@
  "Circular numbers": "સર્ક્યુલર નંબર",
  "Circular No. {seq}/{ay}": "Circular No. {seq}/{ay}",
  "Where the school numbers its circulars, each notice takes the next number when it goes out. A pattern, like Circular No. {seq}/{ay}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.": "જ્યાં સ્કૂલ પોતાના સર્ક્યુલરને નંબર આપે છે, ત્યાં દરેક નોટિસ મોકલતી વખતે આગળનો નંબર લે છે. પૅટર્ન, જેમ કે Circular No. {seq}/{ay}. ટોકન: {yyyy} {yy} {mm} {ay} {seq}.",
- "Numbered circulars": "નંબરવાળા સર્ક્યુલર"
+ "Numbered circulars": "નંબરવાળા સર્ક્યુલર",
+ "A register of who came": "કોણ આવ્યું તેનું રજિસ્ટર",
+ "Who came on the day is marked for each class, booked or not": "દરેક ક્લાસ માટે માર્ક થાય છે કે તે દિવસે કોણ આવ્યું, બુક કર્યું હોય કે નહીં",
+ "Marked who came to a meeting": "મીટિંગમાં કોણ આવ્યું તે માર્ક કર્યું",
+ "Mark who came on the meeting day or after it.": "કોણ આવ્યું તે મીટિંગના દિવસે કે પછી માર્ક કરો.",
+ "Mark only the class’s students.": "ફક્ત આ ક્લાસના સ્ટુડન્ટ માર્ક કરો.",
+ "Choose who came from the school’s list.": "કોણ આવ્યું તે સ્કૂલની લિસ્ટમાંથી પસંદ કરો."
 }

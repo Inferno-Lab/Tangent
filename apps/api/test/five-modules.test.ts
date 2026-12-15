@@ -312,6 +312,48 @@ describe('diary pages', () => {
   });
 });
 
+describe('meeting register', () => {
+  it('marks who came, class by class, from the meeting day on, for whoever sees the class', async () => {
+    const mine = (await h.schoolSql('select c.id from classes c where c.class_teacher_id = $1 limit 1', [kavita]))[0]?.id;
+    const other = (await h.schoolSql('select c.id from classes c where c.class_teacher_id is distinct from $1 and not exists (select 1 from timetable_slots t where t.class_id = c.id and t.teacher_id = $1) limit 1', [kavita]))[0]?.id;
+    const made = await call(admin, 'POST', '/v1/meetings', { title: 'Register day', date: await h.openDay(3), from: '09:00', to: '10:00', slotMinutes: 10, gapMinutes: 0, mode: 'inPerson',
+      place: '', link: '', classIds: [mine, other], teacherIds: [], closesAt: null, status: 'open' });
+    expect(made.status, made.text).toBe(200);
+    const id = made.json.id;
+    try {
+      // A teacher sees the register of their own class only; the head sees every class of the day.
+      const reg = (await call(teacher, 'GET', `/v1/meetings/${id}/register`)).json;
+      expect([reg.classes.map((c: any) => c.id), reg.classId]).toEqual([[mine], mine]);
+      expect(reg.students.length).toBeGreaterThan(1);
+      expect(reg.students.every((s: any) => s.came === null)).toBe(true);
+      expect((await call(admin, 'GET', `/v1/meetings/${id}/register`)).json.classes.map((c: any) => c.id).sort()).toEqual([mine, other].sort());
+      expect((await call(teacher, 'GET', `/v1/meetings/${id}/register?classId=${other}`)).status).toBe(403);
+      const [a, b] = reg.students;
+      const mark = { classId: mine, rows: [{ studentId: a.studentId, came: true, who: 'mother' }, { studentId: b.studentId, came: false, who: 'kept only for one who came' }] };
+      // Not before the day.
+      expect((await call(teacher, 'PUT', `/v1/meetings/${id}/register`, mark)).status).toBe(400);
+      await h.schoolSql('update meetings set date = $2 where id = $1', [id, today()]);
+      const put = await call(teacher, 'PUT', `/v1/meetings/${id}/register`, mark);
+      expect(put.status, put.text).toBe(200);
+      const got = (sid: string) => put.json.students.find((s: any) => s.studentId === sid);
+      expect([got(a.studentId), got(b.studentId)].map((s) => [s.came, s.who])).toEqual([[true, 'mother'], [false, '']]);
+      // Who came is one of the school's relationships.
+      expect((await call(teacher, 'PUT', `/v1/meetings/${id}/register`, { classId: mine, rows: [{ studentId: a.studentId, came: true, who: 'the neighbour' }] })).status).toBe(400);
+      // Another class's child is refused; unmarked again, a child has no mark.
+      const outsider = (await h.schoolSql("select id from students where class_id = $1 and status = 'active' limit 1", [other]))[0].id;
+      expect((await call(teacher, 'PUT', `/v1/meetings/${id}/register`, { classId: mine, rows: [{ studentId: outsider, came: true }] })).status).toBe(400);
+      const undone = await call(teacher, 'PUT', `/v1/meetings/${id}/register`, { classId: mine, rows: [{ studentId: a.studentId, came: null }] });
+      expect(undone.json.students.find((s: any) => s.studentId === a.studentId).came).toBeNull();
+      // A school without the register has no such route.
+      await h.entitle({ features: { 'ptm.register': false } });
+      expect((await call(admin, 'GET', `/v1/meetings/${id}/register`)).status).toBe(423);
+    } finally {
+      await h.entitle({ features: {} });
+      await call(admin, 'DELETE', `/v1/meetings/${id}`);
+    }
+  });
+});
+
 describe('parent-teacher meetings', () => {
   it('families book one time per teacher per child, never two at once, and the day stays once booked', async () => {
     const kids = await h.schoolSql(

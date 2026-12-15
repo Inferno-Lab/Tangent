@@ -1,12 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Patch, Post, Put, type OnModuleInit } from '@nestjs/common';
-import { MeetingBookInput, MeetingInput, MeetingSlotPatch, addDays, fmtDate, meetingSlots, schoolInstant, schoolToday, tx, type MeetingRow, type MeetingSlotRow } from '@tangent/contracts';
+import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Patch, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
+import { MeetingBookInput, MeetingInput, MeetingRegisterPut, MeetingSlotPatch, DEFAULT_RELATIONSHIPS, addDays, type ListItem, type MeetingRegister, fmtDate, meetingSlots, schoolInstant, schoolToday, tx, type MeetingRow, type MeetingSlotRow } from '@tangent/contracts';
 import { newId, type Job } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { FamilyService } from './family.service.js';
 import { HubService } from './hub.service.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, classScope } from './support.js';
 
 type User = { id: string; name: string };
 type Raw = { id: string; title: string; date: string; from_time: string; to_time: string; slot_minutes: number; gap_minutes: number; mode: MeetingRow['mode']; place: string; link: string;
@@ -57,6 +57,50 @@ export class MeetingsService implements OnModuleInit {
     const r = (await t.pool.query<Raw>(`${SELECT} where m.id = $1`, [id])).rows[0];
     if (!r) throw notFound(tx('That meeting'));
     return row(r);
+  }
+
+  /** Who came on a meeting day, for one of its classes the reader sees: each active child, whether they booked, came, and who came. */
+  async register(t: TenantCtx, user: AuthedUser, id: string, classId?: string): Promise<MeetingRegister> {
+    const m = await this.one(t, id);
+    const scope = await classScope(t, user);
+    const classes = (await t.pool.query<{ id: string; name: string }>('select id, name from classes where id = any($1) and ($2::text[] is null or id = any($2)) order by name',
+      [m.classIds, scope])).rows;
+    if (classId && !classes.some((c) => c.id === classId)) throw forbidden(tx('You can see this only for the classes you teach.'));
+    const cls = classId ?? classes[0]?.id ?? null;
+    const students = cls ? (await t.pool.query<{ id: string; name: string; roll_no: string; booked: boolean; came: boolean | null; who: string | null }>(
+      `select s.id, s.name, s.roll_no, exists (select 1 from meeting_slots x where x.meeting_id = $1 and x.student_id = s.id) booked, a.came, a.who
+       from students s left join meeting_attendance a on a.meeting_id = $1 and a.student_id = s.id
+       where s.class_id = $2 and s.status = 'active' order by s.roll_no, s.name`, [id, cls])).rows : [];
+    return { classes, classId: cls, students: students.map((s) => ({ studentId: s.id, name: s.name, rollNo: s.roll_no, booked: s.booked, came: s.came, who: s.who ?? '' })) };
+  }
+
+  /** Marks who came, from the meeting day on; a child left unmarked has no row. */
+  async putRegister(t: TenantCtx, user: AuthedUser, id: string, b: MeetingRegisterPut): Promise<MeetingRegister> {
+    const m = await this.one(t, id);
+    if (m.date > schoolToday()) throw new ApiError('validation', tx('Mark who came on the meeting day or after it.'));
+    const { students } = await this.register(t, user, id, b.classId);
+    const ours = new Set(students.map((s) => s.studentId));
+    if (b.rows.some((r) => !ours.has(r.studentId))) throw new ApiError('validation', tx('Mark only the class’s students.'));
+    const rels = await this.settings.value<ListItem[]>(t, 'lists.relationships', DEFAULT_RELATIONSHIPS);
+    if (b.rows.some((r) => r.came && r.who && !rels.some((x) => x.key === r.who))) throw new ApiError('validation', tx('Choose who came from the school’s list.'));
+    const client = await t.pool.connect();
+    try {
+      await client.query('begin');
+      for (const r of b.rows) {
+        if (r.came === null) await client.query('delete from meeting_attendance where meeting_id = $1 and student_id = $2', [id, r.studentId]);
+        else await client.query(`insert into meeting_attendance (meeting_id, student_id, came, who, marked_by) values ($1, $2, $3, $4, $5)
+          on conflict (meeting_id, student_id) do update set came = excluded.came, who = excluded.who, marked_by = excluded.marked_by, marked_at = now()`,
+          [id, r.studentId, r.came, r.came ? r.who : '', user.id.startsWith('support:') ? null : user.id]);
+      }
+      await client.query('commit');
+    } catch (e) {
+      await client.query('rollback');
+      throw e;
+    } finally {
+      client.release();
+    }
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'meeting.register', entity: 'meeting', entityId: id, detail: { title: m.title } });
+    return this.register(t, user, id, b.classId);
   }
 
   /** The teachers who meet families: those chosen, or each class's class teacher. */
@@ -320,6 +364,12 @@ export class MeetingsController {
 
   @Post('slots/:id/cancel') @HttpCode(200) @Require('meetings.manage')
   cancel(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.m.cancel(t, u, id, 'office'); }
+
+  @Get(':id/register') @RequireModule('ptm.register') @Require('meetings.read')
+  register(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query('classId') classId?: string) { return this.m.register(t, u, id, classId || undefined); }
+
+  @Put(':id/register') @RequireModule('ptm.register') @Require('meetings.read')
+  putRegister(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(MeetingRegisterPut)) b: MeetingRegisterPut) { return this.m.putRegister(t, u, id, b); }
 
   /** The office books for a family that phoned. */
   @Post('book') @HttpCode(200) @Require('meetings.manage')

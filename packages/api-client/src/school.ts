@@ -10,7 +10,7 @@ import type { CardBatchRow, SeatingInput, SeatingOptions, ChequeResult, CreditPa
   Activation, ImportBatchRow, SetupSection, UploadCreate, UploadRow,
   AlbumInput, AlbumRow, BookInput, BookRow, CopyPut, CopyRow, ScannedBook, BusRouteInput, BusRouteRow, TransportDocsPut, FileKind, FileRow, FileStart, FileUpload, GiveBack, IssueInput, LeaverInput, LibraryView, LoanRow, NewYearInput, OnlinePaymentRow, PhotoRow,
   PromotionInput, PromotionPreview, ReconRow, RefundRequest, RefundRow, RiderInput, SchoolChannels, TransportView, YearView,
-  StaffDayRow, StaffMarksPut, StaffMonthRow, StaffLeaveRow, StaffLeaveInput, LeaveBalance, LeaveAdjustInput, DiaryInput, DiaryPages, DiaryRow, MeetingInput, MeetingRow, MeetingSlotRow, MeetingBookInput,
+  StaffDayRow, StaffMarksPut, StaffMonthRow, StaffLeaveRow, StaffLeaveInput, LeaveBalance, LeaveAdjustInput, DiaryInput, DiaryPages, DiaryRow, MeetingInput, MeetingRegister, MeetingRegisterPut, MeetingRow, MeetingSlotRow, MeetingBookInput,
   VisitorInput, VisitorRow, GatePassInput, GatePassRow, PickupInput, PickupPerson, PickupRecord, LateInput, RollCall, CertificateRequest, CertificateRow, CertificateType, CertificateCheck, IdCardsInput,
 } from '@tangent/contracts';
 import type { Http, Query } from './http';
@@ -365,6 +365,8 @@ export function schoolApi(h: Http) {
       save: (id: string, b: MeetingInput) => h.put<MeetingRow>(`/v1/meetings/${id}`, b),
       remove: (id: string) => h.del<void>(`/v1/meetings/${id}`),
       slots: (id: string) => h.get<MeetingSlotRow[]>(`/v1/meetings/${id}/slots`),
+      register: (id: string, classId?: string) => h.get<MeetingRegister>(`/v1/meetings/${id}/register`, classId ? { classId } : undefined),
+      putRegister: (id: string, b: MeetingRegisterPut) => h.put<MeetingRegister>(`/v1/meetings/${id}/register`, b),
       cancel: (slotId: string) => h.post<{ ok: true }>(`/v1/meetings/slots/${slotId}/cancel`),
       book: (b: MeetingBookInput) => h.post<MeetingSlotRow>('/v1/meetings/book', b),
     },
