@@ -390,6 +390,21 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'privacy.notice': "{school} is the controller of the personal data it keeps to educate and look after your child: who they are, their attendance, work, results, fees and messages. We use it under UK GDPR and the Data Protection Act 2018, for our public task and to keep children safe, never for advertising. You may ask for a copy of your data, its correction or erasure, and complain to the Information Commissioner's Office. Our data protection officer's details are below.",
     'fees.paymentMethods': [method('cash', 'Cash', 'cash'), method('card', 'Card', 'card'), method('bank', 'Bank transfer', 'bank'), method('direct-debit', 'Direct Debit', 'bank'), method('cheque', 'Cheque', 'cheque')],
     'calendar.weekStarts': 'mon', 'calendar.weeklyOff': ['sat', 'sun'], 'leave.reasons': ['Illness', 'Medical appointment', 'Family', 'Religious observance', 'Other'],
+    // Key stages (Reception is grade 0, nursery -1); leave as schools give it (support staff take annual leave, teachers the holidays).
+    'classes.wings': [{ key: 'eyfs', name: 'Early years', grades: [-1, 0] }, { key: 'ks1', name: 'Key stage 1', grades: [1, 2] }, { key: 'ks2', name: 'Key stage 2', grades: [3, 4, 5, 6] },
+      { key: 'ks3', name: 'Key stage 3', grades: [7, 8, 9] }, { key: 'ks4', name: 'Key stage 4', grades: [10, 11] }, { key: 'sixth', name: 'Sixth form', grades: [12, 13] }],
+    'classes.subjectKinds': [{ key: 'core', name: 'Core' }, { key: 'foundation', name: 'Foundation' }, { key: 'option', name: 'Option' }],
+    'staffLeave.types': [{ key: 'annual', name: 'Annual leave (support staff)', days: 28, accrual: 'year', carry: 5, halfDays: true, paid: true },
+      { key: 'sick', name: 'Sick leave', days: 0, accrual: 'year', carry: 0, halfDays: true, paid: true },
+      { key: 'maternity', name: 'Maternity leave', days: 365, accrual: 'year', carry: 0, halfDays: false, paid: true },
+      { key: 'paternity', name: 'Paternity leave', days: 14, accrual: 'year', carry: 0, halfDays: false, paid: true },
+      { key: 'compassionate', name: 'Compassionate leave', days: 0, accrual: 'year', carry: 0, halfDays: true, paid: true },
+      { key: 'unpaid', name: 'Unpaid leave', days: 0, accrual: 'year', carry: 0, halfDays: true, paid: false }],
+    // Sibling and staff discounts, as independent schools give them (a bursary is set per child).
+    'fees.concessions': [{ key: 'sibling', name: 'Sibling discount', who: 'sibling', fromChild: 2, categories: [], grades: [], heads: [], kind: 'percent', amount: 10 },
+      { key: 'staff', name: 'Staff child', who: 'staff', fromChild: 2, categories: [], grades: [], heads: [], kind: 'percent', amount: 50 }],
+    // A visitor wears a photo badge; a child goes home only with an adult the family named.
+    'visitors.require': ['photo'], 'visitors.pickupNamedOnly': true,
     'visitors.idTypes': ['Passport', 'Driving licence', 'Citizen card', 'Other'],
     // Schools in England keep a morning and an afternoon register and report absence in sessions.
     'attendance.registers': 'ampm', 'attendance.pmFrom': '13:00',
@@ -428,6 +443,18 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'privacy.notice': "{school} keeps education records to run the school: who your child is, their attendance, work, grades, fees and messages. Under FERPA you may inspect your child's records, ask us to correct them, and consent before we share them, except as the law allows. We do not use them for advertising. For children under 13 we follow COPPA. Our records officer's details are below.",
     'fees.paymentMethods': [method('cash', 'Cash', 'cash'), method('card', 'Card', 'card'), method('check', 'Check', 'cheque'), method('ach', 'ACH transfer', 'bank')],
     'calendar.weekStarts': 'sun', 'calendar.weeklyOff': ['sat', 'sun'], 'leave.reasons': ['Sick', 'Medical appointment', 'Family', 'Religious holiday', 'Other'],
+    // Elementary, middle and high school; leave as districts usually give it (FMLA's twelve weeks are unpaid).
+    'classes.wings': [{ key: 'elementary', name: 'Elementary school', grades: [0, 1, 2, 3, 4, 5] }, { key: 'middle', name: 'Middle school', grades: [6, 7, 8] }, { key: 'high', name: 'High school', grades: [9, 10, 11, 12] }],
+    'classes.subjectKinds': [{ key: 'core', name: 'Core' }, { key: 'elective', name: 'Elective' }, { key: 'honors', name: 'Honors' }, { key: 'ap', name: 'Advanced Placement' }],
+    'staffLeave.types': [{ key: 'sick', name: 'Sick leave', days: 10, accrual: 'year', carry: 30, halfDays: true, paid: true },
+      { key: 'personal', name: 'Personal days', days: 3, accrual: 'year', carry: 0, halfDays: true, paid: true },
+      { key: 'bereavement', name: 'Bereavement leave', days: 0, accrual: 'year', carry: 0, halfDays: false, paid: true },
+      { key: 'fmla', name: 'Family and medical leave (FMLA)', days: 60, accrual: 'year', carry: 0, halfDays: false, paid: false },
+      { key: 'unpaid', name: 'Unpaid leave', days: 0, accrual: 'year', carry: 0, halfDays: true, paid: false }],
+    // An elementary report card's learning behaviours, beside the grades.
+    'results.areas': (['Works independently', 'Follows directions', 'Shows respect for others'] as const).map((name, i) => ({ key: `lb${i}`, name, group: 'Learning behaviors', grades: [0, 1, 2, 3, 4, 5], scale: ['Consistently', 'Usually', 'Rarely'] })),
+    // A visitor's ID is scanned at the office; a child goes home only with an adult the family named.
+    'visitors.require': ['id'], 'visitors.pickupNamedOnly': true,
     'visitors.idTypes': ['Driver’s license', 'State ID', 'Passport', 'Other'],
     'fees.refundApprovalAbove': 100, 'app.languages': ['en'], 'tax.name': 'Sales tax', 'tax.numberLabel': 'Tax ID',
     // Tuition paid in the calendar year, for the states that give a K-12 tuition credit or deduction.
@@ -452,6 +479,9 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'privacy.notice': '{school} keeps the personal data it needs to run the school: who your child is, their attendance, work, results, fees and messages. We follow the Personal Data Protection Law (Federal Decree-Law No. 45 of 2021) and the rules of the education authority: a parent or guardian consents for a child under 18. You may ask for access to your data, its correction or erasure; write to our data protection officer, below.',
     'fees.paymentMethods': [method('cash', 'Cash', 'cash'), method('card', 'Card', 'card'), method('bank', 'Bank transfer', 'bank'), method('cheque', 'Cheque', 'cheque')],
     'calendar.weekStarts': 'mon', 'calendar.weeklyOff': ['sat', 'sun'], 'leave.reasons': ['Illness', 'Medical appointment', 'Family', 'Travel', 'Religious observance', 'Other'],
+    // Schools end by 11:30 on Fridays (the Ministry and the KHDA), so Friday holds fewer lessons; a girls' or mixed bus has a
+    // female supervisor (Dubai's school transport rules).
+    'timetable.shortDays': [{ day: 'fri', lessons: 4 }], 'transport.needsAttendant': true, 'transport.attendantGender': 'female',
     'fees.refundApprovalAbove': 500, 'app.languages': ['en'],
     'tax.name': 'VAT', 'tax.numberLabel': 'TRN', 'tax.ratePct': 5, 'tax.inclusive': true,
     'people.addressFormat': [part('line1', 'Building and street', 'Villa 12, Street 7'), part('line2', 'Area', 'Al Barsha 2'), part('city', 'City', 'Dubai'), part('region', 'Emirate', 'Dubai'), part('postcode', 'P.O. Box', '123456')],

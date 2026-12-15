@@ -126,3 +126,35 @@ describe('a country’s starting roles', () => {
     expect(rolesFor('ZZ', ROLE_TEMPLATES)).toBe(ROLE_TEMPLATES);
   });
 });
+
+describe('pack coverage (docs/module-plan.md §7)', () => {
+  // A setting one country alone has: what it stands for has no counterpart elsewhere. Anything else a pack fills is the engine's
+  // to serve every country, so a second pack fills it too, or it was written for one country.
+  const NATIONAL: Record<string, string> = {
+    'documents.templates': 'the Indian boards’ report card and the NEP progress card; other countries use the starting layout',
+    'calendar.weeksOffDay': 'the 2nd and 4th Saturdays off', 'calendar.weeksOff': 'the 2nd and 4th Saturdays off',
+    'visitors.pickupPhoto': 'the boards’ rule that a collector is photographed',
+    'year.rollOrder': 'roll numbers, which other countries’ schools do not give',
+    'tax.code': 'GST’s service code', 'tax.codeLabel': 'GST’s service code', 'tax.split': 'GST split into CGST and SGST',
+    'fees.categories': 'the RTE free seat',
+    'attendance.registers': 'England’s morning and afternoon registers', 'attendance.pmFrom': 'England’s morning and afternoon registers',
+    'vocab.words': 'British words (pupil, form, head teacher); the starting words are the ones the others use',
+  };
+  const by = new Map<string, string[]>();
+  for (const [country, pack] of Object.entries(COUNTRY_PACKS)) for (const key of Object.keys(pack)) by.set(key, [...(by.get(key) ?? []), country]);
+
+  it('has every setting a pack fills filled by a second pack, or named as one country’s own', () => {
+    expect([...by].filter(([key, countries]) => countries.length < 2 && !NATIONAL[key]).map(([key, c]) => `${key} (${c.join(', ')})`)).toEqual([]);
+    // A setting named as one country's that a second pack now fills is not national any more.
+    expect(Object.keys(NATIONAL).filter((key) => (by.get(key) ?? []).length !== 1)).toEqual([]);
+  });
+
+  it('fills each setting with a value its own rule accepts', () => {
+    const shape = SchoolSettingsSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean; error?: { issues: { message: string }[] } } }>;
+    const bad = Object.entries(COUNTRY_PACKS).flatMap(([country, pack]) => Object.entries(pack).flatMap(([key, value]) => {
+      const r = shape[key]?.safeParse(value);
+      return !shape[key] ? [`${country} ${key}: no such setting`] : r!.success ? [] : [`${country} ${key}: ${r!.error!.issues[0]!.message}`];
+    }));
+    expect(bad).toEqual([]);
+  });
+});
