@@ -310,6 +310,7 @@ class AssignHomeworkController extends GetxController {
   final roster = RxnInt();
 
   Timer? _draftTimer;
+  Worker? _dueWatch;
 
   @override
   void onInit() {
@@ -323,7 +324,7 @@ class AssignHomeworkController extends GetxController {
 
     title.addListener(touched);
     body.addListener(touched);
-    ever(due, (_) => unawaited(_loadDay()));
+    _dueWatch = ever(due, (_) => unawaited(_loadDay()));
     unawaited(_load());
   }
 
@@ -459,6 +460,7 @@ class AssignHomeworkController extends GetxController {
   @override
   void onClose() {
     _draftTimer?.cancel();
+    _dueWatch?.dispose();
     title.dispose();
     body.dispose();
     super.onClose();
