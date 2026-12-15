@@ -29,7 +29,7 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
   const [clsOpen, setClsOpen] = useState(false);
   const [mode, setMode] = useState(() => (window.innerWidth < 640 ? 1 : 0)); // the week grid needs more width than a phone has
   // Opens on today and the period running now (or the first one), like a teacher looking up what is on.
-  const [sel, setSel] = useState<{ day: number; period: number; slotId?: string }>({ day: ((weekday(schoolToday()) + 6) % 7) + 1, period: 0 });
+  const [sel, setSel] = useState<{ day: number; period: number | null; slotId?: string }>({ day: ((weekday(schoolToday()) + 6) % 7) + 1, period: null });
   // The school's working days: every day except the weekly off days the console set.
   const off = useSetting<string[]>('calendar.weeklyOff', ['sun']);
   const weekDays = (Object.entries(WEEK) as [string, number][]).filter(([k]) => !off.includes(k)).map(([, n]) => n);
@@ -102,7 +102,7 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
   // A subject's spectrum colour (contracts subjectColour), the same in the admin and the app.
   const subjectKey = (s: Pick<SlotRow, 'subjectName' | 'subjectColor'>) => `sub sp-${subjectColour(s.subjectName, s.subjectColor)}`;
   const running = data.periods.find((p) => p.kind === 'period' && now >= toMin(p.starts) && now < toMin(p.ends)) ?? data.periods.find((p) => p.kind === 'period');
-  const at = { day: DAYS.includes(sel.day) ? sel.day : DAYS[0] ?? 1, period: sel.period || running?.idx || 0 };
+  const at = { day: DAYS.includes(sel.day) ? sel.day : DAYS[0] ?? 1, period: sel.period ?? running?.idx ?? 0 };
   const cellOf = (day: number, p: { idx: number; starts: string; ends: string }, ri: number) => { const all = slotsAt(day, p.idx), s = all[0];
     // The day's own bell times where the school set some (a short Friday), else the period's.
     const own = data.times[`${day}|${p.idx}`];
