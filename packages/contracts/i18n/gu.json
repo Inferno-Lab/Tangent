@@ -4089,5 +4089,7 @@
  "Number each class anew, girls first, each by name": "દરેક ક્લાસમાં નવા નંબર આપો, પહેલાં છોકરીઓ, નામના ક્રમે",
  "Number each class anew by admission number": "દરેક ક્લાસમાં એડમિશન નંબરના ક્રમે નવા નંબર આપો",
  "Done as the promotion runs; undoing it puts the old numbers back.": "પ્રમોશન વખતે થાય છે; તેને પાછું લેતાં જૂના નંબર પાછા આવે છે.",
- "What changes as students move up to the next year.": "સ્ટુડન્ટ આવતા વર્ષમાં જાય ત્યારે શું બદલાય છે."
+ "What changes as students move up to the next year.": "સ્ટુડન્ટ આવતા વર્ષમાં જાય ત્યારે શું બદલાય છે.",
+ "{field}: issued by": "{field}: કોણે આપ્યું",
+ "{field}: valid until": "{field}: ક્યાં સુધી માન્ય"
 }

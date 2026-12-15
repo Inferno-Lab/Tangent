@@ -4853,6 +4853,8 @@
  "{exam}, {day}": "{exam}, {day}",
  "{exam}, {marks}": "{exam}, {marks}",
  "{exam}, {marks}: {reason}": "{exam}, {marks}: {reason}",
+ "{field}: issued by": "{field}: issued by",
+ "{field}: valid until": "{field}: valid until",
  "{from} to {to}": "{from} to {to}",
  "{from}: {text}": "{from}: {text}",
  "{length} families without a phone are called “{p1}”: add the child’s name or class to tell them apart.": "{length} families without a phone are called “{p1}”: add the child’s name or class to tell them apart.",

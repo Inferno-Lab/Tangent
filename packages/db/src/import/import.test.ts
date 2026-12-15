@@ -113,6 +113,30 @@ describe('moving a school in', () => {
     else await pool.query(`update settings set value = $1 where key = 'fields.custom'`, [JSON.stringify(before)]);
   });
 
+  it('takes an ID document’s issuer and expiry beside its number, checks the date, and exports them back', async () => {
+    const before = (await pool.query<{ value: unknown }>(`select value from settings where key = 'fields.custom'`)).rows[0]?.value;
+    await pool.query(`insert into settings (key, value) values ('fields.custom', $1) on conflict (key) do update set value = excluded.value`,
+      [JSON.stringify({ student: [{ key: 'passport', label: 'Passport', kind: 'text', document: true }] })]);
+    try {
+      const adm = (await pool.query<{ admission_no: string; class: string; name: string; guardian: string; dob: string }>(`select s.admission_no, c.name class, s.name, coalesce(g.name, 'Guardian') guardian, s.dob::text dob from students s
+        join classes c on c.id = s.class_id left join student_guardians sg on sg.student_id = s.id left join guardians g on g.id = sg.guardian_id order by s.admission_no limit 1`)).rows[0]!;
+      const row = (until: string) => `admission_no,name,class,dob,guardian_name,custom.passport,custom.passport__by,custom.passport__until\n${adm.admission_no},${adm.name},${adm.class},${adm.dob},${adm.guardian},Z1234567,Passport Office Pune,${until}\n`;
+      expect((await previewImport(pool, { kind: 'students', csv: row('someday'), fileName: 'p.csv' })).rows[0]!.errors.join()).toContain('Passport: valid until');
+      await commitImport(pool, { kind: 'students', csv: row('2031-05-01'), fileName: 'p.csv' }, 'Migration team');
+      const custom = (await pool.query<{ custom: Record<string, string> }>('select custom from students where admission_no = $1', [adm.admission_no])).rows[0]!.custom;
+      expect(custom).toMatchObject({ passport: 'Z1234567', passport__by: 'Passport Office Pune', passport__until: '2031-05-01' });
+      const zip = unzip(await exportAll(pool, ['students']));
+      const sheet = readXlsx([...zip.entries()].find(([name]) => name.includes('students'))![1]);
+      const head = sheet.findIndex((r) => r.includes('Passport: valid until'));
+      const mine = sheet.find((r) => r.includes(adm.admission_no))!;
+      expect([mine[sheet[head]!.indexOf('Passport: issued by')], mine[sheet[head]!.indexOf('Passport: valid until')]]).toEqual(['Passport Office Pune', '2031-05-01']);
+    } finally {
+      await pool.query(`update students set custom = custom - 'passport' - 'passport__by' - 'passport__until'`);
+      if (before === undefined) await pool.query(`delete from settings where key = 'fields.custom'`);
+      else await pool.query(`update settings set value = $1 where key = 'fields.custom'`, [JSON.stringify(before)]);
+    }
+  }, 60_000);
+
   it('a second import of the same file updates instead of adding again', async () => {
     const f = school.files.find((x) => x.kind === 'students')!;
     const again = await commitImport(pool, { kind: 'students', csv: f.csv, fileName: f.name }, 'Migration team');
