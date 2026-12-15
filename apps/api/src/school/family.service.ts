@@ -457,11 +457,14 @@ export class FamilyService {
     const days = [...new Set(slots.rows.map((s) => s.day))].sort((a, b) => a - b);
     return days.map((d) => {
       const k = slotKey(cycle, d);
+      // A half day (a short Saturday) ends with its last lesson: a break or lunch after it is not held.
+      const lastEnd = slots.rows.filter((s) => s.day === d).map((s) => s.ends_at).sort().pop()!;
       return {
         classId, day: k,
         periods: [
           ...slots.rows.filter((s) => s.day === d).map((s) => ({ id: `${classId}-${k}-${s.period}${s.choice_id ? `-${s.choice_id}` : ''}`, subject: key(s.subject_id), teacherId: s.teacher_id, start: s.starts_at, end: s.ends_at, room: s.room ?? '', kind: 'class', ...(s.covering ? { covering: true } : {}) })),
-          ...periods.rows.map((p) => { const o = times.get(`${d}|${p.idx}`); return { id: `${classId}-${k}-b${p.idx}`, subject: p.kind, start: o?.starts_at ?? p.starts_at, end: o?.ends_at ?? p.ends_at, room: '', kind: p.kind === 'lunch' || p.kind === 'recess' ? 'recess' : 'break' }; }),
+          ...periods.rows.map((p) => { const o = times.get(`${d}|${p.idx}`); return { id: `${classId}-${k}-b${p.idx}`, subject: p.kind, start: o?.starts_at ?? p.starts_at, end: o?.ends_at ?? p.ends_at, room: '', kind: p.kind === 'lunch' || p.kind === 'recess' ? 'recess' : 'break' }; })
+            .filter((b) => b.start < lastEnd),
         ].sort((a, b) => a.start.localeCompare(b.start)),
       };
     });

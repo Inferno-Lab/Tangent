@@ -104,6 +104,8 @@ describe('learning', () => {
     expect(tt.map((d: any) => d.day)).toEqual(['mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
     expect(tt[0].periods.filter((p: any) => p.kind === 'class').length).toBe(8);
     expect(tt[5].periods.filter((p: any) => p.kind === 'class').length).toBe(4);
+    // A half day ends with its last lesson: no lunch after the children have gone home.
+    expect(tt[5].periods.at(-1).kind).toBe('class');
     expect(tt[0].periods.some((p: any) => p.kind === 'break')).toBe(true);
     // Each break names its own kind, so the app says Lunch or Assembly rather than calling every one a break.
     expect(tt[0].periods.filter((p: any) => p.kind !== 'class').map((p: any) => [p.subject, p.kind])).toEqual([['break', 'break'], ['lunch', 'recess']]);
