@@ -31,6 +31,8 @@ export interface SettingCtx {
   translated?: Record<string, number>;
   /** The saved logo as it reads back from storage (null: none; false: named but cannot be read). */
   logoUrl?: string | null | false;
+  /** The head's signature, as logoUrl. */
+  signatureUrl?: string | null | false;
 }
 
 /** The channels a message can go through, as the Hub sends them. */
@@ -125,7 +127,8 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
     case 'textarea':
       return box(<div className={`inp ${error ? 'err' : ''}`} style={{ height: 'auto' }}><textarea value={ownText(str)} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={meta.label} placeholder={meta.example} style={ta} /></div>);
     case 'logo':
-      return box(<LogoPick has={!!str} url={ctx.logoUrl} picked={logo ?? null} disabled={disabled || !onLogo} onPick={(f) => onLogo?.(f)} />);
+      return box(<LogoPick sign={meta === SETTINGS_META['documents.signatureFileId']} has={!!str} url={meta === SETTINGS_META['documents.signatureFileId'] ? ctx.signatureUrl : ctx.logoUrl}
+        picked={logo ?? null} disabled={disabled || !onLogo} onPick={(f) => onLogo?.(f)} />);
     case 'multi': {
       // `tax.heads` names the school's own fee heads; every other list names its options.
       if (meta === SETTINGS_META['app.languages'] && ctx.translated) {
@@ -518,7 +521,7 @@ function PlaceField({ label, value, help, error, disabled, onChange }: { label: 
  * The logo is a file: picked here, sent with the rest of the change when it is saved. The saved one is shown as it reads back
  * from the school's storage (as its admin and app will load it), so a logo that did not take is seen here, not discovered later.
  */
-function LogoPick({ has, url, picked, disabled, onPick }: { has: boolean; url?: string | null | false; picked: File | null; disabled: boolean; onPick: (f: File | null) => void }) {
+function LogoPick({ sign, has, url, picked, disabled, onPick }: { sign: boolean; has: boolean; url?: string | null | false; picked: File | null; disabled: boolean; onPick: (f: File | null) => void }) {
   const [err, setErr] = useState('');
   const [broken, setBroken] = useState('');
   const [local, setLocal] = useState('');
@@ -528,13 +531,13 @@ function LogoPick({ has, url, picked, disabled, onPick }: { has: boolean; url?: 
   return (
     <div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        {shown && <img className="lgp" src={shown} alt={tr('ui.settings.the_logo')} onError={() => { if (!local && url) setBroken(url); }} />}
-        <span className={`chip ${picked ? 'a' : unreadable ? 'c' : has ? 'g' : ''}`}>{picked ? tr('ui.settings.not_saved_yet', { name: picked.name }) : unreadable ? tr('ui.settings.logo_unreadable') : has ? tr('ui.settings.logo_set') : tr('ui.settings.letters_only')}</span>
+        {shown && <img className="lgp" src={shown} alt={tr(sign ? 'ui.settings.the_signature' : 'ui.settings.the_logo')} onError={() => { if (!local && url) setBroken(url); }} />}
+        <span className={`chip ${picked ? 'a' : unreadable ? 'c' : has ? 'g' : ''}`}>{picked ? tr('ui.settings.not_saved_yet', { name: picked.name }) : unreadable ? tr(sign ? 'ui.settings.signature_unreadable' : 'ui.settings.logo_unreadable') : has ? tr(sign ? 'ui.settings.signature_set' : 'ui.settings.logo_set') : tr(sign ? 'ui.settings.signed_by_hand' : 'ui.settings.letters_only')}</span>
         <FilePick accept="image/png,image/jpeg" disabled={disabled} className="btn sm" onPick={(f) => {
           if (!['image/png', 'image/jpeg'].includes(f.type)) return setErr(tr('ui.settings.choose_a_png_or_jpeg'));
-          if (f.size > 2 * 1024 * 1024) return setErr(tr('ui.settings.the_logo_must_be_2'));
+          if (f.size > 2 * 1024 * 1024) return setErr(tr(sign ? 'ui.settings.the_signature_must_be_2' : 'ui.settings.the_logo_must_be_2'));
           setErr(''); onPick(f);
-        }}>{has || picked ? tr('ui.settings.choose_another') : tr('ui.settings.choose_a_logo')}</FilePick>
+        }}>{has || picked ? tr('ui.settings.choose_another') : tr(sign ? 'ui.settings.choose_a_signature' : 'ui.settings.choose_a_logo')}</FilePick>
         {picked && <button className="btn sm" onClick={() => onPick(null)}>{tr('ui.settings.keep_the_old_one')}</button>}
       </div>
       {err && <ErrorLine>{err}</ErrorLine>}

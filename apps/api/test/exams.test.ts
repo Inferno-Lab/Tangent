@@ -295,6 +295,21 @@ describe('results checked before they go out', () => {
     const pdf = (path: string, as = token) => h.app.inject({ method: 'GET', url: path, headers: { 'x-school': h.slug, authorization: `Bearer ${as}` } });
     const all = await pdf(`/v1/exams/${e.id}/admit-cards`);
     expect([all.statusCode, all.rawPayload.subarray(0, 5).toString()]).toEqual([200, '%PDF-']);
+    // Where the school keeps the head's signature, it is printed on the head's line; without one the line is signed by hand.
+    const images = (b: Buffer) => b.toString('latin1').split('/Subtype /Image').length - 1;
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000000020001e221bc330000000049454e44ae426082', 'hex');
+    const { HubService } = await import('../src/school/hub.service.js');
+    const school = (await h.registry.query('select id from schools where slug = $1', [h.slug])).rows[0].id;
+    const store = await h.app.get(HubService).hub.resolve('storage', school, h.slug);
+    await store.adapter.storage!.put(store.ctx, `schools/${h.slug}/signature/fil_headsign/sign.png`, png, 'image/png');
+    await h.schoolSql("insert into files (id, kind, owner_id, name, mime, bytes, storage_key, status) values ('fil_headsign', 'logo', 'school', 'sign.png', 'image/png', $1, $2, 'clean') on conflict (id) do nothing",
+      [png.length, `schools/${h.slug}/signature/fil_headsign/sign.png`]);
+    await h.setSettings({ 'documents.signatureFileId': 'fil_headsign' });
+    try {
+      expect(images((await pdf(`/v1/exams/${e.id}/admit-cards`)).rawPayload)).toBeGreaterThan(images(all.rawPayload));
+    } finally {
+      await h.setSettings({ 'documents.signatureFileId': '' });
+    }
     const kids = await h.schoolSql<{ id: string; phone: string }>(`select s.id, g.phone from students s join student_guardians sg on sg.student_id = s.id join guardians g on g.id = sg.guardian_id
       where s.class_id = $1 and s.status = 'active' and g.phone is not null order by s.roll_no limit 1`, [classId]);
     const other = (await h.schoolSql<{ id: string }>("select id from students where class_id <> $1 and status = 'active' limit 1", [classId]))[0]!.id;

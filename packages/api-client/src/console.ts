@@ -1,7 +1,7 @@
 import type {
   ActionRequest, ActionRow, LoginChallenge, AuditRow, BackupRow, RestoreDrillRow, ChangeRequestRow, ConfigPatch, ConfigTemplateRow, EffectiveConfig, RoleDef, RoleDefSave, SchoolConfig, BlueprintInput, BlueprintRow, BuildRow, ConsoleLoginResponse, ConsoleTokens, ConsoleUserRow, ErrorGroup, FleetSummary, FlagRow, InvoiceRowC, LoginRequest,
   CellCreate, CellPatch, PackPart, ImportRunRow, ComplianceCreate, ComplianceRow, ComplianceUpdate, DataRequestAcross, MigrationRow, PlanRow, PlanSave, SubprocessorRow, RoleTemplate, SchoolDetailsPatch, PolicyDoc, VaultView, VaultItem, VaultItemInput, VaultItemSave, VaultRow, VaultField, RevenueView, OwedView, CostsView, CostSettings, SchoolHealthRow, WeeklySummary, DealRow, DealInput, RenewalRow, InvoicePayment, PolicySaved, TeamAnswer, SessionRow, AuditCheck, ProvisionRunRow, ReleaseRow, SandboxMessage, SchoolDetail, SchoolRow, StepKey, SupportSessionRow, SupportToken, VerifyRequest, WizardDraftRow,
-  WizardPayload, WizardReview, EntitlementRow, ImportBatchRow, ImportInput, ImportPreview, MigrationView, ReadinessMark, UploadRow,
+  SchoolImage, WizardPayload, WizardReview, EntitlementRow, ImportBatchRow, ImportInput, ImportPreview, MigrationView, ReadinessMark, UploadRow,
   DraftResult, I18nSurface, LanguageSummary, TranslationPut, TranslationRow, ActivityQuery, ActivityView, ConnectionInput, ConnectionPatch, HookEventRow, IntegrationsView, JobRow, LiveGap, RouteInput as IntRouteInput, TemplateInput } from '@tangent/contracts';
 import type { Http } from './http';
 
@@ -232,7 +232,7 @@ export function consoleApi(h: Http) {
     },
     jobs: { list: () => h.get<JobRow[]>(`${base}/health/jobs`), retry: (id: string) => h.post<void>(`${base}/health/jobs/${id}/retry`) },
     retention: (schoolId: string) => h.get<{ due: number; months: number }>(`${base}/schools/${schoolId}/retention`),
-    logo: (schoolId: string, b: { name: string; mime: 'image/png' | 'image/jpeg'; data: string }) => h.post<{ fileId: string }>(`${base}/schools/${schoolId}/logo`, b),
+    logo: (schoolId: string, b: { name: string; mime: 'image/png' | 'image/jpeg'; data: string; setting?: SchoolImage }) => h.post<{ fileId: string }>(`${base}/schools/${schoolId}/logo`, b),
   };
 }
 

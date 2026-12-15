@@ -72,7 +72,7 @@ export interface SettingMeta {
  */
 export const TANGENT_SETTINGS: readonly SettingKey[] = [
   'brand.color', 'school.country', 'school.currency', 'classes.schoolEdits', 'calendar.schoolEdits', 'timetable.schoolEdits', 'feeStructures.schoolEdits', 'roles.schoolEdits',
-  'documents.templates', 'brand.logoFileId', 'homework.handInWith', 'tax.yearStarts', 'fees.taxStatementHeads', 'fees.taxStatementTitle', 'fees.taxStatementNote',
+  'documents.templates', 'brand.logoFileId', 'documents.signatureFileId', 'homework.handInWith', 'tax.yearStarts', 'fees.taxStatementHeads', 'fees.taxStatementTitle', 'fees.taxStatementNote',
 ];
 /**
  * Whole areas Tangent sets up for the school (the owner's call, 28 November 2026): how people sign in, what the app shows
@@ -114,6 +114,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'school.locale': { group: 'School identity', label: 'How dates and numbers are written', kind: 'enum', options: LOCALES, help: 'For example 1,50,000 or 150,000, and 14 Oct or Oct 14.' },
   'school.currency': { group: 'School identity', label: 'Currency', kind: 'text', example: 'EUR', help: 'Fees, fines and receipts. Changing it does not convert amounts already recorded, so Tangent changes it.' },
   'brand.logoText': { group: 'School identity', label: 'Logo letters', kind: 'text', example: 'RS', help: 'One or two letters, until a logo image is uploaded.' },
+  'documents.signatureFileId': { group: 'School identity', label: 'The head’s signature', kind: 'logo', help: 'A PNG or JPEG of the signature on a plain background. Printed above the head’s line on certificates and report cards; without one, the line is signed by hand.' },
   'brand.logoFileId': { group: 'School identity', label: 'Logo image', kind: 'logo', help: 'A square PNG or JPEG. Shown in the admin menu, on the sign-in pages, receipts and the app.' },
   'brand.color': { group: 'Look', label: 'Brand colour', kind: 'color', help: 'Every colour of the school’s admin, sign-in pages and app is worked out from this colour’s hue (Tangent Hue), in light, dark and AMOLED. Any colour reads well: the contrast is checked for every hue.' },
   'app.roles': { group: 'The app', label: 'Who uses the app', kind: 'appRoles', help: 'A role that is off cannot sign in to the app and is told to ask the school. Staff always have the admin.' },

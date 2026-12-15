@@ -375,6 +375,8 @@ export const SchoolSettingsSchema = z.object({
   'fees.refundApprovalAbove': z.number().int().min(0).max(10_000_000).default(0),
   // The school's logo image (a file kept in its storage); the letters stand in until there is one.
   'brand.logoFileId': z.string().default(''),
+  // The head's signature (a file in the school's storage), printed where a document asks for the head's; none: a line to sign by hand.
+  'documents.signatureFileId': z.string().default(''),
   // Library rules.
   'library.loanDays': z.number().int().min(1).max(60).default(14),
   'library.finePerDay': z.number().int().min(0).max(100).default(1),

@@ -20,7 +20,8 @@ import { disposition } from '@tangent/nest-kit';
  */
 type PdfRole = 'head' | 'title' | 'fact' | 'th' | 'row' | 'sign';
 /** A line of a document. `page` starts a new page first; `qr` draws a QR code of that text at the right, beside the lines after it. */
-export interface PdfLine { as?: PdfRole; /** An empty box before the words, to tick by hand. */ tick?: boolean; text: string; right?: string; size?: number; bold?: boolean; gap?: number; rule?: boolean; page?: boolean; qr?: string; align?: 'start' | 'center' | 'end'; image?: Buffer }
+export interface PdfLine { as?: PdfRole; /** An empty box before the words, to tick by hand. */ tick?: boolean; text: string; right?: string; size?: number; bold?: boolean; gap?: number; rule?: boolean; page?: boolean; qr?: string; align?: 'start' | 'center' | 'end'; image?: Buffer;
+  /** A sign line's signatures, printed above its left and right lines (the head's, where the school keeps one). */ signs?: [Buffer | null, Buffer | null] }
 /** Page sizes in points (§3.6.2); Card is a bank card's (ID cards and badges). */
 const PAGES = { A4: [595, 842], Letter: [612, 792], A5: [420, 595], Card: [243, 153] } as const;
 
@@ -180,6 +181,7 @@ export async function pdf(lines: PdfLine[], opts: { logo?: Buffer | null; size?:
     for (const r of rows) { at -= r.size * 1.1; draw(page, r.text, M + PAD, at, r.size, r.bold, r.first ? 'brand-ink' : 't2'); at -= r.size * 0.35; }
     y -= h + 8;
   };
+  const signed = new Map<Buffer, Awaited<ReturnType<typeof doc.embedPng>> | null>();
   for (const l of lines) {
     if (head.length && l.as !== 'head') drawHead();
     if (l.page && y < HEIGHT - M) { page = doc.addPage([WIDTH, HEIGHT]); y = clear = HEIGHT - M; }
@@ -246,7 +248,19 @@ export async function pdf(lines: PdfLine[], opts: { logo?: Buffer | null; size?:
     if (l.tick) page.drawRectangle({ x: M, y: y - 1, width: 9, height: 9, borderColor: ink('t2'), borderWidth: 0.8 });
     const tone = l.as === 'th' ? 'on-brand' : l.as === 'title' ? 'brand-ink' : l.as === 'fact' && !l.bold ? 't3' : 't1';
     // Two places to sign a row, each under its own line.
-    if (l.as === 'sign') { hair(page, y + size * 1.4, 't3', M, M + 150); if (l.right) hair(page, y + size * 1.4, 't3', end - 150, end); }
+    if (l.as === 'sign') {
+      hair(page, y + size * 1.4, 't3', M, M + 150);
+      if (l.right) hair(page, y + size * 1.4, 't3', end - 150, end);
+      // A signature sits on its line, within the room left to sign; a format PDF cannot carry is left out.
+      for (const [i, bytes] of (l.signs ?? []).entries()) {
+        // Embedded once however many pages carry it.
+        if (bytes && !signed.has(bytes)) signed.set(bytes, await (bytes[0] === 0x89 ? doc.embedPng(bytes) : doc.embedJpg(bytes)).catch(() => null));
+        const img = bytes ? signed.get(bytes) : null;
+        if (!img) continue;
+        const h = Math.min(44, (140 * img.height) / img.width), w = (h * img.width) / img.height;
+        page.drawImage(img, { x: i ? end - 150 : M, y: y + size * 1.4 + 2, width: w, height: h });
+      }
+    }
     // Centred or at the end, each wrapped line on its own; the default is the start of the line.
     const at = (p: string) => (l.align === 'center' ? (WIDTH - side - width(p, size, l.bold)) / 2 : l.align === 'end' ? end - width(p, size, l.bold) : x);
     parts.forEach((p, i) => draw(page, p, at(p), y - i * size * 1.35, size, l.bold, tone));

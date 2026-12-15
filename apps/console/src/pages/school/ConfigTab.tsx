@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, MODULES } from '@tangent/config-engine';
-import { COUNTRY_PACKS, CURRICULA, curriculaFor, packVersion, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
+import { COUNTRY_PACKS, CURRICULA, curriculaFor, packVersion, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SchoolImage, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
 import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst, FormError, problem } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
@@ -24,7 +24,8 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['config', schoolId], queryFn: () => app.api.config.get(schoolId) });
   const [edits, setEdits] = useState<Record<string, unknown>>({});
-  const [logo, setLogo] = useState<File | null>(null);
+  // The images picked and not saved yet (the logo, the head's signature), by their setting.
+  const [images, setImages] = useState<Partial<Record<SchoolImage, File>>>({});
   const [note, setNote] = useState('');
   const [err, setErr] = useState<Record<string, string>>({});
   const [group, setGroupState] = useState<string>(() => new URLSearchParams(window.location.search).get('group') ?? SETTING_GROUPS[0]);
@@ -52,13 +53,13 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
   const changed = cfg ? Object.keys(edits).filter((k) => !same(edits[k], k in cfg.values ? cfg.values[k] : dflt(k))) : [];
   const refresh = () => void qc.invalidateQueries({ queryKey: ['config', schoolId] });
   const save = useMutation({ mutationFn: async () => { // The logo is a file: it goes up first, then the rest of the change, so both are one save with one note.
-      if (logo) { const data = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(new Error(tr('console.config_tab.that_file_could_not_be'))); r.readAsDataURL(logo); });
-        await app.api.logo(schoolId, { name: logo.name, mime: logo.type as 'image/png', data });
+      for (const [setting, file] of Object.entries(images) as [SchoolImage, File][]) { const data = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(new Error(tr('console.config_tab.that_file_could_not_be'))); r.readAsDataURL(file); });
+        await app.api.logo(schoolId, { name: file.name, mime: file.type as 'image/png', data, setting });
       }
       if (!changed.length) return { saved: true } as const;
       return app.api.config.patch(schoolId, { expectedVersion: cfg!.version, changes: Object.fromEntries(changed.map((k) => [k, edits[k]])), note: note.trim() });
     },
-    onSuccess: (r) => { setEdits({}); setLogo(null); setNote(''); setErr({}); refresh();
+    onSuccess: (r) => { setEdits({}); setImages({}); setNote(''); setErr({}); refresh();
       say('pending' in r ? tr('console.config_tab.a_risky_setting_is_in') : tr('console.config_tab.saved_the_school_s_admin'));
     },
     onError: (e) => { setErr(problem(e));
@@ -83,7 +84,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
     : KEYS.filter((k) => SETTINGS_META[k].group === group && shown(k));
   const dirtyGroups = [...new Set(changed.map((k) => SETTINGS_META[k as SettingKey]?.group).filter(Boolean))] as string[];
   const hiddenCount = KEYS.filter((k) => SETTINGS_META[k].notUsedYet).length;
-  const total = changed.length + (logo ? 1 : 0);
+  const total = changed.length + Object.keys(images).length;
   return (
     <section className="grid">
       <div className="card s12 rise">
@@ -124,7 +125,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
             {keys.map((k) => (
               <div key={k} className="setr">
                 <LockLine k={k} cfg={cfg} schoolId={schoolId} can={can} current={value(k)} say={say} group={needle ? groupLabel(SETTINGS_META[k].group) : ''} />
-                <SettingRow meta={SETTINGS_META[k]} value={value(k)} error={err[k]} disabled={!can} ctx={langs.data ? { ...cfg, translated } : cfg} logo={logo} onLogo={setLogo} after={k === 'brand.color' ? <HueSwatches colour={String(value(k) || DEFAULT_BRAND)} /> : undefined}
+                <SettingRow meta={SETTINGS_META[k]} value={value(k)} error={err[k]} disabled={!can} ctx={langs.data ? { ...cfg, translated } : cfg} logo={images[k as SchoolImage] ?? null} onLogo={(f) => setImages(({ [k as SchoolImage]: _, ...x }) => (f ? { ...x, [k]: f } : x))} after={k === 'brand.color' ? <HueSwatches colour={String(value(k) || DEFAULT_BRAND)} /> : undefined}
                   onChange={(v) => { setEdits((x) => ({ ...x, [k]: v })); setErr({}); }} />
               </div>
             ))}
@@ -134,7 +135,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
               <FormError err={err} />
               <div className="fend" style={{ gap: 10 }}>
                 <div style={{ flex: 1, minWidth: 220 }}><Field label={tr('console.config_tab.why_kept_in_the_history')} value={note} onChange={setNote} maxLength={200} placeholder={tr('console.config_tab.for_example_the_principal_asked')} /></div>
-                <button className="btn" disabled={!total || save.isPending} onClick={() => { setEdits({}); setLogo(null); setErr({}); }}>{tr('console.config_tab.discard_all')}</button>
+                <button className="btn" disabled={!total || save.isPending} onClick={() => { setEdits({}); setImages({}); setErr({}); }}>{tr('console.config_tab.discard_all')}</button>
                 <button className="btn pri" disabled={!total || save.isPending} onClick={() => save.mutate()}>{save.isPending ? tr('console.config_tab.saving') : total ? tr('console.config_tab.save', { total }) : tr('console.config_tab.save_2')}</button>
               </div>
             </div>

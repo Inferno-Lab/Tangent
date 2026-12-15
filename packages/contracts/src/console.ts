@@ -189,7 +189,11 @@ export const WizardPlan = z.object({
 });
 
 /** A logo image as the console sends it: PNG or JPEG, base64, at most 2 MB once decoded. */
-export const LogoUpload = z.object({ name: z.string().min(1).max(120), mime: z.enum(['image/png', 'image/jpeg']), data: z.string().min(10).max(3_000_000) });
+/** An image Tangent keeps for a school: its logo, or the head's signature for documents. */
+export const SCHOOL_IMAGES = ['brand.logoFileId', 'documents.signatureFileId'] as const;
+export type SchoolImage = (typeof SCHOOL_IMAGES)[number];
+export const LogoUpload = z.object({ name: z.string().min(1).max(120), mime: z.enum(['image/png', 'image/jpeg']), data: z.string().min(10).max(3_000_000),
+  setting: z.enum(SCHOOL_IMAGES).default('brand.logoFileId') });
 export type LogoUpload = z.infer<typeof LogoUpload>;
 
 export const WizardBranding = z.object({
@@ -807,6 +811,8 @@ export interface SchoolConfig {
    * names a logo that cannot be read, so the console says so instead of showing the letters.
    */
   logoUrl?: string | null | false;
+  /** The head's signature, as logoUrl. */
+  signatureUrl?: string | null | false;
 }
 
 /** Locks a setting for one school at a value (a floor for a tightened one), or lifts the lock. */

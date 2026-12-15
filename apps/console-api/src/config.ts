@@ -151,6 +151,7 @@ export class ConfigService implements OnModuleInit {
         locks: ent.locks.map((key) => ({ key, value: ent.overrides[key] ?? null, note: ent.lockNotes?.[key] ?? '' })),
         versions: versions.rows.map((v) => ({ id: v.id, version: v.version, changes: v.changes, note: v.note, by: v.by, at: v.at.toISOString() })),
         logoUrl: await this.logoUrl(schoolId, p, cur.values['brand.logoFileId']),
+        signatureUrl: await this.logoUrl(schoolId, p, cur.values['documents.signatureFileId']),
         pack: (await p.query<{ v: PackGiven }>("select value - 'values' v from meta where key = 'packs.given' and value ? 'version'")).rows[0]?.v ?? null,
       };
     });

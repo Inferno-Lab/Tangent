@@ -352,7 +352,9 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
       guardian: [std('occupation', 'Occupation', 'text', 'Engineer'), std('qualification', 'Highest qualification', 'text', 'Graduate'), std('annual_income', 'Yearly income', 'number', '360000')],
       // The numbers a board and UDISE+ know the school by, printed on a TC and in the returns.
       school: [id('affiliation_no', 'Board affiliation number', '1130123'), id('school_code', 'Board school code', '12345'), id('udise', 'UDISE code', '27251234567', '^\\d{11}$', 'A UDISE code has 11 digits.'),
-        std('trust', 'Trust or society', 'text', 'Sunrise Education Trust')],
+        std('trust', 'Trust or society', 'text', 'Sunrise Education Trust'),
+        std('management', 'Management', 'choice', [['private_unaided', 'Private unaided'], ['private_aided', 'Private aided'], ['government', 'Government'], ['central', 'Central government'], ['local_body', 'Local body']]),
+        std('recognised_on', 'Recognised by the state on', 'date'), std('affiliated_until', 'Affiliation valid until', 'date')],
       staff: [id('pan', 'PAN', 'ABCDE1234F', '^[A-Z]{5}\\d{4}[A-Z]$', 'A PAN has 10 characters, like ABCDE1234F.'), id('aadhaar', 'Aadhaar number', '1234 5678 9012', '^\\d{12}$', 'An Aadhaar number has 12 digits.')],
     },
     // The transfer certificate as Indian boards ask for it (CBSE's about 25 facts), one under another.

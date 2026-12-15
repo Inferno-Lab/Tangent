@@ -340,8 +340,8 @@ export class FilesService implements OnModuleInit {
   }
 
   /** The school's logo image itself (for printed receipts and report cards), or null while it has only letters. */
-  async logoBytes(t: TenantCtx): Promise<Buffer | null> {
-    const id = await this.settings.value<string>(t, 'brand.logoFileId', '');
+  async logoBytes(t: TenantCtx, setting: 'brand.logoFileId' | 'documents.signatureFileId' = 'brand.logoFileId'): Promise<Buffer | null> {
+    const id = await this.settings.value<string>(t, setting, '');
     const f = id ? (await t.pool.query("select storage_key from files where id = $1 and deleted_at is null and status = 'clean'", [id])).rows[0] : null;
     if (!f) return null;
     const r = await this.hubs.hub.resolve('storage', t.info.id, t.info.slug);

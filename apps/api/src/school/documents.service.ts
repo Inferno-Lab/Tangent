@@ -16,6 +16,8 @@ const groupBy = <T>(xs: T[], key: (x: T) => string): Map<string, T[]> => {
   return m;
 };
 
+// The head's place to sign in a signatures block, in the school's words for the head.
+const HEAD = /\{@Principal\}/;
 // A receipt or report card is written in the school's own way: its currency, its dates.
 const date = (d: string) => fmtDate(d, 'long');
 
@@ -60,12 +62,14 @@ export class DocumentsService {
     const grades = wings.length ? new Map((await t.pool.query<{ id: string; grade: number }>('select s.id, c.grade from students s join classes c on c.id = s.class_id where s.id = any($1)',
       [pages.flatMap((p) => (p.student ? [p.student] : []))])).rows.map((r) => [r.id, r.grade])) : new Map<string, number>();
     const inWings = (student?: string) => { const g = student ? grades.get(student) : undefined; return g === undefined ? null : wings.filter((w) => w.grades.includes(g)).map((w) => w.key); };
-    const lines = pages.flatMap((p, i) => [...(i ? [{ text: '', page: true } as PdfLine] : []), ...this.lines(tpl, p.fill, p.items, p.extra ?? {}, header, inWings(p.student))]);
+    // The head's signature, where the document has the head's line and the school keeps one.
+    const sign = tpl.blocks.some((b) => b.kind === 'signatures' && HEAD.test(`${b.value ?? ''}${JSON.stringify(b.names ?? {})}`)) ? await this.files.logoBytes(t, 'documents.signatureFileId') : null;
+    const lines = pages.flatMap((p, i) => [...(i ? [{ text: '', page: true } as PdfLine] : []), ...this.lines(tpl, p.fill, p.items, p.extra ?? {}, header, inWings(p.student), sign)]);
     return { data: await pdf(lines, { logo: await this.files.logoBytes(t), size: tpl.size, ...(await this.settings.look(t)) }) };
   }
 
   /** `wings`: the student's wings; null (a preview, a document of no student) prints every block. */
-  private lines(tpl: DocTemplate, fill: Record<string, string>, items: PdfLine[], extra: { photo?: Buffer | null; qr?: string }, header: PdfLine[], wings: string[] | null = null): PdfLine[] {
+  private lines(tpl: DocTemplate, fill: Record<string, string>, items: PdfLine[], extra: { photo?: Buffer | null; qr?: string }, header: PdfLine[], wings: string[] | null = null, sign: Buffer | null = null): PdfLine[] {
     const lang = schoolContext.getStore()?.lang ?? 'en';
     // A value the document does not have prints as a line to fill by hand, never as {placeholder}.
     const blanks = withBlanks(fill);
@@ -89,7 +93,9 @@ export class DocumentsService {
       else if (b.kind === 'signatures') {
         // Two places to sign a row, under room to sign.
         const names = say(b, 'value').split('\n').map((x) => x.trim()).filter(Boolean);
-        for (let i = 0; i < names.length; i += 2) lines.push({ as: 'sign', text: names[i]!, right: names[i + 1], gap: 64, ...style });
+        const head = (b.names?.[lang]?.value || b.value || '').split('\n').map((x) => x.trim()).filter(Boolean).map((x) => HEAD.test(x));
+        const signs = (i: number): [Buffer | null, Buffer | null] | undefined => (sign && (head[i] || head[i + 1]) ? [head[i] ? sign : null, head[i + 1] ? sign : null] : undefined);
+        for (let i = 0; i < names.length; i += 2) lines.push({ as: 'sign', text: names[i]!, right: names[i + 1], gap: 64, signs: signs(i), ...style });
       }
     }
     return lines;
