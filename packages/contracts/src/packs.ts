@@ -204,7 +204,7 @@ const US_STATE_TAX = [flatState('st_az', 'Arizona', 2.5), flatState('st_co', 'Co
 export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
   IN: {
     // The Supreme Court's and CBSE's bus-safety rules: the vehicle's papers, a speed governor, a verified driver and a woman attendant.
-    'transport.needsAttendant': true,
+    'transport.needsAttendant': true, 'transport.attendantGender': 'female',
     // A teacher's eligibility (NCTE: B.Ed or D.El.Ed with CTET or the state's TET) and the papers a school keeps on its staff.
     'staff.qualifications': [{ key: 'bed', name: 'B.Ed' }, { key: 'deled', name: 'D.El.Ed' }, { key: 'med', name: 'M.Ed' }, { key: 'ntt', name: 'Nursery teacher training' },
       { key: 'ctet', name: 'CTET' }, { key: 'tet', name: 'State TET' }, { key: 'pg', name: 'Postgraduate degree' }, { key: 'ug', name: 'Graduate degree' }],

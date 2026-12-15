@@ -3956,5 +3956,10 @@
  "These rooms seat {seats}; {n, plural, one {# student sits} other {# students sit}} then.": "इन कमरों में {seats} सीटें हैं; उस समय {n} स्टूडेंट्स पेपर देंगे।",
  "{n, plural, one {Only # place is left.} other {Only # places are left.}}": "{n, plural, one {सिर्फ़ # जगह बची है।} other {सिर्फ़ # जगहें बची हैं।}}",
  "{n, plural, one {# student has} other {# students have}} no family phone yet, so their families cannot sign in. Import a class contact list as Family phone numbers, or add the phones.": "{n} स्टूडेंट्स के परिवार का फ़ोन अभी नहीं है, इसलिए वे साइन इन नहीं कर सकते। क्लास की कॉन्टैक्ट लिस्ट “परिवारों के फ़ोन नंबर” से इम्पोर्ट करें, या फ़ोन जोड़ें।",
- "{n, plural, one {# student still has} other {# students still have}} no family phone. Their families cannot sign in until one is added.": "{n} स्टूडेंट्स के परिवार का फ़ोन अब भी नहीं है। फ़ोन जुड़ने तक वे साइन इन नहीं कर सकते।"
+ "{n, plural, one {# student still has} other {# students still have}} no family phone. Their families cannot sign in until one is added.": "{n} स्टूडेंट्स के परिवार का फ़ोन अब भी नहीं है। फ़ोन जुड़ने तक वे साइन इन नहीं कर सकते।",
+ "The attendant must be": "अटेंडेंट कौन हो",
+ "Anyone": "कोई भी",
+ "A woman": "महिला",
+ "A man": "पुरुष",
+ "A bus whose attendant is not, or not yet said to be, is shown on its route. Some boards and laws ask for a woman attendant on every bus that carries children.": "जिस बस का अटेंडेंट ऐसा नहीं है, या अभी बताया नहीं गया, वह उसके रूट पर दिखती है। कुछ बोर्ड और कानून बच्चों को ले जाने वाली हर बस में महिला अटेंडेंट माँगते हैं।"
 }

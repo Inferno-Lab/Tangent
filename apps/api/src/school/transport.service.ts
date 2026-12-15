@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { itemName, listLabel, tripWay, roundMoney, type RouteBill, DEFAULT_TRIP_SESSIONS, fmtDate, schoolToday, type TripSession, type BusPosition, type BusRouteInput, type BusRouteRow, type TransportDocType, type TransportDocsPut, type RiderInput, type RiderRow, type TransportView, tx } from '@tangent/contracts';
+import { itemName, listLabel, tripWay, roundMoney, type RouteBill, DEFAULT_TRIP_SESSIONS, fmtDate, schoolToday, type TripSession, type BusPosition, type BusRouteInput, type BusRouteRow, type TransportDocType, type TransportDocsPut, type RiderInput, type RiderRow, type TransportView, tx, DEFAULT_GENDERS, type ListItem } from '@tangent/contracts';
 import { enqueue, newId, type Job } from '@tangent/db';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
@@ -77,7 +77,7 @@ export class TransportService implements OnModuleInit {
     const pos = new Map(bus.rows.map((b) => [b.route_id, b]));
     return routes.rows.map((r) => ({
       id: r.id, name: r.name, vehicle: r.vehicle, driverUserId: r.driver_user_id, driverName: r.driver_user_name ?? r.driver_name, driverPhone: r.driver_user_phone ?? r.driver_phone,
-      attendantName: r.attendant_name || (r.attendant_user_name ?? ''), attendantPhone: r.attendant_phone || (r.attendant_user_phone ?? ''), attendantUserId: r.attendant_user_id ?? null, sessions: r.sessions ?? [], trackerId: r.tracker_id, fee: r.fee, riders: n.get(r.id) ?? 0,
+      attendantName: r.attendant_name || (r.attendant_user_name ?? ''), attendantPhone: r.attendant_phone || (r.attendant_user_phone ?? ''), attendantUserId: r.attendant_user_id ?? null, attendantGender: r.attendant_gender ?? '', sessions: r.sessions ?? [], trackerId: r.tracker_id, fee: r.fee, riders: n.get(r.id) ?? 0,
       trips: trips.rows.filter((x) => x.route_id === r.id).map((x) => ({ id: x.id, kind: x.kind, name: tripName(x.kind), startedAt: x.started_at.toISOString(), endedAt: x.ended_at?.toISOString() ?? null, lateMinutes: x.late_minutes, lateReason: x.late_reason, boarded: x.boarded, dropped: x.dropped, absent: x.absent })),
       stops: stops.rows.filter((s) => s.route_id === r.id).map((s) => ({ id: s.id, name: s.name, position: s.position, pickup: s.pickup, dropTime: s.drop_time, lat: s.lat, lng: s.lng, riders: s.riders, slab: s.slab ?? '' })),
       bus: pos.get(r.id) ? { lat: pos.get(r.id).lat, lng: pos.get(r.id).lng, at: iso(pos.get(r.id).at) } : null,
@@ -153,6 +153,9 @@ export class TransportService implements OnModuleInit {
       throw new ApiError('validation', tx('Choose the attendant from the staff list.'), { fields: { attendantUserId: tx('Choose from the list.') } });
     }
     if (b.attendantUserId && b.attendantUserId === b.driverUserId) throw new ApiError('validation', tx('The driver cannot also be the attendant.'), { fields: { attendantUserId: tx('Choose someone else.') } });
+    if (b.attendantGender && !(await this.settings.value<ListItem[]>(t, 'lists.genders', DEFAULT_GENDERS)).some((g) => g.key === b.attendantGender)) {
+      throw new ApiError('validation', tx('Choose from the school’s list.'), { fields: { attendantGender: tx('Choose from the list.') } });
+    }
     const known = (await this.sessions(t)).map((s) => s.key);
     if (b.sessions.some((s) => !known.includes(s))) throw new ApiError('validation', tx('Choose the school’s trips.'), { fields: { sessions: tx('Choose from the list.') } });
     const sessions = [...new Set(b.sessions)];
@@ -162,13 +165,13 @@ export class TransportService implements OnModuleInit {
     try {
       await client.query('begin');
       if (id) {
-        const r = await client.query('update transport_routes set name = $2, vehicle = $3, driver_user_id = $4, attendant_name = $5, attendant_phone = $6, tracker_id = $7, fee = $8, attendant_user_id = $9, sessions = $10 where id = $1',
-          [id, b.name, b.vehicle, b.driverUserId, b.attendantName, attendantPhone, b.trackerId, b.fee, b.attendantUserId, JSON.stringify(sessions)]);
+        const r = await client.query('update transport_routes set name = $2, vehicle = $3, driver_user_id = $4, attendant_name = $5, attendant_phone = $6, tracker_id = $7, fee = $8, attendant_user_id = $9, sessions = $10, attendant_gender = $11 where id = $1',
+          [id, b.name, b.vehicle, b.driverUserId, b.attendantName, attendantPhone, b.trackerId, b.fee, b.attendantUserId, JSON.stringify(sessions), b.attendantGender]);
         if (!r.rowCount) throw notFound('That route');
       } else {
         id = newId('rte');
-        await client.query('insert into transport_routes (id, name, vehicle, driver_user_id, attendant_name, attendant_phone, tracker_id, fee, attendant_user_id, sessions) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-          [id, b.name, b.vehicle, b.driverUserId, b.attendantName, attendantPhone, b.trackerId, b.fee, b.attendantUserId, JSON.stringify(sessions)]);
+        await client.query('insert into transport_routes (id, name, vehicle, driver_user_id, attendant_name, attendant_phone, tracker_id, fee, attendant_user_id, sessions, attendant_gender) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+          [id, b.name, b.vehicle, b.driverUserId, b.attendantName, attendantPhone, b.trackerId, b.fee, b.attendantUserId, JSON.stringify(sessions), b.attendantGender]);
       }
       // Stops are replaced in order; a stop kept by its ID keeps its riders.
       const keep = b.stops.map((s) => s.id).filter((x): x is string => !!x);

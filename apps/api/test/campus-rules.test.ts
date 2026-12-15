@@ -383,6 +383,12 @@ describe('bus trips', () => {
     const saved = await call(admin, 'PUT', `/v1/transport/routes/${route.id}`, body({ sessions: ['late'], attendantUserId: kavita }));
     expect(saved.status, JSON.stringify(saved.json)).toBe(200);
     expect(saved.json).toMatchObject({ sessions: ['late'], attendantUserId: kavita });
+    // The attendant's gender comes from the school's list, and is kept on the route for the school's rule (transport.attendantGender).
+    const odd = await call(admin, 'PUT', `/v1/transport/routes/${route.id}`, body({ sessions: ['late'], attendantUserId: kavita, attendantGender: 'nosuch' }));
+    expect([odd.status, Object.keys(odd.json.fields ?? {})]).toEqual([400, ['attendantGender']]);
+    const woman = await call(admin, 'PUT', `/v1/transport/routes/${route.id}`, body({ sessions: ['late'], attendantUserId: kavita, attendantGender: 'female' }));
+    expect(woman.json.attendantGender).toBe('female');
+    expect((await call(admin, 'GET', '/v1/transport')).json.routes.find((r: any) => r.id === route.id).attendantGender).toBe('female');
     const crew = teacher;
     expect((await f(crew, '/me')).json.role ?? 'teacher').not.toBe('driver');
     const day = (await f(crew, '/driver/day')).json.routes.find((r: any) => r.id === route.id);

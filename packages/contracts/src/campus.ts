@@ -151,6 +151,8 @@ export const BusRouteInput = z.object({
   attendantPhone: z.string().trim().max(20).default(''),
   /** A member of staff riding as the attendant: they run the trips from the app like the driver. */
   attendantUserId: z.string().nullable().default(null),
+  /** The attendant's gender, a key of lists.genders ('': not said), for a school that asks for a woman on every bus (transport.attendantGender). */
+  attendantGender: z.string().trim().max(40).default(''),
   /** The school's trips (transport.sessions) this route runs; none: all of them. */
   sessions: z.array(z.string().min(1).max(32)).max(8).default([]),
   /** The bus's number at the GPS tracker company, when the school uses trackers (Integrations → Bus trackers). */
@@ -197,7 +199,7 @@ export const TransportDocsPut = z.object({
 export type TransportDocsPut = z.infer<typeof TransportDocsPut>;
 
 export interface BusRouteRow {
-  id: string; name: string; vehicle: string; driverUserId: string | null; driverName: string; driverPhone: string; attendantName: string; attendantPhone: string; attendantUserId: string | null; trackerId: string;
+  id: string; name: string; vehicle: string; driverUserId: string | null; driverName: string; driverPhone: string; attendantName: string; attendantPhone: string; attendantUserId: string | null; attendantGender: string; trackerId: string;
   sessions: string[];
   fee: number; stops: StopRow[]; riders: number; bus: { lat: number; lng: number; at: string } | null;
   documents: TransportDocRow[];

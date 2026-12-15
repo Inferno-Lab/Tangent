@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DEFAULT_TRIP_SESSIONS, RIDER_WAYS, addDays, itemName, type BusRouteRow, type RiderInput, type RiderRow, type StopInput, type TransportDocType, type TripSession } from '@tangent/contracts';
+import { DEFAULT_TRIP_SESSIONS, RIDER_WAYS, addDays, itemName, type BusRouteRow, type ListItem, type RiderInput, type RiderRow, type StopInput, type TransportDocType, type TripSession } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, Field, MonthField, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Ico, problem, stamp, useCountry, useSetting } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 import { useShellChrome } from '../../app/Layout';
+import { choices } from '../students/StudentRecord';
 import { currencySymbol, fmtMoney, schoolToday } from '@tangent/contracts';
 
 const UP = 'up';
@@ -26,6 +27,8 @@ export function TransportPage() {
   const [papers, setPapers] = useState<BusRouteRow | null>(null);
   const docTypes = useSetting<TransportDocType[]>('transport.documents', []);
   const needsAttendant = useSetting<boolean>('transport.needsAttendant', false);
+  // Where the school asks for a woman (or a man) on every bus, a route whose attendant is not said to be one is shown.
+  const attendantGender = useSetting<string>('transport.attendantGender', '');
   const { shell } = useShellChrome();
   const canBill = app.user.permissions.includes('fees.collect') && !!shell?.modules.includes('fees');
   // What a rider pays: the route's fee, or their stop's band; for a bill, or for each month ridden.
@@ -68,7 +71,8 @@ export function TransportPage() {
               <Card key={r.id} title={r.name} chip={<>{r.bus ? <span className={`chip ${isLive(r.bus.at) ? 'g' : ''}`} data-tip={`${r.bus.lat.toFixed(4)}, ${r.bus.lng.toFixed(4)}`}>{isLive(r.bus.at) ? tr('admin.transport_page.live') : tr('admin.transport_page.seen', { stamp: stamp(r.bus.at) })}</span> : null}{canWrite && <button className="btn sm" onClick={() => setEdit(r)}>{tr('admin.transport_page.edit')}</button>}</>}>
                 <div className="kv">{tr('admin.transport_page.bus')}<b>{r.vehicle || '–'}</b></div>
                 <div className="kv">{tr('admin.transport_page.driver')}<b>{r.driverName ? `${r.driverName}${r.driverPhone ? ` · ${r.driverPhone}` : ''}` : '–'}</b></div>
-                <div className="kv">{tr('admin.transport_page.attendant')}<b>{r.attendantName ? `${r.attendantName}${r.attendantPhone ? ` · ${r.attendantPhone}` : ''}` : needsAttendant ? <span className="chip c">{tr('admin.transport_page.no_attendant')}</span> : '–'}</b></div>
+                <div className="kv">{tr('admin.transport_page.attendant')}<b style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>{r.attendantName ? `${r.attendantName}${r.attendantPhone ? ` · ${r.attendantPhone}` : ''}` : needsAttendant ? <span className="chip c">{tr('admin.transport_page.no_attendant')}</span> : '–'}
+                  {attendantGender && (r.attendantName || r.attendantUserId) && r.attendantGender !== attendantGender && <span className="chip c">{tr(attendantGender === 'female' ? 'admin.transport_page.needs_a_woman' : 'admin.transport_page.needs_a_man')}</span>}</b></div>
                 <div className="kv">{tr('admin.transport_page.route_fee')}<b style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{r.fee ? tr(monthly ? 'admin.transport_page.a_month' : 'admin.transport_page.a_term', { amount: fmtMoney(r.fee) }) : byStop ? tr('admin.transport_page.by_band') : tr('admin.transport_page.none')}{canBill && (r.fee > 0 || byStop) && r.riders > 0 && <button className="btn sm" onClick={() => setBilling(r)}>{tr('admin.transport_page.bill_riders')}</button>}</b></div>
                 <div className="kv">{tr('admin.transport_page.riders')}<b>{r.riders}</b></div>
                 {docTypes.length > 0 && <div className="kv">{tr('admin.transport_page.documents')}<b style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}><DocState route={r} types={docTypes} />{canWrite && <button className="btn sm" onClick={() => setPapers(r)}>{tr('admin.transport_page.edit')}</button>}</b></div>}
@@ -145,7 +149,8 @@ function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | nu
   const app = useApp();
   const shake = useShake();
   const [f, setF] = useState({ name: route?.name ?? '', vehicle: route?.vehicle ?? '', driverUserId: route?.driverUserId ?? '', attendantName: route?.attendantName ?? '', attendantPhone: route?.attendantPhone ?? '', trackerId: route?.trackerId ?? '', fee: String(route?.fee ?? 0),
-    attendantUserId: route?.attendantUserId ?? '' });
+    attendantUserId: route?.attendantUserId ?? '', attendantGender: route?.attendantGender ?? '' });
+  const genders = useSetting<ListItem[]>('lists.genders', []);
   const sessions = useSetting<TripSession[]>('transport.sessions', DEFAULT_TRIP_SESSIONS);
   const byStop = useSetting<string>('transport.feeBy', 'route') === 'stop';
   const monthly = useSetting<string>('transport.feePer', 'bill') === 'month';
@@ -187,6 +192,8 @@ function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | nu
           </div>
         )}
         <div className="two"><Field label={tr('admin.transport_page.attendant')} value={f.attendantName} onChange={set('attendantName')} placeholder={tr('admin.transport_page.meena_kale')} /><PhoneField country={country} label={tr('admin.transport_page.attendant_s_phone')} value={f.attendantPhone} onChange={set('attendantPhone')} hint={tr('admin.transport_page.families_call_the_attendant_or')} /></div>
+        <SelectField fit label={tr('admin.transport_page.attendant_gender')} value={f.attendantGender} onChange={set('attendantGender')} error={err.attendantGender}
+          options={[{ value: '', label: tr('admin.transport_page.not_said') }, ...choices(genders, f.attendantGender)]} />
         <Field placeholder={tr('admin.transport_page.gps_tracker_number_optional_example')} label={tr('admin.transport_page.gps_tracker_number_optional')} value={f.trackerId} onChange={set('trackerId')} hint={tr('admin.transport_page.if_the_bus_has_a')} />
         <NumberField placeholder="300" label={tr(monthly ? 'admin.transport_page.route_fee_a_month' : 'admin.transport_page.route_fee_for_a_term', { currencySymbol: currencySymbol() })} value={f.fee} onChange={set('fee')} min={0} decimals
           hint={byStop ? tr('admin.transport_page.band_fee_first') : undefined} />
