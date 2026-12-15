@@ -86,7 +86,8 @@ const child = people.parentOfTwo.children[0];
   const asked = await call('/v1/f/certificates', { body: { type: 'bonafide', studentId: stu, purpose: 'a bank account' }, ...as(parent) }).catch(() => null);
   if (asked) {
     const it = (await call('/v1/approvals', as(t))).find((x) => x.kind === 'certificate');
-    if (it) await call(`/v1/approvals/${it.id}/decision`, { body: { decision: 'approve', note: '' }, ...as(t) });
+    // The office prepares it, then the head signs it (the starting steps).
+    if (it) for (const who of [await tokenOf('office'), t]) await call(`/v1/approvals/${it.id}/decision`, { body: { decision: 'approve', note: '' }, ...as(who) });
   }
   await call('/v1/certificates', { body: { type: 'character', studentId: stu, purpose: '' }, ...as(await tokenOf('frontDesk')) }).catch(() => undefined);
 }

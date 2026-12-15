@@ -29,7 +29,8 @@ levels, not jobs.
 4. **A request goes to the person the school's steps name.** Every kind of request (`WORKFLOW_PROCESSES`) goes through steps
    that name who takes each: anyone allowed, a role, one person, the child's class teacher, or the asker's line manager, with
    days to answer and what happens after (remind, escalate, approve). The starting steps are data (`DEFAULT_WORKFLOWS`): a
-   child's leave and early pick-up to the class teacher, staff leave to the line manager, each escalating after days.
+   child's leave and early pick-up to the class teacher, staff leave to the line manager, a certificate prepared by the office
+   and signed by the head, each escalating after days.
    Approvals → Settings shows and changes them. "Waiting for me", the dashboard's "Needs you" and the app's Home list only
    what is that person's to decide, never their own request. Whether staff answer in the app too is `approvals.inApp`.
 5. **What a role may not see is left out of the answer, not hidden on the page.** Fees need `fees.read`, families' phone,

@@ -30,6 +30,8 @@ afterAll(async () => {
 const today = () => schoolToday(new Date(), 'Asia/Kolkata');
 const call = (token: string, method: string, path: string, body?: unknown) => h.call(method, path, { token, body });
 const decide = (token: string, id: string, decision: string) => call(token, 'POST', `/v1/approvals/${id}/decision`, { decision, note: '' });
+// A certificate is prepared by the office and signed by the head (the starting steps): the head's answer is the one that counts.
+const issue = async (id: string) => { await decide(await h.login(h.people.office.email), id, 'approve'); return decide(admin, id, 'approve'); };
 const approvalOf = async (kind: string, key: string, value: string) => (await h.schoolSql(`select id from approvals where kind = $1 and payload->>'${key}' = $2 order by created_at desc limit 1`, [kind, value]))[0]?.id as string;
 
 describe('staff attendance', () => {
@@ -569,7 +571,9 @@ describe('certificates', () => {
     expect((await call(parent, 'POST', '/v1/f/certificates', { type: 'bonafide', studentId: aarav, purpose: 'again' })).status).toBe(409);
     expect((await call(parent, 'POST', '/v1/f/certificates', { type: 'participation', studentId: aarav })).status).toBe(400);
     expect((await call(parent, 'GET', `/v1/f/certificates/${r.json.id}/certificate.pdf`)).status).toBe(409);
-    expect((await decide(admin, await approvalOf('certificate', 'certificateId', r.json.id), 'approve')).status).toBe(200);
+    // The office prepares it before the head signs: the head cannot sign it first.
+    expect((await decide(admin, await approvalOf('certificate', 'certificateId', r.json.id), 'approve')).status).toBe(403);
+    expect((await issue(await approvalOf('certificate', 'certificateId', r.json.id))).status).toBe(200);
     const issued = (await call(parent, 'GET', '/v1/f/certificates')).json.certificates.find((c: any) => c.id === r.json.id);
     expect(issued.state).toBe('issued');
     expect(issued.number).toMatch(/^CERT-\d{4}-\d{4}$/);
@@ -614,7 +618,7 @@ describe('certificates', () => {
     await h.setSettings({ 'certificates.types': types.map((x: any) => (x.key === 'transfer' ? { ...x, leavers: false, once: false } : x)) });
     await h.schoolSql("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ('inv_owed', $2, 'tuition', 'Owed', 500, $1)", [addDays(today(), -5), aarav]);
     const lc = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: aarav, purpose: '' });
-    const owed = await decide(admin, await approvalOf('certificate', 'certificateId', lc.json.id), 'approve');
+    const owed = await issue(await approvalOf('certificate', 'certificateId', lc.json.id));
     expect(owed.status).toBe(409);
     expect(owed.json.message).toMatch(/owed/);
     // What counts is the school's: without fees on its list, the same request goes through.
@@ -622,7 +626,7 @@ describe('certificates', () => {
     // Whether a book of the child's is out depends on the day the data was made: they are all back here.
     await h.schoolSql('update library_loans set returned_on = current_date where student_id = $1 and returned_on is null', [aarav]);
     try {
-      expect((await decide(admin, await approvalOf('certificate', 'certificateId', lc.json.id), 'approve')).status).toBe(200);
+      expect((await issue(await approvalOf('certificate', 'certificateId', lc.json.id))).status).toBe(200);
     } finally {
       await h.setSettings({ 'certificates.dues': ['fees', 'library'] });
     }
@@ -639,12 +643,12 @@ describe('certificates', () => {
     const lc = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, purpose: '' });
     expect(lc.status, lc.text).toBe(200);
     const approval = await approvalOf('certificate', 'certificateId', lc.json.id);
-    const early = await decide(admin, approval, 'approve');
+    const early = await issue(approval);
     expect(early.status).toBe(409);
     expect(early.json.message).toMatch(/still on the roll/);
     expect((await call(admin, 'POST', '/v1/year/leavers', { studentId: id, leftOn: today(), reason: 'The family moved to Pune', kind: 'transferred', transferTo: 'Kendriya Vidyalaya, Pune' })).status).toBe(204);
     try {
-      expect((await decide(admin, approval, 'approve')).status).toBe(200);
+      expect((await issue(approval)).status).toBe(200);
       const body = (await h.schoolSql('select body, number from certificates where id = $1', [lc.json.id]))[0];
       expect(body.body).toContain('The family moved to Pune, to Kendriya Vidyalaya, Pune.');
       const again = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, purpose: '' });
@@ -653,7 +657,7 @@ describe('certificates', () => {
       // Lost: a duplicate keeps the first one's number and words, says it is a duplicate, and both stand.
       const copy = await call(parent, 'POST', '/v1/f/certificates', { type: 'transfer', studentId: id, purpose: '', duplicate: true });
       expect(copy.status, copy.text).toBe(200);
-      expect((await decide(admin, await approvalOf('certificate', 'certificateId', copy.json.id), 'approve')).status).toBe(200);
+      expect((await issue(await approvalOf('certificate', 'certificateId', copy.json.id))).status).toBe(200);
       const second = (await h.schoolSql('select body, number, state from certificates where id = $1', [copy.json.id]))[0];
       expect(second).toMatchObject({ number: body.number, state: 'issued' });
       expect(second.body).toContain(body.body);
@@ -743,7 +747,7 @@ describe('what a student document prints', () => {
     await h.schoolSql("insert into student_guardians (student_id, guardian_id, is_primary) values ($1, 'gdn_mum_doc', false)", [aarav]);
     const c = await call(parent, 'POST', '/v1/f/certificates', { type: 'bonafide', studentId: aarav, purpose: 'a passport' });
     expect(c.status).toBe(200);
-    expect((await decide(admin, await approvalOf('certificate', 'certificateId', c.json.id), 'approve')).status).toBe(200);
+    expect((await issue(await approvalOf('certificate', 'certificateId', c.json.id))).status).toBe(200);
     const body: string = (await h.schoolSql('select body from certificates where id = $1', [c.json.id]))[0].body;
     const father = (await h.schoolSql('select g.name from guardians g join student_guardians sg on sg.guardian_id = g.id where sg.student_id = $1 and sg.is_primary', [aarav]))[0].name;
     expect(body).toContain('(Twelfth May Two Thousand and Sixteen)');

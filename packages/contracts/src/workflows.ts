@@ -60,7 +60,9 @@ export const DEFAULT_WORKFLOWS: Partial<Record<WorkflowProcess, StepDef[]>> = {
   // What a family sends about their child's record goes to the office that keeps it; the head takes what waits too long.
   photo: [{ key: 'office', name: 'Office', who: 'role', ref: 'office', days: 2, then: 'escalate' }],
   correction: [{ key: 'office', name: 'Office', who: 'role', ref: 'office', days: 2, then: 'escalate' }],
-  withdrawal: [{ key: 'dues', name: 'Accounts check the dues', who: 'role', ref: 'accountant', days: 2, then: 'escalate' }, { key: 'issue', name: 'Issue', who: 'permission' }],
+  // A certificate is prepared by the office and signed by the head (a school with no office, or no head, skips that step).
+  certificate: [{ key: 'prepare', name: 'Office prepares', who: 'role', ref: 'office', days: 2, then: 'escalate' }, { key: 'sign', name: 'Head signs', who: 'role', ref: 'principal' }],
+  withdrawal: [{ key: 'dues',name: 'Accounts check the dues', who: 'role', ref: 'accountant', days: 2, then: 'escalate' }, { key: 'issue', name: 'Issue', who: 'permission' }],
 };
 
 /** A kind's steps as a school starts with them. */
