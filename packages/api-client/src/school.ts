@@ -1,7 +1,7 @@
 import type { PayRun, PayRunDetail, StaffPay, StaffPayPut } from '@tangent/contracts';
 import type { CardBatchRow, SeatingInput, SeatingOptions, ChequeResult, CreditPayBack, FeeCredit, ReceiptCreate, ReceiptDone, ConcessionPut, ConcessionRow,
   YearResults, AreasPut, WaiverPut, TaughtRow, OptionGroup, OptionStudent, OptionsPut,
-  FormInput, SessionRow, FormRow, FormResponseRow, ChangeRequestCreate, ChangeRequestRow, PasswordChange, ReportQuery, EventReply, InvoiceDetail, WaiverRequest, ReceiptCancel, SlotCreate, WeekOf, StudentPatch, GuardiansPut, GuardianRow, DataRequestCreate, DataRequestDecision, DataRequestRow, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EnquiryRow, AdmissionRanking, AdmissionSlotPut, AdmissionSlotRow, EventRow, EventSave, ExamCreate, ExamMarksPut, ExamMarksView, ExamResults, ExamRow,
+  FormInput, SessionRow, FormRow, FormResponseRow, ChangeRequestCreate, ChangeRequestRow, PasswordChange, ReportQuery, EventReply, InvoiceDetail, WaiverRequest, ReceiptCancel, SlotCreate, WeekOf, StudentPatch, GuardiansPut, GuardianRow, DataRequestCreate, DataRequestDecision, DataRequestRow, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EnquiryRow, AdmissionRanking, AdmissionSlotPut, AdmissionSlotRow, EventCertificatesInput, EventEntriesPut, EventResults, EventRow, EventSave, ExamCreate, ExamMarksPut, ExamMarksView, ExamResults, ExamRow,
   HomeworkBreak, HomeworkDayLoad, HomeworkCreate, HomeworkDetail, HomeworkMarks, HomeworkRow, InvoiceListQuery, InvoiceListRow, InvoiceListSummary, ReceiptRow, ReportData, ReportInfo, RoleDefSave, RoleRow, StudentLeaveInput, ApplyInfo, EnquiryApply, ApplyResult, ServiceEntry, ServiceEntryPut, RegisterPart, RoomRow, RoomSave, RoomDay, RoomBookingCreate, PeriodTimesRow, PeriodTimesPut, ExamRemarksPut, StaffCreate, StaffPatch, StaffRow, StaffName,
   ThreadCreate, ThreadDetail, ThreadPatch, ThreadReply, ThreadRow,
   AttendanceDayPut, PeriodMarksPut, PeriodRoll, GalleryReportRow, ApprovalDecision, ApprovalKind, ApprovalRow, AssignFee, AttendanceDay, AuditRow, ClassInfo, SubjectRow, ContactReveal, CoverRequest, TimetableGenerate, TimetableGenerated, CoverRow, LessonOn, DashboardData, EffectiveConfig, FeeHead, FeeHeadsPut, FeeSummary, ImportResult, InvoiceRow,
@@ -251,6 +251,9 @@ export function schoolApi(h: Http) {
       create: (b: EventSave) => h.post<EventRow>('/v1/events', b),
       save: (id: string, b: EventSave) => h.put<EventRow>(`/v1/events/${id}`, b),
       remove: (id: string) => h.del<void>(`/v1/events/${id}`),
+      results: (id: string) => h.get<EventResults>(`/v1/events/${id}/results`),
+      putResults: (id: string, b: EventEntriesPut) => h.put<EventResults>(`/v1/events/${id}/results`, b),
+      certify: (id: string, b: EventCertificatesInput) => h.post<{ asked: number; skipped: { name: string; why: string }[] }>(`/v1/events/${id}/certificates`, b),
     },
     setup: {
       sections: () => h.get<SetupSection[]>('/v1/setup'),

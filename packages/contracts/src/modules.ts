@@ -614,6 +614,38 @@ export const EventSave = z.object({
 export type EventSave = z.infer<typeof EventSave>;
 
 export interface EventReply { studentName: string; className: string; guardianName: string; status: 'going' | 'maybe' | 'cant'; adults: number }
+/** Who took part in an event and who won (feature events.results): a child, the item they were in, and a place 1 to 3. */
+export const EventEntriesPut = z.object({
+  rows: z.array(z.object({
+    studentId: z.string().min(1).max(60),
+    /** The item within the event ("100 m race"); empty for the event as a whole. */
+    item: z.string().trim().max(80).default(''),
+    place: z.number().int().min(1).max(3).nullable().default(null),
+  })).max(500),
+}).refine((b) => new Set(b.rows.map((r) => `${r.studentId}\u0000${r.item.toLowerCase()}`)).size === b.rows.length, { message: 'A child is in each item once', path: ['rows'] });
+export type EventEntriesPut = z.infer<typeof EventEntriesPut>;
+export interface EventEntryRow {
+  id: string;
+  studentId: string;
+  name: string;
+  className: string;
+  /** The child's house, as the school names it ('' with none). */
+  house: string;
+  item: string;
+  place: number | null;
+  /** The certificate asked for them, and where it stands. */
+  certificateId: string | null;
+  certificateState: string | null;
+}
+/** The entries, and each house's places (first, second, third), most firsts first. */
+export interface EventResults { entries: EventEntryRow[]; houses: { house: string; places: [number, number, number] }[] }
+/** Certificates for some entries, each with the purpose the certificate's words print ("First in the 100 m race, Sports Day"). */
+export const EventCertificatesInput = z.object({
+  type: z.string().min(1, 'Choose the certificate').max(32),
+  rows: z.array(z.object({ entryId: z.string().min(1).max(60), purpose: z.string().trim().max(200) })).min(1).max(500),
+});
+export type EventCertificatesInput = z.infer<typeof EventCertificatesInput>;
+
 export interface EventRow {
   id: string;
   title: string;

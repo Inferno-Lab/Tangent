@@ -478,6 +478,55 @@ describe('visitors, gate passes and pick-up', () => {
   });
 });
 
+describe('event results', () => {
+  it('keeps who took part and who won, counts each house’s places, and asks for their certificates', async () => {
+    const kids = await h.schoolSql("select id, name, house from students where status = 'active' and house is not null order by house, name limit 4");
+    const made = await call(admin, 'POST', '/v1/events', { title: 'Sports Day', kind: 'event', audience: 'staff', startsAt: new Date(Date.now() + 86_400_000).toISOString() });
+    expect(made.status, made.text).toBe(201);
+    const id = made.json.id;
+    try {
+      const rows = [{ studentId: kids[0].id, item: '100 m race', place: 1 }, { studentId: kids[1].id, item: '100 m race', place: 2 }, { studentId: kids[2].id, item: 'Long jump', place: 1 },
+        { studentId: kids[3].id, item: 'Long jump', place: null }];
+      expect((await call(teacher, 'PUT', `/v1/events/${id}/results`, { rows })).status).toBe(403);
+      expect((await call(admin, 'PUT', `/v1/events/${id}/results`, { rows: [rows[0], rows[0]] })).status).toBe(400);
+      const put = await call(admin, 'PUT', `/v1/events/${id}/results`, { rows });
+      expect(put.status, put.text).toBe(200);
+      expect(put.json.entries.length).toBe(4);
+      // Each house's places: firsts, seconds, thirds.
+      const want = new Map<string, number[]>();
+      rows.forEach((r, i) => { const p = want.get(kids[i].house) ?? [0, 0, 0]; if (r.place) p[r.place - 1] += 1; want.set(kids[i].house, p); });
+      expect(Object.fromEntries(put.json.houses.map((x: any) => [x.house, x.places]))).toEqual(Object.fromEntries(want));
+      expect(put.json.houses[0].places[0]).toBeGreaterThanOrEqual(put.json.houses.at(-1).places[0]);
+      // A changed place keeps the entry; one left out goes.
+      const again = await call(admin, 'PUT', `/v1/events/${id}/results`, { rows: [{ ...rows[0], place: 3 }, rows[1], rows[2]] });
+      const first = put.json.entries.find((e: any) => e.studentId === kids[0].id);
+      expect(again.json.entries.find((e: any) => e.studentId === kids[0].id)).toMatchObject({ id: first.id, place: 3 });
+      expect(again.json.entries.length).toBe(3);
+      // Certificates go through the school's certificate steps, one per entry, never twice.
+      const entries = again.json.entries.map((e: any) => ({ entryId: e.id, purpose: `${e.item}, Sports Day` }));
+      expect((await call(admin, 'POST', `/v1/events/${id}/certificates`, { type: 'no-such', rows: entries })).status).toBe(400);
+      const asked = await call(admin, 'POST', `/v1/events/${id}/certificates`, { type: 'participation', rows: entries });
+      expect(asked.status, asked.text).toBe(200);
+      expect(asked.json).toEqual({ asked: 3, skipped: [] });
+      const after = (await call(admin, 'GET', `/v1/events/${id}/results`)).json.entries.filter((e: any) => e.certificateId);
+      expect(after.length).toBe(asked.json.asked);
+      expect(after.every((e: any) => e.certificateState === 'pending')).toBe(true);
+      expect((await call(admin, 'POST', `/v1/events/${id}/certificates`, { type: 'participation', rows: entries })).json).toEqual({ asked: 0, skipped: [] });
+      // Whoever does not ask for certificates cannot ask through an event.
+      expect((await call(teacher, 'POST', `/v1/events/${id}/certificates`, { type: 'participation', rows: entries })).status).toBe(403);
+      // The teacher reads the results; a school without them has no such route.
+      expect((await call(teacher, 'GET', `/v1/events/${id}/results`)).status).toBe(200);
+      await h.entitle({ features: { 'events.results': false } });
+      expect((await call(admin, 'GET', `/v1/events/${id}/results`)).status).toBe(423);
+    } finally {
+      await h.entitle({ features: {} });
+      await h.schoolSql("delete from approvals where kind = 'certificate' and payload->>'certificateId' in (select certificate_id from event_entries where event_id = $1)", [id]);
+      await h.schoolSql('delete from certificates where id in (select certificate_id from event_entries where event_id = $1)', [id]);
+      await call(admin, 'DELETE', `/v1/events/${id}`);
+    }
+  });
+});
+
 describe('certificates', () => {
   it('a family asks, the school issues it with a number and a QR page, and can revoke it', async () => {
     const mine = (await call(parent, 'GET', '/v1/f/certificates')).json;

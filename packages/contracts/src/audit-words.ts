@@ -29,7 +29,7 @@ export const SCHOOL_AUDIT_WORDS: Record<string, string> = localizedLabels({
   'idCards.printed': 'Printed ID cards',
   'library.book.deleted': 'Deleted a book', 'library.book.saved': 'Saved a book', 'library.damaged': 'Took back a damaged book', 'library.issued': 'Lent a book',
   'library.lost': 'Marked a book as lost', 'library.copy': 'Changed a copy of a book', 'library.renewed': 'Renewed a book', 'library.returned': 'Took back a book',
-  'meeting.booked': 'Booked a meeting time', 'meeting.register': 'Marked who came to a meeting', 'meeting.cancelled': 'Cancelled a meeting time', 'meeting.created': 'Set up parent-teacher meetings', 'meeting.removed': 'Removed parent-teacher meetings', 'meeting.saved': 'Changed parent-teacher meetings',
+  'meeting.booked': 'Booked a meeting time', 'meeting.register': 'Marked who came to a meeting', 'event.results': 'Kept who took part in an event', 'meeting.cancelled': 'Cancelled a meeting time', 'meeting.created': 'Set up parent-teacher meetings', 'meeting.removed': 'Removed parent-teacher meetings', 'meeting.saved': 'Changed parent-teacher meetings',
   'message.handed': 'Handed a conversation to a colleague', 'message.sent': 'Sent a message', 'message.started': 'Started a conversation',
   'notice.deleted': 'Deleted a notice', 'notice.draft': 'Saved a notice as a draft', 'notice.edited': 'Changed a notice', 'notice.edited_for_approval': 'Changed a notice and sent it for approval',
   'notice.pending': 'Sent a notice for approval', 'notice.published': 'Sent out a notice', 'notice.reminded': 'Reminded families about a notice', 'notice.scheduled': 'Scheduled a notice',

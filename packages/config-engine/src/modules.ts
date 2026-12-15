@@ -388,7 +388,7 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'events', state: 'live', addOnPerStudentYear: 20, requires: [], backend: true,
     name: 'Events', blurb: 'The school calendar, events and RSVPs.',
-    features: [{ key: 'events.rsvp', name: 'RSVPs from families', state: 'live' }],
+    features: [{ key: 'events.rsvp', name: 'RSVPs from families', state: 'live' }, { key: 'events.results', name: 'Participants, winners and house places', state: 'live' }],
     pages: [P('evt', 'Events', 'events', 'G V', '/events', 'Reach', ['events.read'])],
     app: [
       A('dock', 'events', 'Events', ['parent', 'student', 'teacher']), A('home', 'events', 'Coming up', ['parent', 'student', 'teacher']),
@@ -401,6 +401,7 @@ export const MODULES: ModuleManifest[] = localized([
     approvals: [],
     flows: [
       F('An event goes on the calendar and families say whether they are coming', ['events.write', 'family'], ['events.read', 'family'], { tells: ['event.created', 'event.changed', 'event.cancelled'] }),
+      F('Who took part and who won is kept for each event, by house', ['events.write'], ['events.read']),
     ],
     blocks: { workflows: [], templates: [], series: [], entities: [], vocabulary: [] },
     dashboard: [],
@@ -549,6 +550,7 @@ export const MODULES: ModuleManifest[] = localized([
     approvals: ['certificate'],
     flows: [
       F('A certificate is asked for, checked and issued with its QR code; ID cards are printed', ['family', 'certificates.read', 'certificates.issue'], ['certificates.read', 'family'], { decided: 'certificate', tells: ['certificate.ready', 'certificate.declined', 'certificate.revoked'] }),
+      F('Certificates are asked for an event’s children, through the school’s certificate steps', ['certificates.read'], ['certificates.read'], { decided: 'certificate' }),
     ],
     blocks: { workflows: ['certificate'], templates: ['certificate', 'idCard'], series: ['certificates.number'], entities: [], vocabulary: [] },
     dashboard: [],

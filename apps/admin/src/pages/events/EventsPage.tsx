@@ -5,6 +5,7 @@ import { Checkbox, DateField, Dialog, Field, NumberField, SelectField, TimeField
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, Ico, problem, useSetting } from '../../app/kit';
+import { EventResults } from './EventResults';
 import { useShellChrome } from '../../app/Layout';
 import { usePageTabs } from '../../app/tabs';
 
@@ -40,6 +41,7 @@ export function EventsPage() {
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [day, setDay] = useState<string | null>(null);
   const [editing, setEditing] = useState<EventRow | 'new' | null>(null);
+  const [results, setResults] = useState<EventRow | null>(null);
   const list = useQuery({ queryKey: ['events'], queryFn: app.api.events.list });
   const canWrite = app.user.permissions.includes('events.write');
   // Exam weeks live in Exams; they show here from there, typed once.
@@ -68,7 +70,9 @@ export function EventsPage() {
     <Page title={tr('admin.events_page.events')} sub={tr('admin.events_page.the_school_calendar_and_who')} tabs={tabs} toast={toast} loading={list.isLoading && !list.data}
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       actions={canWrite ? <AddBtn onClick={() => setEditing('new')}>{tr('admin.events_page.add_event')}</AddBtn> : undefined}
-      overlays={editing && <EventDialog event={editing === 'new' ? null : editing} defaultDay={day} onClose={() => setEditing(null)} onDone={(m) => { setEditing(null); refresh(qc); say(m); }} />}>
+      overlays={<>{editing && <EventDialog event={editing === 'new' ? null : editing} defaultDay={day} onClose={() => setEditing(null)} onDone={(m) => { setEditing(null); refresh(qc); say(m); }}
+        onResults={shell?.features.includes('events.results') ? (e) => { setEditing(null); setResults(e); } : undefined} />}
+        {results && <EventResults event={results} canWrite={canWrite} onClose={() => setResults(null)} say={say} />}</>}>
       {all.length === 0 ? (
         <div><EmptyState scene="events" onAction={canWrite ? () => setEditing('new') : undefined} /></div>
       ) : (
@@ -127,7 +131,7 @@ function EventItem({ e, canWrite, onOpen, dim }: { e: EventRow; canWrite: boolea
 /** A stored time as the school's day and clock (its own time zone), whatever the browser's time zone. */
 const local = (iso: string) => { const d = schoolNow(new Date(iso)).toISOString(); return { date: d.slice(0, 10), time: d.slice(11, 16) }; };
 
-function EventDialog({ event, defaultDay, onClose, onDone }: { event: EventRow | null; defaultDay: string | null; onClose: () => void; onDone: (msg: string) => void }) {
+function EventDialog({ event, defaultDay, onClose, onDone, onResults }: { event: EventRow | null; defaultDay: string | null; onClose: () => void; onDone: (msg: string) => void; onResults?: (e: EventRow) => void }) {
   const app = useApp();
   const canWrite = app.user.permissions.includes('events.write');
   const s = event ? local(event.startsAt) : { date: defaultDay ?? schoolToday(), time: '10:00' };
@@ -230,7 +234,8 @@ function EventDialog({ event, defaultDay, onClose, onDone }: { event: EventRow |
         {event && canWrite ? (confirm
           ? <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="help">{tr('admin.events_page.remove_this_event')}</span><button className="btn dngf sm" onClick={() => del.mutate()}>{tr('admin.events_page.yes_remove')}</button><button className="btn sm" onClick={() => setConfirm(false)}>{tr('admin.events_page.keep')}</button></span>
           : <button className="btn dng" onClick={() => setConfirm(true)}>{tr('admin.events_page.remove')}</button>) : <span />}
-        <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <span style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          {event && onResults && (event.kind === 'event' || event.kind === 'staff') && <button className="btn" onClick={() => onResults(event)}>{tr('admin.event_results.open')}</button>}
           <button className="btn" onClick={onClose}>{canWrite ? tr('admin.events_page.cancel') : tr('admin.events_page.close')}</button>
           {canWrite && <button className="btn pri" disabled={save.isPending} onClick={go}>{save.isPending ? tr('admin.events_page.saving') : event ? tr('admin.events_page.save') : tr('admin.events_page.add_event')}</button>}
         </span>

@@ -3971,5 +3971,14 @@
  "Marked who came to a meeting": "मीटिंग में कौन आया, मार्क किया",
  "Mark who came on the meeting day or after it.": "कौन आया, यह मीटिंग के दिन या उसके बाद मार्क करें।",
  "Mark only the class’s students.": "सिर्फ़ इस क्लास के स्टूडेंट मार्क करें।",
- "Choose who came from the school’s list.": "कौन आया, यह स्कूल की लिस्ट से चुनें।"
+ "Choose who came from the school’s list.": "कौन आया, यह स्कूल की लिस्ट से चुनें।",
+ "Participants, winners and house places": "भाग लेने वाले, विजेता और हाउस के स्थान",
+ "Who took part and who won is kept for each event, by house, and certificates are asked for them": "हर इवेंट में किसने भाग लिया और कौन जीता, हाउस के हिसाब से रखा जाता है, और उनके सर्टिफिकेट माँगे जाते हैं",
+ "Kept who took part in an event": "इवेंट में भाग लेने वाले रखे",
+ "Choose children on the school’s roll.": "स्कूल के रोल पर मौजूद स्टूडेंट चुनें।",
+ "You cannot ask for certificates.": "आप सर्टिफिकेट नहीं माँग सकते।",
+ "Choose entries of this event.": "इसी इवेंट के नाम चुनें।",
+ "A child is in each item once": "एक स्टूडेंट हर आइटम में एक बार",
+ "Who took part and who won is kept for each event, by house": "हर इवेंट में किसने भाग लिया और कौन जीता, हाउस के हिसाब से रखा जाता है",
+ "Certificates are asked for an event’s children, through the school’s certificate steps": "इवेंट के स्टूडेंट के सर्टिफिकेट स्कूल के सर्टिफिकेट स्टेप्स से माँगे जाते हैं"
 }
