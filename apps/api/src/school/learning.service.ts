@@ -66,9 +66,11 @@ export class LearningService implements OnModuleInit {
    * A family asks for one subject's marks to be checked again, within the days the school allows after the results went out
    * (exams.recheckDays), once for each subject, and billed where the school charges for it (exams.recheckFee).
    */
-  async askRecheck(t: TenantCtx, by: { id: string; name: string }, examId: string, studentId: string, subjectId: string, reason: string): Promise<{ status: 'pending' }> {
+  async askRecheck(t: TenantCtx, by: { id: string; name: string }, examId: string, studentId: string, subjectId: string, reason: string, kind: 'verify' | 'reevaluate' = 'verify'): Promise<{ status: 'pending' }> {
     const days = await this.settings.value<number>(t, 'exams.recheckDays', 0);
     if (!days) throw forbidden(tx('The school does not take rechecks in the app.'));
+    const again = kind === 'reevaluate';
+    if (again && !(await this.settings.value<boolean>(t, 'exams.reevaluation', false))) throw forbidden(tx('The school does not mark papers again on request.'));
     const e = (await t.pool.query<{ name: string; open: boolean }>("select name, status = 'published' and published_at > now() - make_interval(days => $2) open from exams where id = $1", [examId, days])).rows[0];
     if (!e) throw notFound('That exam');
     if (!e.open) throw new ApiError('conflict', tx('Rechecks close {days, plural, one {# day} other {# days}} after the results go out.', { days }));
@@ -77,10 +79,10 @@ export class LearningService implements OnModuleInit {
        join exam_subjects x on x.exam_id = m.exam_id and x.subject_id = m.subject_id where m.exam_id = $1 and m.student_id = $2 and m.subject_id = $3`, [examId, studentId, subjectId])).rows[0];
     if (!m) throw notFound('That mark');
     if (m.absent) throw new ApiError('conflict', tx('{name} missed this paper, so there is nothing to recheck.', { name: m.student }));
-    if ((await t.pool.query("select 1 from approvals where kind = 'recheck' and subject_ref = $1 and payload->>'studentId' = $2 and payload->>'subjectId' = $3 and status in ('pending','approved')", [examId, studentId, subjectId])).rowCount) {
-      throw new ApiError('conflict', tx('A recheck of {subject} is already asked for.', { subject: m.subject }));
+    if ((await t.pool.query("select 1 from approvals where kind = 'recheck' and subject_ref = $1 and payload->>'studentId' = $2 and payload->>'subjectId' = $3 and coalesce(payload->>'kind', 'verify') = $4 and status in ('pending','approved')", [examId, studentId, subjectId, kind])).rowCount) {
+      throw new ApiError('conflict', again ? tx('{subject} is already asked to be marked again.', { subject: m.subject }) : tx('A recheck of {subject} is already asked for.', { subject: m.subject }));
     }
-    const fee = await this.settings.value<number>(t, 'exams.recheckFee', 0);
+    const fee = await this.settings.value<number>(t, again ? 'exams.reevaluationFee' : 'exams.recheckFee', 0);
     const bill = fee > 0 && (await this.settings.effective(t)).modules.includes('fees');
     const marks = m.grade ?? `${Number(m.score)} / ${m.max}`;
     const aid = newId('apr');
@@ -95,8 +97,8 @@ export class LearningService implements OnModuleInit {
           [invoiceId, studentId, 'exams', `${e.name} · ${m.subject}`.slice(0, 80), await this.settings.billed(t, 'exams', fee), schoolToday()]);
       }
       await client.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'recheck',$2,$3,$4,$5,$6,$7)",
-        [aid, keep('recheck', { subject: m.subject, name: m.student }), reason ? keep('recheckWhy', { exam: e.name, marks, reason }) : keep('recheckOf', { exam: e.name, marks }),
-          by.name, by.id, examId, JSON.stringify({ examId, studentId, subjectId, invoiceId } satisfies Recheck)]);
+        [aid, keep(again ? 'reevaluate' : 'recheck', { subject: m.subject, name: m.student }), reason ? keep('recheckWhy', { exam: e.name, marks, reason }) : keep('recheckOf', { exam: e.name, marks }),
+          by.name, by.id, examId, JSON.stringify({ examId, studentId, subjectId, invoiceId, kind, ...(again ? { process: 'reevaluation' } : {}) } satisfies Recheck & { process?: string })]);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
@@ -105,7 +107,7 @@ export class LearningService implements OnModuleInit {
       client.release();
     }
     await announceApproval(t, aid);
-    await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'exam.recheck_asked', entity: 'exam', entityId: examId, detail: { student: m.student, subject: m.subject } });
+    await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'exam.recheck_asked', entity: 'exam', entityId: examId, detail: { student: m.student, subject: m.subject, kind } });
     return { status: 'pending' };
   }
 
@@ -805,7 +807,7 @@ export class LearningService implements OnModuleInit {
 
 /** Each student's result, kept by the exam itself (its name comes back every year), with its name and first day for the trend and the record. */
 /** A family's recheck of one subject, as its request keeps it. */
-interface Recheck { examId: string; studentId: string; subjectId: string; invoiceId?: string | null; done?: boolean }
+interface Recheck { examId: string; studentId: string; subjectId: string; invoiceId?: string | null; done?: boolean; kind?: 'verify' | 'reevaluate' }
 
 /** A bill goes only while nothing was paid on it, nor begun online (the payment order keeps its invoice). */
 const UNPAID_GOES = `delete from fee_invoices i where i.id = $1 and not exists (select 1 from payments p where p.invoice_id = i.id)

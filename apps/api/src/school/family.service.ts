@@ -656,25 +656,31 @@ export class FamilyService {
     // Until when a family may ask for a recheck (exams.recheckDays; null: not offered or closed), its fee, and where each subject's stands.
     const days = await this.settings.value<number>(t, 'exams.recheckDays', 0);
     const until = days ? (await t.pool.query<{ d: string | null }>("select case when published_at > now() - make_interval(days => $2) then ((published_at + make_interval(days => $2)) at time zone $3)::date::text end d from exams where id = $1", [examId, days, schoolZone()])).rows[0]?.d ?? null : null;
-    const fee = until && (await this.settings.effective(t)).modules.includes('fees') ? await this.settings.value<number>(t, 'exams.recheckFee', 0) : 0;
-    const asked = new Map((await t.pool.query<{ subject_id: string; state: string }>(
-      `select payload->>'subjectId' subject_id, case when status = 'approved' and coalesce((payload->>'done')::boolean, false) then 'done' else status end state
-       from approvals where kind = 'recheck' and subject_ref = $1 and payload->>'studentId' = $2 and status in ('pending','approved','rejected') order by created_at`, [examId, studentId])).rows.map((r) => [r.subject_id, r.state]));
+    const billed = !!until && (await this.settings.effective(t)).modules.includes('fees');
+    const fee = billed ? await this.settings.value<number>(t, 'exams.recheckFee', 0) : 0;
+    // A re-evaluation (the paper marked again) where the school offers one too, in the same days (exams.reevaluation).
+    const reevaluation = !!until && (await this.settings.value<boolean>(t, 'exams.reevaluation', false));
+    const reevaluationFee = reevaluation && billed ? await this.settings.value<number>(t, 'exams.reevaluationFee', 0) : 0;
+    const states = (await t.pool.query<{ subject_id: string; kind: string; state: string }>(
+      `select payload->>'subjectId' subject_id, coalesce(payload->>'kind', 'verify') kind, case when status = 'approved' and coalesce((payload->>'done')::boolean, false) then 'done' else status end state
+       from approvals where kind = 'recheck' and subject_ref = $1 and payload->>'studentId' = $2 and status in ('pending','approved','rejected') order by created_at`, [examId, studentId])).rows;
+    const asked = new Map(states.filter((r) => r.kind === 'verify').map((r) => [r.subject_id, r.state]));
+    const remarked = new Map(states.filter((r) => r.kind === 'reevaluate').map((r) => [r.subject_id, r.state]));
     return {
-      id: `res_${studentId}_${examId}`, examId, studentId, overallPercent: row.pct, grade: row.grade, gpa: row.gpa, ...rank, recheckUntil: until, recheckFee: fee,
+      id: `res_${studentId}_${examId}`, examId, studentId, overallPercent: row.pct, grade: row.grade, gpa: row.gpa, ...rank, recheckUntil: until, recheckFee: fee, reevaluation, reevaluationFee,
       // As the school marked it: a half mark stays a half, an absence is said, and a subject graded without marks has its grade alone.
-      subjects: marks.rows.map((m) => ({ subject: key(m.subject_id), marks: m.score === null ? null : Number(m.score), absent: m.absent, maxMarks: m.max_marks, recheck: asked.get(m.subject_id) ?? '',
+      subjects: marks.rows.map((m) => ({ subject: key(m.subject_id), marks: m.score === null ? null : Number(m.score), absent: m.absent, maxMarks: m.max_marks, recheck: asked.get(m.subject_id) ?? '', reevaluation: remarked.get(m.subject_id) ?? '',
         grade: m.absent ? '' : m.grade ?? (m.score === null ? '' : grading.of(Math.round((Number(m.score) / m.max_marks) * 100), m.subject_id).grade) })),
       trend: trend.rows.map((x) => ({ label: x.exam, percent: x.pct })),
     };
   }
 
   /** A parent asks for one subject's marks to be checked again (the school's own days and fee, exams.recheck*). */
-  async askRecheck(t: TenantCtx, user: AuthedUser, examId: string, studentId: string, subject: string, reason: string) {
+  async askRecheck(t: TenantCtx, user: AuthedUser, examId: string, studentId: string, subject: string, reason: string, kind: 'verify' | 'reevaluate' = 'verify') {
     const w = await this.who(t, user);
     this.parentOnly(w);
     await this.mayStudent(w, studentId, t);
-    return this.learning.askRecheck(t, { id: w.id, name: w.name }, examId, studentId, `sub_${subject}`, reason);
+    return this.learning.askRecheck(t, { id: w.id, name: w.name }, examId, studentId, `sub_${subject}`, reason, kind);
   }
 
   async result(t: TenantCtx, user: AuthedUser, examId: string, studentId: string) {

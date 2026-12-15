@@ -4021,5 +4021,13 @@
  "Approved": "મંજૂર",
  "A visitor invited by staff waits for approval": "સ્ટાફે બોલાવેલા વિઝિટરને મંજૂરીની રાહ જોવી પડે છે",
  "Leaving the school (transfer certificate)": "સ્કૂલ છોડવી (ટ્રાન્સફર સર્ટિફિકેટ)",
- "Accounts check the dues": "એકાઉન્ટ્સ બાકી રકમ ચકાસે"
+ "Accounts check the dues": "એકાઉન્ટ્સ બાકી રકમ ચકાસે",
+ "Families may also ask for a paper to be marked again": "પરિવાર પેપર ફરી તપાસવા પણ કહી શકે",
+ "Besides a recheck of the totals, a re-evaluation: the answers marked again, in the same days. Some boards offer both.": "ટોટલની ફરી તપાસ સાથે, રી-ઇવેલ્યુએશન પણ: એ જ દિવસોમાં જવાબો ફરી તપાસાય છે. કેટલાક બોર્ડ બંને આપે છે.",
+ "Fee for each paper marked again (in the school’s currency)": "દરેક પેપર ફરી તપાસવાની ફી (સ્કૂલની કરન્સીમાં)",
+ "Billed with the request when the school uses Fees; 0: free.": "સ્કૂલ ફી વાપરે ત્યારે માંગ સાથે બિલ થાય છે; 0: મફત.",
+ "Papers families ask to have marked again": "પરિવારોએ ફરી તપાસ માટે માંગેલાં પેપર",
+ "Mark {name}’s {subject} paper again": "{name}નું {subject} પેપર ફરી તપાસો",
+ "The school does not mark papers again on request.": "સ્કૂલ માંગવાથી પેપર ફરી તપાસતી નથી.",
+ "{subject} is already asked to be marked again.": "{subject}ની ફરી તપાસ પહેલેથી માંગી છે."
 }

@@ -69,7 +69,7 @@ const STRUCTURES: Record<'CBSE' | 'ICSE' | 'State', AssessmentStructure[]> = {
 };
 
 export const CURRICULA: Curriculum[] = localized([
-  { key: 'CBSE', name: 'CBSE', countries: ['IN'], settings: { 'exams.types': IN_EXAMS, 'exams.structures': STRUCTURES.CBSE, 'grading.scale': scale(['A1', 91], ['A2', 81], ['B1', 71], ['B2', 61], ['C1', 51], ['C2', 41], ['D', 33], ['E', 0]), 'grading.passPct': 33,
+  { key: 'CBSE', name: 'CBSE', countries: ['IN'], settings: { 'exams.reevaluation': true, 'exams.types': IN_EXAMS, 'exams.structures': STRUCTURES.CBSE, 'grading.scale': scale(['A1', 91], ['A2', 81], ['B1', 71], ['B2', 61], ['C1', 51], ['C2', 41], ['D', 33], ['E', 0]), 'grading.passPct': 33,
     'grading.schemes': [pointsScheme('cgpa', 'Grade points (CGPA)', 33, [['A1', 91, 10], ['A2', 81, 9], ['B1', 71, 8], ['B2', 61, 7], ['C1', 51, 6], ['C2', 41, 5], ['D', 33, 4], ['E', 0, 0]], [9, 10])] } },
   { key: 'ICSE', name: 'CISCE (ICSE and ISC)', countries: ['IN'], settings: { 'exams.types': IN_EXAMS, 'exams.structures': STRUCTURES.ICSE, 'grading.scale': scale(['A+', 90], ['A', 75], ['B', 60], ['C', 45], ['D', 33], ['E', 0]), 'grading.passPct': 33 } },
   { key: 'State', name: 'State board', countries: ['IN'], settings: { 'exams.types': IN_EXAMS, 'exams.structures': STRUCTURES.State, 'grading.scale': scale(['A+', 90], ['A', 75], ['B', 60], ['C', 45], ['D', 35], ['E', 0]), 'grading.passPct': 35 } },

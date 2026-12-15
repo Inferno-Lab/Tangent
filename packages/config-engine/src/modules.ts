@@ -297,7 +297,7 @@ export const MODULES: ModuleManifest[] = localized([
     ],
     pages: [P('ex', 'Exams', 'exams', 'G X', '/exams', 'Teach', ['exams.read'], { tabs: [{ key: 'exams', label: 'Exams' }, { key: 'year-results', label: 'The year’s result', feature: 'exams.reportCards' }] })],
     app: [A('home', 'nextExam', 'Next exam', FAMILY), A('quick', 'enterMarks', 'Enter marks', ['teacher'])],
-    settings: ['exams.types', 'exams.weights', 'exams.bestOf', 'exams.structures', 'results.areas', 'results.card', 'exams.remarks', 'results.showRank', 'results.rankWithin', 'results.rounding', 'results.decimals', 'grading.scale', 'grading.passPct', 'grading.schemes', 'exams.defaultMaxMarks', 'exams.marksBy', 'approvals.results', 'exams.recheckDays', 'exams.recheckFee', 'exams.leadDays'],
+    settings: ['exams.types', 'exams.weights', 'exams.bestOf', 'exams.structures', 'results.areas', 'results.card', 'exams.remarks', 'results.showRank', 'results.rankWithin', 'results.rounding', 'results.decimals', 'grading.scale', 'grading.passPct', 'grading.schemes', 'exams.defaultMaxMarks', 'exams.marksBy', 'approvals.results', 'exams.recheckDays', 'exams.recheckFee', 'exams.reevaluation', 'exams.reevaluationFee', 'exams.leadDays'],
     permissions: ['exams.read', 'exams.write', 'exams.publish'],
     messages: ['exam.timetable', 'exam.results', 'exam.reopened', 'exam.recheck', 'exam.recheckDeclined', 'exam.rechecked'],
     imports: ['marks'],
@@ -309,7 +309,7 @@ export const MODULES: ModuleManifest[] = localized([
       F('Where the school checks results first, the people in its results steps decide before families see them', ['exams.publish'], ['exams.read'], { decided: 'results', tells: ['exam.results'] }),
       F('A family asks for a subject’s marks to be rechecked; once the school accepts, that mark is corrected and the family told', ['family'], ['exams.read', 'family'], { decided: 'recheck', tells: ['exam.recheck', 'exam.recheckDeclined', 'exam.rechecked'] }),
     ],
-    blocks: { workflows: ['results', 'recheck'], templates: ['reportCard', 'admitCard'], series: [], entities: [], vocabulary: ['reportCard'] },
+    blocks: { workflows: ['results', 'recheck', 'reevaluation'], templates: ['reportCard', 'admitCard'], series: [], entities: [], vocabulary: ['reportCard'] },
     dashboard: [{ kind: 'new', key: 'scheduleExam', label: 'Schedule an exam', blurb: 'Dates and subjects for a class', to: '/exams?new=1', keys: 'N E', icon: 'exams', anyOf: ['exams.write'] }],
   },
   {

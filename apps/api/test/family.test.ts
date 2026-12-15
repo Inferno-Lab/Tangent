@@ -748,12 +748,25 @@ describe('a family asks for a recheck', () => {
       expect((await h.call('GET', `/v1/exams/${exam.id}/marks`, { token: teacher })).json).toMatchObject({ exam: { status: 'published' }, rechecks: [] });
       expect((await put([{ studentId: aarav, subjectId: maths, score: 17 }])).json.code, 'done: locked again').toBe('locked');
       expect((await decide(second!.id, 'undo')).status, 'the family has the corrected mark').toBe(409);
+      // A re-evaluation (the paper marked again) only where the school offers it, at its own fee, once, through its own steps.
+      await h.setSettings({ 'exams.reevaluation': false });
+      expect((await ask({ subject: key, kind: 'reevaluate' })).status).toBe(403);
+      await h.setSettings({ 'exams.reevaluation': true, 'exams.reevaluationFee': 0 });
+      expect((await f(parent, `/results/${exam.id}/${aarav}`)).json).toMatchObject({ reevaluation: true, reevaluationFee: 0 });
+      expect((await ask({ subject: key, kind: 'reevaluate' })).status).toBe(200);
+      expect((await ask({ subject: key, kind: 'reevaluate' })).status, 'asked once').toBe(409);
+      const [again] = await asked();
+      expect(again!.payload).toMatchObject({ kind: 'reevaluate', process: 'reevaluation' });
+      expect((await h.schoolSql('select title from approvals where id = $1', [again!.id]))[0].title).toMatch(/^Mark .* paper again$/);
+      expect((await decide(again!.id, 'approve')).status).toBe(200);
+      expect((await f(parent, `/results/${exam.id}/${aarav}`)).json.subjects.find((m: any) => m.subject === key)).toMatchObject({ recheck: 'done', reevaluation: 'approved' });
+      expect((await put([{ studentId: aarav, subjectId: maths, score: 18 }])).status, 'the re-evaluated mark opens').toBe(200);
       // After the school's days, the door is shut.
       await h.schoolSql("update exams set published_at = now() - interval '8 days' where id = $1", [exam.id]);
       expect((await f(parent, `/results/${exam.id}/${aarav}`)).json.recheckUntil).toBeNull();
       expect((await post(parent, `/results/${exam.id}/${ananya}/recheck`, { subject: key })).status).toBe(409);
     } finally {
-      await h.setSettings({ 'exams.recheckDays': 0, 'exams.recheckFee': 0 });
+      await h.setSettings({ 'exams.recheckDays': 0, 'exams.recheckFee': 0, 'exams.reevaluation': false, 'exams.reevaluationFee': 0 });
       await h.schoolSql('delete from exams where id = $1', [exam.id]);
     }
   });

@@ -243,6 +243,8 @@ export const SchoolSettingsSchema = z.object({
   'approvals.results': z.enum(['required', 'off']).default('off'),
   'exams.recheckDays': z.number().int().min(0).max(60).default(0),
   'exams.recheckFee': z.number().min(0).max(100_000).default(0),
+  'exams.reevaluation': z.boolean().default(false),
+  'exams.reevaluationFee': z.number().min(0).max(100_000).default(0),
   // The school's own steps for each kind of request (§3.6.1); a kind without any is decided in one step.
   'workflows.steps': WorkflowsSetting.default({}),
   // The school's own reports and the registers its country's pack ships (report-defs.ts), read on Reports.

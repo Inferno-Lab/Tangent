@@ -310,10 +310,20 @@ class _Body extends StatelessWidget {
                       child: Text('results.recheck_${m.recheck}'.tr, style: context.type.cap.copyWith(color: m.recheck == 'rejected' ? c.badText : c.ink2)),
                     ),
                   ],
+                  if (m.reevaluation.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 128),
+                      child: Text('results.reevaluation_${m.reevaluation}'.tr, style: context.type.cap.copyWith(color: m.reevaluation == 'rejected' ? c.badText : c.ink2)),
+                    ),
+                  ],
                 ],
-                if (controller.recheckable.isNotEmpty) ...[
+                if (controller.recheckable.isNotEmpty || controller.reevaluable.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  Btn('results.ask_recheck', kind: BtnKind.quiet, expand: true, onPressed: () => unawaited(_askRecheck(context))),
+                  if (controller.recheckable.isNotEmpty) Btn('results.ask_recheck', kind: BtnKind.quiet, expand: true, onPressed: () => unawaited(_askRecheck(context))),
+                  if (controller.recheckable.isNotEmpty && controller.reevaluable.isNotEmpty) const SizedBox(height: 8),
+                  if (controller.reevaluable.isNotEmpty)
+                    Btn('results.ask_reevaluation', kind: BtnKind.quiet, expand: true, onPressed: () => unawaited(_askRecheck(context, again: true))),
                   const SizedBox(height: 6),
                   Text('results.recheck_until'.trp({'date': DateFormat('d MMMM').format(DateTime.parse(result.recheckUntil!))}), textAlign: TextAlign.center, style: context.type.cap),
                 ],
@@ -378,8 +388,10 @@ class _Body extends StatelessWidget {
   }
 
   /// One subject at a time, with why if the family wants to say; the school's fee for it is shown before they send.
-  Future<void> _askRecheck(BuildContext context) async {
-    final subjects = controller.recheckable;
+  /// [again]: the paper marked again (a re-evaluation) rather than its totals checked.
+  Future<void> _askRecheck(BuildContext context, {bool again = false}) async {
+    final subjects = again ? controller.reevaluable : controller.recheckable;
+    final fee = again ? result.reevaluationFee : result.recheckFee;
     final picked = subjects.first.subject.obs;
     final why = TextEditingController();
     final send = await showSheet<bool>(
@@ -392,9 +404,14 @@ class _Body extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('results.ask_recheck'.tr, style: context.type.h2),
+            Text((again ? 'results.ask_reevaluation' : 'results.ask_recheck').tr, style: context.type.h2),
             const SizedBox(height: 8),
-            Text(result.recheckFee > 0 ? 'results.recheck_fee'.trp({'amount': Formatters.money(result.recheckFee)}) : 'results.recheck_free'.tr, style: context.type.s),
+            Text(
+              fee > 0
+                  ? (again ? 'results.reevaluation_fee' : 'results.recheck_fee').trp({'amount': Formatters.money(fee)})
+                  : (again ? 'results.reevaluation_free' : 'results.recheck_free').tr,
+              style: context.type.s,
+            ),
             const SizedBox(height: 8),
             for (final m in subjects)
               Pressable(
@@ -419,7 +436,7 @@ class _Body extends StatelessWidget {
     );
     if (send != true) return;
     try {
-      await controller.askRecheck(picked.value, why.text.trim());
+      await controller.askRecheck(picked.value, why.text.trim(), again: again);
       ToastHelper.show('results.recheck_sent', kind: ToastKind.success);
     } on AppException catch (e) {
       showProblem(e);

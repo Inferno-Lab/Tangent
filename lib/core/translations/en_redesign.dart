@@ -351,6 +351,13 @@ const enRedesign = <String, String>{
   'results.recheck_approved': 'Recheck accepted: the teacher is checking',
   'results.recheck_done': 'Rechecked',
   'results.recheck_rejected': 'Recheck not accepted',
+  'results.ask_reevaluation': 'Ask for the paper to be marked again',
+  'results.reevaluation_fee': 'The school charges @amount for each paper marked again. It is added to your fees and paid before the marking starts.',
+  'results.reevaluation_free': 'Pick the subject whose paper the school should mark again.',
+  'results.reevaluation_pending': 'Marking again asked: waiting for the school',
+  'results.reevaluation_approved': 'Accepted: the paper is being marked again',
+  'results.reevaluation_done': 'Marked again',
+  'results.reevaluation_rejected': 'Marking again not accepted',
   'results.trend': 'How the term moved: @v percent',
 
   // timetable

@@ -197,7 +197,7 @@ Future<void> _popups(WidgetTester tester, UserRole role) async {
     await on(AppRoutes.gatePass, [('gate_pass', text('gate.leave_early'), true), ('pickup_person', text('gate.add_person'), true)]);
     await on(AppRoutes.certificates, [('certificate', text('certificates.ask'), true)]);
     // Offered only while the school takes rechecks (exams.recheckDays) on results just out.
-    if (role == UserRole.parent) await on(AppRoutes.results, [('recheck', text('results.ask_recheck'), true)]);
+    if (role == UserRole.parent) await on(AppRoutes.results, [('recheck', text('results.ask_recheck'), true), ('reevaluation', text('results.ask_reevaluation'), true)]);
     await on(AppRoutes.leaveApply, [('leave_note', find.byType(EditableText), true)]);
     await on(AppRoutes.events, [('month', label('events.month'), false)]);
     await on(AppRoutes.fees, [('pay', find.textContaining(RegExp('^Pay ')), false)]);

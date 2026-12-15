@@ -324,6 +324,7 @@ class SubjectMark {
     required this.grade,
     this.absent = false,
     this.recheck = '',
+    this.reevaluation = '',
   });
 
   factory SubjectMark.fromJson(Map<String, dynamic> json) =>
@@ -340,6 +341,10 @@ class SubjectMark {
   /// Where a recheck the family asked for stands: '' (none), pending, approved, done or rejected.
   @JsonKey(defaultValue: '')
   final String recheck;
+
+  /// Where a re-evaluation (the paper marked again) stands, the same way.
+  @JsonKey(defaultValue: '')
+  final String reevaluation;
 
   /// What a family reads: the marks, "Absent", or the grade of a subject that has no marks.
   String get shown => marks != null ? '$marks/$maxMarks' : absent ? 'results.absent'.tr : grade;
@@ -374,6 +379,8 @@ class ExamResult {
     required this.trend,
     this.recheckUntil,
     this.recheckFee = 0,
+    this.reevaluation = false,
+    this.reevaluationFee = 0,
   });
 
   factory ExamResult.fromJson(Map<String, dynamic> json) =>
@@ -395,6 +402,12 @@ class ExamResult {
   /// What each recheck costs, in the school's currency (0: free).
   @JsonKey(defaultValue: 0)
   final num recheckFee;
+
+  /// Whether the school also marks a paper again on request, in the same days, and what that costs.
+  @JsonKey(defaultValue: false)
+  final bool reevaluation;
+  @JsonKey(defaultValue: 0)
+  final num reevaluationFee;
 
   Map<String, dynamic> toJson() => _$ExamResultToJson(this);
 }

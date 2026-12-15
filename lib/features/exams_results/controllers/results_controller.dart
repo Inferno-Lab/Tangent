@@ -54,9 +54,16 @@ class ResultsController extends GetxController with Loadable {
     return r.subjects.where((m) => (m.recheck.isEmpty || m.recheck == 'rejected') && !m.absent && (m.marks != null || m.grade.isNotEmpty)).toList();
   }
 
-  Future<void> askRecheck(String subject, String reason) async {
+  /// The subjects whose paper a family may still ask to have marked again, where the school offers it.
+  List<SubjectMark> get reevaluable {
+    final r = result;
+    if (r == null || r.recheckUntil == null || !r.reevaluation || Get.find<AuthService>().role != UserRole.parent) return const [];
+    return r.subjects.where((m) => (m.reevaluation.isEmpty || m.reevaluation == 'rejected') && !m.absent && (m.marks != null || m.grade.isNotEmpty)).toList();
+  }
+
+  Future<void> askRecheck(String subject, String reason, {bool again = false}) async {
     final r = result!;
-    await Get.find<ExamRepository>().askRecheck(examId: r.examId, studentId: r.studentId, subject: subject, reason: reason);
+    await Get.find<ExamRepository>().askRecheck(examId: r.examId, studentId: r.studentId, subject: subject, reason: reason, again: again);
     await load();
   }
 
