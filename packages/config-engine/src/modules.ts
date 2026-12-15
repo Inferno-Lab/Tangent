@@ -552,7 +552,7 @@ export const MODULES: ModuleManifest[] = localized([
       F('A certificate is asked for, checked and issued with its QR code; ID cards are printed', ['family', 'certificates.read', 'certificates.issue'], ['certificates.read', 'family'], { decided: 'certificate', tells: ['certificate.ready', 'certificate.declined', 'certificate.revoked'] }),
       F('Certificates are asked for an event’s children, through the school’s certificate steps', ['certificates.read'], ['certificates.read'], { decided: 'certificate' }),
     ],
-    blocks: { workflows: ['certificate'], templates: ['certificate', 'idCard'], series: ['certificates.number'], entities: [], vocabulary: [] },
+    blocks: { workflows: ['certificate', 'withdrawal'], templates: ['certificate', 'idCard'], series: ['certificates.number'], entities: [], vocabulary: [] },
     dashboard: [],
   },
   {

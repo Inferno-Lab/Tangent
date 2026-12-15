@@ -220,7 +220,7 @@ export class CertificatesService implements OnModuleInit {
         [id, type.key, type.name, b.studentId, b.purpose, invoice, randomBytes(16).toString('base64url'), by.id, by.name, copyOf]);
       await client.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'certificate',$2,$3,$4,$5,$6,$7)",
         [aid, keep('certificate', { type: type.name, name: s.name }), leaving ? keep('leaves', { day: leaving.leftOn, reason: leaving.reason }) : b.duplicate ? keep('duplicate') : b.purpose || (fees ? keep('fee', { amount: fmtMoney(price) }) : ''),
-          by.name, by.id, b.studentId, JSON.stringify({ certificateId: id, leaving } satisfies Asked)]);
+          by.name, by.id, b.studentId, JSON.stringify({ certificateId: id, leaving, ...(leaving ? { process: 'withdrawal' } : {}) } satisfies Asked & { process?: string })]);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);

@@ -686,22 +686,35 @@ describe('certificates', () => {
       // Not before their last day.
       const soon = await ask({ leftOn: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), reason: 'Moving to Surat', kind: 'withdrawn' });
       expect(soon.status, soon.text).toBe(200);
-      const wait = await decide(admin, await approvalOf('certificate', 'certificateId', soon.json.id), 'approve');
+      const accounts = await h.login(h.people.accountant.email);
+      const soonId = await approvalOf('certificate', 'certificateId', soon.json.id);
+      expect((await decide(accounts, soonId, 'approve')).status).toBe(200);
+      const wait = await decide(admin, soonId, 'approve');
       expect(wait.status, wait.text).toBe(409);
       expect(wait.json.message).toMatch(/at school until/);
       expect((await status()).status).toBe('active');
       await call(admin, 'POST', `/v1/certificates/${soon.json.id}/cancel`);
       const c = await ask({ leftOn: today(), reason: 'Moving to Surat', kind: 'transferred', transferTo: 'Riverside School' });
       const approval = await approvalOf('certificate', 'certificateId', c.json.id);
+      // Leaving takes its own steps: the accounts check the dues first, so the head cannot issue it ahead of them.
+      expect((await decide(admin, approval, 'approve')).status).toBe(403);
+      expect((await call(accounts, 'GET', '/v1/approvals?view=waiting')).json.map((x: any) => x.id)).toContain(approval);
+      expect((await decide(accounts, approval, 'approve')).status).toBe(200);
+      expect((await status()).status).toBe('active');
       expect((await decide(admin, approval, 'approve')).status).toBe(200);
       expect(await status()).toMatchObject({ status: 'left', left_on: today(), transfer_to: 'Riverside School' });
       expect((await h.schoolSql('select body from certificates where id = $1', [c.json.id]))[0].body).toContain('Moving to Surat, to Riverside School.');
       expect((await decide(admin, approval, 'undo')).status).toBe(200);
       expect(await status()).toMatchObject({ status: 'active', left_on: null, transfer_to: null });
+      // A step for a role nobody holds goes to anyone allowed to decide, never waits out its days.
+      await h.setSettings({ 'workflows.steps': { withdrawal: [{ key: 'bursar', name: 'Bursar', who: 'role', ref: 'bursar' }] } });
+      await call(admin, 'POST', `/v1/certificates/${c.json.id}/cancel`);
+      const d = await ask({ leftOn: today(), reason: 'Moving to Surat', kind: 'transferred', transferTo: 'Riverside School' });
+      expect((await decide(admin, await approvalOf('certificate', 'certificateId', d.json.id), 'approve')).status).toBe(200);
     } finally {
       await h.schoolSql("update students set status = 'active', left_on = null, leaving_reason = null, leaving_kind = null, transfer_to = null where id = $1", [id]);
       await h.schoolSql('delete from certificates where student_id = $1', [id]);
-      await h.schoolSql("delete from settings where key = 'certificates.types'"); await h.setSettings({});
+      await h.schoolSql("delete from settings where key in ('certificates.types', 'workflows.steps')"); await h.setSettings({});
     }
   });
 

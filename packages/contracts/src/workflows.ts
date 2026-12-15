@@ -6,12 +6,13 @@ import { isLanguage, localizedLabels } from './i18n.js';
  * in order. One step (anyone allowed to decide that kind) is how every school starts; a school adds steps (the bursar, then
  * the principal for a large waiver), says who takes each one, and what happens when a step waits too long.
  */
-export const WORKFLOW_PROCESSES = ['leave', 'fee_waiver', 'notice', 'admission', 'photo', 'receipt_cancel', 'staff_leave', 'gate_pass', 'certificate', 'visitor', 'results', 'recheck', 'condonation', 'payroll'] as const;
+export const WORKFLOW_PROCESSES = ['leave', 'fee_waiver', 'notice', 'admission', 'photo', 'receipt_cancel', 'staff_leave', 'gate_pass', 'certificate', 'visitor', 'results', 'recheck', 'condonation', 'payroll', 'withdrawal'] as const;
 export type WorkflowProcess = (typeof WORKFLOW_PROCESSES)[number];
 export const PROCESS_LABELS: Record<WorkflowProcess, string> = localizedLabels({
   leave: 'Leave requests', fee_waiver: 'Fee waivers and concessions', notice: 'Notices before they go out', admission: 'Admissions',
   photo: 'Photos families send', receipt_cancel: 'Cancelled receipts', staff_leave: 'Staff leave', gate_pass: 'Gate passes (leaving early)', certificate: 'Certificates',
   visitor: 'Visitors staff invite', results: 'Exam results before they go out', recheck: 'Rechecks families ask for', condonation: 'Low attendance families ask the school to excuse', payroll: 'The month’s pay before it is paid',
+  withdrawal: 'Leaving the school (transfer certificate)',
 });
 
 /** Who takes a step: whoever may decide the kind (its permissions), a role, one named person, or the child's class teacher. */
@@ -55,6 +56,8 @@ export const DEFAULT_WORKFLOWS: Partial<Record<WorkflowProcess, StepDef[]>> = {
   leave: [{ key: 'class-teacher', name: 'Class teacher', who: 'classTeacher', days: 2, then: 'escalate' }],
   gate_pass: [{ key: 'class-teacher', name: 'Class teacher', who: 'classTeacher', days: 1, then: 'escalate' }],
   staff_leave: [{ key: 'line-manager', name: 'Line manager', who: 'lineManager', days: 2, then: 'escalate' }],
+  // A child leaving takes their transfer certificate once the accounts say nothing is owed (a school with no accountant skips to the next).
+  withdrawal: [{ key: 'dues', name: 'Accounts check the dues', who: 'role', ref: 'accountant', days: 2, then: 'escalate' }, { key: 'issue', name: 'Issue', who: 'permission' }],
 };
 
 /** A kind's steps as a school starts with them. */

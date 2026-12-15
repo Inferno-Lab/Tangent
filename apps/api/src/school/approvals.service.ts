@@ -113,10 +113,18 @@ export class ApprovalsService implements OnModuleInit {
     return this.settings.value<WorkflowsSetting>(t, 'workflows.steps', {});
   }
 
-  /** A request's steps: the school's for its kind (the ones its amount calls for), else the one every school starts with. */
+  /**
+   * A request's steps: the school's for its process (its kind, or the one it names, as a leaving certificate names `withdrawal`;
+   * the ones its amount calls for), else the ones every school starts with.
+   */
   private stepsOf(flow: WorkflowsSetting, r: Row): StepDef[] {
-    const amount = (r.payload as { amount?: unknown }).amount;
-    return stepsFor(flow, r.kind, typeof amount === 'number' ? amount : undefined);
+    const { amount, process } = r.payload as { amount?: unknown; process?: unknown };
+    return stepsFor(flow, typeof process === 'string' ? process : r.kind, typeof amount === 'number' ? amount : undefined);
+  }
+
+  /** Whether anyone active holds the role: a step for a role nobody holds goes to anyone allowed, never waits out its days. */
+  private async held(t: TenantCtx, role: string): Promise<boolean> {
+    return !!(await t.pool.query("select 1 from user_roles ur join roles ro on ro.id = ur.role_id join users u on u.id = ur.user_id and u.status = 'active' where ro.key = $1 limit 1", [role])).rowCount;
   }
 
   /** Whether this person takes the request's step now: whoever the step names, or (once it waited past its days) anyone allowed. */
@@ -125,7 +133,7 @@ export class ApprovalsService implements OnModuleInit {
     const s = steps[Math.min(r.step, steps.length - 1)]!;
     const allowed = NEEDS[r.kind].every((p) => user.permissions.includes(p));
     if (r.escalated && allowed) return true;
-    if (s.who === 'role') return (await roles()).includes(s.ref ?? '');
+    if (s.who === 'role') return (await this.held(t, s.ref ?? '')) ? (await roles()).includes(s.ref ?? '') : allowed;
     if (s.who === 'person') return user.id === s.ref;
     // The child's class teacher; a request about no child, or a class with no class teacher, goes to anyone allowed to decide it.
     if (s.who === 'classTeacher') {
@@ -361,7 +369,7 @@ export class ApprovalsService implements OnModuleInit {
     // A line manager or class teacher where there is one; otherwise (as `takes` decides) anyone allowed to decide the kind.
     const one = anyAllowed ? null : s.who === 'lineManager' ? await this.managerOf(t, r) : s.who === 'classTeacher' ? await this.classTeacherOf(t, r) : null;
     if (one) return (await t.pool.query(`${base} and u.id = $1`, [one])).rows;
-    if (anyAllowed || s.who === 'permission' || s.who === 'lineManager' || s.who === 'classTeacher') {
+    if (anyAllowed || s.who === 'permission' || s.who === 'lineManager' || s.who === 'classTeacher' || (s.who === 'role' && !(await this.held(t, s.ref ?? '')))) {
       return (await t.pool.query(`${base} and exists (select 1 from user_roles ur join roles ro on ro.id = ur.role_id where ur.user_id = u.id and ro.permissions @> $1::jsonb)`, [JSON.stringify(NEEDS[r.kind])])).rows;
     }
     if (s.who === 'role') return (await t.pool.query(`${base} and exists (select 1 from user_roles ur join roles ro on ro.id = ur.role_id where ur.user_id = u.id and ro.key = $1)`, [s.ref])).rows;
