@@ -385,7 +385,7 @@ class _DetailBody extends StatelessWidget {
         // Sent back by the teacher: why, so it can be done again.
         if (status == HomeworkStatus.returned && (mine?.returnNote ?? '').isNotEmpty) ...[
           const SizedBox(height: 16),
-          Rise(index: 2, child: EduCard(child: Text('homework.returned_note'.trp({'note': mine!.returnNote!}), style: context.type.b))),
+          Rise(index: 2, child: EduCard(padding: const EdgeInsets.all(16), child: Text('homework.returned_note'.trp({'note': mine!.returnNote!}), style: context.type.b))),
         ],
         if (!status.toDo && mine != null) ...[
           const SizedBox(height: 16),

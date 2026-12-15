@@ -145,6 +145,33 @@ void main() {
         reason: 'what a screen shows is SchoolConfig.hasFeature; allows only as `if (!SchoolConfig.allows(key)) return`');
   });
 
+  // A card pads nothing itself (EduCard's padding is zero): rows pad themselves, and a card that holds anything else gives
+  // its own padding, or its text runs into the ring (the driver's route card, a sent-back homework's note).
+  test('a card without padding holds only rows that pad themselves', () {
+    final bad = <String>[];
+    for (final f in _ui) {
+      final s = File(f).readAsStringSync();
+      for (final m in RegExp(r'\bEduCard\(').allMatches(s)) {
+        final args = _call(s, m.end - 1);
+        var depth = 0;
+        final top = StringBuffer();
+        for (final ch in args.substring(1, args.length - 1).split('')) {
+          if ('([{'.contains(ch)) depth++;
+          if (')]}'.contains(ch)) depth--;
+          top.write(depth == 0 ? ch : ' ');
+        }
+        if (top.toString().contains('padding:')) continue;
+        final flat = args.replaceAll(RegExp(r'\s+'), ' ');
+        final child = flat.substring(flat.indexOf('child:') + 6).trimLeft();
+        final bare = child.startsWith('Text(') || RegExp(r'^Column\( (crossAxisAlignment: [\w.]+, )?children: \[ Row\(').hasMatch(child);
+        // A row padded only above and below runs its icon into the ring.
+        final edge = RegExp(r'EdgeInsets\.symmetric\(vertical: \d+\)').hasMatch(flat) && !RegExp(r'EdgeInsets\.(all|only|symmetric\(horizontal|fromLTRB)').hasMatch(flat);
+        if (bare || edge) bad.add('$f:${s.substring(0, m.start).split('\n').length}');
+      }
+    }
+    expect(bad, isEmpty, reason: 'give the card padding (EdgeInsets.all(16)), or pad its rows on every side');
+  });
+
   test('screens take taps through Pressable', () {
     // Swipes and long presses keep their GestureDetector; a tap does not.
     final taps = <String>[

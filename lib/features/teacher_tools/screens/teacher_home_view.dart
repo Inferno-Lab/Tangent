@@ -387,9 +387,9 @@ class _Body extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final (i, b) in controller.birthdays.indexed) ...[
-                    if (i > 0) const Hr(indent: 52),
+                    if (i > 0) const Hr(indent: 54),
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       child: Row(
                         children: [
                           Icon(PhosphorIconsRegular.cake, size: 22, color: b.today ? context.app.brand : context.app.ink3),
