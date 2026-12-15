@@ -1,7 +1,7 @@
 import type { PayRun, PayRunDetail, StaffPay, StaffPayPut } from '@tangent/contracts';
 import type { CardBatchRow, SeatingInput, SeatingOptions, ChequeResult, CreditPayBack, FeeCredit, ReceiptCreate, ReceiptDone, ConcessionPut, ConcessionRow,
   YearResults, AreasPut, WaiverPut, TaughtRow, OptionGroup, OptionStudent, OptionsPut,
-  FormInput, SessionRow, FormRow, FormResponseRow, ChangeRequestCreate, ChangeRequestRow, PasswordChange, ReportQuery, EventReply, InvoiceDetail, WaiverRequest, ReceiptCancel, SlotCreate, WeekOf, StudentPatch, GuardiansPut, GuardianRow, DataRequestCreate, DataRequestDecision, DataRequestRow, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EnquiryRow, AdmissionRanking, AdmissionSlotPut, AdmissionSlotRow, EventCertificatesInput, EventEntriesPut, EventResults, EventRow, EventSave, ExamCreate, ExamMarksPut, ExamMarksView, ExamResults, ExamRow,
+  FormInput, SessionRow, FormRow, FormResponseRow, ChangeRequestCreate, ChangeRequestRow, PasswordChange, ReportQuery, EventReply, InvoiceDetail, WaiverRequest, ReceiptCancel, SlotCreate, WeekOf, StudentPatch, SiblingLink, GuardiansPut, GuardianRow, DataRequestCreate, DataRequestDecision, DataRequestRow, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EnquiryRow, AdmissionRanking, AdmissionSlotPut, AdmissionSlotRow, EventCertificatesInput, EventEntriesPut, EventResults, EventRow, EventSave, ExamCreate, ExamMarksPut, ExamMarksView, ExamResults, ExamRow,
   HomeworkBreak, HomeworkDayLoad, HomeworkCreate, HomeworkDetail, HomeworkMarks, HomeworkRow, InvoiceListQuery, InvoiceListRow, InvoiceListSummary, ReceiptRow, ReportData, ReportInfo, RoleDefSave, RoleRow, StudentLeaveInput, ApplyInfo, EnquiryApply, ApplyResult, ServiceEntry, ServiceEntryPut, RegisterPart, RoomRow, RoomSave, RoomDay, RoomBookingCreate, PeriodTimesRow, PeriodTimesPut, ExamRemarksPut, StaffCreate, StaffPatch, StaffRow, StaffName,
   ThreadCreate, ThreadDetail, ThreadPatch, ThreadReply, ThreadRow,
   AttendanceDayPut, PeriodMarksPut, PeriodRoll, GalleryReportRow, ApprovalDecision, ApprovalKind, ApprovalRow, AssignFee, AttendanceDay, AuditRow, ClassInfo, SubjectRow, ContactReveal, CoverRequest, TimetableGenerate, TimetableGenerated, CoverRow, LessonOn, DashboardData, EffectiveConfig, FeeHead, FeeHeadsPut, FeeSummary, ImportResult, InvoiceRow,
@@ -52,6 +52,8 @@ export function schoolApi(h: Http) {
       appAccount: (id: string, b: { phone?: string; email?: string }) => h.post<{ sent: boolean }>(`/v1/students/${id}/app-account`, b),
       update: (id: string, b: StudentPatch) => h.patch<StudentDetail>(`/v1/students/${id}`, b),
       setGuardians: (id: string, b: GuardiansPut) => h.put<GuardianRow[]>(`/v1/students/${id}/guardians`, b),
+      linkSibling: (id: string, b: SiblingLink) => h.post<StudentDetail['siblings']>(`/v1/students/${id}/siblings`, b),
+      unlinkSibling: (id: string, otherId: string) => h.del<StudentDetail['siblings']>(`/v1/students/${id}/siblings/${otherId}`),
       recordLeave: (id: string, b: StudentLeaveInput) => h.post<{ id: string }>(`/v1/students/${id}/leave`, b),
       list: (q: StudentListQuery) => h.get<Paged<StudentRow>>('/v1/students', q as Query),
       summary: (q: Omit<StudentListQuery, 'sort' | 'dir' | 'page' | 'limit'>) => h.get<StudentSummary>('/v1/students/summary', q as Query),

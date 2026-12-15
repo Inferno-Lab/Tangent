@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Pu
 import type { FastifyReply } from 'fastify';
 import { ChequeResult, CreditPayBack, ReceiptCreate, type FeeCredit, type ReceiptDone, ConcessionPut, type ConcessionRow,
   schoolToday, tx, SchoolSettingsPatch, type SchoolSettingsView, StudentLeaveInput, REGISTER_PARTS, RoomSave, RoomBookingCreate, PeriodTimesPut, type RoomRow, type RoomDay, type PeriodTimesRow, type CoverRow, type LessonOn,
-  APPROVAL_KINDS, ApprovalDecision, AssignFee, FeeHeadsPut, AttendanceDayPut, PeriodMarksPut, CoverRequest, TimetableGenerate, SlotCreate, WaiverRequest, ReceiptCancel, IsoDate, MessageRequest, NoticeCreate, PaymentCreate, SlotPatch, StudentCreate, StudentImport, StudentPatch, GuardiansPut, StudentQuery, StudentFilter,
+  APPROVAL_KINDS, ApprovalDecision, AssignFee, FeeHeadsPut, AttendanceDayPut, PeriodMarksPut, CoverRequest, TimetableGenerate, SlotCreate, WaiverRequest, ReceiptCancel, IsoDate, MessageRequest, NoticeCreate, PaymentCreate, SlotPatch, StudentCreate, StudentImport, StudentPatch, SiblingLink, GuardiansPut, StudentQuery, StudentFilter,
   type ApprovalRow, type AttendanceDay, type AttendanceWeekPoint, type PeriodRoll, type AuditRow, type ClassInfo, type ContactReveal, type DashboardData, type FeeHead, type FeeSummary, type ImportResult, type InvoiceRow, type InvoiceDetail,
   type NoticeRow, type SearchHit, type SettingsResponse, type ShellData, type GuardianRow, type StudentDetail, type StudentRow, type StudentSummary, type StudentViews, type TeacherLoad, type TeacherOption, type TimetableView, type WeekOf, type Paged,
 } from '@tangent/contracts';
@@ -96,6 +96,21 @@ export class StudentsController {
   @Patch(':id') @Require('students.write')
   update(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(StudentPatch)) body: StudentPatch): Promise<StudentDetail> {
     return this.students.update(t, id, body, u);
+  }
+
+  // A brother or sister whose guardians are kept apart from this student's, linked by hand (both ways).
+  @Post(':id/siblings') @HttpCode(200) @Require('students.write')
+  async linkSibling(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(SiblingLink)) b: SiblingLink): Promise<StudentDetail['siblings']> {
+    const scope = await classScope(t, u);
+    await this.students.mayOpen(t, scope, id);
+    await this.students.mayOpen(t, scope, b.otherId);
+    return this.students.linkSibling(t, u, id, b.otherId);
+  }
+
+  @Delete(':id/siblings/:otherId') @Require('students.write')
+  async unlinkSibling(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Param('otherId') otherId: string): Promise<StudentDetail['siblings']> {
+    await this.students.mayOpen(t, await classScope(t, u), id);
+    return this.students.unlinkSibling(t, u, id, otherId);
   }
 
   @Put(':id/guardians') @Require('students.write')

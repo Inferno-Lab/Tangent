@@ -83,7 +83,13 @@ export interface StudentDetail extends StudentRow {
   guardians: GuardianRow[];
   /** The student's own app account (when the school uses the student role): how they sign in, and whether they have yet. */
   appAccount: { phone: string; email: string; lastSignIn: string | null } | null;
+  /** Brothers and sisters on the roll: those who share a guardian, and those the school linked by hand (`linked`). */
+  siblings: { id: string; name: string; className: string; linked: boolean }[];
+  /** Every class the student moved from and to, oldest first (a class taken away since reads null). */
+  classHistory: { from: string | null; to: string | null; on: string }[];
 }
+export const SiblingLink = z.object({ otherId: z.string().min(1).max(40) });
+export type SiblingLink = z.infer<typeof SiblingLink>;
 
 export const StudentQuery = z.object({
   query: z.string().trim().max(80).optional(),

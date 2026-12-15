@@ -8,7 +8,7 @@ import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, checkLeaveClash } from './support.js';
 import { LearningService } from './learning.service.js';
 import { leaveOnRegister } from './attendance.service.js';
-import { billJoiner, reprice } from './billing.js';
+import { SIBLINGS_SQL, billJoiner, reprice } from './billing.js';
 
 const FEE_HORIZON_DAYS = 30;
 
@@ -237,6 +237,10 @@ export class StudentsService {
       'select gender, status, left_on::text, leaving_reason reason, leaving_kind kind, transfer_to, custom, address_parts, given_name, family_name, name_local, fee_category from students where id = $1', [id])).rows[0];
     const acc = account.rows[0];
     const guardians = await this.guardians(t, id);
+    const [siblings, history] = await Promise.all([this.siblings(t, id),
+      t.pool.query<{ from: string | null; to: string | null; on: string }>(
+        `select fc.name "from", tc.name "to", m.moved_on::text "on" from class_moves m left join classes fc on fc.id = m.from_class_id left join classes tc on tc.id = m.to_class_id
+         where m.student_id = $1 order by m.moved_on, m.created_at`, [id])]);
     const base = this.mask(this.row(r, ticks.get(id)!), has);
     return {
       ...base, dob: r.dob, bloodGroup: r.blood_group, house: r.house, address: has.contacts ? r.address : null, admittedOn: r.admitted_on,
@@ -250,6 +254,7 @@ export class StudentsService {
       guardians: has.contacts ? guardians : guardians.map((g) => ({ ...g, phone: '', email: '', custom: {} })),
       givenName: extra?.given_name ?? null, familyName: extra?.family_name ?? null, nameLocal: extra?.name_local ?? null, feeCategory: extra?.fee_category ?? null,
       left: extra?.status === 'left' && extra.left_on ? { on: extra.left_on, reason: extra.reason ?? '', kind: extra.kind ?? 'withdrawn', transferTo: extra.transfer_to } : null,
+      siblings, classHistory: history.rows,
       appAccount: acc ? { phone: has.contacts && acc.phone ? maskPhone(acc.phone) : '', email: has.contacts ? acc.email ?? '' : '', lastSignIn: acc.last_login_at?.toISOString() ?? null } : null,
     };
   }
@@ -420,6 +425,9 @@ export class StudentsService {
       givenName: 'given_name', familyName: 'family_name', nameLocal: 'name_local', feeCategory: 'fee_category',
     };
     const set = (Object.keys(cols) as (keyof typeof cols)[]).filter((k) => b[k] !== undefined);
+    if (b.classId && b.classId !== was.class_id) {
+      await t.pool.query("insert into class_moves (id, student_id, from_class_id, to_class_id, moved_on, by_id) values ($1,$2,$3,$4,$5,$6)", [newId('cmv'), id, was.class_id, b.classId, schoolToday(), user.id]);
+    }
     if (set.length) {
       await t.pool.query(`update students set ${set.map((k, i) => `${cols[k]} = $${i + 2}`).join(', ')} where id = $1`, [id, ...set.map((k) => (b[k] === '' ? null : b[k]))]);
     }
@@ -427,6 +435,39 @@ export class StudentsService {
     if (b.feeCategory !== undefined && (await this.settings.effective(t)).features.includes('fees.concessions')) await reprice(t, this.settings, id);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: b.classId && b.classId !== was.class_id ? 'student.moved' : 'student.edited', entity: 'student', entityId: id, detail: { fields: set.join(', ') } });
     return this.detail(t, id, user.permissions);
+  }
+
+  /** Brothers and sisters on the roll: sharing a guardian, or linked by hand. The one rule billing's child order also reads (SIBLINGS_SQL). */
+  async siblings(t: TenantCtx, id: string): Promise<StudentDetail['siblings']> {
+    const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; linked: boolean }>(
+      `select o.id, o.name, c.name class_name, exists (select 1 from sibling_links l where l.student_id = $1 and l.other_id = o.id) linked
+       from students o join classes c on c.id = o.class_id where o.status = 'active' and o.id in (${SIBLINGS_SQL('$1')}) order by c.grade desc, o.name`, [id]);
+    return rows.map((r) => ({ id: r.id, name: r.name, className: r.class_name, linked: r.linked }));
+  }
+
+  async linkSibling(t: TenantCtx, user: { id: string; name: string }, id: string, otherId: string): Promise<StudentDetail['siblings']> {
+    if (id === otherId) throw new ApiError('validation', tx('Choose another student.'), { fields: { otherId: tx('Choose another student.') } });
+    const both = await t.pool.query("select id from students where id = any($1) and status = 'active'", [[id, otherId]]);
+    if (both.rowCount !== 2) throw new ApiError('validation', tx('Choose a student on the roll.'), { fields: { otherId: tx('Choose a student on the roll.') } });
+    await t.pool.query('insert into sibling_links (student_id, other_id) values ($1,$2), ($2,$1) on conflict do nothing', [id, otherId]);
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.siblingLinked', entity: 'student', entityId: id, detail: { otherId } });
+    const now = await this.siblings(t, id);
+    await this.repriceFamily(t, [id, otherId, ...now.map((x) => x.id)]);
+    return now;
+  }
+
+  async unlinkSibling(t: TenantCtx, user: { id: string; name: string }, id: string, otherId: string): Promise<StudentDetail['siblings']> {
+    const before = [...(await this.siblings(t, id)), ...(await this.siblings(t, otherId))].map((x) => x.id);
+    await t.pool.query('delete from sibling_links where (student_id = $1 and other_id = $2) or (student_id = $2 and other_id = $1)', [id, otherId]);
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.siblingUnlinked', entity: 'student', entityId: id, detail: { otherId } });
+    await this.repriceFamily(t, [id, otherId, ...before]);
+    return this.siblings(t, id);
+  }
+
+  /** A family's child order changed: bills still to come follow the concessions it now earns. */
+  private async repriceFamily(t: TenantCtx, ids: string[]): Promise<void> {
+    if (!(await this.settings.effective(t)).features.includes('fees.concessions')) return;
+    for (const one of new Set(ids)) await reprice(t, this.settings, one);
   }
 
   async guardians(t: TenantCtx, studentId: string): Promise<GuardianRow[]> {

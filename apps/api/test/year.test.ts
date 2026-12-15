@@ -70,7 +70,12 @@ describe('year-end', () => {
       const byName = await h.schoolSql<{ id: string }>("select id from students where class_id = $1 and status = 'active' order by name, id", [cls]);
       expect(inIt.map((s) => s.id)).toEqual(byName.map((s) => s.id));
     }
-    expect((await h.call('POST', `/v1/year/promotion/${first.json.runId}/undo`, { token })).status).toBeLessThan(300);
+    // Each student moved up keeps the move in their class history, dated the day the new year starts; undo takes it away.
+    const movedUp = numbered.find((s) => before.find((b) => b.id === s.id)!.class_id !== s.class_id)!;
+    const history = async () => (await h.call('GET', `/v1/students/${movedUp.id}`, { token })).json.classHistory;
+    expect(await history()).toEqual([expect.objectContaining({ on: startsOn })]);
+        expect((await h.call('POST', `/v1/year/promotion/${first.json.runId}/undo`, { token })).status).toBeLessThan(300);
+    expect(await history()).toEqual([]);
     expect(await rolls()).toEqual(before);
     const run = await h.call('POST', '/v1/year/promotion', { token, body: { toYear: draft.id, moves, detained: [], leaving: [] } });
     expect(run.status).toBe(200);

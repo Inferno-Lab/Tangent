@@ -10,7 +10,7 @@ import { AuditService, SettingsService } from './support.js';
 type User = { id: string; name: string };
 type Move = { studentId: string; fromClassId: string; toClassId: string | null; status: string; kind?: 'graduated' | 'withdrawn'; roll?: string };
 // How a class is numbered anew at year-end (year.rollOrder).
-const ROLL_ORDER = { name: 's.name, s.id', girlsFirst: "s.gender is distinct from 'female', s.name, s.id", admissionNo: 's.admission_no, s.id' } as const;
+const ROLL_ORDER = { name: 's.name, s.id', girlsFirst: "s.gender is distinct from 'female', s.name, s.id", boysFirst: "s.gender is distinct from 'male', s.name, s.id", admissionNo: 's.admission_no, s.id' } as const;
 
 /**
  * Year-end. Classes are lasting sections (Grade 5 A is Grade 5 A every year): promotion moves students up to the next grade's
@@ -129,7 +129,7 @@ export class YearService implements OnModuleInit {
 
   /** Moves every class at once (one statement, so Grade 4 can move into Grade 5 as Grade 5 moves on). */
   async promote(t: TenantCtx, user: User, b: PromotionInput): Promise<{ runId: string; moved: number; left: number }> {
-    const to = (await t.pool.query<{ status: string; ends_on: Date }>('select status, ends_on from academic_years where id = $1', [b.toYear])).rows[0];
+    const to = (await t.pool.query<{ status: string; ends_on: Date; starts_on: string }>('select status, ends_on, starts_on::text from academic_years where id = $1', [b.toYear])).rows[0];
     if (!to) throw notFound('That year');
     if (to.status !== 'draft') throw new ApiError('conflict', 'Draft the next year first: students are promoted into it.');
     const from = (await t.pool.query<{ id: string; ends_on: string }>("select id, ends_on::text from academic_years where status = 'current' limit 1")).rows[0];
@@ -157,6 +157,11 @@ export class YearService implements OnModuleInit {
           where s.id = any($1) and s.status = 'active') r where s.id = r.id`, [moves.filter((m) => m.status === 'active').map((m) => m.studentId)]);
       }
       await client.query('insert into promotion_runs (id, from_year, to_year, moves, created_by) values ($1,$2,$3,$4,$5)', [runId, from?.id ?? '', b.toYear, JSON.stringify(moves), user.id]);
+      // Each student moved up keeps it in their class history, dated the day the new year starts.
+      await client.query(`insert into class_moves (id, student_id, from_class_id, to_class_id, moved_on, run_id, by_id)
+        select 'cmv_' || substr(md5(random()::text || m."studentId"), 1, 12), m."studentId", m."fromClassId", m."toClassId", $2::date, $3, $4
+        from jsonb_to_recordset($1::jsonb) as m("studentId" text, "fromClassId" text, "toClassId" text, status text) where m.status = 'active' and m."toClassId" <> m."fromClassId"`,
+      [JSON.stringify(moves), to.starts_on, runId, user.id]);
       await client.query('commit');
     } catch (e) {
       await client.query('rollback').catch(() => undefined);
@@ -183,6 +188,7 @@ export class YearService implements OnModuleInit {
            leaving_reason = case when m.status = 'left' then null else s.leaving_reason end,
            leaving_kind = case when m.status = 'left' then null else s.leaving_kind end
          from jsonb_to_recordset($1::jsonb) as m("studentId" text, "fromClassId" text, status text, roll text) where s.id = m."studentId"`, [JSON.stringify(latest.moves)]);
+      await client.query('delete from class_moves where run_id = $1', [runId]);
       await takeBackDeposits(client, latest.moves.filter((m) => m.status === 'left').map((m) => m.studentId));
       await client.query('update promotion_runs set undone_at = now() where id = $1', [runId]);
       await client.query('commit');

@@ -97,6 +97,18 @@ describe('leave and leaving', () => {
   });
 });
 
+describe('class history', () => {
+  it('keeps each move from one class to another, dated the day it was made', async () => {
+    const [x, y] = (await call('GET', '/v1/classes')).json as { id: string; name: string }[];
+    const made = (await call('POST', '/v1/students', { name: 'Mover Child', classId: x!.id, dob: '2015-05-05', guardianName: 'Mover Parent', guardianPhone: '9822099077' })).json;
+    expect(made.classHistory).toEqual([]);
+    // Editing other fields is no move.
+    expect((await call('PATCH', `/v1/students/${made.id}`, { classId: x!.id, house: 'Red' })).json.classHistory).toEqual([]);
+    const { schoolToday } = await import('@tangent/contracts');
+    expect((await call('PATCH', `/v1/students/${made.id}`, { classId: y!.id })).json.classHistory).toEqual([{ from: x!.name, to: y!.name, on: schoolToday() }]);
+  });
+});
+
 describe('line managers', () => {
   it('refuses a loop, and sends a step to the line manager of whoever asked', async () => {
     const find = async (p: Person) => (await call('GET', `/v1/staff?query=${encodeURIComponent(p.name)}`)).json.find((x: any) => x.name === p.name);

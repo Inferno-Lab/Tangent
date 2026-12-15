@@ -4091,5 +4091,16 @@
  "Done as the promotion runs; undoing it puts the old numbers back.": "प्रमोशन के समय होता है; उसे वापस लेने पर पुराने नंबर लौट आते हैं।",
  "What changes as students move up to the next year.": "स्टूडेंट अगले साल में जाने पर क्या बदलता है।",
  "{field}: issued by": "{field}: किसने जारी किया",
- "{field}: valid until": "{field}: कब तक मान्य"
+ "{field}: valid until": "{field}: कब तक मान्य",
+ "Choose another student.": "कोई दूसरा स्टूडेंट चुनें।",
+ "Choose a student on the roll.": "स्कूल में पढ़ रहा स्टूडेंट चुनें।",
+ "Number each class anew, boys first, each by name": "हर क्लास में नए नंबर दें, पहले लड़के, नाम के क्रम से",
+ "Linked a brother or sister": "भाई या बहन को जोड़ा",
+ "Took away a brother or sister link": "भाई या बहन का जोड़ हटाया",
+ "Office prepares": "ऑफ़िस तैयार करे",
+ "Head signs": "प्रिंसिपल साइन करें",
+ "Bonafide certificate": "बोनाफ़ाइड सर्टिफ़िकेट",
+ "Study certificate": "स्टडी सर्टिफ़िकेट",
+ "Date of birth certificate": "जन्म तारीख का सर्टिफ़िकेट",
+ "Migration certificate": "माइग्रेशन सर्टिफ़िकेट"
 }

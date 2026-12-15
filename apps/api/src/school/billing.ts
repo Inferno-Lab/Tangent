@@ -18,13 +18,16 @@ const FOR = `s.status = 'active' and (f.grade is null or c.grade = f.grade)
   and (case when f.category is not null then s.fee_category = f.category
        else s.fee_category is null or not exists (select 1 from fee_structures o where o.category = s.fee_category and o.head = f.head and o.year_id is not distinct from f.year_id and (o.grade is null or o.grade = c.grade)) end)`;
 
+/** The ids of a student's brothers and sisters (any status): sharing a guardian, or linked by hand. `who` is a SQL value (a column or a parameter). */
+export const SIBLINGS_SQL = (who: string) => `select b.student_id from student_guardians a join student_guardians b on b.guardian_id = a.guardian_id and b.student_id <> a.student_id where a.student_id = ${who}
+  union select l.other_id from sibling_links l where l.student_id = ${who}`;
+
 /** Each student as the concession rules see them. A child is the family's second when an elder brother or sister is at the school too. */
 async function payers(t: TenantCtx, ids: string[]) {
   const { rows } = await t.pool.query<{ id: string; grade: number; category: string | null; child: number; staff: boolean; given: string[] }>(
     `select s.id, c.grade, s.fee_category category,
-       1 + (select count(distinct o.id) from student_guardians a join student_guardians b on b.guardian_id = a.guardian_id and b.student_id <> a.student_id
-              join students o on o.id = b.student_id and o.status = 'active' join classes oc on oc.id = o.class_id
-            where a.student_id = s.id and (oc.grade > c.grade or (oc.grade = c.grade and (coalesce(o.dob, '9999-12-31'), o.id) < (coalesce(s.dob, '9999-12-31'), s.id))))::int child,
+       1 + (select count(*) from students o join classes oc on oc.id = o.class_id
+            where o.status = 'active' and o.id in (${SIBLINGS_SQL('s.id')}) and (oc.grade > c.grade or (oc.grade = c.grade and (coalesce(o.dob, '9999-12-31'), o.id) < (coalesce(s.dob, '9999-12-31'), s.id))))::int child,
        exists (select 1 from student_guardians a join guardians g on g.id = a.guardian_id join users u on u.kind = 'staff' and u.status = 'active'
                  and (u.id = g.user_id or (u.phone is not null and u.phone = g.phone) or (u.email is not null and lower(u.email) = lower(g.email))) where a.student_id = s.id) staff,
        array(select concession from student_concessions x where x.student_id = s.id) given

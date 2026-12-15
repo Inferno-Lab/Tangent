@@ -100,6 +100,34 @@ describe('fees in parts, concessions and years', () => {
     }
   });
 
+  it('counts a brother or sister the school linked by hand, as one sharing a guardian, and stops when the link goes', async () => {
+    await h.setSettings({ 'fees.concessions': [{ key: 'sib', name: 'Second child', who: 'sibling', fromChild: 2, amount: 50 }] });
+    try {
+      const kids = (await call('GET', `/v1/students?classId=${await h.classId('5 A')}`)).json.items.map((s: any) => s.id) as string[];
+      // Two children of the class with no brother or sister at the school.
+      const alone: string[] = [];
+      for (const x of kids) if (alone.length < 2 && !(await call('GET', `/v1/students/${x}`)).json.siblings.length) alone.push(x);
+      const [a, b] = alone;
+      expect(b).toBeDefined();
+      expect((await call('PUT', '/v1/setup/fee_structures', { row: { grade: '5', head: 'tuition', title: 'Sibling check', amount: '1000', due_on: addDays(schoolToday(), 40) } })).status).toBe(200);
+      const fee = (await fees()).find((r: any) => r.title === 'Sibling check');
+      await call('POST', `/v1/setup/fee_structures/${fee.id}/apply`);
+      const off = async () => (await Promise.all([a!, b!].map(async (id) => (await bills(id)).find((i: any) => i.title === 'Sibling check')))).filter((i) => i.concession === 'Second child').length;
+      const before = await off();
+      const linked = await call('POST', `/v1/students/${a}/siblings`, { otherId: b });
+      expect(linked.status, JSON.stringify(linked.json)).toBe(200);
+      expect(linked.json).toContainEqual(expect.objectContaining({ id: b, linked: true }));
+      expect((await call('GET', `/v1/students/${b}`)).json.siblings).toContainEqual(expect.objectContaining({ id: a, linked: true }));
+      expect(before).toBe(0);
+      expect(await off()).toBe(1);
+      expect((await call('POST', `/v1/students/${a}/siblings`, { otherId: a })).status).toBe(400);
+      expect((await call('DELETE', `/v1/students/${a}/siblings/${b}`)).json).not.toContainEqual(expect.objectContaining({ id: b }));
+      expect(await off()).toBe(0);
+    } finally {
+      await h.setSettings({ 'fees.concessions': [] });
+    }
+  });
+
   it('keeps each year its own fees: the draft copies them raised, and removing it takes only its own', async () => {
     const year = (await call('GET', '/v1/year')).json.years.find((y: any) => y.status === 'current');
     const was = await fees();

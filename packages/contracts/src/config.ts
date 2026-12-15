@@ -443,7 +443,7 @@ export const SchoolSettingsSchema = z.object({
   'classes.subjectKinds': schoolList([], 0, 20),
   // Named groups of grades (Primary: 1 to 5): who looks after them, and what is set for them, follows the grades from year to year.
   // When students move up at year-end, their roll numbers in each class: kept, or given anew in order of name, girls first, or admission number.
-  'year.rollOrder': z.enum(['keep', 'name', 'girlsFirst', 'admissionNo']).default('keep'),
+  'year.rollOrder': z.enum(['keep', 'name', 'girlsFirst', 'boysFirst', 'admissionNo']).default('keep'),
   'classes.wings': z.array(z.object({ key: ListItem.shape.key, name: z.string().trim().min(1, 'Name the wing').max(40), grades: z.array(z.number().int().min(-5).max(20)).min(1, 'Choose its grades').max(25) })).max(12)
     .refine((l) => new Set(l.map((w) => w.key)).size === l.length, 'Two wings have the same key').default([]),
   // The school's own fields on its records (§3.6.3), per kind of record.

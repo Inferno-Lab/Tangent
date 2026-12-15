@@ -4122,5 +4122,16 @@
  "“{name}” is not one of the documents your school asks for.": "“{name}” तुमची शाळा मागते त्या दस्तऐवजांपैकी नाही.",
  "“{p0}” is the same kind of fee as the school’s “{p1}”. Use that name.": "“{p0}” हा शाळेच्या “{p1}” सारखाच फीचा प्रकार आहे. ते नाव वापरा.",
  "“{v}” is not one of the school’s fee heads. Bring in Fee heads first, or use one of: {p1}.": "“{v}” शाळेच्या फी प्रकारांपैकी नाही. आधी फी प्रकार आणा, किंवा यापैकी एक वापरा: {p1}.",
- "… and {n} more in the admin, under Reports.": "… आणि ॲडमिनमध्ये अहवाल खाली आणखी {n}."
+ "… and {n} more in the admin, under Reports.": "… आणि ॲडमिनमध्ये अहवाल खाली आणखी {n}.",
+ "Choose another student.": "दुसरा विद्यार्थी निवडा.",
+ "Choose a student on the roll.": "शाळेत शिकणारा विद्यार्थी निवडा.",
+ "Number each class anew, boys first, each by name": "प्रत्येक वर्गाचे नव्याने क्रमांक द्या, मुले आधी, प्रत्येकी नावानुसार",
+ "Linked a brother or sister": "भाऊ किंवा बहीण जोडले",
+ "Took away a brother or sister link": "भाऊ किंवा बहिणीचे जोडणे काढले",
+ "Office prepares": "ऑफिस तयार करते",
+ "Head signs": "मुख्याध्यापक सही करतात",
+ "Bonafide certificate": "बोनाफाईड प्रमाणपत्र",
+ "Study certificate": "अभ्यास प्रमाणपत्र",
+ "Date of birth certificate": "जन्मतारखेचे प्रमाणपत्र",
+ "Migration certificate": "स्थलांतर प्रमाणपत्र"
 }
