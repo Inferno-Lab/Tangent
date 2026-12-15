@@ -1,4 +1,4 @@
-import { packVersion } from '@tangent/contracts';
+import { COUNTRY_PACKS, SchoolSettingsSchema, packVersion } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, wizardPayload, type Harness } from './harness.js';
 
@@ -214,17 +214,30 @@ describe('modules per school', () => {
     await details({ contract: { currency: '', rate: null, perStudentYear: null }, residency: '' });
   }, 60_000);
 
-  it('starts a school in another country with its own ways, and nothing of India', async () => {
-    const base = wizardPayload('ukschool');
-    const run = await launch('ukschool', { ...base, basics: { ...base.basics, country: 'GB', timezone: 'Europe/London', locale: 'en-GB', currency: 'GBP', board: 'British', contactPhone: '+44 20 7946 0000' } });
-    expect(run.status).toBe('succeeded');
-    const uk = (await h.c('GET', '/console/v1/schools', { token: t })).json.find((x: any) => x.slug === 'ukschool');
-    const v = (await h.c('GET', `/console/v1/schools/${uk.id}/config`, { token: t })).json.values;
-    expect(v['school.timezone']).toBe('Europe/London');
-    expect(v['school.currency']).toBe('GBP');
-    expect(v['grading.scale'][0].grade).toBe('9');
-    expect(v['fees.paymentMethods'].map((m: any) => m.key)).not.toContain('upi');
-    expect(v['calendar.weeklyOff']).toEqual(['sat', 'sun']);
-    expect((await h.registry.query('select timezone, currency from schools where slug = $1', ['ukschool'])).rows[0]).toEqual({ timezone: 'Europe/London', currency: 'GBP' });
-  });
+  // A test per pack (docs/module-plan.md §7): a new school in each country starts with every value its pack fills, and nothing of India.
+  const INDIA = /₹|\bINR\b|en-IN|Asia\/Kolkata|\+91\b|\bGST\b|\bUPI\b|\bCBSE\b|\bICSE\b|\bRTE\b|\bPAN\b|gstin|udise|aadhaar|apaar|\blakhs?\b|\bcrores?\b/i;
+  const COUNTRIES = [
+    { country: 'GB', timezone: 'Europe/London', locale: 'en-GB', currency: 'GBP', board: 'British', contactPhone: '+44 20 7946 0000' },
+    { country: 'US', timezone: 'America/New_York', locale: 'en-US', currency: 'USD', board: 'American', contactPhone: '+1 415 555 0100' },
+    { country: 'AE', timezone: 'Asia/Dubai', locale: 'en-AE', currency: 'AED', board: 'International', contactPhone: '+971 4 555 0100' },
+  ];
+  for (const b of COUNTRIES) {
+    it(`starts a school in ${b.country} with its own ways, every value its pack fills, and nothing of India`, async () => {
+      const slug = `pack${b.country.toLowerCase()}`;
+      const base = wizardPayload(slug);
+      const run = await launch(slug, { ...base, basics: { ...base.basics, ...b } });
+      expect(run.status).toBe('succeeded');
+      const school = (await h.c('GET', '/console/v1/schools', { token: t })).json.find((x: any) => x.slug === slug);
+      const v = (await h.c('GET', `/console/v1/schools/${school.id}/config`, { token: t })).json.values;
+      expect(v['school.timezone']).toBe(b.timezone);
+      expect(v['school.currency']).toBe(b.currency);
+      expect(v['fees.paymentMethods'].map((m: any) => m.key)).not.toContain('upi');
+      if (b.country === 'GB') expect(v['grading.scale'][0].grade).toBe('9');
+      expect(JSON.stringify(v).match(INDIA)?.[0] ?? null).toBeNull();
+      // Every setting the pack fills arrives as the pack wrote it: none left empty.
+      const pack = COUNTRY_PACKS[b.country]!;
+      expect(Object.keys(pack).filter((k) => JSON.stringify(v[k]) !== JSON.stringify(SchoolSettingsSchema.shape[k as keyof typeof SchoolSettingsSchema.shape].parse(pack[k])))).toEqual([]);
+      expect((await h.registry.query('select timezone, currency from schools where slug = $1', [slug])).rows[0]).toEqual({ timezone: b.timezone, currency: b.currency });
+    }, 120_000);
+  }
 });
