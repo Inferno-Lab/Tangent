@@ -10,7 +10,7 @@ import type { CardBatchRow, SeatingInput, SeatingOptions, ChequeResult, CreditPa
   Activation, ImportBatchRow, SetupSection, UploadCreate, UploadRow,
   AlbumInput, AlbumRow, BookInput, BookRow, CopyPut, CopyRow, ScannedBook, BusRouteInput, BusRouteRow, TransportDocsPut, FileKind, FileRow, FileStart, FileUpload, GiveBack, IssueInput, LeaverInput, LibraryView, LoanRow, NewYearInput, OnlinePaymentRow, PhotoRow,
   PromotionInput, PromotionPreview, ReconRow, RefundRequest, RefundRow, RiderInput, SchoolChannels, TransportView, YearView,
-  StaffDayRow, StaffMarksPut, StaffMonthRow, StaffLeaveRow, StaffLeaveInput, LeaveBalance, LeaveAdjustInput, DiaryInput, DiaryRow, MeetingInput, MeetingRow, MeetingSlotRow, MeetingBookInput,
+  StaffDayRow, StaffMarksPut, StaffMonthRow, StaffLeaveRow, StaffLeaveInput, LeaveBalance, LeaveAdjustInput, DiaryInput, DiaryPages, DiaryRow, MeetingInput, MeetingRow, MeetingSlotRow, MeetingBookInput,
   VisitorInput, VisitorRow, GatePassInput, GatePassRow, PickupInput, PickupPerson, PickupRecord, LateInput, RollCall, CertificateRequest, CertificateRow, CertificateType, CertificateCheck, IdCardsInput,
 } from '@tangent/contracts';
 import type { Http, Query } from './http';
@@ -352,6 +352,7 @@ export function schoolApi(h: Http) {
     },
     diary: {
       list: (q: { classId?: string; from?: string; to?: string }) => h.get<DiaryRow[]>('/v1/diary', q),
+      pages: (classId: string) => h.get<DiaryPages>('/v1/diary/pages', { classId }),
       classes: () => h.get<{ classId: string; className: string; classTeacher: boolean; subjects: { id: string; name: string }[] }[]>('/v1/diary/classes'),
       add: (b: DiaryInput) => h.post<DiaryRow>('/v1/diary', b),
       save: (id: string, b: DiaryInput) => h.put<DiaryRow>(`/v1/diary/${id}`, b),

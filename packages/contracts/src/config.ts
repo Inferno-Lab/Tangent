@@ -518,6 +518,7 @@ export const SchoolSettingsSchema = z.object({
   'diary.kinds': schoolList(DEFAULT_DIARY_KINDS, 1, 20),
   'diary.writers': z.enum(DIARY_WRITERS).default('subjectTeachers'),
   'diary.ack': z.boolean().default(true),
+  'diary.rules': z.string().max(4000).default(''),
   // Parent-teacher meetings: a reminder the day before, and whether families may cancel their own booking.
   'ptm.remind': z.boolean().default(true),
   'ptm.familiesCancel': z.boolean().default(true),

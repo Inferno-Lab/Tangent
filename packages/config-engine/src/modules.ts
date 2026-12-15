@@ -485,7 +485,7 @@ export const MODULES: ModuleManifest[] = localized([
     features: [],
     pages: [P('diary', 'Diary', 'diary', 'G W', '/diary', 'Teach', ['diary.read', 'diary.write'])],
     app: [A('dock', 'diary', 'Diary', FAMILY), A('home', 'diary', 'Today’s diary', FAMILY), A('quick', 'writeDiary', 'Write the diary', ['teacher'])],
-    settings: ['diary.kinds', 'diary.writers', 'diary.ack'],
+    settings: ['diary.kinds', 'diary.writers', 'diary.ack', 'diary.rules'],
     permissions: ['diary.read', 'diary.write'],
     messages: ['diary.entry'],
     imports: ['diary'],

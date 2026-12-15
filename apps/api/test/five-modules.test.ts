@@ -275,6 +275,43 @@ describe('diary', () => {
   });
 });
 
+describe('diary pages', () => {
+  it('print a class’s year, the school’s rules and each child’s leave and late days, for whoever sees the class', async () => {
+    const mine = (await h.schoolSql('select c.id from classes c where c.class_teacher_id = $1 limit 1', [kavita]))[0]?.id;
+    const other = (await h.schoolSql('select c.id from classes c where c.class_teacher_id is distinct from $1 and not exists (select 1 from timetable_slots t where t.class_id = c.id and t.teacher_id = $1) limit 1', [kavita]))[0]?.id;
+    // The year's days: a holiday over two days for everyone, an event for this class, and one for another class it never shows.
+    const on = (await h.schoolSql<{ d: string }>('select (starts_on + 10)::text d from academic_years where current'))[0]!.d;
+    await h.schoolSql(`insert into events (id, title, kind, starts_at, ends_at, audience, class_id) values
+      ('evt_pages_h', 'Pages holiday', 'holiday', $1::date + time '09:00', $1::date + 1 + time '09:00', 'everyone', null),
+      ('evt_pages_c', 'Pages class day', 'event', $1::date + time '10:00', null, 'class', $2),
+      ('evt_pages_o', 'Pages other class', 'event', $1::date + time '10:00', null, 'class', $3)`, [on, mine, other]);
+    await h.setSettings({ 'diary.rules': 'Be in school by 7:50.\n\n  Wear the full uniform on Mondays.  ' });
+    const got = await call(teacher, 'GET', `/v1/diary/pages?classId=${mine}`);
+    expect(got.status, got.text).toBe(200);
+    expect(got.json.rules).toEqual(['Be in school by 7:50.', 'Wear the full uniform on Mondays.']);
+    expect(got.json.days.map((d: any) => d.name)).toEqual(expect.arrayContaining(['Pages holiday', 'Pages class day']));
+    expect(got.json.days.map((d: any) => d.name)).not.toContain('Pages other class');
+    for (const d of got.json.days) expect(d.from <= d.to, d.name).toBe(true);
+    // Each child's record is what the register says, from the year's start to today.
+    const want = await h.schoolSql<{ name: string; leave: string; late: string }>(
+      `select s.name, count(*) filter (where d.status = 'leave')::text leave, count(*) filter (where d.status = 'late')::text late from students s
+       left join attendance_days d on d.student_id = s.id and d.class_id = s.class_id and d.date between (select starts_on from academic_years where current) and current_date
+       where s.class_id = $1 and s.status = 'active' group by s.id, s.name`, [mine]);
+    expect(got.json.students.length).toBe(want.length);
+    for (const w of want) {
+      const s = got.json.students.find((x: any) => x.name === w.name);
+      expect([s.leave.length, s.late.length], w.name).toEqual([Number(w.leave), Number(w.late)]);
+    }
+    expect(want.some((w) => Number(w.leave) + Number(w.late) > 0)).toBe(true);
+    // A teacher sees only their classes; a family never reads the office's pages.
+    expect((await call(teacher, 'GET', `/v1/diary/pages?classId=${other}`)).status).toBe(403);
+    expect((await call(parent, 'GET', `/v1/diary/pages?classId=${mine}`)).status).toBe(403);
+    expect((await call(admin, 'GET', '/v1/diary/pages?classId=nosuch')).status).toBe(404);
+    await h.setSettings({ 'diary.rules': '' });
+    await h.schoolSql("delete from events where id like 'evt_pages_%'");
+  });
+});
+
 describe('parent-teacher meetings', () => {
   it('families book one time per teacher per child, never two at once, and the day stays once booked', async () => {
     const kids = await h.schoolSql(

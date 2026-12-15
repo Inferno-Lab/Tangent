@@ -58,3 +58,12 @@ export interface FamilyDiaryEntry {
   acknowledged: boolean;
   needsAck: boolean;
 }
+
+/** A class's printed diary pages: the year's days off and events, the school's rules, and each child's days on leave and late. */
+export interface DiaryPages {
+  className: string;
+  year: string;
+  days: { from: string; to: string; name: string; kind: string }[];
+  rules: string[];
+  students: { name: string; rollNo: string; leave: string[]; late: string[] }[];
+}

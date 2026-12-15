@@ -2197,5 +2197,15 @@
  "admin.payroll.saving": "सेव्ह होत आहे…",
  "admin.payroll.account_example": "जसे त्यांच्या पासबुक किंवा स्टेटमेंटवर आहे",
  "admin.payroll.code_example": "शाखेचा कोड",
- "admin.payroll.bank_example": "बँक, आणि तिची शाखा"
+ "admin.payroll.bank_example": "बँक, आणि तिची शाखा",
+ "admin.diary.print_pages": "डायरीची पाने प्रिंट करा",
+ "admin.diary.range": "{from} ते {to}",
+ "admin.diary.pages_title": "डायरीची पाने · {className}",
+ "admin.diary.the_year": "वर्ष: सुट्ट्या आणि इव्हेंट",
+ "admin.diary.no_days_yet": "कॅलेंडरमध्ये अजून काही नाही",
+ "admin.diary.rules": "शाळेचे नियम",
+ "admin.diary.leave_and_late": "रजा आणि उशिरा येण्याची नोंद",
+ "admin.diary.roll": "रोल {rollNo}",
+ "admin.diary.days_on_leave": "{n, plural, one {# दिवस रजा} other {# दिवस रजा}}",
+ "admin.diary.days_late": "{n, plural, one {# दिवस उशिरा} other {# दिवस उशिरा}}"
 }

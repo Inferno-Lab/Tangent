@@ -440,6 +440,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
 
   // Diary
   'diary.kinds': { group: 'diary', label: 'Kinds of diary entry', kind: 'list', max: 20 },
+  'diary.rules': { group: 'diary', label: 'The school’s rules, for the diary', kind: 'textarea', example: 'Be in school by 7:50.\nWear the full uniform on Mondays.', help: 'One rule a line. They print on the class’s diary pages, with the year’s holidays and each child’s days on leave and late.' },
   'diary.writers': { group: 'diary', label: 'Who writes a class’s diary', kind: 'enum', options: [['classTeacher', 'The class teacher'], ['subjectTeachers', 'Every teacher of the class']] },
   'diary.ack': { group: 'diary', label: 'Families acknowledge each entry', kind: 'bool', help: 'The app asks families to tick that they read it, and the class teacher sees who has.' },
 
