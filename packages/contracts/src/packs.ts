@@ -319,13 +319,15 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'classes.subjectKinds': [{ key: 'scholastic', name: 'Scholastic' }, { key: 'practical', name: 'With a practical' }, { key: 'language1', name: 'First language' },
       { key: 'language2', name: 'Second language' }, { key: 'language3', name: 'Third language' }, { key: 'additional', name: 'Additional subject' },
       { key: 'coscholastic', name: 'Co-scholastic' }, { key: 'internal', name: 'Internal only' }],
-    'calendar.weekStarts': 'mon', 'calendar.weeklyOff': ['sun'], 'calendar.weeksOffDay': 'sat', 'calendar.weeksOff': ['2', '4'], 'leave.reasons': ['Unwell', 'Family function', 'Travel', 'Appointment', 'Other'],
+    'calendar.weekStarts': 'mon', 'calendar.weeklyOff': ['sun'], 'calendar.weeksOffDay': 'sat', 'calendar.weeksOff': ['2', '4'],
+    // The Saturdays that are school days are half days: the timetable made for the school fills only their first lessons.
+    'timetable.shortDays': [{ day: 'sat', lessons: 4 }], 'leave.reasons': ['Unwell', 'Family function', 'Travel', 'Appointment', 'Other'],
     'visitors.idTypes': ['Aadhaar card', 'Driving licence', 'Passport', 'Voter ID', 'PAN card', 'Other'],
     // The board's safety rules: every visitor's photo and document, and only the named people, with photos, collect a child.
     'visitors.require': ['photo', 'id'],
     'visitors.pickupNamedOnly': true,
     'visitors.pickupPhoto': true,
-    'fees.refundApprovalAbove': 5000, 'app.languages': ['en', 'hi', 'gu'], 'year.rollOrder': 'name',
+    'fees.refundApprovalAbove': 5000, 'app.languages': ['en', 'hi', 'gu', 'mr'], 'year.rollOrder': 'name',
     'tax.name': 'GST', 'tax.numberLabel': 'GSTIN', 'tax.code': '999293', 'tax.codeLabel': 'SAC', 'tax.ratePct': 18, 'tax.inclusive': true,
     // An RTE free seat (Right to Education Act, section 12(1)(c)): the child pays nothing on any head that takes concessions; the
     // school claims it back from the state (the RTE register).
