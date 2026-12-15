@@ -165,6 +165,12 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(prose, 'use AreaField (rows={2} or more) for text longer than a line').toEqual([]);
   });
 
+  it('makes a button with only an icon a square (ico), so a field beside it keeps its width', () => {
+    const wide = allTsx.flatMap((f) => [...read(f).matchAll(/<button\b((?:=>|[^<>])*?)>\s*<Icon?\b(?:=>|[^<>])*\/>\s*<\/button>/g)]
+      .filter((m) => /className=[{"`]+[^"`}]*\bbtn\b/.test(m[1]!) && !/\bico\b/.test(m[1]!)).map((m) => `${rel(f)}:${read(f).slice(0, m.index).split('\n').length}`));
+    expect(wide, 'add ico to the button: className="btn sm ico"').toEqual([]);
+  });
+
   it('opens a table row with rowbtn, never a bare button that keeps the browser’s own border', () => {
     const bare = allTsx.flatMap((f) => [...read(f).matchAll(/<button\b(?:=>|[^<>])*?className=[{"`]+(?:grd|mkr|kv)\b/g)].map((m) => `${rel(f)}:${read(f).slice(0, m.index).split('\n').length}`));
     expect(bare, 'put the row in <button className="rowbtn"><div className="grd rw">').toEqual([]);

@@ -843,8 +843,8 @@ function WorkflowsEditor({ value, languages, roles, staff, disabled, onChange }:
             {(kind === 'fee_waiver' || kind === 'receipt_cancel') && <div style={{ width: 200 }}><NumberField placeholder="500" label={tr('ui.settings.only_above_amount')} min={0} value={s.above === undefined ? '' : String(s.above)} disabled={disabled} onChange={(v) => put(i, { above: v === '' ? undefined : Math.round(Number(v)) })} /></div>}
             <div style={{ width: 160 }}><NumberField label={tr('ui.settings.days_to_answer')} min={1} max={60} value={s.days === undefined ? '' : String(s.days)} disabled={disabled} onChange={(v) => put(i, { days: v === '' ? undefined : Number(v), then: v === '' ? undefined : s.then ?? 'remind' })} /></div>
             {s.days !== undefined && <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('ui.settings.then')} value={s.then ?? 'remind'} disabled={disabled} onChange={(v) => put(i, { then: v as StepDef['then'] })} options={STEP_TIMEOUTS.map((x) => ({ value: x, label: STEP_TIMEOUT_LABELS[x] }))} /></div>}
-            <button type="button" className="btn sm" aria-label={tr('ui.settings.move_up')} disabled={disabled || i === 0} onClick={() => move(i, -1)}><Icon name="caretUp" /></button>
-            <button type="button" className="btn sm" aria-label={tr('ui.settings.move_down')} disabled={disabled || i === steps.length - 1} onClick={() => move(i, 1)}><Icon name="caretDown" /></button>
+            <button type="button" className="btn sm ico" aria-label={tr('ui.settings.move_up')} disabled={disabled || i === 0} onClick={() => move(i, -1)}><Icon name="caretUp" /></button>
+            <button type="button" className="btn sm ico" aria-label={tr('ui.settings.move_down')} disabled={disabled || i === steps.length - 1} onClick={() => move(i, 1)}><Icon name="caretDown" /></button>
             <button type="button" className="btn sm" disabled={disabled || steps.length <= 1} onClick={() => setSteps(steps.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
           </div>
           {languages.length > 0 && <div className="two" style={{ marginTop: 4 }}>{languages.map((l) => (
@@ -964,8 +964,8 @@ function AdmissionStagesEditor({ value, languages, disabled, onChange }: { value
             <Checkbox checked={s.tellFamily} disabled={disabled} label={tr('ui.settings.stage_tells_family')} onChange={(on) => put(i, { tellFamily: on })} />
             <Checkbox checked={s.takesSeat} disabled={disabled} label={tr('ui.settings.stage_takes_seat')} onChange={(on) => put(i, { takesSeat: on })} />
             <span className="grow"></span>
-            <button type="button" className="btn sm" aria-label={tr('ui.settings.move_up')} disabled={disabled || i === 0} onClick={() => move(i, -1)}><Icon name="caretUp" /></button>
-            <button type="button" className="btn sm" aria-label={tr('ui.settings.move_down')} disabled={disabled || i === value.length - 1} onClick={() => move(i, 1)}><Icon name="caretDown" /></button>
+            <button type="button" className="btn sm ico" aria-label={tr('ui.settings.move_up')} disabled={disabled || i === 0} onClick={() => move(i, -1)}><Icon name="caretUp" /></button>
+            <button type="button" className="btn sm ico" aria-label={tr('ui.settings.move_down')} disabled={disabled || i === value.length - 1} onClick={() => move(i, 1)}><Icon name="caretDown" /></button>
             <button type="button" className="btn sm" disabled={disabled} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
           </div>
           <div style={{ marginTop: 6 }}><CommaList label={tr('ui.settings.stage_documents')} placeholder={tr('ui.settings.stage_documents_example')} value={s.documents} disabled={disabled} hint={tr('ui.settings.stage_documents_hint')} max={12}
@@ -1066,8 +1066,8 @@ function DocumentTemplatesEditor({ value, languages, own: ownFills, wings, previ
                 {summary(b) && <small>{tokens(summary(b))}</small>}
               </button>
               <span className="dtb-a">
-                <button type="button" className="btn sm ghost" aria-label={tr('ui.settings.move_up')} data-tip={tr('ui.settings.move_up')} disabled={disabled || i === 0} onClick={() => shift(i, -1)}><Icon name="caretUp" /></button>
-                <button type="button" className="btn sm ghost" aria-label={tr('ui.settings.move_down')} data-tip={tr('ui.settings.move_down')} disabled={disabled || i === blocks.length - 1} onClick={() => shift(i, 1)}><Icon name="caretDown" /></button>
+                <button type="button" className="btn sm ico ghost" aria-label={tr('ui.settings.move_up')} data-tip={tr('ui.settings.move_up')} disabled={disabled || i === 0} onClick={() => shift(i, -1)}><Icon name="caretUp" /></button>
+                <button type="button" className="btn sm ico ghost" aria-label={tr('ui.settings.move_down')} data-tip={tr('ui.settings.move_down')} disabled={disabled || i === blocks.length - 1} onClick={() => shift(i, 1)}><Icon name="caretDown" /></button>
                 <button type="button" className="btn sm ghost" aria-label={tr('ui.settings.remove')} data-tip={tr('ui.settings.remove')} disabled={disabled || blocks.length <= 1} onClick={() => drop(i)}><Icon name="trash" /></button>
               </span>
             </div>

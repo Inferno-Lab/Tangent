@@ -195,10 +195,10 @@ function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | nu
           {stops.map((s, i) => (
             <div key={s.id ?? `n${i}`} className="card" style={{ padding: 12, marginBottom: 8, boxShadow: 'none', background: 'var(--s2)' }}>
               <div className="fend">
-                <div style={{ flex: 1, minWidth: 0 }}><Field label={tr('admin.transport_page.stop_2', { p0: i + 1 })} value={s.name} onChange={setStop(i, 'name')} placeholder={tr('admin.transport_page.baner_gaon')} /></div>
-                <button type="button" className="btn sm" aria-label={tr('admin.transport_page.move_up')} disabled={i === 0} onClick={() => move(i, -1)}><Ico d={UP} /></button>
-                <button type="button" className="btn sm" aria-label={tr('admin.transport_page.move_down')} disabled={i === stops.length - 1} onClick={() => move(i, 1)}><Ico d={DOWN} /></button>
-                <button type="button" className="btn sm" aria-label={tr('admin.transport_page.remove_stop')} onClick={() => (ridersAt(s.id) ? setDropping(i) : setStops((list) => list.filter((_, j) => j !== i)))}><Ico d={X} /></button>
+                <div style={{ flex: '1 1 220px', minWidth: 0 }}><Field label={tr('admin.transport_page.stop_2', { p0: i + 1 })} value={s.name} onChange={setStop(i, 'name')} placeholder={tr('admin.transport_page.baner_gaon')} /></div>
+                <button type="button" className="btn sm ico" aria-label={tr('admin.transport_page.move_up')} disabled={i === 0} onClick={() => move(i, -1)}><Ico d={UP} /></button>
+                <button type="button" className="btn sm ico" aria-label={tr('admin.transport_page.move_down')} disabled={i === stops.length - 1} onClick={() => move(i, 1)}><Ico d={DOWN} /></button>
+                <button type="button" className="btn sm ico" aria-label={tr('admin.transport_page.remove_stop')} onClick={() => (ridersAt(s.id) ? setDropping(i) : setStops((list) => list.filter((_, j) => j !== i)))}><Ico d={X} /></button>
               </div>
               {dropping === i && <div className="tgrow" style={{ marginTop: 8 }}><span className="help">{tr('admin.transport_page.this_stop_and_must_be', { n: ridersAt(s.id) })}</span><button type="button" className="btn sm dngf" onClick={() => { setStops((list) => list.filter((_, j) => j !== i)); setDropping(null); }}>{tr('admin.transport_page.remove_it')}</button><button type="button" className="btn sm" onClick={() => setDropping(null)}>{tr('admin.transport_page.keep')}</button></div>}
               <div className="two"><TimeField label={tr('admin.transport_page.pick_up')} value={s.pickup} onChange={setStop(i, 'pickup')} /><TimeField label={tr('admin.transport_page.drop')} value={s.dropTime} onChange={setStop(i, 'dropTime')} /></div>

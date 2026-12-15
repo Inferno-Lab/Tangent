@@ -76,8 +76,8 @@ export function EventsPage() {
           <div className="evcol">
           <div className="card rise evc">
             <div className="ch"><h2>{fmtDate(month, 'month')}</h2>
-              <button className="btn sm" aria-label={tr('admin.events_page.previous_month')} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><Ico d={PREV} /></button>
-              <button className="btn sm" aria-label={tr('admin.events_page.next_month')} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><Ico d={NEXT} /></button>
+              <button className="btn sm ico" aria-label={tr('admin.events_page.previous_month')} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><Ico d={PREV} /></button>
+              <button className="btn sm ico" aria-label={tr('admin.events_page.next_month')} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><Ico d={NEXT} /></button>
             </div>
             <div className="cal" role="grid" aria-label={tr('admin.events_page.calendar')}>
               {Array.from({ length: 7 }, (_, i) => shortDay((start + i) % 7)).map((d) => <span className="calh" key={d}>{d}</span>)}

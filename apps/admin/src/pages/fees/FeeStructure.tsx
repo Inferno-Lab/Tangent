@@ -62,9 +62,9 @@ function Heads({ say }: { say: (text: string, tone?: 'bad') => void }) { const a
           </> : null}
           {may && (
             <span className="tgrow">
-              <button className="btn sm" aria-label={t('admin.fee_structure.move_up', { name: d.name })} disabled={i === 0} onClick={() => move(i, -1)}><Ico d='caretUp' /></button>
-              <button className="btn sm" aria-label={t('admin.fee_structure.move_down', { name: d.name })} disabled={i === draft.length - 1} onClick={() => move(i, 1)}><Ico d='caretDown' /></button>
-              <button className="btn sm" aria-label={t('admin.fee_structure.remove', { name: d.name })} disabled={draft.length === 1} data-tip={t('admin.fee_structure.a_head_used_by_invoices')} onClick={() => setDraft(draft.filter((_, j) => j !== i))}><Ico d='close' /></button>
+              <button className="btn sm ico" aria-label={t('admin.fee_structure.move_up', { name: d.name })} disabled={i === 0} onClick={() => move(i, -1)}><Ico d='caretUp' /></button>
+              <button className="btn sm ico" aria-label={t('admin.fee_structure.move_down', { name: d.name })} disabled={i === draft.length - 1} onClick={() => move(i, 1)}><Ico d='caretDown' /></button>
+              <button className="btn sm ico" aria-label={t('admin.fee_structure.remove', { name: d.name })} disabled={draft.length === 1} data-tip={t('admin.fee_structure.a_head_used_by_invoices')} onClick={() => setDraft(draft.filter((_, j) => j !== i))}><Ico d='close' /></button>
             </span>
           )}
         </div>
