@@ -1336,8 +1336,13 @@ await flow('admin: a parent-teacher meeting is planned with its times', { storag
 await flow('admin: a visitor is signed in with a badge and shows on the roll call', { storage: staffAs.frontDesk }, async (p) => {
   await p.goto(A('/visitors'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Sign someone in' }).first().click();
-  await p.getByRole('dialog').getByLabel('Name', { exact: true }).fill('E2E Visitor');
-  await p.getByRole('dialog').getByRole('button', { name: 'Sign in' }).click();
+  const d = p.getByRole('dialog');
+  await d.getByLabel('Name', { exact: true }).fill('E2E Visitor');
+  // The school may ask for a photo and a document before anyone goes in (visitors.require): the flow gives both.
+  await pick(p, d, 'Identity document', 1);
+  await d.getByLabel('Its number').fill('E2E-1234');
+  await d.locator('input[type=file]').setInputFiles({ name: 'e2e-visitor.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+  await d.getByRole('button', { name: 'Sign in' }).click();
   await expectVisible(p.getByText(/E2E Visitor is signed in with badge VIS-/), 'the badge number');
   await p.goto(A('/visitors/roll'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('E2E Visitor'), 'the visitor on the roll call');

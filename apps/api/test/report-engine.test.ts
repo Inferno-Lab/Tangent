@@ -142,3 +142,29 @@ describe('registers from the country pack', () => {
     }
   });
 });
+
+describe('the gate’s registers', () => {
+  it('lists each visitor, gate pass and pick-up on the school’s own day and clock', async () => {
+    // 20:00 UTC is 01:30 the next morning in the school's zone (Asia/Kolkata).
+    await h.schoolSql("insert into visitors (id, name, phone, purpose, id_type, id_number, state, in_at, out_at, badge_no) values ('vis_reptest', 'Ravi Kumar', '9800000000', 'meeting', 'aadhaar', 'XXXX1234', 'out', '2026-12-01T20:00:00Z', '2026-12-01T20:45:00Z', 'VIS-T-1')");
+    const [kid] = await h.schoolSql<{ id: string; name: string }>("select id, name from students where status = 'active' order by name limit 1");
+    await h.schoolSql("insert into gate_passes (id, number, student_id, leave_at, reason, collector, returns, state, out_at) values ('gp_reptest', 'GP-T-1', $1, '2026-12-02T06:30:00Z', 'Doctor', 'Mother', false, 'left', '2026-12-02T06:35:00Z')", [kid!.id]);
+    await h.schoolSql("insert into pickups (id, student_id, name, by_code, at) values ('pk_reptest', $1, 'Uncle Raj', true, '2026-12-02T10:00:00Z')", [kid!.id]);
+    try {
+      const rowsOf = async (id: string) => { const r = await get(admin, id, '?from=2026-12-02&to=2026-12-02'); expect(r.status, r.text).toBe(200);
+        const keys = (r.json.columns as { key: string }[]).map((c) => c.key); return (r.json.rows as Record<string, unknown>[]).map((row) => Object.fromEntries(keys.map((k) => [k, row[k]]))); };
+      const v = (await rowsOf('visitor-register')).find((r) => r.name === 'Ravi Kumar');
+      expect([v?.inAt, v?.outAt, v?.badgeNo, v?.idNumber]).toEqual(['01:30', '02:15', 'VIS-T-1', 'XXXX1234']);
+      const g = (await rowsOf('gate-pass-register')).find((r) => r.number === 'GP-T-1');
+      expect([g?.student, g?.leaveAt, g?.outAt, g?.collector]).toEqual([kid!.name, '12:00', '12:05', 'Mother']);
+      const p = (await rowsOf('pickup-register')).find((r) => r.collector === 'Uncle Raj');
+      expect([p?.student, p?.at]).toEqual([kid!.name, '15:30']);
+      // The day before holds none of them: the visitor came in after midnight, the school's time.
+      expect((await get(admin, 'visitor-register', '?from=2026-12-01&to=2026-12-01')).json.rows.some((r: Record<string, unknown>) => Object.values(r).includes('Ravi Kumar'))).toBe(false);
+    } finally {
+      await h.schoolSql("delete from visitors where id = 'vis_reptest'");
+      await h.schoolSql("delete from gate_passes where id = 'gp_reptest'");
+      await h.schoolSql("delete from pickups where id = 'pk_reptest'");
+    }
+  });
+});

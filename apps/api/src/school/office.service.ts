@@ -135,6 +135,12 @@ export class OfficeService {
     if (source === 'loans') { words.outcome = fixed({ out: tx('Still out'), returned: tx('Returned'), lost: tx('Lost'), damaged: tx('Damaged') }); words.class = fixed({ '~staff': tx('Staff') }); }
     if (source === 'riders') words.rides = fixed({ both: tx('Both ways'), to: tx('Only to school'), from: tx('Only home') });
     if (source === 'staffAttendance') words.status = letter(await v<AttendanceMarkDef[]>('staffAttendance.marks'));
+    if (source === 'visitors') { words.purpose = named(await v<ListItem[]>('visitors.purposes')); words.idType = named(await v<ListItem[]>('visitors.idTypes')); words.photo = yesNo; }
+    if (source === 'gatePasses') {
+      words.returns = yesNo;
+      words.state = fixed({ consent: tx('Waiting for the family'), pending: tx('Waiting'), approved: tx('Approved'), rejected: tx('Rejected'), left: tx('Left'), cancelled: tx('Cancelled') });
+    }
+    if (source === 'pickups') { words.byCode = yesNo; words.relation = named(await v<ListItem[]>('lists.relationships')); }
     return words;
   }
 

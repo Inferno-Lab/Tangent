@@ -532,6 +532,12 @@ export const SchoolSettingsSchema = z.object({
   'visitors.gatePassNumber': z.string().trim().min(1).max(40).superRefine(seriesCheck).default('GP-{yyyy}-{seq:4}'),
   'visitors.passConsent': z.boolean().default(true),
   'visitors.pickupCode': z.boolean().default(true),
+  /** What the desk must take before a visitor goes in: their photo, their identity document. */
+  'visitors.require': z.array(z.enum(['photo', 'id'])).default([]),
+  /** Only the people a family named may collect a child; a family's code alone is not enough. */
+  'visitors.pickupNamedOnly': z.boolean().default(false),
+  /** Each person a family names to collect a child comes with a photo, for the gate to check. */
+  'visitors.pickupPhoto': z.boolean().default(false),
   // Certificates: each kind's words, fee and checks, and the series they are numbered in.
   'certificates.types': CertificateTypes.default(DEFAULT_CERTIFICATE_TYPES),
   // What a certificate that needs no dues (its type's noDues) checks: fees already due, every bill still to come, library items out.

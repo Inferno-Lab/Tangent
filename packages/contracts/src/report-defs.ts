@@ -90,6 +90,20 @@ export const REPORT_SOURCES = {
     label: 'Lessons covered', needs: 'timetable.cover', see: 'timetable.read', dated: true, classed: true,
     fields: { date: f('Date', 'date'), period: f('Period'), time: f('Time'), class: f('Class'), subject: f('Subject'), teacher: f('Usual teacher'), coveredBy: f('Covered by'), givenBy: f('Arranged by') },
   },
+  visitors: {
+    label: 'Visitors', needs: 'visitors', see: 'visitors.read', dated: true, classed: false,
+    fields: { date: f('Date', 'date'), name: f('Name'), phone: f('Phone'), purpose: f('Why they came'), host: f('To meet'), idType: f('Identity document'), idNumber: f('Document number'),
+      photo: f('Photo taken'), vehicle: f('Vehicle'), badgeNo: f('Badge'), inAt: f('In'), outAt: f('Out') },
+  },
+  gatePasses: {
+    label: 'Gate passes', needs: 'visitors', see: 'visitors.read', dated: true, classed: true,
+    fields: { ...STUDENT, number: f('Pass number'), date: f('Date', 'date'), leaveAt: f('Leaves at'), reason: f('Reason'), collector: f('Collected by'), returns: f('Comes back'),
+      state: f('State'), outAt: f('Left at'), askedBy: f('Asked by') },
+  },
+  pickups: {
+    label: 'Children collected', needs: 'visitors', see: 'visitors.read', dated: true, classed: true,
+    fields: { ...STUDENT, date: f('Date', 'date'), at: f('Time'), collector: f('Collected by'), relation: f('Relation'), byCode: f('Showed the family’s code'), recordedBy: f('Checked by') },
+  },
 } satisfies Record<string, ReportSource>;
 export type ReportSourceKey = keyof typeof REPORT_SOURCES;
 export const REPORT_SOURCE_KEYS = Object.keys(REPORT_SOURCES) as ReportSourceKey[];
@@ -180,4 +194,10 @@ export const BASE_REGISTERS: ReportDef[] = [
     columns: ['name', 'designation'], pivot: { across: 'day', value: 'status', total: '' } }),
   reg({ key: 'arrangement-register', title: 'Arrangement register', blurb: 'The lessons covered on the day (or the dates chosen): whose class, which period and who took it.', source: 'covers', period: 'today',
     columns: ['date', 'period', 'time', 'class', 'subject', 'teacher', 'coveredBy', 'givenBy'], sort: [{ field: 'date', desc: false }, { field: 'time', desc: false }, { field: 'class', desc: false }] }),
+  reg({ key: 'visitor-register', title: 'Visitor register', blurb: 'Everyone who came in on the day (or the dates chosen): who, why, whom they met, their document and their times.', source: 'visitors', period: 'today',
+    columns: ['date', 'badgeNo', 'name', 'phone', 'purpose', 'host', 'idType', 'idNumber', 'inAt', 'outAt'], sort: [{ field: 'date', desc: false }, { field: 'inAt', desc: false }] }),
+  reg({ key: 'gate-pass-register', title: 'Gate pass register', blurb: 'Every child who left early on a pass: when, why, who collected them and whether they came back.', source: 'gatePasses', period: 'month',
+    columns: ['date', 'number', 'student', 'class', 'leaveAt', 'reason', 'collector', 'returns', 'outAt'], where: [{ field: 'state', op: 'in', value: ['approved', 'left'] }], sort: [{ field: 'date', desc: false }, { field: 'leaveAt', desc: false }] }),
+  reg({ key: 'pickup-register', title: 'Pick-up register', blurb: 'Each child collected at the gate: by whom, at what time, and how they were checked.', source: 'pickups', period: 'today',
+    columns: ['date', 'at', 'student', 'class', 'collector', 'relation', 'byCode', 'recordedBy'], sort: [{ field: 'date', desc: false }, { field: 'at', desc: false }] }),
 ];

@@ -249,6 +249,7 @@ class _PersonSheetState extends State<_PersonSheet> {
   final _name = TextEditingController();
   final _relation = TextEditingController();
   final _phone = TextEditingController();
+  String? _photo;
 
   @override
   void dispose() {
@@ -264,7 +265,7 @@ class _PersonSheetState extends State<_PersonSheet> {
     // With every child unticked there is nobody to collect: Add waits for one, never presses into nothing.
     footer: Obx(() => Btn('gate.add_person', expand: true, loading: _c.busy.value, onPressed: _for.isEmpty ? null : () async {
       if (!SheetBody.valid()) return;
-      final ok = await _c.addPerson(studentIds: _for.toList(), name: _name.text.trim(), relation: _relation.text.trim(), phone: _phone.text.trim());
+      final ok = await _c.addPerson(studentIds: _for.toList(), name: _name.text.trim(), relation: _relation.text.trim(), phone: _phone.text.trim(), photoPath: _photo);
       if (ok) Get.back<void>();
     })),
     child: Column(
@@ -287,6 +288,15 @@ class _PersonSheetState extends State<_PersonSheet> {
         Field(controller: _relation, name: 'relation', label: 'gate.relation'.tr, hint: 'gate.relation_hint'.tr, help: 'field.relation', maxLength: 40, validator: Validators.text(min: 2, max: 40)),
         const SizedBox(height: kFormGap),
         Field(controller: _phone, name: 'phone', label: 'gate.phone_optional'.tr, help: 'field.phone_optional', keyboard: TextInputType.phone, maxLength: 24, validator: (v) => Validators.phone(v, optional: true)),
+        const SizedBox(height: kFormGap),
+        // Their photo, for the gate to see it is them: needed where the school asks for one.
+        ProblemSpot(const ['photoFileId'], watch: _photo, child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _photo == null
+              ? Btn(_c.view.value?.photoRequired ?? false ? 'gate.take_photo' : 'gate.take_photo_optional', icon: PhosphorIconsRegular.camera, kind: BtnKind.quiet,
+                  onPressed: () async { final p = await _c.takePhoto(); if (p != null) setState(() => _photo = p); })
+              : Chip2('gate.photo_taken'.tr, icon: PhosphorIconsRegular.x, onTap: () => setState(() => _photo = null)),
+        )),
       ],
     ),
   );

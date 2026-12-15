@@ -1,6 +1,6 @@
 import { readXlsx } from '@tangent/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addDays, schoolToday } from '@tangent/contracts';
+import { addDays, schoolList, schoolToday, DEFAULT_ID_TYPES } from '@tangent/contracts';
 import { startHarness, type Harness } from './harness.js';
 
 // The five modules of the one shot: staff attendance and leave, the class diary, parent-teacher meetings, visitors with gate
@@ -402,6 +402,9 @@ describe('parent-teacher meetings', () => {
 });
 
 describe('visitors, gate passes and pick-up', () => {
+  // The plain flow first: the India pack asks for a visitor's photo and document and named people at pick-up, tested on their own below.
+  const PLAIN = { 'visitors.require': [], 'visitors.pickupNamedOnly': false, 'visitors.pickupPhoto': false };
+  beforeAll(() => h.setSettings(PLAIN));
   it('signs a visitor in with a badge and out once; an invitation waits for its day and, where asked, for approval', async () => {
     const v = await call(admin, 'POST', '/v1/visitors', { name: 'Grace Lin', phone: '', purpose: 'meeting', hostId: kavita, expectedOn: null });
     expect(v.status).toBe(200);
@@ -463,6 +466,36 @@ describe('visitors, gate passes and pick-up', () => {
     const named = await call(parent, 'POST', '/v1/f/pickup-people', { studentIds: [aarav], name: 'Sam Rivera', relation: 'Neighbour', phone: '' });
     expect(named.json.some((x: any) => x.name === 'Sam Rivera')).toBe(true);
     expect((await call(parent, 'POST', '/v1/f/pickup-people', { studentIds: ['stu_nobody'], name: 'Sam Rivera', relation: 'Neighbour' })).status).toBe(404);
+  });
+
+  it('asks for what the school requires: a visitor’s photo and document, and only named people, with photos, at pick-up', async () => {
+    await h.setSettings({ 'visitors.require': ['photo', 'id'], 'visitors.pickupNamedOnly': true, 'visitors.pickupPhoto': true });
+    try {
+      // At the desk: not in without the photo and the document; an invitation waits for them when they arrive.
+      const bare = await call(admin, 'POST', '/v1/visitors', { name: 'Asha Rao', purpose: 'meeting', expectedOn: null });
+      expect(bare.status).toBe(400);
+      expect(Object.keys(bare.json.fields).sort()).toEqual(['idNumber', 'idType', 'photoFileId']);
+      const inv = await call(admin, 'POST', '/v1/visitors', { name: 'Asha Rao', purpose: 'meeting', expectedOn: today() });
+      expect(inv.json.state).toBe('invited');
+      expect((await call(admin, 'POST', `/v1/visitors/${inv.json.id}/in`)).status).toBe(400);
+      // The school's documents as the server reads them (a pack's names become keys).
+      const raw = (await h.schoolSql("select value from settings where key = 'visitors.idTypes'"))[0]?.value ?? DEFAULT_ID_TYPES;
+      const ids = schoolList(DEFAULT_ID_TYPES).parse(raw).map((x) => x.key);
+      const photo = (await h.schoolSql("insert into files (id, kind, owner_id, name, mime, bytes, storage_key, status) values ('fil_visreq', 'visitor_photo', 'x', 'a.jpg', 'image/jpeg', 1, 'k', 'clean') returning id"))[0].id;
+      const saved = await call(admin, 'PUT', `/v1/visitors/${inv.json.id}`, { name: 'Asha Rao', purpose: 'meeting', idType: ids[0], idNumber: '1234', photoFileId: photo, expectedOn: today() });
+      expect(saved.status, saved.text).toBe(200);
+      const went = await call(admin, 'POST', `/v1/visitors/${inv.json.id}/in`);
+      expect(went.json.state, went.text).toBe('in');
+      // Pick-up: a family's code alone is not enough, and a person is named with a photo.
+      const mine = (await call(parent, 'GET', '/v1/f/gate-pass')).json;
+      expect(mine.photoRequired).toBe(true);
+      const nope = await call(admin, 'POST', '/v1/pickup', { studentId: aarav, name: 'Uncle', code: mine.code });
+      expect([nope.status, Object.keys(nope.json.fields ?? {})]).toEqual([400, ['pickupId']]);
+      const noPhoto = await call(parent, 'POST', '/v1/f/pickup-people', { studentIds: [aarav], name: 'Rina Shah', relation: 'Aunt' });
+      expect([noPhoto.status, Object.keys(noPhoto.json.fields ?? {})]).toEqual([400, ['photoFileId']]);
+    } finally {
+      await h.setSettings(PLAIN);
+    }
   });
 
   it('writes a late arrival once a day and lists everyone on site', async () => {

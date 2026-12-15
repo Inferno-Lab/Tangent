@@ -454,10 +454,13 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   // Visitors
   'visitors.purposes': { group: 'visitors', label: 'Why visitors come', kind: 'list', max: 30 },
   'visitors.idTypes': { group: 'visitors', label: 'Identity documents the desk accepts', kind: 'list', max: 20 },
-  'visitors.invitesNeedApproval': { group: 'visitors', label: 'Visitors staff invite need approval', kind: 'bool', help: 'Their pass is sent once the school’s steps for visitors approve them.' },
+  'visitors.invitesNeedApproval': { group: 'visitors', label: 'A visitor invited by staff waits for approval', kind: 'bool', help: 'Their pass is sent once the school’s steps for visitors approve them.' },
   'visitors.badgeNumber': { group: 'visitors', label: 'Visitor badge numbers', kind: 'text', example: 'VIS-{yyyy}-{seq:4}', help: 'A pattern, like VIS-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
   'visitors.gatePassNumber': { group: 'visitors', label: 'Gate pass numbers', kind: 'text', example: 'GP-{yyyy}-{seq:4}', help: 'A pattern, like GP-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
   'visitors.passConsent': { group: 'visitors', label: 'A gate pass the school starts needs the family’s OK', kind: 'bool', help: 'The family answers in the app before the pass goes for approval.' },
+  'visitors.require': { group: 'visitors', label: 'Before a visitor goes in, the desk takes', kind: 'multi', options: [['photo', 'Their photo'], ['id', 'Their identity document']], help: 'A visitor is not signed in without them. Some boards’ safety rules ask for both.' },
+  'visitors.pickupNamedOnly': { group: 'visitors', label: 'Only the people a family named collect a child', kind: 'bool', help: 'The gate lets a child go only with someone on the family’s list; the family’s code alone is not enough.' },
+  'visitors.pickupPhoto': { group: 'visitors', label: 'Each person named to collect a child has a photo', kind: 'bool', help: 'A family adds a photo with each person, so the gate can see it is them.' },
   'visitors.pickupCode': { group: 'visitors', label: 'The gate asks for the family’s pick-up code', kind: 'bool', help: 'Families show a code from the app; whoever collects a child is checked against the people the family named.' },
 
   // Certificates

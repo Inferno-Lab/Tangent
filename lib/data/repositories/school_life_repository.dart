@@ -67,8 +67,11 @@ class SchoolLifeRepository {
 
   Future<void> cancelGatePass(String id) => _r.post('/gate-pass/$id/cancel', const {});
 
-  Future<void> addPickupPerson({required List<String> studentIds, required String name, required String relation, String phone = ''}) =>
-      _r.post('/pickup-people', {'studentIds': studentIds, 'name': name, 'relation': relation, 'phone': phone});
+  /// [photoPath]: their photo, uploaded first, for the gate to see it is them.
+  Future<void> addPickupPerson({required List<String> studentIds, required String name, required String relation, String phone = '', String? photoPath}) async {
+    final photo = photoPath == null ? null : await _r.client.upload(kind: 'pickup_photo', ownerId: 'pickup:${studentIds.first}', path: photoPath);
+    await _r.post('/pickup-people', {'studentIds': studentIds, 'name': name, 'relation': relation, 'phone': phone, 'photoFileId': photo});
+  }
 
   Future<void> removePickupPerson(String id) => _r.delete('/pickup-people/$id');
 

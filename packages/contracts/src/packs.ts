@@ -277,6 +277,10 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
       { key: 'coscholastic', name: 'Co-scholastic' }, { key: 'internal', name: 'Internal only' }],
     'calendar.weekStarts': 'mon', 'calendar.weeklyOff': ['sun'], 'calendar.weeksOffDay': 'sat', 'calendar.weeksOff': ['2', '4'], 'leave.reasons': ['Unwell', 'Family function', 'Travel', 'Appointment', 'Other'],
     'visitors.idTypes': ['Aadhaar card', 'Driving licence', 'Passport', 'Voter ID', 'PAN card', 'Other'],
+    // The board's safety rules: every visitor's photo and document, and only the named people, with photos, collect a child.
+    'visitors.require': ['photo', 'id'],
+    'visitors.pickupNamedOnly': true,
+    'visitors.pickupPhoto': true,
     'fees.refundApprovalAbove': 5000, 'app.languages': ['en', 'hi', 'gu'],
     'tax.name': 'GST', 'tax.numberLabel': 'GSTIN', 'tax.code': '999293', 'tax.codeLabel': 'SAC', 'tax.ratePct': 18, 'tax.inclusive': true,
     // An RTE free seat (Right to Education Act, section 12(1)(c)): the child pays nothing on any head that takes concessions; the

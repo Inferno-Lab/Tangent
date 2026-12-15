@@ -99,8 +99,8 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'leave', title: 'Leave', help: 'The kinds of leave, how many days each, and when the leave year starts.', keys: ['staffLeave.types', 'staffLeave.year'] },
   ],
   visitors: [
-    { key: 'visits', title: 'Visits', help: 'Why people visit, the ID they show, their badge numbers and invitations.', keys: ['visitors.purposes', 'visitors.idTypes', 'visitors.badgeNumber', 'visitors.invitesNeedApproval'] },
-    { key: 'passes', title: 'Gate passes and pick-up', help: 'Leaving early, the family’s say in it, and the code at pick-up.', keys: ['visitors.gatePassNumber', 'visitors.passConsent', 'visitors.pickupCode'] },
+    { key: 'visits', title: 'Visits', help: 'Why people visit, the ID they show, their badge numbers and invitations.', keys: ['visitors.purposes', 'visitors.idTypes', 'visitors.badgeNumber', 'visitors.invitesNeedApproval', 'visitors.require'] },
+    { key: 'passes', title: 'Gate passes and pick-up', help: 'Leaving early, the family’s say in it, and the code at pick-up.', keys: ['visitors.gatePassNumber', 'visitors.passConsent', 'visitors.pickupCode', 'visitors.pickupNamedOnly', 'visitors.pickupPhoto'] },
   ],
   chat: [
     { key: 'who', title: 'Who can write to whom', help: 'Which staff families and students can start a conversation with.', keys: ['chat.familiesWriteTo', 'chat.studentsWriteTo'] },

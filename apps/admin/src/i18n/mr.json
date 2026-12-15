@@ -2253,5 +2253,17 @@
  "admin.event_results.ask": "मागा",
  "admin.event_results.cancel": "रद्द करा",
  "admin.event_results.close": "बंद करा",
- "admin.event_results.save": "सेव्ह करा"
+ "admin.event_results.save": "सेव्ह करा",
+ "admin.visitors.arriving": "{name} आले आहेत",
+ "admin.visitors.arriving_body": "शाळा आत जाण्यापूर्वी अभ्यागताचा फोटो आणि कागदपत्र मागते. जे राहिले आहे ते जोडा, मग साइन इन करा.",
+ "admin.visitors.choose_document": "त्यांचे कागदपत्र निवडा",
+ "admin.visitors.take_their_photo": "त्यांचा फोटो घ्या",
+ "admin.visitors.nobody_named_yet": "कुटुंबाने अजून या मुलाला घेण्यासाठी कोणाचे नाव दिलेले नाही.",
+ "admin.visitors.add_someone": "कोणाला तरी जोडा",
+ "admin.visitors.add_someone_for": "{name} ला कोण घेऊन जाऊ शकते",
+ "admin.visitors.their_name": "त्यांचे नाव",
+ "admin.visitors.who_they_are": "ते कोण आहेत",
+ "admin.visitors.who_they_are_example": "काका, शेजारी, ड्रायव्हर…",
+ "admin.visitors.add_them": "जोडा",
+ "admin.visitors.person_added": "जोडले. गेटला ते यादीत दिसतील."
 }

@@ -1,4 +1,4 @@
-import { REPORT_SOURCES, fieldLabel, fmtDate, fmtMoney, fmtNumber, ownText, schoolToday, tx, type ReportFieldKind, type ReportData, type ReportDef, type ReportFilter, type ReportQuery, type ReportSourceKey, type SourceField } from '@tangent/contracts';
+import { REPORT_SOURCES, fieldLabel, fmtDate, fmtMoney, fmtNumber, ownText, schoolToday, schoolZone, tx, type ReportFieldKind, type ReportData, type ReportDef, type ReportFilter, type ReportQuery, type ReportSourceKey, type SourceField } from '@tangent/contracts';
 import type { TenantCtx } from '../tenancy/tenant.js';
 
 /**
@@ -106,6 +106,26 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
       teacher: `coalesce(ut.name, '')`, coveredBy: 'uc.name', givenBy: `coalesce(ub.name, '')` },
     date: 'x.date', classId: 'ts.class_id',
   },
+  // {tz}: the school's time zone, bound when the report runs, so a time reads as the school's clock.
+  visitors: {
+    from: `visitors v left join users h on h.id = v.host_id where v.in_at is not null`,
+    fields: { date: '(v.in_at at time zone {tz})::date', name: 'v.name', phone: 'v.phone', purpose: 'v.purpose', host: `coalesce(h.name, '')`, idType: 'v.id_type', idNumber: 'v.id_number',
+      photo: `case when v.photo_file_id is null then 'no' else 'yes' end`, vehicle: 'v.vehicle', badgeNo: `coalesce(v.badge_no, '')`,
+      inAt: `to_char(v.in_at at time zone {tz}, 'HH24:MI')`, outAt: `coalesce(to_char(v.out_at at time zone {tz}, 'HH24:MI'), '')` },
+    date: '(v.in_at at time zone {tz})::date',
+  },
+  gatePasses: {
+    from: `gate_passes g join students s on s.id = g.student_id join classes c on c.id = s.class_id where true`,
+    fields: { ...STUDENT, number: `coalesce(g.number, '')`, date: '(g.leave_at at time zone {tz})::date', leaveAt: `to_char(g.leave_at at time zone {tz}, 'HH24:MI')`, reason: 'g.reason',
+      collector: 'g.collector', returns: `case when g.returns then 'yes' else 'no' end`, state: 'g.state', outAt: `coalesce(to_char(g.out_at at time zone {tz}, 'HH24:MI'), '')`, askedBy: 'g.requested_by_name' },
+    date: '(g.leave_at at time zone {tz})::date', classId: 's.class_id',
+  },
+  pickups: {
+    from: `pickups k join students s on s.id = k.student_id join classes c on c.id = s.class_id left join pickup_people pp on pp.id = k.pickup_id left join users ur on ur.id = k.recorded_by where true`,
+    fields: { ...STUDENT, date: '(k.at at time zone {tz})::date', at: `to_char(k.at at time zone {tz}, 'HH24:MI')`, collector: 'k.name', relation: `coalesce(pp.relation, '')`,
+      byCode: `case when k.by_code then 'yes' else 'no' end`, recordedBy: `coalesce(ur.name, '')` },
+    date: '(k.at at time zone {tz})::date', classId: 's.class_id',
+  },
 };
 
 const kindOf = (src: ReportSourceKey, key: string): ReportFieldKind => (REPORT_SOURCES[src].fields as Record<string, SourceField>)[key]?.kind ?? 'text';
@@ -125,7 +145,7 @@ function span(def: ReportDef, q: ReportQuery): [string, string] | null {
 
 /** What one row of a list or a register is, for its count. */
 const rowsAre = (s: ReportSourceKey): string => ({
-  students: tx('Students'), payments: tx('Receipts'), invoices: tx('Fees'), certificates: tx('Certificates'), attendance: tx('Students'), marks: tx('Students'), papers: tx('Papers'), books: tx('Books'), copies: tx('Copies'), loans: tx('Loans'), riders: tx('Riders'), staffAttendance: tx('Staff'), covers: tx('Lessons'),
+  students: tx('Students'), payments: tx('Receipts'), invoices: tx('Fees'), certificates: tx('Certificates'), attendance: tx('Students'), marks: tx('Students'), papers: tx('Papers'), books: tx('Books'), copies: tx('Copies'), loans: tx('Loans'), riders: tx('Riders'), staffAttendance: tx('Staff'), visitors: tx('Visitors'), gatePasses: tx('Gate passes'), pickups: tx('Children collected'), covers: tx('Lessons'),
 })[s];
 /** A class sorts as the school lists them (by grade, then name), not as text ("10 A" before "8 A"). */
 const CLASS_ORDER = 'c.grade, c.name';
@@ -170,7 +190,8 @@ export async function runReport(t: TenantCtx, def: ReportDef, q: ReportQuery, wo
   const by = (k: string, desc = false) => (k === 'class' && src.fields.class === 'c.name' ? CLASS_ORDER.split(', ').map((e) => `${e} ${desc ? 'desc' : 'asc'}`).join(', ') : `${col(k)} ${desc ? 'desc' : 'asc'} nulls last`);
   const order = [...def.sort.map((s) => by(s.field, s.desc)), ...def.columns.map((k) => by(k))].join(', ');
   const sql = `select ${select} from ${src.from}${where.length ? ` and ${where.join(' and ')}` : ''} order by ${order}${def.limit && !def.group && !def.pivot ? ` limit ${def.limit}` : ''}`;
-  const rows = (await t.pool.query<Record<string, unknown>>(sql, values)).rows;
+  const tz = sql.includes('{tz}') ? bind(schoolZone()) : '';
+  const rows = (await t.pool.query<Record<string, unknown>>(sql.replaceAll('{tz}', tz), values)).rows;
   // Words come after the query: filters and groups work on the keys, the reader sees the names.
   for (const k of fieldsUsed) {
     const w = words[k];

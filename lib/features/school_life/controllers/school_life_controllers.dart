@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/services/auth_service.dart';
@@ -254,12 +255,26 @@ class GatePassController extends GetxController with Loadable {
     if (await _act(() => _repo.cancelGatePass(p.id), done: 'gate.cancelled')) await load();
   }
 
-  Future<bool> addPerson({required List<String> studentIds, required String name, required String relation, String phone = ''}) async {
+  Future<bool> addPerson({required List<String> studentIds, required String name, required String relation, String phone = '', String? photoPath}) async {
+    if (photoPath == null && (view.value?.photoRequired ?? false)) {
+      showProblems(const {'photoFileId': 'gate.photo_needed'});
+      return false;
+    }
     busy.value = true;
-    final ok = await _act(() => _repo.addPickupPerson(studentIds: studentIds, name: name, relation: relation, phone: phone), done: 'gate.person_added');
+    final ok = await _act(() => _repo.addPickupPerson(studentIds: studentIds, name: name, relation: relation, phone: phone, photoPath: photoPath), done: 'gate.person_added');
     busy.value = false;
     if (ok) await load();
     return ok;
+  }
+
+  /// A photo of the person being named, from the camera; null when none was taken.
+  Future<String?> takePhoto() async {
+    try {
+      return (await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80, maxWidth: 1600))?.path;
+    } on Exception {
+      ToastHelper.show('gate.photo_failed', kind: ToastKind.error);
+      return null;
+    }
   }
 
   Future<void> removePerson(PickupPerson p) async {

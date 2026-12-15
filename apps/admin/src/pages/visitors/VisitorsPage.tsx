@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_ID_TYPES, DEFAULT_VISITOR_PURPOSES, listOptions, schoolInstant, schoolToday, type CustomFieldsSetting, type CustomValues, type GatePassRow, type ListItem, type VisitorInput, type VisitorRow, shownFields } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
-import { AreaField, CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
+import { AreaField, CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, ErrorLine, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
-import { AddBtn, StudentPick, dateLabel, openPdf, problem, stamp, useCountry, useSetting } from '../../app/kit';
+import { AddBtn, Photo, StudentPick, dateLabel, openPdf, problem, stamp, useCountry, useSetting } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 
 type Tab = 'today' | 'expected' | 'passes' | 'pickup' | 'late' | 'roll';
@@ -52,10 +52,15 @@ function Visitors({ view, desk, say }: { view: 'today' | 'expected'; desk: boole
     onSuccess: (v, x) => { void qc.invalidateQueries({ queryKey: ['visitors'] }); say(x.what === 'in' ? t('admin.visitors.signed_in', { name: v.name, badge: v.badgeNo ?? '' }) : x.what === 'out' ? t('admin.visitors.signed_out', { name: v.name }) : t('admin.visitors.visit_cancelled')); },
     onError: (e) => say((e as Error).message, 'bad'),
   });
-  const find = useMutation({ mutationFn: () => app.api.visitors.byCode(code), onSuccess: (v) => { setCode(''); act.mutate({ v, what: 'in' }); } });
+  // A visitor without what the school requires (visitors.require) is completed at the desk before they go in.
+  const need = useSetting<string[]>('visitors.require', []);
+  const [arriving, setArriving] = useState<VisitorRow | null>(null);
+  const arrive = (v: VisitorRow) => ((need.includes('photo') && !v.photoFileId) || (need.includes('id') && (!v.idType || !v.idNumber)) ? setArriving(v) : act.mutate({ v, what: 'in' }));
+  const find = useMutation({ mutationFn: () => app.api.visitors.byCode(code), onSuccess: (v) => { setCode(''); arrive(v); } });
   const rows = list.data ?? [];
-  if (list.data && !rows.length && !q) return <EmptyState scene={view === 'today' ? 'visitors' : 'expected'} />;
-  return (
+  const dialog = arriving && <VisitorDialog invite={false} arriving={arriving} onClose={() => setArriving(null)} onDone={(m) => { setArriving(null); say(m); }} />;
+  if (list.data && !rows.length && !q) return <><EmptyState scene={view === 'today' ? 'visitors' : 'expected'} />{dialog}</>;
+  return (<>
     <Card style={{ padding: 0 }} chip={<div className="frow">
       <div style={{ width: 200 }}><Field placeholder={t('admin.visitors.search_example')} label={t('admin.visitors.search')} value={q} onChange={setQ} maxLength={60} /></div>
       {view === 'expected' && desk && <>
@@ -76,15 +81,17 @@ function Visitors({ view, desk, say }: { view: 'today' | 'expected'; desk: boole
           <span className={`chip ${v.state === 'in' ? 'g' : v.state === 'pending' ? 'a' : ''}`}>{v.state === 'in' ? t('admin.visitors.on_site') : v.state === 'out' ? t('admin.visitors.gone') : v.state === 'pending' ? t('admin.visitors.waiting_for_approval') : t('admin.visitors.invited')}</span>
           {v.badgeNo && <button className="btn sm" onClick={() => void openPdf(app.api.visitors.badge(v.id)).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.visitors.badge')}</button>}
           {desk && v.state === 'in' && <button className="btn sm pri" disabled={busyFor(act, v)} onClick={() => act.mutate({ v, what: 'out' })}>{t('admin.visitors.sign_out')}</button>}
-          {desk && v.state === 'invited' && <button className="btn sm pri" disabled={busyFor(act, v)} onClick={() => act.mutate({ v, what: 'in' })}>{t('admin.visitors.arrived')}</button>}
+          {desk && v.state === 'invited' && <button className="btn sm pri" disabled={busyFor(act, v)} onClick={() => arrive(v)}>{t('admin.visitors.arrived')}</button>}
           {desk && (v.state === 'invited' || v.state === 'pending') && <button className="btn sm" disabled={busyFor(act, v)} onClick={() => confirmFirst({ title: t('admin.visitors.cancel_visit_q'), body: t('admin.visitors.cancel_visit_q_body'), yes: t('admin.visitors.cancel_visit_q_yes') }, () => act.mutate({ v, what: 'cancel' }))}>{t('admin.visitors.cancel')}</button>}
         </div>
       ))}
     </Card>
-  );
+    {dialog}
+  </>);
 }
 
-function VisitorDialog({ invite, onClose, onDone }: { invite: boolean; onClose: () => void; onDone: (m: string) => void }) { const app = useApp();
+/** Signs someone in or invites them; `arriving`: an invited visitor completed with what the school requires, then signed in. */
+function VisitorDialog({ invite, arriving, onClose, onDone }: { invite: boolean; arriving?: VisitorRow; onClose: () => void; onDone: (m: string) => void }) { const app = useApp();
   const qc = useQueryClient();
   const shake = useShake();
   const purposes = listOptions(useSetting<ListItem[]>('visitors.purposes', DEFAULT_VISITOR_PURPOSES));
@@ -92,17 +99,27 @@ function VisitorDialog({ invite, onClose, onDone }: { invite: boolean; onClose: 
   const defs = shownFields(useSetting<CustomFieldsSetting>('fields.custom', {}).visitor);
   const country = useCountry();
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list() });
-  const [f, setF] = useState<VisitorInput>({ name: '', phone: '', purpose: purposes[0]?.key ?? '', hostId: null, idType: '', idNumber: '', photoFileId: null, vehicle: '', note: '', custom: {}, expectedOn: invite ? schoolToday() : null });
+  const need = useSetting<string[]>('visitors.require', []);
+  const [f, setF] = useState<VisitorInput>(() => arriving
+    ? { name: arriving.name, phone: arriving.phone, purpose: arriving.purpose, hostId: arriving.hostId, idType: arriving.idType, idNumber: arriving.idNumber, photoFileId: arriving.photoFileId,
+      vehicle: arriving.vehicle, note: arriving.note, custom: arriving.custom, expectedOn: arriving.expectedOn }
+    : { name: '', phone: '', purpose: purposes[0]?.key ?? '', hostId: null, idType: '', idNumber: '', photoFileId: null, vehicle: '', note: '', custom: {}, expectedOn: invite ? schoolToday() : null });
   const [photo, setPhoto] = useState<File | null>(null);
   const [err, setErr] = useState<Record<string, string>>({});
   const put = (p: Partial<VisitorInput>) => { setF({ ...f, ...p }); setErr({}); };
   const save = useMutation({
-    mutationFn: async () => app.api.visitors.add({ ...f, photoFileId: photo ? (await uploadFile(app.api, 'visitor_photo', 'desk', photo)).id : null }),
+    mutationFn: async () => {
+      const b = { ...f, photoFileId: photo ? (await uploadFile(app.api, 'visitor_photo', 'desk', photo)).id : f.photoFileId };
+      if (!arriving) return app.api.visitors.add(b);
+      await app.api.visitors.save(arriving.id, b);
+      return app.api.visitors.signIn(arriving.id);
+    },
     onSuccess: (v) => { void qc.invalidateQueries({ queryKey: ['visitors'] }); onDone(v.state === 'in' ? t('admin.visitors.signed_in', { name: v.name, badge: v.badgeNo ?? '' }) : t('admin.visitors.invited_n', { name: v.name, code: v.code ?? '' })); },
     onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   return (
-    <Dialog title={invite ? t('admin.visitors.invite_a_visitor') : t('admin.visitors.sign_someone_in')} onClose={onClose} width={620} shake={shake.cls}>
+    <Dialog title={arriving ? t('admin.visitors.arriving', { name: arriving.name }) : invite ? t('admin.visitors.invite_a_visitor') : t('admin.visitors.sign_someone_in')} onClose={onClose} width={620} shake={shake.cls}>
+      {arriving && <div className="help" style={{ marginTop: 0, marginBottom: 12 }}>{t('admin.visitors.arriving_body')}</div>}
       <div className="stack">
         <div className="two">
           <Field placeholder={t('admin.visitors.name_example')} label={t('admin.visitors.name')} value={f.name} error={err.name} maxLength={80} onChange={(v) => put({ name: v })} />
@@ -114,21 +131,25 @@ function VisitorDialog({ invite, onClose, onDone }: { invite: boolean; onClose: 
             options={[{ value: '', label: t('admin.visitors.nobody_in_particular') }, ...(staff.data ?? []).map((s) => ({ value: s.id, label: s.name }))]} />
         </div>
         <div className="two">
-          <SelectField label={t('admin.visitors.id_document')} value={f.idType} error={err.idType} onChange={(v) => put({ idType: v })} options={[{ value: '', label: t('admin.visitors.none_shown') }, ...ids.map((p) => ({ value: p.key, label: p.name }))]} />
-          <Field placeholder={t('admin.visitors.id_number_example')} label={t('admin.visitors.id_number')} value={f.idNumber} maxLength={40} onChange={(v) => put({ idNumber: v })} />
+          <SelectField label={t('admin.visitors.id_document')} value={f.idType} error={err.idType} onChange={(v) => put({ idType: v })} options={[{ value: '', label: need.includes('id') ? t('admin.visitors.choose_document') : t('admin.visitors.none_shown') }, ...ids.map((p) => ({ value: p.key, label: p.name }))]} />
+          <Field placeholder={t('admin.visitors.id_number_example')} label={t('admin.visitors.id_number')} value={f.idNumber} error={err.idNumber} maxLength={40} onChange={(v) => put({ idNumber: v })} />
         </div>
-        {invite && <DateField label={t('admin.visitors.expected_on')} value={f.expectedOn ?? schoolToday()} min={schoolToday()} error={err.expectedOn} onChange={(v) => put({ expectedOn: v })} />}
+        {invite && !arriving && <DateField label={t('admin.visitors.expected_on')} value={f.expectedOn ?? schoolToday()} min={schoolToday()} error={err.expectedOn} onChange={(v) => put({ expectedOn: v })} />}
         <Field placeholder={t('admin.visitors.vehicle_optional_example')} label={t('admin.visitors.vehicle_optional')} value={f.vehicle} maxLength={20} onChange={(v) => put({ vehicle: v })} />
         <CustomFieldInputs defs={defs} values={f.custom as CustomValues} onChange={(custom) => put({ custom })} errors={Object.fromEntries(Object.entries(err).filter(([k]) => k.startsWith('custom.')).map(([k, m]) => [k.slice(7), m]))} />
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <FilePick accept="image/jpeg,image/png,image/webp" className="btn sm" onPick={setPhoto}>{photo ? t('admin.visitors.another_photo') : t('admin.visitors.add_a_photo')}</FilePick>
-          {photo && <small className="help" style={{ margin: 0 }}>{photo.name}</small>}
+        <div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            {f.photoFileId && !photo && <Photo id={f.photoFileId} alt={f.name} size={42} />}
+            <FilePick accept="image/jpeg,image/png,image/webp" className="btn sm" onPick={(x) => { setPhoto(x); setErr({}); }}>{photo || f.photoFileId ? t('admin.visitors.another_photo') : need.includes('photo') ? t('admin.visitors.take_their_photo') : t('admin.visitors.add_a_photo')}</FilePick>
+            {photo && <small className="help" style={{ margin: 0 }}>{photo.name}</small>}
+          </div>
+          {err.photoFileId && <ErrorLine>{err.photoFileId}</ErrorLine>}
         </div>
         <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('admin.visitors.cancel')}</button>
-        <button className="btn pri" disabled={save.isPending || f.name.trim().length < 2} onClick={() => save.mutate()}>{invite ? t('admin.visitors.send_the_pass') : t('admin.visitors.sign_in')}</button>
+        <button className="btn pri" disabled={save.isPending || f.name.trim().length < 2} onClick={() => save.mutate()}>{invite && !arriving ? t('admin.visitors.send_the_pass') : t('admin.visitors.sign_in')}</button>
       </div>
     </Dialog>
   );
@@ -198,11 +219,53 @@ function PassDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: stri
   );
 }
 
+/** The desk names someone who may collect a child (the family names them in the app too); a photo where the school asks for one. */
+function PersonDialog({ student, onClose, onDone }: { student: { id: string; name: string }; onClose: () => void; onDone: () => void }) { const app = useApp();
+  const qc = useQueryClient();
+  const shake = useShake();
+  const photoNeeded = useSetting<boolean>('visitors.pickupPhoto', false);
+  const country = useCountry();
+  const [f, setF] = useState({ name: '', relation: '', phone: '' });
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [err, setErr] = useState<Record<string, string>>({});
+  const save = useMutation({
+    mutationFn: async () => app.api.visitors.addPerson({ studentIds: [student.id], ...f,
+      photoFileId: photo ? (await uploadFile(app.api, 'pickup_photo', `pickup:${student.id}`, photo)).id : null }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['pickup-people'] }); onDone(); },
+    onError: (e) => { setErr(problem(e)); shake.hit(); },
+  });
+  return (
+    <Dialog title={t('admin.visitors.add_someone_for', { name: student.name })} onClose={onClose} width={560} shake={shake.cls}>
+      <div className="stack">
+        <div className="two">
+          <Field label={t('admin.visitors.their_name')} placeholder={t('admin.visitors.collected_by_name_example')} value={f.name} error={err.name} maxLength={80} onChange={(v) => setF({ ...f, name: v })} />
+          <Field label={t('admin.visitors.who_they_are')} placeholder={t('admin.visitors.who_they_are_example')} value={f.relation} error={err.relation} maxLength={40} onChange={(v) => setF({ ...f, relation: v })} />
+        </div>
+        <PhoneField country={country} label={t('admin.visitors.phone_optional')} value={f.phone} error={err.phone} onChange={(v) => setF({ ...f, phone: v })} />
+        <div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <FilePick accept="image/jpeg,image/png,image/webp" className="btn sm" onPick={(x) => { setPhoto(x); setErr({}); }}>{photo ? t('admin.visitors.another_photo') : photoNeeded ? t('admin.visitors.take_their_photo') : t('admin.visitors.add_a_photo')}</FilePick>
+            {photo && <small className="help" style={{ margin: 0 }}>{photo.name}</small>}
+          </div>
+          {err.photoFileId && <ErrorLine>{err.photoFileId}</ErrorLine>}
+        </div>
+        <FormError err={err} />
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+        <button className="btn" onClick={onClose}>{t('admin.visitors.cancel')}</button>
+        <button className="btn pri" disabled={save.isPending} onClick={() => save.mutate()}>{t('admin.visitors.add_them')}</button>
+      </div>
+    </Dialog>
+  );
+}
+
 /** At the gate at home time: check the family's code (or a named person), record who collected whom; and keep the named people. */
 function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp();
   const qc = useQueryClient();
   const [code, setCode] = useState('');
   const [found, setFound] = useState<Awaited<ReturnType<typeof app.api.visitors.check>> | null>(null);
+  // Only the people a family named collect a child (visitors.pickupNamedOnly): the code finds them, it does not stand in for them.
+  const namedOnly = useSetting<boolean>('visitors.pickupNamedOnly', false);
   const [who, setWho] = useState<Record<string, string>>({});
   const today = useQuery({ queryKey: ['pickups', schoolToday()], queryFn: () => app.api.visitors.pickups(schoolToday()) });
   const check = useMutation({ mutationFn: () => app.api.visitors.check(code), onSuccess: setFound, onError: () => setFound(null) });
@@ -213,7 +276,9 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
   });
   const [student, setStudent] = useState<{ id: string; name: string; className: string } | null>(null);
   const people = useQuery({ queryKey: ['pickup-people', student?.id], queryFn: () => app.api.visitors.people(student!.id), enabled: !!student });
+  const [adding, setAdding] = useState(false);
   return <>
+    {adding && student && <PersonDialog student={student} onClose={() => setAdding(false)} onDone={() => { setAdding(false); say(t('admin.visitors.person_added')); }} />}
     {desk && (
       <Card title={t('admin.visitors.check_a_code')}>
         <div className="frow" style={{ justifyContent: 'start' }}>
@@ -223,24 +288,35 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
         {found && (
           <div className="stack" style={{ marginTop: 12 }}>
             <div className="help" style={{ margin: 0 }}>{t('admin.visitors.code_of', { name: found.parent })}</div>
-            {found.students.map((s) => (
+            {namedOnly ? found.students.map((s) => { const mine = found.people.filter((p) => p.studentId === s.id);
+              return <div key={s.id} className="stack" style={{ gap: 8 }}>
+                <b>{s.name} · {s.className}</b>
+                {!mine.length ? <EmptyNote icon="people" title={t('admin.visitors.nobody_named_yet')} /> : mine.map((p) => (
+                  <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    {p.photoFileId && <Photo id={p.photoFileId} alt={p.name} size={42} />}
+                    <span style={{ flex: 1, minWidth: 160 }}>{p.name} · {p.relation}</span>
+                    <button className="btn sm pri" disabled={busyFor(record, p.id)} onClick={() => record.mutate({ studentId: s.id, pickupId: p.id, name: p.name, code })}>{t('admin.visitors.collected_by_them')}</button>
+                  </div>
+                ))}
+              </div>; }) : found.students.map((s) => (
               <div key={s.id} className="fend">
                 <b style={{ flex: '0 0 200px' }}>{s.name} · {s.className}</b>
                 <div style={{ width: 220 }}><Field placeholder={t('admin.visitors.collected_by_name_example')} label={t('admin.visitors.collected_by_name')} value={who[s.id] ?? ''} onChange={(v) => setWho({ ...who, [s.id]: v })} maxLength={80} /></div>
                 <button className="btn sm pri" disabled={(who[s.id] ?? '').trim().length < 2 || busyFor(record, s.id)} onClick={() => record.mutate({ studentId: s.id, pickupId: null, name: who[s.id]!, code })}>{t('admin.visitors.collected')}</button>
               </div>
             ))}
-            {!!found.people.length && <small className="help" style={{ margin: 0 }}>{t('admin.visitors.named_people', { names: found.people.map((p) => `${p.name} (${p.relation})`).join(', ') })}</small>}
+            {!namedOnly && !!found.people.length && <small className="help" style={{ margin: 0 }}>{t('admin.visitors.named_people', { names: found.people.map((p) => `${p.name} (${p.relation})`).join(', ') })}</small>}
           </div>
         )}
       </Card>
     )}
-    <Card title={t('admin.visitors.who_may_collect')}>
+    <Card title={t('admin.visitors.who_may_collect')} chip={desk && student ? <button className="btn sm" onClick={() => setAdding(true)}>{t('admin.visitors.add_someone')}</button> : undefined}>
       <StudentPick label={t('admin.visitors.student')} value={student} onChange={setStudent} />
       {student && (
         <div className="stack" style={{ marginTop: 10, gap: 0 }}>
           {!(people.data ?? []).length ? <EmptyNote icon="people" title={t('admin.visitors.nobody_named')} /> : (people.data ?? []).map((p) => (
             <div key={p.id} className="rw" style={{ display: 'flex', gap: 8, alignItems: 'center', height: 'auto', minHeight: 44, padding: '4px 0', flexWrap: 'wrap' }}>
+              {p.photoFileId && <Photo id={p.photoFileId} alt={p.name} size={42} />}
               <span style={{ flex: 1 }}>{p.name} · {p.relation}{p.phone ? ` · ${p.phone}` : ''}</span>
               {desk && <button className="btn sm pri" disabled={busyFor(record, p.id)} onClick={() => record.mutate({ studentId: student.id, pickupId: p.id, name: p.name, code: '' })}>{t('admin.visitors.collected_by_them')}</button>}
               {desk && <button className="btn sm" onClick={() => void app.api.visitors.removePerson(p.id).then(() => qc.invalidateQueries({ queryKey: ['pickup-people'] })).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.visitors.remove')}</button>}

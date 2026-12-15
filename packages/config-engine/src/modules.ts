@@ -525,7 +525,7 @@ export const MODULES: ModuleManifest[] = localized([
       tabs: [{ key: 'today', label: 'On site' }, { key: 'expected', label: 'Expected' }, { key: 'passes', label: 'Gate passes' }, { key: 'pickup', label: 'Pick-up' }, { key: 'late', label: 'Late arrivals' }, { key: 'roll', label: 'Roll call' }],
     })],
     app: [A('quick', 'gatePass', 'Leave early and pick-up', ['parent']), A('quick', 'inviteVisitor', 'Invite a visitor', ['teacher'])],
-    settings: ['visitors.purposes', 'visitors.idTypes', 'visitors.invitesNeedApproval', 'visitors.badgeNumber', 'visitors.gatePassNumber', 'visitors.passConsent', 'visitors.pickupCode'],
+    settings: ['visitors.purposes', 'visitors.idTypes', 'visitors.invitesNeedApproval', 'visitors.badgeNumber', 'visitors.gatePassNumber', 'visitors.passConsent', 'visitors.pickupCode', 'visitors.require', 'visitors.pickupNamedOnly', 'visitors.pickupPhoto'],
     permissions: ['visitors.read', 'visitors.manage'],
     messages: ['visitor.arrived', 'visitor.pass', 'gatepass.consent', 'gatepass.decided', 'pickup.done'],
     imports: ['pickup_people'],

@@ -290,17 +290,21 @@ class PickupPerson {
 
 /// The family's early-leave passes, the day's pick-up code and who they named to collect their children.
 class GatePassView {
-  const GatePassView({required this.code, required this.passes, required this.people});
+  const GatePassView({required this.code, required this.passes, required this.people, this.photoRequired = false});
 
   factory GatePassView.fromJson(Map<String, dynamic> j) => GatePassView(
     code: j['code'] as String?,
     passes: [for (final p in _list(j['passes'])) GatePass.fromJson(p)],
     people: [for (final p in _list(j['people'])) PickupPerson.fromJson(p)],
+    photoRequired: j['photoRequired'] as bool? ?? false,
   );
 
   final String? code;
   final List<GatePass> passes;
   final List<PickupPerson> people;
+
+  /// The school asks for a photo of each person a family names (visitors.pickupPhoto).
+  final bool photoRequired;
 }
 
 class Invite {
