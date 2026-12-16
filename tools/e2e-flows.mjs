@@ -1009,7 +1009,7 @@ await flow('console: migration imports the school’s file after fixing a row in
   await p.goto(`${CONSOLE}/schools/${school.id}/data`, { waitUntil: 'networkidle' });
   const file = p.locator('.rw', { hasText: 'e2e-subjects.csv' });
   await expectVisible(file, 'the file the school sent');
-  await pick(p, p, 'What to import', /Subjects/);
+  await pick(p, p, 'What to import', /\. Subjects$/);
   await file.getByRole('button', { name: 'Open' }).click();
   await expectVisible(p.getByText('The school’s own sheet'), 'the source');
   // The preview's counts are a tile: the number large, its words beside it.
