@@ -131,7 +131,9 @@ describe('backups', () => {
       await pool.query("insert into classes (id, year_id, name, grade, section) values ('c8a', 'ay1', 'Class 8 A', 8, 'A')");
       await pool.query("insert into students (id, admission_no, name, class_id, dob) values ('s1', '2026/0501', 'Tara Joshi', 'c8a', '2013-05-02'), ('s2', '2026/0502', 'Vir Joshi', 'c8a', '2015-01-31')");
       await pool.query(`insert into settings (key, value) values ('notify.rules', '{"fees.reminder":{"sms":true}}')`);
-      const snap = async () => (await pool.query("select (select json_agg(s order by id) from students s) st, (select json_agg(c) from classes c) cl, (select json_agg(a) from academic_years a) ay, (select value from settings where key = 'notify.rules') rules")).rows[0];
+      // A title's trigger makes its copies; a restore puts the saved copies back and must not make them again.
+      await pool.query("insert into library_books (id, title, copies) values ('bk1', 'Malgudi Days', 2)");
+      const snap = async () => (await pool.query("select (select json_agg(s order by id) from students s) st, (select json_agg(c) from classes c) cl, (select json_agg(a) from academic_years a) ay, (select value from settings where key = 'notify.rules') rules, (select json_agg(c order by accession) from library_copies c) cp")).rows[0];
       const before = await snap();
       const gz = await backupDatabase(pool);
       await pool.query("delete from students where id = 's2'");
@@ -141,6 +143,11 @@ describe('backups', () => {
       const r = await restoreDatabase(pool, gz);
       expect(r.rows).toBeGreaterThanOrEqual(5);
       expect(await snap()).toEqual(before);
+      expect(before.cp).toHaveLength(2);
+      // The trigger is on again after the restore: a new title still gets its copies.
+      await pool.query("insert into library_books (id, title, copies) values ('bk2', 'Swami and Friends', 1)");
+      expect((await pool.query("select count(*)::int n from library_copies where book_id = 'bk2'")).rows[0].n).toBe(1);
+      await pool.query("delete from library_books where id = 'bk2'");
       // Backups taken before the streaming format still come back.
       const migrations = (await pool.query('select tag from schema_migrations order by tag')).rows.map((m) => m.tag);
       const v1 = gzipSync(JSON.stringify({ version: 1, migrations, tables: { academic_years: before.ay, classes: before.cl, students: before.st } }));
