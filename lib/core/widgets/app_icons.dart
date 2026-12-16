@@ -68,6 +68,7 @@ abstract final class AppIcons {
   static const IconData timetableOn = PhosphorIconsFill.table;
   static const IconData homeworkOn = PhosphorIconsFill.notebook;
   static const IconData examsOn = PhosphorIconsFill.exam;
+  static const IconData reportCardOn = PhosphorIconsFill.clipboardText;
   static const IconData studentsOn = PhosphorIconsFill.student;
   static const IconData staffOn = PhosphorIconsFill.identificationBadge;
   static const IconData admissionsOn = PhosphorIconsFill.userPlus;

@@ -4,7 +4,7 @@
 // Pages, modules and tabs: regular, and fill when selected.
 export const PAGES = {
   // school admin
-  dashboard: 'squares-four', attendance: 'calendar-check', timetable: 'table', homework: 'notebook', exams: 'exam',
+  dashboard: 'squares-four', attendance: 'calendar-check', timetable: 'table', homework: 'notebook', exams: 'exam', reportCard: 'clipboard-text',
   students: 'student', staff: 'identification-badge', admissions: 'user-plus',
   fees: 'wallet', invoices: 'receipt', payments: 'credit-card', reports: 'chart-bar',
   notices: 'megaphone', messages: 'chat-circle', events: 'confetti', gallery: 'image',
