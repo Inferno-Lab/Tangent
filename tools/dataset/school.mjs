@@ -383,15 +383,17 @@ export function generateSchool({ today = iso(Date.now()), seed = 20261120, perCl
   const diary = [['Date', 'Class', 'Kind', 'Subject', 'Entry', 'Teacher']];
   const NOTES = ['Library books are due back this week.', 'Wear the house T-shirt on Saturday.', 'Bring a water bottle: it is warm this week.', 'Report card signatures are due tomorrow.'];
   const recent = schoolDays.filter((d) => d < today).slice(-24);
+  // Each class's students and lessons once, not filtered again for every day.
+  const pupilsOf = Map.groupBy(active, (y) => y.cls), lessonsOf = Map.groupBy(slots, (x) => `${x.cls}|${x.day}`), dayAt = new Map(schoolDays.map((d, i) => [d, i]));
   for (const [di, d] of recent.entries()) for (const [ci, c] of classes.entries()) {
-    const lessons = slots.filter((x) => x.cls === c.name && x.day === weekday(d) - 1 && !['Art', 'Physical Education', 'Library'].includes(x.sub));
+    const lessons = (lessonsOf.get(`${c.name}|${weekday(d) - 1}`) ?? []).filter((x) => !['Art', 'Physical Education', 'Library'].includes(x.sub));
     const taught = [...new Map(lessons.map((x) => [x.sub, x])).values()];
     for (const [i, x] of [taught[di % taught.length], taught[(di + 2) % taught.length]].filter((y, j, a) => y && a.indexOf(y) === j).entries()) {
       const list = WORK[x.sub] ?? WORK[''];
       const title = list[(di + i) % list.length].replace('{n}', String(2 + ((di * 3 + ci + i) % 40)));
-      const due = schoolDays[schoolDays.indexOf(d) + 2] ?? add(d, 2);
+      const due = schoolDays[dayAt.get(d) + 2] ?? add(d, 2);
       const marked = di < recent.length / 2;
-      for (const [k, st] of active.filter((y) => y.cls === c.name && enrolledOn(y, d)).entries()) {
+      for (const [k, st] of (pupilsOf.get(c.name) ?? []).filter((y) => enrolledOn(y, d)).entries()) {
         const turn = (k * 7 + di * 3 + ci + i) % 20;
         if (turn < 2 || (due >= today && turn < 12)) continue;
         const on = turn < 4 ? add(due, 1) : add(d, 1);
