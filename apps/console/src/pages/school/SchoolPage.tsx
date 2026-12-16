@@ -248,7 +248,7 @@ function Technical({ d, onAct, busy }: { d: SchoolDetail; onAct: (a: ActionKey, 
         <div className="help">{tr('console.school_page.the_whole_database_is_backed')}</div>
         {(backups.data ?? []).map((b) => (
           <div key={b.id} className="kv"><span style={{ overflowWrap: 'anywhere' }}>{when(b.takenAt)} · {b.kind === 'daily' ? tr('console.school_page.daily') : tr('console.school_page.by', { takenBy: b.takenBy })}</span>
-            <b style={{ display: 'flex', gap: 10, alignItems: 'center' }}>{Math.max(1, Math.round(b.bytes / 1024))} {tr('console.school_page.kb')}{app.can('schools.write') && (restoring === b.id
+            <b style={{ display: 'flex', gap: 10, alignItems: 'center' }}><span className="num">{Math.max(1, Math.round(b.bytes / 1024))} {tr('console.school_page.kb')}</span>{app.can('schools.write') && (restoring === b.id
                 ? <><button className="btn sm dng" disabled={busy} onClick={() => { onAct('backup.restore', { backupId: b.id }); setRestoring(null); }}>{tr('console.school_page.ask_to_restore')}</button><button className="btn sm" onClick={() => setRestoring(null)}>{tr('console.school_page.keep')}</button></>
                 : <button className="btn sm" onClick={() => setRestoring(b.id)}>{tr('console.school_page.restore')}</button>)}
             </b>
