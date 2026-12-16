@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addDays, schoolToday } from '@tangent/contracts';
+import { addDays, schoolInstant, schoolToday } from '@tangent/contracts';
 import { startHarness, type Harness } from './harness.js';
 
 let h: Harness;
@@ -398,7 +398,7 @@ describe('holiday homework', () => {
     const cls = await h.classId('8 A');
     const [{ id: maths }] = await h.schoolSql("select id from subjects where name = 'Mathematics'");
     const from = addDays(schoolToday(), 10), to = addDays(schoolToday(), 14), id = `evt_hol${Date.now()}`;
-    await h.schoolSql("insert into events (id, title, starts_at, ends_at, kind) values ($1, 'Winter break', $2::date, $3::date + time '23:59', 'holiday')", [id, from, to]);
+    await h.schoolSql("insert into events (id, title, starts_at, ends_at, kind) values ($1, 'Winter break', $2, $3, 'holiday')", [id, schoolInstant(from), schoolInstant(to, '23:59')]);
     const base = { classId: cls, subjectId: maths, title: 'Fractions revision', dueOn: to, breakId: id };
     let hw = '';
     try {

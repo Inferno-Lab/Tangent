@@ -1,6 +1,6 @@
 import { readXlsx } from '@tangent/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addDays, schoolList, schoolToday, DEFAULT_ID_TYPES } from '@tangent/contracts';
+import { addDays, schoolInstant, schoolList, schoolToday, DEFAULT_ID_TYPES } from '@tangent/contracts';
 import { startHarness, type Harness } from './harness.js';
 
 // The five modules of the one shot: staff attendance and leave, the class diary, parent-teacher meetings, visitors with gate
@@ -284,9 +284,9 @@ describe('diary pages', () => {
     // The year's days: a holiday over two days for everyone, an event for this class, and one for another class it never shows.
     const on = (await h.schoolSql<{ d: string }>('select (starts_on + 10)::text d from academic_years where current'))[0]!.d;
     await h.schoolSql(`insert into events (id, title, kind, starts_at, ends_at, audience, class_id) values
-      ('evt_pages_h', 'Pages holiday', 'holiday', $1::date + time '09:00', $1::date + 1 + time '09:00', 'everyone', null),
-      ('evt_pages_c', 'Pages class day', 'event', $1::date + time '10:00', null, 'class', $2),
-      ('evt_pages_o', 'Pages other class', 'event', $1::date + time '10:00', null, 'class', $3)`, [on, mine, other]);
+      ('evt_pages_h', 'Pages holiday', 'holiday', $3, $4, 'everyone', null),
+      ('evt_pages_c', 'Pages class day', 'event', $5, null, 'class', $1),
+      ('evt_pages_o', 'Pages other class', 'event', $5, null, 'class', $2)`, [mine, other, schoolInstant(on, '09:00'), schoolInstant(addDays(on, 1), '09:00'), schoolInstant(on, '10:00')]);
     await h.setSettings({ 'diary.rules': 'Be in school by 7:50.\n\n  Wear the full uniform on Mondays.  ' });
     const got = await call(teacher, 'GET', `/v1/diary/pages?classId=${mine}`);
     expect(got.status, got.text).toBe(200);
