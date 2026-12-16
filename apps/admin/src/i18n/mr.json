@@ -3446,6 +3446,7 @@
  "admin.transport_page.remove_q": "हा मार्ग काढायचा?",
  "admin.transport_page.remove_q_body": "त्याचे प्रवासी काढले जातात आणि त्यांच्या पालकांना बस दिसणे बंद होते. हे परत आणता येत नाही.",
  "admin.transport_page.remove_q_yes": "मार्ग काढा",
+ "admin.transport_page.edit_documents": "{name} ची कागदपत्रे बदला",
  "admin.visitors.cancel_visit_q": "ही भेट रद्द करायची?",
  "admin.visitors.cancel_visit_q_body": "पास गेटवर चालणे बंद होते.",
  "admin.visitors.cancel_visit_q_yes": "भेट रद्द करा",

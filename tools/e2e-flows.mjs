@@ -1230,9 +1230,11 @@ await flow('admin: a stop gets its band and the accountant bills riders for the 
   };
   await settings({ 'transport.feeBy': 'stop', 'transport.feePer': 'month', 'transport.slabs': [{ key: 'e2e-near', name: 'E2E near', amount: 900 }] });
   try {
+    // A route with riders (only those can be billed), whatever order the cards come in.
+    const view = await call('/v1/transport', { token: await liveToken(adminStore), school: slug });
+    const route = view.routes.find((r) => r.riders > 0).name;
     await p.goto(A('/transport'), { waitUntil: 'networkidle' });
-    const card = p.locator('.card').filter({ has: p.getByRole('button', { name: 'Edit', exact: true }) }).first();
-    const route = (await card.locator('h2, h3').first().textContent()).trim();
+    const card = p.locator('.card').filter({ has: p.getByRole('heading', { name: route, exact: true }) }).filter({ has: p.getByRole('button', { name: 'Edit', exact: true }) });
     await card.getByRole('button', { name: 'Edit', exact: true }).click();
     const d = p.getByRole('dialog');
     // Each stop has its band; the first stop's is set.
@@ -1246,7 +1248,7 @@ await flow('admin: a stop gets its band and the accountant bills riders for the 
     await signInContext(acc, staffAs.accountant);
     const q = await acc.newPage();
     await q.goto(A('/transport'), { waitUntil: 'networkidle' });
-    await q.locator('.card').filter({ hasText: route }).getByRole('button', { name: 'Bill riders' }).click();
+    await q.locator('.card').filter({ has: q.getByRole('heading', { name: route, exact: true }) }).getByRole('button', { name: 'Bill riders' }).click();
     const b = q.getByRole('dialog');
     await expectVisible(b.getByText(/billed by their stop’s band, for each month they rode/), 'how riders are billed');
     await b.getByLabel('Fee name').fill(`E2E bus ${Date.now() % 100000}`);
@@ -1255,6 +1257,12 @@ await flow('admin: a stop gets its band and the accountant bills riders for the 
     await b.getByRole('button', { name: /^Bill / }).click();
     await expectVisible(q.getByText(/billed, .* in all\./), 'the billed toast');
     await acc.close();
+    // The stop goes back to the route's fee, so the band can be taken away after.
+    await card.getByRole('button', { name: 'Edit', exact: true }).click();
+    await d.getByLabel('Band').first().click();
+    await p.getByRole('option', { name: /^No band/ }).click();
+    await d.getByRole('button', { name: 'Save route' }).click();
+    await expectVisible(p.getByText(new RegExp(`${route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} was saved`)).last(), 'the route saved again');
   } finally {
     await settings({ 'transport.feeBy': 'route', 'transport.feePer': 'bill', 'transport.slabs': [] });
   }

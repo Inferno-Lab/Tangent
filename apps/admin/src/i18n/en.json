@@ -3068,6 +3068,7 @@
  "admin.transport_page.not_said": "Not said",
  "admin.transport_page.needs_a_woman": "A woman attendant is needed",
  "admin.transport_page.needs_a_man": "A man attendant is needed",
+ "admin.transport_page.edit_documents": "Edit the documents of {name}",
  "admin.visitors.cancel_visit_q": "Cancel this visit?",
  "admin.visitors.cancel_visit_q_body": "The pass stops working at the gate.",
  "admin.visitors.cancel_visit_q_yes": "Cancel the visit",

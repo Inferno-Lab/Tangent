@@ -3068,6 +3068,7 @@
  "admin.transport_page.not_said": "नहीं बताया",
  "admin.transport_page.needs_a_woman": "महिला अटेंडेंट ज़रूरी है",
  "admin.transport_page.needs_a_man": "पुरुष अटेंडेंट ज़रूरी है",
+ "admin.transport_page.edit_documents": "{name} के डॉक्यूमेंट बदलें",
  "admin.visitors.cancel_visit_q": "यह विज़िट रद्द करें?",
  "admin.visitors.cancel_visit_q_body": "यह पास गेट पर नहीं चलेगा।",
  "admin.visitors.cancel_visit_q_yes": "विज़िट रद्द करें",
