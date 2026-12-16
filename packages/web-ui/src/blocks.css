@@ -289,10 +289,12 @@
 .nest .audr .av{background:var(--brand-soft);color:var(--brand-ink);box-shadow:none}
 .nest .audr b{display:block;font:700 14px var(--fb);color:var(--ink)}
 .nest .audr small{display:block;font:500 13px/1.45 var(--fb);color:var(--ink3);overflow-wrap:anywhere;margin-top:2px}
-.nest .audr .adc{display:inline-block;margin-block:4px 0;margin-inline:0 6px;padding:2px 9px;border-radius:999px;background:var(--s2);color:var(--ink);font:600 12px/1.5 var(--fb)}
+.nest .audr .adc{display:inline-block;margin-block:4px 0;margin-inline:0 6px;padding:2px 9px;border-radius:999px;background:var(--s2);color:var(--ink);font:600 12px/1.5 var(--fb);overflow-wrap:break-word}
 .nest .audr .adc:first-of-type{margin-inline-start:8px}
 .nest .audr .adc i{margin-inline-end:5px;font-style:normal;font-weight:500;color:var(--ink3)}
 .nest .audr time{font:600 12px var(--fb);color:var(--ink3);white-space:nowrap}
+/* On a phone the time goes under what was done, so the details have the row's width and a chip's word is never split. */
+@media (max-width:640px){.nest .audr{grid-template-columns:38px minmax(0,1fr)}.nest .audr time{grid-column:2}}
 /* Key-value rows in two columns on a wide screen, so a long list of short rows does not run down one side of the page. */
 .nest .kvcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
 .nest .kvcols>.kv:nth-child(2){border-top:0}
