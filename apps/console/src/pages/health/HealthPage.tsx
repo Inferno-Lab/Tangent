@@ -81,7 +81,7 @@ export function HealthPage() { const app = useApp();
                   const t = tintFor(s.name);
                   const down = s.health === 'down';
                   return (
-                    <div key={s.id} className="row" style={{ flexWrap: 'wrap' }}>
+                    <div key={s.id} className="row wrap">
                       <span className="av" style={{ background: t.bg, color: t.fg }} aria-hidden="true">{initials(s.name)}</span>
                       <span className="grow" style={{ flex: '1 1 240px' }}><b>{down ? tr('console.health_page.is_not_answering', { name: s.name }) : tr('console.health_page.is_slow', { name: s.name, ms: count(s.healthMs ?? 0) })}</b>
                         <small>{[s.cell, s.lastIncident ? tr('console.health_page.last_incident', { what: s.lastIncident }) : ''].filter(Boolean).join(' · ')}</small></span>
@@ -166,8 +166,8 @@ function Fact({ label, value, note, bad, last }: { label: string; value: string;
 }
 
 const JOB_LABELS: Record<string, string> = { 'fees.reminders': tr('console.health_page.fee_reminders'), 'fees.lateFines': tr('console.health_page.late_fines'), 'files.scan': tr('console.health_page.virus_check'), 'files.thumb': tr('console.health_page.thumbnails'), 'payments.reconcile': tr('console.health_page.payment_reconciliation'),
-  'approvals.timeLimits': tr('console.health_page.job_time_limits'), 'attendance.remind': tr('console.health_page.job_attendance_remind'), 'library.overdue': tr('console.health_page.job_library_overdue'),
-  'meetings.remind': tr('console.health_page.job_meetings_remind'), 'people.photoZip': tr('console.health_page.job_photo_zip'), 'reports.scheduled': tr('console.health_page.job_reports_scheduled'),
+  'approvals.timeLimits': tr('console.health_page.job_time_limits'), 'attendance.remind': tr('console.health_page.job_attendance_remind'), 'library.overdue': tr('console.health_page.job_library_overdue'), 'transport.documents': tr('console.health_page.job_transport_documents'), 'staff.documents': tr('console.health_page.job_staff_documents'),
+  'meetings.remind': tr('console.health_page.job_meetings_remind'), 'people.photoZip': tr('console.health_page.job_photo_zip'), 'exams.yearCards': tr('console.health_page.job_year_cards'), 'reports.scheduled': tr('console.health_page.job_reports_scheduled'),
   'students.birthdays': tr('console.health_page.job_birthdays'), 'retention.erase': tr('console.health_page.erase_leavers'), 'imports.run': tr('console.health_page.import'), 'notices.publish': tr('console.health_page.scheduled_notice'), 'transport.poll': tr('console.health_page.bus_positions'), 'files.usage': tr('console.health_page.storage_used') };
 const JOB_TONE = { queued: '', running: 'info', done: 'ok', failed: 'bad' } as const;
 const JOB_WORDS = { queued: tr('console.health_page.waiting'), running: tr('console.health_page.running'), done: tr('console.health_page.done'), failed: tr('console.health_page.failed') } as const;

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
 import { MODULES, PRICE_CURRENCY, resolveConfig } from '@tangent/config-engine';
-import { CostSettings, fmtMoney, roundToCurrency, textLang, tx, type CostRow, type CostsView, type OwedView, type RevenueView, type SchoolHealthRow, type Split, type WeeklySummary } from '@tangent/contracts';
+import { CostSettings, closedByWeek, closedRules, fmtMoney, roundToCurrency, textLang, tx, type CostRow, type CostsView, type OwedView, type RevenueView, type SchoolHealthRow, type Split, type WeeklySummary } from '@tangent/contracts';
 import { scheduleJob } from '@tangent/db';
 import { ApiError, ZodPipe, alert } from '@tangent/nest-kit';
 import { unseal } from '@tangent/security';
@@ -276,12 +276,12 @@ export class Cockpit implements OnModuleInit {
         q(`select u.kind = 'staff' staff, count(*)::int total, count(*) filter (where u.last_login_at > now() - interval '7 days'
              or exists (select 1 from sessions x where x.user_id = u.id and x.revoked_at is null and x.expires_at > now()))::int active
            from users u where u.status = 'active' and u.kind in ('staff', 'guardian') group by 1`),
-        q("select key, value from settings where key in ('calendar.weeklyOff', 'app.roles')"),
+        q("select key, value from settings where key in ('calendar.weeklyOff', 'calendar.weeksOffDay', 'calendar.weeksOff', 'calendar.studentsAway', 'app.roles')"),
         q('select distinct date::text d from attendance_sessions where date >= $1 and date < $2', [from, today]),
-        q("select (starts_at)::date::text s, (coalesce(ends_at, starts_at))::date::text e from events where kind = 'holiday' and coalesce(ends_at, starts_at) >= $1", [from]),
+        q("select kind, (starts_at)::date::text s, (coalesce(ends_at, starts_at))::date::text e from events where kind in ('holiday', 'staff', 'ptm', 'exam') and coalesce(ends_at, starts_at) >= $1", [from]),
       ]);
       return { people: people.rows as { staff: boolean; total: number; active: number }[], settings: Object.fromEntries(settings.rows.map((r) => [r.key, r.value])),
-        marked: new Set(marked.rows.map((r) => String(r.d))), holidays: holidays.rows as { s: string; e: string }[] };
+        marked: new Set(marked.rows.map((r) => String(r.d))), holidays: holidays.rows as { kind: string; s: string; e: string }[] };
     });
     const rows: SchoolHealthRow[] = list.map((s) => {
       const signals: SchoolHealthRow['signals'] = { staffActive: 0, staffTotal: 0, familiesActive: 0, familiesTotal: 0, familiesOnApp: true, markedDays: 0, schoolDays: 0,
@@ -296,11 +296,10 @@ export class Cockpit implements OnModuleInit {
       const set = resolveConfig({ settings: { version: 1, values: d.settings, locked: [], updatedAt: null }, entitlement: ent }).settings;
       const roles = set['app.roles'];
       signals.familiesOnApp = !Array.isArray(roles) || roles.includes('parent');
-      // School days: not a weekly off day, not a holiday, in the last two weeks before today.
-      const off = set['calendar.weeklyOff'] as string[];
+      // School days in the last two weeks before today: not closed by the week's rules, a holiday or a day students stay home.
+      const week = closedRules(set), away = ['holiday', ...((set['calendar.studentsAway'] as string[] | undefined) ?? [])];
       for (let day = from; day < today; day = addDays(day, 1)) {
-        const wd = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(`${day}T00:00:00Z`).getUTCDay()]!;
-        if (off.includes(wd) || d.holidays.some((h) => h.s <= day && day <= h.e)) continue;
+        if (closedByWeek(week, day) || d.holidays.some((h) => away.includes(h.kind) && h.s <= day && day <= h.e)) continue;
         signals.schoolDays++;
         if (d.marked.has(day)) signals.markedDays++;
       }

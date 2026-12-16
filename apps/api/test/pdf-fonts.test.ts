@@ -28,4 +28,13 @@ describe('the letters a PDF keeps', () => {
       ...Array.from({ length: 80 }, (_, i) => ({ as: 'row' as const, text: `Row ${i}`, right: 'विद्यार्थी' })), { as: 'sign', text: 'One', right: 'Two' }], { school: 'શાળા', color: '#1F6FB2' });
     expect(file.subarray(0, 5).toString()).toBe('%PDF-');
   });
+
+  // Baloo Bhai 2 took 25 ms a layout: laying the same text out again made a class's Gujarati admit cards take a minute.
+  it('lays a text out once however often it is measured and drawn', () => {
+    const font = wholeFontkit.create(readFileSync(new URL('../assets/fonts/BalooBhai2_400Regular.ttf', import.meta.url)));
+    const run = font.layout('દરેક પેપરમાં આ કાર્ડ સાથે લાવો.');
+    expect(font.layout('દરેક પેપરમાં આ કાર્ડ સાથે લાવો.')).toBe(run);
+    expect(font.layout('દરેક પેપરમાં આ કાર્ડ સાથે લાવો.', ['liga'])).not.toBe(run);
+  });
 });
+

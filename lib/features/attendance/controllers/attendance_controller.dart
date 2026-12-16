@@ -6,6 +6,7 @@ import 'package:tangent/core/utils/status.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
+import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
@@ -16,6 +17,7 @@ class AttendanceController extends GetxController with Loadable {
   List<TimetableDay> week = [];
   List<LeaveRequest> leaves = [];
   Student? student;
+  AttendanceStanding? standing;
   String? classTeacher;
   final focused = Clock.now().obs;
   final picked = Rxn<DateTime>();
@@ -64,6 +66,13 @@ class AttendanceController extends GetxController with Loadable {
         .toList();
   }
 
+  bool get mayAskExcuse => standing?.canAsk == true && Get.find<AuthService>().role == UserRole.parent;
+
+  Future<void> askExcuse(String reason) async {
+    await Get.find<AttendanceRepository>().askExcuse(student!.id, reason);
+    await load();
+  }
+
   @override
   Future<void> load() async {
     final id = Get.find<AuthService>().activeStudentId.value;
@@ -85,6 +94,8 @@ class AttendanceController extends GetxController with Loadable {
       leaves = results[2]! as List<LeaveRequest>;
       final cls = results[3]! as SchoolClass;
       classTeacher = (await directory.teacherOrNull(cls.classTeacherId))?.name;
+      // A school with no year yet has no standing to show: the month's days still do.
+      standing = await Get.find<AttendanceRepository>().standing(id).then<AttendanceStanding?>((s) => s).catchError((Object _) => null);
     }, isEmpty: () => days.isEmpty);
   }
 }

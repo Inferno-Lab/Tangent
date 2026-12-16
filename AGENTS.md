@@ -94,7 +94,7 @@ Headless screenshots (no emulator needed; they look the same as on a device, sin
 
 ```bash
 flutter test test/tool/shoot_test.dart --dart-define=SHOOT_DIR=D:/out --dart-define=SHOOT_ROLE=parent
-#   SHOOT_ROLE=parent|teacher|guest   SHOOT_DARK=true   SHOOT_LANG=hi|gu   SHOOT_W=390 SHOOT_H=844   (reads the local school: dev-reset, then app-sessions)
+#   SHOOT_ROLE=parent|teacher|guest   SHOOT_DARK=true   SHOOT_LANG=hi|gu   SHOOT_W=390 SHOOT_H=844   SHOOT_AT=14:10 (the time of day)   (reads the local school: dev-reset, then app-sessions)
 #   SHOOT_POPUPS=true: also opens every sheet, dialog and toast by its real button, and shoots each again with a keyboard up
 ```
 

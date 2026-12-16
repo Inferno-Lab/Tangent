@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { nextNumber, commitImport, newId, previewImport, xlsx } from '@tangent/db';
-import { signInSteps, fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentFilter, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput } from '@tangent/contracts';
+import { signInSteps, fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentFilter, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput, checkCustom, shownFields, type CustomFieldsSetting, type CustomValues, presentSql, attendancePct } from '@tangent/contracts';
 import { maskPhone } from '@tangent/security';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { keep, leaveWhen } from './approval-text.js';
@@ -8,7 +8,7 @@ import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, checkLeaveClash } from './support.js';
 import { LearningService } from './learning.service.js';
 import { leaveOnRegister } from './attendance.service.js';
-import { billJoiner } from './setup.js';
+import { SIBLINGS_SQL, billJoiner, reprice } from './billing.js';
 
 const FEE_HORIZON_DAYS = 30;
 
@@ -35,14 +35,13 @@ export class StudentsService {
 
   private baseSql(): string {
     return `
-      with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id),
-      fee as (
+      with fee as (
         select i.student_id,
-          coalesce(sum(greatest(i.amount - i.waived_amount - coalesce(paid.p, 0), 0)) filter (where i.due_on < $1::date), 0) overdue,
-          coalesce(sum(greatest(i.amount - i.waived_amount - coalesce(paid.p, 0), 0)) filter (where i.due_on >= $1::date and i.due_on <= $2::date), 0) due
-        from fee_invoices i left join paid on paid.invoice_id = i.id group by i.student_id),
+          coalesce(sum(invoice_owed(i)) filter (where i.due_on < $1::date), 0) overdue,
+          coalesce(sum(invoice_owed(i)) filter (where i.due_on >= $1::date and i.due_on <= $2::date), 0) due
+        from fee_invoices i group by i.student_id),
       att as (
-        select m.student_id, avg(case when m.status in ('present','late','half_day') then 1.0 else 0.0 end) pct
+        select m.student_id, avg(case when ${presentSql('m.status')} then 1.0 else 0.0 end) pct
         from attendance_marks m join attendance_sessions s on s.id = m.session_id group by m.student_id)
       select s.id, s.admission_no, s.name, s.class_id, c.name class_name, s.roll_no, s.house, s.status, g.name guardian_name,
         coalesce(fee.overdue, 0) overdue, coalesce(fee.due, 0) due, att.pct, count(*) over() total
@@ -125,7 +124,7 @@ export class StudentsService {
     return {
       id: r.id, admissionNo: r.admission_no, name: r.name, initials: initials(r.name), classId: r.class_id, className: r.class_name,
       rollNo: r.roll_no, house: r.house, guardianName: r.guardian_name ?? '', feeStatus, amountDue: overdue + due, attendance10,
-      attendancePct: Math.round((r.pct ?? 1) * 1000) / 10, status: r.status === 'active' ? 'active' : 'inactive',
+      attendancePct: attendancePct(r.pct ?? 1, 1) ?? 100, status: r.status === 'active' ? 'active' : 'inactive',
     };
   }
 
@@ -151,19 +150,18 @@ export class StudentsService {
     const w = 'where s.id = any($3::text[])';
     const split = addDays(last, -12);
     const { rows } = await t.pool.query<{ in_view: string; present: string; marked: string; since: string; overdue_amt: string; overdue_fam: string; a_now: number | null; a_prev: number | null }>(
-      `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id),
-       od as (select i.student_id, sum(greatest(i.amount - i.waived_amount - coalesce(paid.p,0),0)) amt from fee_invoices i left join paid on paid.invoice_id=i.id where i.due_on < $1::date group by i.student_id having sum(greatest(i.amount - i.waived_amount - coalesce(paid.p,0),0)) > 0)
+      `with od as (select i.student_id, sum(invoice_owed(i)) amt from fee_invoices i where i.due_on < $1::date group by i.student_id having sum(invoice_owed(i)) > 0)
        select count(*) in_view,
-         count(*) filter (where td.status in ('present','late','half_day')) present, count(td.status) marked,
-         count(*) filter (where td.status in ('present','late','half_day') and td.submitted_at >= ($2::date + time '03:30' )::timestamptz) since,
+         count(*) filter (where ${presentSql('td.status')}) present, count(td.status) marked,
+         count(*) filter (where ${presentSql('td.status')} and td.submitted_at >= ($2::date + time '03:30' )::timestamptz) since,
          coalesce(sum(od.amt),0) overdue_amt, count(od.student_id) overdue_fam,
          avg(a.now_pct) a_now, avg(a.prev_pct) a_prev
        from students s
        left join od on od.student_id = s.id
        left join lateral (select d.status, d.submitted_at from attendance_days d where d.student_id = s.id and d.date = $2::date) td on true
        left join lateral (select
-          avg(case when ses.date > '${split}' then (case when m.status in ('present','late','half_day') then 1.0 else 0.0 end) end) now_pct,
-          avg(case when ses.date <= '${split}' then (case when m.status in ('present','late','half_day') then 1.0 else 0.0 end) end) prev_pct
+          avg(case when ses.date > '${split}' then (case when ${presentSql('m.status')} then 1.0 else 0.0 end) end) now_pct,
+          avg(case when ses.date <= '${split}' then (case when ${presentSql('m.status')} then 1.0 else 0.0 end) end) prev_pct
           from attendance_marks m join attendance_sessions ses on ses.id = m.session_id where m.student_id = s.id) a on true
        ${w}`, params);
     const r = rows[0]!;
@@ -195,8 +193,7 @@ export class StudentsService {
     const pinnedId = [own.rows[0]?.value, taught?.rows[0]?.id, scope?.[0]].find((c) => c && (!scope || scope.includes(c))) ?? null;
     const [counts, pinned] = await Promise.all([
       t.pool.query<{ all: string; overdue: string; fresh: string; left: string }>(
-        `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id),
-         od as (select distinct i.student_id from fee_invoices i left join paid on paid.invoice_id=i.id where i.due_on < $1::date and i.amount - i.waived_amount - coalesce(paid.p,0) > 0)
+        `with od as (select distinct i.student_id from fee_invoices i where i.due_on < $1::date and invoice_owed(i) > 0)
          select (select count(*) from students where status = 'active' and ($2::text[] is null or class_id = any($2::text[]))) "all",
            (select count(*) from od join students s on s.id = od.student_id and s.status = 'active' and ($2::text[] is null or s.class_id = any($2::text[]))) overdue,
            (select count(*) from students where status = 'active' and ($2::text[] is null or class_id = any($2::text[])) and admitted_on >= (select starts_on from academic_years where current limit 1)) fresh,
@@ -240,6 +237,10 @@ export class StudentsService {
       'select gender, status, left_on::text, leaving_reason reason, leaving_kind kind, transfer_to, custom, address_parts, given_name, family_name, name_local, fee_category from students where id = $1', [id])).rows[0];
     const acc = account.rows[0];
     const guardians = await this.guardians(t, id);
+    const [siblings, history] = await Promise.all([this.siblings(t, id),
+      t.pool.query<{ from: string | null; to: string | null; on: string }>(
+        `select fc.name "from", tc.name "to", m.moved_on::text "on" from class_moves m left join classes fc on fc.id = m.from_class_id left join classes tc on tc.id = m.to_class_id
+         where m.student_id = $1 order by m.moved_on, m.created_at`, [id])]);
     const base = this.mask(this.row(r, ticks.get(id)!), has);
     return {
       ...base, dob: r.dob, bloodGroup: r.blood_group, house: r.house, address: has.contacts ? r.address : null, admittedOn: r.admitted_on,
@@ -250,9 +251,10 @@ export class StudentsService {
       },
       chips: { house: r.house }, recentActivity: acts, roll24: has.attendance ? roll24 : roll24.map(() => null),
       gender: extra?.gender ?? null, custom: extra?.custom ?? {}, addressParts: has.contacts ? extra?.address_parts ?? {} : {},
-      guardians: has.contacts ? guardians : guardians.map((g) => ({ ...g, phone: '', email: '' })),
+      guardians: has.contacts ? guardians : guardians.map((g) => ({ ...g, phone: '', email: '', custom: {} })),
       givenName: extra?.given_name ?? null, familyName: extra?.family_name ?? null, nameLocal: extra?.name_local ?? null, feeCategory: extra?.fee_category ?? null,
       left: extra?.status === 'left' && extra.left_on ? { on: extra.left_on, reason: extra.reason ?? '', kind: extra.kind ?? 'withdrawn', transferTo: extra.transfer_to } : null,
+      siblings, classHistory: history.rows,
       appAccount: acc ? { phone: has.contacts && acc.phone ? maskPhone(acc.phone) : '', email: has.contacts ? acc.email ?? '' : '', lastSignIn: acc.last_login_at?.toISOString() ?? null } : null,
     };
   }
@@ -346,6 +348,21 @@ export class StudentsService {
     const id = newId('stu');
     const roll = body.rollNo || String(Number((await t.pool.query<{ n: string }>('select count(*) n from students where class_id = $1', [body.classId])).rows[0]!.n) + 1).padStart(2, '0');
     const digits = this.settings.phone(t, body.guardianPhone, 'guardianPhone');
+    // How each parent is related comes from the school's list; the first is a parent when not said.
+    const rels = await this.settings.value<ListItem[]>(t, 'lists.relationships', []);
+    const related = (word: string | undefined, field: string) => {
+      if (!word) return 'parent';
+      const key = listKey(rels, word);
+      if (!key) throw new ApiError('validation', tx('Choose how each guardian is related from the list.'), { fields: { [field]: tx('Choose from the list.') } });
+      return key;
+    };
+    // Both parents at admission: the second is a guardian of their own, told the school's messages but not sent the bills.
+    const parents = [{ name: body.guardianName, phone: digits, email: body.guardianEmail || null, relation: related(body.guardianRelation, 'guardianRelation'), first: true }];
+    if (body.second) {
+      const phone = this.settings.phone(t, body.second.phone, 'second.phone');
+      if (phone === digits) throw new ApiError('validation', tx('Two guardians have the same phone number.'), { fields: { 'second.phone': tx('Already given above.') } });
+      parents.push({ name: body.second.name, phone, email: null, relation: related(body.second.relation, 'second.relation'), first: false });
+    }
     const byPhone = 'phone = $1';
     const client = await t.pool.connect();
     try {
@@ -355,21 +372,23 @@ export class StudentsService {
         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
         [id, admissionNo, name, body.classId, roll, body.dob, body.bloodGroup ?? null, body.address || null, body.gender ?? null, body.house || null, schoolToday(), JSON.stringify(custom), JSON.stringify(body.addressParts ?? {}),
           body.givenName || null, body.familyName || null, body.nameLocal || null, body.feeCategory || null]);
-      // One family, one guardian: a brother or sister joins the guardian who already has that phone number.
-      let g = (await client.query<{ id: string; user_id: string | null }>(`select id, user_id from guardians where ${byPhone} limit 1`, [digits])).rows[0];
-      if (!g) {
-        g = { id: newId('gdn'), user_id: null };
-        await client.query("insert into guardians (id, name, phone, email, relation) values ($1,$2,$3,$4,'parent')", [g.id, body.guardianName, digits, body.guardianEmail || null]);
-      } else if (body.guardianEmail) await client.query('update guardians set email = coalesce(email, $2) where id = $1', [g.id, body.guardianEmail]);
-      await client.query('insert into student_guardians (student_id, guardian_id, is_primary) values ($1,$2,true)', [id, g.id]);
-      // The family's app account: signs in with a code to this phone, no password.
-      if (!g.user_id) {
-        let uid = (await client.query<{ id: string }>(`select id from users where ${byPhone} limit 1`, [digits])).rows[0]?.id;
-        if (!uid) {
-          uid = newId('usr');
-          await client.query("insert into users (id, kind, name, phone) values ($1,'guardian',$2,$3)", [uid, body.guardianName, digits]);
+      for (const parent of parents) {
+        // One family, one guardian: a brother or sister joins the guardian who already has that phone number.
+        let g = (await client.query<{ id: string; user_id: string | null }>(`select id, user_id from guardians where ${byPhone} limit 1`, [parent.phone])).rows[0];
+        if (!g) {
+          g = { id: newId('gdn'), user_id: null };
+          await client.query('insert into guardians (id, name, phone, email, relation) values ($1,$2,$3,$4,$5)', [g.id, parent.name, parent.phone, parent.email, parent.relation]);
+        } else if (parent.email) await client.query('update guardians set email = coalesce(email, $2) where id = $1', [g.id, parent.email]);
+        await client.query('insert into student_guardians (student_id, guardian_id, is_primary, gets_messages, gets_bills) values ($1,$2,$3,true,$3)', [id, g.id, parent.first]);
+        // The family's app account: signs in with a code to this phone, no password.
+        if (!g.user_id) {
+          let uid = (await client.query<{ id: string }>(`select id from users where ${byPhone} limit 1`, [parent.phone])).rows[0]?.id;
+          if (!uid) {
+            uid = newId('usr');
+            await client.query("insert into users (id, kind, name, phone) values ($1,'guardian',$2,$3)", [uid, parent.name, parent.phone]);
+          }
+          await client.query('update guardians set user_id = $2 where id = $1', [g.id, uid]);
         }
-        await client.query('update guardians set user_id = $2 where id = $1', [g.id, uid]);
       }
       await client.query('commit');
     } catch (err) {
@@ -379,7 +398,7 @@ export class StudentsService {
       client.release();
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.created', entity: 'student', entityId: id, detail: { name } });
-    if ((await this.settings.effective(t)).modules.includes('fees')) await billJoiner(t, id, (head, amount) => this.settings.billed(t, head, amount));
+    if ((await this.settings.effective(t)).modules.includes('fees')) await billJoiner(t, this.settings, id);
     return this.detail(t, id, user.permissions);
   }
 
@@ -406,20 +425,58 @@ export class StudentsService {
       givenName: 'given_name', familyName: 'family_name', nameLocal: 'name_local', feeCategory: 'fee_category',
     };
     const set = (Object.keys(cols) as (keyof typeof cols)[]).filter((k) => b[k] !== undefined);
+    if (b.classId && b.classId !== was.class_id) {
+      await t.pool.query("insert into class_moves (id, student_id, from_class_id, to_class_id, moved_on, by_id) values ($1,$2,$3,$4,$5,$6)", [newId('cmv'), id, was.class_id, b.classId, schoolToday(), user.id]);
+    }
     if (set.length) {
       await t.pool.query(`update students set ${set.map((k, i) => `${cols[k]} = $${i + 2}`).join(', ')} where id = $1`, [id, ...set.map((k) => (b[k] === '' ? null : b[k]))]);
     }
+    // Another fee category can carry another concession: bills still to come follow it.
+    if (b.feeCategory !== undefined && (await this.settings.effective(t)).features.includes('fees.concessions')) await reprice(t, this.settings, id);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: b.classId && b.classId !== was.class_id ? 'student.moved' : 'student.edited', entity: 'student', entityId: id, detail: { fields: set.join(', ') } });
     return this.detail(t, id, user.permissions);
   }
 
+  /** Brothers and sisters on the roll: sharing a guardian, or linked by hand. The one rule billing's child order also reads (SIBLINGS_SQL). */
+  async siblings(t: TenantCtx, id: string): Promise<StudentDetail['siblings']> {
+    const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; linked: boolean }>(
+      `select o.id, o.name, c.name class_name, exists (select 1 from sibling_links l where l.student_id = $1 and l.other_id = o.id) linked
+       from students o join classes c on c.id = o.class_id where o.status = 'active' and o.id in (${SIBLINGS_SQL('$1')}) order by c.grade desc, o.name`, [id]);
+    return rows.map((r) => ({ id: r.id, name: r.name, className: r.class_name, linked: r.linked }));
+  }
+
+  async linkSibling(t: TenantCtx, user: { id: string; name: string }, id: string, otherId: string): Promise<StudentDetail['siblings']> {
+    if (id === otherId) throw new ApiError('validation', tx('Choose another student.'), { fields: { otherId: tx('Choose another student.') } });
+    const both = await t.pool.query("select id from students where id = any($1) and status = 'active'", [[id, otherId]]);
+    if (both.rowCount !== 2) throw new ApiError('validation', tx('Choose a student on the roll.'), { fields: { otherId: tx('Choose a student on the roll.') } });
+    await t.pool.query('insert into sibling_links (student_id, other_id) values ($1,$2), ($2,$1) on conflict do nothing', [id, otherId]);
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.siblingLinked', entity: 'student', entityId: id, detail: { otherId } });
+    const now = await this.siblings(t, id);
+    await this.repriceFamily(t, [id, otherId, ...now.map((x) => x.id)]);
+    return now;
+  }
+
+  async unlinkSibling(t: TenantCtx, user: { id: string; name: string }, id: string, otherId: string): Promise<StudentDetail['siblings']> {
+    const before = [...(await this.siblings(t, id)), ...(await this.siblings(t, otherId))].map((x) => x.id);
+    await t.pool.query('delete from sibling_links where (student_id = $1 and other_id = $2) or (student_id = $2 and other_id = $1)', [id, otherId]);
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.siblingUnlinked', entity: 'student', entityId: id, detail: { otherId } });
+    await this.repriceFamily(t, [id, otherId, ...before]);
+    return this.siblings(t, id);
+  }
+
+  /** A family's child order changed: bills still to come follow the concessions it now earns. */
+  private async repriceFamily(t: TenantCtx, ids: string[]): Promise<void> {
+    if (!(await this.settings.effective(t)).features.includes('fees.concessions')) return;
+    for (const one of new Set(ids)) await reprice(t, this.settings, one);
+  }
+
   async guardians(t: TenantCtx, studentId: string): Promise<GuardianRow[]> {
-    const { rows } = await t.pool.query<{ id: string; name: string; phone: string | null; email: string | null; relation: string | null; language: string | null; can_collect: boolean; is_primary: boolean; gets_messages: boolean; gets_bills: boolean; channels_off: ContactChannel[]; user_id: string | null; login: Date | null }>(
-      `select g.id, g.name, g.phone, g.email, g.relation, g.language, sg.can_collect, sg.is_primary, sg.gets_messages, sg.gets_bills, g.channels_off, g.user_id, u.last_login_at login
+    const { rows } = await t.pool.query<{ id: string; name: string; phone: string | null; email: string | null; relation: string | null; language: string | null; can_collect: boolean; is_primary: boolean; gets_messages: boolean; gets_bills: boolean; channels_off: ContactChannel[]; custom: CustomValues | null; user_id: string | null; login: Date | null }>(
+      `select g.id, g.name, g.phone, g.email, g.relation, g.language, sg.can_collect, sg.is_primary, sg.gets_messages, sg.gets_bills, g.channels_off, g.custom, g.user_id, u.last_login_at login
        from student_guardians sg join guardians g on g.id = sg.guardian_id left join users u on u.id = g.user_id where sg.student_id = $1 order by sg.is_primary desc, g.name`, [studentId]);
     return rows.map((r) => ({
       id: r.id, name: r.name, phone: r.phone ? maskPhone(r.phone) : '', email: r.email ?? '', relation: r.relation ?? 'parent', language: r.language ?? '', canCollect: r.can_collect, isPrimary: r.is_primary, hasApp: !!r.login,
-      getsMessages: r.gets_messages, getsBills: r.gets_bills, channelsOff: r.channels_off ?? [],
+      getsMessages: r.gets_messages, getsBills: r.gets_bills, channelsOff: r.channels_off ?? [], custom: r.custom ?? {},
     }));
   }
 
@@ -442,6 +499,15 @@ export class StudentsService {
     const phones = b.guardians.map((g) => (g.id && /[^\d\s+()-]/.test(g.phone) ? `id:${g.id}` : this.settings.phone(t, g.phone)));
     const twice = phones.findIndex((p, i) => phones.indexOf(p) !== i);
     if (twice >= 0) throw new ApiError('validation', 'Two guardians have the same phone number.', { fields: { [`guardians.${twice}.phone`]: 'Already given above.' } });
+    // The school's own fields on each guardian, checked as a record's are; one not sent keeps what it had.
+    const defs = shownFields((await this.settings.value<CustomFieldsSetting>(t, 'fields.custom', {})).guardian);
+    const custom = b.guardians.map((g, i) => {
+      if (!g.custom) return null;
+      const r = checkCustom(defs, g.custom, false);
+      const bad = Object.entries(r.errors);
+      if (bad.length) throw new ApiError('validation', tx('Check the school’s own fields.'), { fields: Object.fromEntries(bad.map(([k, m]) => [`guardians.${i}.custom.${k}`, m])) });
+      return r.values;
+    });
     const client = await t.pool.connect();
     try {
       await client.query('begin');
@@ -453,12 +519,12 @@ export class StudentsService {
         const digits = phone;
         let id = known?.id ?? (await client.query<{ id: string }>(`select id from guardians where ${byPhone} limit 1`, [digits])).rows[0]?.id;
         if (id) {
-          await client.query('update guardians set name = $2, phone = $3, email = $4, relation = $5, language = case when $7 then $6 else language end, channels_off = coalesce($8, channels_off) where id = $1',
-            [id, g.name, phone, g.email || null, g.relation, g.language || null, g.language !== undefined, g.channelsOff ? JSON.stringify(g.channelsOff) : null]);
+          await client.query('update guardians set name = $2, phone = $3, email = $4, relation = $5, language = case when $7 then $6 else language end, channels_off = coalesce($8, channels_off), custom = custom || coalesce($9::jsonb, \'{}\') where id = $1',
+            [id, g.name, phone, g.email || null, g.relation, g.language || null, g.language !== undefined, g.channelsOff ? JSON.stringify(g.channelsOff) : null, JSON.stringify(custom[b.guardians.indexOf(g)] ?? {})]);
         }
         else {
           id = newId('gdn');
-          await client.query('insert into guardians (id, name, phone, email, relation, language, channels_off) values ($1,$2,$3,$4,$5,$6,$7)', [id, g.name, phone, g.email || null, g.relation, g.language || null, JSON.stringify(g.channelsOff ?? [])]);
+          await client.query('insert into guardians (id, name, phone, email, relation, language, channels_off, custom) values ($1,$2,$3,$4,$5,$6,$7,$8)', [id, g.name, phone, g.email || null, g.relation, g.language || null, JSON.stringify(g.channelsOff ?? []), JSON.stringify(custom[b.guardians.indexOf(g)] ?? {})]);
         }
         const d = digits;
         const has = (await client.query<{ user_id: string | null }>('select user_id from guardians where id = $1', [id])).rows[0]?.user_id;

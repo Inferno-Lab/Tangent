@@ -22,7 +22,7 @@ type Key = 'basics' | 'plan' | 'branding' | 'placement' | 'admin' | 'data';
 type Data = Record<Key, Record<string, unknown>>;
 
 const DEFAULTS: Data = {
-  basics: { name: '', shortName: '', slug: '', board: 'Other', address: '', city: '', contactName: '', contactPhone: '', contactEmail: '', gstin: '', language: 'en', country: '', timezone: '', locale: '', currency: '' },
+  basics: { name: '', shortName: '', slug: '', board: 'Other', address: '', city: '', contactName: '', contactPhone: '', contactEmail: '', taxNumber: '', language: 'en', country: '', timezone: '', locale: '', currency: '' },
   plan: { plan: '', modules: [], students: 500 },
   branding: { color: DEFAULT_BRAND, logoText: '', appName: '', tagline: '', logo: null },
   placement: { target: '', cell: '', addressing: 'path', customDomain: '' },
@@ -171,7 +171,7 @@ export function WizardPage() {
             {f('basics', 'currency', tr('console.wizard_page.currency'), { placeholder: 'EUR', hint: tr('console.wizard_page.a_code_like_usd_gbp') })}
           </div>
           <PackLine country={str(data.basics.country)} curriculum={str(data.basics.board)} />
-          <div className="two">{f('basics', 'city', tr('console.wizard_page.town_or_city'), { placeholder: tr('console.wizard_page.city_example') })}{f('basics', 'gstin', tr('console.wizard_page.gstin_optional'), { placeholder: formatExample('taxNumber', str(data.basics.country)) || undefined })}</div>
+          <div className="two">{f('basics', 'city', tr('console.wizard_page.town_or_city'), { placeholder: tr('console.wizard_page.city_example') })}{f('basics', 'taxNumber', tr('console.wizard_page.tax_number_optional'), { placeholder: formatExample('taxNumber', str(data.basics.country)) || undefined })}</div>
           {f('basics', 'address', tr('console.wizard_page.address_optional'), { placeholder: tr('console.wizard_page.address_example') })}
           <div className="lbl" style={{ margin: '8px 0' }}>{tr('console.wizard_page.who_we_talk_to')}</div>
           <div className="two">{f('basics', 'contactName', tr('console.wizard_page.contact_name'), { placeholder: tr('console.wizard_page.contact_name_example') })}<PhoneField label={tr('console.wizard_page.phone')} country={str(data.basics.country)} value={str(data.basics.contactPhone)} onChange={(v) => set('basics', 'contactPhone', v)} error={errs['basics.contactPhone']} /></div>
@@ -342,10 +342,13 @@ function PackLine({ country, curriculum }: { country: string; curriculum: string
   const p = packSettings(country, curriculum);
   const scale = p['grading.scale'] as { grade: string }[] | undefined;
   const methods = p['fees.paymentMethods'] as { name: string }[] | undefined;
-  const off = p['calendar.weeklyOff'] as string[] | undefined;
+  const weeksDay = p['calendar.weeksOffDay'] as string | undefined, weeks = p['calendar.weeksOff'] as string[] | undefined;
+  // Every week's days off, then a day off in some weeks only (the 2nd and 4th Saturday).
+  const off = p['calendar.weeklyOff'] === undefined ? undefined
+    : [...(p['calendar.weeklyOff'] as string[]).map(dayOf), ...(weeksDay && weeks?.length ? [tr('console.wizard_page.weeks_off', { day: dayOf(weeksDay), weeks: listOf(weeks) })] : [])];
   const parts = [
     scale && tr('console.wizard_page.grades', { p0: listOf(scale.map((g) => g.grade)) }), p['grading.passPct'] !== undefined && tr('console.wizard_page.pass_at', { String: String(p['grading.passPct']) }),
-    methods && tr('console.wizard_page.paid_by', { p0: listOf(methods.map((m) => m.name), true) }), off && tr('console.wizard_page.closed', { p0: listOf(off.map(dayOf)) }),
+    methods && tr('console.wizard_page.paid_by', { p0: listOf(methods.map((m) => m.name), true) }), off && tr('console.wizard_page.closed', { p0: listOf(off) }),
   ].filter(Boolean);
   return <div className="help" style={{ margin: '0 0 12px' }}>{parts.length ? tr('console.wizard_page.starts_with_everything_can_be', { p0: parts.join('; ') }) : tr('console.wizard_page.starts_with_tangent_s_defaults')}</div>;
 }

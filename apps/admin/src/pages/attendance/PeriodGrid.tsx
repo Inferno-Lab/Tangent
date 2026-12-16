@@ -20,16 +20,18 @@ export function PeriodGrid({ classId, date, say }: { classId: string; date: stri
   const used = useSetting<AttendanceMarkDef[]>('attendance.statuses', []);
   const dayName = (k: string) => used.find((m) => m.key === k)?.name ?? k;
   const away = (k: string | null) => !!k && ['absent', 'leave'].includes(markMeaning(used, k) ?? '');
-  const [period, setPeriod] = useState<number | null>(null);
+  const [period, setPeriod] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, Mark>>({});
   const periods = roll.data?.periods ?? [];
-  const p = periods.find((x) => x.period === period) ?? periods.find((x) => x.mine) ?? periods[0];
-  useEffect(() => { setDraft({}); }, [classId, date, p?.period]);
+  const p = periods.find((x) => x.slotId === period) ?? periods.find((x) => x.mine) ?? periods[0];
+  useEffect(() => { setDraft({}); }, [classId, date, p?.slotId]);
   // An unmarked period starts with everyone present who is in school that day; the teacher taps the ones who are not.
   const markOf = (s: PeriodRoll['students'][number]): Mark | undefined =>
     draft[s.studentId] ?? p?.marks[s.studentId] ?? (p?.mine && !p.markedBy && !away(s.day) ? 'present' : undefined);
+  // Only the students of this lesson: a split class has two in one period.
+  const students = (roll.data?.students ?? []).filter((s) => p?.studentIds.includes(s.studentId));
   const save = useMutation({
-    mutationFn: () => app.api.attendance.savePeriod({ classId, date, period: p!.period, marks: roll.data!.students.flatMap((s) => { const m = markOf(s); return m ? [{ studentId: s.studentId, status: m }] : []; }) }),
+    mutationFn: () => app.api.attendance.savePeriod({ classId, date, period: p!.period, slotId: p!.slotId, marks: students.flatMap((s) => { const m = markOf(s); return m ? [{ studentId: s.studentId, status: m }] : []; }) }),
     onSuccess: (next) => { qc.setQueryData(['attendance-periods', classId, date], next); setDraft({}); say(t('admin.period_grid.saved', { label: p!.label })); },
     onError: (e) => say(Object.values(problem(e))[0] ?? t('admin.period_grid.could_not_save_try_again'), 'bad'),
   });
@@ -37,12 +39,11 @@ export function PeriodGrid({ classId, date, say }: { classId: string; date: stri
   if (roll.isLoading) return <Skeleton kind="table" rows={6} />;
   if (roll.isError) return <EmptyCard error title={t('admin.period_grid.every_period')} chip={{ text: t('admin.period_grid.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.period_grid.that_didn_t_load')} body={(roll.error as Error).message} actions={<button className="btn pri" onClick={() => void roll.refetch()}>{t('admin.period_grid.try_again')}</button>} />;
   if (!p) return <EmptyCard title={t('admin.period_grid.every_period')} chip={{ text: t('admin.period_grid.0_periods'), tone: 'v' }} icon="calendar" heading={t('admin.period_grid.no_lessons_that_day')} body={t('admin.period_grid.the_class_has_no_periods')} />;
-  const students = roll.data!.students;
   const changed = Object.keys(draft).length;
   return (
     <div className="card tbl rcall s12 rise" style={{ padding: 0 }}>
       <div className="ch" style={{ padding: '24px 24px 16px', flexWrap: 'wrap', gap: 12 }}>
-        <Select compact aria-label={t('admin.period_grid.period')} value={String(p.period)} onChange={(v) => setPeriod(Number(v))} options={periods.map((x) => ({ value: String(x.period), label: `${x.label} · ${x.subject} · ${x.startsAt}` }))} />
+        <Select compact aria-label={t('admin.period_grid.period')} value={p.slotId} onChange={setPeriod} options={periods.map((x) => ({ value: x.slotId, label: `${x.label} · ${x.subject} · ${x.startsAt}` }))} />
         <span className={`chip ${p.markedBy ? 'g' : 'a'}`}>{p.markedBy ? t('admin.period_grid.marked_by', { markedBy: p.markedBy }) : t('admin.period_grid.not_marked_yet', { teacherName: p.teacherName })}</span>
         <span className="grow"></span>
         {p.mine && changed > 0 && <button className="btn" onClick={() => setDraft({})}>{t('admin.period_grid.discard_changes')}</button>}

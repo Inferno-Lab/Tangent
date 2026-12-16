@@ -37,6 +37,7 @@ PeriodSlot _$PeriodSlotFromJson(Map<String, dynamic> json) => PeriodSlot(
   room: json['room'] as String,
   kind: $enumDecode(_$PeriodKindEnumMap, json['kind']),
   teacherId: json['teacherId'] as String?,
+  covering: json['covering'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$PeriodSlotToJson(PeriodSlot instance) =>
@@ -48,6 +49,7 @@ Map<String, dynamic> _$PeriodSlotToJson(PeriodSlot instance) =>
       'end': instance.end,
       'room': instance.room,
       'kind': _$PeriodKindEnumMap[instance.kind]!,
+      'covering': instance.covering,
     };
 
 const _$PeriodKindEnumMap = {
@@ -117,6 +119,7 @@ Homework _$HomeworkFromJson(Map<String, dynamic> json) => Homework(
   teacherId: json['teacherId'] as String,
   maxMarks: (json['maxMarks'] as num).toInt(),
   graded: json['graded'] as bool? ?? true,
+  breakName: json['breakName'] as String?,
   attachments: (json['attachments'] as List<dynamic>)
       .map((e) => e as String)
       .toList(),
@@ -141,6 +144,7 @@ Map<String, dynamic> _$HomeworkToJson(Homework instance) => <String, dynamic>{
   'teacherId': instance.teacherId,
   'maxMarks': instance.maxMarks,
   'graded': instance.graded,
+  'breakName': instance.breakName,
   'attachments': instance.attachments,
   'files': instance.files,
   'submissions': instance.submissions.map((e) => e.toJson()).toList(),
@@ -201,17 +205,23 @@ Map<String, dynamic> _$ExamPaperToJson(ExamPaper instance) => <String, dynamic>{
 
 SubjectMark _$SubjectMarkFromJson(Map<String, dynamic> json) => SubjectMark(
   subject: json['subject'] as String,
-  marks: (json['marks'] as num).toInt(),
+  marks: json['marks'] as num?,
   maxMarks: (json['maxMarks'] as num).toInt(),
   grade: json['grade'] as String,
+  absent: json['absent'] as bool? ?? false,
+  recheck: json['recheck'] as String? ?? '',
+  reevaluation: json['reevaluation'] as String? ?? '',
 );
 
 Map<String, dynamic> _$SubjectMarkToJson(SubjectMark instance) =>
     <String, dynamic>{
       'subject': instance.subject,
-      'marks': instance.marks,
+      'marks': ?instance.marks,
       'maxMarks': instance.maxMarks,
       'grade': instance.grade,
+      'absent': instance.absent,
+      'recheck': instance.recheck,
+      'reevaluation': instance.reevaluation,
     };
 
 TrendPoint _$TrendPointFromJson(Map<String, dynamic> json) => TrendPoint(
@@ -236,6 +246,10 @@ ExamResult _$ExamResultFromJson(Map<String, dynamic> json) => ExamResult(
   trend: (json['trend'] as List<dynamic>)
       .map((e) => TrendPoint.fromJson(e as Map<String, dynamic>))
       .toList(),
+  recheckUntil: json['recheckUntil'] as String?,
+  recheckFee: json['recheckFee'] as num? ?? 0,
+  reevaluation: json['reevaluation'] as bool? ?? false,
+  reevaluationFee: json['reevaluationFee'] as num? ?? 0,
 );
 
 Map<String, dynamic> _$ExamResultToJson(ExamResult instance) =>
@@ -249,4 +263,8 @@ Map<String, dynamic> _$ExamResultToJson(ExamResult instance) =>
       'totalStudents': instance.totalStudents,
       'subjects': instance.subjects.map((e) => e.toJson()).toList(),
       'trend': instance.trend.map((e) => e.toJson()).toList(),
+      'recheckUntil': ?instance.recheckUntil,
+      'recheckFee': instance.recheckFee,
+      'reevaluation': instance.reevaluation,
+      'reevaluationFee': instance.reevaluationFee,
     };

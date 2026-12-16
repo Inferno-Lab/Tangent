@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/data/models/academics.dart';
@@ -10,6 +11,12 @@ import 'package:tangent/data/repositories/directory_repository.dart';
 class ExamTimetableController extends GetxController with Loadable {
   List<Exam> exams = [];
   String? childName;
+
+  /// Each exam offers its admit card where the school prints them (exams.admitCards).
+  bool get admitCards => SchoolConfig.hasFeature('exams.admitCards');
+
+  /// Where the active child's admit card for an exam is asked for (a ten-minute link the phone opens).
+  String admitCardLink(Exam e) => '/exams/${e.id}/admit-card/link?studentId=${Get.find<AuthService>().activeStudentId.value}';
 
   @override
   Future<void> load() async {

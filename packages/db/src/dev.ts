@@ -64,9 +64,10 @@ export async function startDevPostgres(opts: { dataDir: string; port?: number; f
     }
   }
   const log = path.join(path.dirname(dataDir), `${path.basename(dataDir)}.log`);
+  // In UTC, as CI and production run: a test that stores a time in the machine's own zone passed here and failed there.
   // spawn with ignored stdio: the postgres child would otherwise keep pg_ctl's pipes open and the call would never return
   const start = (port: number) => new Promise<number | null>((resolve, reject) => {
-    const child = spawn(exe('pg_ctl'), ['-D', dataDir, '-l', log, '-w', '-t', '60', '-o', `-p ${port} -c listen_addresses=127.0.0.1 -c fsync=off -c max_connections=500`, 'start'], { stdio: 'ignore', windowsHide: true });
+    const child = spawn(exe('pg_ctl'), ['-D', dataDir, '-l', log, '-w', '-t', '60', '-o', `-p ${port} -c listen_addresses=127.0.0.1 -c fsync=off -c max_connections=500 -c timezone=UTC`, 'start'], { stdio: 'ignore', windowsHide: true });
     child.on('error', reject);
     child.on('exit', resolve);
   });

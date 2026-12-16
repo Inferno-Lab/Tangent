@@ -13,8 +13,9 @@ levels, not jobs.
 1. **A role is a job, not a level.** The starting roles are the pack in `packages/contracts/src/permissions.ts`
    (`ROLE_TEMPLATES`): principal, vice principal, coordinator, exams officer, admissions officer, front desk, accountant,
    librarian, transport manager, office manager and teacher. They are data. The console's Blueprints → Starting roles keeps
-   each school type's pack, and the school renames, splits or merges them (School profile → Roles). A person may hold
-   several roles.
+   each school type's pack, and the school renames, splits or merges them (School profile → Roles). A new school's country
+   renames the jobs it calls otherwise and adds its own (`ROLE_PACKS`: India's Receptionist, PET, counsellor and nurse; the UK's
+   head of year, bursar and SENCo; the US registrar and counselor). A person may hold several roles.
 2. **The head oversees and decides; the person whose job it is does the work.** The principal reads the whole school, holds
    the keys to the school (`KEYS_TO_THE_SCHOOL`: settings, roles, staff, approvals, audit), decides what is escalated or needs
    the head's signature, and does not mark rolls, collect fees or write the diary unless the school gives the role that.
@@ -28,7 +29,8 @@ levels, not jobs.
 4. **A request goes to the person the school's steps name.** Every kind of request (`WORKFLOW_PROCESSES`) goes through steps
    that name who takes each: anyone allowed, a role, one person, the child's class teacher, or the asker's line manager, with
    days to answer and what happens after (remind, escalate, approve). The starting steps are data (`DEFAULT_WORKFLOWS`): a
-   child's leave and early pick-up to the class teacher, staff leave to the line manager, each escalating after days.
+   child's leave and early pick-up to the class teacher, staff leave to the line manager, a certificate prepared by the office
+   and signed by the head, each escalating after days.
    Approvals → Settings shows and changes them. "Waiting for me", the dashboard's "Needs you" and the app's Home list only
    what is that person's to decide, never their own request. Whether staff answer in the app too is `approvals.inApp`.
 5. **What a role may not see is left out of the answer, not hidden on the page.** Fees need `fees.read`, families' phone,

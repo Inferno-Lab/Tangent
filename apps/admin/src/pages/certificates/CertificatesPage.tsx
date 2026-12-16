@@ -5,6 +5,7 @@ import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, SelectField, 
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, StudentPick, openPdf, problem, stamp, useOpenParam } from '../../app/kit';
+import { LeavingFields, leavingErrors, leavingInput, newLeaving } from '../students/StudentRecord';
 import { usePageTabs } from '../../app/tabs';
 
 type Tab = 'requests' | 'register' | 'cards';
@@ -55,7 +56,7 @@ function List({ state, say, onAsk }: { state: 'pending' | 'register'; say: Say; 
       {!rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="card" title={state === 'pending' ? t('admin.certificates.nothing_waiting') : t('admin.certificates.none_issued')} body={t('admin.certificates.empty_body')} /></div> : rows.map((c) => (
         <div key={c.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '10px 20px', flexWrap: 'wrap' }}>
           <span style={{ flex: 1, minWidth: 220 }}>
-            <b style={{ font: '700 14px/1.3 var(--fb)' }}>{c.typeName} · {c.studentName}</b>
+            <b style={{ font: '700 14px/1.3 var(--fb)' }}>{c.duplicate ? t('admin.certificates.duplicate_of', { type: c.typeName }) : c.typeName} · {c.studentName}</b>
             <small className="help" style={{ display: 'block', margin: 0 }}>
               {c.number ? `${c.number} · ` : ''}{c.className}{c.purpose ? ` · ${c.purpose}` : ''} · {c.issuedAt ? t('admin.certificates.issued_on', { when: stamp(c.issuedAt), by: c.issuedBy ?? '' }) : t('admin.certificates.asked_by', { name: c.requestedBy, when: stamp(c.createdAt) })}
               {c.note ? ` · ${c.note}` : ''}
@@ -89,17 +90,28 @@ function AskDialog({ studentId, onClose, onDone }: { studentId: string | null; o
   const types = useQuery({ queryKey: ['certificate-types'], queryFn: app.api.certificates.types });
   const offered = (types.data ?? []).filter((x) => x.active !== false);
   const [student, setStudent] = useState<{ id: string; name: string; className: string } | null>(null);
-  const preset = useQuery({ queryKey: ['student', studentId], queryFn: () => app.api.students.detail(studentId!), enabled: !!studentId });
+  // Their record: a student from the search is known by name only, and a leaving certificate asks how they leave while they are still here.
+  const who = student?.id ?? studentId;
+  const record = useQuery({ queryKey: ['student', who], queryFn: () => app.api.students.detail(who!), enabled: !!who });
+  const given = useQuery({ queryKey: ['certificates', 'of', who], queryFn: () => app.api.certificates.list({ studentId: who! }), enabled: !!who });
+  const preset = { data: studentId && !student ? record.data : undefined };
+  const [leaving, setLeaving] = useState(newLeaving);
   useEffect(() => { if (preset.data) setStudent({ id: preset.data.id, name: preset.data.name, className: preset.data.className }); }, [preset.data]);
   const [type, setType] = useState('');
   const [purpose, setPurpose] = useState('');
   const [err, setErr] = useState<Record<string, string>>({});
   const chosen = offered.find((x) => x.key === (type || offered[0]?.key));
+  const held = !!chosen?.once && (given.data ?? []).some((c) => c.type === chosen.key && c.state === 'issued' && !c.duplicate);
+  const duplicate = held && chosen!.duplicates !== false;
+  const leaves = !!chosen?.leavers && !held && !!record.data && !record.data.left;
+  const fee = duplicate ? chosen!.duplicateFee ?? 0 : chosen?.fee ?? 0;
   const save = useMutation({
-    mutationFn: () => app.api.certificates.request({ type: chosen!.key, studentId: student!.id, purpose }),
+    mutationFn: () => app.api.certificates.request({ type: chosen!.key, studentId: student!.id, purpose, duplicate, leaving: leaves ? leavingInput(leaving) : undefined }),
     onSuccess: (c) => { void qc.invalidateQueries({ queryKey: ['certificates'] }); onDone(t('admin.certificates.asked', { type: c.typeName, name: c.studentName })); },
-    onError: (e) => { setErr(problem(e)); shake.hit(); },
+    // The leaving details come back as leaving.reason: each is said under its own field.
+    onError: (e) => { setErr(Object.fromEntries(Object.entries(problem(e)).map(([k, v]) => [k.replace(/^leaving\./, ''), v]))); shake.hit(); },
   });
+  const go = () => { const missing = leaves ? leavingErrors(leaving) : {}; setErr(missing); if (Object.keys(missing).length) shake.hit(); else save.mutate(); };
   return (
     <Dialog title={t('admin.certificates.ask_for_one')} onClose={onClose} width={540} shake={shake.cls}>
       <div className="stack">
@@ -107,12 +119,15 @@ function AskDialog({ studentId, onClose, onDone }: { studentId: string | null; o
         <SelectField label={t('admin.certificates.certificate')} value={chosen?.key ?? ''} error={err.type} onChange={setType} options={offered.map((x) => ({ value: x.key, label: x.fee ? `${x.name} · ${fmtMoney(x.fee)}` : x.name }))} />
         <Field placeholder={t('admin.certificates.for_optional_example')} label={t('admin.certificates.for_optional')} value={purpose} onChange={setPurpose} maxLength={200} />
         {chosen?.noDues && <div className="help" style={{ marginTop: 0 }}>{t('admin.certificates.no_dues_note')}</div>}
-        {chosen?.leavers && <div className="help" style={{ marginTop: 0 }}>{t('admin.certificates.leavers_note')}</div>}
+        {duplicate && <div className="help" style={{ marginTop: 0 }}>{fee ? t('admin.certificates.duplicate_note_fee', { amount: fmtMoney(fee) }) : t('admin.certificates.duplicate_note')}</div>}
+        {held && !duplicate && <div className="help" style={{ marginTop: 0 }}>{t('admin.certificates.already_given')}</div>}
+        {leaves && <div className="help" style={{ marginTop: 0 }}>{t('admin.certificates.leavers_note')}</div>}
+        {leaves && <LeavingFields f={leaving} err={err} onChange={(x) => { setLeaving(x); setErr({}); }} />}
         <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('admin.certificates.cancel')}</button>
-        <button className="btn pri" disabled={!student || !chosen || save.isPending} onClick={() => save.mutate()}>{t('admin.certificates.ask')}</button>
+        <button className="btn pri" disabled={!student || !chosen || (held && !duplicate) || save.isPending} onClick={go}>{duplicate ? t('admin.certificates.ask_duplicate') : t('admin.certificates.ask')}</button>
       </div>
     </Dialog>
   );

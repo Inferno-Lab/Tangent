@@ -78,7 +78,10 @@ void main() {
     final posted = await admin('POST', '/v1/notices', {'title': title, 'body': 'House lanes are posted outside the gym.', 'audience': 'parents', 'publish': true});
     // The test school is the one the owner looks at: take the circular back out, so a run leaves no "Sports day lanes 93792" behind.
     addTearDown(() => admin('DELETE', '/v1/notices/${(posted as Map)['id']}'));
-    expect((await Get.find<NoticeRepository>().all()).map((n) => n.title), contains(title));
+    final notices = await Get.find<NoticeRepository>().all();
+    expect(notices.map((n) => n.title), contains(title));
+    // This school does not number its circulars.
+    expect(notices.firstWhere((n) => n.title == title).number, isNull);
     // The attendance register since April.
     expect(await Get.find<AttendanceRepository>().forStudent(childId), isNotEmpty);
   });

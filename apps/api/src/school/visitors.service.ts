@@ -3,8 +3,7 @@ import type { FastifyReply } from 'fastify';
 import { randomInt } from 'node:crypto';
 import {
   DEFAULT_ATTENDANCE_MARKS, DEFAULT_ID_TYPES, DEFAULT_STAFF_MARKS, DEFAULT_VISITOR_PURPOSES, GatePassInput, LateInput, PickupCheck, PickupInput, PickupRecord, VisitorInput, addDays, fmtDate,
-  itemName, listLabel, listOptions, schoolToday, tx, type AttendanceMarkDef, type GatePassRow, type ListItem, type PickupPerson, type RollCall, type VisitorRow,
-} from '@tangent/contracts';
+  itemName, listLabel, listOptions, schoolToday, tx, type AttendanceMarkDef, type GatePassRow, type ListItem, type PickupPerson, type RollCall, type VisitorRow, PRESENT_MARKS } from '@tangent/contracts';
 import { newId, nextNumber } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { keep } from './approval-text.js';
@@ -126,6 +125,19 @@ export class VisitorsService implements OnModuleInit {
     return { ...b, custom, phone: b.phone ? this.settings.phone(t, b.phone) : '' };
   }
 
+  /** Whether each person a family names comes with a photo (visitors.pickupPhoto). */
+  pickupPhoto(t: TenantCtx): Promise<boolean> { return this.settings.value<boolean>(t, 'visitors.pickupPhoto', false); }
+
+  /** What the school requires before a visitor goes in (visitors.require): their photo and their identity document. */
+  private async needs(t: TenantCtx, v: { photoFileId: string | null; idType: string; idNumber: string }): Promise<void> {
+    const need = await this.settings.value<string[]>(t, 'visitors.require', []);
+    const fields: Record<string, string> = {};
+    if (need.includes('photo') && !v.photoFileId) fields.photoFileId = tx('Take their photo.');
+    if (need.includes('id') && !v.idType) fields.idType = tx('Choose their document.');
+    if (need.includes('id') && !v.idNumber) fields.idNumber = tx('Write the document’s number.');
+    if (Object.keys(fields).length) throw new ApiError('validation', tx('The school asks for a visitor’s photo and document before they go in.'), { fields });
+  }
+
   private async badge(t: TenantCtx, q: { query: TenantCtx['pool']['query'] }): Promise<string> {
     const pattern = await this.settings.value<string>(t, 'visitors.badgeNumber', 'VIS-{yyyy}-{seq:4}');
     return nextNumber(q as never, { pattern, start: 1, day: schoolToday(), table: 'visitors', column: 'badge_no' });
@@ -137,6 +149,7 @@ export class VisitorsService implements OnModuleInit {
     if (from === 'staff' && !v.expectedOn) throw new ApiError('validation', tx('Pick the day they come.'), { fields: { expectedOn: tx('Pick a day.') } });
     const id = newId('vis');
     const desk = from === 'desk' && !v.expectedOn;
+    if (desk) await this.needs(t, v);
     const approve = !desk && (await this.settings.value<boolean>(t, 'visitors.invitesNeedApproval', false)) && !by.perms?.includes('visitors.manage');
     const vaid = newId('apr');
     const client = await t.pool.connect();
@@ -192,6 +205,7 @@ export class VisitorsService implements OnModuleInit {
     if (v.state === 'pending') throw new ApiError('conflict', tx('This visit is still waiting for approval.'));
     if (v.state !== 'invited') throw new ApiError('conflict', tx('This invitation is no longer valid.'));
     if (v.expected_on && v.expected_on > schoolToday()) throw new ApiError('conflict', tx('They are expected on {day}.', { day: fmtDate(v.expected_on) }));
+    await this.needs(t, { photoFileId: v.photo_file_id, idType: v.id_type, idNumber: v.id_number });
     const client = await t.pool.connect();
     try {
       await client.query('begin');
@@ -382,7 +396,7 @@ export class VisitorsService implements OnModuleInit {
     if (!g.number || !['approved', 'left'].includes(g.state)) throw new ApiError('conflict', tx('A gate pass is printed once it is approved.'));
     const by = (await t.pool.query<{ name: string | null }>("select (select name from users u where u.id = a.decided_by) name from approvals a where a.kind = 'gate_pass' and a.payload->>'passId' = $1 order by a.created_at desc limit 1", [id])).rows[0]?.name ?? '';
     const fill = { school: t.info.name, student: g.studentName, class: g.className, number: g.number, time: fmtDate(g.leaveAt, 'stamp'), reason: g.reason, collector: g.collector, approvedBy: by };
-    return { name: `${g.number}.pdf`, ...(await this.documents.render(t, 'gatePass', fill, [])) };
+    return { name: `${g.number}.pdf`, ...(await this.documents.render(t, 'gatePass', fill, [], undefined, {}, g.studentId)) };
   }
 
   // ── Pick-up ────────────────────────────────────────────────────────────────
@@ -397,6 +411,9 @@ export class VisitorsService implements OnModuleInit {
     if (children && b.studentIds.some((s) => !children.includes(s))) throw notFound(tx('That student'));
     const n = Number((await t.pool.query<{ n: string }>("select count(*) n from students where id = any($1) and status = 'active'", [b.studentIds])).rows[0]!.n);
     if (n !== new Set(b.studentIds).size) throw notFound(tx('That student'));
+    if (!b.photoFileId && (await this.pickupPhoto(t))) {
+      throw new ApiError('validation', tx('Add a photo of them, so the gate can see it is them.'), { fields: { photoFileId: tx('Add their photo.') } });
+    }
     if (b.photoFileId && !(await t.pool.query("select 1 from files where id = $1 and kind = 'pickup_photo' and deleted_at is null", [b.photoFileId])).rowCount) {
       throw new ApiError('validation', tx('The photo is missing. Add it again.'), { fields: { photoFileId: tx('Add the photo again.') } });
     }
@@ -454,6 +471,9 @@ export class VisitorsService implements OnModuleInit {
     }
     if (b.pickupId && !(await t.pool.query('select 1 from pickup_people where id = $1 and student_id = $2 and active', [b.pickupId, b.studentId])).rowCount) {
       throw new ApiError('validation', tx('Choose one of the people the family named.'), { fields: { pickupId: tx('Choose again.') } });
+    }
+    if (!b.pickupId && (await this.settings.value<boolean>(t, 'visitors.pickupNamedOnly', false))) {
+      throw new ApiError('validation', tx('Only the people the family named may collect this child.'), { fields: { pickupId: tx('Choose one of the people the family named.') } });
     }
     if (!byCode && !b.pickupId && (await this.settings.value<boolean>(t, 'visitors.pickupCode', true))) {
       throw new ApiError('validation', tx('Ask for the family’s code, or choose one of the people they named.'), { fields: { code: tx('Ask for the code.') } });
@@ -514,7 +534,7 @@ export class VisitorsService implements OnModuleInit {
     const today = schoolToday();
     const cfg = await this.settings.effective(t);
     const marks = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', DEFAULT_ATTENDANCE_MARKS);
-    const here = marks.filter((m) => ['present', 'late', 'half_day'].includes(m.meaning)).map((m) => m.key);
+    const here = marks.filter((m) => PRESENT_MARKS.includes(m.meaning)).map((m) => m.key);
     const { rows: students } = await t.pool.query<{ id: string; name: string; class_name: string; marked: boolean; status: string | null }>(
       `select s.id, s.name, c.name class_name, exists (select 1 from attendance_sessions x where x.class_id = s.class_id and x.date = $1) marked,
          (select m.status from attendance_marks m join attendance_sessions x on x.id = m.session_id where m.student_id = s.id and x.date = $1 order by x.submitted_at desc nulls last limit 1) status
@@ -530,7 +550,7 @@ export class VisitorsService implements OnModuleInit {
     let staffMarked = false;
     if (cfg.modules.includes('staffAttendance')) {
       const sm = await this.settings.value<AttendanceMarkDef[]>(t, 'staffAttendance.marks', DEFAULT_STAFF_MARKS);
-      const present = sm.filter((m) => ['present', 'late', 'half_day'].includes(m.meaning)).map((m) => m.key);
+      const present = sm.filter((m) => PRESENT_MARKS.includes(m.meaning)).map((m) => m.key);
       const rows = (await t.pool.query<{ id: string; name: string; status: string | null; check_in: Date | null; check_out: Date | null }>(
         `select u.id, u.name, a.status, a.check_in, a.check_out from users u join staff st on st.user_id = u.id left join staff_attendance a on a.user_id = u.id and a.date = $1
          where u.kind = 'staff' and u.status = 'active' order by u.name`, [today])).rows;
@@ -648,7 +668,8 @@ export class FamilyVisitorsController {
   async mine(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) {
     const w = await this.parent(t, u);
     const passes = (await this.v.passes(t, { studentIds: w.children })).filter((p) => p.leaveAt >= new Date(Date.now() - 30 * 86_400_000).toISOString());
-    return { code: w.children.length ? await this.v.codeFor(t, w.id) : null, passes, people: await this.v.people(t, w.children) };
+    return { code: w.children.length ? await this.v.codeFor(t, w.id) : null, passes, people: await this.v.people(t, w.children),
+      photoRequired: await this.v.pickupPhoto(t) };
   }
 
   @Post('gate-pass') @HttpCode(200)

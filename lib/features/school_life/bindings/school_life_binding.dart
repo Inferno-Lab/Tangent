@@ -6,6 +6,11 @@ class CertificatesBinding extends Bindings {
   void dependencies() => Get.lazyPut(CertificatesController.new, fenix: true);
 }
 
+class OptionsBinding extends Bindings {
+  @override
+  void dependencies() => Get.lazyPut(OptionsController.new, fenix: true);
+}
+
 class DiaryBinding extends Bindings {
   @override
   void dependencies() => Get.lazyPut(DiaryController.new, fenix: true);
@@ -31,6 +36,11 @@ class StaffTimeBinding extends Bindings {
   void dependencies() => Get.lazyPut(StaffTimeController.new, fenix: true);
 }
 
+class ServiceBookBinding extends Bindings {
+  @override
+  void dependencies() => Get.lazyPut(ServiceBookController.new, fenix: true);
+}
+
 class TeacherDiaryBinding extends Bindings {
   @override
   void dependencies() => Get.lazyPut(TeacherDiaryController.new, fenix: true);
@@ -39,4 +49,9 @@ class TeacherDiaryBinding extends Bindings {
 class TeacherMeetingsBinding extends Bindings {
   @override
   void dependencies() => Get.lazyPut(TeacherMeetingsController.new, fenix: true);
+}
+
+class PayslipsBinding extends Bindings {
+  @override
+  void dependencies() => Get.lazyPut(PayslipsController.new, fenix: true);
 }

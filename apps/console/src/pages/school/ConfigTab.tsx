@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, MODULES } from '@tangent/config-engine';
-import { COUNTRY_PACKS, curriculaFor, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
+import { COUNTRY_PACKS, CURRICULA, curriculaFor, packVersion, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SchoolImage, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
 import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst, FormError, problem } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
@@ -24,7 +24,8 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['config', schoolId], queryFn: () => app.api.config.get(schoolId) });
   const [edits, setEdits] = useState<Record<string, unknown>>({});
-  const [logo, setLogo] = useState<File | null>(null);
+  // The images picked and not saved yet (the logo, the head's signature), by their setting.
+  const [images, setImages] = useState<Partial<Record<SchoolImage, File>>>({});
   const [note, setNote] = useState('');
   const [err, setErr] = useState<Record<string, string>>({});
   const [group, setGroupState] = useState<string>(() => new URLSearchParams(window.location.search).get('group') ?? SETTING_GROUPS[0]);
@@ -34,6 +35,13 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
   useStartsAtTop(pane, `${group}|${find.trim()}`);
   const shake = useShake();
   const can = app.can('schools.configure');
+  // How much of each language is translated, so Languages offered marks one that is not whole.
+  const langs = useQuery({ queryKey: ['languages'], queryFn: app.api.languages.summary });
+  const translated = useMemo(() => Object.fromEntries((langs.data ?? []).map((l) => {
+    const all = Object.values(l.surfaces);
+    const total = all.reduce((n, x) => n + x.total, 0);
+    return [l.code, total ? Math.floor((all.reduce((n, x) => n + x.translated, 0) / total) * 100) : 0];
+  })), [langs.data]);
   const cfg = q.data;
   const setGroup = (g: string) => { setGroupState(g);
     setFind('');
@@ -45,13 +53,13 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
   const changed = cfg ? Object.keys(edits).filter((k) => !same(edits[k], k in cfg.values ? cfg.values[k] : dflt(k))) : [];
   const refresh = () => void qc.invalidateQueries({ queryKey: ['config', schoolId] });
   const save = useMutation({ mutationFn: async () => { // The logo is a file: it goes up first, then the rest of the change, so both are one save with one note.
-      if (logo) { const data = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(new Error(tr('console.config_tab.that_file_could_not_be'))); r.readAsDataURL(logo); });
-        await app.api.logo(schoolId, { name: logo.name, mime: logo.type as 'image/png', data });
+      for (const [setting, file] of Object.entries(images) as [SchoolImage, File][]) { const data = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(new Error(tr('console.config_tab.that_file_could_not_be'))); r.readAsDataURL(file); });
+        await app.api.logo(schoolId, { name: file.name, mime: file.type as 'image/png', data, setting });
       }
       if (!changed.length) return { saved: true } as const;
       return app.api.config.patch(schoolId, { expectedVersion: cfg!.version, changes: Object.fromEntries(changed.map((k) => [k, edits[k]])), note: note.trim() });
     },
-    onSuccess: (r) => { setEdits({}); setLogo(null); setNote(''); setErr({}); refresh();
+    onSuccess: (r) => { setEdits({}); setImages({}); setNote(''); setErr({}); refresh();
       say('pending' in r ? tr('console.config_tab.a_risky_setting_is_in') : tr('console.config_tab.saved_the_school_s_admin'));
     },
     onError: (e) => { setErr(problem(e));
@@ -76,7 +84,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
     : KEYS.filter((k) => SETTINGS_META[k].group === group && shown(k));
   const dirtyGroups = [...new Set(changed.map((k) => SETTINGS_META[k as SettingKey]?.group).filter(Boolean))] as string[];
   const hiddenCount = KEYS.filter((k) => SETTINGS_META[k].notUsedYet).length;
-  const total = changed.length + (logo ? 1 : 0);
+  const total = changed.length + Object.keys(images).length;
   return (
     <section className="grid">
       <div className="card s12 rise">
@@ -117,7 +125,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
             {keys.map((k) => (
               <div key={k} className="setr">
                 <LockLine k={k} cfg={cfg} schoolId={schoolId} can={can} current={value(k)} say={say} group={needle ? groupLabel(SETTINGS_META[k].group) : ''} />
-                <SettingRow meta={SETTINGS_META[k]} value={value(k)} error={err[k]} disabled={!can} ctx={cfg} logo={logo} onLogo={setLogo} after={k === 'brand.color' ? <HueSwatches colour={String(value(k) || DEFAULT_BRAND)} /> : undefined}
+                <SettingRow meta={SETTINGS_META[k]} value={value(k)} error={err[k]} disabled={!can} ctx={langs.data ? { ...cfg, translated } : cfg} logo={images[k as SchoolImage] ?? null} onLogo={(f) => setImages(({ [k as SchoolImage]: _, ...x }) => (f ? { ...x, [k]: f } : x))} after={k === 'brand.color' ? <HueSwatches colour={String(value(k) || DEFAULT_BRAND)} /> : undefined}
                   onChange={(v) => { setEdits((x) => ({ ...x, [k]: v })); setErr({}); }} />
               </div>
             ))}
@@ -127,7 +135,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
               <FormError err={err} />
               <div className="fend" style={{ gap: 10 }}>
                 <div style={{ flex: 1, minWidth: 220 }}><Field label={tr('console.config_tab.why_kept_in_the_history')} value={note} onChange={setNote} maxLength={200} placeholder={tr('console.config_tab.for_example_the_principal_asked')} /></div>
-                <button className="btn" disabled={!total || save.isPending} onClick={() => { setEdits({}); setLogo(null); setErr({}); }}>{tr('console.config_tab.discard_all')}</button>
+                <button className="btn" disabled={!total || save.isPending} onClick={() => { setEdits({}); setImages({}); setErr({}); }}>{tr('console.config_tab.discard_all')}</button>
                 <button className="btn pri" disabled={!total || save.isPending} onClick={() => save.mutate()}>{save.isPending ? tr('console.config_tab.saving') : total ? tr('console.config_tab.save', { total }) : tr('console.config_tab.save_2')}</button>
               </div>
             </div>
@@ -174,18 +182,22 @@ function History({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: str
  * second person approves before anything changes. Only what differs is written, worked out again when it is approved.
  */
 function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: string; can: boolean; say: Say }) { const app = useApp();
-  const [country, setCountry] = useState(String(cfg.values['school.country'] ?? '') || Object.keys(COUNTRY_PACKS)[0]!);
-  const [curriculum, setCurriculum] = useState('');
+  const [country, setCountry] = useState(cfg.pack?.country || String(cfg.values['school.country'] ?? '') || Object.keys(COUNTRY_PACKS)[0]!);
+  const [curriculum, setCurriculum] = useState(cfg.pack?.curriculum ?? '');
+  const given = cfg.pack;
   const [groups, setGroups] = useState<string[]>([]);
+  const [replace, setReplace] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const parts = useQuery({ queryKey: ['packs', schoolId, country, curriculum], queryFn: () => app.api.packPreview(schoolId, country, curriculum) });
-  const ask = useMutation({ mutationFn: () => app.api.packApply(schoolId, { country, curriculum, groups, note: note.trim() }),
-    onSuccess: (r) => { setGroups([]); setNote(''); say(r.status === 'pending_approval' ? tr('console.config_tab.pack_waits') : tr('console.config_tab.pack_applied')); },
+  const ask = useMutation({ mutationFn: () => app.api.packApply(schoolId, { country, curriculum, groups, replace, note: note.trim() }),
+    onSuccess: (r) => { setGroups([]); setReplace([]); setNote(''); say(r.status === 'pending_approval' ? tr('console.config_tab.pack_waits') : tr('console.config_tab.pack_applied')); },
     onError: (e) => say((e as Error).message, 'bad') });
   return (
     <div className="card s12 rise">
       <div className="ch"><h2>{tr('console.config_tab.starter_packs')}</h2></div>
       <div className="help">{tr('console.config_tab.starter_packs_help')}</div>
+      {given && <div className="kv" style={{ marginTop: 10 }}>{tr('console.config_tab.pack_given')}<b>{[given.country, CURRICULA.find((c) => c.key === given.curriculum)?.name ?? given.curriculum].filter(Boolean).join(' · ')} · {ago(given.at)}
+        {' '}<span className={`st ${packVersion(given.country, given.curriculum) === given.version ? 'g' : 'a'}`}>{packVersion(given.country, given.curriculum) === given.version ? tr('console.config_tab.pack_current') : tr('console.config_tab.pack_changed')}</span></b></div>}
       <div className="fend" style={{ gap: 10, marginTop: 10 }}>
         <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('console.config_tab.country_pack')} value={country} onChange={(v) => { setCountry(v); setGroups([]); }} options={Object.keys(COUNTRY_PACKS).map((c) => ({ value: c, label: c }))} /></div>
         <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('console.config_tab.curriculum_pack')} value={curriculum} onChange={(v) => { setCurriculum(v); setGroups([]); }}
@@ -196,7 +208,10 @@ function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: strin
         : (parts.data ?? []).map((p) => (
           <div key={p.group} style={{ marginTop: 12 }}>
             <Checkbox label={`${groupLabel(p.group)} (${p.changes.length})`} checked={groups.includes(p.group)} disabled={!can} onChange={(on) => setGroups(on ? [...groups, p.group] : groups.filter((g) => g !== p.group))} />
-            <div style={{ paddingInlineStart: 32 }}><SettingChanges changes={p.changes} /></div>
+            <div style={{ paddingInlineStart: 32 }}><SettingChanges changes={p.changes.filter((c) => !c.own)} />
+              {p.changes.some((c) => c.own) && <div className="lbl" style={{ margin: '10px 0 6px' }}>{tr('console.config_tab.school_s_own')}</div>}
+              {p.changes.filter((c) => c.own).map((c) => <div key={c.key} style={{ marginBottom: 8 }}><SettingChanges changes={[c]} />
+                <Checkbox label={tr('console.config_tab.replace_with_the_pack_s')} checked={replace.includes(c.key)} disabled={!can || !groups.includes(p.group)} onChange={(on) => setReplace(on ? [...replace, c.key] : replace.filter((k) => k !== c.key))} /></div>)}</div>
           </div>
         ))}
       {can && groups.length > 0 && (

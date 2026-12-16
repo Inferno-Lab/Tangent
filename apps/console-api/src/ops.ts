@@ -192,11 +192,11 @@ export class Admin {
     const r = await this.invoice(id);
     if (r.status === 'paid') throw new ApiError('conflict', 'That invoice is paid already.');
     if (r.status === 'cancelled') throw new ApiError('conflict', tx('That invoice was cancelled with a credit note.'));
-    const s = (await this.db.pool.query<{ name: string; contact: { name: string; email: string }; gstin: string }>('select name, contact, gstin from schools where id = $1', [r.schoolId])).rows[0]!;
+    const s = (await this.db.pool.query<{ name: string; contact: { name: string; email: string }; taxNumber: string }>('select name, contact, tax_number "taxNumber" from schools where id = $1', [r.schoolId])).rows[0]!;
     if (!s.contact?.email) throw new ApiError('validation', tx('{name} has no contact email. Add one under its details first.', { name: s.name }));
     // In the currency the invoice was made in: the school's contract's (D13).
     const m = (n: number) => fmtMoney(n, r.currency);
-    const body = [`Dear ${s.contact.name},`, '', reminder ?? `Tangent invoice for ${s.name}, ${r.period}${s.gstin ? ` (tax number ${s.gstin})` : ''}:`, ...r.lines.map((l) => `  ${l.label}: ${m(l.amount)}`), `Total: ${m(r.amount)}`,
+    const body = [`Dear ${s.contact.name},`, '', reminder ?? `Tangent invoice for ${s.name}, ${r.period}${s.taxNumber ? ` (tax number ${s.taxNumber})` : ''}:`, ...r.lines.map((l) => `  ${l.label}: ${m(l.amount)}`), `Total: ${m(r.amount)}`,
       ...(r.paid ? [`Paid so far: ${m(r.paid)}`, `Left to pay: ${m(r.left)}`] : []), `Due by ${r.dueOn}.`, '', 'Thank you.'].join('\n');
     await hub.send({ schoolId: null, schoolSlug: 'console', channel: 'email', to: s.contact.email, subject: `${reminder ? 'Reminder: ' : ''}Tangent invoice ${r.period} · ${s.name}`, body, now: true });
     if (!reminder) await this.db.pool.query("update invoices set status = 'sent', sent_at = now(), sent_to = $2 where id = $1", [id, s.contact.email]);

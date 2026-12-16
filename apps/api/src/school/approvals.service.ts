@@ -8,6 +8,7 @@ import { approvalText } from './approval-text.js';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
 import { AttendanceService, leaveOnRegister } from './attendance.service.js';
+import { settleCredit, unsettleCredit } from './billing.js';
 import { NoticesService } from './notices.service.js';
 import { AuditService, Messenger, SettingsService, approvalHooks, statusWord } from './support.js';
 
@@ -22,23 +23,25 @@ const SYSTEM = 'system';
 
 const TONE: Record<ApprovalKind, ApprovalRow['tone']> = {
   leave: 'blue', fee_waiver: 'mint', attendance: 'amber', notice: 'violet', admission: 'coral', photo: 'violet', receipt_cancel: 'coral', settings: 'amber',
-  staff_leave: 'blue', gate_pass: 'amber', certificate: 'mint', visitor: 'violet',
+  staff_leave: 'blue', gate_pass: 'amber', certificate: 'mint', visitor: 'violet', results: 'mint', recheck: 'amber', condonation: 'amber', payroll: 'mint', correction: 'violet',
 };
 const ACTION = localizedLabels<Record<ApprovalKind, string>>({
   leave: 'Approve', fee_waiver: 'Approve', attendance: 'Remind', notice: 'Publish', admission: 'Approve', photo: 'Use photo', receipt_cancel: 'Cancel receipt', settings: 'Apply',
-  staff_leave: 'Approve', gate_pass: 'Approve', certificate: 'Issue', visitor: 'Approve',
+  staff_leave: 'Approve', gate_pass: 'Approve', certificate: 'Issue', visitor: 'Approve', results: 'Publish', recheck: 'Accept', condonation: 'Excuse', payroll: 'Approve', correction: 'Correct',
 });
 /** The module each kind belongs to (a school without it has none of them); null: every school. */
 const KIND_NEEDS: Record<ApprovalKind, string | null> = {
   leave: null, fee_waiver: 'fees', notice: 'notices', admission: 'people.admissions', attendance: 'attendance', photo: null, receipt_cancel: 'fees', settings: null,
-  staff_leave: 'staffAttendance', gate_pass: 'visitors', certificate: 'certificates', visitor: 'visitors',
+  staff_leave: 'staffAttendance', gate_pass: 'visitors', certificate: 'certificates', visitor: 'visitors', results: 'exams', recheck: 'exams', condonation: 'attendance', payroll: 'payroll', correction: 'people.corrections',
 };
-/** What a person needs to be allowed to decide each kind. */
+/** What a person needs to be allowed to decide each kind (a starting role holds each set: roles.test). */
 const NEEDS: Record<ApprovalKind, Permission[]> = {
   leave: ['approvals.decide'], fee_waiver: ['approvals.decide', 'fees.waive'], notice: ['approvals.decide', 'notices.publish'], admission: ['approvals.decide'], attendance: ['attendance.read', 'classes.all'],
-  photo: ['approvals.decide', 'students.write'], receipt_cancel: ['approvals.decide', 'fees.refund'], settings: ['approvals.decide', 'settings.manage'],
+  photo: ['approvals.decide', 'students.read'], receipt_cancel: ['approvals.decide', 'fees.waive'], settings: ['approvals.decide', 'settings.manage'],
   staff_leave: ['approvals.decide'], gate_pass: ['approvals.decide'], certificate: ['approvals.decide', 'certificates.issue'], visitor: ['approvals.decide'],
+  results: ['approvals.decide', 'exams.publish'], recheck: ['approvals.decide', 'exams.publish'], condonation: ['approvals.decide', 'attendance.read'], payroll: ['approvals.decide', 'payroll.read'], correction: ['approvals.decide', 'students.read'],
 };
+export const DECIDES: Readonly<Record<ApprovalKind, readonly Permission[]>> = NEEDS;
 type Client = { query: (q: string, p?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount: number | null }> };
 /**
  * What a module does when one of its requests is decided: `check` before anything is saved (it may refuse, like a certificate
@@ -111,10 +114,18 @@ export class ApprovalsService implements OnModuleInit {
     return this.settings.value<WorkflowsSetting>(t, 'workflows.steps', {});
   }
 
-  /** A request's steps: the school's for its kind (the ones its amount calls for), else the one every school starts with. */
+  /**
+   * A request's steps: the school's for its process (its kind, or the one it names, as a leaving certificate names `withdrawal`;
+   * the ones its amount calls for), else the ones every school starts with.
+   */
   private stepsOf(flow: WorkflowsSetting, r: Row): StepDef[] {
-    const amount = (r.payload as { amount?: unknown }).amount;
-    return stepsFor(flow, r.kind, typeof amount === 'number' ? amount : undefined);
+    const { amount, process } = r.payload as { amount?: unknown; process?: unknown };
+    return stepsFor(flow, typeof process === 'string' ? process : r.kind, typeof amount === 'number' ? amount : undefined);
+  }
+
+  /** Whether anyone active holds the role: a step for a role nobody holds goes to anyone allowed, never waits out its days. */
+  private async held(t: TenantCtx, role: string): Promise<boolean> {
+    return !!(await t.pool.query("select 1 from user_roles ur join roles ro on ro.id = ur.role_id join users u on u.id = ur.user_id and u.status = 'active' where ro.key = $1 limit 1", [role])).rowCount;
   }
 
   /** Whether this person takes the request's step now: whoever the step names, or (once it waited past its days) anyone allowed. */
@@ -123,7 +134,7 @@ export class ApprovalsService implements OnModuleInit {
     const s = steps[Math.min(r.step, steps.length - 1)]!;
     const allowed = NEEDS[r.kind].every((p) => user.permissions.includes(p));
     if (r.escalated && allowed) return true;
-    if (s.who === 'role') return (await roles()).includes(s.ref ?? '');
+    if (s.who === 'role') return (await this.held(t, s.ref ?? '')) ? (await roles()).includes(s.ref ?? '') : allowed;
     if (s.who === 'person') return user.id === s.ref;
     // The child's class teacher; a request about no child, or a class with no class teacher, goes to anyone allowed to decide it.
     if (s.who === 'classTeacher') {
@@ -359,7 +370,7 @@ export class ApprovalsService implements OnModuleInit {
     // A line manager or class teacher where there is one; otherwise (as `takes` decides) anyone allowed to decide the kind.
     const one = anyAllowed ? null : s.who === 'lineManager' ? await this.managerOf(t, r) : s.who === 'classTeacher' ? await this.classTeacherOf(t, r) : null;
     if (one) return (await t.pool.query(`${base} and u.id = $1`, [one])).rows;
-    if (anyAllowed || s.who === 'permission' || s.who === 'lineManager' || s.who === 'classTeacher') {
+    if (anyAllowed || s.who === 'permission' || s.who === 'lineManager' || s.who === 'classTeacher' || (s.who === 'role' && !(await this.held(t, s.ref ?? '')))) {
       return (await t.pool.query(`${base} and exists (select 1 from user_roles ur join roles ro on ro.id = ur.role_id where ur.user_id = u.id and ro.permissions @> $1::jsonb)`, [JSON.stringify(NEEDS[r.kind])])).rows;
     }
     if (s.who === 'role') return (await t.pool.query(`${base} and exists (select 1 from user_roles ur join roles ro on ro.id = ur.role_id where ur.user_id = u.id and ro.key = $1)`, [s.ref])).rows;
@@ -376,11 +387,11 @@ export class ApprovalsService implements OnModuleInit {
     if (decision === 'approve') {
       const target = named ? String(payload.invoiceId) : ((await client.query(
         `select i.id from fee_invoices i where i.student_id = $1 and i.head in (select key from fee_heads where concession)
-           and i.amount - i.waived_amount > coalesce((select sum(amount - refunded) from payments where invoice_id = i.id),0) order by i.due_on limit 1`, [r.subject_ref])).rows[0] as { id: string } | undefined)?.id;
+           and invoice_owed(i) > 0 order by i.due_on limit 1`, [r.subject_ref])).rows[0] as { id: string } | undefined)?.id;
       if (!target) throw new ApiError('conflict', 'This student has no unpaid fee that takes concessions to reduce.');
       const inv = (await client.query('select amount, waived_amount from fee_invoices where id = $1 for update', [target])).rows[0] as { amount: number; waived_amount: number } | undefined;
       if (!inv) throw new ApiError('conflict', 'That invoice no longer exists.');
-      const paid = Number(((await client.query('select coalesce(sum(amount - refunded),0) p from payments where invoice_id = $1', [target])).rows[0] as { p: string }).p);
+      const paid = Number(((await client.query('select invoice_paid(i) p from fee_invoices i where i.id = $1', [target])).rows[0] as { p: string }).p);
       const add = named ? Number(payload.amount) : roundToCurrency((inv.amount * Number(payload.percent ?? 0)) / 100);
       const waived = Math.min(inv.amount - paid, inv.waived_amount + add);
       if (waived <= inv.waived_amount) throw new ApiError('conflict', 'Nothing is left to waive on this invoice.');
@@ -399,8 +410,21 @@ export class ApprovalsService implements OnModuleInit {
   /** Cancels a desk receipt: its money leaves the totals (as refunded), and the receipt stays, marked cancelled with why. */
   private async applyReceiptCancel(client: { query: (q: string, p?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> }, r: Row, decision: ApprovalDecision['decision']): Promise<void> {
     const p = r.payload as { paymentId?: string; reason?: string };
-    if (decision === 'approve') await client.query("update payments set refunded = amount, cancelled_at = now(), cancel_reason = $2 where id = $1 and cancelled_at is null", [p.paymentId, p.reason ?? '']);
-    if (decision === 'undo') await client.query("update payments set refunded = 0, cancelled_at = null, cancel_reason = '' where id = $1", [p.paymentId]);
+    // A receipt is every line under its number, and any credit it left goes with it.
+    const no = "(select receipt_no from payments where id = $1)";
+    if (decision === 'approve') {
+      await client.query(`update payments set refunded = amount, cancelled_at = now(), cancel_reason = $2 where receipt_no = ${no} and cancelled_at is null`, [p.paymentId, p.reason ?? '']);
+      await client.query(`insert into fee_credits (id, student_id, amount, receipt_no, note) select 'fcr_' || substr(md5(random()::text), 1, 12), student_id, -sum(amount), receipt_no, 'cancelled'
+        from fee_credits where receipt_no = ${no} group by student_id, receipt_no having sum(amount) <> 0`, [p.paymentId]);
+      const who = (await client.query(`select distinct student_id from fee_credits where receipt_no = ${no}`, [p.paymentId])).rows as { student_id: string }[];
+      const number = (await client.query(`select ${no} n`, [p.paymentId])).rows[0]?.n as string;
+      for (const s of who) await settleCredit(client, s.student_id, tx('Its credit came from receipt {number}, which was cancelled.', { number }), number);
+    }
+    if (decision === 'undo') {
+      await client.query(`update payments set refunded = 0, cancelled_at = null, cancel_reason = '' where receipt_no = ${no}`, [p.paymentId]);
+      await client.query(`delete from fee_credits where receipt_no = ${no} and note = 'cancelled'`, [p.paymentId]);
+      await unsettleCredit(client, (await client.query(`select ${no} n`, [p.paymentId])).rows[0]?.n as string);
+    }
   }
 
   /** A family holding a receipt the office cancelled hears it no longer counts, and why. */

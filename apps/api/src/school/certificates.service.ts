@@ -2,10 +2,11 @@ import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Query
 import type { FastifyReply } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { itemName,
-  CertificateRequest, DEFAULT_CERTIFICATE_TYPES, IdCardsInput, fillCertificate, fmtDate, fmtMoney, schoolToday, tx, type CertificateCheck, type CertificateRow, type CertificateType,
+  CertificateRequest, DEFAULT_CERTIFICATE_TYPES, IdCardsInput, fillCertificate, placeholdersIn, fmtDate, fmtMoney, schoolToday, tx, type CertificateCheck, type CertificateRow, type CertificateType, type LeavingDetails,
 } from '@tangent/contracts';
 import { newId, nextNumber } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
+import { studentValues } from './student-values.js';
 import { keep } from './approval-text.js';
 import { CurrentUser, Public, Require, RequireModule } from '../auth/guards.js';
 import { ENV, type Env } from '../env.js';
@@ -18,16 +19,20 @@ import { DocumentsService } from './documents.service.js';
 import { FamilyService } from './family.service.js';
 import { FilesService } from './files.service.js';
 import { pdf, sendPdf } from './pdf.js';
+import { ownHead } from './billing.js';
 import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
+import { markLeft, putBack } from './year.service.js';
 
 type User = { id: string; name: string };
-type Raw = { id: string; type: string; type_name: string; student_id: string; student_name: string; class_name: string; purpose: string; number: string | null; state: CertificateRow['state'];
+/** What a certificate request carries: the certificate, and for a leaving one how the student leaves (`left` once it marked them). */
+type Asked = { certificateId?: string; leaving?: LeavingDetails; left?: boolean };
+type Raw = { id: string; type: string; type_name: string; student_id: string; student_name: string; class_name: string; purpose: string; number: string | null; copy_of: string | null; state: CertificateRow['state'];
   invoice_id: string | null; token: string; body: string; requested_by_name: string; issued_at: Date | null; issued_by_name: string | null; note: string; created_at: Date; due: string | null };
 const SELECT = `select x.*, s.name student_name, c.name class_name, (select name from users u where u.id = x.issued_by) issued_by_name,
-  (select i.amount - i.waived_amount - coalesce((select sum(p.amount - p.refunded) from payments p where p.invoice_id = i.id), 0) from fee_invoices i where i.id = x.invoice_id) due
+  (select invoice_owed(i) from fee_invoices i where i.id = x.invoice_id) due
   from certificates x join students s on s.id = x.student_id join classes c on c.id = s.class_id`;
 const row = (r: Raw): CertificateRow => ({
-  id: r.id, type: r.type, typeName: tx(r.type_name), studentId: r.student_id, studentName: r.student_name, className: r.class_name, purpose: r.purpose, number: r.number, state: r.state,
+  id: r.id, type: r.type, typeName: tx(r.type_name), studentId: r.student_id, studentName: r.student_name, className: r.class_name, purpose: r.purpose, number: r.number, duplicate: !!r.copy_of, state: r.state,
   feeDue: Math.max(0, Number(r.due ?? 0)), requestedBy: r.requested_by_name, issuedAt: r.issued_at?.toISOString() ?? null, issuedBy: r.issued_by_name, note: r.note, createdAt: r.created_at.toISOString(),
 });
 
@@ -58,7 +63,13 @@ export class CertificatesService implements OnModuleInit {
         if (c.feeDue > 0) throw new ApiError('conflict', tx('The fee for this certificate ({amount}) is not paid yet.', { amount: fmtMoney(c.feeDue) }));
         const type = (await this.types(t)).find((x) => x.key === c.type);
         const st = (await t.pool.query<{ status: string }>('select status from students where id = $1', [c.studentId])).rows[0];
-        if (type) await this.mayIssue(t, type, c.studentId, c.studentName, st?.status ?? '');
+        const { leaving } = r.payload as Asked;
+        // A student still on the roll is marked as left by issuing it, from the day the request says: not before that day.
+        const leaves = !!leaving && st?.status === 'active';
+        if (leaves && leaving.leftOn > schoolToday()) {
+          throw new ApiError('conflict', tx('{name} is at school until {day}. Issue it on that day or after.', { name: c.studentName, day: fmtDate(leaving.leftOn) }));
+        }
+        if (type) await this.mayIssue(t, type, c, leaves ? 'left' : st?.status ?? '');
         if (type?.noDues) {
           const owed = await this.owed(t, c.studentId);
           if (owed) throw new ApiError('conflict', owed);
@@ -67,19 +78,38 @@ export class CertificatesService implements OnModuleInit {
       apply: async (client, r, decision, by, t) => {
         const id = String(r.payload.certificateId ?? '');
         if (decision === 'reject') { await client.query("update certificates set state = 'rejected' where id = $1 and state = 'pending'", [id]); return; }
-        if (decision === 'undo') { await client.query("update certificates set state = 'pending', issued_at = null, issued_by = null where id = $1 and state in ('issued','rejected')", [id]); return; }
+        const asked = r.payload as Asked;
         const c = await this.one(t, id);
+        if (decision === 'undo') {
+          await client.query("update certificates set state = 'pending', issued_at = null, issued_by = null where id = $1 and state in ('issued','rejected')", [id]);
+          // Issuing it took them off the roll; calling that back puts them on it again.
+          if (asked.left) { await putBack(client, c.studentId); delete asked.left; }
+          return;
+        }
+        const first = c.duplicate ? (await client.query('select f.number, f.body, f.issued_at from certificates x join certificates f on f.id = x.copy_of where x.id = $1', [id])).rows[0] as { number: string; body: string; issued_at: Date } : null;
+        if (first) {
+          const words = `${first.body}\n\n${tx('Duplicate, issued on {day}. The first was issued on {first}.', { day: fmtDate(schoolToday(), 'long'), first: fmtDate(first.issued_at, 'long') })}`;
+          await client.query("update certificates set state = 'issued', number = $2, body = $3, issued_at = now(), issued_by = $4 where id = $1 and state = 'pending'", [id, first.number, words, by.id || null]);
+          return;
+        }
+        if (asked.leaving && ((await client.query("select 1 from students where id = $1 and status = 'active'", [c.studentId])).rowCount ?? 0) > 0) {
+          await markLeft(client, c.studentId, asked.leaving);
+          asked.left = true;
+        }
         const type = (await this.types(t)).find((x) => x.key === c.type);
         const pattern = type?.series || (await this.settings.value<string>(t, 'certificates.number', 'CERT-{yyyy}-{seq:4}'));
         const ay = ((await client.query('select label from academic_years where current limit 1')).rows[0] as { label?: string } | undefined)?.label ?? '';
         // A certificate undone and issued again keeps its number.
         const number = c.number ?? (await nextNumber(client as never, { pattern, start: 1, day: schoolToday(), ay, table: 'certificates', column: 'number' }));
-        const body = fillCertificate(type?.text ?? '', { ...(await this.fill(t, c.studentId, c.purpose)), number });
+        const body = fillCertificate(type?.text ?? '', { ...(await this.fill(t, c, type?.text ?? '', client as never)), number });
         await client.query("update certificates set state = 'issued', number = $2, body = $3, issued_at = now(), issued_by = $4 where id = $1 and state = 'pending'", [id, number, body, by.id || null]);
       },
       tell: async (t, r, status) => {
         const c = await this.one(t, String(r.payload.certificateId ?? '')).catch(() => null);
         if (!c) return;
+        if (status === 'approved' && (r.payload as Asked).left) {
+          await this.audit.record(t, { actorId: null, actorName: c.issuedBy ?? c.requestedBy, action: 'student.left', entity: 'student', entityId: c.studentId, detail: { ...(r.payload as Asked).leaving, certificate: c.number } });
+        }
         if (status === 'approved') await this.tell(t, c.studentId, 'certificate.ready', { type: c.typeName, student: c.studentName });
         // A declined request is told with the reason the decider gave.
         if (status === 'rejected') {
@@ -106,48 +136,53 @@ export class CertificatesService implements OnModuleInit {
     return rows.map(row);
   }
 
-  /** What stops a no-dues certificate: fees owed, or library items not returned. Null when nothing is owed. */
+  /** What stops a no-dues certificate, among what the school counts (certificates.dues): fees owed, or library items not returned. Null when nothing is owed. */
   private async owed(t: TenantCtx, studentId: string): Promise<string | null> {
     const cfg = await this.settings.effective(t);
-    if (cfg.modules.includes('fees')) {
+    const counts = (cfg.settings['certificates.dues'] as string[] | undefined) ?? ['fees', 'library'];
+    if (cfg.modules.includes('fees') && (counts.includes('fees') || counts.includes('feesAhead'))) {
       const due = Number((await t.pool.query<{ n: string }>(
-        `select coalesce(sum(greatest(0, i.amount - i.waived_amount - coalesce((select sum(p.amount - p.refunded) from payments p where p.invoice_id = i.id), 0))), 0) n
-         from fee_invoices i where i.student_id = $1 and i.due_on <= $2`, [studentId, schoolToday()])).rows[0]!.n);
+        `select coalesce(sum(invoice_owed(i)), 0) n
+         from fee_invoices i where i.student_id = $1 and ($3 or i.due_on <= $2)`, [studentId, schoolToday(), counts.includes('feesAhead')])).rows[0]!.n);
       if (due > 0) return tx('{amount} in fees is owed. The certificate is issued once nothing is owed.', { amount: fmtMoney(due) });
     }
-    if (cfg.modules.includes('library')) {
+    if (cfg.modules.includes('library') && counts.includes('library')) {
       const out = Number((await t.pool.query<{ n: string }>('select count(*) n from library_loans where student_id = $1 and returned_on is null', [studentId])).rows[0]!.n);
-      if (out) return tx('{n} library items are not returned. The certificate is issued once nothing is owed.', { n: out });
+      if (out) return tx('{n, plural, one {# library item is} other {# library items are}} not returned. The certificate is issued once nothing is owed.', { n: out });
     }
     return null;
   }
 
-  /** The values a certificate's words are filled with. */
-  /** A leaving certificate is for a student marked as left, and a once-only certificate is not given twice while one stands. */
-  /** Once-only holds when asked and when issued; leavers-only when issued: a family applies for the TC while the child is still on the roll. */
-  private async mayIssue(t: TenantCtx, type: CertificateType, studentId: string, name: string, status: string, issuing = true): Promise<void> {
+  /** The certificate of a once-only kind a student already holds (the first, not a duplicate of it). */
+  private async held(t: TenantCtx, type: string, studentId: string): Promise<{ id: string; number: string | null } | null> {
+    return (await t.pool.query<{ id: string; number: string | null }>(
+      "select id, number from certificates where student_id = $1 and type = $2 and state = 'issued' and copy_of is null limit 1", [studentId, type])).rows[0] ?? null;
+  }
+
+  /**
+   * A leaving certificate is for a student marked as left, and a once-only certificate is not given twice while one stands,
+   * except as a duplicate. Once-only holds when asked and when issued; leavers-only when issued: a family applies for the TC
+   * while the child is still on the roll.
+   */
+  private async mayIssue(t: TenantCtx, type: CertificateType, c: { studentId: string; studentName: string; duplicate: boolean }, status: string, issuing = true): Promise<void> {
+    const name = c.studentName;
     if (issuing && type.leavers && status !== 'left') {
       throw new ApiError('conflict', tx('{name} is still on the roll. Mark them as left on their record first: the {type} says the day they left and why.', { name, type: type.name }));
     }
-    if (type.once) {
-      const had = (await t.pool.query<{ number: string | null }>("select number from certificates where student_id = $1 and type = $2 and state = 'issued' limit 1", [studentId, type.key])).rows[0];
-      if (had) throw new ApiError('conflict', tx('{name} already has a {type} ({number}). Revoke it first to give a new one.', { name, type: type.name, number: had.number ?? '' }));
+    const had = type.once || c.duplicate ? await this.held(t, type.key, c.studentId) : null;
+    if (c.duplicate && !had) throw new ApiError('conflict', tx('{name} has no {type} to make a duplicate of.', { name, type: type.name }));
+    if (had && !c.duplicate) {
+      throw new ApiError('conflict', type.duplicates === false
+        ? tx('{name} already has a {type} ({number}). Revoke it first to give a new one.', { name, type: type.name, number: had.number ?? '' })
+        : tx('{name} already has a {type} ({number}). Ask for a duplicate of it, or revoke it first to give a new one.', { name, type: type.name, number: had.number ?? '' }));
     }
   }
 
-  private async fill(t: TenantCtx, studentId: string, purpose: string): Promise<Record<string, string>> {
-    const s = (await t.pool.query<{ name: string; admission_no: string; dob: string | null; admitted_on: string | null; left_on: string | null; class: string; guardian: string | null; leaving_reason: string | null; transfer_to: string | null }>(
-      `select s.name, s.admission_no, s.dob::text dob, s.admitted_on::text admitted_on, s.left_on::text left_on, c.name class, s.leaving_reason, s.transfer_to,
-         (select g.name from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = s.id order by sg.is_primary desc limit 1) guardian
-       from students s join classes c on c.id = s.class_id where s.id = $1`, [studentId])).rows[0];
-    if (!s) throw notFound(tx('That student'));
-    const school = String((await this.settings.doc(t)).values['school.name'] ?? t.info.name);
-    return {
-      student: s.name, admissionNo: s.admission_no, dob: s.dob ? fmtDate(s.dob, 'long') : '', admittedOn: s.admitted_on ? fmtDate(s.admitted_on, 'long') : '',
-      leftOn: s.left_on ? fmtDate(s.left_on, 'long') : fmtDate(schoolToday(), 'long'), class: s.class, guardian: s.guardian ?? '', purpose: purpose || tx('the purpose asked for'),
-      leavingReason: s.leaving_reason ?? '', transferTo: s.transfer_to ?? '',
-      date: fmtDate(schoolToday(), 'long'), school,
-    };
+  /** The values a certificate's words are filled with: anything a student document prints (read in the same step that marks a student as left). */
+  private async fill(t: TenantCtx, c: CertificateRow, text: string, db: Pick<TenantCtx['pool'], 'query'>): Promise<Record<string, string>> {
+    const v = await studentValues(db as never, await this.settings.settingsOf(t), c.studentId, new Set(placeholdersIn(text)));
+    if (!v.student) throw notFound(tx('That student'));
+    return { ...v, leftOn: v.leftOn || fmtDate(schoolToday(), 'long'), purpose: c.purpose || tx('the purpose asked for'), appliedOn: fmtDate(c.createdAt, 'long') };
   }
 
   /**
@@ -160,12 +195,16 @@ export class CertificatesService implements OnModuleInit {
     const s = (await t.pool.query<{ name: string; status: string }>('select name, status from students where id = $1', [b.studentId])).rows[0];
     if (!s) throw notFound(tx('That student'));
     if (s.status !== 'active' && s.status !== 'left') throw new ApiError('conflict', tx('This student’s record is closed.'));
-    await this.mayIssue(t, type, b.studentId, s.name, s.status, false);
+    if (b.duplicate && type.duplicates === false) throw new ApiError('validation', tx('The school gives no duplicates of this certificate.'));
+    await this.mayIssue(t, type, { studentId: b.studentId, studentName: s.name, duplicate: b.duplicate }, s.status, false);
+    const copyOf = b.duplicate ? (await this.held(t, type.key, b.studentId))!.id : null;
+    const leaving = type.leavers && !b.duplicate && s.status === 'active' ? b.leaving : undefined;
+    const price = b.duplicate ? type.duplicateFee ?? 0 : type.fee;
     if ((await t.pool.query("select 1 from certificates where student_id = $1 and type = $2 and state = 'pending'", [b.studentId, type.key])).rowCount) {
       throw new ApiError('conflict', tx('A {type} for {name} is already waiting.', { type: type.name, name: s.name }));
     }
     const id = newId('crt');
-    const fees = type.fee > 0 && (await this.settings.effective(t)).modules.includes('fees');
+    const fees = price > 0 && (await this.settings.effective(t)).modules.includes('fees');
     const aid = newId('apr');
     const client = await t.pool.connect();
     try {
@@ -173,14 +212,15 @@ export class CertificatesService implements OnModuleInit {
       let invoice: string | null = null;
       if (fees) {
         invoice = newId('inv');
-        await client.query("insert into fee_heads (key, name, sort, concession) values ('certificates', 'Certificates', 910, false) on conflict (key) do nothing");
+        await ownHead(client, 'certificates');
         await client.query('insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,$3,$4,$5,$6)',
-          [invoice, b.studentId, 'certificates', type.name.slice(0, 80), await this.settings.billed(t, 'certificates', type.fee), schoolToday()]);
+          [invoice, b.studentId, 'certificates', type.name.slice(0, 80), await this.settings.billed(t, 'certificates', price), schoolToday()]);
       }
-      await client.query('insert into certificates (id, type, type_name, student_id, purpose, state, invoice_id, token, requested_by, requested_by_name) values ($1,$2,$3,$4,$5,\'pending\',$6,$7,$8,$9)',
-        [id, type.key, type.name, b.studentId, b.purpose, invoice, randomBytes(16).toString('base64url'), by.id, by.name]);
+      await client.query('insert into certificates (id, type, type_name, student_id, purpose, state, invoice_id, token, requested_by, requested_by_name, copy_of) values ($1,$2,$3,$4,$5,\'pending\',$6,$7,$8,$9,$10)',
+        [id, type.key, type.name, b.studentId, b.purpose, invoice, randomBytes(16).toString('base64url'), by.id, by.name, copyOf]);
       await client.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'certificate',$2,$3,$4,$5,$6,$7)",
-        [aid, keep('certificate', { type: type.name, name: s.name }), b.purpose || (fees ? keep('fee', { amount: fmtMoney(type.fee) }) : ''), by.name, by.id, b.studentId, JSON.stringify({ certificateId: id })]);
+        [aid, keep('certificate', { type: type.name, name: s.name }), leaving ? keep('leaves', { day: leaving.leftOn, reason: leaving.reason }) : b.duplicate ? keep('duplicate') : b.purpose || (fees ? keep('fee', { amount: fmtMoney(price) }) : ''),
+          by.name, by.id, b.studentId, JSON.stringify({ certificateId: id, leaving, ...(leaving ? { process: 'withdrawal' } : {}) } satisfies Asked & { process?: string })]);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
@@ -205,7 +245,7 @@ export class CertificatesService implements OnModuleInit {
       await client.query("update approvals set status = 'withdrawn', decided_at = now(), decided_by = $2 where kind = 'certificate' and payload->>'certificateId' = $1 and status = 'pending'", [id, by.id]);
       // Its fee goes only while nothing was paid on it, nor begun online (the payment order keeps its invoice).
       await client.query(`delete from fee_invoices i where i.id = (select invoice_id from certificates where id = $1)
-        and not exists (select 1 from payments p where p.invoice_id = i.id) and not exists (select 1 from payment_orders o where o.invoice_id = i.id)`, [id]);
+        and not exists (select 1 from payments p where p.invoice_id = i.id) and not exists (select 1 from payment_orders o where o.invoice_id = i.id or o.lines @> jsonb_build_array(jsonb_build_object('invoiceId', i.id)))`, [id]);
       await client.query('commit');
     } catch (err) {
       await client.query('rollback').catch(() => undefined);
@@ -239,10 +279,10 @@ export class CertificatesService implements OnModuleInit {
     const r = (await t.pool.query<Raw>(`${SELECT} where x.id = $1`, [id])).rows[0];
     if (!r || (children && !children.includes(r.student_id))) throw notFound(tx('That certificate'));
     if (r.state !== 'issued') throw new ApiError('conflict', tx('This certificate has not been issued.'));
-    const fill = { school: String((await this.settings.doc(t)).values['school.name'] ?? t.info.name), title: r.type_name, number: r.number ?? '', date: fmtDate(r.issued_at!.toISOString().slice(0, 10), 'long'),
+    const fill = { school: String((await this.settings.doc(t)).values['school.name'] ?? t.info.name), title: r.copy_of ? tx('{type} (duplicate)', { type: r.type_name }) : r.type_name, number: r.number ?? '', date: fmtDate(r.issued_at!.toISOString().slice(0, 10), 'long'),
       body: r.body, student: r.student_name, class: r.class_name, admissionNo: '' };
     const qr = `${this.env.API_BASE_URL}/s/${t.info.slug}/verify/${r.token}`;
-    return { name: `${r.number}.pdf`, ...(await this.documents.render(t, 'certificate', fill, [], undefined, { qr })) };
+    return { name: `${r.number}${r.copy_of ? ` ${tx('duplicate')}` : ''}.pdf`, ...(await this.documents.render(t, 'certificate', fill, [], undefined, { qr }, r.student_id)) };
   }
 
   /** What the public page says for a certificate's QR code: genuine or not, and only what identifies it. */
@@ -272,7 +312,7 @@ export class CertificatesService implements OnModuleInit {
       const photo = await this.files.photoOf(t, b.staff ? 'staff_photo' : 'student_photo', p.id);
       const one = await this.documents.render(t, 'idCard', {
         school, name: p.name, role: b.staff ? p.role || tx('Staff') : tx('Student'), class: p.cls, number: b.staff ? '' : p.number, bloodGroup: p.blood ?? '', phone: p.phone ?? '', validUntil: until ? fmtDate(until) : '',
-      }, [], undefined, { photo, qr: `${t.info.slug}:${b.staff ? 'staff' : 'student'}:${b.staff ? p.id : p.number}` });
+      }, [], undefined, { photo, qr: `${t.info.slug}:${b.staff ? 'staff' : 'student'}:${b.staff ? p.id : p.number}` }, b.staff ? undefined : p.id);
       const doc = await PDFDocument.load(one.data);
       for (const page of await out.copyPages(doc, doc.getPageIndices())) out.addPage(page);
     }
@@ -287,7 +327,7 @@ export class CertificatesService implements OnModuleInit {
     return {
       name: `${tx('Certificate register')} ${schoolToday()}.pdf`,
       data: await pdf([{ as: 'head', text: t.info.name, size: 16, bold: true }, { as: 'title', text: tx('Certificate register'), size: 18, bold: true, gap: 34 }, { as: 'th', text: tx('Certificate'), right: tx('Issued on'), bold: true },
-        ...issued.map((r) => ({ as: 'row' as const, text: `${r.number} · ${r.typeName} · ${r.studentName}${r.state === 'revoked' ? ` (${tx('revoked')})` : ''}`, right: r.issuedAt ? fmtDate(r.issuedAt, 'dayYear') : '', size: 10 }))], { logo: await this.files.logoBytes(t), ...(await this.settings.look(t)) }),
+        ...issued.map((r) => ({ as: 'row' as const, text: `${r.number} · ${r.typeName} · ${r.studentName}${r.duplicate ? ` (${tx('duplicate')})` : ''}${r.state === 'revoked' ? ` (${tx('revoked')})` : ''}`, right: r.issuedAt ? fmtDate(r.issuedAt, 'dayYear') : '', size: 10 }))], { logo: await this.files.logoBytes(t), ...(await this.settings.look(t)) }),
     };
   }
 }
@@ -343,8 +383,17 @@ export class FamilyCertificatesController {
   @Get()
   async mine(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) {
     const w = await this.parent(t, u);
-    const types = (await this.c.types(t)).filter((x) => x.active !== false && x.families).map((x) => ({ key: x.key, name: itemName(x), fee: x.fee }));
-    return { types, certificates: w.children.length ? await this.c.list(t, { studentIds: w.children }) : [] };
+    const certificates = w.children.length ? await this.c.list(t, { studentIds: w.children }) : [];
+    const here = new Set(w.children.length ? (await t.pool.query<{ id: string }>("select id from students where id = any($1) and status = 'active'", [w.children])).rows.map((r) => r.id) : []);
+    const types = (await this.c.types(t)).filter((x) => x.active !== false && x.families).map((x) => ({
+      key: x.key, name: itemName(x), fee: x.fee,
+      // Children still at school, whose leaving certificate says when and why they leave.
+      leaving: x.leavers ? [...here] : [],
+      // Children who hold this once-only certificate: they may ask for a duplicate of it, where the school gives one.
+      held: x.once ? [...new Set(certificates.filter((c) => c.type === x.key && c.state === 'issued').map((c) => c.studentId))] : [],
+      duplicates: x.duplicates !== false, duplicateFee: x.duplicateFee ?? 0,
+    }));
+    return { types, certificates };
   }
 
   @Post() @HttpCode(200)

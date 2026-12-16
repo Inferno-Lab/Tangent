@@ -21,6 +21,7 @@ import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart
 import 'package:tangent/features/dashboard/widgets/child_switcher.dart' show classLine;
 import 'package:tangent/features/dashboard/widgets/parent_home.dart' show childColour;
 import 'package:tangent/features/profile/controllers/profile_controller.dart';
+import 'package:tangent/features/profile/widgets/correction_sheet.dart';
 import 'package:tangent/features/profile/widgets/id_card.dart';
 import 'package:tangent/features/profile/widgets/profile_sections.dart';
 import 'package:tangent/features/settings/screens/settings_view.dart' show signOut;
@@ -70,6 +71,9 @@ class ProfileView extends GetView<ProfileController> {
                 const SizedBox(height: 16),
                 Rise(index: 3, child: role == UserRole.teacher ? const TeacherFigures() : const ChildFigures()),
                 if (student != null && role == UserRole.student) Rise(index: 4, child: _Guardian(controller: controller)),
+                // A parent asks the school to correct the child's record, where the school takes corrections (people.corrections).
+                if (student != null && controller.corrections != null && controller.corrections!.fields.isNotEmpty)
+                  Rise(index: 4, child: CorrectionLink(controller: controller)),
                 if (user != null) Rise(index: 4, child: AccountCard(onSignOut: () => unawaited(signOut()))),
               ],
             ),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/services/auth_service.dart';
@@ -254,12 +255,26 @@ class GatePassController extends GetxController with Loadable {
     if (await _act(() => _repo.cancelGatePass(p.id), done: 'gate.cancelled')) await load();
   }
 
-  Future<bool> addPerson({required List<String> studentIds, required String name, required String relation, String phone = ''}) async {
+  Future<bool> addPerson({required List<String> studentIds, required String name, required String relation, String phone = '', String? photoPath}) async {
+    if (photoPath == null && (view.value?.photoRequired ?? false)) {
+      showProblems(const {'photoFileId': 'gate.photo_needed'});
+      return false;
+    }
     busy.value = true;
-    final ok = await _act(() => _repo.addPickupPerson(studentIds: studentIds, name: name, relation: relation, phone: phone), done: 'gate.person_added');
+    final ok = await _act(() => _repo.addPickupPerson(studentIds: studentIds, name: name, relation: relation, phone: phone, photoPath: photoPath), done: 'gate.person_added');
     busy.value = false;
     if (ok) await load();
     return ok;
+  }
+
+  /// A photo of the person being named, from the camera; null when none was taken.
+  Future<String?> takePhoto() async {
+    try {
+      return (await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80, maxWidth: 1600))?.path;
+    } on Exception {
+      ToastHelper.show('gate.photo_failed', kind: ToastKind.error);
+      return null;
+    }
   }
 
   Future<void> removePerson(PickupPerson p) async {
@@ -309,9 +324,9 @@ class CertificatesController extends GetxController with Loadable {
     await _nameChildren(names);
   });
 
-  Future<bool> request({required String type, required String studentId, String purpose = ''}) async {
+  Future<bool> request({required String type, required String studentId, String purpose = '', bool duplicate = false, Map<String, dynamic>? leaving}) async {
     busy.value = true;
-    final ok = await _act(() => _repo.requestCertificate(type: type, studentId: studentId, purpose: purpose), done: 'certificates.asked');
+    final ok = await _act(() => _repo.requestCertificate(type: type, studentId: studentId, purpose: purpose, duplicate: duplicate, leaving: leaving), done: 'certificates.asked');
     busy.value = false;
     if (ok) await load();
     return ok;
@@ -321,4 +336,62 @@ class CertificatesController extends GetxController with Loadable {
     if (!await confirmSheet(title: 'certificates.cancel_title', body: 'certificates.cancel_body', confirm: 'certificates.cancel_yes', icon: PhosphorIconsRegular.xCircle)) return;
     if (await _act(() => _repo.cancelCertificate(c.id), done: 'certificates.cancelled')) await load();
   }
+}
+
+/// The active child's choices between subjects. What is ticked is kept here until it is saved.
+class OptionsController extends GetxController with Loadable {
+  final options = <SubjectOption>[].obs;
+  final picked = <String, Set<String>>{}.obs;
+  final busy = RxnString();
+
+  String? get _child => Get.find<AuthService>().activeStudentId.value;
+
+  @override
+  Future<void> load() => run(() async {
+    final id = _child;
+    options.value = id == null ? [] : await _repo.options(id);
+    picked.value = {for (final o in options) o.id: o.chosen};
+  }, isEmpty: () => options.isEmpty);
+
+  /// One choice swaps for another; where several are chosen, one more is taken only while there is room.
+  void toggle(SubjectOption o, String choiceId) {
+    final now = {...?picked[o.id]};
+    if (now.remove(choiceId)) {
+      picked[o.id] = now;
+    } else if (o.choose == 1) {
+      picked[o.id] = {choiceId};
+    } else if (now.length < o.choose) {
+      picked[o.id] = {...now, choiceId};
+    }
+  }
+
+  bool ready(SubjectOption o) {
+    final now = picked[o.id] ?? const <String>{};
+    return now.length == o.choose && !(now.length == o.chosen.length && now.containsAll(o.chosen));
+  }
+
+  Future<void> save(SubjectOption o) async {
+    final id = _child;
+    if (id == null || !ready(o)) return;
+    busy.value = o.id;
+    final ok = await _act(() => _repo.choose(optionId: o.id, studentId: id, choiceIds: picked[o.id]!.toList()), done: 'options.saved');
+    busy.value = null;
+    if (ok) await load();
+  }
+}
+
+/// A member of staff's own service book, as the office keeps it: read only.
+class ServiceBookController extends GetxController with Loadable {
+  List<ServiceEntry> entries = const [];
+
+  @override
+  Future<void> load() => run(() async => entries = await _repo.serviceBook(), isEmpty: () => entries.isEmpty);
+}
+
+/// A member of staff's own payslips, each opened as the school's PDF outside the app.
+class PayslipsController extends GetxController with Loadable {
+  List<Payslip> slips = const [];
+
+  @override
+  Future<void> load() => run(() async => slips = await _repo.payslips(), isEmpty: () => slips.isEmpty);
 }

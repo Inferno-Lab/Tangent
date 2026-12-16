@@ -4,6 +4,9 @@ import {
   TIGHTEN,
   formatMessage,
   formatProblem,
+  keepStandardFields,
+  checkCustom,
+  type CustomFieldsSetting,
   importKind,
   wordsFor,
   settingOwner,
@@ -51,6 +54,8 @@ export function resolveConfig({ settings, entitlement, audience, flags, live = t
     const p = shape[k]?.safeParse(merged[k]);
     if (p?.success) merged[k] = p.data;
   }
+  // The country's standard fields as its pack has them today, for a school whose fields were saved before the pack changed.
+  if (merged['fields.custom'] && typeof merged['school.country'] === 'string') merged['fields.custom'] = keepStandardFields(merged['fields.custom'] as CustomFieldsSetting, merged['school.country']);
 
   const entitled = activeModules(entitlement);
   // A console kill switch (`kill.<module>` or `kill.<feature>`) takes it away from every app until it is lifted.
@@ -199,7 +204,16 @@ export function validateSettingsChanges(
     const shape2 = res.success && format && typeof res.data === 'string' ? formatProblem(format, res.data, where) : null;
     if (!res.success) problems.push({ key, message: res.error?.issues[0]?.message ?? 'That value is not allowed.' });
     else if (shape2) problems.push({ key, message: shape2 });
-    else values[key] = res.data;
+    // A school's fields keep its country's standard ones (taking one out hides it).
+    else if (key === 'school.numbers') {
+      // The country's own numbers (a UDISE code, a URN) must have their shape.
+      // shortcut: a pattern on one of the school's own numbers is checked only when its fields change in the same request; pass the school's settings here when one needs it.
+      const defs = keepStandardFields((changes['fields.custom'] ?? {}) as CustomFieldsSetting, where).school ?? [];
+      const { errors } = checkCustom(defs, res.data as Record<string, unknown>, false);
+      const bad = Object.keys(errors)[0];
+      if (bad) problems.push({ key, message: `${defs.find((f) => f.key === bad)?.label ?? bad}: ${errors[bad]}` });
+      else values[key] = res.data;
+    } else values[key] = key === 'fields.custom' ? keepStandardFields(res.data as CustomFieldsSetting, where) : res.data;
   }
   return problems.length ? { ok: false, problems } : { ok: true, values };
 }

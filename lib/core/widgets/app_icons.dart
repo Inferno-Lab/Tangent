@@ -9,6 +9,7 @@ abstract final class AppIcons {
   static const IconData timetable = PhosphorIconsRegular.table;
   static const IconData homework = PhosphorIconsRegular.notebook;
   static const IconData exams = PhosphorIconsRegular.exam;
+  static const IconData reportCard = PhosphorIconsRegular.clipboardText;
   static const IconData students = PhosphorIconsRegular.student;
   static const IconData staff = PhosphorIconsRegular.identificationBadge;
   static const IconData admissions = PhosphorIconsRegular.userPlus;
@@ -55,6 +56,8 @@ abstract final class AppIcons {
   static const IconData meetings = PhosphorIconsRegular.handshake;
   static const IconData visitors = PhosphorIconsRegular.doorOpen;
   static const IconData certificates = PhosphorIconsRegular.certificate;
+  static const IconData options = PhosphorIconsRegular.listChecks;
+  static const IconData payroll = PhosphorIconsRegular.moneyWavy;
   static const IconData home = PhosphorIconsRegular.house;
   static const IconData classes = PhosphorIconsRegular.chalkboardTeacher;
   static const IconData profile = PhosphorIconsRegular.userCircle;
@@ -65,6 +68,7 @@ abstract final class AppIcons {
   static const IconData timetableOn = PhosphorIconsFill.table;
   static const IconData homeworkOn = PhosphorIconsFill.notebook;
   static const IconData examsOn = PhosphorIconsFill.exam;
+  static const IconData reportCardOn = PhosphorIconsFill.clipboardText;
   static const IconData studentsOn = PhosphorIconsFill.student;
   static const IconData staffOn = PhosphorIconsFill.identificationBadge;
   static const IconData admissionsOn = PhosphorIconsFill.userPlus;
@@ -111,6 +115,8 @@ abstract final class AppIcons {
   static const IconData meetingsOn = PhosphorIconsFill.handshake;
   static const IconData visitorsOn = PhosphorIconsFill.doorOpen;
   static const IconData certificatesOn = PhosphorIconsFill.certificate;
+  static const IconData optionsOn = PhosphorIconsFill.listChecks;
+  static const IconData payrollOn = PhosphorIconsFill.moneyWavy;
   static const IconData homeOn = PhosphorIconsFill.house;
   static const IconData classesOn = PhosphorIconsFill.chalkboardTeacher;
   static const IconData profileOn = PhosphorIconsFill.userCircle;

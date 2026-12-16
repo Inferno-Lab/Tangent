@@ -21,9 +21,10 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 /// Payment sheet with slide-to-pay so a payment never happens by accident.
 class PaySheet extends StatefulWidget {
-  const PaySheet({required this.item, super.key});
+  const PaySheet({required this.items, super.key});
 
-  final Installment item;
+  /// One installment, or every one still due (paid together on one receipt).
+  final List<Installment> items;
 
   @override
   State<PaySheet> createState() => _PaySheetState();
@@ -38,7 +39,9 @@ class _PaySheetState extends State<PaySheet> {
   final _fees = Get.find<FeesController>();
 
   /// The bank is at work on this fee (the family is in its checkout, or just back): the slide waits.
-  bool get _busy => _fees.away.value && _fees.payingFor.value == widget.item.id;
+  bool get _busy => _fees.away.value && _fees.payingFor.value == payKey(widget.items);
+
+  num get _due => widget.items.fold<num>(0, (a, i) => a + i.due);
 
   // The school pays through its payment connection, whose own page offers the ways it takes (cards, bank, the country's wallets).
   static const List<(String, String?, String, String)> _methods = [('online', null, 'fees.online_title', 'fees.online_sub')];
@@ -49,7 +52,7 @@ class _PaySheetState extends State<PaySheet> {
     _fees.sheets++;
     // Confirmed while the sheet is open, however the family came back: the sheet closes into the receipt.
     _paid = ever(_fees.confirmed, (p) {
-      if (p == null || p.installment != widget.item.id || !mounted) return;
+      if (p == null || p.installment != payKey(widget.items) || !mounted) return;
       Get.back<void>();
       unawaited(Get.toNamed<void>(AppRoutes.receipt, arguments: receiptArgs(p.receipt, _fees)));
     });
@@ -65,7 +68,7 @@ class _PaySheetState extends State<PaySheet> {
   Future<void> _pay() async {
     setState(() => _drag = false);
     Haptics.medium();
-    await _fees.pay(widget.item);
+    await _fees.pay(widget.items);
     // Back without a confirmation (or it failed, said already): the slide is ready again.
     if (mounted) setState(() => _x = 0);
   }
@@ -86,9 +89,9 @@ class _PaySheetState extends State<PaySheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Overline('${widget.item.title} · $student'),
+                    Overline('${widget.items.length == 1 ? widget.items.first.title : 'fees.n_fees'.trn(widget.items.length)} · $student'),
                     const SizedBox(height: 10),
-                    Text(Formatters.money(widget.item.due), style: context.type.dl),
+                    Text(Formatters.money(_due), style: context.type.dl),
                   ],
                 ),
               ),
@@ -175,7 +178,7 @@ class _PaySheetState extends State<PaySheet> {
               x: _x,
               dragging: _drag,
               busy: _busy,
-              amount: Formatters.money(widget.item.due),
+              amount: Formatters.money(_due),
               onStart: () => setState(() => _drag = true),
               onMove: (x) => setState(() => _x = x),
               onEnd: (max, velocity) {
@@ -295,8 +298,11 @@ class _SlideToPay extends StatelessWidget {
   }
 }
 
-Future<void> openPaySheet(Installment item) async {
+Future<void> openPaySheet(Installment item) => openPaySheetFor([item]);
+
+/// Pays [items] together: one checkout, one receipt.
+Future<void> openPaySheetFor(List<Installment> items) async {
   // The school takes fees at the office only: say so instead of opening a payment the server would refuse.
-  if (!SchoolConfig.allows('fees.onlinePayment')) return;
-  await showSheet<void>(PaySheet(item: item));
+  if (!SchoolConfig.allows('fees.onlinePayment') || items.isEmpty) return;
+  await showSheet<void>(PaySheet(items: items));
 }

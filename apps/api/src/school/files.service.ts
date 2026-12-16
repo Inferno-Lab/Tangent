@@ -118,6 +118,12 @@ export class FilesService implements OnModuleInit {
       return;
     }
     if (kind === 'pickup_photo' && user.permissions.includes('visitors.manage') && (await this.isStaff(t, user.id))) return;
+    // An application's papers are the admissions office's, kept until the child is enrolled.
+    if (kind === 'student_document' && ownerId.startsWith('enq_')) {
+      if (!user.permissions.includes('admissions.write')) throw forbidden('You do not have access to this. Ask your principal to change your role.');
+      if (!(await t.pool.query('select 1 from enquiries where id = $1', [ownerId])).rowCount) throw notFound('That application');
+      return;
+    }
     if (rule.write === 'family') {
       const [, studentId] = ownerId.split(':');
       if (!studentId || !(await this.children(t, user.id)).includes(studentId)) throw forbidden('You can hand in work only for your own children.');
@@ -151,6 +157,8 @@ export class FilesService implements OnModuleInit {
         visitor_photo: 'visitors.read', pickup_photo: 'visitors.read', receipt: 'fees.read', report_card: 'exams.read', staff_photo: 'staff.read',
         leave_attachment: 'attendance.read',
       };
+      // An application's papers: read by whoever reads applications.
+      if (f.kind === 'student_document' && f.owner_id?.startsWith('enq_')) { if (!user.permissions.includes('admissions.read')) throw forbidden('You do not have access to this file.'); return; }
       const p = need[f.kind];
       const whole = user.permissions.includes('classes.all') || user.id.startsWith('support:');
       // A teacher reads the files in their own conversations without the office's inbox permission (and, without whole-school
@@ -160,6 +168,8 @@ export class FilesService implements OnModuleInit {
         throw forbidden('You do not have access to this file.');
       }
       if (p && !user.permissions.includes(p)) throw forbidden('You do not have access to this file.');
+      // Many classes' cards made at once are the office's, who made them: not one class's teacher's.
+      if (f.kind === 'report_card' && f.owner_id?.startsWith('batch:')) { if (!user.permissions.includes('exams.publish')) throw forbidden('You do not have access to this file.'); return; }
       // A child's own files follow their class: staff without whole-school access open them only for the classes they teach.
       const student = f.kind === 'homework_submission' || f.kind === 'leave_attachment' ? f.owner_id?.split(':')[1] : ['student_photo', 'student_document', 'report_card'].includes(f.kind) ? f.owner_id : null;
       if (student && !whole) {
@@ -198,6 +208,17 @@ export class FilesService implements OnModuleInit {
     if (b.bytes > rule.max) throw new ApiError('validation', tx('The file is too large: at most {p0} MB.', { p0: rule.max / MB }), { fields: { file: 'Too large.' } });
     await this.mayWrite(t, user, b.kind, b.ownerId);
     return this.reserve(t, user.id, b);
+  }
+
+  /**
+   * A paper a family uploads with its online application, before anyone signs in: kept as `apply:<their address>` until the
+   * application claims it. shortcut: papers never claimed stay in storage, until a clean-up job removes old `apply:` files.
+   */
+  async startApplication(t: TenantCtx, owner: string, b: { name: string; mime: string; bytes: number }): Promise<FileUpload> {
+    const rule = RULES.student_document;
+    if (!rule.mimes.includes(b.mime)) throw new ApiError('validation', tx('That kind of file is not accepted here. Use {p0}.', { p0: rule.mimes.map((m) => m.split('/')[1]!.toUpperCase()).join(', ') }), { fields: { file: 'This type is not accepted.' } });
+    if (b.bytes > rule.max) throw new ApiError('validation', tx('The file is too large: at most {p0} MB.', { p0: rule.max / MB }), { fields: { file: 'Too large.' } });
+    return this.reserve(t, null, { kind: 'student_document', ownerId: owner, ...b });
   }
 
   /** Records an upload and returns its address. Also used by the console for the school's logo. */
@@ -319,8 +340,8 @@ export class FilesService implements OnModuleInit {
   }
 
   /** The school's logo image itself (for printed receipts and report cards), or null while it has only letters. */
-  async logoBytes(t: TenantCtx): Promise<Buffer | null> {
-    const id = await this.settings.value<string>(t, 'brand.logoFileId', '');
+  async logoBytes(t: TenantCtx, setting: 'brand.logoFileId' | 'documents.signatureFileId' = 'brand.logoFileId'): Promise<Buffer | null> {
+    const id = await this.settings.value<string>(t, setting, '');
     const f = id ? (await t.pool.query("select storage_key from files where id = $1 and deleted_at is null and status = 'clean'", [id])).rows[0] : null;
     if (!f) return null;
     const r = await this.hubs.hub.resolve('storage', t.info.id, t.info.slug);

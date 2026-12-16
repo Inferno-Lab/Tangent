@@ -36,6 +36,8 @@ class Installment {
     this.method,
     this.reference,
     this.balance,
+    this.full,
+    this.concession = '',
   });
 
   factory Installment.fromJson(Map<String, dynamic> json) =>
@@ -53,6 +55,11 @@ class Installment {
 
   /// What is still to pay after any part payments (null from an older server: all of it until paid).
   final num? balance;
+
+  /// The fee before a concession, and the concession the school took off it; null where there was none.
+  final num? full;
+  @JsonKey(defaultValue: '')
+  final String concession;
 
   /// What the family still owes on it: what Pay charges.
   num get due => paid ? 0 : (balance ?? amount);
@@ -76,6 +83,8 @@ class Installment {
       method: method ?? this.method,
       reference: reference ?? this.reference,
       balance: balance,
+      full: full,
+      concession: concession,
     );
   }
 
@@ -93,6 +102,7 @@ class Receipt {
     required this.method,
     required this.reference,
     this.number = '',
+    this.lines = const [],
   });
 
   factory Receipt.fromJson(Map<String, dynamic> json) => _$ReceiptFromJson(json);
@@ -109,7 +119,27 @@ class Receipt {
   @JsonKey(defaultValue: '')
   final String number;
 
+  /// Every bill one payment covered, when it covered more than one (brothers' and sisters' too); empty for one bill.
+  @JsonKey(defaultValue: <ReceiptLine>[])
+  final List<ReceiptLine> lines;
+
+  /// What the payment came to: all its lines, or the one bill.
+  num get total => lines.isEmpty ? amount : lines.fold<num>(0, (a, l) => a + l.amount);
+
   Map<String, dynamic> toJson() => _$ReceiptToJson(this);
+}
+
+@JsonSerializable()
+class ReceiptLine {
+  const ReceiptLine({required this.title, required this.student, required this.amount});
+
+  factory ReceiptLine.fromJson(Map<String, dynamic> json) => _$ReceiptLineFromJson(json);
+
+  final String title;
+  final String student;
+  final num amount;
+
+  Map<String, dynamic> toJson() => _$ReceiptLineToJson(this);
 }
 
 @JsonSerializable()
@@ -159,6 +189,7 @@ class Notice {
     this.files = const [],
     this.needsAck = false,
     this.acked = false,
+    this.number,
   });
 
   factory Notice.fromJson(Map<String, dynamic> json) => _$NoticeFromJson(json);
@@ -185,6 +216,9 @@ class Notice {
   final bool needsAck;
   @JsonKey(defaultValue: false)
   final bool acked;
+
+  /// Its circular number, where the school numbers its circulars ("Circular No. 45/2026-27").
+  final String? number;
 
   Map<String, dynamic> toJson() => _$NoticeToJson(this);
 }
@@ -424,6 +458,7 @@ class TransportInfo {
     this.running = false,
     this.live = false,
     this.lastSeen,
+    this.rides = '',
   });
 
   factory TransportInfo.fromJson(Map<String, dynamic> json) =>
@@ -445,6 +480,10 @@ class TransportInfo {
   @JsonKey(defaultValue: false)
   final bool live;
   final DateTime? lastSeen;
+
+  /// How the child rides when it is not both ways from one stop ("Only to school"), in the reader's language; '' otherwise.
+  @JsonKey(defaultValue: '')
+  final String rides;
 
   Map<String, dynamic> toJson() => _$TransportInfoToJson(this);
 }

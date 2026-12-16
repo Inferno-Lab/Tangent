@@ -166,9 +166,27 @@ class _Slip extends StatelessWidget {
                     Text(SchoolConfig.schoolAddress, style: context.type.cap),
                   ],
                   const SizedBox(height: 20),
-                  Text(Formatters.money(receipt.amount), style: context.type.dl),
+                  Text(Formatters.money(receipt.total), style: context.type.dl),
                   const SizedBox(height: 6),
-                  Text(receipt.title, style: context.type.t),
+                  Text(receipt.lines.isEmpty ? receipt.title : 'fees.n_fees'.trn(receipt.lines.length), style: context.type.t),
+                  // Each bill the payment covered, named by child when it paid for more than one.
+                  for (final l in receipt.lines)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              receipt.lines.map((x) => x.student).toSet().length > 1 ? '${l.title} · ${l.student}' : l.title,
+                              style: AppText.s(color: c.ink2, height: 1.3),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(Formatters.money(l.amount), style: context.type.mono.copyWith(color: c.ink)),
+                        ],
+                      ),
+                    ),
                   const Padding(padding: EdgeInsets.only(top: 20, bottom: 8), child: DashedLine()),
                   for (final r in rows)
                     Padding(

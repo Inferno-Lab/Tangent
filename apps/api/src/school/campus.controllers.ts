@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import {
-  AlbumInput, BookInput, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
-  type AlbumRow, type BookRow, type BusRouteRow, type FileRow, type FileUpload, type LibraryView, type LoanRow, type OnlinePaymentRow, type PhotoRow, type PromotionPreview,
+  TaxStatementQuery, SeatingInput, type SeatingOptions, AlbumInput, BookInput, CopyPut, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, RouteBill, TransportDocsPut, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
+  type AlbumRow, type BookRow, type CopyRow, type ScannedBook, type BusRouteRow, type FileRow, type FileUpload, type LibraryView, type LoanRow, type OnlinePaymentRow, type PhotoRow, type PromotionPreview,
   type ReconRow, type RefundRow, type ReservationRow, type SchoolChannels, type TransportView, type YearView, CAPABILITY_LABELS, GiveBack, CancelReservation, DOC_KINDS, DocTemplate, type DocKind,
 } from '@tangent/contracts';
 import { ApiError, ZodPipe, forbidden } from '@tangent/nest-kit';
@@ -136,6 +136,11 @@ export class FeesOnlineController {
 
   @Get('payments/:id/receipt.pdf') @Require('fees.read')
   async receipt(@Tenant() t: TenantCtx, @Param('id') id: string, @Res() reply: FastifyReply): Promise<void> { sendPdf(reply, await this.docs.receipt(t, id, null)); }
+
+  @Get('tax-statement.pdf') @RequireModule('fees.taxStatement') @Require('fees.read')
+  async taxStatement(@Tenant() t: TenantCtx, @Query(new ZodPipe(TaxStatementQuery)) q: TaxStatementQuery, @Res() reply: FastifyReply): Promise<void> {
+    sendPdf(reply, await this.docs.feeStatement(t, q.studentId, q.year, null));
+  }
 }
 
 @Controller('v1/exams')
@@ -148,6 +153,22 @@ export class ReportCardsController {
     // The same classes as the exam's marks and results: a teacher prints their own classes' cards.
     await maySee(t, u, (await t.pool.query<{ class_id: string }>('select class_id from exams where id = $1', [id])).rows[0]?.class_id);
     sendPdf(reply, await this.docs.reportCard(t, id, student, null));
+  }
+
+  /** The sittings to come and the rooms, for a seating plan. */
+  @Get('seating') @Require('exams.write') @RequireModule('exams.seating')
+  seating(@Tenant() t: TenantCtx): Promise<SeatingOptions> { return this.docs.seatingOptions(t); }
+
+  @Post('seating') @Require('exams.write') @RequireModule('exams.seating') @HttpCode(200)
+  async seatingPlan(@Tenant() t: TenantCtx, @Body(new ZodPipe(SeatingInput)) b: SeatingInput, @Res() reply: FastifyReply): Promise<void> {
+    sendPdf(reply, await this.docs.seatingPlan(t, b));
+  }
+
+  /** The exam's admit cards: its whole class, or one student. */
+  @Get(':id/admit-cards') @Require('exams.read') @RequireModule('exams.admitCards')
+  async admitCards(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query('studentId') student: string | undefined, @Res() reply: FastifyReply): Promise<void> {
+    await maySee(t, u, (await t.pool.query<{ class_id: string }>('select class_id from exams where id = $1', [id])).rows[0]?.class_id);
+    sendPdf(reply, await this.docs.admitCards(t, id, student || undefined));
   }
 }
 
@@ -163,9 +184,16 @@ export class LibraryController {
   @Get('history') @Require('library.read')
   history(@Tenant() t: TenantCtx, @Query('bookId') bookId?: string): Promise<LoanRow[]> { return this.lib.history(t, bookId ? String(bookId).slice(0, 60) : undefined); }
 
-  /** The title a scanned barcode or ISBN is on. */
+  /** The title a scanned barcode, accession number or ISBN is on, and the copy a copy's label names. */
   @Get('scan') @Require('library.read')
-  scan(@Tenant() t: TenantCtx, @Query('code') code = ''): Promise<BookRow> { return this.lib.byCode(t, String(code).slice(0, 60)); }
+  scan(@Tenant() t: TenantCtx, @Query('code') code = ''): Promise<ScannedBook> { return this.lib.byCode(t, String(code).slice(0, 60)); }
+
+  /** A title's copies: accession numbers, labels, condition, and which are out, withdrawn or lost. */
+  @Get('books/:id/copies') @Require('library.read')
+  copies(@Tenant() t: TenantCtx, @Param('id') id: string): Promise<CopyRow[]> { return this.lib.copies(t, id); }
+
+  @Put('copies/:id') @Require('library.write')
+  putCopy(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(CopyPut)) b: CopyPut): Promise<CopyRow> { return this.lib.putCopy(t, u, id, b); }
 
   @Post('books') @HttpCode(200) @Require('library.write')
   add(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(BookInput)) b: BookInput): Promise<BookRow> { return this.lib.saveBook(t, u, b); }
@@ -204,7 +232,7 @@ export class TransportController {
   routeMap(@Tenant() t: TenantCtx, @Param('id') id: string) { return this.tr.routeMap(t, id); }
 
   @Post('routes/:id/bill') @HttpCode(200) @RequireModule('fees') @Require('fees.collect')
-  bill(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(z.object({ title: z.string().trim().min(3, 'Name the fee').max(80), dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick the due date') }))) b: { title: string; dueOn: string }) {
+  bill(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(RouteBill)) b: RouteBill) {
     return this.tr.billRiders(t, u, id, b);
   }
 
@@ -216,6 +244,9 @@ export class TransportController {
 
   @Delete('routes/:id') @RequireModule('transport.routes') @HttpCode(204) @Require('transport.write')
   remove(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<void> { return this.tr.deleteRoute(t, u, id); }
+
+  @Put('routes/:id/documents') @RequireModule('transport.routes') @Require('transport.write')
+  documents(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(TransportDocsPut)) b: TransportDocsPut): Promise<BusRouteRow> { return this.tr.putDocuments(t, u, id, b); }
 
   @Put('riders') @HttpCode(204) @Require('transport.write')
   rider(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(RiderInput)) b: RiderInput): Promise<void> { return this.tr.setRider(t, u, b); }
@@ -291,6 +322,7 @@ export class YearController {
 
 const Device = z.object({ token: z.string().min(10).max(4096), platform: z.enum(['android', 'ios', 'web']), appVersion: z.string().max(20).optional() });
 const Order = z.object({ studentId: z.string().min(1) });
+const OrderMany = z.object({ studentId: z.string().min(1), invoiceIds: z.array(z.string().min(1)).min(1).max(40) });
 const Reserve = z.object({ studentId: z.string().min(1) });
 
 /** What the app adds for Phase 4: phones for notifications, paying online, documents, library, transport and the gallery. */
@@ -341,6 +373,13 @@ export class FamilyCampusController {
     return this.payments.order(t, u, id, b.studentId);
   }
 
+  /** One checkout for several of the family's bills (a child's, or brothers' and sisters'). */
+  @Post('fees/order') @RequireModule('fees.onlinePayment') @HttpCode(200)
+  async orderMany(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(OrderMany)) b: z.infer<typeof OrderMany>) {
+    await this.mine(t, u, b.studentId);
+    return this.payments.orderMany(t, u, b.invoiceIds, b.studentId, (await this.kids(t, u)) ?? [b.studentId]);
+  }
+
   @Get('orders/:id') @RequireModule('fees.onlinePayment')
   async orderStatus(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) {
     return this.payments.orderStatus(t, id, await this.kids(t, u, 'fees.read'));
@@ -350,9 +389,10 @@ export class FamilyCampusController {
    * A ten-minute link to a receipt or report card the phone opens outside the app (to view, save or share it), for one the
    * person may read here: checked now as reading it in the app would be, for the same children, in the reader's language.
    */
-  private async link(t: TenantCtx, u: AuthedUser, lang: string | string[] | undefined, d: { kind: 'receipt' | 'report'; id: string; exam?: string }): Promise<{ url: string }> {
+  private async link(t: TenantCtx, u: AuthedUser, lang: string | string[] | undefined, d: { kind: 'receipt' | 'report' | 'admitCard'; id: string; exam?: string }): Promise<{ url: string }> {
     const kids = await this.kids(t, u, d.kind === 'receipt' ? 'fees.read' : 'exams.read');
     if (d.kind === 'receipt') await this.docs.receipt(t, d.id, kids);
+    else if (d.kind === 'admitCard') await this.docs.admitCards(t, d.exam!, d.id, kids ?? [d.id]);
     else await this.docs.reportCard(t, d.exam!, d.id, kids ?? [d.id]);
     const token = signLink(this.env.SECRETS_KEY, { p: 'doc', slug: t.info.slug, ...d, kids, lang: requestLanguage(lang) } satisfies DocLink, 600);
     return { url: `${this.env.API_BASE_URL.replace(/\/$/, '')}/hooks/doc/${token}` };
@@ -382,9 +422,24 @@ export class FamilyCampusController {
     return this.link(t, u, req.headers['accept-language'], { kind: 'receipt', id });
   }
 
+  // The fee certificate for tax for a family's child and a tax year, as a ten-minute link.
+  @Post('fees/tax-statement/link') @RequireModule('fees.taxStatement') @HttpCode(200)
+  async taxStatementLink(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(TaxStatementQuery)) b: TaxStatementQuery, @Req() req: { headers: Record<string, string | string[] | undefined> }): Promise<{ url: string }> {
+    const kids = await this.kids(t, u, 'fees.read');
+    await this.docs.feeStatement(t, b.studentId, b.year, kids);
+    const token = signLink(this.env.SECRETS_KEY, { p: 'doc', slug: t.info.slug, kind: 'feeStatement', id: b.studentId, year: b.year, kids, lang: requestLanguage(req.headers['accept-language']) } satisfies DocLink, 600);
+    return { url: `${this.env.API_BASE_URL.replace(/\/$/, '')}/hooks/doc/${token}` };
+  }
+
   @Post('results/:examId/:studentId/link') @RequireModule('exams.resultsInApp') @HttpCode(200)
   reportLink(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('examId') exam: string, @Param('studentId') id: string, @Req() req: { headers: Record<string, string | string[] | undefined> }): Promise<{ url: string }> {
     return this.link(t, u, req.headers['accept-language'], { kind: 'report', id, exam });
+  }
+
+  // A child's admit card for an exam, as a ten-minute link.
+  @Post('exams/:examId/admit-card/link') @RequireModule('exams.admitCards') @HttpCode(200)
+  admitCardLink(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('examId') exam: string, @Query('studentId') id: string, @Req() req: { headers: Record<string, string | string[] | undefined> }): Promise<{ url: string }> {
+    return this.link(t, u, req.headers['accept-language'], { kind: 'admitCard', id: id ?? '', exam });
   }
 
   @Get('receipts/:id/pdf') @RequireModule('fees')

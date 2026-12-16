@@ -41,7 +41,7 @@ class _MarksEntryViewState extends State<MarksEntryView> {
   void _edit(Student s) {
     controller.active.value = s.id;
     final v = controller.values[s.id];
-    _input.text = v == null ? '' : (v == MarksEntryController.absentMark ? 'Ab' : controller.graded ? controller.grades[v] : '$v');
+    _input.text = v == null ? '' : (v == MarksEntryController.absentMark ? 'Ab' : controller.graded ? controller.grades[v.toInt()] : '$v');
     _input.selection = TextSelection(baseOffset: 0, extentOffset: _input.text.length);
     _focus.requestFocus();
   }
@@ -69,9 +69,15 @@ class _MarksEntryViewState extends State<MarksEntryView> {
       }
       controller.put(id, i);
     } else {
-      final n = int.tryParse(t);
+      // A whole mark stays whole ("17", not "17.0"); a half is typed with a point, or a comma where the keyboard has one.
+      final n = num.tryParse(t.replaceAll(',', '.'));
       if (n == null || n < 0 || n > controller.maxMarks) {
         showProblems({'mark': 'teacher.marks_range'.trp({'max': '${controller.maxMarks}'})});
+        return false;
+      }
+      // The school keeps two decimals; a third would be rounded away.
+      if (RegExp(r'[.,]\d{3}').hasMatch(t)) {
+        showProblems({'mark': 'teacher.marks_decimals'.tr});
         return false;
       }
       controller.put(id, n);
@@ -131,13 +137,31 @@ class _MarksEntryViewState extends State<MarksEntryView> {
             emptyBody: controller.students.isNotEmpty ? 'teacher.no_exam_body' : 'teacher.no_students_body',
             child: Column(
               children: [
-                _SubjectBar(
-                  controller: controller,
+                _ChoiceBar(
+                  label: 'teacher.subject'.tr,
+                  ids: controller.subjects,
+                  selected: controller.subject.value,
+                  name: subjectName,
+                  colours: (id) => (fill: AppColors.subject(id).fill, on: AppColors.subject(id).on),
                   onPick: (id) {
                     _focus.unfocus();
                     unawaited(controller.pickSubject(id));
                   },
                 ),
+                // A subject marked in parts (theory, practical) has an exam open for each: the teacher picks which.
+                if (controller.exams.length > 1) ...[
+                  const SizedBox(height: 8),
+                  _ChoiceBar(
+                    label: 'teacher.exam'.tr,
+                    ids: [for (final e in controller.exams) e.id],
+                    selected: controller.examId.value ?? '',
+                    name: (id) => controller.exams.firstWhere((e) => e.id == id).name,
+                    onPick: (id) {
+                      _focus.unfocus();
+                      unawaited(controller.pickExam(id));
+                    },
+                  ),
+                ],
                 const SizedBox(height: 12),
                 EduCard(
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -183,19 +207,28 @@ class _MarksEntryViewState extends State<MarksEntryView> {
   }
 }
 
-class _SubjectBar extends StatelessWidget {
-  const _SubjectBar({required this.controller, required this.onPick});
+/// One choice of a few, in a row that scrolls sideways so every name shows whole: the subject, then the exam (a part of it).
+class _ChoiceBar extends StatelessWidget {
+  const _ChoiceBar({required this.label, required this.ids, required this.selected, required this.name, required this.onPick, this.colours});
 
-  final MarksEntryController controller;
+  final String label;
+  final List<String> ids;
+  final String selected;
+  final String Function(String id) name;
   final ValueChanged<String> onPick;
+
+  /// The chosen pill's fill and text; the page's ink when null.
+  final ({Color fill, Color on}) Function(String id)? colours;
 
   @override
   Widget build(BuildContext context) {
     final c = context.app;
     return Semantics(
-      label: 'teacher.subject'.tr,
+      label: label,
       container: true,
+      // Full width, its pills from the start, like the bar above it (a Column centres a child that shrinks to its content).
       child: Glass(
+        width: double.infinity,
         height: 48,
         radius: 24,
         child: SingleChildScrollView(
@@ -203,9 +236,9 @@ class _SubjectBar extends StatelessWidget {
           padding: const EdgeInsets.all(4),
           child: Row(
             children: [
-              for (final id in controller.subjects)
+              for (final id in ids)
                 Pressable(
-                  selected: controller.subject.value == id,
+                  selected: selected == id,
                   onTap: () => onPick(id),
                   child: AnimatedContainer(
                     duration: AppMotion.t2,
@@ -215,15 +248,12 @@ class _SubjectBar extends StatelessWidget {
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: controller.subject.value == id ? AppColors.subject(id).fill : Colors.transparent,
+                      color: selected == id ? (colours?.call(id).fill ?? c.ink) : Colors.transparent,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Text(
-                      subjectName(id),
-                      style: AppText.chip(
-                        height: 1,
-                        color: controller.subject.value == id ? AppColors.subject(id).on : c.ink3,
-                      ),
+                      name(id),
+                      style: AppText.chip(height: 1, color: selected == id ? (colours?.call(id).on ?? c.paper) : c.ink3),
                     ),
                   ),
                 ),
@@ -271,11 +301,11 @@ class _MarkRow extends StatelessWidget {
   final int typed;
 
   final Student student;
-  final int? value;
+  final num? value;
 
   /// A subject graded without marks: [value] is the grade's place in this list.
   final List<String> grades;
-  String get shown => grades.isNotEmpty && value != null && value! >= 0 && value! < grades.length ? grades[value!] : '$value';
+  String get shown => grades.isNotEmpty && value != null && value! >= 0 && value! < grades.length ? grades[value!.toInt()] : '$value';
   final bool active;
   final TextEditingController input;
   final FocusNode focus;
@@ -325,11 +355,11 @@ class _MarkRow extends StatelessWidget {
                       focusNode: focus,
                       autofocus: true,
                       textAlign: TextAlign.center,
-                      keyboardType: grades.isEmpty ? const TextInputType.numberWithOptions() : TextInputType.text,
+                      keyboardType: grades.isEmpty ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
                       textInputAction: TextInputAction.next,
                       inputFormatters: [
-                        if (grades.isEmpty) FilteringTextInputFormatter.allow(RegExp('[0-9aAbB]')),
-                        LengthLimitingTextInputFormatter(3),
+                        if (grades.isEmpty) FilteringTextInputFormatter.allow(RegExp('[0-9aAbB.,]')),
+                        LengthLimitingTextInputFormatter(grades.isEmpty ? 6 : 12),
                       ],
                       onSubmitted: onSubmit,
                       onChanged: onChanged,

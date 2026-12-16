@@ -219,6 +219,12 @@ describe('a student’s record', () => {
     const made = await h.call('POST', '/v1/students', { token, body: { name: 'Record Test', classId: await h.classId('8 A'), dob: '2013-02-01', guardianName: 'Pat Test', guardianPhone: '9822099001', gender: 'female' } });
     expect(made.status).toBe(201);
     expect(made.json).toMatchObject({ gender: 'female', guardians: [expect.objectContaining({ name: 'Pat Test', isPrimary: true, canCollect: true })] });
+    // Both parents at admission: a relation not on the school's list, or the same phone twice, is said under that field.
+    const pair = { name: 'Pair Test', classId: await h.classId('8 A'), dob: '2013-02-01', guardianName: 'Kim Test', guardianPhone: '9822099011' };
+    expect((await h.call('POST', '/v1/students', { token, body: { ...pair, second: { name: 'Lee Test', phone: '9822099011' } } })).json.fields).toHaveProperty(['second.phone']);
+    expect((await h.call('POST', '/v1/students', { token, body: { ...pair, second: { name: 'Lee Test', phone: '9822099012', relation: 'Robot' } } })).json.fields).toHaveProperty(['second.relation']);
+    const pairMade = await h.call('POST', '/v1/students', { token, body: { ...pair, guardianRelation: 'father', second: { name: 'Lee Test', phone: '9822099012', relation: 'mother' } } });
+    expect(pairMade.json.guardians.map((x: { name: string; relation: string; isPrimary: boolean }) => [x.name, x.relation, x.isPrimary])).toEqual([['Kim Test', 'father', true], ['Lee Test', 'mother', false]]);
     const moved = await h.call('PATCH', `/v1/students/${made.json.id}`, { token, body: { classId: await h.classId('8 B'), house: '', bloodGroup: 'O+' } });
     expect(moved.status).toBe(200);
     expect(moved.json).toMatchObject({ bloodGroup: 'O+' });
@@ -230,6 +236,14 @@ describe('a student’s record', () => {
     ] } });
     expect(g.status).toBe(200);
     expect(g.json).toEqual([expect.objectContaining({ name: 'Sam Test', isPrimary: true, canCollect: false }), expect.objectContaining({ name: 'Pat Test', relation: 'mother', isPrimary: false })]);
+    // The school's own fields on a guardian are checked like a record's and kept with them; one not sent keeps its value.
+    const both = g.json.map((x: { id: string; name: string; phone: string; email: string; relation: string; canCollect: boolean; isPrimary: boolean }) => ({ id: x.id, name: x.name, phone: x.phone, email: x.email, relation: x.relation, canCollect: x.canCollect, isPrimary: x.isPrimary }));
+    const bad = await h.call('PUT', `/v1/students/${made.json.id}/guardians`, { token, body: { guardians: [{ ...both[0], custom: { annual_income: 'lots' } }, both[1]] } });
+    expect(bad.status).toBe(400);
+    expect(Object.keys(bad.json.fields)).toEqual(['guardians.0.custom.annual_income']);
+    const kept = await h.call('PUT', `/v1/students/${made.json.id}/guardians`, { token, body: { guardians: [{ ...both[0], custom: { occupation: 'Pilot', annual_income: '4,80,000' } }, both[1]] } });
+    expect(kept.json[0].custom).toEqual({ occupation: 'Pilot', annual_income: 480000 });
+    expect((await h.call('PUT', `/v1/students/${made.json.id}/guardians`, { token, body: { guardians: both } })).json[0].custom).toEqual({ occupation: 'Pilot', annual_income: 480000 });
     // Gender, blood group and relations come from the school's lists: a word not on them is refused.
     expect((await h.call('PATCH', `/v1/students/${made.json.id}`, { token, body: { gender: 'robot' } })).status).toBe(400);
     expect((await h.call('PUT', `/v1/students/${made.json.id}/guardians`, { token, body: { guardians: [{ name: 'Sam Test', phone: '9822099002', relation: 'Neighbour', canCollect: true, isPrimary: true }] } })).status).toBe(400);

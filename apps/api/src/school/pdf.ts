@@ -20,7 +20,8 @@ import { disposition } from '@tangent/nest-kit';
  */
 type PdfRole = 'head' | 'title' | 'fact' | 'th' | 'row' | 'sign';
 /** A line of a document. `page` starts a new page first; `qr` draws a QR code of that text at the right, beside the lines after it. */
-export interface PdfLine { as?: PdfRole; /** An empty box before the words, to tick by hand. */ tick?: boolean; text: string; right?: string; size?: number; bold?: boolean; gap?: number; rule?: boolean; page?: boolean; qr?: string; align?: 'start' | 'center' | 'end'; image?: Buffer }
+export interface PdfLine { as?: PdfRole; /** An empty box before the words, to tick by hand. */ tick?: boolean; text: string; right?: string; size?: number; bold?: boolean; gap?: number; rule?: boolean; page?: boolean; qr?: string; align?: 'start' | 'center' | 'end'; image?: Buffer;
+  /** A sign line's signatures, printed above its left and right lines (the head's, where the school keeps one). */ signs?: [Buffer | null, Buffer | null] }
 /** Page sizes in points (§3.6.2); Card is a bank card's (ID cards and badges). */
 const PAGES = { A4: [595, 842], Letter: [612, 792], A5: [420, 595], Card: [243, 153] } as const;
 
@@ -66,6 +67,15 @@ export const wholeFontkit: typeof fontkit = {
   ...fontkit,
   create: (...args: Parameters<typeof fontkit.create>) => {
     const font = fontkit.create(...args);
+    // pdf-lib lays a text out each time it measures or draws it, and wrapping measures every line as it grows: once per text
+    // is enough (Baloo Bhai 2's Gujarati took 25 ms a layout, a minute for a class's admit cards). pdf-lib only reads a run.
+    if ('layout' in font) {
+      const layout = font.layout.bind(font), done = new Map<string, ReturnType<typeof layout>>();
+      font.layout = ((text: string, features?: unknown) => {
+        const key = `${JSON.stringify(features ?? null)}\u0000${text}`;
+        return done.get(key) ?? done.set(key, layout(text, features as never)).get(key)!;
+      }) as typeof font.layout;
+    }
     const make = font.createSubset.bind(font);
     font.createSubset = () => {
       const sub = make() as ReturnType<typeof make> & { _addGlyph?: (gid: number) => number; glyf: Uint8Array[]; offset: number };
@@ -171,6 +181,7 @@ export async function pdf(lines: PdfLine[], opts: { logo?: Buffer | null; size?:
     for (const r of rows) { at -= r.size * 1.1; draw(page, r.text, M + PAD, at, r.size, r.bold, r.first ? 'brand-ink' : 't2'); at -= r.size * 0.35; }
     y -= h + 8;
   };
+  const signed = new Map<Buffer, Awaited<ReturnType<typeof doc.embedPng>> | null>();
   for (const l of lines) {
     if (head.length && l.as !== 'head') drawHead();
     if (l.page && y < HEIGHT - M) { page = doc.addPage([WIDTH, HEIGHT]); y = clear = HEIGHT - M; }
@@ -181,8 +192,10 @@ export async function pdf(lines: PdfLine[], opts: { logo?: Buffer | null; size?:
       if (img) {
         const w = card ? 48 : 90;
         const h = Math.min(w * 1.3, (w * img.height) / img.width);
-        page.drawImage(img, { x: WIDTH - M - w, y: (card ? top : y) - h, width: w, height: h });
-        clear = y - h;
+        // Under the last line's descenders and marks (y is that line's baseline).
+        const from = card ? top : y - 8;
+        page.drawImage(img, { x: WIDTH - M - w, y: from - h, width: w, height: h });
+        clear = from - h;
       }
       continue;
     }
@@ -201,6 +214,8 @@ export async function pdf(lines: PdfLine[], opts: { logo?: Buffer | null; size?:
       }
       continue;
     }
+    // A table starts under a code or photo, so its header bar and its rows are one width.
+    if (!card && l.as === 'th' && y > clear) y = clear;
     // Words keep clear of a code or photo at the right margin until they are past it.
     if (!card) side = y > clear ? 124 : 0;
     const size = l.size ?? 11;
@@ -221,8 +236,10 @@ export async function pdf(lines: PdfLine[], opts: { logo?: Buffer | null; size?:
     const parts = l.rule ? [''] : wrap(l.text, size, wide - (valueWidth ? valueWidth + 16 : 0), l.bold);
     const more = (Math.max(parts.length, values.length) - 1) * size * 1.35;
     const after = last === 'fact' || last === 'row';
+    // A line under a table's header bar (an empty table's note) keeps a row's distance, clear of the bar.
+    const table = row || last === 'th';
     last = l.as;
-    const gap = row ? Math.round(size * (card ? 1.6 : 2.1)) + (l.as === 'th' ? 10 : 0) : (l.gap ?? Math.round(size * 1.5)) + (after && !card && !l.rule ? 10 : 0);
+    const gap = table ? Math.round(size * (card ? 1.6 : 2.1)) + (l.as === 'th' ? 10 : 0) : (l.gap ?? Math.round(size * 1.5)) + (after && !card && !l.rule ? 10 : 0);
     if (y - gap - more < M) { page = doc.addPage([WIDTH, HEIGHT]); y = clear = HEIGHT - M; }
     y -= gap;
     if (l.rule) { if (!after) hair(page, y + size, 'brand-line'); continue; }
@@ -231,7 +248,19 @@ export async function pdf(lines: PdfLine[], opts: { logo?: Buffer | null; size?:
     if (l.tick) page.drawRectangle({ x: M, y: y - 1, width: 9, height: 9, borderColor: ink('t2'), borderWidth: 0.8 });
     const tone = l.as === 'th' ? 'on-brand' : l.as === 'title' ? 'brand-ink' : l.as === 'fact' && !l.bold ? 't3' : 't1';
     // Two places to sign a row, each under its own line.
-    if (l.as === 'sign') { hair(page, y + size * 1.4, 't3', M, M + 150); if (l.right) hair(page, y + size * 1.4, 't3', end - 150, end); }
+    if (l.as === 'sign') {
+      hair(page, y + size * 1.4, 't3', M, M + 150);
+      if (l.right) hair(page, y + size * 1.4, 't3', end - 150, end);
+      // A signature sits on its line, within the room left to sign; a format PDF cannot carry is left out.
+      for (const [i, bytes] of (l.signs ?? []).entries()) {
+        // Embedded once however many pages carry it.
+        if (bytes && !signed.has(bytes)) signed.set(bytes, await (bytes[0] === 0x89 ? doc.embedPng(bytes) : doc.embedJpg(bytes)).catch(() => null));
+        const img = bytes ? signed.get(bytes) : null;
+        if (!img) continue;
+        const h = Math.min(44, (140 * img.height) / img.width), w = (h * img.width) / img.height;
+        page.drawImage(img, { x: i ? end - 150 : M, y: y + size * 1.4 + 2, width: w, height: h });
+      }
+    }
     // Centred or at the end, each wrapped line on its own; the default is the start of the line.
     const at = (p: string) => (l.align === 'center' ? (WIDTH - side - width(p, size, l.bold)) / 2 : l.align === 'end' ? end - width(p, size, l.bold) : x);
     parts.forEach((p, i) => draw(page, p, at(p), y - i * size * 1.35, size, l.bold, tone));

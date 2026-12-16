@@ -47,6 +47,41 @@ describe('how the timetable repeats', () => {
   });
 });
 
+describe('a teacher’s weekly limit', () => {
+  it('warns, keeps it to who publishes, refuses or lets it through, as the school decides; finds teachers by what they teach', async () => {
+    const classId = await h.classId('8 A');
+    const v = (await call('GET', `/v1/timetable?classId=${classId}`)).json;
+    const slot = v.slots[0];
+    const options = (await call('GET', `/v1/timetable/teachers?slotId=${slot.id}`)).json;
+    const to = options.find((o: any) => o.free && o.id !== slot.teacherId);
+    const give = (over?: true) => call('PATCH', `/v1/timetable/slots/${slot.id}`, { teacherId: to.id, over });
+    const was = (await h.schoolSql('select designation, max_periods_per_week from staff where user_id = $1', [to.id]))[0];
+    try {
+      // Their title is the school's own: they are still offered, because they teach. Their limit is set on their record.
+      const saved = await call('PATCH', `/v1/staff/${to.id}`, { designation: 'Head of Science', maxPeriods: 1, joinedOn: '2020-06-01' });
+      expect(saved.json, saved.text).toMatchObject({ maxPeriods: 1, joinedOn: '2020-06-01' });
+      expect((await call('GET', `/v1/timetable/teachers?slotId=${slot.id}`)).json.map((o: any) => o.id)).toContain(to.id);
+      const asked = await give();
+      expect(asked.status).toBe(409);
+      expect(asked.json.fields.over).toMatch(/their limit is 1/);
+      await h.setSettings({ 'timetable.overLimit': 'refuse' });
+      expect((await give(true)).json.fields.teacherId).toMatch(/their limit is 1/);
+      await h.setSettings({ 'timetable.overLimit': 'confirm' });
+      expect((await give(true)).status).toBe(204);
+      // Already theirs: changing it again asks nothing.
+      expect((await give()).status).toBe(204);
+      await h.setSettings({ 'timetable.overLimit': 'allow' });
+      expect((await call('PATCH', `/v1/timetable/slots/${slot.id}`, { teacherId: slot.teacherId })).status).toBe(204);
+      expect((await give()).status).toBe(204);
+    } finally {
+      await h.setSettings({ 'timetable.overLimit': 'allow' });
+      await call('PATCH', `/v1/timetable/slots/${slot.id}`, { teacherId: slot.teacherId });
+      await h.schoolSql("delete from settings where key = 'timetable.overLimit'"); await h.setSettings({});
+      await h.schoolSql('update staff set designation = $2, max_periods_per_week = $3 where user_id = $1', [to.id, was.designation, was.max_periods_per_week]);
+    }
+  });
+});
+
 describe('rooms and bookings', () => {
   it('keeps lessons to the school’s rooms, never two classes in one, follows a rename, and books only free times', async () => {
     const v = (await call('GET', `/v1/timetable?classId=${await h.classId('9 A')}`)).json;
@@ -100,5 +135,51 @@ describe('a day with its own bell times', () => {
     await call('PUT', '/v1/timetable/times', { day, classId: null, times: [] });
     await call('PUT', '/v1/timetable/times', { day, classId: await h.classId('8 A'), times: [] });
     expect((await call('GET', '/v1/timetable/times')).json).toEqual([]);
+  });
+});
+
+describe('making the timetable', () => {
+  const view = async (cls: string) => (await call('GET', `/v1/timetable?classId=${cls}`)).json;
+  const missing = (v: any) => v.unplaced.reduce((n: number, u: any) => n + u.missing, 0);
+  const live = async () => (await h.schoolSql<{ n: string }>('select count(*) n from live_slots'))[0]!.n;
+
+  it('fills a class’s gaps, starts classes again with no clash, and changes nothing families see until it is published', async () => {
+    const cls = await h.classId('8 A');
+    const families = await live();
+    const two = (await view(cls)).slots.filter((s: any) => !s.choiceId && !s.together).slice(0, 2);
+    for (const s of two) expect((await call('DELETE', `/v1/timetable/slots/${s.id}`)).status).toBe(204);
+    const gap = missing(await view(cls));
+    expect(gap).toBeGreaterThan(0);
+    const fill = await call('POST', '/v1/timetable/generate', { classIds: [cls] });
+    expect(fill.status, fill.text).toBe(200);
+    const leftOver = fill.json.left.reduce((n: number, l: any) => n + l.n, 0);
+    expect(fill.json.placed + leftOver).toBe(gap);
+    let v = await view(cls);
+    expect(v.clashes).toEqual([]);
+    expect(missing(v)).toBe(leftOver);
+
+    const both = [cls, await h.classId('8 B')];
+    const fresh = await call('POST', '/v1/timetable/generate', { classIds: both, fresh: true });
+    expect(fresh.status, fresh.text).toBe(200);
+    expect(fresh.json.placed).toBeGreaterThan(0);
+    for (const c of both) {
+      v = await view(c);
+      expect(v.clashes, c).toEqual([]);
+      // Each lesson it could not place is one the class still lacks, and nothing is placed twice.
+      const left = fresh.json.left.filter((l: any) => l.className === v.className && l.why !== 'option').reduce((n: number, l: any) => n + l.n, 0);
+      expect(v.unplaced.filter((u: any) => !fresh.json.left.some((l: any) => l.className === v.className && l.subjectName === u.name && l.why === 'option')).reduce((n: number, u: any) => n + u.missing, 0)).toBe(left);
+      expect(v.unplaced.every((u: any) => u.missing > 0)).toBe(true);
+    }
+    expect(await live()).toBe(families);
+  });
+
+  it('is for those who edit the timetable, and only where the school has it', async () => {
+    const teacher = await h.login(h.people.classTeacher.email);
+    const body = { classIds: [await h.classId('8 A')] };
+    expect((await h.call('POST', '/v1/timetable/generate', { token: teacher, body })).status).toBe(403);
+    expect((await call('POST', '/v1/timetable/generate', { classIds: [] })).status).toBe(400);
+    expect((await call('POST', '/v1/timetable/generate', { classIds: ['cls_none'] })).status).toBe(404);
+    await h.entitle({ features: { 'timetable.generate': false } });
+    try { expect((await call('POST', '/v1/timetable/generate', body)).status).toBe(423); } finally { await h.entitle({ features: {} }); }
   });
 });

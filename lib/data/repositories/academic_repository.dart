@@ -21,6 +21,13 @@ class AttendanceRepository {
     return AttendanceSummary.from(days);
   }
 
+  Future<AttendanceStanding> standing(String studentId) async =>
+      AttendanceStanding.fromJson(Map<String, dynamic>.from(await _remote.get('/attendance/standing', query: {'studentId': studentId}) as Map));
+
+  /// A parent asks the school to excuse attendance below its minimum; it goes to the school's steps in Approvals.
+  Future<AttendanceStanding> askExcuse(String studentId, String reason) async =>
+      AttendanceStanding.fromJson(Map<String, dynamic>.from(await _remote.post('/attendance/standing', {'studentId': studentId, 'reason': reason}) as Map));
+
   Future<Map<String, AttendanceStatus>> todayForClass(
     List<String> studentIds,
   ) async {
@@ -71,6 +78,22 @@ class HomeworkRepository {
       for (final item in json as List)
         Homework.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
+  }
+
+  /// What a class has on a day: whether it is busy, and the exam papers it sits (subject key and exam name).
+  Future<({bool busy, List<({String subject, String exam})> papers})> dayLoad(String classId, String day) async {
+    final json = Map<String, dynamic>.from(await _remote.get('/classes/$classId/homework-day?day=$day') as Map);
+    return (
+      busy: json['busy'] == true,
+      papers: [for (final p in json['papers'] as List) (subject: (p as Map)['subject'] as String, exam: p['exam'] as String)],
+    );
+  }
+
+  /// The subjects this person may set homework for in a class; null when it is any the class takes (the school's homework.setBy).
+  Future<List<String>?> subjectsFor(String classId) async {
+    final json = await _remote.get('/classes/$classId/homework-subjects') as Map;
+    final subjects = json['subjects'];
+    return subjects == null ? null : [for (final s in subjects as List) s as String];
   }
 
   Future<Homework?> byId(String id) async {
@@ -138,6 +161,10 @@ class ExamRepository {
     return ExamResult.fromJson(Map<String, dynamic>.from(json as Map));
   }
 
+  /// Asks the school to check one subject's marks again (a parent, within the days the school allows); [again]: to mark the paper again.
+  Future<void> askRecheck({required String examId, required String studentId, required String subject, String reason = '', bool again = false}) =>
+      _remote.post('/results/$examId/$studentId/recheck', {'subject': subject, 'reason': reason, 'kind': again ? 'reevaluate' : 'verify'});
+
   Future<List<ExamResult>> resultsFor(String studentId) async {
     final json = await _remote.get('/students/$studentId/results');
     return [
@@ -146,25 +173,63 @@ class ExamRepository {
     ];
   }
 
+  /// The years whose result the school has sent out, newest first.
+  Future<List<YearResult>> yearsFor(String studentId) async => [
+    for (final item in await _remote.get('/results/year', query: {'studentId': studentId}) as List)
+      YearResult.fromJson(Map<String, dynamic>.from(item as Map)),
+  ];
+
   /// The marks entered so far and what the subject is marked out of; a subject graded without marks also has its grades
-  /// to pick from and the grades given so far.
-  Future<({Map<String, int> marks, int maxMarks, List<String> grades, Map<String, String> gradeMarks})> marksDraft(String classId, String subject) async {
-    final json = Map<String, dynamic>.from(await _remote.get('/classes/$classId/marks', query: {'subject': subject}) as Map);
+  /// to pick from and the grades given so far. Also the exams open in the subject (one per part it is marked in), the one
+  /// these marks are of, and the subjects this teacher may mark here (null: every one).
+  Future<
+    ({
+      Map<String, num> marks,
+      Set<String> skips,
+      int maxMarks,
+      List<String> grades,
+      Map<String, String> gradeMarks,
+      List<({String id, String name})> exams,
+      String? examId,
+      List<String>? markable,
+    })
+  >
+  marksDraft(String classId, String subject, {String? examId}) async {
+    final json = Map<String, dynamic>.from(
+      await _remote.get('/classes/$classId/marks', query: {'subject': subject, 'examId': ?examId}) as Map,
+    );
     return (
-      marks: {for (final e in (json['marks'] as Map? ?? const {}).entries) e.key as String: (e.value as num).toInt()},
+      marks: {for (final e in (json['marks'] as Map? ?? const {}).entries) e.key as String: e.value as num},
+      skips: {for (final id in (json['skips'] as List? ?? const [])) '$id'},
       maxMarks: (json['maxMarks'] as num?)?.toInt() ?? SchoolConfig.defaultMaxMarks,
       grades: [for (final g in (json['grades'] as List? ?? const []) ) '$g'],
       gradeMarks: {for (final e in (json['gradeMarks'] as Map? ?? const {}).entries) e.key as String: '${e.value}'},
+      exams: [for (final e in json['exams'] as List? ?? const []) (id: '${(e as Map)['id']}', name: '${e['name']}')],
+      examId: json['examId'] as String?,
+      markable: (json['markable'] as List?)?.map((s) => '$s').toList(),
     );
   }
+
+  /// A class's ratings beside the marks and each child's remark, for its teacher (exams.reportCards).
+  Future<ReportAreas> reportAreas(String classId) async =>
+      ReportAreas.fromJson(Map<String, dynamic>.from(await _remote.get('/classes/$classId/report-areas') as Map));
+
+  /// Saves one child's ratings for a term and their remark (area ''); an empty value takes one away.
+  Future<ReportAreas> rate(String classId, {required String? termId, required List<({String studentId, String area, String value})> ratings}) async =>
+      ReportAreas.fromJson(Map<String, dynamic>.from(await _remote.put('/classes/$classId/report-areas', {
+        'termId': termId,
+        'ratings': [for (final r in ratings) {'studentId': r.studentId, 'area': r.area, 'value': r.value}],
+      }) as Map));
 
   Future<void> saveMarks({
     required String classId,
     required String subject,
-    required Map<String, int> values,
+    required Map<String, num> values,
+    String? examId,
     Map<String, String> grades = const {},
   }) => _remote.post('/classes/$classId/marks', {
     'subject': subject,
+    'examId': ?examId,
     'values': values,
     if (grades.isNotEmpty) 'grades': grades,
   });

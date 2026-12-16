@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { fileName, newId, xlsx, type XlsxSheet } from '@tangent/db';
-import { localized, bestOf, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow } from '@tangent/contracts';
+import { REPORT_SOURCES, type CustomFieldsSetting, customText, itemName, type AttendanceMarkDef, type ListItem, type PaymentMethod, type ReportSourceKey, ReportDefs, ownText, type ReportDef, type ReportSource, localized, bestOf, structureFor, type AssessmentStructure, type YearStudent, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow, presentSql } from '@tangent/contracts';
+import { schoolContext } from '@tangent/tenancy';
+import { runReport, type ReportWords } from './report-engine.js';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { maskPhone } from '@tangent/security';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, type MessageVars } from './support.js';
+import { YearResultsService, outcomes } from './year-results.service.js';
 import { LearningService } from './learning.service.js';
 import { ChatService } from './chat.service.js';
 
@@ -34,17 +37,17 @@ export class OfficeService {
     private readonly settings: SettingsService,
     private readonly chat: ChatService,
     private readonly learning: LearningService,
+    private readonly yearResults: YearResultsService,
   ) {}
 
   // Invoices and receipts
 
   private invoiceBase(): string {
-    return `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id),
-      inv as (
-        select i.id, i.student_id, s.name student_name, c.name class_name, i.head, i.title, i.amount, i.waived_amount waived, coalesce(paid.p, 0) paid, i.due_on::text due_on, i.due_on d,
-          greatest(i.amount - i.waived_amount - coalesce(paid.p, 0), 0) outstanding,
-          case when i.amount - i.waived_amount - coalesce(paid.p, 0) <= 0 then 'paid' when i.due_on < $1::date then 'overdue' when coalesce(paid.p, 0) > 0 then 'partial' else 'due' end status
-        from fee_invoices i join students s on s.id = i.student_id join classes c on c.id = s.class_id left join paid on paid.invoice_id = i.id)`;
+    return `with inv as (
+        select i.id, i.student_id, s.name student_name, c.name class_name, i.head, i.title, i.amount, i.waived_amount waived, invoice_paid(i) paid, i.due_on::text due_on, i.due_on d,
+          invoice_owed(i) outstanding,
+          case when invoice_owed(i) <= 0 then 'paid' when i.due_on < $1::date then 'overdue' when invoice_paid(i) > 0 then 'partial' else 'due' end status
+        from fee_invoices i join students s on s.id = i.student_id join classes c on c.id = s.class_id)`;
   }
 
   async invoiceList(t: TenantCtx, q: InvoiceListQuery): Promise<Paged<InvoiceListRow> & { summary: InvoiceListSummary }> {
@@ -72,14 +75,17 @@ export class OfficeService {
     const params = [query ? `%${esc(query)}%` : null];
     const where = `where ($1::text is null or s.name ilike $1 or p.receipt_no ilike $1)`;
     const from = 'from payments p join fee_invoices i on i.id = p.invoice_id join students s on s.id = i.student_id join classes c on c.id = s.class_id left join users u on u.id = p.recorded_by';
+    // One row per receipt: a receipt that paid several bills (a family's, at the desk or online) lists them under one number.
     const [{ rows }, total] = await Promise.all([
-      t.pool.query<{ id: string; receipt_no: string; name: string; class_name: string; title: string; amount: number; method: string; reference: string | null; paid_on: string; by: string | null; invoice_id: string; cancelled_at: Date | null; cancel_reason: string }>(
-        `select p.id, p.receipt_no, s.name, c.name class_name, i.title, p.amount, p.method, p.reference, p.paid_on::text, u.name "by", p.invoice_id, p.cancelled_at, p.cancel_reason
-         ${from} ${where} order by p.paid_on desc, p.receipt_no desc limit ${limit} offset ${(page - 1) * limit}`, params),
-      t.pool.query<{ n: string }>(`select count(*) n ${from} ${where}`, params),
+      t.pool.query<{ id: string; receipt_no: string; name: string; class_name: string; title: string; lines: number; amount: number; method: string; reference: string | null; paid_on: string; by: string | null; invoice_id: string; cancelled_at: Date | null; cancel_reason: string; status: 'cleared' | 'pending' | 'bounced'; bank: string }>(
+        `select (array_agg(p.id order by p.id))[1] id, p.receipt_no, string_agg(distinct s.name, ', ') "name", string_agg(distinct c.name, ', ') class_name,
+           min(i.title) title, count(*)::int lines, sum(p.amount)::float8 amount, min(p.method) method, min(p.reference) reference, min(p.paid_on)::text paid_on,
+           min(u.name) "by", (array_agg(p.invoice_id order by p.id))[1] invoice_id, max(p.cancelled_at) cancelled_at, min(p.cancel_reason) cancel_reason, min(p.status) status, min(p.bank) bank
+         ${from} ${where} group by p.receipt_no order by min(p.paid_on) desc, p.receipt_no desc limit ${limit} offset ${(page - 1) * limit}`, params),
+      t.pool.query<{ n: string }>(`select count(distinct p.receipt_no) n ${from} ${where}`, params),
     ]);
     return {
-      items: rows.map((r) => ({ id: r.id, receiptNo: r.receipt_no, studentName: r.name, className: r.class_name, title: r.title, amount: r.amount, method: r.method, reference: r.reference, paidOn: r.paid_on, recordedBy: r.by ?? tx('Online'), invoiceId: r.invoice_id, cancelled: !!r.cancelled_at, cancelReason: r.cancel_reason })),
+      items: rows.map((r) => ({ id: r.id, receiptNo: r.receipt_no, studentName: r.name, className: r.class_name, title: r.lines > 1 ? tx('{n, plural, one {# fee} other {# fees}}', { n: r.lines }) : r.title, amount: r.amount, method: r.method, reference: r.reference, paidOn: r.paid_on, recordedBy: r.by ?? tx('Online'), invoiceId: r.invoice_id, cancelled: !!r.cancelled_at, cancelReason: r.cancel_reason, status: r.status, bank: r.bank })),
       total: Number(total.rows[0]!.n), page, limit,
     };
   }
@@ -88,13 +94,59 @@ export class OfficeService {
 
   /** The reports the school's modules can fill and this person may read (each report names what reading it needs). */
   async reportList(t: TenantCtx, perms: readonly string[]): Promise<ReportInfo[]> {
-    const { modules } = await this.settings.effective(t);
+    const { modules, features } = await this.settings.effective(t);
     // Reports count the whole school, so they are for people who see every class (a role kept to some classes reads its own pages).
     // shortcut: no report narrowed to a person's own classes; add one with classScope if a school asks for it.
     if (!perms.includes('classes.all')) return [];
     // What a dated report covers when no dates are chosen, as its own query reads it.
     const period: Record<string, string> = { 'attendance-class': tx('Last six weeks'), 'attendance-low': tx('This month'), 'fees-collection': tx('Every due date'), homework: tx('Any time') };
-    return REPORTS.filter((r) => (!r.needs || modules.includes(r.needs)) && perms.includes(r.see)).map((r) => (period[r.id] ? { ...r, period: period[r.id] } : r));
+    const fixed = REPORTS.filter((r) => (!r.needs || modules.includes(r.needs)) && perms.includes(r.see)).map((r) => (period[r.id] ? { ...r, period: period[r.id] } : r));
+    return [...fixed, ...(await this.registers(t)).filter((d) => !fixed.some((r) => r.id === d.key)).flatMap((d): ReportInfo[] => {
+      const src = REPORT_SOURCES[d.source] as ReportSource;
+      if ((src.needs && !modules.includes(src.needs) && !features.includes(src.needs)) || !perms.includes(src.see)) return [];
+      const covers = { all: src.dated ? tx('Any dates') : undefined, today: tx('Today'), month: tx('This month'), year: tx('This year') }[d.period];
+      return [{ id: d.key, title: ownText(d.title), blurb: ownText(d.blurb), area: d.area, filters: [...(src.dated ? ['dates' as const] : []), ...(src.classed ? ['class' as const] : [])], needs: src.needs, see: src.see, ...(covers ? { period: covers } : {}) }];
+    })];
+  }
+
+  /** How each field's stored keys read in a register: the school's own lists and marks, and fixed words for the rest. */
+  private async reportWords(t: TenantCtx, source: ReportSourceKey): Promise<ReportWords> {
+    const v = <T>(key: string) => this.settings.value<T>(t, key, [] as T);
+    const named = (list: { key: string; name: string }[]) => (k: string) => { const x = list.find((i) => i.key === k); return x ? itemName(x) : k; };
+    const fixed = (m: Record<string, string>) => (k: string) => m[k] ?? k;
+    const letter = (marks: AttendanceMarkDef[]) => (k: string) => {
+      // A mark is kept by its key, or by what it means where the school's own mark was not recorded.
+      const m = marks.find((x) => x.key === k) ?? marks.find((x) => x.meaning === k);
+      return m ? m.code || itemName(m) : k;
+    };
+    const yesNo = fixed({ yes: tx('Yes'), no: tx('No') });
+    const category = named(await v<ListItem[]>('fees.categories'));
+    const words: ReportWords = { category, gender: named(await v<ListItem[]>('lists.genders')), overdue: yesNo, absent: yesNo, late: yesNo };
+    if (source === 'students') words.status = fixed({ active: tx('At school'), left: tx('Left') });
+    if (source === 'payments') { words.method = named(await v<PaymentMethod[]>('fees.paymentMethods')); words.status = fixed({ cleared: tx('Cleared'), pending: tx('Waiting'), bounced: tx('Bounced') }); }
+    if (source === 'certificates') words.state = fixed({ issued: tx('Issued'), pending: tx('Waiting'), cancelled: tx('Cancelled'), revoked: tx('Revoked'), rejected: tx('Rejected') });
+    if (source === 'attendance') words.mark = letter(await v<AttendanceMarkDef[]>('attendance.statuses'));
+    if (source === 'copies') {
+      words.condition = fixed({ new: tx('New'), good: tx('Good'), worn: tx('Worn'), damaged: tx('Damaged') });
+      words.status = fixed({ shelf: tx('In the library'), lost: tx('Lost'), withdrawn: tx('Withdrawn') });
+      words.source = fixed({ bought: tx('Bought'), donated: tx('Donated') });
+      words.why = fixed({ lost: tx('Lost'), fewer: tx('Fewer copies counted') });
+    }
+    if (source === 'loans') { words.outcome = fixed({ out: tx('Still out'), returned: tx('Returned'), lost: tx('Lost'), damaged: tx('Damaged') }); words.class = fixed({ '~staff': tx('Staff') }); }
+    if (source === 'riders') words.rides = fixed({ both: tx('Both ways'), to: tx('Only to school'), from: tx('Only home') });
+    if (source === 'staffAttendance') words.status = letter(await v<AttendanceMarkDef[]>('staffAttendance.marks'));
+    if (source === 'visitors') { words.purpose = named(await v<ListItem[]>('visitors.purposes')); words.idType = named(await v<ListItem[]>('visitors.idTypes')); words.photo = yesNo; }
+    if (source === 'gatePasses') {
+      words.returns = yesNo;
+      words.state = fixed({ consent: tx('Waiting for the family'), pending: tx('Waiting'), approved: tx('Approved'), rejected: tx('Rejected'), left: tx('Left'), cancelled: tx('Cancelled') });
+    }
+    if (source === 'pickups') { words.byCode = yesNo; words.relation = named(await v<ListItem[]>('lists.relationships')); }
+    return words;
+  }
+
+  /** The registers the school keeps and its own reports (setting reports.registers, preset by the country's pack). */
+  private async registers(t: TenantCtx): Promise<ReportDef[]> {
+    return ReportDefs.safeParse(await this.settings.value<unknown>(t, 'reports.registers', [])).data ?? [];
   }
 
   async reportPeriods(t: TenantCtx): Promise<{ name: string; from: string; to: string; kind: 'term' | 'period' }[]> {
@@ -109,6 +161,16 @@ export class OfficeService {
     if (id === 'results' || id === 'results-year') await this.learning.keepMissing(t);
     const info = (await this.reportList(t, perms)).find((r) => r.id === id);
     if (!info) throw notFound('That report');
+    if (!REPORTS.some((r) => r.id === id)) {
+      const def = (await this.registers(t)).find((d) => d.key === id)!;
+      // The school's own fields: named, and their choices written, in the reader's language (as family.service does).
+      const own = (await this.settings.value<CustomFieldsSetting>(t, 'fields.custom', {})).student ?? [];
+      const lang = schoolContext.getStore()?.lang ?? 'en';
+      const words = await this.reportWords(t, def.source);
+      // `->>` gives a list as JSON text and a yes/no as 'true'/'false'.
+      for (const f of own) words[`custom.${f.key}`] = (v) => customText(f, f.kind === 'multi' ? (JSON.parse(v) as string[]) : f.kind === 'yesno' ? v === 'true' : v, lang);
+      return runReport(t, def, q, words, Object.fromEntries(own.map((f) => [`custom.${f.key}`, f.names?.[lang] || tx(f.label)])));
+    }
     const today = schoolToday();
     const { last } = await this.settings.openDays(t);
     const cls = q.classId ? (await t.pool.query<{ name: string }>('select name from classes where id = $1', [q.classId])).rows[0]?.name ?? null : null;
@@ -150,10 +212,10 @@ export class OfficeService {
       const p = period([`${last.slice(0, 7)}-01`, last]);
       const goal = await this.settings.value<number>(t, 'attendance.goalPct', 95);
       const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; days: string; present: string; absent: string }>(
-        `select s.id, s.name, c.name class_name, count(*) days, count(*) filter (where m.status in ('present','late','half_day')) present, count(*) filter (where m.status = 'absent') absent
+        `select s.id, s.name, c.name class_name, count(*) days, count(*) filter (where ${presentSql('m.status')}) present, count(*) filter (where m.status = 'absent') absent
          from attendance_marks m join attendance_sessions x on x.id = m.session_id join students s on s.id = m.student_id and s.status = 'active' join classes c on c.id = s.class_id
          where x.date between $1 and $2 and m.status <> 'leave' and ($4::text is null or c.id = $4) group by s.id, s.name, c.name, c.grade, c.section
-         having count(*) filter (where m.status in ('present','late','half_day'))::float / count(*) < $3 order by 4 asc, s.name limit 500`, [p[0], p[1], goal / 100, q.classId ?? null]);
+         having count(*) filter (where ${presentSql('m.status')})::float / count(*) < $3 order by 4 asc, s.name limit 500`, [p[0], p[1], goal / 100, q.classId ?? null]);
       const rate = (r: (typeof rows)[number]) => pct(Number(r.present), Number(r.days));
       const low = lowest(rows, rate);
       return { ...base, scope: scope(p), rowsAre: 'student',
@@ -169,11 +231,11 @@ export class OfficeService {
       const p = period([start, last]);
       const below = await this.settings.value<number>(t, 'attendance.persistentPct', 90);
       const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; n: string; present: string }>(
-        `select s.id, s.name, c.name class_name, count(*) n, count(*) filter (where m.status in ('present','late','half_day')) present
+        `select s.id, s.name, c.name class_name, count(*) n, count(*) filter (where ${presentSql('m.status')}) present
          from attendance_marks m join attendance_sessions x on x.id = m.session_id join students s on s.id = m.student_id and s.status = 'active' join classes c on c.id = s.class_id
          where x.date between $1 and $2 and ($4::text is null or c.id = $4) group by s.id, s.name, c.name, c.grade, c.section
-         having count(*) filter (where m.status in ('present','late','half_day'))::float / count(*) < $3
-         order by count(*) filter (where m.status in ('present','late','half_day'))::float / count(*), s.name limit 500`, [p[0], p[1], below / 100, q.classId ?? null]);
+         having count(*) filter (where ${presentSql('m.status')})::float / count(*) < $3
+         order by count(*) filter (where ${presentSql('m.status')})::float / count(*), s.name limit 500`, [p[0], p[1], below / 100, q.classId ?? null]);
       const two = (await this.settings.value<string>(t, 'attendance.registers', 'day')) === 'ampm';
       const rate = (r: (typeof rows)[number]) => pct(Number(r.present), Number(r.n));
       const low = lowest(rows, rate);
@@ -186,8 +248,7 @@ export class OfficeService {
     }
     if (id === 'fees-collection') {
       const { rows } = await t.pool.query<{ head: string; head_name: string; billed: string; collected: string }>(
-        `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id)
-         select i.head, coalesce(h.name, i.head) head_name, sum(i.amount - i.waived_amount) billed, coalesce(sum(paid.p), 0) collected from fee_invoices i left join paid on paid.invoice_id = i.id
+        `select i.head, coalesce(h.name, i.head) head_name, sum(i.amount - i.waived_amount) billed, coalesce(sum(invoice_paid(i)), 0) collected from fee_invoices i
            left join fee_heads h on h.key = i.head join students s on s.id = i.student_id
          where ($1::date is null or i.due_on >= $1) and ($2::date is null or i.due_on <= $2) and ($3::text is null or s.class_id = $3)
          group by i.head, h.name, h.sort order by h.sort nulls last, i.head`, [q.from ?? null, q.to ?? null, q.classId ?? null]);
@@ -204,11 +265,10 @@ export class OfficeService {
     }
     if (id === 'fees-defaulters') {
       const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; guardian: string | null; phone: string | null; amount: string; oldest: string }>(
-        `with paid as (select invoice_id, sum(amount - refunded) p from payments group by invoice_id)
-         select s.id, s.name, c.name class_name, g.name guardian, g.phone, sum(i.amount - i.waived_amount - coalesce(paid.p, 0)) amount, min(i.due_on)::text oldest
-         from fee_invoices i join students s on s.id = i.student_id join classes c on c.id = s.class_id left join paid on paid.invoice_id = i.id
+        `select s.id, s.name, c.name class_name, g.name guardian, g.phone, sum(invoice_owed(i)) amount, min(i.due_on)::text oldest
+         from fee_invoices i join students s on s.id = i.student_id join classes c on c.id = s.class_id
            left join student_guardians sg on sg.student_id = s.id and sg.is_primary left join guardians g on g.id = sg.guardian_id
-         where i.due_on < $1 and i.amount - i.waived_amount - coalesce(paid.p, 0) > 0 and s.status = 'active' and ($2::text is null or c.id = $2) group by s.id, s.name, c.name, g.name, g.phone order by 6 desc, s.name limit 1000`, [today, q.classId ?? null]);
+         where i.due_on < $1 and invoice_owed(i) > 0 and s.status = 'active' and ($2::text is null or c.id = $2) group by s.id, s.name, c.name, g.name, g.phone order by 6 desc, s.name limit 1000`, [today, q.classId ?? null]);
       // A family's number only for those who see contacts, and masked as everywhere else: the whole number is one audited reveal away.
       const contacts = perms.includes('students.contacts');
       const total = rows.reduce((a, r) => a + Number(r.amount), 0);
@@ -237,8 +297,8 @@ export class OfficeService {
       const mode = await this.settings.value<'nearest' | 'up' | 'down'>(t, 'results.rounding', 'nearest');
       const decimals = await this.settings.value<number>(t, 'results.decimals', 0);
       const weighted = Object.keys(weights).length > 0;
-      const { rows } = await t.pool.query<{ id: string; name: string; class_name: string; grade: number; kind: string; pct: number }>(
-        `select s.id, s.name, c.name class_name, c.grade, e.kind, r.pct from exams e join classes c on c.id = e.class_id
+      const { rows } = await t.pool.query<{ id: string; name: string; class_id: string; class_name: string; grade: number; kind: string; pct: number }>(
+        `select s.id, s.name, c.id class_id, c.name class_name, c.grade, e.kind, r.pct from exams e join classes c on c.id = e.class_id
          join students s on s.class_id = c.id and s.status = 'active' join exam_results r on r.student_id = s.id and (r.exam_id = e.id or (r.exam_id is null and r.exam = e.name))
          where e.status = 'published' and e.starts_on >= coalesce((select starts_on from academic_years where current limit 1), '1900-01-01') and ($1::text is null or c.id = $1)`, [q.classId ?? null]);
       const by = new Map<string, { name: string; cls: string; grade: number; sum: number; w: number; n: number; kinds: Map<string, number[]> }>();
@@ -248,6 +308,10 @@ export class OfficeService {
         cur.kinds.set(r.kind, [...(cur.kinds.get(r.kind) ?? []), Number(r.pct)]);
         by.set(r.id, cur);
       }
+      // A year group whose result the school makes by its own structure (exams.structures) reads the same here as on its report cards.
+      const structures = (await this.settings.effective(t)).features.includes('exams.reportCards') ? await this.settings.value<AssessmentStructure[]>(t, 'exams.structures', []) : [];
+      const made = new Map<string, YearStudent>();
+      for (const id of new Set(rows.filter((r) => structureFor(structures, r.grade)).map((r) => r.class_id))) for (const s of (await this.yearResults.ofClass(t, id)).students) made.set(s.studentId, s);
       // Each kind: only its best so many (exams.bestOf), each counting the kind's weight.
       for (const v of by.values()) {
         for (const [kind, pcts] of v.kinds) {
@@ -259,15 +323,16 @@ export class OfficeService {
       const out = [];
       let sum = 0, counted = 0;
       for (const [studentId, v] of [...by].sort((a, b) => a[1].cls.localeCompare(b[1].cls) || a[1].name.localeCompare(b[1].name))) {
-        const pct = v.w ? roundPct(v.sum / v.w, mode, decimals) : null;
+        const own = made.get(studentId);
+        const pct = own ? own.pct : v.w ? roundPct(v.sum / v.w, mode, decimals) : null;
         if (pct !== null) { sum += pct; counted++; }
-        out.push({ _student: studentId, _sub: v.cls, student: v.name, class: v.cls, exams: v.n, pct: pct === null ? '–' : `${pct}%`, grade: pct === null ? '–' : (await this.settings.grading(t, { grade: v.grade })).grade(pct) });
+        out.push({ _student: studentId, _sub: v.cls, student: v.name, class: v.cls, exams: v.n, pct: pct === null ? '–' : `${pct}%`, grade: pct === null ? '–' : own ? own.grade : (await this.settings.grading(t, { grade: v.grade })).grade(pct), ...(made.size ? { follows: own ? outcomes()[own.outcome] : '–' } : {}) });
       }
       return { ...base, scope: scope(), rowsAre: 'student',
         summary: [fig(tx('Students'), fmtNumber(out.length), tx('with a published result')), fig(tx('Average'), counted ? `${roundPct(sum / counted, mode, decimals)}%` : '–'),
-          fig(tx('Counted'), weighted ? tx('By kind of exam') : tx('Every exam alike'))],
+          fig(tx('Counted'), made.size === out.length && made.size ? tx('By the school’s own rules') : weighted ? tx('By kind of exam') : tx('Every exam alike'))],
         columns: [{ key: 'student', label: tx('Student') }, { key: 'class', label: tx('Class'), screen: false }, { key: 'exams', label: tx('Exams'), align: 'right', w: 90 },
-          { key: 'pct', label: tx('Result'), align: 'right', strong: true, w: 90 }, { key: 'grade', label: tx('Grade'), align: 'right', w: 80 }],
+          { key: 'pct', label: tx('Result'), align: 'right', strong: true, w: 90 }, { key: 'grade', label: tx('Grade'), align: 'right', w: 80 }, ...(made.size ? [{ key: 'follows', label: tx('What follows') }] : [])],
         rows: out };
     }
     if (id === 'results') {
@@ -487,7 +552,7 @@ export class OfficeService {
       [tx('Guardians'), 'select distinct g.name, g.relation, g.phone, g.email, g.language from guardians g join student_guardians sg on sg.guardian_id = g.id where sg.student_id = any($2) or g.user_id = $1'],
       [tx('Attendance'), "select st.name student, x.date, x.part, m.status from attendance_marks m join attendance_sessions x on x.id = m.session_id join students st on st.id = m.student_id where m.student_id = any($2) order by x.date"],
       [tx('Marks'), 'select st.name student, e.name exam, sub.name subject, m.score, m.grade, m.absent from exam_marks m join exams e on e.id = m.exam_id join subjects sub on sub.id = m.subject_id join students st on st.id = m.student_id where m.student_id = any($2)'],
-      [tx('Fees'), 'select st.name student, i.title, i.amount, i.waived_amount, i.due_on, (select coalesce(sum(p.amount - p.refunded), 0) from payments p where p.invoice_id = i.id) paid from fee_invoices i join students st on st.id = i.student_id where i.student_id = any($2) order by i.due_on'],
+      [tx('Fees'), 'select st.name student, i.title, i.amount, i.waived_amount, i.due_on, invoice_paid(i) paid from fee_invoices i join students st on st.id = i.student_id where i.student_id = any($2) order by i.due_on'],
       [tx('Payments'), 'select p.receipt_no, p.amount, p.refunded, p.method, p.paid_on from payments p join fee_invoices i on i.id = p.invoice_id where i.student_id = any($2) order by p.paid_on'],
       [tx('Library'), 'select l.title, l.issued_on, l.due_on, l.returned_on, l.fine from library_loans l where l.student_id = any($2) or l.staff_user_id = $1'],
       [tx('Messages'), "select th.subject, m.sender_name, m.body, m.created_at from thread_messages m join threads th on th.id = m.thread_id where th.guardian_id in (select id from guardians where user_id = $1) or th.student_user_id = $1 order by m.created_at"],

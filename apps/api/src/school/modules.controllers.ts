@@ -1,9 +1,9 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
-  DataRequestCreate, DataRequestDecision, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EventSave, ExamCreate, ExamMarksPut, HomeworkCreate, HomeworkMarks, InvoiceListQuery, StaffCreate, StaffPatch,
-  ThreadCreate, ThreadPatch, ThreadReply, ReportQuery, StudentImport, schoolToday, tx,
-  type DataRequestRow, type EnquiryRow, type EventReply, type EventRow, type ExamMarksView, type ImportResult, type ExamResults, type ExamRow, type HomeworkDetail, type HomeworkRow, type InvoiceListRow, type InvoiceListSummary, type Paged,
+  DataRequestCreate, DataRequestDecision, AdmissionGrade, AdmissionSlotPut, type AdmissionSlotRow, ApplyFileStart, type ApplyResult, EnquiryCreate, EnquiryEnrol, EnquiryPatch, EventSave, ExamCreate, ExamMarksPut, HomeworkCreate, HomeworkMarks, InvoiceListQuery, StaffCreate, StaffPatch,
+  ThreadCreate, ThreadPatch, ThreadReply, ReportQuery, StudentImport, schoolToday, tx, IsoDate,
+  type DataRequestRow, type EnquiryRow, type AdmissionRanking, type EventReply, type EventRow, type HomeworkBreak, type HomeworkDayLoad, type ExamMarksView, type ImportResult, type ExamResults, type ExamRow, type HomeworkDetail, type HomeworkRow, type InvoiceListRow, type InvoiceListSummary, type Paged,
   type ReceiptRow, type ReportData, type ReportInfo, RoleDefSave, type RoleRow, type StaffRow, type StaffName, type SubjectRow, EnquiryApply, type ApplyInfo, ExamRemarksPut, type StudentDetail, type ThreadDetail, type ThreadRow,
 } from '@tangent/contracts';
 import { z } from 'zod';
@@ -14,12 +14,13 @@ import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { LearningService } from './learning.service.js';
 import { OfficeService } from './office.service.js';
 import { PeopleService } from './people.service.js';
-import { classScope, maySee } from './support.js';
+import { classScope, maySee, mayTeach } from './support.js';
 
 /** Whose family conversations a person sees: everyone's with whole-school access (and Tangent's read-only support), else their own. */
 const mine = (u: AuthedUser): string | null => (u.permissions.includes('classes.all') || u.id.startsWith('support:') ? null : u.id);
 
-const ClassFilter = z.object({ classId: z.string().optional(), subjectId: z.string().optional() });
+const DayQuery = z.object({ classId: z.string().min(1), day: IsoDate });
+const ClassFilter = z.object({ classId: z.string().optional(), subjectId: z.string().optional(), breakId: z.string().optional() });
 const Q = z.object({ query: z.string().trim().max(80).optional() });
 
 const Reopen = z.object({ note: z.string().trim().min(5, 'Say what is being corrected; families are told.').max(200) });
@@ -47,6 +48,27 @@ export class LearningController {
   @Post('homework') @RequireModule('homework') @Require('homework.write')
   createHomework(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(HomeworkCreate)) b: HomeworkCreate): Promise<HomeworkDetail> {
     return this.learning.createHomework(t, u, b);
+  }
+
+  /** The subjects of a class this person may set homework for (null: any it takes), as the school's homework.setBy says. */
+  @Get('homework/subjects') @RequireModule('homework') @Require('homework.write')
+  async homeworkSubjects(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(ClassFilter)) q: z.infer<typeof ClassFilter>): Promise<{ mine: string[] | null }> {
+    if (!q.classId) return { mine: null };
+    await mayTeach(t, u, q.classId);
+    return { mine: await this.learning.homeworkSubjects(t, u, q.classId) };
+  }
+
+  /** What a class has on a day (homework due, exam papers), for whoever sets homework due then. */
+  @Get('homework/day') @RequireModule('homework') @Require('homework.write')
+  async homeworkDay(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(DayQuery)) q: z.infer<typeof DayQuery>): Promise<HomeworkDayLoad> {
+    await mayTeach(t, u, q.classId);
+    return this.learning.dayLoad(t, q.classId, q.day);
+  }
+
+  /** The holidays on the calendar holiday homework can be set for: from three months back (a set to print) to the year ahead. */
+  @Get('homework/breaks') @RequireModule('homework.holiday') @Require('homework.read')
+  homeworkBreaks(@Tenant() t: TenantCtx): Promise<HomeworkBreak[]> {
+    return this.learning.homeworkBreaks(t);
   }
 
   @Get('homework/:id') @RequireModule('homework') @Require('homework.read')
@@ -93,7 +115,7 @@ export class LearningController {
 
   @Get('exams/:id/marks') @RequireModule('exams') @Require('exams.read')
   async marks(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<ExamMarksView> {
-    const v = await this.learning.marksView(t, id);
+    const v = await this.learning.marksView(t, id, u);
     await maySee(t, u, v.exam.classId);
     return v;
   }
@@ -114,7 +136,8 @@ export class LearningController {
     return this.learning.results(t, id);
   }
 
-  @Post('exams/:id/publish') @HttpCode(200) @RequireModule('exams') @Require('exams.publish')
+  // Who may publish, or send them to be checked, is the service's to say (approvals.results).
+  @Post('exams/:id/publish') @HttpCode(200) @RequireModule('exams') @Require('exams.read')
   publish(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<{ families: number; exam: ExamRow }> {
     return this.learning.publishExam(t, u, id);
   }
@@ -187,6 +210,36 @@ export class PeopleController {
     return this.people.patchEnquiry(t, u, id, b);
   }
 
+  @Get('admissions/ranking') @RequireModule('people.admissions') @Require('admissions.read')
+  ranking(@Tenant() t: TenantCtx, @Query('grade') grade: string): Promise<AdmissionRanking> {
+    return this.people.ranking(t, AdmissionGrade.parse({ grade: Number(grade) }).grade);
+  }
+
+  @Get('admissions/slots') @RequireModule('people.admissions') @Require('admissions.read')
+  slots(@Tenant() t: TenantCtx): Promise<AdmissionSlotRow[]> {
+    return this.people.slots(t);
+  }
+
+  @Post('admissions/slots') @RequireModule('people.admissions') @HttpCode(200) @Require('admissions.write')
+  addSlot(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(AdmissionSlotPut)) b: AdmissionSlotPut): Promise<AdmissionSlotRow[]> {
+    return this.people.putSlot(t, u, null, b);
+  }
+
+  @Put('admissions/slots/:id') @RequireModule('people.admissions') @Require('admissions.write')
+  putSlot(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(AdmissionSlotPut)) b: AdmissionSlotPut): Promise<AdmissionSlotRow[]> {
+    return this.people.putSlot(t, u, id, b);
+  }
+
+  @Delete('admissions/slots/:id') @RequireModule('people.admissions') @Require('admissions.write')
+  deleteSlot(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<AdmissionSlotRow[]> {
+    return this.people.deleteSlot(t, u, id);
+  }
+
+  @Post('admissions/draw') @RequireModule('people.admissions') @HttpCode(200) @Require('admissions.write')
+  draw(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(AdmissionGrade)) b: AdmissionGrade): Promise<AdmissionRanking> {
+    return this.people.draw(t, u, b.grade);
+  }
+
   @Post('admissions/:id/enrol') @RequireModule('people.admissions') @HttpCode(200) @Require('admissions.write', 'students.write')
   enrol(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(EnquiryEnrol)) b: EnquiryEnrol): Promise<StudentDetail> {
     return this.people.enrol(t, u, id, b);
@@ -199,9 +252,21 @@ export class PeopleController {
   }
 
   @Public() @Core() @Post('apply') @HttpCode(200)
-  apply(@Tenant() t: TenantCtx, @Req() req: FastifyRequest, @Body(new ZodPipe(EnquiryApply)) b: EnquiryApply): Promise<{ ok: true }> {
+  apply(@Tenant() t: TenantCtx, @Req() req: FastifyRequest, @Body(new ZodPipe(EnquiryApply)) b: EnquiryApply): Promise<ApplyResult> {
     return this.people.apply(t, b, req.ip);
   }
+
+  /** A paper sent with the application: an upload address first, then done once the browser has sent it. */
+  @Public() @Core() @Post('apply/files') @HttpCode(200)
+  applyFile(@Tenant() t: TenantCtx, @Req() req: FastifyRequest, @Body(new ZodPipe(ApplyFileStart)) b: ApplyFileStart) {
+    return this.people.applyFile(t, b, req.ip);
+  }
+
+  @Public() @Core() @Post('apply/files/:id/done') @HttpCode(200)
+  applyFileDone(@Tenant() t: TenantCtx, @Req() req: FastifyRequest, @Param('id') id: string) {
+    return this.people.applyFileDone(t, id, req.ip);
+  }
+
 
   @Get('roles') @Require('staff.read')
   roles(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<RoleRow[]> {

@@ -44,4 +44,9 @@ PeriodSlot? nextClassAfter(List<PeriodSlot> periods, PeriodSlot? current) {
 /// screen has lectures whatever day it is.
 final weeklyOffDays = <int>{};
 
-bool isWeeklyOff(DateTime d) => weeklyOffDays.contains(d.weekday);
+/// The dates near today the school is closed for students (its week's rules, holidays, staff days), from the server's
+/// config (`closed`, two weeks back to two months ahead); dates past that fall back to the weekly days off.
+final closedDates = <DateTime>{};
+
+/// Whether students have no school on a date: the one test every calendar, roll call and Home status reads.
+bool isClosedDay(DateTime d) => weeklyOffDays.contains(d.weekday) || closedDates.contains(DateTime(d.year, d.month, d.day));

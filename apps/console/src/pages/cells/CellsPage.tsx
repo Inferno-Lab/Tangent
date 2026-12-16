@@ -74,7 +74,7 @@ export function CellsPage() {
                 {moving.map((a) => {
                   const tint = tintFor(a.schoolName ?? '');
                   return (
-                    <div key={a.id} className="row" style={{ flexWrap: 'wrap' }}>
+                    <div key={a.id} className="row wrap">
                       <span className="av" style={{ background: tint.bg, color: tint.fg }} aria-hidden="true">{initials(a.schoolName ?? '')}</span>
                       <span className="grow" style={{ flex: '1 1 260px' }}><b>{a.schoolName}</b><small>{a.status === 'pending_approval' ? tr('console.cells_page.move_waiting', { asked: a.asked }) : a.asked}</small></span>
                       <span className={`tag ${a.status === 'pending_approval' ? 'warn' : 'info'}`}>{a.status === 'pending_approval' ? tr('console.cells_page.waiting_for_approval') : tr('console.format.moving')}</span>
@@ -186,7 +186,7 @@ function ManageCell({ cell, onClose, onDone }: { cell: CellRow; onClose: () => v
     <Dialog title={tr('console.cells_page.cell', { key: cell.key })} tag={{ text: TARGET[cell.target] ?? cell.target, tone: 'v' }} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
         <div className="two"><Field placeholder={tr('console.cells_page.region_example')} label={tr('console.cells_page.region')} value={region} onChange={setRegion} error={err.region} /><NumberField label={tr('console.cells_page.most_schools')} min={Math.max(1, cell.schools)} value={max} onChange={(v) => { setMax(v); setErr({}); }} error={err.maxSchools} hint={tr('console.cells_page.run_here_now', { schools: cell.schools })} /></div>
-        <div className="tgl" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <div style={{ flex: 1 }}><b style={{ font: '700 14px var(--fb)' }}>{tr('console.cells_page.accept_new_schools')}</b><div className="help">{tr('console.cells_page.turn_this_off_to_drain')}</div></div>
           <Switch on={accepting} onChange={setAccepting} label={tr('console.cells_page.accept_new_schools')} />
         </div>

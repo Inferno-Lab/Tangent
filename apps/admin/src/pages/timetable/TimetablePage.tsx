@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { firstName, fmtNumber, addDays, dayLabel, dayMonth, dayName, schoolMinutes, schoolToday, weekday, type SlotRow, type TimetableView as TT, subjectColour } from '@tangent/contracts';
-import { Dialog, EmptyCard, PageScope, tintFor, useToast, EmptyState, t as tr, Skeleton, printDoc } from '@tangent/web-ui';
+import { Dialog, EmptyCard, PageScope, Segmented, tintFor, useToast, EmptyState, t as tr, Skeleton, printDoc } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { useSetting } from '../../app/kit';
 import { TimetableView } from './timetable.view';
-import { ChangeDialog, PlaceDialog, WeekDialog } from './TimetableTools';
+import { ChangeDialog, GenerateDialog, PlaceDialog, WeekDialog, overLimit } from './TimetableTools';
 import { RoomsTab } from './RoomsTab';
 import { usePageTabs } from '../../app/tabs';
 
@@ -29,13 +29,13 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
   const [clsOpen, setClsOpen] = useState(false);
   const [mode, setMode] = useState(() => (window.innerWidth < 640 ? 1 : 0)); // the week grid needs more width than a phone has
   // Opens on today and the period running now (or the first one), like a teacher looking up what is on.
-  const [sel, setSel] = useState<{ day: number; period: number }>({ day: ((weekday(schoolToday()) + 6) % 7) + 1, period: 0 });
+  const [sel, setSel] = useState<{ day: number; period: number | null; slotId?: string }>({ day: ((weekday(schoolToday()) + 6) % 7) + 1, period: null });
   // The school's working days: every day except the weekly off days the console set.
   const off = useSetting<string[]>('calendar.weeklyOff', ['sun']);
   const weekDays = (Object.entries(WEEK) as [string, number][]).filter(([k]) => !off.includes(k)).map(([, n]) => n);
   const { toast, say } = useToast();
   const [chooser, setChooser] = useState(false);
-  const [tool, setTool] = useState<'place' | 'change' | 'week' | null>(null);
+  const [tool, setTool] = useState<'place' | 'change' | 'week' | 'make' | null>(null);
   useEffect(() => { const off = () => setClsOpen(false); document.addEventListener('click', off); return () => document.removeEventListener('click', off); }, []);
 
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
@@ -45,8 +45,10 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
   const loads = useQuery({ queryKey: ['loads', classId, tt.data?.version, tt.data?.draftChanges], queryFn: () => app.api.timetable.loads(classId), enabled: !!classId });
 
   const refresh = () => void qc.invalidateQueries({ predicate: (q) => ['timetable', 'loads', 'shell'].includes(String(q.queryKey[0])) });
-  const cover = useMutation({ mutationFn: (b: { slotId: string; teacherId: string }) => app.api.timetable.cover(b),
-    onSuccess: refresh, onError: (e) => say((e as Error).message, 'bad') });
+  const cover = useMutation({ mutationFn: (b: { slotId: string; teacherId: string; over?: true }) => app.api.timetable.cover(b),
+    onSuccess: refresh, onError: (e, b) => { if (!overLimit(e, () => cover.mutate({ ...b, over: true }))) say((e as Error).message, 'bad'); } });
+  const give = (slotId: string, teacherId: string, over?: true): void => void app.api.timetable.patch(slotId, { teacherId, over }).then(() => { say(tr('admin.timetable_page.teacher_changed_publish_to_tell')); refresh(); })
+    .catch((e) => { if (!overLimit(e, () => give(slotId, teacherId, true))) say((e as Error).message, 'bad'); });
   const publish = useMutation({ mutationFn: () => app.api.timetable.publish(),
     onSuccess: (r) => { say(tr('admin.timetable_page.published_families_and_teachers_notified', { fmtNumber: fmtNumber(r.families), teachers: r.teachers })); refresh(); },
     onError: (e) => say(e instanceof HttpError ? e.message : tr('admin.timetable_page.could_not_publish_try_again'), 'bad') });
@@ -91,15 +93,17 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
     return d?.week ? `${dayName(dateOf(day), true)} ${d.week.toUpperCase()}` : dayName(dateOf(day), true); };
   const isToday = (day: number) => (weekly ? dateOf(day) === today : data.today === day);
   const shownDays = mode === 1 ? [DAYS.includes(sel.day) ? sel.day : DAYS[0] ?? 1] : DAYS;
-  const slotAt = (d: number, p: number) => data.slots.find((s) => s.day === d && s.period === p);
+  // A split class has a lesson for each half in one period.
+  const slotsAt = (d: number, p: number) => data.slots.filter((s) => s.day === d && s.period === p);
+  const taker = (s: SlotRow) => s.substituteName ?? s.teacherName;
   const badIds = new Set(data.clashes.flatMap((c) => c.slotIds));
   const periodDef = (idx: number) => data.periods.find((p) => p.idx === idx);
   const now = schoolMinutes();
   // A subject's spectrum colour (contracts subjectColour), the same in the admin and the app.
   const subjectKey = (s: Pick<SlotRow, 'subjectName' | 'subjectColor'>) => `sub sp-${subjectColour(s.subjectName, s.subjectColor)}`;
   const running = data.periods.find((p) => p.kind === 'period' && now >= toMin(p.starts) && now < toMin(p.ends)) ?? data.periods.find((p) => p.kind === 'period');
-  const at = { day: DAYS.includes(sel.day) ? sel.day : DAYS[0] ?? 1, period: sel.period || running?.idx || 0 };
-  const cellOf = (day: number, p: { idx: number; starts: string; ends: string }, ri: number) => { const s = slotAt(day, p.idx);
+  const at = { day: DAYS.includes(sel.day) ? sel.day : DAYS[0] ?? 1, period: sel.period ?? running?.idx ?? 0 };
+  const cellOf = (day: number, p: { idx: number; starts: string; ends: string }, ri: number) => { const all = slotsAt(day, p.idx), s = all[0];
     // The day's own bell times where the school set some (a short Friday), else the period's.
     const own = data.times[`${day}|${p.idx}`];
     const starts = own?.starts ?? p.starts, ends = own?.ends ?? p.ends;
@@ -107,14 +111,16 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
     const on = at.day === day && at.period === p.idx;
     const base = { sel: on ? 'sel' : '', pressed: on ? 'true' : 'false', d: (ri * 0.04 + day * 0.03).toFixed(2), pg: live ? Math.round(((now - toMin(starts)) / (toMin(ends) - toMin(starts))) * 100) : 0, now: live ? 'now' : '', pick: () => setSel({ day, period: p.idx }) };
     if (!s) return { ...base, k: 'n', n: tr('admin.timetable_page.free'), t: tr('admin.timetable_page.not_placed'), r: '', tip: undefined, bad: '', isBad: false, isFixed: false };
-    const bad = badIds.has(s.id) && !s.substituteId;
-    return { ...base, k: bad ? '' : subjectKey(s), n: s.subjectName, t: s.substituteName ?? s.teacherName, r: s.room ?? '', tip: [s.subjectName, s.substituteName ?? s.teacherName, s.room].filter(Boolean).join('\n'), bad: bad ? 'bad' : '', isBad: bad, isFixed: !!s.substituteId };
+    const bad = all.some((x) => badIds.has(x.id) && !x.substituteId);
+    return { ...base, k: bad ? '' : subjectKey(s), n: all.map((x) => x.choiceName ?? x.subjectName).join(' / '), t: all.map(taker).join(' / '), r: all.map((x) => x.room).filter(Boolean).join(' / '),
+      tip: all.map((x) => [x.subjectName, taker(x), x.room].filter(Boolean).join('\n')).join('\n'), bad: bad ? 'bad' : '', isBad: bad, isFixed: all.some((x) => x.substituteId) };
   };
   const rows = data.periods.map((p, ri) => (p.kind === 'period'
     ? { brk: false, per: true, l: p.label, t: p.starts, cells: shownDays.map((d) => cellOf(d, p, ri)) }
     : { brk: true, per: false, l: '', t: '', name: tr('admin.timetable_page.to', { label: p.label, starts: p.starts, ends: p.ends }) }));
 
-  const cur = slotAt(at.day, at.period);
+  const here = slotsAt(at.day, at.period);
+  const cur = here.find((s) => s.id === sel.slotId) ?? here[0];
   const curDef = periodDef(at.period);
   const clash = cur ? data.clashes.find((c) => c.slotIds.includes(cur.id)) : undefined;
   const selBad = !!cur && !!clash && !cur.substituteId;
@@ -130,7 +136,7 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
   // The class's whole week on one sheet, whichever view is open.
   const print = () => printDoc({ title: tr('admin.timetable_page.class_2', { name: data.className }), by: chrome.shell?.school.name ?? '', notes: [`${tr('admin.timetable_page.timetable')} · ${chrome.shell?.term.name || tr('admin.timetable_page.this_year')}`], grid: true, landscape: true,
     head: ['', ...DAYS.map(nameOf)], rows: data.periods.map((p) => p.kind !== 'period' ? [`${p.label} · ${tr('admin.timetable_page.to_2', { starts: p.starts, ends: p.ends })}`]
-      : [{ text: p.label, sub: tr('admin.timetable_page.to_2', { starts: p.starts, ends: p.ends }) }, ...DAYS.map((d) => { const s = data.slots.find((x) => x.day === d && x.period === p.idx); return s ? { text: s.subjectName, sub: [s.substituteName ?? s.teacherName, s.room].filter(Boolean).join(' · ') } : ''; })]) });
+      : [{ text: p.label, sub: tr('admin.timetable_page.to_2', { starts: p.starts, ends: p.ends }) }, ...DAYS.map((d) => { const l = slotsAt(d, p.idx); return l.length ? { text: l.map((s) => s.choiceName ?? s.subjectName).join(' / '), sub: l.map((s) => [taker(s), s.room].filter(Boolean).join(' · ')).join(' / ') } : ''; })]) });
 
   const v = { ...chrome, tabs,
     className: data.className, term: chrome.shell?.term.name || tr('admin.timetable_page.this_year'), version: data.version, isDraft: data.draftChanges > 0, draftChanges: data.draftChanges,
@@ -149,26 +155,32 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
     days: shownDays.map((d) => ({ n: nameOf(d), d: weekly ? Number(dateOf(d).slice(8)) : '', today: isToday(d) ? 'today' : '' })),
     rows,
     list: data.slots.filter(() => mode === 2).sort((a, b) => a.day - b.day || a.period - b.period).map((s) => ({ day: nameOf(s.day), n: s.subjectName, t: s.substituteName ?? s.teacherName, time: tr('admin.timetable_page.to_2', { starts: periodDef(s.period)?.starts, ends: periodDef(s.period)?.ends }),
-      k: badIds.has(s.id) && !s.substituteId ? 'bad' : subjectKey(s), pick: () => { setSel({ day: s.day, period: s.period }); setMode(1); } })),
+      k: badIds.has(s.id) && !s.substituteId ? 'bad' : subjectKey(s), pick: () => { setSel({ day: s.day, period: s.period, slotId: s.id }); setMode(1); } })),
     sel: { k: selBad ? 'c' : cur ? subjectKey(cur) : 'n', ab: (cur?.subjectName ?? tr('admin.timetable_page.free')).slice(0, 2), n: cur?.subjectName ?? tr('admin.timetable_page.free_period'), t: cur ? cur.substituteName ?? cur.teacherName : '', r: cur?.room ?? '',
       day: weekly ? `${dayLabel(dateOf(at.day))}` : nameOf(at.day), time: curDef ? tr('admin.timetable_page.to_2', { starts: curDef.starts, ends: curDef.ends }) : '', len: curDef ? tr('admin.timetable_page.min', { p0: toMin(curDef.ends) - toMin(curDef.starts) }) : '',
       bad: selBad, fixedNow, fine: !!cur && !selBad && !fixedNow, other: clash ? clash.classNames.filter((n) => n !== data.className).join(', ') || tr('admin.timetable_page.another_class') : '',
       suggest: clash?.suggestion ? firstName(clash.suggestion.teacherName) : null },
     canEdit, canPublish: app.user.permissions.includes('timetable.publish'),
     openWeek: () => setTool('week'), print,
-    periodTools: canEdit && curDef?.kind === 'period' ? (
+    // Making the timetable is a feature the console switches on, for those who edit it.
+    openMake: canEdit && chrome.shell?.features.includes('timetable.generate') ? () => setTool('make') : null,
+    halves: here.length > 1 ? <Segmented label={tr('admin.timetable_page.which_group')} value={cur!.id} onChange={(slotId: string) => setSel({ ...at, slotId })} options={here.map((s) => ({ value: s.id, label: s.choiceName ?? s.subjectName }))} /> : null,
+    periodTools: canEdit && curDef?.kind === 'period' ? <>
       <button className="btn sm" onClick={() => setTool(cur ? 'change' : 'place')}>{cur ? tr('admin.timetable_page.change_subject_or_room') : tr('admin.timetable_page.place_a_lesson')}</button>
-    ) : null,
+      {cur?.choiceId && <button className="btn sm" onClick={() => setTool('place')}>{tr('admin.timetable_page.add_another_group')}</button>}
+      {selBad && clash?.kind === 'teacher' && <button className="btn sm" onClick={() => void app.api.timetable.patch(cur!.id, { together: true }).then(() => { say(tr('admin.timetable_page.taught_together_now')); refresh(); }).catch((e) => say((e as Error).message, 'bad'))}>{tr('admin.timetable_page.taught_together')}</button>}
+    </> : null,
     fix: () => { if (cur && clash?.suggestion) cover.mutate({ slotId: cur.id, teacherId: clash.suggestion.teacherId }, { onSuccess: () => say(tr('admin.timetable_page.clash_fixed_covers', { teacherName: clash.suggestion!.teacherName, dayName: dayName(dateOf(at.day), true), label: periodDef(at.period)?.label })) }); },
     change: () => setChooser(true),
     ringOff: (226 * (1 - Math.min(1, loadNow / loadMax))).toFixed(1), ringC: loadNow > loadMax * 0.9 ? 'var(--bad)' : 'var(--brand)', kLoad: loadNow, loadMax, loadName: myLoad?.name ?? cur?.teacherName ?? '',
     loads: top.map((l) => { const c = tintFor(l.name); return { n: l.name, s: l.subjects[0] ?? tr('admin.timetable_page.teacher'), ini: l.name.split(' ').map((w) => w[0]).slice(0, 2).join(''), bg: c.bg, fg: c.fg, v: l.periodsPerWeek, p: Math.round((l.periodsPerWeek / l.max) * 100), hot: l.periodsPerWeek > l.max * 0.9 ? 'hot' : '' }; }),
     unplaced: data.unplaced,
     toast,
-    dialog: tool === 'place' && curDef ? <PlaceDialog classId={classId} day={at.day} dayName={nameOf(at.day)} period={at.period} label={curDef.label} onClose={() => setTool(null)} onDone={(m) => { setTool(null); refresh(); say(m); }} />
+    dialog: tool === 'place' && curDef ? <PlaceDialog classId={classId} grade={classList.find((c) => c.id === classId)?.grade ?? 0} there={here} day={at.day} dayName={nameOf(at.day)} period={at.period} label={curDef.label} onClose={() => setTool(null)} onDone={(m) => { setTool(null); refresh(); say(m); }} />
       : tool === 'change' && cur ? <ChangeDialog slot={cur} dayName={nameOf(cur.day)} onClose={() => setTool(null)} onDone={(m) => { setTool(null); refresh(); say(m); }} />
+      : tool === 'make' ? <GenerateDialog classId={classId} className={data.className} grade={classList.find((c) => c.id === classId)?.grade ?? 0} classes={classList} onClose={() => setTool(null)} onDone={(m) => { setTool(null); refresh(); say(m); }} />
       : tool === 'week' ? <WeekDialog days={DAYS.map((d) => ({ day: d, name: nameOf(d) }))} onClose={() => setTool(null)} />
-      : chooser && cur ? <TeacherChooser slot={cur} onClose={() => setChooser(false)} onPick={(id) => { setChooser(false); app.api.timetable.patch(cur.id, { teacherId: id }).then(() => { say(tr('admin.timetable_page.teacher_changed_publish_to_tell')); refresh(); }).catch((e) => say((e as Error).message, 'bad')); }} /> : null };
+      : chooser && cur ? <TeacherChooser slot={cur} onClose={() => setChooser(false)} onPick={(id) => { setChooser(false); give(cur.id, id); }} /> : null };
   return <TimetableView v={v} />;
 }
 
@@ -180,8 +192,9 @@ function TeacherChooser({ slot, onClose, onPick }: { slot: SlotRow; onClose: () 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 340, overflow: 'auto', marginBottom: 12 }}>
         {q.isLoading && <Skeleton kind="rows" rows={3} />}
         {(q.data ?? []).map((t) => (
-          <button key={t.id} className="btn" disabled={!t.free && t.id !== slot.teacherId} onClick={() => onPick(t.id)} style={{ justifyContent: 'space-between', height: 48, borderRadius: 12, opacity: t.free ? 1 : 0.55 }}>
-            <span>{t.name}<small style={{ marginInlineStart: 8, color: 'var(--ink3)', fontWeight: 600 }}>{t.subjects.join(', ')}</small></span>
+          <button key={t.id} className="btn" disabled={!t.free && t.id !== slot.teacherId} onClick={() => onPick(t.id)} style={{ justifyContent: 'space-between', gap: 8, height: 'auto', minHeight: 48, padding: '6px 16px', borderRadius: 12, textAlign: 'start', opacity: t.free ? 1 : 0.55 }}>
+            {/* The subjects go under the name, so a long one wraps between words on a phone. */}
+            <span style={{ minWidth: 0 }}>{t.name}<small style={{ display: 'block', color: 'var(--ink3)', fontWeight: 600 }}>{t.subjects.join(', ')}</small></span>
             <span className="chip" style={{ height: 24 }}>{t.free ? `${t.load} / ${t.max}` : tr('admin.timetable_page.busy_then')}</span>
           </button>
         ))}

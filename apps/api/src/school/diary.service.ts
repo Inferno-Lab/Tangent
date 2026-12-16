@@ -1,11 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Post, Put, Query } from '@nestjs/common';
-import { DEFAULT_DIARY_KINDS, DiaryInput, addDays, itemName, listLabel, listOptions, schoolToday, tx, type DiaryRow, type FamilyDiaryEntry, type ListItem } from '@tangent/contracts';
+import { DEFAULT_DIARY_KINDS, DiaryInput, addDays, itemName, listLabel, listOptions, schoolToday, schoolZone, tx, type DiaryPages, type DiaryRow, type FamilyDiaryEntry, type ListItem } from '@tangent/contracts';
 import { newId } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { FamilyService } from './family.service.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, maySee, mustTake } from './support.js';
 
 type Who = { id: string; name: string; perms: readonly string[] };
 type Raw = { id: string; class_id: string; class_name: string; date: string; kind: string; subject_id: string | null; subject_name: string | null; text: string; file_ids: string[];
@@ -99,12 +99,12 @@ export class DiaryService {
     return Promise.all(rows.map((r) => this.row(t, r)));
   }
 
-  private async check(t: TenantCtx, who: Who, b: DiaryInput): Promise<void> {
+  private async check(t: TenantCtx, who: Who, b: DiaryInput, had?: string | null): Promise<void> {
     await this.mayWrite(t, who, b.classId, b.subjectId);
     if (!listOptions(await this.kinds(t)).some((k) => k.key === b.kind)) throw new ApiError('validation', tx('Choose one of the school’s kinds of entry.'), { fields: { kind: tx('Choose a kind.') } });
     const today = schoolToday();
     if (b.date < addDays(today, -30) || b.date > addDays(today, 30)) throw new ApiError('validation', tx('Write the diary for a day within a month of today.'), { fields: { date: tx('Pick a nearer day.') } });
-    if (b.subjectId && !(await t.pool.query('select 1 from subjects where id = $1', [b.subjectId])).rowCount) throw new ApiError('validation', tx('That subject does not exist.'), { fields: { subjectId: tx('Choose a subject.') } });
+    if (b.subjectId) await mustTake(t, b.classId, b.subjectId, had);
     if (b.remarks.length) {
       const ids = b.remarks.map((r) => r.studentId);
       if (new Set(ids).size !== ids.length) throw new ApiError('validation', tx('Write one remark for each student.'));
@@ -155,7 +155,7 @@ export class DiaryService {
     const was = await this.one(t, id);
     if (was.created_by !== who.id && !who.perms.includes('diary.read')) throw forbidden(tx('Only whoever wrote an entry changes it.'));
     if (was.class_id !== b.classId) throw new ApiError('validation', tx('An entry stays with its class: write a new one for another class.'));
-    await this.check(t, who, b);
+    await this.check(t, who, b, was.subject_id);
     const client = await t.pool.connect();
     try {
       await client.query('begin');
@@ -179,6 +179,29 @@ export class DiaryService {
   }
 
   /** Who acknowledged an entry: each child of the class, ticked or not. */
+  /** A class's printed diary pages: the year's days off and events, the school's rules (diary.rules), and each child's days on leave and late so far. */
+  async pages(t: TenantCtx, classId: string): Promise<DiaryPages> {
+    const cls = (await t.pool.query<{ name: string }>('select name from classes where id = $1', [classId])).rows[0];
+    if (!cls) throw notFound(tx('That class'));
+    const y = (await t.pool.query<{ label: string; starts_on: string; ends_on: string }>('select label, starts_on::text, ends_on::text from academic_years where current limit 1')).rows[0];
+    if (!y) throw new ApiError('conflict', tx('Add the school year first, in Academic year.'));
+    const [days, rules, kids, marks] = await Promise.all([
+      t.pool.query<{ from: string; to: string; name: string; kind: string }>(
+        `select (starts_at at time zone $1)::date::text "from", (coalesce(ends_at, starts_at) at time zone $1)::date::text "to", title name, kind from events
+         where kind in ('holiday', 'event', 'exam', 'ptm') and (audience in ('everyone', 'parents') or (audience = 'class' and class_id = $4))
+           and (starts_at at time zone $1)::date between $2 and $3 order by starts_at, id`, [schoolZone(), y.starts_on, y.ends_on, classId]),
+      this.settings.value<string>(t, 'diary.rules', ''),
+      t.pool.query<{ id: string; name: string; roll_no: string }>("select id, name, roll_no from students where class_id = $1 and status = 'active' order by roll_no, name", [classId]),
+      t.pool.query<{ student_id: string; date: string; status: string }>(
+        "select student_id, date::text, status from attendance_days where class_id = $1 and date between $2 and $3 and status in ('leave', 'late') order by date", [classId, y.starts_on, schoolToday()]),
+    ]);
+    const on = (id: string, status: string) => marks.rows.filter((m) => m.student_id === id && m.status === status).map((m) => m.date);
+    return {
+      className: cls.name, year: y.label, days: days.rows, rules: rules.split('\n').map((r) => r.trim()).filter(Boolean),
+      students: kids.rows.map((k) => ({ name: k.name, rollNo: k.roll_no, leave: on(k.id, 'leave'), late: on(k.id, 'late') })),
+    };
+  }
+
   async acks(t: TenantCtx, who: Who, id: string): Promise<{ studentId: string; name: string; at: string | null }[]> {
     const e = await this.one(t, id);
     if (!who.perms.includes('diary.read')) {
@@ -230,6 +253,14 @@ export class DiaryController {
   @Get()
   list(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query('classId') classId?: string, @Query('from') from?: string, @Query('to') to?: string) {
     return this.d.list(t, this.who(u), { classId: classId || undefined, from: from || undefined, to: to || undefined });
+  }
+
+  /** A class's diary pages to print; its leave and late record is attendance, so it needs that too. */
+  @Get('pages') @Require('attendance.read')
+  async pages(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query('classId') classId?: string) {
+    if (!u.permissions.includes('diary.read') && !u.permissions.includes('diary.write')) throw forbidden(tx('You are not allowed to see the diary.'));
+    await maySee(t, u, classId);
+    return this.d.pages(t, classId!);
   }
 
   @Get('classes') @Require('diary.write')

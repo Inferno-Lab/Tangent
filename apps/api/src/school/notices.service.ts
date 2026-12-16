@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { enqueue, newId, type Job } from '@tangent/db';
+import { enqueue, newId, nextNumber, type Job } from '@tangent/db';
 import type { NoticeCreate, NoticeRow, NoticeTargets } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { keep } from './approval-text.js';
@@ -9,12 +9,12 @@ import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
 import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
 import { forStaff, forStudent, reachSql } from './notice-reach.js';
-import { fmtDate, tx, type NoticeClassReach } from '@tangent/contracts';
+import { fmtDate, schoolToday, tx, type NoticeClassReach } from '@tangent/contracts';
 
 type User = { id: string; name: string; permissions: readonly string[] };
 type Row = {
   id: string; title: string; body: string; audience: string; class_id: string | null; class_name: string | null; category: string; pinned: boolean; needs_ack: boolean; targets: NoticeTargets | null;
-  status: 'draft' | 'pending' | 'published'; author: string | null; author_id: string | null; published_at: Date | null; publish_at: Date | null; edited_at: Date | null; created_at: Date;
+  status: 'draft' | 'pending' | 'published'; number: string | null; author: string | null; author_id: string | null; published_at: Date | null; publish_at: Date | null; edited_at: Date | null; created_at: Date;
 };
 
 /**
@@ -54,7 +54,7 @@ export class NoticesService implements OnModuleInit {
       const c = reach.rows.find((x) => x.id === r.id);
       return {
         id: r.id, title: r.title, body: r.body, audience: r.audience, classId: r.class_id, className: r.class_name, targets: r.targets ?? {}, category: r.category, pinned: r.pinned, needsAck: r.needs_ack,
-        status: r.status !== 'published' && r.publish_at ? 'scheduled' : r.status, author: r.author ?? tx('School office'), authorId: r.author_id,
+        status: r.status !== 'published' && r.publish_at ? 'scheduled' : r.status, number: r.number ?? null, author: r.author ?? tx('School office'), authorId: r.author_id,
         publishedAt: r.published_at?.toISOString() ?? null, publishAt: r.publish_at?.toISOString() ?? null, editedAt: r.edited_at?.toISOString() ?? null, createdAt: r.created_at.toISOString(),
         files: files.filter((f) => f.ownerId === r.id && f.status === 'clean').map((f) => ({ id: f.id, name: f.name, mime: f.mime, bytes: f.bytes })),
         reach: { audience: Number(c?.audience ?? 0), read: Number(c?.read ?? 0), acked: Number(c?.acked ?? 0) },
@@ -121,7 +121,8 @@ export class NoticesService implements OnModuleInit {
     const status = !wantsOut ? 'draft' : needsApproval ? 'pending' : now ? 'published' : 'draft';
     await t.pool.query(
       'insert into notices (id, title, body, audience, class_id, status, author_id, published_at, category, pinned, needs_ack, publish_at, targets) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
-      [id, b.title, b.body, b.audience, b.audience === 'class' ? b.classId : null, status, user.id, now ? new Date() : null, b.category, b.pinned, b.needsAck, b.publishAt ?? null, JSON.stringify(b.targets ?? {})]);
+      // Sent at once, it is written as a draft and goes out through publish(), which numbers it where the school numbers circulars.
+      [id, b.title, b.body, b.audience, b.audience === 'class' ? b.classId : null, now ? 'draft' : status, user.id, null, b.category, b.pinned, b.needsAck, b.publishAt ?? null, JSON.stringify(b.targets ?? {})]);
     await this.attach(t, id, user.id, b.fileIds);
     if (status === 'pending') {
       const aid = newId('apr');
@@ -131,7 +132,7 @@ export class NoticesService implements OnModuleInit {
     }
     if (b.publishAt && !needsApproval) await enqueue(this.hubs.hub.o.pool as never, 'notices.publish', t.info.id, { noticeId: id }, new Date(b.publishAt));
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: `notice.${b.publishAt && status === 'draft' ? 'scheduled' : status}`, entity: 'notice', entityId: id, detail: { title: b.title } });
-    if (status === 'published') await this.announce(t, id);
+    if (status === 'published') await this.publish(t, id);
     return (await this.rows(t, 'and n.id = $1', [id]))[0]!;
   }
 
@@ -197,8 +198,26 @@ export class NoticesService implements OnModuleInit {
 
   /** Publishes a notice now (approved, or its time came) and tells everyone it reaches (a corrected one only when asked). */
   async publish(t: TenantCtx, id: string, tell = true): Promise<void> {
-    const r = await t.pool.query("update notices set status = 'published', published_at = now(), publish_at = null where id = $1 and status <> 'published' and deleted_at is null", [id]);
-    if (!r.rowCount) return;
+    const client = await t.pool.connect();
+    try {
+      await client.query('begin');
+      const r = await client.query<{ number: string | null }>(
+        "update notices set status = 'published', published_at = now(), publish_at = null where id = $1 and status <> 'published' and deleted_at is null returning number", [id]);
+      if (!r.rowCount) { await client.query('rollback'); return; }
+      // A school that numbers its circulars gives each the next number as it goes out; one sent again keeps its own.
+      if (r.rows[0]!.number === null && (await this.settings.effective(t)).features.includes('notices.numbered')) {
+        const pattern = await this.settings.value<string>(t, 'notices.number', 'Circular No. {seq}/{ay}');
+        const ay = (await client.query<{ label: string }>('select label from academic_years where current limit 1')).rows[0]?.label ?? '';
+        const number = await nextNumber(client as never, { pattern, start: 1, day: schoolToday(), ay, table: 'notices', column: 'number' });
+        await client.query('update notices set number = $2 where id = $1', [id, number]);
+      }
+      await client.query('commit');
+    } catch (e) {
+      await client.query('rollback');
+      throw e;
+    } finally {
+      client.release();
+    }
     if (tell) await this.announce(t, id);
     else await this.stream.emit(t, [], { type: 'notification', data: { notice: id } });
   }

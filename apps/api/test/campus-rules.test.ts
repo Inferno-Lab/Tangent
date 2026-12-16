@@ -241,6 +241,136 @@ describe('library rules', () => {
   });
 });
 
+describe('library copies', () => {
+  it('numbers each copy from the series, lends and loses a given copy, withdraws one, and keeps the title’s count with its copies', async () => {
+    const [kid] = await kids();
+    kid.name = (await h.schoolSql<{ name: string }>('select name from students where id = $1', [kid.id]))[0]!.name;
+    await h.setSettings({ 'library.accessionPrefix': 'T/', 'library.classification': 'ddc', 'library.lostTimes': 1.5 });
+    const add = (b: Record<string, unknown>) => call(admin, 'POST', '/v1/library/books', { author: 'R. K. Narayan', category: 'Fiction', shelf: '', copies: 3, ...b });
+    expect((await add({ title: 'No Dewey', classNo: 'FIC NAR' })).json.fields?.classNo, 'a Dewey library checks the class number').toBeTruthy();
+    const book = (await add({ title: `Swami ${Date.now()}`, classNo: '823.912 NAR', barcode: 'SW-1', price: 120, source: 'bought', billNo: 'B-77', publisher: 'Indian Thought', year: 1935 })).json;
+    try {
+      expect(book).toMatchObject({ copies: 3, classNo: '823.912 NAR', price: 120, publisher: 'Indian Thought', year: 1935 });
+      const copies = async () => (await call(admin, 'GET', `/v1/library/books/${book.id}/copies`)).json as any[];
+      const three = await copies();
+      expect(three.map((c) => c.accession)).toEqual(expect.arrayContaining([expect.stringMatching(/^T\/\d+$/)]));
+      const nums = three.map((c) => Number(c.accession.slice(2)));
+      expect(nums[1]! - nums[0]!, 'numbered one after another').toBe(1);
+      expect(three[0]).toMatchObject({ barcode: 'SW-1', price: 120, source: 'bought', billNo: 'B-77', status: 'shelf', loan: null });
+      // The second copy's accession number, scanned, lends that copy.
+      const scanned = (await call(admin, 'GET', `/v1/library/scan?code=${encodeURIComponent(three[1].accession)}`)).json;
+      expect(scanned).toMatchObject({ id: book.id, copyId: three[1].id, accession: three[1].accession });
+      await h.schoolSql('update library_loans set returned_on = $2 where student_id = $1 and returned_on is null', [kid.id, today()]);
+      const loan = (await call(admin, 'POST', '/v1/library/loans', { bookId: book.id, studentId: kid.id, copyId: three[1].id })).json;
+      expect(loan).toMatchObject({ copyId: three[1].id, accession: three[1].accession, price: 120 });
+      const put = (id: string, b: Record<string, unknown>) => call(admin, 'PUT', `/v1/library/copies/${id}`, { barcode: '', condition: 'good', status: 'shelf', why: '', ...b });
+      expect((await put(three[1].id, { status: 'withdrawn', why: 'Torn' })).status, 'a copy out on loan stays').toBe(409);
+      expect((await put(three[2].id, { status: 'withdrawn', why: '' })).status, 'withdrawing says why').toBe(400);
+      expect((await put(three[2].id, { barcode: 'SW-1' })).status, 'one code, one copy').toBe(400);
+      expect((await put(three[2].id, { status: 'withdrawn', why: 'Torn', condition: 'damaged' })).json).toMatchObject({ status: 'withdrawn', withdrawnWhy: 'Torn', withdrawnOn: today() });
+      const title = async () => (await call(admin, 'GET', '/v1/library')).json.books.find((b: any) => b.id === book.id);
+      expect((await title()).copies, 'the title counts the copies in the library').toBe(2);
+      expect((await call(admin, 'GET', `/v1/library/scan?code=${encodeURIComponent(three[2].accession)}`)).status, 'a withdrawn copy is not lent').toBe(409);
+      // Lost: that copy is marked lost by its borrower, and one copy fewer is in the library.
+      expect((await call(admin, 'POST', `/v1/library/loans/${loan.id}/return`, { outcome: 'lost', charge: 180, fine: 'paid' })).json.fine).toBe(180);
+      expect((await copies()).find((c) => c.id === three[1].id)).toMatchObject({ status: 'lost', withdrawnWhy: `Lost by ${kid.name}` });
+      expect((await title()).copies).toBe(1);
+      expect((await put(three[1].id, { status: 'lost' })).status, 'a lost copy may stay lost').toBe(200);
+      expect((await put(three[0].id, { status: 'lost' })).status, 'only a loan loses a copy').toBe(400);
+      // Found again; then the form counts five: two new copies take the next numbers.
+      await put(three[1].id, { status: 'shelf' });
+      expect((await title()).copies).toBe(2);
+      const saved = await call(admin, 'PUT', `/v1/library/books/${book.id}`, { ...book, copies: 5 });
+      expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+      const after = await copies();
+      expect(after.filter((c) => c.status === 'shelf')).toHaveLength(5);
+      expect(Math.max(...after.map((c) => Number(c.accession.slice(2))))).toBeGreaterThan(Math.max(...nums));
+      // Counted down to three: the newest unlent copies go, and the register still lists every copy the library had.
+      await call(admin, 'PUT', `/v1/library/books/${book.id}`, { ...book, copies: 3 });
+      expect((await copies()).filter((c) => c.status === 'shelf')).toHaveLength(3);
+      const reg = (await call(admin, 'GET', '/v1/reports/accession-register')).json;
+      const mine = reg.rows.filter((r: any) => r.title === book.title);
+      expect(mine.map((r: any) => r.accession)).toEqual(expect.arrayContaining(three.map((c) => c.accession)));
+      expect(mine.find((r: any) => r.accession === three[2].accession)).toMatchObject({ why: 'Torn' });
+      const issued = (await call(admin, 'GET', '/v1/reports/issue-register')).json.rows.find((r: any) => r.accession === three[1].accession);
+      expect(issued).toMatchObject({ title: book.title, borrower: kid.name, outcome: 'Lost' });
+    } finally {
+      await h.schoolSql('delete from library_loans where book_id = $1', [book.id]);
+      await call(admin, 'DELETE', `/v1/library/books/${book.id}`);
+      await h.setSettings({ 'library.accessionPrefix': '', 'library.classification': 'own', 'library.lostTimes': 1 });
+    }
+  });
+});
+
+describe('bus documents', () => {
+  it('keeps each route’s papers by the kinds the school keeps, and reminds before one runs out', async () => {
+    const types = (await call(admin, 'GET', '/v1/config')).json.settings['transport.documents'] as { key: string; name: string; remindDays: number }[];
+    expect(types.map((x) => x.key), 'the India pack starts a school with the bus-safety papers').toEqual(expect.arrayContaining(['fitness', 'permit', 'puc', 'speed_governor', 'licence', 'police']));
+    const route = (await call(admin, 'POST', '/v1/transport/routes', { name: `Papers ${Date.now()}`, vehicle: 'KA 01 AB 1234', stops: [] })).json;
+    expect(route.documents).toEqual([]);
+    const put = (docs: unknown[]) => call(admin, 'PUT', `/v1/transport/routes/${route.id}/documents`, { docs });
+    try {
+      expect((await put([{ type: 'nope', number: '1' }])).status, 'only the kinds the school keeps').toBe(400);
+      const ins = types.find((x) => x.key === 'insurance')!;
+      const saved = await put([{ type: 'insurance', number: 'POL-77', expiresOn: addDays(today(), ins.remindDays) }, { type: 'fitness', number: 'FC-1', expiresOn: addDays(today(), 10) }]);
+      expect(saved.status).toBe(200);
+      expect(saved.json.documents).toEqual(expect.arrayContaining([{ type: 'insurance', number: 'POL-77', expiresOn: addDays(today(), ins.remindDays) }]));
+      // Insurance is due its first reminder today; fitness, ten days off, is between reminders.
+      const svc = h.app.get((await import('../src/school/transport.service.js')).TransportService);
+      const tenant = await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug);
+      const told = async (what: string) => Number((await h.registry.query("select count(*) n from message_log where message_key = 'transport.documentDue' and body like $1", [`%${what}%${route.name}%`])).rows[0].n);
+      await svc.remindDocuments(tenant);
+      expect(await told('Insurance')).toBeGreaterThan(0);
+      expect(await told('Fitness certificate')).toBe(0);
+      // Both left empty: the paper is taken away.
+      expect((await put([{ type: 'fitness', number: '', expiresOn: null }])).json.documents.map((d: any) => d.type)).toEqual(['insurance']);
+      await h.entitle({ features: { 'transport.routes': false } });
+      try { expect((await put([])).status).toBe(423); } finally { await h.entitle({ features: {} }); }
+    } finally {
+      await call(admin, 'DELETE', `/v1/transport/routes/${route.id}`);
+    }
+  });
+});
+
+describe('rider directions', () => {
+  it('carries a child only the ways they ride, and drops them at another route’s stop', async () => {
+    const driver = await h.userId(h.people.driver.email);
+    const mk = async (n: string) => (await call(admin, 'POST', '/v1/transport/routes', { name: `${n} ${Date.now()}`, vehicle: 'KA 01 X 1', driverUserId: driver,
+      stops: [{ name: `${n} one`, pickup: '07:00', dropTime: '15:00' }, { name: `${n} two`, pickup: '07:10', dropTime: '15:10' }] })).json;
+    const a = await mk('Ways A');
+    const b = await mk('Ways B');
+    const kid = (await call(admin, 'GET', '/v1/transport')).json.riders.find((r: any) => !r.routeId);
+    const ride = (x: Record<string, unknown>) => call(admin, 'PUT', '/v1/transport/riders', { studentId: kid.studentId, routeId: a.id, stopId: a.stops[0].id, ...x });
+    const svc = h.app.get((await import('../src/school/transport.service.js')).TransportService);
+    const tenant = await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug);
+    const onBus = async (route: any) => (await svc.driverDay(tenant, { id: driver } as never)).routes.find((r: any) => r.id === route.id)!.stops.flatMap((s: any) => s.riders.filter((x: any) => x.id === kid.studentId).map((x: any) => `${s.name}:${x.way}`));
+    try {
+      expect((await ride({ ways: 'both' })).status).toBe(204);
+      expect(await onBus(a)).toEqual([`${a.stops[0].name}:both`]);
+      const bad = await ride({ ways: 'both', dropRouteId: b.id, dropStopId: a.stops[1].id });
+      expect(bad.status, 'a drop stop must be on the route that drops them').toBe(400);
+      expect(bad.json.fields?.dropStopId).toBeTruthy();
+      expect((await ride({ ways: 'both', dropRouteId: b.id, dropStopId: b.stops[1].id })).status).toBe(204);
+      expect(await onBus(a), 'picked up by A').toEqual([`${a.stops[0].name}:to`]);
+      expect(await onBus(b), 'dropped by B').toEqual([`${b.stops[1].name}:from`]);
+      expect((await svc.forStudent(tenant, kid.studentId))!.rides).toBe(`Home by ${b.name}, dropped at ${b.stops[1].name}`);
+      const counts = (await call(admin, 'GET', '/v1/transport')).json.routes;
+      expect(counts.find((r: any) => r.id === b.id).riders, 'a route counts whom it drops').toBe(1);
+      // Only to school: no drop is kept, and the home trip does not carry them.
+      expect((await ride({ ways: 'to', dropRouteId: b.id, dropStopId: b.stops[1].id })).status).toBe(204);
+      expect(await onBus(b)).toEqual([]);
+      expect(await onBus(a)).toEqual([`${a.stops[0].name}:to`]);
+      expect((await svc.forStudent(tenant, kid.studentId))!.rides).toBe('Only to school');
+      expect((await ride({ ways: 'from' })).status).toBe(204);
+      expect(await onBus(a)).toEqual([`${a.stops[0].name}:from`]);
+    } finally {
+      await ride({ routeId: null, stopId: null });
+      await call(admin, 'DELETE', `/v1/transport/routes/${a.id}`);
+      await call(admin, 'DELETE', `/v1/transport/routes/${b.id}`);
+    }
+  });
+});
+
 describe('bus trips', () => {
   it('runs only the school’s trips the route runs, by its driver or attendant (a teaching attendant keeps the teachers’ app)', async () => {
     await h.setSettings({ 'transport.sessions': [{ key: 'morning', name: 'Morning', from: '00:00' }, { key: 'afternoon', name: 'Afternoon', from: '12:00' }, { key: 'late', name: 'Late bus', from: '16:30' }] });
@@ -253,15 +383,61 @@ describe('bus trips', () => {
     const saved = await call(admin, 'PUT', `/v1/transport/routes/${route.id}`, body({ sessions: ['late'], attendantUserId: kavita }));
     expect(saved.status, JSON.stringify(saved.json)).toBe(200);
     expect(saved.json).toMatchObject({ sessions: ['late'], attendantUserId: kavita });
+    // The attendant's gender comes from the school's list, and is kept on the route for the school's rule (transport.attendantGender).
+    const odd = await call(admin, 'PUT', `/v1/transport/routes/${route.id}`, body({ sessions: ['late'], attendantUserId: kavita, attendantGender: 'nosuch' }));
+    expect([odd.status, Object.keys(odd.json.fields ?? {})]).toEqual([400, ['attendantGender']]);
+    const woman = await call(admin, 'PUT', `/v1/transport/routes/${route.id}`, body({ sessions: ['late'], attendantUserId: kavita, attendantGender: 'female' }));
+    expect(woman.json.attendantGender).toBe('female');
+    expect((await call(admin, 'GET', '/v1/transport')).json.routes.find((r: any) => r.id === route.id).attendantGender).toBe('female');
     const crew = teacher;
     expect((await f(crew, '/me')).json.role ?? 'teacher').not.toBe('driver');
     const day = (await f(crew, '/driver/day')).json.routes.find((r: any) => r.id === route.id);
     expect(day.sessions.map((s: any) => s.key)).toEqual(['late']);
+    // The attendant sees the papers they carry that run out soon, not the bus's or the driver's (those reach the driver).
+    const papers = (docs: unknown[]) => call(admin, 'PUT', `/v1/transport/routes/${route.id}/documents`, { docs });
+    const kept = route.documents ?? [];
+    try {
+      expect((await papers([{ type: 'insurance', number: 'P', expiresOn: addDays(today(), 3) }, { type: 'attendant_police', number: 'AP', expiresOn: addDays(today(), 5) },
+        { type: 'licence', number: 'L', expiresOn: addDays(today(), -2) }])).status).toBe(200);
+      const due = (await f(crew, '/driver/day')).json.routes.find((r: any) => r.id === route.id).documentsDue;
+      expect(due).toEqual([{ name: 'Attendant’s police verification', expiresOn: addDays(today(), 5), left: 5 }]);
+    } finally {
+      await papers(kept.length ? kept : [{ type: 'insurance', number: '', expiresOn: null }, { type: 'attendant_police', number: '', expiresOn: null }, { type: 'licence', number: '', expiresOn: null }]);
+    }
     expect((await post(crew, '/driver/trips', { routeId: route.id, kind: 'morning' })).status).toBe(400);
     const trip = await post(crew, '/driver/trips', { routeId: route.id, kind: 'late' });
     expect(trip.status).toBe(200);
     expect((await call(admin, 'GET', '/v1/transport')).json.routes.find((r: any) => r.id === route.id).trips.find((x: any) => x.id === trip.json.id).name).toBe('Late bus');
     await call(admin, 'PUT', `/v1/transport/routes/${route.id}`, body({ sessions: [], attendantUserId: null }));
+  });
+});
+
+describe('transport fees', () => {
+  it('bills each rider by their stop’s band, for the months they rode, and the route’s fee where a stop has no band', async () => {
+    const route = (await call(admin, 'GET', '/v1/transport')).json.routes.find((r: any) => r.stops.length >= 2 && r.riders >= 2);
+    await h.setSettings({ 'transport.feeBy': 'stop', 'transport.feePer': 'month', 'transport.slabs': [{ key: 'near', name: '0 to 5 km', amount: 1000 }] });
+    try {
+      const [near, far] = route.stops;
+      const saved = await call(admin, 'PUT', `/v1/transport/routes/${route.id}`, { name: route.name, vehicle: route.vehicle, driverUserId: route.driverUserId, attendantName: '', attendantPhone: '', trackerId: route.trackerId, fee: 1500,
+        sessions: route.sessions, attendantUserId: route.attendantUserId, stops: route.stops.map((s: any) => ({ id: s.id, name: s.name, pickup: s.pickup, dropTime: s.dropTime, lat: s.lat, lng: s.lng, slab: s.id === near.id ? 'near' : '' })) });
+      expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+      expect(saved.json.stops.find((s: any) => s.id === near.id).slab).toBe('near');
+      // Two riders: one at the band's stop since before these months, one at the other stop who joined in the second month.
+      const riders = (await h.schoolSql('select student_id from transport_assignments where route_id = $1 order by student_id limit 2', [route.id])).map((r: any) => r.student_id);
+      const month = (n: number) => addDays(`${today().slice(0, 7)}-01`, n * 31).slice(0, 7);
+      await h.schoolSql('update transport_assignments set stop_id = $2, since = null where student_id = $1', [riders[0], near.id]);
+      await h.schoolSql('update transport_assignments set stop_id = $2, since = $3 where student_id = $1', [riders[1], far.id, `${month(1)}-10`]);
+      const title = `Bus ${month(0)} to ${month(2)}`;
+      // A bill by the month needs its months.
+      expect((await call(admin, 'POST', `/v1/transport/routes/${route.id}/bill`, { title, dueOn: addDays(today(), 10) })).status).toBe(400);
+      const r = await call(admin, 'POST', `/v1/transport/routes/${route.id}/bill`, { title, dueOn: addDays(today(), 10), from: month(0), to: month(2) });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      const owed = async (sid: string) => (await h.schoolSql('select amount::float8 amount from fee_invoices where student_id = $1 and title = $2', [sid, title]))[0]?.amount;
+      expect(await owed(riders[0])).toBe(3000); // the band, three months
+      expect(await owed(riders[1])).toBe(3000); // the route's fee, two months
+    } finally {
+      await h.setSettings({ 'transport.feeBy': 'route', 'transport.feePer': 'bill', 'transport.slabs': [] });
+    }
   });
 });
 

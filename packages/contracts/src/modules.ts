@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { IsoDate } from './common.js';
 import { Permission } from './permissions.js';
-import type { FeeStatus } from './school.js';
+import { SecondParent, type FeeStatus } from './school.js';
 import { localized } from './i18n.js';
-import { CustomValues } from './fields.js';
+import { CustomValues, type FieldDef } from './fields.js';
+import type { FormCondition } from './forms.js';
 
 // Homework
 
@@ -18,6 +19,8 @@ export const HomeworkCreate = z.object({
   graded: z.boolean().default(true),
   /** Kept as the teacher's draft (only they see it) until set. */
   draft: z.boolean().default(false),
+  /** The holiday on the calendar this is set for (homework.holiday): due once the school is open again. */
+  breakId: z.string().min(1).nullish(),
   /** Files already uploaded (kind homework_attachment). */
   fileIds: z.array(z.string()).max(5).default([]),
 });
@@ -52,7 +55,16 @@ export interface HomeworkRow {
   /** Who set it. */
   teacherId: string | null;
   teacherName: string;
+  /** The holiday it was set for, if it is holiday homework. */
+  breakId: string | null;
+  breakName: string | null;
 }
+
+/** What a class has on a day: homework due and exam papers sat; busy once it has a paper or as much homework as the school's homework.busyDay. */
+export interface HomeworkDayLoad { homework: { subjectId: string; subjectName: string; title: string }[]; papers: { examName: string; subjectId: string; subjectName: string }[]; busy: boolean }
+
+/** A holiday on the calendar that holiday homework can be set for. */
+export interface HomeworkBreak { id: string; name: string; startsOn: string; endsOn: string }
 
 export interface HomeworkFile { id: string; name: string; mime: string }
 export interface HomeworkDetail extends HomeworkRow {
@@ -88,6 +100,26 @@ export const ExamMarksPut = z.object({
 });
 export type ExamMarksPut = z.infer<typeof ExamMarksPut>;
 
+/** Every chosen class's year report cards, made in the background into one PDF. */
+export const CardBatchStart = z.object({ classIds: z.array(z.string().min(1)).min(1, 'Pick at least one class').max(200) });
+export type CardBatchStart = z.infer<typeof CardBatchStart>;
+export interface CardBatchRow { id: string; status: 'waiting' | 'running' | 'done' | 'failed'; total: number; done: number; classNames: string[]; fileId: string | null; error: string | null; by: string; createdAt: string; doneAt: string | null }
+
+/** A seating plan for one sitting (a day and a start time, every class's papers then): the rooms filled in the order given. */
+export const SeatingInput = z.object({
+  date: IsoDate,
+  startsAt: z.string().regex(/^\d{2}:\d{2}$/),
+  roomIds: z.array(z.string().min(1)).min(1, 'Pick at least one room').max(60),
+  /** Classes side by side seat by seat, so neighbours sit different papers; or each class together. */
+  mix: z.boolean().default(true),
+});
+export type SeatingInput = z.infer<typeof SeatingInput>;
+/** The sittings still to come, and the rooms with the seats each has. */
+export interface SeatingOptions {
+  sittings: { date: string; startsAt: string; endsAt: string | null; classes: string[]; students: number; rooms: string[] }[];
+  rooms: { id: string; name: string; capacity: number | null }[];
+}
+
 export interface ExamRow {
   id: string;
   name: string;
@@ -107,6 +139,8 @@ export interface ExamRow {
   }[];
   /** Why published results were reopened (empty unless they were). */
   reopenedNote: string;
+  /** Sent to be checked before they go out (approvals.results), and not decided yet. */
+  checking: boolean;
   /** Marks entered out of marks expected (students × subjects). */
   entered: number;
   expected: number;
@@ -114,7 +148,13 @@ export interface ExamRow {
 
 export interface ExamMarksView {
   exam: ExamRow;
-  students: { studentId: string; name: string; rollNo: string; marks: Record<string, { score: number | null; absent: boolean; grade: string | null; criteria?: Record<string, number> | null }>; remark: string }[];
+  students: { studentId: string; name: string; rollNo: string; marks: Record<string, { score: number | null; absent: boolean; grade: string | null; criteria?: Record<string, number> | null }>; remark: string;
+    /** The papers this student does not sit: options they did not choose. */
+    skips: string[] }[];
+  /** The subjects the reader may enter marks for (exams.marksBy); null: every one. */
+  markable: string[] | null;
+  /** Rechecks accepted and not done yet: on published results, these marks alone may change. */
+  rechecks: { studentId: string; subjectId: string }[];
 }
 
 /** Each student's remark on an exam, written or picked from the school's remarks (exams.remarks); empty removes it. */
@@ -159,7 +199,7 @@ export interface StaffRow {
   /** Their line manager (workflow steps can go to them). */
   managerId: string | null;
   managerName: string | null;
-  /** Classes they look after without teaching every lesson (a coordinator's stage): their work reaches these classes too. */
+  /** Classes, and wings as `wing:` and the key (classes.wings), they look after without teaching every lesson: their work reaches them too. */
   looksAfter: string[];
   /** Their number on the school's attendance machine: the machine's punches name them by it. */
   machineId: string | null;
@@ -182,6 +222,9 @@ export const StaffCreate = z.object({
   roleIds: z.array(z.string().min(1)).min(1, 'Choose a role').max(5),
   managerId: z.string().min(1).nullable().optional(),
   looksAfter: z.array(z.string().min(1)).max(60).default([]),
+  joinedOn: IsoDate.nullable().optional(),
+  /** Lessons a week they may be given; none: the school's usual (timetable.weeklyLimit). */
+  maxPeriods: z.number().int().min(0).max(60).optional(),
   machineId: z.string().trim().max(24).regex(/^[\w.-]*$/, 'Letters and digits, as the machine shows it').nullable().optional(),
   custom: CustomValues.optional(),
 });
@@ -198,12 +241,37 @@ export const StaffPatch = z.object({
   status: z.enum(['active', 'inactive']).optional(),
   managerId: z.string().min(1).nullable().optional(),
   looksAfter: z.array(z.string().min(1)).max(60).optional(),
+  joinedOn: IsoDate.nullable().optional(),
+  maxPeriods: z.number().int().min(0).max(60).optional(),
   machineId: z.string().trim().max(24).regex(/^[\w.-]*$/, 'Letters and digits, as the machine shows it').nullable().optional(),
   custom: CustomValues.optional(),
   /** Their phone was lost: the authenticator is dropped and they add a new one at their next sign-in. */
   resetAuthenticator: z.literal(true).optional(),
 });
 export type StaffPatch = z.infer<typeof StaffPatch>;
+
+/**
+ * A line in a member of staff's service book (docs/module-plan.md §5.10): a qualification (its type from staff.qualifications),
+ * confirmation, an increment or promotion (with the pay it brings), a transfer, a document they hold (its type from
+ * staff.documents, with when it runs out), or a note.
+ */
+export const SERVICE_KINDS = ['qualification', 'confirmation', 'increment', 'promotion', 'transfer', 'document', 'note'] as const;
+export type ServiceKind = (typeof SERVICE_KINDS)[number];
+export const ServiceEntryPut = z.object({
+  kind: z.enum(SERVICE_KINDS),
+  /** The qualification's or document's type key; empty for the other kinds. */
+  type: z.string().trim().max(40).default(''),
+  on: IsoDate.nullable().default(null),
+  /** When a document runs out (null: it does not). */
+  until: IsoDate.nullable().default(null),
+  /** The qualification's institution, the new designation, the place transferred to, the document's number. */
+  title: z.string().trim().max(120).default(''),
+  detail: z.string().trim().max(1000).default(''),
+  /** The monthly pay an increment or promotion brings. */
+  amount: z.number().min(0).max(10_000_000).nullable().default(null),
+});
+export type ServiceEntryPut = z.infer<typeof ServiceEntryPut>;
+export interface ServiceEntry { id: string; kind: ServiceKind; type: string; /** The type's name in the reader's language; the key for a type the school removed. */ typeName: string; on: string | null; until: string | null; title: string; detail: string; amount: number | null; byName: string }
 
 /** An enquiry's stage: 'enquiry', one of the school's own stages (admissions.stages), 'enrolled' or 'declined'. */
 export type EnquiryStage = string;
@@ -220,6 +288,10 @@ export interface EnquiryRow {
   stage: EnquiryStage;
   /** The day of the stage it is in, when that stage happens on a day (a test, an interview). */
   stageOn: string | null;
+  /** The slot booked at a stage held in slots (an entrance test at 10:00 in the hall). */
+  slot: { id: string; startsAt: string; place: string } | null;
+  /** The application fee once paid: online (its payment's reference) or at the office. */
+  feePaid: { amount: number; on: string; online: boolean } | null;
   /** Scores written down at scored stages, by stage key. */
   scores: Record<string, string>;
   /** Documents received, by name, with the day each came in. */
@@ -233,7 +305,33 @@ export interface EnquiryRow {
   stageAt: string;
   /** The student's admission number, once enrolled. */
   admissionNo: string | null;
+  /** The other parent, where the family gave both. */
+  second: SecondParent | null;
+  /** The category it applies under (admissions.categories), '' for none, and the reference the category asks for. */
+  category: string;
+  categoryRef: string;
+  /** The points it earns (admissions.points keys), and their total. */
+  points: string[];
+  pointTotal: number;
+  /** Its place in the grade's draw of lots, once drawn. */
+  drawNo: number | null;
+  /** When a seat was offered, the day to accept by, and when the family accepted. */
+  offeredOn: string | null;
+  acceptBy: string | null;
+  acceptedOn: string | null;
+  /** The child's age does not fit the grade (admissions.ageRules): the ages asked, the day counted on, and the child's months. */
+  ageIssue: { min: number; max: number; on: string; months: number } | null;
+  /** The admission form it was asked (Forms, “With every application”) and its answers; null when it has none. */
+  form: { id: string; title: string; fields: FieldDef[]; conditions: Record<string, FormCondition>; answers: CustomValues } | null;
 }
+
+/** What the office records about an application beyond the family's details. */
+const EnquiryRules = {
+  dob: IsoDate.nullable().optional(),
+  category: z.string().max(32).optional(),
+  categoryRef: z.string().trim().max(40).optional(),
+  points: z.array(z.string().max(32)).max(24).optional(),
+};
 
 export const EnquiryCreate = z.object({
   childName: z.string().trim().min(2, 'Enter the child’s name').max(80),
@@ -245,6 +343,8 @@ export const EnquiryCreate = z.object({
   /** One of the school's own enquiry sources (`admissions.sources`). */
   source: z.string().trim().min(1).max(40).default('Walk-in'),
   note: z.string().trim().max(400).default(''),
+  second: SecondParent.optional(),
+  ...EnquiryRules,
 });
 export type EnquiryCreate = z.infer<typeof EnquiryCreate>;
 
@@ -257,11 +357,22 @@ export const EnquiryPatch = z.object({
   source: z.string().trim().min(1).max(40).optional(),
   stage: z.string().trim().min(1).max(24).optional(),
   stageOn: IsoDate.nullable().optional(),
+  /** A slot of the stage it is in; its day becomes the stage's day. Null takes the child out of it. */
+  slotId: z.string().nullable().optional(),
+  /** The office took the application fee (true) or did not (false); a fee paid online stays. */
+  feePaid: z.boolean().optional(),
   /** The score at the stage it is in (a mark, a grade, "passed"); empty clears it. */
   score: z.string().trim().max(20).optional(),
   /** Documents ticked (true) or unticked (false) as received. */
   docs: z.record(z.string().trim().min(1).max(40), z.boolean()).optional(),
   note: z.string().trim().max(400).optional(),
+  /** The other parent; null takes them off. */
+  second: SecondParent.nullable().optional(),
+  ...EnquiryRules,
+  /** The family accepted the seat offered (true), or that is taken back (false). */
+  accepted: z.boolean().optional(),
+  /** Answers to the admission form (the application's own, else the school's open one). */
+  answers: z.record(z.string().max(32), z.unknown()).optional(),
 });
 export type EnquiryPatch = z.infer<typeof EnquiryPatch>;
 
@@ -274,16 +385,60 @@ export const EnquiryApply = z.object({
   phone: z.string().trim().min(1, 'Enter a phone number').max(24),
   email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
   note: z.string().trim().max(400).default(''),
+  second: SecondParent.optional(),
   consent: z.literal(true, { message: 'Agree to the privacy notice to apply' }),
   website: z.string().max(200).optional(),
+  /** Answers to the school's admission form. */
+  answers: z.record(z.string().max(32), z.unknown()).default({}),
+  /** Papers uploaded first (apply.file), each for one of the documents the school asks for. */
+  files: z.array(z.object({ doc: z.string().trim().min(1).max(40), fileId: z.string().min(1).max(40) })).max(12).default([]),
 });
 export type EnquiryApply = z.infer<typeof EnquiryApply>;
 /** What the application page shows before anyone signs in. */
 /** `country` lets the form check a phone number as the school will. */
-export interface ApplyInfo { open: boolean; school: string; country: string; grades: { value: number; label: string }[] }
+/**
+ * `ageGrades`: the grades whose age the school checks, where the child's date of birth is asked for; `form`: the school's
+ * admission form; `documents`: the papers the first stage asks for, which the family may upload now.
+ */
+export interface ApplyInfo {
+  open: boolean; school: string; country: string; grades: { value: number; label: string }[]; ageGrades: number[];
+  form: { title: string; intro: string; fields: FieldDef[]; conditions: Record<string, FormCondition> } | null;
+  documents: string[];
+  /** The application fee (0: none), paid online after sending when the school takes payments online. */
+  fee: number;
+}
+/** What sending an application gives back: where to pay its fee, when there is one to pay online. */
+export interface ApplyResult { ok: true; payUrl: string | null; fee: number }
+/** A paper the family uploads with its application, before it is sent. */
+export const ApplyFileStart = z.object({ name: z.string().trim().min(1).max(200), mime: z.string().min(3).max(100), bytes: z.number().int().positive().max(15 * 1024 * 1024) });
+export type ApplyFileStart = z.infer<typeof ApplyFileStart>;
 
 export const EnquiryEnrol = z.object({ classId: z.string().min(1, 'Choose a class'), dob: IsoDate });
 export type EnquiryEnrol = z.infer<typeof EnquiryEnrol>;
+
+/** A time a stage is held (an entrance test, an interaction), for a grade or any, with how many children it takes. */
+export const AdmissionSlotPut = z.object({
+  stage: z.string().min(1, 'Choose a stage'),
+  grade: z.number().int().min(-5).max(20).nullable().default(null),
+  startsAt: z.string().datetime({ offset: true, message: 'Pick the day and time' }),
+  place: z.string().trim().max(80, 'At most 80 characters').default(''),
+  seats: z.number({ message: 'How many children' }).int().min(1, 'At least 1').max(500, 'At most 500'),
+});
+export type AdmissionSlotPut = z.infer<typeof AdmissionSlotPut>;
+export interface AdmissionSlotRow extends AdmissionSlotPut { id: string; booked: number }
+
+export const AdmissionGrade = z.object({ grade: z.number({ message: 'Choose a grade' }).int().min(-5).max(20) });
+export type AdmissionGrade = z.infer<typeof AdmissionGrade>;
+
+/** A grade's applications in order, and its seats: all of them, and each category's (key '' for the open seats). */
+export interface AdmissionRanking {
+  grade: number;
+  seats: number | null;
+  pools: { category: string; seats: number | null; taken: number }[];
+  /** `place`: where each stands against the seats (null when the grade has no limit); `waitNo` its place on the waitlist. */
+  rows: (EnquiryRow & { rank: number; score: string; place: 'held' | 'seat' | 'wait' | null; waitNo: number | null })[];
+  drawnOn: string | null;
+}
 
 export interface RoleRow {
   id: string;
@@ -351,6 +506,9 @@ export interface ReceiptRow {
   invoiceId: string;
   cancelled: boolean;
   cancelReason: string;
+  /** cleared, or a cheque waiting to clear, or one that bounced. */
+  status: 'cleared' | 'pending' | 'bounced';
+  bank: string;
 }
 
 // Reports
@@ -359,7 +517,7 @@ export interface ReportInfo {
   id: string;
   title: string;
   blurb: string;
-  area: 'Attendance' | 'Fees' | 'People' | 'Learning';
+  area: 'Attendance' | 'Fees' | 'People' | 'Learning' | 'Registers' | 'Government';
   /** What the report can be narrowed by. */
   filters: ('dates' | 'class')[];
   /** The module it reads from; a school without it does not see the report. */
@@ -389,7 +547,7 @@ export interface ReportData {
    *  small line under its first cell, and `#key` a column's amount or day itself, for the spreadsheet. */
   rows: Record<string, string | number>[];
   /** What each row is, for "19 more classes". */
-  rowsAre: 'class' | 'student' | 'exam' | 'fee';
+  rowsAre: 'class' | 'student' | 'exam' | 'fee' | 'row';
 }
 
 // Messages
@@ -429,7 +587,7 @@ export type ThreadPatch = z.infer<typeof ThreadPatch>;
 
 // Events
 
-export const EVENT_KINDS = ['event', 'holiday', 'exam', 'ptm', 'routine'] as const;
+export const EVENT_KINDS = ['event', 'holiday', 'exam', 'ptm', 'routine', 'staff'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 export const EventSave = z.object({
@@ -456,6 +614,38 @@ export const EventSave = z.object({
 export type EventSave = z.infer<typeof EventSave>;
 
 export interface EventReply { studentName: string; className: string; guardianName: string; status: 'going' | 'maybe' | 'cant'; adults: number }
+/** Who took part in an event and who won (feature events.results): a child, the item they were in, and a place 1 to 3. */
+export const EventEntriesPut = z.object({
+  rows: z.array(z.object({
+    studentId: z.string().min(1).max(60),
+    /** The item within the event ("100 m race"); empty for the event as a whole. */
+    item: z.string().trim().max(80).default(''),
+    place: z.number().int().min(1).max(3).nullable().default(null),
+  })).max(500),
+}).refine((b) => new Set(b.rows.map((r) => `${r.studentId}\u0000${r.item.toLowerCase()}`)).size === b.rows.length, { message: 'A child is in each item once', path: ['rows'] });
+export type EventEntriesPut = z.infer<typeof EventEntriesPut>;
+export interface EventEntryRow {
+  id: string;
+  studentId: string;
+  name: string;
+  className: string;
+  /** The child's house, as the school names it ('' with none). */
+  house: string;
+  item: string;
+  place: number | null;
+  /** The certificate asked for them, and where it stands. */
+  certificateId: string | null;
+  certificateState: string | null;
+}
+/** The entries, and each house's places (first, second, third), most firsts first. */
+export interface EventResults { entries: EventEntryRow[]; houses: { house: string; places: [number, number, number] }[] }
+/** Certificates for some entries, each with the purpose the certificate's words print ("First in the 100 m race, Sports Day"). */
+export const EventCertificatesInput = z.object({
+  type: z.string().min(1, 'Choose the certificate').max(32),
+  rows: z.array(z.object({ entryId: z.string().min(1).max(60), purpose: z.string().trim().max(200) })).min(1).max(500),
+});
+export type EventCertificatesInput = z.infer<typeof EventCertificatesInput>;
+
 export interface EventRow {
   id: string;
   title: string;
@@ -552,7 +742,7 @@ export const MESSAGE_EVENTS: MessageEvent[] = localized([
   { key: 'event.cancelled', label: 'An event cancelled', to: 'families', vars: ['title', 'date'], text: '{title} on {date} is cancelled.', defaults: { push: true, sms: true, email: false }, opens: '/events', needs: 'events' },
   { key: 'admissions.stage', label: 'Admission moved to a stage the family hears about', title: 'Your application has moved on', to: 'families', vars: ['child', 'stage', 'date', 'school'], text: '{child}’s application at {school} has moved to: {stage}. {date}', defaults: { push: false, sms: true, email: true }, needs: 'people.admissions' },
   { key: 'admissions.received', label: 'Online application received', to: 'families', vars: ['child', 'school'], text: 'Thank you. {school} has received the application for {child} and will be in touch.', defaults: { push: false, sms: true, email: true }, needs: 'people.admissions' },
-  { key: 'admissions.offer', label: 'Admission offer', to: 'families', vars: ['child', 'school'], text: 'Good news: {child} has been offered a place at {school}. Please visit the office to complete admission.', defaults: { push: false, sms: true, email: true }, needs: 'people.admissions' },
+  { key: 'admissions.offer', label: 'Admission offer', to: 'families', vars: ['child', 'school', 'acceptBy'], text: 'Good news: {child} has been offered a place at {school}. Please visit the office to complete admission. {acceptBy}', defaults: { push: false, sms: true, email: true }, needs: 'people.admissions' },
   { key: 'staffLeave.decided', label: 'Staff leave answered', to: 'staff', vars: ['type', 'from', 'to', 'status'], text: 'Your {type} from {from} to {to} was {status}.', defaults: { push: true, sms: false, email: true }, opens: '/staff/me', needs: 'staffAttendance' },
   { key: 'diary.entry', label: 'New diary entry', to: 'families', vars: ['class', 'kind', 'text'], text: '{class} diary, {kind}: {text}', defaults: { push: true, sms: false, email: false }, opens: '/diary', needs: 'diary' },
   { key: 'meeting.open', label: 'Parent-teacher meeting open to book', to: 'families', vars: ['title', 'date', 'student', 'app'], text: '{title} on {date}: book a time with {student}’s teachers in the {app} app.', defaults: { push: true, sms: true, email: false }, opens: '/meetings', needs: 'ptm' },
@@ -581,6 +771,16 @@ export const MESSAGE_EVENTS: MessageEvent[] = localized([
   { key: 'privacy.answered', label: 'Data request answered', to: 'families', vars: ['request', 'status', 'note'], text: 'Your request ({request}) was {status}. {note}', defaults: { push: true, sms: false, email: true }, needs: 'school', opens: '/settings' },
   { key: 'homework.returned', label: 'Homework sent back to redo', to: 'families', vars: ['student', 'subject', 'title', 'note', 'app'], text: '{student}’s {subject} homework “{title}” was sent back to redo: {note}. Hand it in again in the {app} app.', defaults: { push: true, sms: false, email: false }, opens: '/homework', needs: 'homework.grading' },
   { key: 'homework.graded', label: 'Homework graded', to: 'families', vars: ['student', 'subject', 'title', 'grade'], text: '{student}’s {subject} homework “{title}” was graded: {grade}.', defaults: { push: true, sms: false, email: false }, opens: '/homework', needs: 'homework.grading' },
+  { key: 'exam.recheck', label: 'Recheck accepted', to: 'families', vars: ['student', 'subject'], text: 'The school accepted the recheck of {subject} for {student}. You will hear once it is done.', defaults: { push: true, sms: false, email: true }, opens: '/results', needs: 'exams' },
+  { key: 'exam.recheckDeclined', label: 'Recheck not accepted', to: 'families', vars: ['student', 'subject', 'note'], text: 'The recheck of {subject} for {student} was not accepted: {note}', defaults: { push: true, sms: false, email: true }, opens: '/results', needs: 'exams' },
+  { key: 'exam.rechecked', label: 'Recheck done', to: 'families', vars: ['student', 'subject', 'marks', 'app'], text: '{subject} for {student} was rechecked: {marks}. See the result in the {app} app.', defaults: { push: true, sms: true, email: true }, opens: '/results', needs: 'exams' },
+  { key: 'student.corrected', label: 'A correction made', to: 'families', vars: ['student'], text: 'The school corrected {student}’s record as you asked.', defaults: { push: true, sms: false, email: true }, opens: '/profile', needs: 'people.corrections' },
+  { key: 'student.notCorrected', label: 'A correction not made', to: 'families', vars: ['student', 'note'], text: 'The school did not correct {student}’s record: {note}', defaults: { push: true, sms: false, email: true }, opens: '/profile', needs: 'people.corrections' },
+  { key: 'attendance.condoned', label: 'Low attendance excused', to: 'families', vars: ['student'], text: 'The school excused {student}’s low attendance: {student} may sit the final exams.', defaults: { push: true, sms: false, email: true }, opens: '/attendance', needs: 'attendance.condonation' },
+  { key: 'attendance.notCondoned', label: 'Low attendance not excused', to: 'families', vars: ['student', 'note'], text: 'The school did not excuse {student}’s low attendance: {note}', defaults: { push: true, sms: false, email: true }, opens: '/attendance', needs: 'attendance.condonation' },
+  { key: 'staff.documentDue', label: 'A staff document runs out soon', to: 'staff', vars: ['name', 'document', 'date', 'days'], text: '{name}’s {document} runs out on {date} ({days}). Renew it and write the new date in their service book.', defaults: { push: true, sms: false, email: true }, needs: 'people.serviceBook' },
+  { key: 'payroll.paid', label: 'Pay sent', to: 'staff', vars: ['month', 'net'], text: 'Your pay for {month} is on its way: {net}. Your payslip is in the app.', defaults: { push: true, sms: false, email: true }, opens: '/staff/payslips', needs: 'payroll' },
+  { key: 'transport.documentDue', label: 'A bus document runs out soon', to: 'staff', vars: ['document', 'route', 'date', 'days'], text: '{document} of {route} runs out on {date} ({days}). Renew it and write the new date in Transport.', defaults: { push: true, sms: false, email: true }, needs: 'transport.routes' },
   { key: 'exam.reopened', label: 'Results corrected', to: 'families', vars: ['student', 'exam', 'note', 'app'], text: 'Results for {exam} were corrected: {note}. See {student}’s marks in the {app} app.', defaults: { push: true, sms: true, email: false }, opens: '/results', needs: 'exams' },
   { key: 'chat.message', label: 'New message in a conversation', to: 'families', vars: ['from', 'text'], text: '{from}: {text}', defaults: { push: true, sms: false, email: false }, opens: '/chat', needs: 'chat' },
   { key: 'form.open', label: 'A form to fill in', to: 'families', vars: ['title', 'closes', 'school', 'app'], text: 'A form from {school} to fill in: {title}{closes}. Answer it in the {app} app.', defaults: { push: true, sms: false, email: true }, opens: '/forms', needs: 'school' },

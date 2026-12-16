@@ -43,15 +43,22 @@ import { LibraryService } from './school/library.service.js';
 import { BirthdaysService } from './school/birthdays.service.js';
 import { FamilyFormsController, FormsController, FormsService } from './school/forms.service.js';
 import { PhotoZipController, PhotoZipService } from './school/photo-zip.js';
+import { CardBatches, CardBatchesController } from './school/card-batches.js';
 import { ReportSchedules, ReportSchedulesController } from './school/report-schedules.js';
 import { PaymentsService } from './school/payments.service.js';
 import { TransportService } from './school/transport.service.js';
 import { YearService } from './school/year.service.js';
 import { FamilyStaffTimeController, StaffTimeController, StaffTimeService } from './school/staff-time.js';
+import { FamilyServiceBookController, ServiceBookController, ServiceBookService } from './school/service-book.js';
+import { FamilyPayrollController, PayrollController, PayrollService } from './school/payroll.js';
 import { DiaryController, DiaryService, FamilyDiaryController } from './school/diary.service.js';
 import { FamilyMeetingsController, MeetingsController, MeetingsService } from './school/meetings.service.js';
 import { FamilyVisitorsController, VisitorsController, VisitorsService } from './school/visitors.service.js';
+import { FamilyStandingController, FamilyYearResultsController, TeacherAreasController, YearResultsController, YearResultsService } from './school/year-results.service.js';
+import { FamilyOptionsController, OptionsController, OptionsService } from './school/options.service.js';
 import { CertificatesController, CertificatesService, FamilyCertificatesController } from './school/certificates.service.js';
+import { EventResultsController, EventResultsService } from './school/event-results.service.js';
+import { CorrectionsService, FamilyCorrectionsController } from './school/corrections.service.js';
 import { POOLS, REGISTRY, TenantGuard, TenantService } from './tenancy/tenant.js';
 
 const OWNS = Symbol('OWNS');
@@ -80,9 +87,9 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [
-        FamilyAccountController, FormsController, FamilyFormsController, PhotoZipController, ReportSchedulesController,
-        StaffTimeController, FamilyStaffTimeController, DiaryController, FamilyDiaryController, MeetingsController, FamilyMeetingsController, VisitorsController, FamilyVisitorsController,
-        CertificatesController, FamilyCertificatesController,
+        FamilyAccountController, FormsController, FamilyFormsController, PhotoZipController, CardBatchesController, ReportSchedulesController,
+        StaffTimeController, FamilyStaffTimeController, ServiceBookController, FamilyServiceBookController, PayrollController, FamilyPayrollController, DiaryController, FamilyDiaryController, EventResultsController, MeetingsController, FamilyMeetingsController, VisitorsController, FamilyVisitorsController,
+        CertificatesController, FamilyCertificatesController, FamilyCorrectionsController, YearResultsController, FamilyYearResultsController, FamilyStandingController, TeacherAreasController, OptionsController, FamilyOptionsController,
         AuthController, MeController, ClassesController, StudentsController, AttendanceController, FeesController, ApprovalsController, NoticesController,
         TimetableController, DashboardController, SettingsController, HealthController, LearningController, PeopleController, OfficeController, FamilyController, ErrorsController, I18nController, ChangeRequestsController, SetupController, MovingInController,
         HooksController, FilesController, SchoolLogoController, ChannelsController, FeesOnlineController, ReportCardsController, LibraryController, TransportController, GalleryController, YearController, FamilyCampusController, FinderController,
@@ -94,8 +101,8 @@ export class AppModule {
         { provide: OWNS, useValue: !shared },
         Shutdown,
         TenantService, AuthService, AuditService, Messenger, SettingsService, StudentsService, AttendanceService, FeesService, ApprovalsService, TimetableService, DashboardService, MetricsService, LearningService, PeopleService, OfficeService, FamilyService, StreamService, ChatService, NoticesService, SweepService, ErrorReports, SetupService, MovingInService,
-        HubService, FilesService, PaymentsService, DocumentsService, LibraryService, FormsService, PhotoZipService, ReportSchedules, TransportService, GalleryService, YearService,
-        StaffTimeService, DiaryService, MeetingsService, VisitorsService, CertificatesService, BirthdaysService,
+        HubService, FilesService, PaymentsService, DocumentsService, LibraryService, FormsService, PhotoZipService, CardBatches, ReportSchedules, TransportService, GalleryService, YearService,
+        StaffTimeService, ServiceBookService, PayrollService, DiaryService, EventResultsService, CorrectionsService, MeetingsService, VisitorsService, CertificatesService, YearResultsService, OptionsService, BirthdaysService,
         // Order matters: find the school, then the person, then what they may do.
         { provide: APP_GUARD, useClass: TenantGuard },
         { provide: APP_GUARD, useClass: AuthGuard },

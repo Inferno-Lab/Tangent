@@ -3,19 +3,25 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:tangent/core/utils/open_link.dart';
+import 'package:intl/intl.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
+import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/formatters.dart';
+import 'package:tangent/core/utils/open_link.dart';
+import 'package:tangent/core/utils/validators.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/states.dart';
+import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/features/exams_results/controllers/results_controller.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:tangent/features/exams_results/widgets/year_result_card.dart';
 
 class ResultsView extends GetView<ResultsController> {
   const ResultsView({super.key});
@@ -78,7 +84,13 @@ class ResultsView extends GetView<ResultsController> {
             emptyHint: 'results.empty_hint',
             emptyTitle: 'results.none_title',
             emptyBody: 'results.none',
-            child: result == null ? const SizedBox.shrink() : _Body(controller: controller, result: result),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final y in controller.years) Padding(padding: const EdgeInsets.only(bottom: 12), child: YearResultCard(year: y)),
+                if (result != null) _Body(controller: controller, result: result),
+              ],
+            ),
           ),
         ],
       );
@@ -131,8 +143,9 @@ class _Score extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final marks = result.subjects.fold<int>(0, (s, m) => s + m.marks);
-    final max = result.subjects.fold<int>(0, (s, m) => s + m.maxMarks);
+    final marks = result.subjects.fold<num>(0, (s, m) => s + (m.marks ?? 0));
+    // A subject graded without marks adds nothing to either side; one the student missed still counts.
+    final max = result.subjects.where((m) => m.marks != null || m.absent).fold<int>(0, (s, m) => s + m.maxMarks);
     final trend = result.trend;
     final change = trend.length > 1 ? (trend.last.percent - trend[trend.length - 2].percent).round() : null;
     final pct = result.overallPercent;
@@ -248,7 +261,7 @@ class _Body extends StatelessWidget {
                 for (final m in result.subjects) ...[
                   const SizedBox(height: 12),
                   Semantics(
-                    label: '${subjectName(m.subject)} ${m.marks} / ${m.maxMarks}',
+                    label: '${subjectName(m.subject)} ${m.shown}',
                     excludeSemantics: true,
                     child: Row(
                       children: [
@@ -268,7 +281,7 @@ class _Body extends StatelessWidget {
                                   FractionallySizedBox(
                                     alignment: Alignment.centerLeft,
                                     heightFactor: 1,
-                                    widthFactor: (m.marks / m.maxMarks).clamp(0, 1).toDouble(),
+                                    widthFactor: ((m.marks ?? 0) / m.maxMarks).clamp(0, 1).toDouble(),
                                     child: DecoratedBox(
                                       decoration: BoxDecoration(
                                         color: c.subjectFor(m.subject).fill,
@@ -283,12 +296,36 @@ class _Body extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         SizedBox(
-                          width: 52,
-                          child: Text('${m.marks}/${m.maxMarks}', textAlign: TextAlign.right, style: context.type.ts),
+                          width: 64,
+                          child: Text(m.shown, textAlign: TextAlign.right, style: context.type.ts),
                         ),
                       ],
                     ),
                   ),
+                  // A recheck the family asked for says where it stands, under its subject.
+                  if (m.recheck.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 128),
+                      child: Text('results.recheck_${m.recheck}'.tr, style: context.type.cap.copyWith(color: m.recheck == 'rejected' ? c.badText : c.ink2)),
+                    ),
+                  ],
+                  if (m.reevaluation.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 128),
+                      child: Text('results.reevaluation_${m.reevaluation}'.tr, style: context.type.cap.copyWith(color: m.reevaluation == 'rejected' ? c.badText : c.ink2)),
+                    ),
+                  ],
+                ],
+                if (controller.recheckable.isNotEmpty || controller.reevaluable.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  if (controller.recheckable.isNotEmpty) Btn('results.ask_recheck', kind: BtnKind.quiet, expand: true, onPressed: () => unawaited(_askRecheck(context))),
+                  if (controller.recheckable.isNotEmpty && controller.reevaluable.isNotEmpty) const SizedBox(height: 8),
+                  if (controller.reevaluable.isNotEmpty)
+                    Btn('results.ask_reevaluation', kind: BtnKind.quiet, expand: true, onPressed: () => unawaited(_askRecheck(context, again: true))),
+                  const SizedBox(height: 6),
+                  Text('results.recheck_until'.trp({'date': DateFormat('d MMMM').format(DateTime.parse(result.recheckUntil!))}), textAlign: TextAlign.center, style: context.type.cap),
                 ],
               ],
             ),
@@ -348,5 +385,61 @@ class _Body extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  /// One subject at a time, with why if the family wants to say; the school's fee for it is shown before they send.
+  /// [again]: the paper marked again (a re-evaluation) rather than its totals checked.
+  Future<void> _askRecheck(BuildContext context, {bool again = false}) async {
+    final subjects = again ? controller.reevaluable : controller.recheckable;
+    final fee = again ? result.reevaluationFee : result.recheckFee;
+    final picked = subjects.first.subject.obs;
+    final why = TextEditingController();
+    final send = await showSheet<bool>(
+      SheetBody(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+        footer: Btn('results.send_recheck', expand: true, onPressed: () {
+          if (SheetBody.valid()) Get.back<bool>(result: true);
+        }),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text((again ? 'results.ask_reevaluation' : 'results.ask_recheck').tr, style: context.type.h2),
+            const SizedBox(height: 8),
+            Text(
+              fee > 0
+                  ? (again ? 'results.reevaluation_fee' : 'results.recheck_fee').trp({'amount': Formatters.money(fee)})
+                  : (again ? 'results.reevaluation_free' : 'results.recheck_free').tr,
+              style: context.type.s,
+            ),
+            const SizedBox(height: 8),
+            for (final m in subjects)
+              Pressable(
+                onTap: () => picked.value = m.subject,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(subjectName(m.subject), style: context.type.t)),
+                      Text(m.shown, style: context.type.cap),
+                      const SizedBox(width: 12),
+                      Obx(() => Opacity(opacity: picked.value == m.subject ? 1 : 0, child: Icon(PhosphorIconsBold.check, size: 18, color: context.app.ink))),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+            Field(controller: why, name: 'reason', label: 'results.recheck_why'.tr, keyboard: TextInputType.multiline, maxLines: 3, maxLength: 300, validator: Validators.text(max: 300, optional: true)),
+          ],
+        ),
+      ),
+    );
+    if (send != true) return;
+    try {
+      await controller.askRecheck(picked.value, why.text.trim(), again: again);
+      ToastHelper.show('results.recheck_sent', kind: ToastKind.success);
+    } on AppException catch (e) {
+      showProblem(e);
+    }
   }
 }

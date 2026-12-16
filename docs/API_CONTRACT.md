@@ -22,7 +22,7 @@ As built: `POST /v1/auth/login` `{ "identifier", "password", "client"? }` answer
 
 Families have no password: `POST /v1/auth/code` `{ "identifier" }` (their phone) answers the same challenge, and `POST /v1/auth/verify` signs them in. One account is sent at most five codes (sign-in or reset, `POST /v1/auth/reset/start`) in fifteen minutes; the sixth answers 429. Staff signing in from the app (`client: "mobile"`) are refused with 403 when the school's `app.teachers` setting is off.
 
-Before sign-in, `GET /v1/brand` (public) answers who the school is and its privacy notice: `{ "name", "shortName", "color", "logoText", "tagline", "language", "demoMode", "privacy": { "notice", "officerName", "officerEmail", "officerPhone" } }`. After sign-in, `GET /v1/config` is the school's resolved configuration: modules, features, `app` (`dock`, `home`, `quick`, already limited to modules the school has), `settings` (including `app.languages`, `privacy.consentRequired`, `privacy.photoConsent`) and `vocabulary`.
+Before sign-in, `GET /v1/brand` (public) answers who the school is and its privacy notice: `{ "name", "shortName", "color", "logoText", "tagline", "language", "demoMode", "privacy": { "notice", "officerName", "officerEmail", "officerPhone" } }`. After sign-in, `GET /v1/config` is the school's resolved configuration: modules, features, `app` (`dock`, `home`, `quick`, already limited to modules the school has), `settings` (including `app.languages`, `privacy.consentRequired`, `privacy.photoConsent`), `vocabulary` and `closed` (the dates from two weeks back to two months ahead when students have no school: the week's rules such as the 2nd and 4th Saturday, holidays, and the kinds of day in `calendar.studentsAway`).
 
 The phone app (`client: "mobile"`) gets `refreshToken` in the body, keeps both tokens in secure storage, and renews with `POST /v1/auth/refresh` `{ "refreshToken" }`. Each renewal returns a new refresh token; reusing an old one ends every session for that person and writes `auth.refresh_replayed`. Sessions last at most 30 days (14 idle).
 
@@ -67,18 +67,22 @@ Remote parsers currently expect the raw array (or a single object). When a backe
 | `AttendanceRepository.forStudent` | `GET /students/:studentId/attendance` → attendance[] |
 | `summary` | Derived on the client from `forStudent`. No extra route. |
 | `todayForClass` | `GET /attendance/today?students=id,id` → `{ "stu_aarav": "present" }` |
+| `standing` | `GET /attendance/standing?studentId=` → `{ "terms": [{ "name", "workingDays", "present" }], "workingDays", "present", "pct", "minPct", "short", "excused", "request": { "status", "note" } \| null, "canAsk" }`: the year against the minimum to sit the finals (`exams.structures`) |
+| `askExcuse` | `POST /attendance/standing` `{ "studentId", "reason" }` → the standing: a parent asks the school to excuse a shortfall (the `attendance.condonation` feature; 423 when off, 409 when not short, excused or already waiting); it goes to the school's `condonation` steps in Approvals |
 | `markToday` | `POST /attendance` `{ "<studentId>": "present" }` |
 | `TimetableRepository.forClass` | `GET /classes/:classId/timetable` → timetable[] |
 | `HomeworkRepository.forClass` | `GET /classes/:classId/homework` → homework[] |
 | `byId` | `GET /homework/:id` → homework |
+| `subjectsFor` | `GET /classes/:classId/homework-subjects` → `{ "subjects": [subject] \| null }` (null: any the class takes; the school's `homework.setBy`) |
 | `submit` | `POST /homework/:id/submissions` `{ "studentId", "fileName" }` |
 | `grade` | `POST /homework/:id/grades` `{ "studentId", "marks", "grade", "feedback" }` |
 | `assign` | `POST /homework` → homework object |
 | `ExamRepository.forClass` | `GET /classes/:classId/exams` → exam[] |
 | `result` | `GET /results/:examId/:studentId` → result |
+| recheck | `POST /results/:examId/:studentId/recheck` `{ subject, reason? }` → `{ status: 'pending' }` (a parent, within `recheckUntil`; a result carries `recheckUntil`, `recheckFee` and each subject's `recheck`: '', pending, approved, done or rejected) |
 | `resultsFor` | `GET /students/:studentId/results` → result[] |
-| `marksDraft` | `GET /classes/:classId/marks?subject=maths` → `{ "<studentId>": 91 }` |
-| `saveMarks` | `POST /classes/:classId/marks` `{ "subject", "values" }` |
+| `marksDraft` | `GET /classes/:classId/marks?subject=maths[&examId=]` → `{ marks: { "<studentId>": 91 }, skips, maxMarks, grades, gradeMarks, exams: [{ id, name }], examId, markable }` (the exams open in the subject, one per part it is marked in; `markable`: the subjects this person may mark here, null for all) |
+| `saveMarks` | `POST /classes/:classId/marks` `{ "subject", "examId"?, "values", "grades"? }` (an exam not open in the subject: 409) |
 
 ## Campus
 
@@ -90,7 +94,7 @@ Remote parsers currently expect the raw array (or a single object). When a backe
 | open outside the app | `POST /receipts/:paymentId/link` or `POST /results/:examId/:studentId/link` → `{ "url" }`: a ten-minute signed link (`/hooks/doc/:token`) the phone opens in its browser to view, save or share the PDF, for the same children the app may read |
 | phone's calendar | `POST /calendar/link` `{ "events": [{ "title", "start", "end"?, "details"?, "place"?, "alarmMinutes"? }] }` (at most two; `start` a day or a day and time on the school's clock) → `{ "url" }`; `POST /timetable/calendar-link` `{ "classId"? }` (a class's week, or the teacher's own) → `{ "url" }`. The link serves a calendar file (`text/calendar`) the phone opens in its calendar app; lessons repeat weekly until the term ends |
 | file to open | `GET /v1/files/:id/url?download=1` → `{ "url" }` (homework and notice files carry `files: [{ "id", "name" }]`) |
-| `NoticeRepository.all` | `GET /notices` → notice[] |
+| `NoticeRepository.all` | `GET /notices` → notice[]; `number` is its circular number where the school numbers them (feature `notices.numbered`), else null |
 | `post` | `POST /notices` → notice object |
 | `EventRepository.all` | `GET /events` → event[] |
 | `rsvp` | `POST /events/:eventId/rsvp` `{ "userId", "status" }` |
@@ -101,8 +105,8 @@ Remote parsers currently expect the raw array (or a single object). When a backe
 | `LibraryRepository.all` | `GET /library/books` → book[] |
 | `reserve` | `POST /library/books/:bookId/reserve` `{ "studentId" }` → reservation |
 | `renew` | `POST /library/books/:bookId/renew` `{}` (the child's open loan of that book) |
-| `TransportRepository.forStudent` | `GET /students/:studentId/transport` → transport (stops with `reached`, the bus's ETA when it is live) |
-| `DriverRepository` | `GET /driver/day` (the routes this staff member drives today); `POST /driver/trips` starts a trip; `POST /driver/trips/:id/position` `{ "lat", "lng" }`, `/marks`, `/delay`, `/end` (`transport.liveBus`) |
+| `TransportRepository.forStudent` | `GET /students/:studentId/transport` → transport (stops with `reached`, the bus's ETA when it is live, and `rides`: how the child rides when it is not both ways from one stop, in the reader's language, else `''`) |
+| `DriverRepository` | `GET /driver/day` (the routes this staff member drives today; each trip in `sessions` has its `way`, `to` school or `from` it, and each stop's riders their `way`, `both`, `to` or `from`: the app lists a rider on the trips that go their way); `POST /driver/trips` starts a trip; `POST /driver/trips/:id/position` `{ "lat", "lng" }`, `/marks`, `/delay`, `/end` (`transport.liveBus`) |
 | `LeaveRepository.forStudent` | `GET /students/:studentId/leave` → leave[] |
 | `apply` | `POST /leave` → leave object |
 | `GalleryRepository.all` | `GET /gallery` → album[] (shared albums; photo `url`s last five minutes; photos with a child without photo consent are left out) |

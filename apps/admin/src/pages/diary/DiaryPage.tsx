@@ -1,11 +1,32 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DEFAULT_DIARY_KINDS, addDays, listOptions, schoolToday, type DiaryInput, type DiaryRow, type ListItem } from '@tangent/contracts';
+import { DEFAULT_DIARY_KINDS, addDays, fmtDate, listOptions, schoolToday, type DiaryInput, type DiaryPages, type DiaryRow, type ListItem } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
-import { DateField, Dialog, EmptyNote, EmptyState, Select, SelectField, useShake, t, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyNote, EmptyState, Icon, Select, SelectField, useShake, t, busyFor, confirmFirst, FormError, printDoc } from '@tangent/web-ui';
+import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
-import { AddBtn, AreaField, Attach, dateLabel, problem, useSetting } from '../../app/kit';
+import { AddBtn, AreaField, Attach, dateLabel, problem, useSetting, useTaughtSubjects } from '../../app/kit';
+
+const range = (from: string, to: string) => (from === to ? fmtDate(from) : t('admin.diary.range', { from: fmtDate(from), to: fmtDate(to) }));
+
+/** Prints a class's diary pages: a band for each part, the rules numbered, each child with the dates under their counts. */
+function printPages(d: DiaryPages, school: string) {
+  printDoc({
+    title: t('admin.diary.pages_title', { className: d.className }), by: school, notes: [d.year],
+    rows: [
+      [t('admin.diary.the_year')],
+      ...(d.days.length ? d.days.map((x) => [range(x.from, x.to), x.name, '']) : [[t('admin.diary.no_days_yet'), '', '']]),
+      ...(d.rules.length ? [[t('admin.diary.rules')], ...d.rules.map((r, i) => [String(i + 1), r, ''])] : []),
+      [t('admin.diary.leave_and_late')],
+      ...d.students.map((s) => [
+        { text: s.name, sub: s.rollNo ? t('admin.diary.roll', { rollNo: s.rollNo }) : '' },
+        { text: t('admin.diary.days_on_leave', { n: s.leave.length }), sub: s.leave.map((x) => fmtDate(x)).join(', ') },
+        { text: t('admin.diary.days_late', { n: s.late.length }), sub: s.late.map((x) => fmtDate(x)).join(', ') },
+      ]),
+    ],
+  });
+}
 
 /** The class diary: what each class did, what to bring, notes to families and remarks for one child, with who acknowledged. */
 export function DiaryPage() { const app = useApp();
@@ -24,6 +45,10 @@ export function DiaryPage() { const app = useApp();
   const list = useQuery({ queryKey: ['diary', classId, from], queryFn: () => app.api.diary.list({ classId: classId || undefined, from, to: addDays(from, 21) }) });
   const remove = useMutation({ mutationFn: (id: string) => app.api.diary.remove(id), onSuccess: () => { void qc.invalidateQueries({ queryKey: ['diary'] }); say(t('admin.diary.removed')); }, onError: (e) => say((e as Error).message, 'bad') });
   const rows = list.data ?? [];
+  const chrome = useShellChrome();
+  // The class's diary pages: the year's days off and events, the rules, and each child's leave and late record so far.
+  const canPrint = !!classId && app.user.permissions.includes('attendance.read');
+  const pages = useMutation({ mutationFn: () => app.api.diary.pages(classId), onSuccess: (d) => printPages(d, chrome.shell?.school.name ?? ''), onError: (e) => say((e as Error).message, 'bad') });
   return (
     <Page title={t('admin.diary.diary')} sub={t('admin.diary.sub')} toast={toast} loading={list.isLoading && !list.data}
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
@@ -31,6 +56,7 @@ export function DiaryPage() { const app = useApp();
       filters={<div className="fend">
         <Select compact aria-label={t('admin.diary.class')} value={classId} onChange={setClassId} options={[{ value: '', label: t('admin.diary.every_class') }, ...classes.map((c) => ({ value: c.id, label: c.name }))]} />
         <DateField compact label={t('admin.diary.from')} value={from} onChange={(v) => v && setFrom(v)} />
+        {canPrint && <button className="btn" disabled={pages.isPending} onClick={() => pages.mutate()}><Icon name="print" />{t('admin.diary.print_pages')}</button>}
       </div>}
       overlays={<>
         {editing && <EntryDialog entry={editing === 'new' ? null : editing} classes={reads ? classes.map((c) => ({ ...c, subjects: null })) : (mine.data ?? []).map((c) => ({ id: c.classId, name: c.className, subjects: c.classTeacher ? null : c.subjects }))}
@@ -68,7 +94,6 @@ type ClassChoice = { id: string; name: string; subjects: { id: string; name: str
 function EntryDialog({ entry, classes, onClose, onDone }: { entry: DiaryRow | null; classes: ClassChoice[]; onClose: () => void; onDone: (m: string) => void }) { const app = useApp();
   const shake = useShake();
   const kinds = listOptions(useSetting<ListItem[]>('diary.kinds', DEFAULT_DIARY_KINDS), entry?.kind);
-  const subjects = useQuery({ queryKey: ['subjects'], queryFn: app.api.subjects });
   const [f, setF] = useState<DiaryInput>(() => entry
     ? { classId: entry.classId, date: entry.date, kind: entry.kind, subjectId: entry.subjectId, text: entry.text, fileIds: entry.files.map((x) => x.id), remarks: entry.remarks.map((r) => ({ studentId: r.studentId, text: r.text })) }
     : { classId: classes[0]?.id ?? '', date: schoolToday(), kind: kinds[0]?.key ?? 'classwork', subjectId: null, text: '', fileIds: [], remarks: [] });
@@ -76,7 +101,8 @@ function EntryDialog({ entry, classes, onClose, onDone }: { entry: DiaryRow | nu
   const [err, setErr] = useState<Record<string, string>>({});
   const students = useQuery({ queryKey: ['class-students', f.classId], queryFn: () => app.api.students.list({ classId: f.classId, limit: 100, sort: 'name' }), enabled: !!f.classId });
   const cls = classes.find((c) => c.id === f.classId);
-  const subjectOptions = cls?.subjects ?? (subjects.data ?? []).map((s) => ({ id: s.id, name: s.name }));
+  const taught = useTaughtSubjects([f.classId], entry?.subjectId ? [entry.subjectId] : []);
+  const subjectOptions = cls?.subjects ?? taught.map((s) => ({ id: s.id, name: s.name }));
   const save = useMutation({
     mutationFn: async () => {
       const fileIds = [...f.fileIds];

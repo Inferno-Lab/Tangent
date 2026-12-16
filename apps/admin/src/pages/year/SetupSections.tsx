@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtMoney, fmtDate, importKind, listLabel, listOptions, type ImportColumn, type ListItem, type SetupSection } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, SelectField, TimeField, useShake, EmptyState, EmptyNote, type EmptyScene, type IconName, t, Skeleton, confirmFirst, currentLanguage, FormError } from '@tangent/web-ui';
+import { DateField, Select, Dialog, EmptyCard, Field, SelectField, TimeField, useShake, EmptyState, EmptyNote, type EmptyScene, type IconName, t, Skeleton, confirmFirst, currentLanguage, FormError } from '@tangent/web-ui';
 
 // The lists that have a scene of their own; the rest show an EmptyNote.
 const SCENE: Record<string, EmptyScene> = { classes: 'year', holidays: 'holidays', subjects: 'subjects', periods: 'bells' };
@@ -13,7 +13,7 @@ import { AddBtn, problem, useFeeHeads, useSchoolConfig } from '../../app/kit';
 type Row = SetupSection['rows'][number];
 const PERIOD_KINDS = ['period', 'break', 'lunch', 'recess', 'assembly'];
 /** What people call a row: the fee's title, the subject's or holiday's name, the class, the period's label. */
-const nameOf = (r: Record<string, string>) => r.title || r.name || r.class || r.label || t('admin.setup_sections.it');
+const nameOf = (r: Record<string, string>) => r.title || r.name || r.class || r.label || r.choice || (r.for && r.subject ? `${r.subject} · ${r.for}` : '') || t('admin.setup_sections.it');
 const isDay = (key: string) => /_on$/.test(key);
 const isTime = (key: string) => /_at$/.test(key);
 /** Whether a column is shown: one from a list the school left empty (a school of one medium, no fee categories) is not. */
@@ -39,7 +39,7 @@ export function useSetupSections(kinds: readonly string[], say: (text: string, t
   if (list.isError) return { view: <EmptyCard error title={t('admin.setup_sections.setup')} chip={{ text: t('admin.setup_sections.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.setup_sections.that_didn_t_load')} body={(list.error as Error).message} actions={<button className="btn pri" onClick={() => void list.refetch()}>{t('admin.setup_sections.try_again')}</button>} />, overlay: null };
   const view = (
     <div className="stack" style={{ gap: 16 }}>
-      {sections.filter((s) => kinds.includes(s.kind)).map((s) => <SectionCard key={s.kind} section={s} canWrite={maySetUp(s.kind, app.user.permissions)} onOpen={(row) => open(s.kind, row)} />)}
+      {sections.filter((s) => kinds.includes(s.kind)).map((s) => <SectionCard key={s.kind} section={s} years={sections.find((x) => x.kind === 'years')?.rows ?? []} canWrite={maySetUp(s.kind, app.user.permissions)} onOpen={(row) => open(s.kind, row)} />)}
     </div>
   );
   return { view, overlay };
@@ -62,7 +62,7 @@ export function useSetupEditor(say: (text: string, tone?: 'bad') => void) {
   return { list, section, rows, can, open, overlay };
 }
 
-function SectionCard({ section: s, canWrite, onOpen }: { section: SetupSection; canWrite: boolean; onOpen: (row: Row | null) => void }) {
+function SectionCard({ section: s, years, canWrite, onOpen }: { section: SetupSection; years: Row[]; canWrite: boolean; onOpen: (row: Row | null) => void }) {
   const app = useApp();
   const edit = canWrite && !s.locked;
   // A class teacher is kept by email (as files bring them) and shown by name.
@@ -74,7 +74,13 @@ function SectionCard({ section: s, canWrite, onOpen }: { section: SetupSection; 
   const heads = useFeeHeads();
   const settings = useSchoolConfig()?.settings ?? {};
   // A column from a list the school left empty (a school of one medium) is not shown.
-  const cols = s.columns.filter((c) => (s.kind !== 'classes' || (c.key !== 'grade' && c.key !== 'section')) && hasList(c, settings));
+  const cols = s.columns.filter((c) => (s.kind !== 'classes' || (c.key !== 'grade' && c.key !== 'section')) && hasList(c, settings) && !(s.kind === 'fee_structures' && (c.key === 'year' || (c.key === 'option_choice' && !s.rows.some((r) => r.option_choice)))));
+  // Fees are kept for each year: one year shows at a time, this one first.
+  const labels = s.kind === 'fee_structures' ? [...new Set(s.rows.map((r) => r.year ?? ''))] : [];
+  const now = years.find((y) => y.current)?.label ?? '';
+  const [picked, setPicked] = useState('');
+  const year = labels.includes(picked) ? picked : labels.includes(now) ? now : labels[0] ?? '';
+  const rows = labels.length > 1 ? s.rows.filter((r) => (r.year ?? '') === year) : s.rows;
   const cell = (c: ImportColumn, r: Row): string => {
     const v = r[c.key] ?? '';
     if (c.key === 'class_teacher') return teacherOf(r) ?? shown(c, v);
@@ -89,7 +95,8 @@ function SectionCard({ section: s, canWrite, onOpen }: { section: SetupSection; 
   return (
     <section className="card tbl rise" style={{ padding: 0 }}>
       <div className="ch" style={{ padding: '24px 24px 16px', flexWrap: 'wrap', gap: 10 }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><h2>{s.label}</h2><span className="chip">{s.rows.length}</span></span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><h2>{s.label}</h2><span className="chip">{rows.length}</span></span>
+        {labels.length > 1 && <Select style={{ width: 160 }} aria-label={t('admin.setup_sections.year')} value={year} onChange={setPicked} options={labels.map((l) => ({ value: l, label: l || '–' }))} />}
         {edit && <span style={{ marginInlineStart: 'auto' }}><AddBtn onClick={() => onOpen(null)}>{t('admin.setup_sections.add')}</AddBtn></span>}
       </div>
       {s.locked && <div className="help" style={{ padding: '0 24px 16px' }}>{t('admin.setup_sections.tangent_keeps_these_for_your')}</div>}
@@ -102,7 +109,7 @@ function SectionCard({ section: s, canWrite, onOpen }: { section: SetupSection; 
         <div className="scroll-x lscroll">
           <div style={{ minWidth: 120 * cols.length }}>
             <div className="grd th" style={grid}>{cols.map((c) => <span key={c.key}>{c.key === 'class_teacher' ? t('admin.setup_sections.class_teacher') : c.label.replace(/ \(.*\)$/, '')}</span>)}</div>
-            {s.rows.map((r) => {
+            {rows.map((r) => {
               const cells = cols.map((c, i) => <span key={c.key} style={{ minWidth: 0, overflowWrap: 'anywhere', font: i === 0 ? '700 14px var(--fb)' : '600 13px var(--fb)', color: i === 0 ? 'var(--ink)' : 'var(--ink2)' }}>{cell(c, r)}</span>);
               return edit
                 ? <button className="rowbtn" key={r.id} onClick={() => onOpen(r)} aria-label={t('admin.setup_sections.open', { nameOf: nameOf(r) })}><div className="grd rw" style={grid}>{cells}</div></button>
@@ -121,6 +128,7 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
   const kind = importKind(s.kind)!;
   const years = all.find((x) => x.kind === 'years')?.rows ?? [];
   const heads = useFeeHeads();
+  const choices = (all.find((x) => x.kind === 'options')?.rows ?? []).map((o) => `${o.option}: ${o.choice}`);
   const start: Record<string, string> = { head: heads[0]?.value ?? '', kind: 'period', year: (years.find((y) => y.current) ?? years[years.length - 1])?.label ?? '' };
   const [f, setF] = useState<Record<string, string>>(() => Object.fromEntries(s.columns.map((c) => [c.key, row?.[c.key] ?? start[c.key] ?? ''])));
   const [err, setErr] = useState<Record<string, string>>({});
@@ -137,11 +145,13 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
     const name = c.required || c.label.includes('(') ? c.label : t('admin.setup_sections.optional', { label: c.label });
     const pick = (options: { value: string; label: string }[]) => <SelectField key={c.key} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} options={options} disabled={fixed} error={err[c.key]} />;
     if (c.key === 'class_teacher') return pick([{ value: '', label: t('admin.setup_sections.no_class_teacher') }, ...(staff.data ?? []).filter((p) => p.status === 'active' && p.email).map((p) => ({ value: p.email!, label: p.name }))]);
-    if (c.key === 'year' && (s.kind === 'terms' || s.kind === 'reporting_periods')) return pick(years.map((y) => ({ value: y.label!, label: y.label! })));
+    if (c.key === 'option_choice') return choices.length ? pick([{ value: '', label: t('admin.setup_sections.everyone') }, ...choices.map((v) => ({ value: v, label: v }))]) : null;
+    if (c.key === 'year' && (s.kind === 'terms' || s.kind === 'reporting_periods' || s.kind === 'fee_structures')) return pick(years.map((y) => ({ value: y.label!, label: y.label! })));
     if (c.key === 'head') return pick(heads);
     // A choice from one of the school's lists (a class's medium, a fee's category): picked from it, kept by its key.
     if (c.list) return pick([{ value: '', label: t('admin.setup_sections.none') }, ...listOptions(settings[c.list] as ListItem[] | undefined, f[c.key]).map((i) => ({ value: i.key, label: listLabel(settings[c.list!] as ListItem[], i.key, currentLanguage()) }))]);
     if (c.key === 'kind') return pick(PERIOD_KINDS.map((k) => ({ value: k, label: k[0]!.toUpperCase() + k.slice(1) })));
+    if (c.options && (s.kind === 'class_subjects' || s.kind === 'options')) return pick([{ value: '', label: t('admin.setup_sections.the_usual') }, ...c.options.map((v) => ({ value: v, label: t(`admin.setup_sections.choice_${v}`) }))]);
     if (c.key === 'current') return pick([{ value: '', label: t('admin.setup_sections.no') }, { value: 'yes', label: t('admin.setup_sections.yes_the_year_the_school') }]);
     if (isDay(c.key)) return <DateField key={c.key} error={err[c.key]} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} disabled={fixed} />;
     if (isTime(c.key)) return <TimeField key={c.key} error={err[c.key]} label={name} value={f[c.key] ?? ''} onChange={set(c.key)} disabled={fixed} />;

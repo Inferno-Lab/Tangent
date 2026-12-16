@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
@@ -302,10 +303,14 @@ class AssignHomeworkController extends GetxController {
 
   /// Homework already due per day for the chosen class, by subject.
   final dueByDay = <DateTime, List<String>>{}.obs;
+  /// The chosen day's exam papers for the class, and whether the school counts that day as busy (homework.busyDay).
+  final duePapers = <({String subject, String exam})>[].obs;
+  final dueBusy = false.obs;
   /// How many hear of it; null until the class is counted, so the bar never reads "0 students" while it loads.
   final roster = RxnInt();
 
   Timer? _draftTimer;
+  Worker? _dueWatch;
 
   @override
   void onInit() {
@@ -319,7 +324,24 @@ class AssignHomeworkController extends GetxController {
 
     title.addListener(touched);
     body.addListener(touched);
+    _dueWatch = ever(due, (_) => unawaited(_loadDay()));
     unawaited(_load());
+  }
+
+  /// What the chosen class has on the chosen day; an answer for a day or class no longer chosen is dropped.
+  Future<void> _loadDay() async {
+    final id = classId.value;
+    final day = due.value;
+    if (id == null || day == null) return;
+    try {
+      final l = await Get.find<HomeworkRepository>().dayLoad(id, DateFormat('yyyy-MM-dd', 'en').format(day));
+      if (classId.value != id || due.value != day) return;
+      duePapers.assignAll(l.papers);
+      dueBusy.value = l.busy;
+    } on AppException {
+      duePapers.clear();
+      dueBusy.value = false;
+    }
   }
 
   Future<void> _load() async {
@@ -331,7 +353,8 @@ class AssignHomeworkController extends GetxController {
       classes = await directory.classesForTeacher(teacherId);
       final args = Get.arguments;
       final preferred = args is Map ? args['classId'] as String? : null;
-      await pickClass(preferred ?? classes.firstOrNull?.id);
+      // A class the teacher chose while this loaded stays chosen.
+      if (classId.value == null) await pickClass(preferred ?? classes.firstOrNull?.id);
     } on AppException catch (error) {
       showProblem(error);
     }
@@ -343,7 +366,7 @@ class AssignHomeworkController extends GetxController {
     var d = DateUtils.dateOnly(Clock.now());
     while (out.length < 5) {
       d = DateTime(d.year, d.month, d.day + 1);
-      if (!isWeeklyOff(d)) out.add(d);
+      if (!isClosedDay(d)) out.add(d);
     }
     return out;
   }
@@ -354,23 +377,32 @@ class AssignHomeworkController extends GetxController {
     if (id == null) return;
     due.value ??= days[1 < days.length ? 1 : 0];
     try {
-      final work = await Get.find<HomeworkRepository>().forClass(id);
+      final repo = Get.find<HomeworkRepository>();
+      final work = await repo.forClass(id);
       final map = <DateTime, List<String>>{};
       for (final h in work) {
         map.putIfAbsent(DateUtils.dateOnly(h.dueOn), () => []).add(h.subject);
       }
-      dueByDay.assignAll(map);
       final me = Get.find<AuthService>().user.value?.teacherId;
-      final taught = <String>{
+      // The school says whose subjects a teacher may set homework for (null: any the class has); their own comes first.
+      final mine = await repo.subjectsFor(id);
+      final lessons = [
         for (final d in await Get.find<TimetableRepository>().forClass(id))
           for (final p in d.periods)
-            if (p.kind == PeriodKind.klass && p.teacherId == me) p.subject,
-      }.toList()..sort();
-      subjects.assignAll(taught.isEmpty && _own.isNotEmpty ? [_own] : taught);
-      if (!subjects.contains(subject.value)) subject.value = subjects.firstOrNull ?? '';
-      roster.value = (await Get.find<DirectoryRepository>().studentsIn(id)).length;
+            if (p.kind == PeriodKind.klass) p,
+      ];
+      final own = {for (final p in lessons) if (p.teacherId == me) p.subject};
+      final taught = {for (final p in lessons) if (mine?.contains(p.subject) ?? true) p.subject}.toList()..sort();
+      final count = (await Get.find<DirectoryRepository>().studentsIn(id)).length;
+      // Another class was chosen while this one loaded: its answers are not this class's.
+      if (classId.value != id) return;
+      dueByDay.assignAll(map);
+      subjects.assignAll(taught.isEmpty && _own.isNotEmpty && (mine?.contains(_own) ?? true) ? [_own] : taught);
+      if (!subjects.contains(subject.value)) subject.value = subjects.firstWhereOrNull(own.contains) ?? subjects.firstOrNull ?? '';
+      roster.value = count;
+      await _loadDay();
     } on AppException {
-      dueByDay.clear();
+      if (classId.value == id) dueByDay.clear();
     }
   }
 
@@ -428,6 +460,7 @@ class AssignHomeworkController extends GetxController {
   @override
   void onClose() {
     _draftTimer?.cancel();
+    _dueWatch?.dispose();
     title.dispose();
     body.dispose();
     super.onClose();
@@ -536,10 +569,17 @@ class MarksEntryController extends GetxController with Loadable {
   bool get watchRevision => false;
 
   SchoolClass? schoolClass;
+
+  /// The class, and those of it who take the subject being marked.
+  List<Student> _class = [];
   List<Student> students = [];
   List<String> subjects = [];
   final subject = 'maths'.obs;
-  final values = <String, int>{}.obs;
+
+  /// The exams open in the subject, one for each part it is marked in, and the one being entered.
+  final exams = <({String id, String name})>[].obs;
+  final examId = RxnString();
+  final values = <String, num>{}.obs;
   final active = RxnString();
   final saving = false.obs;
   Timer? _save;
@@ -556,7 +596,7 @@ class MarksEntryController extends GetxController with Loadable {
     await run(() async {
       final directory = Get.find<DirectoryRepository>();
       schoolClass = await directory.schoolClass(id);
-      students = await directory.studentsIn(id); // in roll order from the server (roll_no sorts as numbers)
+      students = _class = await directory.studentsIn(id); // in roll order from the server (roll_no sorts as numbers)
       final exams = await Get.find<ExamRepository>().forClass(id);
       final set = <String>{for (final e in exams) ...e.subjects};
       subjects = set.toList();
@@ -568,15 +608,27 @@ class MarksEntryController extends GetxController with Loadable {
       // No exam set for the class yet: nothing to enter marks for (the screen's empty state says so).
       if (subjects.isEmpty) return;
       if (!subjects.contains(subject.value)) subject.value = subjects.first;
-      await _draft();
-    }, isEmpty: () => students.isEmpty || subjects.isEmpty);
+      final markable = await _draft();
+      // Where the school has a subject's own teacher enter its marks, offer only theirs.
+      if (markable != null) {
+        subjects = [for (final s in subjects) if (markable.contains(s)) s];
+        if (subjects.isNotEmpty && !subjects.contains(subject.value)) {
+          subject.value = subjects.first;
+          await _draft();
+        }
+      }
+    }, isEmpty: () => _class.isEmpty || subjects.isEmpty);
   }
 
-  Future<void> _draft() async {
+  /// Loads the chosen subject's marks (of the chosen exam, else the soonest open) and says which subjects may be marked.
+  Future<List<String>?> _draft({String? exam}) async {
     final id = _classId;
-    if (id == null) return;
-    final draft = await Get.find<ExamRepository>().marksDraft(id, subject.value);
+    if (id == null) return null;
+    final draft = await Get.find<ExamRepository>().marksDraft(id, subject.value, examId: exam);
+    exams.assignAll(draft.exams);
+    examId.value = draft.examId;
     maxMarks = draft.maxMarks;
+    students = [for (final s in _class) if (!draft.skips.contains(s.id)) s];
     grades.assignAll(draft.grades);
     values
       ..clear()
@@ -586,6 +638,17 @@ class MarksEntryController extends GetxController with Loadable {
       if (i >= 0) values[e.key] = i;
     }
     active.value = students.where((s) => !values.containsKey(s.id)).firstOrNull?.id;
+    return draft.markable;
+  }
+
+  Future<void> pickExam(String id) async {
+    if (examId.value == id) return;
+    await save();
+    try {
+      await _draft(exam: id);
+    } on AppException catch (error) {
+      showProblem(error);
+    }
   }
 
   Future<void> pickSubject(String id) async {
@@ -599,7 +662,7 @@ class MarksEntryController extends GetxController with Loadable {
     }
   }
 
-  void put(String studentId, int? value) {
+  void put(String studentId, num? value) {
     if (value == null) {
       values.remove(studentId);
     } else {
@@ -621,11 +684,12 @@ class MarksEntryController extends GetxController with Loadable {
         await repo.saveMarks(
           classId: id,
           subject: subject.value,
+          examId: examId.value,
           values: {for (final e in values.entries) if (e.value < 0) e.key: e.value},
-          grades: {for (final e in values.entries) if (e.value >= 0 && e.value < grades.length) e.key: grades[e.value]},
+          grades: {for (final e in values.entries) if (e.value >= 0 && e.value < grades.length) e.key: grades[e.value.toInt()]},
         );
       } else {
-        await repo.saveMarks(classId: id, subject: subject.value, values: Map.of(values));
+        await repo.saveMarks(classId: id, subject: subject.value, examId: examId.value, values: Map.of(values));
       }
     } on AppException catch (error) {
       showProblem(error);
@@ -644,11 +708,11 @@ class MarksEntryController extends GetxController with Loadable {
     return null;
   }
 
-  Iterable<int> get _scored => values.values.where((v) => v >= 0);
+  Iterable<num> get _scored => values.values.where((v) => v >= 0);
 
   double? get average => graded || _scored.isEmpty ? null : _scored.reduce((a, b) => a + b) / _scored.length;
 
-  int? get highest => graded || _scored.isEmpty ? null : _scored.reduce((a, b) => a > b ? a : b);
+  num? get highest => graded || _scored.isEmpty ? null : _scored.reduce((a, b) => a > b ? a : b);
 
   int get missing => students.where((s) => !values.containsKey(s.id)).length;
 
@@ -712,8 +776,8 @@ class PostNoticeController extends GetxController {
       final directory = Get.find<DirectoryRepository>();
       final taught = await directory.classesForTeacher(teacherId);
       classes.assignAll(taught);
-      own = taught.where((c) => c.classTeacherId == teacherId).firstOrNull ?? taught.firstOrNull;
-      await pickClass(own?.id);
+      // Their own class first; a class the teacher chose while this loaded stays chosen.
+      if (classId.value == null) await pickClass((taught.where((c) => c.classTeacherId == teacherId).firstOrNull ?? taught.firstOrNull)?.id);
     } on AppException {
       // Counts are a nicety; posting still works without them.
     }
@@ -728,8 +792,10 @@ class PostNoticeController extends GetxController {
     counted.value = false;
     if (id == null) return;
     try {
-      students = (await Get.find<DirectoryRepository>().studentsIn(id)).length;
-      families = students;
+      final count = (await Get.find<DirectoryRepository>().studentsIn(id)).length;
+      // Another class was chosen while this one was counted.
+      if (classId.value != id) return;
+      students = families = count;
       counted.value = true;
     } on AppException {
       // Counts are a nicety; posting still works without them.

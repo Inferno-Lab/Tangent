@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CONTACT_CHANNELS, LEAVING_KINDS, LEAVING_KIND_LABELS, composeName, languageLabel, LANGUAGE_LIST, listKey, listLabel, listOptions, schoolToday, type ContactChannel, type LeavingKind, DEFAULT_ADDRESS_FORMAT, type AddressFormat, type AddressParts, type CustomFieldsSetting, type CustomValues, type ListItem, type ClassInfo, type GuardianRow, type StudentDetail } from '@tangent/contracts';
+import { CONTACT_CHANNELS, itemName, LEAVING_KINDS, LEAVING_KIND_LABELS, composeName, languageLabel, LANGUAGE_LIST, listKey, listLabel, listOptions, schoolToday, type ContactChannel, type LeavingKind, DEFAULT_ADDRESS_FORMAT, type AddressFormat, type AddressParts, type CustomFieldsSetting, type CustomValues, type ListItem, type ClassInfo, type GuardianRow, type StudentDetail, shownFields } from '@tangent/contracts';
 import { AddressFields, Checkbox, CustomFieldInputs, DateField, Dialog, ErrorLine, Field, PhoneField, SelectField, currentLanguage, useShake, t, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AreaField, problem, useCountry, useSetting } from '../../app/kit';
@@ -52,7 +52,7 @@ export function RecordFields({ f, set, err, adding, custom, onCustom, address, o
   address: AddressParts; onAddress: (v: AddressParts) => void;
 }) {
   const format = useSetting<AddressFormat>('people.addressFormat', DEFAULT_ADDRESS_FORMAT);
-  const own = useSetting<CustomFieldsSetting>('fields.custom', {}).student ?? [];
+  const own = shownFields(useSetting<CustomFieldsSetting>('fields.custom', {}).student);
   const need = useSetting<string[]>('students.required', []);
   const houses = useSetting<{ key: string; name: string }[]>('people.houses', []);
   const genders = useSetting<ListItem[]>('lists.genders', []);
@@ -63,7 +63,7 @@ export function RecordFields({ f, set, err, adding, custom, onCustom, address, o
     <>
       <div className="two">
         <SelectField label={opt('gender', t('admin.student_record.gender'))} value={f.gender} onChange={set('gender')} error={err.gender} options={[{ value: '', label: t('admin.student_record.not_given') }, ...choices(genders, f.gender)]} />
-        {houses.length > 0 && <SelectField label={opt('house', t('admin.student_record.house'))} value={f.house} onChange={set('house')} error={err.house} options={[{ value: '', label: t('admin.student_record.no_house') }, ...houses.map((h) => ({ value: h.name, label: h.name }))]} />}
+        {houses.length > 0 && <SelectField label={opt('house', t('admin.student_record.house'))} value={f.house} onChange={set('house')} error={err.house} options={[{ value: '', label: t('admin.student_record.no_house') }, ...houses.map((h) => ({ value: h.name, label: itemName(h) }))]} />}
       </div>
       <div className="two">
         <Field label={adding && !need.includes('admissionNo') ? t('admin.student_record.admission_number_blank_tangent_numbers') : opt('admissionNo', t('admin.student_record.admission_number'))} placeholder={t('admin.student_record.admission_number_example')} value={f.admissionNo} onChange={set('admissionNo')} error={err.admissionNo} maxLength={30} />
@@ -129,6 +129,7 @@ export function GuardiansDialog({ s, onClose, onDone }: { s: StudentDetail; onCl
   const shake = useShake();
   const rels = useSetting<ListItem[]>('lists.relationships', []);
   const country = useCountry();
+  const own = shownFields(useSetting<CustomFieldsSetting>('fields.custom', {}).guardian);
   // Relations typed before the list existed ("Mother") open as the list's item when one matches.
   const [list, setList] = useState<G[]>(s.guardians.map((g) => ({ ...g, relation: listKey(rels, g.relation) ?? g.relation, key: g.id })));
   const [err, setErr] = useState<Record<string, string>>({});
@@ -148,13 +149,15 @@ export function GuardiansDialog({ s, onClose, onDone }: { s: StudentDetail; onCl
         {list.map((g, i) => (
           <div key={g.key} className="card" style={{ padding: 16, display: 'grid', gap: 10 }}>
             <div className="two">
-              <Field placeholder={t('admin.student_record.name_example')} label={t('admin.student_record.name')} value={g.name} onChange={(name) => upd(i, { name })} maxLength={80} />
-              <SelectField label={t('admin.student_record.relation')} value={g.relation} onChange={(relation) => upd(i, { relation })} options={choices(rels, g.relation)} />
+              <Field placeholder={t('admin.student_record.name_example')} label={t('admin.student_record.name')} value={g.name} onChange={(name) => upd(i, { name })} maxLength={80} error={err[`guardians.${i}.name`]} />
+              <SelectField label={t('admin.student_record.relation')} value={g.relation} onChange={(relation) => upd(i, { relation })} options={choices(rels, g.relation)} error={err[`guardians.${i}.relation`]} />
             </div>
             <div className="two">
-              <PhoneField country={country} label={t('admin.student_record.phone')} value={g.phone} onChange={(phone) => upd(i, { phone })} hint={g.id ? t('admin.student_record.shown_hidden_type_a_new') : undefined} />
-              <Field label={t('admin.student_record.email_optional')} type="email" value={g.email} onChange={(email) => upd(i, { email })} maxLength={120} />
+              <PhoneField country={country} label={t('admin.student_record.phone')} value={g.phone} onChange={(phone) => upd(i, { phone })} hint={g.id ? t('admin.student_record.shown_hidden_type_a_new') : undefined} error={err[`guardians.${i}.phone`]} />
+              <Field label={t('admin.student_record.email_optional')} type="email" value={g.email} onChange={(email) => upd(i, { email })} maxLength={120} error={err[`guardians.${i}.email`]} />
             </div>
+            <CustomFieldInputs defs={own} values={g.custom} onChange={(custom) => upd(i, { custom })}
+              errors={Object.fromEntries(Object.entries(err).filter(([k]) => k.startsWith(`guardians.${i}.custom.`)).map(([k, m]) => [k.slice(`guardians.${i}.custom.`.length), m]))} />
             <SelectField label={t('admin.student_record.reads_messages_in')} value={g.language} onChange={(language) => upd(i, { language })}
               options={[{ value: '', label: t('admin.student_record.the_school_s_language') }, ...LANGUAGE_LIST.map((l) => ({ value: l.code, label: languageLabel(l.code) }))]} />
             <div className="tgrow">
@@ -174,9 +177,9 @@ export function GuardiansDialog({ s, onClose, onDone }: { s: StudentDetail; onCl
             </div>
           </div>
         ))}
-        {list.length < 4 && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setList([...list, { key: `new-${Date.now()}`, id: '', name: '', phone: '', email: '', relation: listOptions(rels).find((r) => r.key === 'parent')?.key ?? listOptions(rels)[0]?.key ?? '', canCollect: true, isPrimary: false, language: '', getsMessages: true, getsBills: false, channelsOff: [] }])}>{t('admin.student_record.add_a_guardian')}</button>}
+        {list.length < 4 && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setList([...list, { key: `new-${Date.now()}`, id: '', custom: {}, name: '', phone: '', email: '', relation: listOptions(rels).find((r) => r.key === 'parent')?.key ?? listOptions(rels)[0]?.key ?? '', canCollect: true, isPrimary: false, language: '', getsMessages: true, getsBills: false, channelsOff: [] }])}>{t('admin.student_record.add_a_guardian')}</button>}
         {!list.some((g) => g.getsMessages) && <p className="help" style={{ margin: 0 }}>{t('admin.student_record.nobody_gets_messages')}</p>}
-        {Object.values(err)[0] && <ErrorLine>{Object.values(err)[0]}</ErrorLine>}
+        <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.student_record.cancel')}</button>
           <button className="btn pri" disabled={busy} onClick={() => void save()}>{busy ? t('admin.student_record.saving') : t('admin.student_record.save_guardians')}</button>
@@ -186,21 +189,38 @@ export function GuardiansDialog({ s, onClose, onDone }: { s: StudentDetail; onCl
   );
 }
 
+export type LeavingForm = { leftOn: string; reason: string; kind: LeavingKind; transferTo: string };
+export const newLeaving = (): LeavingForm => ({ leftOn: schoolToday(), reason: '', kind: 'withdrawn', transferTo: '' });
+/** What is missing in it, by field; empty when it can be saved. */
+export const leavingErrors = (f: LeavingForm): Record<string, string> => ({
+  ...(f.reason.trim().length < 2 ? { reason: t('admin.student_record.say_why_for_the_record') } : {}),
+  ...(f.kind === 'transferred' && !f.transferTo.trim() ? { transferTo: t('admin.student_record.enter_the_school_they_moved') } : {}),
+});
+export const leavingInput = (f: LeavingForm) => ({ leftOn: f.leftOn, reason: f.reason.trim(), kind: f.kind, transferTo: f.kind === 'transferred' ? f.transferTo.trim() : undefined });
+
+/** The last day, why and where to: asked when a student leaves, on their record or with their leaving certificate. */
+export function LeavingFields({ f, err, onChange }: { f: LeavingForm; err: Record<string, string>; onChange: (f: LeavingForm) => void }) {
+  return <>
+    <DateField label={t('admin.student_record.last_day')} value={f.leftOn} onChange={(leftOn) => onChange({ ...f, leftOn })} error={err.leftOn} />
+    <SelectField label={t('admin.student_record.leaving_because')} value={f.kind} onChange={(kind) => onChange({ ...f, kind: kind as LeavingKind })} options={LEAVING_KINDS.map((k) => ({ value: k, label: LEAVING_KIND_LABELS[k] }))} />
+    {f.kind === 'transferred' && <Field placeholder={t('admin.student_record.the_school_they_moved_to_example')} label={t('admin.student_record.the_school_they_moved_to')} value={f.transferTo} onChange={(transferTo) => onChange({ ...f, transferTo })} error={err.transferTo} maxLength={120} />}
+    <AreaField label={t('admin.student_record.why')} value={f.reason} onChange={(reason) => onChange({ ...f, reason })} error={err.reason} rows={3} maxLength={200} placeholder={t('admin.student_record.moved_to_another_city')} />
+  </>;
+}
+
 /** Records that a student left: off the rolls and fee runs, records kept for the school's retention period, undone from Academic year. */
 export function LeaveDialog({ s, onClose, onDone }: { s: StudentDetail; onClose: () => void; onDone: (m: string) => void }) {
   const { api } = useApp();
   const shake = useShake();
-  const [f, setF] = useState<{ leftOn: string; reason: string; kind: LeavingKind; transferTo: string }>({ leftOn: schoolToday(), reason: '', kind: 'withdrawn', transferTo: '' });
+  const [f, setF] = useState(newLeaving);
   const [err, setErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const save = async () => {
-    const local: Record<string, string> = {};
-    if (f.reason.trim().length < 2) local.reason = t('admin.student_record.say_why_for_the_record');
-    if (f.kind === 'transferred' && !f.transferTo.trim()) local.transferTo = t('admin.student_record.enter_the_school_they_moved');
+    const local = leavingErrors(f);
     if (Object.keys(local).length) { setErr(local); shake.hit(); return; }
     setBusy(true);
     try {
-      await api.year.leaver({ studentId: s.id, leftOn: f.leftOn, reason: f.reason.trim(), kind: f.kind, transferTo: f.kind === 'transferred' ? f.transferTo.trim() : undefined });
+      await api.year.leaver({ studentId: s.id, ...leavingInput(f) });
       onDone(t('admin.student_record.is_recorded_as_left_academic', { name: s.name }));
     }
     catch (e) { setBusy(false); setErr(problem(e)); shake.hit(); }
@@ -208,10 +228,7 @@ export function LeaveDialog({ s, onClose, onDone }: { s: StudentDetail; onClose:
   return (
     <Dialog title={t('admin.student_record.is_leaving', { name: s.name })} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
-        <DateField label={t('admin.student_record.last_day')} value={f.leftOn} onChange={(leftOn) => setF({ ...f, leftOn })} error={err.leftOn} />
-        <SelectField label={t('admin.student_record.leaving_because')} value={f.kind} onChange={(kind) => { setF({ ...f, kind: kind as LeavingKind }); setErr({}); }} options={LEAVING_KINDS.map((k) => ({ value: k, label: LEAVING_KIND_LABELS[k] }))} />
-        {f.kind === 'transferred' && <Field placeholder={t('admin.student_record.the_school_they_moved_to_example')} label={t('admin.student_record.the_school_they_moved_to')} value={f.transferTo} onChange={(transferTo) => { setF({ ...f, transferTo }); setErr({}); }} error={err.transferTo} maxLength={120} />}
-        <AreaField label={t('admin.student_record.why')} value={f.reason} onChange={(reason) => { setF({ ...f, reason }); setErr({}); }} error={err.reason} rows={3} maxLength={200} placeholder={t('admin.student_record.moved_to_another_city')} />
+        <LeavingFields f={f} err={err} onChange={(x) => { setF(x); setErr({}); }} />
         <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.student_record.cancel')}</button>

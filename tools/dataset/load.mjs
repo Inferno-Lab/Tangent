@@ -26,7 +26,7 @@ if ((await call(`/console/v1/schools?query=${s.slug}`, { token: ct })).some((x) 
 }
 const cell = (await call('/console/v1/cells', { token: ct }))[0];
 const payload = {
-  basics: { name: s.name, shortName: s.shortName, slug: s.slug, board: s.board, address: s.address, city: s.city, contactName: s.contactName, contactPhone: s.contactPhone, contactEmail: s.contactEmail, gstin: '', language: s.language, country: s.country, timezone: s.timezone, locale: s.locale, currency: s.currency },
+  basics: { name: s.name, shortName: s.shortName, slug: s.slug, board: s.board, address: s.address, city: s.city, contactName: s.contactName, contactPhone: s.contactPhone, contactEmail: s.contactEmail, taxNumber: '', language: s.language, country: s.country, timezone: s.timezone, locale: s.locale, currency: s.currency },
   plan: { plan: 'premium', modules: manifest.modules, addOns: [], locks: [], students: 1200 },
   branding: { color: s.color, logoText: s.logoText, appName: s.appName, tagline: s.tagline },
   placement: { target: cell.target, cell: cell.key, addressing: 'path', customDomain: '' },
@@ -92,14 +92,13 @@ await call('/v1/auth/password', { body: { current: temporary, next: STAFF_PASSWO
 // Every member of staff a tester signs in as (manifest.people with an email: one for each starting role).
 const staff = Object.entries(manifest.people).filter(([k, p]) => k !== 'principal' && p.email && !p.children && !p.admissionNo).map(([, p]) => p);
 for (const p of staff) await setPassword(s.slug, p);
-// What the principal sets in the admin once the files are in: the classes the coordinator looks after (a staff record, not a file).
+// What the principal sets in the admin once the files are in: the wing the coordinator looks after (a staff record, not a file).
 const { coordinator } = manifest.people;
 // The principal signs in again (the password change ended the moving-in session).
 const head = (await staffSignIn(s.slug, principal, { fresh: true })).accessToken;
 if (coordinator?.looksAfter) {
-  const [classes, people] = await Promise.all([call('/v1/classes', { token: head, school: s.slug }), call('/v1/staff', { token: head, school: s.slug })]);
-  const who = people.find((x) => x.email === coordinator.email);
-  await call(`/v1/staff/${who.id}`, { method: 'PATCH', body: { looksAfter: classes.filter((c) => coordinator.looksAfter.includes(c.name)).map((c) => c.id) }, token: head, school: s.slug });
+  const who = (await call('/v1/staff', { token: head, school: s.slug })).find((x) => x.email === coordinator.email);
+  await call(`/v1/staff/${who.id}`, { method: 'PATCH', body: { looksAfter: [coordinator.looksAfter] }, token: head, school: s.slug });
 }
 
 // ── A few days of school life after moving in ─────────────────────────────────────────────────────────────────────

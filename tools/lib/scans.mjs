@@ -195,7 +195,8 @@ export const cutoff = () => {
       const hiddenBar = cs.scrollbarWidth === 'none' || getComputedStyle(el, '::-webkit-scrollbar').display === 'none';
       if (hiddenBar) out.push(`scrolls with no bar: ${name(el)}`);
     }
-    if (el.matches('input,textarea') && el.placeholder && cs.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 1) out.push(`input text cut: ${name(el)} "${el.placeholder}"`);
+    // An empty field's example must show whole; a typed value longer than its box scrolls inside it, as every input does.
+    if (el.matches('input,textarea') && el.placeholder && !el.value && cs.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 1) out.push(`input text cut: ${name(el)} "${el.placeholder}"`);
     if (el.matches('input[placeholder]') && !el.value) {
       const c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
       if (c.measureText(el.placeholder).width > el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) out.push(`placeholder cut: ${name(el)} "${el.placeholder}"`);
@@ -843,8 +844,12 @@ export const english = (texts = []) => {
   const known = new Set(texts);
   const out = new Set();
   const root = window.__scanRoot ?? document.body;
-  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.data.trim(); if (known.has(t) && n.parentElement?.getClientRects().length) out.add(`“${t.slice(0, 80)}”`); }
+  // An empty state draws its scene in a shadow root of its own, which a walk of the page does not enter.
+  for (const r of [root, ...[...root.querySelectorAll('*')].filter((e) => e.shadowRoot).map((e) => e.shadowRoot)]) {
+    const walk = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+    // A scene's picture (.sc) is the board's drawn example, labelled so and hidden from screen readers: its words are not the page's.
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.data.trim(); if (known.has(t) && n.parentElement?.getClientRects().length && !n.parentElement.closest('.sc')) out.add(`“${t.slice(0, 80)}”`); }
+  }
   for (const el of root.querySelectorAll('[placeholder],[aria-label],[data-tip]')) for (const a of ['placeholder', 'aria-label', 'data-tip']) { const t = el.getAttribute(a); if (known.has(t)) out.add(`${a} “${t.slice(0, 80)}”`); }
   return [...out];
 };
@@ -857,6 +862,29 @@ export const twice = () => {
     const cs = getComputedStyle(el);
     const ring = cs.boxShadow.split(/,(?![^(]*\))/).some((s) => /inset/.test(s) && /\b0px 0px 0px [1-9.]+/.test(s) && !/\/ 0\)|rgba\([^)]*, 0\)/.test(s));
     if (ring && parseFloat(cs.borderTopWidth) >= 1 && !/\/ 0\)|rgba\([^)]*, 0\)/.test(cs.borderTopColor)) out.add(`its outline is drawn twice, a border and a ring inside it (.${String(el.className.baseVal ?? el.className).trim().split(/\s+/).join('.')})`);
+  }
+  return [...out].slice(0, 12);
+};
+
+/**
+ * Numbers: an amount, a count or a date in figures reads whole, on one line. A money value beside a long label broke into
+ * "₹5,0" over "00" (a leaver's credit, December 2026).
+ */
+export const numbers = () => {
+  const out = new Set();
+  const root = window.__scanRoot ?? document.querySelector('.nest') ?? document.body;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const text = n.data.trim();
+    if (!/^[^\p{L}\d]{0,3}\d[\d,.\u00a0 ]*\d[^\p{L}\d]{0,3}$/u.test(text) || text.length < 3) continue;
+    const el = n.parentElement;
+    if (!el || !el.offsetWidth) continue;
+    // Only the figures: a lead such as "· " may wrap on its own.
+    const g = document.createRange();
+    g.setStart(n, n.data.search(/\d/));
+    g.setEnd(n, n.data.length - [...n.data].reverse().join('').search(/\d/));
+    const tops = new Set([...g.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+    if (tops.size > 1) out.add(`“${text}” breaks across ${tops.size} lines (.${String(el.className).split(' ')[0] || el.tagName.toLowerCase()})`);
   }
   return [...out].slice(0, 12);
 };

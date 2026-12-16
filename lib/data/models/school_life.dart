@@ -290,17 +290,21 @@ class PickupPerson {
 
 /// The family's early-leave passes, the day's pick-up code and who they named to collect their children.
 class GatePassView {
-  const GatePassView({required this.code, required this.passes, required this.people});
+  const GatePassView({required this.code, required this.passes, required this.people, this.photoRequired = false});
 
   factory GatePassView.fromJson(Map<String, dynamic> j) => GatePassView(
     code: j['code'] as String?,
     passes: [for (final p in _list(j['passes'])) GatePass.fromJson(p)],
     people: [for (final p in _list(j['people'])) PickupPerson.fromJson(p)],
+    photoRequired: j['photoRequired'] as bool? ?? false,
   );
 
   final String? code;
   final List<GatePass> passes;
   final List<PickupPerson> people;
+
+  /// The school asks for a photo of each person a family names (visitors.pickupPhoto).
+  final bool photoRequired;
 }
 
 class Invite {
@@ -353,10 +357,174 @@ class CertificatesView {
   const CertificatesView({required this.types, required this.certificates});
 
   factory CertificatesView.fromJson(Map<String, dynamic> j) => CertificatesView(
-    types: [for (final t in _list(j['types'])) (key: '${t['key']}', name: '${t['name']}', fee: (t['fee'] as num? ?? 0).toDouble())],
+    types: [for (final t in _list(j['types'])) CertificateKind.fromJson(t)],
     certificates: [for (final c in _list(j['certificates'])) CertificateItem.fromJson(c)],
   );
 
-  final List<({String key, String name, double fee})> types;
+  final List<CertificateKind> types;
   final List<CertificateItem> certificates;
+}
+
+/// A certificate the school gives families, and what it asks for each of their children.
+class CertificateKind {
+  const CertificateKind({required this.key, required this.name, required this.fee, this.leaving = const [], this.held = const [], this.duplicates = false, this.duplicateFee = 0});
+
+  factory CertificateKind.fromJson(Map<String, dynamic> j) => CertificateKind(
+    key: '${j['key']}',
+    name: '${j['name']}',
+    fee: (j['fee'] as num? ?? 0).toDouble(),
+    leaving: [for (final id in j['leaving'] as List? ?? const []) '$id'],
+    held: [for (final id in j['held'] as List? ?? const []) '$id'],
+    duplicates: j['duplicates'] as bool? ?? false,
+    duplicateFee: (j['duplicateFee'] as num? ?? 0).toDouble(),
+  );
+
+  final String key;
+  final String name;
+  final double fee;
+
+  /// Children still at school: this certificate says when and why they leave.
+  final List<String> leaving;
+
+  /// Children who already have this once-only certificate: only a duplicate can be asked for, where the school gives one.
+  final List<String> held;
+  final bool duplicates;
+  final double duplicateFee;
+}
+
+/// A choice the family makes for a child: a second language, a stream, a club.
+class SubjectOption {
+  const SubjectOption({required this.id, required this.name, required this.choose, required this.open, required this.closesOn, required this.choices});
+
+  factory SubjectOption.fromJson(Map<String, dynamic> j) => SubjectOption(
+    id: j['id'] as String,
+    name: j['name'] as String? ?? '',
+    choose: j['choose'] as int? ?? 1,
+    open: j['open'] == true,
+    closesOn: j['closesOn'] as String?,
+    choices: [
+      for (final c in _list(j['choices']))
+        (id: '${c['id']}', name: '${c['name']}', subjects: [for (final s in (c['subjects'] as List? ?? const [])) '$s'], left: c['left'] as int?, chosen: c['chosen'] == true),
+    ],
+  );
+
+  final String id;
+  final String name;
+
+  /// How many of the choices each student takes.
+  final int choose;
+
+  /// Whether the family may choose now (the office chooses, or the days for it are over, otherwise).
+  final bool open;
+  final String? closesOn;
+  final List<({String id, String name, List<String> subjects, int? left, bool chosen})> choices;
+
+  Set<String> get chosen => {for (final c in choices) if (c.chosen) c.id};
+}
+
+/// A line in a member of staff's own service book: a qualification, confirmation, increment, promotion, transfer, document or note.
+class ServiceEntry {
+  const ServiceEntry({required this.id, required this.kind, required this.typeName, required this.on, required this.until, required this.title, required this.detail, required this.amount});
+
+  factory ServiceEntry.fromJson(Map<String, dynamic> j) => ServiceEntry(
+    id: j['id'] as String,
+    kind: j['kind'] as String? ?? 'note',
+    typeName: j['typeName'] as String? ?? '',
+    on: j['on'] as String?,
+    until: j['until'] as String?,
+    title: j['title'] as String? ?? '',
+    detail: j['detail'] as String? ?? '',
+    amount: (j['amount'] as num?)?.toDouble(),
+  );
+
+  final String id;
+  final String kind;
+  final String typeName;
+
+  /// Days as the server keeps them (yyyy-MM-dd); [until] only for a document that runs out.
+  final String? on;
+  final String? until;
+  final String title;
+  final String detail;
+
+  /// The monthly pay an increment or promotion brings.
+  final double? amount;
+}
+
+/// One line of a payslip: a head paid, or something taken off it.
+class PayLine {
+  const PayLine({required this.name, required this.kind, required this.amount});
+
+  factory PayLine.fromJson(Map<String, dynamic> j) =>
+      PayLine(name: j['name'] as String? ?? '', kind: j['kind'] as String? ?? 'earning', amount: (j['amount'] as num?)?.toDouble() ?? 0);
+
+  final String name;
+
+  /// earning, deduction (the school's own, like an advance) or statutory (what the law asks for).
+  final String kind;
+  final double amount;
+}
+
+/// A member of staff's own payslip for a month the school has paid.
+class Payslip {
+  const Payslip({required this.id, required this.month, required this.days, required this.paidDays, required this.lines, required this.gross, required this.deductions, required this.net});
+
+  factory Payslip.fromJson(Map<String, dynamic> j) {
+    final days = Map<String, dynamic>.from(j['days'] as Map? ?? const {});
+    return Payslip(
+      id: j['id'] as String,
+      month: j['month'] as String,
+      days: (days['base'] as num?)?.toInt() ?? 0,
+      paidDays: (days['paid'] as num?)?.toDouble() ?? 0,
+      lines: [for (final l in j['lines'] as List? ?? const []) PayLine.fromJson(Map<String, dynamic>.from(l as Map))],
+      gross: (j['gross'] as num?)?.toDouble() ?? 0,
+      deductions: (j['deductions'] as num?)?.toDouble() ?? 0,
+      net: (j['net'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  final String id;
+
+  /// yyyy-MM.
+  final String month;
+  final int days;
+  final double paidDays;
+  final List<PayLine> lines;
+  final double gross;
+  final double deductions;
+  final double net;
+}
+
+/// A correction a family asked for on their child's record, and where it stands (pending, approved or rejected).
+class CorrectionAsk {
+  const CorrectionAsk({required this.field, required this.from, required this.value, required this.status, required this.answer});
+
+  factory CorrectionAsk.fromJson(Map<String, dynamic> j) => CorrectionAsk(
+    field: j['field'] as String? ?? '',
+    from: j['from'] as String? ?? '',
+    value: j['value'] as String? ?? '',
+    status: j['status'] as String? ?? '',
+    answer: j['answer'] as String? ?? '',
+  );
+
+  final String field;
+  final String from;
+  final String value;
+  final String status;
+
+  /// Why the school said no.
+  final String answer;
+}
+
+/// What a family may correct on their child's record (the fields the school takes, with what they hold) and what they asked.
+class CorrectionsView {
+  const CorrectionsView({required this.fields, required this.asks});
+
+  factory CorrectionsView.fromJson(Map<String, dynamic> j) => CorrectionsView(
+    fields: [for (final f in j['fields'] as List? ?? const []) ((f as Map)['key'] as String, f['value'] as String? ?? '')],
+    asks: [for (final a in j['asks'] as List? ?? const []) CorrectionAsk.fromJson(Map<String, dynamic>.from(a as Map))],
+  );
+
+  final List<(String, String)> fields;
+  final List<CorrectionAsk> asks;
 }

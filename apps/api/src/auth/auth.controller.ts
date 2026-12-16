@@ -162,7 +162,7 @@ export class MeController {
       && !(await this.hubs.hub.resolve('payments', t.info.id, t.info.slug).then((r) => !!r.adapter.payments, () => false))) {
       cfg.features = cfg.features.filter((f) => f !== 'fees.onlinePayment');
     }
-    return { ...cfg, settings: readLists(cfg.settings), timetable: await this.settings.timetableDays(t), subjects: Object.fromEntries(subjects.map((s) => [s.id.replace(/^sub_/, ''), s.name])) };
+    return { ...cfg, settings: readLists(cfg.settings), timetable: await this.settings.timetableDays(t), closed: await this.settings.closedDates(t), subjects: Object.fromEntries(subjects.map((s) => [s.id.replace(/^sub_/, ''), s.name])) };
   }
 
   /** Branding for the sign-in page, before anyone has signed in. */

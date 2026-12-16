@@ -179,7 +179,7 @@ export class StaffTimeService implements OnModuleInit {
     if (to > addDays(today, 366)) throw new ApiError('validation', tx('Ask for leave within the next year.'), { fields: { to: tx('Too far ahead.') } });
     const y = await this.yearOf(t, from);
     if (to > y.to) throw new ApiError('validation', tx('Ask for each leave year’s days separately: this one ends on {day}.', { day: fmtDate(y.to) }), { fields: { to: tx('Ends after the leave year.') } });
-    const days = leaveDays(from, to, b.halfDay, await this.settings.closed(t));
+    const days = leaveDays(from, to, b.halfDay, await this.settings.closed(t, 'staff'));
     if (!days) throw new ApiError('validation', tx('The school is closed on all of those days.'), { fields: { from: tx('Pick a day the school is open.') } });
     const clash = await t.pool.query(
       `select 1 from approvals where kind = 'staff_leave' and status in ('pending','approved') and subject_ref = $1
@@ -266,7 +266,7 @@ export class StaffTimeService implements OnModuleInit {
     const slot = await this.settings.slotDay(t, day);
     const lessons = slot === null ? new Map<string, number>() : new Map((await t.pool.query<{ tid: string; n: string }>(
       // Who teaches each lesson that date: a cover arranged for the day first, so a lesson already covered is not counted again.
-      `select coalesce(sub.teacher_id, ls.cover_teacher_id, ls.teacher_id) tid, count(*) n from live_slots ls left join substitutions sub on sub.slot_id = ls.id and sub.date = $2
+      `select coalesce(sub.teacher_id, ls.cover_teacher_id, ls.teacher_id) tid, count(distinct coalesce(ls.together, ls.id)) n from live_slots ls left join substitutions sub on sub.slot_id = ls.id and sub.date = $2
        where ls.day = $1 group by 1`, [slot, day])).rows.map((r) => [r.tid, Number(r.n)]));
     const leaveMark = this.markFor(await this.marks(t), 'leave');
     return staff.map((s) => {
@@ -312,7 +312,7 @@ export class StaffTimeService implements OnModuleInit {
   /** A month for each member of staff, counted on the days the school was open (to today): what payroll needs. */
   async month(t: TenantCtx, month: string): Promise<StaffMonthRow[]> {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new ApiError('validation', tx('Pick a month.'));
-    const closed = await this.settings.closed(t);
+    const closed = await this.settings.closed(t, 'staff');
     const first = `${month}-01`;
     const last = [31, 30, 29, 28].map((n) => `${month}-${n}`).find((d) => addDays(d, 0) === d && d.slice(0, 7) === month) ?? `${month}-28`;
     const end = last < schoolToday() ? last : schoolToday();
@@ -386,7 +386,7 @@ export class StaffTimeService implements OnModuleInit {
     const today = schoolToday();
     const r = await this.rules(t);
     const { mode, from, until, lateAfter } = r;
-    const closed = (await this.settings.closed(t))(today);
+    const closed = (await this.settings.closed(t, 'staff'))(today);
     const m = (await t.pool.query<{ status: string | null; check_in: Date | null; check_out: Date | null; late: boolean; early: boolean }>('select * from staff_attendance where user_id = $1 and date = $2', [user.id, today])).rows[0];
     const leave = (await this.leaveOn(t, today, [user.id])).get(user.id) ?? null;
     const now = schoolMinutes();

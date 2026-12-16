@@ -95,6 +95,48 @@ describe('moving a school in', () => {
     expect(await n('select count(*) n from academic_years where ends_on >= current_date and starts_on <= current_date')).toBe(1);
   }, 240_000);
 
+  it('finds a student by a number of their own, as a board’s results file names them, never by one two students share', async () => {
+    const before = (await pool.query<{ value: unknown }>(`select value from settings where key = 'fields.custom'`)).rows[0]?.value;
+    await pool.query(`insert into settings (key, value) values ('fields.custom', $1) on conflict (key) do update set value = excluded.value`,
+      [JSON.stringify({ student: [{ key: 'board_roll', label: 'Board roll number', kind: 'text', finds: true }, { key: 'house_no', label: 'House number', kind: 'text' }] })]);
+    const [a, b, c] = (await pool.query<{ id: string }>('select id from students order by admission_no limit 3')).rows;
+    await pool.query(`update students set custom = custom || jsonb_build_object('board_roll', '7710 001', 'house_no', '4401', 'aadhaar', '1234 5678 9012') where id = $1`, [a!.id]);
+    await pool.query(`update students set custom = custom || jsonb_build_object('board_roll', '7710002') where id = any($1)`, [[b!.id, c!.id]]);
+    const [cls, sub] = [(await pool.query<{ name: string }>('select c.name from classes c join students s on s.class_id = c.id where s.id = $1', [a!.id])).rows[0]!.name,
+      (await pool.query<{ name: string }>('select name from subjects limit 1')).rows[0]!.name];
+    const csv = `exam,class,subject,admission_no,score\nBoard exam,${cls},${sub},7710001,81\nBoard exam,${cls},${sub},7710002,70\nBoard exam,${cls},${sub},4401,60\nBoard exam 2,${cls},${sub},123456789012,55\n`;
+    const p = await previewImport(pool, { kind: 'marks', csv, fileName: 'board-results.csv' });
+    // The school's saved fields leave the pack's Aadhaar out: the pack still makes it one of the student's own numbers.
+    expect(p.rows.map((r) => r.errors.length > 0)).toEqual([false, true, true, false]);
+    await pool.query(`update students set custom = custom - 'board_roll' - 'house_no' - 'aadhaar'`);
+    if (before === undefined) await pool.query(`delete from settings where key = 'fields.custom'`);
+    else await pool.query(`update settings set value = $1 where key = 'fields.custom'`, [JSON.stringify(before)]);
+  });
+
+  it('takes an ID document’s issuer and expiry beside its number, checks the date, and exports them back', async () => {
+    const before = (await pool.query<{ value: unknown }>(`select value from settings where key = 'fields.custom'`)).rows[0]?.value;
+    await pool.query(`insert into settings (key, value) values ('fields.custom', $1) on conflict (key) do update set value = excluded.value`,
+      [JSON.stringify({ student: [{ key: 'passport', label: 'Passport', kind: 'text', document: true }] })]);
+    try {
+      const adm = (await pool.query<{ admission_no: string; class: string; name: string; guardian: string; dob: string }>(`select s.admission_no, c.name class, s.name, coalesce(g.name, 'Guardian') guardian, s.dob::text dob from students s
+        join classes c on c.id = s.class_id left join student_guardians sg on sg.student_id = s.id left join guardians g on g.id = sg.guardian_id order by s.admission_no limit 1`)).rows[0]!;
+      const row = (until: string) => `admission_no,name,class,dob,guardian_name,custom.passport,custom.passport__by,custom.passport__until\n${adm.admission_no},${adm.name},${adm.class},${adm.dob},${adm.guardian},Z1234567,Passport Office Pune,${until}\n`;
+      expect((await previewImport(pool, { kind: 'students', csv: row('someday'), fileName: 'p.csv' })).rows[0]!.errors.join()).toContain('Passport: valid until');
+      await commitImport(pool, { kind: 'students', csv: row('2031-05-01'), fileName: 'p.csv' }, 'Migration team');
+      const custom = (await pool.query<{ custom: Record<string, string> }>('select custom from students where admission_no = $1', [adm.admission_no])).rows[0]!.custom;
+      expect(custom).toMatchObject({ passport: 'Z1234567', passport__by: 'Passport Office Pune', passport__until: '2031-05-01' });
+      const zip = unzip(await exportAll(pool, ['students']));
+      const sheet = readXlsx([...zip.entries()].find(([name]) => name.includes('students'))![1]);
+      const head = sheet.findIndex((r) => r.includes('Passport: valid until'));
+      const mine = sheet.find((r) => r.includes(adm.admission_no))!;
+      expect([mine[sheet[head]!.indexOf('Passport: issued by')], mine[sheet[head]!.indexOf('Passport: valid until')]]).toEqual(['Passport Office Pune', '2031-05-01']);
+    } finally {
+      await pool.query(`update students set custom = custom - 'passport' - 'passport__by' - 'passport__until'`);
+      if (before === undefined) await pool.query(`delete from settings where key = 'fields.custom'`);
+      else await pool.query(`update settings set value = $1 where key = 'fields.custom'`, [JSON.stringify(before)]);
+    }
+  }, 60_000);
+
   it('a second import of the same file updates instead of adding again', async () => {
     const f = school.files.find((x) => x.kind === 'students')!;
     const again = await commitImport(pool, { kind: 'students', csv: f.csv, fileName: f.name }, 'Migration team');
@@ -168,7 +210,7 @@ describe('moving a school in', () => {
   it('exports everything in the same templates, and the export imports back cleanly', async () => {
     const zip = await exportAll(pool);
     expect(zip.subarray(0, 2).toString()).toBe('PK');
-    const sheet = unzip(zip).get('09-students.xlsx')!;
+    const sheet = [...unzip(zip)].find(([name]) => name.endsWith('-students.xlsx'))![1];
     const p = await previewImport(pool, { kind: 'students', csv: `data:;base64,${sheet.toString('base64')}`, fileName: 'export.xlsx' });
     expect(p.rows.filter((r) => r.errors.length)).toEqual([]);
     expect(p.counts).toMatchObject({ create: 0, update: school.expect.students });
@@ -314,12 +356,13 @@ describe('files as other systems and offices write them', () => {
     expect(() => readTable('<timetable><lessons/></timetable>')).toThrow(/no lessons/);
   });
 
-  it('reads a Koha MARC export as the catalogue: title, author, ISBN, subject and a copy per holding', () => {
+  it('reads a Koha MARC export as the catalogue: title, author, ISBN, subject, the book’s details and a copy per holding with its code', () => {
     const record = marcRecord([['020', '  \x1fa9789351234567'], ['100', '1 \x1faNarayan, R. K.,'], ['245', '10\x1faMalgudi days /'], ['650', ' 0\x1faFiction'],
-      ['952', '  \x1foFIC-3\x1fpRV00001\x1fyBK'], ['952', '  \x1foFIC-3\x1fpRV00002\x1fyBK']]);
+      ['082', '04\x1fa823.912'], ['250', '  \x1fa2nd ed.'], ['260', '  \x1faChennai :\x1fbIndian Thought Publications,\x1fc1982.'],
+      ['952', '  \x1foFIC-3\x1fpRV00001\x1fyBK\x1fg195'], ['952', '  \x1foFIC-3\x1fpRV00002\x1fyBK\x1fg195']]);
     const rows = readTable(`data:application/marc;base64,${Buffer.concat([record, record]).toString('base64')}`);
     expect(rows).toHaveLength(3);
-    expect(rows[1]).toEqual(['Malgudi days', 'Narayan, R. K', '9789351234567', 'Fiction', 'FIC-3', '2', 'Book', 'RV00001']);
+    expect(rows[1]).toEqual(['Malgudi days', 'Narayan, R. K', '9789351234567', 'Fiction', 'FIC-3', '2', 'Book', 'RV00001, RV00002', 'Indian Thought Publications', '2nd ed', '1982', '823.912', '195']);
   });
 
   it('places a timetable row by its period’s start time as well as its number', async () => {

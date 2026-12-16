@@ -856,7 +856,7 @@
  "teacher.mark": "تسجيل الحضور",
  "teacher.marked": "مسجّل",
  "teacher.marks": "الدرجات",
- "teacher.marks_chip": "اختبار صفي · من @max",
+ "teacher.marks_chip": "من @max",
  "teacher.marks_complete": "تم إدخال كل الدرجات",
  "teacher.marks_due": "درجات للإدخال",
  "teacher.marks_line": "@class · @n من @total مُدخل",

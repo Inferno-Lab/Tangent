@@ -38,6 +38,7 @@ if (any(/^(apps|packages|tools)\/|^(package\.json|pnpm-lock\.yaml|turbo\.json|ts
   // One package's tests at a time (each runs its own files in parallel): all at once overloaded the machine and timed out.
   run('tests of what changed', 'pnpm', ['exec', 'turbo', 'run', 'test', `--filter=...[${base}]`, '--concurrency=1', '--output-logs=errors-only']);
   if (any(/^(packages|apps\/(admin|console)\/src)\//)) run('shared-text catalogue', 'node', ['tools/i18n-text.mjs', '--check']);
+  if (any(/^(design\/hue|packages\/web-ui\/src|lib\/core\/widgets\/app_icons\.dart)/)) run('what the boards make', 'node', ['design/hue/build.mjs', '--check']);
 }
 
 if (any(/^(lib|test|assets|packages\/phosphor_flutter)\/|^pubspec\.(yaml|lock)$|^analysis_options\.yaml$/)) {

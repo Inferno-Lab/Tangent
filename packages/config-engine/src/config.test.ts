@@ -22,8 +22,17 @@ describe('modules', () => {
     expect(activeModules(ent, '2026-12-01')).toEqual(['school', 'people', 'fees']);
   });
   it('built features are on unless taken away, planned ones never', () => {
-    expect(activeFeatures({}, ['fees'])).toEqual(['fees.onlinePayment', 'fees.reminders', 'fees.lateFines', 'fees.taxReceipts', 'fees.refunds']);
-    expect(activeFeatures({ features: { 'fees.onlinePayment': false, 'fees.concessions': true } }, ['fees'])).toEqual(['fees.reminders', 'fees.lateFines', 'fees.taxReceipts', 'fees.refunds']);
+    expect(activeFeatures({}, ['fees'])).toEqual(['fees.onlinePayment', 'fees.reminders', 'fees.lateFines', 'fees.concessions', 'fees.taxReceipts', 'fees.refunds', 'fees.taxStatement']);
+    expect(activeFeatures({ features: { 'fees.onlinePayment': false, 'fees.concessions': false, 'fees.tally': true } }, ['fees'])).toEqual(['fees.reminders', 'fees.lateFines', 'fees.taxReceipts', 'fees.refunds', 'fees.taxStatement']);
+  });
+  it('keeps a feature declared off away until Tangent turns it on, and keeps that choice', () => {
+    expect(activeFeatures({}, ['notices'])).not.toContain('notices.numbered');
+    expect(activeFeatures({ features: { 'notices.numbered': true } }, ['notices'])).toContain('notices.numbered');
+    const cur = { plan: 'premium', modules: ['notices'], features: {}, limits: { students: 1, storageGb: 1, smsPerMonth: 1 }, version: 1 } as never;
+    const on = changeEntitlement(cur, { features: { 'notices.numbered': true } });
+    expect([on.next.features, on.added]).toEqual([{ 'notices.numbered': true }, ['notices.numbered']]);
+    // Switched back to its default, it leaves the document.
+    expect(changeEntitlement(on.next, { features: { 'notices.numbered': false } }).next.features).toEqual({});
   });
   it('every catalogue key is unique and every feature is named after its module', () => {
     const keys = [...MODULES.map((m) => m.key), ...MODULES.flatMap((m) => m.features.map((f) => f.key))];
@@ -95,7 +104,7 @@ describe('changeEntitlement', () => {
   });
   it('refuses what is not built, bad dates and the core module', () => {
     expect(changeEntitlement(cur, { modules: ['hostel'] }).problems[0]).toMatch(/not built yet/);
-    expect(changeEntitlement(cur, { features: { 'fees.concessions': true } }).problems[0]).toMatch(/not built yet/);
+    expect(changeEntitlement(cur, { features: { 'fees.tally': true } }).problems[0]).toMatch(/not built yet/);
     expect(changeEntitlement(cur, { dates: { fees: { from: '2026-12-01', until: '2026-11-01' } } }).problems[0]).toMatch(/ends before it starts/);
     expect(changeEntitlement(cur, { dates: { fees: { until: '2020-01-01' } } }).removed).toEqual(['fees']);
   });

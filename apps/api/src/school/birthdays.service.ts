@@ -13,8 +13,6 @@ export function birthdayIn(dob: string, year: number): string {
   return `${year}-${md === '02-29' && !leap(year) ? '02-28' : md}`;
 }
 
-const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-const weekday = (iso: string) => DAYS[new Date(`${iso}T00:00:00Z`).getUTCDay()]!;
 
 /**
  * Students' birthdays: who has one today and in the coming days, for the people who teach them (a teacher's classes, the whole
@@ -45,9 +43,10 @@ export class BirthdaysService implements OnModuleInit {
     // A family's own children (`only`), else the classes this person sees.
     const scope = only ? null : await classScope(t, user);
     if ((scope && !scope.length) || (only && !only.length)) return [];
-    const off = new Set(await this.settings.value<string[]>(t, 'calendar.weeklyOff', ['sun']));
+    // Back over the days the school was shut before today (a weekend, a 2nd Saturday, a holiday), up to a week.
+    const closed = await this.settings.closed(t);
     let since = today;
-    for (let i = 0; i < 3 && off.has(weekday(addDays(since, -1))); i++) since = addDays(since, -1);
+    for (let i = 0; i < 7 && closed(addDays(since, -1)); i++) since = addDays(since, -1);
     const until = addDays(today, days - 1);
     const { rows } = await t.pool.query<{ id: string; name: string; class_id: string | null; class_name: string | null; dob: string }>(
       `select s.id, s.name, s.class_id, c.name class_name, s.dob::text dob from students s left join classes c on c.id = s.class_id

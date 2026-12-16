@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/states.dart';
@@ -59,6 +62,16 @@ class ExamTimetableView extends GetView<ExamTimetableController> {
                     ),
                   ),
                 ),
+                if (controller.admitCards && e.papers.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Btn(
+                      'exams.admit_card',
+                      kind: BtnKind.quiet,
+                      expand: true,
+                      onPressed: () => unawaited(openFromServer((s) => s.post(controller.admitCardLink(e), {}))),
+                    ),
+                  ),
               ],
             ],
           ),

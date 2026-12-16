@@ -111,6 +111,7 @@ const routeTree = root.addChildren([
     ...page('/gallery', () => import('./pages/gallery/GalleryPage'), 'GalleryPage'),
     ...page('/year', () => import('./pages/year/YearPage'), 'YearPage'),
     ...page('/staff-attendance', () => import('./pages/staff-time/StaffTimePage'), 'StaffTimePage'),
+    ...page('/payroll', () => import('./pages/payroll/PayrollPage'), 'PayrollPage'),
     ...page('/diary', () => import('./pages/diary/DiaryPage'), 'DiaryPage'),
     ...page('/meetings', () => import('./pages/meetings/MeetingsPage'), 'MeetingsPage'),
     ...page('/visitors', () => import('./pages/visitors/VisitorsPage'), 'VisitorsPage'),

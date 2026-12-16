@@ -24,7 +24,8 @@ describe('country formats', () => {
     const bad: string[] = [];
     for (const [c, pack] of Object.entries(COUNTRY_PACKS)) {
       const parts = (pack['people.addressFormat'] as AddressFormat | undefined) ?? [];
-      const ids = Object.values((pack['fields.custom'] as CustomFieldsSetting | undefined) ?? {}).flat();
+      // Choices, dates and yes-or-no fields show their own; a box someone types in shows an example.
+      const ids = Object.values((pack['fields.custom'] as CustomFieldsSetting | undefined) ?? {}).flat().filter((f) => ['text', 'number', 'longText'].includes(f.kind));
       for (const x of [...parts, ...ids]) {
         if (!x.example) bad.push(`${c} ${x.label}: no example`);
         else if (x.pattern && !new RegExp(x.pattern).test(squashed(x.example).replace(/\./g, ''))) bad.push(`${c} ${x.label}: ${x.example}`);

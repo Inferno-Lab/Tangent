@@ -526,8 +526,19 @@ class _HelpViewState extends State<HelpView> {
   // Help also opens from the sign-in page: signed out it reaches the office with the phone and email the brand gave.
   final _signedIn = Get.find<AuthService>().isLoggedIn;
 
-  /// Each common question and who it is for: fees and switching children are a parent's; a teacher or driver has none yet.
-  static const _faqFor = {1: [UserRole.parent], 2: [UserRole.parent, UserRole.student], 3: [UserRole.parent], 4: [UserRole.parent, UserRole.student]};
+  /// Each common question, who it is for and the part of the app it is about: one the school has not turned on is not asked about.
+  static const _faqFor = <int, (List<UserRole>, String?)>{
+    1: ([UserRole.parent], 'fees'),
+    2: ([UserRole.parent, UserRole.student], 'attendance'),
+    3: ([UserRole.parent], null),
+    4: ([UserRole.parent, UserRole.student], 'homework'),
+    5: ([UserRole.teacher], 'attendance'),
+    6: ([UserRole.teacher], 'homework'),
+    7: ([UserRole.teacher], 'timetable'),
+    8: ([UserRole.driver], null),
+    9: ([UserRole.driver], null),
+    10: ([UserRole.driver], null),
+  };
 
   String get _phone => _school?.phone ?? AppConfig.schoolPhone;
   String get _email => _school?.email ?? AppConfig.schoolEmail;
@@ -568,7 +579,7 @@ class _HelpViewState extends State<HelpView> {
     final c = context.app;
     final q = _query.text.trim().toLowerCase();
     final role = Get.find<AuthService>().role;
-    final mine = [for (final MapEntry(key: i, value: who) in _faqFor.entries) if (who.contains(role)) i];
+    final mine = [for (final MapEntry(key: i, value: (who, part)) in _faqFor.entries) if (who.contains(role) && (part == null || SchoolConfig.has(part))) i];
     final faqs = [
       for (final i in mine)
         if (q.isEmpty || 'help.faq${i}_q'.own.tr.toLowerCase().contains(q) || 'help.faq${i}_a'.tr.toLowerCase().contains(q))

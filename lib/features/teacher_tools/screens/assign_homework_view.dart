@@ -176,8 +176,17 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
                       'class': classLabel(cls),
                       'others': clash.toSet().map(subjectName).join(', '),
                     }),
-              style: context.type.cap,
+              // A day the school counts as busy (much already due, or an exam paper) reads as a warning.
+              style: controller.dueBusy.value ? context.type.cap.copyWith(color: c.badText) : context.type.cap,
             ),
+            if (controller.duePapers.isNotEmpty)
+              Text(
+                'teacher.clash_papers'.trp({
+                  'class': classLabel(cls),
+                  'papers': controller.duePapers.map((p) => '${subjectName(p.subject)} (${p.exam})').join(', '),
+                }),
+                style: context.type.cap.copyWith(color: c.badText),
+              ),
           ],
           const SizedBox(height: 12),
           // Marks are optional: off, the homework is only checked when handed in.
@@ -264,7 +273,7 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
       initialDate: controller.due.value ?? today,
       firstDate: today,
       lastDate: DateTime(today.year + 1, today.month, today.day),
-      selectableDayPredicate: (d) => !isWeeklyOff(d),
+      selectableDayPredicate: (d) => !isClosedDay(d),
     );
     if (picked != null) controller.due.value = picked;
   }

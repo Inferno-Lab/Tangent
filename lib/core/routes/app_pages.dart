@@ -35,10 +35,13 @@ import 'package:tangent/features/events/screens/events_view.dart';
 import 'package:tangent/features/exams_results/screens/results_view.dart';
 import 'package:tangent/features/forms/screens/forms_view.dart';
 import 'package:tangent/features/school_life/screens/certificates_view.dart';
+import 'package:tangent/features/school_life/screens/options_view.dart';
+import 'package:tangent/features/school_life/screens/payslips_view.dart';
 import 'package:tangent/features/school_life/screens/diary_view.dart';
 import 'package:tangent/features/school_life/screens/gate_pass_view.dart';
 import 'package:tangent/features/school_life/screens/invite_view.dart';
 import 'package:tangent/features/school_life/screens/meetings_view.dart';
+import 'package:tangent/features/school_life/screens/service_book_view.dart';
 import 'package:tangent/features/school_life/screens/staff_time_view.dart';
 import 'package:tangent/features/exams_results/screens/exam_timetable_view.dart';
 import 'package:tangent/features/teacher_tools/screens/roster_view.dart';
@@ -103,6 +106,8 @@ class AppPages {
     _page(AppRoutes.examTimetable, const ExamTimetableView(), ExamTimetableBinding()),
     _page(AppRoutes.forms, const FormsView(), FormsBinding()),
     _page(AppRoutes.staffMe, const StaffTimeView(), StaffTimeBinding()),
+    _page(AppRoutes.serviceBook, const ServiceBookView(), ServiceBookBinding()),
+    _page(AppRoutes.payslips, const PayslipsView(), PayslipsBinding()),
     _page(AppRoutes.diary, const DiaryView(), DiaryBinding()),
     _page(AppRoutes.teacherDiary, const TeacherDiaryView(), TeacherDiaryBinding()),
     _page(AppRoutes.meetings, const MeetingsView(), MeetingsBinding()),
@@ -110,6 +115,7 @@ class AppPages {
     _page(AppRoutes.gatePass, const GatePassScreen(), GatePassBinding()),
     _page(AppRoutes.inviteVisitor, const InviteView(), InviteBinding()),
     _page(AppRoutes.certificates, const CertificatesView(), CertificatesBinding()),
+    _page(AppRoutes.options, const OptionsView(), OptionsBinding()),
     _page(AppRoutes.teacherRoster, const RosterView(), RosterBinding()),
     _page(AppRoutes.fees, const FeesView(), FeesBinding()),
     GetPage(name: AppRoutes.receipt, page: () => const ReceiptView(), middlewares: [AuthMiddleware()], customTransition: const _Settle(), transitionDuration: AppMotion.t3),
@@ -144,6 +150,7 @@ class AppPages {
     _teacher(AppRoutes.teacherAssign, const AssignHomeworkView(), AssignHomeworkBinding()),
     _teacher(AppRoutes.teacherGrade, const GradingView(), GradingBinding()),
     _teacher(AppRoutes.teacherMarks, const MarksEntryView(), MarksEntryBinding()),
+    _teacher(AppRoutes.teacherReport, const ReportAreasView(), ReportAreasBinding()),
     _teacher(AppRoutes.teacherNotice, const PostNoticeView(), PostNoticeBinding()),
   ];
 

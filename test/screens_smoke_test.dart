@@ -104,6 +104,23 @@ void main() {
           Get.toNamed<void>(AppRoutes.receipt, arguments: {'receipt': receipt, 'student': ((person('parentOfTwo')['children'] as List).first as Map)['name']})?.ignore();
           await _settle(tester);
           check('receipt');
+          // One payment for two children's bills: its lines, named by child, with long titles that must wrap.
+          final both = Receipt(
+            id: 'rcpt_2',
+            installmentId: 'inst_1',
+            title: 'Term 1 tuition',
+            amount: 28500,
+            paidOn: DateTime(2026, 8, 18, 10, 2),
+            method: 'upi',
+            reference: 'UPI28461938',
+            lines: const [
+              ReceiptLine(title: 'Term 1 tuition and the activity and excursion charges', student: 'Aarav Sharma-Venkataraman', amount: 28500),
+              ReceiptLine(title: 'Term 1 tuition', student: 'Ananya Sharma', amount: 28500),
+            ],
+          );
+          Get.toNamed<void>(AppRoutes.receipt, arguments: {'receipt': both, 'student': 'Aarav Sharma-Venkataraman'})?.ignore();
+          await _settle(tester);
+          check('receipt with lines');
         }
         // A call still waiting for the school runs out here, not after the test.
         await drain(tester);

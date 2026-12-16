@@ -21,13 +21,16 @@ import 'package:tangent/core/services/theme_service.dart';
 import 'package:tangent/core/theme/app_theme.dart';
 import 'package:tangent/core/translations/app_translations.dart';
 import 'package:tangent/core/utils/app_locale.dart';
+import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
+import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/features/auth/widgets/welcome_overlay.dart';
 import 'package:tangent/features/dashboard/widgets/child_switcher.dart';
 import 'package:tangent/features/fees/controllers/fees_controller.dart';
 import 'package:tangent/features/shell/controllers/shell_controller.dart';
+import 'package:tangent/features/teacher_tools/controllers/report_areas_controller.dart';
 
 import '../support/harness.dart';
 
@@ -40,6 +43,8 @@ const _height = int.fromEnvironment('SHOOT_H', defaultValue: 844);
 const _lang = String.fromEnvironment('SHOOT_LANG', defaultValue: 'en');
 // SHOOT_SCROLL=true: each screen again, scrolled, to see that nothing runs under the status bar.
 const _scroll = bool.fromEnvironment('SHOOT_SCROLL');
+// SHOOT_AT=14:10: the time of day the screens are shot at, today (a lesson on now looks different from the evening).
+const _at = String.fromEnvironment('SHOOT_AT');
 // SHOOT_TABS=true: only the tabs, with More searching (the screens a redesign of a tab reaches).
 const _tabsOnly = bool.fromEnvironment('SHOOT_TABS');
 
@@ -48,6 +53,7 @@ const _family = [
   AppRoutes.homework,
   AppRoutes.timetable,
   AppRoutes.results,
+  AppRoutes.examTimetable,
   AppRoutes.notices,
   AppRoutes.events,
   AppRoutes.library,
@@ -59,6 +65,7 @@ const _family = [
   AppRoutes.meetings,
   AppRoutes.gatePass,
   AppRoutes.certificates,
+  AppRoutes.options,
   AppRoutes.notifications,
   AppRoutes.search,
   AppRoutes.profile,
@@ -73,6 +80,8 @@ const _teacher = [
   AppRoutes.teacherGrade,
   AppRoutes.teacherNotice,
   AppRoutes.staffMe,
+  AppRoutes.serviceBook,
+  AppRoutes.payslips,
   AppRoutes.teacherDiary,
   AppRoutes.teacherMeetings,
   AppRoutes.inviteVisitor,
@@ -188,11 +197,15 @@ Future<void> _popups(WidgetTester tester, UserRole role) async {
     if (role == UserRole.parent) await on(AppRoutes.shell, [('child_switcher', find.byType(ChildCapsule), false)]);
     await on(AppRoutes.gatePass, [('gate_pass', text('gate.leave_early'), true), ('pickup_person', text('gate.add_person'), true)]);
     await on(AppRoutes.certificates, [('certificate', text('certificates.ask'), true)]);
+    // Offered only while the school takes rechecks (exams.recheckDays) on results just out.
+    if (role == UserRole.parent) await on(AppRoutes.results, [('recheck', text('results.ask_recheck'), true), ('reevaluation', text('results.ask_reevaluation'), true)]);
     await on(AppRoutes.leaveApply, [('leave_note', find.byType(EditableText), true)]);
     await on(AppRoutes.events, [('month', label('events.month'), false)]);
     await on(AppRoutes.fees, [('pay', find.textContaining(RegExp('^Pay ')), false)]);
     await on(AppRoutes.attendance, [('explain', text('attendance.explain'), true)]);
     await on(AppRoutes.profile, [
+      // Where the school takes corrections from families (people.corrections).
+      if (role == UserRole.parent) ('correction', text('correct.ask'), true),
       ('contact', text('account.phone_email'), true),
       ('devices', text('account.devices'), false),
       ('privacy', text('privacy.title'), false),
@@ -207,6 +220,9 @@ Future<void> _scrolled(WidgetTester tester, String name) async {
   await tester.dragFrom(const Offset(_width / 2, _height * .7), const Offset(0, -480));
   await _settle(tester);
   await _save(tester, name);
+  // Back to the top: what comes next finds the screen as it opened (More's search box leaves a lazy list scrolled past it).
+  await tester.dragFrom(const Offset(_width / 2, _height * .3), const Offset(0, 480));
+  await _settle(tester);
 }
 
 /// Lets the screen's calls to the school come back (real time) and draws its frames (the test's time).
@@ -237,6 +253,12 @@ void main() {
     // A phone's status bar, as the screens meet it on a device.
     tester.view.padding = const FakeViewPadding(top: 47 * 1.5);
     addTearDown(tester.view.reset);
+    if (_at.isNotEmpty) {
+      final [h, m] = _at.split(':').map(int.parse).toList();
+      final d = DateTime.now();
+      Clock.source = () => DateTime(d.year, d.month, d.day, h, m);
+      addTearDown(() => Clock.source = DateTime.now);
+    }
     if (!guest) await real(tester, () => signIn(role));
     // Home itself, not the one-time welcome or the privacy notice over it (the notice is shot from Profile).
     if (!guest) await real(tester, markWelcomeSeen);
@@ -333,6 +355,30 @@ void main() {
       final name = '${_roleName}_r${(i++).toString().padLeft(2, '0')}_${route.replaceAll(RegExp('[^a-z0-9]+'), '_')}';
       await _save(tester, name);
       await _scrolled(tester, '${name}_scrolled');
+      Get.back<void>();
+      await _settle(tester);
+    }
+    // Marks entry opens for one of the teacher's classes, so it needs the class from the school.
+    final teacherId = role == UserRole.teacher ? Get.find<AuthService>().user.value?.teacherId : null;
+    final mine = teacherId == null ? null : await real(tester, () => Get.find<DirectoryRepository>().classesForTeacher(teacherId));
+    if (mine != null && mine.isNotEmpty) {
+      Get.toNamed<void>(AppRoutes.teacherMarks.replaceFirst(':classId', mine.first.id))?.ignore();
+      await _settle(tester);
+      await _save(tester, '${_roleName}_r${(i++).toString().padLeft(2, '0')}_teacher_marks');
+      Get.back<void>();
+      await _settle(tester);
+      // The report beside the marks, and one child's ratings and remark (exams.reportCards).
+      Get.toNamed<void>(AppRoutes.teacherReport.replaceFirst(':classId', mine.first.id))?.ignore();
+      await _settle(tester);
+      await _save(tester, '${_roleName}_r${(i++).toString().padLeft(2, '0')}_teacher_report');
+      final first = Get.isRegistered<ReportAreasController>() ? Get.find<ReportAreasController>().view?.students.firstOrNull?.name : null;
+      if (const bool.fromEnvironment('SHOOT_POPUPS') && first != null && find.text(first).evaluate().isNotEmpty) {
+        await tester.tap(find.text(first).first);
+        await _settle(tester);
+        await _save(tester, '${_roleName}_popup_report_rate');
+        Get.back<void>();
+        await _settle(tester);
+      }
       Get.back<void>();
       await _settle(tester);
     }

@@ -188,7 +188,7 @@ class _Slip extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(notice.title, style: context.type.t),
                   const SizedBox(height: 6),
-                  Text(tidySeparators('${_when(notice.date)} · ${notice.author}'), style: context.type.cap),
+                  Text(tidySeparators('${notice.number ?? ''} · ${_when(notice.date)} · ${notice.author}'), style: context.type.cap),
                 ],
               ),
             ),
@@ -254,7 +254,7 @@ class _Row extends StatelessWidget {
     final cat = _category(context, notice.category);
     final holiday = notice.category == 'holiday';
     return Pressable(
-      label: '${unread ? '${'notices.unread'.tr}, ' : ''}${notice.title}, ${_when(notice.date)}, ${notice.author}',
+      label: '${unread ? '${'notices.unread'.tr}, ' : ''}${notice.title}, ${notice.number != null ? '${notice.number}, ' : ''}${_when(notice.date)}, ${notice.author}',
       excludeSemantics: true,
       onTap: () => _openNotice(notice),
       scale: .985,
@@ -279,7 +279,7 @@ class _Row extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(notice.title, style: context.type.t),
-                      Text(tidySeparators('${_when(notice.date)} · ${notice.author}'), style: context.type.cap),
+                      Text(tidySeparators('${notice.number ?? ''} · ${_when(notice.date)} · ${notice.author}'), style: context.type.cap),
                     ],
                   ),
                 ),
@@ -441,7 +441,7 @@ class NoticeDetailView extends GetView<NoticeDetailController> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                tidySeparators('${notice.author} · ${_whenInline(notice.date)}'),
+                                tidySeparators('${notice.author} · ${_whenInline(notice.date)} · ${notice.number ?? ''}'),
                                 style: AppText.capB(color: c.ink2),
                               ),
                             ),

@@ -152,7 +152,7 @@ class LeaveApplyController extends GetxController {
   }
 
   bool disabled(DateTime d) {
-    if (isWeeklyOff(d) || holidays.contains(d)) return true;
+    if (isClosedDay(d) || holidays.contains(d)) return true;
     return mode.value == 1 ? d.isAfter(today) : d.isBefore(today);
   }
 
@@ -189,7 +189,7 @@ class LeaveApplyController extends GetxController {
     if (s == null || e == null) return 0;
     var n = 0;
     for (var d = s; !d.isAfter(e); d = DateTime(d.year, d.month, d.day + 1)) {
-      if (!isWeeklyOff(d) && !holidays.contains(d)) n++;
+      if (!isClosedDay(d) && !holidays.contains(d)) n++;
     }
     return n;
   }

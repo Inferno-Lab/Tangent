@@ -69,13 +69,13 @@ export class SchoolData implements OnModuleInit {
     if ((b.mime === 'image/png' && !isPng) || (b.mime === 'image/jpeg' && !isJpeg)) throw new ApiError('validation', 'That file is not a PNG or JPEG image.');
     const r = await this.integrations.hub.resolve('storage', s.id, s.slug).catch((e: Error) => { throw new ApiError('school_unavailable', e.message); });
     const id = newId('fil');
-    const key = `schools/${s.slug}/logo/${id}/${b.name.replace(/[^\w.-]+/g, '_').slice(-80)}`;
+    const key = `schools/${s.slug}/${b.setting === 'brand.logoFileId' ? 'logo' : 'signature'}/${id}/${b.name.replace(/[^\w.-]+/g, '_').slice(-80)}`;
     await r.adapter.storage!.put(r.ctx, key, data, b.mime);
     await withSchoolDb(this.db, this.env.SECRETS_KEY, schoolId, (pool) => pool.query(
       "insert into files (id, kind, owner_id, name, mime, bytes, sha256, storage_key, status, created_by) values ($1,'logo',$2,$3,$4,$5,$6,$7,'clean',null)",
       [id, schoolId, b.name, b.mime, data.length, createHash('sha256').update(data).digest('hex'), key]));
-    await this.config.apply(schoolId, me.email, { changes: { 'brand.logoFileId': id }, note: 'Logo image' });
-    await this.db.audit(me.email, 'school.logo', 'school', schoolId, { bytes: data.length });
+    await this.config.apply(schoolId, me.email, { changes: { [b.setting]: id }, note: b.setting === 'brand.logoFileId' ? 'Logo image' : 'The head’s signature' });
+    await this.db.audit(me.email, 'school.logo', 'school', schoolId, { bytes: data.length, setting: b.setting });
     return { fileId: id };
   }
 

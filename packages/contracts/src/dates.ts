@@ -90,3 +90,13 @@ export function hasReachedAge(dob: string, today: string, age: number): boolean 
   const then = `${String(y - age).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   return dob <= then;
 }
+
+/**
+ * A tax year from its first day (`starts`, month-day: 04-01 in India, 01-01 in most countries): the year that holds `day`, as the
+ * calendar year it starts in. Its span runs to the day before the next one starts; its label is 2026 or 2026-27.
+ */
+export const taxYearOf = (day: string, starts: string): number => Number(day.slice(0, 4)) - (day.slice(5) < starts ? 1 : 0);
+export function taxYearSpan(year: number, starts: string): { from: string; to: string; label: string } {
+  const from = `${year}-${starts}`;
+  return { from, to: addDays(`${year + 1}-${starts}`, -1), label: starts === '01-01' ? String(year) : `${year}-${String((year + 1) % 100).padStart(2, '0')}` };
+}

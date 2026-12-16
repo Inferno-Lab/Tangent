@@ -134,7 +134,7 @@ class NoticeDetailController extends GetxController with Loadable {
     if (e.subjects.isEmpty) return const [];
     final days = <DateTime>[];
     for (var d = DateUtils.dateOnly(e.startDate); !d.isAfter(e.endDate); d = DateTime(d.year, d.month, d.day + 1)) {
-      if (!isWeeklyOff(d)) days.add(d);
+      if (!isClosedDay(d)) days.add(d);
     }
     if (days.isEmpty) return const [];
     final n = e.subjects.length;

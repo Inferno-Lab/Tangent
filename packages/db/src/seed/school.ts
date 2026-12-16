@@ -1,4 +1,4 @@
-import { COUNTRY_DEFAULTS, SCHOOL_YEAR_STARTS, addDays, toE164, packSettings, KEYS_TO_THE_SCHOOL, ROLE_TEMPLATES, withWholeSchool, type RoleTemplate, schoolToday } from '@tangent/contracts';
+import { COUNTRY_DEFAULTS, SCHOOL_YEAR_STARTS, addDays, toE164, packSettings, packVersion, KEYS_TO_THE_SCHOOL, ROLE_TEMPLATES, rolesFor, withWholeSchool, type RoleTemplate, schoolToday } from '@tangent/contracts';
 import type { Pool, PoolClient } from 'pg';
 import { newId } from '../ids.js';
 import { bulkInsert } from './bulk.js';
@@ -93,7 +93,7 @@ async function run(db: PoolClient, input: SeedInput): Promise<void> {
     'yr_current', month === 1 ? String(startY) : `${startY}–${String(startY + 1).slice(2)}`, starts, ends,
   ]);
   await bulkInsert(db, 'roles', ['id', 'key', 'name', 'description', 'permissions', 'locked'],
-    (input.roleTemplates?.length ? input.roleTemplates : ROLE_TEMPLATES).map((t) => [`role_${t.key}`, t.key, t.name, t.description, JSON.stringify(t.key === 'principal' ? [...new Set([...withWholeSchool(t.permissions), ...KEYS_TO_THE_SCHOOL])] : withWholeSchool(t.permissions)), t.key === 'principal']));
+    rolesFor(input.school.country, input.roleTemplates?.length ? input.roleTemplates : ROLE_TEMPLATES).map((t) => [`role_${t.key}`, t.key, t.name, t.description, JSON.stringify(t.key === 'principal' ? [...new Set([...withWholeSchool(t.permissions), ...KEYS_TO_THE_SCHOOL])] : withWholeSchool(t.permissions)), t.key === 'principal']));
   if (input.data !== 'import') {
     await bulkInsert(db, 'periods', ['idx', 'label', 'starts_at', 'ends_at', 'kind'], PERIOD_ROWS);
     await bulkInsert(db, 'subjects', ['id', 'name', 'color', 'per_week'], SUBJECTS.map((s) => [s.id, s.name, s.color, s.perWeek]));
@@ -114,11 +114,14 @@ async function run(db: PoolClient, input: SeedInput): Promise<void> {
   ];
   // Its country's and curriculum's starter pack, so a new school has nothing to set up (docs/one-shot-plan.md §3.2).
   const seen = new Set(settings.map(([k]) => k));
-  for (const [k, v] of Object.entries(packSettings(s.country, input.curriculum ?? 'Other'))) if (!seen.has(k)) settings.push([k, v]);
+  const pack = packSettings(s.country, input.curriculum ?? 'Other');
+  for (const [k, v] of Object.entries(pack)) if (!seen.has(k)) settings.push([k, v]);
   await bulkInsert(db, 'settings', ['key', 'value', 'updated_by'], settings.map(([k, v]) => [k, JSON.stringify(v), 'system']));
   await bulkInsert(db, 'meta', ['key', 'value'], [
     ['settings.version', JSON.stringify(1)], ['timetable.version', JSON.stringify(1)], ['timetable.publishedAt', JSON.stringify(new Date().toISOString())],
     ['seeded.mode', JSON.stringify(input.data ?? 'empty')],
+    // What the packs gave, so a newer pack can tell its own old value from one the school chose (console, Starter packs).
+    ['packs.given', JSON.stringify({ values: pack, country: s.country, curriculum: input.curriculum ?? 'Other', version: packVersion(s.country, input.curriculum ?? 'Other'), at: new Date().toISOString() })],
   ]);
   await db.query("insert into audit_log (id, actor_id, actor_name, action, entity, detail) values ($1,$2,$3,'school.created','school',$4)", [
     newId('aud'), adminId, 'System', JSON.stringify({ name: s.name }),

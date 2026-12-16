@@ -17,7 +17,8 @@ export interface SettingTopic {
  */
 export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
   'School identity': [
-    { key: 'name', title: 'Name and contact', help: 'How the school is named and reached, on the app, receipts and report cards.', keys: ['school.name', 'school.shortName', 'school.tagline', 'school.place', 'school.phone', 'school.email', 'school.address', 'brand.logoText', 'brand.logoFileId'] },
+    { key: 'name', title: 'Name and contact', help: 'How the school is named and reached, on the app, receipts and report cards.', keys: ['school.name', 'school.shortName', 'school.tagline', 'school.place', 'school.phone', 'school.email', 'school.address', 'brand.logoText', 'brand.logoFileId', 'documents.signatureFileId'] },
+    { key: 'numbers', title: 'Registration numbers', help: 'The numbers the board and the government know the school by, printed on certificates and returns.', keys: ['school.numbers'] },
     { key: 'region', title: 'Language, time and money', help: 'The school’s language, its clock and how dates, numbers and money are written.', keys: ['school.language', 'school.country', 'school.timezone', 'school.locale', 'school.currency'] },
     { key: 'documents', title: 'Printed documents', help: 'The layout and wording of receipts and report cards.', keys: ['documents.templates'] },
   ],
@@ -31,18 +32,24 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'quiet', title: 'Quiet hours', help: 'When only urgent messages go out.', keys: ['notify.quietFrom', 'notify.quietTo'] },
   ],
   school: [
-    { key: 'week', title: 'The school week', help: 'The days the school is closed every week and the day a week starts.', keys: ['calendar.weeklyOff', 'calendar.weekStarts'] },
+    { key: 'week', title: 'The school week', help: 'When the school is closed: every week, in some weeks of the month, and the days students stay home; and the day a week starts.', keys: ['calendar.weeklyOff', 'calendar.weeksOffDay', 'calendar.weeksOff', 'calendar.studentsAway', 'calendar.weekStarts'] },
     { key: 'mediums', title: 'Mediums', help: 'The languages the school teaches in, where it has more than one. Each class is taught in one.', keys: ['classes.mediums'] },
+    { key: 'grouping', title: 'Wings and kinds of subject', help: 'How grades are grouped under a head, and how subjects are sorted.', keys: ['classes.wings', 'classes.subjectKinds'] },
+    { key: 'yearEnd', title: 'Year-end', help: 'What changes as students move up to the next year.', keys: ['year.rollOrder'] },
     { key: 'requests', title: 'Requests and who decides them', help: 'The steps each request goes through, and whether staff answer them in the app.', keys: ['workflows.steps', 'approvals.inApp'] },
+    { key: 'reports', title: 'Registers and reports', help: 'The registers the school keeps and its own reports, on the Reports page.', keys: ['reports.registers'] },
     { key: 'dashboard', title: 'The dashboard', help: 'What the dashboard shows the office.', keys: ['dashboard.rollClasses'] },
     { key: 'tangent', title: 'What the school changes itself', help: 'Parts of the school’s data that Tangent keeps for it, or lets it change.', keys: ['roles.schoolEdits', 'classes.schoolEdits', 'calendar.schoolEdits'] },
   ],
   people: [
-    { key: 'record', title: 'What you keep about each student', help: 'What the office must fill in, the school’s own fields, and how names and addresses are written.', keys: ['students.required', 'fields.custom', 'people.nameOrder', 'people.addressFormat'] },
+    { key: 'record', title: 'What you keep about each student', help: 'What the office must fill in, the school’s own fields, and how names and addresses are written.', keys: ['students.required', 'fields.custom', 'people.nameOrder', 'people.addressFormat', 'students.correctable'] },
     { key: 'choices', title: 'Choices on a student’s record', help: 'The lists the office picks from: genders, how guardians are related, blood groups and houses.', keys: ['lists.genders', 'lists.relationships', 'lists.bloodGroups', 'people.houses'] },
     { key: 'numbers', title: 'Admission numbers', help: 'How a new student’s number is made when none is typed in.', keys: ['people.admissionNumber', 'people.admissionStart'] },
+    { key: 'serviceBook', title: 'Service book', help: 'The qualifications and documents recorded for each member of staff.', keys: ['staff.qualifications', 'staff.documents'] },
     { key: 'words', title: 'Words and letters', help: 'What the school calls things, and the letters it prints about the app.', keys: ['vocab.words', 'letters.family', 'letters.student'] },
-    { key: 'admissions', title: 'Enquiries and admission', help: 'Where enquiries come from, the steps to enrolment and applying online.', keys: ['admissions.sources', 'admissions.stages', 'admissions.onlineForm'] },
+    { key: 'admissions', title: 'Enquiries and admission', help: 'Where enquiries come from, the steps to enrolment and applying online.', keys: ['admissions.sources', 'admissions.stages', 'admissions.onlineForm', 'admissions.applicationFee', 'admissions.acceptDays'] },
+    { key: 'admissionRules', title: 'Who gets a seat', help: 'The age each grade asks for, the seats each grade has, seats kept for categories, and points that rank applications.',
+      keys: ['admissions.ageCutoff', 'admissions.ageRules', 'admissions.seats', 'admissions.categories', 'admissions.points'] },
   ],
   attendance: [
     { key: 'roll', title: 'Taking the roll', help: 'Who takes it, how often a day, when the reminder goes and how long it stays open to change.', keys: ['attendance.rollBy', 'attendance.registers', 'attendance.pmFrom', 'attendance.remindAt', 'attendance.lockAfterDays'] },
@@ -53,24 +60,36 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
   exams: [
     { key: 'kinds', title: 'Exams and their weight', help: 'The kinds of exam, how much each counts, and the usual marks and notice.', keys: ['exams.types', 'exams.weights', 'exams.bestOf', 'exams.defaultMaxMarks', 'exams.leadDays'] },
     { key: 'grading', title: 'Grades and passing', help: 'The grades marks turn into, and the mark that passes.', keys: ['grading.scale', 'grading.passPct', 'grading.schemes'] },
+    { key: 'year', title: 'The year’s result', help: 'The parts of a subject, what passes, marks that may be added, and what follows.', keys: ['exams.structures'] },
+    { key: 'card', title: 'The year’s report card', help: 'The areas rated beside the marks, and what the card shows.', keys: ['results.areas', 'results.card'] },
     { key: 'results', title: 'How results are worked out', help: 'Rounding, decimals and ranks on results and report cards.', keys: ['results.rounding', 'results.decimals', 'results.rankWithin', 'results.showRank'] },
+    { key: 'entry', title: 'Entering marks', help: 'Who enters each subject’s marks, and whether results are checked before they go out.', keys: ['exams.marksBy', 'approvals.results'] },
+    { key: 'recheck', title: 'Rechecks', help: 'Whether families may ask for a subject’s marks to be checked again, for how long and at what fee.', keys: ['exams.recheckDays', 'exams.recheckFee', 'exams.reevaluation', 'exams.reevaluationFee'] },
     { key: 'remarks', title: 'Remarks', help: 'The remarks teachers pick from on a report card.', keys: ['exams.remarks'] },
   ],
   fees: [
-    { key: 'paying', title: 'How families pay', help: 'The ways the office takes money, and the fee categories families are in.', keys: ['fees.paymentMethods', 'fees.categories'] },
+    { key: 'paying', title: 'How families pay', help: 'The ways the office takes money, and the fee categories families are in.', keys: ['fees.paymentMethods', 'fees.categories', 'fees.advances', 'fees.bounceCharge'] },
+    { key: 'plans', title: 'Parts and concessions', help: 'How a fee is paid in parts over the year, and what is taken off it for whom.', keys: ['fees.plans', 'fees.concessions', 'fees.concessionsAddUp'] },
     { key: 'late', title: 'Reminders and late fees', help: 'When families are reminded, and what is added when a fee is late.', keys: ['fees.remindDaysBefore', 'fees.reminderDays', 'fees.lateFeePct', 'fees.lateRule'] },
     { key: 'receipts', title: 'Receipts', help: 'How receipts are numbered and what they say at the bottom.', keys: ['fees.receiptPrefix', 'fees.receiptStart', 'fees.receiptNote'] },
-    { key: 'tax', title: 'Tax', help: 'The tax on fees, how it is shown, and the school’s tax number.', keys: ['tax.name', 'tax.number', 'tax.numberLabel', 'tax.code', 'tax.codeLabel', 'tax.ratePct', 'tax.inclusive', 'tax.split', 'tax.heads'] },
+    { key: 'tax', title: 'Tax', help: 'The tax on fees, how it is shown, and the school’s tax number.', keys: ['tax.name', 'tax.number', 'tax.numberLabel', 'tax.code', 'tax.codeLabel', 'tax.ratePct', 'tax.inclusive', 'tax.split', 'tax.heads', 'tax.headRates'] },
+    { key: 'taxStatement', title: 'Fee certificate for tax', help: 'The certificate families show the tax office: the country’s tax year, the heads it counts and what it says.', keys: ['tax.yearStarts', 'fees.taxStatementHeads', 'fees.taxStatementTitle', 'fees.taxStatementNote'] },
     { key: 'office', title: 'Refunds and the day’s target', help: 'When a refund needs a second person, and what the office aims to collect a day.', keys: ['fees.refundApprovalAbove', 'fees.dailyTarget', 'feeStructures.schoolEdits'] },
   ],
   homework: [
-    { key: 'setting', title: 'Setting homework', help: 'When it is due, whether it is marked, and who records that it was handed in.', keys: ['homework.defaultDueDays', 'homework.marked', 'homework.defaultMarks', 'homework.handedInBy', 'homework.handInWith'] },
+    { key: 'setting', title: 'Setting homework', help: 'Who sets it, when it is due, whether it is marked, and who records that it was handed in.', keys: ['homework.setBy', 'homework.defaultDueDays', 'homework.busyDay', 'homework.marked', 'homework.defaultMarks', 'homework.handedInBy', 'homework.handInWith'] },
     { key: 'progress', title: 'Progress', help: 'The hand-in rate the school aims for, and whether families see the class’s.', keys: ['homework.goalPct', 'homework.showClassProgress'] },
   ],
   library: [
     { key: 'loans', title: 'Loans', help: 'How long a loan lasts, how many at a time and how often it can be renewed.', keys: ['library.loanDays', 'library.maxLoans', 'library.staffMaxLoans', 'library.maxRenewals'] },
-    { key: 'fines', title: 'Fines', help: 'What a late return costs, from when, up to what, and where fines are paid.', keys: ['library.finePerDay', 'library.fineGraceDays', 'library.fineCap', 'library.finesTo'] },
+    { key: 'fines', title: 'Fines', help: 'What a late return costs, from when, up to what, where fines are paid, and what a lost item costs.', keys: ['library.finePerDay', 'library.fineGraceDays', 'library.fineCap', 'library.finesTo', 'library.lostTimes'] },
+    { key: 'catalogue', title: 'Catalogue', help: 'How copies are numbered and books are classed.', keys: ['library.accessionPrefix', 'library.classification'] },
     { key: 'items', title: 'Items and members', help: 'The kinds of item and of member, each with its own rules.', keys: ['library.itemTypes', 'library.typeRules', 'library.memberTypes'] },
+  ],
+  payroll: [
+    { key: 'pay', title: 'What pay is made of', help: 'The heads each month’s pay is set out in, and how an unpaid day comes off it.', keys: ['payroll.heads', 'payroll.dayBasis'] },
+    { key: 'law', title: 'Deductions the law asks for', help: 'The country’s deductions and their rates: check them as each tax year starts.', keys: ['payroll.rules'] },
+    { key: 'run', title: 'Approving and paying', help: 'Who approves the month’s pay, and the bank file and tax form it makes.', keys: ['payroll.secondPerson', 'payroll.bankCodeName', 'payroll.taxFormTitle', 'payroll.taxNumberField'] },
   ],
   staffAttendance: [
     { key: 'how', title: 'How staff mark their day', help: 'Through the school’s attendance machine, by checking in on the app, or by the office.', keys: ['staffAttendance.checkIn'] },
@@ -81,8 +100,8 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'leave', title: 'Leave', help: 'The kinds of leave, how many days each, and when the leave year starts.', keys: ['staffLeave.types', 'staffLeave.year'] },
   ],
   visitors: [
-    { key: 'visits', title: 'Visits', help: 'Why people visit, the ID they show, their badge numbers and invitations.', keys: ['visitors.purposes', 'visitors.idTypes', 'visitors.badgeNumber', 'visitors.invitesNeedApproval'] },
-    { key: 'passes', title: 'Gate passes and pick-up', help: 'Leaving early, the family’s say in it, and the code at pick-up.', keys: ['visitors.gatePassNumber', 'visitors.passConsent', 'visitors.pickupCode'] },
+    { key: 'visits', title: 'Visits', help: 'Why people visit, the ID they show, their badge numbers and invitations.', keys: ['visitors.purposes', 'visitors.idTypes', 'visitors.badgeNumber', 'visitors.invitesNeedApproval', 'visitors.require'] },
+    { key: 'passes', title: 'Gate passes and pick-up', help: 'Leaving early, the family’s say in it, and the code at pick-up.', keys: ['visitors.gatePassNumber', 'visitors.passConsent', 'visitors.pickupCode', 'visitors.pickupNamedOnly', 'visitors.pickupPhoto'] },
   ],
   chat: [
     { key: 'who', title: 'Who can write to whom', help: 'Which staff families and students can start a conversation with.', keys: ['chat.familiesWriteTo', 'chat.studentsWriteTo'] },

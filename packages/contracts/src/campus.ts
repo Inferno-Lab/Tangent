@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Money, MoneyOrZero } from './locale.js';
-import { LEAVING_KINDS, type LeavingKind } from './school.js';
+import { IsoDate, LEAVING_KINDS, type LeavingKind } from './common.js';
 
 // Phase 4: files, online payments and refunds, library, transport, gallery and year-end, as the admin and the app see them.
 
@@ -45,8 +45,38 @@ export const BookInput = z.object({
   /** One of the school's item types (library.itemTypes), and the code on its label. */
   itemType: z.string().trim().min(1).max(32).default('book'),
   barcode: z.string().trim().max(40).default(''),
+  /** The book's bibliographic details, and its class number (the school's own, or Dewey's where library.classification says). */
+  publisher: z.string().trim().max(120).default(''),
+  edition: z.string().trim().max(40).default(''),
+  year: z.number().int().min(1450).max(2100).nullable().default(null),
+  pages: z.number().int().min(1).max(20_000).nullable().default(null),
+  language: z.string().trim().max(40).default(''),
+  classNo: z.string().trim().max(40).default(''),
+  /** What a new copy cost and where it came from (a bill's number when bought): each copy added keeps its own. */
+  price: MoneyOrZero().default(0),
+  source: z.enum(['bought', 'donated']).default('bought'),
+  billNo: z.string().trim().max(40).default(''),
 });
 export type BookInput = z.infer<typeof BookInput>;
+/** Dewey's class number: three digits, then decimals, then the book's own mark (920 KAL, 823.914 ROW). */
+export const DDC_NUMBER = /^\d{3}(\.\d+)?(\s+\S.*)?$/;
+export const COPY_CONDITIONS = ['new', 'good', 'worn', 'damaged'] as const;
+/** One copy: its accession number, label, condition, where it came from, and whether it is in the library or withdrawn or lost. */
+export interface CopyRow {
+  id: string; accession: string; barcode: string; condition: (typeof COPY_CONDITIONS)[number]; status: 'shelf' | 'lost' | 'withdrawn';
+  addedOn: string; price: number; source: 'bought' | 'donated'; billNo: string; withdrawnOn: string | null; withdrawnWhy: string;
+  /** Who has it now, when it is out. */
+  loan: { student: string; dueOn: string } | null;
+}
+/** Changing a copy: its label and condition, or withdrawing it (saying why) or putting it back. */
+export const CopyPut = z.object({
+  barcode: z.string().trim().max(40).default(''),
+  condition: z.enum(COPY_CONDITIONS),
+  /** 'lost' only keeps a copy a loan lost as it is: found again, it is put back on the shelf. */
+  status: z.enum(['shelf', 'withdrawn', 'lost']),
+  why: z.string().trim().max(200).default(''),
+}).refine((b) => b.status !== 'withdrawn' || b.why.length >= 3, { message: 'Say why it is withdrawn', path: ['why'] });
+export type CopyPut = z.infer<typeof CopyPut>;
 /**
  * The forms a scanned or typed code may be stored in: as typed (no spaces or dashes), and an ISBN in both its 13- and
  * 10-digit forms (a scanner reads the 978 barcode; a catalogue may hold the old 10-digit number).
@@ -67,8 +97,12 @@ export function codeForms(code: string): string[] {
   return [...out];
 }
 export interface BookRow extends BookInput { id: string; out: number; waiting: number }
+/** A title found by a scanned code, and the copy whose label it was. */
+export interface ScannedBook extends BookRow { copyId: string | null; accession: string }
 /** A loan to a student, or to a member of staff. */
-export const IssueInput = z.object({ bookId: z.string().min(1), studentId: z.string().min(1).nullable().default(null), staffUserId: z.string().min(1).nullable().default(null), dueOn: day.optional() })
+export const IssueInput = z.object({ bookId: z.string().min(1), studentId: z.string().min(1).nullable().default(null), staffUserId: z.string().min(1).nullable().default(null), dueOn: day.optional(),
+  /** The copy lent (its label scanned); none: the next one in the library. */
+  copyId: z.string().min(1).nullable().default(null) })
   .refine((b) => !!b.studentId !== !!b.staffUserId, { message: 'Choose who is borrowing it.', path: ['studentId'] });
 export type IssueInput = z.infer<typeof IssueInput>;
 export interface LoanRow {
@@ -79,11 +113,13 @@ export interface LoanRow {
   maxRenewals: number;
   /** How it ended, and what happened to the fine. */
   outcome: 'returned' | 'lost' | 'damaged'; fineNote: string; billed: boolean;
+  /** The copy lent ('' for a loan moved in without one), and what it cost (the title's price where the copy has none). */
+  copyId: string | null; accession: string; price: number;
 }
 /** Taking a book back: how it came back, a charge for a lost or damaged book, and the fine put on the family's fees or waived (with why). */
 export const GiveBack = z.object({
   outcome: z.enum(['returned', 'lost', 'damaged']).default('returned'),
-  charge: z.number().int().min(0).max(100_000).default(0),
+  charge: MoneyOrZero().default(0),
   fine: z.enum(['bill', 'waive', 'paid']).default('bill'),
   reason: z.string().trim().max(200).default(''),
 }).refine((b) => b.fine !== 'waive' || b.reason.length >= 3, { message: 'Say why the fine is waived', path: ['reason'] });
@@ -99,6 +135,8 @@ export const StopInput = z.object({
   name: z.string().trim().min(1, 'Name the stop.').max(80),
   pickup: z.string().regex(/^$|^\d{2}:\d{2}$/, 'Use a time like 07:20').default(''),
   dropTime: z.string().regex(/^$|^\d{2}:\d{2}$/, 'Use a time like 14:10').default(''),
+  /** Its band (transport.slabs), where riders pay by their stop; empty: the route's fee. */
+  slab: z.string().max(40).default(''),
   lat: z.number().min(-90).max(90).nullable().default(null),
   lng: z.number().min(-180).max(180).nullable().default(null),
 });
@@ -113,6 +151,8 @@ export const BusRouteInput = z.object({
   attendantPhone: z.string().trim().max(20).default(''),
   /** A member of staff riding as the attendant: they run the trips from the app like the driver. */
   attendantUserId: z.string().nullable().default(null),
+  /** The attendant's gender, a key of lists.genders ('': not said), for a school that asks for a woman on every bus (transport.attendantGender). */
+  attendantGender: z.string().trim().max(40).default(''),
   /** The school's trips (transport.sessions) this route runs; none: all of them. */
   sessions: z.array(z.string().min(1).max(32)).max(8).default([]),
   /** The bus's number at the GPS tracker company, when the school uses trackers (Integrations → Bus trackers). */
@@ -121,22 +161,55 @@ export const BusRouteInput = z.object({
   stops: z.array(StopInput).max(60).default([]),
 });
 export type BusRouteInput = z.infer<typeof BusRouteInput>;
-export const RiderInput = z.object({ studentId: z.string().min(1), routeId: z.string().nullable(), stopId: z.string().nullable().default(null) });
+/** How a child rides: both ways, only to school, or only home. */
+export const RIDER_WAYS = ['both', 'to', 'from'] as const;
+export const RiderInput = z.object({
+  studentId: z.string().min(1), routeId: z.string().nullable(), stopId: z.string().nullable().default(null),
+  ways: z.enum(RIDER_WAYS).default('both'),
+  /** Dropped home by another route or at another stop; null: the same route and stop. */
+  dropRouteId: z.string().nullable().default(null), dropStopId: z.string().nullable().default(null),
+});
 export type RiderInput = z.infer<typeof RiderInput>;
+/** Bills a route's riders: for a fee by the month, the months it covers (a rider who joined later pays from their month). */
+export const RouteBill = z.object({
+  title: z.string().trim().min(3, 'Name the fee').max(80),
+  dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date'),
+  from: z.string().regex(/^\d{4}-\d{2}$/, 'Choose a month').optional(),
+  to: z.string().regex(/^\d{4}-\d{2}$/, 'Choose a month').optional(),
+}).refine((b) => !b.from || !b.to || b.from <= b.to, { message: 'The last month comes after the first', path: ['to'] });
+export type RouteBill = z.infer<typeof RouteBill>;
 export const BusPosition = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 export type BusPosition = z.infer<typeof BusPosition>;
-export interface StopRow { id: string; name: string; position: number; pickup: string; dropTime: string; lat: number | null; lng: number | null; riders: number }
+export interface StopRow { id: string; name: string; position: number; pickup: string; dropTime: string; lat: number | null; lng: number | null; riders: number; slab: string }
+/** Whose paper a document of a route is: its vehicle's, its driver's or its attendant's. */
+export const TRANSPORT_DOC_HOLDERS = ['vehicle', 'driver', 'attendant'] as const;
+/** A kind of document the school keeps for each route (transport.documents), and how many days before it runs out to be reminded. */
+export const TransportDocType = z.object({
+  key: z.string().trim().regex(/^[a-z0-9_]{1,32}$/, 'Use small letters, digits and _'),
+  name: z.string().trim().min(1, 'Name the document').max(60),
+  of: z.enum(TRANSPORT_DOC_HOLDERS).default('vehicle'),
+  remindDays: z.number().int().min(0).max(180).default(30),
+});
+export type TransportDocType = z.infer<typeof TransportDocType>;
+/** A route's document as the school last wrote it: its number and when it runs out (null: it does not). */
+export interface TransportDocRow { type: string; number: string; expiresOn: string | null }
+export const TransportDocsPut = z.object({
+  docs: z.array(z.object({ type: z.string().max(32), number: z.string().trim().max(60).default(''), expiresOn: IsoDate.nullable().default(null) })).max(30),
+});
+export type TransportDocsPut = z.infer<typeof TransportDocsPut>;
+
 export interface BusRouteRow {
-  id: string; name: string; vehicle: string; driverUserId: string | null; driverName: string; driverPhone: string; attendantName: string; attendantPhone: string; attendantUserId: string | null; trackerId: string;
+  id: string; name: string; vehicle: string; driverUserId: string | null; driverName: string; driverPhone: string; attendantName: string; attendantPhone: string; attendantUserId: string | null; attendantGender: string; trackerId: string;
   sessions: string[];
   fee: number; stops: StopRow[]; riders: number; bus: { lat: number; lng: number; at: string } | null;
+  documents: TransportDocRow[];
   /** Today's trips: which ran, when, and whether one is running now. */
   trips: { id: string; kind: string; name: string; startedAt: string; endedAt: string | null; lateMinutes: number; lateReason: string; boarded: number; dropped: number; absent: number }[];
 }
 export const TripStart = z.object({ routeId: z.string().min(1), kind: z.string().min(1).max(32) });
 export const TripMark = z.object({ studentId: z.string().min(1), event: z.enum(['boarded', 'dropped', 'absent']), stopId: z.string().nullable().default(null) });
 export const TripDelay = z.object({ minutes: z.number().int().min(1).max(240), reason: z.string().trim().min(3, 'Say what happened').max(160) });
-export interface RiderRow { studentId: string; student: string; className: string; routeId: string | null; stopId: string | null }
+export interface RiderRow { studentId: string; student: string; className: string; routeId: string | null; stopId: string | null; ways: (typeof RIDER_WAYS)[number]; dropRouteId: string | null; dropStopId: string | null }
 export interface TransportView { routes: BusRouteRow[]; riders: RiderRow[]; /** A maps connection finds a stop's place by its name. */ maps: boolean }
 
 // ── Gallery ───────────────────────────────────────────────────────────────────
@@ -152,7 +225,9 @@ export interface GalleryReportRow { id: string; fileId: string; albumId: string 
 // ── Year-end ──────────────────────────────────────────────────────────────────
 
 export interface YearRow { id: string; label: string; startsOn: string; endsOn: string; status: 'draft' | 'current' | 'archived'; classes: number; students: number }
-export const NewYearInput = z.object({ label: z.string().trim().min(4).max(20), startsOn: day, endsOn: day });
+export const NewYearInput = z.object({ label: z.string().trim().min(4).max(20), startsOn: day, endsOn: day,
+  /** Next year's fees start from this year's, raised by so many percent. */
+  raisePct: z.number().min(-50).max(100).default(0) });
 export type NewYearInput = z.infer<typeof NewYearInput>;
 /** One class's move: where its students go, and who stays back or leaves. */
 export const PromotionInput = z.object({
@@ -162,14 +237,21 @@ export const PromotionInput = z.object({
   leaving: z.array(z.string()).default([]),
 });
 export type PromotionInput = z.infer<typeof PromotionInput>;
-export interface PromotionPreview { classes: { fromClassId: string; fromName: string; toClassId: string | null; toName: string | null; students: number }[]; dues: number; duesStudents: number }
+export interface PromotionPreview { classes: { fromClassId: string; fromName: string; toClassId: string | null; toName: string | null; students: number }[]; /** Students whose year's result, as it went out, says to repeat the year: they start on the list of those who stay. */ repeating: { id: string; name: string; className: string }[];
+  /** Students waiting on a re-exam (a compartment): they move up with their class and are held back on their record if they fail it. */ retaking: { id: string; name: string; className: string }[]; dues: number; duesStudents: number }
 export interface PromotionRunRow { id: string; fromYear: string; toYear: string; students: number; createdAt: string; undoneAt: string | null }
-export const LeaverInput = z.object({
-  studentId: z.string().min(1), leftOn: day, reason: z.string().trim().min(2).max(200),
+const leaving = {
+  leftOn: day, reason: z.string().trim().min(2, 'Say why').max(200),
   kind: z.enum(LEAVING_KINDS).default('withdrawn'),
   // The school they moved to, for a transfer.
   transferTo: z.string().trim().max(120).optional(),
-}).refine((b) => b.kind !== 'transferred' || !!b.transferTo, { message: 'Enter the school they moved to', path: ['transferTo'] });
+};
+const namesSchool = (b: { kind: LeavingKind; transferTo?: string }) => b.kind !== 'transferred' || !!b.transferTo;
+const schoolNeeded = { message: 'Enter the school they moved to', path: ['transferTo'] };
+/** When and why a student leaves: recorded on their record, or with the request for their leaving certificate. */
+export const LeavingDetails = z.object(leaving).refine(namesSchool, schoolNeeded);
+export type LeavingDetails = z.infer<typeof LeavingDetails>;
+export const LeaverInput = z.object({ studentId: z.string().min(1), ...leaving }).refine(namesSchool, schoolNeeded);
 export type LeaverInput = z.infer<typeof LeaverInput>;
 export interface LeaverRow { id: string; name: string; admissionNo: string; leftOn: string; reason: string; kind: LeavingKind; transferTo: string | null; eraseAfter: string; due: boolean }
 export interface YearView { years: YearRow[]; runs: PromotionRunRow[]; leavers: LeaverRow[]; retentionMonths: number }

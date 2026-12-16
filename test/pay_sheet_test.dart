@@ -27,9 +27,9 @@ class _Browser extends FeeRepository {
   var orders = 0;
 
   @override
-  Future<({String id, String url})> order({required String studentId, required String installmentId}) {
+  Future<({String id, String url})> order({required String studentId, required List<String> installmentIds}) {
     orders++;
-    return super.order(studentId: studentId, installmentId: installmentId);
+    return super.order(studentId: studentId, installmentIds: installmentIds);
   }
 
   @override
@@ -99,7 +99,7 @@ void main() {
       GetPage(name: '/', page: () => const Scaffold(body: SizedBox.expand())),
       GetPage(name: AppRoutes.receipt, page: () => const Scaffold(body: Text('the receipt'))),
     ]));
-    unawaited(showSheet<void>(PaySheet(item: fees.next!)));
+    unawaited(showSheet<void>(PaySheet(items: [fees.next!])));
     await tester.pumpAndSettle();
     return fees;
   }

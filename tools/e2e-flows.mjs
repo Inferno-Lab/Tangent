@@ -85,8 +85,10 @@ const child = people.parentOfTwo.children[0];
   const stu = (await call(`/v1/students?query=${encodeURIComponent(child.admissionNo)}`, as(t))).items[0].id;
   const asked = await call('/v1/f/certificates', { body: { type: 'bonafide', studentId: stu, purpose: 'a bank account' }, ...as(parent) }).catch(() => null);
   if (asked) {
-    const it = (await call('/v1/approvals', as(t))).find((x) => x.kind === 'certificate');
-    if (it) await call(`/v1/approvals/${it.id}/decision`, { body: { decision: 'approve', note: '' }, ...as(t) });
+    // The office prepares it, then the head signs it (the starting steps); it waits for the office first, newest on top.
+    const office = await tokenOf('office');
+    const it = (await call('/v1/approvals', as(office))).find((x) => x.kind === 'certificate');
+    if (it) for (const who of [office, t]) await call(`/v1/approvals/${it.id}/decision`, { body: { decision: 'approve', note: '' }, ...as(who) });
   }
   await call('/v1/certificates', { body: { type: 'character', studentId: stu, purpose: '' }, ...as(await tokenOf('frontDesk')) }).catch(() => undefined);
 }
@@ -220,6 +222,17 @@ await flow('admin: timetable clash can be fixed and published', { storage: staff
   } else await expectVisible(p.getByText('published', { exact: true }), 'the published version');
 });
 
+await flow('admin: the timetable is made for a class, with what it placed and what is left', { storage: staffAs.vicePrincipal }, async (p) => {
+  await p.goto(`${ADMIN}/s/${slug}/timetable`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: 'Make the timetable', exact: true }).click();
+  const d = p.getByRole('dialog').filter({ hasText: 'Which classes' });
+  await expectVisible(d.getByText(/^Each subject gets the lessons a week it still needs/), 'what filling the gaps does');
+  await d.getByRole('button', { name: 'Make it', exact: true }).click();
+  await expectVisible(p.getByRole('dialog').getByText(/lessons were placed in the draft|Nothing needed placing/), 'what it did');
+  await p.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+  await expectVisible(p.getByText(/lessons placed\. Publish to tell families and teachers\./), 'the toast');
+});
+
 await flow('admin: roll call can be changed and saved', { storage: staffAs.classTeacher }, async (p) => {
   await p.goto(`${ADMIN}/s/${slug}/attendance`, { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('Roll call'), 'the roll call');
@@ -245,7 +258,25 @@ await flow('admin: fees page lists overdue families and opens a payment', { stor
   await expectVisible(p.getByRole('heading', { name: 'Overdue', exact: true }), 'the overdue list');
   await p.getByRole('button', { name: 'Collect', exact: true }).first().click();
   await expectVisible(p.getByText(/Collect a fee from/), 'the payment dialog');
-  await p.keyboard.press('Escape');
+  // A cheque at the desk: it needs its number, and its receipt waits for the bank.
+  const d = p.getByRole('dialog');
+  await expectVisible(d.getByRole('checkbox').first(), 'the family\u2019s bills');
+  await pick(p, d, 'Paid by', 'Cheque');
+  await d.getByRole('button', { name: 'Record payment' }).click();
+  await expectVisible(d.getByText('Write the cheque\u2019s number.'), 'the missing cheque number');
+  await d.getByLabel('Cheque number').fill('004512');
+  await d.getByLabel('Bank').fill('City Bank');
+  await d.getByRole('button', { name: 'Record payment' }).click();
+  const toast = p.getByText(/^Receipt (\S+) for .*, subject to the cheque clearing$/);
+  await expectVisible(toast, 'the pending receipt toast');
+  const no = (await toast.first().textContent()).match(/^Receipt (\S+) /)[1];
+  // The receipts list marks it, and whoever banks the money clears it from the bill.
+  await p.goto(`${ADMIN}/s/${slug}/fees/receipts`, { waitUntil: 'networkidle' });
+  const row = p.getByRole('button', { name: `Open receipt ${no}` });
+  await expectVisible(row.getByText('Cheque to clear'), 'the waiting cheque');
+  await row.click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Cleared', exact: true }).click();
+  await expectVisible(p.getByText(`The cheque on ${no} cleared.`), 'the cleared toast');
 });
 
 await flow('admin: the school edits its own profile, sees none of what Tangent sets, and asks Tangent for it', { storage: adminStore }, async (p) => {
@@ -572,6 +603,35 @@ await flow('admin: set homework, tick a hand-in and save it', { storage: staffAs
   await expectVisible(p.getByRole('dialog').getByText(/^1 of \d+ handed in$/), 'the count after saving');
 });
 
+await flow('admin: holiday homework is set for a holiday, due after it, and shows as that holiday’s set', { storage: staffAs.classTeacher }, async (p) => {
+  // Its own holiday a month out, so the flow never depends on today's calendar.
+  const office = { token: (await tokenOf('office')).accessToken, school: slug };
+  const on = (n) => new Date(Date.now() + n * 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
+  const hol = await call('/v1/events', { body: { title: 'Flow break', startsAt: `${on(30)}T00:00:00+05:30`, endsAt: `${on(34)}T23:59:00+05:30`, kind: 'holiday' }, ...office });
+  try {
+    await p.goto(A('/homework'), { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: 'Set homework' }).first().click();
+    const d = p.getByRole('dialog');
+    await pick(p, d, 'Class', 'Class 8 A');
+    await pick(p, d, 'Subject', 'Science');
+    await pick(p, d, 'Holiday homework', /^Flow break/);
+    await d.getByLabel('Title').fill('E2E holiday project');
+    await d.getByRole('button', { name: 'Set homework' }).click();
+    await expectVisible(p.getByText(/Homework set\./), 'the set toast');
+    await p.keyboard.press('Escape');
+    for (const [label, option] of [['Class', 'Class 8 A'], ['Holiday', 'For Flow break']]) {
+      await p.locator('.mn').getByRole('combobox', { name: label, exact: true }).click();
+      await p.getByRole('option', { name: option, exact: true }).click();
+    }
+    await expectVisible(p.getByText(/^For Flow break · Science/), 'the holiday on the row');
+    await expectVisible(p.getByRole('button', { name: 'Print the set', exact: true }), 'the set to print');
+  } finally {
+    const mine = await call(`/v1/homework?breakId=${hol.id}`, office).catch(() => []);
+    for (const h of mine) await call(`/v1/homework/${h.id}`, { method: 'DELETE', ...office }).catch(() => undefined);
+    await call(`/v1/events/${hol.id}`, { method: 'DELETE', ...office }).catch(() => undefined);
+  }
+});
+
 await flow('admin: exams show marking and open the marks grid and results', { storage: staffAs.examsOfficer }, async (p) => {
   await p.goto(A('/exams'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByRole('heading', { name: 'Marking' }), 'the marking group');
@@ -701,7 +761,7 @@ await flow('admin: an event is added, shown on the calendar and removed', { stor
 
 await flow('admin: the school sets up its roles from its profile, and data requests are answered', { storage: adminStore }, async (p) => {
   await p.goto(A('/profile/roles'), { waitUntil: 'networkidle' });
-  await expectVisible(p.getByRole('tab', { name: /Office manager/ }), 'the role list');
+  await expectVisible(p.getByRole('tab', { name: /Office superintendent/ }), 'the role list');
   // The app's layout and the messages are Tangent's now (TANGENT_GROUPS): the profile has no tab for them.
   await p.goto(A('/profile/plan'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('What your school has'), 'the parts of Tangent the school has');
@@ -949,7 +1009,7 @@ await flow('console: migration imports the school’s file after fixing a row in
   await p.goto(`${CONSOLE}/schools/${school.id}/data`, { waitUntil: 'networkidle' });
   const file = p.locator('.rw', { hasText: 'e2e-subjects.csv' });
   await expectVisible(file, 'the file the school sent');
-  await pick(p, p, 'What to import', /Subjects/);
+  await pick(p, p, 'What to import', /\. Subjects$/);
   await file.getByRole('button', { name: 'Open' }).click();
   await expectVisible(p.getByText('The school’s own sheet'), 'the source');
   // The preview's counts are a tile: the number large, its words beside it.
@@ -1161,6 +1221,53 @@ await flow('admin: transport adds a route with a stop and puts a student on it',
   await p.waitForURL(/\/transport\/riders/);
 });
 
+await flow('admin: a stop gets its band and the accountant bills riders for the months they rode', { storage: staffAs.transport }, async (p) => {
+  // The school charges by stop band and by the month (both settings are the school's): set for this flow and put back after.
+  const settings = async (changes) => {
+    const token = await liveToken(adminStore);
+    const { version } = await call('/v1/settings', { token, school: slug });
+    await call('/v1/settings', { method: 'PATCH', body: { expectedVersion: version, changes }, token, school: slug });
+  };
+  await settings({ 'transport.feeBy': 'stop', 'transport.feePer': 'month', 'transport.slabs': [{ key: 'e2e-near', name: 'E2E near', amount: 900 }] });
+  try {
+    // A route with riders (only those can be billed), whatever order the cards come in.
+    const view = await call('/v1/transport', { token: await liveToken(adminStore), school: slug });
+    const route = view.routes.find((r) => r.riders > 0).name;
+    await p.goto(A('/transport'), { waitUntil: 'networkidle' });
+    const card = p.locator('.card').filter({ has: p.getByRole('heading', { name: route, exact: true }) }).filter({ has: p.getByRole('button', { name: 'Edit', exact: true }) });
+    await card.getByRole('button', { name: 'Edit', exact: true }).click();
+    const d = p.getByRole('dialog');
+    // Each stop has its band; the first stop's is set.
+    await d.getByLabel('Band').first().click();
+    await p.getByRole('option', { name: 'E2E near · ₹900', exact: true }).click();
+    await d.getByRole('button', { name: 'Save route' }).click();
+    await expectVisible(p.getByText(new RegExp(`${route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} was saved`)), 'the saved route');
+    await expectVisible(p.getByText('E2E near').first(), 'the stop’s band on its card');
+    // The accountant bills the route's riders: each for the months they rode.
+    const acc = await p.context().browser().newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await signInContext(acc, staffAs.accountant);
+    const q = await acc.newPage();
+    await q.goto(A('/transport'), { waitUntil: 'networkidle' });
+    await q.locator('.card').filter({ has: q.getByRole('heading', { name: route, exact: true }) }).getByRole('button', { name: 'Bill riders' }).click();
+    const b = q.getByRole('dialog');
+    await expectVisible(b.getByText(/billed by their stop’s band, for each month they rode/), 'how riders are billed');
+    await b.getByLabel('Fee name').fill(`E2E bus ${Date.now() % 100000}`);
+    await b.getByLabel('Due on').fill(new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10));
+    await q.keyboard.press('Tab');
+    await b.getByRole('button', { name: /^Bill / }).click();
+    await expectVisible(q.getByText(/billed, .* in all\./), 'the billed toast');
+    await acc.close();
+    // The stop goes back to the route's fee, so the band can be taken away after.
+    await card.getByRole('button', { name: 'Edit', exact: true }).click();
+    await d.getByLabel('Band').first().click();
+    await p.getByRole('option', { name: /^No band/ }).click();
+    await d.getByRole('button', { name: 'Save route' }).click();
+    await expectVisible(p.getByText(new RegExp(`${route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} was saved`)).last(), 'the route saved again');
+  } finally {
+    await settings({ 'transport.feeBy': 'route', 'transport.feePer': 'bill', 'transport.slabs': [] });
+  }
+});
+
 await flow('admin: gallery makes an album and opens it', { storage: staffAs.office }, async (p) => {
   await p.goto(A('/gallery'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'New album' }).first().click();
@@ -1198,6 +1305,25 @@ await flow('admin: staff attendance takes a mark and saves it', { storage: staff
   await expectVisible(p.getByText(/^Leave year /), 'the balances');
 });
 
+await flow('admin: payroll sets a person’s pay, works out the month and removes it again', { storage: staffAs.accountant }, async (p) => {
+  await p.goto(A('/payroll/pay'), { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: /^(Set|Change) pay$/ }).first().click();
+  const pay = p.getByRole('dialog');
+  await pay.getByLabel('Basic pay', { exact: true }).fill('20000');
+  await expectVisible(pay.getByText(/^A full month: earned /), 'the month worked out as it is typed');
+  await pay.getByRole('button', { name: 'Save', exact: true }).click();
+  await expectVisible(p.getByText(/’s pay is saved$/), 'the saved toast');
+  await p.goto(A('/payroll'), { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: 'Work out a month' }).first().click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Work it out', exact: true }).click();
+  const run = p.getByRole('dialog').filter({ hasText: /^Pay for / });
+  await expectVisible(run.getByText('Worked out', { exact: true }).first(), 'the month, worked out');
+  await expectVisible(run.getByRole('button', { name: 'Payslip', exact: true }).first(), 'its payslips');
+  await run.getByRole('button', { name: 'Remove', exact: true }).click();
+  await p.getByRole('dialog').filter({ hasText: 'Remove this month’s pay?' }).getByRole('button', { name: 'Remove', exact: true }).click();
+  await expectVisible(p.getByText('Removed', { exact: true }), 'the removed toast');
+});
+
 await flow('admin: the diary takes an entry', { storage: staffAs.classTeacher }, async (p) => {
   await p.goto(A('/diary'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Write an entry' }).first().click();
@@ -1220,8 +1346,13 @@ await flow('admin: a parent-teacher meeting is planned with its times', { storag
 await flow('admin: a visitor is signed in with a badge and shows on the roll call', { storage: staffAs.frontDesk }, async (p) => {
   await p.goto(A('/visitors'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'Sign someone in' }).first().click();
-  await p.getByRole('dialog').getByLabel('Name', { exact: true }).fill('E2E Visitor');
-  await p.getByRole('dialog').getByRole('button', { name: 'Sign in' }).click();
+  const d = p.getByRole('dialog');
+  await d.getByLabel('Name', { exact: true }).fill('E2E Visitor');
+  // The school may ask for a photo and a document before anyone goes in (visitors.require): the flow gives both.
+  await pick(p, d, 'Identity document', 1);
+  await d.getByLabel('Its number').fill('E2E-1234');
+  await d.locator('input[type=file]').setInputFiles({ name: 'e2e-visitor.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+  await d.getByRole('button', { name: 'Sign in' }).click();
   await expectVisible(p.getByText(/E2E Visitor is signed in with badge VIS-/), 'the badge number');
   await p.goto(A('/visitors/roll'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('E2E Visitor'), 'the visitor on the roll call');

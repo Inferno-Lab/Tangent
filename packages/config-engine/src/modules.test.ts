@@ -1,4 +1,4 @@
-import { CUSTOM_ENTITIES, DOC_KINDS, NUMBER_SERIES, VOCAB_CONCEPTS, WORKFLOW_PROCESSES, settingOwner, IMPORT_KINDS, MESSAGE_EVENTS, PERMISSIONS, PERMISSION_CATALOG, PERMISSION_NEEDS, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, DEFAULT_APP_LAYOUT, APP_ROLE_KEYS } from '@tangent/contracts';
+import { APPROVAL_KINDS, CUSTOM_ENTITIES, DOC_KINDS, NUMBER_SERIES, VOCAB_CONCEPTS, WORKFLOW_PROCESSES, settingOwner, IMPORT_KINDS, MESSAGE_EVENTS, PERMISSIONS, PERMISSION_CATALOG, PERMISSION_NEEDS, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, DEFAULT_APP_LAYOUT, APP_ROLE_KEYS } from '@tangent/contracts';
 import { describe, expect, it } from 'vitest';
 import { ADMIN_PAGES, APP_CATALOG, APP_ROLES, MODULES, featureByKey, moduleByKey } from './index.js';
 
@@ -66,7 +66,7 @@ describe('every piece of the product belongs to one module', () => {
     expect(missing).toEqual([]);
   });
   it('approval kinds', () => {
-    once((m) => m.approvals, ['leave', 'fee_waiver', 'admission', 'notice', 'attendance', 'photo', 'receipt_cancel', 'settings', 'staff_leave', 'gate_pass', 'certificate', 'visitor'], 'Approval kind');
+    once((m) => m.approvals, [...APPROVAL_KINDS], 'Approval kind');
   });
 });
 

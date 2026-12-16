@@ -55,3 +55,38 @@ export function slotKey(cycle: TimetableCycle, day: number): string {
   if (cycle.kind === 'ab') return `${WEEK_KEYS[(day - 1) % 7]}-${day > 7 ? 'b' : 'a'}`;
   return WEEK_KEYS[day - 1] ?? 'mon';
 }
+
+/** The weeks of a month a day of the week can be off on: the first to the fifth, or the month's last. */
+export const MONTH_WEEKS = ['1', '2', '3', '4', '5', 'last'] as const;
+export type MonthWeek = (typeof MONTH_WEEKS)[number];
+const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+
+/** What closes a school on a date, from its settings: days off every week, a day off in some weeks of the month, and dates. */
+export interface ClosedRules {
+  /** calendar.weeklyOff: closed every week on these days. */
+  weeklyOff: readonly string[];
+  /** calendar.weeksOffDay and calendar.weeksOff: closed on that day in these weeks of the month (the 2nd and 4th Saturday). */
+  weeksOffDay?: string;
+  weeksOff?: readonly string[];
+}
+
+/**
+ * Whether the school is closed on a date by its week's rules (not its holidays, which are dates): the one rule every
+ * attendance, leave, timetable, birthday and calendar count reads, so none counts a 2nd Saturday as a school day.
+ */
+export function closedByWeek(rules: ClosedRules, date: string): boolean {
+  const d = new Date(`${date}T00:00:00Z`);
+  const day = WEEKDAY_KEYS[d.getUTCDay()]!;
+  if (rules.weeklyOff.includes(day)) return true;
+  if (!rules.weeksOffDay || rules.weeksOffDay !== day || !rules.weeksOff?.length) return false;
+  const n = Math.ceil(d.getUTCDate() / 7);
+  const last = d.getUTCDate() + 7 > new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  return rules.weeksOff.includes(String(n)) || (last && rules.weeksOff.includes('last'));
+}
+
+/** The rules as a school's settings hold them. */
+export const closedRules = (v: Record<string, unknown>): ClosedRules => ({
+  weeklyOff: Array.isArray(v['calendar.weeklyOff']) ? (v['calendar.weeklyOff'] as string[]) : ['sun'],
+  weeksOffDay: typeof v['calendar.weeksOffDay'] === 'string' ? v['calendar.weeksOffDay'] : '',
+  weeksOff: Array.isArray(v['calendar.weeksOff']) ? (v['calendar.weeksOff'] as string[]) : [],
+});

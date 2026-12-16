@@ -85,6 +85,8 @@ export interface FeatureDef {
   key: string;
   name: string;
   state: CatalogueState;
+  /** Off until Tangent turns it on for a school: a way of working only some schools keep (numbered circulars). */
+  off?: boolean;
 }
 
 /**
@@ -149,15 +151,15 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'school', state: 'live', addOnPerStudentYear: 0, core: true, requires: [], backend: true,
     name: 'School', blurb: 'The dashboard, approvals, reports, the academic year, the school profile and its records.',
-    features: [],
+    features: [{ key: 'school.options', name: 'Options and streams', state: 'live' }],
     pages: [
       P('dash', 'Dashboard', 'dashboard', 'G D', '/', 'Home', []),
       P('appr', 'Approvals', 'approvals', 'G Q', '/approvals', 'Home', ['approvals.read'], { settings: ['workflows.steps', 'approvals.inApp'], tabs: [{ key: 'waiting', label: 'Waiting for me' }, { key: 'sent', label: 'Sent by me' }, { key: 'decided', label: 'Decided' }] }),
       P('forms', 'Forms', 'forms', 'G K', '/forms', 'Home', ['forms.read']),
-      P('rep', 'Reports', 'reports', 'G R', '/reports', 'Home', ['reports.read'], { tabs: [{ key: 'attendance', label: 'Attendance', feature: 'attendance', anyOf: ['attendance.read'] }, { key: 'money', label: 'Money', feature: 'fees', anyOf: ['fees.read'] }, { key: 'learning', label: 'Learning', anyOf: ['exams.read', 'homework.read'] }, { key: 'people', label: 'People', anyOf: ['students.read'] }] }),
+      P('rep', 'Reports', 'reports', 'G R', '/reports', 'Home', ['reports.read'], { tabs: [{ key: 'attendance', label: 'Attendance', feature: 'attendance', anyOf: ['attendance.read'] }, { key: 'money', label: 'Money', feature: 'fees', anyOf: ['fees.read'] }, { key: 'learning', label: 'Learning', anyOf: ['exams.read', 'homework.read'] }, { key: 'people', label: 'People', anyOf: ['students.read'] }, { key: 'registers', label: 'Registers' }, { key: 'government', label: 'Government' }], settings: ['reports.registers'] }),
       P('year', 'Academic year', 'year', 'G Y', '/year', 'School', ['settings.read', 'setup.write', 'year.manage'], {
-        settings: ['calendar.weeklyOff', 'calendar.weekStarts', 'classes.mediums', 'dashboard.rollClasses', 'classes.schoolEdits', 'calendar.schoolEdits'],
-        tabs: [{ key: 'terms', label: 'Years and terms' }, { key: 'holidays', label: 'Holidays' }, { key: 'classes', label: 'Classes' }, { key: 'subjects', label: 'Subjects' }, { key: 'bells', label: 'Bell times' }, { key: 'year-end', label: 'Year-end', anyOf: ['year.manage'] }],
+        settings: ['calendar.weeklyOff', 'calendar.weeksOffDay', 'calendar.weeksOff', 'calendar.studentsAway', 'calendar.weekStarts', 'classes.mediums', 'classes.subjectKinds', 'classes.wings', 'dashboard.rollClasses', 'classes.schoolEdits', 'calendar.schoolEdits', 'year.rollOrder'],
+        tabs: [{ key: 'terms', label: 'Years and terms' }, { key: 'holidays', label: 'Holidays' }, { key: 'classes', label: 'Classes' }, { key: 'subjects', label: 'Subjects' }, { key: 'options', label: 'Options', feature: 'school.options', anyOf: ['students.read'] }, { key: 'bells', label: 'Bell times' }, { key: 'year-end', label: 'Year-end', anyOf: ['year.manage'] }],
       }),
       P('profile', 'School profile', 'setup', 'G ,', '/profile', 'School', ['settings.read'], {
         // Sign-in, the app, messages and the privacy notice are Tangent's (TANGENT_GROUPS): the console sets them.
@@ -168,12 +170,12 @@ export const MODULES: ModuleManifest[] = localized([
       P('move', 'Moving in', 'moving', 'G U', '/moving-in', 'School', ['setup.write'], { untilLive: true }),
     ],
     app: [A('dock', 'home', 'Home', EVERYONE)],
-    settings: ['classes.schoolEdits', 'classes.mediums', 'calendar.weeklyOff', 'calendar.weekStarts', 'calendar.schoolEdits', 'dashboard.rollClasses', 'workflows.steps', 'approvals.inApp', 'roles.schoolEdits'],
+    settings: ['year.rollOrder', 'classes.schoolEdits', 'classes.mediums', 'classes.subjectKinds', 'classes.wings', 'calendar.weeklyOff', 'calendar.weeksOffDay', 'calendar.weeksOff', 'calendar.studentsAway', 'calendar.weekStarts', 'calendar.schoolEdits', 'dashboard.rollClasses', 'reports.registers', 'workflows.steps', 'approvals.inApp', 'roles.schoolEdits'],
     permissions: ['approvals.read', 'approvals.decide', 'settings.read', 'settings.manage', 'privacy.manage', 'audit.read', 'reports.read', 'setup.write', 'year.manage', 'forms.read', 'forms.manage'],
     messages: ['privacy.answered', 'approval.waiting', 'approval.new', 'form.open'],
-    imports: ['years', 'terms', 'reporting_periods', 'holidays', 'subjects', 'periods', 'classes'],
+    imports: ['years', 'terms', 'reporting_periods', 'holidays', 'subjects', 'periods', 'classes', 'class_subjects', 'options', 'student_options'],
     approvals: ['settings'],
-    blocks: { workflows: [], templates: [], series: [], entities: [], vocabulary: ['principal', 'term'] },
+    blocks: { workflows: [], templates: [], series: [], entities: ['school'], vocabulary: ['principal', 'term'] },
     flows: [
       F('Someone decides a request the school’s steps send them; one that waits too long is escalated', ['approvals.read', 'approvals.decide'], ['approvals.read'], { tells: ['approval.new', 'approval.waiting'] }),
       F('A risky change to the school’s settings waits for a second person', ['settings.manage'], ['settings.read'], { decided: 'settings' }),
@@ -188,25 +190,27 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'people', state: 'live', addOnPerStudentYear: 0, core: true, requires: ['school'], backend: true,
     name: 'People', blurb: 'Students, guardians and staff.',
-    features: [{ key: 'people.admissions', name: 'Admissions', state: 'live' }, { key: 'people.udise', name: 'UDISE+ export', state: 'planned' }], // india-pack: India's statutory census export.
+    features: [{ key: 'people.admissions', name: 'Admissions', state: 'live' }, { key: 'people.serviceBook', name: 'Staff service book', state: 'live' }, { key: 'people.corrections', name: 'Corrections from families', state: 'live', off: true }, { key: 'people.returns', name: 'Government returns', state: 'planned' }], // Each country's statutory returns, built from the standard fields.
     pages: [
       P('stu', 'Students', 'students', 'G S', '/students', 'People', ['students.read'], { tabs: [{ key: 'list', label: 'Students' }, { key: 'app', label: 'On the app' }] }),
-      P('staff', 'Staff', 'staff', 'G F', '/staff', 'People', ['staff.read']),
-      P('adm', 'Admissions', 'admissions', 'G M', '/admissions', 'People', ['admissions.read'], { feature: 'people.admissions', settings: ['admissions.sources', 'admissions.stages', 'admissions.onlineForm'] }),
+      P('staff', 'Staff', 'staff', 'G F', '/staff', 'People', ['staff.read'], { settings: ['staff.qualifications', 'staff.documents'] }),
+      P('adm', 'Admissions', 'admissions', 'G M', '/admissions', 'People', ['admissions.read'], { feature: 'people.admissions', settings: ['admissions.sources', 'admissions.stages', 'admissions.onlineForm', 'admissions.applicationFee', 'admissions.acceptDays', 'admissions.ageCutoff', 'admissions.ageRules', 'admissions.seats', 'admissions.categories', 'admissions.points'] }),
     ],
     app: [A('dock', 'academics', 'Academics', FAMILY), A('dock', 'classes', 'My classes', ['teacher'])],
-    settings: ['vocab.words', 'people.nameOrder', 'people.admissionNumber', 'people.admissionStart', 'people.houses', 'students.required', 'lists.genders', 'lists.relationships', 'lists.bloodGroups', 'fields.custom', 'people.addressFormat', 'letters.family', 'letters.student', 'admissions.sources', 'admissions.stages', 'admissions.onlineForm'],
+    settings: ['vocab.words', 'people.nameOrder', 'people.admissionNumber', 'people.admissionStart', 'people.houses', 'students.required', 'students.correctable', 'lists.genders', 'lists.relationships', 'lists.bloodGroups', 'fields.custom', 'people.addressFormat', 'letters.family', 'letters.student', 'admissions.sources', 'admissions.stages', 'admissions.onlineForm', 'admissions.applicationFee', 'admissions.acceptDays', 'admissions.ageCutoff', 'admissions.ageRules', 'admissions.seats', 'admissions.categories', 'admissions.points', 'staff.qualifications', 'staff.documents'],
     permissions: ['students.read', 'students.write', 'students.contacts', 'staff.read', 'staff.write', 'classes.all', 'admissions.read', 'admissions.write'],
-    messages: ['admissions.offer', 'admissions.stage', 'admissions.received', 'family.invite', 'student.invite', 'staff.invite', 'office.message', 'student.birthday'],
+    messages: ['admissions.offer', 'admissions.stage', 'admissions.received', 'family.invite', 'student.invite', 'staff.invite', 'office.message', 'student.birthday', 'staff.documentDue', 'student.corrected', 'student.notCorrected'],
     imports: ['staff', 'students', 'contacts', 'admissions'],
-    approvals: ['admission', 'photo'],
+    approvals: ['admission', 'photo', 'correction'],
     flows: [
       F('Students are added and kept with their families; families are invited to the app', ['students.write'], ['students.read', 'students.contacts', 'classes.all'], { tells: ['family.invite', 'student.invite', 'office.message', 'student.birthday'] }),
       F('A family sends a new photo of their child, and the school decides', ['family'], ['students.read'], { decided: 'photo' }),
+      F('A family asks to correct their child’s record (the name, the date of birth…); the school’s steps decide and the record changes', ['family'], ['students.read', 'family'], { decided: 'correction', tells: ['student.corrected', 'student.notCorrected'] }),
       F('Staff are added, given roles and invited', ['staff.write'], ['staff.read'], { tells: ['staff.invite'] }),
+      F('A member of staff’s service book is kept: qualifications, confirmation, increments, transfers and documents, with reminders before one runs out', ['staff.write'], ['staff.write', 'staff'], { tells: ['staff.documentDue'] }),
       F('An enquiry becomes an application and an offer, and the child is enrolled', ['admissions.write', 'family'], ['admissions.read', 'family'], { decided: 'admission', tells: ['admissions.received', 'admissions.stage', 'admissions.offer'] }),
     ],
-    blocks: { workflows: ['admission', 'photo'], templates: [], series: ['people.admissionNumber'], entities: ['student', 'staff'], vocabulary: ['student', 'guardian', 'teacher', 'class', 'section', 'house', 'rollNumber', 'admissionNumber'] },
+    blocks: { workflows: ['admission', 'photo', 'correction'], templates: [], series: ['people.admissionNumber'], entities: ['student', 'guardian', 'staff'], vocabulary: ['student', 'guardian', 'teacher', 'class', 'section', 'house', 'rollNumber', 'admissionNumber'] },
     dashboard: [
       { kind: 'new', key: 'addStudent', label: 'Add student', blurb: 'A new student and their family', to: '/students?add=1', keys: 'N S', icon: 'students', anyOf: ['students.write'] },
     ],
@@ -217,6 +221,7 @@ export const MODULES: ModuleManifest[] = localized([
     features: [
       { key: 'attendance.parentAlerts', name: 'Absence alerts to families', state: 'live' }, { key: 'attendance.teacherApp', name: 'Teachers mark from the app', state: 'live' },
       { key: 'attendance.periodWise', name: 'Attendance every period', state: 'live' },
+      { key: 'attendance.condonation', name: 'Families ask to excuse low attendance', state: 'live' },
       { key: 'attendance.biometric', name: 'Biometric and RFID', state: 'planned' },
     ],
     pages: [P('att', 'Attendance', 'attendance', 'G A', '/attendance', 'Teach', ['attendance.read'], { tabs: [{ key: 'roll', label: 'Roll call' }, { key: 'periods', label: 'Every period', feature: 'attendance.periodWise' }, { key: 'leave', label: 'Leave requests', anyOf: ['approvals.read'] }] })],
@@ -226,15 +231,16 @@ export const MODULES: ModuleManifest[] = localized([
     ],
     settings: ['attendance.notifyParents', 'attendance.rollBy', 'attendance.registers', 'attendance.pmFrom', 'attendance.lockAfterDays', 'attendance.remindAt', 'attendance.goalPct', 'attendance.persistentPct', 'attendance.statuses', 'leave.reasons'],
     permissions: ['attendance.read', 'attendance.mark'],
-    messages: ['attendance.absent', 'attendance.corrected', 'attendance.reminder', 'leave.decided'],
+    messages: ['attendance.absent', 'attendance.corrected', 'attendance.reminder', 'leave.decided', 'attendance.condoned', 'attendance.notCondoned'],
     imports: ['attendance'],
-    approvals: ['leave', 'attendance'],
+    approvals: ['leave', 'attendance', 'condonation'],
     flows: [
       F('The class teacher takes the daily roll call (the school says who); families hear of an absence', ['attendance.mark'], ['attendance.read', 'family'], { tells: ['attendance.absent', 'attendance.corrected', 'attendance.reminder'] }),
       F('A family asks for a child’s leave and the class teacher decides', ['family'], ['attendance.read', 'family'], { decided: 'leave', tells: ['leave.decided'] }),
       F('Classes that have not taken their roll call are reminded', ['attendance.read', 'classes.all'], ['attendance.read'], { decided: 'attendance' }),
+      F('A family asks the school to excuse a child’s attendance below the minimum, so the child may sit the finals; the school’s steps decide', ['family'], ['attendance.read', 'family'], { decided: 'condonation', tells: ['attendance.condoned', 'attendance.notCondoned'] }),
     ],
-    blocks: { workflows: ['leave'], templates: [], series: [], entities: [], vocabulary: [] },
+    blocks: { workflows: ['leave', 'condonation'], templates: [], series: [], entities: [], vocabulary: [] },
     dashboard: [
       { kind: 'widget', key: 'rolls', label: 'Class rolls', blurb: 'Attendance of each class today' },
       { kind: 'new', key: 'markAttendance', label: 'Mark attendance', blurb: 'Today’s roll call', to: '/attendance', keys: 'N A', icon: 'attendance', anyOf: ['attendance.mark'] },
@@ -243,13 +249,13 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'timetable', state: 'live', addOnPerStudentYear: 40, requires: ['people'], backend: true,
     name: 'Timetable', blurb: 'Weekly periods, clashes and cover.',
-    features: [{ key: 'timetable.cover', name: 'Cover for absent teachers', state: 'live' }],
+    features: [{ key: 'timetable.cover', name: 'Cover for absent teachers', state: 'live' }, { key: 'timetable.generate', name: 'Make the timetable for the school', state: 'live' }],
     pages: [P('tt', 'Timetable', 'timetable', 'G T', '/timetable', 'Teach', ['timetable.read'], { tabs: [{ key: 'grid', label: 'Timetable' }, { key: 'rooms', label: 'Rooms' }] })],
     app: [
       A('dock', 'timetable', 'Timetable', ['parent', 'student', 'teacher']), A('home', 'dayRibbon', 'Today’s timetable', ['parent', 'student', 'teacher']),
       A('quick', 'timetable', 'Timetable', FAMILY),
     ],
-    settings: ['timetable.cycle', 'timetable.schoolEdits'],
+    settings: ['timetable.cycle', 'timetable.weeklyLimit', 'timetable.overLimit', 'timetable.maxInARow', 'timetable.maxADay', 'timetable.shortDays', 'timetable.schoolEdits'],
     permissions: ['timetable.read', 'timetable.edit', 'timetable.publish'],
     messages: ['timetable.published', 'timetable.cover'],
     imports: ['timetable'],
@@ -264,16 +270,17 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'homework', state: 'live', addOnPerStudentYear: 40, requires: ['people'], backend: true,
     name: 'Homework', blurb: 'Set, hand in, grade and review homework.',
-    features: [{ key: 'homework.onlineSubmission', name: 'Hand in from the app', state: 'live' }, { key: 'homework.grading', name: 'Grades and feedback', state: 'live' }],
+    features: [{ key: 'homework.onlineSubmission', name: 'Hand in from the app', state: 'live' }, { key: 'homework.grading', name: 'Grades and feedback', state: 'live' },
+      { key: 'homework.holiday', name: 'Holiday homework, set for a break', state: 'live' }],
     pages: [P('hw', 'Homework', 'homework', 'G H', '/homework', 'Teach', ['homework.read'])],
     app: [
       A('dock', 'homework', 'Homework', FAMILY), A('home', 'homework', 'Homework to do', FAMILY), A('quick', 'homework', 'Homework', FAMILY),
       A('quick', 'assignHomework', 'Set homework', ['teacher']), A('quick', 'grade', 'Grade', ['teacher'], 'homework.grading'),
     ],
-    settings: ['homework.goalPct', 'homework.showClassProgress', 'homework.handedInBy', 'homework.handInWith', 'homework.defaultDueDays', 'homework.marked', 'homework.defaultMarks'],
+    settings: ['homework.goalPct', 'homework.showClassProgress', 'homework.handedInBy', 'homework.handInWith', 'homework.defaultDueDays', 'homework.marked', 'homework.defaultMarks', 'homework.setBy', 'homework.busyDay'],
     permissions: ['homework.read', 'homework.write'],
     messages: ['homework.new', 'homework.graded', 'homework.returned'],
-    imports: [],
+    imports: ['homework'],
     approvals: [],
     flows: [
       F('Homework is set, handed in from the app and graded', ['homework.write', 'family'], ['homework.read', 'family'], { tells: ['homework.new', 'homework.graded', 'homework.returned'] }),
@@ -285,21 +292,25 @@ export const MODULES: ModuleManifest[] = localized([
     key: 'exams', state: 'live', addOnPerStudentYear: 60, requires: ['people'], backend: true,
     name: 'Exams and results', blurb: 'The exam timetable, marks, results and report cards.',
     features: [
-      { key: 'exams.resultsInApp', name: 'Results in the app', state: 'live' }, { key: 'exams.reportCards', name: 'Report cards in board formats', state: 'planned' },
-      { key: 'exams.hpc', name: 'NEP Holistic Progress Card', state: 'planned' },
+      { key: 'exams.resultsInApp', name: 'Results in the app', state: 'live' }, { key: 'exams.reportCards', name: 'The year’s result and report cards', state: 'live' },
+      { key: 'exams.hpc', name: 'Areas rated beside the marks', state: 'live' }, { key: 'exams.admitCards', name: 'Admit cards', state: 'live' },
+      { key: 'exams.seating', name: 'Seating plans', state: 'live' },
     ],
-    pages: [P('ex', 'Exams', 'exams', 'G X', '/exams', 'Teach', ['exams.read'])],
+    pages: [P('ex', 'Exams', 'exams', 'G X', '/exams', 'Teach', ['exams.read'], { tabs: [{ key: 'exams', label: 'Exams' }, { key: 'year-results', label: 'The year’s result', feature: 'exams.reportCards' }] })],
     app: [A('home', 'nextExam', 'Next exam', FAMILY), A('quick', 'enterMarks', 'Enter marks', ['teacher'])],
-    settings: ['exams.types', 'exams.weights', 'exams.bestOf', 'exams.remarks', 'results.showRank', 'results.rankWithin', 'results.rounding', 'results.decimals', 'grading.scale', 'grading.passPct', 'grading.schemes', 'exams.defaultMaxMarks', 'exams.leadDays'],
+    settings: ['exams.types', 'exams.weights', 'exams.bestOf', 'exams.structures', 'results.areas', 'results.card', 'exams.remarks', 'results.showRank', 'results.rankWithin', 'results.rounding', 'results.decimals', 'grading.scale', 'grading.passPct', 'grading.schemes', 'exams.defaultMaxMarks', 'exams.marksBy', 'approvals.results', 'exams.recheckDays', 'exams.recheckFee', 'exams.reevaluation', 'exams.reevaluationFee', 'exams.leadDays'],
     permissions: ['exams.read', 'exams.write', 'exams.publish'],
-    messages: ['exam.timetable', 'exam.results', 'exam.reopened'],
+    messages: ['exam.timetable', 'exam.results', 'exam.reopened', 'exam.recheck', 'exam.recheckDeclined', 'exam.rechecked'],
     imports: ['marks'],
-    approvals: [],
+    approvals: ['results', 'recheck'],
     flows: [
       F('An exam is scheduled and its teachers enter marks', ['exams.write'], ['exams.read', 'family'], { tells: ['exam.timetable'] }),
+      F('The year’s result is made from the exams, checked and sent to families', ['exams.publish'], ['exams.read', 'family'], { tells: ['exam.results'] }),
       F('Results are published to families, and reopened with a reason', ['exams.publish'], ['exams.read', 'family'], { tells: ['exam.results', 'exam.reopened'] }),
+      F('Where the school checks results first, the people in its results steps decide before families see them', ['exams.publish'], ['exams.read'], { decided: 'results', tells: ['exam.results'] }),
+      F('A family asks for a subject’s marks to be rechecked; once the school accepts, that mark is corrected and the family told', ['family'], ['exams.read', 'family'], { decided: 'recheck', tells: ['exam.recheck', 'exam.recheckDeclined', 'exam.rechecked'] }),
     ],
-    blocks: { workflows: [], templates: ['reportCard'], series: [], entities: [], vocabulary: ['reportCard'] },
+    blocks: { workflows: ['results', 'recheck', 'reevaluation'], templates: ['reportCard', 'admitCard'], series: [], entities: [], vocabulary: ['reportCard'] },
     dashboard: [{ kind: 'new', key: 'scheduleExam', label: 'Schedule an exam', blurb: 'Dates and subjects for a class', to: '/exams?new=1', keys: 'N E', icon: 'exams', anyOf: ['exams.write'] }],
   },
   {
@@ -307,16 +318,16 @@ export const MODULES: ModuleManifest[] = localized([
     name: 'Fees', blurb: 'Fee structures, invoices, payments, receipts and reminders.',
     features: [
       { key: 'fees.onlinePayment', name: 'Families pay in the app', state: 'live' }, { key: 'fees.reminders', name: 'Fee reminders', state: 'live' },
-      { key: 'fees.lateFines', name: 'Late fines', state: 'live' }, { key: 'fees.concessions', name: 'Concession rules', state: 'planned' },
-      { key: 'fees.taxReceipts', name: 'Tax receipts', state: 'live' }, { key: 'fees.refunds', name: 'Refunds', state: 'live' }, { key: 'fees.tally', name: 'Tally export', state: 'planned' },
+      { key: 'fees.lateFines', name: 'Late fines', state: 'live' }, { key: 'fees.concessions', name: 'Concession rules', state: 'live' },
+      { key: 'fees.taxReceipts', name: 'Tax receipts', state: 'live' }, { key: 'fees.refunds', name: 'Refunds', state: 'live' }, { key: 'fees.taxStatement', name: 'Fee certificates for tax', state: 'live' }, { key: 'fees.tally', name: 'Tally export', state: 'planned' },
     ],
     pages: [P('fee', 'Fees', 'fees', 'G E', '/fees', 'Money', ['fees.read'], {
       tabs: [{ key: 'overview', label: 'Overview' }, { key: 'invoices', label: 'Invoices' }, { key: 'receipts', label: 'Receipts' }, { key: 'online', label: 'Online payments', feature: 'fees.onlinePayment' }, { key: 'structure', label: 'Fee structure' }],
     })],
     app: [A('dock', 'fees', 'Fees', ['parent']), A('home', 'dueStack', 'Fees due', ['parent']), A('quick', 'payFees', 'Pay fees', ['parent'], 'fees.onlinePayment')],
     settings: [
-      'fees.receiptPrefix', 'fees.receiptStart', 'fees.receiptNote', 'fees.paymentMethods', 'fees.categories', 'fees.lateFeePct', 'fees.lateRule', 'fees.remindDaysBefore', 'fees.reminderDays', 'tax.name', 'tax.number', 'tax.numberLabel',
-      'tax.code', 'tax.codeLabel', 'tax.ratePct', 'tax.inclusive', 'tax.split', 'tax.heads', 'fees.refundApprovalAbove', 'fees.dailyTarget', 'feeStructures.schoolEdits',
+      'fees.receiptPrefix', 'fees.receiptStart', 'fees.receiptNote', 'fees.paymentMethods', 'fees.categories', 'fees.plans', 'fees.concessions', 'fees.concessionsAddUp', 'fees.advances', 'fees.bounceCharge', 'fees.lateFeePct', 'fees.lateRule', 'fees.remindDaysBefore', 'fees.reminderDays', 'tax.name', 'tax.number', 'tax.numberLabel',
+      'tax.code', 'tax.codeLabel', 'tax.ratePct', 'tax.inclusive', 'tax.split', 'tax.heads', 'tax.headRates', 'tax.yearStarts', 'fees.taxStatementHeads', 'fees.taxStatementTitle', 'fees.taxStatementNote', 'fees.refundApprovalAbove', 'fees.dailyTarget', 'feeStructures.schoolEdits',
     ],
     permissions: ['fees.read', 'fees.collect', 'fees.waive', 'fees.refund', 'fees.setup'],
     messages: ['fees.reminder', 'fees.overdue', 'fees.receipt', 'fees.receiptCancelled', 'fees.refunded'],
@@ -329,7 +340,7 @@ export const MODULES: ModuleManifest[] = localized([
       F('A receipt is cancelled, by a second person', ['fees.collect', 'fees.refund'], ['fees.read', 'family'], { decided: 'receipt_cancel', tells: ['fees.receiptCancelled'] }),
       F('An online payment is refunded', ['fees.refund'], ['fees.read', 'family'], { tells: ['fees.refunded'] }),
     ],
-    blocks: { workflows: ['fee_waiver', 'receipt_cancel'], templates: ['receipt'], series: ['fees.receiptPrefix'], entities: [], vocabulary: ['fees'] },
+    blocks: { workflows: ['fee_waiver', 'receipt_cancel'], templates: ['receipt', 'feeStatement'], series: ['fees.receiptPrefix'], entities: [], vocabulary: ['fees'] },
     dashboard: [
       { kind: 'widget', key: 'fees', label: 'Fees by type', blurb: 'What each kind of fee has collected' },
       { kind: 'new', key: 'collectFee', label: 'Collect a fee', blurb: 'Record a payment at the desk', to: '/fees?collect=1', keys: 'N F', icon: 'fees', anyOf: ['fees.collect'] },
@@ -338,13 +349,13 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'notices', state: 'live', addOnPerStudentYear: 20, requires: [], backend: true,
     name: 'Notices', blurb: 'Announcements to families and staff: scheduled, acknowledged and approved.',
-    features: [{ key: 'notices.teacherPosts', name: 'Teachers post from the app', state: 'live' }],
+    features: [{ key: 'notices.teacherPosts', name: 'Teachers post from the app', state: 'live' }, { key: 'notices.numbered', name: 'Numbered circulars', state: 'live', off: true }],
     pages: [P('notice', 'Notices', 'notices', 'G N', '/notices', 'Reach', ['notices.read'])],
     app: [
       A('dock', 'notices', 'Notices', ['parent', 'student', 'teacher']), A('home', 'notices', 'Latest notices', ['parent', 'student', 'teacher']),
       A('quick', 'postNotice', 'Post a notice', ['teacher'], 'notices.teacherPosts'),
     ],
-    settings: ['approvals.notice', 'notices.categories'],
+    settings: ['approvals.notice', 'notices.categories', 'notices.number'],
     permissions: ['notices.read', 'notices.write', 'notices.publish', 'notices.pin'],
     messages: ['notice.published', 'notice.reminder'],
     imports: [],
@@ -352,7 +363,7 @@ export const MODULES: ModuleManifest[] = localized([
     flows: [
       F('A notice is written, approved where the school asks, published and pinned', ['notices.write', 'notices.publish', 'notices.pin'], ['notices.read', 'family', 'staff'], { decided: 'notice', tells: ['notice.published', 'notice.reminder'] }),
     ],
-    blocks: { workflows: ['notice'], templates: [], series: [], entities: [], vocabulary: [] },
+    blocks: { workflows: ['notice'], templates: [], series: ['notices.number'], entities: [], vocabulary: [] },
     dashboard: [{ kind: 'new', key: 'postNotice', label: 'Post a notice', blurb: 'To families, a class or staff', to: '/notices?new=1', keys: 'N N', icon: 'notices', anyOf: ['notices.write'] }],
   },
   {
@@ -378,7 +389,7 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'events', state: 'live', addOnPerStudentYear: 20, requires: [], backend: true,
     name: 'Events', blurb: 'The school calendar, events and RSVPs.',
-    features: [{ key: 'events.rsvp', name: 'RSVPs from families', state: 'live' }],
+    features: [{ key: 'events.rsvp', name: 'RSVPs from families', state: 'live' }, { key: 'events.results', name: 'Participants, winners and house places', state: 'live' }],
     pages: [P('evt', 'Events', 'events', 'G V', '/events', 'Reach', ['events.read'])],
     app: [
       A('dock', 'events', 'Events', ['parent', 'student', 'teacher']), A('home', 'events', 'Coming up', ['parent', 'student', 'teacher']),
@@ -391,6 +402,7 @@ export const MODULES: ModuleManifest[] = localized([
     approvals: [],
     flows: [
       F('An event goes on the calendar and families say whether they are coming', ['events.write', 'family'], ['events.read', 'family'], { tells: ['event.created', 'event.changed', 'event.cancelled'] }),
+      F('Who took part and who won is kept for each event, by house', ['events.write'], ['events.read']),
     ],
     blocks: { workflows: [], templates: [], series: [], entities: [], vocabulary: [] },
     dashboard: [],
@@ -418,7 +430,7 @@ export const MODULES: ModuleManifest[] = localized([
     features: [{ key: 'library.reservations', name: 'Reserve and renew from the app', state: 'live' }],
     pages: [P('lib', 'Library', 'library', 'G B', '/library', 'Campus', ['library.read'], { tabs: [{ key: 'books', label: 'Books' }, { key: 'loans', label: 'Loans' }, { key: 'waiting', label: 'Waiting' }] })],
     app: [A('dock', 'library', 'Library', ['parent', 'student', 'teacher'])],
-    settings: ['library.loanDays', 'library.finePerDay', 'library.maxRenewals', 'library.maxLoans', 'library.staffMaxLoans', 'library.itemTypes', 'library.typeRules', 'library.memberTypes', 'library.fineGraceDays', 'library.fineCap', 'library.finesTo'],
+    settings: ['library.loanDays', 'library.finePerDay', 'library.maxRenewals', 'library.maxLoans', 'library.staffMaxLoans', 'library.itemTypes', 'library.typeRules', 'library.memberTypes', 'library.fineGraceDays', 'library.fineCap', 'library.finesTo', 'library.accessionPrefix', 'library.classification', 'library.lostTimes'],
     permissions: ['library.read', 'library.write'],
     messages: ['library.ready', 'library.overdue', 'library.cancelled'],
     imports: ['library_books', 'library_loans'],
@@ -437,13 +449,14 @@ export const MODULES: ModuleManifest[] = localized([
       tabs: [{ key: 'routes', label: 'Routes' }, { key: 'riders', label: 'Riders' }, { key: 'live', label: 'Live bus', feature: 'transport.liveBus' }],
     })],
     app: [A('dock', 'transport', 'Transport', FAMILY), A('dock', 'trips', 'Trips', ['driver'], 'transport.liveBus')],
-    settings: ['transport.nearMinutes', 'transport.sessions', 'transport.familyCalls'],
+    settings: ['transport.nearMinutes', 'transport.sessions', 'transport.feeBy', 'transport.slabs', 'transport.feePer', 'transport.familyCalls', 'transport.needsAttendant', 'transport.attendantGender', 'transport.documents'],
     permissions: ['transport.read', 'transport.write'],
-    messages: ['bus.near', 'bus.late', 'bus.dropped'],
+    messages: ['bus.near', 'bus.late', 'bus.dropped', 'transport.documentDue'],
     imports: ['transport_routes', 'transport'],
     approvals: [],
     flows: [
       F('Routes, stops, buses and drivers are set, and riders put on them', ['transport.write'], ['transport.read', 'family']),
+      F('The papers of each bus, its driver and attendant are kept with when they run out; the office and the driver are reminded first', ['transport.write'], ['transport.read', 'driver'], { tells: ['transport.documentDue'] }),
       F('The driver runs the day’s trips and families follow the bus', ['driver'], ['transport.read', 'family'], { tells: ['bus.near', 'bus.late', 'bus.dropped'] }),
     ],
     blocks: { workflows: [], templates: [], series: [], entities: [], vocabulary: [] },
@@ -476,10 +489,10 @@ export const MODULES: ModuleManifest[] = localized([
     features: [],
     pages: [P('diary', 'Diary', 'diary', 'G W', '/diary', 'Teach', ['diary.read', 'diary.write'])],
     app: [A('dock', 'diary', 'Diary', FAMILY), A('home', 'diary', 'Today’s diary', FAMILY), A('quick', 'writeDiary', 'Write the diary', ['teacher'])],
-    settings: ['diary.kinds', 'diary.writers', 'diary.ack'],
+    settings: ['diary.kinds', 'diary.writers', 'diary.ack', 'diary.rules'],
     permissions: ['diary.read', 'diary.write'],
     messages: ['diary.entry'],
-    imports: [],
+    imports: ['diary'],
     approvals: [],
     flows: [
       F('A class’s diary is written and families acknowledge it', ['diary.write', 'family'], ['diary.read', 'family'], { tells: ['diary.entry'] }),
@@ -490,7 +503,7 @@ export const MODULES: ModuleManifest[] = localized([
   {
     key: 'ptm', state: 'live', addOnPerStudentYear: 10, requires: ['people'], backend: true,
     name: 'Parent-teacher meetings', blurb: 'Meeting days with each teacher’s slots, booked by families in the app, in person or online, with reminders.',
-    features: [],
+    features: [{ key: 'ptm.register', name: 'A register of who came', state: 'live' }],
     pages: [P('ptm', 'Meetings', 'meetings', 'G Z', '/meetings', 'Reach', ['meetings.read'])],
     app: [A('quick', 'bookMeeting', 'Book a meeting', ['parent']), A('quick', 'mySlots', 'My meeting slots', ['teacher'])],
     settings: ['ptm.remind', 'ptm.familiesCancel'],
@@ -500,6 +513,7 @@ export const MODULES: ModuleManifest[] = localized([
     approvals: [],
     flows: [
       F('A meeting day is planned and families book a time with each teacher', ['meetings.manage', 'family'], ['meetings.read', 'staff', 'family'], { tells: ['meeting.open', 'meeting.reminder', 'meeting.cancelled'] }),
+      F('Who came on the day is marked for each class, booked or not', ['meetings.read'], ['meetings.read']),
     ],
     blocks: { workflows: [], templates: [], series: [], entities: [], vocabulary: [] },
     dashboard: [],
@@ -512,7 +526,7 @@ export const MODULES: ModuleManifest[] = localized([
       tabs: [{ key: 'today', label: 'On site' }, { key: 'expected', label: 'Expected' }, { key: 'passes', label: 'Gate passes' }, { key: 'pickup', label: 'Pick-up' }, { key: 'late', label: 'Late arrivals' }, { key: 'roll', label: 'Roll call' }],
     })],
     app: [A('quick', 'gatePass', 'Leave early and pick-up', ['parent']), A('quick', 'inviteVisitor', 'Invite a visitor', ['teacher'])],
-    settings: ['visitors.purposes', 'visitors.idTypes', 'visitors.invitesNeedApproval', 'visitors.badgeNumber', 'visitors.gatePassNumber', 'visitors.passConsent', 'visitors.pickupCode'],
+    settings: ['visitors.purposes', 'visitors.idTypes', 'visitors.invitesNeedApproval', 'visitors.badgeNumber', 'visitors.gatePassNumber', 'visitors.passConsent', 'visitors.pickupCode', 'visitors.require', 'visitors.pickupNamedOnly', 'visitors.pickupPhoto'],
     permissions: ['visitors.read', 'visitors.manage'],
     messages: ['visitor.arrived', 'visitor.pass', 'gatepass.consent', 'gatepass.decided', 'pickup.done'],
     imports: ['pickup_people'],
@@ -530,19 +544,40 @@ export const MODULES: ModuleManifest[] = localized([
     features: [],
     pages: [P('cert', 'Certificates', 'certificates', 'G C', '/certificates', 'People', ['certificates.read'], { tabs: [{ key: 'requests', label: 'Requests' }, { key: 'register', label: 'Issued' }, { key: 'cards', label: 'ID cards' }] })],
     app: [A('quick', 'certificates', 'Certificates', ['parent'])],
-    settings: ['certificates.types', 'certificates.number'],
+    settings: ['certificates.types', 'certificates.dues', 'certificates.number'],
     permissions: ['certificates.read', 'certificates.issue'],
     messages: ['certificate.ready', 'certificate.declined', 'certificate.revoked'],
     imports: [],
     approvals: ['certificate'],
     flows: [
       F('A certificate is asked for, checked and issued with its QR code; ID cards are printed', ['family', 'certificates.read', 'certificates.issue'], ['certificates.read', 'family'], { decided: 'certificate', tells: ['certificate.ready', 'certificate.declined', 'certificate.revoked'] }),
+      F('Certificates are asked for an event’s children, through the school’s certificate steps', ['certificates.read'], ['certificates.read'], { decided: 'certificate' }),
     ],
-    blocks: { workflows: ['certificate'], templates: ['certificate', 'idCard'], series: ['certificates.number'], entities: [], vocabulary: [] },
+    blocks: { workflows: ['certificate', 'withdrawal'], templates: ['certificate', 'idCard'], series: ['certificates.number'], entities: [], vocabulary: [] },
+    dashboard: [],
+  },
+  {
+    key: 'payroll', state: 'live', addOnPerStudentYear: 40, requires: ['people'], backend: true,
+    name: 'Payroll', blurb: 'Each person’s pay by the school’s heads, the deductions the law asks for, the month’s run with unpaid days taken off, approved by a second person; payslips, the bank file and the year’s tax form.',
+    features: [{ key: 'payroll.appSlips', name: 'Payslips in the app', state: 'live' }],
+    pages: [P('pay', 'Payroll', 'payroll', 'G ;', '/payroll', 'People', ['payroll.read'], {
+      tabs: [{ key: 'runs', label: 'Months' }, { key: 'pay', label: 'Staff pay' }],
+    })],
+    app: [A('quick', 'payslips', 'Payslips', ['teacher', 'driver'], 'payroll.appSlips')],
+    settings: ['payroll.heads', 'payroll.rules', 'payroll.dayBasis', 'payroll.secondPerson', 'payroll.bankCodeName', 'payroll.taxFormTitle', 'payroll.taxNumberField'],
+    permissions: ['payroll.read', 'payroll.manage'],
+    messages: ['payroll.paid'],
+    imports: [],
+    approvals: ['payroll'],
+    flows: [
+      F('Each member of staff’s pay is set: an amount for each head, the deductions that are not theirs, and their bank account', ['payroll.manage'], ['payroll.read']),
+      F('The month’s pay is worked out from the staff attendance register, a second person approves it, and it is paid by a bank file; each person gets their payslip', ['payroll.manage'], ['payroll.read', 'staff'], { decided: 'payroll', tells: ['payroll.paid'] }),
+      F('The year’s pay and tax form is printed for each member of staff', ['payroll.manage'], ['payroll.read']),
+    ],
+    blocks: { workflows: ['payroll'], templates: ['payslip', 'payTaxForm'], series: [], entities: [], vocabulary: [] },
     dashboard: [],
   },
   // Not built yet (features master): the switch exists so plans and prices can name them; it cannot be turned on until they ship.
-  planned('payroll', 'HR and payroll', 'Staff records, salary, payslips and statutory deductions.'),
   planned('lms', 'Study material and online tests', 'Course material, quizzes and online tests.'),
   planned('helpdesk', 'Helpdesk and grievances', 'Tickets and grievances from families and staff.'),
   planned('surveys', 'Surveys', 'Surveys and feedback forms.'),
@@ -594,9 +629,14 @@ export function activeModules(ent: Pick<EntitlementDoc, 'modules' | 'dates'>, to
 }
 
 /** Features the school has inside `modules`: built ones are on unless the console switched them off; planned ones never are. */
+/** Whether a school has a feature: what Tangent set for it, or the feature's own default (on, unless it is declared off). */
+export function featureOn(key: string, features: Record<string, boolean> | undefined): boolean {
+  return features?.[key] ?? !MODULES.some((m) => m.features.some((f) => f.key === key && f.off));
+}
+
 export function activeFeatures(ent: Pick<EntitlementDoc, 'features'>, modules: readonly string[]): string[] {
   return MODULES.filter((m) => modules.includes(m.key)).flatMap((m) => m.features)
-    .filter((f) => f.state !== 'planned' && ent.features?.[f.key] !== false).map((f) => f.key);
+    .filter((f) => f.state !== 'planned' && featureOn(f.key, ent.features)).map((f) => f.key);
 }
 
 /** Modules that would stop working if `key` were switched off. */

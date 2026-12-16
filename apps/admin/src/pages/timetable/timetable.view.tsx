@@ -24,6 +24,7 @@ export function TimetableView({ v }: { v: any }) {
             </p>
           </div>
           <div className="ha">
+          {v.openMake && <button className="btn" onClick={v.openMake}><Icon name="bolt" />{t('admin.timetable.view.make')}</button>}
           <button className="btn" onClick={v.openWeek}>{t('admin.timetable.view.a_teacher_s_or_room')}</button>
           <button className="btn" onClick={v.print}>{t('admin.timetable.view.print')}</button>
           {/* Publishing tells every family and teacher: only when there is something new to publish. */}
@@ -152,6 +153,7 @@ export function TimetableView({ v }: { v: any }) {
                   </div>
                 </div>
               </div>
+              {v.halves}
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" } as CSSProperties}>
                 {v.sel.t && <span className="chip">{v.sel.t}</span>}
                 {v.sel.r && <span className="chip">{t('admin.timetable.view.room')}{' '}{v.sel.r}</span>}

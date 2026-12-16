@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkCustom, customText, type FieldDef } from './fields.js';
+import { FieldDef, checkCustom, customText } from './fields.js';
 import { COUNTRY_PACKS } from './packs.js';
 import { setLocaleSource } from './locale.js';
 
@@ -37,5 +37,25 @@ describe('a phone answer in the school’s own fields', () => {
     expect(checkCustom(defs, { alt: '12345' }, true).errors.alt).toBeTruthy();
     expect(checkCustom(defs, { alt: '+33 6 12 34 56 78' }, true).errors).toEqual({});
     setLocaleSource(() => undefined);
+  });
+});
+
+describe('an ID document', () => {
+  const passport: FieldDef = { key: 'passport', label: 'Passport number', kind: 'text', document: true };
+  it('keeps who issued it and the day it runs out beside its number, and checks that day', () => {
+    expect(checkCustom([passport], { passport: 'A1234567', passport__by: ' Passport Office ', passport__until: '2031-05-01' }, true))
+      .toEqual({ values: { passport: 'A1234567', passport__by: 'Passport Office', passport__until: '2031-05-01' }, errors: {} });
+    expect(checkCustom([passport], { passport__until: '1 May' }, false).errors).toHaveProperty('passport__until');
+    // A field that is not a document keeps nothing else.
+    expect(checkCustom([{ ...passport, document: undefined }], { passport: 'A1', passport__by: 'X' }, true).values).toEqual({ passport: 'A1' });
+  });
+  it('is a text field, and no key of the school’s own can take its place', () => {
+    expect(FieldDef.safeParse({ ...passport, kind: 'date' }).success).toBe(false);
+    expect(FieldDef.safeParse({ key: 'passport__by', label: 'X', kind: 'text' }).success).toBe(false);
+  });
+  it('is marked in every pack that has a passport', () => {
+    for (const pack of Object.values(COUNTRY_PACKS)) {
+      for (const f of Object.values((pack['fields.custom'] ?? {}) as Record<string, FieldDef[]>).flat()) if (f.key === 'passport') expect(f.document).toBe(true);
+    }
   });
 });

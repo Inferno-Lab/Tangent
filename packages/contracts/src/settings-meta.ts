@@ -15,9 +15,32 @@ const regionName = (c: string): string => {
 
 /** How the console edits a setting. The console builds its Configuration forms from this list, so a new setting needs no new screen. */
 export type SettingKind =
-  | 'text' | 'textarea' | 'number' | 'place' | 'bool' | 'enum' | 'color' | 'time' | 'date' | 'language'
+  | 'text' | 'textarea' | 'number' | 'ownValues' | 'place' | 'bool' | 'enum' | 'color' | 'time' | 'date' | 'language'
   | 'multi' | 'appRoles' | 'appLayout' | 'appSignIn' | 'notifyRules' | 'templates' | 'classes' | 'logo'
-  | 'houses' | 'categories' | 'strings' | 'gradingScale' | 'paymentMethods' | 'attendanceMarks' | 'vocabulary' | 'list' | 'customFields' | 'workflows' | 'taxSplit' | 'addressFormat' | 'gradingSchemes' | 'documentTemplates' | 'admissionStages' | 'timetableCycle' | 'weights' | 'lateRule' | 'reminderDays' | 'hours' | 'libraryTypes' | 'libraryMembers' | 'tripSessions' | 'leaveTypes' | 'certificateTypes';
+  | 'houses' | 'rows' | 'categories' | 'strings' | 'gradingScale' | 'paymentMethods' | 'attendanceMarks' | 'vocabulary' | 'list' | 'customFields' | 'workflows' | 'reportDefs' | 'taxSplit' | 'addressFormat' | 'gradingSchemes' | 'documentTemplates' | 'admissionStages' | 'timetableCycle' | 'weights' | 'lateRule' | 'reminderDays' | 'hours' | 'libraryTypes' | 'libraryMembers' | 'tripSessions' | 'leaveTypes' | 'certificateTypes';
+
+/** One part of a row of a list setting (kind `rows`), drawn by RowsEditor: a new list needs only its schema and these. */
+export interface RowField {
+  key: string;
+  label: string;
+  help?: string;
+  example?: string;
+  /** grades: from one year group to another; pick: several of the choices; words: short words with commas; rows: a list inside the row. */
+  kind: 'text' | 'long' | 'number' | 'bool' | 'enum' | 'date' | 'grades' | 'pick' | 'words' | 'rows';
+  options?: [value: string, label: string][];
+  /** The choices are another setting's list (the kinds of exam), or the school's fee heads. */
+  from?: SettingKey | '@feeHeads';
+  min?: number;
+  max?: number;
+  decimals?: true;
+  /** What a new row starts with. */
+  start?: unknown;
+  /** Shown only while another part of the row has one of these values. */
+  when?: [key: string, values: string[]];
+  /** Its name in the school's other languages is asked for too. */
+  named?: true;
+  rows?: RowField[];
+}
 
 export interface SettingMeta {
   /** One of the school-wide groups, or the key of the module that owns the setting (config-engine's MODULES lists it there too). */
@@ -34,6 +57,8 @@ export interface SettingMeta {
   notUsedYet?: true;
   /** A list of categories whose each item can say which roles use it (kind `categories`). */
   byRole?: true;
+  /** The parts of each row (kind `rows`). */
+  rows?: RowField[];
   /** What the box shows while empty: an example of a value, never a real school's. */
   example?: string;
   /** A shape that depends on the school's country (formats.ts): checked in the box and on the server, with its own example. */
@@ -47,7 +72,7 @@ export interface SettingMeta {
  */
 export const TANGENT_SETTINGS: readonly SettingKey[] = [
   'brand.color', 'school.country', 'school.currency', 'classes.schoolEdits', 'calendar.schoolEdits', 'timetable.schoolEdits', 'feeStructures.schoolEdits', 'roles.schoolEdits',
-  'documents.templates', 'brand.logoFileId', 'homework.handInWith',
+  'documents.templates', 'brand.logoFileId', 'documents.signatureFileId', 'homework.handInWith', 'tax.yearStarts', 'fees.taxStatementHeads', 'fees.taxStatementTitle', 'fees.taxStatementNote',
 ];
 /**
  * Whole areas Tangent sets up for the school (the owner's call, 28 November 2026): how people sign in, what the app shows
@@ -82,12 +107,14 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'school.phone': { group: 'School identity', label: 'Office phone', kind: 'text', format: 'phone', help: 'The app’s Help and the transport page call it.' },
   'school.email': { group: 'School identity', label: 'Office email', kind: 'text', format: 'email', help: 'The app’s Help writes to it.' },
   'school.address': { group: 'School identity', label: 'Address', kind: 'textarea', example: '12 Park Road, Springfield', help: 'On receipts, report cards and the app’s Help.' },
+  'school.numbers': { group: 'School identity', label: 'The school’s numbers', kind: 'ownValues', help: 'Its affiliation, registration and government codes, as documents and returns print them. Which numbers are kept is under the school’s own fields.' },
   'school.language': { group: 'School identity', label: 'Default language', kind: 'language', options: LANGUAGES },
   'school.country': { group: 'School identity', label: 'Country', kind: 'enum', options: COUNTRIES.map((c) => [c, regionName(c)]), help: 'Sets the rules that follow the country: tax, IDs, phone numbers, holidays and reports to the government.' },
   'school.timezone': { group: 'School identity', label: 'Time zone', kind: 'enum', options: ZONES.map((z) => [z, z.replace(/_/g, ' ')]), help: 'The school’s “today”: attendance, due dates, reminders and every time shown.' },
   'school.locale': { group: 'School identity', label: 'How dates and numbers are written', kind: 'enum', options: LOCALES, help: 'For example 1,50,000 or 150,000, and 14 Oct or Oct 14.' },
   'school.currency': { group: 'School identity', label: 'Currency', kind: 'text', example: 'EUR', help: 'Fees, fines and receipts. Changing it does not convert amounts already recorded, so Tangent changes it.' },
   'brand.logoText': { group: 'School identity', label: 'Logo letters', kind: 'text', example: 'RS', help: 'One or two letters, until a logo image is uploaded.' },
+  'documents.signatureFileId': { group: 'School identity', label: 'The head’s signature', kind: 'logo', help: 'A PNG or JPEG of the signature on a plain background. Printed above the head’s line on certificates and report cards; without one, the line is signed by hand.' },
   'brand.logoFileId': { group: 'School identity', label: 'Logo image', kind: 'logo', help: 'A square PNG or JPEG. Shown in the admin menu, on the sign-in pages, receipts and the app.' },
   'brand.color': { group: 'Look', label: 'Brand colour', kind: 'color', help: 'Every colour of the school’s admin, sign-in pages and app is worked out from this colour’s hue (Tangent Hue), in light, dark and AMOLED. Any colour reads well: the contrast is checked for every hue.' },
   'app.roles': { group: 'The app', label: 'Who uses the app', kind: 'appRoles', help: 'A role that is off cannot sign in to the app and is told to ask the school. Staff always have the admin.' },
@@ -115,10 +142,14 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
 
   // School (the academic year)
   'approvals.inApp': { group: 'school', label: 'Staff answer requests in the app', kind: 'bool', help: 'A class teacher, line manager or anyone a step names sees what waits for them on their Home in the app and answers it there. Off: they answer in the admin (Approvals), where their role lets them.' },
+  'reports.registers': { group: 'school', label: 'Registers and the school’s own reports', kind: 'reportDefs', help: 'Each one reads a list the school keeps (students, payments, marks…) and shows the columns chosen, grouped, totalled or laid across as a register.' },
   'workflows.steps': { group: 'school', label: 'Steps for each kind of request', kind: 'workflows', help: 'Who decides each request, in order. A kind with one step is decided by anyone allowed to; add a step for a second person, a step only above an amount, and what happens when a step waits too long.' },
   'roles.schoolEdits': { group: 'school', label: 'The school makes its own roles and puts its staff in them', kind: 'bool', help: 'Off: only Tangent changes the school’s roles and who is in them. Either way, only permissions the plan includes can be given.' },
   'classes.schoolEdits': { group: 'school', label: 'The school may edit its classes, subjects and periods', kind: 'bool', help: 'Off: only Tangent changes them (Data, or the school asks).' },
   'calendar.weeklyOff': { group: 'school', label: 'Closed every week on', kind: 'multi', options: [['sun', 'Sunday'], ['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday']], help: 'Attendance, the dashboard, fee charts and the app’s calendars skip these days. Holidays are added under Academic year.' },
+  'calendar.weeksOffDay': { group: 'school', label: 'Also closed in some weeks on', kind: 'enum', options: [['', 'No such day'], ['sun', 'Sunday'], ['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday']], help: 'A day the school is closed only in some weeks of the month, such as the 2nd and 4th Saturday.' },
+  'calendar.weeksOff': { group: 'school', label: 'In these weeks of the month', kind: 'multi', options: [['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['4', '4th'], ['5', '5th'], ['last', 'The last']], help: 'With the day above: closed on, say, the 2nd and 4th of it in every month. Attendance, leave, the timetable and the app skip those days.' },
+  'calendar.studentsAway': { group: 'school', label: 'Students stay home on', kind: 'multi', options: [['staff', 'Staff days'], ['ptm', 'Parents’ meeting days'], ['exam', 'Exam days']], help: 'Days of these kinds on the calendar have no roll call and no lessons; staff still come.' },
   'calendar.weekStarts': { group: 'school', label: 'Weeks start on', kind: 'enum', options: [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']], help: 'The first column of every week grid in the admin and the app.' },
   'calendar.schoolEdits': { group: 'school', label: 'The school may edit its terms and holidays', kind: 'bool', help: 'Off: only Tangent changes them.' },
   'dashboard.rollClasses': { group: 'school', label: 'Classes on the dashboard’s roll-call card', kind: 'classes', max: 8 },
@@ -128,6 +159,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'letters.family': { group: 'people', label: 'Letter to families about the app', kind: 'textarea', example: 'Dear family, {school} now has an app…', help: 'Printed for each family from Students → On the app, with a code that opens the app. Use {school}, {student}, {class}, {guardian}, {phoneEnd}, {link} and {signIn} (how families sign in, as the app is set).' },
   'letters.student': { group: 'people', label: 'Letter to students about the app', kind: 'textarea', example: 'Dear {student}, {school} now has an app…', help: 'Printed for each student when the school uses the app for students. Use {school}, {student}, {class}, {link} and {signIn} (how students sign in, as the app is set).' },
   'students.required': { group: 'people', label: 'Fields the office must fill for a student', kind: 'multi', options: [['gender', 'Gender'], ['house', 'House'], ['admissionNo', 'Admission number'], ['bloodGroup', 'Blood group'], ['address', 'Address']], help: 'Name, class, date of birth and a guardian are always needed. These become required too when adding or editing a student. Without a required admission number, a new student takes the next in the school’s series.' },
+  'students.correctable': { group: 'people', label: 'What families may ask to correct on their child’s record', kind: 'multi', options: [['name', 'Name'], ['nameLocal', 'Name in the second script'], ['dob', 'Date of birth'], ['bloodGroup', 'Blood group']], help: 'Asked from the app when Corrections from families is on; each one goes through the school’s steps and changes the record once approved.' },
   'people.admissionNumber': { group: 'people', label: 'Admission numbers', kind: 'text', example: 'ADM-{yyyy}-{seq:4}', help: 'For a new student when none is typed in. {yyyy}/{seq:4} gives 2026/0001; ADM-{ay}-{seq} gives ADM-2026-27-1. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
   'people.admissionStart': { group: 'people', label: 'First admission number', kind: 'number', min: 1, max: 99_999_999 },
   'fields.custom': { group: 'people', label: 'The school’s own fields', kind: 'customFields', help: 'Fields the school keeps beyond Tangent’s own, on student and staff records: they appear on the forms and the record, in the import and its template. Removing a field hides it; what was written stays.' },
@@ -136,17 +168,109 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'lists.genders': { group: 'people', label: 'Genders', kind: 'list', max: 40, help: 'What the office can choose on a student’s record and in an import. Retire one rather than remove it, so records that use it keep their word.' },
   'lists.relationships': { group: 'people', label: 'How guardians are related', kind: 'list', max: 40, help: 'Mother, grandparent, carer…: chosen on each guardian of a student.' },
   'lists.bloodGroups': { group: 'people', label: 'Blood groups', kind: 'list', max: 40 },
+  'staff.qualifications': { group: 'people', label: 'Qualifications', kind: 'list', max: 60, help: 'The qualifications a service book records (a teaching degree, an eligibility test).' },
+  'staff.documents': { group: 'people', label: 'Documents kept for staff', kind: 'rows', max: 30, help: 'The papers the school keeps for each member of staff, and how many days before one runs out the office and the person are reminded.', rows: [
+    { key: 'name', label: 'Document', kind: 'text', example: 'Police verification' },
+    { key: 'remindDays', label: 'Remind this many days before', kind: 'number', min: 0, max: 365, start: 30 },
+  ] },
   'classes.mediums': { group: 'school', label: 'Mediums of instruction', kind: 'list', max: 12, help: 'The languages the school teaches in, where it has more than one (English, Gujarati, Hindi…). Each class is taught in one: set it on the class. With none, no medium is asked for or shown.' },
+  'classes.subjectKinds': { group: 'school', label: 'Kinds of subject', kind: 'list', max: 20, help: 'How the school sorts its subjects (a language, an elective, an activity). Say which kind each is under Subjects; results can then treat each kind its own way.' },
+  'year.rollOrder': { group: 'school', label: 'Roll numbers when students move up', kind: 'enum', options: [['keep', 'Keep each student’s number'], ['name', 'Number each class anew by name'], ['girlsFirst', 'Number each class anew, girls first, each by name'], ['boysFirst', 'Number each class anew, boys first, each by name'], ['admissionNo', 'Number each class anew by admission number']], help: 'Done as the promotion runs; undoing it puts the old numbers back.' },
+  'classes.wings': { group: 'school', label: 'Wings of the school', kind: 'rows', max: 12, rows: [{ key: 'name', label: 'Wing', kind: 'text', max: 40, example: 'Primary' }, { key: 'grades', label: 'Grades', kind: 'grades', start: [1, 2, 3, 4, 5] }], help: 'Groups of grades under a name (Primary, Middle). A head of a wing sees every class in it, whatever the year.' },
   'people.houses': { group: 'people', label: 'Houses', kind: 'houses', max: 12, help: 'The school’s houses and their colours, if it has them: on student profiles, the roll-call grid and the app. Students are put in a house by import or on their profile.' },
   'admissions.sources': { group: 'people', label: 'Where enquiries come from', kind: 'strings', max: 16, help: 'The choices on a new enquiry, and how Admissions counts them.' },
   'admissions.stages': { group: 'people', label: 'Admission stages', kind: 'admissionStages', help: 'The steps between an enquiry and enrolment, in order, each with what it needs: a day (a test or an interview), a score, documents to collect, and whether the family is told. Enquiry, Enrolled and Declined are always there.' },
   'admissions.onlineForm': { group: 'people', label: 'Families can apply online', kind: 'bool', help: 'A page on the school’s address where a family applies; the application lands in the first stage, with how they found the school as “Website”.' },
+  'admissions.applicationFee': { group: 'people', label: 'Application fee (in the school’s currency)', kind: 'number', min: 0, max: 100_000, help: 'Paid online after a family applies, when the school takes payments online; otherwise the office marks it paid. 0: no fee.' },
+  'admissions.acceptDays': { group: 'people', label: 'Days a family has to accept an offer', kind: 'number', min: 0, max: 90, help: 'Counted from the day a seat is offered; the board shows offers not accepted in time. 0: no deadline.' },
+  'admissions.ageCutoff': { group: 'people', label: 'Age is counted on', kind: 'text', example: '03-31', help: 'Month and day, like 03-31 for 31 March, in the year the admission year starts. Empty: ages are not checked.' },
+  'admissions.ageRules': { group: 'people', label: 'Age for each grade', kind: 'rows', max: 30, help: 'The age a child must be on that day. Over a range of grades it steps up a year a grade. An online application outside it is refused; the office sees a warning.', rows: [
+    { key: 'grades', label: 'Grades', kind: 'grades', start: [1] },
+    { key: 'minYears', label: 'At least (years)', kind: 'number', min: 0, max: 25, decimals: true, start: 6 },
+    { key: 'maxYears', label: 'Under (years, 0: no limit)', kind: 'number', min: 0, max: 30, decimals: true, start: 0 },
+  ] },
+  'admissions.seats': { group: 'people', label: 'Seats for new children', kind: 'rows', max: 30, help: 'How many children each grade takes this admission year. An offer past them is refused. A grade not listed has no limit.', rows: [
+    { key: 'grades', label: 'Grades', kind: 'grades', start: [1] },
+    { key: 'seats', label: 'Seats in each grade', kind: 'number', min: 0, max: 5000, start: 40 },
+  ] },
+  'admissions.categories': { group: 'people', label: 'Seats kept for categories', kind: 'rows', max: 12, help: 'A share of each grade’s seats kept for a category. Its seats are offered only to its applications; the rest are open to all.', rows: [
+    { key: 'name', label: 'Category', kind: 'text', named: true, example: 'Staff children' },
+    { key: 'share', label: 'Share of seats (%)', kind: 'number', min: 0, max: 100, decimals: true, start: 10 },
+    { key: 'refLabel', label: 'Reference it needs', kind: 'text', example: 'Allotment number', help: 'Asked on each application of the category. Empty: none.' },
+  ] },
+  'admissions.points': { group: 'people', label: 'Points that rank applications', kind: 'rows', max: 24, help: 'What an application earns points for. The ranked list orders a grade by points, then score, then the draw. Of one group a child gets one.', rows: [
+    { key: 'name', label: 'For', kind: 'text', named: true, example: 'A sibling in the school' },
+    { key: 'points', label: 'Points', kind: 'number', min: 0, max: 1000, start: 10 },
+    { key: 'group', label: 'Group', kind: 'text', example: 'Distance', help: 'Rows with the same group: one of them.' },
+  ] },
 
   // Attendance
   'attendance.notifyParents': { group: 'attendance', label: 'Tell families when a child is absent or late', kind: 'bool' },
   'timetable.cycle': { group: 'timetable', label: 'How the timetable repeats', kind: 'timetableCycle', help: 'Every week, two alternating weeks (A and B), or a cycle of school days (Day 1 to Day 6) that moves on only on days the school is open. Changing it keeps each lesson on the day with the same number.' },
+  'timetable.maxInARow': { group: 'timetable', label: 'Most periods a teacher teaches running', kind: 'number', min: 1, max: 12, help: 'When the timetable is made for you, no teacher is given more periods than this one after another.' },
+  'timetable.maxADay': { group: 'timetable', label: 'Most lessons of a subject a class has in a day', kind: 'number', min: 1, max: 6, help: 'When the timetable is made for you, a subject is spread over the week. A subject with more lessons a week than there are days gets more.' },
+  'timetable.shortDays': { group: 'timetable', label: 'Days with fewer lessons', kind: 'rows', max: 7, help: 'A half day every week, such as Saturday: the timetable made for you uses only that day’s first lessons. In a cycle of days it is not used.', rows: [
+    { key: 'day', label: 'Day', kind: 'enum', options: [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']], start: 'sat' },
+    { key: 'lessons', label: 'Lessons', kind: 'number', min: 0, max: 20, start: 4 },
+  ] },
+  'timetable.weeklyLimit': { group: 'timetable', label: 'A new teacher’s limit of lessons a week', kind: 'number', min: 1, max: 60, help: 'What a new member of staff starts with; each person’s own limit is on their record (Staff).' },
+  'timetable.overLimit': { group: 'timetable', label: 'One more lesson for a teacher at their limit', kind: 'enum', options: [['allow', 'Is placed'], ['confirm', 'Is placed after asking “are you sure?”'], ['publisher', 'Is placed only by someone who may publish the timetable'], ['refuse', 'Is refused']], help: 'Covering a lesson for one day is always allowed.' },
   'exams.types': { group: 'exams', label: 'Kinds of exam', kind: 'list', max: 12, help: 'Chosen when an exam is made; the year’s result weighs each kind as set below.' },
   'exams.weights': { group: 'exams', label: 'How much each kind counts in the year’s result', kind: 'weights', help: 'A number for each kind of exam (they need not add up to 100). A kind left out counts nothing; none at all: every exam counts the same.' },
+  'fees.plans': {
+    group: 'fees', label: 'Paying in parts', kind: 'rows', max: 20, help: 'A fee can be due in one go or in parts over the year. Each part has a day and its share; together they make 100%. Choose a plan on the fee itself, in Fee structure.',
+    rows: [
+      { key: 'name', label: 'Name', kind: 'text', named: true, example: 'By term' },
+      { key: 'parts', label: 'Parts', kind: 'rows', max: 24, start: [], rows: [
+        { key: 'name', label: 'Part', kind: 'text', named: true, example: 'Term 1' }, { key: 'day', label: 'Due on day', kind: 'number', min: 1, max: 31, start: 10 },
+        { key: 'month', label: 'of month (1 to 12)', kind: 'number', min: 1, max: 12, start: 1 }, { key: 'share', label: 'Share, %', kind: 'number', min: 1, max: 100, decimals: true, start: 100 },
+      ] },
+    ],
+  },
+  'fees.concessions': {
+    group: 'fees', label: 'Concessions', kind: 'rows', max: 40, help: 'What is taken off a bill when it is made, and for whom. The bill shows the full fee, the concession and what is left to pay.',
+    rows: [
+      { key: 'name', label: 'Name', kind: 'text', named: true, example: 'Second child' },
+      { key: 'who', label: 'For', kind: 'enum', start: 'chosen', options: [['chosen', 'Those the school picks'], ['sibling', 'Brothers and sisters'], ['category', 'A fee category'], ['staff', 'Children of staff']] },
+      { key: 'fromChild', label: 'From which child', kind: 'number', min: 2, max: 9, start: 2, when: ['who', ['sibling']] },
+      { key: 'kind', label: 'Taken off', kind: 'enum', start: 'percent', options: [['percent', 'A percentage'], ['fixed', 'An amount of each bill']] }, { key: 'amount', label: 'How much', kind: 'number', min: 0, max: 100_000_000, decimals: true, start: 10 },
+      { key: 'grades', label: 'Grades', kind: 'grades', start: [] },
+      { key: 'categories', label: 'Which categories', kind: 'pick', from: 'fees.categories', start: [], when: ['who', ['category']] },
+      { key: 'heads', label: 'Only these fee heads (none: every head that takes concessions)', kind: 'pick', from: '@feeHeads', start: [] },
+    ],
+  },
+  'fees.concessionsAddUp': { group: 'fees', label: 'Several concessions add up', kind: 'bool', help: 'When more than one fits a student: on takes off all of them, off takes off only the largest.' },
+  'exams.structures': {
+    group: 'exams', label: 'How the year’s result is made', kind: 'rows', max: 30, help: 'For each year group: the parts of a subject, the exams that feed them, what passes and what follows. Every subject is marked by the first that fits it. None: each exam counts by its kind, as set above.',
+    rows: [
+      { key: 'name', label: 'Name', kind: 'text', named: true, example: 'Middle years' }, { key: 'grades', label: 'Grades', kind: 'grades', start: [] },
+      { key: 'passPct', label: 'Each subject passes at %', kind: 'number', min: 0, max: 100, decimals: true, start: 33 }, { key: 'overallPct', label: 'The whole passes at %', kind: 'number', min: 0, max: 100, decimals: true, start: 0 },
+      { key: 'graceMarks', label: 'Marks that may be added', kind: 'number', min: 0, max: 20, decimals: true, start: 0 }, { key: 'graceSubjects', label: 'In up to so many subjects', kind: 'number', min: 0, max: 10, start: 0 },
+      { key: 'retakeUpTo', label: 'Subjects that can be retaken', kind: 'number', min: 0, max: 15, start: 0 }, { key: 'minAttendancePct', label: 'Attendance needed for finals, %', kind: 'number', min: 0, max: 100, start: 0 },
+      { key: 'detention', label: 'Who does not pass may be held back', kind: 'enum', start: 'yes', options: [['yes', 'Yes, past the subjects that can be retaken'], ['afterRetake', 'Only after failing a re-exam too'], ['never', 'Never: they move up']] },
+      { key: 'retakeKind', label: 'The re-exam', kind: 'enum', from: 'exams.types', start: '', options: [['', 'None']] },
+      { key: 'words.passed', label: 'Passed is called', kind: 'text', example: 'Promoted' }, { key: 'words.grace', label: 'Passed with grace is called', kind: 'text', example: 'Promoted with grace' },
+      { key: 'words.retake', label: 'To retake is called', kind: 'text', example: 'Compartment' }, { key: 'words.repeat', label: 'To repeat the year is called', kind: 'text', example: 'Detained' },
+      { key: 'subjectKinds', label: 'Only for these kinds of subject', kind: 'pick', from: 'classes.subjectKinds', start: [] },
+      { key: 'parts', label: 'Parts of a subject', kind: 'rows', max: 10, start: [], rows: [
+        { key: 'name', label: 'Part', kind: 'text', named: true, example: 'Written exam' }, { key: 'max', label: 'Counts', kind: 'number', min: 1, max: 1000, start: 100 },
+        { key: 'how', label: 'From its exams', kind: 'enum', start: 'average', options: [['average', 'Their average'], ['best', 'The best so many'], ['latest', 'The latest']] },
+        { key: 'best', label: 'How many', kind: 'number', min: 1, max: 12, start: 1, when: ['how', ['best']] }, { key: 'passPct', label: 'Passes alone at %', kind: 'number', min: 0, max: 100, decimals: true, start: 0 },
+        { key: 'kinds', label: 'What counts', kind: 'pick', from: 'exams.types', options: [['homework', 'Marked homework']], start: [] },
+      ] },
+    ],
+  },
+  'results.areas': {
+    group: 'exams', label: 'Areas beside the marks', kind: 'rows', max: 80, help: 'What the report says besides marks: art, discipline, a skill, a reflection. Each is rated on its own scale, or written in a sentence, once a term.',
+    rows: [
+      { key: 'name', label: 'Area', kind: 'text', max: 80, named: true, example: 'Works well with others' }, { key: 'group', label: 'Under the heading', kind: 'text', example: 'Personal qualities', start: '' },
+      { key: 'grades', label: 'Grades', kind: 'grades', start: [] }, { key: 'scale', label: 'Ratings, best first (none: written in words)', kind: 'words', example: 'Always, Often, Sometimes', start: [] },
+    ],
+  },
+  'results.card': {
+    group: 'exams', label: 'What the year’s report card shows', kind: 'multi',
+    options: [['parts', 'Each part of a subject'], ['terms', 'Term by term'], ['areas', 'Areas beside the marks'], ['attendance', 'Attendance'], ['remark', 'The remark'], ['outcome', 'What follows: passed, retake or repeat, in the school’s words']],
+  },
   'exams.remarks': { group: 'exams', label: 'Remarks to pick from', kind: 'list', max: 60, help: 'Short remarks a teacher can pick for a student’s report card (they can still write their own). Each can be written in the school’s other languages.' },
   'exams.bestOf': { group: 'exams', label: 'Only the best so many count', kind: 'weights', max: 20, help: 'For a kind of exam, how many of a student’s best results count in the year’s result (3: the best three unit tests). Empty: every one.' },
   'results.rounding': { group: 'exams', label: 'Round percentages', kind: 'enum', options: [['nearest', 'To the nearest'], ['up', 'Always up'], ['down', 'Always down']] },
@@ -176,9 +300,12 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'homework.marked': { group: 'homework', label: 'New homework is marked out of a number', kind: 'bool', help: 'Off: new homework is only checked when handed in, with no marks. A teacher can change it for each homework.' },
   'homework.defaultMarks': { group: 'homework', label: 'New marked homework is out of', kind: 'number', min: 1, max: 100, help: 'The marks a teacher starts from; they can change it.' },
   'homework.handInWith': { group: 'homework', label: 'Homework is handed in from the app as', kind: 'multi', options: [['photo', 'Photos of the work'], ['text', 'A written answer']], help: 'Tick one or both. Families and students see only the ways ticked; the teacher sees what was handed in either way.' },
+  'homework.setBy': { group: 'homework', label: 'Who sets a subject’s homework', kind: 'enum', options: [['teachers', 'Any teacher of the class'], ['subject', 'The teacher who takes the subject, and the class teacher']], help: 'People who work with every class can always set homework.' },
+  'homework.busyDay': { group: 'homework', label: 'A day is busy with this much homework due', kind: 'number', min: 0, max: 10, help: 'A teacher setting homework is told when the class already has this much due that day, or sits an exam paper. 0: only exam days.' },
   'homework.handedInBy': { group: 'homework', label: 'Who hands homework in from the app', kind: 'enum', options: [['either', 'The student or a parent'], ['student', 'The student only'], ['parent', 'A parent only']], help: 'Students hand in only when students use the app.' },
 
   // Exams and results
+  'exams.marksBy': { group: 'exams', label: 'Who enters a subject’s marks', kind: 'enum', options: [['teachers', 'Any teacher of the class'], ['subject', 'The teacher who takes the subject, and the class teacher']], help: 'People who work with every class can always enter marks.' },
   'exams.defaultMaxMarks': { group: 'exams', label: 'A new paper is out of', kind: 'number', min: 1, max: 200, help: 'The marks a new exam paper starts from; each paper can be changed.' },
   'exams.leadDays': { group: 'exams', label: 'A new exam starts after', kind: 'number', min: 0, max: 120, help: 'Days from today, as the first day a new exam starts from.' },
   'results.showRank': { group: 'exams', label: 'Families see the class rank', kind: 'bool' },
@@ -198,19 +325,37 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'fees.remindDaysBefore': { group: 'fees', label: 'Remind families this many days before a due date', kind: 'number', min: 0, max: 30, help: 'Sent each morning while the school has Fee reminders, once per invoice per day.' },
   'tax.name': { group: 'fees', label: 'What the tax is called', kind: 'text', example: 'VAT', help: 'VAT, GST, sales tax: printed on tax receipts.' }, // india-pack: examples from several countries
   'tax.number': { group: 'fees', label: 'The school’s tax registration', kind: 'text', format: 'taxNumber', help: 'Printed on receipts with the tax lines while the school has tax receipts. Receipts carry no tax until it is filled in.' },
+  // india-pack: India’s is one example among several countries’.
   'tax.numberLabel': { group: 'fees', label: 'What the registration is called', kind: 'text', example: 'VAT number', help: 'GSTIN, VAT number, TRN…' },
+  // india-pack: India’s is one example among several countries’.
   'tax.code': { group: 'fees', label: 'Service code', kind: 'text', example: '8521', help: 'Where the country asks for one on receipts (a SAC in India).' },
   'tax.codeLabel': { group: 'fees', label: 'What the service code is called', kind: 'text', example: 'Service code' },
   'tax.ratePct': { group: 'fees', label: 'Tax rate (%)', kind: 'number', min: 0, max: 50 },
   'tax.inclusive': { group: 'fees', label: 'Fees include the tax', kind: 'bool', help: 'On: the receipt shows the tax inside each fee. Off: the tax is added on top of the fee when it is billed.' },
   'tax.split': { group: 'fees', label: 'Parts of the tax on a receipt', kind: 'taxSplit', help: 'Where a country shows the tax in parts (central and state GST in India), each part and its share. Empty: one line.' }, // india-pack: an example
   'tax.heads': { group: 'fees', label: 'Fee heads that carry tax', kind: 'multi', help: 'From the school’s own fee heads.' },
+  'tax.yearStarts': { group: 'fees', label: 'The tax year starts on (month-day)', kind: 'text', example: '04-01', help: 'A fee certificate for tax covers a year from this day: 04-01 is 1 April.' },
+  'fees.taxStatementHeads': { group: 'fees', label: 'Fee heads a fee certificate for tax counts', kind: 'multi', help: 'Empty: every head except fines and deposits.' },
+  'fees.taxStatementTitle': { group: 'fees', label: 'Fee certificate for tax: its title', kind: 'text', example: 'Fees paid in the year' },
+  'fees.taxStatementNote': { group: 'fees', label: 'Fee certificate for tax: the note under it', kind: 'textarea', help: 'What the country’s tax office asks the school to say.' },
+  'tax.headRates': { group: 'fees', label: 'Fee heads taxed at their own rate', kind: 'rows', help: 'A head here is taxed at its own rate instead of the tax rate above (0: no tax on it). Empty: the fee heads that carry tax take the one rate.', rows: [
+    { key: 'head', label: 'Fee head', kind: 'enum', from: '@feeHeads' },
+    { key: 'ratePct', label: 'Tax rate (%)', kind: 'number', min: 0, max: 50, decimals: true },
+  ] },
   'fees.refundApprovalAbove': { group: 'fees', label: 'Refunds above this need a second person (in the school’s currency)', kind: 'number', min: 0, max: 10_000_000, risky: true, help: 'Raising it lets one person refund more on their own, so a change waits for a second person.' },
+  'fees.advances': { group: 'fees', label: 'Keep money paid beyond the bills as credit', kind: 'bool', help: 'On: the desk can take more than is due, and the rest is used on the student’s next bills. Off: it takes only what is due.' },
+  'fees.bounceCharge': { group: 'fees', label: 'A bounced cheque costs (in the school’s currency)', kind: 'number', min: 0, max: 100_000, help: 'Billed as a fine when a cheque bounces. 0: nothing is charged.' },
   'fees.dailyTarget': { group: 'fees', label: 'Daily fee collection target (in the school’s currency)', kind: 'number', min: 0, max: 100_000_000, help: 'The dashboard measures each day’s collection against it.' },
   'feeStructures.schoolEdits': { group: 'fees', label: 'The school may edit its fee heads and fee structures', kind: 'bool', help: 'Off: only Tangent changes what each grade pays. Who approves a fee waiver is whoever’s role may waive fees (Roles).' },
 
   // Notices
+  'exams.recheckDays': { group: 'exams', label: 'Days families may ask for a subject to be rechecked after results go out', kind: 'number', min: 0, max: 60, help: '0: families do not ask in the app.' },
+  'exams.recheckFee': { group: 'exams', label: 'Fee for each subject rechecked (in the school’s currency)', kind: 'number', min: 0, max: 100000, help: 'Billed with the request when the school takes fees here, and paid before the recheck is accepted. 0: free.' },
+  'exams.reevaluation': { group: 'exams', label: 'Families may also ask for a paper to be marked again', kind: 'bool', help: 'Besides a recheck of the totals, a re-evaluation: the answers marked again, in the same days. Some boards offer both.' },
+  'exams.reevaluationFee': { group: 'exams', label: 'Fee for each paper marked again (in the school’s currency)', kind: 'number', min: 0, max: 100000, help: 'Billed with the request when the school uses Fees; 0: free.' },
+  'approvals.results': { group: 'exams', label: 'Results are checked before they go out', kind: 'enum', options: [['off', 'No: only those allowed to publish send them out'], ['required', 'Yes: whoever enters the marks sends them to be checked']], help: 'Someone allowed to publish still sends them out. Who checks the rest is set under Approvals → Settings; changing a mark while they wait calls the request off.' },
   'approvals.notice': { group: 'notices', label: 'Notices need approval before they go out', kind: 'enum', options: [['required', 'Yes, unless written by someone allowed to publish'], ['off', 'No']] },
+  'notices.number': { group: 'notices', label: 'Circular numbers', kind: 'text', example: 'Circular No. {seq}/{ay}', help: 'Where the school numbers its circulars, each notice takes the next number when it goes out. A pattern, like Circular No. {seq}/{ay}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
   'notices.categories': { group: 'notices', label: 'Notice categories', kind: 'categories', max: 16, byRole: true, help: 'The same list for the people who write notices and the people who read them. A category can be kept to some roles (a Fees notice from the accounts office); with none chosen, anyone who writes notices uses it.' },
 
   // Events
@@ -228,12 +373,30 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'library.memberTypes': { group: 'library', label: 'Member types', kind: 'libraryMembers', help: 'Staff, or students of some year groups, with their own loan days and limit. A borrower is the first type that fits; with none, the numbers above.' },
   'library.fineGraceDays': { group: 'library', label: 'Late days not charged', kind: 'number', min: 0, max: 30 },
   'library.fineCap': { group: 'library', label: 'Most one loan’s late fine comes to (0: no cap)', kind: 'number', min: 0, max: 100000 },
+  'library.accessionPrefix': { group: 'library', label: 'Accession numbers start with', kind: 'text', example: 'LIB/', help: 'Each new copy takes the next number after it: LIB/1, LIB/2… Leave it empty for plain numbers. Copies already numbered keep theirs.' },
+  'library.classification': { group: 'library', label: 'Class numbers', kind: 'enum', options: [['own', 'The library’s own'], ['ddc', 'Dewey Decimal (DDC)']], help: 'With Dewey, a class number starts with its three digits, like 823.914 ROW.' },
+  'library.lostTimes': { group: 'library', label: 'A lost item costs its price times', kind: 'number', min: 0, max: 5, decimals: true, help: 'What the desk suggests charging for a lost item: 1 is its price, 1.5 adds half again. The desk can change it.' },
   'library.finesTo': { group: 'library', label: 'Fines go', kind: 'enum', options: [['fees', 'On the family’s fees'], ['desk', 'Paid at the desk']], help: 'What the desk offers first when an item comes back late; it can still choose the other.' },
 
   // Transport
   'transport.nearMinutes': { group: 'transport', label: 'Tell families the bus is near (minutes away)', kind: 'number', min: 2, max: 30 },
   'transport.sessions': { group: 'transport', label: 'Trips a day', kind: 'tripSessions', help: 'Each bus trip the school runs (morning, afternoon, late bus, activity bus) and from what time the driver’s app offers it. A route can run only some of them.' },
+  'transport.feeBy': { group: 'transport', label: 'A rider pays', kind: 'enum', options: [['route', 'Their route’s fee'], ['stop', 'Their stop’s band']], help: 'By band: each stop is in a band (by distance), and the band says what its riders pay. A stop with no band takes the route’s fee.' },
+  'transport.slabs': { group: 'transport', label: 'Bands for stops', kind: 'rows', max: 20, help: 'Each band and what its riders pay, like 0 to 5 km. Give each stop its band on its route.', rows: [
+    { key: 'name', label: 'Band', kind: 'text', example: '0 to 5 km' },
+    { key: 'amount', label: 'Fee', kind: 'number', min: 0, max: 10_000_000, decimals: true },
+  ] },
+  'transport.feePer': { group: 'transport', label: 'The fee is for', kind: 'enum', options: [['bill', 'Each bill (a term or the year)'], ['month', 'Each month ridden']], help: 'Each month ridden: a bill covers the months chosen, and a rider who joined later pays only from their month.' },
   'transport.familyCalls': { group: 'transport', label: 'Families call about the bus', kind: 'enum', options: [['office', 'The office'], ['attendant', 'The bus attendant'], ['none', 'Nobody: messages only']], help: 'Never the driver, who is driving.' },
+  'transport.needsAttendant': { group: 'transport', label: 'Every bus has an attendant', kind: 'bool',
+    help: 'A bus with no attendant is shown as missing one. Turn it on where the board or the law asks for an attendant (in some places, a woman) on every bus that carries children.' },
+  'transport.attendantGender': { group: 'transport', label: 'The attendant must be', kind: 'enum', options: [['', 'Anyone'], ['female', 'A woman'], ['male', 'A man']],
+    help: 'A bus whose attendant is not, or not yet said to be, is shown on its route. Some boards and laws ask for a woman attendant on every bus that carries children.' },
+  'transport.documents': { group: 'transport', label: 'Documents kept for each bus', kind: 'rows', max: 30, help: 'The papers the school keeps for each route’s vehicle, driver and attendant, and how many days before one runs out the transport office and the driver are reminded.', rows: [
+    { key: 'name', label: 'Document', kind: 'text', example: 'Insurance' },
+    { key: 'of', label: 'Of', kind: 'enum', start: 'vehicle', options: [['vehicle', 'The vehicle'], ['driver', 'The driver'], ['attendant', 'The attendant']] },
+    { key: 'remindDays', label: 'Remind this many days before', kind: 'number', min: 0, max: 180, start: 30 },
+  ] },
 
   // Staff attendance and leave
   'staffAttendance.checkIn': { group: 'staffAttendance', label: 'How staff attendance is taken', kind: 'enum', options: [['app', 'Staff check in and out on the app'], ['device', 'The school’s attendance machine'], ['both', 'The machine or the app'], ['office', 'Only the office marks staff']],
@@ -252,8 +415,40 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'staffLeave.types': { group: 'staffAttendance', label: 'Leave types', kind: 'leaveTypes', help: 'Days a year (0 keeps no balance, like unpaid leave), given at the start of the year or a twelfth a month, what carries over, and whether half days and pay apply.' },
   'staffLeave.year': { group: 'staffAttendance', label: 'The leave year', kind: 'enum', options: [['academic', 'The academic year'], ['calendar', 'The calendar year']] },
 
+  // Payroll
+  'payroll.heads': { group: 'payroll', label: 'Salary heads', kind: 'rows', max: 30, help: 'What each month’s pay is made of: basic pay and allowances, and anything taken off it, like an advance being repaid. Set each person’s amounts on Payroll → Staff pay.', rows: [
+    { key: 'name', label: 'Head', kind: 'text', named: true, example: 'House rent allowance' },
+    { key: 'kind', label: 'It is', kind: 'enum', options: [['earning', 'Paid'], ['deduction', 'Taken off']], start: 'earning' },
+  ] },
+  'payroll.rules': { group: 'payroll', label: 'Deductions the law asks for', kind: 'rows', max: 20, help: 'Each worked out from the pay: a share up to a ceiling, a fixed amount by slab, a share of each slice of the month’s pay, or income tax on the year’s pay. The country’s rates come filled in; check them each tax year.', rows: [
+    { key: 'name', label: 'Deduction', kind: 'text', named: true, example: 'Provident fund' },
+    { key: 'kind', label: 'Worked out as', kind: 'enum', options: [['rate', 'A share of pay'], ['slab', 'A fixed amount by slab'], ['bands', 'A share of each slice of the month’s pay'], ['tax', 'Income tax on the year’s pay']], start: 'rate' },
+    { key: 'rate', label: 'Taken from pay (%)', kind: 'number', min: 0, max: 100, decimals: true, start: 0, when: ['kind', ['rate']] },
+    { key: 'employerRate', label: 'The school adds (%)', kind: 'number', min: 0, max: 100, decimals: true, start: 0, when: ['kind', ['rate']] },
+    { key: 'ceiling', label: 'Pay it stops at (0: none)', kind: 'number', min: 0, max: 1e9, start: 0, when: ['kind', ['rate']] },
+    { key: 'onlyUpTo', label: 'Only for pay up to (0: everyone)', kind: 'number', min: 0, max: 1e9, start: 0, when: ['kind', ['rate']] },
+    { key: 'allowance', label: 'Taken off the year’s pay first', kind: 'number', min: 0, max: 1e9, start: 0, when: ['kind', ['tax']] },
+    { key: 'noTaxUpTo', label: 'No tax on a year’s taxable pay up to (0: none)', kind: 'number', min: 0, max: 1e9, start: 0, when: ['kind', ['tax']] },
+    { key: 'cess', label: 'Added on the tax (%)', kind: 'number', min: 0, max: 100, decimals: true, start: 0, when: ['kind', ['tax']] },
+    { key: 'month', label: 'In month (1 to 12, 0: none)', kind: 'number', min: 0, max: 12, start: 0, when: ['kind', ['slab']] },
+    { key: 'monthAmount', label: 'The top slab’s amount that month', kind: 'number', min: 0, max: 1e9, start: 0, when: ['kind', ['slab']] },
+    { key: 'on', label: 'Worked on (none: every head paid)', kind: 'pick', from: 'payroll.heads' },
+    { key: 'bands', label: 'Slabs: the month’s pay from', kind: 'rows', max: 20, when: ['kind', ['slab']], rows: [
+      { key: 'from', label: 'Pay from', kind: 'number', min: 0, max: 1e9, start: 0 }, { key: 'amount', label: 'Amount', kind: 'number', min: 0, max: 1e9, decimals: true, start: 0 }] },
+    { key: 'bands', label: 'Slices: the share of pay above each', kind: 'rows', max: 20, when: ['kind', ['bands', 'tax']], rows: [
+      { key: 'from', label: 'Pay from', kind: 'number', min: 0, max: 1e9, start: 0 }, { key: 'rate', label: 'Share (%)', kind: 'number', min: 0, max: 100, decimals: true, start: 0 }] },
+    { key: 'employerBands', label: 'What the school adds, by slice', kind: 'rows', max: 20, when: ['kind', ['bands']], rows: [
+      { key: 'from', label: 'Pay from', kind: 'number', min: 0, max: 1e9, start: 0 }, { key: 'rate', label: 'Share (%)', kind: 'number', min: 0, max: 100, decimals: true, start: 0 }] },
+  ] },
+  'payroll.dayBasis': { group: 'payroll', label: 'An unpaid day takes off', kind: 'enum', options: [['calendar', 'A day of the month’s days'], ['working', 'A day of the school’s working days that month'], ['30', 'A thirtieth of the month'], ['26', 'A twenty-sixth of the month']], help: 'Absence and unpaid leave on the staff attendance register come off each paid head this way.' },
+  'payroll.secondPerson': { group: 'payroll', label: 'Someone else approves each month’s pay', kind: 'bool', risky: true, help: 'The month’s pay waits in Approvals for a second person before it can be paid. Off: whoever runs it approves it.' },
+  'payroll.bankCodeName': { group: 'payroll', label: 'What the bank file calls a branch', kind: 'text', example: 'IFSC', help: 'The column beside each account number in the bank file.' },
+  'payroll.taxNumberField': { group: 'payroll', label: 'The staff field with each person’s tax number (its key)', kind: 'text', example: 'pan', help: 'One of the school’s own staff fields; its value prints on the year’s form.' },
+  'payroll.taxFormTitle': { group: 'payroll', label: 'The year’s pay and tax form is called', kind: 'text', example: 'Form 16, Part B', help: 'Printed at the top of each person’s form for the tax year.' },
+
   // Diary
   'diary.kinds': { group: 'diary', label: 'Kinds of diary entry', kind: 'list', max: 20 },
+  'diary.rules': { group: 'diary', label: 'The school’s rules, for the diary', kind: 'textarea', example: 'Be in school by 7:50.\nWear the full uniform on Mondays.', help: 'One rule a line. They print on the class’s diary pages, with the year’s holidays and each child’s days on leave and late.' },
   'diary.writers': { group: 'diary', label: 'Who writes a class’s diary', kind: 'enum', options: [['classTeacher', 'The class teacher'], ['subjectTeachers', 'Every teacher of the class']] },
   'diary.ack': { group: 'diary', label: 'Families acknowledge each entry', kind: 'bool', help: 'The app asks families to tick that they read it, and the class teacher sees who has.' },
 
@@ -264,14 +459,18 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   // Visitors
   'visitors.purposes': { group: 'visitors', label: 'Why visitors come', kind: 'list', max: 30 },
   'visitors.idTypes': { group: 'visitors', label: 'Identity documents the desk accepts', kind: 'list', max: 20 },
-  'visitors.invitesNeedApproval': { group: 'visitors', label: 'Visitors staff invite need approval', kind: 'bool', help: 'Their pass is sent once the school’s steps for visitors approve them.' },
+  'visitors.invitesNeedApproval': { group: 'visitors', label: 'A visitor invited by staff waits for approval', kind: 'bool', help: 'Their pass is sent once the school’s steps for visitors approve them.' },
   'visitors.badgeNumber': { group: 'visitors', label: 'Visitor badge numbers', kind: 'text', example: 'VIS-{yyyy}-{seq:4}', help: 'A pattern, like VIS-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
   'visitors.gatePassNumber': { group: 'visitors', label: 'Gate pass numbers', kind: 'text', example: 'GP-{yyyy}-{seq:4}', help: 'A pattern, like GP-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
   'visitors.passConsent': { group: 'visitors', label: 'A gate pass the school starts needs the family’s OK', kind: 'bool', help: 'The family answers in the app before the pass goes for approval.' },
+  'visitors.require': { group: 'visitors', label: 'Before a visitor goes in, the desk takes', kind: 'multi', options: [['photo', 'Their photo'], ['id', 'Their identity document']], help: 'A visitor is not signed in without them. Some boards’ safety rules ask for both.' },
+  'visitors.pickupNamedOnly': { group: 'visitors', label: 'Only the people a family named collect a child', kind: 'bool', help: 'The gate lets a child go only with someone on the family’s list; the family’s code alone is not enough.' },
+  'visitors.pickupPhoto': { group: 'visitors', label: 'Each person named to collect a child has a photo', kind: 'bool', help: 'A family adds a photo with each person, so the gate can see it is them.' },
   'visitors.pickupCode': { group: 'visitors', label: 'The gate asks for the family’s pick-up code', kind: 'bool', help: 'Families show a code from the app; whoever collects a child is checked against the people the family named.' },
 
   // Certificates
   'certificates.types': { group: 'certificates', label: 'Certificates', kind: 'certificateTypes', help: 'Each with its words and {placeholders}, its own numbering if it has one, its fee, and whether it needs nothing to be owed.' },
+  'certificates.dues': { group: 'certificates', label: 'What a no-dues certificate checks', kind: 'multi', options: [['fees', 'Fees already due'], ['feesAhead', 'Bills still to come'], ['library', 'Library items not returned']], help: 'For certificate types that need nothing owed. None ticked: nothing is checked.' },
   'certificates.number': { group: 'certificates', label: 'Certificate numbers', kind: 'text', example: 'CERT-{yyyy}-{seq:4}', help: 'For certificates without their own numbering. A pattern, like CERT-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
 });
 

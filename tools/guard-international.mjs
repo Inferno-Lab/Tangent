@@ -7,11 +7,15 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIRS = ['apps/admin/src', 'apps/console/src', 'apps/api/src', 'apps/console-api/src', 'apps/server/src', 'packages', 'lib'];
-const INDIA = /₹|\bINR\b|en-IN|en_IN|Asia\/Kolkata|\bIST\b|istToday|\+91\b|\bGST\b|\bUPI\b|\bCBSE\b|UDISE|\bDLT\b/;
+const INDIA = /₹|\bINR\b|en-IN|en_IN|Asia\/Kolkata|\bIST\b|istToday|\+91\b|\bGST\b|\bUPI\b|\bCBSE\b|\bDLT\b|\b(ICSE|RTE|NEFT|PAN|SAC|TC)\b/;
+// Names that mean nothing else, so a field or a key spelt with them is found in any case.
+const ANY_CASE = /gstin|udise|aadhaar|apaar|cisce|\blakhs?\b|\bcrores?\b/i;
+// GST's service code as a field (sac, sacCode, sac_code), not the letters inside a word such as "sacrifice".
+const SAC_FIELD = /\b[sS]ac(_\w|[A-Z]|\b)/;
 // Files about India on purpose: its country pack and country data, the Indian payment and SMS providers (and the console's
 // DLT tooling for them), readers of other Indian systems' exports, the Indian demo school, and old GST receipts.
 const ALLOWED = [
-  /^packages\/contracts\/src\/(packs|locale|phones|integrations)\.ts$/, /^packages\/integrations\/src\/providers\//, /^packages\/db\/src\/import\//,
+  /^packages\/contracts\/src\/(packs|locale|phones|formats|integrations)\.ts$/, /^packages\/integrations\/src\/providers\//, /^packages\/db\/src\/import\//,
   /^packages\/db\/src\/seed\//, /^apps\/console-api\/src\/ops\.ts$/, /^apps\/console\/src\/pages\/integrations\//, /\/i18n\//, /\.test\.tsx?$/, /\/test\//,
   /\/dist\//, /node_modules/, /\.g\.dart$/, /^packages\/db\/migrations\//,
 ];
@@ -28,7 +32,7 @@ export function indiaInCode() {
     const rel = path.relative(ROOT, file).replace(/\\/g, '/');
     if (ALLOWED.some((r) => r.test(rel))) continue;
     const lines = readFileSync(file, 'utf8').split('\n');
-    lines.forEach((l, i) => { if (INDIA.test(l) && !comment(l) && !/india-pack:/.test(lines[i - 1] ?? '')) found.push(`${rel}:${i + 1}  ${l.trim().slice(0, 120)}`); });
+    lines.forEach((l, i) => { if ((INDIA.test(l) || ANY_CASE.test(l) || SAC_FIELD.test(l)) && !comment(l) && !/india-pack:/.test(lines[i - 1] ?? '')) found.push(`${rel}:${i + 1}  ${l.trim().slice(0, 120)}`); });
   }
   return found;
 }

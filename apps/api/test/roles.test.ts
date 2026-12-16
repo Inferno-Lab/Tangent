@@ -1,6 +1,7 @@
 import { KEYS_TO_THE_SCHOOL, ROLE_TEMPLATES, defaultSteps } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { STAFF_PASSWORD, startHarness, type Harness } from './harness.js';
+import { DECIDES } from '../src/school/approvals.service.js';
 
 // Who does what (docs/roles-and-flows.md): each starting role holds its job, the head oversees and decides, a request goes to the
 // person the school's steps name, and what a role may not see is left out of every answer, not only hidden on the page.
@@ -26,6 +27,16 @@ describe('the starting roles', () => {
     expect(me.permissions).not.toContain('attendance.mark');
   });
 
+  it('let one starting role do each piece of work that needs two modules at once', () => {
+    // The admin's controls gated on two modules' permissions (Transport → Bill riders); a new one goes here.
+    const together: [string, string[]][] = [['bill a route’s riders their bus fee', ['transport.read', 'fees.collect']]];
+    for (const [work, need] of together) expect(ROLE_TEMPLATES.some((r) => need.every((p) => (r.permissions as readonly string[]).includes(p))), `no starting role can ${work}`).toBe(true);
+  });
+  it('let a starting role decide every kind of request, so none waits for a person no new school has', () => {
+    for (const [kind, need] of Object.entries(DECIDES)) {
+      expect(ROLE_TEMPLATES.some((r) => need.every((p) => (r.permissions as readonly string[]).includes(p))), `no starting role can decide ${kind} (${need.join(' + ')})`).toBe(true);
+    }
+  });
   it('send a child’s leave and early pick-up to the class teacher and a colleague’s leave to the line manager, escalating after days', () => {
     expect(defaultSteps('leave')[0]).toMatchObject({ who: 'classTeacher', then: 'escalate' });
     expect(defaultSteps('gate_pass')[0]).toMatchObject({ who: 'classTeacher', then: 'escalate' });

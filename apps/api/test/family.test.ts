@@ -1,4 +1,4 @@
-import { ROLE_TEMPLATES, addDays, schoolToday } from '@tangent/contracts';
+import { ROLE_TEMPLATES, addDays, schoolToday, taxYearOf, taxYearSpan } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './harness.js';
 
@@ -58,6 +58,15 @@ describe('who is signed in', () => {
     expect((await h.call('GET', '/v1/config', { token: parent })).status).toBe(200);
     expect((await h.call('GET', '/v1/dashboard', { token: admin })).status).toBe(200);
   });
+  it('names the school’s own fields in the reader’s language', async () => {
+    const fields = (await h.call('GET', '/v1/settings', { token: admin })).json.values['fields.custom'];
+    const shown = fields.student.map((x: { key: string }) => x.key === 'social_category' ? { ...x, app: true } : x);
+    await h.setSettings({ 'fields.custom': { ...fields, student: shown } });
+    await h.schoolSql(`update students set custom = coalesce(custom, '{}'::jsonb) || '{"social_category":"obc"}' where id = $1`, [aarav]);
+    const hi = (await h.call('GET', `/v1/f/students/${aarav}`, { token: parent, headers: { 'accept-language': 'hi' } })).json.fields;
+    expect(hi).toMatchObject({ 'सामाजिक वर्ग': 'ओबीसी' });
+    await h.setSettings({ 'fields.custom': fields });
+  });
   it('keeps each family to its own children', async () => {
     expect((await f(parent, `/students/${aarav}`)).status).toBe(200);
     expect((await f(parent, `/students/${diya}`)).status).toBe(403);
@@ -95,7 +104,28 @@ describe('learning', () => {
     expect(tt.map((d: any) => d.day)).toEqual(['mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
     expect(tt[0].periods.filter((p: any) => p.kind === 'class').length).toBe(8);
     expect(tt[5].periods.filter((p: any) => p.kind === 'class').length).toBe(4);
+    // A half day ends with its last lesson: no lunch after the children have gone home.
+    expect(tt[5].periods.at(-1).kind).toBe('class');
     expect(tt[0].periods.some((p: any) => p.kind === 'break')).toBe(true);
+    // Each break names its own kind, so the app says Lunch or Assembly rather than calling every one a break.
+    expect(tt[0].periods.filter((p: any) => p.kind !== 'class').map((p: any) => [p.subject, p.kind])).toEqual([['break', 'break'], ['lunch', 'recess']]);
+    // A lesson covered today says so, on today's lessons only (and none on a day the school is shut).
+    const { schoolToday } = await import('@tangent/contracts');
+    const { SettingsService } = await import('../src/school/support.js');
+    const tenant = await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug);
+    const todaySlot = await h.app.get(SettingsService).slotDay(tenant, schoolToday());
+    const lessons = await h.schoolSql<{ id: string }>('select id from live_slots where class_id = $1', [cls]);
+    const other = await h.userId(h.people.office.email);
+    for (const l of lessons) await h.schoolSql("insert into substitutions (id, slot_id, date, teacher_id) values ($1, $2, $3, $4)", [`sub_t${l.id}`, l.id, schoolToday(), other]);
+    try {
+      const cov = ((await f(parent, `/classes/${cls}/timetable`)).json as any[]).flatMap((d) => d.periods.filter((p: any) => p.covering).map((p: any) => [d.day, p.teacherId]));
+      const onToday = todaySlot === null ? 0 : (await h.schoolSql<{ n: string }>('select count(*) n from live_slots where class_id = $1 and day = $2', [cls, todaySlot]))[0]!.n;
+      expect(cov.length).toBe(Number(onToday));
+      expect(new Set(cov.map((c) => c[0])).size).toBeLessThanOrEqual(1);
+      for (const c of cov) expect(c[1]).toBe(other);
+    } finally {
+      await h.schoolSql("delete from substitutions where id like 'sub_t%'");
+    }
     const set = await post(teacher, '/homework', { classId: cls, subject: sci.key, title: 'Read chapter 5', dueOn: new Date(Date.now() + 2 * 86_400_000).toISOString() });
     expect(set.status).toBe(200);
     const hw = (await f(parent, `/classes/${cls}/homework`)).json;
@@ -192,7 +222,7 @@ describe('learning', () => {
     expect((await f(teacher, `/classes/${cls}/exams`)).json.find((e: any) => e.id === mid)).toBeTruthy();
     expect((await post(teacher, `/classes/${cls}/marks`, { subject: sci.key, values: { [aarav]: 44, [diya]: 38 } })).status).toBe(200);
     const draft = (await f(teacher, `/classes/${cls}/marks?subject=${sci.key}`)).json;
-    expect(draft).toEqual({ marks: { [aarav]: 44, [diya]: 38 }, maxMarks: 100, grades: [], gradeMarks: {} });
+    expect(draft).toEqual({ marks: { [aarav]: 44, [diya]: 38 }, skips: [], maxMarks: 100, grades: [], gradeMarks: {}, exams: [{ id: mid, name: expect.any(String) }], examId: mid, markable: null });
     // A subject the open exam does not have.
     const [other] = await h.schoolSql('select id from subjects where id <> $1 limit 1', [sci.id]);
     expect((await post(teacher, `/classes/${cls}/marks`, { subject: other.id.replace(/^sub_/, ''), values: { [aarav]: 10 } })).status).toBe(409);
@@ -200,7 +230,82 @@ describe('learning', () => {
   });
 });
 
+describe('fee certificate for tax', () => {
+  it('counts the year’s cleared payments on the pack’s heads less refunds, for staff and for a family’s own children only', async () => {
+    await h.setSettings({ 'tax.yearStarts': '04-01', 'fees.taxStatementHeads': ['tuition'], 'fees.taxStatementTitle': 'Tuition fee certificate (section 80C)' });
+    const { DocumentsService } = await import('../src/school/documents.service.js');
+    const docs = h.app.get(DocumentsService);
+    const render = docs.render.bind(docs);
+    let seen: Record<string, string> = {};
+    docs.render = async (t, kind, fill, ...rest) => { seen = fill; return render(t, kind, fill, ...rest); };
+    try {
+      const year = taxYearOf(schoolToday(), '04-01'), span = taxYearSpan(year, '04-01');
+      const [want] = await h.schoolSql(`select coalesce(sum(p.amount - p.refunded), 0)::float8 n from payments p join fee_invoices i on i.id = p.invoice_id
+        where i.student_id = $1 and i.head = 'tuition' and p.paid_on between $2 and $3 and p.cancelled_at is null and p.status = 'cleared'`, [aarav, span.from, span.to]);
+      expect(want.n).toBeGreaterThan(0);
+      const pdf = await h.call('GET', `/v1/fees/tax-statement.pdf?studentId=${aarav}&year=${year}`, { token: admin });
+      expect(pdf.status, pdf.text).toBe(200);
+      expect(pdf.headers['content-type']).toContain('application/pdf');
+      expect(Number(seen.amount!.replace(/[^\d.]/g, ''))).toBe(want.n);
+      expect(seen.title).toBe('Tuition fee certificate (section 80C)');
+      // With no heads named it counts every fee but fines and deposits (money the family gets back is no fee).
+      await h.schoolSql("insert into fee_heads (key, name, refundable, sort) values ('test_deposit', 'Test deposit', true, 990) on conflict (key) do update set refundable = true");
+      const [inv] = await h.schoolSql<{ id: string }>(`select i.id from fee_invoices i join payments p on p.invoice_id = i.id where i.student_id = $1 and i.head = 'tuition'
+        and p.paid_on between $2 and $3 and p.cancelled_at is null and p.status = 'cleared' and p.amount > p.refunded limit 1`, [aarav, span.from, span.to]);
+      await h.schoolSql("update fee_invoices set head = 'test_deposit' where id = $1", [inv!.id]);
+      await h.setSettings({ 'fees.taxStatementHeads': [] });
+      const [all] = await h.schoolSql(`select coalesce(sum(p.amount - p.refunded), 0)::float8 n from payments p join fee_invoices i on i.id = p.invoice_id
+        where i.student_id = $1 and i.head not in ('fine', 'test_deposit') and p.paid_on between $2 and $3 and p.cancelled_at is null and p.status = 'cleared'`, [aarav, span.from, span.to]);
+      expect((await h.call('GET', `/v1/fees/tax-statement.pdf?studentId=${aarav}&year=${year}`, { token: admin })).status).toBe(200);
+      expect(Number(seen.amount!.replace(/[^\d.]/g, ''))).toBe(all.n);
+      await h.schoolSql("update fee_invoices set head = 'tuition' where id = $1", [inv!.id]);
+      // A family asks for a link for its own child, never another family's.
+      expect((await post(parent, '/fees/tax-statement/link', { studentId: aarav, year })).json.url).toMatch(/\/hooks\/doc\//);
+      expect((await post(parent, '/fees/tax-statement/link', { studentId: diya, year })).status).toBe(404);
+      expect((await post(parent, '/fees/tax-statement/link', { studentId: aarav, year: 1990 })).status).toBe(400);
+    } finally {
+      docs.render = render;
+      await h.setSettings({ 'tax.yearStarts': '01-01', 'fees.taxStatementHeads': [], 'fees.taxStatementTitle': 'Fees paid in the year' });
+    }
+  });
+});
+
 describe('money, notices, events', () => {
+  it('pays two children’s bills in one checkout, on one receipt', async () => {
+    for (const id of [aarav, ananya]) expect((await h.call('POST', '/v1/students/assign-fee', { token: admin, body: { ids: [id], head: 'lab', title: 'Trip for both', amount: 500, dueOn: '2099-02-01' } })).status).toBe(200);
+    const bill = async (id: string) => (await f(parent, `/students/${id}/fees`)).json.installments.find((i: any) => i.title === 'Trip for both');
+    const [a, b] = [await bill(aarav), await bill(ananya)];
+    // Another family's bill cannot ride along.
+    const [other] = await h.schoolSql("select i.id from fee_invoices i where i.student_id = $1 limit 1", [diya]);
+    if (other) expect((await post(parent, '/fees/order', { studentId: aarav, invoiceIds: [a.id, other.id] })).status).toBe(404);
+    const order = await post(parent, '/fees/order', { studentId: aarav, invoiceIds: [a.id, b.id] });
+    expect(order.json).toMatchObject({ amount: 1000 });
+    expect((await h.call('POST', new URL(order.json.url).pathname, { body: { outcome: 'paid' } })).status).toBe(303);
+    const done = (await f(parent, `/orders/${order.json.orderId}`)).json;
+    expect(done.status).toBe('paid');
+    const lines = await h.schoolSql('select receipt_no, invoice_id from payments where receipt_no = $1 order by invoice_id', [done.receipt.number]);
+    expect(lines.map((l: any) => l.invoice_id).sort()).toEqual([a.id, b.id].sort());
+    expect((await bill(ananya)).paid).toBe(true);
+    // The app's receipt is the whole receipt: both children's lines and the total.
+    expect(done.receipt).toMatchObject({ amount: 1000, title: '2 fees' });
+    expect(done.receipt.lines.map((l: any) => l.amount)).toEqual([500, 500]);
+    const listed = (await f(parent, `/students/${ananya}/fees`)).json.receipts.find((r: any) => r.number === done.receipt.number);
+    expect(listed.lines).toHaveLength(2);
+    expect((await h.call('GET', `/v1/f/receipts/${done.receipt.id}/pdf`, { token: parent })).headers['content-type']).toContain('application/pdf');
+  });
+
+  it('holds a payment for a bill settled at the desk meanwhile, and lists it for the office to refund', async () => {
+    expect((await h.call('POST', '/v1/students/assign-fee', { token: admin, body: { ids: [ananya], head: 'lab', title: 'Paid twice', amount: 300, dueOn: '2099-03-01' } })).status).toBe(200);
+    const open = (await f(parent, `/students/${ananya}/fees`)).json.installments.find((i: any) => i.title === 'Paid twice');
+    const order = await post(parent, `/fees/${open.id}/order`, { studentId: ananya });
+    expect((await h.call('POST', '/v1/fees/payments', { token: admin, body: { studentId: ananya, invoiceId: open.id, amount: 300, method: 'cash' } })).status).toBe(200);
+    expect((await h.call('POST', new URL(order.json.url).pathname, { body: { outcome: 'paid' } })).status).toBe(303);
+    expect((await f(parent, `/orders/${order.json.orderId}`)).json).toMatchObject({ status: 'review', receipt: null });
+    const [held] = await h.schoolSql<{ problem: string; provider_amount: number }>('select r.problem, r.provider_amount from reconciliation r join payment_orders o on o.provider_payment_id = r.provider_payment_id where o.id = $1', [order.json.orderId]);
+    expect(Number(held!.provider_amount)).toBe(300);
+    expect(held!.problem).toMatch(/not receipted/);
+  });
+
   it('shows fees and takes a payment that the school sees', async () => {
     const assign = await h.call('POST', '/v1/students/assign-fee', { token: admin, body: { ids: [ananya], head: 'lab', title: 'Lab fee for the app', amount: 1200, dueOn: '2099-01-01' } });
     expect(assign.status).toBe(200);
@@ -586,6 +691,85 @@ describe('the days a school is closed', () => {
       expect(week.some((p) => [0, 6].includes(weekday(p.date)))).toBe(false);
     } finally {
       await h.setSettings({ 'calendar.weeklyOff': [] });
+    }
+  });
+});
+
+describe('a family asks for a recheck', () => {
+  it('within the school’s days, paid for first, and the accepted mark corrected while results stay out', async () => {
+    // Its own sessions: an earlier test may have signed these people out (and changes the class teacher's password).
+    const [parent, admin] = [await h.login(h.people.parentOfTwo.phone), await h.login()];
+    const teacher = admin;
+    const day = addDays(schoolToday(), -1);
+    const [{ id: maths }] = await h.schoolSql("select id from subjects where name = 'Mathematics'");
+    const key = maths.replace(/^sub_/, '');
+    const exam = (await h.call('POST', '/v1/exams', { token: admin, body: { name: `Recheck ${Date.now()}`, classId: cls, startsOn: day, endsOn: day, subjects: [{ subjectId: maths, maxMarks: 20 }] } })).json;
+    const sheet = (await h.call('GET', `/v1/exams/${exam.id}/marks`, { token: admin })).json;
+    const kids = sheet.students.filter((s: any) => !s.skips.includes(maths)).map((s: any) => s.studentId) as string[];
+    expect(kids).toContain(aarav);
+    const put = (marks: unknown[]) => h.call('PUT', `/v1/exams/${exam.id}/marks`, { token: teacher, body: { marks } });
+    expect((await put(kids.map((studentId) => ({ studentId, subjectId: maths, score: 12 })))).status).toBe(200);
+    expect((await h.call('POST', `/v1/exams/${exam.id}/publish`, { token: admin })).status).toBe(200);
+    const ask = (body: unknown, who = parent) => post(who, `/results/${exam.id}/${aarav}/recheck`, body);
+    const decide = (id: string, decision: string) => h.call('POST', `/v1/approvals/${id}/decision`, { token: admin, body: { decision, ...(decision === 'reject' ? { note: 'Bring the receipt to the office' } : {}) } });
+    const asked = async () => (await h.schoolSql<{ id: string; payload: any }>("select id, payload from approvals where kind = 'recheck' and subject_ref = $1 and status in ('pending','approved') order by created_at desc", [exam.id]));
+    const sent = async () => Number((await h.registry.query("select count(*) n from sandbox_messages where school_slug = $1", [h.slug])).rows[0].n);
+    try {
+      expect((await ask({ subject: key })).status, 'the school does not take rechecks yet').toBe(403);
+      await h.setSettings({ 'exams.recheckDays': 7, 'exams.recheckFee': 50 });
+      const res = (await f(parent, `/results/${exam.id}/${aarav}`)).json;
+      expect(res).toMatchObject({ recheckFee: 50, recheckUntil: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+      expect(res.subjects.find((m: any) => m.subject === key).recheck).toBe('');
+      expect((await ask({ subject: key }, admin)).status, 'a parent asks').toBe(403);
+      expect((await ask({ subject: key, reason: 'The total looks wrong' })).status).toBe(200);
+      expect((await ask({ subject: key })).status, 'asked once').toBe(409);
+      const [first] = await asked();
+      const bill = (await h.schoolSql<{ amount: string }>("select amount from fee_invoices where id = $1 and head = 'exams'", [first!.payload.invoiceId]))[0];
+      expect(Number(bill!.amount)).toBeGreaterThanOrEqual(50);
+      expect((await decide(first!.id, 'approve')).status, 'not paid yet').toBe(409);
+      // Declined: the unpaid fee goes, the family is told, and they may ask again.
+      let before = await sent();
+      expect((await decide(first!.id, 'reject')).status).toBe(200);
+      expect(await h.schoolSql('select 1 from fee_invoices where id = $1', [first!.payload.invoiceId])).toHaveLength(0);
+      expect(await sent()).toBeGreaterThan(before);
+      expect((await f(parent, `/results/${exam.id}/${aarav}`)).json.subjects.find((m: any) => m.subject === key).recheck).toBe('rejected');
+      await h.setSettings({ 'exams.recheckFee': 0 });
+      expect((await ask({ subject: key })).status).toBe(200);
+      const [second] = await asked();
+      expect(second!.payload.invoiceId).toBeNull();
+      expect((await decide(second!.id, 'approve')).status).toBe(200);
+      expect((await h.call('GET', `/v1/exams/${exam.id}/marks`, { token: teacher })).json.rechecks).toEqual([{ studentId: aarav, subjectId: maths }]);
+      // Only the accepted mark opens; the results stay out.
+      const other = kids.find((k) => k !== aarav)!;
+      expect((await put([{ studentId: other, subjectId: maths, score: 19 }])).json.code).toBe('locked');
+      before = await sent();
+      expect((await put([{ studentId: aarav, subjectId: maths, score: 16 }])).status).toBe(200);
+      expect(await sent()).toBeGreaterThan(before);
+      const now = (await f(parent, `/results/${exam.id}/${aarav}`)).json;
+      expect(now.subjects.find((m: any) => m.subject === key)).toMatchObject({ marks: 16, recheck: 'done' });
+      expect((await h.call('GET', `/v1/exams/${exam.id}/marks`, { token: teacher })).json).toMatchObject({ exam: { status: 'published' }, rechecks: [] });
+      expect((await put([{ studentId: aarav, subjectId: maths, score: 17 }])).json.code, 'done: locked again').toBe('locked');
+      expect((await decide(second!.id, 'undo')).status, 'the family has the corrected mark').toBe(409);
+      // A re-evaluation (the paper marked again) only where the school offers it, at its own fee, once, through its own steps.
+      await h.setSettings({ 'exams.reevaluation': false });
+      expect((await ask({ subject: key, kind: 'reevaluate' })).status).toBe(403);
+      await h.setSettings({ 'exams.reevaluation': true, 'exams.reevaluationFee': 0 });
+      expect((await f(parent, `/results/${exam.id}/${aarav}`)).json).toMatchObject({ reevaluation: true, reevaluationFee: 0 });
+      expect((await ask({ subject: key, kind: 'reevaluate' })).status).toBe(200);
+      expect((await ask({ subject: key, kind: 'reevaluate' })).status, 'asked once').toBe(409);
+      const [again] = await asked();
+      expect(again!.payload).toMatchObject({ kind: 'reevaluate', process: 'reevaluation' });
+      expect((await h.schoolSql('select title from approvals where id = $1', [again!.id]))[0].title).toMatch(/^Mark .* paper again$/);
+      expect((await decide(again!.id, 'approve')).status).toBe(200);
+      expect((await f(parent, `/results/${exam.id}/${aarav}`)).json.subjects.find((m: any) => m.subject === key)).toMatchObject({ recheck: 'done', reevaluation: 'approved' });
+      expect((await put([{ studentId: aarav, subjectId: maths, score: 18 }])).status, 'the re-evaluated mark opens').toBe(200);
+      // After the school's days, the door is shut.
+      await h.schoolSql("update exams set published_at = now() - interval '8 days' where id = $1", [exam.id]);
+      expect((await f(parent, `/results/${exam.id}/${aarav}`)).json.recheckUntil).toBeNull();
+      expect((await post(parent, `/results/${exam.id}/${ananya}/recheck`, { subject: key })).status).toBe(409);
+    } finally {
+      await h.setSettings({ 'exams.recheckDays': 0, 'exams.recheckFee': 0, 'exams.reevaluation': false, 'exams.reevaluationFee': 0 });
+      await h.schoolSql('delete from exams where id = $1', [exam.id]);
     }
   });
 });

@@ -189,7 +189,7 @@ class _SubjectCard extends StatelessWidget {
                   dot: AppColors.late,
                   onTap: () => Get.toNamed<void>(AppRoutes.homeworkDetail.replaceFirst(':id', hw.id)),
                 ),
-              if (item.mark != null) Chip2('${item.mark!.marks} / ${item.mark!.maxMarks}'),
+              if (item.mark != null) Chip2(item.mark!.shown),
             ],
           ),
         ],

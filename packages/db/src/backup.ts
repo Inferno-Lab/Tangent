@@ -77,6 +77,7 @@ export async function restoreDatabase(pool: pg.Pool, gz: Buffer): Promise<{ tabl
   const lines = createInterface({ input: Readable.from([gz]).pipe(createGunzip()), crlfDelay: Infinity });
   const client = await pool.connect();
   let names: string[] = [];
+  let fired: string[] = [];
   let table = '';
   let batch: string[] = [];
   let rows = 0;
@@ -95,6 +96,10 @@ export async function restoreDatabase(pool: pg.Pool, gz: Buffer): Promise<{ tabl
         await client.query('set local statement_timeout = 0');
         names = await tables(client);
         await client.query(`truncate ${names.map((t) => `"${t}"`).join(', ')} cascade`);
+        // The backup holds every row a trigger made, so no trigger runs while it goes back (on again before the commit).
+        fired = (await client.query<{ t: string }>(`select distinct c.relname t from pg_trigger g join pg_class c on c.oid = g.tgrelid
+          where not g.tgisinternal and c.relnamespace = current_schema()::regnamespace`)).rows.map((r) => r.t);
+        for (const t of fired) await client.query(`alter table "${t}" disable trigger user`);
         if (head.version === 1) {
           // Format 1 (the first backups) is one JSON object holding every table.
           for (table of await parentsFirst(client, names)) {
@@ -116,6 +121,7 @@ export async function restoreDatabase(pool: pg.Pool, gz: Buffer): Promise<{ tabl
       if (batch.length === 5000) await flush();
     }
     await flush();
+    for (const t of fired) await client.query(`alter table "${t}" enable trigger user`);
     await client.query('commit');
     return { tables: names.length, rows };
   } catch (err) {

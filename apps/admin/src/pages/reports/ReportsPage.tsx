@@ -9,7 +9,9 @@ import { useShellChrome } from '../../app/Layout';
 import { usePageTabs } from '../../app/tabs';
 
 /** Which reports each tab of the page (config-engine: the school module's reports page) holds, by the server's report areas. */
-const AREAS: Record<string, string> = { attendance: 'Attendance', money: 'Fees', learning: 'Learning', people: 'People' };
+/** A phone, an ID or a receipt number: kept whole on one line like any figure. */
+const FIGURE = /^\+?[\d][\d\s\-/.]*$/;
+const AREAS: Record<string, string> = { attendance: 'Attendance', money: 'Fees', learning: 'Learning', people: 'People', registers: 'Registers', government: 'Government' };
 /** A number in a cell ("88%", "₹1,200", 12) as a number, so columns sort by value. */
 const num = (v: string | number | undefined) => (typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0);
 /** Rows shown before "Show all", as on the boards (design/hue/src/RvRep*.html). */
@@ -18,7 +20,7 @@ const CUSTOM = 'custom';
 const TONE: Record<string, string> = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--bad)', info: 'var(--info)' };
 const MORE: Record<ReportData['rowsAre'], (n: number) => string> = {
   class: (n) => t('admin.reports_page.more_class', { n }), student: (n) => t('admin.reports_page.more_student', { n }),
-  exam: (n) => t('admin.reports_page.more_exam', { n }), fee: (n) => t('admin.reports_page.more_fee', { n }),
+  exam: (n) => t('admin.reports_page.more_exam', { n }), fee: (n) => t('admin.reports_page.more_fee', { n }), row: (n) => t('admin.reports_page.more_row', { n }),
 };
 const weekday = (n: number) => new Intl.DateTimeFormat(currentLanguage(), { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 10, 15 + n)));
 const names = (xs: string[]) => new Intl.ListFormat(currentLanguage(), { type: 'conjunction' }).format(xs);
@@ -146,7 +148,7 @@ export function ReportsPage() {
                             {d.bar && <span className="track" style={{ height: 10, gap: 2 }}>{d.bar.keys.map((k) => <i key={k.key} style={{ width: `${width(r, k.key)}%`, background: TONE[k.tone ?? ''] ?? 'var(--brand)' }}></i>)}</span>}
                             {shown.slice(1).map((c) => c.strong
                               ? <b key={c.key} className={`num ${c.align === 'right' ? 'r' : ''}`}>{r[c.key]}</b>
-                              : <span key={c.key} className={c.align === 'right' ? 'r num' : undefined} style={{ overflowWrap: 'anywhere' }}>{r[c.key]}</span>)}
+                              : <span key={c.key} className={c.align === 'right' ? 'r num' : FIGURE.test(String(r[c.key] ?? '')) ? 'num' : undefined} style={c.align === 'right' || FIGURE.test(String(r[c.key] ?? '')) ? undefined : { overflowWrap: 'anywhere' }}>{r[c.key]}</span>)}
                           </div>
                         );
                       })}

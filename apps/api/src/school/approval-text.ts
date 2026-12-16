@@ -1,4 +1,4 @@
-import { fmtDate, formatMessage, localizedLabels, rawOf, tx, type ApprovalKind } from '@tangent/contracts';
+import { fmtDate, fmtMoney, formatMessage, localizedLabels, rawOf, tx, type ApprovalKind } from '@tangent/contracts';
 
 /**
  * A request's title and second line are kept in English and read in each person's language: whoever decides may not read the
@@ -8,14 +8,17 @@ const TEXT = localizedLabels({
   photo: 'New photo of {name}', sentBy: 'Sent by {name}', leave: 'Leave for {name}', cancelInvoice: 'Cancel {title} for {name}', waive: 'Waive {amount} of {title} for {name}',
   cancelReceipt: 'Cancel receipt {number} ({amount}) for {name}', writtenBy: 'Written by {name}', writtenByFor: 'Written by {name}, to go out {when}', changedBy: 'Changed by {name}',
   staffLeave: '{name}: {type}', setting: 'Change a setting: {labels}', second: 'A second person confirms this change before it applies.',
-  visitor: 'Visitor: {name}', invitedBy: 'invited by {name}', gatePass: '{name} leaves early', certificate: '{type} for {name}', fee: 'Fee {amount}',
+  visitor: 'Visitor: {name}', invitedBy: 'invited by {name}', gatePass: '{name} leaves early', certificate: '{type} for {name}', fee: 'Fee {amount}', leaves: '{reason} (last day {day})', duplicate: 'A duplicate of the one already given',
+  results: '{exam} results for {class}', publishedBy: 'Sent to be checked by {name}', recheck: 'Recheck {subject} for {name}', reevaluate: 'Mark {name}’s {subject} paper again', recheckOf: '{exam}, {marks}', recheckWhy: '{exam}, {marks}: {reason}', condonation: 'Excuse {name}’s attendance ({pct}%)', correctName: 'Correct {name}’s name', correctNameLocal: 'Correct {name}’s name in the second script', correctDob: 'Correct {name}’s date of birth', correctBloodGroup: 'Correct {name}’s blood group', correctTo: '“{from}” to “{to}”', correctToWhy: '“{from}” to “{to}”: {reason}', payroll: 'Pay for {month}', payrollWho: 'Payslips: {n} · to pay: {net}', condonationWhy: 'Below the {min}% to sit the finals: {reason}',
 });
 type Key = keyof typeof TEXT;
 /** Which texts each kind's two lines can be, the closest fit first. */
 const LINES: Partial<Record<ApprovalKind, { title?: Key[]; subtitle?: Key[] }>> = {
   photo: { title: ['photo'], subtitle: ['sentBy'] }, leave: { title: ['leave'] }, fee_waiver: { title: ['waive', 'cancelInvoice'] }, receipt_cancel: { title: ['cancelReceipt'] },
   notice: { subtitle: ['writtenByFor', 'writtenBy', 'changedBy'] }, staff_leave: { title: ['staffLeave'] }, settings: { title: ['setting'], subtitle: ['second'] },
-  visitor: { title: ['visitor'], subtitle: ['invitedBy'] }, gate_pass: { title: ['gatePass'] }, certificate: { title: ['certificate'], subtitle: ['fee'] },
+  visitor: { title: ['visitor'], subtitle: ['invitedBy'] }, gate_pass: { title: ['gatePass'] }, certificate: { title: ['certificate'], subtitle: ['leaves', 'duplicate', 'fee'] },
+  results: { title: ['results'], subtitle: ['publishedBy'] }, recheck: { title: ['recheck', 'reevaluate'], subtitle: ['recheckWhy', 'recheckOf'] }, condonation: { title: ['condonation'], subtitle: ['condonationWhy'] },
+  payroll: { title: ['payroll'], subtitle: ['payrollWho'] }, correction: { title: ['correctName', 'correctNameLocal', 'correctDob', 'correctBloodGroup'], subtitle: ['correctToWhy', 'correctTo'] },
 };
 
 /** The English kept in the database. */
@@ -28,7 +31,7 @@ function read(line: string, keys: Key[] = []): string {
     const m = new RegExp(`^${english.split(/\{\w+\}/).map((s) => s.replace(/[.()]/g, '\\$&')).join('(.+)')}$`, 's').exec(line);
     if (!m) continue;
     // A value the school did not write itself (a leave type, a setting, a certificate) reads in their language too.
-    return formatMessage(TEXT[k], Object.fromEntries(names.map((n, i) => [n, ['type', 'title'].includes(n) ? tx(m[i + 1]!) : n === 'labels' ? m[i + 1]!.split(', ').map((x) => tx(x)).join(', ') : m[i + 1]!])));
+    return formatMessage(TEXT[k], Object.fromEntries(names.map((n, i) => [n, ['type', 'title'].includes(n) ? tx(m[i + 1]!) : n === 'day' ? fmtDate(m[i + 1]!) : n === 'month' ? fmtDate(`${m[i + 1]!}-01`, 'month') : n === 'net' ? fmtMoney(Number(m[i + 1])) : n === 'labels' ? m[i + 1]!.split(', ').map((x) => tx(x)).join(', ') : m[i + 1]!])));
   }
   return line;
 }

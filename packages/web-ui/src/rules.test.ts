@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { SCREEN_ONLY, hueCss, messageArgs } from '@tangent/contracts';
+import { COUNTRY_PACKS, SCREEN_ONLY, hueCss, messageArgs } from '@tangent/contracts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -63,6 +63,23 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(css, /\.dg\{[^}]*width:/), 'a rolling digit sizes to its digit (Roll.tsx), never a fixed width').toEqual([]);
   });
 
+  it('wraps a button’s label inside it when it cannot fit, never out of its card', () => {
+    // A long label (a Hindi one on a phone) ran out of its card: a button keeps its height as a minimum and stays in its place.
+    const every = [...css, path.join(root, 'packages/web-ui/src/hue-parts.css')];
+    expect(hits(every, /\.btn(\.[\w-]+)*\{[^}]*(?<![-\w])(height:|white-space:nowrap)/), 'give a button min-height, and let its label wrap (nest.css .btn)').toEqual([]);
+    for (const f of ['nest.css', 'hue-parts.css']) expect(/\.btn\{[^}]*max-width:100%/.test(read(path.join(root, 'packages/web-ui/src', f))), `${f}: a button is never wider than its place`).toBe(true);
+  });
+
+  it('takes the padding away only from the signed-in frame on a phone, never from a public page', () => {
+    // `.nest{padding:0!important}` for the shell's phone layout also put the apply page, sign-in and forms against the window's edge.
+    expect(hits(css, /(^|[\s,}])\.nest\s*\{[^}]*padding:\s*0/), 'scope it to the frame: .nest:has(>.fr)').toEqual([]);
+  });
+
+  it('wraps a list row with .row.wrap, so its text keeps a readable width', () => {
+    // A row wrapped by hand let its text (.grow, no width of its own) shrink to a sliver while the buttons stayed beside it.
+    expect(hits(allTsx, /className="row"[^>]*flexWrap/), 'write className="row wrap" (hue-parts.css)').toEqual([]);
+  });
+
   it('lines controls up beside a field through the shared rows, never a row aligned by hand', () => {
     // A field's label and message move its box: only .fend and .frow keep the controls beside it level (charts' bars excepted).
     expect(hits(allTsx, /alignItems:\s*'(flex-)?end'/, (l) => !/className="fx"/.test(l)), 'put the row in className="fend" (or "frow" when a message shows under a field), blocks.css').toEqual([]);
@@ -86,6 +103,11 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(/type === 'password' && <button type="button" className="eye"/.test(read(path.join(root, 'packages/web-ui/src/forms.tsx'))), 'Field shows a Show/Hide button on a password').toBe(true);
     expect(/ui\.empty_state\.example/.test(read(path.join(root, 'packages/web-ui/src/empty/EmptyState.tsx'))), 'a scene carries its Example chip').toBe(true);
     expect(/unsavedNames\(\)/.test(read(path.join(root, 'packages/web-ui/src/Dialog.tsx'))), 'the leave question names what is unsaved').toBe(true);
+  });
+
+  it('never breaks a chip’s word apart (“Pa / id”): it wraps between words', () => {
+    // overflow-wrap:anywhere lets a chip in a narrow row shrink below its own word; break-word keeps the word whole until it cannot fit at all.
+    expect(hits(css, /\.chip\b[^{]*\{[^}]*overflow-wrap\s*:\s*anywhere/), 'use overflow-wrap:break-word on a chip').toEqual([]);
   });
 
   it('cuts no text with an ellipsis or a line clamp', () => {
@@ -146,6 +168,17 @@ describe('the design system', { timeout: 30_000 }, () => {
       .filter((m) => Number(/maxLength=\{(\d+)\}/.exec(m[1]!)?.[1] ?? 0) > 200 && !/type="url"|spellCheck=\{false\}/.test(m[1]!))
       .map((m) => `${rel(f)}:${read(f).slice(0, m.index).split('\n').length}`));
     expect(prose, 'use AreaField (rows={2} or more) for text longer than a line').toEqual([]);
+  });
+
+  it('makes a button with only an icon a square (ico), so a field beside it keeps its width', () => {
+    const wide = allTsx.flatMap((f) => [...read(f).matchAll(/<button\b((?:=>|[^<>])*?)>\s*<Icon?\b(?:=>|[^<>])*\/>\s*<\/button>/g)]
+      .filter((m) => /className=[{"`]+[^"`}]*\bbtn\b/.test(m[1]!) && !/\bico\b/.test(m[1]!)).map((m) => `${rel(f)}:${read(f).slice(0, m.index).split('\n').length}`));
+    expect(wide, 'add ico to the button: className="btn sm ico"').toEqual([]);
+  });
+
+  it('opens a table row with rowbtn, never a bare button that keeps the browser’s own border', () => {
+    const bare = allTsx.flatMap((f) => [...read(f).matchAll(/<button\b(?:=>|[^<>])*?className=[{"`]+(?:grd|mkr|kv)\b/g)].map((m) => `${rel(f)}:${read(f).slice(0, m.index).split('\n').length}`));
+    expect(bare, 'put the row in <button className="rowbtn"><div className="grd rw">').toEqual([]);
   });
 
   it('lets every row an editor adds be taken out again', () => {
@@ -311,6 +344,21 @@ describe('the design system', { timeout: 30_000 }, () => {
 
 // The console is for Tangent's own people, who read it in English: it has one catalogue, never asks for a language, and is
 // no surface on the Languages page. An agent adding a language to it brings back what the owner removed (12 December 2026).
+describe('the languages a pack offers', () => {
+  // A school starts with its pack's languages: one half translated would show its families half the app in English.
+  it('are whole on every surface a school reads', () => {
+    const json = (dir: string, lang: string): Record<string, string> => { try { return JSON.parse(read(path.join(root, dir, `${lang}.json`))); } catch { return {}; } };
+    const consoleOnly = new Set(JSON.parse(read(path.join(root, 'packages/contracts/i18n/console-only.json'))) as string[]);
+    const surfaces = ['apps/admin/src/i18n', 'packages/web-ui/src/i18n', 'packages/contracts/i18n', 'assets/i18n'];
+    const thin = Object.entries(COUNTRY_PACKS).flatMap(([country, pack]) => ((pack['app.languages'] ?? []) as string[]).filter((l) => l !== 'en').flatMap((lang) => surfaces.flatMap((dir) => {
+      const en = Object.keys(json(dir, 'en')).filter((k) => !consoleOnly.has(k)), has = json(dir, lang);
+      const missing = en.filter((k) => !has[k]?.trim()).length;
+      return missing ? [`${country} offers ${lang}: ${dir} lacks ${missing} of ${en.length}`] : [];
+    })));
+    expect(thin, 'a pack offers only a whole language; the console can still offer a partial one, marked').toEqual([]);
+  });
+});
+
 describe('the console in English only', () => {
   const consoleSrc = apps.filter((f) => /[\\/]apps[\\/]console[\\/]/.test(f));
 

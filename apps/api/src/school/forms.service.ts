@@ -54,7 +54,8 @@ export class FormsService {
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'form.saved', entity: 'form', entityId: id, detail: { title: b.title, status: b.status } });
     // Open for the first time: the families (or staff) it is for hear about it once; a form by link is shared by its link.
-    const first = b.status === 'open' && b.audience !== 'link'
+    // An admission form is asked with each application, so nobody is told it opened.
+    const first = b.status === 'open' && (b.audience === 'families' || b.audience === 'staff')
       ? (await t.pool.query('update forms set announced_at = now() where id = $1 and announced_at is null', [id])).rowCount : 0;
     if (first) {
       const people = (await t.pool.query<{ phone: string | null; email: string | null }>(b.audience === 'staff'

@@ -12,15 +12,19 @@ import { StaffTimeService } from './staff-time.js';
 import { PaymentsService } from './payments.service.js';
 import { DocumentsService } from './documents.service.js';
 import { FamilyService } from './family.service.js';
+import { YearResultsService } from './year-results.service.js';
 import { CertificatesService } from './certificates.service.js';
+import { PayrollService } from './payroll.js';
 import { sendPdf } from './pdf.js';
 import { calendarFile, type CalEvent } from './ics.js';
 
 /** A document a family opens outside the app (docLink): the school, which document, whose children it may show, the reader's language. */
-export type DocLink = { p: 'doc'; slug: string; kind: 'receipt' | 'report' | 'certificate'; id: string; exam?: string; kids: string[] | null; lang: string }
+export type DocLink = { p: 'doc'; slug: string; kind: 'receipt' | 'report' | 'certificate' | 'yearCard' | 'feeStatement' | 'admitCard'; id: string; exam?: string; year?: number; kids: string[] | null; lang: string }
   | { p: 'doc'; slug: string; kind: 'ics'; events: CalEvent[]; zone: string }
+  // A member of staff's own paid payslip.
+  | { p: 'doc'; slug: string; kind: 'payslip'; id: string; own: string; lang: string }
   // A week of lessons, built when it is opened (the link only says whose).
-  | { p: 'doc'; slug: string; kind: 'lessons'; classId?: string; teacherId?: string };
+  | { p: 'doc'; slug: string; kind: 'lessons'; classId?: string; teacherId?: string; kids?: string[] };
 
 const LOGO = Buffer.from(MAIL_LOGO, 'base64');
 
@@ -61,6 +65,8 @@ export class HooksController {
     private readonly family: FamilyService,
     private readonly certificates: CertificatesService,
     private readonly staffTime: StaffTimeService,
+    private readonly yearResults: YearResultsService,
+    private readonly payroll: PayrollService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -82,7 +88,8 @@ export class HooksController {
     if (d.kind === 'lessons') return ics(await this.family.lessonEvents(t, d), t.info.timezone);
     const store = schoolContext.getStore();
     if (store) store.lang = d.lang;
-    sendPdf(reply, d.kind === 'receipt' ? await this.docs.receipt(t, d.id, d.kids) : d.kind === 'certificate' ? await this.certificates.pdf(t, d.id, d.kids) : await this.docs.reportCard(t, d.exam!, d.id, d.kids ?? [d.id]));
+    if (d.kind === 'payslip') return sendPdf(reply, await this.payroll.payslipPdf(t, d.id, d.own));
+    sendPdf(reply, d.kind === 'receipt' ? await this.docs.receipt(t, d.id, d.kids) : d.kind === 'feeStatement' ? await this.docs.feeStatement(t, d.id, d.year!, d.kids) : d.kind === 'yearCard' ? await this.yearResults.card(t, d.id, d.exam!) : d.kind === 'certificate' ? await this.certificates.pdf(t, d.id, d.kids) : d.kind === 'admitCard' ? await this.docs.admitCards(t, d.exam!, d.id, d.kids) : await this.docs.reportCard(t, d.exam!, d.id, d.kids ?? [d.id]));
   }
 
   // ── The school's app, from the QR code on a welcome letter ─────────────────
@@ -131,7 +138,16 @@ export class HooksController {
   /** Where the provider sends the family after paying. The app is polling the order; this page says what happened. */
   @Get('paid/:school/:order')
   async paid(@Param('school') slug: string, @Param('order') orderId: string, @Res() reply: FastifyReply): Promise<void> {
-    const status = await this.tenants.resolve(slug).then((t) => t.pool.query<{ status: string }>('select status from payment_orders where id = $1', [orderId])).then((r) => r.rows[0]?.status).catch(() => undefined);
+    const o = await this.tenants.resolve(slug).then((t) => t.pool.query<{ status: string; enquiry_id: string | null }>('select status, enquiry_id from payment_orders where id = $1', [orderId])).then((r) => r.rows[0]).catch(() => undefined);
+    const status = o?.status;
+    // An application's fee: the family has no app yet, so the page is the whole answer.
+    if (o?.enquiry_id) {
+      const [title, text] = status === 'paid' ? [tx('Payment received'), tx('Thank you. The school has your application fee and will be in touch.')]
+        : status === 'failed' ? [tx('Payment did not go through'), tx('No money was taken. Open the payment link again to try once more, or pay at the school office.')]
+        : [tx('Checking your payment'), tx('This takes a few seconds. Reload this page to see whether it went through.')];
+      void reply.type('text/html').send(card(title, text));
+      return;
+    }
     const [title, text] = status === 'paid' ? [tx('Payment received'), tx('Thank you. The receipt is in the app.')]
       : status === 'failed' ? [tx('Payment did not go through'), tx('No money was taken. Go back to the app to try again.')]
       : status === 'review' ? [tx('Payment received'), tx('This fee had already been settled, so the school office will refund the payment or put it towards another fee.')]

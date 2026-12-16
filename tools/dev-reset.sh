@@ -14,9 +14,9 @@ rm -rf .tangent-data
 # A log left by the last run already says ready; waiting on it would race the new database.
 rm -f /tmp/pg.log /tmp/server.log
 [ -f .env ] || cp .env.example .env
-(cd packages/db && TANGENT_PG_DIR="$PWD/../../.tangent-data/pg" TANGENT_PG_PORT=54329 nohup npx tsx src/dev-cli.ts > /tmp/pg.log 2>&1 &)
+(cd packages/db && TANGENT_PG_DIR="$PWD/../../.tangent-data/pg" TANGENT_PG_PORT=54329 nohup node node_modules/tsx/dist/cli.mjs src/dev-cli.ts > /tmp/pg.log 2>&1 &)
 for i in $(seq 1 30); do grep -q ready /tmp/pg.log 2>/dev/null && break; sleep 1; done
 (cd packages/db && node -e "import('pg').then(async ({default:pg})=>{const c=new pg.Client({connectionString:'postgres://tangent:tangent@127.0.0.1:54329/postgres'});await c.connect();await c.query('create database registry');await c.end()})")
-(cd apps/server && set -a && . ../../.env && set +a && nohup npx tsx src/main.ts > /tmp/server.log 2>&1 &)
+(cd apps/server && set -a && . ../../.env && set +a && nohup node node_modules/tsx/dist/cli.mjs src/main.ts > /tmp/server.log 2>&1 &)
 for i in $(seq 1 40); do curl -s localhost:4000/health >/dev/null 2>&1 && break; sleep 1; done
 (set -a && . ./.env && set +a && node tools/dataset/load.mjs)

@@ -1,19 +1,25 @@
 import { z } from 'zod';
 import type { AppMode } from './theme.js';
-import { COUNTRIES, isCurrency, isLocale, isZone } from './locale.js';
+import { COUNTRIES, MoneyOrZero, isCurrency, isLocale, isZone } from './locale.js';
 import { localizedLabels, VOCAB_CONCEPTS, isLanguage, tx, type Vocabulary } from './i18n.js';
-import { DEFAULT_BLOOD_GROUPS, DEFAULT_GENDERS, DEFAULT_LEAVE_REASONS, DEFAULT_RELATIONSHIPS, schoolList } from './lists.js';
-import { CustomFieldsSetting } from './fields.js';
+import { DEFAULT_BLOOD_GROUPS, DEFAULT_GENDERS, DEFAULT_LEAVE_REASONS, DEFAULT_RELATIONSHIPS, ListItem, schoolList } from './lists.js';
+import { CustomFieldsSetting, CustomValues } from './fields.js';
 import { WorkflowsSetting } from './workflows.js';
-import { AdmissionStages, DEFAULT_ADMISSION_STAGES } from './admissions.js';
+import { BASE_REGISTERS, ReportDefs } from './report-defs.js';
+import { MONTH_WEEKS } from './cycles.js';
+import { TransportDocType } from './campus.js';
+import { AdmissionCategory, AdmissionStages, AgeRule, DEFAULT_ADMISSION_STAGES, MONTH_DAY, PointRule, SeatRule } from './admissions.js';
 import { TimetableCycle } from './cycles.js';
 import { AddressFormat, DEFAULT_ADDRESS_FORMAT } from './address.js';
 import { GradingSchemes } from './grading.js';
+import { AssessmentStructures, ReportAreas } from './assessment.js';
+import { Concessions, FeePlans } from './fee-plans.js';
 import { DocTemplates } from './templates.js';
-import { DEFAULT_LEAVE_TYPES, LeaveTypes, readPlace, STAFF_CHECK_IN } from './staff-time.js';
+import { DEFAULT_LEAVE_TYPES, LeaveTypes, readPlace, STAFF_CHECK_IN, StaffDocType } from './staff-time.js';
 import { DEFAULT_DIARY_KINDS, DIARY_WRITERS } from './diary.js';
 import { DEFAULT_ID_TYPES, DEFAULT_VISITOR_PURPOSES } from './visitors.js';
 import { CertificateTypes, DEFAULT_CERTIFICATE_TYPES } from './certificates.js';
+import { PAY_DAY_BASES, PayHeads, PayRules } from './payroll.js';
 
 
 /** Attendance marks the data model knows; a school picks which it uses (`attendance.statuses`). */
@@ -50,6 +56,14 @@ export const DEFAULT_STAFF_MARKS: AttendanceMarkDef[] = [
   { key: 'late', name: 'Late', meaning: 'late', code: 'L' }, { key: 'half_day', name: 'Half day', meaning: 'half_day', code: 'H' },
   { key: 'leave', name: 'On leave', meaning: 'leave', code: 'V' }, { key: 'duty', name: 'On duty elsewhere', meaning: 'present', code: 'D' },
 ];
+/** A place in a ranked list, shared on a tie (1, 2, 2, 4): the one home of rank for exams and the year's result. */
+export const rankAmong = (all: readonly number[], mine: number): number => all.filter((p) => p > mine).length + 1;
+/** The meanings that count as a day at school: the one home of that rule (attendance %, registers, eligibility). */
+export const PRESENT_MARKS: readonly AttendanceMark[] = ['present', 'late', 'half_day'];
+/** The same rule in SQL, for a column holding a mark's meaning. */
+export const presentSql = (col: string): string => `${col} in (${PRESENT_MARKS.map((m) => `'${m}'`).join(',')})`;
+/** A share of days present as a percentage to one decimal; null with no marked days. */
+export const attendancePct = (present: number, days: number): number | null => (days ? Math.round((present / days) * 1000) / 10 : null);
 /** The meaning of a mark the school uses; a meaning's own name (an app sending "present") stands for the first mark with it. */
 export function markMeaning(marks: readonly AttendanceMarkDef[], key: string): AttendanceMark | null {
   return marks.find((m) => m.key === key)?.meaning ?? ((ATTENDANCE_MARKS as readonly string[]).includes(key) && marks.some((m) => m.meaning === key) ? (key as AttendanceMark) : null);
@@ -132,7 +146,7 @@ export function seriesProblem(pattern: string): string | null {
   return pattern.length > 40 ? 'Keep the pattern under 40 characters.' : null;
 }
 /** The settings that hold a number series' pattern (each module declares its own in its building blocks). */
-export const NUMBER_SERIES = ['fees.receiptPrefix', 'people.admissionNumber', 'certificates.number', 'visitors.badgeNumber', 'visitors.gatePassNumber'] as const;
+export const NUMBER_SERIES = ['fees.receiptPrefix', 'people.admissionNumber', 'certificates.number', 'visitors.badgeNumber', 'visitors.gatePassNumber', 'notices.number'] as const;
 const seriesCheck = (v: string, ctx: z.RefinementCtx) => {
   const problem = seriesProblem(v);
   if (problem) ctx.addIssue({ code: 'custom', message: problem });
@@ -199,8 +213,12 @@ export const TripSession = z.object({
   key: z.string().trim().min(1).max(32).regex(/^[a-z0-9_-]+$/),
   name: z.string().trim().min(1).max(40),
   from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  /** To school or home; not said: a trip offered before noon goes to school. */
+  way: z.enum(['to', 'from']).optional(),
 });
 export type TripSession = z.infer<typeof TripSession>;
+/** Whether a trip takes children to school or home. */
+export const tripWay = (s: Pick<TripSession, 'from' | 'way'>): 'to' | 'from' => s.way ?? (s.from < '12:00' ? 'to' : 'from');
 export const DEFAULT_TRIP_SESSIONS: TripSession[] = [{ key: 'morning', name: 'Morning', from: '00:00' }, { key: 'afternoon', name: 'Afternoon', from: '12:00' }];
 
 export const SchoolSettingsSchema = z.object({
@@ -211,6 +229,8 @@ export const SchoolSettingsSchema = z.object({
   'school.phone': z.string().max(24).default(''),
   'school.email': z.string().max(120).default(''),
   'school.address': z.string().max(240).default(''),
+  // The school's own numbers (affiliation, registration, government codes), by the keys of fields.custom.school.
+  'school.numbers': CustomValues.default({}),
   'school.language': z.string().refine(isLanguage, 'Pick a language from the list').default('en'),
   // Where the school is and how it writes dates, numbers and money (locale.ts). The wizard sets them from the country.
   'school.country': z.string().trim().refine((c) => c === '' || COUNTRIES.includes(c), 'Choose a country from the list').default(''),
@@ -220,8 +240,15 @@ export const SchoolSettingsSchema = z.object({
   'brand.color': z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #6A4CF5'),
   'brand.logoText': z.string().max(2).default(''),
   'approvals.notice': z.enum(['required', 'off']).default('required'),
+  'approvals.results': z.enum(['required', 'off']).default('off'),
+  'exams.recheckDays': z.number().int().min(0).max(60).default(0),
+  'exams.recheckFee': z.number().min(0).max(100_000).default(0),
+  'exams.reevaluation': z.boolean().default(false),
+  'exams.reevaluationFee': z.number().min(0).max(100_000).default(0),
   // The school's own steps for each kind of request (§3.6.1); a kind without any is decided in one step.
   'workflows.steps': WorkflowsSetting.default({}),
+  // The school's own reports and the registers its country's pack ships (report-defs.ts), read on Reports.
+  'reports.registers': ReportDefs.default(BASE_REGISTERS),
   'approvals.inApp': z.boolean().default(true),
   'attendance.notifyParents': z.boolean().default(true),
   'attendance.lockAfterDays': z.number().int().min(0).max(30).default(2),
@@ -232,6 +259,11 @@ export const SchoolSettingsSchema = z.object({
   // How much each kind of exam counts towards the year's result (by its key, out of any total); none: every exam the same.
   'exams.weights': z.record(z.string().max(32), z.number().min(0).max(100)).default({}),
   // Per kind of exam: only the best so many count in the year's result (best 3 of 4 unit tests); none: all of them.
+  // How the year's result is made, per year group (assessment.ts); none: every kind of exam weighed as above.
+  'exams.structures': AssessmentStructures.default([]),
+  // Areas a report rates beside the marks, and what the year's report card shows.
+  'results.areas': ReportAreas.default([]),
+  'results.card': z.array(z.enum(['parts', 'terms', 'areas', 'attendance', 'remark', 'outcome'])).max(6).default(['parts', 'terms', 'areas', 'attendance', 'remark', 'outcome']),
   'exams.bestOf': z.record(z.string().max(32), z.number().int().min(0).max(20)).default({}),
   // How percentages are rounded in results: to the nearest, up or down, and the year's result to so many decimals.
   'results.rounding': z.enum(['nearest', 'up', 'down']).default('nearest'),
@@ -242,6 +274,14 @@ export const SchoolSettingsSchema = z.object({
   'results.rankWithin': z.enum(['class', 'year']).default('class'),
   // How the timetable repeats: every week, A and B weeks, or a cycle of school days (cycles.ts).
   'timetable.cycle': TimetableCycle.default({ kind: 'week', length: 6 }),
+  // A teacher's limit of lessons a week: what a new member of staff starts with, and what placing one more does.
+  'timetable.weeklyLimit': z.number().int().min(1).max(60).default(30),
+  'timetable.overLimit': z.enum(['allow', 'confirm', 'publisher', 'refuse']).default('confirm'),
+  // Making the timetable (Timetable → Make the timetable): a teacher's most periods running, the most lessons of one subject a
+  // class has in a day (more when its week needs them), and days with fewer lessons (a half Saturday: its first lessons only).
+  'timetable.maxInARow': z.number().int().min(1).max(12).default(4),
+  'timetable.maxADay': z.number().int().min(1).max(6).default(1),
+  'timetable.shortDays': z.array(z.object({ day: z.enum(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']), lessons: z.number().int().min(0).max(20) })).max(7).default([]),
   // One roll call a day, or a morning and an afternoon register (counted as sessions, as schools in England do).
   'attendance.rollBy': z.enum(['classTeacher', 'teachers']).default('classTeacher'),
   'attendance.registers': z.enum(['day', 'ampm']).default('day'),
@@ -261,6 +301,16 @@ export const SchoolSettingsSchema = z.object({
   'fees.reminderDays': z.array(z.number().int().min(-60).max(120)).max(8).default([]),
   // The school's fee categories (staff child, scholarship, boarder…): a fee structure can be for one of them.
   'fees.categories': schoolList([], 0, 20),
+  /** Money paid beyond the bills is kept as the student's credit (off: the desk takes only what is due). */
+  'fees.advances': z.boolean().default(true),
+  /** What a bounced cheque costs the family, billed as a fine (0: nothing). */
+  'fees.bounceCharge': MoneyOrZero().default(0),
+  /** The ways a fee is paid in parts over the year; a fee of the structure names one, or is due in one go. */
+  'fees.plans': FeePlans.default([]),
+  /** What is taken off a bill as it is made, and for whom. */
+  'fees.concessions': Concessions.default([]),
+  /** When several concessions fit a student: all of them (true), or only the largest. */
+  'fees.concessionsAddUp': z.boolean().default(false),
   'fees.remindDaysBefore': z.number().int().min(0).max(30).default(3),
   // 0: no daily target (the dashboard shows the collection without a goal line).
   'fees.dailyTarget': z.number().int().min(0).max(100000000).default(0),
@@ -285,6 +335,11 @@ export const SchoolSettingsSchema = z.object({
   'calendar.schoolEdits': z.boolean().default(true),
   // The days the school is closed every week (holidays and second Saturdays are calendar entries). At least one day is a school day.
   'calendar.weeklyOff': z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])).max(6).default(['sat', 'sun']),
+  // A day off in some weeks of the month only (the 2nd and 4th Saturday): the day, then the weeks (cycles.ts closedByWeek).
+  'calendar.weeksOffDay': z.enum(['', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']).default(''),
+  'calendar.weeksOff': z.array(z.enum(MONTH_WEEKS)).max(6).default([]),
+  // The kinds of day students stay home: no roll call and no lessons, while staff still come (a staff day, a parents' meeting day).
+  'calendar.studentsAway': z.array(z.enum(['staff', 'ptm', 'exam'])).max(3).default(['staff']),
   'feeStructures.schoolEdits': z.boolean().default(true),
   // Receipt numbers: {year} becomes the year. The start lets a school arriving from another system keep its numbering.
   // Number series (packages/db numbers.ts): {yyyy} {yy} {mm} {ay} and {seq} or {seq:5}; without {seq} it goes at the end.
@@ -307,11 +362,21 @@ export const SchoolSettingsSchema = z.object({
   'tax.split': z.array(z.object({ name: z.string().trim().min(1).max(20), sharePct: z.number().min(0).max(100) })).max(4)
     .refine((l) => !l.length || Math.abs(l.reduce((a, x) => a + x.sharePct, 0) - 100) < 0.01, 'The parts add up to 100%').default([]),
   'tax.heads': z.array(z.string()).default([]),
+  // The fee certificate for tax (feature fees.taxStatement): the country's tax year, the heads it counts, its title and note.
+  'tax.yearStarts': z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, 'Write it as month-day, like 04-01').default('01-01'),
+  'fees.taxStatementHeads': z.array(z.string()).default([]),
+  'fees.taxStatementTitle': z.string().trim().min(3).max(120).default('Fees paid in the year'),
+  'fees.taxStatementNote': z.string().trim().max(600).default(''),
+  // A head taxed at another rate than tax.ratePct (a reduced or zero rate), whether or not it is in tax.heads.
+  'tax.headRates': z.array(z.object({ key: z.string().trim().min(1).max(40), head: z.string().trim().min(1).max(40), ratePct: z.number().min(0).max(50) })).max(30)
+    .refine((l) => new Set(l.map((r) => r.head)).size === l.length, 'A fee head is listed twice').default([]),
   // Refunds above this amount (in the school’s currency) need a second person in the school (fees.refund on both).
   // 0: every refund needs a second person until the school sets an amount in its own currency.
   'fees.refundApprovalAbove': z.number().int().min(0).max(10_000_000).default(0),
   // The school's logo image (a file kept in its storage); the letters stand in until there is one.
   'brand.logoFileId': z.string().default(''),
+  // The head's signature (a file in the school's storage), printed where a document asks for the head's; none: a line to sign by hand.
+  'documents.signatureFileId': z.string().default(''),
   // Library rules.
   'library.loanDays': z.number().int().min(1).max(60).default(14),
   'library.finePerDay': z.number().int().min(0).max(100).default(1),
@@ -326,6 +391,9 @@ export const SchoolSettingsSchema = z.object({
   'library.fineGraceDays': z.number().int().min(0).max(30).default(0),
   'library.fineCap': z.number().min(0).max(100_000).default(0),
   'library.finesTo': z.enum(['fees', 'desk']).default('fees'),
+  'library.accessionPrefix': z.string().trim().max(10).regex(/^[A-Za-z0-9/-]*$/, 'Letters, digits, / and - only').default(''),
+  'library.classification': z.enum(['own', 'ddc']).default('own'),
+  'library.lostTimes': z.number().min(0).max(5).default(1),
   // Families are told the bus is near when it is this many minutes from their stop.
   'transport.nearMinutes': z.number().int().min(2).max(30).default(10),
   'transport.sessions': z.array(TripSession).min(1).max(8).refine((l) => new Set(l.map((s) => s.key)).size === l.length, 'Two trips have the same key').default(DEFAULT_TRIP_SESSIONS),
@@ -339,18 +407,45 @@ export const SchoolSettingsSchema = z.object({
   'admissions.stages': AdmissionStages.default(DEFAULT_ADMISSION_STAGES),
   // Families can apply from a page on the school's address (off until the school turns it on).
   'admissions.onlineForm': z.boolean().default(false),
+  'admissions.ageCutoff': z.union([z.literal(''), z.string().regex(MONTH_DAY, 'Month and day, like 03-31')]).default(''),
+  'admissions.ageRules': z.array(AgeRule).max(30).default([]),
+  'admissions.seats': z.array(SeatRule).max(30).default([]),
+  'admissions.categories': z.array(AdmissionCategory).max(12).refine((l) => l.reduce((a, c) => a + c.share, 0) <= 100, 'The shares add up to more than 100%').default([]),
+  'admissions.points': z.array(PointRule).max(24).default([]),
+  'admissions.acceptDays': z.number().int().min(0).max(90).default(0),
+  'admissions.applicationFee': MoneyOrZero().default(0),
   // The school's houses, if it has them: on student profiles, the roll-call grid and the app.
   /** The letters sent home to start families and students on the app (placeholders: {school} {student} {class} {guardian} {phoneEnd} {link}). */
   'letters.family': z.string().max(3000).default('Dear {guardian},\n\n{school} now has its own app. You can follow {student}’s school day on your phone: attendance, homework, results, fees and notices, as your school uses them.\n\n1. Scan the code, or open {link}, to get the {school} app.\n2. {signIn}\n\nIf your phone number has changed, tell the school office.'),
   'letters.student': z.string().max(3000).default('Dear {student},\n\n{school} now has its own app for you: your timetable, homework, results and notices.\n\n1. Scan the code, or open {link}, to get the {school} app.\n2. {signIn}\n\nAsk your class teacher if you need help.'),
   'students.required': z.array(z.enum(['gender', 'house', 'admissionNo', 'bloodGroup', 'address'])).default([]),
+  'students.correctable': z.array(z.enum(['name', 'nameLocal', 'dob', 'bloodGroup'])).default(['name', 'dob', 'bloodGroup']),
   // School lists (§3.6.5) the people records use.
   'lists.genders': schoolList(DEFAULT_GENDERS),
   'lists.relationships': schoolList(DEFAULT_RELATIONSHIPS),
   'lists.bloodGroups': schoolList(DEFAULT_BLOOD_GROUPS),
+  'staff.qualifications': z.array(ListItem).max(60).default([]),
+  'staff.documents': z.array(StaffDocType).max(30).refine((l) => new Set(l.map((d) => d.key)).size === l.length, 'Two documents have the same key').default([]),
+  // Payroll (contracts payroll.ts): the heads, the deductions the law asks for (from the country's pack), the days a month's pay
+  // is shared over when a day is unpaid, and whether someone other than the one who ran it approves it.
+  'payroll.heads': PayHeads.default([{ key: 'basic', name: 'Basic pay', kind: 'earning' }]),
+  'payroll.rules': PayRules.default([]),
+  'payroll.dayBasis': z.enum(PAY_DAY_BASES).default('calendar'),
+  'payroll.secondPerson': z.boolean().default(true),
+  'payroll.bankCodeName': z.string().trim().min(1).max(30).default('Bank code'),
+  'payroll.taxFormTitle': z.string().trim().min(1).max(80).default('Pay and tax for the year'),
+  // The school's own staff field (fields.custom) that holds each person's tax number, printed on the year's form.
+  'payroll.taxNumberField': z.string().max(32).default(''),
   // The languages the school teaches in, where it has more than one (English, Gujarati, Hindi…): each class is taught in one. None:
   // a school of one medium, which is never asked for one.
   'classes.mediums': schoolList([], 0, 12),
+  // What kinds of subject the school has (a language, a co-scholastic area, an elective): said on a grade's subject, from the board's pack.
+  'classes.subjectKinds': schoolList([], 0, 20),
+  // Named groups of grades (Primary: 1 to 5): who looks after them, and what is set for them, follows the grades from year to year.
+  // When students move up at year-end, their roll numbers in each class: kept, or given anew in order of name, girls first, or admission number.
+  'year.rollOrder': z.enum(['keep', 'name', 'girlsFirst', 'boysFirst', 'admissionNo']).default('keep'),
+  'classes.wings': z.array(z.object({ key: ListItem.shape.key, name: z.string().trim().min(1, 'Name the wing').max(40), grades: z.array(z.number().int().min(-5).max(20)).min(1, 'Choose its grades').max(25) })).max(12)
+    .refine((l) => new Set(l.map((w) => w.key)).size === l.length, 'Two wings have the same key').default([]),
   // The school's own fields on its records (§3.6.3), per kind of record.
   'fields.custom': CustomFieldsSetting.default({}),
   // How addresses are written in the school's country (§3.3.5): its parts, names and postal code format.
@@ -371,11 +466,14 @@ export const SchoolSettingsSchema = z.object({
   'homework.defaultMarks': z.number().int().min(1).max(100).default(20),
   // New homework starts marked out of a number (on) or only checked when handed in (off); the teacher can change each.
   'homework.marked': z.boolean().default(true),
+  'homework.setBy': z.enum(['teachers', 'subject']).default('teachers'),
+  'homework.busyDay': z.number().int().min(0).max(10).default(3),
   'homework.handedInBy': z.enum(['parent', 'student', 'either']).default('either'),
   // How work comes in from the app: photos of it, an answer written in the app, or either (at least one).
   'homework.handInWith': z.array(z.enum(HAND_IN_WITH)).min(1, 'Keep at least one way to hand in').default([...HAND_IN_WITH]),
   // Results: class rank shown to families; the grading scale (highest first) and the pass mark.
   'exams.defaultMaxMarks': z.number().int().min(1).max(200).default(100),
+  'exams.marksBy': z.enum(['teachers', 'subject']).default('teachers'),
   'exams.leadDays': z.number().int().min(0).max(120).default(7),
   'results.showRank': z.boolean().default(false),
   'grading.scale': z.array(z.object({ grade: z.string().min(1).max(4), minPct: z.number().min(0).max(100) })).min(1).max(12).default([
@@ -400,7 +498,15 @@ export const SchoolSettingsSchema = z.object({
   // Families see how many are going to an event.
   'events.showGoing': z.boolean().default(false),
   // Who a family may call about the bus from the app (never the driver while driving).
+  // What a rider pays: the route's fee, or their stop's band (transport.slabs); and whether that is for a bill or for each month ridden.
+  'transport.feeBy': z.enum(['route', 'stop']).default('route'),
+  'transport.slabs': z.array(z.object({ key: z.string().trim().min(1).max(40), name: z.string().trim().min(1).max(40), amount: MoneyOrZero() })).max(20)
+    .refine((l) => new Set(l.map((s) => s.key)).size === l.length, 'Two bands have the same key').default([]),
+  'transport.feePer': z.enum(['bill', 'month']).default('bill'),
   'transport.familyCalls': z.enum(['attendant', 'office', 'none']).default('office'),
+  'transport.needsAttendant': z.boolean().default(false),
+  'transport.attendantGender': z.enum(['', 'female', 'male']).default(''),
+  'transport.documents': z.array(TransportDocType).max(30).refine((l) => new Set(l.map((d) => d.key)).size === l.length, 'Two documents have the same key').default([]),
   // Staff attendance and leave: when staff may check in from the app, how near the school, and the year's leave types.
   'staffAttendance.checkIn': z.enum(STAFF_CHECK_IN).default('app'),
   'staffAttendance.from': z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('07:00'),
@@ -420,6 +526,7 @@ export const SchoolSettingsSchema = z.object({
   'diary.kinds': schoolList(DEFAULT_DIARY_KINDS, 1, 20),
   'diary.writers': z.enum(DIARY_WRITERS).default('subjectTeachers'),
   'diary.ack': z.boolean().default(true),
+  'diary.rules': z.string().max(4000).default(''),
   // Parent-teacher meetings: a reminder the day before, and whether families may cancel their own booking.
   'ptm.remind': z.boolean().default(true),
   'ptm.familiesCancel': z.boolean().default(true),
@@ -427,12 +534,21 @@ export const SchoolSettingsSchema = z.object({
   'visitors.purposes': schoolList(DEFAULT_VISITOR_PURPOSES, 1, 30),
   'visitors.idTypes': schoolList(DEFAULT_ID_TYPES, 1, 20),
   'visitors.invitesNeedApproval': z.boolean().default(false),
+  'notices.number': z.string().trim().min(1).max(40).superRefine(seriesCheck).default('Circular No. {seq}/{ay}'),
   'visitors.badgeNumber': z.string().trim().min(1).max(40).superRefine(seriesCheck).default('VIS-{yyyy}-{seq:4}'),
   'visitors.gatePassNumber': z.string().trim().min(1).max(40).superRefine(seriesCheck).default('GP-{yyyy}-{seq:4}'),
   'visitors.passConsent': z.boolean().default(true),
   'visitors.pickupCode': z.boolean().default(true),
+  /** What the desk must take before a visitor goes in: their photo, their identity document. */
+  'visitors.require': z.array(z.enum(['photo', 'id'])).default([]),
+  /** Only the people a family named may collect a child; a family's code alone is not enough. */
+  'visitors.pickupNamedOnly': z.boolean().default(false),
+  /** Each person a family names to collect a child comes with a photo, for the gate to check. */
+  'visitors.pickupPhoto': z.boolean().default(false),
   // Certificates: each kind's words, fee and checks, and the series they are numbered in.
   'certificates.types': CertificateTypes.default(DEFAULT_CERTIFICATE_TYPES),
+  // What a certificate that needs no dues (its type's noDues) checks: fees already due, every bill still to come, library items out.
+  'certificates.dues': z.array(z.enum(['fees', 'feesAhead', 'library'])).max(3).default(['fees', 'library']),
   'certificates.number': z.string().trim().min(1).max(40).superRefine(seriesCheck).default('CERT-{yyyy}-{seq:4}'),
   // Who signs in to the app, and what each role sees: its bottom tabs, Home cards and quick buttons.
   'app.roles': z.array(z.enum(APP_ROLE_KEYS)).default(['parent', 'teacher']),
@@ -553,6 +669,8 @@ export interface EffectiveConfig {
   app: { roles: AppRoleKey[]; layout: Record<AppRoleKey, AppLayout> };
   /** The timetable's days (mon… / mon-a… / d1…), and for a cycle that is not weekly each nearby date's day (the apps' config only). */
   timetable?: { keys: string[]; dates: Record<string, string> | null };
+  /** The dates from two weeks back to two months ahead the school is closed for students: its week's rules, holidays, staff days (the apps' config only). */
+  closed?: string[];
   /** The school's own subjects, by the key the app's routes use (the id without `sub_`): their names as the school writes them. */
   subjects?: Record<string, string>;
   privacy: { notice: string; officerName: string; officerEmail: string; officerPhone: string };

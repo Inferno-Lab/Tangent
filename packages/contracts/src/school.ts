@@ -1,8 +1,8 @@
 import { ATTENDANCE_MARKS, type MenuGroup } from './config.js';
 import { isLanguage, localizedLabels, type Vocabulary } from './i18n.js';
 import { z } from 'zod';
-import { Money } from './locale.js';
-import { IsoDate } from './common.js';
+import { Money, MoneyOrZero } from './locale.js';
+import { IsoDate, type LeavingKind } from './common.js';
 import { CustomValues } from './fields.js';
 import { AddressParts } from './address.js';
 import type { StepDone } from './workflows.js';
@@ -83,7 +83,13 @@ export interface StudentDetail extends StudentRow {
   guardians: GuardianRow[];
   /** The student's own app account (when the school uses the student role): how they sign in, and whether they have yet. */
   appAccount: { phone: string; email: string; lastSignIn: string | null } | null;
+  /** Brothers and sisters on the roll: those who share a guardian, and those the school linked by hand (`linked`). */
+  siblings: { id: string; name: string; className: string; linked: boolean }[];
+  /** Every class the student moved from and to, oldest first (a class taken away since reads null). */
+  classHistory: { from: string | null; to: string | null; on: string }[];
 }
+export const SiblingLink = z.object({ otherId: z.string().min(1).max(40) });
+export type SiblingLink = z.infer<typeof SiblingLink>;
 
 export const StudentQuery = z.object({
   query: z.string().trim().max(80).optional(),
@@ -156,11 +162,11 @@ export type MessageRequest = z.infer<typeof MessageRequest>;
 export const FeeHeadKey = z.string().regex(/^[a-z0-9_]{1,40}$/, 'Choose a kind of fee');
 
 /** A kind of fee the school charges. The list is the school's own data, edited with its fee structures. */
-export interface FeeHead { key: string; name: string; sort: number; concession: boolean }
+export interface FeeHead { key: string; name: string; sort: number; concession: boolean; refundable: boolean }
 /** A fee head's name reduced to what two spellings of one kind of fee share ("Activity", "activities", "Activities "), so a twin is caught. */
 export const feeHeadStem = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/ies$/, 'y').replace(/(s|x|z|ch|sh)es$/, '$1').replace(/([^s])s$/, '$1');
 export const FeeHeadsPut = z.object({
-  heads: z.array(z.object({ key: FeeHeadKey.optional(), name: z.string().trim().min(2, 'Name the fee head').max(40), concession: z.boolean().default(false) })).min(1).max(30)
+  heads: z.array(z.object({ key: FeeHeadKey.optional(), name: z.string().trim().min(2, 'Name the fee head').max(40), concession: z.boolean().default(false), refundable: z.boolean().optional() })).min(1).max(30)
     .superRefine((heads, ctx) => heads.forEach((h, i) => {
       const twin = heads.findIndex((o) => feeHeadStem(o.name) === feeHeadStem(h.name));
       if (twin < i) ctx.addIssue({ code: 'custom', path: [i, 'name'], message: `This is the same kind of fee as “${heads[twin]!.name}”. Keep one.` });
@@ -203,6 +209,13 @@ const StudentFields = {
   addressParts: AddressParts.optional(),
   custom: CustomValues.optional(),
 };
+/** A second parent given at admission or in an application: their own guardian record, reached by their own phone. */
+export const SecondParent = z.object({
+  name: z.string().trim().min(2, 'Enter the name').max(80),
+  phone: z.string().trim().min(1, 'Enter a phone number').max(24),
+  relation: z.string().trim().max(30).optional(),
+});
+export type SecondParent = z.infer<typeof SecondParent>;
 export const StudentCreate = z.object({
   ...StudentFields,
   // The full name, or a given and a family name to make it from.
@@ -211,11 +224,29 @@ export const StudentCreate = z.object({
   guardianPhone: z.string().trim().min(1, 'Enter a phone number').max(24),
   /** The guardian's email, where it is known (an application brings it). */
   guardianEmail: z.string().trim().email('Check the email').max(120).or(z.literal('')).optional(),
+  /** How the guardian is related (the school's list); a parent when not said. */
+  guardianRelation: z.string().trim().max(30).optional(),
+  /** The other parent, where the family gives both at admission. */
+  second: SecondParent.optional(),
 }).refine((b) => !!b.name || (!!b.givenName && !!b.familyName), { message: 'Enter the full name, or the given and family names', path: ['name'] });
 export type StudentCreate = z.infer<typeof StudentCreate>;
 /** Changes to a student's own record; a change of class keeps their marks and attendance. */
 export const StudentPatch = z.object(StudentFields).partial();
 export type StudentPatch = z.infer<typeof StudentPatch>;
+/** What on a child's record a family may ask the school to correct (students.correctable says which the school takes). */
+export const CORRECTABLE_FIELDS = ['name', 'nameLocal', 'dob', 'bloodGroup'] as const;
+export type CorrectableField = (typeof CORRECTABLE_FIELDS)[number];
+export const CorrectionAsk = z.object({
+  field: z.enum(CORRECTABLE_FIELDS),
+  value: z.string().trim().min(1, 'Write what it should be').max(80),
+  note: z.string().trim().max(300).default(''),
+});
+export type CorrectionAsk = z.infer<typeof CorrectionAsk>;
+/** A child's record as a family may correct it: the fields the school takes with what they hold, and what the family asked. */
+export interface CorrectionsView {
+  fields: { key: CorrectableField; value: string }[];
+  asks: { id: string; field: CorrectableField; from: string; value: string; status: string; answer: string; at: string }[];
+}
 /** A student's guardians, all at once: who they are, which one is first, and who may collect the child. */
 export const GuardiansPut = z.object({
   guardians: z.array(z.object({
@@ -227,6 +258,8 @@ export const GuardiansPut = z.object({
     getsBills: z.boolean().optional(),
     // Channels this guardian asked not to be reached on; a message always keeps at least one of the school's channels.
     channelsOff: z.array(z.enum(CONTACT_CHANNELS)).max(4).optional(),
+    /** The school's own fields on a guardian (fields.custom.guardian); left out, they stay as they were. */
+    custom: CustomValues.optional(),
   })).min(1, 'A student needs at least one guardian').max(4),
 }).refine((b) => b.guardians.filter((g) => g.isPrimary).length === 1, { message: 'Choose one guardian to contact first.', path: ['guardians'] })
   .refine((b) => b.guardians.some((g) => g.getsMessages ?? g.isPrimary), { message: 'Choose at least one guardian to get the school’s messages.', path: ['guardians'] })
@@ -235,6 +268,8 @@ export type GuardiansPut = z.infer<typeof GuardiansPut>;
 export interface GuardianRow {
   id: string; name: string; phone: string; email: string; relation: string; canCollect: boolean; isPrimary: boolean; hasApp: boolean; /** The language they read; '' for the school's own. */ language: string;
   getsMessages: boolean; getsBills: boolean; channelsOff: ContactChannel[];
+  /** The school's own fields on them (empty to someone who may not see a family's contacts). */
+  custom: CustomValues;
 }
 
 /** A full name from a given and a family name, in the school's order (people.nameOrder). */
@@ -243,9 +278,6 @@ export function composeName(given: string, family: string, order: 'given-family'
   return `${a.trim()} ${b.trim()}`.trim();
 }
 
-/** Why a student left: the school's records and reports (and, for graduates, its alumni) count them apart. */
-export const LEAVING_KINDS = ['withdrawn', 'transferred', 'graduated', 'other'] as const;
-export type LeavingKind = (typeof LEAVING_KINDS)[number];
 export const LEAVING_KIND_LABELS: Record<LeavingKind, string> = localizedLabels({ withdrawn: 'Withdrawn', transferred: 'Moved to another school', graduated: 'Finished school', other: 'Other' });
 
 /** Leave the office records itself (a long illness, a family move abroad): approved at once, the roll call starts with it. */
@@ -277,6 +309,19 @@ export const AttendanceDayPut = z.object({
 });
 export type AttendanceDayPut = z.infer<typeof AttendanceDayPut>;
 
+/** A student's attendance this year, each term's and the year's, against the minimum to sit the finals, and a family's request to excuse it. */
+export interface AttendanceStanding {
+  terms: { name: string; workingDays: number; present: number }[];
+  workingDays: number; present: number; pct: number | null;
+  /** The minimum % the year group's result asks (exams.structures); 0: none. */
+  minPct: number; short: boolean; excused: boolean;
+  request: { status: 'pending' | 'approved' | 'rejected'; note: string } | null;
+  /** A family may ask the school to excuse it now. */
+  canAsk: boolean;
+}
+export const CondonationAsk = z.object({ studentId: z.string().min(1).max(40), reason: z.string().trim().min(1, 'Say why, such as an illness with a doctor’s note').max(300) });
+export type CondonationAsk = z.infer<typeof CondonationAsk>;
+
 export interface AttendanceDay {
   classId: string;
   date: string;
@@ -295,6 +340,8 @@ export const PeriodMarksPut = z.object({
   classId: z.string(),
   date: IsoDate,
   period: z.number().int().min(0).max(30),
+  /** Which lesson of the period, where a split class has two. */
+  slotId: z.string().max(60).optional(),
   marks: z.array(z.object({ studentId: z.string(), status: z.enum(PERIOD_MARKS) })).min(1).max(200),
 });
 export type PeriodMarksPut = z.infer<typeof PeriodMarksPut>;
@@ -305,6 +352,8 @@ export interface PeriodRoll {
   date: string;
   students: { studentId: string; name: string; rollNo: string; day: string | null }[];
   periods: {
+    /** The lesson itself: a split class has two in one period, each with its own students. */
+    slotId: string; studentIds: string[];
     period: number; label: string; startsAt: string; endsAt: string; subject: string; teacherId: string; teacherName: string;
     /** Whether the person asking may mark it: the period's teacher (or its cover), or someone who approves requests. */
     mine: boolean;
@@ -347,6 +396,34 @@ export const PaymentCreate = z.object({
   reference: z.string().trim().max(60).optional(),
 });
 export type PaymentCreate = z.infer<typeof PaymentCreate>;
+/**
+ * One receipt at the desk: what goes on each bill (one student's or a family's), how it was paid, and anything paid beyond
+ * them kept as credit. Paid "credit" uses the student's credit instead of new money.
+ */
+export const ReceiptCreate = z.object({
+  lines: z.array(z.object({ invoiceId: z.string().min(1), amount: Money() })).max(60).default([]),
+  /** Paid beyond the bills, kept as this student's credit. */
+  toCredit: MoneyOrZero().default(0),
+  studentId: z.string().min(1),
+  method: z.string().regex(/^[a-z0-9-]{1,24}$/, 'Choose how it was paid'),
+  reference: z.string().trim().max(60).optional(),
+  /** A cheque's bank. */
+  bank: z.string().trim().max(60).optional(),
+}).refine((b) => b.lines.length > 0 || b.toCredit > 0, { message: 'Choose what is paid', path: ['lines'] })
+  .refine((b) => new Set(b.lines.map((l) => l.invoiceId)).size === b.lines.length, { message: 'A bill is listed twice', path: ['lines'] });
+export type ReceiptCreate = z.infer<typeof ReceiptCreate>;
+export interface ReceiptDone { receiptNo: string; total: number; credit: number; pending: boolean; paymentIds: string[] }
+/** A cheque cleared, or bounced (the receipt leaves the totals and the school's charge is billed). */
+export const ChequeResult = z.object({ cleared: z.boolean(), reason: z.string().trim().max(200).default('') });
+export type ChequeResult = z.infer<typeof ChequeResult>;
+
+/** Whose fee certificate for tax, and for which tax year (the calendar year it starts in). */
+export const TaxStatementQuery = z.object({ studentId: z.string().min(1), year: z.coerce.number().int().min(2000).max(2100) });
+export type TaxStatementQuery = z.infer<typeof TaxStatementQuery>;
+
+/** Credit (a deposit back, or money paid beyond the bills) given back to the family at the desk. */
+export const CreditPayBack = z.object({ amount: Money(), method: z.string().trim().min(1, 'Choose how it is paid back').max(40) });
+export type CreditPayBack = z.infer<typeof CreditPayBack>;
 
 export interface InvoiceRow {
   id: string;
@@ -356,7 +433,13 @@ export interface InvoiceRow {
   paid: number;
   dueOn: string;
   status: FeeStatus;
+  /** The fee before a concession, and the concession that was taken off; null where there was none. */
+  full: number | null;
+  concession: string;
 }
+
+/** A student's credit: what is kept from paying beyond the bills, to use on the next. */
+export interface FeeCredit { balance: number; moves: { amount: number; receiptNo: string; note: string; at: string }[] }
 
 /** One invoice opened: what it is for, every payment against it, and any waiver asked for or given. */
 export interface InvoiceDetail extends InvoiceRow {
@@ -366,7 +449,7 @@ export interface InvoiceDetail extends InvoiceRow {
   headName: string;
   waived: number;
   outstanding: number;
-  payments: { id: string; receiptNo: string; amount: number; refunded: number; method: string; paidOn: string; cancelled: boolean; cancelReason: string }[];
+  payments: { id: string; receiptNo: string; amount: number; refunded: number; method: string; paidOn: string; cancelled: boolean; cancelReason: string; status: 'cleared' | 'pending' | 'bounced'; bank: string; reference: string | null }[];
   /** A waiver or cancellation waiting for a second person, if any. */
   pending: { id: string; title: string } | null;
 }
@@ -418,6 +501,8 @@ export interface NoticeRow {
   pinned: boolean;
   needsAck: boolean;
   status: 'draft' | 'pending' | 'scheduled' | 'published';
+  /** Its circular number, where the school numbers them (notices.numbered); null before it goes out or where it does not. */
+  number: string | null;
   author: string;
   authorId: string | null;
   publishedAt: string | null;
@@ -433,7 +518,7 @@ export interface NoticeClassReach { classId: string; className: string; families
 
 // Approvals
 /** Every kind of request the approvals queue holds: the type and the API's filter read this one list. */
-export const APPROVAL_KINDS = ['leave', 'fee_waiver', 'admission', 'notice', 'attendance', 'photo', 'receipt_cancel', 'settings', 'staff_leave', 'gate_pass', 'certificate', 'visitor'] as const;
+export const APPROVAL_KINDS = ['leave', 'fee_waiver', 'admission', 'notice', 'attendance', 'photo', 'receipt_cancel', 'settings', 'staff_leave', 'gate_pass', 'certificate', 'visitor', 'results', 'recheck', 'condonation', 'payroll', 'correction'] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 export interface ApprovalRow {
   id: string;
@@ -471,7 +556,7 @@ export interface PeriodDef {
   label: string;
   starts: string;
   ends: string;
-  kind: 'period' | 'break' | 'lunch';
+  kind: 'period' | 'break' | 'lunch' | 'recess' | 'assembly';
 }
 export interface SlotRow {
   id: string;
@@ -486,6 +571,11 @@ export interface SlotRow {
   room: string | null;
   substituteId: string | null;
   substituteName: string | null;
+  /** The choice it is for, where the class splits (a language, a lab batch); null for the whole class. */
+  choiceId: string | null;
+  choiceName: string | null;
+  /** Shared by the lessons one teacher gives to two classes at once. */
+  together: string | null;
 }
 export interface Clash {
   id: string;
@@ -519,11 +609,15 @@ export const SlotPatch = z.object({
   subjectId: z.string().optional(),
   teacherId: z.string().optional(),
   room: z.string().max(20).nullable().optional(),
+  /** Given though the teacher is at their weekly limit, once the person has said so (timetable.overLimit). */
+  over: z.literal(true).optional(),
+  /** The teacher's other classes of this subject in this period are taught with it, in one room. */
+  together: z.boolean().optional(),
 });
 export type SlotPatch = z.infer<typeof SlotPatch>;
 /** Puts a lesson in a free period of a class. */
 // `day` is a timetable day of the school's cycle (1–7 for a week, 1–14 for A/B weeks, 1–N for a cycle of days).
-export const SlotCreate = z.object({ classId: z.string().min(1), day: z.number().int().min(1).max(14), period: z.number().int().min(0), subjectId: z.string().min(1, 'Choose a subject'), teacherId: z.string().min(1, 'Choose a teacher'), room: z.string().max(20).nullable().optional() });
+export const SlotCreate = z.object({ classId: z.string().min(1), day: z.number().int().min(1).max(14), period: z.number().int().min(0), subjectId: z.string().min(1, 'Choose a subject'), teacherId: z.string().min(1, 'Choose a teacher'), room: z.string().max(20).nullable().optional(), over: z.literal(true).optional(), choiceId: z.string().max(60).nullable().optional(), together: z.literal(true).optional() });
 export type SlotCreate = z.infer<typeof SlotCreate>;
 /** One teacher's or one room's week, across classes. */
 export interface WeekOf { title: string; periods: PeriodDef[]; days: TimetableDay[]; slots: (SlotRow & { className: string })[] }
@@ -554,7 +648,12 @@ export const PeriodTimesPut = z.object({
 });
 export type PeriodTimesPut = z.infer<typeof PeriodTimesPut>;
 export interface PeriodTimesRow { day: number; classId: string | null; period: number; starts: string; ends: string }
-export const CoverRequest = z.object({ slotId: z.string(), teacherId: z.string(), date: IsoDate.optional() });
+/** Make the timetable of these classes: `fresh` starts their lessons again (all but split and joined lessons), else only the gaps are filled. */
+export const TimetableGenerate = z.object({ classIds: z.array(z.string().min(1)).min(1, 'Choose a class').max(200), fresh: z.boolean().default(false) });
+export type TimetableGenerate = z.infer<typeof TimetableGenerate>;
+/** What making it did: lessons placed, and those left for a person, with why (no teacher teaches it, no free period, or a choice students make). */
+export interface TimetableGenerated { placed: number; left: { className: string; subjectName: string; teacherName: string | null; n: number; why: 'teacher' | 'room' | 'option' }[] }
+export const CoverRequest = z.object({ slotId: z.string(), teacherId: z.string(), date: IsoDate.optional(), over: z.literal(true).optional() });
 export type CoverRequest = z.infer<typeof CoverRequest>;
 /** A lesson someone else takes on one day (a teacher away), as the timetable page lists them. */
 export interface CoverRow { slotId: string; date: string; className: string; subject: string; period: number; periodLabel: string; teacherId: string; teacherName: string; ownTeacherId: string; ownTeacherName: string }
@@ -615,7 +714,7 @@ export interface BirthdayRow { studentId: string; name: string; classId: string 
 
 /** What the menu needs on every page: who the school is, the term card, and the counts beside menu items. */
 export interface ShellData {
-  school: { name: string; shortName: string; logoText: string; logoUrl: string | null; place: string; color: string; address: string; phone: string; receiptNote: string; paymentMethods: { key: string; name: string; kind: string }[] };
+  school: { name: string; shortName: string; logoText: string; logoUrl: string | null; place: string; color: string; address: string; phone: string; receiptNote: string; taxYearStarts: string; paymentMethods: { key: string; name: string; kind: string }[] };
   term: DashboardData['term'];
   badges: DashboardData['badges'];
   modules: string[];

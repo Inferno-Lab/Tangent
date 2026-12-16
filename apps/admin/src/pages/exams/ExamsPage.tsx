@@ -1,23 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, listLabel, listOptions, schoolToday, type ExamRow, type ListItem } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, TimeField, currentLanguage, useShake, useMore, EmptyState, t, EmptyNote, useUnsaved, Skeleton, FormError } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, TimeField, currentLanguage, useShake, useMore, EmptyState, t, EmptyNote, useUnsaved, Skeleton, FormError, Icon } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, Avatar, dateLabel, problem, useOpenParam, useSetting } from '../../app/kit';
+import { AddBtn, Avatar, dateLabel, openPdf, problem, useOpenParam, useSetting, useTaughtSubjects } from '../../app/kit';
+import { useShellChrome } from '../../app/Layout';
 import { usePageTabs } from '../../app/tabs';
+import { YearResultsTab } from './YearResults';
 
 const TONE = { upcoming: 'n', marking: 'a', published: 'g' } as const;
 const LABEL = { upcoming: t('admin.exams_page.coming_up'), marking: t('admin.exams_page.marking'), published: t('admin.exams_page.published') } as const;
 const refresh = (qc: ReturnType<typeof useQueryClient>) => void qc.invalidateQueries({ predicate: (q) => ['exams', 'students', 'dashboard'].includes(String(q.queryKey[0])) });
 
-export function ExamsPage() { const { tabs } = usePageTabs('/exams');
+export function ExamsPage() { const { tab, tabs } = usePageTabs('/exams');
+  return tab === 'year-results' ? <YearResultsTab tabs={tabs} /> : <ExamList tabs={tabs} />;
+}
+
+function ExamList({ tabs }: { tabs: React.ReactNode }) {
   const app = useApp();
   const qc = useQueryClient();
   const { toast, say } = useToast();
   const [classId, setClassId] = useState('');
   const [creating, setCreating] = useState(() => !!new URLSearchParams(window.location.search).get('new'));
   const [changing, setChanging] = useState<ExamRow | null>(null);
+  const [seating, setSeating] = useState(false);
+  const { shell } = useShellChrome();
   const [open, setOpen] = useOpenParam();
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
   const list = useQuery({ queryKey: ['exams', classId], queryFn: () => app.api.exams.list(classId || undefined) });
@@ -28,8 +36,9 @@ export function ExamsPage() { const { tabs } = usePageTabs('/exams');
     <Page title={t('admin.exams_page.exams')} sub={t('admin.exams_page.schedules_marks_and_results')} tabs={tabs} toast={toast} loading={list.isLoading && !list.data}
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       filters={<Select compact aria-label={t('admin.exams_page.class')} value={classId} onChange={setClassId} options={[{ value: '', label: t('admin.exams_page.all_classes') }, ...(classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.exams_page.class_2', { name: c.name }) }))]} />}
-      actions={canWrite && <AddBtn onClick={() => setCreating(true)}>{t('admin.exams_page.new_exam')}</AddBtn>}
+      actions={canWrite && <>{shell?.features.includes('exams.seating') && <button className="btn" onClick={() => setSeating(true)}><Icon name="grid" />{t('admin.exams_page.seating_plan')}</button>}<AddBtn onClick={() => setCreating(true)}>{t('admin.exams_page.new_exam')}</AddBtn></>}
       overlays={<>
+        {seating && <SeatingDialog onClose={() => setSeating(false)} onDone={() => { setSeating(false); say(t('admin.exams_page.seating_ready')); }} />}
         {creating && <ExamDialog defaultClass={classId} onClose={() => setCreating(false)} onDone={(e) => { setCreating(false); refresh(qc); say(t('admin.exams_page.exam_added_to_the_schedule')); setOpen(e.id); }} />}
         {changing && <ExamDialog exam={changing} defaultClass={classId} onClose={() => setChanging(null)} onDone={() => { setChanging(null); refresh(qc); say(t('admin.exams_page.exam_changed_the_timetable_in')); }} />}
         {open && !changing && <ExamSheet id={open} onClose={() => setOpen(null)} onChange={(e) => setChanging(e)} onChanged={(m) => { refresh(qc); if (m) say(m); }} onRemoved={() => { setOpen(null); refresh(qc); say(t('admin.exams_page.exam_removed')); }} />}
@@ -75,10 +84,57 @@ function ExamCard({ e, onOpen }: { e: ExamRow; onOpen: () => void }) { const p =
 
 type Paper = { on: string; from: string; to: string; room: string; max: string; invigilator: string };
 
+/** A seating plan for one sitting (a day and start time, every class's papers then), in the rooms picked, in their order. */
+function SeatingDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) { const app = useApp();
+  const opts = useQuery({ queryKey: ['exams', 'seating'], queryFn: app.api.exams.seating });
+  const [at, setAt] = useState('');
+  const [rooms, setRooms] = useState<string[]>([]);
+  const [mix, setMix] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<Record<string, string>>({});
+  const shake = useShake();
+  const sittings = opts.data?.sittings ?? [];
+  const sitting = sittings.find((s) => `${s.date} ${s.startsAt}` === at) ?? sittings[0];
+  // The rooms the sitting's papers name are picked to start with.
+  useEffect(() => { if (sitting && opts.data) setRooms(opts.data.rooms.filter((r) => sitting.rooms.some((n) => n.toLowerCase() === r.name.toLowerCase())).map((r) => r.id)); }, [sitting?.date, sitting?.startsAt, opts.data]);
+  const seats = (opts.data?.rooms ?? []).filter((r) => rooms.includes(r.id)).reduce((n, r) => n + (r.capacity ?? 0), 0);
+  const print = async () => {
+    if (!sitting) return;
+    setBusy(true);
+    try { await openPdf(app.api.exams.seatingPlan({ date: sitting.date, startsAt: sitting.startsAt, roomIds: (opts.data?.rooms ?? []).filter((r) => rooms.includes(r.id)).map((r) => r.id), mix })); onDone(); }
+    catch (e) { setErr(problem(e)); shake.hit(); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog title={t('admin.exams_page.seating_plan')} onClose={onClose} width={620} shake={shake.cls}>
+      {!opts.data ? <Skeleton kind="form" rows={3} /> : !sittings.length ? <EmptyNote icon="calendar" title={t('admin.exams_page.no_sittings')} body={t('admin.exams_page.no_sittings_body')} />
+        : !opts.data.rooms.length ? <EmptyNote icon="grid" title={t('admin.exams_page.no_rooms')} body={t('admin.exams_page.no_rooms_body')} /> : (
+        <div className="stack">
+          <SelectField label={t('admin.exams_page.sitting')} value={`${sitting!.date} ${sitting!.startsAt}`} onChange={(v) => { setAt(v); setErr({}); }}
+            options={sittings.map((s) => ({ value: `${s.date} ${s.startsAt}`, label: t('admin.exams_page.sitting_line', { date: dateLabel(s.date), time: s.startsAt, classes: new Intl.ListFormat(currentLanguage(), { type: 'unit' }).format(s.classes), n: s.students }) }))} />
+          <div className="fld">
+            <label>{t('admin.exams_page.rooms_in_order')}</label>
+            <div className="tgrow">
+              {opts.data.rooms.map((r) => <Checkbox key={r.id} checked={rooms.includes(r.id)} onChange={(on) => { setRooms(on ? [...rooms, r.id] : rooms.filter((x) => x !== r.id)); setErr({}); }}
+                label={r.capacity ? t('admin.exams_page.room_seats', { name: r.name, n: r.capacity }) : r.name} />)}
+            </div>
+            {err.roomIds && <div className="emsg" role="alert">{err.roomIds}</div>}
+            <small className="help" style={{ margin: 0 }}>{t('admin.exams_page.seats_of', { seats, n: sitting!.students })}</small>
+          </div>
+          <Checkbox checked={mix} onChange={setMix} label={t('admin.exams_page.mix_classes')} />
+          <FormError err={err} />
+        </div>
+      )}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+        <button className="btn" onClick={onClose}>{t('admin.exams_page.cancel')}</button>
+        {sitting && !!opts.data?.rooms.length && <button className="btn pri" disabled={busy || !rooms.length} onClick={() => void print()}>{busy ? t('admin.exams_page.making') : t('admin.exams_page.print_plan')}</button>}
+      </div>
+    </Dialog>
+  );
+}
+
 /** One form to add an exam or change it while its results are not out: each paper with its day, time, room and marks. */
 function ExamDialog({ exam, defaultClass, onClose, onDone }: { exam?: ExamRow; defaultClass: string; onClose: () => void; onDone: (e: ExamRow) => void }) { const app = useApp();
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
-  const subjects = useQuery({ queryKey: ['subjects'], queryFn: app.api.subjects, staleTime: 10 * 60_000 });
   const lead = useSetting<number>('exams.leadDays', 7);
   const outOf = useSetting<number>('exams.defaultMaxMarks', 100);
   const types = useSetting<ListItem[]>('exams.types', []);
@@ -87,6 +143,7 @@ function ExamDialog({ exam, defaultClass, onClose, onDone }: { exam?: ExamRow; d
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list(), enabled: seesStaff });
   const [f, setF] = useState({ name: exam?.name ?? '', kind: exam?.kind ?? '', classId: exam?.classId ?? defaultClass, startsOn: exam?.startsOn ?? addDays(schoolToday(), lead), endsOn: exam?.endsOn ?? addDays(schoolToday(), lead + 4) });
   const [also, setAlso] = useState<string[]>([]);
+  const subjects = useTaughtSubjects([f.classId, ...also], exam?.subjects.map((s) => s.subjectId));
   const [picked, setPicked] = useState<Record<string, Paper>>(() => Object.fromEntries((exam?.subjects ?? []).map((s) => [s.subjectId, { on: s.onDate ?? '', from: s.startsAt ?? '', to: s.endsAt ?? '', room: s.room, max: String(s.maxMarks), invigilator: s.invigilatorId ?? '' }])));
   const [err, setErr] = useState<Record<string, string>>({});
   const shake = useShake();
@@ -131,7 +188,7 @@ function ExamDialog({ exam, defaultClass, onClose, onDone }: { exam?: ExamRow; d
           <label>{t('admin.exams_page.papers')}</label>
           <div className="help" style={{ marginTop: 0 }}>{t('admin.exams_page.each_paper_s_day_time')}</div>
           <div className="exs">
-            {(subjects.data ?? []).map((s) => { const on = picked[s.id];
+            {subjects.map((s) => { const on = picked[s.id];
               return (
                 <div key={s.id} className={`exr ${on ? 'on' : ''}`} style={{ flexWrap: 'wrap' }}>
                   <Checkbox checked={!!on} onChange={() => toggle(s.id)} label={<span>{s.name}</span>} />
@@ -166,6 +223,7 @@ const levels = (c?: Record<string, string> | null) => JSON.stringify(Object.entr
 
 function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string; onClose: () => void; onChange: (e: ExamRow) => void; onChanged: (msg?: string) => void; onRemoved: () => void }) { const app = useApp();
   const [tab, setTab] = useState<'marks' | 'results' | 'remarks'>('marks');
+  const { shell } = useShellChrome();
   const bank = useSetting<ListItem[]>('exams.remarks', []);
   const [said, setSaid] = useState<Record<string, string>>({});
   // Removed, the sheet fades out still showing it while the page refreshes: it keeps what it has, never asks for a gone exam.
@@ -183,6 +241,9 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
   const m = marks.data;
   const canWrite = app.user.permissions.includes('exams.write');
   const canPublish = app.user.permissions.includes('exams.publish');
+  // Where the school checks results first, whoever enters the marks sends them to be checked (the server says the same).
+  const checked = useSetting<string>('approvals.results', 'off') === 'required';
+  const sendsToCheck = checked && !canPublish && app.user.permissions.includes('exams.write');
   const key = (stu: string, sub: string) => `${stu}|${sub}`;
   const saved = (stu: string, sub: string): Cell => { const x = m?.students.find((s) => s.studentId === stu)?.marks[sub];
     return { score: x?.score == null ? '' : String(x.score), absent: !!x?.absent, grade: x?.grade ?? '', criteria: x?.criteria ? Object.fromEntries(Object.entries(x.criteria).map(([k, v]) => [k, String(v)])) : undefined }; };
@@ -196,13 +257,15 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
     onError: (e) => { setErr(Object.values(problem(e))[0]!); shake.hit(); } });
   const dirty = Object.keys(draft).filter((k) => { const [a, b] = k.split('|') as [string, string]; const s = saved(a, b); const d = draft[k]!; return s.score !== d.score || s.absent !== d.absent || s.grade !== d.grade || levels(s.criteria) !== levels(d.criteria); });
   useUnsaved(dirty.length > 0);
-  const save = useMutation({ mutationFn: () => app.api.exams.putMarks(id, { marks: dirty.map((k) => { const [studentId, subjectId] = k.split('|') as [string, string]; const d = draft[k]!; return { studentId, subjectId, score: d.absent || d.criteria || d.score === '' ? null : Number(d.score), absent: d.absent, grade: d.absent || !d.grade ? undefined : d.grade,
+  // On results that are out, a recheck the school accepted is saved whether its mark changed or stands: saving finishes it.
+  const rechecks = m?.exam.status === 'published' ? m.rechecks.map((r) => key(r.studentId, r.subjectId)) : [];
+  const save = useMutation({ mutationFn: () => app.api.exams.putMarks(id, { marks: (rechecks.length ? rechecks : dirty).map((k) => { const [studentId, subjectId] = k.split('|') as [string, string]; const d = draft[k] ?? saved(studentId, subjectId); return { studentId, subjectId, score: d.absent || d.criteria || d.score === '' ? null : Number(d.score), absent: d.absent, grade: d.absent || !d.grade ? undefined : d.grade,
       // A rubric's levels: the server works the score out from them; none given clears the mark.
       ...(d.criteria && !d.absent && Object.values(d.criteria).some((v) => v !== '') ? { criteria: Object.fromEntries(Object.entries(d.criteria).filter(([, v]) => v !== '').map(([k, v]) => [k, Number(v)])) } : {}) }; }) }),
     onSuccess: () => { setErr(''); void marks.refetch(); void results.refetch(); onChanged(t('admin.exams_page.marks_saved')); },
     onError: (e) => { setErr(Object.values(problem(e))[0]!); shake.hit(); } });
   const publish = useMutation({ mutationFn: () => app.api.exams.publish(id),
-    onSuccess: (r) => { setConfirm(null); void marks.refetch(); void results.refetch(); onChanged(t('admin.exams_page.results_published_told', { families: r.families })); },
+    onSuccess: (r) => { setConfirm(null); void marks.refetch(); void results.refetch(); onChanged(r.exam.checking ? t('admin.exams_page.sent_to_check') : t('admin.exams_page.results_published_told', { families: r.families })); },
     onError: (e) => { setConfirm(null); setErr((e as Error).message); shake.hit(); } });
   const remove = useMutation({ mutationFn: () => app.api.exams.remove(id), onSuccess: () => { gone.current = true; onRemoved(); }, onError: (e) => { setConfirm(null); setErr((e as Error).message); shake.hit(); } });
   const reopen = useMutation({ mutationFn: () => app.api.exams.reopen(id, note.trim()),
@@ -240,7 +303,11 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
         <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', margin: '4px 0 12px' }}>
             <Segmented value={tab} onChange={setTab} label={t('admin.exams_page.exam_view')} options={[{ value: 'marks', label: t('admin.exams_page.marks_2') }, { value: 'results', label: t('admin.exams_page.results') }, { value: 'remarks', label: t('admin.exams_page.remarks') }]} />
-            <span className="chip">{ex.entered} {t('admin.exams_page.of')}{' '}{ex.expected} {t('admin.exams_page.marks_entered_2')}</span>
+            <span className="tgrow">
+              <span className="chip">{ex.entered} {t('admin.exams_page.of')}{' '}{ex.expected} {t('admin.exams_page.marks_entered_2')}</span>
+              {/* Before the papers: each student's own days, times and rooms, with their photo. */}
+              {shell?.features.includes('exams.admitCards') && ex.status !== 'published' && <button className="btn sm" onClick={() => void openPdf(app.api.exams.admitCards(id)).catch((e) => setErr(Object.values(problem(e))[0]!))}>{t('admin.exams_page.admit_cards')}</button>}
+            </span>
           </div>
           {tab === 'marks' ? (
             <div className="lscroll" ref={grid} style={{ maxHeight: 'min(50dvh,440px)', border: '1px solid var(--line)', borderRadius: 16 }}>
@@ -253,22 +320,27 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
                   <div className="mkr" key={s.studentId} style={{ '--n': ex.subjects.length } as React.CSSProperties}>
                     <span className="rn num">{s.rollNo || '–'}</span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}><Avatar name={s.name} size={26} /><b data-tip={s.name} style={{ font: '700 13px var(--fb)', overflowWrap: 'anywhere' }}>{s.name}</b></span>
-                    {ex.subjects.map((sub) => { const c = cell(s.studentId, sub.subjectId);
+                    {ex.subjects.map((sub) => { if (s.skips.includes(sub.subjectId)) return <span key={sub.subjectId} className="mkc" data-tip={t('admin.exams_page.does_not_take', { name: s.name, subject: sub.name })} style={{ color: 'var(--ink3)' }}>–</span>;
+                      const c = cell(s.studentId, sub.subjectId);
+                      // A subject someone else enters (exams.marksBy) shows its marks without the controls.
+                      const ed = (editable || rechecks.includes(key(s.studentId, sub.subjectId))) && canWrite && (!m.markable || m.markable.includes(sub.subjectId));
                       const over = c.score !== '' && Number(c.score) > sub.maxMarks;
+                      // What the person cannot change reads as text, not as a field they cannot use.
+                      if (!ed) return <span key={sub.subjectId} className="mkc"><span className="num">{c.absent ? t('admin.exams_page.abs') : (sub.grades.length ? c.grade : c.score) || '–'}</span></span>;
                       return (
                         <span key={sub.subjectId} className="mkc">
                           {sub.criteria.length ? (
-                            <button type="button" className="hws" style={{ cursor: editable && !c.absent ? 'pointer' : 'default' }} disabled={!editable || c.absent} aria-label={t('admin.exams_page.levels_for', { name: s.name, subject: sub.name })}
+                            <button type="button" className="hws" style={{ cursor: ed && !c.absent ? 'pointer' : 'default' }} disabled={!ed || c.absent} aria-label={t('admin.exams_page.levels_for', { name: s.name, subject: sub.name })}
                               onClick={() => setLevelsFor({ stu: s.studentId, name: s.name, sub: sub.subjectId })}>{c.absent ? t('admin.exams_page.abs') : c.criteria && Object.values(c.criteria).some((v) => v !== '') && levels(c.criteria) !== levels(saved(s.studentId, sub.subjectId).criteria) ? '…' : c.score || '–'}</button>
                           ) : sub.grades.length ? (
-                            <Select compact aria-label={`${s.name}, ${sub.name}`} value={c.absent ? '' : c.grade} disabled={!editable || c.absent}
+                            <Select compact aria-label={`${s.name}, ${sub.name}`} value={c.absent ? '' : c.grade} disabled={!ed || c.absent}
                               onChange={(grade) => setDraft({ ...draft, [key(s.studentId, sub.subjectId)]: { score: '', absent: false, grade } })}
                               options={[{ value: '', label: c.absent ? t('admin.exams_page.abs') : '–' }, ...sub.grades.map((g) => ({ value: g, label: g }))]} />
                           ) : (
-                          <input data-col={sub.subjectId} inputMode="decimal" aria-label={`${s.name}, ${sub.name}`} className={`hws ${over ? 'bad' : ''}`} disabled={!editable || c.absent} placeholder={c.absent ? t('admin.exams_page.abs') : '–'} value={c.score}
-                            onKeyDown={onKey} onChange={(e) => setDraft({ ...draft, [key(s.studentId, sub.subjectId)]: { score: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 5), absent: false, grade: '' } })} />
+                          <input data-col={sub.subjectId} inputMode="decimal" aria-label={`${s.name}, ${sub.name}`} className={`hws ${over ? 'bad' : ''}`} disabled={!ed || c.absent} placeholder={c.absent ? t('admin.exams_page.abs') : '–'} value={c.score}
+                            onKeyDown={onKey} onChange={(e) => setDraft({ ...draft, [key(s.studentId, sub.subjectId)]: { score: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').replace(/^(\d{0,3}(?:\.\d{0,2})?).*$/, '$1'), absent: false, grade: '' } })} />
                           )}
-                          {editable && <button type="button" className={`abs ${c.absent ? 'on' : ''}`} data-tip={c.absent ? t('admin.exams_page.marked_absent_click_to_undo') : t('admin.exams_page.mark_absent')} aria-label={t('admin.exams_page.absent', { name: s.name, name1: sub.name })} aria-pressed={c.absent}
+                          {ed && <button type="button" className={`abs ${c.absent ? 'on' : ''}`} data-tip={c.absent ? t('admin.exams_page.marked_absent_click_to_undo') : t('admin.exams_page.mark_absent')} aria-label={t('admin.exams_page.absent', { name: s.name, name1: sub.name })} aria-pressed={c.absent}
                             onClick={() => setDraft({ ...draft, [key(s.studentId, sub.subjectId)]: { score: '', absent: !c.absent, grade: '' } })}>A</button>}
                         </span>
                       );
@@ -319,13 +391,16 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
                   <button className="btn sm pri" disabled={note.trim().length < 5 || reopen.isPending} onClick={() => reopen.mutate()}>{t('admin.exams_page.reopen')}</button><button className="btn sm" onClick={() => setConfirm(null)}>{t('admin.exams_page.keep_locked')}</button></span>
                 : <button className="btn" onClick={() => setConfirm('reopen')}>{t('admin.exams_page.reopen_to_correct')}</button>) : <span />}
             <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-              {confirm === 'publish' && <span className="help">{t('admin.exams_page.families_will_see_these_results')}</span>}
+              {confirm === 'publish' && <span className="help">{sendsToCheck ? t('admin.exams_page.checked_before_families') : t('admin.exams_page.families_will_see_these_results')}</span>}
+              {ex.checking && ex.status !== 'published' && <span className="help">{t('admin.exams_page.waiting_to_be_checked')}</span>}
+              {rechecks.length > 0 && canWrite && tab === 'marks' && <span className="help">{t('admin.exams_page.rechecks_to_save', { count: rechecks.length })}</span>}
               <button className="btn" onClick={onClose}>{t('admin.exams_page.close')}</button>
               {editable && tab === 'remarks' && <button className="btn" disabled={!remarksDirty.length || saveRemarks.isPending} onClick={() => saveRemarks.mutate()}>{saveRemarks.isPending ? t('admin.exams_page.saving') : t('admin.exams_page.save_remarks')}</button>}
+              {rechecks.length > 0 && canWrite && tab === 'marks' && <button className="btn pri" disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending ? t('admin.exams_page.saving') : t('admin.exams_page.save_rechecked')}</button>}
               {editable && tab !== 'remarks' && <button className="btn" disabled={!dirty.length || save.isPending} onClick={() => save.mutate()}>{save.isPending ? t('admin.exams_page.saving') : dirty.length ? t('admin.exams_page.save', { length: dirty.length }) : t('admin.exams_page.save_marks')}</button>}
-              {canPublish && ex.status !== 'published' && (confirm === 'publish'
-                ? <button className="btn pri" disabled={publish.isPending || dirty.length > 0} onClick={() => publish.mutate()}>{publish.isPending ? t('admin.exams_page.publishing') : t('admin.exams_page.yes_publish')}</button>
-                : <button className="btn pri" disabled={dirty.length > 0} data-tip={dirty.length ? t('admin.exams_page.save_the_marks_first') : undefined} onClick={() => setConfirm('publish')}>{ex.reopenedNote ? t('admin.exams_page.publish_the_correction') : t('admin.exams_page.publish_results')}</button>)}
+              {(canPublish || sendsToCheck) && ex.status !== 'published' && !ex.checking && (confirm === 'publish'
+                ? <button className="btn pri" disabled={publish.isPending || dirty.length > 0} onClick={() => publish.mutate()}>{publish.isPending ? t('admin.exams_page.publishing') : sendsToCheck ? t('admin.exams_page.yes_send') : t('admin.exams_page.yes_publish')}</button>
+                : <button className="btn pri" disabled={dirty.length > 0} data-tip={dirty.length ? t('admin.exams_page.save_the_marks_first') : undefined} onClick={() => setConfirm('publish')}>{sendsToCheck ? t('admin.exams_page.send_to_check') : ex.reopenedNote ? t('admin.exams_page.publish_the_correction') : t('admin.exams_page.publish_results')}</button>)}
             </span>
           </div>
         </>

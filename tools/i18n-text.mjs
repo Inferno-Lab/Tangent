@@ -4,7 +4,7 @@
 //           so the message can be looked up whatever the value;
 //   (always) lists every such English text in packages/contracts/i18n/en.json, the catalogue every language translates.
 // Build contracts and config-engine first (it reads their dist). Usage: node tools/i18n-text.mjs [--fix]
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -17,7 +17,9 @@ const fix = process.argv.includes('--fix');
 // nor do time zones and a language's own name.
 const texts = new Map();
 let school = true;
-const add = (s) => { if (typeof s === 'string' && /[A-Za-z]{2,}/.test(s)) texts.set(s, texts.get(s) || (school && !/^[A-Z][A-Za-z]+\/\S/.test(s) && !/^\S.* \([A-Z][a-zA-Z ]+\)$/.test(s) || false)); };
+// A language or locale is named in its own words (the editor's lists), never translated; anything else in brackets is text.
+const OWN_NAMES = new Set([...C.LOCALES.map(([, label]) => label), ...C.LANGUAGE_LIST.map((l) => C.languageLabel(l.code))]);
+const add = (s) => { if (typeof s === 'string' && /[A-Za-z]{2,}/.test(s)) texts.set(s, texts.get(s) || (school && !/^[A-Z][A-Za-z]+\/\S/.test(s) && !OWN_NAMES.has(s) || false)); };
 const CONSOLE_CODE = /apps\/console-api\/|packages\/integrations\/|contracts\/src\/(console|cockpit|vault|integrations)\.ts$/;
 
 // 1. The shared tables, as wrapped by localized(): every label-like field and option label.
@@ -35,7 +37,7 @@ for (const [k, m] of Object.entries(C.rawOf(C.SETTINGS_META))) { school = C.sett
 school = false;
 for (const t of [C.INTEGRATION_PROVIDERS, C.CONSOLE_ROLE_INFO]) walk(t, '');
 school = true;
-for (const t of [C.TAX_NUMBERS, C.IMPORT_KINDS, C.SETUP_KINDS, C.MESSAGE_EVENTS, C.CURRICULA, C.PERMISSION_CATALOG, E.MODULES, E.ADMIN_PAGES, E.APP_CATALOG]) walk(t, '');
+for (const t of [C.REPORT_SOURCES, C.TAX_NUMBERS, C.IMPORT_KINDS, C.SETUP_KINDS, C.MESSAGE_EVENTS, C.CURRICULA, C.PERMISSION_CATALOG, E.MODULES, E.ADMIN_PAGES, E.APP_CATALOG]) walk(t, '');
 for (const r of [C.MARK_MEANING_LABELS, C.CATEGORY_TONE_LABELS, C.PAYMENT_KIND_LABELS, C.STEP_LABELS, C.ACTION_LABELS, C.CAPABILITY_LABELS, E.APP_ROLE_LABELS]) Object.values(C.rawOf(r)).forEach(add);
 // What a school starts with: its lists (marks, leave types, relationships…), steps and roles read in each person's language until it renames them.
 const START = C.SchoolSettingsSchema.parse({ 'school.name': 'School', 'school.shortName': 'School', 'brand.color': '#6A4CF5' });
@@ -44,14 +46,27 @@ const named = (v) => { if (!v || typeof v !== 'object') return; if (!Array.isArr
 for (const g of [...C.SETTING_GROUPS, ...E.ADMIN_GROUPS]) add(g);
 for (const p of C.rawOf(C.PERMISSION_CATALOG)) add(p.area);
 // What an Indian school starts with (the other countries' packs stay in English here), the letters sent home and the sources and fee heads every school has.
-{ const IN = C.COUNTRY_PACKS.IN; add(IN['privacy.notice']); [...IN['leave.reasons'], ...IN['visitors.idTypes']].forEach(add);
+{ const IN = C.COUNTRY_PACKS.IN; add(IN['privacy.notice']); [...IN['leave.reasons'], ...IN['visitors.idTypes'], ...IN['admissions.stages'].flatMap((s) => s.documents ?? []), ...Object.values(C.PACK_CHOICES.IN).flat().map(([, l]) => l),
+    ...[...IN['staff.qualifications'], ...IN['staff.documents'], ...IN['staffLeave.types'], ...IN['payroll.heads'], ...IN['payroll.rules'], ...C.PACK_ROWS.IN['payroll.rules']].map((x) => x.name),
+    IN['payroll.bankCodeName'], IN['payroll.taxFormTitle'], 'Basic pay', 'Bank code', 'Pay and tax for the year'].forEach(add);
   for (const f of [...IN['people.addressFormat'], ...Object.values(IN['fields.custom']).flat()]) { add(f.label); add(f.patternHint); }
   for (const c of C.rawOf(C.CURRICULA)) if (!c.countries || c.countries.includes('IN')) for (const s of c.settings['grading.schemes'] ?? []) add(s.name); }
+// Each board's outcome words ("Compartment", "Detained"): read out in the reader's language.
+for (const c of C.rawOf(C.CURRICULA)) for (const st of c.settings['exams.structures'] ?? []) Object.values(st.words ?? {}).forEach(add);
+for (const k of Object.keys(C.COUNTRY_PACKS)) for (const x of C.COUNTRY_PACKS[k]['classes.subjectKinds'] ?? []) add(x.name);
 for (const s of [START['letters.family'], START['letters.student'], ...START['admissions.sources'], 'Form received', 'Entrance test booked', 'Seat offered; the family is told', START['tax.name'], START['tax.numberLabel'], ...['cash', 'upi', 'card', 'netbanking', 'cheque'].map((m) => `Paid by ${m}`), 'Leave answered', 'Certificate issued', 'Gate pass answered', 'Visitor answered', 'Tuition', 'Transport', 'Library', 'Certificates', 'Late fine', 'Walk in', 'Cash', 'UPI', 'Card', 'Net banking', 'Cheque']) add(s);
 // The usual wording of each message to families and staff (sent in each person's language).
 for (const e of C.rawOf(C.MESSAGE_EVENTS)) add(e.text);
+// The report engine: its tabs, and the registers each country's pack ships (their titles, notes and column names).
+C.REPORT_AREAS.forEach(add);
+for (const p of Object.values(C.COUNTRY_PACKS)) for (const r of p['reports.registers'] ?? []) { add(r.title); add(r.blurb); add(r.group?.count); add(r.pivot?.total); }
 // The labels of the shared building blocks, and the wording of the documents every school starts with (§3.6).
 for (const r of [C.PROCESS_LABELS, C.STEP_ACTOR_LABELS, C.STEP_TIMEOUT_LABELS, C.SCHEME_KIND_LABELS, C.ADDRESS_PART_LABELS, C.ADDRESS_PART_EXAMPLES, C.DOC_KIND_LABELS, C.BLOCK_KIND_LABELS]) Object.values(C.rawOf(r)).forEach(add);
+// The layouts, areas and wings each pack starts a school with.
+for (const p of Object.values(C.COUNTRY_PACKS)) {
+  for (const t of Object.values(p['documents.templates'] ?? {})) for (const b of t.blocks) { if (b.text) add(b.text); if (b.value && !/^\{[a-zA-Z]+\}$/.test(b.value)) add(b.value); }
+  for (const x of [...(p['results.areas'] ?? []), ...(p['classes.wings'] ?? [])]) { add(x.name); add(x.group); }
+}
 for (const t of Object.values(C.DEFAULT_TEMPLATES)) for (const b of t.blocks) { if (b.text) add(b.text); if (b.value && !/^\{[a-zA-Z]+\}$/.test(b.value)) add(b.value); }
 
 // 2. Server code and contracts: error messages, field problems, form checks (zod messages) and tx() calls.
@@ -129,18 +144,25 @@ for (const f of DIRS.flatMap((d) => files(path.join(ROOT, d)))) {
 
 const file = path.join(ROOT, 'packages/contracts/i18n/en.json');
 const json = `${JSON.stringify(Object.fromEntries([...texts.keys()].sort().map((s) => [s, s])), null, 1)}\n`;
+// The texts only the console shows (English for good): the console's Languages page counts a language without them.
+const own = path.join(ROOT, 'packages/contracts/i18n/console-only.json');
+const ownJson = `${JSON.stringify([...texts].filter(([, seen]) => !seen).map(([s]) => s).sort(), null, 1)}\n`;
 // --check (CI): fail when the catalogue is out of date, instead of writing it.
 if (process.argv.includes('--check')) {
-  if (readFileSync(file, 'utf8') !== json) { console.error('packages/contracts/i18n/en.json is out of date: run node tools/i18n-text.mjs'); process.exit(1); }
+  if (readFileSync(file, 'utf8') !== json || (existsSync(own) ? readFileSync(own, 'utf8') : '') !== ownJson) { console.error('packages/contracts/i18n/en.json or console-only.json is out of date: run node tools/i18n-text.mjs'); process.exit(1); }
   // Hindi and Gujarati are whole (packages/web-ui/src/rules.test.ts checks the admin's own text, test/i18n_assets_test.dart the app's).
   for (const lang of ['hi', 'gu']) {
     const has = JSON.parse(readFileSync(path.join(ROOT, `packages/contracts/i18n/${lang}.json`), 'utf8'));
     const missing = [...texts].filter(([s, seen]) => seen && !has[s]).map(([s]) => s);
     if (missing.length) { console.error(`packages/contracts/i18n/${lang}.json lacks ${missing.length} text${missing.length === 1 ? '' : 's'} a school sees:\n  ${missing.join('\n  ')}`); process.exitCode = 1; }
   }
+  // A count says its noun in a plural ({n, plural, one {# day} other {# days}}): a bare "{n} students" reads "1 students".
+  const bare = [...texts.keys()].filter((s) => /\{n\} (?:[a-z]+ )?[a-z]+s\b/.test(s.replace(/\{n, plural,[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, '')));
+  if (bare.length) { console.error(`Say these counts with a plural, as {n, plural, one {# day} other {# days}}:\n  ${bare.join('\n  ')}`); process.exitCode = 1; }
   if (process.exitCode) process.exit();
   console.log('The shared-text catalogue is up to date, and whole in Hindi and Gujarati.');
   process.exit(0);
 }
 writeFileSync(file, json);
+writeFileSync(own, ownJson);
 console.log(`${texts.size} shared texts in packages/contracts/i18n/en.json${fix ? `; ${rewritten} server messages put in tx()` : ''}`);

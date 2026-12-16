@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PRICE_CURRENCY, catalogueName, changeEntitlement, type EntitlementChange } from '@tangent/config-engine';
+import { PRICE_CURRENCY, catalogueName, changeEntitlement, featureOn, type EntitlementChange } from '@tangent/config-engine';
 import { PlanSave, type EntitlementDoc, type EntitlementRow, type PlanRow } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, EmptyCard, ErrorLine, Field, IC, Icon, NumberField, Select, SelectField, Switch, useShake, type PageIcon, EmptyNote, EmptyState, t, busyFor, Skeleton, confirmFirst, FormError, problem } from '@tangent/web-ui';
 import type { CatalogDoc } from '@tangent/api-client';
@@ -116,7 +116,7 @@ function Schools({ say }: { say: Say }) { const app = useApp();
   const all = q.data ?? [];
   const rows = all.filter((r) => (!find.trim() || r.name.toLowerCase().includes(find.trim().toLowerCase())) && (!plan || r.plan === plan));
   const every = rows.length > 0 && rows.every((r) => picked.has(r.id));
-  const has = (r: EntitlementRow, k: string, feature: boolean) => (feature ? r.active.includes(k.split('.')[0]!) && r.features[k] !== false : r.active.includes(k));
+  const has = (r: EntitlementRow, k: string, feature: boolean) => (feature ? r.active.includes(k.split('.')[0]!) && featureOn(k, r.features) : r.active.includes(k));
 
   const planOf = (give: boolean): Push[] => all.filter((r) => picked.has(r.id)).map((r) => { const cur = docOf(r);
     const isFeature = target.includes('.');

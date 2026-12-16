@@ -100,7 +100,8 @@ export function Panel({ label, onClose, children }: { label: string; onClose: ()
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('button,[tabindex="0"]')?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
-      if (!ref.current || ref.current.closest('[data-leaving]')) return;
+      // A dialog opened from the drawer takes the keys: Escape closes it, not the drawer under it.
+      if (!ref.current || ref.current.closest('[data-leaving]') || document.querySelector('.mod:not([data-leaving])')) return;
       if (e.key === 'Escape' && !e.defaultPrevented) close.current();
       if (e.key === 'Tab') trapTab(e, ref.current);
     };

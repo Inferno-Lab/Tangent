@@ -285,6 +285,13 @@ export interface ReceiptTax {
  * includes it), split into the country's parts; the last part takes the rounding so the parts add up to the tax.
  * `round` rounds to the currency's minor unit.
  */
+/** The tax rate on one fee head: its own rate where the school set one, else the school's rate on the heads that carry tax, else none. */
+export function taxRateOn(v: Record<string, unknown>, head: string): number {
+  const own = ((v['tax.headRates'] as { head: string; ratePct: number }[] | undefined) ?? []).find((r) => r.head === head);
+  if (own) return own.ratePct;
+  return ((v['tax.heads'] as string[] | undefined) ?? []).includes(head) ? Number(v['tax.ratePct'] ?? 0) : 0;
+}
+
 export function receiptTax(o: Omit<ReceiptTax, 'taxable' | 'parts'> & { split: { name: string; sharePct: number }[] }, amount: number, round: (n: number) => number): ReceiptTax {
   const taxable = round((amount * 100) / (100 + o.ratePct));
   const total = amount - taxable;

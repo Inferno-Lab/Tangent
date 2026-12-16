@@ -1,6 +1,6 @@
-import { ADDRESS_PART_EXAMPLES, customText, listLabel, listOptions, packExample, schoolCountry, tx, type AddressFormat, type AddressParts, type CustomValue, type CustomValues, type FieldDef } from '@tangent/contracts';
+import { ADDRESS_PART_EXAMPLES, customText, docKeys, fmtDate, listLabel, listOptions, packExample, schoolCountry, tx, type AddressFormat, type AddressParts, type CustomValue, type CustomValues, type FieldDef } from '@tangent/contracts';
 import { Checkbox, DateField, NumberField } from './fields';
-import { Field, PhoneField, SelectField } from './forms';
+import { AreaField, Field, PhoneField, SelectField } from './forms';
 import { currentLanguage, t as tr } from './i18n';
 
 const labelOf = (f: FieldDef) => f.names?.[currentLanguage()] || tx(f.label);
@@ -48,7 +48,28 @@ export function CustomFieldInputs({ defs, values, onChange, errors = {}, disable
             // The school's country decides what a local number looks like, as the server checks it.
             return <PhoneField key={f.key} {...common} country={schoolCountry()} value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} />;
           default:
-            return <Field key={f.key} {...common} hint={tx(f.hint || f.patternHint || '') || undefined} type={f.kind === 'email' ? 'email' : 'text'} maxLength={f.kind === 'longText' ? 2000 : 200}
+            if (f.document) {
+              const k = docKeys(f.key);
+              return (
+                <div key={f.key} className="fld" role="group" aria-label={label} style={{ gridColumn: '1 / -1' }}>
+                  <div className="two">
+                    <Field {...common} hint={tx(f.hint || f.patternHint || '') || undefined} maxLength={200} placeholder={f.example || packExample(schoolCountry(), 'field', f.key) || undefined}
+                      format={f.pattern ? { pattern: f.pattern, message: tx(f.patternHint ?? '') || tr('ui.custom_fields.not_right') } : undefined}
+                      value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} />
+                    <Field label={tr('ui.custom_fields.issued_by', { label: labelOf(f) })} placeholder={tr('ui.custom_fields.issued_by_example')} error={errors[`custom.${k.by}`]} disabled={disabled} maxLength={120}
+                      value={typeof values[k.by] === 'string' ? (values[k.by] as string) : ''} onChange={(x) => set(k.by, x)} />
+                  </div>
+                  <div className="two">
+                    <DateField label={tr('ui.custom_fields.valid_until', { label: labelOf(f) })} error={errors[`custom.${k.until}`]} disabled={disabled}
+                      value={typeof values[k.until] === 'string' ? (values[k.until] as string) : ''} onChange={(x) => set(k.until, x || null)} />
+                  </div>
+                </div>
+              );
+            }
+            // A long answer gets a box of lines across the row.
+            if (f.kind === 'longText') return <div key={f.key} style={{ gridColumn: '1 / -1' }}><AreaField {...common} hint={tx(f.hint || '') || undefined} rows={3} maxLength={2000}
+              placeholder={f.example || packExample(schoolCountry(), 'field', f.key) || undefined} value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} /></div>;
+            return <Field key={f.key} {...common} hint={tx(f.hint || f.patternHint || '') || undefined} type={f.kind === 'email' ? 'email' : 'text'} maxLength={200}
               placeholder={f.example || packExample(schoolCountry(), 'field', f.key) || undefined}
               format={f.pattern ? { pattern: f.pattern, message: tx(f.patternHint ?? '') || tr('ui.custom_fields.not_right') } : undefined}
               value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} />;
@@ -60,7 +81,13 @@ export function CustomFieldInputs({ defs, values, onChange, errors = {}, disable
 
 /** A record's custom values as lines to read (only the fields that have a value). */
 export function customLines(defs: readonly FieldDef[], values: CustomValues | undefined): { label: string; text: string }[] {
-  return defs.map((f) => ({ label: labelOf(f), text: customText(f, values?.[f.key], currentLanguage()) })).filter((l) => l.text);
+  return defs.flatMap((f) => {
+    const line = { label: labelOf(f), text: customText(f, values?.[f.key], currentLanguage()) };
+    if (!f.document) return [line];
+    const k = docKeys(f.key), by = values?.[k.by], until = values?.[k.until];
+    return [line, { label: tr('ui.custom_fields.issued_by', { label: line.label }), text: typeof by === 'string' ? by : '' },
+      { label: tr('ui.custom_fields.valid_until', { label: line.label }), text: typeof until === 'string' ? fmtDate(until) : '' }];
+  }).filter((l) => l.text);
 }
 
 /**

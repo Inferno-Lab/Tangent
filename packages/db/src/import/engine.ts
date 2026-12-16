@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { checkCustom, customText, rawOf, fmtDate, schoolToday, IMPORT_KINDS, PREVIEW_ROWS, importKind, type CustomEntity, type FieldDef, type ImportBatchRow, type ImportInput, type ImportKind, type ImportPreview, type ImportRowCheck, tx } from '@tangent/contracts';
+import { checkCustom, customText, docKeys, rawOf, fmtDate, schoolToday, IMPORT_KINDS, PREVIEW_ROWS, importKind, type CustomEntity, type ListItem, type FieldDef, type ImportBatchRow, type ImportInput, type ImportKind, type ImportPreview, type ImportRowCheck, tx, shownFields } from '@tangent/contracts';
 import { ImportError, readTable, toCsv, xlsx, zip, type XlsxLook } from './files.js';
 import { KINDS, type Impl, type Row, type Write } from './kinds.js';
 import { savedSetting } from '../numbers.js';
@@ -123,8 +123,7 @@ async function check(db: Q, input: ImportInput, by: ImportBy = {}): Promise<Chec
     const res = errors.length ? { key: '', errors: [], exists: false } : impl.check(r, lookups);
     for (const e of res.errors) { if (Array.isArray(e)) fields[e[0]] ??= e[1]; errors.push(Array.isArray(e) ? e[1] : e); }
     // The school's own fields: an empty cell leaves the record's value as it is, so only typed ones are checked.
-    const typed = Object.fromEntries(own.filter((f) => r[customKey(f)]).map((f) => [f.key, r[customKey(f)]]));
-    for (const [k, m] of Object.entries(checkCustom(own, typed, false).errors)) errors.push(`${own.find((f) => f.key === k)!.label}: ${m}`);
+    for (const [k, m] of Object.entries(checkCustom(own, typedOf(own, r), false).errors)) errors.push(`${labelOf(own, k)}: ${m}`);
     if (!errors.length && res.key) {
       const before = seen.get(res.key);
       if (before) errors.push(tx('Same {columns} as line {line}.', { columns: kind.matchOn.map((k) => kind.columns.find((c) => c.key === k)?.label.toLowerCase()).join(' / '), line: before }));
@@ -202,8 +201,7 @@ async function withCustom(client: pg.PoolClient, kind: string, w: Write, rows: R
   return {
     ...w, cols: [...w.cols, 'custom'],
     rows: w.rows.map((rec, i) => {
-      const typed = Object.fromEntries(own.filter((f) => rows[i]![customKey(f)]).map((f) => [f.key, rows[i]![customKey(f)]]));
-      return { ...rec, custom: { ...had.get(String(rec[c.pk])), ...checkCustom(own, typed, false).values } };
+      return { ...rec, custom: { ...had.get(String(rec[c.pk])), ...checkCustom(own, typedOf(own, rows[i]!), false).values } };
     }),
   };
 }
@@ -327,9 +325,17 @@ const CUSTOM: Record<string, { entity: CustomEntity; table: string; pk: string; 
   staff: { entity: 'staff', table: 'staff', pk: 'user_id', find: 'email', sql: 'select lower(u.email) k, s.custom from staff s join users u on u.id = s.user_id' },
 };
 const customKey = (f: FieldDef) => `custom.${f.key}`;
+// An ID document also brings who issued it and the day it runs out, each in a column of its own.
+const valueKeys = (f: FieldDef): string[] => (f.document ? [f.key, docKeys(f.key).by, docKeys(f.key).until] : [f.key]);
+const typedOf = (own: FieldDef[], r: Record<string, string>) =>
+  Object.fromEntries(own.flatMap(valueKeys).filter((k) => r[`custom.${k}`]).map((k) => [k, r[`custom.${k}`]]));
+const labelOf = (own: FieldDef[], k: string) => {
+  const f = own.find((x) => valueKeys(x).includes(k))!;
+  return k === f.key ? f.label : k === docKeys(f.key).by ? tx('{field}: issued by', { field: f.label }) : tx('{field}: valid until', { field: f.label });
+};
 async function ownFields(db: Q, key: string): Promise<FieldDef[]> {
   const c = CUSTOM[key];
-  return c ? (await savedSetting(db, 'fields.custom'))[c.entity] ?? [] : [];
+  return c ? shownFields((await savedSetting(db, 'fields.custom'))[c.entity]) : [];
 }
 
 /** A kind as this school has it: its lists in the dropdowns, and a column for each of its own fields. */
@@ -338,10 +344,15 @@ export async function ownKind(db: Q, key: string): Promise<ImportKind | undefine
   if (!kind) return undefined;
   const columns = [];
   for (const c of kind.columns) {
-    columns.push(c.list ? { ...c, options: (await savedSetting(db, c.list)).filter((i) => i.active !== false).map((i) => i.name) } : c);
+    columns.push(c.list ? { ...c, options: ((await savedSetting(db, c.list)) as ListItem[]).filter((i) => i.active !== false).map((i) => i.name) } : c);
   }
   for (const f of await ownFields(db, key)) {
     columns.push({ key: customKey(f), label: f.label, example: '', required: false, options: f.options?.filter((o) => o.active !== false).map((o) => o.name), aliases: [f.key] });
+    if (f.document) {
+      const k = docKeys(f.key);
+      columns.push({ key: `custom.${k.by}`, label: labelOf([f], k.by), example: '', required: false, aliases: [k.by] },
+        { key: `custom.${k.until}`, label: labelOf([f], k.until), example: '2030-04-18', required: false, aliases: [k.until] });
+    }
   }
   return { ...kind, columns };
 }
@@ -368,7 +379,10 @@ export async function exportAll(db: Q, kinds: string[] = IMPORT_KINDS.map((k) =>
       const values = new Map((await db.query<{ k: string; custom: Record<string, never> }>(c.sql)).rows.map((x) => [String(x.k).toLowerCase(), x.custom]));
       for (const r of rows) {
         const v = values.get(String(r[c.find] ?? '').toLowerCase()) ?? {};
-        for (const f of own) r[customKey(f)] = customText(f, v[f.key]);
+        for (const f of own) {
+          r[customKey(f)] = customText(f, v[f.key]);
+          if (f.document) for (const k of [docKeys(f.key).by, docKeys(f.key).until]) r[`custom.${k}`] = String(v[k] ?? '');
+        }
       }
     }
     const name = `${String(IMPORT_KINDS.indexOf(base) + 1).padStart(2, '0')}-${kind.key}`;

@@ -191,3 +191,11 @@ export function readPlace(s: string): { lat: number; lng: number } | null {
   const lat = Number(m[1]), lng = Number(m[2]);
   return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
 }
+
+/** A staff document's kind (staff.documents): its name and how many days before it runs out the office and the person are told. */
+export const StaffDocType = z.object({
+  key: z.string().trim().regex(/^[a-z0-9_]{1,32}$/, 'Use small letters, digits and _'),
+  name: z.string().trim().min(1, 'Name the document').max(60),
+  remindDays: z.number().int().min(0).max(365).default(30),
+});
+export type StaffDocType = z.infer<typeof StaffDocType>;

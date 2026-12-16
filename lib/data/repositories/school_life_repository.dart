@@ -14,6 +14,12 @@ class SchoolLifeRepository {
 
   Future<MyStaffDay> staffDay() async => MyStaffDay.fromJson(_map(await _r.get('/staff/me')));
 
+  /// The member of staff's own service book, newest first.
+  Future<List<ServiceEntry>> serviceBook() async => [for (final e in _list(await _r.get('/staff/service'))) ServiceEntry.fromJson(e)];
+
+  /// The member of staff's own payslips for the months paid, newest first.
+  Future<List<Payslip>> payslips() async => [for (final e in _list(await _r.get('/payslips'))) Payslip.fromJson(e)];
+
   Future<MyStaffDay> checkIn({double? lat, double? lng, double? accuracy}) async =>
       MyStaffDay.fromJson(_map(await _r.post('/staff/check-in', {'lat': ?lat, 'lng': ?lng, 'accuracy': ?accuracy})));
 
@@ -61,8 +67,11 @@ class SchoolLifeRepository {
 
   Future<void> cancelGatePass(String id) => _r.post('/gate-pass/$id/cancel', const {});
 
-  Future<void> addPickupPerson({required List<String> studentIds, required String name, required String relation, String phone = ''}) =>
-      _r.post('/pickup-people', {'studentIds': studentIds, 'name': name, 'relation': relation, 'phone': phone});
+  /// [photoPath]: their photo, uploaded first, for the gate to see it is them.
+  Future<void> addPickupPerson({required List<String> studentIds, required String name, required String relation, String phone = '', String? photoPath}) async {
+    final photo = photoPath == null ? null : await _r.client.upload(kind: 'pickup_photo', ownerId: 'pickup:${studentIds.first}', path: photoPath);
+    await _r.post('/pickup-people', {'studentIds': studentIds, 'name': name, 'relation': relation, 'phone': phone, 'photoFileId': photo});
+  }
 
   Future<void> removePickupPerson(String id) => _r.delete('/pickup-people/$id');
 
@@ -76,9 +85,22 @@ class SchoolLifeRepository {
 
   Future<void> cancelInvite(String id) => _r.post('/visitors/$id/cancel', const {});
 
+  /// What a child chooses between (subjects, a stream, a club), with what is chosen and whether choosing is open.
+  Future<List<SubjectOption>> options(String studentId) async => [for (final o in _list(await _r.get('/options', query: {'studentId': studentId}))) SubjectOption.fromJson(o)];
+
+  Future<void> choose({required String optionId, required String studentId, required List<String> choiceIds}) =>
+      _r.put('/options/$optionId', {'students': [{'studentId': studentId, 'choiceIds': choiceIds}]});
+
+  /// What a parent may ask the school to correct on their child's record, and what they asked (people.corrections).
+  Future<CorrectionsView> corrections(String studentId) async => CorrectionsView.fromJson(_map(await _r.get('/students/$studentId/corrections')));
+
+  Future<void> askCorrection(String studentId, {required String field, required String value, String note = ''}) =>
+      _r.post('/students/$studentId/corrections', {'field': field, 'value': value, 'note': note});
+
   Future<CertificatesView> certificates() async => CertificatesView.fromJson(_map(await _r.get('/certificates')));
 
-  Future<void> requestCertificate({required String type, required String studentId, String purpose = ''}) => _r.post('/certificates', {'type': type, 'studentId': studentId, 'purpose': purpose});
+  Future<void> requestCertificate({required String type, required String studentId, String purpose = '', bool duplicate = false, Map<String, dynamic>? leaving}) =>
+      _r.post('/certificates', {'type': type, 'studentId': studentId, 'purpose': purpose, 'duplicate': duplicate, 'leaving': ?leaving});
 
   Future<void> cancelCertificate(String id) => _r.post('/certificates/$id/cancel', const {});
 }

@@ -10,6 +10,7 @@ import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/academics.dart';
+import 'package:tangent/data/models/driver.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
 import 'package:tangent/data/repositories/auth_repository.dart';
@@ -76,6 +77,13 @@ void main() {
     final trips = await put(tester, DriverController.new);
     await real(tester, trips.load);
     expect(trips.state.value, trips.off ? ViewState.empty : isNot(ViewState.error));
+    // Every trip says which way it goes, and each child on it rides that way.
+    for (final route in trips.routes) {
+      expect(route.sessions.map((s) => s.way), everyElement(isIn(['to', 'from'])));
+      expect(route.stops.expand((s) => s.riders).map((r) => r.way), everyElement(isIn(['both', 'to', 'from'])));
+    }
+    expect(const Rider(id: 'x', name: '', className: '', way: 'to').rides('from'), isFalse);
+    expect(const Rider(id: 'x', name: '', className: '').rides('from'), isTrue);
   });
 
   testWidgets('a student’s Home loads their own day, with no family fees to ask for', (tester) async {
@@ -120,6 +128,40 @@ void main() {
     await real(tester, () => Get.find<HomeworkRepository>().submit(homeworkId: set.id, studentId: child, fileName: '', answer: 'Read it; the summary is in my notebook.'));
     await real(tester, homework.load);
     expect(homework.items.firstWhere((item) => item.id == set.id).forStudent(child)?.status, HomeworkStatus.submitted);
+  });
+
+  testWidgets('a teacher sets homework for the subjects the school lets them, their own first', (tester) async {
+    await tester.pumpWidget(testApp(home: const SizedBox.shrink()));
+    final me = await real(tester, () => signIn(UserRole.teacher));
+    final classes = (await real(tester, () => Get.find<DirectoryRepository>().classesForTeacher(me!.id)))!;
+    // A class they take a subject in but are not the class teacher of: there the school's homework.setBy decides.
+    final cls = classes.firstWhere((c) => c.name != person('classTeacher')['class']).id;
+    final mine = {
+      for (final d in (await real(tester, () => Get.find<TimetableRepository>().forClass(cls)))!)
+        for (final p in d.periods)
+          if (p.kind == PeriodKind.klass && p.teacherId == me!.teacherId) p.subject,
+    };
+    Future<AssignHomeworkController> pick() async {
+      final c = await put(tester, AssignHomeworkController.new);
+      await real(tester, () => c.pickClass(cls));
+      return c;
+    }
+
+    final any = await pick();
+    expect(mine, contains(any.subject.value));
+    expect(any.subjects.length, greaterThan(mine.length), reason: 'any teacher of the class sets any of its subjects');
+    Future<void> setBy(String who) async {
+      final now = Map<String, dynamic>.from((await admin('GET', '/v1/settings')) as Map);
+      await admin('PATCH', '/v1/settings', {'expectedVersion': now['version'], 'changes': {'homework.setBy': who}});
+    }
+
+    await real(tester, () => setBy('subject'));
+    try {
+      await Get.delete<AssignHomeworkController>();
+      expect((await pick()).subjects.toSet(), mine);
+    } finally {
+      await real(tester, () => setBy('teachers'));
+    }
   });
 
   testWidgets('a teacher takes the roll and enters marks for the open exam', (tester) async {

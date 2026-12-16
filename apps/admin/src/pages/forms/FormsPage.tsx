@@ -6,7 +6,7 @@ import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, problem, stamp, useSetting } from '../../app/kit';
 
-const AUDIENCE = { families: t('admin.forms_page.families'), staff: t('admin.forms_page.staff'), link: t('admin.forms_page.anyone_with_the_link') } as const;
+const AUDIENCE = { families: t('admin.forms_page.families'), staff: t('admin.forms_page.staff'), link: t('admin.forms_page.anyone_with_the_link'), admission: t('admin.forms_page.with_every_application') } as const;
 const STATE = { draft: { label: t('admin.forms_page.draft'), tone: '' }, open: { label: t('admin.forms_page.open'), tone: 'g' }, closed: { label: t('admin.forms_page.closed'), tone: 'a' } } as const;
 
 /** The school's own forms (consent, surveys, data updates): built here, answered in the app or by link, answers read here. */
@@ -79,7 +79,7 @@ function FormDialog({ form, onClose, onDone }: { form: FormRow | null; onClose: 
         <Field placeholder={t('admin.forms_page.title_example')} label={t('admin.forms_page.title')} value={f.title} onChange={(v) => put({ title: v })} error={err.title} maxLength={100} />
         <AreaField placeholder={t('admin.forms_page.intro_optional_example')} label={t('admin.forms_page.intro_optional')} value={f.intro} onChange={(v) => put({ intro: v })} rows={2} maxLength={1000} />
         <div className="two">
-          <SelectField label={t('admin.forms_page.who_answers')} value={f.audience} disabled={answered} onChange={(v) => put({ audience: v as FormInput['audience'] })} options={FORM_AUDIENCES.map((a) => ({ value: a, label: AUDIENCE[a] }))} />
+          <SelectField label={t('admin.forms_page.who_answers')} value={f.audience} disabled={answered} onChange={(v) => put({ audience: v as FormInput['audience'] })} options={FORM_AUDIENCES.filter((a) => a !== 'admission' || f.audience === a || app.user.permissions.includes('admissions.read')).map((a) => ({ value: a, label: AUDIENCE[a] }))} />
           <DateField label={t('admin.forms_page.closes_after_optional')} value={f.closesOn ?? ''} min={schoolToday()} onChange={(v) => put({ closesOn: v || null })} error={err.closesOn} />
         </div>
         {f.audience === 'families' && <Checkbox checked={f.perChild} disabled={answered} label={t('admin.forms_page.once_for_each_child')} onChange={(on) => put({ perChild: on })} />}

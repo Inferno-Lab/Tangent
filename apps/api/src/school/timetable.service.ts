@@ -1,35 +1,35 @@
 import { Injectable } from '@nestjs/common';
-import { slotDays, tx, type Clash, type CoverRequest, type CoverRow, type LessonOn, type PeriodDef, type PeriodTimesPut, type PeriodTimesRow, type RoomBookingCreate, type RoomDay, type RoomRow, type RoomSave, type SlotCreate, type SlotPatch, type SlotRow, type TeacherLoad, type TeacherOption, type TimetableDay, type TimetableView, type WeekOf , type ClassInfo } from '@tangent/contracts';
+import { slotDays, tx, type TimetableGenerate, type TimetableGenerated, type Clash, type CoverRequest, type CoverRow, type LessonOn, type PeriodDef, type PeriodTimesPut, type PeriodTimesRow, type RoomBookingCreate, type RoomDay, type RoomRow, type RoomSave, type SlotCreate, type SlotPatch, type SlotRow, type TeacherLoad, type TeacherOption, type TimetableDay, type TimetableView, type WeekOf , type ClassInfo } from '@tangent/contracts';
 import { newId } from '@tangent/db';
 import { fmtDate, schoolToday } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, mustTake } from './support.js';
+import { generateTimetable, type GenBusy, type GenLesson } from './timetable-generate.js';
 
 interface PeriodRow { idx: number; label: string; starts_at: string; ends_at: string; kind: PeriodDef['kind'] }
 interface SlotQ {
   id: string; class_id: string; day: number; period: number; subject_id: string; subject_name: string; subject_color: string;
-  teacher_id: string; teacher_name: string; room: string | null; cover_id: string | null; cover_name: string | null;
+  teacher_id: string; teacher_name: string; room: string | null; cover_id: string | null; cover_name: string | null; choice_id: string | null; choice_name: string | null; together: string | null;
 }
 
-/** Subjects whose teachers can sensibly cover for each other. */
-const RELATED: Record<string, string[]> = {
-  sub_maths: ['sub_science', 'sub_computer'], sub_science: ['sub_maths', 'sub_computer'], sub_computer: ['sub_maths', 'sub_science'],
-  sub_english: ['sub_hindi', 'sub_social'], sub_hindi: ['sub_english', 'sub_social'], sub_social: ['sub_english', 'sub_hindi'], sub_pe: [],
-};
+/** Someone who teaches, whatever their title: a subject of theirs, a lesson in the timetable or a class of their own. */
+const TEACHES = `(exists (select 1 from staff_subjects ss where ss.user_id = u.id) or exists (select 1 from draft_slots x where u.id in (x.teacher_id, x.cover_teacher_id))
+  or exists (select 1 from classes c where c.class_teacher_id = u.id))`;
+type Editor = { id: string; name: string; permissions: readonly string[] };
 
-/** Teachers needing to be in two rooms in the same period. Cover (when set) replaces the class's own teacher. */
+/** Teachers needing to be in two rooms in the same period (classes taught together are one room). Cover (when set) replaces the class's own teacher. */
 const CLASH_SQL = `
   select eff.teacher_id, u.name teacher_name, eff.day, eff.period, array_agg(eff.id order by c.grade, c.section) slot_ids, array_agg(c.name order by c.grade, c.section) class_names
-  from (select id, class_id, day, period, coalesce(cover_teacher_id, teacher_id) teacher_id from draft_slots) eff
+  from (select id, class_id, day, period, together, coalesce(cover_teacher_id, teacher_id) teacher_id from draft_slots) eff
   join classes c on c.id = eff.class_id join users u on u.id = eff.teacher_id
-  group by eff.teacher_id, u.name, eff.day, eff.period having count(*) > 1 order by eff.day, eff.period`;
+  group by eff.teacher_id, u.name, eff.day, eff.period having count(distinct coalesce(eff.together, eff.id)) > 1 order by eff.day, eff.period`;
 
 /** Two classes timetabled in one room in the same period (once the school keeps a rooms list: before, a room is only words). */
 const ROOM_CLASH_SQL = `
   select lower(ts.room) room_key, min(ts.room) room, ts.day, ts.period, array_agg(ts.id order by c.grade, c.section) slot_ids, array_agg(c.name order by c.grade, c.section) class_names
   from draft_slots ts join classes c on c.id = ts.class_id where coalesce(ts.room, '') <> '' and exists (select 1 from rooms r where lower(r.name) = lower(ts.room))
-  group by lower(ts.room), ts.day, ts.period having count(*) > 1 order by ts.day, ts.period`;
+  group by lower(ts.room), ts.day, ts.period having count(distinct coalesce(ts.together, ts.id)) > 1 order by ts.day, ts.period`;
 
 @Injectable()
 export class TimetableService {
@@ -79,22 +79,23 @@ export class TimetableService {
     const found = listed.find((r) => r.name.toLowerCase() === name.toLowerCase());
     if (listed.length && !found) throw new ApiError('validation', tx('Choose one of the school’s rooms.'), { fields: { room: tx('Not one of the rooms.') } });
     // Without a rooms list a room is only a name ("Lab" may be three rooms), so only a listed room is kept to one class at a time.
-    if (found && (await t.pool.query('select 1 from draft_slots where lower(room) = lower($1) and day = $2 and period = $3 and id is distinct from $4', [name, day, period, slotId])).rowCount) {
+    if (found && (await t.pool.query('select 1 from draft_slots where lower(room) = lower($1) and day = $2 and period = $3 and id is distinct from $4 and (together is null or together is distinct from (select together from timetable_slots where id = $4))', [name, day, period, slotId])).rowCount) {
       throw new ApiError('conflict', tx('Another class is in {room} then.', { room: name }), { fields: { room: tx('Taken then.') } });
     }
     return found?.name ?? name;
   }
 
-  /** Someone who already teaches one of the classes and is free then: a related subject first, then the lightest week. */
+  /** Someone who already teaches one of the classes and is free then: whoever teaches that subject first, then someone under their weekly limit, then the lightest week. */
   private async suggest(t: TenantCtx, slotIds: string[], day: number, period: number): Promise<Clash['suggestion']> {
     const subject = await t.pool.query<{ subject_id: string }>('select subject_id from draft_slots where id = $1', [slotIds[0]]);
-    const related = RELATED[subject.rows[0]?.subject_id ?? ''] ?? [];
     const { rows } = await t.pool.query<{ id: string; name: string; load: string; subject: string }>(
       `with cls as (select distinct class_id from draft_slots where id = any($1)),
        busy as (select coalesce(cover_teacher_id, teacher_id) tid from draft_slots where day = $2 and period = $3)
-       select u.id, u.name, s.name subject, (select count(*) from draft_slots x where coalesce(x.cover_teacher_id, x.teacher_id) = u.id) load
-       from draft_slots ts join cls on cls.class_id = ts.class_id join users u on u.id = ts.teacher_id join subjects s on s.id = ts.subject_id
-       where u.id not in (select tid from busy) group by u.id, u.name, s.name, s.id order by array_position($4::text[], s.id) nulls last, load, u.name limit 1`, [slotIds, day, period, related]);
+       select u.id, u.name, s.name subject, (select count(distinct coalesce(x.together, x.id)) from draft_slots x where coalesce(x.cover_teacher_id, x.teacher_id) = u.id) load
+       from draft_slots ts join cls on cls.class_id = ts.class_id join users u on u.id = ts.teacher_id join subjects s on s.id = ts.subject_id join staff st on st.user_id = u.id
+       where u.id not in (select tid from busy) group by u.id, u.name, s.name, s.id, st.max_periods_per_week
+       order by exists (select 1 from staff_subjects ss where ss.user_id = u.id and ss.subject_id = $4) desc,
+         (select count(distinct coalesce(x.together, x.id)) from draft_slots x where coalesce(x.cover_teacher_id, x.teacher_id) = u.id) >= st.max_periods_per_week, load, u.name limit 1`, [slotIds, day, period, subject.rows[0]?.subject_id ?? null]);
     const r = rows[0];
     return r ? { teacherId: r.id, teacherName: r.name, reason: tx('{name} teaches {subject} to this class and is free then.', { name: r.name.split(' ')[0]!, subject: r.subject }) } : null;
   }
@@ -106,14 +107,15 @@ export class TimetableService {
       this.periods(t),
       t.pool.query<SlotQ>(
         `select ts.id, ts.class_id, ts.day, ts.period, ts.subject_id, s.name subject_name, s.color subject_color, ts.teacher_id, u.name teacher_name, ts.room,
-           ts.cover_teacher_id cover_id, cu.name cover_name
-         from draft_slots ts join subjects s on s.id = ts.subject_id join users u on u.id = ts.teacher_id left join users cu on cu.id = ts.cover_teacher_id
+           ts.cover_teacher_id cover_id, cu.name cover_name, ts.choice_id, oc.name choice_name, ts.together
+         from draft_slots ts join subjects s on s.id = ts.subject_id join users u on u.id = ts.teacher_id left join users cu on cu.id = ts.cover_teacher_id left join option_choices oc on oc.id = ts.choice_id
          where ts.class_id = $1 order by ts.day, ts.period`, [classId]),
       this.clashes(t, classId),
       t.pool.query<{ key: string; value: unknown }>("select key, value from meta where key in ('timetable.version','timetable.publishedAt')"),
       t.pool.query<{ id: string; name: string; color: string; missing: number }>(
-        `select s.id, s.name, s.color, s.per_week - count(ts.id)::int missing from subjects s left join draft_slots ts on ts.subject_id = s.id and ts.class_id = $1
-         group by s.id, s.name, s.color, s.per_week having s.per_week - count(ts.id) > 0 order by s.name`, [classId]),
+        // Lessons in two halves of a split class at one time are one of the subject's lessons that week.
+        `select s.id, s.name, s.color, ct.per_week - count(distinct (ts.day, ts.period))::int missing from class_takes ct join subjects s on s.id = ct.subject_id left join draft_slots ts on ts.subject_id = s.id and ts.class_id = ct.class_id
+         where ct.class_id = $1 group by s.id, s.name, s.color, ct.per_week having ct.per_week - count(distinct (ts.day, ts.period)) > 0 order by s.name`, [classId]),
       t.pool.query<{ n: string }>(
         `select count(*) n from timetable_slots where removed or teacher_id is distinct from published_teacher_id or subject_id is distinct from published_subject_id or cover_teacher_id is distinct from published_cover_id or room is distinct from published_room`),
       this.days(t),
@@ -127,29 +129,68 @@ export class TimetableService {
       times: Object.fromEntries(times.rows.map((r) => [`${r.day}|${r.period}`, { starts: r.starts_at, ends: r.ends_at }])),
       slots: slots.rows.map<SlotRow>((r) => ({
         id: r.id, classId: r.class_id, day: r.day, period: r.period, subjectId: r.subject_id, subjectName: r.subject_name, subjectColor: r.subject_color,
-        teacherId: r.teacher_id, teacherName: r.teacher_name, room: r.room, substituteId: r.cover_id, substituteName: r.cover_name,
+        teacherId: r.teacher_id, teacherName: r.teacher_name, room: r.room, substituteId: r.cover_id, substituteName: r.cover_name, choiceId: r.choice_id, choiceName: r.choice_name, together: r.together,
       })),
       clashes, unplaced: unplaced.rows.map((u) => ({ subjectId: u.id, name: u.name, color: u.color, missing: u.missing })),
       publishedAt: (m.get('timetable.publishedAt') as string | undefined) ?? null, draftChanges: Number(draft.rows[0]!.n), version: Number(m.get('timetable.version') ?? 1),
     };
   }
 
-  async patchSlot(t: TenantCtx, user: { id: string; name: string }, id: string, patch: SlotPatch): Promise<void> {
+  /**
+   * One more lesson a week for a teacher already at their limit, as the school decides (timetable.overLimit): given, given once
+   * confirmed, only by someone who may publish the timetable, or not at all. `slotId` is the lesson being changed.
+   */
+  private async withinLimit(t: TenantCtx, user: Editor, teacherId: string, slotId: string | null, over: boolean | undefined): Promise<void> {
+    const rule = await this.settings.value<string>(t, 'timetable.overLimit', 'confirm');
+    if (rule === 'allow') return;
+    const r = (await t.pool.query<{ name: string; max: number; load: number; has: boolean }>(
+      `select u.name, st.max_periods_per_week max, count(distinct coalesce(x.together, x.id)) filter (where x.id is distinct from $2)::int load, coalesce(bool_or(x.id = $2), false) has
+       from staff st join users u on u.id = st.user_id left join draft_slots x on coalesce(x.cover_teacher_id, x.teacher_id) = u.id where u.id = $1 group by u.id, st.user_id`, [teacherId, slotId])).rows[0];
+    if (!r || r.has || r.load < r.max) return;
+    const says = tx('{name} already teaches {load} periods a week, and their limit is {max}.', { name: r.name, load: r.load, max: r.max });
+    if (rule === 'refuse') throw new ApiError('conflict', says, { fields: { teacherId: says } });
+    if (rule === 'publisher' && !user.permissions.includes('timetable.publish')) {
+      throw new ApiError('conflict', `${says} ${tx('Someone who may publish the timetable can still place it.')}`, { fields: { teacherId: says } });
+    }
+    if (!over) throw new ApiError('conflict', says, { fields: { over: says } });
+  }
+
+  async patchSlot(t: TenantCtx, user: Editor, id: string, patch: SlotPatch): Promise<void> {
     await this.editable(t);
+    if (patch.teacherId) await this.withinLimit(t, user, patch.teacherId, id, patch.over);
     const sets: string[] = [];
     const params: unknown[] = [id];
     const add = (col: string, v: unknown) => { params.push(v); sets.push(`${col} = $${params.length}`); };
-    if (patch.subjectId) add('subject_id', patch.subjectId);
+    if (patch.subjectId) {
+      const at = (await t.pool.query<{ class_id: string; subject_id: string; choice: string[] | null }>('select x.class_id, x.subject_id, o.subject_ids choice from draft_slots x left join option_choices o on o.id = x.choice_id where x.id = $1', [id])).rows[0];
+      if (!at) throw notFound('That period');
+      await mustTake(t, at.class_id, patch.subjectId, at.subject_id);
+      if (at.choice?.length && !at.choice.includes(patch.subjectId)) throw new ApiError('validation', tx('Those students do not take this subject.'), { fields: { subjectId: tx('Choose another subject.') } });
+      add('subject_id', patch.subjectId);
+    }
     if (patch.teacherId) { add('teacher_id', patch.teacherId); sets.push('cover_teacher_id = null'); }
     if (patch.room !== undefined) {
       const at = (await t.pool.query<{ day: number; period: number }>('select day, period from draft_slots where id = $1', [id])).rows[0];
       if (!at) throw notFound('That period');
       add('room', await this.checkRoom(t, patch.room, at.day, at.period, id));
     }
-    if (!sets.length) throw new ApiError('validation', 'Nothing to change.');
+    if (!sets.length && patch.together === undefined) throw new ApiError('validation', 'Nothing to change.');
+    // A lesson given to another teacher, or of another subject, is no longer taught with the other class.
+    if (patch.together === false || ((patch.teacherId || patch.subjectId) && !patch.together)) sets.push('together = null');
+    if (!sets.length) sets.push('together = together');
     const res = await t.pool.query(`update timetable_slots set ${sets.join(', ')} where id = $1 and not removed`, params);
     if (!res.rowCount) throw notFound('That period');
+    if (patch.together) await this.join(t, id);
+    // Classes taught together are in one room: moving one moves them all.
+    if (patch.room !== undefined) await t.pool.query('update timetable_slots x set room = me.room from timetable_slots me where me.id = $1 and x.together = me.together and x.id <> me.id and not x.removed', [id]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'timetable.slot_changed', entity: 'slot', entityId: id, detail: patch as Record<string, unknown> });
+  }
+
+  /** Marks a lesson and the same teacher's others of its subject in that period as taught together (two sections in one room). */
+  private async join(t: TenantCtx, slotId: string): Promise<void> {
+    const r = await t.pool.query(`update timetable_slots x set together = $1 from draft_slots me where me.id = $1 and x.day = me.day and x.period = me.period and x.subject_id = me.subject_id and not x.removed
+      and coalesce(x.cover_teacher_id, x.teacher_id) = coalesce(me.cover_teacher_id, me.teacher_id)`, [slotId]);
+    if ((r.rowCount ?? 0) < 2) throw new ApiError('validation', tx('This teacher has no other class of this subject then.'));
   }
 
   private async editable(t: TenantCtx): Promise<void> {
@@ -157,22 +198,117 @@ export class TimetableService {
   }
 
   /** Places a lesson in a free period. A teacher already teaching then is refused, so no clash is made here. */
-  async createSlot(t: TenantCtx, user: { id: string; name: string }, b: SlotCreate): Promise<{ id: string }> {
+  async createSlot(t: TenantCtx, user: Editor, b: SlotCreate): Promise<{ id: string }> {
     await this.editable(t);
     if (!(await this.days(t)).some((d) => d.day === b.day)) throw new ApiError('validation', tx('That day is not one of your timetable’s days.'));
-    if ((await t.pool.query('select 1 from draft_slots where class_id = $1 and day = $2 and period = $3', [b.classId, b.day, b.period])).rowCount) throw new ApiError('conflict', 'That period already has a lesson. Change it instead.');
+    const there = (await t.pool.query<{ choice_id: string | null; group_id: string | null }>('select x.choice_id, o.group_id from draft_slots x left join option_choices o on o.id = x.choice_id where x.class_id = $1 and x.day = $2 and x.period = $3', [b.classId, b.day, b.period])).rows;
+    const choice = b.choiceId ? (await t.pool.query<{ group_id: string; subject_ids: string[] }>(
+      'select o.group_id, o.subject_ids from option_choices o join option_groups g on g.id = o.group_id join classes c on c.grade = any(g.grades) where o.id = $1 and c.id = $2', [b.choiceId, b.classId])).rows[0] : null;
+    if (b.choiceId && !choice) throw new ApiError('validation', tx('That choice is not for this class.'), { fields: { choiceId: tx('Choose from the list.') } });
+    if (choice?.subject_ids.length && !choice.subject_ids.includes(b.subjectId)) throw new ApiError('validation', tx('Those students do not take this subject.'), { fields: { subjectId: tx('Choose another subject.') } });
+    await mustTake(t, b.classId, b.subjectId);
+    // A split class has a lesson for each choice of one option in the period; anything else fills it.
+    if (there.length && (!choice || there.some((x) => x.choice_id === b.choiceId || x.group_id !== choice.group_id))) throw new ApiError('conflict', 'That period already has a lesson. Change it instead.');
     if (!(await t.pool.query("select 1 from periods where idx = $1 and kind = 'period'", [b.period])).rowCount) throw new ApiError('validation', 'That is not a teaching period.');
-    if ((await t.pool.query('select 1 from draft_slots where day = $1 and period = $2 and coalesce(cover_teacher_id, teacher_id) = $3', [b.day, b.period, b.teacherId])).rowCount) {
-      throw new ApiError('conflict', 'That teacher already has a class in this period.', { fields: { teacherId: 'Busy then.' } });
+    const busy = (await t.pool.query<{ class_id: string; class_name: string; subject_id: string; room: string | null; who: string }>(`select x.class_id, c.name class_name, x.subject_id, x.room, u.name who from draft_slots x join classes c on c.id = x.class_id join users u on u.id = $3
+      where x.day = $1 and x.period = $2 and coalesce(x.cover_teacher_id, x.teacher_id) = $3`, [b.day, b.period, b.teacherId])).rows;
+    if (busy.some((x) => x.subject_id !== b.subjectId || x.class_id === b.classId)) throw new ApiError('conflict', 'That teacher already has a class in this period.', { fields: { teacherId: 'Busy then.' } });
+    if (busy.length && !b.together) {
+      const m = tx('{name} teaches this subject to {classes} then. Are the classes taught together?', { name: busy[0]!.who, classes: busy.map((x) => x.class_name).join(', ') });
+      throw new ApiError('conflict', m, { fields: { together: m } });
     }
-    const room = await this.checkRoom(t, b.room, b.day, b.period, null);
+    // Taught together, it is the lesson the teacher already has, in the room they already have.
+    if (!busy.length) await this.withinLimit(t, user, b.teacherId, null, b.over);
+    const room = busy.length ? busy[0]!.room : await this.checkRoom(t, b.room, b.day, b.period, null);
     // A lesson taken out but not yet published holds the period: placing one there again takes its place in the draft.
-    const back = (await t.pool.query<{ id: string }>('update timetable_slots set subject_id = $4, teacher_id = $5, room = $6, cover_teacher_id = null, removed = false where class_id = $1 and day = $2 and period = $3 and removed returning id',
-      [b.classId, b.day, b.period, b.subjectId, b.teacherId, room])).rows[0];
+    const back = (await t.pool.query<{ id: string }>('update timetable_slots set subject_id = $4, teacher_id = $5, room = $6, cover_teacher_id = null, together = null, removed = false where class_id = $1 and day = $2 and period = $3 and removed and choice_id is not distinct from $7 returning id',
+      [b.classId, b.day, b.period, b.subjectId, b.teacherId, room, b.choiceId ?? null])).rows[0];
     const id = back?.id ?? newId('slt');
-    if (!back) await t.pool.query('insert into timetable_slots (id, class_id, day, period, subject_id, teacher_id, room) values ($1,$2,$3,$4,$5,$6,$7)', [id, b.classId, b.day, b.period, b.subjectId, b.teacherId, room]);
+    if (!back) await t.pool.query('insert into timetable_slots (id, class_id, day, period, subject_id, teacher_id, room, choice_id) values ($1,$2,$3,$4,$5,$6,$7,$8)', [id, b.classId, b.day, b.period, b.subjectId, b.teacherId, room, b.choiceId ?? null]);
+    if (busy.length) await this.join(t, id);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'timetable.slot_placed', entity: 'slot', entityId: id, detail: { class: b.classId, day: b.day, period: b.period } });
     return { id };
+  }
+
+  /**
+   * Makes the draft timetable of some classes (Timetable → Make the timetable): each subject a class is taught gets its lessons a
+   * week in free periods, by the teacher who already takes it there (else the least busy who teaches the subject), round every
+   * other class's lessons. Split lessons (students' choices) and classes taught together stay as they are, and are placed by
+   * hand. Nothing reaches families or teachers until the timetable is published.
+   */
+  async generate(t: TenantCtx, user: Editor, b: TimetableGenerate): Promise<TimetableGenerated> {
+    await this.editable(t);
+    const classes = (await t.pool.query<{ id: string; name: string; grade: number }>('select id, name, grade from classes where id = any($1)', [b.classIds])).rows;
+    if (classes.length !== new Set(b.classIds).size) throw notFound('That class');
+    const ids = new Set(classes.map((c) => c.id));
+    const teach = (await this.periods(t)).filter((p) => p.kind === 'period').map((p) => p.idx);
+    const short = await this.settings.value<{ day: string; lessons: number }[]>(t, 'timetable.shortDays', []);
+    // A short day teaches its first lessons only (a half Saturday), in every week of the cycle that day falls in.
+    const days = (await this.days(t)).map((d) => { const s = short.find((x) => d.key === x.day || d.key.startsWith(`${x.day}-`)); return { day: d.day, periods: s ? teach.slice(0, s.lessons) : teach }; });
+    const draft = (await t.pool.query<{ id: string; class_id: string; subject_id: string; teacher_id: string; cover_teacher_id: string | null; room: string | null; day: number; period: number; choice_id: string | null; together: string | null; published: boolean }>(
+      'select id, class_id, subject_id, teacher_id, cover_teacher_id, room, day, period, choice_id, together, published_subject_id is not null published from draft_slots')).rows;
+    const listed = new Set((await t.pool.query<{ n: string }>('select lower(name) n from rooms')).rows.map((r) => r.n));
+    const clash = (room: string | null) => (room && listed.has(room.toLowerCase()) ? room : null);
+    const redo = (s: (typeof draft)[number]) => b.fresh && ids.has(s.class_id) && !s.choice_id && !s.together;
+    const busy: GenBusy[] = draft.filter((s) => !redo(s)).map((s) => ({ classId: s.class_id, subjectId: s.subject_id, teacherId: s.cover_teacher_id ?? s.teacher_id, room: clash(s.room), day: s.day, period: s.period }));
+
+    // Who takes a subject in a class, and where: whoever does now (most of its lessons), else the least busy who teaches it.
+    const most = <T>(xs: T[]): T | undefined => { const n = new Map<T, number>(); for (const x of xs) n.set(x, (n.get(x) ?? 0) + 1); return [...n].sort((a, z) => z[1] - a[1])[0]?.[0]; };
+    const takes = (await t.pool.query<{ class_id: string; subject_id: string; per_week: number; name: string }>(
+      'select ct.class_id, ct.subject_id, ct.per_week, s.name from class_takes ct join subjects s on s.id = ct.subject_id where ct.class_id = any($1) and ct.per_week > 0 order by ct.class_id, s.name', [[...ids]])).rows;
+    const options = (await t.pool.query<{ grade: number; subject_id: string }>('select distinct gr grade, sj subject_id from option_groups g join option_choices o on o.group_id = g.id, unnest(g.grades) gr, unnest(o.subject_ids) sj')).rows;
+    const staff = (await t.pool.query<{ id: string; name: string; max: number; subjects: string[] }>(
+      `select u.id, u.name, st.max_periods_per_week max, array(select ss.subject_id from staff_subjects ss where ss.user_id = u.id) subjects
+       from users u join staff st on st.user_id = u.id where u.kind = 'staff' and u.status = 'active'`)).rows;
+    const load = new Map<string, number>();
+    for (const x of busy) if (x.teacherId) load.set(x.teacherId, (load.get(x.teacherId) ?? 0) + 1);
+    const lessons: GenLesson[] = [];
+    const rooms = new Map<string, string | null>();
+    const left: TimetableGenerated['left'] = [];
+    const className = (id: string) => classes.find((c) => c.id === id)!.name;
+    for (const k of takes) {
+      const grade = classes.find((c) => c.id === k.class_id)!.grade;
+      const had = draft.filter((s) => s.class_id === k.class_id && s.subject_id === k.subject_id && !s.choice_id);
+      const placed = new Set(busy.filter((x) => x.classId === k.class_id && x.subjectId === k.subject_id).map((x) => `${x.day}|${x.period}`)).size;
+      const count = k.per_week - placed;
+      if (count <= 0) continue;
+      if (options.some((o) => o.grade === grade && o.subject_id === k.subject_id)) { left.push({ className: className(k.class_id), subjectName: k.name, teacherName: null, n: count, why: 'option' }); continue; }
+      const now = most(had.map((s) => s.teacher_id).filter((id) => staff.some((u) => u.id === id)));
+      const free = (u: (typeof staff)[number]) => (load.get(u.id) ?? 0) + count <= u.max;
+      const can = staff.filter((u) => u.subjects.includes(k.subject_id)).sort((a, z) => Number(free(z)) - Number(free(a)) || (load.get(a.id) ?? 0) - (load.get(z.id) ?? 0) || a.name.localeCompare(z.name));
+      const teacher = now ?? can[0]?.id;
+      if (!teacher) { left.push({ className: className(k.class_id), subjectName: k.name, teacherName: null, n: count, why: 'teacher' }); continue; }
+      load.set(teacher, (load.get(teacher) ?? 0) + count);
+      const room = most(had.map((s) => s.room)) ?? null;
+      rooms.set(`${k.class_id}|${k.subject_id}`, room);
+      lessons.push({ classId: k.class_id, subjectId: k.subject_id, teacherId: teacher, room: clash(room), count });
+    }
+    const made = generateTimetable({ days, busy, lessons, maxInARow: await this.settings.value<number>(t, 'timetable.maxInARow', 4), maxADay: await this.settings.value<number>(t, 'timetable.maxADay', 1) });
+    const subjectName = new Map(takes.map((k) => [k.subject_id, k.name]));
+    const who = new Map(staff.map((u) => [u.id, u.name]));
+    for (const l of made.left) left.push({ className: className(l.classId), subjectName: subjectName.get(l.subjectId) ?? '', teacherName: who.get(l.teacherId) ?? null, n: l.n, why: 'room' });
+
+    const client = await t.pool.connect();
+    try {
+      await client.query('begin');
+      // A period that had a lesson takes the new one in its own row; the rest are freed as removeSlot frees them.
+      const old = new Map(draft.filter(redo).map((s) => [`${s.class_id}|${s.day}|${s.period}`, s]));
+      for (const p of made.placed) {
+        const room = rooms.get(`${p.classId}|${p.subjectId}`) ?? null;
+        const o = old.get(`${p.classId}|${p.day}|${p.period}`);
+        old.delete(`${p.classId}|${p.day}|${p.period}`);
+        const back = o ? o.id : (await client.query<{ id: string }>('select id from timetable_slots where class_id = $1 and day = $2 and period = $3 and removed and choice_id is null', [p.classId, p.day, p.period])).rows[0]?.id;
+        if (back) await client.query('update timetable_slots set subject_id = $2, teacher_id = $3, room = $4, cover_teacher_id = null, together = null, removed = false where id = $1', [back, p.subjectId, p.teacherId, room]);
+        else await client.query('insert into timetable_slots (id, class_id, day, period, subject_id, teacher_id, room) values ($1,$2,$3,$4,$5,$6,$7)', [newId('slt'), p.classId, p.day, p.period, p.subjectId, p.teacherId, room]);
+      }
+      for (const o of old.values()) {
+        if (o.published) await client.query('update timetable_slots set removed = true where id = $1', [o.id]);
+        else await client.query('delete from timetable_slots where id = $1', [o.id]);
+      }
+      await client.query('commit');
+    } catch (e) { await client.query('rollback').catch(() => undefined); throw e; } finally { client.release(); }
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'timetable.generated', entity: 'timetable', detail: { classes: ids.size, placed: made.placed.length, fresh: b.fresh } });
+    return { placed: made.placed.length, left };
   }
 
   /** Frees a period: the class has no lesson then. A lesson families already see stays theirs until the timetable is published. */
@@ -191,8 +327,8 @@ export class TimetableService {
       this.periods(t),
       t.pool.query<SlotQ & { class_name: string }>(
         `select ts.id, ts.class_id, c.name class_name, ts.day, ts.period, ts.subject_id, s.name subject_name, s.color subject_color, ts.teacher_id, u.name teacher_name, ts.room,
-           ts.cover_teacher_id cover_id, cu.name cover_name
-         from draft_slots ts join classes c on c.id = ts.class_id join subjects s on s.id = ts.subject_id join users u on u.id = ts.teacher_id left join users cu on cu.id = ts.cover_teacher_id
+           ts.cover_teacher_id cover_id, cu.name cover_name, ts.choice_id, oc.name choice_name, ts.together
+         from draft_slots ts join classes c on c.id = ts.class_id join subjects s on s.id = ts.subject_id join users u on u.id = ts.teacher_id left join users cu on cu.id = ts.cover_teacher_id left join option_choices oc on oc.id = ts.choice_id
          where ${where} order by ts.day, ts.period`, [by.teacherId ?? by.room]),
       by.teacherId ? t.pool.query<{ name: string }>('select name from users where id = $1', [by.teacherId]) : null,
       this.days(t),
@@ -203,7 +339,7 @@ export class TimetableService {
       title: by.teacherId ? who!.rows[0]!.name : (/^\p{L}/u.test(by.room ?? '') ? by.room! : tx('Room {room}', { room: by.room ?? '' })), periods, days,
       slots: rows.rows.map((r) => ({
         id: r.id, classId: r.class_id, className: r.class_name, day: r.day, period: r.period, subjectId: r.subject_id, subjectName: r.subject_name, subjectColor: r.subject_color,
-        teacherId: r.teacher_id, teacherName: r.teacher_name, room: r.room, substituteId: r.cover_id, substituteName: r.cover_name,
+        teacherId: r.teacher_id, teacherName: r.teacher_name, room: r.room, substituteId: r.cover_id, substituteName: r.cover_name, choiceId: r.choice_id, choiceName: r.choice_name, together: r.together,
       })),
     };
   }
@@ -326,7 +462,7 @@ export class TimetableService {
    * Someone else takes a lesson. With a date, for that day only (a teacher away): the published lesson keeps its own teacher
    * every other week. Without one, from now on in the draft timetable (a clash fixed), until it is changed again.
    */
-  async cover(t: TenantCtx, user: { id: string; name: string }, body: CoverRequest): Promise<void> {
+  async cover(t: TenantCtx, user: Editor, body: CoverRequest): Promise<void> {
     await this.editable(t);
     if (!(await t.pool.query("select 1 from users where id = $1 and kind = 'staff' and status = 'active'", [body.teacherId])).rowCount) {
       throw new ApiError('validation', tx('Choose someone from the staff list.'), { fields: { teacherId: tx('Choose from the list.') } });
@@ -335,6 +471,7 @@ export class TimetableService {
     const busy = await t.pool.query<{ n: string }>(
       `select count(*) n from draft_slots x join draft_slots me on me.id = $1 where x.day = me.day and x.period = me.period and x.id <> me.id and coalesce(x.cover_teacher_id, x.teacher_id) = $2`, [body.slotId, body.teacherId]);
     if (Number(busy.rows[0]!.n) > 0) throw new ApiError('conflict', 'That teacher already has a class in this period.');
+    await this.withinLimit(t, user, body.teacherId, body.slotId, body.over);
     const res = await t.pool.query('update timetable_slots set cover_teacher_id = $2 where id = $1', [body.slotId, body.teacherId]);
     if (!res.rowCount) throw notFound('That period');
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'timetable.cover_set', entity: 'slot', entityId: body.slotId, detail: { teacher: body.teacherId } });
@@ -403,7 +540,7 @@ export class TimetableService {
     if (!slot) throw notFound('That period');
     const { rows } = await t.pool.query<{ id: string; name: string; subjects: string[]; load: string; max: number; free: boolean }>(
       `select u.id, u.name, array(select s.name from staff_subjects ss join subjects s on s.id = ss.subject_id where ss.user_id = u.id order by s.name) subjects,
-         (select count(*) from live_slots x where coalesce(x.cover_teacher_id, x.teacher_id) = u.id) load, st.max_periods_per_week max,
+         (select count(distinct coalesce(x.together, x.id)) from live_slots x where coalesce(x.cover_teacher_id, x.teacher_id) = u.id) load, st.max_periods_per_week max,
          not exists (select 1 from live_slots x where x.day = $1 and x.period = $2 and coalesce(x.cover_teacher_id, x.teacher_id) = u.id
              and not exists (select 1 from substitutions s where s.slot_id = x.id and s.date = $3))
            and not exists (select 1 from substitutions s join live_slots x on x.id = s.slot_id where s.date = $3 and x.period = $2 and s.teacher_id = u.id and s.slot_id <> $4) free
@@ -438,15 +575,16 @@ export class TimetableService {
   async teachers(t: TenantCtx, slotId: string): Promise<TeacherOption[]> {
     const { rows } = await t.pool.query<{ id: string; name: string; subjects: string[]; load: string; max: number; free: boolean }>(
       `select u.id, u.name, array(select s.name from staff_subjects ss join subjects s on s.id = ss.subject_id where ss.user_id = u.id order by s.name) subjects,
-         (select count(*) from draft_slots x where coalesce(x.cover_teacher_id, x.teacher_id) = u.id) load, st.max_periods_per_week max,
+         (select count(distinct coalesce(x.together, x.id)) from draft_slots x where coalesce(x.cover_teacher_id, x.teacher_id) = u.id) load, st.max_periods_per_week max,
          not exists (select 1 from draft_slots x join draft_slots me on me.id = $1 where x.day = me.day and x.period = me.period and x.id <> me.id and coalesce(x.cover_teacher_id, x.teacher_id) = u.id) free
-       from users u join staff st on st.user_id = u.id where u.kind = 'staff' and u.status = 'active' and st.designation = 'Teacher' order by free desc, load, u.name`, [slotId]);
+       from users u join staff st on st.user_id = u.id where u.kind = 'staff' and u.status = 'active' and ${TEACHES}
+       order by free desc, exists (select 1 from staff_subjects ss join draft_slots me on me.id = $1 and me.subject_id = ss.subject_id where ss.user_id = u.id) desc, load, u.name`, [slotId]);
     return rows.map((r) => ({ id: r.id, name: r.name, subjects: r.subjects, load: Number(r.load), max: r.max, free: r.free }));
   }
 
   async loads(t: TenantCtx, classId: string): Promise<TeacherLoad[]> {
     const { rows } = await t.pool.query<{ id: string; name: string; load: string; max: number; subjects: string[] }>(
-      `select u.id, u.name, (select count(*) from draft_slots x where coalesce(x.cover_teacher_id, x.teacher_id) = u.id) load, st.max_periods_per_week max,
+      `select u.id, u.name, (select count(distinct coalesce(x.together, x.id)) from draft_slots x where coalesce(x.cover_teacher_id, x.teacher_id) = u.id) load, st.max_periods_per_week max,
          array(select s.name from staff_subjects ss join subjects s on s.id = ss.subject_id where ss.user_id = u.id) subjects
        from users u join staff st on st.user_id = u.id
        where u.id in (select teacher_id from draft_slots where class_id = $1 union select cover_teacher_id from draft_slots where class_id = $1 and cover_teacher_id is not null)

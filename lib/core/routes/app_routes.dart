@@ -13,6 +13,8 @@ abstract final class AppRoutes {
   static const examTimetable = '/exams/timetable';
   static const forms = '/forms';
   static const staffMe = '/staff/me';
+  static const serviceBook = '/staff/service';
+  static const payslips = '/staff/payslips';
   static const diary = '/diary';
   static const teacherDiary = '/teacher/diary';
   static const meetings = '/meetings';
@@ -20,6 +22,7 @@ abstract final class AppRoutes {
   static const gatePass = '/gate-pass';
   static const inviteVisitor = '/visitors/invite';
   static const certificates = '/certificates';
+  static const options = '/options';
   static const fees = '/fees';
   static const receipt = '/fees/receipt';
   static const notices = '/notices';
@@ -44,6 +47,7 @@ abstract final class AppRoutes {
   static const teacherAssign = '/teacher/homework/assign';
   static const teacherGrade = '/teacher/grading';
   static const teacherMarks = '/teacher/marks/:classId';
+  static const teacherReport = '/teacher/report/:classId';
   static const teacherNotice = '/teacher/notice';
   static const teacherRoster = '/teacher/class/:classId';
 }

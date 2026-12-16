@@ -248,7 +248,7 @@ function Technical({ d, onAct, busy }: { d: SchoolDetail; onAct: (a: ActionKey, 
         <div className="help">{tr('console.school_page.the_whole_database_is_backed')}</div>
         {(backups.data ?? []).map((b) => (
           <div key={b.id} className="kv"><span style={{ overflowWrap: 'anywhere' }}>{when(b.takenAt)} · {b.kind === 'daily' ? tr('console.school_page.daily') : tr('console.school_page.by', { takenBy: b.takenBy })}</span>
-            <b style={{ display: 'flex', gap: 10, alignItems: 'center' }}>{Math.max(1, Math.round(b.bytes / 1024))} {tr('console.school_page.kb')}{app.can('schools.write') && (restoring === b.id
+            <b style={{ display: 'flex', gap: 10, alignItems: 'center' }}><span className="num">{Math.max(1, Math.round(b.bytes / 1024))} {tr('console.school_page.kb')}</span>{app.can('schools.write') && (restoring === b.id
                 ? <><button className="btn sm dng" disabled={busy} onClick={() => { onAct('backup.restore', { backupId: b.id }); setRestoring(null); }}>{tr('console.school_page.ask_to_restore')}</button><button className="btn sm" onClick={() => setRestoring(null)}>{tr('console.school_page.keep')}</button></>
                 : <button className="btn sm" onClick={() => setRestoring(b.id)}>{tr('console.school_page.restore')}</button>)}
             </b>
@@ -372,7 +372,7 @@ function GoLive({ d, say, onDone }: { d: SchoolDetail; say: (m: string, tone?: '
 function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () => void; onDone: () => void }) {
   const app = useApp();
   const shake = useShake();
-  const [f, setF] = useState({ name: d.contact.name, phone: d.contact.phone, email: d.contact.email, gstin: d.gstin, board: d.board,
+  const [f, setF] = useState({ name: d.contact.name, phone: d.contact.phone, email: d.contact.email, taxNumber: d.taxNumber, board: d.board,
     currency: d.contract.currency, rate: d.contract.rate == null ? '' : String(d.contract.rate), perStudentYear: d.contract.perStudentYear == null ? '' : String(d.contract.perStudentYear), residency: d.residency,
     endsOn: d.contract.endsOn ?? '', noticeDays: String(d.contract.noticeDays ?? 60) });
   const cells = useQuery({ queryKey: ['cells'], queryFn: app.api.cells, staleTime: 60_000 });
@@ -380,7 +380,7 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
   const [err, setErr] = useState<Record<string, string>>({});
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const save = useMutation({
-    mutationFn: () => app.api.setDetails(d.id, SchoolDetailsPatch.parse({ contact: { name: f.name, phone: f.phone, email: f.email }, gstin: f.gstin, board: f.board,
+    mutationFn: () => app.api.setDetails(d.id, SchoolDetailsPatch.parse({ contact: { name: f.name, phone: f.phone, email: f.email }, taxNumber: f.taxNumber, board: f.board,
       contract: { currency: f.currency.trim(), rate: f.rate === '' ? null : Number(f.rate), perStudentYear: f.perStudentYear === '' ? null : Number(f.perStudentYear),
         endsOn: f.endsOn || null, noticeDays: f.noticeDays === '' ? 60 : Number(f.noticeDays) }, residency: f.residency })),
     onSuccess: onDone,
@@ -396,7 +396,7 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
           <Field label={tr('console.school_page.email')} type="email" value={f.email} onChange={set('email')} error={err.email} />
         </div>
         <div className="two">
-          <Field label={tr('console.school_page.tax_number_gstin')} value={f.gstin} onChange={set('gstin')} error={err.gstin} maxLength={20} hint={tr('console.school_page.on_the_school_s_invoices')}
+          <Field label={tr('console.school_page.tax_number')} value={f.taxNumber} onChange={set('taxNumber')} error={err.taxNumber} maxLength={20} hint={tr('console.school_page.on_the_school_s_invoices')}
             placeholder={formatExample('taxNumber', d.country) || undefined} format={TAX_NUMBERS[d.country] ? { pattern: TAX_NUMBERS[d.country]!.pattern, message: TAX_NUMBERS[d.country]!.hint } : undefined} />
           <SelectField label={tr('console.school_page.curriculum')} value={f.board} onChange={set('board')} error={err.board} options={CURRICULA.map((c) => ({ value: c.key, label: c.name }))} />
         </div>

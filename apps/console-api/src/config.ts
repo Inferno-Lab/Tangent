@@ -1,9 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Patch, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
 import { activeFeatures, activeModules, moduleByKey, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import {
-  ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, type PackPart,
+  ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, packVersion, type PackGiven, type PackPart,
   type ActionRow, type ChangeRequestRow, type ConfigTemplateRow, type ConfigVersionRow, type EffectiveConfig, type EntitlementDoc, type RoleDef, type SchoolConfig } from '@tangent/contracts';
-import { RoleError, StaleSettings, deleteRole, newId, readSettings, recordSettingsVersion, saveRole, writeSettings, type pg } from '@tangent/db';
+import { ListInUse, RoleError, StaleSettings, deleteRole, newId, readSettings, recordSettingsVersion, saveRole, writeSettings, type pg } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
 import { z } from 'zod';
 import { Actions } from './actions.js';
@@ -62,9 +62,12 @@ export class ConfigService implements OnModuleInit {
     this.actions.handle('pack.apply', async (schoolId, params, by) => {
       const p = PackApply.parse(params);
       const parts = (await this.packParts(schoolId, p.country, p.curriculum)).filter((x) => p.groups.includes(x.group));
-      const changes = Object.fromEntries(parts.flatMap((x) => x.changes.map((c) => [c.key, c.after])));
-      if (!Object.keys(changes).length) return 'Nothing to change: the school already has those values.';
+      const changes = Object.fromEntries(parts.flatMap((x) => x.changes.filter((c) => !c.own || p.replace.includes(c.key)).map((c) => [c.key, c.after])));
+      if (!Object.keys(changes).length) return 'Nothing to change: the school already has those values, or its own.';
       const r = await this.apply(schoolId, by, { changes, note: p.note || `Re-applied ${p.groups.join(', ')} from the ${p.country}${p.curriculum ? ` ${p.curriculum}` : ''} pack` });
+      const given: PackGiven = { country: p.country, curriculum: p.curriculum, version: packVersion(p.country, p.curriculum), at: new Date().toISOString() };
+      await this.school(schoolId, (q) => q.query(`insert into meta (key, value) values ('packs.given', $1) on conflict (key) do update set value = jsonb_build_object('values', coalesce(meta.value->'values', '{}'::jsonb) || (excluded.value->'values')) || (excluded.value - 'values')`,
+        [JSON.stringify({ values: changes, ...given })]));
       return `Re-applied ${Object.keys(changes).length} settings. The configuration is now version ${r.version}.`;
     });
     this.actions.handle('staff.authenticator', async (schoolId, params, by) => {
@@ -82,15 +85,22 @@ export class ConfigService implements OnModuleInit {
     });
   }
 
-  /** A pack's values for this school, by part (each setting's group), only where the school has something else. */
+  /**
+   * A pack's values for this school, by part (each setting's group), only where the school has something else. What a pack
+   * gave is kept (meta `packs.given`), so a newer pack can tell its own old value from one the school chose.
+   */
   async packParts(schoolId: string, country: string, curriculum: string): Promise<PackPart[]> {
     const now = (await this.get(schoolId)).values;
+    const given = await this.school(schoolId, async (p) => (await p.query<{ values: Record<string, unknown> }>("select value->'values' as values from meta where key = 'packs.given'")).rows[0]?.values ?? {});
+    const shape = SchoolSettingsSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean; data?: unknown } }>;
+    const read = (key: string, v: unknown) => { const r = shape[key]?.safeParse(v ?? undefined); return JSON.stringify(r?.success ? r.data : v ?? null); };
     const by = new Map<string, PackPart>();
     for (const [key, after] of Object.entries(packSettings(country, curriculum))) {
       const meta = SETTINGS_META[key as keyof typeof SETTINGS_META];
-      if (!meta || JSON.stringify(now[key] ?? null) === JSON.stringify(after)) continue;
+      const have = read(key, now[key]);
+      if (!meta || have === read(key, after)) continue;
       const part = by.get(meta.group) ?? { group: meta.group, label: moduleByKey(meta.group)?.name ?? meta.group, changes: [] };
-      part.changes.push({ key, label: meta.label, before: now[key] ?? null, after });
+      part.changes.push({ key, label: meta.label, before: now[key] ?? null, after, own: have !== read(key, given[key]) });
       by.set(meta.group, part);
     }
     return [...by.values()];
@@ -141,6 +151,8 @@ export class ConfigService implements OnModuleInit {
         locks: ent.locks.map((key) => ({ key, value: ent.overrides[key] ?? null, note: ent.lockNotes?.[key] ?? '' })),
         versions: versions.rows.map((v) => ({ id: v.id, version: v.version, changes: v.changes, note: v.note, by: v.by, at: v.at.toISOString() })),
         logoUrl: await this.logoUrl(schoolId, p, cur.values['brand.logoFileId']),
+        signatureUrl: await this.logoUrl(schoolId, p, cur.values['documents.signatureFileId']),
+        pack: (await p.query<{ v: PackGiven }>("select value - 'values' v from meta where key = 'packs.given' and value ? 'version'")).rows[0]?.v ?? null,
       };
     });
   }
@@ -155,7 +167,13 @@ export class ConfigService implements OnModuleInit {
     const unknown = resets.find((k) => !(k in SETTINGS_META));
     if (unknown) throw new ApiError('validation', 'That setting does not exist.', { fields: { [unknown]: 'That setting does not exist.' } });
     const after = await this.school(schoolId, (p) => writeSettings(p, { changes: { ...checked.values, ...Object.fromEntries(resets.map((k) => [k, null])) }, expectedVersion: patch.expectedVersion, note: patch.note, actorId: null, actorName: `Tangent · ${by}` }))
-      .catch((e) => { throw e instanceof StaleSettings ? new ApiError('conflict', 'Someone else changed this school’s configuration a moment ago. Reload to see their change.') : e; });
+      .catch((e) => {
+        if (e instanceof ListInUse) {
+          const m = `${e.names.join(', ')} is still used by ${e.count} ${e.count === 1 ? 'record' : 'records'}. Keep it, or change those records first.`;
+          throw new ApiError('validation', m, { fields: { [e.key]: m } });
+        }
+        throw e instanceof StaleSettings ? new ApiError('conflict', 'Someone else changed this school’s configuration a moment ago. Reload to see their change.') : e;
+      });
     if (after.changes.length) {
       await recordSettingsVersion(this.db.pool, schoolId, after, patch.note ?? '', by);
       await this.db.audit(by, 'config.changed', 'school', schoolId, { keys: after.changes.map((c) => c.key).join(', ') });

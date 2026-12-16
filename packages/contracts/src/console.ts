@@ -4,6 +4,7 @@ import { phoneProblem } from './phones.js';
 import { formatProblem } from './formats.js';
 import { RESERVED_SLUGS, SLUG_RE } from './common.js';
 import type { Limits, ModuleDates } from './config.js';
+import type { PackGiven } from './packs.js';
 import { SCHOOL_AUDIT_WORDS } from './audit-words.js';
 import { isLanguage, localized, localizedLabels } from './i18n.js';
 
@@ -145,7 +146,7 @@ export type SchoolContract = z.infer<typeof SchoolContract>;
 
 export const SchoolDetailsPatch = z.object({
   contact: z.object({ name: z.string().trim().min(2, 'Enter the contact’s name').max(80), phone: z.string().trim().min(8, 'Enter a phone number').max(24), email: z.string().trim().email('Enter a valid email') }),
-  gstin: z.string().trim().max(20).default(''),
+  taxNumber: z.string().trim().max(20).default(''),
   board: z.enum(SCHOOL_BOARDS),
   contract: SchoolContract.default({ currency: '', rate: null, perStudentYear: null, endsOn: null, noticeDays: 60 }),
   /** The region (a cell's region) the school's data must stay in; empty: anywhere. */
@@ -163,7 +164,7 @@ export const WizardBasics = z.object({
   contactName: z.string().trim().min(2).max(80),
   contactPhone: z.string().trim().min(8).max(20),
   contactEmail: z.string().trim().email('Enter a valid email'),
-  gstin: z.string().trim().max(20).default(''),
+  taxNumber: z.string().trim().max(20).default(''),
   // Any language Tangent has (the wizard offers every one).
   language: z.string().refine(isLanguage, 'Choose a language').default('en'),
   // Where the school is (locale.ts): its rules, its clock, its way of writing numbers and its currency.
@@ -176,8 +177,8 @@ export const WizardBasics = z.object({
   const bad = b.contactPhone && phoneProblem(b.contactPhone, b.country);
   if (bad) ctx.addIssue({ code: 'custom', path: ['contactPhone'], message: bad });
   // So is the tax registration, where the country has a known shape for one.
-  const tax = formatProblem('taxNumber', b.gstin, b.country);
-  if (tax) ctx.addIssue({ code: 'custom', path: ['gstin'], message: tax });
+  const tax = formatProblem('taxNumber', b.taxNumber, b.country);
+  if (tax) ctx.addIssue({ code: 'custom', path: ['taxNumber'], message: tax });
 });
 
 export const WizardPlan = z.object({
@@ -188,7 +189,11 @@ export const WizardPlan = z.object({
 });
 
 /** A logo image as the console sends it: PNG or JPEG, base64, at most 2 MB once decoded. */
-export const LogoUpload = z.object({ name: z.string().min(1).max(120), mime: z.enum(['image/png', 'image/jpeg']), data: z.string().min(10).max(3_000_000) });
+/** An image Tangent keeps for a school: its logo, or the head's signature for documents. */
+export const SCHOOL_IMAGES = ['brand.logoFileId', 'documents.signatureFileId'] as const;
+export type SchoolImage = (typeof SCHOOL_IMAGES)[number];
+export const LogoUpload = z.object({ name: z.string().min(1).max(120), mime: z.enum(['image/png', 'image/jpeg']), data: z.string().min(10).max(3_000_000),
+  setting: z.enum(SCHOOL_IMAGES).default('brand.logoFileId') });
 export type LogoUpload = z.infer<typeof LogoUpload>;
 
 export const WizardBranding = z.object({
@@ -316,7 +321,7 @@ export interface SchoolRow {
 
 export interface SchoolDetail extends SchoolRow {
   contact: { name: string; phone: string; email: string };
-  gstin: string;
+  taxNumber: string;
   board: string;
   contract: SchoolContract;
   residency: string;
@@ -379,11 +384,14 @@ export function approverRoles(action: string, rule: { roles: ConsoleRole[] } | u
 }
 
 /** One part (a module's or a school-wide group's settings) of a starter pack, and what re-applying it would change. */
-export interface PackPart { group: string; label: string; changes: { key: string; label: string; before: unknown; after: unknown }[] }
+/** `own`: the school changed it since a pack gave it, so a re-apply leaves it alone unless it is asked to replace it. */
+export interface PackPart { group: string; label: string; changes: { key: string; label: string; before: unknown; after: unknown; own: boolean }[] }
 export const PackApply = z.object({
   country: z.string().regex(/^[A-Z]{2}$/),
   curriculum: z.string().max(40).default(''),
   groups: z.array(z.string().min(1).max(40)).min(1, 'Choose a part to re-apply').max(40),
+  /** The settings the school changed itself that are to be replaced too; every other one it changed is left as it is. */
+  replace: z.array(z.string().min(1).max(80)).max(400).default([]),
   note: z.string().trim().max(300).default(''),
 });
 export type PackApply = z.infer<typeof PackApply>;
@@ -794,6 +802,8 @@ export interface SchoolConfig {
   /** Each member of staff's roles (a person may hold several); `roleId` is the first. */
   staff: { id: string; name: string; designation: string; roleId: string | null; roleIds: string[] }[];
   versions: ConfigVersionRow[];
+  /** The starter pack it was last given, and its version then (null: given before packs had versions). */
+  pack?: PackGiven | null;
   /** Settings Tangent locked for this school, with the locked value and why. */
   locks: { key: string; value: unknown; note: string }[];
   /**
@@ -801,6 +811,8 @@ export interface SchoolConfig {
    * names a logo that cannot be read, so the console says so instead of showing the letters.
    */
   logoUrl?: string | null | false;
+  /** The head's signature, as logoUrl. */
+  signatureUrl?: string | null | false;
 }
 
 /** Locks a setting for one school at a value (a floor for a tightened one), or lifts the lock. */

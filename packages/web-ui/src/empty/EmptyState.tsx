@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { SPECTRUM_COLOURS } from '@tangent/contracts';
-import { SCENE_CSS, SCENES } from './scenes';
+import { SCENE_CSS, SCENES, SCENE_WORDS } from './scenes';
 import { t } from '../i18n';
 
 export type EmptyScene = keyof typeof SCENES;
@@ -46,6 +46,12 @@ export function EmptyState({ scene, onAction, onLink, label, onClose }: { scene:
       tag.className = 'exch';
       tag.textContent = t('ui.empty_state.example');
       (root.querySelector('.es') ?? pic).prepend(tag);
+    }
+    // The board's words, in the reader's language (a line break in the heading stays one).
+    const spot = { h: '.ew h2', p: '.ew p', b: '.acts .btn', l: '.acts .lk' } as const;
+    for (const part of SCENE_WORDS[scene] ?? []) {
+      const el = root.querySelector(spot[part]);
+      if (el) el.replaceChildren(...t(`ui.scene.${scene}.${part}`).split('\n').flatMap((line, i) => (i ? [document.createElement('br'), line] : [line])));
     }
     const btn = root.querySelector('.acts .btn');
     if (label && btn) btn.textContent = label;

@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PromotionPreview, YearRow } from '@tangent/contracts';
 import { fmtMoney, schoolToday } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, Icon, Select, useShake, EmptyNote, t, busyFor, Skeleton, FormError } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, Field, Icon, NumberField, Select, useShake, EmptyNote, t, busyFor, Skeleton, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { StudentPick, dateLabel, problem } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 import { useShellChrome } from '../../app/Layout';
 import { BellsTab, ClassesTab, HolidaysTab, SubjectsTab, TermsTab } from './YearTabs';
+import { OptionsTab } from './OptionsTab';
 import { useSetupEditor } from './SetupSections';
 
 type Kid = { id: string; name: string; className: string };
@@ -20,6 +21,7 @@ export function YearPage() { const { tab, tabs } = usePageTabs('/year');
   if (tab === 'holidays') return <HolidaysTab tabs={tabs} />;
   if (tab === 'classes') return <ClassesTab tabs={tabs} />;
   if (tab === 'subjects') return <SubjectsTab tabs={tabs} />;
+  if (tab === 'options') return <OptionsTab tabs={tabs} />;
   // Bell times: the usual ones, and (with the timetable) days that keep their own.
   if (tab === 'bells') return <BellsTab tabs={tabs} timed={!!chrome.shell?.modules.includes('timetable')} />;
   return <TermsTab tabs={tabs} />;
@@ -129,15 +131,17 @@ function NewYear({ years, onClose, onDone }: { years: YearRow[]; onClose: () => 
   const shake = useShake();
   const cur = years.find((y) => y.status === 'current');
   const nextStart = cur ? `${Number(cur.endsOn.slice(0, 4))}-${cur.startsOn.slice(5)}` : schoolToday();
-  const [f, setF] = useState({ label: cur ? `${Number(cur.label.slice(0, 4)) + 1}-${String(Number(cur.label.slice(0, 4)) + 2).slice(2)}` : '', startsOn: nextStart > (cur?.endsOn ?? '') ? nextStart : '', endsOn: '' });
+  const [f, setF] = useState({ label: cur ? `${Number(cur.label.slice(0, 4)) + 1}-${String(Number(cur.label.slice(0, 4)) + 2).slice(2)}` : '', startsOn: nextStart > (cur?.endsOn ?? '') ? nextStart : '', endsOn: '', raisePct: '0' });
+  const fees = !!useShellChrome().shell?.modules.includes('fees');
   const [err, setErr] = useState<Record<string, string>>({});
   const set = (k: keyof typeof f) => (x: string) => { setF((o) => ({ ...o, [k]: x })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
-  const save = useMutation({ mutationFn: () => app.api.year.create(f), onSuccess: () => onDone(t('admin.year_page.is_drafted_promote_students_then', { label: f.label })), onError: (e) => { setErr(problem(e)); shake.hit(); } });
+  const save = useMutation({ mutationFn: () => app.api.year.create({ ...f, raisePct: Number(f.raisePct) || 0 }), onSuccess: () => onDone(t('admin.year_page.is_drafted_promote_students_then', { label: f.label })), onError: (e) => { setErr(problem(e)); shake.hit(); } });
   return (
     <Dialog title={t('admin.year_page.draft_next_year')} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
         <Field label={t('admin.year_page.name')} value={f.label} onChange={set('label')} error={err.label} placeholder="2027-28" />
         <div className="two"><DateField label={t('admin.year_page.starts')} value={f.startsOn} onChange={set('startsOn')} error={err.startsOn} /><DateField label={t('admin.year_page.ends')} value={f.endsOn} onChange={set('endsOn')} error={err.endsOn} /></div>
+        {fees && cur && <NumberField label={t('admin.year_page.raise_fees')} value={f.raisePct} onChange={set('raisePct')} error={err.raisePct} min={-50} max={100} decimals hint={t('admin.year_page.raise_fees_hint')} />}
         <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
@@ -157,7 +161,7 @@ function Promote({ years, onClose, onDone }: { years: YearRow[]; onClose: () => 
   const target = years.find((y) => y.status === 'draft');
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState('');
-  useEffect(() => { if (preview.data) setMoves(preview.data.classes); }, [preview.data]);
+  useEffect(() => { if (preview.data) { setMoves(preview.data.classes); setHeld(preview.data.repeating); } }, [preview.data]);
   const run = useMutation({ mutationFn: () => app.api.year.promote({ toYear: target!.id, moves: moves.map((m) => ({ fromClassId: m.fromClassId, toClassId: m.toClassId })), detained: held.map((k) => k.id), leaving: leaving.map((k) => k.id) }),
     onSuccess: (r) => onDone(t('admin.year_page.students_moved_up_and_left', { moved: r.moved, left: r.left })), onError: (e) => { setErr((e as Error).message); shake.hit(); } });
   const classes = preview.data?.classes ?? [];
@@ -178,6 +182,8 @@ function Promote({ years, onClose, onDone }: { years: YearRow[]; onClose: () => 
           </div>
           <div>
             <StudentPick label={t('admin.year_page.detained_stay_in_their_class')} value={null} onChange={(s) => s && setHeld((l) => (l.some((x) => x.id === s.id) ? l : [...l, s]))} />
+            {!!preview.data?.repeating.length && <p className="help" style={{ margin: '6px 0 0' }}>{t('admin.year_page.repeating_from_results')}</p>}
+            {!!preview.data?.retaking.length && <p className="help" style={{ margin: '6px 0 0' }}>{t('admin.year_page.retaking_move_up', { n: preview.data.retaking.length, names: preview.data.retaking.map((k) => k.name).join(', ') })}</p>}
             {held.length > 0 && <div className="tgrow" style={{ marginTop: 8 }}>{held.map((k) => <button key={k.id} type="button" className="chip a" onClick={() => setHeld((l) => l.filter((x) => x.id !== k.id))}>{k.name} ×</button>)}</div>}
           </div>
           <div>

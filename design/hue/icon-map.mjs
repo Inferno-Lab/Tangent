@@ -4,7 +4,7 @@
 // Pages, modules and tabs: regular, and fill when selected.
 export const PAGES = {
   // school admin
-  dashboard: 'squares-four', attendance: 'calendar-check', timetable: 'table', homework: 'notebook', exams: 'exam',
+  dashboard: 'squares-four', attendance: 'calendar-check', timetable: 'table', homework: 'notebook', exams: 'exam', reportCard: 'clipboard-text',
   students: 'student', staff: 'identification-badge', admissions: 'user-plus',
   fees: 'wallet', invoices: 'receipt', payments: 'credit-card', reports: 'chart-bar',
   notices: 'megaphone', messages: 'chat-circle', events: 'confetti', gallery: 'image',
@@ -17,7 +17,7 @@ export const PAGES = {
   vault: 'vault', cockpit: 'gauge', sales: 'briefcase',
   // school admin pages added since the boards
   audit: 'list-magnifying-glass', privacy: 'lock-key',
-  forms: 'clipboard-text', staffTime: 'clock-user', diary: 'book-open-text', meetings: 'handshake', visitors: 'door-open', certificates: 'certificate',
+  forms: 'clipboard-text', staffTime: 'clock-user', diary: 'book-open-text', meetings: 'handshake', visitors: 'door-open', certificates: 'certificate', options: 'list-checks', payroll: 'money-wavy',
   // app tabs and header
   home: 'house', classes: 'chalkboard-teacher', profile: 'user-circle', notifications: 'bell',
 };

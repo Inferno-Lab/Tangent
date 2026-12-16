@@ -45,7 +45,7 @@ class FeesBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 20),
-          Rise(child: _NextCard(next: next, total: controller.total, paid: controller.paid, year: account.academicYear)),
+          Rise(child: _NextCard(next: next, open: open, total: controller.total, paid: controller.paid, year: account.academicYear)),
           const SizedBox(height: 24),
           _Tabs(
             index: paidTab ? 1 : 0,
@@ -80,7 +80,11 @@ class FeesBody extends StatelessWidget {
               for (final i in items)
                 _Row(
                   title: i.title,
-                  line: i.due < i.amount ? 'fees.part_paid'.trp({'paid': Formatters.money(i.amount - i.due), 'total': Formatters.money(i.amount)}) : null,
+                  line: i.due < i.amount
+                      ? 'fees.part_paid'.trp({'paid': Formatters.money(i.amount - i.due), 'total': Formatters.money(i.amount)})
+                      : i.full == null
+                      ? null
+                      : 'fees.after_concession'.trp({'full': Formatters.money(i.full!), 'concession': i.concession}),
                   amount: i.due,
                   say: 'fees.pay_row'.trp({'title': i.title, 'amount': Formatters.money(i.due)}),
                   end: online ? Icon(PhosphorIconsBold.caretRight, size: 16, color: c.ink3) : null,
@@ -118,6 +122,26 @@ class FeesBody extends StatelessWidget {
           ],
         ),
       ),
+      if (SchoolConfig.hasFeature('fees.taxStatement')) ...[
+        const SizedBox(height: 20),
+        Rise(
+          index: 2,
+          child: _Group(
+            label: 'fees.tax_statement'.tr,
+            colour: c.ink2,
+            rows: [
+              for (final y in controller.taxYears)
+                _Row(
+                  title: 'fees.tax_year'.trp({'year': controller.taxYearLabel(y)}),
+                  line: 'fees.tax_statement_line'.tr,
+                  say: 'fees.tax_statement_for'.trp({'year': controller.taxYearLabel(y)}),
+                  end: Icon(PhosphorIconsRegular.filePdf, size: 20, color: c.ink3),
+                  onTap: () => unawaited(controller.openTaxStatement(y)),
+                ),
+            ],
+          ),
+        ),
+      ],
     ];
   }
 }
@@ -125,9 +149,10 @@ class FeesBody extends StatelessWidget {
 /// The deep card: the next fee, its amount, when it was or is due and the Pay button (or the office), then the year's
 /// progress; with nothing left, the year paid in full.
 class _NextCard extends StatelessWidget {
-  const _NextCard({required this.next, required this.total, required this.paid, required this.year});
+  const _NextCard({required this.next, required this.open, required this.total, required this.paid, required this.year});
 
   final Installment? next;
+  final List<Installment> open;
   final num total;
   final num paid;
   final String year;
@@ -175,7 +200,7 @@ class _NextCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(_when(next), style: context.type.b.copyWith(color: soft)),
               const SizedBox(height: 20),
-              if (SchoolConfig.hasFeature('fees.onlinePayment'))
+              if (SchoolConfig.hasFeature('fees.onlinePayment')) ...[
                 Btn(
                   'fees.pay_amount'.trp({'amount': Formatters.money(next.due)}),
                   kind: BtnKind.bright,
@@ -183,8 +208,22 @@ class _NextCard extends StatelessWidget {
                   height: 56,
                   pill: true,
                   onPressed: () => unawaited(openPaySheet(next)),
-                )
-              else
+                ),
+                // Everything still due, in one checkout and on one receipt.
+                if (open.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  // The card's own colour: a second, quieter way under the bright one.
+                  child: Btn(
+                    'fees.pay_all'.trp({'amount': Formatters.money(open.fold<num>(0, (a, i) => a + i.due))}),
+                    kind: BtnKind.ink,
+                    expand: true,
+                    height: 48,
+                    pill: true,
+                    onPressed: () => unawaited(openPaySheetFor(open)),
+                  ),
+                ),
+              ] else
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(color: c.onDeep.withValues(alpha: .1), borderRadius: BorderRadius.circular(AppRadius.field)),
@@ -388,11 +427,12 @@ class _Group extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.title, required this.amount, required this.say, this.line, this.end, this.onTap});
+  const _Row({required this.title, required this.say, this.amount, this.line, this.end, this.onTap});
 
   final String title;
   final String? line;
-  final num amount;
+  /// Null on a row that is not a sum (a certificate to open).
+  final num? amount;
   final String say;
   final Widget? end;
   final VoidCallback? onTap;
@@ -416,8 +456,7 @@ class _Row extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Text(Formatters.money(amount), style: context.type.t.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+          if (amount != null) ...[const SizedBox(width: 12), Text(Formatters.money(amount!), style: context.type.t.copyWith(fontFeatures: const [FontFeature.tabularFigures()]))],
           if (end != null) ...[const SizedBox(width: 12), end!],
         ],
       ),
