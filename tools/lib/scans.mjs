@@ -847,7 +847,8 @@ export const english = (texts = []) => {
   // An empty state draws its scene in a shadow root of its own, which a walk of the page does not enter.
   for (const r of [root, ...[...root.querySelectorAll('*')].filter((e) => e.shadowRoot).map((e) => e.shadowRoot)]) {
     const walk = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.data.trim(); if (known.has(t) && n.parentElement?.getClientRects().length) out.add(`“${t.slice(0, 80)}”`); }
+    // A scene's picture (.sc) is the board's drawn example, labelled so and hidden from screen readers: its words are not the page's.
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.data.trim(); if (known.has(t) && n.parentElement?.getClientRects().length && !n.parentElement.closest('.sc')) out.add(`“${t.slice(0, 80)}”`); }
   }
   for (const el of root.querySelectorAll('[placeholder],[aria-label],[data-tip]')) for (const a of ['placeholder', 'aria-label', 'data-tip']) { const t = el.getAttribute(a); if (known.has(t)) out.add(`${a} “${t.slice(0, 80)}”`); }
   return [...out];
