@@ -21,7 +21,7 @@ const labelOf = (stages: AdmissionStage[], s: EnquiryStage) =>
   s === 'enquiry' ? t('admin.admissions_page.enquiry') : s === 'enrolled' ? t('admin.admissions_page.enrolled') : s === 'declined' ? t('admin.admissions_page.declined') : stageName(stages, s, currentLanguage());
 /** A source as stored (older rows keep a key like `walk-in`), shown as words. */
 const sourceLabel = (s: string) => tx(s.includes(' ') || /[A-Z]/.test(s) ? s : s.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()));
-const refresh = (qc: ReturnType<typeof useQueryClient>) => void qc.invalidateQueries({ predicate: (q) => ['admissions', 'students', 'shell', 'dashboard', 'classes'].includes(String(q.queryKey[0])) });
+const refresh = (qc: ReturnType<typeof useQueryClient>) => qc.invalidateQueries({ predicate: (q) => ['admissions', 'students', 'shell', 'dashboard', 'classes'].includes(String(q.queryKey[0])) });
 
 export function AdmissionsPage() {
   const { tabs } = usePageTabs('/admissions');
@@ -60,7 +60,8 @@ export function AdmissionsPage() {
   const rows = list.data ?? [];
   const move = useMutation({
     mutationFn: (v: { id: string; stage: EnquiryStage; stageOn?: string; slotId?: string | null }) => app.api.admissions.patch(v.id, { stage: v.stage, stageOn: v.stageOn, slotId: v.slotId }),
-    onSuccess: (r) => { refresh(qc); say(stages.find((d) => d.key === r.stage)?.tellFamily ? t('admin.admissions_page.moved_and_told', { childName: r.childName, label: label(r.stage), guardianName: r.guardianName }) : t('admin.admissions_page.moved_to', { childName: r.childName, label: label(r.stage) })); setDlg(null); },
+    // The board shows the card in its new lane before the toast says so, so reopening it never shows the stage it left.
+    onSuccess: async (r) => { await refresh(qc); say(stages.find((d) => d.key === r.stage)?.tellFamily ? t('admin.admissions_page.moved_and_told', { childName: r.childName, label: label(r.stage), guardianName: r.guardianName }) : t('admin.admissions_page.moved_to', { childName: r.childName, label: label(r.stage) })); setDlg(null); },
     onError: (e) => say((e as Error).message, 'bad'),
   });
   const act = (r: EnquiryRow, to: EnquiryStage) => {
