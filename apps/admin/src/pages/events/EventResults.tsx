@@ -4,7 +4,7 @@ import type { EventResults as Results, EventRow } from '@tangent/contracts';
 import { Dialog, EmptyNote, Field, FormError, Icon, SelectField, t, useShake } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
-import { StudentPick, problem } from '../../app/kit';
+import { StudentPick, problem, useHouses } from '../../app/kit';
 
 type Row = { studentId: string; name: string; className: string; house: string; item: string; place: number | null; certificateState: string | null; entryId: string | null };
 const PLACE = () => [t('admin.event_results.first'), t('admin.event_results.second'), t('admin.event_results.third')];
@@ -23,6 +23,7 @@ export function EventResults({ event, canWrite, onClose, say }: { event: EventRo
   const [type, setType] = useState('');
   const [err, setErr] = useState<Record<string, string>>({});
   const shake = useShake();
+  const { name: houseName } = useHouses();
   const list = rows ?? (q.data ? fromResults(q.data) : []);
   const dirty = rows !== null;
   const canCertify = !!shell?.modules.includes('certificates') && app.user.permissions.includes('certificates.read');
@@ -51,13 +52,13 @@ export function EventResults({ event, canWrite, onClose, say }: { event: EventRo
   const set = (i: number, p: Partial<Row>) => setRows(list.map((r, j) => (j === i ? { ...r, ...p } : r)));
   const items = [...new Set(list.map((r) => r.item))];
   const places = [{ value: '', label: t('admin.event_results.no_place') }, ...PLACE().map((label, i) => ({ value: String(i + 1), label }))];
-  const label = (r: Row) => [r.name, r.className, r.house, r.certificateState ? t('admin.event_results.certificate_asked') : ''].filter(Boolean).join(' · ');
+  const label = (r: Row) => [r.name, r.className, houseName(r.house), r.certificateState ? t('admin.event_results.certificate_asked') : ''].filter(Boolean).join(' · ');
   return (
     <Dialog title={t('admin.event_results.title', { title: event.title })} onClose={onClose} width={680} shake={shake.cls}>
       <div className="stack">
         {(q.data?.houses.length ?? 0) > 0 && !dirty && <div>
           <div className="lbl" style={{ marginBottom: 6 }}>{t('admin.event_results.house_places')}</div>
-          {q.data!.houses.map((h) => <div key={h.house} className="kv"><span>{h.house}</span><b>{t('admin.event_results.places', { first: h.places[0], second: h.places[1], third: h.places[2] })}</b></div>)}
+          {q.data!.houses.map((h) => <div key={h.house} className="kv"><span>{houseName(h.house)}</span><b>{t('admin.event_results.places', { first: h.places[0], second: h.places[1], third: h.places[2] })}</b></div>)}
         </div>}
         {q.isLoading ? null : !list.length ? <EmptyNote icon="star" title={t('admin.event_results.none_yet')} body={canWrite ? t('admin.event_results.none_yet_body') : undefined} />
           : <div className="lscroll" style={{ maxHeight: '46vh' }}><div className="stack">{items.map((it) => <div key={it} className="stack">

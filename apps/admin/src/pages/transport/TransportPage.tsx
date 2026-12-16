@@ -81,7 +81,7 @@ export function TransportPage() {
                   {!r.stops.length && <EmptyNote icon="route" title={tr('admin.transport_page.no_stops_yet')} body={tr('admin.transport_page.add_the_stops_in_the')} />}
                   {r.stops.map((s) => (
                     <div key={s.id} className="kv" style={{ alignItems: 'center' }}>
-                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }} data-tip={s.lat == null ? tr('admin.transport_page.not_on_the_map_no') : tr('admin.transport_page.on_the_map')}>{s.position}. {s.name}{byStop && s.slab && <small style={{ display: 'block' }}>{slabs.find((b) => b.key === s.slab)?.name ?? ''}</small>}</span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }} data-tip={s.lat == null ? tr('admin.transport_page.not_on_the_map_no') : tr('admin.transport_page.on_the_map')}>{s.position}. {s.name}{byStop && s.slab && <small style={{ display: 'block' }}>{((b) => (b ? itemName(b) : ''))(slabs.find((b) => b.key === s.slab))}</small>}</span>
                       <b className="num">{s.pickup || '–'}{s.dropTime ? ` / ${s.dropTime}` : ''} · {s.riders}</b>
                     </div>
                   ))}
@@ -210,7 +210,7 @@ function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | nu
               {dropping === i && <div className="tgrow" style={{ marginTop: 8 }}><span className="help">{tr('admin.transport_page.this_stop_and_must_be', { n: ridersAt(s.id) })}</span><button type="button" className="btn sm dngf" onClick={() => { setStops((list) => list.filter((_, j) => j !== i)); setDropping(null); }}>{tr('admin.transport_page.remove_it')}</button><button type="button" className="btn sm" onClick={() => setDropping(null)}>{tr('admin.transport_page.keep')}</button></div>}
               <div className="two"><TimeField label={tr('admin.transport_page.pick_up')} value={s.pickup} onChange={setStop(i, 'pickup')} /><TimeField label={tr('admin.transport_page.drop')} value={s.dropTime} onChange={setStop(i, 'dropTime')} /></div>
               {byStop && <div style={{ marginTop: 12 }}><SelectField label={tr('admin.transport_page.band')} value={s.slab} onChange={setStop(i, 'slab')}
-                options={[{ value: '', label: tr('admin.transport_page.no_band') }, ...slabs.map((b) => ({ value: b.key, label: `${b.name} · ${fmtMoney(b.amount)}` }))]} /></div>}
+                options={[{ value: '', label: tr('admin.transport_page.no_band') }, ...slabs.map((b) => ({ value: b.key, label: `${itemName(b)} · ${fmtMoney(b.amount)}` }))]} /></div>}
               {maps && <PlaceFind placed={!!s.lat} onPick={(p) => setStops((list) => list.map((x, j) => (j === i ? { ...x, lat: String(p.lat), lng: String(p.lng) } : x)))} />}
             </div>
           ))}

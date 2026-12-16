@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { schoolToday, tx, type CustomFieldsSetting, type CustomValues, type StaffRow, shownFields } from '@tangent/contracts';
+import { itemName, schoolToday, tx, type CustomFieldsSetting, type CustomValues, type StaffRow, shownFields } from '@tangent/contracts';
 import { CustomFieldInputs, DateField, Dialog, Field, NumberField, PhoneField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t as tr, saveFile, FormError } from '@tangent/web-ui';
 import { ServiceBook } from './ServiceBook';
 import { StaffPayDialog } from '../payroll/PayEdit';
@@ -222,7 +222,7 @@ function StaffDialog({ person, onClose, onDone, onBook, onPay }: { person: Staff
         <div className="fld">
           <label>{tr('admin.staff_page.looks_after')}</label>
           <div className="tgrow" data-ro={ro || undefined}>
-            {[...wings.map((w) => ({ id: `wing:${w.key}`, name: w.name })), ...(classes.data ?? [])].map((c) => { const on = looks.includes(c.id);
+            {[...wings.map((w) => ({ id: `wing:${w.key}`, name: itemName(w) })), ...(classes.data ?? [])].map((c) => { const on = looks.includes(c.id);
               return <button type="button" key={c.id} className={`fp ${on ? 'on' : ''}`} aria-pressed={on} disabled={ro} onClick={() => setLooks(on ? looks.filter((x) => x !== c.id) : [...looks, c.id])}>{c.name}</button>;
             })}
           </div>

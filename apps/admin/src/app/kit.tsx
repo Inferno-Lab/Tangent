@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Field, FilePick, tintFor, Icon, type IconName, t as tr, EmptyNote, currentLanguage } from '@tangent/web-ui';
 import { useApp } from './context';
 import { HttpError } from '@tangent/api-client';
-import { fmtDate, gradeChoices, listLabel, tx, type ListItem, type SubjectRow } from '@tangent/contracts';
+import { fmtDate, gradeChoices, itemName, listLabel, tx, type ListItem, type SubjectRow } from '@tangent/contracts';
 
 export const Ico = ({ d }: { d: IconName }) => <Icon name={d} />;
 
@@ -140,6 +140,12 @@ export function useSchoolConfig() {
 export function useMediums(): { list: ListItem[]; name: (key: string | null | undefined) => string } {
   const list = useSetting<ListItem[]>('classes.mediums', []).filter((m) => m.active !== false);
   return { list, name: (key) => (key ? listLabel(list, key, currentLanguage()) : '') };
+}
+
+/** The school's houses; a student's house is kept by its name and shown in the reader's language. */
+export function useHouses(): { list: ListItem[]; name: (house: string | null | undefined) => string } {
+  const list = useSetting<ListItem[]>('people.houses', []);
+  return { list, name: (n) => (n ? itemName(list.find((h) => h.name === n) ?? { name: n }) : '') };
 }
 
 /** The school's country (ISO 3166-1), for phone numbers typed without their country code. */

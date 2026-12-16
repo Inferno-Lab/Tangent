@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fmtNumber, fmtMoney, fmtDate, dayLabel, schoolToday, listLabel, LEAVING_KIND_LABELS, type CustomFieldsSetting, type ListItem, type StudentRow, shownFields } from '@tangent/contracts';
+import { fmtNumber, fmtMoney, itemName, fmtDate, dayLabel, schoolToday, listLabel, LEAVING_KIND_LABELS, type CustomFieldsSetting, type ListItem, type StudentRow, shownFields } from '@tangent/contracts';
 import { EmptyCard, Menu, PageScope, Select, ToastSlot, rollDigits, tintFor, useToast, Icon, type IconName, currentLanguage, customLines, t as tr, saveFile } from '@tangent/web-ui';
 import type { StudentListQuery } from '@tangent/api-client';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
-import { useMediums, useSetting } from '../../app/kit';
+import { useHouses, useMediums, useSetting } from '../../app/kit';
 import { AddStudentDialog, AssignFeeDialog, ImportDialog, MessageDialog } from './StudentDialogs';
 import { StudentsView } from './students.view';
 import { OnTheApp } from './OnTheApp';
@@ -55,7 +55,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
   // The language a class is taught in, where the school teaches in more than one.
   const mediums = useMediums();
   const [medium, setMedium] = useState('');
-  const houses = useSetting<{ key: string; name: string }[]>('people.houses', []);
+  const { list: houses, name: houseName } = useHouses();
   const rels = useSetting<ListItem[]>('lists.relationships', []);
   const own = shownFields(useSetting<CustomFieldsSetting>('fields.custom', {}).student);
   const goal = useSetting<number>('attendance.goalPct', 95);
@@ -156,8 +156,8 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
         </>}>{tr('admin.students_page.medium')}{' '}{medium && <b>{mediums.name(medium)}</b>}</Pill>}
         {houses.length > 0 && <Pill id="house" open={pop} setOpen={setPop} on={!!house} icon={PILL_ICON.house} menu={<>
           <button className={!house ? 'on' : ''} onClick={() => { setHouse(''); setPop(''); setPage(1); }}>{tr('admin.students_page.any_house')}</button><hr />
-          {houses.map((h) => <button key={h.key} className={h.name === house ? 'on' : ''} onClick={() => { setHouse(h.name); setPop(''); setPage(1); }}>{h.name}</button>)}
-        </>}>{tr('admin.students_page.house')}{' '}{house && <b>{house}</b>}</Pill>}
+          {houses.map((h) => <button key={h.key} className={h.name === house ? 'on' : ''} onClick={() => { setHouse(h.name); setPop(''); setPage(1); }}>{itemName(h)}</button>)}
+        </>}>{tr('admin.students_page.house')}{' '}{house && <b>{houseName(house)}</b>}</Pill>}
         {has.fees && <Pill id="fee" open={pop} setOpen={setPop} on={!!fee} icon={PILL_ICON.fee} menu={<>
           <button className={!fee ? 'on' : ''} onClick={() => { setFee(''); setPop(''); setPage(1); }}>{tr('admin.students_page.any_fee_state')}</button><hr />
           {(['paid', 'due', 'overdue'] as const).map((f) => <button key={f} className={f === fee ? 'on' : ''} onClick={() => { setFee(f); setPop(''); setPage(1); }}>{f === 'paid' ? tr('admin.students_page.paid_up') : f === 'due' ? tr('admin.students_page.due_soon') : tr('admin.students_page.overdue_2')}</button>)}
@@ -180,7 +180,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     allOn: allOnPage ? 'on' : '', allSel: allOnPage ? 'true' : sel.size ? 'mixed' : 'false',
     toggleAll: () => setSel((s) => { const n = new Set(s); if (allOnPage) rows.forEach((r) => n.delete(r.id)); else rows.forEach((r) => n.add(r.id)); return n; }),
     rows: rows.map((r) => { const t = tintFor(r.name);
-      return { n: r.name, ini: r.initials, bg: t.bg, fg: t.fg, adm: r.admissionNo, house: r.house ?? '', cls: r.className, roll: r.rollNo, g: r.guardianName,
+      return { n: r.name, ini: r.initials, bg: t.bg, fg: t.fg, adm: r.admissionNo, house: houseName(r.house), cls: r.className, roll: r.rollNo, g: r.guardianName,
         att: r.attendancePct, tk: r.attendance10.map((a, k) => ({ k, c: tickClass(a) })),
         fcls: r.feeStatus === 'paid' ? 'paid' : r.feeStatus === 'due' ? 'due' : 'over', fic: r.feeStatus === 'paid' ? IC_OK : r.feeStatus === 'due' ? IC_CLK : IC_AL, fees: has.fees ? fmtFee(r) : '–', pp: '',
         sel: sel.has(r.id) ? 'sel' : '', cbOn: sel.has(r.id) ? 'on' : '', checked: sel.has(r.id) ? 'true' : 'false',
@@ -209,7 +209,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
       if (!s) return { n: '…', ini: '', bg: 'var(--s2)', fg: 'var(--ink3)', adm: '', roll: '', cls: '', house: null, route: null, fcls: 'due', fees: '', att: 0, exam: '–', examName: tr('admin.students_page.latest_test'), homework: '–', library: 0, show: { att: false, exam: false, hw: false, lib: false }, rollTitle: '', rollAria: '', gi: '', g: '', activity: [] as { label: string; sub: string; color: string }[] };
       const t = tintFor(s.name);
       const p = s.roll24.filter((x) => x === 'present').length, l = s.roll24.filter((x) => x === 'late').length, a = s.roll24.filter((x) => x === 'absent' || x === 'leave').length;
-      return { n: s.name, local: s.nameLocal, ini: s.initials, bg: t.bg, fg: t.fg, adm: s.admissionNo, roll: s.rollNo, cls: s.className, house: s.house, route: s.routeName, fcls: s.feeStatus === 'paid' ? 'paid' : s.feeStatus === 'due' ? 'due' : 'over', fees: fmtFee(s), att: s.facts.attendancePct,
+      return { n: s.name, local: s.nameLocal, ini: s.initials, bg: t.bg, fg: t.fg, adm: s.admissionNo, roll: s.rollNo, cls: s.className, house: houseName(s.house) || null, route: s.routeName, fcls: s.feeStatus === 'paid' ? 'paid' : s.feeStatus === 'due' ? 'due' : 'over', fees: fmtFee(s), att: s.facts.attendancePct,
         exam: s.facts.exam ? `${s.facts.exam.grade} · ${s.facts.exam.pct}%` : '–', examName: s.facts.exam?.name ?? tr('admin.students_page.latest_test'),
         homework: s.facts.homework.total ? tr('admin.students_page.of_2', { onTime: s.facts.homework.onTime, total: s.facts.homework.total }) : '–', library: s.facts.libraryOut,
         show: { att: has.attendance, exam: mods.includes('exams'), hw: mods.includes('homework'), lib: mods.includes('library') },
