@@ -217,6 +217,8 @@ Each block is one service, one set of tables per school, one editor (admin for t
 
 #### 3.6.8 Import that fits the school's files
 
+The full plan, for any file a school may send, is [`import-plan.md`](import-plan.md).
+
 - **Today:** one import engine (`packages/db/src/import/`), templates per kind with `aliases`, dropdown options, undo of the newest import.
 - **Build:** a **mapping step**: upload any CSV/XLSX, Tangent guesses each column from aliases (per language) and the data, the person confirms or changes the match and any value mapping ("M" → Male, "VIII" → 8, "Std 5" → class 5), and the mapping is **remembered** per school and kind, so next term's file imports in one step. **Presets** for exports of other school systems common in the D1 countries (named presets with their column names) as data, not code. Custom fields are import targets. Big files run as a background job (section 5.2).
 
