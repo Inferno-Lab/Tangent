@@ -118,6 +118,8 @@ export async function startHarness(): Promise<Harness> {
       // Two-step sign-in is off so a test signs in with one call, and so is the staff authenticator; the sign-in tests turn them on.
       await pool.query(`insert into settings (key, value) values ('notify.quietFrom', '"00:00"'), ('notify.quietTo', '"00:00"'), ('calendar.weeklyOff', '[]'), ('calendar.weeksOff', '[]'), ('security.twoFactor', 'false'), ('security.staffAuthenticator', 'false')
         on conflict (key) do update set value = excluded.value`);
+      // Nor does today fall in one of the school's own holidays: a run in its Christmas break could take no attendance.
+      await pool.query(`delete from events where kind = 'holiday' and $1::date between (starts_at at time zone 'Asia/Kolkata')::date and (coalesce(ends_at, starts_at) at time zone 'Asia/Kolkata')::date`, [today]);
       await pool.end();
     });
     const dbName = `${id}_${slug.replace(/-/g, '_')}`;
