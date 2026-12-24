@@ -6,6 +6,18 @@ part of 'campus.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
+FeeCheck _$FeeCheckFromJson(Map<String, dynamic> json) => FeeCheck(
+  status: json['status'] as String,
+  utr: json['utr'] as String? ?? '',
+  note: json['note'] as String? ?? '',
+);
+
+Map<String, dynamic> _$FeeCheckToJson(FeeCheck instance) => <String, dynamic>{
+  'status': instance.status,
+  'utr': instance.utr,
+  'note': instance.note,
+};
+
 Installment _$InstallmentFromJson(Map<String, dynamic> json) => Installment(
   id: json['id'] as String,
   title: json['title'] as String,
@@ -20,6 +32,9 @@ Installment _$InstallmentFromJson(Map<String, dynamic> json) => Installment(
   balance: json['balance'] as num?,
   full: json['full'] as num?,
   concession: json['concession'] as String? ?? '',
+  check: json['check'] == null
+      ? null
+      : FeeCheck.fromJson(json['check'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$InstallmentToJson(Installment instance) =>
@@ -35,6 +50,7 @@ Map<String, dynamic> _$InstallmentToJson(Installment instance) =>
       'balance': ?instance.balance,
       'full': ?instance.full,
       'concession': instance.concession,
+      'check': ?instance.check?.toJson(),
     };
 
 Receipt _$ReceiptFromJson(Map<String, dynamic> json) => Receipt(

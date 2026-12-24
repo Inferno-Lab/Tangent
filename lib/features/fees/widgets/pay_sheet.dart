@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
@@ -43,8 +44,38 @@ class _PaySheetState extends State<PaySheet> {
 
   num get _due => widget.items.fold<num>(0, (a, i) => a + i.due);
 
+  /// The amount the family types instead of what is due; open once they ask for it.
+  final _amount = TextEditingController();
+  var _typing = false;
+
+  num? get _typed => _typing ? num.tryParse(_amount.text) : null;
+
+  String? _amountProblem(String? v) {
+    final n = num.tryParse(v ?? '');
+    if (n == null || n <= 0) return 'fees.amount_missing'.tr;
+    return n > _fees.mostToPay ? 'fees.amount_most'.trp({'amount': Formatters.money(_fees.mostToPay)}) : null;
+  }
+
+  /// Where the typed amount goes: what is left of these fees, or that the rest pays the next ones.
+  String? get _amountLine {
+    final n = _typed;
+    if (n == null || _amountProblem(_amount.text) != null || n == _due) return null;
+    return n < _due ? 'fees.amount_left'.trp({'amount': Formatters.money(_due - n)}) : 'fees.amount_rest'.trp({'amount': Formatters.money(n - _due)});
+  }
+
   // The school pays through its payment connection, whose own page offers the ways it takes (cards, bank, the country's wallets).
-  static const List<(String, String?, String, String)> _methods = [('online', null, 'fees.online_title', 'fees.online_sub')];
+  // Paid straight to the school's UPI ID, the family picks the app instead.
+  static List<(String, String?, String, String)> get _methods => SchoolConfig.payByUpi
+      ? const [('gpay', 'G', 'fees.gpay_title', 'fees.gpay_sub'), ('upi', null, 'fees.upi_title', 'fees.upi_sub')]
+      : const [('online', null, 'fees.online_title', 'fees.online_sub')];
+
+  final _utr = TextEditingController();
+
+  /// Open once the family says it paid already, or a UPI app closed without an answer.
+  var _asksNumber = false;
+
+  /// The number is checked only when it is being sent: the slide pays without one.
+  var _sending = false;
 
   @override
   void initState() {
@@ -62,15 +93,34 @@ class _PaySheetState extends State<PaySheet> {
   void dispose() {
     _fees.sheets--;
     _paid.dispose();
+    _utr.dispose();
+    _amount.dispose();
     super.dispose();
   }
 
   Future<void> _pay() async {
     setState(() => _drag = false);
+    _sending = false;
+    if (!SheetBody.valid()) return setState(() => _x = 0);
     Haptics.medium();
-    await _fees.pay(widget.items);
+    // The keyboard would stay over the payment app's answer.
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (SchoolConfig.payByUpi) {
+      final step = await _fees.payUpi(widget.items, googlePay: _method == 'gpay', amount: _typed);
+      if (!mounted) return;
+      if (step == UpiStep.sent) return Get.back<void>();
+      if (step == UpiStep.askNumber) setState(() => _asksNumber = true);
+    } else {
+      await _fees.pay(widget.items, amount: _typed);
+    }
     // Back without a confirmation (or it failed, said already): the slide is ready again.
     if (mounted) setState(() => _x = 0);
+  }
+
+  Future<void> _sendNumber() async {
+    _sending = true;
+    if (!SheetBody.valid()) return;
+    if (await _fees.sendUpiNumber(widget.items, _utr.text, amount: _typed) && mounted) Get.back<void>();
   }
 
   @override
@@ -109,6 +159,24 @@ class _PaySheetState extends State<PaySheet> {
           ),
           const SizedBox(height: 8),
           Text('fees.to_school'.trp({'school': AppConfig.schoolName}), style: context.type.cap),
+          if (SchoolConfig.anyAmount) ...[
+            const SizedBox(height: 12),
+            if (_typing) ...[
+              Field(
+                name: 'amount',
+                controller: _amount,
+                label: 'fees.amount',
+                hint: Formatters.money(_due),
+                keyboard: const TextInputType.numberWithOptions(decimal: true),
+                maxLength: 12,
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))],
+                validator: _amountProblem,
+                onChanged: (_) => setState(() {}),
+              ),
+              if (_amountLine != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_amountLine!, style: context.type.cap)),
+            ] else
+              Btn('fees.amount_other', kind: BtnKind.quiet, expand: true, onPressed: _busy ? null : () => setState(() => _typing = true)),
+          ],
           SectionLabel('fees.pay_with'.tr, top: 20),
           for (final m in _methods)
             Padding(
@@ -140,7 +208,7 @@ class _PaySheetState extends State<PaySheet> {
                         child: m.$2 != null
                             ? Text(m.$2!, style: AppText.o(color: c.ink))
                             : Icon(
-                                m.$1 == 'card' ? PhosphorIconsRegular.creditCard : m.$1 == 'online' ? PhosphorIconsRegular.globe : PhosphorIconsRegular.bank,
+                                m.$1 == 'card' ? PhosphorIconsRegular.creditCard : m.$1 == 'online' ? PhosphorIconsRegular.globe : m.$1 == 'upi' ? PhosphorIconsRegular.deviceMobile : PhosphorIconsRegular.bank,
                                 size: 18,
                                 color: c.ink,
                               ),
@@ -178,7 +246,7 @@ class _PaySheetState extends State<PaySheet> {
               x: _x,
               dragging: _drag,
               busy: _busy,
-              amount: Formatters.money(_due),
+              amount: Formatters.money(_typed ?? _due),
               onStart: () => setState(() => _drag = true),
               onMove: (x) => setState(() => _x = x),
               onEnd: (max, velocity) {
@@ -195,6 +263,24 @@ class _PaySheetState extends State<PaySheet> {
               },
             ),
           ),
+          if (SchoolConfig.payByUpi) ...[
+            const SizedBox(height: 16),
+            if (_asksNumber) ...[
+              Field(
+                name: 'utr',
+                controller: _utr,
+                label: 'fees.upi_number',
+                help: 'fees.upi_number_help',
+                keyboard: TextInputType.number,
+                maxLength: 12,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                validator: (v) => !_sending || (v ?? '').length == 12 ? null : 'fees.upi_number_short'.tr,
+              ),
+              const SizedBox(height: 12),
+              Btn('fees.upi_send', kind: BtnKind.quiet, expand: true, action: _sendNumber),
+            ] else
+              Btn('fees.upi_paid_already', kind: BtnKind.plain, expand: true, onPressed: () => setState(() => _asksNumber = true)),
+          ],
           const SizedBox(height: 32),
         ],
       ),
@@ -257,10 +343,15 @@ class _SlideToPay extends StatelessWidget {
                   width: at + 40,
                   child: ColoredBox(color: context.app.brand.withValues(alpha: 0.35)),
                 ),
-                Center(
-                  child: Opacity(
-                    opacity: busy ? 1 : (1 - at / 180).clamp(.15, 1),
-                    child: Text(label, style: AppText.t(color: AppColors.white, height: 1)),
+                // Beside the thumb, never under it: a long amount shrinks rather than losing its first digits.
+                Positioned.fill(
+                  left: busy ? 16 : thumb + 12,
+                  right: busy ? thumb + 12 : 16,
+                  child: Center(
+                    child: Opacity(
+                      opacity: busy ? 1 : (1 - at / 180).clamp(.15, 1),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: AppText.t(color: AppColors.white, height: 1))),
+                    ),
                   ),
                 ),
                 AnimatedPositioned(
@@ -303,6 +394,9 @@ Future<void> openPaySheet(Installment item) => openPaySheetFor([item]);
 /// Pays [items] together: one checkout, one receipt.
 Future<void> openPaySheetFor(List<Installment> items) async {
   // The school takes fees at the office only: say so instead of opening a payment the server would refuse.
-  if (!SchoolConfig.allows('fees.onlinePayment') || items.isEmpty) return;
-  await showSheet<void>(PaySheet(items: items));
+  if (!SchoolConfig.allows('fees.onlinePayment')) return;
+  // What the school is already checking is never paid twice.
+  final open = [for (final i in items) if (!i.checking) i];
+  if (open.isEmpty) return;
+  await showSheet<void>(PaySheet(items: open));
 }

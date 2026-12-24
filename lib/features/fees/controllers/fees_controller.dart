@@ -31,6 +31,9 @@ Map<String, Object?> receiptArgs(Receipt r, FeesController controller) => {
 /// One name for a set of installments paid together.
 String payKey(List<Installment> items) => [for (final i in items) i.id].join(',');
 
+/// What the pay sheet does after a UPI app: close (the school has the number), ask for the number, or let the family try again.
+enum UpiStep { sent, askNumber, again }
+
 class FeesController extends GetxController with Loadable {
   FeeAccount? account;
   Student? student;
@@ -44,10 +47,14 @@ class FeesController extends GetxController with Loadable {
   /// Paid so far, part payments at the desk included.
   num get paid => account?.installments.fold<num>(0, (sum, i) => sum + i.paidSoFar) ?? 0;
 
-  /// The installment to pay next: overdue first, then the soonest due.
+  /// The most a family can pay now: every fee of the child still open, but for what the school is checking.
+  num get mostToPay => account?.installments.where((i) => !i.paid && !i.checking).fold<num>(0, (a, i) => a + i.due) ?? 0;
+
+  /// The installment to pay next: overdue first, then the soonest due; one the school is still checking only when no other is left.
   Installment? get next {
     final open = account?.installments.where((i) => !i.paid).toList() ?? [];
     open.sort((a, b) {
+      if (a.checking != b.checking) return a.checking ? 1 : -1;
       final ao = moneyStatus(a) == MoneyStatus.overdue;
       final bo = moneyStatus(b) == MoneyStatus.overdue;
       if (ao != bo) return ao ? -1 : 1;
@@ -73,7 +80,7 @@ class FeesController extends GetxController with Loadable {
 
   /// The online payment under way, kept here and not in the sheet: the family leaves the app for the checkout and may come
   /// back by its link, by the app switcher, or not at all, and whichever way, the answer finds the fee and the sheet.
-  ({String id, String url, String installment})? _order;
+  ({String id, String url, String installment, num? amount})? _order;
   Future<void>? _watch;
   Completer<void>? _poke;
   AppLifecycleListener? _life;
@@ -92,15 +99,21 @@ class FeesController extends GetxController with Loadable {
 
   /// Pays [item] online: opens its checkout and finishes when the bank answers ([confirmed]), when it fails (said already), or
   /// when the family came back without the bank confirming yet (the watch goes on). Asked again for the same fee while
-  /// its order is open, it opens the same checkout again: one fee never gets two orders.
-  Future<void> pay(List<Installment> items) async {
+  /// its order is open, it opens the same checkout again: one fee never gets two orders, unless the family typed another
+  /// [amount] (null: all of what is due).
+  Future<void> pay(List<Installment> items, {num? amount}) async {
     final id = Get.find<AuthService>().activeStudentId.value;
     if (id == null) return;
     final repo = Get.find<FeeRepository>();
     try {
-      final open = _order;
+      var open = _order;
       if (open != null && open.installment != payKey(items)) throw const AppException('fees.pay_another_open');
-      final ({String id, String url, String installment}) order = open ?? await repo.order(studentId: id, installmentIds: [for (final i in items) i.id]).then((o) => (id: o.id, url: o.url, installment: payKey(items)));
+      if (open != null && open.amount != amount) {
+        _stop();
+        open = null;
+      }
+      final ({String id, String url, String installment, num? amount}) order = open ??
+          await repo.order(studentId: id, installmentIds: [for (final i in items) i.id], amount: amount).then((o) => (id: o.id, url: o.url, installment: payKey(items), amount: amount));
       if (open == null) _start(order);
       away.value = true;
       if (!await repo.openCheckout(order.url)) {
@@ -114,7 +127,65 @@ class FeesController extends GetxController with Loadable {
     }
   }
 
-  void _start(({String id, String url, String installment}) order) {
+  /// The UPI order last opened, so the number typed after it goes with the same payment.
+  ({String id, String url, String installment, num due})? _upiOrder;
+
+  Future<({String id, String url, String installment, num due})> _upi(List<Installment> items, num? amount) async {
+    final key = payKey(items);
+    final due = amount ?? items.fold<num>(0, (a, i) => a + i.due);
+    final open = _upiOrder;
+    if (open != null && open.installment == key && open.due == due) return open;
+    final o = await Get.find<FeeRepository>().order(studentId: Get.find<AuthService>().activeStudentId.value!, installmentIds: [for (final i in items) i.id], amount: amount);
+    return _upiOrder = (id: o.id, url: o.url, installment: key, due: due);
+  }
+
+  /// Pays [items] straight to the school's UPI ID in Google Pay or another UPI app. The app's word is never a receipt: a failure
+  /// is said, a success goes to the office to check, and with no answer the family is asked for the payment's number.
+  Future<UpiStep> payUpi(List<Installment> items, {required bool googlePay, num? amount}) async {
+    if (away.value) return UpiStep.again;
+    final repo = Get.find<FeeRepository>();
+    payingFor.value = payKey(items);
+    away.value = true;
+    try {
+      final order = await _upi(items, amount);
+      final said = await repo.openUpi(order.url, googlePay: googlePay);
+      switch (said.answer) {
+        case UpiAnswer.noApp:
+          throw AppException(googlePay ? 'fees.gpay_missing' : 'fees.upi_missing');
+        case UpiAnswer.failed:
+          _upiOrder = null;
+          // The next try is a new order whether or not this one's failure reached the school.
+          await repo.upiTold(order.id).catchError((Object _) {});
+          throw const AppException('fees.pay_failed');
+        case UpiAnswer.paid when said.utr.isNotEmpty:
+          return await sendUpiNumber(items, said.utr, amount: amount) ? UpiStep.sent : UpiStep.askNumber;
+        case UpiAnswer.paid || UpiAnswer.unknown:
+          return UpiStep.askNumber;
+      }
+    } on AppException catch (error) {
+      showProblem(error);
+      return UpiStep.again;
+    } finally {
+      away.value = false;
+      payingFor.value = null;
+    }
+  }
+
+  /// Sends the payment's 12-digit UPI number to the office, which finds it in the bank. True once the school has it.
+  Future<bool> sendUpiNumber(List<Installment> items, String utr, {num? amount}) async {
+    try {
+      await Get.find<FeeRepository>().upiTold((await _upi(items, amount)).id, utr: utr);
+    } on AppException catch (error) {
+      showProblem(error);
+      return false;
+    }
+    _upiOrder = null;
+    Get.find<SessionBus>().bump();
+    ToastHelper.show('fees.upi_sent', kind: ToastKind.success);
+    return true;
+  }
+
+  void _start(({String id, String url, String installment, num? amount}) order) {
     _order = order;
     payingFor.value = order.installment;
     // Back in the app (its link or the switcher): ask the server now rather than at the next tick.
@@ -133,6 +204,8 @@ class FeesController extends GetxController with Loadable {
   }
 
   void _stop() {
+    // The watch of the order let go looks once more and ends, instead of waiting on a poke the next order replaced.
+    _wake();
     _life?.dispose();
     _life = null;
     DeepLinks.waiting = null;
