@@ -71,6 +71,12 @@ describe('connections', () => {
     expect(events.json[0]).toMatchObject({ ok: true });
   });
 
+  it('never lets one school’s UPI ID serve every school', async () => {
+    const make = (b: Record<string, unknown>) => h.c('POST', '/console/v1/integrations/connections', { token: t, body: { provider: 'upi', name: 'School UPI', secrets: {}, ...b } });
+    // Every school's fees going to one school's bank is refused, draft or not.
+    for (const draft of [true, false]) expect((await make({ scope: 'platform', settings: { vpa: 'school@bank', payee: 'Demo School' }, draft })).json.fields.scope).toBeTruthy();
+  });
+
   it('refuses a payment webhook whose signature does not match', async () => {
     const made = await h.c('POST', '/console/v1/integrations/connections', { token: t, body: { provider: 'razorpay', name: 'Razorpay test', scope: 'platform', settings: { keyId: 'rzp_test_1234567890' }, secrets: { keySecret: 's', webhookSecret: 'whsec' } } });
     const url = (await h.c('GET', '/console/v1/integrations', { token: t })).json.connections.find((c: any) => c.id === made.json.id).webhookUrl;

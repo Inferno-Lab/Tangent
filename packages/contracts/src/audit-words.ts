@@ -37,7 +37,7 @@ export const SCHOOL_AUDIT_WORDS: Record<string, string> = localizedLabels({
   'pickup.named': 'Named someone who may collect a child', 'pickup.recorded': 'Recorded a pick-up', 'pickup.removed': 'Removed someone who may collect a child',
   'privacy.consent.withdrawn': 'Took back their privacy consent', 'privacy.consented': 'Agreed to the privacy notice', 'privacy.declined': 'Turned down a data request', 'privacy.done': 'Finished a data request',
   'privacy.exported': 'Downloaded a person’s data', 'privacy.request': 'Added a data request',
-  'receipt.cancel_asked': 'Asked to cancel a receipt', 'reconciliation.resolved': 'Settled an online payment',
+  'receipt.cancel_asked': 'Asked to cancel a receipt', 'reconciliation.resolved': 'Settled an online payment', 'upi.received': 'Found a family’s payment in the bank', 'upi.not_received': 'Did not find a family’s payment in the bank',
   'refund.rejected': 'Turned down a refund', 'refund.requested': 'Asked for a refund', 'refund.sent': 'Sent a refund',
   'report.scheduled': 'Set a report to arrive by email', 'report.unscheduled': 'Stopped a report by email',
   'role.removed': 'Removed a role', 'role.saved': 'Saved a role',

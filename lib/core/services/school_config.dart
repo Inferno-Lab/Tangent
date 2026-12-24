@@ -60,6 +60,9 @@ abstract final class SchoolConfig {
   /// True when the school could not be reached and the app shows the setup it saved last time.
   static final stale = false.obs;
 
+  /// Fees go straight to the school's UPI ID, and the office confirms each one (else the provider's page takes them).
+  static bool payByUpi = false;
+
   static bool has(String module) => modules.contains(module);
 
   /// Whether the school has a feature: a family cannot pay in the app, hand in homework or start a chat without its feature.
@@ -114,6 +117,10 @@ abstract final class SchoolConfig {
     }
     return null;
   }
+
+  /// Whether a family may type how much of its fees it pays in the app (fees.anyAmount); off, each fee is paid whole.
+  /// So too where the server does not say: an older one would leave the typed amount out and charge the whole fee.
+  static bool get anyAmount => _s('fees.anyAmount', false);
 
   static List<Map<String, dynamic>> _list(String key) =>
       [for (final e in (_settings[key] as List?) ?? const []) Map<String, dynamic>.from(e as Map)];
@@ -269,6 +276,7 @@ abstract final class SchoolConfig {
 
   static Future<void> _apply(Map<String, dynamic> json) async {
     _json = json;
+    payByUpi = _json['payBy'] == 'upi';
     // One school name for every screen: the config's, also where the sign-in's brand load did not run (offline, a deep link).
     if (schoolName.trim().isNotEmpty) AppConfig.schoolName = schoolName.trim();
     final names = json['subjects'];

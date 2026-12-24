@@ -97,7 +97,8 @@ export function ConnectionDialog({ c: initial, schools, onClose, onDone }: { c?:
   const def = providerDef(provider);
   const platformOnly = !!def && def.capabilities.every((k) => PLATFORM_CAPABILITIES.includes(k));
   const [name, setName] = useState(c?.name ?? '');
-  const [scope, setScope] = useState<'platform' | 'school'>(c?.scope ?? 'platform');
+  const [picked, setScope] = useState<'platform' | 'school'>(c?.scope ?? 'platform');
+  const scope = def?.schoolOnly ? 'school' : picked;
   const [schoolId, setSchoolId] = useState(c?.schoolId ?? schools[0]?.id ?? '');
   // For one school, its country's usual providers come first.
   const country = scope === 'school' ? schools.find((x) => x.id === schoolId)?.country : undefined;
@@ -149,9 +150,9 @@ export function ConnectionDialog({ c: initial, schools, onClose, onDone }: { c?:
               options={CAPABILITIES.filter((k) => INTEGRATION_PROVIDERS.some((p) => p.key !== 'sandbox' && p.capabilities.includes(k))).map((k) => ({ value: k, label: CAPABILITY_LABELS[k] }))} />
             <SelectField label={tr('console.integrations_page.provider')} value={provider} onChange={setProvider} options={providers.map((p) => ({ value: p.key, label: suggested.has(p.key) ? tr('console.integrations_page.suggested', { name: p.name }) : p.name }))} />
           </div>
-          <Field label={tr('console.integrations_page.name')} value={name} onChange={(x) => { setName(x); setErr((e) => ({ ...e, name: '' })); }} error={err.name} placeholder={def ? tr('console.integrations_page.for_every_school', { name: def.name }) : ''} />
+          <Field label={tr('console.integrations_page.name')} value={name} onChange={(x) => { setName(x); setErr((e) => ({ ...e, name: '' })); }} error={err.name} placeholder={def && !def.schoolOnly ? tr('console.integrations_page.for_every_school', { name: def.name }) : ''} />
           {!platformOnly && <>
-            <Segmented label={tr('console.integrations_page.who_it_serves')} value={scope} onChange={setScope} options={[{ value: 'platform', label: tr('console.integrations_page.every_school_tangent_wide') }, { value: 'school', label: tr('console.integrations_page.one_school') }]} />
+            {!def?.schoolOnly && <Segmented label={tr('console.integrations_page.who_it_serves')} value={scope} onChange={setScope} options={[{ value: 'platform', label: tr('console.integrations_page.every_school_tangent_wide') }, { value: 'school', label: tr('console.integrations_page.one_school') }]} />}
             {scope === 'school' && <SelectField label={tr('console.integrations_page.school')} value={schoolId} onChange={setSchoolId} error={err.schoolId} options={schools.map((s) => ({ value: s.id, label: s.name }))} />}
           </>}
           {platformOnly && <div className="help">{tr('console.integrations_page.tangent_itself_uses_this_so')}</div>}

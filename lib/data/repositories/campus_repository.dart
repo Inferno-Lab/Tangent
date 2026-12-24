@@ -1,7 +1,28 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+/// What a UPI app said: the payment failed, it says paid (only the school's bank can confirm that), nothing certain, or no app opened.
+enum UpiAnswer { failed, paid, unknown, noApp }
+
+/// Reads a UPI app's answer (`txnId=…&Status=SUCCESS&ApprovalRefNo=412345678901…`): apps spell the names and the words their own way.
+({UpiAnswer answer, String utr}) readUpiAnswer(String? raw) {
+  final said = <String, String>{};
+  for (final part in (raw ?? '').split('&')) {
+    final at = part.indexOf('=');
+    if (at > 0) said[part.substring(0, at).trim().toLowerCase()] = part.substring(at + 1).trim();
+  }
+  final status = (said['status'] ?? '').toLowerCase();
+  final number = said['approvalrefno'] ?? '';
+  return (
+    answer: status.startsWith('fail') ? UpiAnswer.failed : status.startsWith('success') ? UpiAnswer.paid : UpiAnswer.unknown,
+    utr: RegExp(r'^\d{12}$').hasMatch(number) ? number : '',
+  );
+}
 
 class FeeRepository {
   FeeRepository(this._remote);
@@ -14,17 +35,39 @@ class FeeRepository {
   }
 
   /// A checkout for what is still owed on [installmentId]: the order's id and the provider's page to open.
-  /// Several installments of the child go in one checkout, paid on one receipt.
-  Future<({String id, String url})> order({required String studentId, required List<String> installmentIds}) async {
-    final body = installmentIds.length == 1 ? null : {'studentId': studentId, 'invoiceIds': installmentIds};
-    final json = Map<String, dynamic>.from(await (body == null
-        ? _remote.post('/fees/${installmentIds.first}/order', {'studentId': studentId})
-        : _remote.post('/fees/order', body)) as Map);
+  /// Several installments of the child go in one checkout, paid on one receipt. [amount] is what the family typed instead: the
+  /// server puts it on these first, then on the child's other fees.
+  Future<({String id, String url})> order({required String studentId, required List<String> installmentIds, num? amount}) async {
+    final by = {'studentId': studentId, 'amount': ?amount, if (SchoolConfig.payByUpi) 'payBy': 'upi'};
+    final json = Map<String, dynamic>.from(await (installmentIds.length == 1
+        ? _remote.post('/fees/${installmentIds.first}/order', by)
+        : _remote.post('/fees/order', {...by, 'invoiceIds': installmentIds})) as Map);
     return (id: json['orderId'] as String, url: json['url'] as String);
   }
 
   /// Opens the provider's checkout in the browser (no payment SDK in the app); false when nothing could open it.
   Future<bool> openCheckout(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication).catchError((Object _) => false);
+
+  static const _upi = MethodChannel('tangent/upi');
+
+  /// Opens the school's `upi://pay` link in Google Pay, or in any UPI app, and gives what that app answered. Android hands the
+  /// answer back; an iPhone never does, so there it is always [UpiAnswer.unknown] once an app opened.
+  Future<({UpiAnswer answer, String utr})> openUpi(String url, {required bool googlePay}) async {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        return readUpiAnswer(await _upi.invokeMethod<String>('pay', {'url': url, 'googlePay': googlePay}));
+      } on PlatformException catch (e) {
+        return (answer: e.code == 'no_app' ? UpiAnswer.noApp : UpiAnswer.unknown, utr: '');
+      }
+    }
+    // Google Pay on an iPhone takes the same link behind its own name: gpay://upi/pay?…
+    final ok = await launchUrl(Uri.parse(googlePay ? 'gpay://${url.replaceFirst('://', '/')}' : url), mode: LaunchMode.externalApplication).catchError((Object _) => false);
+    return (answer: ok ? UpiAnswer.unknown : UpiAnswer.noApp, utr: '');
+  }
+
+  /// Tells the school what the phone says about a UPI order: it failed, or it was paid and this is its 12-digit number ([utr]).
+  Future<void> upiTold(String orderId, {String? utr}) =>
+      _remote.post('/orders/$orderId/upi', utr == null ? {'outcome': 'failed'} : {'outcome': 'paid', 'utr': utr});
 
   /// Where an order stands: `created` until the provider's webhook answers, then `paid` (with its [receipt]), `failed`, or
   /// `review` (paid, but the fee was settled another way meanwhile: the office refunds or receipts it).

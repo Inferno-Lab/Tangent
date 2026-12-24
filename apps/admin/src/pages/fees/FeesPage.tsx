@@ -9,7 +9,7 @@ import { usePageTabs } from '../../app/tabs';
 import { CollectFeeDialog } from './CollectFee';
 import { FeeStructure } from './FeeStructure';
 import { InvoicesPage } from './InvoicesPage';
-import { OnlinePaymentsPage } from './OnlinePaymentsPage';
+import { OnlinePaymentsPage, useUpiChecks } from './OnlinePaymentsPage';
 
 const money = (n: number) => (n >= 100000 ? fmtMoneyShort(n) : fmtMoney(n));
 
@@ -46,6 +46,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
   const earlier = s ? paidOnEarlierBills(s) : 0;
   const rows = overdue.data?.items ?? [];
   const canPay = app.user.permissions.includes('fees.collect');
+  const checks = useUpiChecks(canPay);
   // From a student's record (?collect=<student>): their payment opens straight away.
   useEffect(() => { if (asked && asked !== '1' && canPay) { open.mutate(asked); history.replaceState(null, '', window.location.pathname); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -53,7 +54,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
   return (
     <Page title={t('admin.fees_page.fees')} sub={s ? (s.due ? t('admin.fees_page.of_what_is_due_has', { monthLabel: s.monthLabel, pct: s.pct }) : t('admin.fees_page.nothing_due_in', { monthLabel: s.monthLabel })) : t('admin.fees_page.collections_and_dues')} toast={toast} loading={summary.isLoading}
       error={err ? { message: (err.error as Error).message, retry: () => void err.refetch() } : null}
-      tabs={tabs} filters={<Select compact aria-label={t('admin.fees_page.period')} value={period} onChange={(v) => setPeriod(v as typeof period)} options={[{ value: 'month', label: t('admin.fees_page.this_month') }, { value: 'term', label: t('admin.fees_page.this_term') }, { value: 'year', label: t('admin.fees_page.this_year') }]} />} actions={<>{canPay && <button className="btn pri" onClick={() => setPicking(true)}>{t('admin.fees_page.collect_a_fee')}</button>}</>}
+      tabs={tabs} filters={<Select compact aria-label={t('admin.fees_page.period')} value={period} onChange={(v) => setPeriod(v as typeof period)} options={[{ value: 'month', label: t('admin.fees_page.this_month') }, { value: 'term', label: t('admin.fees_page.this_term') }, { value: 'year', label: t('admin.fees_page.this_year') }]} />} actions={<>{checks.waiting > 0 && <button className="btn" onClick={() => app.go('/fees/online?show=checks')}>{t('admin.fees_page.upi_to_check', { n: checks.waiting })}</button>}{canPay && <button className="btn pri" onClick={() => setPicking(true)}>{t('admin.fees_page.collect_a_fee')}</button>}</>}
       overlays={<>
         {paying && <CollectFeeDialog student={paying} onClose={() => setPaying(null)} onDone={(m) => { setPaying(null); refresh(); say(m); }} />}
         {picking && canPay && !paying && (

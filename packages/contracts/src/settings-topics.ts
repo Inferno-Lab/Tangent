@@ -68,7 +68,7 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
     { key: 'remarks', title: 'Remarks', help: 'The remarks teachers pick from on a report card.', keys: ['exams.remarks'] },
   ],
   fees: [
-    { key: 'paying', title: 'How families pay', help: 'The ways the office takes money, and the fee categories families are in.', keys: ['fees.paymentMethods', 'fees.categories', 'fees.advances', 'fees.bounceCharge'] },
+    { key: 'paying', title: 'How families pay', help: 'The ways the office takes money, and the fee categories families are in.', keys: ['fees.paymentMethods', 'fees.categories', 'fees.advances', 'fees.anyAmount', 'fees.bounceCharge'] },
     { key: 'plans', title: 'Parts and concessions', help: 'How a fee is paid in parts over the year, and what is taken off it for whom.', keys: ['fees.plans', 'fees.concessions', 'fees.concessionsAddUp'] },
     { key: 'late', title: 'Reminders and late fees', help: 'When families are reminded, and what is added when a fee is late.', keys: ['fees.remindDaysBefore', 'fees.reminderDays', 'fees.lateFeePct', 'fees.lateRule'] },
     { key: 'receipts', title: 'Receipts', help: 'How receipts are numbered and what they say at the bottom.', keys: ['fees.receiptPrefix', 'fees.receiptStart', 'fees.receiptNote'] },

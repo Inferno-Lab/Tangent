@@ -33,6 +33,21 @@ export interface RefundRow { id: string; paymentId: string; receiptNo: string; s
 export interface ReconRow { id: string; day: string; providerPaymentId: string; providerAmount: number | null; receiptAmount: number | null; problem: string; resolved: boolean; note: string }
 export interface OnlinePaymentRow { id: string; receiptNo: string; student: string; title: string; amount: number; refunded: number; paidOn: string; method: string; providerPaymentId: string }
 
+// ── Fees paid straight to the school's UPI ID ─────────────────────────────────
+
+/** What the family's phone says after the UPI app: it failed, or it was paid and this is its 12-digit UPI number (UTR). */
+export const UpiTold = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('failed') }),
+  z.object({ outcome: z.literal('paid'), utr: z.string().trim().regex(/^\d{12}$/, 'Type the 12-digit payment number.') }),
+]);
+export type UpiTold = z.infer<typeof UpiTold>;
+/** The office after looking in the bank: the money is there, or it is not (and why, for the family). */
+export const UpiDecide = z.object({ received: z.boolean(), note: z.string().trim().max(200).default('') })
+  .refine((b) => b.received || b.note.length >= 3, { message: 'Say why, in a few words.', path: ['note'] });
+export type UpiDecide = z.input<typeof UpiDecide>;
+export interface UpiCheckRow { id: string; student: string; className: string; titles: string[]; amount: number; utr: string; claimedAt: string;
+  status: 'checking' | 'received' | 'not_received' | 'review'; decidedBy: string | null; decidedAt: string | null; note: string; receiptNo: string | null }
+
 // ── Library ───────────────────────────────────────────────────────────────────
 
 export const BookInput = z.object({

@@ -192,7 +192,8 @@ class DashboardController extends GetxController with Loadable {
         final fees = l.r[1] as FeeAccount?;
         for (final item in fees?.installments ?? const <Installment>[]) {
           final tone = moneyStatus(item);
-          if (tone == MoneyStatus.due || tone == MoneyStatus.overdue) {
+          // A payment the school is still checking asks nothing of the family.
+          if (!item.checking && (tone == MoneyStatus.due || tone == MoneyStatus.overdue)) {
             due.add(DueItem(kind: DueKind.fee, when: item.dueDate, installment: item, childName: name, studentId: id));
             dueTotal += item.due;
           }

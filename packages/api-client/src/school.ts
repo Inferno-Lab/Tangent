@@ -9,7 +9,7 @@ import type { CardBatchRow, SeatingInput, SeatingOptions, ChequeResult, CreditPa
   StudentRow, StudentSummary, StudentViews, TeacherLoad, TeacherOption, TimetableView, TokenPair, VerifyRequest,
   Activation, ImportBatchRow, SetupSection, UploadCreate, UploadRow,
   AlbumInput, AlbumRow, BookInput, BookRow, CopyPut, CopyRow, ScannedBook, BusRouteInput, BusRouteRow, TransportDocsPut, FileKind, FileRow, FileStart, FileUpload, GiveBack, IssueInput, LeaverInput, LibraryView, LoanRow, NewYearInput, OnlinePaymentRow, PhotoRow,
-  PromotionInput, PromotionPreview, ReconRow, RefundRequest, RefundRow, RiderInput, SchoolChannels, TransportView, YearView,
+  PromotionInput, PromotionPreview, ReconRow, UpiCheckRow, UpiDecide, RefundRequest, RefundRow, RiderInput, SchoolChannels, TransportView, YearView,
   StaffDayRow, StaffMarksPut, StaffMonthRow, StaffLeaveRow, StaffLeaveInput, LeaveBalance, LeaveAdjustInput, DiaryInput, DiaryPages, DiaryRow, MeetingInput, MeetingRegister, MeetingRegisterPut, MeetingRow, MeetingSlotRow, MeetingBookInput,
   VisitorInput, VisitorRow, GatePassInput, GatePassRow, PickupInput, PickupPerson, PickupRecord, LateInput, RollCall, CertificateRequest, CertificateRow, CertificateType, CertificateCheck, IdCardsInput,
 } from '@tangent/contracts';
@@ -310,6 +310,8 @@ export function schoolApi(h: Http) {
       refunds: () => h.get<RefundRow[]>('/v1/fees/refunds'),
       refund: (b: RefundRequest) => h.post<RefundRow>('/v1/fees/refunds', b),
       decide: (id: string, approve: boolean, note = '') => h.post<RefundRow>(`/v1/fees/refunds/${id}/decide`, { approve, note }),
+      upi: () => h.get<UpiCheckRow[]>('/v1/fees/upi'),
+      upiDecide: (id: string, b: UpiDecide) => h.post<UpiCheckRow>(`/v1/fees/upi/${id}/decide`, b),
       reconciliation: () => h.get<ReconRow[]>('/v1/fees/reconciliation'),
       resolve: (id: string, note: string) => h.post<void>(`/v1/fees/reconciliation/${id}/resolve`, { note }),
       receipt: (paymentId: string) => h.blob(`/v1/fees/payments/${paymentId}/receipt.pdf`),

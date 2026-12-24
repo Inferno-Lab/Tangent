@@ -3,7 +3,7 @@ import { nextNumber, newId } from '@tangent/db';
 import { taxRateOn, type ApprovalKind, type ChequeResult, type CreditPayBack, type FeeCredit, type ReceiptCreate, type ReceiptDone, type Concession, type ConcessionPut, type ConcessionRow, type LateRule, fmtDate, schoolCurrency, roundToCurrency, roundMoney, currencyDigits, fmtMoney, addDays, dayName, dayMonth, schoolToday, type FeeHead, type FeeHeadsPut, type FeeSummary, type InvoiceDetail, type InvoiceRow, type PaymentCreate, type ReceiptCancel, type WaiverRequest, type ReceiptTax, receiptTax, tx } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { approvalText, keep } from './approval-text.js';
-import { SIBLINGS_SQL, ownHead, reprice, settleCredit } from './billing.js';
+import { BEING_CHECKED, SIBLINGS_SQL, ownHead, reprice, settleCredit } from './billing.js';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
 
@@ -229,9 +229,10 @@ export class FeesService {
   /**
    * A receipt: one number for every bill it pays (a student's, or a family's), each line taxed as its fee head is, and anything
    * paid beyond them kept as the student's credit. A cheque's lines wait to clear. Paid by "credit", the lines draw on the
-   * student's credit instead of new money.
+   * student's credit instead of new money. `online` is money that came through the app: with its provider's ID when the provider
+   * said so, without one when the office found it in the bank (then it is that person's receipt, cancelled like any other).
    */
-  async receipt(t: TenantCtx, user: { id: string; name: string }, b: ReceiptCreate, online?: { providerPaymentId: string }): Promise<ReceiptDone> {
+  async receipt(t: TenantCtx, user: { id: string; name: string }, b: ReceiptCreate, online?: { providerPaymentId?: string }): Promise<ReceiptDone> {
     const credit = b.method === 'credit';
     if (!credit && !online) await this.checkMethod(t, b.method);
     if (b.toCredit > 0 && (credit || !(await this.settings.value<boolean>(t, 'fees.advances', true)))) throw new ApiError('validation', tx('The school takes only what is due.'), { fields: { toCredit: tx('Take only what is due.') } });
@@ -275,7 +276,7 @@ export class FeesService {
       for (const [i, l] of b.lines.entries()) {
         const tax = await this.tax(t, bills.find((x) => x.id === l.invoiceId)!.head, l.amount);
         await client.query('insert into payments (id, invoice_id, amount, method, reference, receipt_no, paid_on, recorded_by, tax, provider_payment_id, status, bank) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
-          [ids[i], l.invoiceId, l.amount, b.method, b.reference ?? null, receiptNo, schoolToday(), online ? null : user.id, tax ? JSON.stringify(tax) : null, online?.providerPaymentId ?? null, status, b.bank ?? '']);
+          [ids[i], l.invoiceId, l.amount, b.method, b.reference ?? null, receiptNo, schoolToday(), online?.providerPaymentId ? null : user.id, tax ? JSON.stringify(tax) : null, online?.providerPaymentId ?? null, status, b.bank ?? '']);
       }
       if (credit) await client.query('insert into fee_credits (id, student_id, amount, receipt_no, note, by_name) values ($1,$2,$3,$4,$5,$6)', [newId('fcr'), b.studentId, -total, receiptNo, 'used', user.name]);
       if (b.toCredit > 0) {
@@ -290,7 +291,7 @@ export class FeesService {
     } finally {
       client.release();
     }
-    await this.audit.record(t, { actorId: online ? null : user.id, actorName: user.name, action: 'payment.recorded', entity: 'receipt', entityId: receiptNo, detail: { amount: total, credit: b.toCredit, receipt: receiptNo, lines: b.lines.length } });
+    await this.audit.record(t, { actorId: online?.providerPaymentId ? null : user.id, actorName: user.name, action: 'payment.recorded', entity: 'receipt', entityId: receiptNo, detail: { amount: total, credit: b.toCredit, receipt: receiptNo, lines: b.lines.length } });
     // The receipt goes to whoever gets the bills of each child on it, by email too where the school sends it so.
     const g = await t.pool.query<{ phone: string | null; email: string | null }>('select distinct g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = any($1) and sg.gets_bills', [students.length ? students : [b.studentId]]);
     const all = roundMoney(total + b.toCredit);
@@ -385,7 +386,7 @@ export class FeesService {
       const { rows } = await t.pool.query<{ id: string; phone: string | null; email: string | null; name: string }>(
         `select i.id, g.phone, g.email, s.name from fee_invoices i join students s on s.id = i.student_id and s.status = 'active'
          join student_guardians sg on sg.student_id = s.id and sg.gets_bills join guardians g on g.id = sg.guardian_id
-         where i.due_on = $1::date - $2::int and invoice_owed(i) > 0
+         where i.due_on = $1::date - $2::int and invoice_owed(i) > 0 and not ${BEING_CHECKED}
            and not exists (select 1 from fee_reminders r where r.invoice_id = i.id and r.day = $1::date)`, [day, d]);
       for (const id of new Set(rows.map((r) => r.id))) await t.pool.query('insert into fee_reminders (invoice_id, day) values ($1,$2) on conflict do nothing', [id, day]);
       sent += await this.messenger.notify(t, d > 0 ? 'fees.overdue' : 'fees.reminder', rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { student: r.name } })));
@@ -408,7 +409,7 @@ export class FeesService {
     const { rows } = await t.pool.query<{ id: string; student_id: string; title: string; head: string; due_on: string; owed: number }>(
       `select i.id, i.student_id, i.title, i.head, i.due_on::text, invoice_owed(i) owed
        from fee_invoices i join students s on s.id = i.student_id and s.status = 'active'
-       where i.due_on + $2::int < $1::date and i.head <> 'fine' and ($3::text[] = '{}' or i.head = any($3))`, [day, rule.graceDays, rule.heads]);
+       where i.due_on + $2::int < $1::date and i.head <> 'fine' and ($3::text[] = '{}' or i.head = any($3)) and not ${BEING_CHECKED}`, [day, rule.graceDays, rule.heads]);
     const smallest = 1 / 10 ** currencyDigits(schoolCurrency());
     let n = 0;
     for (const r of rows.filter((x) => Number(x.owed) > 0)) {
@@ -461,7 +462,7 @@ export class FeesService {
     if (ids === 'overdue') {
       ids = (await t.pool.query<{ id: string }>(
         `select distinct i.student_id id from fee_invoices i join students s on s.id = i.student_id and s.status = 'active'
-         where i.due_on < $1 and invoice_owed(i) > 0`, [schoolToday()])).rows.map((r) => r.id);
+         where i.due_on < $1 and invoice_owed(i) > 0 and not ${BEING_CHECKED}`, [schoolToday()])).rows.map((r) => r.id);
     }
     // A family that owes a fee already past its day is told it is overdue, not that it is coming up.
     const { rows } = await t.pool.query<{ phone: string | null; email: string | null; name: string; late: boolean }>(

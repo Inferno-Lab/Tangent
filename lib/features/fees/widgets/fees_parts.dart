@@ -53,7 +53,7 @@ class FeesBody extends StatelessWidget {
             onChanged: (i) => controller.showPaid.value = i == 1,
           ),
           if (!paidTab) ..._toPay(context, open) else ..._paid(context, receipts),
-          if (!paidTab && next != null) ...[const SizedBox(height: 20), Rise(index: 3, child: _Reminder(next: next))],
+          if (!paidTab && next != null && !next.checking) ...[const SizedBox(height: 20), Rise(index: 3, child: _Reminder(next: next))],
         ],
       );
     });
@@ -80,15 +80,23 @@ class FeesBody extends StatelessWidget {
               for (final i in items)
                 _Row(
                   title: i.title,
-                  line: i.due < i.amount
+                  line: i.checking
+                      ? 'fees.checking'.trp({'number': i.check!.utr})
+                      : i.check != null
+                      ? 'fees.not_received'.trp({'reason': i.check!.note})
+                      : i.due < i.amount
                       ? 'fees.part_paid'.trp({'paid': Formatters.money(i.amount - i.due), 'total': Formatters.money(i.amount)})
                       : i.full == null
                       ? null
                       : 'fees.after_concession'.trp({'full': Formatters.money(i.full!), 'concession': i.concession}),
                   amount: i.due,
                   say: 'fees.pay_row'.trp({'title': i.title, 'amount': Formatters.money(i.due)}),
-                  end: online ? Icon(PhosphorIconsBold.caretRight, size: 16, color: c.ink3) : null,
-                  onTap: online ? () => unawaited(openPaySheet(i)) : null,
+                  end: i.checking
+                      ? Icon(PhosphorIconsRegular.hourglassMedium, size: 20, color: c.ink3)
+                      : online
+                      ? Icon(PhosphorIconsBold.caretRight, size: 16, color: c.ink3)
+                      : null,
+                  onTap: online && !i.checking ? () => unawaited(openPaySheet(i)) : null,
                 ),
             ],
           ),
@@ -161,6 +169,7 @@ class _NextCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.app;
     final next = this.next;
+    final payable = [for (final i in open) if (!i.checking) i];
     final soft = c.onDeep.withValues(alpha: .78);
     return Semantics(
       container: true,
@@ -200,7 +209,7 @@ class _NextCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(_when(next), style: context.type.b.copyWith(color: soft)),
               const SizedBox(height: 20),
-              if (SchoolConfig.hasFeature('fees.onlinePayment')) ...[
+              if (SchoolConfig.hasFeature('fees.onlinePayment') && !next.checking) ...[
                 Btn(
                   'fees.pay_amount'.trp({'amount': Formatters.money(next.due)}),
                   kind: BtnKind.bright,
@@ -210,17 +219,17 @@ class _NextCard extends StatelessWidget {
                   onPressed: () => unawaited(openPaySheet(next)),
                 ),
                 // Everything still due, in one checkout and on one receipt.
-                if (open.length > 1)
+                if (payable.length > 1)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   // The card's own colour: a second, quieter way under the bright one.
                   child: Btn(
-                    'fees.pay_all'.trp({'amount': Formatters.money(open.fold<num>(0, (a, i) => a + i.due))}),
+                    'fees.pay_all'.trp({'amount': Formatters.money(payable.fold<num>(0, (a, i) => a + i.due))}),
                     kind: BtnKind.ink,
                     expand: true,
                     height: 48,
                     pill: true,
-                    onPressed: () => unawaited(openPaySheetFor(open)),
+                    onPressed: () => unawaited(openPaySheetFor(payable)),
                   ),
                 ),
               ] else
@@ -230,9 +239,9 @@ class _NextCard extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(PhosphorIconsRegular.storefront, size: 20, color: c.onDeep),
+                      Icon(next.checking ? PhosphorIconsRegular.hourglassMedium : PhosphorIconsRegular.storefront, size: 20, color: c.onDeep),
                       const SizedBox(width: 12),
-                      Expanded(child: Text('fees.at_office'.tr, style: context.type.b.copyWith(color: c.onDeep))),
+                      Expanded(child: Text(next.checking ? 'fees.checking_line'.tr : 'fees.at_office'.tr, style: context.type.b.copyWith(color: c.onDeep))),
                     ],
                   ),
                 ),

@@ -4128,5 +4128,18 @@
  "Works independently": "अपने आप काम करता है",
  "Follows directions": "निर्देश मानता है",
  "Shows respect for others": "दूसरों का सम्मान करता है",
- "Learning behaviors": "सीखने की आदतें"
+ "Learning behaviors": "सीखने की आदतें",
+ "A payment the school did not find": "पेमेंट जो स्कूल को नहीं मिला",
+ "Did not find a family’s payment in the bank": "बैंक में परिवार का पेमेंट नहीं मिला",
+ "Found a family’s payment in the bank": "बैंक में परिवार का पेमेंट मिल गया",
+ "The school did not find your payment of {amount} (number {number}): {reason}. Check the number in the app you paid with and send it again in the {app} app.": "स्कूल को आपका {amount} का पेमेंट (नंबर {number}) नहीं मिला: {reason}। जिस ऐप से पेमेंट किया उसमें नंबर देखें और {app} ऐप में फिर से भेजें।",
+ "The school has already answered this payment.": "स्कूल इस पेमेंट का जवाब दे चुका है।",
+ "The school is already checking a payment for this fee.": "स्कूल इस फ़ीस का पेमेंट पहले से देख रहा है।",
+ "This payment has already been answered.": "इस पेमेंट का जवाब पहले ही दिया जा चुका है।",
+ "This payment number was already used for a fee.": "यह पेमेंट नंबर पहले ही किसी फ़ीस के लिए दिया जा चुका है।",
+ "Type the 12-digit payment number.": "12 अंकों का पेमेंट नंबर लिखें।",
+ "Families may pay any amount in the app": "परिवार ऐप में अपनी मर्ज़ी की रक़म भर सकते हैं",
+ "On: a family can type how much it pays, part of a fee or the next fees too. Off: each fee is paid whole.": "चालू: परिवार लिख सकता है कि कितना भरना है, फ़ीस का हिस्सा या अगली फ़ीस भी। बंद: हर फ़ीस पूरी भरनी होती है।",
+ "The school takes each fee whole.": "स्कूल हर फ़ीस पूरी लेता है।",
+ "Enter an amount": "रक़म लिखें"
 }

@@ -7,9 +7,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/middlewares.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/widgets/sheets.dart';
+import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
@@ -27,9 +30,9 @@ class _Browser extends FeeRepository {
   var orders = 0;
 
   @override
-  Future<({String id, String url})> order({required String studentId, required List<String> installmentIds}) {
+  Future<({String id, String url})> order({required String studentId, required List<String> installmentIds, num? amount}) {
     orders++;
-    return super.order(studentId: studentId, installmentIds: installmentIds);
+    return super.order(studentId: studentId, installmentIds: installmentIds, amount: amount);
   }
 
   @override
@@ -37,6 +40,28 @@ class _Browser extends FeeRepository {
     opened.add(url);
     return true;
   }
+}
+
+/// A school paid on its own UPI ID: the phone's payment app is faked, answering each payment in turn, and what the school is told is kept.
+class _UpiPhone extends FeeRepository {
+  _UpiPhone(super.remote, this.answers);
+
+  final List<({UpiAnswer answer, String utr})> answers;
+  final told = <(String, String?)>[];
+  final amounts = <num?>[];
+  var orders = 0;
+
+  @override
+  Future<({String id, String url})> order({required String studentId, required List<String> installmentIds, num? amount}) async {
+    amounts.add(amount);
+    return (id: 'ord_${++orders}', url: 'upi://pay?pa=school@bank');
+  }
+
+  @override
+  Future<({UpiAnswer answer, String utr})> openUpi(String url, {required bool googlePay}) async => answers.removeAt(0);
+
+  @override
+  Future<void> upiTold(String orderId, {String? utr}) async => told.add((orderId, utr));
 }
 
 /// What the family chooses on the provider's test checkout (no money moves): the provider then tells the school.
@@ -53,6 +78,7 @@ Future<void> answer(String url, String outcome) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late _Browser browser;
+  late _UpiPhone upi;
 
   setUp(() async {
     await bootLive();
@@ -83,13 +109,14 @@ void main() {
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   }
 
-  Future<FeesController> openSheet(WidgetTester tester) async {
+  Future<FeesController> openSheet(WidgetTester tester, [FeeRepository Function(RemoteDataSource)? phone]) async {
     await real(tester, () => signIn(UserRole.parent));
     // The accountant bills a fee that is still to pay (a family may have paid everything the old system billed).
     final due = DateTime.now().add(const Duration(days: 10)).toIso8601String().substring(0, 10);
     await real(tester, () => admin('POST', '/v1/students/assign-fee', {'ids': [childId], 'head': 'tuition', 'title': 'Science fair kit', 'amount': 750, 'dueOn': due}, 'accountant'));
     Get.delete<FeeRepository>(force: true);
-    browser = Get.put<FeeRepository>(_Browser(Get.find<RemoteDataSource>()), permanent: true) as _Browser;
+    final repo = Get.put<FeeRepository>((phone ?? _Browser.new)(Get.find<RemoteDataSource>()), permanent: true);
+    if (repo is _Browser) browser = repo;
     final fees = await put<FeesController>(tester, FeesController.new);
     // As main does: links are looked at before the app's navigator, once the app is up.
     DeepLinks.booted = true;
@@ -104,7 +131,16 @@ void main() {
     return fees;
   }
 
+  Future<FeesController> openUpiSheet(WidgetTester tester, List<({UpiAnswer answer, String utr})> answers) {
+    return openSheet(tester, (remote) {
+      SchoolConfig.payByUpi = true;
+      return upi = _UpiPhone(remote, answers);
+    });
+  }
+
   Future<void> flick(WidgetTester tester) async {
+    await tester.ensureVisible(find.textContaining('Slide to pay').first);
+    await tester.pumpAndSettle();
     await tester.timedDrag(find.textContaining('Slide to pay').first, const Offset(160, 0), const Duration(milliseconds: 120));
     await settle(tester);
   }
@@ -156,6 +192,84 @@ void main() {
     expect(find.byType(PaySheet), findsOneWidget);
     expect(find.textContaining('Slide to pay'), findsWidgets);
     await tester.pump(const Duration(seconds: 10)); // the failure's toast closes itself
+  });
+
+  group('straight to the school’s UPI ID', () {
+    tearDown(() => SchoolConfig.payByUpi = false);
+
+    testWidgets('a failure is said and frees the slide; a success goes to the office with its number, never to a receipt', (tester) async {
+      final fees = await openUpiSheet(tester, [(answer: UpiAnswer.failed, utr: ''), (answer: UpiAnswer.paid, utr: '412345678901')]);
+      await flick(tester);
+      expect(upi.told, [('ord_1', null)]);
+      expect(find.byType(PaySheet), findsOneWidget);
+      await flick(tester);
+      // A new order after a failure: the bank takes one reference once.
+      expect(upi.told.last, ('ord_2', '412345678901'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PaySheet), findsNothing);
+      expect(fees.confirmed.value, isNull);
+      expect(Get.currentRoute, isNot(AppRoutes.receipt));
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
+    });
+
+    testWidgets('no answer asks for the payment’s number, whole, and sends it with the same order', (tester) async {
+      await openUpiSheet(tester, [(answer: UpiAnswer.unknown, utr: '')]);
+      expect(find.byType(Field), findsNothing);
+      await flick(tester);
+      expect(upi.told, isEmpty);
+      await tester.enterText(find.byType(Field), '4123');
+      await tester.ensureVisible(find.text('Send to the school'));
+      await tester.tap(find.text('Send to the school'));
+      await tester.pumpAndSettle();
+      expect(find.text('Type all 12 digits.'), findsOneWidget);
+      await tester.enterText(find.byType(Field), '412345678901');
+      await tester.tap(find.text('Send to the school'));
+      await settle(tester);
+      expect(upi.told, [('ord_1', '412345678901')]);
+      await tester.pumpAndSettle();
+      expect(find.byType(PaySheet), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
+    });
+  });
+
+  testWidgets('a family types its own amount: checked, sent with the order, and never more than it owes', (tester) async {
+    final fees = await openUpiSheet(tester, [for (var i = 0; i < 2; i++) (answer: UpiAnswer.unknown, utr: '')]);
+    addTearDown(() => SchoolConfig.payByUpi = false);
+    await tester.tap(find.text('Pay another amount'));
+    await tester.pumpAndSettle();
+    await flick(tester);
+    expect(find.text('Type how much you want to pay.'), findsOneWidget);
+    await tester.enterText(find.byType(Field), '${fees.mostToPay + 1}');
+    await flick(tester);
+    expect(find.textContaining('You can pay up to'), findsOneWidget);
+    expect(upi.amounts, isEmpty);
+    // However long the amount, the slide's words stay clear of its thumb.
+    expect(tester.getRect(find.textContaining('Slide to pay')).left, greaterThan(tester.getRect(find.byIcon(PhosphorIconsBold.caretRight)).right));
+    await tester.enterText(find.byType(Field), '100.50');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('will be left to pay'), findsOneWidget);
+    await flick(tester);
+    expect(upi.amounts, [100.5]);
+    // The payment's number is asked for now; another amount is another order.
+    await tester.enterText(find.byType(Field).first, '200');
+    await flick(tester);
+    expect(upi.amounts, [100.5, 200]);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a school that takes each fee whole offers no other amount', (tester) async {
+    await openSheet(tester);
+    expect(find.text('Pay another amount'), findsOneWidget);
+    // Off, or a server too old to know of it, which would charge the whole fee whatever was typed.
+    for (final settings in [{'fees.anyAmount': false}, <String, dynamic>{}]) {
+      SchoolConfig.debugSettings = settings;
+      Get.back<void>();
+      await tester.pumpAndSettle();
+      unawaited(showSheet<void>(PaySheet(items: [Get.find<FeesController>().next!])));
+      await tester.pumpAndSettle();
+      expect(find.text('Pay another amount'), findsNothing);
+    }
   });
 
   testWidgets('a short slow drag springs back without paying', (tester) async {

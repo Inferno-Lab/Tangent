@@ -165,12 +165,15 @@ export async function billChoices(t: TenantCtx, settings: SettingsService, stude
   return n + (gone.rowCount ?? 0);
 }
 
+/** A bill (`i`) whose family says it is paid by UPI and the office has not looked yet: no reminder, late fee or second payment meanwhile. */
+export const BEING_CHECKED = "exists (select 1 from payment_orders o where o.status = 'checking' and o.lines @> jsonb_build_array(jsonb_build_object('invoiceId', i.id)))";
+
 /** What a student is still to pay (bills not yet due, with nothing paid and no checkout open) is worked out again, after a concession was given or taken back or their category changed. */
 export async function reprice(t: TenantCtx, settings: SettingsService, studentId: string): Promise<number> {
   const open = (await t.pool.query<{ id: string; head: string; title: string; structure_id: string; amount: number; full: number | null }>(
     `select i.id, i.head, i.title, i.structure_id, i.amount::float8 amount, i.full_amount::float8 "full" from fee_invoices i
      where i.student_id = $1 and i.structure_id is not null and i.waived_amount = 0 and i.due_on >= $2 and not exists (select 1 from payments p where p.invoice_id = i.id)
-       and not exists (select 1 from payment_orders o where (o.invoice_id = i.id or o.lines @> jsonb_build_array(jsonb_build_object('invoiceId', i.id))) and o.status in ('created','review') and o.created_at > now() - interval '1 day')`, [studentId, schoolToday()])).rows;
+       and not exists (select 1 from payment_orders o where (o.invoice_id = i.id or o.lines @> jsonb_build_array(jsonb_build_object('invoiceId', i.id))) and (o.status = 'checking' or (o.status in ('created','review') and o.created_at > now() - interval '1 day')))`, [studentId, schoolToday()])).rows;
   if (!open.length) return 0;
   const r = await rules(t, settings), who = (await payers(t, [studentId])).get(studentId);
   if (!who) return 0;

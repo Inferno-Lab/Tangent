@@ -16,7 +16,7 @@ export { PlatformHub };
 
 const iso = (d: Date | null | undefined) => (d ? new Date(d).toISOString() : null);
 // Payment checks make and cancel a link each time: their health comes from webhooks and real payments instead.
-const NO_HEALTH_PROBE = new Set(['razorpay', 'cashfree', 'sandbox']);
+const NO_HEALTH_PROBE = new Set(['razorpay', 'cashfree', 'upi', 'sandbox']);
 
 /** Connections, routes and templates for every third party, all from the console (schools configure nothing). */
 @Injectable()
@@ -102,6 +102,8 @@ export class Integrations implements OnModuleInit {
 
   async create(me: ConsoleUser, b: ConnectionInput): Promise<string> {
     if (b.scope === 'school' && providerDef(b.provider)?.capabilities.every((c) => PLATFORM_CAPABILITIES.includes(c))) throw new ApiError('validation', 'This serves Tangent itself, so it is a Tangent-wide connection.', { fields: { scope: 'Tangent-wide only.' } });
+    // Fees paid to one school's bank must never be the way every school's families pay.
+    if (b.scope === 'platform' && providerDef(b.provider)?.schoolOnly) throw new ApiError('validation', 'This belongs to one school: choose the school.', { fields: { scope: 'One school only.' } });
     if (b.scope === 'school' && !b.schoolId) throw new ApiError('validation', 'Choose the school this connection belongs to.', { fields: { schoolId: 'Choose a school.' } });
     if (b.schoolId && !(await this.db.pool.query('select 1 from schools where id = $1 and deleted_at is null', [b.schoolId])).rowCount) throw notFound('That school');
     if (!b.draft) this.check(b.provider, b.settings, b.secrets ?? {});

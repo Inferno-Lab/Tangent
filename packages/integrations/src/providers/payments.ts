@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { basic, call } from '../http.js';
-import type { Adapter, Ctx, InboundRequest, PaymentEvent } from '../types.js';
-import { currencyDigits } from '@tangent/contracts';
+import { ProviderError, type Adapter, type Ctx, type InboundRequest, type PaymentEvent } from '../types.js';
+import { currencyDigits, fieldProblem, providerDef } from '@tangent/contracts';
 
 const s = (c: Ctx, k: string) => String(c.route[k] ?? c.settings[k] ?? '');
 const header = (r: InboundRequest, k: string) => { const v = r.headers[k]; return Array.isArray(v) ? v[0] : v; };
@@ -112,5 +112,31 @@ export const cashfree: Adapter = {
       payments.push({ kind: 'refunded', reference: '', providerPaymentId: `${d.refund.order_id}:${d.refund.cf_payment_id ?? ''}`, amountMinor: Math.round(Number(d.refund.refund_amount) * 100), refundId: d.refund.refund_id });
     }
     return { ok: true, summary: `${b?.type ?? 'event'}`, payments };
+  },
+};
+
+/**
+ * The school's own UPI ID: `upi://pay` opens Google Pay or any UPI app with the amount filled in, and the money goes straight to
+ * the school's bank. No company is in between, so nothing calls back: the office confirms each payment (PaymentsAdapter.direct).
+ */
+export const upi: Adapter = {
+  payments: {
+    direct: true,
+    async createLink(c, i) {
+      if (i.currency !== 'INR') throw new ProviderError('UPI takes only Indian rupees.', true);
+      // The reference is letters and digits, at most 35 (NPCI's linking rules): the order's id without the school.
+      const tr = i.reference.split(':').pop()!.replace(/[^A-Za-z0-9]/g, '').slice(0, 35);
+      const note = i.description.normalize('NFKD').replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/ +/g, ' ').trim().slice(0, 50) || 'School fee';
+      const q: [string, string][] = [['pa', s(c, 'vpa')], ['pn', s(c, 'payee')], ...(s(c, 'merchantCode') ? [['mc', s(c, 'merchantCode')] as [string, string]] : []),
+        ['tr', tr], ['tn', note], ['am', (i.amountMinor / 100).toFixed(2)], ['cu', 'INR']];
+      // Spaces as %20: some UPI apps show a "+" as it is.
+      return { linkId: tr, url: `upi://pay?${q.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}` };
+    },
+    async refund() { throw new ProviderError('Money paid to the school’s UPI ID is sent back from the school’s bank, not from here.', true); },
+  },
+  async test(c) {
+    const field = providerDef('upi')!.fields.find((f) => f.key === 'vpa')!;
+    const problem = fieldProblem(field, s(c, 'vpa'));
+    return problem ? { ok: false, detail: problem } : { ok: true, detail: `${s(c, 'vpa')} is written correctly. Only a payment shows that it is the school’s: pay a small fee once and find it in the school’s bank.` };
   },
 };

@@ -24,6 +24,25 @@ enum RsvpStatus {
   cant,
 }
 
+/// A fee the family paid straight to the school's UPI ID: the office is looking for the money in the bank, or did not find it.
+@JsonSerializable()
+class FeeCheck {
+  const FeeCheck({required this.status, this.utr = '', this.note = ''});
+
+  factory FeeCheck.fromJson(Map<String, dynamic> json) => _$FeeCheckFromJson(json);
+
+  /// `checking` or `not_received`.
+  final String status;
+  @JsonKey(defaultValue: '')
+  final String utr;
+
+  /// Why the office says it did not come.
+  @JsonKey(defaultValue: '')
+  final String note;
+
+  Map<String, dynamic> toJson() => _$FeeCheckToJson(this);
+}
+
 @JsonSerializable()
 class Installment {
   const Installment({
@@ -38,6 +57,7 @@ class Installment {
     this.balance,
     this.full,
     this.concession = '',
+    this.check,
   });
 
   factory Installment.fromJson(Map<String, dynamic> json) =>
@@ -60,6 +80,11 @@ class Installment {
   final num? full;
   @JsonKey(defaultValue: '')
   final String concession;
+
+  final FeeCheck? check;
+
+  /// The school is looking for this payment in its bank: nothing to pay meanwhile.
+  bool get checking => !paid && check?.status == 'checking';
 
   /// What the family still owes on it: what Pay charges.
   num get due => paid ? 0 : (balance ?? amount);
@@ -85,6 +110,7 @@ class Installment {
       balance: balance,
       full: full,
       concession: concession,
+      check: check,
     );
   }
 

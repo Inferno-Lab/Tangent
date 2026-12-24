@@ -303,6 +303,8 @@ export const SchoolSettingsSchema = z.object({
   'fees.categories': schoolList([], 0, 20),
   /** Money paid beyond the bills is kept as the student's credit (off: the desk takes only what is due). */
   'fees.advances': z.boolean().default(true),
+  /** A family may type how much it pays in the app: part of a fee, or the next fees too (off: each fee is paid whole). */
+  'fees.anyAmount': z.boolean().default(true),
   /** What a bounced cheque costs the family, billed as a fine (0: nothing). */
   'fees.bounceCharge': MoneyOrZero().default(0),
   /** The ways a fee is paid in parts over the year; a fee of the structure names one, or is due in one go. */
@@ -667,6 +669,8 @@ export interface EffectiveConfig {
   limits: EntitlementDoc['limits'];
   /** The app: which roles may sign in, and each role's dock, Home cards and quick buttons, already limited to what the school has. */
   app: { roles: AppRoleKey[]; layout: Record<AppRoleKey, AppLayout> };
+  /** How a family pays in the app: on the provider's page, or straight to the school's UPI ID, which the office then checks. */
+  payBy?: 'page' | 'upi';
   /** The timetable's days (mon… / mon-a… / d1…), and for a cycle that is not weekly each nearby date's day (the apps' config only). */
   timetable?: { keys: string[]; dates: Record<string, string> | null };
   /** The dates from two weeks back to two months ahead the school is closed for students: its week's rules, holidays, staff days (the apps' config only). */

@@ -1,5 +1,7 @@
 import { ROLE_TEMPLATES, addDays, schoolToday, taxYearOf, taxYearSpan } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { HubService } from '../src/school/hub.service.js';
+import { PaymentsService } from '../src/school/payments.service.js';
 import { startHarness, type Harness } from './harness.js';
 
 let h: Harness;
@@ -352,6 +354,113 @@ describe('money, notices, events', () => {
     await h.setSettings({ 'fees.refundApprovalAbove': 5000 });
     expect((await f(parent, `/students/${aarav}/fees`)).json.installments.length).toBeGreaterThan(0);
   });
+  it('takes the amount a family types: part of a fee, or on to the next ones, never more than it owes', async () => {
+    for (const [title, dueOn] of [['Any one', '2098-01-01'], ['Any two', '2098-02-01']]) expect((await h.call('POST', '/v1/students/assign-fee', { token: admin, body: { ids: [aarav], head: 'lab', title, amount: 900, dueOn } })).status).toBe(200);
+    const bills = async () => (await f(parent, `/students/${aarav}/fees`)).json.installments;
+    const bill = async (title: string) => (await bills()).find((i: any) => i.title === title);
+    const [one, two] = [await bill('Any one'), await bill('Any two')];
+    const order = (id: string, amount?: number) => post(parent, `/fees/${id}/order`, { studentId: aarav, ...(amount === undefined ? {} : { amount }) });
+    const pay = async (id: string, amount: number) => {
+      const o = await order(id, amount);
+      expect(o.json).toMatchObject({ amount });
+      await h.app.get(PaymentsService).apply({ kind: 'paid', reference: `${h.slug}:${o.json.orderId}`, providerPaymentId: `pay_any_${o.json.orderId}`, amountMinor: Math.round(amount * 100), method: 'card' } as never);
+      return (await f(parent, `/orders/${o.json.orderId}`)).json;
+    };
+    // Part of a fee: a receipt for what came, and the rest still owed.
+    expect(await pay(one.id, 250.5)).toMatchObject({ status: 'paid', receipt: { amount: 250.5, title: 'Any one' } });
+    expect(await bill('Any one')).toMatchObject({ paid: false, balance: 649.5 });
+    // More than the fee it opened: that fee first, then the child's other bills by due date.
+    const others = (await bills()).filter((i: any) => !i.paid && i.id !== two.id);
+    const more = await pay(two.id, 900 + others[0].balance);
+    expect(more.receipt.lines.map((l: any) => l.amount).sort()).toEqual([900, others[0].balance].sort());
+    expect(await bill('Any two')).toMatchObject({ paid: true });
+    expect((await bills()).find((i: any) => i.id === others[0].id).paid).toBe(true);
+    const open = (await bills()).filter((i: any) => !i.paid);
+    const all = open.reduce((a: number, i: any) => a + i.balance, 0);
+    expect((await order(open[0].id, all + 1)).json.fields.amount).toMatch(/At most/);
+    for (const bad of [0, -5, 'ten']) expect((await order(open[0].id, bad as number)).status).toBe(400);
+    // A school that takes each fee whole: another amount is refused, the whole fee is not.
+    await h.setSettings({ 'fees.anyAmount': false });
+    try {
+      expect((await order(open[0].id, 1)).json.fields.amount).toMatch(/whole/);
+      expect((await order(open[0].id, open[0].balance)).status).toBe(200);
+      expect((await order(open[0].id)).json.amount).toBe(open[0].balance);
+    } finally {
+      await h.setSettings({ 'fees.anyAmount': true });
+    }
+  });
+  it('takes a fee straight to the school’s UPI ID, and pays it only once the office found the money', async () => {
+    const school = (await h.registry.query('select id from schools where slug = $1', [h.slug])).rows[0].id;
+    await h.registry.query(`insert into integration_connections (id, provider, name, scope, school_id, state, settings, hook_token, created_by)
+      values ('con_upi', 'upi', 'School UPI', 'school', $1, 'live', $2, 'tok_upi', 'test')`, [school, JSON.stringify({ vpa: 'school@bank', payee: 'Sunrise Valley School' })]);
+    await h.registry.query("insert into integration_routes (id, capability, school_id, connection_id) values ('rte_upi', 'payments', $1, 'con_upi')", [school]);
+    h.app.get(HubService).hub.forget();
+    try {
+      expect((await h.call('GET', '/v1/config', { token: parent })).json.payBy).toBe('upi');
+      for (const title of ['UPI one', 'UPI two', 'UPI three']) expect((await h.call('POST', '/v1/students/assign-fee', { token: admin, body: { ids: [aarav], head: 'lab', title, amount: 700, dueOn: '2099-04-01' } })).status).toBe(200);
+      const bill = async (title: string) => (await f(parent, `/students/${aarav}/fees`)).json.installments.find((i: any) => i.title === title);
+      const [one, two, three] = [await bill('UPI one'), await bill('UPI two'), await bill('UPI three')];
+      const order = (ids: string[]) => post(parent, '/fees/order', { studentId: aarav, invoiceIds: ids, payBy: 'upi' });
+      const told = (id: string, body: unknown, token = parent) => post(token, `/orders/${id}/upi`, body);
+      const decide = (id: string, body: unknown) => h.call('POST', `/v1/fees/upi/${id}/decide`, { token: admin, body });
+      const paid = (utr: string) => ({ outcome: 'paid', utr });
+      // An app that cannot ask for the UPI number is not given the link: the money would arrive and nobody would know whose it is.
+      expect((await post(parent, '/fees/order', { studentId: aarav, invoiceIds: [one.id] })).status).toBe(409);
+      const a = (await order([one.id])).json;
+      expect(a.url).toMatch(/^upi:\/\/pay\?pa=school%40bank&pn=Sunrise%20Valley%20School&tr=[A-Za-z0-9]+&tn=[A-Za-z0-9%]+&am=700\.00&cu=INR$/);
+      // Failed on the phone: nothing is paid, and the family may pay again.
+      expect((await told(a.orderId, { outcome: 'failed' })).json.status).toBe('failed');
+      expect((await bill('UPI one')).check).toBeUndefined();
+      const b = (await order([one.id])).json;
+      expect((await told(b.orderId, paid('12345'))).json.fields.utr).toMatch(/12-digit/);
+      expect((await told(b.orderId, paid('400000000001'), teacher)).status).toBe(404);
+      expect((await told(b.orderId, paid('400000000001'))).json.status).toBe('checking');
+      // The phone's word pays nothing; the fee waits, and cannot be paid a second time.
+      expect(await bill('UPI one')).toMatchObject({ paid: false, balance: 700, check: { status: 'checking', utr: '400000000001' } });
+      expect((await order([one.id, two.id])).status).toBe(409);
+      expect((await told(a.orderId, paid('400000000002'))).status).toBe(409);
+      // One payment is one fee's, though two phones say so at once.
+      const c = (await order([two.id])).json;
+      expect((await told(c.orderId, paid('400000000001'))).json.fields.utr).toMatch(/already used/);
+      const row = (await h.call('GET', '/v1/fees/upi', { token: admin })).json[0];
+      expect(row).toMatchObject({ id: b.orderId, amount: 700, utr: '400000000001', titles: ['UPI one'], status: 'checking' });
+      expect((await h.call('GET', '/v1/fees/upi', { token: parent })).status).toBe(403);
+      // Received, pressed twice at once: one receipt, the office person's, cancelled at the desk and not refunded online.
+      const both = await Promise.all([1, 2].map(() => decide(b.orderId, { received: true })));
+      expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(both.find((r) => r.status === 200)!.json).toMatchObject({ status: 'received', receiptNo: expect.any(String) });
+      expect(await bill('UPI one')).toMatchObject({ paid: true, reference: '400000000001' });
+      const receipts = await h.schoolSql('select provider_payment_id, recorded_by, method from payments where invoice_id = $1', [one.id]);
+      expect(receipts).toEqual([{ provider_payment_id: null, recorded_by: expect.any(String), method: 'upi' }]);
+      expect((await f(parent, `/orders/${b.orderId}`)).json).toMatchObject({ status: 'paid', receipt: { amount: 700 } });
+      // Not found in the bank: the family reads why, and may send the right number for the same payment.
+      expect((await told(c.orderId, paid('400000000003'))).status).toBe(200);
+      expect((await decide(c.orderId, { received: false })).json.fields.note).toBeTruthy();
+      expect((await decide(c.orderId, { received: false, note: 'No such payment' })).json.status).toBe('not_received');
+      expect(await bill('UPI two')).toMatchObject({ paid: false, check: { status: 'not_received', note: 'No such payment' } });
+      expect((await told(c.orderId, paid('400000000004'))).json.status).toBe('checking');
+      // Settled at the desk while it waited: the money is listed for the office to give back.
+      expect((await h.call('POST', '/v1/fees/payments', { token: admin, body: { studentId: aarav, invoiceId: two.id, amount: 700, method: 'cash' } })).status).toBe(200);
+      expect((await decide(c.orderId, { received: true })).json.status).toBe('review');
+      expect((await h.call('GET', '/v1/fees/reconciliation', { token: admin })).json.find((r: any) => r.providerPaymentId === '400000000004')).toMatchObject({ providerAmount: 700, resolved: false });
+      // Part of a fee by UPI: the office sees that amount, and once it is in the bank the rest is still owed.
+      const part = (await post(parent, `/fees/${three.id}/order`, { studentId: aarav, payBy: 'upi', amount: 200 })).json;
+      expect(part.url).toContain('&am=200.00&');
+      await told(part.orderId, paid('400000000007'));
+      expect((await decide(part.orderId, { received: true })).json).toMatchObject({ status: 'received', amount: 200 });
+      expect(await bill('UPI three')).toMatchObject({ paid: false, balance: 500 });
+      // Two orders for one bill, both said paid at once: one waits.
+      const [d, e] = [(await order([three.id])).json, (await order([three.id])).json];
+      const race = await Promise.all([told(d.orderId, paid('400000000005')), told(e.orderId, paid('400000000006'))]);
+      expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
+    } finally {
+      await h.registry.query("delete from integration_routes where id = 'rte_upi'");
+      await h.registry.query("delete from integration_connections where id = 'con_upi'");
+      h.app.get(HubService).hub.forget();
+    }
+    expect((await h.call('GET', '/v1/config', { token: parent })).json.payBy).toBe('page');
+  });
+
   it('lists published notices for the right people, and events with a reply', async () => {
     // The school posts this term's circulars: one to families, one to staff, one waiting as a draft.
     const at = (await h.openDay(12)) + 'T09:00:00+05:30';
