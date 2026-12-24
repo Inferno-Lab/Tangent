@@ -326,11 +326,11 @@ export const MODULES: ModuleManifest[] = localized([
     })],
     app: [A('dock', 'fees', 'Fees', ['parent']), A('home', 'dueStack', 'Fees due', ['parent']), A('quick', 'payFees', 'Pay fees', ['parent'], 'fees.onlinePayment')],
     settings: [
-      'fees.receiptPrefix', 'fees.receiptStart', 'fees.receiptNote', 'fees.paymentMethods', 'fees.categories', 'fees.plans', 'fees.concessions', 'fees.concessionsAddUp', 'fees.advances', 'fees.bounceCharge', 'fees.lateFeePct', 'fees.lateRule', 'fees.remindDaysBefore', 'fees.reminderDays', 'tax.name', 'tax.number', 'tax.numberLabel',
+      'fees.receiptPrefix', 'fees.receiptStart', 'fees.receiptNote', 'fees.paymentMethods', 'fees.categories', 'fees.plans', 'fees.concessions', 'fees.concessionsAddUp', 'fees.advances', 'fees.anyAmount', 'fees.bounceCharge', 'fees.lateFeePct', 'fees.lateRule', 'fees.remindDaysBefore', 'fees.reminderDays', 'tax.name', 'tax.number', 'tax.numberLabel',
       'tax.code', 'tax.codeLabel', 'tax.ratePct', 'tax.inclusive', 'tax.split', 'tax.heads', 'tax.headRates', 'tax.yearStarts', 'fees.taxStatementHeads', 'fees.taxStatementTitle', 'fees.taxStatementNote', 'fees.refundApprovalAbove', 'fees.dailyTarget', 'feeStructures.schoolEdits',
     ],
     permissions: ['fees.read', 'fees.collect', 'fees.waive', 'fees.refund', 'fees.setup'],
-    messages: ['fees.reminder', 'fees.overdue', 'fees.receipt', 'fees.receiptCancelled', 'fees.refunded'],
+    messages: ['fees.reminder', 'fees.overdue', 'fees.receipt', 'fees.receiptCancelled', 'fees.refunded', 'fees.notReceived'],
     imports: ['fee_heads', 'fee_structures', 'fee_dues', 'payments'],
     approvals: ['fee_waiver', 'receipt_cancel'],
     flows: [
@@ -338,6 +338,7 @@ export const MODULES: ModuleManifest[] = localized([
       F('A fee is paid at the desk or in the app, with a receipt; families are reminded of what is due', ['fees.collect', 'family'], ['fees.read', 'family'], { tells: ['fees.receipt', 'fees.reminder', 'fees.overdue'] }),
       F('A waiver or concession is asked for and decided', ['fees.collect', 'fees.waive'], ['fees.read'], { decided: 'fee_waiver' }),
       F('A receipt is cancelled, by a second person', ['fees.collect', 'fees.refund'], ['fees.read', 'family'], { decided: 'receipt_cancel', tells: ['fees.receiptCancelled'] }),
+      F('A family pays straight into the school’s bank and gives the payment’s number; the office finds it in the bank, or tells them it is not there', ['family', 'fees.collect'], ['fees.read', 'family'], { tells: ['fees.receipt', 'fees.notReceived'] }),
       F('An online payment is refunded', ['fees.refund'], ['fees.read', 'family'], { tells: ['fees.refunded'] }),
     ],
     blocks: { workflows: ['fee_waiver', 'receipt_cancel'], templates: ['receipt', 'feeStatement'], series: ['fees.receiptPrefix'], entities: [], vocabulary: ['fees'] },

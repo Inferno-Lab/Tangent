@@ -4128,5 +4128,18 @@
  "Works independently": "જાતે કામ કરે છે",
  "Follows directions": "સૂચનાઓ પાળે છે",
  "Shows respect for others": "બીજાનો આદર કરે છે",
- "Learning behaviors": "શીખવાની ટેવો"
+ "Learning behaviors": "શીખવાની ટેવો",
+ "A payment the school did not find": "પેમેન્ટ જે સ્કૂલને મળ્યું નહીં",
+ "Did not find a family’s payment in the bank": "બેંકમાં વાલીનું પેમેન્ટ મળ્યું નહીં",
+ "Found a family’s payment in the bank": "બેંકમાં વાલીનું પેમેન્ટ મળી ગયું",
+ "The school did not find your payment of {amount} (number {number}): {reason}. Check the number in the app you paid with and send it again in the {app} app.": "સ્કૂલને તમારું {amount} નું પેમેન્ટ (નંબર {number}) મળ્યું નહીં: {reason}. જે ઍપથી પેમેન્ટ કર્યું તેમાં નંબર જુઓ અને {app} ઍપમાં ફરીથી મોકલો.",
+ "The school has already answered this payment.": "સ્કૂલે આ પેમેન્ટનો જવાબ આપી દીધો છે.",
+ "The school is already checking a payment for this fee.": "સ્કૂલ આ ફીનું પેમેન્ટ પહેલેથી જોઈ રહી છે.",
+ "This payment has already been answered.": "આ પેમેન્ટનો જવાબ પહેલેથી અપાઈ ગયો છે.",
+ "This payment number was already used for a fee.": "આ પેમેન્ટ નંબર પહેલેથી કોઈ ફી માટે વપરાઈ ગયો છે.",
+ "Type the 12-digit payment number.": "12 આંકડાનો પેમેન્ટ નંબર લખો.",
+ "Families may pay any amount in the app": "પરિવારો ઍપમાં પોતાની મરજીની રકમ ભરી શકે",
+ "On: a family can type how much it pays, part of a fee or the next fees too. Off: each fee is paid whole.": "ચાલુ: પરિવાર કેટલું ભરવું તે લખી શકે, ફીનો ભાગ અથવા આગળની ફી પણ. બંધ: દરેક ફી પૂરી ભરવાની હોય.",
+ "The school takes each fee whole.": "સ્કૂલ દરેક ફી પૂરી લે છે.",
+ "Enter an amount": "રકમ લખો"
 }

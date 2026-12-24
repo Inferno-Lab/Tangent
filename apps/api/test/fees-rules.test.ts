@@ -255,6 +255,29 @@ describe('late fees and reminders', () => {
     }
   });
 
+  it('neither reminds nor fines a family whose UPI payment the office has not looked for yet', async () => {
+    const t = await pool();
+    const stu = (await call('GET', `/v1/students?classId=${await h.classId('2 B')}`)).json.items[2].id;
+    const today = schoolToday();
+    await t.pool.query("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ('inv_upi_wait', $1, 'tuition', 'Upi wait', 1000, $2)", [stu, addDays(today, -7)]);
+    await t.pool.query(`insert into payment_orders (id, invoice_id, student_id, amount, provider, status, utr, claimed_at, lines) values ('ord_upi_wait', 'inv_upi_wait', $1, 1000, 'upi', 'checking', '500000000001', now(), '[{"invoiceId":"inv_upi_wait","amount":1000}]')`, [stu]);
+    await h.setSettings({ 'fees.reminderDays': [7], 'fees.lateRule': { kind: 'percent', amount: 10, every: 'once', graceDays: 0, cap: 0, heads: [] } });
+    const { FeesService } = await import('../src/school/fees.service.js');
+    const fees = h.app.get(FeesService);
+    const told = async () => { await fees.dailyReminders(t, today); await fees.lateFines(t, today);
+      return (await t.pool.query("select (select count(*)::int from fee_reminders where invoice_id = 'inv_upi_wait') reminders, (select count(*)::int from fee_fines where invoice_id = 'inv_upi_wait') fines")).rows[0]; };
+    try {
+      expect(await told()).toEqual({ reminders: 0, fines: 0 });
+      await t.pool.query("update payment_orders set status = 'failed' where id = 'ord_upi_wait'");
+      expect(await told()).toEqual({ reminders: 1, fines: 1 });
+    } finally {
+      await h.setSettings({ 'fees.reminderDays': [], 'fees.lateRule': null });
+      await t.pool.query("delete from fee_invoices where id in (select fine_invoice_id from fee_fines where invoice_id = 'inv_upi_wait')");
+      await t.pool.query("delete from payment_orders where id = 'ord_upi_wait'");
+      await t.pool.query("delete from fee_invoices where id = 'inv_upi_wait'");
+    }
+  });
+
   it('reminds on each of the school’s days, saying overdue after the due date, once a day', async () => {
     const t = await pool();
     const stu = (await call('GET', `/v1/students?classId=${await h.classId('2 B')}`)).json.items[1].id;

@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Quer
 import {
   TaxStatementQuery, SeatingInput, type SeatingOptions, AlbumInput, BookInput, CopyPut, BusPosition, TripDelay, TripMark, TripStart, BusRouteInput, RouteBill, TransportDocsPut, FILE_KINDS, FileStart, IssueInput, LeaverInput, NewYearInput, PhotoTags, PromotionInput, RefundRequest, RiderInput,
   type AlbumRow, type BookRow, type CopyRow, type ScannedBook, type BusRouteRow, type FileRow, type FileUpload, type LibraryView, type LoanRow, type OnlinePaymentRow, type PhotoRow, type PromotionPreview,
-  type ReconRow, type RefundRow, type ReservationRow, type SchoolChannels, type TransportView, type YearView, CAPABILITY_LABELS, GiveBack, CancelReservation, DOC_KINDS, DocTemplate, type DocKind,
+  UpiDecide, UpiTold, type UpiCheckRow, type ReconRow, type RefundRow, type ReservationRow, type SchoolChannels, type TransportView, type YearView, CAPABILITY_LABELS, GiveBack, CancelReservation, DOC_KINDS, DocTemplate, type DocKind, Money,
 } from '@tangent/contracts';
 import { ApiError, ZodPipe, forbidden } from '@tangent/nest-kit';
 import type { FastifyReply } from 'fastify';
@@ -127,6 +127,12 @@ export class FeesOnlineController {
   decide(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(RefundDecide)) b: z.infer<typeof RefundDecide>): Promise<RefundRow> {
     return this.payments.decideRefund(t, u, id, b.approve, b.note);
   }
+
+  @Get('upi') @RequireModule('fees.onlinePayment') @Require('fees.read')
+  upi(@Tenant() t: TenantCtx): Promise<UpiCheckRow[]> { return this.payments.upiChecks(t); }
+
+  @Post('upi/:id/decide') @RequireModule('fees.onlinePayment') @HttpCode(200) @Require('fees.collect')
+  upiDecide(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(UpiDecide)) b: z.output<typeof UpiDecide>): Promise<UpiCheckRow> { return this.payments.upiDecide(t, u, id, b); }
 
   @Get('reconciliation') @RequireModule('fees.onlinePayment') @Require('fees.read')
   recon(@Tenant() t: TenantCtx): Promise<ReconRow[]> { return this.payments.reconciliation(t); }
@@ -321,8 +327,9 @@ export class YearController {
 }
 
 const Device = z.object({ token: z.string().min(10).max(4096), platform: z.enum(['android', 'ios', 'web']), appVersion: z.string().max(20).optional() });
-const Order = z.object({ studentId: z.string().min(1) });
-const OrderMany = z.object({ studentId: z.string().min(1), invoiceIds: z.array(z.string().min(1)).min(1).max(40) });
+/** `amount`: what the family typed instead of all that is due. */
+const Order = z.object({ studentId: z.string().min(1), payBy: z.literal('upi').optional(), amount: Money().optional() });
+const OrderMany = Order.extend({ invoiceIds: z.array(z.string().min(1)).min(1).max(40) });
 const Reserve = z.object({ studentId: z.string().min(1) });
 
 /** What the app adds for Phase 4: phones for notifications, paying online, documents, library, transport and the gallery. */
@@ -370,14 +377,20 @@ export class FamilyCampusController {
   @Post('fees/:id/order') @RequireModule('fees.onlinePayment') @HttpCode(200)
   async order(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(Order)) b: z.infer<typeof Order>) {
     await this.mine(t, u, b.studentId);
-    return this.payments.order(t, u, id, b.studentId);
+    return this.payments.order(t, u, id, b.studentId, b.payBy, b.amount);
   }
 
   /** One checkout for several of the family's bills (a child's, or brothers' and sisters'). */
   @Post('fees/order') @RequireModule('fees.onlinePayment') @HttpCode(200)
   async orderMany(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(OrderMany)) b: z.infer<typeof OrderMany>) {
     await this.mine(t, u, b.studentId);
-    return this.payments.orderMany(t, u, b.invoiceIds, b.studentId, (await this.kids(t, u)) ?? [b.studentId]);
+    return this.payments.orderMany(t, u, b.invoiceIds, b.studentId, (await this.kids(t, u)) ?? [b.studentId], b.payBy, b.amount);
+  }
+
+  /** After the UPI app closes: it failed, or it was paid and this is its UPI number, for the office to find in the bank. */
+  @Post('orders/:id/upi') @RequireModule('fees.onlinePayment') @HttpCode(200)
+  async upiTold(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(UpiTold)) b: UpiTold) {
+    return this.payments.upiTold(t, id, (await this.kids(t, u)) ?? [], b);
   }
 
   @Get('orders/:id') @RequireModule('fees.onlinePayment')

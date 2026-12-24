@@ -55,6 +55,8 @@ export interface ProviderDef {
   /** Inbound events this provider sends us, which ones to tick at the provider, and how they are checked. */
   webhooks?: { events: string; verifies: string };
   docs: string;
+  /** Belongs to one school, never to every school: its money or its data goes to that school alone. */
+  schoolOnly?: true;
 }
 
 const f = (key: string, label: string, kind: ProviderField['kind'], extra: Partial<ProviderField> = {}): ProviderField => ({ key, label, kind, required: kind !== 'bool', ...extra });
@@ -169,6 +171,12 @@ export const INTEGRATION_PROVIDERS: ProviderDef[] = localized([
     steps: ['In Cashfree Payments, finish KYC (the sandbox works before that).', 'Developers → API keys: copy the App ID and Secret key for the environment you use.', 'Save, then Developers → Webhooks → add the webhook address shown here for payment links and refunds.'],
     fields: [f('appId', 'App ID', 'text', { help: 'Developers → API keys' }), f('secretKey', 'Secret key', 'secret', { help: 'Developers → API keys' }), f('environment', 'Environment', 'select', { options: [['sandbox', 'Test'], ['production', 'Live']] })],
     webhooks: { events: 'PAYMENT_LINK_EVENT, REFUND_STATUS_WEBHOOK', verifies: 'x-webhook-signature with the secret key' } },
+  { key: 'upi', name: 'School’s own UPI ID', capabilities: ['payments'], schoolOnly: true, testAction: 'Checks how the UPI ID is written. No money moves: after the test, pay a small fee once from a phone and find it in the school’s bank.', docs: 'https://developers.google.com/pay/india/api/android/in-app-payments',
+    steps: ['Ask the school’s bank for a UPI ID on the school’s own account, made for a business (a merchant UPI ID). Check with the bank that the name it shows is the school’s.', 'Fill in the form exactly as the bank wrote it: every fee goes straight to this UPI ID.',
+      'Nobody tells Tangent when the money arrives: the family gives the payment’s UPI number, and the office finds it in the bank and presses Money received (Fees → Online payments → To check).'],
+    fields: [f('vpa', 'UPI ID', 'text', { placeholder: 'school@bank', help: 'From the school’s bank', pattern: '^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$', patternHint: 'A UPI ID, like school@bank.' }),
+      f('payee', 'Name on the UPI ID', 'text', { help: 'The school’s name as the bank has it; the UPI app shows it before paying', pattern: '^[A-Za-z0-9 .&-]{2,60}$', patternHint: 'English letters and digits, up to 60.' }),
+      opt(f('merchantCode', 'Merchant category code', 'text', { placeholder: '8211', help: 'Four digits, if the bank gave one', pattern: '^\\d{4}$', patternHint: 'Four digits.' }))] },
   { key: 'stripe', name: 'Stripe', capabilities: ['payments'], testAction: 'Reads the account balance with the secret key.', docs: 'https://docs.stripe.com/api/checkout/sessions',
     steps: ['In Stripe, finish account activation (test keys work before that) and turn on the payment methods families use (Settings → Payment methods: cards, Apple Pay, Google Pay, Bacs, SEPA or ACH debit).',
       'Developers → API keys: copy the Secret key (sk_test_ for test, sk_live_ for live). A restricted key needs write access to Checkout Sessions and Refunds.',
@@ -332,7 +340,7 @@ export const providerDef = (key: string): ProviderDef | undefined => INTEGRATION
 
 /** The providers each country's schools usually use, suggested first when a connection is for one school (D1 countries). */
 export const SUGGESTED_PROVIDERS: Record<string, string[]> = {
-  IN: ['razorpay', 'cashfree', 'msg91', 'gupshup', 'kaleyra', 'gupshup-wa', 'interakt', 'ses'],
+  IN: ['upi', 'razorpay', 'cashfree', 'msg91', 'gupshup', 'kaleyra', 'gupshup-wa', 'interakt', 'ses'],
   GB: ['stripe', 'gocardless', 'paypal', 'twilio', 'vonage', 'sendgrid', 'postmark', 'mailgun'],
   US: ['stripe', 'paypal', 'twilio', 'vonage', 'sendgrid', 'postmark', 'mailgun', 'ses'],
   AE: ['checkout-com', 'stripe', 'paypal', 'unifonic', 'twilio', 'vonage', 'sendgrid', 'ses'],

@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { brevo } from './providers/email.js';
 import { customHttp } from './providers/generic.js';
-import { razorpay } from './providers/payments.js';
+import { razorpay, upi } from './providers/payments.js';
 import { readPunches } from './providers/platform.js';
 import { checkoutCom, gocardless, nagerDate, stripe, vonage } from './providers/regional.js';
 import { keepsValues } from './providers/translation.js';
@@ -45,6 +45,15 @@ describe('webhooks', () => {
     expect(bad.reply?.status).toBe(401);
     const good = await razorpay.inbound!(c, req(body, { 'x-razorpay-signature': createHmac('sha256', 'whsec').update(body).digest('hex') }));
     expect(good.payments).toEqual([{ kind: 'paid', reference: 'greenfield:ord_1', providerPaymentId: 'pay_1', amountMinor: 120000, method: 'upi' }]);
+  });
+  it('writes a UPI link every UPI app reads: the exact rupees, plain letters, and the school’s own ID', async () => {
+    const link = (extra: Record<string, unknown> = {}) => upi.payments!.createLink(ctx({ vpa: 'school@bank', payee: 'St. Mary & Co', merchantCode: '8211' }),
+      { amountMinor: 123450, currency: 'INR', reference: 'greenfield:ord_a-1', description: 'फ़ीस Term 1 · Aarav', customer: { name: 'A' }, callbackUrl: 'x', expiresAt: new Date(), ...extra });
+    expect(await link()).toEqual({ linkId: 'orda1', url: 'upi://pay?pa=school%40bank&pn=St.%20Mary%20%26%20Co&mc=8211&tr=orda1&tn=Term%201%20Aarav&am=1234.50&cu=INR' });
+    expect((await link({ description: 'फ़ीस' })).url).toContain('&tn=School%20fee&');
+    await expect(link({ currency: 'USD' })).rejects.toThrow(/rupees/);
+    expect((await upi.test!(ctx({ vpa: 'school@bank' }))).ok).toBe(true);
+    for (const vpa of ['', 'school', 'school bank', 'a@b&pa=thief@bank']) expect((await upi.test!(ctx({ vpa }))).ok).toBe(false);
   });
   it('answers Meta’s verify challenge and checks its signature', async () => {
     const c = ctx({ verifyToken: 'vt' }, { appSecret: 'app' });

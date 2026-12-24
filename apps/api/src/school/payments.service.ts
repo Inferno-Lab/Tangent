@@ -1,13 +1,17 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { toMinor, schoolCurrency, schoolZone, roundMoney, currencyDigits, schoolInstant, fmtMoney, addDays, schoolToday, type OnlinePaymentRow, type ReconRow, type RefundRow, tx } from '@tangent/contracts';
+import { roundToCurrency, toMinor, schoolCurrency, schoolZone, roundMoney, currencyDigits, schoolInstant, fmtMoney, addDays, schoolToday, type OnlinePaymentRow, type ReconRow, type RefundRow, type UpiCheckRow, type UpiTold, tx } from '@tangent/contracts';
 import { newId, type Job } from '@tangent/db';
 import type { PaymentEvent } from '@tangent/integrations';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { ENV, type Env } from '../env.js';
 import { TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
+import { BEING_CHECKED } from './billing.js';
 import { FeesService } from './fees.service.js';
 import { HubService } from './hub.service.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
+
+/** A bill as an order pays it: `owed` is what is left on it, or the part of that being paid. */
+type Bill = { id: string; title: string; owed: number; student_id: string; student: string; checking: boolean };
 
 // The provider's word for how it was paid, as the school's method kinds; anything else is "online".
 const METHODS: Record<string, string> = { upi: 'upi', card: 'card', netbanking: 'netbanking', nb: 'netbanking', wallet: 'wallet', bank: 'bank' };
@@ -55,33 +59,60 @@ export class PaymentsService implements OnModuleInit {
   private base(): string { return this.env.API_BASE_URL.replace(/\/$/, ''); }
 
   /** A checkout for what is still owed on one invoice. */
-  async order(t: TenantCtx, user: AuthedUser, invoiceId: string, studentId: string): Promise<{ orderId: string; url: string; amount: number }> {
-    return this.orderMany(t, user, [invoiceId], studentId);
+  async order(t: TenantCtx, user: AuthedUser, invoiceId: string, studentId: string, payBy?: 'upi', typed?: number): Promise<{ orderId: string; url: string; amount: number }> {
+    return this.orderMany(t, user, [invoiceId], studentId, null, payBy, typed);
   }
 
-  /** One checkout for what is still owed on several of a family's bills; `studentId` is the child the app is showing. */
-  async orderMany(t: TenantCtx, user: AuthedUser, invoiceIds: string[], studentId: string, children: string[] | null = null): Promise<{ orderId: string; url: string; amount: number }> {
-    const bills = (await t.pool.query<{ id: string; title: string; owed: number; student_id: string; student: string }>(
-      'select i.id, i.title, invoice_owed(i)::float8 owed, i.student_id, s.name student from fee_invoices i join students s on s.id = i.student_id where i.id = any($1) order by i.due_on, i.id', [invoiceIds])).rows;
+  /**
+   * One checkout for what is still owed on several of a family's bills; `studentId` is the child the app is showing. `payBy` is the
+   * app saying it can ask for the UPI number afterwards: an older app would take the money and never tell the school. `typed` is
+   * the family's own amount: it pays these bills first, then the child's others by due date, and never more than is owed.
+   */
+  async orderMany(t: TenantCtx, user: AuthedUser, invoiceIds: string[], studentId: string, children: string[] | null = null, payBy?: 'upi', typed?: number): Promise<{ orderId: string; url: string; amount: number }> {
+    const bills = (await t.pool.query<Bill>(
+      `select i.id, i.title, invoice_owed(i)::float8 owed, i.student_id, s.name student, ${BEING_CHECKED} checking from fee_invoices i join students s on s.id = i.student_id where i.id = any($1) order by i.due_on, i.id`, [invoiceIds])).rows;
     if (bills.length !== new Set(invoiceIds).size || bills.some((b) => (children ? !children.includes(b.student_id) : b.student_id !== studentId))) throw notFound('That fee');
     const open = bills.filter((b) => b.owed > 0);
     if (!open.length) throw new ApiError('conflict', bills.length === 1 ? 'That fee is already paid.' : tx('These fees are already paid.'));
-    const amount = roundMoney(open.reduce((a, b) => a + b.owed, 0));
+    if (open.some((b) => b.checking)) throw new ApiError('conflict', tx('The school is already checking a payment for this fee.'));
+    const due = roundMoney(open.reduce((a, b) => a + b.owed, 0));
+    const amount = typed === undefined ? due : roundToCurrency(typed, t.info.currency);
+    const lines = amount === due ? open : await this.spread(t, studentId, open, amount);
     const who = (await t.pool.query<{ phone: string | null; email: string | null }>(
       'select g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.is_primary limit 1', [studentId])).rows[0];
     const r = await this.hubs.hub.resolve('payments', t.info.id, t.info.slug).catch((e: Error) => { throw new ApiError('school_unavailable', e.message); });
     if (!r.adapter.payments) throw new ApiError('school_unavailable', 'Online payment is not set up for this school yet.');
+    if (r.adapter.payments.direct && payBy !== 'upi') throw new ApiError('conflict', tx('Update the app to pay fees online.'));
     const orderId = newId('ord');
-    const kids = [...new Set(open.map((b) => b.student))];
+    const kids = [...new Set(lines.map((b) => b.student))];
     const link = await r.adapter.payments.createLink(r.ctx, {
       amountMinor: toMinor(amount, t.info.currency), currency: t.info.currency, reference: `${t.info.slug}:${orderId}`,
-      description: `${open.length === 1 ? open[0]!.title : tx('{n, plural, one {# fee} other {# fees}}', { n: open.length })} · ${kids.join(', ')}`.slice(0, 250),
+      description: `${lines.length === 1 ? lines[0]!.title : tx('{n, plural, one {# fee} other {# fees}}', { n: lines.length })} · ${kids.join(', ')}`.slice(0, 250),
       customer: { name: kids[0]!, phone: who?.phone ?? undefined, email: who?.email ?? undefined }, callbackUrl: `${this.base()}/hooks/paid/${t.info.slug}/${orderId}`,
       expiresAt: new Date(Date.now() + 24 * 3600_000),
     }).catch((e: Error) => { throw new ApiError('school_unavailable', tx('The payment page could not be opened: {message}', { message: e.message })); });
     await t.pool.query('insert into payment_orders (id, invoice_id, student_id, amount, provider, provider_order_id, checkout_url, created_by, lines) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-      [orderId, open[0]!.id, studentId, amount, r.conn?.provider ?? 'sandbox', link.linkId, link.url, user.id, JSON.stringify(open.map((b) => ({ invoiceId: b.id, amount: b.owed })))]);
+      [orderId, lines[0]!.id, studentId, amount, r.conn?.provider ?? 'sandbox', link.linkId, link.url, user.id, JSON.stringify(lines.map((b) => ({ invoiceId: b.id, amount: b.owed })))]);
     return { orderId, url: link.url, amount };
+  }
+
+  /** A family's own amount over its bills: the ones it chose first, then the child's others, each up to what is owed on it. */
+  private async spread(t: TenantCtx, studentId: string, chosen: Bill[], amount: number): Promise<Bill[]> {
+    const no = (message: string) => new ApiError('validation', message, { fields: { amount: message } });
+    if (!(await this.settings.value<boolean>(t, 'fees.anyAmount', true))) throw no(tx('The school takes each fee whole.'));
+    if (amount <= 0) throw no(tx('Enter an amount'));
+    const others = (await t.pool.query<Bill>(
+      `select i.id, i.title, invoice_owed(i)::float8 owed, i.student_id, s.name student, false checking from fee_invoices i join students s on s.id = i.student_id
+       where i.student_id = $1 and i.id <> all($2) and invoice_owed(i) > 0 and not ${BEING_CHECKED} order by i.due_on, i.id`, [studentId, chosen.map((b) => b.id)])).rows;
+    let left = amount;
+    const lines: Bill[] = [];
+    for (const b of [...chosen, ...others]) {
+      if (left <= 0) break;
+      lines.push({ ...b, owed: Math.min(left, b.owed) });
+      left = roundMoney(left - b.owed);
+    }
+    if (left > 0) throw no(tx('At most {p0}.', { p0: fmtMoney(roundMoney(amount - left)) }));
+    return lines;
   }
 
   /**
@@ -90,7 +121,8 @@ export class PaymentsService implements OnModuleInit {
    */
   async applicationOrder(t: TenantCtx, enquiryId: string, amount: number, who: { child: string; phone: string; email: string | null }): Promise<string | null> {
     const r = await this.hubs.hub.resolve('payments', t.info.id, t.info.slug).catch(() => null);
-    if (!r?.adapter.payments) return null;
+    // Paid straight to the school's UPI ID, nothing would say it came: the office takes this fee at the desk.
+    if (!r?.adapter.payments || r.adapter.payments.direct) return null;
     const orderId = newId('ord');
     const link = await r.adapter.payments.createLink(r.ctx, {
       amountMinor: toMinor(amount, t.info.currency), currency: t.info.currency, reference: `${t.info.slug}:${orderId}`,
@@ -155,11 +187,88 @@ export class PaymentsService implements OnModuleInit {
     } catch (e) {
       // Money arrived but no receipt could be written (the invoice was settled at the desk meanwhile): listed for the office to refund,
       // and the family's app is told the school will sort it out rather than waiting for a receipt that will not come.
-      await t.pool.query("update payment_orders set status = 'review' where id = $1", [orderId]);
-      await t.pool.query('insert into reconciliation (id, day, provider_payment_id, provider_amount, receipt_amount, problem) values ($1,$2,$3,$4,null,$5) on conflict do nothing',
-        [newId('rec'), schoolToday(), ev.providerPaymentId, paid, `Paid online but not receipted: ${(e as Error).message}`]);
+      await this.unreceipted(t, orderId, ev.providerPaymentId, paid, e as Error);
       return `Paid but not receipted: ${(e as Error).message}`;
     }
+  }
+
+  private async unreceipted(t: TenantCtx, orderId: string, paymentRef: string, paid: number, e: Error): Promise<void> {
+    await t.pool.query("update payment_orders set status = 'review' where id = $1", [orderId]);
+    await t.pool.query('insert into reconciliation (id, day, provider_payment_id, provider_amount, receipt_amount, problem) values ($1,$2,$3,$4,null,$5) on conflict do nothing',
+      [newId('rec'), schoolToday(), paymentRef, paid, `Paid online but not receipted: ${e.message}`]);
+  }
+
+  // ── Paid straight to the school's UPI ID ────────────────────────────────────
+
+  /**
+   * What the family's phone says after the UPI app. A phone's word can be made up, so "paid" never pays the bill: it only puts the
+   * payment, with its UPI number, in front of the office.
+   */
+  async upiTold(t: TenantCtx, orderId: string, studentIds: string[] | null, b: UpiTold): Promise<{ status: string }> {
+    const o = (await t.pool.query<{ student_id: string; provider: string; lines: { invoiceId: string }[] }>('select student_id, provider, lines from payment_orders where id = $1', [orderId])).rows[0];
+    if (!o || o.provider !== 'upi' || (studentIds && !studentIds.includes(o.student_id))) throw notFound('That payment');
+    if (b.outcome === 'failed') {
+      await t.pool.query("update payment_orders set status = 'failed' where id = $1 and status = 'created'", [orderId]);
+    } else {
+      const used = () => new ApiError('conflict', tx('This payment number was already used for a fee.'), { fields: { utr: tx('This payment number was already used for a fee.') } });
+      if ((await t.pool.query("select 1 from payments where reference = $1 and cancelled_at is null", [b.utr])).rowCount) throw used();
+      const client = await t.pool.connect();
+      try {
+        await client.query('begin');
+        // The bills are held first and looked at after, so two phones cannot both put one bill in front of the office.
+        const bills = o.lines.map((l) => l.invoiceId);
+        await client.query('select 1 from fee_invoices where id = any($1) order by id for update', [bills]);
+        if ((await client.query(`select 1 from payment_orders where status = 'checking' and id <> $2 and exists (select 1 from jsonb_array_elements(lines) l where l->>'invoiceId' = any($1))`, [bills, orderId])).rowCount) throw new ApiError('conflict', tx('The school is already checking a payment for this fee.'));
+        const done = await client.query("update payment_orders set status = 'checking', utr = $2, claimed_at = now(), decided_by = null, decided_at = null, decline_note = '' where id = $1 and status in ('created','failed','checking')", [orderId, b.utr]);
+        if (!done.rowCount) throw new ApiError('conflict', tx('The school has already answered this payment.'));
+        await client.query('commit');
+      } catch (e) {
+        await client.query('rollback').catch(() => undefined);
+        if ((e as { code?: string }).code === '23505') throw used();
+        throw e;
+      } finally {
+        client.release();
+      }
+    }
+    return { status: (await t.pool.query<{ status: string }>('select status from payment_orders where id = $1', [orderId])).rows[0]!.status };
+  }
+
+  /** Payments the office looks for in the bank: those waiting, the longest first, then what was answered lately. */
+  async upiChecks(t: TenantCtx, id: string | null = null): Promise<UpiCheckRow[]> {
+    const { rows } = await t.pool.query<{ id: string; status: string; amount: number; utr: string; claimed_at: Date; decided_at: Date | null; decline_note: string; decided_by: string | null; receipt_no: string | null; students: string[]; classes: string[]; titles: string[] }>(
+      `select o.id, o.status, o.amount::float8, o.utr, o.claimed_at, o.decided_at, o.decline_note, u.name decided_by, p.receipt_no, b.students, b.classes, b.titles
+       from payment_orders o left join users u on u.id = o.decided_by left join payments p on p.id = o.payment_id
+       cross join lateral (select array_agg(distinct s.name) students, array_agg(distinct c.name) classes, array_agg(i.title order by i.due_on, i.id) titles from jsonb_array_elements(o.lines) l
+         join fee_invoices i on i.id = l->>'invoiceId' join students s on s.id = i.student_id join classes c on c.id = s.class_id) b
+       where o.claimed_at is not null and ($1::text is null or o.id = $1)
+       order by o.status = 'checking' desc, case when o.status = 'checking' then o.claimed_at end, o.decided_at desc limit 200`, [id]);
+    const state = { checking: 'checking', failed: 'not_received', review: 'review' } as const;
+    return rows.map((r) => ({ id: r.id, student: (r.students ?? []).join(', '), className: (r.classes ?? []).join(', '), titles: r.titles ?? [], amount: r.amount, utr: r.utr, claimedAt: r.claimed_at.toISOString(),
+      status: state[r.status as keyof typeof state] ?? 'received', decidedBy: r.decided_by, decidedAt: r.decided_at?.toISOString() ?? null, note: r.decline_note, receiptNo: r.receipt_no }));
+  }
+
+  /** The office has looked in the bank. Received: the receipt is written, once however often it is pressed. Not there: the family is told why. */
+  async upiDecide(t: TenantCtx, user: AuthedUser, id: string, b: { received: boolean; note: string }): Promise<UpiCheckRow> {
+    const o = (await t.pool.query<{ student_id: string; amount: number; utr: string; lines: { invoiceId: string; amount: number }[] }>(
+      `update payment_orders set status = $2, decided_by = $3, decided_at = now(), decline_note = $4, method = 'upi', paid_at = case when $2 = 'paid' then now() end
+       where id = $1 and status = 'checking' returning student_id, amount::float8, utr, lines`, [id, b.received ? 'paid' : 'failed', user.id, b.received ? '' : b.note])).rows[0];
+    if (!o) {
+      if (!(await this.upiChecks(t, id)).length) throw notFound('That payment');
+      throw new ApiError('conflict', tx('This payment has already been answered.'));
+    }
+    await this.audit.record(t, { actorId: user.id, actorName: user.name, action: b.received ? 'upi.received' : 'upi.not_received', entity: 'payment_order', entityId: id, detail: { amount: o.amount, utr: o.utr } });
+    if (b.received) {
+      try {
+        const done = await this.fees.receipt(t, user, { studentId: o.student_id, lines: o.lines, toCredit: 0, method: 'upi', reference: o.utr }, {});
+        await t.pool.query('update payment_orders set payment_id = $2 where id = $1', [id, done.paymentIds[0]]);
+      } catch (e) {
+        await this.unreceipted(t, id, o.utr, o.amount, e as Error);
+      }
+    } else {
+      const g = await t.pool.query<{ phone: string | null; email: string | null }>('select distinct g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.gets_bills', [o.student_id]);
+      await this.messenger.notify(t, 'fees.notReceived', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { amount: () => fmtMoney(o.amount), number: o.utr, reason: b.note } })));
+    }
+    return (await this.upiChecks(t, id))[0]!;
   }
 
   /** The provider confirms a refund: marked done in the connection's school, or (a Tangent-wide connection) whichever school sent it. */

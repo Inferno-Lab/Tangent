@@ -158,9 +158,10 @@ export class MeController {
     const cfg = await this.settings.effective(t, u.permissions);
     // A family is offered a Pay button only once the school's payments are connected: before that it could only fail. The
     // office keeps the feature (its Online payments page shows what came in earlier).
-    if (cfg.features.includes('fees.onlinePayment') && !u.permissions.includes('fees.read')
-      && !(await this.hubs.hub.resolve('payments', t.info.id, t.info.slug).then((r) => !!r.adapter.payments, () => false))) {
-      cfg.features = cfg.features.filter((f) => f !== 'fees.onlinePayment');
+    if (cfg.features.includes('fees.onlinePayment')) {
+      const pay = await this.hubs.hub.resolve('payments', t.info.id, t.info.slug).then((r) => r.adapter.payments, () => undefined);
+      if (pay) cfg.payBy = pay.direct ? 'upi' : 'page';
+      else if (!u.permissions.includes('fees.read')) cfg.features = cfg.features.filter((f) => f !== 'fees.onlinePayment');
     }
     return { ...cfg, settings: readLists(cfg.settings), timetable: await this.settings.timetableDays(t), closed: await this.settings.closedDates(t), subjects: Object.fromEntries(subjects.map((s) => [s.id.replace(/^sub_/, ''), s.name])) };
   }

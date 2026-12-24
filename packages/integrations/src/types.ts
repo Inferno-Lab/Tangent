@@ -49,6 +49,8 @@ export interface PushResult { sent: number; failedTokens: string[] }
 export interface LinkInput { amountMinor: number; currency: string; reference: string; description: string; customer: { name: string; phone?: string; email?: string }; callbackUrl: string; expiresAt?: Date }
 export interface PaymentEvent { kind: 'paid' | 'failed' | 'refunded'; reference: string; providerPaymentId: string; amountMinor: number; method?: string; refundId?: string }
 export interface PaymentsAdapter {
+  /** The money goes straight to the school's bank and nobody calls back: `url` opens a UPI app, and the office confirms each payment. */
+  direct?: true;
   createLink(c: Ctx, input: LinkInput): Promise<{ linkId: string; url: string }>;
   refund(c: Ctx, providerPaymentId: string, amountMinor: number, note: string, currency: string): Promise<{ refundId: string }>;
   /** What the provider settled to the school for these days: for the daily reconciliation. */

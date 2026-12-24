@@ -761,6 +761,11 @@ export class FamilyService {
        from fee_invoices i where i.student_id = $1 order by i.due_on, i.id`, [studentId]);
     const pay = await t.pool.query<{ id: string; invoice_id: string; title: string; amount: number; paid_on: string; method: string; reference: string; receipt_no: string }>(
       `select p.id, p.invoice_id, i.title, p.amount, p.paid_on::text, p.method, coalesce(p.reference, p.receipt_no) reference, p.receipt_no from payments p join fee_invoices i on i.id = p.invoice_id where i.student_id = $1 order by p.paid_on desc, p.id`, [studentId]);
+    // A fee paid straight to the school's UPI ID: the office is still looking for the money, or did not find it (and why).
+    const checks = new Map((await t.pool.query<{ invoice_id: string; status: string; utr: string; decline_note: string }>(
+      `select distinct on (l->>'invoiceId') l->>'invoiceId' invoice_id, o.status, o.utr, o.decline_note from payment_orders o cross join lateral jsonb_array_elements(o.lines) l
+       where o.claimed_at is not null and l->>'invoiceId' = any($1) order by l->>'invoiceId', o.claimed_at desc`, [inv.rows.map((i) => i.id)])).rows
+      .filter((c) => c.status === 'checking' || (c.status === 'failed' && c.decline_note)).map((c) => [c.invoice_id, { status: c.status === 'checking' ? 'checking' : 'not_received', utr: c.utr, note: c.decline_note }]));
     const year = (await t.pool.query<{ label: string }>('select label from academic_years where current limit 1')).rows[0]?.label ?? '';
     const lines = new Map<string, { title: string; student: string; amount: number }[]>();
     for (const l of (await t.pool.query<{ receipt_no: string; title: string; student: string; amount: number }>(
@@ -771,7 +776,7 @@ export class FamilyService {
     return {
       studentId, academicYear: year,
       // What is left after part payments, so the app shows (and Pay charges) the same amount the checkout will.
-      installments: inv.rows.map((i) => { const due = i.amount - i.waived_amount; const paid = Number(i.owed) === 0; return { id: i.id, title: i.title, amount: due, balance: roundMoney(Number(i.owed)), dueDate: i.due_on, paid, ...(i.full_amount === null ? {} : { full: i.full_amount, concession: i.concession }), ...(paid && i.last ? { paidOn: i.last, method: i.method, reference: i.reference } : {}) }; }),
+      installments: inv.rows.map((i) => { const due = i.amount - i.waived_amount; const paid = Number(i.owed) === 0; return { id: i.id, title: i.title, amount: due, balance: roundMoney(Number(i.owed)), dueDate: i.due_on, paid, ...(!paid && checks.has(i.id) ? { check: checks.get(i.id) } : {}), ...(i.full_amount === null ? {} : { full: i.full_amount, concession: i.concession }), ...(paid && i.last ? { paidOn: i.last, method: i.method, reference: i.reference } : {}) }; }),
       // A receipt that paid several bills (brothers' and sisters' too) lists them all, so the family sees what one payment covered.
       receipts: pay.rows.map((p) => ({ id: p.id, number: p.receipt_no, installmentId: p.invoice_id, title: p.title, amount: p.amount, paidOn: p.paid_on, method: p.method, reference: p.reference,
         lines: (lines.get(p.receipt_no) ?? []).length > 1 ? lines.get(p.receipt_no)! : [] })),
