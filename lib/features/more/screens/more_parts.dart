@@ -167,7 +167,7 @@ class _Tiles extends StatelessWidget {
             builder: (context, box) => Wrap(
               runSpacing: 4,
               children: [
-                for (final t in group.tiles) SizedBox(width: box.maxWidth / 4, child: _TileView(tile: t, colour: group.colour)),
+                for (final (i, t) in group.tiles.indexed) SizedBox(width: box.maxWidth / 4, child: _TileView(tile: t, colour: group.colour, index: i)),
               ],
             ),
           ),
@@ -177,16 +177,86 @@ class _Tiles extends StatelessWidget {
   );
 }
 
-class _TileView extends StatelessWidget {
-  const _TileView({required this.tile, required this.colour});
+class _TileView extends StatefulWidget {
+  const _TileView({required this.tile, required this.colour, this.index = 0});
 
   final MoreTile tile;
   final String colour;
 
+  /// Its place in the group: the icons pop in one after another.
+  final int index;
+
+  @override
+  State<_TileView> createState() => _TileViewState();
+}
+
+class _TileViewState extends State<_TileView> with TickerProviderStateMixin {
+  // The icon springs into its square as the tiles arrive (kSpring overshoots a little, so it lands with a bounce).
+  late final _pop = AnimationController(vsync: this, duration: AppMotion.t4);
+  late final _popped = CurvedAnimation(parent: _pop, curve: kSpring);
+  // A tile with something new nudges its icon now and then, like a bell, until it is opened. The tab mutes it while hidden.
+  AnimationController? _nudge;
+  Timer? _start;
+  var _still = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _start = Timer(AppMotion.stagger * widget.index.clamp(0, 7), () {
+      if (mounted) unawaited(_pop.forward());
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = context.reduceMotion;
+    if (_still) _pop.value = 1;
+    _nudgeIfNew();
+  }
+
+  @override
+  void didUpdateWidget(_TileView old) {
+    super.didUpdateWidget(old);
+    if (old.tile.count != widget.tile.count) _nudgeIfNew();
+  }
+
+  void _nudgeIfNew() {
+    if (widget.tile.count > 0 && !_still) {
+      _nudge ??= AnimationController(vsync: this, duration: AppMotion.loop * 2);
+      if (!_nudge!.isAnimating) unawaited(_nudge!.repeat());
+    } else {
+      _nudge?.dispose();
+      _nudge = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _start?.cancel();
+    _nudge?.dispose();
+    _popped.dispose();
+    _pop.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final tone = c.spectrumFor(colour);
+    final tone = c.spectrumFor(widget.colour);
+    final tile = widget.tile;
+    final nudge = _nudge;
+    final icon = AnimatedBuilder(
+      animation: nudge == null ? _pop : Listenable.merge([_pop, nudge]),
+      builder: (context, child) {
+        final p = _popped.value;
+        // The first fifth of each loop rings (three swings, dying away); the rest of it is still.
+        final t = nudge == null ? 1.0 : nudge.value / .2;
+        final ring = t < 1 ? math.sin(t * math.pi * 3) * .16 * (1 - t) : 0.0;
+        return Transform.rotate(angle: (1 - p) * -.4 + ring, child: Transform.scale(scale: .4 + .6 * p, child: child));
+      },
+      child: Icon(tile.icon, size: 26, color: tone.ink),
+    );
     return Pressable(
       onTap: tile.onTap,
       label: tile.count > 0 ? 'more.tile_new'.trp({'name': tile.title, 'n': '${tile.count}'}) : tile.title,
@@ -198,12 +268,7 @@ class _TileView extends StatelessWidget {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(color: tone.soft, borderRadius: BorderRadius.circular(AppRadius.field)),
-                  child: Icon(tile.icon, size: 26, color: tone.ink),
-                ),
+                Container(width: 56, height: 56, decoration: _squareLook(tone, AppRadius.panel), child: Center(child: icon)),
                 if (tile.count > 0)
                   PositionedDirectional(
                     end: -6,
@@ -224,13 +289,29 @@ class _TileView extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Text(tile.title, textAlign: TextAlign.center, style: context.type.cap.copyWith(color: c.ink, height: 1.2)),
+            // A name of one long word (Certificates on a 360 phone) shrinks to fit; it never breaks between its letters.
+            if (tile.title.contains(' '))
+              Text(tile.title, textAlign: TextAlign.center, style: context.type.cap.copyWith(color: c.ink, height: 1.2))
+            else
+              FittedBox(fit: BoxFit.scaleDown, child: Text(tile.title, maxLines: 1, style: context.type.cap.copyWith(color: c.ink, height: 1.2))),
           ],
         ),
       ),
     );
   }
 }
+
+/// An icon's square in More: its colour's soft tint deepening toward the corner, with a faint edge in the colour, so a
+/// tile reads as a small object rather than a flat patch.
+BoxDecoration _squareLook(SubjectColor tone, double radius) => BoxDecoration(
+  gradient: LinearGradient(
+    begin: AlignmentDirectional.topStart,
+    end: AlignmentDirectional.bottomEnd,
+    colors: [tone.soft, Color.lerp(tone.soft, tone.fill, .3)!],
+  ),
+  borderRadius: BorderRadius.circular(radius),
+  border: Border.all(color: tone.fill.withValues(alpha: .22)),
+);
 
 /// A tile in a spectrum colour, by its name ('teal', 'blue'…).
 class _Square extends StatelessWidget {
@@ -246,7 +327,7 @@ class _Square extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: tone.soft, borderRadius: BorderRadius.circular(size > 44 ? AppRadius.field : AppRadius.md)),
+      decoration: _squareLook(tone, size > 44 ? AppRadius.field : AppRadius.md),
       child: Icon(icon, size: size > 44 ? 24 : 22, color: tone.ink),
     );
   }
