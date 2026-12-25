@@ -126,62 +126,6 @@ class _FindState extends State<_Find> {
   }
 }
 
-/// Who you are: the avatar, the name and a line (a parent's children, a teacher's class and subject), opening Profile.
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.app;
-    final auth = Get.find<AuthService>();
-    final more = Get.find<MoreController>();
-    return Obx(() {
-      final user = auth.user.value;
-      final name = user?.name ?? '';
-      final String line;
-      if (auth.role == UserRole.teacher && Get.isRegistered<TeacherHomeController>()) {
-        final t = Get.find<TeacherHomeController>();
-        t.state.value;
-        final subject = t.teacher == null ? '' : subjectName(t.teacher!.subject);
-        line = t.own == null ? subject : 'more.class_teacher'.trp({'class': classLabel(t.own!), 'subject': subject});
-      } else if (auth.role == UserRole.parent) {
-        line = more.kids.map((k) => '${k.$1.name.split(' ').first}, ${shortClass(k.$2)}').join(' · ');
-      } else {
-        line = 'more.profile_line'.tr;
-      }
-      final tone = c.spectrumFor('violet');
-      return EduCard(
-        onTap: () => Get.toNamed<void>(AppRoutes.profile),
-        child: Semantics(
-          button: true,
-          label: name,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 76),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Avatar(name, size: 48, background: tone.soft, foreground: tone.ink),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name, style: context.type.t.copyWith(height: 1.3)),
-                      if (line.isNotEmpty) Text(line, style: context.type.s),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                _caret(context),
-              ],
-            ),
-          ),
-        ),
-      );
-    });
-  }
-}
-
 /// A card of rows with a heading in it (the boards' `.gh`) and a hairline between rows.
 class _Card extends StatelessWidget {
   const _Card({required this.title, required this.children});
@@ -205,7 +149,8 @@ class _Card extends StatelessWidget {
   );
 }
 
-/// A group's pages as tiles, four to a row.
+/// A group's pages under its name in one card, four to a row: a round icon in the page's colour with its name under it,
+/// as the payment apps lay out their services.
 class _Tiles extends StatelessWidget {
   const _Tiles({required this.group});
 
@@ -218,12 +163,12 @@ class _Tiles extends StatelessWidget {
       children: [
         Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text(group.name.tr, style: context.type.label)),
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
           child: LayoutBuilder(
             builder: (context, box) => Wrap(
               runSpacing: 4,
               children: [
-                for (final t in group.tiles) SizedBox(width: box.maxWidth / 4, child: _TileView(tile: t, colour: group.colour)),
+                for (final (i, t) in group.tiles.indexed) SizedBox(width: box.maxWidth / 4, child: _TileView(tile: t, index: i)),
               ],
             ),
           ),
@@ -234,15 +179,18 @@ class _Tiles extends StatelessWidget {
 }
 
 class _TileView extends StatelessWidget {
-  const _TileView({required this.tile, required this.colour});
+  const _TileView({required this.tile, this.index = 0});
 
   final MoreTile tile;
-  final String colour;
+
+  /// Its place in the group: the icons pop in one after another.
+  final int index;
 
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final tone = c.spectrumFor(colour);
+    final tone = c.spectrumFor(tile.colour);
+    final style = context.type.cap.copyWith(color: c.ink, height: 1.2);
     return Pressable(
       onTap: tile.onTap,
       label: tile.count > 0 ? 'more.tile_new'.trp({'name': tile.title, 'n': '${tile.count}'}) : tile.title,
@@ -254,16 +202,11 @@ class _TileView extends StatelessWidget {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(color: tone.soft, borderRadius: BorderRadius.circular(AppRadius.field)),
-                  child: Icon(tile.icon, size: 26, color: tone.ink),
-                ),
+                _PopIcon(icon: tile.icon, tone: tone, index: index, ring: tile.count > 0),
                 if (tile.count > 0)
                   PositionedDirectional(
-                    end: -6,
-                    top: -6,
+                    end: -4,
+                    top: -4,
                     child: Container(
                       constraints: const BoxConstraints(minWidth: 22),
                       height: 22,
@@ -280,7 +223,11 @@ class _TileView extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Text(tile.title, textAlign: TextAlign.center, style: context.type.cap.copyWith(color: c.ink, height: 1.2)),
+            // A name of one long word (Certificates on a 360 phone) shrinks to fit; it never breaks between its letters.
+            if (tile.title.contains(' '))
+              Text(tile.title, textAlign: TextAlign.center, style: style)
+            else
+              FittedBox(fit: BoxFit.scaleDown, child: Text(tile.title, maxLines: 1, style: style)),
           ],
         ),
       ),
@@ -288,50 +235,165 @@ class _TileView extends StatelessWidget {
   }
 }
 
-/// Settings, Help and signing out.
-class _You extends StatelessWidget {
-  const _You();
+/// How a page's icon moves now and then, chosen to fit what it shows.
+enum _Motion { hop, swing, drive, flip, pulse }
+
+/// Each icon's motion: the bus drives, a megaphone or a door swings, a calendar or a certificate turns over, a book or a
+/// photo breathes, and the rest hop.
+final _motions = <IconData, _Motion>{
+  AppIcons.transport: _Motion.drive,
+  AppIcons.notices: _Motion.swing,
+  AppIcons.messages: _Motion.swing,
+  AppIcons.visitors: _Motion.swing,
+  AppIcons.timetable: _Motion.flip,
+  PhosphorIconsRegular.calendarX: _Motion.flip,
+  AppIcons.certificates: _Motion.flip,
+  AppIcons.reportCard: _Motion.flip,
+  AppIcons.exams: _Motion.flip,
+  AppIcons.fees: _Motion.flip,
+  AppIcons.meetings: _Motion.pulse,
+  AppIcons.gallery: _Motion.pulse,
+  AppIcons.library: _Motion.pulse,
+  AppIcons.diary: _Motion.pulse,
+  AppIcons.attendance: _Motion.pulse,
+};
+
+/// A page's icon in a round soft disc of its colour. The disc springs in as the page opens; then, every few seconds and
+/// one icon after another across the grid, the icon inside moves in its own way ([_motions]). A page with something new
+/// [ring]s like a bell, twice as often. Still under Reduce motion, and muted by the tab while hidden.
+class _PopIcon extends StatefulWidget {
+  const _PopIcon({required this.icon, required this.tone, this.index = 0, this.ring = false});
+
+  final IconData icon;
+  final SubjectColor tone;
+  final int index;
+  final bool ring;
+
+  @override
+  State<_PopIcon> createState() => _PopIconState();
+}
+
+class _PopIconState extends State<_PopIcon> with TickerProviderStateMixin {
+  // kSpring overshoots a little, so the disc lands with a bounce.
+  late final _pop = AnimationController(vsync: this, duration: AppMotion.t4);
+  late final _popped = CurvedAnimation(parent: _pop, curve: kSpring);
+  // One loop of the icon's own motion: it moves in the loop's first part and rests for the rest.
+  late final _idle = AnimationController(vsync: this);
+  Timer? _start;
+  var _still = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _start = Timer(AppMotion.stagger * widget.index.clamp(0, 7), () {
+      if (mounted) unawaited(_pop.forward());
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = context.reduceMotion;
+    if (_still) _pop.value = 1;
+    _loop();
+  }
+
+  @override
+  void didUpdateWidget(_PopIcon old) {
+    super.didUpdateWidget(old);
+    if (old.ring != widget.ring) _loop();
+  }
+
+  void _loop() {
+    if (_still) {
+      _idle
+        ..stop()
+        ..value = 0;
+      return;
+    }
+    // Something new rings twice as often; the wave starts each icon a beat after the one before it.
+    _idle.duration = widget.ring ? AppMotion.intro : AppMotion.intro * 1.5;
+    _idle.value = (1 - (widget.index % 8) * .12) % 1;
+    unawaited(_idle.repeat());
+  }
+
+  @override
+  void dispose() {
+    _start?.cancel();
+    _idle.dispose();
+    _popped.dispose();
+    _pop.dispose();
+    super.dispose();
+  }
+
+  /// The icon at [t] of its loop: still past the loop's first part, so a grid of them never moves all at once.
+  Widget _move(double t, Widget icon) {
+    final active = widget.ring ? .4 : .28;
+    if (t >= active) return icon;
+    final u = t / active;
+    final fade = 1 - u;
+    return switch (widget.ring ? _Motion.swing : _motions[widget.icon] ?? _Motion.hop) {
+      // Three swings from the top, dying away.
+      _Motion.swing => Transform.rotate(alignment: Alignment.topCenter, angle: math.sin(u * math.pi * 3) * .45 * fade, child: icon),
+      _Motion.hop => Transform.translate(
+        offset: Offset(0, -math.sin(u * math.pi) * 10),
+        child: Transform.scale(scaleX: 1 + math.sin(u * math.pi * 2) * .1, scaleY: 1 - math.sin(u * math.pi * 2) * .1, child: icon),
+      ),
+      _Motion.drive => Transform.translate(
+        offset: Offset(math.sin(u * math.pi * 2) * 9, -math.sin(u * math.pi * 4).abs() * 2.5),
+        child: Transform.rotate(angle: math.sin(u * math.pi * 2) * -.1, child: icon),
+      ),
+      _Motion.flip => Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, .002)
+          ..rotateY(u * math.pi * 2),
+        child: icon,
+      ),
+      _Motion.pulse => Transform.scale(scale: 1 + math.sin(u * math.pi) * .3, child: icon),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.app;
-    return EduCard(
-      child: Semantics(
-        container: true,
-        label: 'more.you'.tr,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Line(
-              leading: Icon(PhosphorIconsRegular.gearSix, size: 22, color: c.ink2),
-              title: 'menu.settings'.tr,
-              onTap: () => unawaited(Get.toNamed<void>(AppRoutes.settings)),
-              end: _caret(context),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
-              child: _Line(
-                leading: Icon(PhosphorIconsRegular.lifebuoy, size: 22, color: c.ink2),
-                title: 'menu.help'.tr,
-                onTap: () => unawaited(Get.toNamed<void>(AppRoutes.help)),
-                end: _caret(context),
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
-              child: _Line(
-                leading: Icon(PhosphorIconsRegular.signOut, size: 22, color: c.badText),
-                title: 'common.logout'.tr,
-                danger: true,
-                onTap: () => unawaited(signOut()),
-              ),
-            ),
-          ],
+    const size = 56.0;
+    final icon = Icon(widget.icon, size: size * .48, color: widget.tone.fill);
+    return AnimatedBuilder(
+      animation: _pop,
+      builder: (context, child) {
+        final p = _popped.value;
+        return Transform.rotate(angle: (1 - p) * -.4, child: Transform.scale(scale: .4 + .6 * p, child: child));
+      },
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [widget.tone.soft, Color.lerp(widget.tone.soft, widget.tone.fill, .28)!],
+          ),
+        ),
+        child: Center(
+          child: AnimatedBuilder(animation: _idle, builder: (context, child) => _move(_idle.value, child!), child: icon),
         ),
       ),
     );
   }
 }
+
+/// An icon's square in More: its colour's soft tint deepening toward the corner, with a faint edge in the colour, so a
+/// tile reads as a small object rather than a flat patch.
+BoxDecoration _squareLook(SubjectColor tone, double radius) => BoxDecoration(
+  gradient: LinearGradient(
+    begin: AlignmentDirectional.topStart,
+    end: AlignmentDirectional.bottomEnd,
+    colors: [tone.soft, Color.lerp(tone.soft, tone.fill, .3)!],
+  ),
+  borderRadius: BorderRadius.circular(radius),
+  border: Border.all(color: tone.fill.withValues(alpha: .22)),
+);
 
 /// A tile in a spectrum colour, by its name ('teal', 'blue'…).
 class _Square extends StatelessWidget {
@@ -347,7 +409,7 @@ class _Square extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: tone.soft, borderRadius: BorderRadius.circular(size > 44 ? AppRadius.field : AppRadius.md)),
+      decoration: _squareLook(tone, size > 44 ? AppRadius.field : AppRadius.md),
       child: Icon(icon, size: size > 44 ? 24 : 22, color: tone.ink),
     );
   }
@@ -379,14 +441,13 @@ class _DateTile extends StatelessWidget {
 
 /// One row: what leads it, its name, its line, the search's words marked in the school's colour, and what ends it.
 class _Line extends StatelessWidget {
-  const _Line({required this.leading, required this.title, required this.onTap, this.line = '', this.q = '', this.end, this.danger = false});
+  const _Line({required this.leading, required this.title, required this.onTap, this.line = '', this.q = '', this.end});
 
   final Widget leading;
   final String title;
   final String line;
   final String q;
   final Widget? end;
-  final bool danger;
   final VoidCallback onTap;
 
   @override
@@ -408,7 +469,7 @@ class _Line extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text.rich(markMatch(context, title, q, style: mark), style: context.type.t.copyWith(color: danger ? c.badText : c.ink, height: 1.3)),
+                  Text.rich(markMatch(context, title, q, style: mark), style: context.type.t.copyWith(color: c.ink, height: 1.3)),
                   if (line.isNotEmpty) Text.rich(markMatch(context, line, q, style: mark), style: context.type.s),
                 ],
               ),

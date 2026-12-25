@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/config/app_config.dart';
+import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
@@ -35,6 +36,7 @@ class ProfileView extends GetView<ProfileController> {
   @override
   Widget build(BuildContext context) {
     final auth = Get.find<AuthService>();
+    final tab = ModalRoute.of(context)?.settings.name != AppRoutes.profile;
     return Obx(() {
       final state = controller.state.value;
       final user = auth.user.value;
@@ -44,9 +46,11 @@ class ProfileView extends GetView<ProfileController> {
       // Reloading keeps what is shown (a child switch reloads): the skeleton is for the first load only.
       final shown = student != null || teacher != null;
       final view = state == ViewState.loading && shown ? ViewState.success : state;
-      // Opened from More's card (and Home's), so it has its own way back.
+      // Its own tab in the dock, and a page of its own (with a way back) where Home or a link opens it.
       return PageFrame(
-        leading: const BackGlass(),
+        dockPage: tab,
+        leading: tab ? null : const BackGlass(),
+        topPadding: tab ? MediaQuery.paddingOf(context).top + 14 : null,
         onRefresh: controller.load,
         children: [
           _Header(user: user, controller: controller),

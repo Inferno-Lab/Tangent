@@ -66,6 +66,10 @@ describe('resolveConfig', () => {
     expect(cfg.app.layout.parent).toEqual({ dock: ['home', 'fees'], home: [], quick: ['payFees'] });
     expect(cfg.app.layout.driver.dock).toEqual([]);
   });
+  it('keeps the first three of a dock saved when four were allowed', () => {
+    const values = { ...settings.values, 'app.roles': ['parent'], 'app.layout': { parent: { dock: ['home', 'fees', 'library', 'chat'], home: [], quick: [] }, student: { dock: [], home: [], quick: [] }, teacher: { dock: [], home: [], quick: [] }, driver: { dock: [], home: [], quick: [] } } };
+    expect(resolveConfig({ settings: { ...settings, values }, entitlement: entitlement(['fees', 'library', 'chat']) }).app.layout.parent.dock).toEqual(['home', 'fees', 'library']);
+  });
   it('words: the school’s own, with the usual English ending when only one is given', () => {
     const cfg = resolveConfig({ settings: { ...settings, values: { ...settings.values, 'vocab.words': { en: { student: { one: 'Child', many: 'Children' }, class: { one: 'Form' } } } } }, entitlement: entitlement(['people']) });
     expect(cfg.vocabulary).toMatchObject({ student: 'Child', students: 'Children', class: 'Form', classes: 'Forms', guardian: 'parent' });

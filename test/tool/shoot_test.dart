@@ -315,7 +315,10 @@ void main() {
       await _save(tester, '${_roleName}_tab$tab');
       await _scrolled(tester, '${_roleName}_tab${tab}_scrolled');
     }
-    // More (the last tab) searching, as the board MoreSearch.html: a word that finds a page, a notice and a chat.
+    // More searching, as the board MoreSearch.html: a word that finds a page, a notice and a chat.
+    final shellTabs = Get.find<ShellController>();
+    shellTabs.go(shellTabs.tabs.indexOf('more'));
+    await _settle(tester);
     await tester.enterText(find.byType(TextField).last, 'bus');
     await _settle(tester);
     await _save(tester, '${_roleName}_more_search');

@@ -904,6 +904,8 @@ export const pairs = () => {
     for (const el of list.children) {
       const cs = getComputedStyle(el);
       if (!/flex|grid/.test(cs.display) || typeof el.className !== 'string' || !el.className || el.matches('.fx,.btn,.chip,.fld,.two,.grid,.flow,.cards')) continue;
+      // A row of chips only (a role's tabs, then its Home cards) has no label: it wraps by its own length, never a pair.
+      if (el.children.length && [...el.children].every((c) => c.matches('.chip')) && ![...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
       const k = el.className.replace(/\s*\b(on|rise|sel|act)\b/g, '');
       const b = boxes(el);
       if (b.length < 2) continue;

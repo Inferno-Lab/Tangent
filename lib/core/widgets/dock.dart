@@ -154,12 +154,18 @@ class _DockButton extends StatelessWidget {
                 children: [
                   Icon(on ? item.activeIcon : item.icon, size: 22, color: color),
                   const SizedBox(height: 2),
-                  Text(
-                    item.label.tr,
-                    maxLines: 1,
-                    overflow: TextOverflow.fade,
-                    softWrap: false,
-                    style: hueText(11, on ? 720 : 560, width: 106, height: 1, color: color),
+                  // A long name (Academics on a 360 phone) shrinks to sit inside the pill rather than run past its edges.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        item.label.tr,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: hueText(11, on ? 720 : 560, width: 106, height: 1, color: color),
+                      ),
+                    ),
                   ),
                 ],
               ),

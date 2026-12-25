@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/widgets/app_icons.dart';
 import 'package:tangent/core/widgets/dock.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/ui.dart';
@@ -21,6 +22,7 @@ import 'package:tangent/features/homework/screens/homework_view.dart';
 import 'package:tangent/features/library/screens/library_view.dart';
 import 'package:tangent/features/notices/screens/notices_view.dart';
 import 'package:tangent/features/more/screens/more_view.dart';
+import 'package:tangent/features/profile/screens/profile_view.dart';
 import 'package:tangent/features/school_life/screens/diary_view.dart';
 import 'package:tangent/features/shell/controllers/shell_controller.dart';
 import 'package:tangent/features/teacher_tools/screens/teacher_home_view.dart';
@@ -48,9 +50,9 @@ class _ShellViewState extends State<ShellView> {
     return Obx(() {
       final unread = chat.unread.value;
       final tabs = _tabsFor(controller.isTeacher, driver: controller.isDriver);
-      // Each role gets the tabs Tangent set for it at this school (console → The app → What each role sees), More always last:
-      // every page the dock leaves out, and the person's own profile, settings and help.
-      final keys = [...SchoolConfig.dock.where((k) => k != 'more' && tabs.containsKey(k)), 'more'];
+      // Each role gets the tabs Tangent set for it at this school (console → The app → What each role sees), then More (every
+      // page the dock leaves out) and Profile (the person's own record, settings and help), always the last two.
+      final keys = [...SchoolConfig.dock.where((k) => k != 'profile' && k != 'more' && tabs.containsKey(k)), 'more', 'profile'];
       controller.tabs = keys;
       final items = [
         for (final k in keys)
@@ -158,7 +160,7 @@ class _ShellViewState extends State<ShellView> {
   }
 }
 
-/// Every tab the console can put in a role's dock (config-engine APP_CATALOG.dock), keyed as there; More is always last.
+/// Every tab the console can put in a role's dock (config-engine APP_CATALOG.dock), keyed as there; More and Profile are always last.
 Map<String, (DockItem, Widget)> _tabsFor(bool teacher, {bool driver = false}) => {
   'home': (
     const DockItem(icon: PhosphorIconsRegular.house, activeIcon: PhosphorIconsBold.house, label: 'nav.home'),
@@ -184,4 +186,5 @@ Map<String, (DockItem, Widget)> _tabsFor(bool teacher, {bool driver = false}) =>
   'gallery': (const DockItem(icon: PhosphorIconsRegular.images, activeIcon: PhosphorIconsBold.images, label: 'nav.gallery'), const GalleryView()),
   'diary': (const DockItem(icon: PhosphorIconsRegular.notePencil, activeIcon: PhosphorIconsBold.notePencil, label: 'nav.diary'), const DiaryView()),
   'more': (const DockItem(icon: PhosphorIconsRegular.squaresFour, activeIcon: PhosphorIconsFill.squaresFour, label: 'nav.more'), const MoreView()),
+  'profile': (const DockItem(icon: AppIcons.profile, activeIcon: AppIcons.profileOn, label: 'nav.profile'), const ProfileView()),
 };
