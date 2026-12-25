@@ -549,7 +549,7 @@ function LogoPick({ sign, has, url, picked, disabled, onPick }: { sign: boolean;
 function AppLayoutEditor({ value, has, disabled, onChange }: { value: Record<AppRole, AppLayout>; has: { modules: readonly string[]; features: readonly string[] }; disabled: boolean; onChange: (v: unknown) => void }) {
   const [role, setRole] = useState<AppRole>('parent');
   const cur = value[role] ?? { dock: [], home: [], quick: [] };
-  const slots = [['dock', tr('ui.settings.bottom_tabs'), 4], ['home', tr('ui.settings.home_cards'), 12], ['quick', tr('ui.settings.quick_buttons'), 6]] as const;
+  const slots = [['dock', tr('ui.settings.bottom_tabs'), 3], ['home', tr('ui.settings.home_cards'), 12], ['quick', tr('ui.settings.quick_buttons'), 6]] as const;
   const set = (slot: keyof AppLayout, key: string, max: number) => {
     const list = cur[slot];
     const next = list.includes(key) ? list.filter((x) => x !== key) : list.length >= max ? list : [...list, key];
@@ -562,7 +562,7 @@ function AppLayoutEditor({ value, has, disabled, onChange }: { value: Record<App
         const offered = APP_CATALOG[slot].filter((c) => c.roles.includes(role) && has.modules.includes(c.module) && hasKey(has, c.feature));
         return (
           <div key={slot} style={{ marginTop: 10 }}>
-            <div className="help" style={{ margin: '0 0 4px' }}><b>{title}</b> · {tr('ui.settings.n_of_max', { n: cur[slot].length, max })}{slot === 'dock' ? tr('ui.settings.profile_is_always_last') : ''}</div>
+            <div className="help" style={{ margin: '0 0 4px' }}><b>{title}</b> · {tr('ui.settings.n_of_max', { n: cur[slot].length, max })}{slot === 'dock' ? tr('ui.settings.profile_more_added') : ''}</div>
             <div className="tgrow">{offered.length ? offered.map((o) => {
               const at = cur[slot].indexOf(o.key);
               return <button key={o.key} type="button" className={`chip ${at >= 0 ? 'v' : ''}`} aria-pressed={at >= 0} disabled={disabled} onClick={() => set(slot, o.key, max)}>{at >= 0 ? `${at + 1}. ` : ''}{o.label}</button>;

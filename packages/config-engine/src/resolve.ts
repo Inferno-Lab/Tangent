@@ -83,7 +83,8 @@ export function resolveConfig({ settings, entitlement, audience, flags, live = t
   const layout = Object.fromEntries(APP_ROLES.map((role) => {
     const pick = (slot: 'dock' | 'home' | 'quick') => {
       const allowed = new Set(APP_CATALOG[slot].filter((c) => c.roles.includes(role) && enabled.includes(c.module) && hasKey(has, c.feature)).map((c) => c.key));
-      return (saved[role]?.[slot] ?? []).filter((k) => allowed.has(k));
+      // A dock saved when four tabs were allowed keeps its first three; the rest are in More.
+      return (saved[role]?.[slot] ?? []).filter((k) => allowed.has(k)).slice(0, slot === 'dock' ? 3 : undefined);
     };
     return [role, { dock: pick('dock'), home: pick('home'), quick: pick('quick') }];
   })) as Record<AppRole, AppLayout>;
