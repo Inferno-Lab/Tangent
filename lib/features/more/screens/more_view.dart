@@ -26,7 +26,6 @@ import 'package:tangent/features/more/controllers/more_controller.dart';
 import 'package:tangent/features/notifications/controllers/notifications_controller.dart';
 import 'package:tangent/features/school_life/controllers/school_life_controllers.dart';
 import 'package:tangent/features/search/screens/search_view.dart' show markMatch;
-import 'package:tangent/features/settings/screens/settings_view.dart' show signOut;
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 
 part 'more_parts.dart';
@@ -45,8 +44,8 @@ class MoreTile {
 typedef MoreGroup = ({String name, String colour, List<MoreTile> tiles});
 
 /// More, its own tab in the dock (the AppMore, AppMoreDark and AppMoreTeacher boards): the title with the child or the
-/// bell, the search, who you are, a teacher's day, then the school's other pages as tiles in groups, and You. A page the
-/// console put in this role's dock is not repeated here.
+/// bell, the search, a teacher's day, then the school's other pages as tiles in groups. A page the console put in this
+/// role's dock is not repeated here; who you are, settings, help and signing out are on the Profile tab.
 class MoreView extends GetView<MoreController> {
   const MoreView({super.key});
 
@@ -87,15 +86,11 @@ class MoreView extends GetView<MoreController> {
     // Drivers are staff too: their day, leave, service book and pay are theirs as a teacher's are.
     final day = const [UserRole.teacher, UserRole.driver].contains(Get.find<AuthService>().role) ? _day(context) : null;
     return [
-      const SizedBox(height: 12),
-      const Rise(child: _ProfileCard()),
-      if (day != null) ...[const SizedBox(height: 12), Rise(index: 1, child: day)],
+      if (day != null) ...[const SizedBox(height: 12), Rise(child: day)],
       for (final (i, g) in groups.indexed) ...[
         const SizedBox(height: 12),
-        Rise(index: i + 2, child: _Tiles(group: g)),
+        Rise(index: i + 1, child: _Tiles(group: g)),
       ],
-      const SizedBox(height: 12),
-      Rise(index: groups.length + 2, child: const _You()),
       const SizedBox(height: 16),
       Text(
         'more.footer'.trp({'school': AppConfig.schoolName, 'version': AppConfig.version.split('.').take(2).join('.')}),
@@ -287,6 +282,8 @@ class MoreView extends GetView<MoreController> {
     final gallery = _open('gallery') ? MoreTile(AppIcons.gallery, 'menu.gallery'.tr, () => go(AppRoutes.gallery)) : null;
     final library = _open('library') ? MoreTile(AppIcons.library, 'menu.library'.tr, () => go(AppRoutes.library)) : null;
     final forms = MoreTile(AppIcons.forms, 'menu.forms'.tr, () => go(AppRoutes.forms), count: g.formsWaiting);
+    // Chat out of the dock keeps its unread count here.
+    final chat = _open('chat') ? MoreTile(AppIcons.messages, 'nav.chat'.tr, () => go(AppRoutes.chat), count: Get.find<ChatListController>().unread.value) : null;
 
     List<MoreGroup> kept(List<MoreGroup> all) => all.where((x) => x.tiles.isNotEmpty).toList();
 
@@ -310,6 +307,7 @@ class MoreView extends GetView<MoreController> {
           ?gallery,
           ?library,
           forms,
+          ?chat,
         ]),
       ]);
     }
@@ -342,7 +340,7 @@ class MoreView extends GetView<MoreController> {
         if (parent && SchoolConfig.has('certificates'))
           MoreTile(AppIcons.certificates, 'menu.certificates'.tr, () => go(AppRoutes.certificates), count: g.certificatesOpen),
         if (parent && _open('fees')) MoreTile(AppIcons.fees, 'nav.fees'.tr, () => go(AppRoutes.fees)),
-        if (_open('chat')) MoreTile(AppIcons.messages, 'nav.chat'.tr, () => go(AppRoutes.chat)),
+        ?chat,
       ]),
     ]);
   }

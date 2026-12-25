@@ -73,7 +73,7 @@ void main() {
     expect(find.descendant(of: quick, matching: find.text('Events')), findsNothing);
   });
 
-  testWidgets('More lists the pages the dock leaves out, never one the dock has, then You', (tester) async {
+  testWidgets('More lists the pages the dock leaves out, never one the dock has, and leaves You to Profile', (tester) async {
     await home(tester);
     SchoolConfig.dock.assignAll(['home', 'timetable', 'fees']);
     await put(tester, ChatListController.new);
@@ -86,8 +86,8 @@ void main() {
     expect(find.text('Learning'), findsOneWidget);
     expect(find.text('Homework'), findsOneWidget, reason: 'not in the dock, so in More');
     expect(find.text('Timetable'), findsNothing, reason: 'in the dock, so not repeated');
-    await tester.scrollUntilVisible(find.text('Sign out'), 300, scrollable: find.byType(Scrollable).last);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Sign out'), findsNothing, reason: 'on the Profile tab');
+    expect(find.text('Settings'), findsNothing, reason: 'on the Profile tab');
     // Searching keeps the page's own rows that match, its words marked. (The search reads the school in real time.)
     await real(tester, () async {
       while (!more.search.ready.value) {
