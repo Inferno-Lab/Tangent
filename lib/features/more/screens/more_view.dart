@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -19,8 +20,10 @@ import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
+import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/chat/controllers/chat_controller.dart';
+import 'package:tangent/features/dashboard/controllers/around_school_controller.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:tangent/features/dashboard/widgets/child_switcher.dart';
 import 'package:tangent/features/more/controllers/more_controller.dart';
@@ -30,6 +33,7 @@ import 'package:tangent/features/search/screens/search_view.dart' show markMatch
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 
 part 'more_parts.dart';
+part 'more_spotlight.dart';
 
 /// One of More's cards: a page of the school's in its own colour, with a count of what waits there.
 class MoreTile {
@@ -89,11 +93,18 @@ class MoreView extends GetView<MoreController> {
   List<Widget> _browse(BuildContext context, List<MoreGroup> groups) {
     // Drivers are staff too: their day, leave, service book and pay are theirs as a teacher's are.
     final day = const [UserRole.teacher, UserRole.driver].contains(Get.find<AuthService>().role) ? _day(context) : null;
+    final spots = _spots(context, controller.glance.glance.value);
     return [
-      if (day != null) ...[const SizedBox(height: 12), Rise(child: day)],
+      if (spots.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text('more.now'.tr, style: context.type.label)),
+        const SizedBox(height: 10),
+        Rise(child: _Spotlight(spots: spots)),
+      ],
+      if (day != null) ...[const SizedBox(height: 16), Rise(index: 1, child: day)],
       for (final (i, g) in groups.indexed) ...[
         const SizedBox(height: 12),
-        Rise(index: i + 1, child: _Tiles(group: g)),
+        Rise(index: i + 2, child: _Tiles(group: g)),
       ],
       const SizedBox(height: 16),
       Text(

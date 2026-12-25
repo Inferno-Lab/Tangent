@@ -149,8 +149,8 @@ class _Card extends StatelessWidget {
   );
 }
 
-/// A group's pages as big cards in their own colours, two to a row; an odd one out takes the whole row, so no row ends
-/// half empty.
+/// A group's pages as soft tiles in their own colours, three to a row; a last row that is not full shares the width, so
+/// no row ends half empty.
 class _Tiles extends StatelessWidget {
   const _Tiles({required this.group});
 
@@ -163,15 +163,17 @@ class _Tiles extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 10), child: Text(group.name.tr, style: context.type.label)),
-        for (var i = 0; i < tiles.length; i += 2) ...[
-          if (i > 0) const SizedBox(height: 12),
-          // Cards side by side are one height, the taller name setting it.
+        for (var i = 0; i < tiles.length; i += 3) ...[
+          if (i > 0) const SizedBox(height: 10),
+          // Tiles side by side are one height, the longest name setting it.
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: _TileView(tile: tiles[i], index: i, wide: i + 1 == tiles.length)),
-                if (i + 1 < tiles.length) ...[const SizedBox(width: 12), Expanded(child: _TileView(tile: tiles[i + 1], index: i + 1))],
+                for (var k = i; k < math.min(i + 3, tiles.length); k++) ...[
+                  if (k > i) const SizedBox(width: 10),
+                  Expanded(child: _TileView(tile: tiles[k], index: k, wide: i + 1 == tiles.length)),
+                ],
               ],
             ),
           ),
@@ -181,7 +183,7 @@ class _Tiles extends StatelessWidget {
   }
 }
 
-class _TileView extends StatefulWidget {
+class _TileView extends StatelessWidget {
   const _TileView({required this.tile, this.index = 0, this.wide = false});
 
   final MoreTile tile;
@@ -189,135 +191,61 @@ class _TileView extends StatefulWidget {
   /// Its place in the group: the icons pop in one after another.
   final int index;
 
-  /// The odd one out at the end of a group: the whole row, its icon beside its name.
+  /// Alone on the group's last row: a slim row, its icon beside its name, rather than a wide tile with nothing in it.
   final bool wide;
-
-  @override
-  State<_TileView> createState() => _TileViewState();
-}
-
-class _TileViewState extends State<_TileView> with TickerProviderStateMixin {
-  // The icon springs into its card as the cards arrive (kSpring overshoots a little, so it lands with a bounce).
-  late final _pop = AnimationController(vsync: this, duration: AppMotion.t4);
-  late final _popped = CurvedAnimation(parent: _pop, curve: kSpring);
-  // A card with something new nudges its icon now and then, like a bell, until it is opened. The tab mutes it while hidden.
-  AnimationController? _nudge;
-  Timer? _start;
-  var _still = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _start = Timer(AppMotion.stagger * widget.index.clamp(0, 7), () {
-      if (mounted) unawaited(_pop.forward());
-    });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _still = context.reduceMotion;
-    if (_still) _pop.value = 1;
-    _nudgeIfNew();
-  }
-
-  @override
-  void didUpdateWidget(_TileView old) {
-    super.didUpdateWidget(old);
-    if (old.tile.count != widget.tile.count) _nudgeIfNew();
-  }
-
-  void _nudgeIfNew() {
-    if (widget.tile.count > 0 && !_still) {
-      _nudge ??= AnimationController(vsync: this, duration: AppMotion.loop * 2);
-      if (!_nudge!.isAnimating) unawaited(_nudge!.repeat());
-    } else {
-      _nudge?.dispose();
-      _nudge = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    _start?.cancel();
-    _nudge?.dispose();
-    _popped.dispose();
-    _pop.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final tile = widget.tile;
     final tone = c.spectrumFor(tile.colour);
-    final nudge = _nudge;
-    final icon = Container(
-      width: 46,
-      height: 46,
-      decoration: BoxDecoration(color: tone.on.withValues(alpha: .2), borderRadius: BorderRadius.circular(AppRadius.field)),
-      child: Center(
-        child: AnimatedBuilder(
-          animation: nudge == null ? _pop : Listenable.merge([_pop, nudge]),
-          builder: (context, child) {
-            final p = _popped.value;
-            // The first fifth of each loop rings (three swings, dying away); the rest of it is still.
-            final t = nudge == null ? 1.0 : nudge.value / .2;
-            final ring = t < 1 ? math.sin(t * math.pi * 3) * .16 * (1 - t) : 0.0;
-            return Transform.rotate(angle: (1 - p) * -.4 + ring, child: Transform.scale(scale: .4 + .6 * p, child: child));
-          },
-          child: Icon(tile.icon, size: 24, color: tone.on),
-        ),
-      ),
-    );
-    final name = Text(tile.title, style: context.type.t.copyWith(color: tone.on, height: 1.25));
+    final style = context.type.ts.copyWith(color: c.ink, height: 1.2);
     final badge = tile.count > 0
         ? Container(
-            constraints: const BoxConstraints(minWidth: 26),
-            height: 26,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            constraints: const BoxConstraints(minWidth: 24),
+            height: 24,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.pill)),
-            child: Text('${tile.count}', style: context.type.capB.copyWith(color: tone.ink, height: 1)),
+            decoration: BoxDecoration(color: c.bright, borderRadius: BorderRadius.circular(AppRadius.pill)),
+            child: Text('${tile.count}', style: context.type.capB.copyWith(color: c.onBright, height: 1)),
           )
         : null;
     return Pressable(
       onTap: tile.onTap,
       label: tile.count > 0 ? 'more.tile_new'.trp({'name': tile.title, 'n': '${tile.count}'}) : tile.title,
-      scale: .96,
+      scale: .95,
       child: Container(
-        constraints: BoxConstraints(minHeight: widget.wide ? 76 : 120),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          // A sheen from the top corner: the card's own colour, lifted by its text colour.
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [Color.alphaBlend(tone.on.withValues(alpha: .16), tone.fill), tone.fill],
-          ),
-          borderRadius: BorderRadius.circular(AppRadius.card),
-        ),
-        child: Stack(
+        constraints: BoxConstraints(minHeight: wide ? 64 : 108),
+        padding: const EdgeInsets.all(12),
+        decoration: _squareLook(tone, AppRadius.card),
+        child: wide
+            ? Row(
+                children: [
+                  _PopIcon(icon: tile.icon, tone: tone, index: index, ring: tile.count > 0),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(tile.title, style: style)),
+                  if (badge != null) ...[const SizedBox(width: 8), badge],
+                  const SizedBox(width: 8),
+                  Icon(PhosphorIconsBold.caretRight, size: 16, color: tone.ink),
+                ],
+              )
+            : Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // The page's icon again, large and faint in the corner: depth without another colour.
-            PositionedDirectional(
-              end: -14,
-              bottom: -18,
-              child: Transform.rotate(angle: -.2, child: Icon(tile.icon, size: 96, color: tone.on.withValues(alpha: .14))),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _PopIcon(icon: tile.icon, tone: tone, index: index, ring: tile.count > 0),
+                const Spacer(),
+                ?badge,
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: widget.wide
-                  ? Row(children: [icon, const SizedBox(width: 12), Expanded(child: name), if (badge != null) ...[const SizedBox(width: 8), badge]])
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [icon, const Spacer(), ?badge]),
-                        const SizedBox(height: 16),
-                        name,
-                      ],
-                    ),
-            ),
+            const Spacer(),
+            const SizedBox(height: 12),
+            // A name of one long word (Certificates on a 360 phone) shrinks to fit; it never breaks between its letters.
+            if (tile.title.contains(' '))
+              Text(tile.title, style: style)
+            else
+              FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(tile.title, maxLines: 1, style: style)),
           ],
         ),
       ),
