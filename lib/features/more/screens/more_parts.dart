@@ -235,8 +235,32 @@ class _TileView extends StatelessWidget {
   }
 }
 
-/// A page's icon in a round soft disc of its colour that springs in as the page opens; with [ring], it swings now and then
-/// like a bell (something new waits there). Still under Reduce motion, and muted by the tab while hidden.
+/// How a page's icon moves now and then, chosen to fit what it shows.
+enum _Motion { hop, swing, drive, flip, pulse }
+
+/// Each icon's motion: the bus drives, a megaphone or a door swings, a calendar or a certificate turns over, a book or a
+/// photo breathes, and the rest hop.
+final _motions = <IconData, _Motion>{
+  AppIcons.transport: _Motion.drive,
+  AppIcons.notices: _Motion.swing,
+  AppIcons.messages: _Motion.swing,
+  AppIcons.visitors: _Motion.swing,
+  AppIcons.timetable: _Motion.flip,
+  PhosphorIconsRegular.calendarX: _Motion.flip,
+  AppIcons.certificates: _Motion.flip,
+  AppIcons.reportCard: _Motion.flip,
+  AppIcons.exams: _Motion.flip,
+  AppIcons.fees: _Motion.flip,
+  AppIcons.meetings: _Motion.pulse,
+  AppIcons.gallery: _Motion.pulse,
+  AppIcons.library: _Motion.pulse,
+  AppIcons.diary: _Motion.pulse,
+  AppIcons.attendance: _Motion.pulse,
+};
+
+/// A page's icon in a round soft disc of its colour. The disc springs in as the page opens; then, every few seconds and
+/// one icon after another across the grid, the icon inside moves in its own way ([_motions]). A page with something new
+/// [ring]s like a bell, twice as often. Still under Reduce motion, and muted by the tab while hidden.
 class _PopIcon extends StatefulWidget {
   const _PopIcon({required this.icon, required this.tone, this.index = 0, this.ring = false});
 
@@ -250,10 +274,11 @@ class _PopIcon extends StatefulWidget {
 }
 
 class _PopIconState extends State<_PopIcon> with TickerProviderStateMixin {
-  // kSpring overshoots a little, so the icon lands with a bounce.
+  // kSpring overshoots a little, so the disc lands with a bounce.
   late final _pop = AnimationController(vsync: this, duration: AppMotion.t4);
   late final _popped = CurvedAnimation(parent: _pop, curve: kSpring);
-  AnimationController? _bell;
+  // One loop of the icon's own motion: it moves in the loop's first part and rests for the rest.
+  late final _idle = AnimationController(vsync: this);
   Timer? _start;
   var _still = false;
 
@@ -270,46 +295,74 @@ class _PopIconState extends State<_PopIcon> with TickerProviderStateMixin {
     super.didChangeDependencies();
     _still = context.reduceMotion;
     if (_still) _pop.value = 1;
-    _ringIfNew();
+    _loop();
   }
 
   @override
   void didUpdateWidget(_PopIcon old) {
     super.didUpdateWidget(old);
-    if (old.ring != widget.ring) _ringIfNew();
+    if (old.ring != widget.ring) _loop();
   }
 
-  void _ringIfNew() {
-    if (widget.ring && !_still) {
-      _bell ??= AnimationController(vsync: this, duration: AppMotion.loop * 2);
-      if (!_bell!.isAnimating) unawaited(_bell!.repeat());
-    } else {
-      _bell?.dispose();
-      _bell = null;
+  void _loop() {
+    if (_still) {
+      _idle
+        ..stop()
+        ..value = 0;
+      return;
     }
+    // Something new rings twice as often; the wave starts each icon a beat after the one before it.
+    _idle.duration = widget.ring ? AppMotion.intro : AppMotion.intro * 1.5;
+    _idle.value = (1 - (widget.index % 8) * .12) % 1;
+    unawaited(_idle.repeat());
   }
 
   @override
   void dispose() {
     _start?.cancel();
-    _bell?.dispose();
+    _idle.dispose();
     _popped.dispose();
     _pop.dispose();
     super.dispose();
   }
 
+  /// The icon at [t] of its loop: still past the loop's first part, so a grid of them never moves all at once.
+  Widget _move(double t, Widget icon) {
+    final active = widget.ring ? .4 : .28;
+    if (t >= active) return icon;
+    final u = t / active;
+    final fade = 1 - u;
+    return switch (widget.ring ? _Motion.swing : _motions[widget.icon] ?? _Motion.hop) {
+      // Three swings from the top, dying away.
+      _Motion.swing => Transform.rotate(alignment: Alignment.topCenter, angle: math.sin(u * math.pi * 3) * .45 * fade, child: icon),
+      _Motion.hop => Transform.translate(
+        offset: Offset(0, -math.sin(u * math.pi) * 10),
+        child: Transform.scale(scaleX: 1 + math.sin(u * math.pi * 2) * .1, scaleY: 1 - math.sin(u * math.pi * 2) * .1, child: icon),
+      ),
+      _Motion.drive => Transform.translate(
+        offset: Offset(math.sin(u * math.pi * 2) * 9, -math.sin(u * math.pi * 4).abs() * 2.5),
+        child: Transform.rotate(angle: math.sin(u * math.pi * 2) * -.1, child: icon),
+      ),
+      _Motion.flip => Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, .002)
+          ..rotateY(u * math.pi * 2),
+        child: icon,
+      ),
+      _Motion.pulse => Transform.scale(scale: 1 + math.sin(u * math.pi) * .3, child: icon),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bell = _bell;
     const size = 56.0;
+    final icon = Icon(widget.icon, size: size * .48, color: widget.tone.fill);
     return AnimatedBuilder(
-      animation: bell == null ? _pop : Listenable.merge([_pop, bell]),
+      animation: _pop,
       builder: (context, child) {
         final p = _popped.value;
-        // The first fifth of each loop rings (three swings, dying away); the rest of it is still.
-        final t = bell == null ? 1.0 : bell.value / .2;
-        final swing = t < 1 ? math.sin(t * math.pi * 3) * .16 * (1 - t) : 0.0;
-        return Transform.rotate(angle: (1 - p) * -.4 + swing, child: Transform.scale(scale: .4 + .6 * p, child: child));
+        return Transform.rotate(angle: (1 - p) * -.4, child: Transform.scale(scale: .4 + .6 * p, child: child));
       },
       child: Container(
         width: size,
@@ -322,7 +375,9 @@ class _PopIconState extends State<_PopIcon> with TickerProviderStateMixin {
             colors: [widget.tone.soft, Color.lerp(widget.tone.soft, widget.tone.fill, .28)!],
           ),
         ),
-        child: Icon(widget.icon, size: size * .48, color: widget.tone.fill),
+        child: Center(
+          child: AnimatedBuilder(animation: _idle, builder: (context, child) => _move(_idle.value, child!), child: icon),
+        ),
       ),
     );
   }
