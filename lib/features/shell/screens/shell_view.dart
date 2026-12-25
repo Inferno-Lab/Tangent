@@ -50,9 +50,9 @@ class _ShellViewState extends State<ShellView> {
     return Obx(() {
       final unread = chat.unread.value;
       final tabs = _tabsFor(controller.isTeacher, driver: controller.isDriver);
-      // Each role gets the tabs Tangent set for it at this school (console → The app → What each role sees), then Profile (the
-      // person's own record, settings and help) and More (every page the dock leaves out), always the last two.
-      final keys = [...SchoolConfig.dock.where((k) => k != 'profile' && k != 'more' && tabs.containsKey(k)), 'profile', 'more'];
+      // Each role gets the tabs Tangent set for it at this school (console → The app → What each role sees), then More (every
+      // page the dock leaves out) and Profile (the person's own record, settings and help), always the last two.
+      final keys = [...SchoolConfig.dock.where((k) => k != 'profile' && k != 'more' && tabs.containsKey(k)), 'more', 'profile'];
       controller.tabs = keys;
       final items = [
         for (final k in keys)
@@ -160,7 +160,7 @@ class _ShellViewState extends State<ShellView> {
   }
 }
 
-/// Every tab the console can put in a role's dock (config-engine APP_CATALOG.dock), keyed as there; Profile and More are always last.
+/// Every tab the console can put in a role's dock (config-engine APP_CATALOG.dock), keyed as there; More and Profile are always last.
 Map<String, (DockItem, Widget)> _tabsFor(bool teacher, {bool driver = false}) => {
   'home': (
     const DockItem(icon: PhosphorIconsRegular.house, activeIcon: PhosphorIconsBold.house, label: 'nav.home'),
@@ -185,6 +185,6 @@ Map<String, (DockItem, Widget)> _tabsFor(bool teacher, {bool driver = false}) =>
   'library': (const DockItem(icon: PhosphorIconsRegular.books, activeIcon: PhosphorIconsBold.books, label: 'nav.library'), const LibraryView()),
   'gallery': (const DockItem(icon: PhosphorIconsRegular.images, activeIcon: PhosphorIconsBold.images, label: 'nav.gallery'), const GalleryView()),
   'diary': (const DockItem(icon: PhosphorIconsRegular.notePencil, activeIcon: PhosphorIconsBold.notePencil, label: 'nav.diary'), const DiaryView()),
-  'profile': (const DockItem(icon: AppIcons.profile, activeIcon: AppIcons.profileOn, label: 'nav.profile'), const ProfileView()),
   'more': (const DockItem(icon: PhosphorIconsRegular.squaresFour, activeIcon: PhosphorIconsFill.squaresFour, label: 'nav.more'), const MoreView()),
+  'profile': (const DockItem(icon: AppIcons.profile, activeIcon: AppIcons.profileOn, label: 'nav.profile'), const ProfileView()),
 };

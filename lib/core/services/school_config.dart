@@ -243,7 +243,7 @@ abstract final class SchoolConfig {
   static void applyRole(String r) {
     role = r;
     final layout = Map<String, dynamic>.from(((_json['app'] as Map?)?['layout'] as Map?)?[r] as Map? ?? const {});
-    // Three of the school's tabs, then Profile and More: a server from before the limit may still send four, and the dock,
+    // Three of the school's tabs, then More and Profile: a server from before the limit may still send four, and the dock,
     // More and Home must agree on which pages are in it.
     dock.assignAll(List<String>.from((layout['dock'] as List?) ?? const ['home']).take(3));
     home.assignAll(List<String>.from((layout['home'] as List?) ?? const []));
