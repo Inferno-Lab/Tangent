@@ -109,8 +109,9 @@ export class AttendanceService implements OnModuleInit {
     const today = schoolToday();
     if (date > today) throw new ApiError('validation', 'You cannot mark a day that has not happened yet.', { fields: { date: 'That day is in the future.' } });
     const lockDays = await this.settings.value<number>(t, 'attendance.lockAfterDays', 2);
-    // After the window only someone who may approve changes it (console: Attendance → can be corrected for this many days).
-    if (lockDays > 0 && date < addDays(today, -lockDays) && !(await this.approves(t, userId))) {
+    // After the window only someone who may approve changes it (Attendance → Settings: can be corrected for this many days). It counts
+    // from the last day the school was open, the day the page opens on, or a break would lock that day before anyone is back.
+    if (lockDays > 0 && date < addDays((await this.settings.openDays(t)).last, -lockDays) && !(await this.approves(t, userId))) {
       throw new ApiError('locked', tx('Attendance older than {lockDays, plural, one {# day} other {# days}} is locked. Someone who approves requests at your school can change it.', { lockDays }));
     }
     // No roll call on a day students do not come: the week's days off, a holiday, a staff day.

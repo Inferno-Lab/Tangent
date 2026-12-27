@@ -523,6 +523,8 @@ code needs to know. School migrations `0095` to `0125`, registry `0032`.
 - **Marathi is whole** (15 December) in the admin, the app and the server's text. A pack offers a language only once it is whole.
 - **PostgreSQL runs in UTC** locally and in tests, as in CI and production; a restored backup does not run its triggers again.
 - **The import engine's redesign** is planned, not started: [`import-plan.md`](import-plan.md).
+- **The attendance lock counts from the last school day**, not from today (`markable`): after a break longer than the window, a teacher
+  can still correct the day the page opens on.
 - **Checks added** (27 December): `docs/API_CONTRACT.md` must name every family route and no other (`apps/api/test/plan.test.ts`);
   the app prints nothing outside a debug build, and never a password, PIN or code; the admin and console write nothing to the
   browser's console.

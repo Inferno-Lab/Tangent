@@ -1,3 +1,4 @@
+import { addDays, schoolToday } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './harness.js';
 
@@ -95,6 +96,30 @@ describe('days the school is closed', () => {
       expect(await config()).not.toContain(today);
     } finally {
       await h.setSettings({ 'calendar.studentsAway': ['staff'] });
+      await call('DELETE', `/v1/events/${e.id}`);
+    }
+  });
+
+  it('lets a teacher correct the last school day after a break longer than the correction window', async () => {
+    const teacher = await h.login(h.people.classTeacher.email);
+    const as = (method: string, path: string, body?: unknown) => h.call(method, path, { token: teacher, body });
+    const me = (await as('GET', '/v1/me')).json.id as string;
+    const cls = (await as('GET', '/v1/classes')).json.find((c: any) => c.classTeacherId === me).id as string;
+    const save = async (date: string) => {
+      const marks = (await as('GET', `/v1/attendance/day?classId=${cls}&date=${date}`)).json.marks;
+      return as('PUT', '/v1/attendance/day', { classId: cls, date, marks: marks.map((m: any) => ({ studentId: m.studentId, status: 'present' })) });
+    };
+    // Five closed days up to today, with two days to correct: the page opens on the day before them.
+    const e = (await call('POST', '/v1/events', { title: 'Winter break', kind: 'holiday', audience: 'everyone', startsAt: `${addDays(schoolToday(), -4)}T06:00:00.000Z`, endsAt: `${schoolToday()}T06:00:00.000Z` })).json;
+    try {
+      const last = (await as('GET', '/v1/dashboard')).json.day.date as string;
+      expect(last < addDays(schoolToday(), -4)).toBe(true);
+      const r = await save(last);
+      expect([r.status, r.json.message]).toEqual([200, undefined]);
+      expect((await save(addDays(last, -3))).json.code, 'older than the window').toBe('locked');
+      // The break itself still has no roll call.
+      expect((await save(schoolToday())).status).toBe(400);
+    } finally {
       await call('DELETE', `/v1/events/${e.id}`);
     }
   });
