@@ -250,4 +250,23 @@ void main() {
     final found = [for (final f in _ui) if (idle.hasMatch(File(f).readAsStringSync()) || missing.hasMatch(File(f).readAsStringSync())) f];
     expect(found, isEmpty, reason: 'leave the control out (if (x != null) Button(...)) instead of a press that returns or sends a missing id');
   });
+
+  // debugPrint and print still write to the phone's log in a release build, where a cable or a bug report reads it: the API
+  // client once wrote every PIN and every family's record there.
+  test('nothing is printed outside a debug build', () {
+    final prints = RegExp(r'(?<![\w.])(debugPrint\w*|print|debugDumpApp|stdout\.\w+|stderr\.\w+|(developer\.)?log)\(');
+    final method = RegExp(r'^ {0,2}\S.*\{$', multiLine: true);
+    final found = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+      final s = f.readAsStringSync().replaceAll('\r\n', '\n');
+      for (final m in prints.allMatches(s)) {
+        // From the first line of the method it is in: the guard comes before anything is printed.
+        final start = method.allMatches(s.substring(0, m.start)).lastOrNull?.start ?? 0;
+        if (!s.substring(start, m.start).contains('if (!kDebugMode) return;')) {
+          found.add('${f.path.replaceAll(r'\', '/')}:${'\n'.allMatches(s.substring(0, m.start)).length + 1}  ${m[0]}');
+        }
+      }
+    }
+    expect(found, isEmpty, reason: 'start the method with `if (!kDebugMode) return;`, or leave the print out');
+  });
 }

@@ -260,7 +260,7 @@ class ApiClient {
       rethrow;
     } on Object catch (error) {
       final ms = Clock.now().difference(started).inMilliseconds;
-      _logBlock([
+      _logBlock(() => [
         'API ERROR',
         '  method:   $method',
         '  url:      $uri',
@@ -296,13 +296,13 @@ class ApiClient {
     required bool retried,
     required bool authed,
   }) {
-    _logBlock([
+    _logBlock(() => [
       'API REQUEST${retried ? ' (retry)' : ''}',
       '  method:  $method',
       '  url:     $uri',
       '  school:  $_school',
       '  auth:    ${authed ? 'Bearer …' : 'none'}',
-      if (body != null) ..._bodyLines(_safeJson(body)),
+      if (body != null) ..._bodyLines(uri, body),
     ]);
   }
 
@@ -313,22 +313,29 @@ class ApiClient {
     required int ms,
     required String body,
   }) {
-    _logBlock([
+    _logBlock(() => [
       'API RESPONSE',
       '  method:   $method',
       '  url:      $uri',
       '  status:   $status',
       '  duration: ${ms}ms',
-      ..._bodyLines(_safeJson(_tryDecode(body))),
+      ..._bodyLines(uri, _tryDecode(body)),
     ]);
   }
 
-  static List<String> _bodyLines(dynamic value) => [
+  // Signing in and setting a password or PIN: both ways, these carry nothing but secrets (a PIN, a code, an authenticator's key).
+  static final _secret = RegExp(r'^/v1/auth/|/me/pin$');
+
+  static List<String> _bodyLines(Uri uri, dynamic value) => [
     '  body:',
-    for (final line in _pretty(value).split('\n')) '    $line',
+    if (_secret.hasMatch(uri.path)) '    (not shown)' else
+      for (final line in _pretty(_safeJson(value)).split('\n')) '    $line',
   ];
 
-  static void _logBlock(List<String> lines) {
+  /// Debug builds only: debugPrint writes to the phone's log in a release build too, and these are families' records.
+  static void _logBlock(List<String> Function() block) {
+    if (!kDebugMode) return;
+    final lines = block();
     debugPrint('┌── ${lines.first}');
     for (final line in lines.skip(1)) {
       debugPrint('│$line');
@@ -336,7 +343,7 @@ class ApiClient {
     debugPrint('└────────────────────────────────');
   }
 
-  /// Keeps passwords and tokens out of the console.
+  /// Keeps tokens and codes in any other answer out of the console.
   static dynamic _safeJson(dynamic value) {
     const hide = {'password', 'refreshToken', 'accessToken', 'code', 'otp', 'token'};
     if (value is Map) {
