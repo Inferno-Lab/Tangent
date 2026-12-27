@@ -511,6 +511,24 @@ describe('visitors, gate passes and pick-up', () => {
     expect((await call(admin, 'GET', '/v1/visitors/roll-call.pdf')).headers['content-type']).toContain('pdf');
     expect((await call(parent, 'GET', '/v1/visitors/roll-call')).status).toBe(403);
   });
+
+  it('turns an absence into a late arrival by what the school’s marks mean, whatever it calls them', async () => {
+    const was = (await h.schoolSql("select value from settings where key = 'attendance.statuses'"))[0]?.value ?? null;
+    const [st] = await h.schoolSql("select id, class_id from students where status = 'active' and id <> $1 and id not in (select student_id from late_arrivals) order by id limit 1", [aarav]);
+    const day = today();
+    try {
+      await h.setSettings({ 'attendance.statuses': [{ key: 'P', name: 'Present', short: 'P', meaning: 'present' }, { key: 'A', name: 'Absent', short: 'A', meaning: 'absent' }, { key: 'T', name: 'Tardy', short: 'T', meaning: 'late' }] });
+      await h.schoolSql("insert into attendance_sessions (id, class_id, date, part, submitted_at) values ('ses_late', $1, $2, 'day', now()) on conflict (class_id, date, part) do nothing", [st.class_id, day]);
+      await h.schoolSql(`insert into attendance_marks (session_id, student_id, status, code) select id, $1, 'absent', 'A' from attendance_sessions where class_id = $2 and date = $3
+        on conflict (session_id, student_id) do update set status = 'absent', code = 'A'`, [st.id, st.class_id, day]);
+      expect((await call(admin, 'POST', '/v1/late-arrivals', { studentId: st.id, reason: 'Traffic' })).status).toBe(200);
+      expect(await h.schoolSql('select m.status, m.code from attendance_marks m join attendance_sessions x on x.id = m.session_id where m.student_id = $1 and x.date = $2', [st.id, day])).toEqual([{ status: 'late', code: 'T' }]);
+    } finally {
+      await h.schoolSql("delete from attendance_sessions where id = 'ses_late'");
+      if (was) await h.setSettings({ 'attendance.statuses': was });
+      else await h.schoolSql("delete from settings where key = 'attendance.statuses'");
+    }
+  });
 });
 
 describe('event results', () => {

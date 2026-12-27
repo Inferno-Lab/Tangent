@@ -129,9 +129,9 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
 };
 
 const kindOf = (src: ReportSourceKey, key: string): ReportFieldKind => (REPORT_SOURCES[src].fields as Record<string, SourceField>)[key]?.kind ?? 'text';
-const show = (kind: ReportFieldKind, v: unknown): string | number => v === null || v === undefined ? '' : kind === 'money' ? fmtMoney(Number(v)) : kind === 'number' ? fmtNumber(Number(v)) : kind === 'date' ? fmtDate(String(v)) : String(v);
+const show = (kind: ReportFieldKind, v: unknown): string | number => v === null || v === undefined ? '' : kind === 'money' ? fmtMoney(Number(v)) : kind === 'number' ? (Number.isNaN(Number(v)) ? String(v) : fmtNumber(Number(v))) : kind === 'date' ? fmtDate(String(v)) : String(v);
 /** A value a spreadsheet keeps as a number or day (`#key`), so it adds up and sorts. */
-const raw = (kind: ReportFieldKind, v: unknown): string | number | undefined => v === null || v === undefined ? undefined : kind === 'money' || kind === 'number' ? Number(v) : kind === 'date' ? String(v) : undefined;
+const raw = (kind: ReportFieldKind, v: unknown): string | number | undefined => v === null || v === undefined ? undefined : kind === 'money' || kind === 'number' ? (Number.isNaN(Number(v)) ? undefined : Number(v)) : kind === 'date' ? String(v) : undefined;
 
 /** The period a report covers: the chosen dates, else its own default. */
 function span(def: ReportDef, q: ReportQuery): [string, string] | null {
@@ -195,7 +195,7 @@ export async function runReport(t: TenantCtx, def: ReportDef, q: ReportQuery, wo
   // Words come after the query: filters and groups work on the keys, the reader sees the names.
   for (const k of fieldsUsed) {
     const w = words[k];
-    if (w) for (const r of rows) if (typeof r[col(k)] === 'string' && r[col(k)] !== '') r[col(k)] = w(r[col(k)] as string);
+    if (w) for (const r of rows) { const v = r[col(k)]; if (v !== null && v !== undefined && v !== '') r[col(k)] = w(String(v)); }
   }
 
   const label = (k: string) => labels[k] ?? ownText(fieldLabel(def.source, k));

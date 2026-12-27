@@ -302,23 +302,47 @@ const OPENS: Record<string, string> = Object.fromEntries(MESSAGE_EVENTS.filter((
  * already sent). Half days of the same date only clash when they are the same half.
  */
 /**
- * A class a person acts on (marks its attendance, enters its marks, sets or grades its homework): any class with `classes.all`,
- * otherwise one they teach, as its class teacher, a teacher in its timetable, or covering a period of it (a day's cover, for two weeks).
+ * Who works with which class, as (user_id, class_id) pairs: its class teacher, a teacher in its timetable, whoever covers a period of
+ * it (a day's cover, for two weeks) and whoever looks after it or its wing. `today` is the query's parameter with the school's date.
+ * The one copy of the rule: classScope reads it for a person, classStaff for a class.
  */
+export const classReach = (today: string) => `select class_teacher_id user_id, id class_id from classes where class_teacher_id is not null
+  union select teacher_id, class_id from live_slots where teacher_id is not null
+  union select cover_teacher_id, class_id from live_slots where cover_teacher_id is not null
+  union select user_id, unnest(looks_after) from staff
+  union select s.user_id, c.id from staff s join settings k on k.key = 'classes.wings' cross join jsonb_array_elements(k.value) w join classes c on w->'grades' @> to_jsonb(c.grade)
+    where 'wing:' || (w->>'key') = any(s.looks_after)
+  union select s.teacher_id, x.class_id from substitutions s join live_slots x on x.id = s.slot_id where s.date between ${today}::date - 14 and ${today}::date`;
+
 /**
- * The classes a person sees the students and work of: null (every class) with `classes.all`, else the ones they teach, as above.
- * A teacher sees their own classes' students, attendance, homework, marks and diary, never another teacher's.
+ * The classes a person sees the students and work of, and acts on (marks its attendance, enters its marks, sets or grades its
+ * homework): null (every class) with `classes.all`, else the ones they work with, as above. A teacher sees their own classes'
+ * students, attendance, homework, marks and diary, never another teacher's.
  */
 export async function classScope(t: TenantCtx, user: { id: string; permissions: readonly string[] }): Promise<string[] | null> {
   if (user.permissions.includes('classes.all')) return null;
-  const { rows } = await t.pool.query<{ id: string }>(
-    `select id from classes where class_teacher_id = $1 union select class_id from live_slots where teacher_id = $1 or cover_teacher_id = $1
-     union select unnest(looks_after) from staff where user_id = $1
-     union select c.id from staff s join settings k on k.key = 'classes.wings' cross join jsonb_array_elements(k.value) w join classes c on w->'grades' @> to_jsonb(c.grade)
-       where s.user_id = $1 and 'wing:' || (w->>'key') = any(s.looks_after)
-     union select x.class_id from substitutions s join live_slots x on x.id = s.slot_id where s.teacher_id = $1 and s.date between $2::date - 14 and $2::date`,
-    [user.id, schoolToday()]);
+  const { rows } = await t.pool.query<{ id: string }>(`select r.class_id id from (${classReach('$2')}) r join classes c on c.id = r.class_id where r.user_id = $1 order by c.grade, c.section`, [user.id, schoolToday()]);
   return rows.map((r) => r.id);
+}
+
+/** The classes a person works with as a list: classScope, with every class of the year named where it is all of them. */
+export async function classesOf(t: TenantCtx, user: { id: string; permissions: readonly string[] }): Promise<string[]> {
+  return (await classScope(t, user)) ?? (await t.pool.query<{ id: string }>('select id from classes order by grade, section')).rows.map((r) => r.id);
+}
+
+/**
+ * The active staff who work with each of these classes and whose role has `permission`: classScope the other way round. `every`: they
+ * reach the class only through a role with every class (`classes.all`), not as its own teacher.
+ */
+export async function classStaff(t: TenantCtx, classIds: string[], permission: string): Promise<{ class_id: string; id: string; name: string; every: boolean }[]> {
+  const { rows } = await t.pool.query<{ class_id: string; id: string; name: string; every: boolean }>(
+    `with able as (select u.id, u.name, bool_or(r.permissions ? 'classes.all') every from users u join user_roles ur on ur.user_id = u.id join roles r on r.id = ur.role_id
+       where u.kind = 'staff' and u.status = 'active' group by u.id, u.name having bool_or(r.permissions ? $3)),
+     reach as (${classReach('$2')})
+     select c.id class_id, a.id, a.name, not exists (select 1 from reach r where r.user_id = a.id and r.class_id = c.id) every
+     from classes c cross join able a where c.id = any($1) and (a.every or exists (select 1 from reach r where r.user_id = a.id and r.class_id = c.id)) order by a.name`,
+    [classIds, schoolToday(), permission]);
+  return rows;
 }
 
 /** Refuses a class outside the person's scope, as if it were not there (no hint that it exists). */
@@ -339,7 +363,9 @@ export async function mayTeach(t: TenantCtx, user: { id: string; permissions: re
 export async function ownSubjects(t: TenantCtx, user: { id: string; permissions: readonly string[] }, classId: string): Promise<string[] | null> {
   if (user.permissions.includes('classes.all')) return null;
   if ((await t.pool.query('select 1 from classes where id = $1 and class_teacher_id = $2', [classId, user.id])).rowCount) return null;
-  return (await t.pool.query<{ subject_id: string }>('select distinct subject_id from live_slots where class_id = $1 and $2 in (teacher_id, cover_teacher_id) and subject_id is not null', [classId, user.id])).rows.map((r) => r.subject_id);
+  // With no lessons for the class (a school that keeps no timetable), their subjects are the ones on their own record.
+  return (await t.pool.query<{ subject_id: string }>(`select distinct subject_id from live_slots where class_id = $1 and $2 in (teacher_id, cover_teacher_id) and subject_id is not null
+    union select subject_id from staff_subjects where user_id = $2 and not exists (select 1 from live_slots where class_id = $1)`, [classId, user.id])).rows.map((r) => r.subject_id);
 }
 
 /** Refuses a subject the class is not taught (the view class_takes: its own, its grade's, or every subject where nobody said); `had` is what the record already has. */

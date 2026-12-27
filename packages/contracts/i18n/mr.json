@@ -4172,5 +4172,16 @@
  "Families may pay any amount in the app": "पालक ॲपमध्ये हवी ती रक्कम भरू शकतात",
  "On: a family can type how much it pays, part of a fee or the next fees too. Off: each fee is paid whole.": "चालू: पालक किती भरायचे ते लिहू शकतात, फीचा काही भाग किंवा पुढची फीही. बंद: प्रत्येक फी पूर्ण भरावी लागते.",
  "The school takes each fee whole.": "शाळा प्रत्येक फी पूर्ण घेते.",
- "Enter an amount": "रक्कम लिहा"
+ "Enter an amount": "रक्कम लिहा",
+ "Any teacher who takes their child’s class": "त्यांच्या मुलाचा वर्ग घेणारे कोणतेही शिक्षक",
+ "Any teacher who takes their class": "त्यांचा वर्ग घेणारे कोणतेही शिक्षक",
+ "Those classes are not yours to look at.": "ते वर्ग पाहणे तुमचे काम नाही.",
+ "“{grade}” is not a grade: write it like 8, VIII or Nursery.": "“{grade}” ही इयत्ता नाही: 8, VIII किंवा Nursery असे लिहा.",
+ "“{class}” does not say its grade: write it like 8 A, VIII-A or LKG B, or give the grade beside it.": "“{class}” वरून त्याची इयत्ता कळत नाही: 8 A, VIII-A किंवा LKG B असे लिहा, किंवा बाजूला इयत्ता द्या.",
+ "Tell families when a child is marked absent, or late where the school marks it": "मूल गैरहजर नोंदवले, किंवा शाळा उशिराची नोंद करत असल्यास उशिरा नोंदवले, की पालकांना कळवा",
+ "Child marked absent, or late where the school marks it": "मूल गैरहजर नोंदवले, किंवा शाळा उशिराची नोंद करत असल्यास उशिरा",
+ "An attendance mark corrected": "हजेरीची नोंद दुरुस्त केली",
+ "How each class’s register read over a period (the last six weeks unless chosen): the share of its days under each of the school’s marks.": "एका कालावधीत प्रत्येक वर्गाची हजेरी कशी होती (निवडले नसल्यास मागचे सहा आठवडे): शाळेच्या प्रत्येक नोंदीचा किती भाग होता.",
+ "Status is one of the school’s marks: {marks} (their letters also work).": "स्थिती शाळेच्या नोंदींपैकी एक असावी: {marks} (त्यांची अक्षरेही चालतात).",
+ "Leave approved": "रजा मंजूर"
 }

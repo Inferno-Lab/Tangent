@@ -664,7 +664,7 @@
  "ui.settings.another_one": "Another day",
  "ui.settings.none_of_these": "Not checked",
  "ui.settings.your_own": "Your day (month-day)",
- "ui.settings.grades_span": "Grades {from} to {to}",
+ "ui.settings.grades_span": "{from} to {to}",
  "ui.settings.grade_n": "Grade {n}",
  "ui.settings.add_from_pack": "Add one your country has",
  "ui.settings.the_signature": "The head’s signature",

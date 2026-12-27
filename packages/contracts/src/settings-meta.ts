@@ -205,7 +205,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   ] },
 
   // Attendance
-  'attendance.notifyParents': { group: 'attendance', label: 'Tell families when a child is absent or late', kind: 'bool' },
+  'attendance.notifyParents': { group: 'attendance', label: 'Tell families when a child is marked absent, or late where the school marks it', kind: 'bool' },
   'timetable.cycle': { group: 'timetable', label: 'How the timetable repeats', kind: 'timetableCycle', help: 'Every week, two alternating weeks (A and B), or a cycle of school days (Day 1 to Day 6) that moves on only on days the school is open. Changing it keeps each lesson on the day with the same number.' },
   'timetable.maxInARow': { group: 'timetable', label: 'Most periods a teacher teaches running', kind: 'number', min: 1, max: 12, help: 'When the timetable is made for you, no teacher is given more periods than this one after another.' },
   'timetable.maxADay': { group: 'timetable', label: 'Most lessons of a subject a class has in a day', kind: 'number', min: 1, max: 6, help: 'When the timetable is made for you, a subject is spread over the week. A subject with more lessons a week than there are days gets more.' },
@@ -276,8 +276,8 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'results.rounding': { group: 'exams', label: 'Round percentages', kind: 'enum', options: [['nearest', 'To the nearest'], ['up', 'Always up'], ['down', 'Always down']] },
   'results.decimals': { group: 'exams', label: 'Decimals in the year’s result', kind: 'number', min: 0, max: 2 },
   'results.rankWithin': { group: 'exams', label: 'Rank students within', kind: 'enum', options: [['class', 'Their class'], ['year', 'Their year group (every class sitting the exam)']], help: 'Where ranks are shown at all is the setting above.' },
-  'chat.familiesWriteTo': { group: 'chat', label: 'Families can write to', kind: 'multi', options: [['classTeacher', 'Their child’s class teacher'], ['subjectTeachers', 'Their child’s subject teachers']], help: 'None ticked: families only answer conversations the school starts.' },
-  'chat.studentsWriteTo': { group: 'chat', label: 'Students can write to', kind: 'multi', options: [['classTeacher', 'Their class teacher'], ['subjectTeachers', 'Their subject teachers']], help: 'Only where the school lets students message from the app at all.' },
+  'chat.familiesWriteTo': { group: 'chat', label: 'Families can write to', kind: 'multi', options: [['classTeacher', 'Their child’s class teacher'], ['subjectTeachers', 'Their child’s subject teachers'], ['anyTeacher', 'Any teacher who takes their child’s class']], help: 'None ticked: families only answer conversations the school starts.' },
+  'chat.studentsWriteTo': { group: 'chat', label: 'Students can write to', kind: 'multi', options: [['classTeacher', 'Their class teacher'], ['subjectTeachers', 'Their subject teachers'], ['anyTeacher', 'Any teacher who takes their class']], help: 'Only where the school lets students message from the app at all.' },
   'chat.officeHours': { group: 'chat', label: 'When teachers answer', kind: 'hours', help: 'Outside these hours the app tells a family when to expect an answer. Empty: any time.' },
   'chat.quickReplies': { group: 'chat', label: 'Quick replies', kind: 'list', max: 20, help: 'Short answers staff can pick when replying, in the admin and the teachers’ app.' },
   'attendance.rollBy': { group: 'attendance', label: 'Who takes the daily roll call', kind: 'enum', options: [['classTeacher', 'The class teacher (or whoever covers their class that day)'], ['teachers', 'Any teacher of the class']], help: 'Period attendance is always taken by whoever teaches the period. People who work with every class can always take it.' },

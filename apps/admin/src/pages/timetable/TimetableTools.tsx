@@ -1,10 +1,10 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { SlotRow, TimetableGenerated, WeekOf } from '@tangent/contracts';
-import { Dialog, Field, Segmented, SelectField, useShake, t, Skeleton, printDoc, FormError, confirmFirst } from '@tangent/web-ui';
+import { Dialog, Field, gradeLabel, Segmented, SelectField, useShake, t, Skeleton, printDoc, FormError, confirmFirst } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
-import { problem, useTaughtSubjects } from '../../app/kit';
+import { problem, useGrades, useTaughtSubjects } from '../../app/kit';
 
 const DAY = ['', t('admin.timetable_tools.monday'), t('admin.timetable_tools.tuesday'), t('admin.timetable_tools.wednesday'), t('admin.timetable_tools.thursday'), t('admin.timetable_tools.friday'), t('admin.timetable_tools.saturday'), t('admin.timetable_tools.sunday')];
 
@@ -20,6 +20,7 @@ export function GenerateDialog({ classId, className, grade, classes, onClose, on
   const [who, setWho] = useState('class');
   const [how, setHow] = useState('fill');
   const [err, setErr] = useState<Record<string, string>>({});
+  useGrades();
   const ids = who === 'class' ? [classId] : who === 'grade' ? classes.filter((c) => c.grade === grade).map((c) => c.id) : classes.map((c) => c.id);
   const make = useMutation({ mutationFn: () => api.timetable.generate({ classIds: ids, fresh: how === 'fresh' }), onError: (e) => { setErr(problem(e)); shake.hit(); } });
   const r: TimetableGenerated | undefined = make.data;
@@ -50,7 +51,7 @@ export function GenerateDialog({ classId, className, grade, classes, onClose, on
         <div className="stack">
           <SelectField label={t('admin.timetable_tools.which_classes')} value={who} onChange={setWho} options={[
             { value: 'class', label: t('admin.timetable_tools.this_class', { name: className }) },
-            { value: 'grade', label: t('admin.timetable_tools.this_grade', { grade }) },
+            { value: 'grade', label: t('admin.timetable_tools.this_grade', { grade: gradeLabel(grade) }) },
             { value: 'all', label: t('admin.timetable_tools.every_class') },
           ]} />
           <SelectField label={t('admin.timetable_tools.lessons_placed')} value={how} onChange={setHow} options={[

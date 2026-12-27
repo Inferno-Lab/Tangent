@@ -60,7 +60,8 @@ The family API answers the raw array (or a single object) today. When a route st
 | `student` | `GET /students/:id` → student |
 | `studentsIn` | `GET /classes/:classId/students` → student[] |
 | `schoolClass` | `GET /classes/:id` → class `{ id, name, section, classTeacherId, room, medium, studentIds }` (`medium` is the medium's name, `''` where the school lists none) |
-| `classesForTeacher` | `GET /teachers/:teacherId/classes` → class[] |
+| `classesForTeacher` | `GET /teachers/:teacherId/classes` → class[] (one's own only: the classes one teaches, covers or looks after, or every class for a role with `classes.all`) |
+| `teachDay` | `GET /teach/day` → everything a teacher's Home needs for each of those classes: `[{ "class", "students", "timetable", "attendance", "homework", "marks" }]`; a part whose module is off, or that the person may not see, is empty |
 | `teacher` / `teacherOrNull` | `GET /teachers/:id` → teacher |
 | `teachers` | `GET /teachers` → teacher[] |
 | `school` | `GET /school` → school info |
@@ -85,7 +86,7 @@ The family API answers the raw array (or a single object) today. When a route st
 | `TimetableRepository.forClass` | `GET /classes/:classId/timetable` → timetable[] |
 | `HomeworkRepository.forClass` | `GET /classes/:classId/homework` → homework[] |
 | `byId` | `GET /homework/:id` → homework |
-| `subjectsFor` | `GET /classes/:classId/homework-subjects` → `{ "subjects": [subject] \| null }` (null: any the class takes; the school's `homework.setBy`) |
+| `subjectsFor` | `GET /classes/:classId/homework-subjects` → `{ "subjects": [subject] \| null, "takes": [subject] }` (`subjects` null: any the class takes; the school's `homework.setBy`. `takes`: every subject of the class, offered where there is no timetable) |
 | `dayLoad` | `GET /classes/:classId/homework-day?day=` → `{ "busy", "homework", "papers" }`: what the class already has due that day |
 | `submit` | `POST /homework/:id/submissions` `{ "studentId", "fileIds", "answer"? }`; `POST /homework/:id/withdraw` `{ "studentId" }` takes it back |
 | `grade` | `POST /homework/:id/grades` `{ "studentId", "marks", "feedback"? }` (the grade comes from the school's scale); `POST /homework/:id/return` `{ "studentId", "note" }` sends it back to redo |
@@ -122,7 +123,7 @@ The family API answers the raw array (or a single object) today. When a route st
 | `messages` | `GET /threads/:threadId/messages` → message[] |
 | `inbox` | `GET /users/:userId/threads` plus `GET /users/:userId/messages` → message[] |
 | `send` | `POST /threads/:threadId/messages` `{ "text", "fileIds"? }` |
-| `start` | `GET /contacts` → the teachers a family may write to; `POST /threads` `{ "teacherId" }` → the conversation, the one already open if there is one |
+| `contacts` / `start` | `GET /contacts` → `[{ "id", "name", "subject", "subjectId", "classTeacher" }]`, the teachers a family may write to (Messages → Settings); `POST /threads` `{ "teacherId" }` → the conversation, the one already open if there is one |
 | `typing`, `markRead` | `POST /threads/:threadId/typing`, `POST /threads/:threadId/read` |
 | `delete`, `report` | `DELETE /messages/:id`; `POST /messages/:id/report` `{ "reason" }` |
 | `LibraryRepository.shelf` | `GET /library/books` → the shelf: books (with the family's loans on them), past loans and holds; `GET /library/catalogue?q=` searches the catalogue; `GET /library/mine` → `{ "loans", "reservations" }` |

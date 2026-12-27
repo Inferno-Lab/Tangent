@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GradeNo } from './grades.js';
 import { isLanguage, localizedLabels, tx } from './i18n.js';
 
 /**
@@ -31,7 +32,7 @@ export const GradingScheme = z.object({
   bands: z.array(GradeBand).max(15).default([]),
   passPct: z.number().min(0).max(100),
   /** The year groups (class grade levels) it is for; none: every year group. */
-  grades: z.array(z.number().int().min(-3).max(20)).max(20).optional(),
+  grades: z.array(GradeNo).max(20).optional(),
   /** The subjects (ids) it is for; none: every subject. */
   subjects: z.array(z.string()).max(40).optional(),
   /** How a teacher enters it: marks (graded by percentage), or the grade itself (early years, descriptors). */

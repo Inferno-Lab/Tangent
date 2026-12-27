@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, closedByWeek, closedRules, fmtDate, parseDay, schoolToday, subjectColour, type ClosedRules } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyNote, EmptyState, Field, Icon, Segmented, Skeleton, currentLanguage, rowFill, t } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyNote, EmptyState, Field, gradeLabel, Icon, Segmented, Skeleton, currentLanguage, rowFill, t } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, dateLabel, useMediums, useSchoolConfig, useSetting } from '../../app/kit';
+import { AddBtn, dateLabel, useGrades, useMediums, useSchoolConfig, useSetting } from '../../app/kit';
 import { BellDays, type BellDay } from './BellDays';
 import { useSetupEditor, useSetupSections } from './SetupSections';
 
@@ -253,6 +253,7 @@ export function ClassesTab({ tabs }: Tab) { const app = useApp();
   const ed = useSetupEditor(say);
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes });
   const [q, setQ] = useState('');
+  useGrades();
   // The languages the school teaches in, where it has more than one: each class names its medium, and the list can show one.
   const mediums = useMediums();
   const [medium, setMedium] = useState('');
@@ -277,7 +278,7 @@ export function ClassesTab({ tabs }: Tab) { const app = useApp();
         <section className="ccs" style={{ ['--cn' as string]: Math.min(4, grades.length) }}>
           {grades.map(({ g, rows }, i) => (
             <div key={g} className="cc" style={rowFill(i, grades.length, Math.min(4, grades.length))}>
-              <div className="fx" style={{ gap: 8 }}><b className="d" style={{ fontSize: 17, lineHeight: '22px' }}>{t('admin.year_tabs.grade', { n: g })}</b><span className="sp" /><small className="t3 num" style={{ fontSize: 12 }}>{t('admin.year_tabs.n_students', { n: rows.reduce((n, c) => n + c.studentCount, 0) })}</small></div>
+              <div className="fx" style={{ gap: 8 }}><b className="d" style={{ fontSize: 17, lineHeight: '22px' }}>{gradeLabel(g)}</b><span className="sp" /><small className="t3 num" style={{ fontSize: 12 }}>{t('admin.year_tabs.n_students', { n: rows.reduce((n, c) => n + c.studentCount, 0) })}</small></div>
               <div className="vc">
                 {rows.map((c) => { const r = rowOf(c.name);
                   return <Row key={c.id} name={c.name} cols="32px minmax(0,1fr) auto" onOpen={r && ed.can('classes') ? () => ed.open('classes', r) : undefined}>
@@ -299,6 +300,7 @@ export function SubjectsTab({ tabs }: Tab) { const app = useApp();
   const { toast, say } = useToast();
   const ed = useSetupEditor(say);
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: app.api.subjects });
+  useGrades();
   // What each grade is taught, where that differs from the whole school's list.
   const taught = useSetupSections(['class_subjects'], say);
   const frame = (body: React.ReactNode) => <Frame tabs={tabs} toast={toast} sub={t('admin.year_tabs.sub_subjects')} overlays={<>{ed.overlay}{taught.overlay}</>}
@@ -306,7 +308,7 @@ export function SubjectsTab({ tabs }: Tab) { const app = useApp();
   if (!ed.list.data || !subjects.data) return frame(subjects.isError ? <EmptyNote icon="warning" title={t('admin.year_tabs.didnt_load')} /> : <Loading ed={ed} />);
   if (!subjects.data.length) return frame(<EmptyState scene="subjects" onAction={ed.can('subjects') ? () => ed.open('subjects') : undefined} />);
   const initials = (n: string) => (n.split(/\s+/).length > 1 ? n.split(/\s+/).map((w) => w[0]).slice(0, 2).join('') : n.slice(0, 2)).toUpperCase();
-  const where = (s: (typeof subjects.data)[number]) => [s.gradeFrom === null ? t('admin.year_tabs.not_in_timetable') : s.gradeFrom === s.gradeTo ? t('admin.year_tabs.grade', { n: s.gradeFrom }) : t('admin.year_tabs.grades', { from: s.gradeFrom, to: s.gradeTo }),
+  const where = (s: (typeof subjects.data)[number]) => [s.gradeFrom === null ? t('admin.year_tabs.not_in_timetable') : s.gradeFrom === s.gradeTo ? gradeLabel(s.gradeFrom) : t('admin.year_tabs.grades', { from: gradeLabel(s.gradeFrom), to: gradeLabel(s.gradeTo ?? s.gradeFrom) }),
     t('admin.year_tabs.n_teachers', { n: s.teachers })].join(' · ');
   return frame(
     <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>

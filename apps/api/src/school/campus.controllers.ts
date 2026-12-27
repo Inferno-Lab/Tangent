@@ -16,7 +16,7 @@ import { GalleryService } from './gallery.service.js';
 import { HubService } from './hub.service.js';
 import { LibraryService } from './library.service.js';
 import { PaymentsService } from './payments.service.js';
-import { SettingsService, classScope, maySee } from './support.js';
+import { SettingsService, classesOf, maySee } from './support.js';
 import { TransportService } from './transport.service.js';
 import { sendPdf } from './pdf.js';
 import { signLink } from '@tangent/integrations';
@@ -519,9 +519,9 @@ export class FamilyCampusController {
   async albums(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<AlbumRow[]> {
     const k = await this.kids(t, u);
     if (k === null && u.permissions.includes('gallery.read')) return this.g.albums(t);
-    // A family sees its children's classes' published albums; staff who do not manage the gallery, the classes they teach.
+    // A family sees its children's classes' published albums; staff who do not manage the gallery, the classes they work with.
     const classes = k === null
-      ? (await classScope(t, { id: u.id, permissions: [] })) ?? []
+      ? await classesOf(t, u)
       : (await t.pool.query<{ class_id: string }>('select distinct class_id from students where id = any($1)', [k])).rows.map((r) => r.class_id);
     return this.g.albums(t, classes);
   }

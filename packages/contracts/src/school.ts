@@ -1,6 +1,7 @@
 import { ATTENDANCE_MARKS, type MenuGroup } from './config.js';
 import { isLanguage, localizedLabels, type Vocabulary } from './i18n.js';
 import { z } from 'zod';
+import { GradeNo } from './grades.js';
 import { Money, MoneyOrZero } from './locale.js';
 import { IsoDate, type LeavingKind } from './common.js';
 import { CustomValues } from './fields.js';
@@ -462,7 +463,7 @@ export type ReceiptCancel = z.infer<typeof ReceiptCancel>;
 // Notices
 export const NoticeTargets = z.object({
   classes: z.array(z.string().min(1)).max(80).optional(),
-  grades: z.array(z.number().int().min(-3).max(20)).max(20).optional(),
+  grades: z.array(GradeNo).max(20).optional(),
   houses: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
   roles: z.array(z.string().min(1).max(40)).max(20).optional(),
 });

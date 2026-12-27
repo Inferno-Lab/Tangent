@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdmissionStages, DEFAULT_ADMISSION_STAGES, addDays, fmtDate, fmtMoney, itemName, schoolInstant, schoolMinutes, schoolToday, stageName, tx, visibleFields, type AdmissionSlotPut, type AdmissionSlotRow, type CustomValues, type FileRow, type AdmissionCategory, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type ListItem, type PointRule } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
-import { EmptyNote, Checkbox, CustomFieldInputs, customLines, DateField, Dialog, ErrorLine, Field, FilePick, Icon, NumberField, PhoneField, Select, SelectField, TimeField, currentLanguage, useShake, EmptyState, t, tintFor, useUnsaved, confirmFirst, FormError } from '@tangent/web-ui';
+import { EmptyNote, Checkbox, CustomFieldInputs, customLines, DateField, Dialog, ErrorLine, Field, FilePick, gradeLabel, Icon, NumberField, PhoneField, Select, SelectField, TimeField, currentLanguage, useShake, EmptyState, t, tintFor, useUnsaved, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, dateLabel, problem, useCountry, useGrades, useSetting } from '../../app/kit';
@@ -41,7 +41,7 @@ export function AdmissionsPage() {
   const pts = useSetting<PointRule[]>('admissions.points', []);
   const list = useQuery({ queryKey: ['admissions'], queryFn: app.api.admissions.list });
   const grades = useGrades();
-  const grade = (g: number) => grades.find((x) => x.value === String(g))?.label ?? t('admin.admissions_page.grade', { g });
+  const grade = (g: number) => grades.find((x) => x.value === String(g))?.label ?? gradeLabel(g);
   // The school's stages, with any stage it removed that still holds a card (shown after its own, until it is empty).
   const stages = useStages();
   const online = useSetting<boolean>('admissions.onlineForm', false);
@@ -369,7 +369,7 @@ function TimeEdit({ slot, stages, onClose, onDone }: { slot: AdmissionSlotRow | 
 function Enrol({ row, onClose, onDone }: { row: EnquiryRow; onClose: () => void; onDone: (name: string, adm: string) => void }) {
   const app = useApp();
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
-  const grades = useGrades();
+  useGrades();
   const fit = (classes.data ?? []).filter((c) => c.grade === row.gradeSought);
   const [classId, setClassId] = useState('');
   const [dob, setDob] = useState(row.dob ?? '');
@@ -385,7 +385,7 @@ function Enrol({ row, onClose, onDone }: { row: EnquiryRow; onClose: () => void;
     if (Object.keys(p).length) shake.hit(); else enrol.mutate();
   };
   return (
-    <Dialog title={t('admin.admissions_page.enrol_2', { childName: row.childName })} tag={{ text: grades.find((x) => x.value === String(row.gradeSought))?.label ?? t('admin.admissions_page.grade_2', { gradeSought: row.gradeSought }), tone: 'v' }} onClose={onClose} width={460} shake={shake.cls}>
+    <Dialog title={t('admin.admissions_page.enrol_2', { childName: row.childName })} tag={{ text: gradeLabel(row.gradeSought), tone: 'v' }} onClose={onClose} width={460} shake={shake.cls}>
       <div className="stack">
         <SelectField label={t('admin.admissions_page.class')} value={chosen} onChange={(v) => { setClassId(v); setErr({ ...err, classId: '' }); }} error={err.classId}
           options={(fit.length ? fit : classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.admissions_page.class_students', { name: c.name, studentCount: c.studentCount }) }))} />
@@ -478,7 +478,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
     <Dialog title={row.childName} tag={{ text: label(row.stage), tone: row.stage === 'declined' ? 'a' : 'v' }} onClose={onClose} width={560} shake={shake.cls}>
       <div className="stack">
         {locked ? <>
-          <div className="kv"><span>{t('admin.admissions_page.grade_3')}</span><b>{grades.find((x) => x.value === f.gradeSought)?.label ?? t('admin.admissions_page.grade_2', { gradeSought: f.gradeSought })}</b></div>
+          <div className="kv"><span>{t('admin.admissions_page.grade_3')}</span><b>{gradeLabel(Number(f.gradeSought))}</b></div>
           <div className="kv"><span>{t('admin.admissions_page.guardian')}</span><b>{row.guardianName}</b></div>
           <div className="kv"><span>{t('admin.admissions_page.phone')}</span><b>{row.phone || t('admin.admissions_page.not_given')}</b></div>
           {row.email && <div className="kv"><span>{t('admin.admissions_page.email')}</span><b>{row.email}</b></div>}
@@ -497,7 +497,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
         </> : <>
           <div className="two">
             <Field placeholder={t('admin.admissions_page.child_s_name_example')} label={t('admin.admissions_page.child_s_name')} value={f.childName} onChange={set('childName')} error={err.childName} maxLength={80} />
-            <SelectField label={t('admin.admissions_page.grade_wanted')} value={f.gradeSought} onChange={set('gradeSought')} options={grades.some((g) => g.value === f.gradeSought) ? grades : [{ value: f.gradeSought, label: t('admin.admissions_page.grade_2', { gradeSought: f.gradeSought }) }, ...grades]} />
+            <SelectField label={t('admin.admissions_page.grade_wanted')} value={f.gradeSought} onChange={set('gradeSought')} options={grades.some((g) => g.value === f.gradeSought) ? grades : [{ value: f.gradeSought, label: gradeLabel(Number(f.gradeSought)) }, ...grades]} />
           </div>
           <Field placeholder={t('admin.admissions_page.guardian_s_name_example')} label={t('admin.admissions_page.guardian_s_name')} value={f.guardianName} onChange={set('guardianName')} error={err.guardianName} maxLength={80} />
           <div className="two">

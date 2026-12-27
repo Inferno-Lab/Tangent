@@ -4141,5 +4141,16 @@
  "Families may pay any amount in the app": "परिवार ऐप में अपनी मर्ज़ी की रक़म भर सकते हैं",
  "On: a family can type how much it pays, part of a fee or the next fees too. Off: each fee is paid whole.": "चालू: परिवार लिख सकता है कि कितना भरना है, फ़ीस का हिस्सा या अगली फ़ीस भी। बंद: हर फ़ीस पूरी भरनी होती है।",
  "The school takes each fee whole.": "स्कूल हर फ़ीस पूरी लेता है।",
- "Enter an amount": "रक़म लिखें"
+ "Enter an amount": "रक़म लिखें",
+ "Any teacher who takes their child’s class": "उनके बच्चे की क्लास लेने वाला कोई भी टीचर",
+ "Any teacher who takes their class": "उनकी क्लास लेने वाला कोई भी टीचर",
+ "Those classes are not yours to look at.": "वे क्लास आप नहीं देख सकते।",
+ "“{grade}” is not a grade: write it like 8, VIII or Nursery.": "“{grade}” क्लास नहीं है: 8, VIII या Nursery जैसा लिखें।",
+ "“{class}” does not say its grade: write it like 8 A, VIII-A or LKG B, or give the grade beside it.": "“{class}” से उसका ग्रेड पता नहीं चलता: 8 A, VIII-A या LKG B जैसा लिखें, या बगल में ग्रेड दें।",
+ "Tell families when a child is marked absent, or late where the school marks it": "बच्चा एब्सेंट मार्क हो, या लेट जहाँ स्कूल लेट मार्क करता है, तो पैरेंट्स को बताएँ",
+ "Child marked absent, or late where the school marks it": "बच्चा एब्सेंट मार्क हुआ, या लेट जहाँ स्कूल लेट मार्क करता है",
+ "An attendance mark corrected": "अटेंडेंस का मार्क ठीक किया गया",
+ "How each class’s register read over a period (the last six weeks unless chosen): the share of its days under each of the school’s marks.": "किसी समय में हर क्लास की अटेंडेंस कैसी रही (न चुनें तो पिछले छह हफ़्ते): स्कूल के हर मार्क का कितना हिस्सा रहा।",
+ "Status is one of the school’s marks: {marks} (their letters also work).": "स्टेटस स्कूल के किसी मार्क में से हो: {marks} (उनके अक्षर भी चलते हैं)।",
+ "Leave approved": "छुट्टी मंज़ूर"
 }

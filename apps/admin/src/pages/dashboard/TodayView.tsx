@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { firstName, type DashboardData } from '@tangent/contracts';
-import { paidOnEarlierBills } from '../../app/kit';
+import { firstName, usesMark, type AttendanceMarkDef, type DashboardData } from '@tangent/contracts';
+import { paidOnEarlierBills, useSetting } from '../../app/kit';
 import { EmptyNote, Icon, MenuButton, PageScope, Roll, Segmented, ToastSlot, rollDigits, type IconName, type PageIcon, t as tr, listOf } from '@tangent/web-ui';
 
 // The dashboard as the Today board (design/hue/src/Today.html): the day on the deep colour, what needs the person, fees and the
@@ -14,6 +14,8 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
   const rolls = d.classRolls;
   // The headline counts everyone the person sees; the grid beside it shows only the classes chosen for it.
   const { onTime, late, absent, marked, total } = d.present;
+  // “Late” shows only where the school marks it (or the day still holds one).
+  const marksLate = usesMark(useSetting<AttendanceMarkDef[]>('attendance.statuses', []), 'late') || late > 0;
   const unmarked = Math.max(0, total - marked);
   const pct = marked ? Math.round(((onTime + late) / marked) * 1000) / 10 : 0;
   const notTaken = rolls.filter((r) => r.unmarked === r.size && r.size > 0).map((r) => r.name);
@@ -55,7 +57,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
                   <i style={{ flex: absent, minWidth: 0, background: 'var(--bad-d)' }} /><i style={{ flex: unmarked, minWidth: 0, background: 'var(--deep3)' }} />
                 </div>
                 <div className="fx" style={{ gap: 20, fontSize: 13, lineHeight: '18px', flexWrap: 'wrap' }}>
-                  {[[tr('admin.today_view.on_time'), onTime, '--bright'], [tr('admin.today_view.late'), late, '--warn-d'], [tr('admin.today_view.absent'), absent, '--bad-d'], [tr('admin.today_view.not_marked'), unmarked, '--deep3']].map(([t, n, c]) => (
+                  {[[tr(marksLate ? 'admin.today_view.on_time' : 'admin.today_view.present'), onTime, '--bright'], ...(marksLate ? [[tr('admin.today_view.late'), late, '--warn-d']] : []), [tr('admin.today_view.absent'), absent, '--bad-d'], [tr('admin.today_view.not_marked'), unmarked, '--deep3']].map(([t, n, c]) => (
                     <span key={t as string} className="fx" style={{ gap: 7 }}><i className="dot" style={{ '--c': `var(${c})` } as CSSProperties} />{t} <b className="num">{(n as number).toLocaleString()}</b></span>
                   ))}
                 </div>

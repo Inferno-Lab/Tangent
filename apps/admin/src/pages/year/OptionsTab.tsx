@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { OptionGroup, OptionStudent } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyNote, EmptyState, FormError, Select, Skeleton, t, useShake } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyNote, EmptyState, FormError, gradeLabel, Select, Skeleton, t, useShake } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, dateLabel, problem } from '../../app/kit';
+import { AddBtn, dateLabel, problem, useGrades } from '../../app/kit';
 import { useSetupSections, useSetupEditor } from './SetupSections';
 
 /** Options: what students choose between (a stream, a second language), how full each choice is, and who still has to choose. */
@@ -12,12 +12,13 @@ export function OptionsTab({ tabs }: { tabs: React.ReactNode }) { const app = us
   const qc = useQueryClient();
   const { toast, say } = useToast();
   const ed = useSetupEditor(say);
+  useGrades();
   const setup = useSetupSections(['options'], say);
   const list = useQuery({ queryKey: ['options'], queryFn: app.api.options.list });
   const [open, setOpen] = useState<string | null>(null);
   const groups = list.data ?? [];
   const group = groups.find((g) => g.id === open);
-  const grades = (g: OptionGroup) => t('admin.options_tab.grades', { grades: g.grades.join(', ') });
+  const grades = (g: OptionGroup) => g.grades.map(gradeLabel).join(', ');
   return (
     <Page title={t('admin.year_page.academic_year')} sub={t('admin.options_tab.sub')} toast={toast} tabs={tabs} loading={list.isLoading}
       error={list.isError ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}

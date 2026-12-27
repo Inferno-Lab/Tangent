@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { createHash } from 'node:crypto';
-import { PAY_METHODS, ROLE_TEMPLATES, PERIOD_KINDS, PERMISSION_CATALOG, WEEKDAYS, fmtMoney, schoolInstant, schoolToday, schoolZone, phoneProblem, schoolCountry, toE164, listKey, keepStandardFields, tx, type ListItem, composeName, feeHeadStem } from '@tangent/contracts';
+import { type AttendanceMark, type AttendanceMarkDef, PRESENT_MARKS, usesMark, itemName, classKey, classParts, gradeChoices, gradeName, gradeOfName, PAY_METHODS, ROLE_TEMPLATES, PERIOD_KINDS, PERMISSION_CATALOG, WEEKDAYS, fmtMoney, schoolInstant, schoolToday, schoolZone, phoneProblem, schoolCountry, toE164, listKey, keepStandardFields, tx, type ListItem, composeName, feeHeadStem } from '@tangent/contracts';
 import { newId } from '../ids.js';
 import { savedSetting, seriesFrom } from '../numbers.js';
 
@@ -82,23 +82,6 @@ const yes = (v: string) => /^(y|yes|true|1|current|active)$/i.test(v.trim());
 const hhmm = (v: string) => { const x = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/.exec(v.trim()); return x ? `${x[1]!.padStart(2, '0')}:${x[2]}` : null; };
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const dayNum = (v: string) => { const s = lc(v); const n = Number(s); return Number.isInteger(n) && n >= 1 && n <= 7 ? n : DAYS.indexOf(s.slice(0, 3)) + 1 || null; };
-const ROMAN: Record<string, string> = { i: '1', ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10', xi: '11', xii: '12' };
-const EARLY: Record<string, number> = { nursery: -2, lkg: -1, ukg: 0 };
-
-/** "8 A", "8A", "VIII-A", "Class 8 - A" and "Std. 8 A" are one class. */
-export function classKey(v: string): string {
-  const t = v.toLowerCase().replace(/\b(class|std|standard|grade|section|sec)\b\.?/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
-  if (t[0] && ROMAN[t[0]]) t[0] = ROMAN[t[0]]!;
-  return t.join('');
-}
-/** Grade and section from a class name, as numbers and capitals: "VIII-A" gives 8 and "A"; "LKG" gives -1 and "A". */
-function gradeSection(v: string): { grade: number; section: string; label: string } | null {
-  const x = /^(\d{1,2}|nursery|lkg|ukg)([a-z]{0,3})$/.exec(classKey(v));
-  if (!x) return null;
-  const grade = x[1]! in EARLY ? EARLY[x[1]!]! : Number(x[1]);
-  const section = (x[2] || 'a').toUpperCase();
-  return { grade, section, label: `${x[1]! in EARLY ? x[1]!.toUpperCase().replace('NURSERY', 'Nursery') : grade} ${section}` };
-}
 // Imports run for one school: its currency, its clock (locale.ts reads the school the request is for).
 const amountText = (n: number) => fmtMoney(n);
 const ist = (day: string, time = '00:00') => schoolInstant(day, time).toISOString();
@@ -108,9 +91,23 @@ const kind = <L>(impl: Impl<L>) => impl;
 
 // ── what most kinds look up ────────────────────────────────────────────────
 type ClassRow = { id: string; name: string; grade: number; section: string; class_teacher_id: string | null; year_id: string; medium: string | null };
+/** The school's own names for its grades, both ways: "Nursery" is -2 and -2 is "Nursery" (or whatever its classes are called). */
+type Grades = { no: (v: string) => number | null; name: (g: number | string | null | undefined) => string };
+async function gradeNames(db: Q): Promise<Grades> {
+  const own = gradeChoices((await db.query<ClassRow>('select grade, name, section from classes order by grade, name')).rows);
+  const by = new Map(own.map((g) => [classKey(g.name), g.value]));
+  // -2 itself is taken too: files saved before grades were written by name have it.
+  return { no: (v) => by.get(classKey(v)) ?? gradeOfName(v) ?? (/^\s*-[1-5]\s*$/.test(v) ? Number(v) : null), name: (g) => (g === null || g === undefined || g === '' ? '' : own.find((x) => x.value === Number(g))?.name ?? gradeName(Number(g))) };
+}
 async function classMap(db: Q) {
   const { rows } = await db.query<ClassRow>('select id, name, grade, section, class_teacher_id, year_id, medium from classes');
-  return new Map(rows.map((r) => [classKey(r.name), r]));
+  const map = new Map(rows.map((r) => [classKey(r.name), r]));
+  // A grade with one class is that class however its file writes it: “LKG” and “LKG A” are the same children.
+  for (const r of rows) if (rows.filter((x) => x.grade === r.grade && x.year_id === r.year_id).length === 1) {
+    const base = gradeChoices([r])[0]!.name;
+    for (const k of [classKey(base), classKey(`${base} ${r.section}`)]) if (k && !map.has(k)) map.set(k, r);
+  }
+  return map;
 }
 /**
  * Students by admission number, and by any number of their own the school's fields mark (`finds`: an ID number, a board roll
@@ -261,21 +258,18 @@ const subjects = kind<Map<string, SubjectRow>>({
 /** A cell that holds several, split by ; or |. */
 const words = (v: string) => v.split(/[;|]/).map((x) => x.trim()).filter(Boolean);
 const YES_NO = /^(yes|no|y|n|true|false|1|0)$/i;
-/** A grade on its own: 9, IX, LKG. */
-const gradeOf = (v: string): number | null => { const g = /^(\d{1,2}|nursery|lkg|ukg)$/.exec(classKey(v)); return g ? EARLY[g[1]!] ?? Number(g[1]) : null; };
-type TaughtLookups = { grades: Set<number>; classes: Map<string, ClassRow>; subjects: Map<string, SubjectRow>; kinds: ListItem[]; here: Map<string, string> };
+type TaughtLookups = { named: Grades; grades: Set<number>; classes: Map<string, ClassRow>; subjects: Map<string, SubjectRow>; kinds: ListItem[]; here: Map<string, string> };
 /** A grade ("8", "VIII") or one class ("8 A"), which wins over its grade. */
-const taughtIn = (v: string, l: { grades: Set<number>; classes: Map<string, ClassRow> }): { grade: number; class_id: null } | { grade: null; class_id: string } | null => {
-  const cls = l.classes.get(classKey(v));
-  if (cls) return { grade: null, class_id: cls.id };
-  const g = gradeOf(v);
+const taughtIn = (v: string, l: { named: Grades; grades: Set<number>; classes: Map<string, ClassRow> }): { grade: number; class_id: null } | { grade: null; class_id: string } | null => {
+  const g = l.named.no(v), cls = l.classes.get(classKey(v));
+  if (cls && (g === null || classKey(cls.name) === classKey(v))) return { grade: null, class_id: cls.id };
   return g !== null && l.grades.has(g) ? { grade: g, class_id: null } : null;
 };
 const classSubjects = kind<TaughtLookups>({
   async load(db) {
     const { rows } = await db.query<{ id: string; grade: number | null; class_id: string | null; subject_id: string }>('select id, grade, class_id, subject_id from class_subjects');
     const all = await classMap(db);
-    return { classes: all, grades: new Set([...all.values()].map((x) => x.grade)), subjects: await subjectMap(db), kinds: await savedSetting(db, 'classes.subjectKinds'), here: new Map(rows.map((r) => [`${r.class_id ?? r.grade}|${r.subject_id}`, r.id])) };
+    return { named: await gradeNames(db), classes: all, grades: new Set([...all.values()].map((x) => x.grade)), subjects: await subjectMap(db), kinds: await savedSetting(db, 'classes.subjectKinds'), here: new Map(rows.map((r) => [`${r.class_id ?? r.grade}|${r.subject_id}`, r.id])) };
   },
   check(r, l) {
     const at = taughtIn(r.for!, l), sub = l.subjects.get(norm(r.subject!));
@@ -296,13 +290,14 @@ const classSubjects = kind<TaughtLookups>({
   }) }],
   totals: (rows) => [{ label: tx('Grades and classes'), value: String(new Set(rows.map((r) => norm(r.for!))).size) }, { label: tx('Subjects'), value: String(new Set(rows.map((r) => norm(r.subject!))).size) }],
   async export(db) {
-    return (await db.query<Row>(`select cs.id, coalesce(c.name, cs.grade::text) as for, s.name as subject, cs.per_week::text, cs.code, cs.kind, coalesce(trim_scale(cs.credits)::text, '') as credits, case when cs.examined then 'yes' else 'no' end as examined
-      from class_subjects cs join subjects s on s.id = cs.subject_id left join classes c on c.id = cs.class_id order by coalesce(cs.grade, c.grade), c.section nulls first, s.name`)).rows;
+    const named = await gradeNames(db);
+    return (await db.query<Row>(`select cs.id, c.name as for, cs.grade::text as grade, s.name as subject, cs.per_week::text, cs.code, cs.kind, coalesce(trim_scale(cs.credits)::text, '') as credits, case when cs.examined then 'yes' else 'no' end as examined
+      from class_subjects cs join subjects s on s.id = cs.subject_id left join classes c on c.id = cs.class_id order by coalesce(cs.grade, c.grade), c.section nulls first, s.name`)).rows.map(({ grade, ...r }) => ({ ...r, for: r.for ?? named.name(grade) }));
   },
 });
 
-type OptionLookups = { subjects: Map<string, SubjectRow>; taught: Map<number, Set<string>>; groups: Map<string, string>; choices: Map<string, string> };
-const gradeList = (v: string) => words(v).map((x) => gradeOf(x));
+type OptionLookups = { named: Grades; subjects: Map<string, SubjectRow>; taught: Map<number, Set<string>>; groups: Map<string, string>; choices: Map<string, string> };
+const gradeList = (v: string, l: { named: Grades }) => words(v).map((x) => l.named.no(x));
 const options = kind<OptionLookups>({
   async load(db) {
     const g = (await db.query<{ id: string; name: string }>('select id, name from option_groups')).rows;
@@ -310,17 +305,17 @@ const options = kind<OptionLookups>({
     const t = (await db.query<{ grade: number; subject_id: string }>('select distinct c.grade, x.subject_id from class_takes x join classes c on c.id = x.class_id')).rows;
     const taught = new Map<number, Set<string>>();
     for (const x of t) taught.set(x.grade, (taught.get(x.grade) ?? new Set()).add(x.subject_id));
-    return { subjects: await subjectMap(db), taught, groups: new Map(g.map((x) => [lc(x.name), x.id])), choices: new Map(c.map((x) => [`${x.group_id}|${lc(x.name)}`, x.id])) };
+    return { named: await gradeNames(db), subjects: await subjectMap(db), taught, groups: new Map(g.map((x) => [lc(x.name), x.id])), choices: new Map(c.map((x) => [`${x.group_id}|${lc(x.name)}`, x.id])) };
   },
   check(r, l) {
-    const gs = gradeList(r.grades!), subs = words(r.subjects ?? ''); // no subjects: a group within one, like a lab batch
+    const gs = gradeList(r.grades!, l), subs = words(r.subjects ?? ''); // no subjects: a group within one, like a lab batch
     const choose = r.choose ? whole(r.choose) : 1, places = r.places ? whole(r.places) : null;
     const unknown = subs.filter((s) => !l.subjects.has(norm(s)));
     const away = gs.find((g) => g !== null && l.taught.has(g) && subs.some((s) => l.subjects.has(norm(s)) && !l.taught.get(g)!.has(l.subjects.get(norm(s))!.id)));
     const opens = r.opens_on ? isoDay(r.opens_on) : null, closes = r.closes_on ? isoDay(r.closes_on) : null;
     const errors = [...(!gs.length || gs.some((g) => g === null || !l.taught.has(g)) ? [tx('Grades are the school’s own, like 9; 10.')] : []),
       ...(unknown.length ? [tx('Subject “{subject}” is not set up: import subjects first.', { subject: unknown.join(', ') })] : []),
-      ...(away !== undefined && !unknown.length ? [tx('Grade {grade} is not taught one of these subjects: add it to the grade first (Subjects in each grade).', { grade: away })] : []),
+      ...(away !== undefined && !unknown.length ? [tx('Grade {grade} is not taught one of these subjects: add it to the grade first (Subjects in each grade).', { grade: l.named.name(away) })] : []),
       ...(choose === null || choose < 1 || choose > 12 ? [tx('How many to choose is a whole number, like 1.')] : []), ...(r.places && (places === null || places < 1) ? [tx('Places is a whole number, or empty for no limit.')] : []),
       ...(r.chosen_by && !['office', 'families'].includes(lc(r.chosen_by)) ? [tx('Who chooses is office or families.')] : []),
       ...((r.opens_on && !opens) || (r.closes_on && !closes) ? [tx('Write the days as 2026-10-05 or 05/10/2026.')] : opens && closes && closes < opens ? [tx('Choosing closes before it opens.')] : [])];
@@ -331,15 +326,16 @@ const options = kind<OptionLookups>({
     const groups = new Map<string, Rec>(), choices: Rec[] = [];
     for (const r of rows) {
       const id = l.groups.get(lc(r.option!)) ?? (groups.get(lc(r.option!))?.id as string | undefined) ?? newId('opt');
-      groups.set(lc(r.option!), { id, name: r.option!.trim(), grades: [...new Set(gradeList(r.grades!) as number[])], choose: r.choose ? whole(r.choose) : 1, chosen_by: r.chosen_by ? lc(r.chosen_by) : 'office', opens_on: r.opens_on ? isoDay(r.opens_on) : null, closes_on: r.closes_on ? isoDay(r.closes_on) : null });
+      groups.set(lc(r.option!), { id, name: r.option!.trim(), grades: [...new Set(gradeList(r.grades!, l) as number[])], choose: r.choose ? whole(r.choose) : 1, chosen_by: r.chosen_by ? lc(r.chosen_by) : 'office', opens_on: r.opens_on ? isoDay(r.opens_on) : null, closes_on: r.closes_on ? isoDay(r.closes_on) : null });
       choices.push({ id: l.choices.get(`${id}|${lc(r.choice!)}`) ?? newId('chc'), group_id: id, name: r.choice!.trim(), subject_ids: [...new Set(words(r.subjects ?? '').map((s) => l.subjects.get(norm(s))!.id))], places: r.places ? whole(r.places) : null });
     }
     return [{ table: 'option_groups', pk: ['id'], cols: ['name', 'grades', 'choose', 'chosen_by', 'opens_on', 'closes_on'], rows: [...groups.values()] }, { table: 'option_choices', pk: ['id'], cols: ['name', 'subject_ids', 'places'], rows: choices }];
   },
   totals: (rows) => [{ label: tx('Options'), value: String(new Set(rows.map((r) => lc(r.option!))).size) }, { label: tx('Choices'), value: String(rows.length) }],
   async export(db) {
+    const named = await gradeNames(db);
     return (await db.query<Row>(`select c.id, g.name as option, c.name as choice, array_to_string(g.grades, '; ') as grades, coalesce((select string_agg(s.name, '; ' order by s.name) from subjects s where s.id = any(c.subject_ids)), '') as subjects,
-      coalesce(c.places::text, '') as places, g.choose::text, g.chosen_by, coalesce(g.opens_on::text, '') as opens_on, coalesce(g.closes_on::text, '') as closes_on from option_choices c join option_groups g on g.id = c.group_id order by g.name, c.name`)).rows;
+      coalesce(c.places::text, '') as places, g.choose::text, g.chosen_by, coalesce(g.opens_on::text, '') as opens_on, coalesce(g.closes_on::text, '') as closes_on from option_choices c join option_groups g on g.id = c.group_id order by g.name, c.name`)).rows.map((r) => ({ ...r, grades: words(r.grades!).map((g) => named.name(g)).join('; ') }));
   },
 });
 
@@ -364,32 +360,47 @@ const studentOptions = kind<ChoiceLookups>({
   },
 });
 
-type ClassLookups = { year: string | null; classes: Map<string, ClassRow>; staff: Map<string, string>; mediums: ListItem[] };
+/**
+ * A class row as the school writes it: "8", "A" and "8 A" are "8 A"; "Playgroup" alone stays "Playgroup"; and a name of the
+ * school's own ("Sunflower") is kept as typed, with its grade said beside it.
+ */
+function classRow(r: Row, l: { named: Grades }): { grade: number; section: string; name: string } | null {
+  const typed = classParts(r.class!), grade = r.grade?.trim() ? l.named.no(r.grade) : typed?.grade ?? null;
+  if (grade === null) return null;
+  const given = r.section?.trim() || typed?.section || '';
+  const section = !given ? 'A' : given.length <= 3 ? given.toUpperCase() : given;
+  if (typed && typed.grade === grade) return { grade, section, name: given || grade > 0 ? `${typed.name} ${section}` : typed.name };
+  const own = r.class!.trim();
+  return { grade, section, name: !given || own.toLowerCase().endsWith(given.toLowerCase()) ? own : `${own} ${section}` };
+}
+type ClassLookups = { named: Grades; year: string | null; classes: Map<string, ClassRow>; staff: Map<string, string>; mediums: ListItem[] };
 const classes = kind<ClassLookups>({
   async load(db) {
     const year = (await db.query<{ id: string }>('select id from academic_years order by current desc, starts_on desc limit 1')).rows[0]?.id ?? null;
-    return { year, classes: await classMap(db), staff: await staffMap(db), mediums: await savedSetting(db, 'classes.mediums') };
+    return { named: await gradeNames(db), year, classes: await classMap(db), staff: await staffMap(db), mediums: await savedSetting(db, 'classes.mediums') };
   },
   check(r, l) {
-    const gs = gradeSection(r.grade && r.section ? `${r.grade} ${r.section}` : r.class!);
+    const gs = classRow(r, l);
     const errors = [
       ...(!l.year ? [tx('Add the academic year first (Academic years, or School setup).')] : []),
-      ...(!gs ? [at('class', tx('“{class}” does not read as a class: write it like 8 A, VIII-A or LKG B.', { class: r.class }))] : []),
+      ...(!gs ? [r.grade?.trim() ? at('grade', tx('“{grade}” is not a grade: write it like 8, VIII or Nursery.', { grade: r.grade })) : at('grade', tx('“{class}” does not say its grade: write it like 8 A, VIII-A or LKG B, or give the grade beside it.', { class: r.class }))] : []),
       ...(r.class_teacher && !l.staff.has(lc(r.class_teacher)) ? [at('class_teacher', tx('No staff member has the email {class_teacher}: import staff first.', { class_teacher: r.class_teacher }))] : []),
       // A medium is one of the school's (Academic year → Settings → Mediums); a school of one medium has none to give.
       ...(r.medium?.trim() && !listKey(l.mediums, r.medium) ? [l.mediums.length ? tx('Medium is one of the school’s: {names}.', { names: l.mediums.map((m) => m.name).join(', ') }) : tx('Add the school’s mediums first (Academic year → Settings), or leave Medium empty.')] : []),
     ];
-    return ok(classKey(r.class!), errors, l.classes.has(classKey(r.class!)));
+    const key = classKey(gs?.name ?? r.class!);
+    return ok(key, errors, l.classes.has(key));
   },
   writes: (rows, l) => [{ table: 'classes', pk: ['id'], cols: ['grade', 'section', 'class_teacher_id', 'medium'], rows: rows.map((r) => {
-    const gs = gradeSection(r.grade && r.section ? `${r.grade} ${r.section}` : r.class!)!;
-    const was = l.classes.get(classKey(r.class!));
-    return { id: was?.id ?? newId('cls'), year_id: was?.year_id ?? l.year, name: was?.name ?? gs.label, grade: gs.grade, section: gs.section, class_teacher_id: r.class_teacher ? l.staff.get(lc(r.class_teacher)) : was?.class_teacher_id ?? null,
+    const gs = classRow(r, l)!;
+    const was = l.classes.get(classKey(gs.name));
+    return { id: was?.id ?? newId('cls'), year_id: was?.year_id ?? l.year, name: was?.name ?? gs.name, grade: gs.grade, section: gs.section, class_teacher_id: r.class_teacher ? l.staff.get(lc(r.class_teacher)) : was?.class_teacher_id ?? null,
       medium: r.medium === undefined ? was?.medium ?? null : (r.medium.trim() ? listKey(l.mediums, r.medium) : null) };
   }) }],
   totals: (rows) => [{ label: tx('Classes'), value: String(rows.length) }, { label: tx('With a class teacher'), value: String(rows.filter((r) => r.class_teacher).length) }],
   async export(db) {
-    return (await db.query<Row>("select c.id, c.name as class, c.grade::text, c.section, coalesce(u.email, '') as class_teacher, coalesce(c.medium, '') as medium from classes c left join users u on u.id = c.class_teacher_id order by c.grade, c.section")).rows;
+    const named = await gradeNames(db);
+    return (await db.query<Row>("select c.id, c.name as class, c.grade::text, c.section, coalesce(u.email, '') as class_teacher, coalesce(c.medium, '') as medium from classes c left join users u on u.id = c.class_teacher_id order by c.grade, c.section")).rows.map((r) => ({ ...r, grade: named.name(r.grade) }));
   },
 });
 
@@ -610,27 +621,29 @@ const students = kind<StudentLookups>({
 });
 
 // An application's stage is one of the school's own (by its key or its name), or where every child starts and ends.
-type AdmissionLookups = { known: Map<string, string>; stages: Map<string, string>; names: string[] };
+/** What a child applies for: a grade, or a class of it ("LKG B"). */
+const gradeSought = (r: Row, l: AdmissionLookups) => l.named.no(r.grade_sought!) ?? classParts(r.grade_sought!)?.grade ?? null;
+type AdmissionLookups = { named: Grades; known: Map<string, string>; stages: Map<string, string>; names: string[] };
 const admissions = kind<AdmissionLookups>({
   async load(db) {
     const { rows } = await db.query<{ id: string; child_name: string; phone: string }>('select id, child_name, phone from enquiries');
     const own = await savedSetting(db, 'admissions.stages');
     const all = [{ key: 'enquiry', name: 'Enquiry' }, ...own, { key: 'enrolled', name: 'Enrolled' }, { key: 'declined', name: 'Declined' }];
     return {
+      named: await gradeNames(db),
       known: new Map(rows.map((r) => [`${norm(r.child_name)}|${digits(r.phone)}`, r.id])),
       stages: new Map(all.flatMap((x) => [[lc(x.key), x.key], [lc(x.name), x.key]] as [string, string][])),
       names: all.map((x) => x.name),
     };
   },
   check(r, l) {
-    const grade = whole(r.grade_sought!) ?? gradeSection(r.grade_sought!)?.grade ?? null;
-    const errors = [...(grade === null ? [tx('Grade is a number like 3 (or LKG, UKG).')] : []), ...(r.stage && !l.stages.has(lc(r.stage)) ? [tx('Stage is one of {names}.', { names: l.names.join(', ') })] : []),
+    const errors = [...(gradeSought(r, l) === null ? [at('grade_sought', tx('“{grade}” is not a grade: write it like 8, VIII or Nursery.', { grade: r.grade_sought }))] : []), ...(r.stage && !l.stages.has(lc(r.stage)) ? [tx('Stage is one of {names}.', { names: l.names.join(', ') })] : []),
       ...(r.test_on && !isoDay(r.test_on) ? [tx('Write the date as 2026-12-02 or 02/12/2026.')] : [])];
     const key = `${norm(r.child_name!)}|${digits(r.phone ?? '')}`;
     return ok(key, errors, l.known.has(key));
   },
   writes: (rows, l) => [{ table: 'enquiries', pk: ['id'], cols: ['grade_sought', 'guardian_name', 'email', 'source', 'stage', 'test_on', 'note'], rows: rows.map((r) => ({
-    id: l.known.get(`${norm(r.child_name!)}|${digits(r.phone ?? '')}`) ?? newId('enq'), child_name: r.child_name, grade_sought: whole(r.grade_sought!) ?? gradeSection(r.grade_sought!)!.grade, guardian_name: r.guardian_name,
+    id: l.known.get(`${norm(r.child_name!)}|${digits(r.phone ?? '')}`) ?? newId('enq'), child_name: r.child_name, grade_sought: gradeSought(r, l), guardian_name: r.guardian_name,
     phone: digits(r.phone ?? '') || (r.phone ?? ''), email: r.email || null, source: r.source ? lc(r.source) : 'walk-in', stage: r.stage ? l.stages.get(lc(r.stage))! : 'enquiry', test_on: r.test_on ? isoDay(r.test_on) : null, note: r.note ?? '',
   })) }],
   totals: (rows) => {
@@ -639,7 +652,8 @@ const admissions = kind<AdmissionLookups>({
     return [...by].map(([label, n]) => ({ label, value: String(n) }));
   },
   async export(db) {
-    return (await db.query<Row>("select child_name, grade_sought::text, guardian_name, phone, coalesce(email, '') as email, source, stage, coalesce(test_on::text, '') as test_on, note from enquiries order by created_at")).rows;
+    const named = await gradeNames(db);
+    return (await db.query<Row>("select child_name, grade_sought::text, guardian_name, phone, coalesce(email, '') as email, source, stage, coalesce(test_on::text, '') as test_on, note from enquiries order by created_at")).rows.map((r) => ({ ...r, grade_sought: named.name(r.grade_sought) }));
   },
 });
 
@@ -667,23 +681,24 @@ const feeHeads = kind<{ keys: Map<string, string>; names: { key: string; name: s
   async export(db) { return (await db.query<Row>("select key, name, sort::text as order, case when concession then 'yes' else 'no' end as concession, case when refundable then 'yes' else 'no' end as refundable from fee_heads order by sort, name")).rows; },
 });
 
-const feeKey = (grade: string, title: string) => `${whole(grade) ?? 0}|${lc(title)}`;
+// 'all' and not 0: UKG is grade 0, and its fee is not every grade's.
+const feeKey = (grade: number | null, title: string) => `${grade ?? 'all'}|${lc(title)}`;
 // A fee for one category (fees.categories, by key or name) is its own row beside the everyone fee of the same title.
-type FeeLookups = { ids: Map<string, string>; heads: Map<string, string>; cats: ListItem[]; plans: ListItem[]; choices: Map<string, string>; years: Map<string, { id: string; status: string }>; year: string };
+type FeeLookups = { named: Grades; ids: Map<string, string>; heads: Map<string, string>; cats: ListItem[]; plans: ListItem[]; choices: Map<string, string>; years: Map<string, { id: string; status: string }>; year: string };
 // Each year keeps its own fees: the same fee next year is another row.
-const feeId = (l: FeeLookups, r: Row) => `${(r.year?.trim() ? l.years.get(lc(r.year))?.id : l.year) ?? ''}|${feeKey(r.grade ?? '', r.title!)}|${catOf(l, r.fee_category) ?? ''}|${(r.option_choice?.trim() && l.choices.get(lc(r.option_choice))) || ''}`;
+const feeId = (l: FeeLookups, r: Row) => `${(r.year?.trim() ? l.years.get(lc(r.year))?.id : l.year) ?? ''}|${feeKey(r.grade?.trim() ? l.named.no(r.grade) : null, r.title!)}|${catOf(l, r.fee_category) ?? ''}|${(r.option_choice?.trim() && l.choices.get(lc(r.option_choice))) || ''}`;
 const catOf = (l: FeeLookups, typed: string | undefined) => (typed?.trim() ? listKey(l.cats, typed) : '');
 const feeStructures = kind<FeeLookups>({
   async load(db) {
     const { rows } = await db.query<{ id: string; grade: number | null; title: string; category: string | null; choice_id: string | null; year_id: string | null }>('select id, grade, title, category, choice_id, year_id from fee_structures');
     const years = (await db.query<{ id: string; label: string; status: string; current: boolean }>('select id, label, status, current from academic_years')).rows;
     const choices = (await db.query<{ id: string; name: string }>("select c.id, g.name || ': ' || c.name as name from option_choices c join option_groups g on g.id = c.group_id")).rows;
-    return { ids: new Map(rows.map((r) => [`${r.year_id ?? ''}|${feeKey(String(r.grade ?? ''), r.title)}|${r.category ?? ''}|${r.choice_id ?? ''}`, r.id])), heads: await headMap(db), cats: await savedSetting(db, 'fees.categories'),
+    return { named: await gradeNames(db), ids: new Map(rows.map((r) => [`${r.year_id ?? ''}|${feeKey(r.grade, r.title)}|${r.category ?? ''}|${r.choice_id ?? ''}`, r.id])), heads: await headMap(db), cats: await savedSetting(db, 'fees.categories'),
       plans: await savedSetting(db, 'fees.plans') as ListItem[], choices: new Map(choices.map((c) => [lc(c.name), c.id])), years: new Map(years.map((y) => [lc(y.label), y])), year: years.find((y) => y.current)?.id ?? '' };
   },
   check(r, l) {
     const cat = catOf(l, r.fee_category);
-    const errors = [...(r.grade && whole(r.grade) === null ? [at('grade', tx('Grade is a number like 8, or blank for every grade.'))] : []), ...(money(r.amount!) === null || money(r.amount!)! < 0 ? [at('amount', tx('Amount is a number, like 18500 or 18,500.50.'))] : []),
+    const errors = [...(r.grade?.trim() && l.named.no(r.grade) === null ? [at('grade', tx('“{grade}” is not a grade: write it like 8, VIII or Nursery.', { grade: r.grade }))] : []), ...(money(r.amount!) === null || money(r.amount!)! < 0 ? [at('amount', tx('Amount is a number, like 18500 or 18,500.50.'))] : []),
       ...(!isoDay(r.due_on!) ? [tx('Write the due date as 2026-11-10 or 10/11/2026.')] : []), ...needHead(l.heads, r.head!),
       ...(cat === null ? [tx('Fee category is one of the school’s: {names}.', { names: l.cats.map((c) => c.name).join(', ') || '—' })] : []),
       ...(r.plan?.trim() && !listKey(l.plans, r.plan) ? [at('plan', tx('Paid in parts is one of the school’s plans: {names}.', { names: l.plans.map((p) => p.name).join(', ') || '—' }))] : []),
@@ -694,12 +709,12 @@ const feeStructures = kind<FeeLookups>({
   },
   writes: (rows, l) => [{ table: 'fee_structures', pk: ['id'], cols: ['head', 'amount', 'due_on', 'category', 'plan', 'at_joining'], rows: rows.map((r) => {
     const cat = catOf(l, r.fee_category) || null;
-    return { id: l.ids.get(feeId(l, r)) ?? newId('fst'), year_id: (r.year?.trim() ? l.years.get(lc(r.year))!.id : l.year) || null, choice_id: (r.option_choice?.trim() && l.choices.get(lc(r.option_choice))) || null, plan: (r.plan?.trim() && listKey(l.plans, r.plan)) || null, grade: r.grade ? whole(r.grade) : null, head: l.heads.get(headKey(r.head!)), title: r.title, amount: money(r.amount!), due_on: isoDay(r.due_on!), category: cat, at_joining: r.at_admission ? yes(r.at_admission) : false };
+    return { id: l.ids.get(feeId(l, r)) ?? newId('fst'), year_id: (r.year?.trim() ? l.years.get(lc(r.year))!.id : l.year) || null, choice_id: (r.option_choice?.trim() && l.choices.get(lc(r.option_choice))) || null, plan: (r.plan?.trim() && listKey(l.plans, r.plan)) || null, grade: r.grade?.trim() ? l.named.no(r.grade) : null, head: l.heads.get(headKey(r.head!)), title: r.title, amount: money(r.amount!), due_on: isoDay(r.due_on!), category: cat, at_joining: r.at_admission ? yes(r.at_admission) : false };
   }) }],
   totals: (rows) => [{ label: tx('Fees'), value: String(rows.length) }, { label: tx('Grades'), value: String(new Set(rows.map((r) => r.grade || 'all')).size) }],
-  async export(db) { return (await db.query<Row>(`select f.id, coalesce(f.grade::text, '') as grade, f.head, f.title, trim_scale(f.amount)::text as amount, f.due_on::text, coalesce(f.category, '') as fee_category, coalesce(f.plan, '') as plan,
+  async export(db) { const named = await gradeNames(db); return (await db.query<Row>(`select f.id, coalesce(f.grade::text, '') as grade, f.head, f.title, trim_scale(f.amount)::text as amount, f.due_on::text, coalesce(f.category, '') as fee_category, coalesce(f.plan, '') as plan,
       coalesce(g.name || ': ' || c.name, '') as option_choice, coalesce(y.label, '') as year, case when f.at_joining then 'yes' else 'no' end as at_admission from fee_structures f left join academic_years y on y.id = f.year_id left join option_choices c on c.id = f.choice_id left join option_groups g on g.id = c.group_id
-      order by y.starts_on desc nulls last, f.grade nulls first, f.due_on, f.title`)).rows; },
+      order by y.starts_on desc nulls last, f.grade nulls first, f.due_on, f.title`)).rows.map((r) => ({ ...r, grade: named.name(r.grade) })); },
 });
 
 type InvoiceRow = { id: string; student_id: string; title: string; amount: number; waived_amount: number };
@@ -779,19 +794,25 @@ const payments = kind<PayLookups>({
   },
 });
 
-const MARK: Record<string, string> = { present: 'present', p: 'present', '1': 'present', absent: 'absent', a: 'absent', '0': 'absent', late: 'late', l: 'late', leave: 'leave', lv: 'leave', onleave: 'leave' };
-type AttLookups = { students: Map<string, { id: string; class_id: string }>; sessions: Map<string, string>; marks: Map<string, string>; today: string };
+/** What old systems call a mark; a school's own names, letters and keys are read first (attendance.statuses). */
+const MARK: Record<string, AttendanceMark> = { present: 'present', p: 'present', '1': 'present', absent: 'absent', a: 'absent', '0': 'absent', late: 'late', l: 'late', leave: 'leave', lv: 'leave', onleave: 'leave' };
+type AttLookups = { used: AttendanceMarkDef[]; students: Map<string, { id: string; class_id: string }>; sessions: Map<string, string>; marks: Map<string, string>; today: string };
+const markOf = (used: AttendanceMarkDef[], typed: string): { status: AttendanceMark; code: string | null } | null => {
+  const v = norm(typed);
+  const own = used.find((m) => [m.key, m.name, m.code].some((x) => x && norm(x) === v)) ?? used.find((m) => m.meaning === MARK[v]);
+  return own ? { status: own.meaning, code: own.key === own.meaning ? null : own.key } : null;
+};
 const attendance = kind<AttLookups>({
   async load(db, rows) {
     const dates = [...new Set(rows.map((r) => isoDay(r.date!)).filter(Boolean))];
     const ss = (await db.query<{ id: string; class_id: string; date: string }>("select id, class_id, date::text from attendance_sessions where date = any($1::date[]) and part = 'day'", [dates])).rows;
     const ms = (await db.query<{ session_id: string; student_id: string; status: string }>('select session_id, student_id, status from attendance_marks where session_id = any($1)', [ss.map((s) => s.id)])).rows;
-    return { students: await studentMap(db), sessions: new Map(ss.map((s) => [`${s.class_id}|${s.date}`, s.id])), marks: new Map(ms.map((m) => [`${m.session_id}|${m.student_id}`, m.status])), today: today() };
+    return { used: (await savedSetting(db, 'attendance.statuses')) as AttendanceMarkDef[], students: await studentMap(db), sessions: new Map(ss.map((s) => [`${s.class_id}|${s.date}`, s.id])), marks: new Map(ms.map((m) => [`${m.session_id}|${m.student_id}`, m.status])), today: today() };
   },
   check(r, l) {
     const s = l.students.get(lc(r.admission_no!));
     const day = isoDay(r.date!);
-    const errors = [...needStudent(l.students, r.admission_no!), ...(!day ? [tx('Write the date as 2026-10-14 or 14/10/2026.')] : day > l.today ? [tx('That date has not happened yet.')] : []), ...(!MARK[norm(r.status!)] ? [tx('Status is present, absent, late or leave (P, A, L also work).')] : [])];
+    const errors = [...needStudent(l.students, r.admission_no!), ...(!day ? [tx('Write the date as 2026-10-14 or 14/10/2026.')] : day > l.today ? [tx('That date has not happened yet.')] : []), ...(!markOf(l.used, r.status!) ? [tx('Status is one of the school’s marks: {marks} (their letters also work).', { marks: l.used.map((m) => itemName(m)).join(', ') })] : [])];
     const sess = s && day ? l.sessions.get(`${s.class_id}|${day}`) : undefined;
     return ok(`${day}|${lc(r.admission_no!)}`, errors, !!sess && l.marks.has(`${sess}|${s!.id}`));
   },
@@ -805,16 +826,16 @@ const attendance = kind<AttLookups>({
       const id = l.sessions.get(k) ?? (sessions.get(k)?.id as string | undefined) ?? newId('ses');
       // Once a class and day, not once a row: a year's file has 130k rows but a few thousand sessions.
       if (!l.sessions.has(k) && !sessions.has(k)) sessions.set(k, { id, class_id: s.class_id, date: day, submitted_at: ist(day, '09:00') });
-      marks.push({ session_id: id, student_id: s.id, status: MARK[norm(r.status!)] });
+      marks.push({ session_id: id, student_id: s.id, ...markOf(l.used, r.status!)! });
     }
-    return [{ table: 'attendance_sessions', pk: ['id'], cols: [], rows: [...sessions.values()] }, { table: 'attendance_marks', pk: ['session_id', 'student_id'], cols: ['status'], rows: marks }];
+    return [{ table: 'attendance_sessions', pk: ['id'], cols: [], rows: [...sessions.values()] }, { table: 'attendance_marks', pk: ['session_id', 'student_id'], cols: ['status', 'code'], rows: marks }];
   },
-  totals(rows) {
-    const present = rows.filter((r) => ['present', 'late'].includes(MARK[norm(r.status!)]!)).length;
-    return [{ label: tx('School days'), value: String(new Set(rows.map((r) => isoDay(r.date!))).size) }, { label: tx('Marks'), value: String(rows.length) }, { label: tx('Present or late'), value: rows.length ? `${Math.round((present / rows.length) * 1000) / 10}%` : '–' }];
+  totals(rows, l) {
+    const present = rows.filter((r) => PRESENT_MARKS.includes(markOf(l.used, r.status!)?.status ?? 'absent')).length;
+    return [{ label: tx('School days'), value: String(new Set(rows.map((r) => isoDay(r.date!))).size) }, { label: tx('Marks'), value: String(rows.length) }, { label: usesMark(l.used, 'late') ? tx('Present or late') : tx('Present'), value: rows.length ? `${Math.round((present / rows.length) * 1000) / 10}%` : '–' }];
   },
   async export(db) {
-    return (await db.query<Row>('select s.date::text, st.admission_no, m.status from attendance_marks m join attendance_sessions s on s.id = m.session_id join students st on st.id = m.student_id order by s.date, st.admission_no')).rows;
+    return (await db.query<Row>('select s.date::text, st.admission_no, coalesce(m.code, m.status) as status from attendance_marks m join attendance_sessions s on s.id = m.session_id join students st on st.id = m.student_id order by s.date, st.admission_no')).rows;
   },
 });
 

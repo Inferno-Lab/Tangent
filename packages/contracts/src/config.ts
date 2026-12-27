@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GradeNo } from './grades.js';
 import type { AppMode } from './theme.js';
 import { COUNTRIES, MoneyOrZero, isCurrency, isLocale, isZone } from './locale.js';
 import { localizedLabels, VOCAB_CONCEPTS, isLanguage, tx, type Vocabulary } from './i18n.js';
@@ -56,6 +57,8 @@ export const DEFAULT_STAFF_MARKS: AttendanceMarkDef[] = [
   { key: 'late', name: 'Late', meaning: 'late', code: 'L' }, { key: 'half_day', name: 'Half day', meaning: 'half_day', code: 'H' },
   { key: 'leave', name: 'On leave', meaning: 'leave', code: 'V' }, { key: 'duty', name: 'On duty elsewhere', meaning: 'present', code: 'D' },
 ];
+/** Whether the school has a mark with this meaning: one without a late mark sees “late” nowhere. */
+export const usesMark = (marks: readonly AttendanceMarkDef[], meaning: AttendanceMark): boolean => marks.some((m) => m.meaning === meaning);
 /** A place in a ranked list, shared on a tie (1, 2, 2, 4): the one home of rank for exams and the year's result. */
 export const rankAmong = (all: readonly number[], mine: number): number => all.filter((p) => p > mine).length + 1;
 /** The meanings that count as a day at school: the one home of that rule (attendance %, registers, eligibility). */
@@ -202,7 +205,7 @@ export const LibraryMember = z.object({
   key: z.string().trim().min(1).max(32),
   name: z.string().trim().min(1).max(40),
   staff: z.boolean().default(false),
-  grades: z.array(z.number().int().min(-3).max(20)).max(20).default([]),
+  grades: z.array(GradeNo).max(20).default([]),
   loanDays: z.number().int().min(1).max(365),
   maxLoans: z.number().int().min(1).max(50),
 });
@@ -288,9 +291,9 @@ export const SchoolSettingsSchema = z.object({
   // With two registers: when the afternoon one starts (the app marks whichever it is now).
   'attendance.pmFrom': z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('12:00'),
   'fees.lateFeePct': z.number().min(0).max(25).default(0),
-  // Who a family, and a student, may start a conversation with: their class teacher, their subject teachers, or both.
-  'chat.familiesWriteTo': z.array(z.enum(['classTeacher', 'subjectTeachers'])).max(2).default(['classTeacher', 'subjectTeachers']),
-  'chat.studentsWriteTo': z.array(z.enum(['classTeacher', 'subjectTeachers'])).max(2).default(['classTeacher', 'subjectTeachers']),
+  // Who a family, and a student, may start a conversation with: their class teacher, their subject teachers, or everyone who takes the class.
+  'chat.familiesWriteTo': z.array(z.enum(['classTeacher', 'subjectTeachers', 'anyTeacher'])).max(3).default(['classTeacher', 'subjectTeachers']),
+  'chat.studentsWriteTo': z.array(z.enum(['classTeacher', 'subjectTeachers', 'anyTeacher'])).max(3).default(['classTeacher', 'subjectTeachers']),
   // When teachers answer messages; outside these hours the app tells a family when to expect an answer (none: any time).
   'chat.officeHours': z.object({ from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), to: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }).nullable().default(null),
   // Short replies staff can pick when answering (a school list, each in the school's languages).
@@ -446,7 +449,7 @@ export const SchoolSettingsSchema = z.object({
   // Named groups of grades (Primary: 1 to 5): who looks after them, and what is set for them, follows the grades from year to year.
   // When students move up at year-end, their roll numbers in each class: kept, or given anew in order of name, girls first, or admission number.
   'year.rollOrder': z.enum(['keep', 'name', 'girlsFirst', 'boysFirst', 'admissionNo']).default('keep'),
-  'classes.wings': z.array(z.object({ key: ListItem.shape.key, name: z.string().trim().min(1, 'Name the wing').max(40), grades: z.array(z.number().int().min(-5).max(20)).min(1, 'Choose its grades').max(25) })).max(12)
+  'classes.wings': z.array(z.object({ key: ListItem.shape.key, name: z.string().trim().min(1, 'Name the wing').max(40), grades: z.array(GradeNo).min(1, 'Choose its grades').max(25) })).max(12)
     .refine((l) => new Set(l.map((w) => w.key)).size === l.length, 'Two wings have the same key').default([]),
   // The school's own fields on its records (§3.6.3), per kind of record.
   'fields.custom': CustomFieldsSetting.default({}),

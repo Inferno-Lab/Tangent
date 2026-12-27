@@ -498,7 +498,7 @@
  "ui.settings.another_one": "कोई और दिन",
  "ui.settings.none_of_these": "चेक नहीं होता",
  "ui.settings.your_own": "आपका दिन (महीना-तारीख)",
- "ui.settings.grades_span": "क्लास {from} से {to}",
+ "ui.settings.grades_span": "{from} से {to}",
  "ui.settings.grade_n": "क्लास {n}",
  "ui.settings.add_from_pack": "अपने देश का कोई जोड़ें",
  "ui.settings.the_signature": "प्रिंसिपल के हस्ताक्षर",

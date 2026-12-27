@@ -8,6 +8,7 @@ export * from './fields.js';
 export * from './formats.js';
 export * from './workflows.js';
 export * from './forms.js';
+export * from './grades.js';
 export * from './admissions.js';
 export * from './cycles.js';
 export * from './address.js';

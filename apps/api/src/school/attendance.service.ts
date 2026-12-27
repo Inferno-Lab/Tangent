@@ -1,10 +1,10 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { itemName, type AttendanceMarkDef, type RegisterPart, markMeaning, schoolInstant, schoolMinutes, addDays, dayName, schoolToday, type AttendanceDay, type AttendanceDayPut, type AttendanceWeekPoint, type PeriodMarksPut, type PeriodRoll, tx, presentSql, PRESENT_MARKS } from '@tangent/contracts';
+import { itemName, type AttendanceMarkDef, type RegisterPart, markMeaning, schoolInstant, schoolMinutes, addDays, dayName, schoolToday, type AttendanceDay, type AttendanceDayPut, type AttendanceWeekPoint, type PeriodMarksPut, type PeriodRoll, tx, presentSql, PRESENT_MARKS, usesMark } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { enqueue as enqueueJob, newId, type Job } from '@tangent/db';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
-import { AuditService, Messenger, SettingsService, mayTeach } from './support.js';
+import { AuditService, Messenger, SettingsService, classStaff, mayTeach } from './support.js';
 
 type Q = { query: (q: string, p?: unknown[]) => Promise<unknown> };
 
@@ -79,24 +79,29 @@ export class AttendanceService implements OnModuleInit {
        left join attendance_marks m on m.session_id = ses.id and m.student_id = s.id
        where s.class_id = $1 and s.status = 'active' order by s.roll_no, s.name`, [classId, date, part]);
     // Leave the office approved already answers for that day: the roll call starts with it marked.
-    const leave = await t.pool.query<{ student_id: string; half: string | null }>(
-      `select payload->>'studentId' student_id, payload->>'halfDay' half from approvals where kind = 'leave' and status = 'approved'
-       and payload->>'studentId' = any($1) and (payload->>'from')::date <= $2 and (payload->>'to')::date >= $2`, [rows.map((r) => r.id), date]);
+    const leave = await this.leaveOn(t, rows.map((r) => r.id), date, part);
     // Approved leave starts as the school's first mark for it: a half day, or an authorised absence (else plain absent).
     const used = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []);
     const first = (meaning: string) => used.find((m) => m.meaning === meaning)?.key;
     const away = (half: string | null): string => (half && first('half_day')) || first('leave') || first('absent') || 'absent';
-    // With two registers a half-day leave covers only its own half, and is a whole leave there.
-    const covers = (half: string | null) => part === 'day' || !half || half === part;
+    // With two registers a half-day leave is a whole leave in its own half.
     const mark = (half: string | null) => (part === 'day' ? away(half) : first('leave') || first('absent') || 'absent');
     const submitted = rows.some((r) => r.submitted);
     return {
       classId, date, part, parts, submitted,
       marks: rows.map((r) => {
-        const l = leave.rows.find((x) => x.student_id === r.id && covers(x.half));
+        const l = leave.get(r.id);
         return { studentId: r.id, name: r.name, rollNo: r.roll_no, status: r.status ?? (l && !submitted ? mark(l.half) : null), onLeave: !!l };
       }),
     };
+  }
+
+  /** The students whose approved leave covers a day's register, with the half they asked for (a half day covers only its own half of two). */
+  private async leaveOn(t: TenantCtx, students: string[], date: string, part: RegisterPart): Promise<Map<string, { half: string | null }>> {
+    const { rows } = await t.pool.query<{ student_id: string; half: string | null }>(
+      `select payload->>'studentId' student_id, payload->>'halfDay' half from approvals where kind = 'leave' and status = 'approved'
+       and payload->>'studentId' = any($1) and (payload->>'from')::date <= $2 and (payload->>'to')::date >= $2`, [students, date]);
+    return new Map(rows.filter((r) => part === 'day' || !r.half || r.half === part).map((r) => [r.student_id, { half: r.half }]));
   }
 
   private async approves(t: TenantCtx, userId: string): Promise<boolean> {
@@ -178,9 +183,11 @@ export class AttendanceService implements OnModuleInit {
         "select m.student_id from attendance_marks m join attendance_sessions s on s.id = m.session_id where s.class_id = $1 and s.date = $2 and s.part = 'am' and m.status in ('absent','leave')",
         [body.classId, body.date])).rows.map((r) => r.student_id)) : new Set<string>();
       const told = (s: string | undefined) => s === 'absent' || s === 'late';
-      const away = marks.filter((m) => told(m.meaning) && before.get(m.studentId) !== m.meaning && !wasAway.has(m.studentId));
+      // A school with no leave mark writes approved leave as absent: the family asked for it, so it is not news to them.
+      const leave = await this.leaveOn(t, marks.map((m) => m.studentId), body.date, part);
+      const away = marks.filter((m) => told(m.meaning) && !(m.meaning === 'absent' && leave.has(m.studentId)) && before.get(m.studentId) !== m.meaning && !wasAway.has(m.studentId));
       // A family told their child was absent or late hears the correction (present now, or on leave after all).
-      const fixed = marks.filter((m) => !told(m.meaning) && told(before.get(m.studentId)) && !wasAway.has(m.studentId));
+      const fixed = marks.filter((m) => !told(m.meaning) && told(before.get(m.studentId)) && !(before.get(m.studentId) === 'absent' && leave.has(m.studentId)) && !wasAway.has(m.studentId));
       // Only today's register is news: a past day put right in the register is not told as "today".
       if ((away.length || fixed.length) && body.date === schoolToday()) {
         const g = await t.pool.query<{ phone: string | null; email: string | null; name: string; student_id: string }>(
@@ -236,13 +243,15 @@ export class AttendanceService implements OnModuleInit {
     if (!p) throw new ApiError('validation', 'The class has no lesson in that period that day.');
     if (!p.mine) throw forbidden(tx('{teacherName} marks this period.', { teacherName: p.teacherName }));
     if (body.marks.some((m) => !p.studentIds.includes(m.studentId))) throw new ApiError('validation', tx('One of those students is not in this lesson.'));
+    const used = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []);
+    const unused = body.marks.find((m) => !usesMark(used, m.status));
+    if (unused) throw new ApiError('validation', tx('The school does not use the mark “{p0}”.', { p0: unused.status }));
     const params: unknown[] = [body.classId, body.date, body.period, user.id];
     const tuples = body.marks.map((m) => { params.push(m.studentId, m.status); return `($1,$2,$3,$${params.length - 1},$${params.length},$4,now())`; });
     await t.pool.query(
       `insert into period_marks (class_id, date, period, student_id, status, marked_by, marked_at) values ${tuples.join(',')}
        on conflict (class_id, date, period, student_id) do update set status = excluded.status, marked_by = excluded.marked_by, marked_at = now()`, params);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'attendance.period', entity: 'class', entityId: body.classId, detail: { date: body.date, period: p.label, marks: body.marks.length } });
-    const used = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []);
     const missing = body.marks.filter((m) => m.status === 'absent' && p.marks[m.studentId] !== 'absent'
       && PRESENT_MARKS.includes(markMeaning(used, roll.students.find((s) => s.studentId === m.studentId)?.day ?? '') ?? 'absent'));
     if (missing.length && body.date === schoolToday() && (await this.settings.value<boolean>(t, 'attendance.notifyParents', true))) {
@@ -293,11 +302,17 @@ export class AttendanceService implements OnModuleInit {
     return rows[0]?.at ? new Date(rows[0].at).toISOString() : null;
   }
 
-  /** Nudges the class teachers who have not marked yet. */
+  /**
+   * Nudges whoever takes the roll of each class not marked yet: its class teacher, or where it has none, the teachers who may take it
+   * (the ones who work with that class first; only where there are none, those who work with every class).
+   */
   async remind(t: TenantCtx, user: { id: string; name: string }): Promise<{ sent: number; classes: string[] }> {
     const list = await this.unmarked(t);
     const { last, part } = await this.owed(t);
-    const ids = list.map((c) => c.teacherId).filter((x): x is string => !!x);
+    const orphans = list.filter((c) => !c.teacherId).map((c) => c.id);
+    const staff = await classStaff(t, orphans, 'attendance.mark');
+    const instead = orphans.flatMap((c) => { const all = staff.filter((s) => s.class_id === c), near = all.filter((s) => !s.every); return near.length ? near : all; });
+    const ids = [...new Set([...list.map((c) => c.teacherId).filter((x): x is string => !!x), ...instead.map((s) => s.id)])];
     const { rows } = await t.pool.query<{ phone: string | null; email: string | null; name: string }>("select phone, email, name from users where id = any($1) and status = 'active'", [ids]);
     await this.messenger.notify(t, 'attendance.reminder', rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { teacher: r.name.split(' ')[0]! } })));
     await this.audit.record(t, { actorId: user.id || null, actorName: user.name, action: 'attendance.reminded', entity: 'class', detail: { classes: list.map((c) => c.name).join(', '), date: last, part } });

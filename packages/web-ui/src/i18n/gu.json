@@ -498,7 +498,7 @@
  "ui.settings.another_one": "બીજો દિવસ",
  "ui.settings.none_of_these": "ચેક થતું નથી",
  "ui.settings.your_own": "તમારો દિવસ (મહિનો-તારીખ)",
- "ui.settings.grades_span": "ધોરણ {from} થી {to}",
+ "ui.settings.grades_span": "{from} થી {to}",
  "ui.settings.grade_n": "ધોરણ {n}",
  "ui.settings.add_from_pack": "તમારા દેશનું કોઈ ઉમેરો",
  "ui.settings.the_signature": "પ્રિન્સિપાલની સહી",

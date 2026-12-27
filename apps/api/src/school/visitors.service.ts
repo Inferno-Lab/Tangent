@@ -3,7 +3,7 @@ import type { FastifyReply } from 'fastify';
 import { randomInt } from 'node:crypto';
 import {
   DEFAULT_ATTENDANCE_MARKS, DEFAULT_ID_TYPES, DEFAULT_STAFF_MARKS, DEFAULT_VISITOR_PURPOSES, GatePassInput, LateInput, PickupCheck, PickupInput, PickupRecord, VisitorInput, addDays, fmtDate,
-  itemName, listLabel, listOptions, schoolToday, tx, type AttendanceMarkDef, type GatePassRow, type ListItem, type PickupPerson, type RollCall, type VisitorRow, PRESENT_MARKS } from '@tangent/contracts';
+  itemName, listLabel, listOptions, schoolToday, tx, type AttendanceMarkDef, type GatePassRow, type ListItem, type PickupPerson, type RollCall, type VisitorRow, PRESENT_MARKS, usesMark } from '@tangent/contracts';
 import { newId, nextNumber } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { keep } from './approval-text.js';
@@ -496,6 +496,9 @@ export class VisitorsService implements OnModuleInit {
 
   /** A student who came late is written down; a roll call that marked them absent today says late instead. */
   async late(t: TenantCtx, by: User, b: LateInput): Promise<{ ok: true }> {
+    const cfg = await this.settings.effective(t);
+    const marks = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', DEFAULT_ATTENDANCE_MARKS);
+    if (!usesMark(marks, 'late')) throw new ApiError('validation', tx('The school does not use the mark “{p0}”.', { p0: tx('Late').toLowerCase() }));
     const at = b.at ? new Date(b.at) : new Date();
     if (schoolToday(at) !== schoolToday() || at.getTime() > Date.now() + 5 * 60_000) throw new ApiError('validation', tx('Write down a late arrival on the day, as it happens.'), { fields: { at: tx('Pick a time today.') } });
     const s = (await t.pool.query<{ class_id: string; name: string }>("select class_id, name from students where id = $1 and status = 'active'", [b.studentId])).rows[0];
@@ -503,15 +506,11 @@ export class VisitorsService implements OnModuleInit {
     const already = (await t.pool.query<{ at: Date }>('select at from late_arrivals where student_id = $1 order by at desc limit 1', [b.studentId])).rows[0];
     if (already && schoolToday(already.at) === schoolToday()) throw new ApiError('conflict', tx('{name} is already written down as late today.', { name: s.name }));
     await t.pool.query('insert into late_arrivals (id, student_id, at, reason, recorded_by) values ($1,$2,$3,$4,$5)', [newId('lat'), b.studentId, at, b.reason, by.id]);
-    const cfg = await this.settings.effective(t);
     if (cfg.modules.includes('attendance')) {
-      const marks = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', DEFAULT_ATTENDANCE_MARKS);
-      const late = marks.find((m) => m.meaning === 'late')?.key;
-      const absent = marks.filter((m) => m.meaning === 'absent').map((m) => m.key);
-      if (late) {
-        await t.pool.query('update attendance_marks m set status = $3 from attendance_sessions x where x.id = m.session_id and x.date = $2 and x.class_id = $4 and m.student_id = $1 and m.status = any($5)',
-          [b.studentId, schoolToday(), late, s.class_id, absent]);
-      }
+      // Kept as every roll call keeps it: by what the mark means, with the school's own mark beside it.
+      const late = marks.find((m) => m.meaning === 'late')!.key;
+      await t.pool.query("update attendance_marks m set status = 'late', code = $3 from attendance_sessions x where x.id = m.session_id and x.date = $2 and x.class_id = $4 and m.student_id = $1 and m.status = 'absent'",
+        [b.studentId, schoolToday(), late === 'late' ? null : late, s.class_id]);
     }
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'student.late', entity: 'student', entityId: b.studentId, detail: { name: s.name, reason: b.reason } });
     return { ok: true };

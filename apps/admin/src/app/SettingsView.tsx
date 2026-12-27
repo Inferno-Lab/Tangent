@@ -5,6 +5,7 @@ import { maySetting } from '@tangent/config-engine';
 import { SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, topicsFor, type SettingKey } from '@tangent/contracts';
 import { EmptyNote, ErrorLine, Field, Icon, Segmented, SettingRow, settingText, useShake, t, useUnsaved, Skeleton, FormError, problem } from '@tangent/web-ui';
 import { useApp } from './context';
+import { useGrades } from './kit';
 import { useShellChrome } from './Layout';
 import { Card, Page, useToast } from './Page';
 import { usePageTabs } from './tabs';
@@ -24,6 +25,7 @@ export function SettingsEditor({ keys: asked, title = t('admin.settings_view.set
   const app = useApp();
   const qc = useQueryClient();
   const shake = useShake();
+  useGrades(); // a setting for some grades names them the school's way
   // What Tangent sets is not shown at all: a school reads only what it can change (or what Tangent fixed on its own setting).
   const keys = asked.filter((k): k is SettingKey => k in SETTINGS_META && !SETTINGS_META[k as SettingKey].notUsedYet && settingOwner(k) === 'school');
   const q = useQuery({ queryKey: ['settings-edit'], queryFn: app.api.settings.edit });

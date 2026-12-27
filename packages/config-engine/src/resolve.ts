@@ -73,7 +73,7 @@ export function resolveConfig({ settings, entitlement, audience, flags, live = t
     pages: g.pages.map((p) => ({
       id: p.id, module: p.module, icon: p.icon, keys: p.keys, href: p.path,
       label: p.id === 'stu' ? own('{@Students}', tx('{@Students}')) : p.label,
-      tabs: (p.tabs ?? []).map((t) => ({ key: t.key, label: t.key === 'classes' ? own('{@Classes}', tx('{@Classes}')) : t.label, href: `${p.path === '/' ? '' : p.path}/${t.key}` })),
+      tabs: (p.tabs ?? []).filter((t) => t.when?.(merged) ?? true).map((t) => ({ key: t.key, label: t.key === 'classes' ? own('{@Classes}', tx('{@Classes}')) : t.label, href: `${p.path === '/' ? '' : p.path}/${t.key}` })),
       settings: p.settings ?? [],
     })),
   }));

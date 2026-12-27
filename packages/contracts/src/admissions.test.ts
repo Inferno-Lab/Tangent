@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AdmissionStages, DEFAULT_ADMISSION_STAGES, gradeChoices, seatPlaces, seatPools, stageName } from './admissions.js';
+import { AdmissionStages, DEFAULT_ADMISSION_STAGES, seatPlaces, seatPools, stageName } from './admissions.js';
+import { gradeChoices } from './grades.js';
 
 describe('a school’s own admission stages', () => {
   it('reads a list saved before stages were its own, and keeps the start and the end for itself', () => {

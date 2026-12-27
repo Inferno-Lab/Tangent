@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { fileName, newId, xlsx, type XlsxSheet } from '@tangent/db';
-import { REPORT_SOURCES, type CustomFieldsSetting, customText, itemName, type AttendanceMarkDef, type ListItem, type PaymentMethod, type ReportSourceKey, ReportDefs, ownText, type ReportDef, type ReportSource, localized, bestOf, structureFor, type AssessmentStructure, type YearStudent, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow, presentSql } from '@tangent/contracts';
+import { REPORT_SOURCES, usesMark, type CustomFieldsSetting, customText, gradeChoices, itemName, type AttendanceMarkDef, type ListItem, type PaymentMethod, type ReportSourceKey, ReportDefs, ownText, type ReportDef, type ReportSource, localized, bestOf, structureFor, type AssessmentStructure, type YearStudent, roundPct, tx, fmtNumber, fmtMoney, fmtDate, addDays, dayMonth, schoolToday, type DataRequestCreate, type DataRequestDecision, type DataRequestRow, type EventReply, type EventRow, type EventSave, type FeeStatus, type InvoiceListQuery, type InvoiceListRow, type InvoiceListSummary, type Paged, type ReceiptRow, type ReportData, type ReportInfo, type ReportQuery, type ThreadCreate, type ThreadDetail, type ThreadPatch, type ThreadReply, type ThreadRow, presentSql } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
 import { runReport, type ReportWords } from './report-engine.js';
 import { ApiError, notFound } from '@tangent/nest-kit';
@@ -17,7 +17,7 @@ const money = (n: number) => fmtMoney(n);
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
 const REPORTS: ReportInfo[] = localized([
-  { id: 'attendance-class', title: 'Attendance by class', blurb: 'How each class’s register read over a period (the last six weeks unless chosen): the share of its marks that were present, late, absent or on leave.', area: 'Attendance', filters: ['dates', 'class'], needs: 'attendance', see: 'attendance.read' },
+  { id: 'attendance-class', title: 'Attendance by class', blurb: 'How each class’s register read over a period (the last six weeks unless chosen): the share of its days under each of the school’s marks.', area: 'Attendance', filters: ['dates', 'class'], needs: 'attendance', see: 'attendance.read' },
   { id: 'attendance-low', title: 'Low attendance', blurb: 'Students present on fewer days than the school’s attendance goal over a period (this month unless chosen).', area: 'Attendance', filters: ['dates', 'class'], needs: 'attendance', see: 'attendance.read' },
   { id: 'attendance-persistent', title: 'Persistent absence', blurb: 'Students who missed more than the school’s limit of the year so far (Attendance → Settings), leave included, counted in registers.', area: 'Attendance', filters: ['class'], needs: 'attendance', see: 'attendance.read' },
   { id: 'fees-collection', title: 'Fees by type', blurb: 'What was billed, collected and is still due for each kind of fee (fees due in the period, if one is chosen).', area: 'Fees', filters: ['dates', 'class'], needs: 'fees', see: 'fees.read' },
@@ -122,6 +122,7 @@ export class OfficeService {
     const yesNo = fixed({ yes: tx('Yes'), no: tx('No') });
     const category = named(await v<ListItem[]>('fees.categories'));
     const words: ReportWords = { category, gender: named(await v<ListItem[]>('lists.genders')), overdue: yesNo, absent: yesNo, late: yesNo };
+    if (source === 'students') { const grades = gradeChoices((await t.pool.query<{ grade: number; name: string; section: string }>('select grade, name, section from classes order by grade, name')).rows); words.grade = (g) => grades.find((x) => String(x.value) === g)?.name ?? g; }
     if (source === 'students') words.status = fixed({ active: tx('At school'), left: tx('Left') });
     if (source === 'payments') { words.method = named(await v<PaymentMethod[]>('fees.paymentMethods')); words.status = fixed({ cleared: tx('Cleared'), pending: tx('Waiting'), bounced: tx('Bounced') }); }
     if (source === 'certificates') words.state = fixed({ issued: tx('Issued'), pending: tx('Waiting'), cancelled: tx('Cancelled'), revoked: tx('Revoked'), rejected: tx('Rejected') });
@@ -185,6 +186,7 @@ export class OfficeService {
     if (id === 'attendance-class') {
       const p = period([addDays(last, -42), last]);
       const goal = await this.settings.value<number>(t, 'attendance.goalPct', 95);
+      const used = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []);
       // Each mark is one student on one day, so the marks are shown as shares of the class's marks, never beside the head count.
       const { rows } = await t.pool.query<{ name: string; students: string; days: string; p: string; l: string; a: string; v: string }>(
         `select c.name, count(distinct s.id) students, count(distinct x.date) filter (where m.status is not null) days, count(*) filter (where m.status in ('present','half_day')) p, count(*) filter (where m.status = 'late') l, count(*) filter (where m.status = 'absent') a, count(*) filter (where m.status = 'leave') v
@@ -194,18 +196,23 @@ export class OfficeService {
       const rate = (r: (typeof rows)[number]) => pct(Number(r.p) + Number(r.l), marks(r));
       const tot = rows.reduce((a, r) => ({ s: a.s + Number(r.students), in: a.in + Number(r.p) + Number(r.l), n: a.n + marks(r) }), { s: 0, in: 0, n: 0 });
       const kept = rows.filter((r) => marks(r) > 0);
+      // Only the marks the school uses, and one it has stopped using while the period still holds it.
+      const has = (['late', 'leave'] as const).filter((m) => usesMark(used, m) || rows.some((r) => Number(m === 'late' ? r.l : r.v) > 0));
+      const late = has.includes('late'), leave = has.includes('leave');
+      const inSchool = late ? tx('Present or late') : tx('Present');
       const low = lowest(kept, rate);
       return { ...base, scope: scope(p), rowsAre: 'class',
-        summary: [fig(tx('Present or late'), `${pct(tot.in, tot.n)}%`, between(p)), fig(tx('Lowest class'), low ? `${rate(low)}%` : '–', low?.name, !!low && rate(low) < goal),
+        summary: [fig(inSchool, `${pct(tot.in, tot.n)}%`, between(p)), fig(tx('Lowest class'), low ? `${rate(low)}%` : '–', low?.name, !!low && rate(low) < goal),
           fig(tx('Classes'), String(kept.length), tx('with a register')), fig(tx('Students'), fmtNumber(tot.s), tx('on the roll'))],
-        bar: { label: tx('Present · late · absent · on leave'), keys: [{ key: 'present', tone: 'ok' }, { key: 'late', tone: 'warn' }, { key: 'absent', tone: 'bad' }, { key: 'leave', tone: 'info' }] },
+        bar: { label: [tx('Present'), ...(late ? [tx('Late')] : []), tx('Absent'), ...(leave ? [tx('Leave')] : [])].join(' · '),
+          keys: [{ key: 'present', tone: 'ok' as const }, ...(late ? [{ key: 'late', tone: 'warn' as const }] : []), { key: 'absent', tone: 'bad' as const }, ...(leave ? [{ key: 'leave', tone: 'info' as const }] : [])] },
         columns: [{ key: 'class', label: tx('Class') }, { key: 'students', label: tx('Students'), align: 'right', screen: false }, { key: 'days', label: tx('Days marked'), align: 'right', screen: false },
-          { key: 'present', label: tx('Present'), align: 'right', strong: true, w: 80 }, { key: 'late', label: tx('Late'), align: 'right', w: 80 }, { key: 'absent', label: tx('Absent'), align: 'right', w: 80 },
-          { key: 'leave', label: tx('Leave'), align: 'right', w: 80 }, { key: 'rate', label: tx('Present or late'), align: 'right', screen: false }],
+          { key: 'present', label: tx('Present'), align: 'right', strong: true, w: 80 }, ...(late ? [{ key: 'late', label: tx('Late'), align: 'right' as const, w: 80 }] : []), { key: 'absent', label: tx('Absent'), align: 'right', w: 80 },
+          ...(leave ? [{ key: 'leave', label: tx('Leave'), align: 'right' as const, w: 80 }] : []), ...(late ? [{ key: 'rate', label: inSchool, align: 'right' as const, screen: false as const }] : [])],
         rows: rows.map((r) => {
           const n = marks(r), share = (v: string) => `${pct(Number(v), n)}%`;
           return { _sub: tx('{s, plural, one {# student} other {# students}} · {d, plural, one {# day} other {# days}}', { s: Number(r.students), d: Number(r.days) }),
-            class: r.name, students: Number(r.students), days: Number(r.days), present: share(r.p), late: share(r.l), absent: share(r.a), leave: share(r.v), rate: `${rate(r)}%` };
+            class: r.name, students: Number(r.students), days: Number(r.days), present: share(r.p), absent: share(r.a), ...(late ? { late: share(r.l), rate: `${rate(r)}%` } : {}), ...(leave ? { leave: share(r.v) } : {}) };
         }) };
     }
     if (id === 'attendance-low') {

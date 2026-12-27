@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GradeNo } from './grades.js';
 import { IsoDate } from './common.js';
 import { Permission } from './permissions.js';
 import { SecondParent, type FeeStatus } from './school.js';
@@ -336,7 +337,7 @@ const EnquiryRules = {
 export const EnquiryCreate = z.object({
   childName: z.string().trim().min(2, 'Enter the child’s name').max(80),
   // Early years are 0 and below (Nursery, LKG, UKG), as the school's classes number them.
-  gradeSought: z.number().int().min(-3, 'Choose a grade').max(14),
+  gradeSought: GradeNo,
   guardianName: z.string().trim().min(2, 'Enter the guardian’s name').max(80),
   phone: z.string().trim().min(1, 'Enter a phone number').max(24),
   email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
@@ -350,7 +351,7 @@ export type EnquiryCreate = z.infer<typeof EnquiryCreate>;
 
 export const EnquiryPatch = z.object({
   childName: z.string().trim().min(2, 'Enter the child’s name').max(80).optional(),
-  gradeSought: z.number().int().min(-3).max(14).optional(),
+  gradeSought: GradeNo.optional(),
   guardianName: z.string().trim().min(2, 'Enter the guardian’s name').max(80).optional(),
   phone: z.string().trim().min(1, 'Enter a phone number').max(24).optional(),
   email: z.string().trim().email('Enter a valid email').or(z.literal('')).optional(),
@@ -379,7 +380,7 @@ export type EnquiryPatch = z.infer<typeof EnquiryPatch>;
 /** A family's own application from the school's page (admissions.onlineForm). `website` is a field people never see. */
 export const EnquiryApply = z.object({
   childName: z.string().trim().min(2, 'Enter the child’s name').max(80),
-  gradeSought: z.number().int().min(-3, 'Choose a grade').max(14),
+  gradeSought: GradeNo,
   dob: IsoDate.optional(),
   guardianName: z.string().trim().min(2, 'Enter your name').max(80),
   phone: z.string().trim().min(1, 'Enter a phone number').max(24),
@@ -419,7 +420,7 @@ export type EnquiryEnrol = z.infer<typeof EnquiryEnrol>;
 /** A time a stage is held (an entrance test, an interaction), for a grade or any, with how many children it takes. */
 export const AdmissionSlotPut = z.object({
   stage: z.string().min(1, 'Choose a stage'),
-  grade: z.number().int().min(-5).max(20).nullable().default(null),
+  grade: GradeNo.nullable().default(null),
   startsAt: z.string().datetime({ offset: true, message: 'Pick the day and time' }),
   place: z.string().trim().max(80, 'At most 80 characters').default(''),
   seats: z.number({ message: 'How many children' }).int().min(1, 'At least 1').max(500, 'At most 500'),
@@ -427,7 +428,7 @@ export const AdmissionSlotPut = z.object({
 export type AdmissionSlotPut = z.infer<typeof AdmissionSlotPut>;
 export interface AdmissionSlotRow extends AdmissionSlotPut { id: string; booked: number }
 
-export const AdmissionGrade = z.object({ grade: z.number({ message: 'Choose a grade' }).int().min(-5).max(20) });
+export const AdmissionGrade = z.object({ grade: GradeNo });
 export type AdmissionGrade = z.infer<typeof AdmissionGrade>;
 
 /** A grade's applications in order, and its seats: all of them, and each category's (key '' for the open seats). */
@@ -724,8 +725,8 @@ export interface MessageEvent {
 }
 
 export const MESSAGE_EVENTS: MessageEvent[] = localized([
-  { key: 'attendance.absent', label: 'Child marked absent or late', to: 'families', vars: ['student', 'status', 'school'], text: '{student} was marked {status} today at {school}.', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/attendance', needs: 'attendance.parentAlerts' },
-  { key: 'attendance.corrected', label: 'An absence or lateness corrected', to: 'families', vars: ['student', 'status', 'was', 'school'], text: 'Correction: {student} is marked {status} today at {school}, not {was}.', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/attendance', needs: 'attendance.parentAlerts' },
+  { key: 'attendance.absent', label: 'Child marked absent, or late where the school marks it', to: 'families', vars: ['student', 'status', 'school'], text: '{student} was marked {status} today at {school}.', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/attendance', needs: 'attendance.parentAlerts' },
+  { key: 'attendance.corrected', label: 'An attendance mark corrected', to: 'families', vars: ['student', 'status', 'was', 'school'], text: 'Correction: {student} is marked {status} today at {school}, not {was}.', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/attendance', needs: 'attendance.parentAlerts' },
   { key: 'attendance.reminder', label: 'Teacher has not marked attendance', to: 'staff', vars: ['teacher'], text: 'Hi {teacher}, please mark attendance for your class today.', defaults: { push: true, sms: true, email: false }, opens: '/shell', needs: 'attendance' },
   { key: 'fees.reminder', label: 'Fee reminder', to: 'families', vars: ['student', 'school', 'app'], text: 'Reminder: fees for {student} are due. Pay in the {app} app to get an instant receipt.', defaults: { push: true, sms: true, email: false }, opens: '/fees', needs: 'fees.reminders' },
   { key: 'fees.overdue', label: 'Fee overdue', to: 'families', vars: ['student', 'school', 'app'], text: 'A fee for {student} at {school} is overdue. Please pay it in the {app} app, or at the office.', defaults: { push: true, sms: true, email: false }, opens: '/fees', needs: 'fees.reminders' },

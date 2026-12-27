@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GradeNo } from './grades.js';
 import { bestOf, roundPct } from './grading.js';
 import { isLanguage } from './i18n.js';
 
@@ -35,7 +36,7 @@ export const AssessmentStructure = z.object({
   name: z.string().trim().min(1, 'Name it').max(60),
   names: Names,
   /** The year groups it is for; none: every year group no other one names. */
-  grades: z.array(z.number().int().min(-3).max(20)).max(20).default([]),
+  grades: z.array(GradeNo).max(20).default([]),
   /** Only for subjects of these kinds (classes.subjectKinds): one with a practical has other parts; none: every subject. */
   subjectKinds: z.array(z.string().max(32)).max(10).default([]),
   parts: z.array(AssessmentPart).min(1, 'Add a part').max(10),
@@ -69,7 +70,7 @@ export const ReportArea = z.object({
   names: Names,
   /** What it is listed under on the report ("Personal qualities"). */
   group: z.string().trim().max(60).default(''),
-  grades: z.array(z.number().int().min(-3).max(20)).max(20).default([]),
+  grades: z.array(GradeNo).max(20).default([]),
   /** The ratings to choose from, best first; none: the teacher writes a sentence. */
   scale: z.array(z.string().trim().min(1).max(40)).max(10).default([]),
 });

@@ -119,7 +119,7 @@ export class YearService implements OnModuleInit {
         const same = next.filter((x) => x.medium === c.medium);
         const pool = same.length ? same : next;
         const to = pool.find((x) => x.section === c.section) ?? pool[0];
-        return { fromClassId: c.id, fromName: c.name, toClassId: to?.id ?? null, toName: to?.name ?? null, students: c.n };
+        return { fromClassId: c.id, fromName: c.name, grade: c.grade, toClassId: to?.id ?? null, toName: to?.name ?? null, students: c.n };
       }),
       repeating: await outcome('repeat'),
       retaking: await outcome('retake'),

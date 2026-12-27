@@ -4,6 +4,7 @@ import { BASE_REGISTERS, ownText, packRows, type ReportDef, docKeys, shownFields
 import { Checkbox, DateField, FilePick, NumberField, Switch, TimeField } from './fields';
 import { ColourField } from './ColourPicker';
 import { AreaField, ErrorLine, Field, PhoneField, SelectField } from './forms';
+import { gradeLabel } from './grades';
 import { RowsEditor } from './RowsEditor';
 import { ReportDefsEditor } from './ReportDefsEditor';
 import { Select } from './Select';
@@ -1228,7 +1229,7 @@ function rowText(fields: RowField[], x: unknown): string {
   const o = x as Record<string, unknown>;
   const part = (f: RowField): string => {
     const v = o[f.key];
-    if (f.kind === 'grades' && Array.isArray(v) && v.length) return v.length > 1 ? tr('ui.settings.grades_span', { from: v[0], to: v[v.length - 1] }) : tr('ui.settings.grade_n', { n: v[0] });
+    if (f.kind === 'grades' && Array.isArray(v) && v.length) return v.length > 1 ? tr('ui.settings.grades_span', { from: gradeLabel(v[0] as number), to: gradeLabel(v[v.length - 1] as number) }) : gradeLabel(v[0] as number);
     // A part whose 0 means "none" (no upper age) says nothing.
     if (typeof v === 'number') return v === 0 && f.start === 0 ? '' : `${f.label} ${fmtNumber(v)}`;
     if (typeof v === 'string' && v) return f.options?.find(([k]) => k === v)?.[1] ?? tx(v);

@@ -4141,5 +4141,16 @@
  "Families may pay any amount in the app": "પરિવારો ઍપમાં પોતાની મરજીની રકમ ભરી શકે",
  "On: a family can type how much it pays, part of a fee or the next fees too. Off: each fee is paid whole.": "ચાલુ: પરિવાર કેટલું ભરવું તે લખી શકે, ફીનો ભાગ અથવા આગળની ફી પણ. બંધ: દરેક ફી પૂરી ભરવાની હોય.",
  "The school takes each fee whole.": "સ્કૂલ દરેક ફી પૂરી લે છે.",
- "Enter an amount": "રકમ લખો"
+ "Enter an amount": "રકમ લખો",
+ "Any teacher who takes their child’s class": "તેમના બાળકનો ક્લાસ લેતા કોઈ પણ ટીચર",
+ "Any teacher who takes their class": "તેમનો ક્લાસ લેતા કોઈ પણ ટીચર",
+ "Those classes are not yours to look at.": "તે ક્લાસ તમે જોઈ શકતા નથી.",
+ "“{grade}” is not a grade: write it like 8, VIII or Nursery.": "“{grade}” ધોરણ નથી: 8, VIII અથવા Nursery જેવું લખો.",
+ "“{class}” does not say its grade: write it like 8 A, VIII-A or LKG B, or give the grade beside it.": "“{class}” પરથી તેનું ધોરણ ખબર પડતી નથી: 8 A, VIII-A અથવા LKG B જેવું લખો, અથવા બાજુમાં ધોરણ આપો.",
+ "Tell families when a child is marked absent, or late where the school marks it": "બાળક ગેરહાજર માર્ક થાય, કે મોડું જ્યાં સ્કૂલ મોડું માર્ક કરે છે, ત્યારે વાલીઓને જણાવો",
+ "Child marked absent, or late where the school marks it": "બાળક ગેરહાજર માર્ક થયું, કે મોડું જ્યાં સ્કૂલ મોડું માર્ક કરે છે",
+ "An attendance mark corrected": "હાજરીનો માર્ક સુધાર્યો",
+ "How each class’s register read over a period (the last six weeks unless chosen): the share of its days under each of the school’s marks.": "કોઈ સમયગાળામાં દરેક ક્લાસની હાજરી કેવી રહી (ન પસંદ કરો તો છેલ્લાં છ અઠવાડિયાં): સ્કૂલના દરેક માર્કનો કેટલો ભાગ રહ્યો.",
+ "Status is one of the school’s marks: {marks} (their letters also work).": "સ્ટેટસ સ્કૂલના માર્કમાંથી એક હોય: {marks} (તેમના અક્ષર પણ ચાલે).",
+ "Leave approved": "રજા મંજૂર"
 }

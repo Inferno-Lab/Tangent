@@ -459,7 +459,7 @@
  "ui.settings.grade_example": "A",
  "ui.settings.grade_n": "इयत्ता {n}",
  "ui.settings.grades_by": "ग्रेड",
- "ui.settings.grades_span": "इयत्ता {from} ते {to}",
+ "ui.settings.grades_span": "{from} ते {to}",
  "ui.settings.guardian_records": "पालकांचे रेकॉर्ड",
  "ui.settings.half_days": "अर्धे दिवस",
  "ui.settings.heading_example": "फी पावती",

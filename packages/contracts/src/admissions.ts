@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GradeNo } from './grades.js';
 import { isLanguage } from './i18n.js';
 import { itemName, ListItem } from './lists.js';
 
@@ -42,23 +43,13 @@ export const AdmissionStages = z.preprocess(
     .refine((l) => new Set(l.map((s) => s.key)).size === l.length, 'Each stage needs its own name'),
 );
 
-/**
- * The grades a school teaches, from its classes, each named the school's way: "8 A" and "8 B" make grade 8 named "8";
- * "Nursery Rose" makes grade -1 named "Nursery". A name that is only a number reads "Grade 8" where it is shown.
- */
-export function gradeChoices(classes: { grade: number; name: string; section: string }[]): { value: number; name: string }[] {
-  const seen = new Map<number, string>();
-  for (const c of classes) if (!seen.has(c.grade)) seen.set(c.grade, c.section && c.name.endsWith(c.section) ? c.name.slice(0, -c.section.length).trim() : c.name);
-  return [...seen].sort((a, b) => a[0] - b[0]).map(([value, name]) => ({ value, name }));
-}
-
 /** A stage's name in a language, else the school's own wording. */
 export function stageName(stages: AdmissionStage[], key: string, lang?: string): string {
   const s = stages.find((x) => x.key === key);
   return (s && itemName(s, lang)) || key;
 }
 
-const Grades = z.array(z.number().int().min(-5).max(20)).min(1, 'Choose its grades').max(26);
+const Grades = z.array(GradeNo).min(1, 'Choose its grades').max(26);
 
 /** The age a grade asks for on the cut-off day. Over a range of grades it steps up a year a grade (Class 1 at 6, Class 2 at 7). */
 export const AgeRule = z.object({

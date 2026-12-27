@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PromotionPreview, YearRow } from '@tangent/contracts';
 import { fmtMoney, schoolToday } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, Icon, NumberField, Select, useShake, EmptyNote, t, busyFor, Skeleton, FormError } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, Field, gradeLabel, Icon, NumberField, Select, useShake, EmptyNote, t, busyFor, Skeleton, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { StudentPick, dateLabel, problem } from '../../app/kit';
+import { StudentPick, dateLabel, problem, useGrades } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 import { useShellChrome } from '../../app/Layout';
 import { BellsTab, ClassesTab, HolidaysTab, SubjectsTab, TermsTab } from './YearTabs';
@@ -32,6 +32,7 @@ function YearEnd({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
   const qc = useQueryClient();
   const { toast, say } = useToast();
   const ed = useSetupEditor(say);
+  useGrades();
   const [dlg, setDlg] = useState<'year' | 'promote' | null>(null);
   const [grade, setGrade] = useState('');
   // Starting a year, removing a draft and undoing a promotion each ask first.
@@ -54,14 +55,13 @@ function YearEnd({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
   const yl = (x: string) => x.replace('-', '–');
   const draftRow = draft && ed.rows('years').find((r) => r.label === draft.label);
   const classes = preview.data?.classes ?? [];
-  const gradeOf = (name: string) => name.split(' ', 1)[0] ?? '';
-  const grades = [...new Set(classes.map((c) => gradeOf(c.fromName)))];
-  const shown = classes.filter((c) => !grade || gradeOf(c.fromName) === grade);
+  const grades = [...new Set(classes.map((c) => c.grade))].sort((a, b) => a - b);
+  const shown = classes.filter((c) => !grade || String(c.grade) === grade);
   const up = shown.reduce((n, c) => n + (c.toClassId ? c.students : 0), 0), out = shown.reduce((n, c) => n + (c.toClassId ? 0 : c.students), 0);
   const leaving = classes.filter((c) => !c.toClassId);
   // A class below the top grade with nowhere to go would send its students out of the school.
-  const top = Math.max(0, ...classes.map((c) => Number(gradeOf(c.fromName)) || 0));
-  const stuck = leaving.filter((c) => (Number(gradeOf(c.fromName)) || 0) < top);
+  const top = Math.max(...classes.map((c) => c.grade));
+  const stuck = leaving.filter((c) => c.grade < top);
   const step = (state: 'done' | 'on' | '', n: number, title: string, body: string, actions: React.ReactNode) => (
     <div className={`ystep ${state}`}><span className="fx" style={{ gap: 10 }}><span className="n">{state === 'done' ? <Icon name="check" size={16} /> : n}</span><b>{title}</b></span><p>{body}</p><span className="fx" style={{ gap: 8, marginTop: 'auto', flexWrap: 'wrap' }}>{actions}</span></div>
   );
@@ -99,7 +99,7 @@ function YearEnd({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
         {can && <div className="g" style={{ gridTemplateColumns: 'minmax(0,1.5fr) minmax(0,1fr)' }} data-even="">
           <section className="card flush" style={{ ['--cols' as string]: 'minmax(0,1fr) 92px 80px 80px 80px' }}>
             <div className="ch" style={{ padding: '22px 24px 10px', flexWrap: 'wrap' }}><h2>{t('admin.year_page.where_each_class_goes')}</h2><small>{t('admin.year_page.before_you_promote_small')}</small><span className="sp" />
-              {grades.length > 1 && <Select style={{ width: 160 }} aria-label={t('admin.year_page.grade')} value={grade} onChange={setGrade} options={[{ value: '', label: t('admin.year_page.every_grade') }, ...grades.map((g) => ({ value: g, label: g }))]} />}</div>
+              {grades.length > 1 && <Select style={{ width: 160 }} aria-label={t('admin.year_page.grade')} value={grade} onChange={setGrade} options={[{ value: '', label: t('admin.year_page.every_grade') }, ...grades.map((g) => ({ value: String(g), label: gradeLabel(g) }))]} />}</div>
             {preview.isLoading ? <div style={{ padding: '0 24px 24px' }}><Skeleton kind="table" rows={5} /></div> : !classes.length ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="people" title={t('admin.year_page.no_classes_to_promote')} body={t('admin.year_page.classes_come_from_academic_year')} /></div> : <div className="scroll-x"><div style={{ minWidth: 520 }}>
               <div className="trow h"><span>{t('admin.year_page.class')}</span><span>{t('admin.year_page.into_col')}</span><span className="r">{t('admin.year_page.move_up')}</span><span className="r">{t('admin.year_page.stay')}</span><span className="r">{t('admin.year_page.leave')}</span></div>
               <div className="lscroll" style={{ maxHeight: 320 }}>

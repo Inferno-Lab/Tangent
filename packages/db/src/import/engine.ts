@@ -108,7 +108,7 @@ async function check(db: Q, input: ImportInput, by: ImportBy = {}): Promise<Chec
   const unmatched: Record<string, string[]> = {};
   if (!input.rows) {
     for (const c of kind.columns.filter((x) => x.options?.length)) {
-      const ok = new Set(c.options!.map(same));
+      const ok = new Set([...c.options!, ...(c.takes ?? [])].map(same));
       const odd = [...new Set(rows.map((r) => r[c.key]!).filter((v) => v && !ok.has(same(v))))].slice(0, 30);
       if (odd.length) unmatched[c.key] = odd;
     }
@@ -344,7 +344,8 @@ export async function ownKind(db: Q, key: string): Promise<ImportKind | undefine
   if (!kind) return undefined;
   const columns = [];
   for (const c of kind.columns) {
-    columns.push(c.list ? { ...c, options: ((await savedSetting(db, c.list)) as ListItem[]).filter((i) => i.active !== false).map((i) => i.name) } : c);
+    const list = c.list ? ((await savedSetting(db, c.list)) as ListItem[]).filter((i) => i.active !== false) : null;
+    columns.push(list ? { ...c, options: list.map((i) => i.name), takes: list.flatMap((i) => [i.key, i.code ?? '', ...Object.values(i.names ?? {})]).filter(Boolean) } : c);
   }
   for (const f of await ownFields(db, key)) {
     columns.push({ key: customKey(f), label: f.label, example: '', required: false, options: f.options?.filter((o) => o.active !== false).map((o) => o.name), aliases: [f.key] });

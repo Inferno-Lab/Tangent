@@ -5,7 +5,7 @@ import type { FileKind, FileRow, FileStart, FileUpload } from '@tangent/contract
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { AuthedUser, TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
-import { SettingsService, maySee } from './support.js';
+import { SettingsService, classesOf, maySee } from './support.js';
 import { reachSql } from './notice-reach.js';
 import { tx } from '@tangent/contracts';
 
@@ -143,8 +143,7 @@ export class FilesService implements OnModuleInit {
       if (ownerId === `new:${user.id}`) return;
       const mine = kind === 'notice_attachment'
         ? await t.pool.query('select 1 from notices where id = $1 and (author_id = $2 or $3)', [ownerId, user.id, user.permissions.includes('notices.publish')])
-        : await t.pool.query(`select 1 from homework h where h.id = $1 and (h.created_by = $2 or $3 or exists (select 1 from classes c where c.id = h.class_id
-            and (c.class_teacher_id = $2 or exists (select 1 from live_slots s where s.class_id = c.id and s.teacher_id = $2))))`, [ownerId, user.id, user.permissions.includes('classes.all')]);
+        : await t.pool.query('select 1 from homework h where h.id = $1 and (h.created_by = $2 or h.class_id = any($3))', [ownerId, user.id, await classesOf(t, user)]);
       if (!mine.rowCount) throw forbidden('You can attach files only to what you wrote or teach.');
     }
   }

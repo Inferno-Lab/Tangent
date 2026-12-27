@@ -1,4 +1,4 @@
-import { localizedLabels, localized, SETTINGS_META, schoolToday, settingOwner, type ApprovalKind, type CustomEntity, type DocKind, type VocabConcept, type WorkflowProcess, type EntitlementDoc, type Permission } from '@tangent/contracts';
+import { DEFAULT_ATTENDANCE_MARKS, usesMark, localizedLabels, localized, SETTINGS_META, schoolToday, settingOwner, type ApprovalKind, type AttendanceMarkDef, type CustomEntity, type DocKind, type VocabConcept, type WorkflowProcess, type EntitlementDoc, type Permission } from '@tangent/contracts';
 
 /** The admin menu's groups, in order (docs/product-map.md §3). A group shows once a page in it does. */
 export const ADMIN_GROUPS = ['Home', 'People', 'Teach', 'Care', 'Money', 'Reach', 'Campus', 'School'] as const;
@@ -10,6 +10,8 @@ export interface AdminTab {
   label: string;
   feature?: string;
   anyOf?: Permission[];
+  /** Shown only while the school's settings call for it (late arrivals need a mark that means late). */
+  when?: (settings: Record<string, unknown>) => boolean;
 }
 
 /** One page of the school admin. The menu, the shortcuts, the routes test and the console's preview are built from these. */
@@ -524,7 +526,7 @@ export const MODULES: ModuleManifest[] = localized([
     name: 'Visitors and gate pass', blurb: 'The visitor log and invitations, gate passes for leaving early, who may collect a child, late arrivals and the emergency roll call.',
     features: [],
     pages: [P('vis', 'Visitors', 'visitors', 'G I', '/visitors', 'Campus', ['visitors.read'], {
-      tabs: [{ key: 'today', label: 'On site' }, { key: 'expected', label: 'Expected' }, { key: 'passes', label: 'Gate passes' }, { key: 'pickup', label: 'Pick-up' }, { key: 'late', label: 'Late arrivals' }, { key: 'roll', label: 'Roll call' }],
+      tabs: [{ key: 'today', label: 'On site' }, { key: 'expected', label: 'Expected' }, { key: 'passes', label: 'Gate passes' }, { key: 'pickup', label: 'Pick-up' }, { key: 'late', label: 'Late arrivals', when: (s) => usesMark((s['attendance.statuses'] ?? DEFAULT_ATTENDANCE_MARKS) as AttendanceMarkDef[], 'late') }, { key: 'roll', label: 'Roll call' }],
     })],
     app: [A('quick', 'gatePass', 'Leave early and pick-up', ['parent']), A('quick', 'inviteVisitor', 'Invite a visitor', ['teacher'])],
     settings: ['visitors.purposes', 'visitors.idTypes', 'visitors.invitesNeedApproval', 'visitors.badgeNumber', 'visitors.gatePassNumber', 'visitors.passConsent', 'visitors.pickupCode', 'visitors.require', 'visitors.pickupNamedOnly', 'visitors.pickupPhoto'],

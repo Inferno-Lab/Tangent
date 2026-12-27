@@ -97,7 +97,8 @@ export class FamilyController {
   @Get('teachers') teachers(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.teachers(t, u); }
   @Get('birthdays') birthdays(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.birthdays(t, u); }
   @Get('teachers/:id') teacher(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.teacher(t, u, id); }
-  @Get('teachers/:id/classes') classesForTeacher(@Tenant() t: TenantCtx, @Param('id') id: string) { return this.f.classesForTeacher(t, id); }
+  @Get('teachers/:id/classes') classesForTeacher(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.classesForTeacher(t, u, id); }
+  @Get('teach/day') teachDay(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.f.teachDay(t, u); }
 
   @Get('students/:id/attendance') @RequireModule('attendance') attendance(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.f.attendanceOf(t, u, id); }
   @Get('attendance/today') @RequireModule('attendance') today(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(Today)) q: z.infer<typeof Today>) { return this.f.today(t, u, q.students.split(',').filter(Boolean).slice(0, 200)); }

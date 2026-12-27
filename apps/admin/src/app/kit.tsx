@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Field, FilePick, tintFor, Icon, type IconName, t as tr, EmptyNote, currentLanguage } from '@tangent/web-ui';
+import { Field, FilePick, tintFor, Icon, type IconName, t as tr, EmptyNote, currentLanguage, gradeLabel, setSchoolGrades } from '@tangent/web-ui';
 import { useApp } from './context';
 import { HttpError } from '@tangent/api-client';
 import { fmtDate, gradeChoices, itemName, listLabel, tx, type ListItem, type SubjectRow } from '@tangent/contracts';
@@ -122,8 +122,9 @@ export function Attach({ files, onChange, max = 3, label }: { files: File[]; onC
 /** The school's own fee heads, for every place that picks or filters a kind of fee. */
 export function useFeeHeads(): { value: string; label: string }[] {
   const { api, user } = useApp();
-  // Only people who see fees read the school's kinds of fee; for anyone else the list is empty.
-  const q = useQuery({ queryKey: ['fee-heads'], queryFn: api.fees.heads, staleTime: 5 * 60_000, enabled: user.permissions.includes('fees.read') });
+  const cfg = useSchoolConfig();
+  // Only people who see fees read the school's kinds of fee; for anyone else, and in a school without fees, the list is empty.
+  const q = useQuery({ queryKey: ['fee-heads'], queryFn: api.fees.heads, staleTime: 5 * 60_000, enabled: !!cfg?.modules.includes('fees') && user.permissions.includes('fees.read') });
   return (q.data ?? []).map((h) => ({ value: h.key, label: tx(h.name) }));
 }
 
@@ -158,10 +159,12 @@ export function useSetting<T>(key: string, fallback: T): T {
 }
 
 /** The grades the school teaches, from its classes, each named the way its classes are ("Grade 8", or "Nursery"). */
-export function useGrades(): { value: string; label: string }[] {
+export function useGrades(): { value: string; label: string; name: string }[] {
   const { api } = useApp();
   const q = useQuery({ queryKey: ['classes'], queryFn: api.classes, staleTime: 5 * 60_000 });
-  return gradeChoices(q.data ?? []).map((g) => ({ value: String(g.value), label: /^\d+$/.test(g.name) ? tr('admin.kit.grade', { name: g.name }) : g.name }));
+  const own = gradeChoices(q.data ?? []);
+  setSchoolGrades(own);
+  return own.map((g) => ({ value: String(g.value), label: gradeLabel(g.value), name: g.name }));
 }
 
 /** The record a page has open, kept in the address (`?open=<id>`), so a link, a reload or a bookmark lands on it. */
