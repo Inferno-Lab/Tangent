@@ -1772,7 +1772,7 @@
  "console.cells_page.n_of_m_used": "{n} of {m} places used",
  "console.cells_page.n_of_m": "{n} of {m}",
  "console.cells_page.moving_now": "Moving now",
- "console.cells_page.moving_note": "a school keeps working while it moves; its families notice nothing",
+ "console.cells_page.moving_note": "a school changing database server is closed for a few minutes, and its admin and app say so",
  "console.cells_page.move_waiting": "{asked} · waiting for a second person to approve",
  "console.cells_page.waiting_for_approval": "Waiting for approval",
  "console.cells_page.open_in_approvals": "Open in Approvals",
