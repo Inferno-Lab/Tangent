@@ -23,9 +23,7 @@ The repository already exists at `Inferno-Lab/Tangent`. Render builds from `main
 
 1. Go to **render.com** and sign up with GitHub. Allow it to read `Tangent`.
 2. **New +** → **Blueprint** → pick `Tangent` → branch `main` → **Connect**.
-3. Render reads `render.yaml` and shows one service, `tangent`. It asks for three values:
-   - `REGISTRY_DATABASE_URL`: paste the Neon string.
-   - Nothing for the console's second step: at your first sign-in it shows a key to add to an authenticator app (Google or Microsoft Authenticator), and asks for the app's code from then on.
+3. Render reads `render.yaml` and shows one service, `tangent`. It asks for one value, `REGISTRY_DATABASE_URL`: paste the Neon string. (The console's second step needs nothing here: at your first sign-in it shows a key to add to an authenticator app (Google or Microsoft Authenticator), and asks for the app's code from then on.)
 4. Press **Apply**. The first build takes 6 to 10 minutes.
 5. When the service says **Live**, open `https://<your-service>.onrender.com`.
 
@@ -40,8 +38,8 @@ The owner's service answers at `https://tangent.uno` (Render → your service �
 | Where | Address | Sign in with |
 | --- | --- | --- |
 | Console | `https://<service>.onrender.com/console/` | `kaushal@tangent.uno`, the password from Render → your service → **Environment** → `BOOTSTRAP_PASSWORD`, then the code from your authenticator app |
-| Test school admin | `https://<service>.onrender.com/s/sunrise-valley` | `principal@sunrisevalley.example` and your `TEST_PASSWORD`, then the code from the console's Test inbox |
-| Phone app (a build for `sunrise-valley`) | the app | a parent's phone (in `.tangent-data/manifest.json` after the load), then the code from the Test inbox |
+| Test school admin | `https://<service>.onrender.com/s/sunrise-valley` | `principal@sunrisevalley.example` and your `TEST_PASSWORD`, then a code from the authenticator made as the school moved in (below) |
+| Phone app (a build for `sunrise-valley`) | the app | a parent's phone (in `.tangent-data/manifest.json` after the load); the first time, “Forgot it?” and the code from the Test inbox set the password |
 
 The service starts with no school. Move the test school in from your computer, through the console, as onboarding would
 (`docs/test-school.md`); it takes a few minutes:
@@ -61,7 +59,7 @@ Messages, files and payments: the test track starts in test mode (the switch at 
 
 ## 5. Optional: app builds
 
-The console's **Build the app** (a school's page → App) starts the GitHub Actions workflow (`.github/workflows/mobile-build.yml`). Each build gets a one-time code to fetch its signing kit from the console and to report back, so no signing secret sits in GitHub. Everything is a connection under the console's **Integrations**; each template says where to find every value:
+The console's **Build the app** (a school's page → Technical → App builds) starts the GitHub Actions workflow (`.github/workflows/mobile-build.yml`). Each build gets a one-time code to fetch its signing kit from the console and to report back, so no signing secret sits in GitHub. Everything is a connection under the console's **Integrations**; each template says where to find every value:
 
 1. **App builds → GitHub**: the repository (`Inferno-Lab/Tangent`), the branch (`main`) and a fine-grained token with **Actions: read and write** on it. Test lists the workflow.
 2. **Phone notifications → Firebase**: the service account and the app files (`google-services.json`, `GoogleService-Info.plist`). Test checks the files belong to the project.
@@ -71,11 +69,11 @@ Android builds go to the chosen Google Play track; iPhone builds go to TestFligh
 
 ### What the app does against the test track
 
-A build made with `SCHOOL` and `API_BASE_URL` (the workflow passes both) signs in with the school's real accounts (teachers: password, then the code; families: a code to their phone, which the Test inbox shows) and reads every screen from the family API (`/v1/f/*`). It follows what the console set for the school: tabs, Home cards and quick buttons, languages, the privacy notice and consent. What a teacher marks in the app shows up in the admin. Payments open the provider's checkout (the test checkout on the test track), and files, the library, transport with the live bus and the gallery work from the school's data. Push notifications reach the phone once the Firebase connection is set (`docs/integrations.md`, Phone notifications).
+A build made with `SCHOOL` and `API_BASE_URL` (the workflow passes both) signs in with the school's real accounts (as the console sets for each role: phone or email, password or PIN, and a code where it asks one, which the Test inbox shows) and reads every screen from the family API (`/v1/f/*`). It follows what the console set for the school: tabs, Home cards and quick buttons, languages, the privacy notice and consent. What a teacher marks in the app shows up in the admin. Payments open the provider's checkout (the test checkout on the test track), and files, the library, transport with the live bus and the gallery work from the school's data. Push notifications reach the phone once the Firebase connection is set (`docs/integrations.md`, Phone notifications).
 
 ## Updating
 
-Pushing to `main` redeploys automatically. Database changes are applied by the server at start, to the registry and to every school (four at a time) before it takes requests; **Releases** then signs schools off wave by wave, and **Migrations** shows what ran where.
+Pushing to `main` redeploys automatically. Database changes are applied by the server at start, to the registry and to every school (four at a time) before it takes requests; **Releases** then signs schools off wave by wave, and its **Database changes** tab shows what ran where.
 
 ## Using real infrastructure later
 

@@ -21,12 +21,21 @@ If the secret leaked, skip step 1's `JWT_SECRET_PREVIOUS`: everyone signs in aga
 
 ## A school's staff or family password
 
-The person uses "Forgot password" (a code to their phone or email). The school's admin can also send a new invitation
-from Staff or Students. Console → the school → Support can sign everyone in that school out.
+The person uses "Forgot it?" on the sign-in page (a code to their phone or email); "Sign out on every device" in their account ends
+their sessions. The school's admin can also send a new invitation from Staff or Students. To sign everyone in a school
+out at once, pause it (console → the school → More → **Pause this school**, a second person approves) and bring it back.
 
 ## The sealing key (`SECRETS_KEY`)
 
-`SECRETS_KEY` seals the school database addresses and the connections' keys in the registry. It cannot be changed in
-place yet: every sealed value would need sealing again with the new key, and there is no tool for that. If it leaked,
-treat it as a breach ([breach.md](breach.md)): rotate every provider key (above) and every school database password
-(through the School databases connection), then deploy with a new `SECRETS_KEY` and re-enter the connections' keys.
+`SECRETS_KEY` seals every stored secret in the registry: the school database addresses, the connections' keys, the
+authenticator keys and the vault. To change it:
+
+1. Set `SECRETS_KEY_PREVIOUS` to the current value and `SECRETS_KEY` to a new random one (Render → the service →
+   Environment), then deploy. **Never change `SECRETS_KEY` without the old one in `SECRETS_KEY_PREVIOUS`**: no school's
+   database could be opened.
+2. At start-up the console seals everything again with the new key and tells the Alerts when nothing is left on the old one.
+3. Then remove `SECRETS_KEY_PREVIOUS` and deploy again. Without a `BACKUP_KEY` of its own, backups taken before the change open
+   only while `SECRETS_KEY_PREVIOUS` is set, so keep it for the 14 days they are kept.
+
+If it leaked, treat it as a breach too ([breach.md](breach.md)): what it sealed may have been read, so also rotate every
+provider key (above) and every school database password (through the School databases connection).
