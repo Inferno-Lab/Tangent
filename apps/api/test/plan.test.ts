@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { RequestMethod } from '@nestjs/common';
 import { featureByKey, moduleByKey } from '@tangent/config-engine';
 import { schoolToday } from '@tangent/contracts';
@@ -34,6 +35,17 @@ describe('every route declares its module (default deny)', () => {
   it('each declared module or feature exists in the catalogue', () => {
     const unknown = ROUTES.filter((r) => r.module && r.module !== 'core' && !moduleByKey(r.module) && !featureByKey(r.module));
     expect(unknown.map((r) => `${r.url}: ${r.module}`)).toEqual([]);
+  });
+  // docs/API_CONTRACT.md is what the app is written against, so it names every /v1/f route with its method and path (what a
+  // parameter is called does not matter), and nothing the server does not answer but what is planned.
+  it('docs/API_CONTRACT.md names each family route, and only routes there are', () => {
+    const PLANNED = ['POST /users/:x/assistant'];
+    const shape = (url: string) => url.replace(/^\/v1\/f(?=\/)/, '').replace(/:\w+/g, ':x');
+    const doc = readFileSync(new URL('../../../docs/API_CONTRACT.md', import.meta.url), 'utf8');
+    const named = [...doc.matchAll(/\b([A-Z]+) (\/[\w/:.-]*\w)/g)].map(([, method, url]) => `${method} ${shape(url!)}`);
+    const have = ROUTES.map((r) => ({ family: r.url.startsWith('/v1/f/'), route: `${r.method} ${shape(r.url)}` }));
+    expect(have.filter((r) => r.family && !named.includes(r.route)).map((r) => r.route), 'Describe these routes').toEqual([]);
+    expect(named.filter((n) => !PLANNED.includes(n) && !have.some((r) => r.route === n)), 'The server has no such route').toEqual([]);
   });
 });
 
