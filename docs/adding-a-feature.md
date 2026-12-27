@@ -17,7 +17,7 @@ Keep each change small and complete, and commit each step that works (AGENTS.md,
 
 1. In `data/repositories/<area>_repository.dart` add `class XRepository` taking a `RemoteDataSource` and calling `_remote.get/post` (no interface: a seam with one implementation is only added where another is planned, like `AssistantRepository`).
 2. Register it in `InitialBinding`, and in `bootLive` (`test/support/harness.dart`).
-3. Describe the HTTP shape in `docs/API_CONTRACT.md`. A write bumps the session so open screens reload.
+3. Describe the HTTP shape in `docs/API_CONTRACT.md` (`apps/api/test/plan.test.ts` fails on a family route it does not name). A write bumps the session so open screens reload.
 4. Test it against the local school (a test tagged `school`, like `test/live_api_test.dart`); `test/remote_binding_test.dart` covers the registration.
 
 ## A model
@@ -29,7 +29,7 @@ Keep each change small and complete, and commit each step that works (AGENTS.md,
 The seam exists: `AssistantRepository.ask(userId, prompt, history) → AssistantReply(text, suggestions, route)` in `data/repositories/assistant_repository.dart`.
 
 1. **UI and controllers depend on the interface only.** Build the screen against `RemoteAssistantRepository` and the school's assistant route; in a widget test, a small class implementing `AssistantRepository` stands in for the answers.
-2. **The app never holds a model key.** The backend owns the provider, prompts, retrieval over school data and guardrails (children's data, no cross-school access). `RemoteAssistantRepository` calls `POST /users/:userId/assistant`.
+2. **The app never holds a model key.** The backend owns the provider, prompts, retrieval over school data and guardrails (children's data, no cross-school access). `RemoteAssistantRepository` calls `POST /users/:userId/assistant`, which the server does not have yet: adding it is the first step.
 3. **Another provider, or an on-device model,** is another class implementing `AssistantRepository`, chosen in `InitialBinding`. No screen changes.
 4. **Gate it**: entry points check `AppConfig.assistantEnabled` (`--dart-define=ASSISTANT=true`). Unfinished AI never reaches families by default.
 5. **Design for failure**: loading skeleton, an error state with retry, a first-open state with suggestion chips (`AssistantReply.suggestions`), and deep links (`route`) so answers lead into the app.
@@ -42,7 +42,7 @@ Add `static const fooEnabled = bool.fromEnvironment('FOO');` to `AppConfig`, che
 
 ## Copy in another language
 
-The English is in `en_redesign.dart`; every other language is `assets/i18n/<lang>.json`, kept on the console's Languages page and served to the phone (a word a language lacks reads in English). After changing the English, write `assets/i18n/en.json` again: `flutter test test/i18n_assets_test.dart --dart-define=UPDATE_I18N=true`.
+The English is in `en_redesign.dart`; every other language is `assets/i18n/<lang>.json`, kept on the console's Languages page and served to the phone (a word a language lacks reads in English). A new text gets its Hindi, Gujarati and Marathi in the same commit (AGENTS.md, Words and languages). After changing the English, write `assets/i18n/en.json` again: `flutter test test/i18n_assets_test.dart --dart-define=UPDATE_I18N=true`.
 
 ## An admin or console page (platform)
 
@@ -53,5 +53,5 @@ The steps and the reasons are in `docs/HANDOFF.md` section 9.1, and who does wha
    written in code.
 1. Contracts (`packages/contracts`), then a new SQL migration (`packages/db/migrations/school/`, never edit an applied one), then its import kind (`IMPORT_KINDS`, `packages/db/src/import/kinds.ts`) and the test school's file for it (`tools/dataset/school.mjs`) so Sunrise Valley brings its data in.
 2. Service + controller in `apps/api/src/school/` with `@RequireModule` and `@Require`, audit entries for writes, tests in `apps/api/test/modules.test.ts` (or `api.test.ts` for the core areas, `family.test.ts` for the app's API). Rebuild the package (`pnpm --filter @tangent/api build`) before the dev server sees it.
-3. Method in `packages/api-client`, then the page: copy `apps/admin/src/pages/fees/FeesPage.tsx` (or a console page such as `apps/console/src/pages/flags/FlagsPage.tsx`), use `Page`, the shared blocks and `EmptyState`/`EmptyNote`/`EmptyCard`; give it loading, empty, error and read-only states. Route in `router.tsx`, menu entry in `app/nav.ts`.
+3. Method in `packages/api-client`, then the page: copy `apps/admin/src/pages/fees/FeesPage.tsx` (or a console page such as `apps/console/src/pages/flags/FlagsPage.tsx`), use `Page`, the shared blocks and `EmptyState`/`EmptyNote`/`EmptyCard`; give it loading, empty, error and read-only states. Route in `router.tsx`. An admin page's place in the menu, its tabs and who sees them come from its module's `pages` (`packages/config-engine/src/modules.ts`); a console page is added to `apps/console/src/app/nav.ts`.
 4. Look at it against `docs/DESIGN.md`, then add its address to `tools/lib/pages.mjs` (the page checks) and a flow to `tools/e2e-flows.mjs`. Pages without a canvas board need the owner's design review.

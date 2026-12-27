@@ -1,5 +1,7 @@
 # Appendix: every table, as proposed
 
+> A snapshot of 10 December 2026. The migrations in `packages/db/migrations` are the schema; tables have been added since.
+
 Generated from the catalogue built by running every project migration (`main` at 6b23f091), plus the proposed changes, which are marked **[new]**. Row counts are from the dev data.
 
 Key: PK = primary key; FK on-delete actions in brackets; `C` = the column gets `COLLATE "C"` (change C1). Everything not listed under "Columns" keeps its current definition.

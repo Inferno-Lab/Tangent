@@ -43,7 +43,7 @@ GetX named routes (`AppRoutes`). Tab switching from inside a screen: `ShellContr
 
 ## The platform around the app
 
-This file describes the Flutter app. The rest of the repository is a TypeScript platform: school admin (`apps/admin`), console (`apps/console`), school API and console API (`apps/api`, `apps/console-api`) run together by `apps/server`, and shared packages. How it is built and why: `docs/HANDOFF.md`; the look: `docs/DESIGN.md`; every feature and what is planned: `docs/one-shot-plan.md`.
+This file describes the Flutter app. The rest of the repository is a TypeScript platform: school admin (`apps/admin`), console (`apps/console`), school API and console API (`apps/api`, `apps/console-api`) run together by `apps/server`, and shared packages. How it is built and why: `docs/HANDOFF.md`; the look: `docs/DESIGN.md`; what each module does and what is left: `docs/module-plan.md`; what is planned: `docs/one-shot-plan.md`.
 
 ```
  admin (React)  ─┐
@@ -51,4 +51,4 @@ This file describes the Flutter app. The rest of the repository is a TypeScript 
  Flutter app    ─┘                ─►  console API (/console/v1)             ─►  registry database (schools, plans, runs, releases)
 ```
 
-How the app meets it: every build has the dart-defines `SCHOOL` and `API_BASE_URL` (`AppConfig.assertSchool` refuses to start without them), and `InitialBinding` registers the Remote adapters. They call the family API (`/v1/f/*`, `docs/API_CONTRACT.md`) through `lib/core/network/api_client.dart`, which adds `X-School`, the bearer token and one token renewal on a 401. Sign-in is the platform's password then code (`RemoteAuthRepository`, `OtpRequired`). `SchoolProfileService` also replaces `AppConfig.schoolName` and `schoolTagline` with the school's own from `GET /v1/brand`.
+How the app meets it: every build has the dart-defines `SCHOOL` and `API_BASE_URL` (`AppConfig.assertSchool` refuses to start without them), and `InitialBinding` registers the repositories. They call the family API (`/v1/f/*`, `docs/API_CONTRACT.md`) through `lib/core/network/api_client.dart`, which adds `X-School`, the bearer token and one token renewal on a 401. Each role signs in as the console sets (`app.signIn`: phone or email, password or PIN, a code after or instead; `AuthRepository`, whose `OtpRequired` says a code is asked). `SchoolProfileService` also replaces `AppConfig.schoolName` and `schoolTagline` with the school's own from `GET /v1/brand`.
