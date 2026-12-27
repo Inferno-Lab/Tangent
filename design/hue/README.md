@@ -1,6 +1,8 @@
 # Tangent Hue
 
-> **Web (admin and console), 14 November 2026:** Hue's layouts and empty states in the Nest look. The board stylesheets here (`base.css`, `base2.css`, `empty.css`) carry it: Manrope and Bricolage, pill controls, 24px cards, uppercase labels, and no tinted panels in the scenes. Web surfaces are the fixed neutrals of `WEB_NEUTRALS` (`packages/contracts/src/hue.ts`); the app keeps the seeded surfaces.
+> **Web (admin and console), 14 November 2026:** Hue's layouts and empty states in the Nest look. The board stylesheets here (`base.css`, `base2.css`, `empty.css`) carry it: Manrope and Bricolage, pill controls, 24px cards, uppercase labels, and no tinted panels in the scenes. Web surfaces are the fixed neutrals of `WEB_NEUTRALS` (`packages/contracts/src/hue.ts`); the app has fixed neutrals of its own (`APP_NEUTRALS`: chalk, paper, ink and a marigold “now”).
+>
+> **So where the look differs from the boards, the product is right:** of the five rules below, the deep frame (2), Mona Sans (4) and the web heights under Scales are how the first boards were drawn. The product has a neutral frame, Manrope and Bricolage Grotesque on the web, Bricolage Grotesque in the app, and web controls 42 px tall. [`docs/DESIGN.md`](../../docs/DESIGN.md) and [`docs/design-system.md`](../../docs/design-system.md) say how it looks now.
 
 The approved design system for the Flutter app, the school admin and the console (approved by the owner on 10 November 2026; built on `design/system-v2`, November 2026). It replaced Chalk & Glass in the app and Nest in admin and console. The empty states for every page ([EMPTY-STATES.md](EMPTY-STATES.md)) were built with it. `build.mjs` writes the product files straight from the boards: `packages/web-ui/src/hue-parts.css`, `icons.ts`, `empty/scenes.ts` and `lib/core/widgets/app_icons.dart`. Canvas: https://claude.ai/artifact/4RCDhHVgQxkny97QSknsd8 (private to the owner).
 
@@ -75,6 +77,6 @@ One family: **Phosphor** (`packages/phosphor_flutter`, 256 grid), already shippe
 
 ## Boards
 
-System: Main, Colour, Type, Components (+ dark), AppKit, Icons (drawn from `icon-map.mjs`). Admin: Today (+ dark), Students, Fees, Attendance, Timetable, SignIn, Sidebar. Console: Fleet (+ dark), School, Modules. App: ParentHome (+ dark), ParentFees, ParentResults, TeacherHome (+ dark), RollCall, EmptyHome. Empty states: EmptyFrame (the kit), EmptyAdmin1–5 (+ dark), EmptyConsole1–4 (+ dark), EmptyApp1–4 (+ dark); see [EMPTY-STATES.md](EMPTY-STATES.md).
+The first set, by surface (later boards, `Rd*`, `Rv*`, `*More*`, `EmptyAdmin6`–`8`, `EmptyConsole5`–`6`, are in `src/`, and `BOARDS` in `build.mjs` lists them all). System: Main, Colour, Type, Components (+ dark), AppKit, Icons (drawn from `icon-map.mjs`). Admin: Today (+ dark), Students, Fees, Attendance, Timetable, SignIn, Sidebar. Console: Fleet (+ dark), School, Modules. App: ParentHome (+ dark), ParentFees, ParentResults, TeacherHome (+ dark), RollCall, EmptyHome. Empty states: EmptyFrame (the kit), EmptyAdmin1–5 (+ dark), EmptyConsole1–4 (+ dark), EmptyApp1–4 (+ dark); see [EMPTY-STATES.md](EMPTY-STATES.md).
 
 Examples must be neutral and international (owner's rule). The empty-state boards follow it; the first system, admin, console and app boards above still show the old Indian demo school (names, ₹, lakh, Hindi and Marathi) and should be made neutral before or while building.

@@ -7,13 +7,13 @@ Tangent is a school platform with four parts that work together:
 | **School admin** | The website a school's office and principal use: dashboard, students, attendance, fees, notices, timetable, its classes and calendar, moving in, and the school's own settings on each module's page. | `apps/admin` |
 | **Console** | Tangent's own control room: onboard a school, set its modules, configuration and roles, move its data in, roll out releases, watch health and backups, give support, bill, manage the team. | `apps/console` |
 | **Backend** | Two NestJS APIs (one for schools, one for the console) in one process, with a PostgreSQL database per school. | `apps/api`, `apps/console-api`, `apps/server`, `packages/*` |
-| **Mobile app** | A Flutter app for parents and teachers, and for students and bus drivers where the school turns them on ("Chalk & Glass" look). Built for a school (`SCHOOL` and `API_BASE_URL`), it signs in for real and reads that school's data through the family API (`/v1/f/*`); every build is for a school. | `lib/`, `android/`, `ios/` |
+| **Mobile app** | A Flutter app for parents and teachers, and for students and bus drivers where the school turns them on. Built for a school (`SCHOOL` and `API_BASE_URL`), it signs in for real and reads that school's data through the family API (`/v1/f/*`); every build is for a school. | `lib/`, `android/`, `ios/` |
 
 Start here depending on who you are:
 
 - **New developer or coding agent:** [`AGENTS.md`](AGENTS.md) (rules and commands), then [`docs/HANDOFF.md`](docs/HANDOFF.md) (what was built, why, what is left and how to do it).
 - **Want to see it running on the internet:** [`docs/deploy-free-test.md`](docs/deploy-free-test.md). The current test deployment is `https://tangent.uno` (admin at `/`, console at `/console/`).
-- **The design:** the concept is [`docs/DESIGN.md`](docs/DESIGN.md) and the approved boards are in [`design/`](design/README.md). Everything left and planned, in one place: [`docs/one-shot-plan.md`](docs/one-shot-plan.md); the console's vault and the founders' cockpit: [`docs/console-vault-and-cockpit-plan.md`](docs/console-vault-and-cockpit-plan.md).
+- **The design:** the concept is [`docs/DESIGN.md`](docs/DESIGN.md) and the approved boards are in [`design/`](design/README.md). What each module does and what is left of it: [`docs/module-plan.md`](docs/module-plan.md); the modules still planned: [`docs/one-shot-plan.md`](docs/one-shot-plan.md) and [`docs/one-shot-status.md`](docs/one-shot-status.md); the import engine's redesign: [`docs/import-plan.md`](docs/import-plan.md); the console's vault and the founders' cockpit: [`docs/console-vault-and-cockpit-plan.md`](docs/console-vault-and-cockpit-plan.md).
 
 ## How it fits together
 
@@ -28,7 +28,7 @@ Start here depending on who you are:
 
 - **One database per school.** The *registry* database lists schools and holds each school's sealed connection string. A request to `/v1/...` names its school in the `X-School` header; the server looks the school up, opens (or reuses) a connection pool to that school's database and answers from it.
 - **Everything configurable lives in data; the school runs its own day.** A school's modules, features, plan limits, settings and locks are layered (platform defaults, plan, school settings, platform locks) and resolved by `packages/config-engine`. The school changes its own settings in the admin (a risky one waits for a second person); Tangent keeps the modules, the plan, the look and the switches that lock an area of the school's data, and can change or lock any setting from the console (with history, rollback and a second approver for risky ones). The school's own data (timetable, classes, terms, holidays, fee structures) stays with the school while the console allows it.
-- **English, Hindi and Gujarati, whole.** The admin, the app, messages, emails and PDFs follow each person's language; more languages are added on the console's Languages page. The console is in English.
+- **English, Hindi, Gujarati and Marathi, whole.** The admin, the app, messages, emails and PDFs follow each person's language; more languages are added on the console's Languages page. The console is in English.
 - **Default deny.** Every school route declares the module or feature it belongs to, or says it is core; `apps/api/test/plan.test.ts` fails on any route that does not.
 - **Onboarding is a recipe.** The console's wizard collects the school's details, then a *blueprint* (a versioned list of seven steps: database, keys and storage, migrations and defaults, domain, first admin, app build profile, store checklist) creates the school. Each step is retryable and logged. Where it runs (`local`, `free-test`, `aws-cell`) only changes which driver does the step.
 - **Risky console actions need a second person** (erase, suspend, push plan changes, run migrations...). Support staff can open a school's admin read-only for 30 minutes with a signed token; the school API refuses every write from it.
@@ -51,8 +51,8 @@ systems wrote ([`docs/test-school.md`](docs/test-school.md): what is in it, wher
 | Where | Address | Credentials |
 | --- | --- | --- |
 | Console | `http://localhost:5174` | `BOOTSTRAP_EMAIL` / `BOOTSTRAP_PASSWORD` from `.env`, then `DEMO_CODE` (local only) |
-| School admin | `http://localhost:5173/s/sunrise-valley` | `principal@sunrisevalley.example` and `TEST_PASSWORD` from `.env`, then the code from the console's Test inbox |
-| Phone app | a build with `SCHOOL=sunrise-valley API_BASE_URL=http://10.0.2.2:4000` | a parent's phone (in `.tangent-data/manifest.json`), then the code from the Test inbox |
+| School admin | `http://localhost:5173/s/sunrise-valley` | `principal@sunrisevalley.example` and `TEST_PASSWORD` from `.env`, then an authenticator app's code (its key is in `.tangent-data/authenticators.json`); staff who cannot change settings, staff or refunds get a code in the console's Test inbox |
+| Phone app | a build with `SCHOOL=sunrise-valley API_BASE_URL=http://10.0.2.2:4000` | a parent's phone (in `.tangent-data/manifest.json`) and the password they set the first time with “Forgot it?” and the code from the Test inbox |
 
 Every school code is real and random. On a local or test track it lands in the console's **Test inbox** (Integrations → Test inbox).
 On the hosted test track (`https://tangent.uno`) the console uses `BOOTSTRAP_PASSWORD` from Render's Environment page and an authenticator app (added at the first sign-in).
@@ -67,8 +67,8 @@ Operations: every school is backed up daily and a weekly restore drill puts one 
 pnpm typecheck && pnpm test         # types and the unit and API tests (the API tests start a real PostgreSQL)
 node tools/check-pages.mjs --full   # every page, 4 widths, light and dark: errors, overflow, clipped text (CI runs this)
 node tools/check-pages.mjs --scans all   # adds the layout scans: cut-off text, gaps, fit, scrolling, tight spacing, alignment,
-                                         #   long lists and empty states (--popups also opens each page's drawers and dialogs; --lang hi|gu reads it in Hindi or Gujarati)
-node tools/e2e-flows.mjs            # 67 click-through flows in a real browser (run after dev-reset; it changes the school's data)
+                                         #   long lists and empty states (--popups also opens each page's drawers and dialogs; --lang hi|gu|mr reads it in that language)
+node tools/e2e-flows.mjs            # 74 click-through flows in a real browser (run after dev-reset; it changes the school's data)
 node tools/e2e-onboard.mjs          # onboards a new empty school through the wizard and screenshots every page
 tool/verify.sh                      # Flutter analyzer and tests
 ```
@@ -109,11 +109,11 @@ The free test track is one Render web service plus a free Neon database: [`docs/
 
 ## The Flutter app
 
-The app (parents and teachers; Chalk & Glass) lives at the repository root. Every build talks to a school: it refuses to start without `SCHOOL` and `API_BASE_URL`. How to run it, its architecture and rules are in [`AGENTS.md`](AGENTS.md); machine setup is in [`docs/dev-environment.md`](docs/dev-environment.md). In short:
+The app (parents and teachers; students and bus drivers where the school uses it for them) lives at the repository root. Every build talks to a school: it refuses to start without `SCHOOL` and `API_BASE_URL`. How to run it, its architecture and rules are in [`AGENTS.md`](AGENTS.md); machine setup is in [`docs/dev-environment.md`](docs/dev-environment.md). In short:
 
 ```bash
 flutter pub get
 flutter run --dart-define=SCHOOL=sunrise-valley --dart-define=API_BASE_URL=http://10.0.2.2:4000   # the local test school (an Android emulator reaches the computer at 10.0.2.2)
 ```
 
-Families sign in with their phone and the code from the Test inbox; staff with `TEST_PASSWORD` and a code. Students and drivers sign in once the console turns their role on and the admin invites them.
+Each role signs in as the console sets for the school (phone or email, password or PIN, a code after or instead). Staff use `TEST_PASSWORD`; a family first sets a password with “Forgot it?” and the code from the Test inbox. Students and drivers sign in once the console turns their role on and the admin invites them.

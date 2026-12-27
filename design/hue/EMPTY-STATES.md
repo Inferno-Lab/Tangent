@@ -1,6 +1,6 @@
 # Empty states
 
-Approved by the owner on 10 November 2026, together with Tangent Hue ([README](README.md)). Not built yet: they are implemented with Hue, after the work in progress on `main` lands.
+Approved by the owner on 10 November 2026, together with Tangent Hue ([README](README.md)). Built: the web kit is `packages/web-ui/src/empty/` (its scenes generated from the boards by `build.mjs`), the app's `lib/core/widgets/empty_kit.dart`. Modules added since have their own scenes on `EmptyAdmin6`–`8` and `EmptyConsole5`–`6`; the inventory below is the first set.
 
 The source of truth is the boards: `src/EmptyFrame.html` (the kit), `src/EmptyAdmin*.html`, `src/EmptyConsole*.html` and `src/EmptyApp*.html`, with `empty.css` for the kit's CSS. They are on the canvas pages **Empty states · admin / console / app**. Build with `node build.mjs`; check the final frames with `node qa.mjs @e EmptyAdmin1` (it renders with reduced motion on) and the motion with `node anim.mjs EmptyAdmin3 760 800 640 460`.
 
@@ -8,7 +8,7 @@ The source of truth is the boards: `src/EmptyFrame.html` (the kit), `src/EmptyAd
 
 1. **No shared layout.** Each page has its own composition, drawn from what the page does (its grid, its receipt, its shelf, its route). The owner rejected one shared two-column frame: "every empty state has the same structure and the same layout".
 2. What *is* shared is the kit: the words block, the scene parts and the motion beats.
-3. **Words:** a heading that says what the page is for (never "Nothing here yet"); one or two sentences on why it is empty and what will appear; one main button that fixes it; a second link only when truly needed; never a dead end. Where a school cannot fix it itself, the button asks Tangent (schools configure nothing).
+3. **Words:** a heading that says what the page is for (never "Nothing here yet"); one or two sentences on why it is empty and what will appear; one main button that fixes it; a second link only when truly needed; never a dead end. Where a school cannot fix it itself, the button asks Tangent (a setting Tangent keeps or has locked; the school sets the rest itself).
 4. **Scene:** one story of up to six beats in a 10 s loop (enter at 0.6, 1.8, 3.0, 4.2, 5.4, 6.6 s; hold to 9.2 s; fade; loop), built only from the product's own parts (cards, rows, tags, bars, tiles). No images, illustrations or icons inside the scene. `aria-hidden`, nothing clickable.
 5. **Examples** are made up, neutral and international (Maya Torres, Leo Martin, Ada Novak, Sam Okafor, Ms Ortiz; Northfield School, Harbor Academy, Cedar Hill School). Amounts have no currency symbol in the design; the real page uses the school's currency. A caption says they are examples.
 6. **Tokens only**, so light, dark and every school colour work.
@@ -17,7 +17,7 @@ The source of truth is the boards: `src/EmptyFrame.html` (the kit), `src/EmptyAd
 9. **Page icons** in labels and buttons come from `icon-map.mjs` (`[[es:@fees|…]]`), so the empty state, the menu and the app tabs show the same icon.
 10. **Only when truly empty.** Loading and error states stay as they are. A filter or search with no results is not an empty page (Search has its own no-match state).
 
-## How to build it
+## How it was built
 
 - **Web (admin and console):** one module in `packages/web-ui` (for example `src/empty/`) with the words block, the scene parts and the beats (port `empty.css`: keyframes, `.sc` parts, the `.lay` one-column fallback), plus one small scene component per page next to that page. Time the motion with the beat tokens, not literal durations, and respect `prefers-reduced-motion`. Add the new class names to `rules.test.ts` expectations.
 - **App (Flutter):** an `EmptyKit` in `lib/core/widgets/` (words block, scene parts, a 10 s `AnimationController` exposing the six beats, `MediaQuery.disableAnimations` showing the last frame) and one scene widget per screen. It replaces today's `ViewStateView(emptyArt: …)` and `EmptyArt` illustrations where the data is really empty; loading and error branches stay. Copy goes through translation keys (`en` first).

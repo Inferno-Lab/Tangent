@@ -10,11 +10,11 @@ for the app.
 
 - Admin and console use Tangent Hue's layouts and empty states in the **Nest** look (14 November 2026): warm neutral
   surfaces that never take the school's tint, pill controls, white cards with a hairline, ink main actions. The app uses
-  Tangent Hue's layouts in its old **Chalk & Glass** look.
+  Tangent Hue's layouts in its old **Chalk & Glass** look (glass is a solid fill).
 - Admin and console look like one consistent product (shared menu, tiles, chips, dialogs, motion).
 - Errors vibrate (the `shk1`/`shk2` classes, `useShake`); the sign-in does it too.
 - Every page and tab that can be empty has its own scene (`EmptyState`); a small list inside a page has an `EmptyNote`.
-- Motion is smooth everywhere, never slow (120, 200 or 300 ms: `--t1/2/3`), never bouncy, and stops under reduced motion.
+- Motion is smooth everywhere, never slow (180, 280 or 420 ms: `--t1/2/3`), never bouncy, and stops under reduced motion.
 - No browser widgets or browser tooltips: dates, times, numbers, colours, ticks and files use the shared fields (enforced
   by `packages/web-ui/src/rules.test.ts`).
 

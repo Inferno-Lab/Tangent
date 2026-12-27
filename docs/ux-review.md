@@ -1,5 +1,7 @@
 # UX review: admin, console and the app (6 December 2026)
 
+> A dated report: it says what was seen that day, and much of it has been fixed since. Check the page itself before acting on a line.
+
 Nothing here was changed in code. Read against two lenses: interaction design (purposeful motion, timing scale, loading, feedback,
 gestures, reduced motion) and micro-interaction specs (trigger, rules, feedback, duration, loops, accessibility).
 

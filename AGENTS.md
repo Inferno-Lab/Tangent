@@ -17,7 +17,7 @@ Enforced: Claude Code reads this section before every prompt (`.claude/settings.
 
 ## The platform (admin, console, backend) lives next to the app
 
-This repository is also a TypeScript monorepo: `apps/admin` (school admin), `apps/console` (Tangent control room), `apps/api` + `apps/console-api` + `apps/server` (NestJS backend, one PostgreSQL database per school), `packages/*` (contracts, config engine, db, security, tenancy, api-client, web-ui, integrations, nest-kit). **Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first for anything outside `lib/`**: what exists, why it is built that way, how to run and verify it, how it is deployed (`https://tangent.uno`). What is planned and not built yet is in [`docs/one-shot-plan.md`](docs/one-shot-plan.md) and [`docs/one-shot-status.md`](docs/one-shot-status.md); the import engine’s redesign is in [`docs/import-plan.md`](docs/import-plan.md). The look of admin and console is in [`docs/DESIGN.md`](docs/DESIGN.md) and the approved boards in [`design/`](design/README.md); both follow [`design/hue/README.md`](design/hue/README.md).
+This repository is also a TypeScript monorepo: `apps/admin` (school admin), `apps/console` (Tangent control room), `apps/api` + `apps/console-api` + `apps/server` (NestJS backend, one PostgreSQL database per school), `packages/*` (contracts, config engine, db, security, tenancy, api-client, web-ui, integrations, nest-kit). **Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first for anything outside `lib/`**: what exists, why it is built that way, how to run and verify it, how it is deployed (`https://tangent.uno`). What is planned and not built yet is in [`docs/one-shot-plan.md`](docs/one-shot-plan.md) and [`docs/one-shot-status.md`](docs/one-shot-status.md); what each module does and what is left of it in [`docs/module-plan.md`](docs/module-plan.md); the import engine’s redesign is in [`docs/import-plan.md`](docs/import-plan.md). The look of admin and console is in [`docs/DESIGN.md`](docs/DESIGN.md) and the approved boards in [`design/`](design/README.md); both follow [`design/hue/README.md`](design/hue/README.md).
 
 Platform commands (Node 24, pnpm 10):
 
@@ -29,10 +29,10 @@ bash tools/dev-reset.sh &           # local PostgreSQL + server + Sunrise Valley
 pnpm --filter @tangent/admin dev    # http://localhost:5173/s/sunrise-valley
 pnpm --filter @tangent/console dev  # http://localhost:5174
 node tools/check-pages.mjs          # every page at 390 and 1440, in parallel: errors, overflow, clipping (--changed: what changed;
-                                    #   --full: 4 widths × light/dark, as CI; --scans all: gaps, fit, cutoff, scroll, tight, align, long, empty; --lang hi|gu: the admin in that language;
+                                    #   --full: 4 widths × light/dark, as CI; --scans all: gaps, fit, cutoff, scroll, tight, align, long, empty; --lang hi|gu|mr: the admin in that language;
                                     #   --popups: also opens each page's drawers and dialogs and checks inside them; --deep: every button, and what opens
                                     #   inside those; --as all|librarian,…: as those people, whose forms the principal cannot open)
-node tools/e2e-flows.mjs            # 67 browser flows (re-run dev-reset first; it changes data; ONLY="text" runs some)
+node tools/e2e-flows.mjs            # 74 browser flows (re-run dev-reset first; it changes data; ONLY="text" runs some)
 node tools/check-roles.mjs          # the admin as every starting role: each menu opens cleanly, nothing else opens (read-only)
 ```
 
@@ -64,7 +64,7 @@ node tools/check-roles.mjs          # the admin as every starting role: each men
 - Check the pages a change reaches (`node tools/check-pages.mjs --changed`, with `--scans cutoff` for text that is cut off) and the flows it touches. Every run (CI's `--full` too) fails a page with a layout hole (a half-empty row, columns ending more than 16px apart, a blank inside a card), a list or table that squares a card's rounded corner (cards clip what they hold), a field label that starts off its box, an email or link that runs out of its card when it is long (the scan stretches every one it finds; cards break long words), text clipped by its card (measured on the text, not its box), or a tooltip off its element or out of the window.
 
 **Words and languages** (the checks below fail the build)
-- **Hindi and Gujarati are whole** in the admin, the app and the server's text; the console is in English. A new text gets its English, its `hi` and its `gu` in the same commit: `apps/admin/src/i18n`, `packages/web-ui/src/i18n`, `assets/i18n` by key, and `packages/contracts/i18n` by its English (`tx('…')`, listed by `node tools/i18n-text.mjs`; build contracts and config-engine first). Checked by `rules.test.ts`, `test/i18n_assets_test.dart` and `i18n-text.mjs --check`. After a change, read the page itself: `check-pages.mjs --lang gu`, `SHOOT_LANG=gu`.
+- **Hindi, Gujarati and Marathi are whole** in the admin, the app and the server's text; the console is in English. A new text gets its English, its `hi`, its `gu` and its `mr` in the same commit (every language a country pack offers is held to this, so a pack offers one only once it is whole): `apps/admin/src/i18n`, `packages/web-ui/src/i18n`, `assets/i18n` by key, and `packages/contracts/i18n` by its English (`tx('…')`, listed by `node tools/i18n-text.mjs`; build contracts and config-engine first). Checked by `rules.test.ts`, `test/i18n_assets_test.dart` and `i18n-text.mjs --check`. After a change, read the page itself: `check-pages.mjs --lang gu`, `SHOOT_LANG=gu`.
 - **The console is English only, for good** (the owner, 12 December 2026: it is for Tangent's own people, not schools). `apps/console/src/i18n` holds `en.json` alone; the console starts with `configureLanguages({ …, englishOnly: true })` and never offers a language; it is no surface in `I18N_SURFACES` or `SURFACES`; the server answers `/console/` requests in English. Never add a console catalogue, a language picker or console translations: `rules.test.ts` ('the console in English only') fails the build.
 - **The voice is how a school talks**, never officialese: everyday words, the familiar English ones in the local script (स्टूडेंट, फ़ीस, होमवर्क, एग्ज़ाम; સ્ટુડન્ટ, ફી, હોમવર્ક), polite forms (करें, કરો), Latin digits. Gujarati keeps its own everyday words: વાલી, હાજરી, ધોરણ, પરીક્ષા, રજા.
 - **Dates follow the language by themselves**: in the app `AppLocale.apply` sets it for every `DateFormat`, so none is given a locale (only a date for the server: `DateFormat('yyyy-MM-dd', 'en')`); letter spacing is off in joined scripts (`AppLocale.tracked`, `nest.css`).
@@ -94,7 +94,7 @@ Headless screenshots (no emulator needed; they look the same as on a device, sin
 
 ```bash
 flutter test test/tool/shoot_test.dart --dart-define=SHOOT_DIR=D:/out --dart-define=SHOOT_ROLE=parent
-#   SHOOT_ROLE=parent|teacher|guest   SHOOT_DARK=true   SHOOT_LANG=hi|gu   SHOOT_W=390 SHOOT_H=844   SHOOT_AT=14:10 (the time of day)   (reads the local school: dev-reset, then app-sessions)
+#   SHOOT_ROLE=parent|teacher|student|driver|guest   SHOOT_DARK=true   SHOOT_LANG=hi|gu|mr   SHOOT_W=390 SHOOT_H=844   SHOOT_AT=14:10 (the time of day)   (reads the local school: dev-reset, then app-sessions)
 #   SHOOT_POPUPS=true: also opens every sheet, dialog and toast by its real button, and shoots each again with a keyboard up
 ```
 

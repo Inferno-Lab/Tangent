@@ -1,5 +1,7 @@
 # Data dictionary: the recommended schema
 
+> A snapshot of 9 December 2026. The migrations in `packages/db/migrations` are the schema; tables and columns have been added since.
+
 Generated from a database built by the repository's migrations plus the proposed `sql/school_10_expand.sql`, `school_20_validate.sql`
 and `registry_10_expand.sql`, compared with the live local catalogue of 9 December 2026. **new** marks a key, check or index the
 proposal adds or replaces (a class or money key that loses its ON DELETE CASCADE shows as **new**); **dropped** an index it removes. Types, nullability and defaults are unchanged unless a note says so: the audit found

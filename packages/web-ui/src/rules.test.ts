@@ -50,6 +50,12 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(tsx, /<select\b/), 'use Select from @tangent/web-ui').toEqual([]);
   });
 
+  it('writes nothing to the browser’s console', () => {
+    // A school's records printed there stay on a shared office computer; the app's client once wrote them to the phone's log.
+    const code = [...apps, ...ui, ...walk(path.join(root, 'packages/api-client/src'))].filter((f) => /\.tsx?$/.test(f));
+    expect(hits(code, /\bconsole\s*\.\s*(log|info|debug|warn|error|dir|table|trace)\s*\(/, (l) => !comment(l)), 'report it with reportErrors, or say it on the page').toEqual([]);
+  });
+
   it('shows tips with our tooltip, not the browser’s', () => {
     expect(hits(tsx, /<[a-z][a-z0-9]*\b(?:[^<>]|=>)*?\stitle=/), 'use data-tip="…" (the shared tooltip)').toEqual([]);
   });

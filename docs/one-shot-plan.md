@@ -1,6 +1,6 @@
 # Tangent: the one-shot plan
 
-**Status:** built and merged (PR #45, its gate PR #46), except what `docs/one-shot-status.md` lists as known gaps and as needing the owner; the modules of section 6 outside the five chosen stay planned. Written 2026-11-12. Where this plan and the code differ, the code and AGENTS.md hold.
+**Status:** built and merged (PR #45, its gate PR #46), except what `docs/one-shot-status.md` lists as known gaps and as needing the owner; the modules of section 6 outside the five chosen stay planned, but for payroll (6.12), timetable generation (6.5) and what `docs/module-plan.md` lists as built since. Written 2026-11-12. Where this plan and the code differ, the code and AGENTS.md hold.
 
 This is the only plan. It replaces `docs/features-plan.md`, `docs/product-audit.md` and `docs/product-fix-plan.md` (removed; their open items are all below, and git history keeps the originals). `docs/product-map.md` stays as the map of where things live, with its rules 5 and 7 rewritten to match section 1.
 
@@ -674,7 +674,7 @@ Names, places and examples are international and neutral in designs and docs (ow
 
 ## 8.6 Docs to update in the same branch
 
-`AGENTS.md` (the new rules: ownership, packs, locale, i18n, RTL, blocks, guards; replace "schools configure nothing"), `CLAUDE.md` pointers, `docs/HANDOFF.md` (a section for this pass; §9 "what is left" points here), `docs/DESIGN.md` (RTL and scripts), `docs/design-system.md` (Flutter RTL and fonts), `docs/architecture.md`, `docs/adding-a-feature.md` (start from the module definition and section 1.2), `docs/API_CONTRACT.md` (new routes), `docs/MOCK_SCHEMA.md`, `docs/integrations.md` (regional providers, `translation`, `identity`, `accounting`, `lms` capabilities), `docs/product-map.md` (homes of new pages), `README.md`. This plan is then marked done and kept as the record.
+`AGENTS.md` (the new rules: ownership, packs, locale, i18n, RTL, blocks, guards; replace "schools configure nothing"), `CLAUDE.md` pointers, `docs/HANDOFF.md` (a section for this pass; §9 "what is left" points here), `docs/DESIGN.md` (RTL and scripts), `docs/design-system.md` (Flutter RTL and fonts), `docs/architecture.md`, `docs/adding-a-feature.md` (start from the module definition and section 1.2), `docs/API_CONTRACT.md` (new routes), `docs/integrations.md` (regional providers, `translation`, `identity`, `accounting`, `lms` capabilities), `docs/product-map.md` (homes of new pages), `README.md`. This plan is then marked done and kept as the record.
 
 ---
 
@@ -684,7 +684,7 @@ Names, places and examples are international and neutral in designs and docs (ow
 2. `node tools/check-pages.mjs --full` at four widths, light and dark, **plus `--rtl` (Arabic) and `--locale` for each D1 demo school**.
 3. `node tools/e2e-flows.mjs` against every demo school (re-run `tools/dev-reset.sh` first), plus **one flow per module switched off** (no trace), plus flows for: a school editing a setting, a locked setting refusing, a risky setting asking a second person, re-applying a pack, adding a language and seeing it in admin and app, a workflow with three steps and an escalation, a template edited and printed, a custom field added and imported.
 4. The scans: `scan-gaps`, `scan-fit`, `scan-scroll`, `scan-cutoff`.
-5. App shots (`test/tool/shoot_test.dart`) for every role, light and dark, LTR and RTL, each demo school, small phone, phone and tablet; `EMPTY_DATA=true` run.
+5. App shots (`test/tool/shoot_test.dart`) for every role, light and dark, LTR and RTL, small phone, phone and tablet; and a brand-new school's empty screens (there are no demo schools any more: `docs/test-school.md`).
 6. The guard tests of 3.9 green; `modules.test.ts` green with the new declarations.
 7. A live run of the app against each demo school (`test/live_api_test.dart` with `LIVE_API`).
 8. Speed judged on a **release** build on a low-cost Android phone over a slow network (Home and lists from cache under 300 ms, no jank on scroll), and the load script of 5.3.1.

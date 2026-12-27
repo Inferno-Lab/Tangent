@@ -1,6 +1,6 @@
 # Stage 3: proposed database architecture
 
-Date: 2026-12-10. **This is a proposal. Nothing is implemented, and nothing in the repository or the dev databases has changed.**
+Date: 2026-12-10. **Implemented since** (school migrations `0092` and `0093`, registry `0030`); [`final-report.md`](../final-report.md) says what shipped and how it was checked. The text below is the proposal as it was written, before anything had changed.
 
 Every number marked *measured* comes from a throwaway PostgreSQL 18.4 in the scratchpad, loaded with a read-only copy of the dev data. These are local measurements, not production ones.
 

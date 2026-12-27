@@ -35,7 +35,7 @@ TeacherHome, ParentFees, ParentResults, RollCall, AppKit, EmptyApp1–4).
 ## Type
 
 `context.type.<role>` or `AppText.<role>(color:)`, set in Bricolage Grotesque (Poppins for Hindi and Marathi, Baloo Bhai 2 for Gujarati) through
-`hueText()`. Display roles (`dx`, `dl`, `h1`–`h3`) use the wide cut. A screen sets only colour, tabular figures and line
+`hueText()`. Every role is the family's one normal width. A screen sets only colour, tabular figures and line
 height; it never changes size or weight.
 
 ## Shapes and space
@@ -46,18 +46,19 @@ danger, plain), fields 52.
 
 ## The frame
 
-- `PageFrame` draws the deep header and the sheet. Its first child is the header (title, the figure that answers the
-  page) unless it is a loading, empty or error state. Floating top buttons are `GlassIconButton` (a deep2 disc).
+- `PageFrame` puts the title and the content on the chalk ground (no coloured header band, no sheet). Its first child is the
+  header (title, the figure that answers the page) unless it is a loading, empty or error state; the title stays while the
+  page scrolls under it. Floating top buttons are `GlassIconButton`.
 - Bottom bars: a floating `Glass` pill, or the board's deep action bar flush with the edge (`edgeBar: true`, as
   `TeacherActionBar`).
-- The tab bar is deep with the chosen tab on bright (`dock.dart`).
+- The tab bar is a floating paper pill whose chosen tab is an ink pill that slides (`dock.dart`).
 - `CellArt` (the SignIn board's cells) is the brand art for sign-in, splash and the first-run welcome.
 
 ## Empty states
 
 `ViewStateView(emptyArt:, emptyTitle:, emptyBody:, emptyHint:, emptyActions:)` with an `EmptyArt` scene from
 `empty_kit.dart`: the app boards' animated scenes (a 10 s loop built from `Beat`). Copy says what will appear and what
-the user can do. Check with `--dart-define=EMPTY_DATA=true`.
+the user can do. Check on a brand-new school (the console's new-school wizard, started empty).
 
 ## Icons
 

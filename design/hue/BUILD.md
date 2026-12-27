@@ -2,6 +2,8 @@
 
 The working checklist for the one-pass build of Hue, the icon system and the empty states into the admin, the console and the app (started 12 November 2026 on `design/system-v2`, after `main` @ 863abf3). Every row is ticked only after it is checked in the running product.
 
+**This is the record of that build, which is finished and merged.** Two days later the owner chose the Nest look for the admin and the console and Chalk & Glass for the app (14 November 2026), so the deep frame, Mona Sans and the Hue scales named here are not what the product wears now: see [README.md](README.md).
+
 ## Decisions
 
 1. **Colour.** One seed per school: the hue of the school's brand colour (`brand.color`, set in the console). `packages/contracts/src/hue.ts` is `palette.mjs` in TypeScript: `hueTokens(seed, mode)` gives every token for `light`, `dark` and `amoled` (dark on true black). Every integer hue passes the contrast pairs (worst margin 1.15, a fixed status colour), so the console accepts any colour and never refuses one. The per-token colour editor (`theme.colors`, `WEB_TOKENS`, `APP_TOKENS`, `APP_SHARED`) goes: nobody picks a hex value. The console itself is the cobalt seed (262).

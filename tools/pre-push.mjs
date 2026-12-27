@@ -36,7 +36,8 @@ if (any(/^(apps|packages|tools)\/|^(package\.json|pnpm-lock\.yaml|turbo\.json|ts
   // `...[base]`: the packages changed since main and every package that depends on them.
   run('typecheck of what changed', 'pnpm', ['exec', 'turbo', 'run', 'typecheck', `--filter=...[${base}]`, '--output-logs=errors-only']);
   // One package's tests at a time (each runs its own files in parallel): all at once overloaded the machine and timed out.
-  run('tests of what changed', 'pnpm', ['exec', 'turbo', 'run', 'test', `--filter=...[${base}]`, '--concurrency=1', '--output-logs=errors-only']);
+  // web-ui always: its rules read the admin's and the console's code, which it does not depend on.
+  run('tests of what changed', 'pnpm', ['exec', 'turbo', 'run', 'test', `--filter=...[${base}]`, '--filter=@tangent/web-ui', '--concurrency=1', '--output-logs=errors-only']);
   if (any(/^(packages|apps\/(admin|console)\/src)\//)) run('shared-text catalogue', 'node', ['tools/i18n-text.mjs', '--check']);
   if (any(/^(design\/hue|packages\/web-ui\/src|lib\/core\/widgets\/app_icons\.dart)/)) run('what the boards make', 'node', ['design/hue/build.mjs', '--check']);
 }

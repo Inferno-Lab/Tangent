@@ -1,8 +1,46 @@
 # Tangent modules: audit findings and plan (India as the first country pack)
 
-What three passes over the admin, the console and the app found, what was fixed on `fix/rolls-results-fee-rules`, what is
-still open, and the plan that makes every module do what a school does, India first, without hard-coding India or any
-school. Last updated 13 December 2026, after the third pass.
+What three passes over the admin, the console and the app found, and the plan that makes every module do what a school
+does, India first, without hard-coding India or any school. The plan was written on 13 December 2026, after the third pass.
+
+**Status (27 December 2026): most of it is built and on `main`** (pull requests
+[97](https://github.com/Inferno-Lab/Tangent/pull/97), [98](https://github.com/Inferno-Lab/tangent/pull/98) and
+[101](https://github.com/Inferno-Lab/Tangent/pull/101)). The next section says what is built and what is left. Everything after
+it is the plan as it was written: "Before" is the module as it stood on 13 December, "the branch" is
+`fix/rolls-results-fee-rules` (merged), and the "Engine" and "India pack" lists are what was asked for, not what is missing.
+
+## Where it stands
+
+| Part | Built | Left |
+| --- | --- | --- |
+| §1 Packs | IN, GB, US and AE fill lists, fields, steps, certificates, registers, payroll rules and starting roles, not only values; what a school was given is recorded with its version, previewed and re-applied part by part; the guard covers `gstin`, `sac` and `udise`; `packs.test.ts` fails a feature only one country uses, unless it is on its `NATIONAL` list | One "State" board pack instead of one per state board |
+| §3 Open defects | All ten fixed | |
+| §4 A. Academic structure | Subjects per class with code, kind and credits; option groups with places and a window; split and combined lessons; wings | Board subject codes are typed by the school, not supplied by the pack |
+| B. Standard fields | Pack fields under fixed keys, both parents, ID documents with issuer and expiry, the school's identity numbers | |
+| C. Printed documents | One list of placeholders for every template; a missing value prints a blank line | Countersignature lines |
+| D. Reports | The report engine, the registers, the school's own reports, and Government: UDISE+ student profile, board registration (IX/XI), list of candidates (X/XII), the GB census, US enrolment and attendance days | |
+| E. One copy of each rule | `apps/api/test/one-home.test.ts` fails on a second copy (present marks, attendance %, what an invoice has paid and owes, rank, siblings) | |
+| F. Board packs | Structures with parts, best of N, grace, re-exam, promotion words, areas, minimum attendance and condonation for CBSE, CISCE and State | Structures for British, Cambridge, IB and American (they set grading only) |
+| G. Calendar | Weeks of the month off, half days, kinds of day without students, public holidays through the Hub (Nager.Date, Calendarific) | No holidays provider is connected by default |
+| §5.1 Exams | Parts, results check, recheck and re-evaluation, report cards in bulk and per wing, admit cards, seating plans, date sheet, invigilation | |
+| 2 Fees | Plans per year with a % raise, concession rules, one receipt for many bills, cheques, credit, deposits, rates per head, optional extras, stop slabs, the tax certificate, a school's own UPI ID and any amount | The planned Tally export (`fees.tally`) |
+| 3 Students | Roll rules and renumbering, class history, siblings by hand, rejoining, corrections asked by families (`people.corrections`, off until Tangent turns it on) | |
+| 4 Admissions | The school's own form with papers, age rules, seats by category, points and a draw, test slots, the application fee | |
+| 5 Certificates | The withdrawal steps, duplicates, prepare and sign apart, starter types for IN, GB and US | |
+| 6 Attendance | Registers, terms, minimum attendance and condonation | Biometric and RFID attendance (`attendance.biometric`; a check-in machine for staff is built) |
+| 7 Timetable | Generation, the load limit, the arrangement register, today's cover in the app | |
+| 8 Transport | Papers with expiry, the ways a child rides, the attendant and their gender | |
+| 9 Library | A row per copy with its accession number, classification, lost-book charges | |
+| 10 Staff | The service book, payroll with payslips, the bank file and the year's tax form | |
+| 11 Homework, diary | Holiday homework, the busy-day warning, homework marks in a result part, printed diary pages | |
+| 12 Notices, events, meetings | Numbered circulars (`notices.numbered`, off until Tangent turns it on), the meeting register, event results and houses | |
+| 13 Visitors | What the gate must ask for, and its registers | |
+| 14 Approvals, roles | Every step listed, and the starting roles each country names (IN, GB, US) | |
+| 16 The app | Everything listed there; Marathi is whole | Tamil, Telugu, Kannada, Bengali, Malayalam and Punjabi |
+| §7 Checks | Every check except the next column's | A school outside India opening every page as every role |
+
+The planned modules and what is built only when a school asks are in [`one-shot-status.md`](one-shot-status.md); the import
+engine's redesign is in [`import-plan.md`](import-plan.md).
 
 **How to read it.** Each module section says what the module does today, what the engine must do for a school in any
 country, and what the India pack and its boards supply on top. Everything in an "India pack" line is data: settings, lists,
@@ -17,27 +55,22 @@ halves:
 | Layer | What it holds | Who sets it | Example |
 | --- | --- | --- | --- |
 | **Engine** (code) | A capability every country can use, with no country, board or school in it | Tangent's code | "A subject has components, each with its own maximum and its own pass mark" |
-| **Country pack** | The country's laws, IDs, tax, money, registers, government returns, holidays, starting roles and words | `COUNTRY_PACKS` today; the console's Starter packs (§3.2 of the one-shot plan) | India: Aadhaar and APAAR fields, GST, UPI, the TC, the UDISE+ return, the 80C fee certificate |
-| **Board pack** (curriculum) | How a board assesses: components, pass rules, grading, report-card layouts, subject codes, registration files | `CURRICULA` today; Starter packs later | CBSE 9–10: 80 theory + 20 internal, 33% in each |
+| **Country pack** | The country's laws, IDs, tax, money, registers, government returns, holidays, starting roles and words | `COUNTRY_PACKS` (`packages/contracts/src/packs.ts`), previewed and applied in the console | India: Aadhaar and APAAR fields, GST, UPI, the TC, the UDISE+ return, the 80C fee certificate |
+| **Board pack** (curriculum) | How a board assesses: components, pass rules, grading, report-card layouts, subject codes, registration files | `CURRICULA`, in the same file | CBSE 9–10: 80 theory + 20 internal, 33% in each |
 | **School** | Its own changes on top of both packs | The school in the admin; Tangent in the console for its own settings | Sunrise Valley renames "Section" to "Division", adds a 6th-period Sanskrit group |
 
 The checks that keep it that way:
 - **India in code fails the build.** `tools/guard-international.mjs`, run by `packages/web-ui/src/rules.test.ts`, fails on
   ₹, INR, en-IN, Asia/Kolkata, IST, +91, GST, UPI, CBSE, UDISE or DLT anywhere outside the India pack, the Indian
   providers, the importers of Indian exports and the seed.
-- **No code branches on the country.** Today `school.country` is read only to check phone numbers, tax numbers and
+- **No code branches on the country.** `school.country` is read only to check phone numbers, tax numbers and
   formats against the country's own patterns. The pack decides what a country gets.
-- **Add (new): every engine feature is used by at least two packs.** A feature only India's pack uses is India written
-  as code. The plan below gives each feature its second user (the UK, the US or the UAE).
-- **Add (new): widen the guard** to the identifiers it misses today:
-  - `gstin`: the school's tax number in the registry, the console and the wizard;
-  - `sac`;
-  - `udise` in a feature key.
+- **Every engine feature is used by at least two packs.** A feature only India's pack uses is India written as code, so
+  `packages/contracts/src/packs.test.ts` fails on it; what only one country has by law is named on its `NATIONAL` list.
+- **India's identifiers count too:** `gstin`, `sac` and `udise` as field names. The code uses the tax model's general names
+  (`tax.numberLabel`, `tax.codeLabel`), and the India words are labels in the pack.
 
-  Rename them to the general names the tax model already uses (`tax.numberLabel`, `tax.codeLabel`) and keep the India
-  words as labels in the pack.
-
-**What packs are today, and what they must become.** A pack is a map of setting values in
+**What packs were on 13 December, and what they had to become.** A pack is a map of setting values in
 `packages/contracts/src/packs.ts`.
 - **Country packs:** IN, GB, US and AE. They set payment methods, the week, leave reasons, visitor ID types, tax, the
   address format, ID fields and the privacy notice.
@@ -74,14 +107,14 @@ The "State" board pack becomes one pack per state board: GSEB, MSBSHSE, KSEAB, T
 
 **Not covered:**
 - a real phone, and payments with a live provider;
-- the admin crawled in Hindi and Gujarati (the page checks read both languages);
+- the admin crawled in Hindi and Gujarati (the page checks read any language: `--lang`);
 - the console's 23 filtered Configuration views (the unfiltered page pressed the same controls);
 - the last 12 of 113 lines of the teacher's fourth app part (the test session expired);
 - presses whose effect the crawler cannot see: picking a choice, focusing a field.
 
-## 3. Open defects (fix before the plan's work)
+## 3. The ten open defects (all fixed)
 
-Everything else the passes found is fixed on the branch (§8).
+As they were found on 13 December. Everything else the passes found was fixed on the branch (§8).
 
 1. **New exam offers every subject for any class** (Biology for Class 1): subjects are school-wide, not tied to grades.
    It is fixed by the engine's curriculum per grade (gap A), not by a filter on the dialog.
@@ -111,7 +144,7 @@ Everything else the passes found is fixed on the branch (§8).
 These sit under several modules at once. Each is built once in the engine; the packs fill it.
 
 ### A. The academic structure is too thin
-**Today:**
+**Before:**
 - A subject is school-wide: a name, a colour and one `per_week` for every grade.
 - A class's subjects are guessed from its timetable.
 - Every student sits every subject of an exam.
@@ -151,7 +184,7 @@ These sit under several modules at once. Each is built once in the engine; the p
 - US: electives and course codes; elementary, middle and high school.
 
 ### B. Standard student and staff fields
-**Today:** the custom fields come from the pack. The India pack adds Aadhaar, APAAR and passport for students, and PAN and
+**Before:** the custom fields come from the pack. The India pack adds Aadhaar, APAAR and passport for students, and PAN and
 Aadhaar for staff, each with its format.
 
 **Engine:**
@@ -177,7 +210,7 @@ Aadhaar for staff, each with its format.
 - US: the state student ID, an IEP or 504 plan, and English-learner status.
 
 ### C. Printed documents cannot say enough
-**Today:** certificate words take 11 placeholders.
+**Before:** certificate words take 11 placeholders.
 
 **Engine:** one shared list of placeholders for every template (certificates, receipts, report cards, ID cards, admit
 cards, letters):
@@ -210,7 +243,7 @@ A missing value prints a blank line to fill by hand; it never prints the placeho
 **Second user:** the UK's leaving report and reference, and a US transcript.
 
 ### D. Reports are a fixed list of nine
-**Today:** `office.service.ts` holds nine reports in code.
+**Before:** `office.service.ts` holds nine reports in code.
 
 **Engine:** a report engine.
 - A report is data: its columns, filters, grouping, totals and print layout.
@@ -279,7 +312,7 @@ All of it is data the school can change.
 - US: semesters with a GPA from credit hours.
 
 ### G. Calendar rules
-**Today:** `calendar.weeklyOff` takes whole weekdays only.
+**Before:** `calendar.weeklyOff` takes whole weekdays only.
 
 **Engine:**
 - days off by nth-weekday rule ("2nd and 4th Saturday");
@@ -298,7 +331,7 @@ All of it is data the school can change.
 ## 5. Module by module
 
 ### 1. Exams, results and report cards
-**Today:**
+**Before:**
 - An exam covers one class or several.
 - Each subject paper has a date, time, room, invigilator and a whole-number maximum, up to 12 subjects.
 - Marks are entered as a mark, a grade or rubric levels.
@@ -340,7 +373,7 @@ All of it is data the school can change.
 - **Teachers:** marks for their own subjects, by component.
 
 ### 2. Fees
-**Today:**
+**Before:**
 - Fee heads, and structures by grade and category, each line with one due date, so each instalment is its own line.
 - One payment against one invoice, with one receipt.
 - Payment methods from the pack; a waiver by request; receipt cancellation by a second person.
@@ -394,7 +427,7 @@ All of it is data the school can change.
 - the pack's tax certificate (80C in India).
 
 ### 3. Students and guardians
-**Today:**
+**Before:**
 - **The record:** name in parts and a second script, admission number from a series, class, roll, date of birth,
   gender, blood group, house, address in the pack's parts, fee category, guardians with their channels, and custom
   fields.
@@ -419,7 +452,7 @@ All of it is data the school can change.
 **App:** families see these fields and ask for corrections (the data-update step, one-shot plan §6.2).
 
 ### 4. Admissions
-**Today:**
+**Before:**
 - an enquiry and the school's stages, with a score and documents ticked as received;
 - an online form with the child, grade, date of birth and guardian;
 - enrolling needs a class and a date of birth;
@@ -449,7 +482,7 @@ All of it is data the school can change.
 **App:** nothing before enrolment (a web page, as planned).
 
 ### 5. Certificates and ID cards
-**Today:**
+**Before:**
 - **Certificate types:** words with placeholders, their own number series, a fee, a no-dues check, approval through
   steps, QR verification, and requests from the app.
 - **Each type's two school choices** (fixed on the branch), both on by default for the TC:
@@ -479,7 +512,7 @@ All of it is data the school can change.
 - US: a transcript request.
 
 ### 6. Attendance
-**Today:**
+**Before:**
 - daily (morning and afternoon) and period attendance, with the school's marks;
 - leave from families, absence alerts, a lock after N days, persistent absence and a goal %;
 - **fixed on the branch:**
@@ -506,7 +539,7 @@ average daily attendance.
 - **Students:** see their own record. Leave is the family's (fixed on the branch).
 
 ### 7. Timetable
-**Today:**
+**Before:**
 - a week, A/B weeks or a day cycle;
 - periods and bells, with a day's own bells for those who edit the timetable;
 - rooms and booking, cover for absent teachers, publishing, and a no-clash check;
@@ -527,7 +560,7 @@ average daily attendance.
 **App:** teachers see the substitutions given to them today.
 
 ### 8. Transport
-**Today:**
+**Before:**
 - routes with stops and times, vehicle, driver, attendant and trips a day;
 - riders, the live bus where the plan includes it, near-stop alerts, and a route fee billed once;
 - **a driver's Home** says trips are not run from the app where there is no live bus (fixed on the branch).
@@ -551,7 +584,7 @@ average daily attendance.
 **App:** drivers get their vehicle's document reminders.
 
 ### 9. Library
-**Today:**
+**Before:**
 - titles with ISBN and barcode, and copies as a count;
 - item and member types;
 - loans, renewals, fines with grace and a cap, and reservations from the app.
@@ -567,14 +600,14 @@ average daily attendance.
 **India pack:** the accession register in its usual columns.
 
 ### 10. Staff, staff attendance, leave and payroll
-**Today:**
+**Before:**
 - **The record:** designation, department, manager, subjects and custom fields (PAN and Aadhaar from the pack).
 - **Attendance:** check-in in a window, with a geofence.
 - **Leave:** types with accrual, carry and half days, and approvals.
 - **Fixed on the branch:**
   - a switched-off account is told so at sign-in;
   - the log words each field changed.
-- **Still open:** `joined_on` and `machine_id` have no form (open defect 8).
+- **Open then:** `joined_on` and `machine_id` had no form (open defect 8).
 
 **Engine:**
 - **A service book:**
@@ -599,7 +632,7 @@ average daily attendance.
 **App:** teachers see their own service record.
 
 ### 11. Homework and class diary
-**Today:**
+**Before:**
 - homework by class and subject, with attachments, marks, online hand-in, grading and returns;
 - the diary by kind, with a remark for one child and acknowledgements.
 
@@ -615,7 +648,7 @@ average daily attendance.
 **Test school:** add every school day's homework and diary entries (open defect 9).
 
 ### 12. Notices, messages, events, gallery, forms, meetings
-**Today:**
+**Before:**
 - **Close to complete.**
 - **Messages:**
   - they name the school's own app;
@@ -633,7 +666,7 @@ average daily attendance.
 **India pack:** SMS through DLT-registered templates and WhatsApp templates (both are Hub providers).
 
 ### 13. Visitors, gate pass and pick-up
-**Today:**
+**Before:**
 - complete for the desk's day;
 - authorised pick-up people with photos;
 - the gate pass offered only to families (fixed on the branch).
@@ -647,7 +680,7 @@ average daily attendance.
 - POCSO-minded pick-up rules (only the authorised, with photos) on by default.
 
 ### 14. Approvals and roles
-**Today:**
+**Before:**
 - the steps engine covers leave, waivers, notices, admissions, photos, cancelled receipts, gate passes, certificates and
   invited visitors;
 - **fixed on the branch:**
@@ -707,7 +740,7 @@ engine.
 - screen-reader names (35 controls);
 - reloads that kept going after a screen closed.
 
-**Still to build:**
+**To build (all built since, but the languages after Marathi):**
 - **Parents and students:**
   - report cards, the date sheet and the admit card;
   - paying several dues at once, and the pack's fee certificate;
@@ -730,6 +763,8 @@ engine.
 
 ## 6. Order of work
 
+The order it was built in; what is left is in "Where it stands".
+
 1. **Open defects 2, 3, 5, 6, 7, 8, 9, 10** and the guard gaps (§1). Each is small and stands alone.
 2. **The pack model** (§1). Packs become versioned bundles of lists, templates, reports and steps, with preview and
    apply. Nothing below can be shipped as India-only data until this exists.
@@ -743,7 +778,9 @@ engine.
 8. **The India pack written in full** on the above, with CBSE and CISCE, then each state board. The GB, US and AE
    packs get each feature's second user in the same change.
 
-## 7. Checks to add as each part lands
+## 7. Checks added as each part landed
+
+All are in place except opening every page as every role on a school outside India.
 
 - **The international guard,** widened to `gstin`, `sac` and `udise` identifiers (§1).
 - **A pack-coverage test:** every engine feature a pack fills is filled by at least two packs, or the build fails.
@@ -752,7 +789,7 @@ engine.
   non-India school, and no blank where a pack value is expected.
 - **The language check:** an offered language must be whole, or the console must mark it as partial.
 
-## 8. Fixed during the audit (branch `fix/rolls-results-fee-rules`, 65 commits, not pushed)
+## 8. Fixed during the audit (branch `fix/rolls-results-fee-rules`, 65 commits, merged)
 
 **Exams, rolls and attendance:**
 - roll numbers sorted as numbers everywhere;

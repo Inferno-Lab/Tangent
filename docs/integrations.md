@@ -1,14 +1,14 @@
 # The Integrations Hub
 
-Every third party the platform talks to (texts, WhatsApp, email, phone notifications, payments, file storage, maps, events to other systems) is a **connection** made in the console under **Integrations** (Operate menu, keys `G N`). Nothing is configured by a school and nothing needs a deploy: add a connection, test it, route it, take it live.
+Every third party the platform talks to (texts, WhatsApp, email, phone notifications, payments, file storage, maps, events to other systems) is a **connection** made in the console under **Integrations** (Platform menu, keys `G I`). Nothing is configured by a school and nothing needs a deploy: add a connection, test it, route it, take it live.
 
-Code: `packages/integrations` (the adapters and the `Hub`), `apps/console-api/src/integrations.ts` (the console's routes), `apps/api/src/school/hub.service.ts` (the school API's Hub and background worker), `apps/api/src/school/hooks.controller.ts` (webhooks and the test track's checkout and file links). Tables: registry migration `0012_integrations.sql`.
+Code: `packages/integrations` (the adapters and the `Hub`), `apps/console-api/src/integrations.ts` (the console's routes), `apps/api/src/school/hub.service.ts` (the school API's Hub and background worker), `apps/api/src/school/hooks.controller.ts` (webhooks and the test track's checkout and file links). Tables: registry migration `0012_integrations.sql` and later ones.
 
 ## How it works
 
 | Idea | What it means |
 |---|---|
-| **Capability** | What a connection does: `sms`, `whatsapp`, `email`, `push`, `payments`, `storage`, `maps`, `webhook` (and `video`, `accounting`, `ai`, kept for later). |
+| **Capability** | What a connection does: `sms`, `whatsapp`, `email`, `push`, `payments`, `storage`, `maps`, `tracking` (a bus tracker's positions), `clocks` (staff attendance machines), `scanning` (uploads checked for viruses), `translation`, `holidays`, `webhook`; and, for Tangent itself, `alerts`, `builds`, `stores`, `databases` and `hosting` (`CAPABILITIES` in `packages/contracts/src/integrations.ts`). |
 | **Provider** | A kind of third party with a built adapter (`INTEGRATION_PROVIDERS` in `packages/contracts/src/integrations.ts`). The console builds each provider's form from its `fields`, so a new provider needs no new screen. |
 | **Connection** | One account at a provider: its settings, and its **secrets sealed** with `SECRETS_KEY` (never returned by the API; the console shows only which keys are set and their last four characters). Scope: Tangent-wide, or one school (a school's own Razorpay account, its own sender ID). |
 | **Route** | Which connection serves a capability: a school's own route wins, then the Tangent default; each route can name a **fallback** tried when the connection fails, and route settings (sender ID, from-address, bucket prefix). |
@@ -49,6 +49,8 @@ Every business SMS in India must use a **registered sender ID (header) and a reg
 | **Twilio** | Account SID, auth token, From number or sender ID. Indian numbers still need DLT; Twilio maps your templates. | Sent with each message (`StatusCallback`), nothing to paste. |
 | **Kaleyra** | Account SID, API key, sender ID. | Sent with each message. |
 
+Outside India: **Vonage** and **Unifonic** (the Gulf), and Twilio. The console suggests the providers usual in a school's country first.
+
 ### WhatsApp
 
 WhatsApp business messages to someone who has not written in the last 24 hours must use an **approved template**. Create each template at the provider (category Utility), wait for approval, then map it under Templates: the template's **name** is the template ID; its `{{1}}`, `{{2}}`… are filled in the order of the message's values.
@@ -69,6 +71,7 @@ Set SPF and DKIM for the sending domain first, or mail lands in spam. Emails go 
 | **SMTP** | Host, port, TLS (465) or STARTTLS (587), user, password, From. |
 | **Resend** | API key, From on a verified domain. |
 | **Brevo** | API key (Brevo → SMTP & API → API keys, starts with `xkeysib-`), From: a sender verified under Senders, domains and IPs. The free plan sends 300 emails a day. |
+| **SendGrid**, **Mailgun**, **Postmark** | An API key (or server token) and From on a verified domain. |
 
 **Setting up Brevo, step by step.** (1) In Brevo, Senders, domains and IPs → Domains → add the sending domain and add the DNS records it gives (SPF, DKIM, DMARC); or, to start, verify one sender address under Senders. (2) SMTP & API → API keys → Generate a new API key. (3) Console → Integrations → Add a connection → Brevo: paste the key, type the From address (`Sunrise Valley <office@sunrisevalley.example>` takes a name), Save, then **Test** with your own address. (4) Route **Email** to it (Tangent-wide, or for one school). (5) While Integrations is in **sandbox** mode, email still goes to the Test inbox unless the address is on the allow-list: add yours to see real mail, and go **live** (a second person approves) when schools should receive it.
 
@@ -93,6 +96,7 @@ The family pays on the provider's own page (no SDK in the app): `POST /v1/f/fees
 |---|---|---|
 | **Razorpay** | Key ID and secret (Settings → API keys; `rzp_test_…` for test mode), webhook secret. | Settings → Webhooks → the Hub address, the same secret, events `payment_link.paid`, `payment.failed`, `refund.processed`. |
 | **Cashfree** | App ID, secret key, environment (test or live). | Developers → Webhooks → the Hub address (signed with the secret key). |
+| **Stripe**, **PayPal**, **GoCardless**, **Checkout.com** | For schools outside India: the account's keys, as each form asks. | The Hub address, with the events its form names. |
 | **School’s own UPI ID** | UPI ID, the name on it, merchant code if the bank gave one. One school only. | None: nobody calls back. |
 
 **The school's own UPI ID** (Google Pay and other UPI apps) has no company in between and no charge from one: the app opens `upi://pay` with the amount, and the money goes straight to the school's bank. What the phone says after it can be made up, so it is never a receipt: a failure shows as failed, a success (or a number the family types) puts the payment under Fees → **Online payments → To check** with its 12-digit UPI number. The office finds it in the bank and presses **Money received** (the receipt is written, a desk receipt with method UPI) or **Not received** (the family is told why and may send the number again). Meanwhile the bill gets no reminder or late fee and cannot be paid twice, and a number is taken once. Money for a bill settled another way meanwhile goes to Reconciliation. Refunds are made from the school's bank; an application's fee is taken at the desk. A family may type its own amount (part of a fee, or on to the next ones) unless the school turns that off (Fees → Settings). An iPhone gives the app no answer, so there the family always types the number.
@@ -110,6 +114,14 @@ Any **S3-compatible** bucket (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces)
 ### Staff attendance machines
 
 **Attendance machine (pushes punches)** (`clocks`): a fingerprint, face or card machine, or its vendor's software, posts each punch to the connection's webhook address, as JSON (where the list, each person's number and each time are) or as lines of number then time. A connection is one school's. Each member of staff has their number on the machine (Staff, or the staff import's column); the first punch of a day is the check-in, the last the check-out, read in the school's own time zone when the time has none. Punches count only while the school's Staff attendance → Settings → How staff attendance is taken is the machine (or the machine or the app); the hook's activity line names numbers that match no one.
+
+### Bus trackers, translation, holidays, and Tangent's own services
+
+- **Bus tracker** (`tracking`, any device or service with an HTTP API): the bus's position without the driver's phone.
+- **Translation**: Claude, DeepL or Google Translate drafts a language's texts on the console's Languages page.
+- **Public holidays**: Nager.Date (no key) or Calendarific, offered on Academic year → Holidays. None is connected by default.
+- **For Tangent itself**: Alerts (Slack, Discord, e-mail), App builds (GitHub), App stores (Google Play, App Store Connect),
+  School databases (a Postgres server, or Neon) and Hosting (Render). [`deploy-free-test.md`](deploy-free-test.md) uses them.
 
 ### Anything else
 

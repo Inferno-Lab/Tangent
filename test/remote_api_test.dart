@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangent/core/network/api_client.dart';
 import 'package:tangent/core/services/storage_service.dart';
@@ -112,6 +113,31 @@ void main() {
       expect(fake.seen.single.path, '/v1/auth/login');
       expect(fake.seen.single.headers['authorization'], '');
       expect(fake.seen.single.body, containsPair('client', 'mobile'));
+    });
+
+    test('never prints a password, a PIN or a code, not even in a debug run', () async {
+      final lines = <String>[];
+      final usual = debugPrint;
+      debugPrint = (String? line, {int? wrapWidth}) => lines.add('$line');
+      try {
+        await client.saveTokens({'accessToken': 'access-1', 'refreshToken': 'refresh-1'});
+        // Every body the app sends a secret in (AuthRepository, password_sheets.dart), whatever the server answers.
+        for (final (path, body) in <(String, Map<String, dynamic>)>[
+          ('/v1/auth/login', {'identifier': 'a', 'password': 's3cret-1'}),
+          ('/v1/auth/login', {'identifier': 'a', 'pin': 's3cret-2'}),
+          ('/v1/auth/verify', {'challengeId': 'ch1', 'code': 's3cret-3'}),
+          ('/v1/auth/reset/finish', {'challengeId': 'ch1', 'code': 's3cret-4', 'pin': 's3cret-5'}),
+          ('/v1/auth/password', {'current': 's3cret-6', 'next': 's3cret-7'}),
+          ('/me/pin', {'pin': 's3cret-8', 'current': 's3cret-9'}),
+        ]) {
+          await client.put(path, body).catchError((Object _) => null);
+        }
+        await client.post('/v1/auth/login', {'identifier': 'a', 'password': 'right'});
+      } finally {
+        debugPrint = usual;
+      }
+      expect(lines.where((l) => l.contains('API REQUEST')), isNotEmpty);
+      expect(lines.where((l) => RegExp('s3cret|right|424242').hasMatch(l)), isEmpty);
     });
 
     test('turns the server’s sentence into the exception, and a dead server into a network error', () async {
