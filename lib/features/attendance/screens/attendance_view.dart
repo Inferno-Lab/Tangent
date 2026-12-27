@@ -149,7 +149,7 @@ class _Body extends StatelessWidget {
         Rise(
           index: 1,
           child: Text(
-            'attendance.summary_line'.trp({
+            (SchoolConfig.marksLate || s.lateCount > 0 ? 'attendance.summary_late' : 'attendance.summary_line').trp({
                   'p': '${s.present}',
                   'a': '${s.absent}',
                   'l': '${s.lateCount}',
@@ -176,10 +176,11 @@ class _Body extends StatelessWidget {
                 tile: const _Tile(status: AttendanceStatus.absent, small: true),
                 label: 'attendance.absent'.tr,
               ),
-              _Legend(
-                tile: const _Tile(status: AttendanceStatus.lateArrival, small: true),
-                label: 'attendance.late'.tr,
-              ),
+              if (SchoolConfig.marksLate || s.lateCount > 0)
+                _Legend(
+                  tile: const _Tile(status: AttendanceStatus.lateArrival, small: true),
+                  label: 'attendance.late'.tr,
+                ),
               _Legend(
                 tile: const _Tile(status: AttendanceStatus.holiday, small: true),
                 label: 'attendance.holiday'.tr,

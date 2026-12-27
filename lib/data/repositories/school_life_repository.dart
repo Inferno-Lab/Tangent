@@ -15,10 +15,10 @@ class SchoolLifeRepository {
   Future<MyStaffDay> staffDay() async => MyStaffDay.fromJson(_map(await _r.get('/staff/me')));
 
   /// The member of staff's own service book, newest first.
-  Future<List<ServiceEntry>> serviceBook() async => [for (final e in _list(await _r.get('/staff/service'))) ServiceEntry.fromJson(e)];
+  Future<List<ServiceEntry>> serviceBook() async => [for (final e in _list(await _r.list('/staff/service', of: 'people.serviceBook'))) ServiceEntry.fromJson(e)];
 
   /// The member of staff's own payslips for the months paid, newest first.
-  Future<List<Payslip>> payslips() async => [for (final e in _list(await _r.get('/payslips'))) Payslip.fromJson(e)];
+  Future<List<Payslip>> payslips() async => [for (final e in _list(await _r.list('/payslips', of: 'payroll.appSlips'))) Payslip.fromJson(e)];
 
   Future<MyStaffDay> checkIn({double? lat, double? lng, double? accuracy}) async =>
       MyStaffDay.fromJson(_map(await _r.post('/staff/check-in', {'lat': ?lat, 'lng': ?lng, 'accuracy': ?accuracy})));
@@ -31,7 +31,7 @@ class SchoolLifeRepository {
 
   Future<void> withdrawLeave(String id) => _r.post('/staff/leave/$id/withdraw', const {});
 
-  Future<List<DiaryEntry>> diary(String studentId) async => [for (final e in _list(await _r.get('/diary/student/$studentId'))) DiaryEntry.fromJson(e)];
+  Future<List<DiaryEntry>> diary(String studentId) async => [for (final e in _list(await _r.list('/diary/student/$studentId', of: 'diary'))) DiaryEntry.fromJson(e)];
 
   Future<void> acknowledge(String entryId, String studentId) => _r.post('/diary/$entryId/ack', {'studentId': studentId});
 
@@ -41,20 +41,20 @@ class SchoolLifeRepository {
     return (classes: [for (final c in _list(j['classes'])) DiaryClass.fromJson(c)], kinds: [for (final k in _list(j['kinds'])) (key: '${k['key']}', name: '${k['name']}')]);
   }
 
-  Future<List<DiaryEntry>> classDiary(String classId) async => [for (final e in _list(await _r.get('/diary', query: {'classId': classId}))) DiaryEntry.fromJson(e)];
+  Future<List<DiaryEntry>> classDiary(String classId) async => [for (final e in _list(await _r.list('/diary', of: 'diary', query: {'classId': classId}))) DiaryEntry.fromJson(e)];
 
   Future<void> writeDiary({required String classId, required String date, required String kind, required String text, String? subjectId}) =>
       _r.post('/diary', {'classId': classId, 'date': date, 'kind': kind, 'subjectId': subjectId, 'text': text, 'fileIds': const <String>[], 'remarks': const <Object>[]});
 
   Future<void> removeDiary(String id) => _r.delete('/diary/$id');
 
-  Future<List<FamilyMeeting>> meetings() async => [for (final m in _list(await _r.get('/meetings'))) FamilyMeeting.fromJson(m)];
+  Future<List<FamilyMeeting>> meetings() async => [for (final m in _list(await _r.list('/meetings', of: 'ptm'))) FamilyMeeting.fromJson(m)];
 
   Future<void> book({required String slotId, required String studentId, String? mode}) => _r.post('/meetings/book', {'slotId': slotId, 'studentId': studentId, 'mode': ?mode});
 
   Future<void> cancelBooking(String slotId) => _r.post('/meetings/slots/$slotId/cancel', const {});
 
-  Future<List<TeacherMeeting>> myMeetings() async => [for (final m in _list(await _r.get('/meetings/mine'))) TeacherMeeting.fromJson(m)];
+  Future<List<TeacherMeeting>> myMeetings() async => [for (final m in _list(await _r.list('/meetings/mine', of: 'ptm'))) TeacherMeeting.fromJson(m)];
 
   Future<void> setSlot(String slotId, {bool? closed, String? link}) => _r.patch('/meetings/slots/$slotId', {'closed': ?closed, 'link': ?link});
 
@@ -86,7 +86,7 @@ class SchoolLifeRepository {
   Future<void> cancelInvite(String id) => _r.post('/visitors/$id/cancel', const {});
 
   /// What a child chooses between (subjects, a stream, a club), with what is chosen and whether choosing is open.
-  Future<List<SubjectOption>> options(String studentId) async => [for (final o in _list(await _r.get('/options', query: {'studentId': studentId}))) SubjectOption.fromJson(o)];
+  Future<List<SubjectOption>> options(String studentId) async => [for (final o in _list(await _r.list('/options', of: 'school.options', query: {'studentId': studentId}))) SubjectOption.fromJson(o)];
 
   Future<void> choose({required String optionId, required String studentId, required List<String> choiceIds}) =>
       _r.put('/options/$optionId', {'students': [{'studentId': studentId, 'choiceIds': choiceIds}]});

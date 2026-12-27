@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
@@ -20,6 +21,7 @@ import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart
 import 'package:tangent/features/driver/controllers/driver_controller.dart';
 import 'package:tangent/features/homework/controllers/homework_controller.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
+import 'package:tangent/features/teacher_tools/screens/mark_attendance_view.dart';
 
 import 'support/harness.dart';
 
@@ -164,6 +166,46 @@ void main() {
     }
   });
 
+  testWidgets('the roll call goes through the school’s own marks, and says “late” only where the school marks it', (tester) async {
+    Future<void> use(Object marks) async {
+      final now = Map<String, dynamic>.from(await admin('GET', '/v1/settings') as Map);
+      await admin('PATCH', '/v1/settings', {'expectedVersion': now['version'], 'changes': {'attendance.statuses': marks}});
+      await SchoolConfig.load();
+    }
+
+    await tester.pumpWidget(testApp(home: const SizedBox.shrink()));
+    final me = await real(tester, () => signIn(UserRole.teacher));
+    await real(tester, SchoolConfig.load);
+    final cls = (await real(tester, () => Get.find<DirectoryRepository>().classesForTeacher(me!.id)))!.firstWhere((c) => c.name == person('classTeacher')['class']).id;
+    const was = [
+      {'key': 'present', 'name': 'Present', 'meaning': 'present', 'code': 'P'},
+      {'key': 'absent', 'name': 'Absent', 'meaning': 'absent', 'code': 'A'},
+      {'key': 'late', 'name': 'Late', 'meaning': 'late', 'code': 'L'},
+      {'key': 'leave', 'name': 'On leave', 'meaning': 'leave', 'code': 'V'},
+    ];
+    final roll = await put(tester, () => MarkAttendanceController(classId: cls));
+    List<String> taps(String id, int n) => [for (var i = 0; i < n; i++) (roll..cycle(id)).markOf(id).key];
+    try {
+      await real(tester, roll.load);
+      final id = roll.students.firstWhere((s) => !roll.onLeave.contains(s.id)).id;
+      roll.marks.clear();
+      expect(taps(id, 3), ['absent', 'late', 'present']);
+      await real(tester, () => use([
+        {'key': 'here', 'name': 'Here', 'meaning': 'present', 'code': 'H'},
+        {'key': 'away', 'name': 'Away', 'meaning': 'absent', 'code': 'A'},
+      ]));
+      expect(SchoolConfig.marksLate, isFalse);
+      expect(roll.here, 'here');
+      expect(taps(id, 3), ['away', 'here', 'away']);
+      await tester.pumpWidget(testApp(home: const MarkAttendanceView()));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Away'), findsWidgets);
+      expect(find.text('Late'), findsNothing);
+    } finally {
+      await real(tester, () => use(was));
+    }
+  });
+
   testWidgets('a teacher takes the roll and enters marks for the open exam', (tester) async {
     await tester.pumpWidget(testApp(home: const SizedBox.shrink()));
     final me = await real(tester, () => signIn(UserRole.teacher));
@@ -178,7 +220,7 @@ void main() {
       ..allPresent();
     // Only exceptions are kept; "all present" clears them.
     expect(attendance.marks[studentId], isNull);
-    expect(attendance.present, attendance.students.length);
+    expect(attendance.count('present'), attendance.students.length);
     await real(tester, attendance.submit);
 
     // The exams officer has put the term's next exam in, with the teacher's subject.

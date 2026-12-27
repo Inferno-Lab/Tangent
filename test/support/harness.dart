@@ -67,14 +67,13 @@ Future<void> bootApp() async {
     ..put<SessionBus>(SessionBus(), permanent: true);
 }
 
-/// The app's services and its Remote repositories, talking to the school.
-Future<void> bootLive() async {
+/// The app's services and its Remote repositories, talking to the school; [wrap] stands between them, for a test that needs the
+/// school to answer differently.
+Future<void> bootLive({RemoteDataSource Function(ApiClient client)? wrap}) async {
   await bootApp();
   final storage = Get.find<StorageService>();
-  final remote = Get.put(
-    RemoteDataSource(ApiClient(storage: storage, base: _live['api'] as String, school: _live['school'] as String)),
-    permanent: true,
-  );
+  final client = ApiClient(storage: storage, base: _live['api'] as String, school: _live['school'] as String);
+  final remote = Get.put<RemoteDataSource>(wrap?.call(client) ?? RemoteDataSource(client), permanent: true);
   Get
     ..put<AuthRepository>(AuthRepository(remote), permanent: true)
     ..put<DirectoryRepository>(DirectoryRepository(remote), permanent: true)

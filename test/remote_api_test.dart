@@ -221,7 +221,11 @@ void main() {
     test('the register as the school keeps it (approved leave filled in), and marks sent for their own day', () async {
       final repo = AttendanceRepository(RemoteDataSource(client));
       final roll = await repo.rollCall('cls_8a', '2026-11-24');
-      expect(roll, {'stu_aarav': 'late', 'stu_diya': 'leave', 'stu_ira': null});
+      expect(roll, {
+        'stu_aarav': (mark: 'late', onLeave: false),
+        'stu_diya': (mark: 'leave', onLeave: true),
+        'stu_ira': (mark: null, onLeave: false),
+      });
       expect(fake.seen.last.path, '/v1/f/attendance/roll?classId=cls_8a&date=2026-11-24');
       final queued = await repo.markDay('2026-11-24', {'stu_aarav': 'late', 'stu_diya': 'leave'});
       expect(queued, isFalse);

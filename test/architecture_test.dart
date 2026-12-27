@@ -55,4 +55,17 @@ void main() {
     expect(reads.where((p) => !_readsData.contains(p)), isEmpty, reason: "call the repository from the screen's controller");
     expect(_readsData.where((p) => !reads.contains(p)), isEmpty, reason: 'it no longer reads data: take it off _readsData');
   });
+
+  test('a list of a module is read with list(of:), so a screen that draws on several opens when one is off', () {
+    // Lists every school has, whatever its modules; then two read out of an answer only their own module's screens ask for.
+    const core = {"'/birthdays'", "'/requests'", "'/teachers'", r"'/teachers/$teacherId/classes'", r"'/classes/$classId/students'", r"'/users/$userId/notifications'", r"'/classes/$classId/homework-subjects'", "'/driver/day'", "'/teach/day'"};
+    final bad = <String>[];
+    for (final f in Directory('lib/data/repositories').listSync().whereType<File>()) {
+      final code = f.readAsStringSync();
+      for (final m in RegExp(r'Future<List<[^;]*?_(?:remote|r)\.(get|list)\(\s*([^,)]+)').allMatches(code)) {
+        if (m[1] == 'get' && !core.contains(m[2]!.trim())) bad.add('${f.uri.pathSegments.last}: ${m[2]}');
+      }
+    }
+    expect(bad, isEmpty);
+  });
 }

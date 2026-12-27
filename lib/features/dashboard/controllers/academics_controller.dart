@@ -33,6 +33,9 @@ class AcademicsController extends GetxController with Loadable {
   List<SubjectShelf> shelf = [];
   AttendanceSummary? summary;
   int streak = 0;
+
+  /// Whether the school has marked the child yet: a school with no subjects to show still has this record.
+  bool records = false;
   List<Homework> due = [];
   PeriodSlot? now;
   PeriodSlot? next;
@@ -95,7 +98,11 @@ class AcademicsController extends GetxController with Loadable {
 
       final subjects =
           latestExam?.subjects ??
-          week.expand((d) => d.periods).where((p) => p.kind == PeriodKind.klass).map((p) => p.subject).toSet().toList();
+          // From the lessons; a school without a timetable names its subjects in the homework it sets.
+          {
+            ...week.expand((d) => d.periods).where((p) => p.kind == PeriodKind.klass).map((p) => p.subject),
+            if (week.isEmpty) ...work.map((hw) => hw.subject),
+          }.toList();
       const order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
       shelf = [
         for (final s in subjects)
@@ -126,6 +133,7 @@ class AcademicsController extends GetxController with Loadable {
           }(),
       ];
       if (selected.value >= shelf.length) selected.value = 0;
-    }, isEmpty: () => shelf.isEmpty);
+      records = days.isNotEmpty;
+    }, isEmpty: () => shelf.isEmpty && !records);
   }
 }

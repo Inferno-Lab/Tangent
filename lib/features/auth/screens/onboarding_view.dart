@@ -453,14 +453,13 @@ class _Family extends StatelessWidget {
   }
 }
 
-/// Step three: a class where everyone starts present; two are tapped absent and one late, and the tally follows.
+/// Step three: a class where everyone starts present; two are tapped absent, and the tally follows.
 class _RollCall extends StatelessWidget {
   const _RollCall({required this.t});
 
   final double t;
 
   static const _absent = {6, 13};
-  static const _late = {9};
 
   @override
   Widget build(BuildContext context) {
@@ -469,7 +468,6 @@ class _RollCall extends StatelessWidget {
     final tallies = [
       ('onboarding.tally_present', c.okSoft, c.okText),
       ('onboarding.tally_absent', c.badSoft, c.badText),
-      ('onboarding.tally_late', c.lateSoft, c.lateText),
     ];
     return Padding(
       padding: const EdgeInsets.all(20),
@@ -495,11 +493,11 @@ class _RollCall extends StatelessWidget {
                   for (var i = 0; i < 20; i++)
                     Builder(
                       builder: (context) {
-                        final marked = _absent.contains(i) || _late.contains(i);
+                        final marked = _absent.contains(i);
                         // Marked seats change colour a beat after the class appears, with a small ping.
                         final at = _phase(t, .3 + i * .008, .42 + i * .008);
                         final ping = marked ? math.sin(_phase(t, .4 + i * .008, .55 + i * .008) * math.pi) * .2 : 0.0;
-                        final to = _absent.contains(i) ? c.spectrumFor('red').fill : _late.contains(i) ? c.bright : present;
+                        final to = marked ? c.spectrumFor('red').fill : present;
                         return Transform.scale(
                           scale: 1 + ping,
                           child: Container(

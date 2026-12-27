@@ -13,6 +13,9 @@ import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 
 /// A notice or event category the school keeps (console: Notices / Events → categories), drawn in one of four tones.
+/// One of the school's roll call marks: its key, the school's name for it and what it means (present, absent, late, half_day, leave).
+typedef AttendanceMark = ({String key, String name, String meaning});
+
 class SchoolCategory {
   const SchoolCategory(this.key, this.name, this.tone);
   final String key;
@@ -174,10 +177,22 @@ abstract final class SchoolConfig {
     return houses.firstWhereOrNull((h) => h.key == k || h.name.toLowerCase() == k);
   }
 
+  /// The marks the school's roll call uses (Attendance → Settings), in its order: the key kept, the school's name for it and
+  /// what it means (present, absent, late, half_day, leave).
+  static List<AttendanceMark> get attendanceMarks {
+    final own = [for (final m in _list('attendance.statuses')) (key: '${m['key']}', name: '${m['name']}', meaning: '${m['meaning']}')];
+    return own.isNotEmpty ? own : [for (final m in const ['present', 'absent', 'late']) (key: m, name: 'attendance.$m'.tr, meaning: m)];
+  }
+
+  /// A mark by its key; a meaning's own name ("present") stands for the school's first mark with it, as on the server.
+  static AttendanceMark? markOf(String key) =>
+      attendanceMarks.firstWhereOrNull((m) => m.key == key) ?? attendanceMarks.firstWhereOrNull((m) => m.meaning == key);
+
+  /// Whether the school marks lateness at all: one that marks only present and absent reads "late" nowhere.
+  static bool get marksLate => markOf('late') != null;
+
   /// The school's leave reasons (a school list), each in the reader's language where the school named it there; retired ones are
   /// not offered. A list of plain words (sample content, an older server) reads as it is. The server takes any of these names.
-  /// What the school calls one of its attendance marks ("On leave", "Half day"), by its key; the key itself when unnamed.
-  static String markName(String key) => '${_list('attendance.statuses').firstWhereOrNull((m) => m['key'] == key)?['name'] ?? key}';
 
   static List<String> get leaveReasons => _names('leave.reasons', const ['Other']);
 

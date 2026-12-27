@@ -104,14 +104,9 @@ class ChatListController extends GetxController with Loadable, LiveListen {
     }
     unread.value = unreadBy.values.fold(0, (a, b) => a + b);
     suggested = [];
-    final studentId = Get.find<AuthService>().activeStudentId.value;
-    if (user.role != UserRole.teacher && studentId != null) {
-      final directory = Get.find<DirectoryRepository>();
-      final student = await directory.student(studentId);
+    if (user.role == UserRole.parent || user.role == UserRole.student) {
       final titles = threads.map((t) => t.title).toSet();
-      suggested = (await directory.teachers())
-          .where((t) => t.classIds.contains(student.classId) && !titles.contains(t.name))
-          .toList();
+      suggested = (await Get.find<ChatRepository>().contacts()).where((t) => !titles.contains(t.name)).toList();
     }
   }, isEmpty: () => threads.isEmpty && suggested.isEmpty);
 

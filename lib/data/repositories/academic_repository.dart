@@ -9,9 +9,9 @@ class AttendanceRepository {
   final RemoteDataSource _remote;
 
   Future<List<AttendanceDay>> forStudent(String studentId) async {
-    final json = await _remote.get('/students/$studentId/attendance');
+    final json = await _remote.list('/students/$studentId/attendance', of: 'attendance');
     return [
-      for (final item in json as List)
+      for (final item in json)
         AttendanceDay.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
   }
@@ -31,7 +31,8 @@ class AttendanceRepository {
   Future<Map<String, AttendanceStatus>> todayForClass(
     List<String> studentIds,
   ) async {
-    final json = await _remote.get('/attendance/today', query: {'students': studentIds.join(',')});
+    final json = await _remote.ifOn<dynamic>('attendance', const <String, dynamic>{},
+        () => _remote.get('/attendance/today', query: {'students': studentIds.join(',')}));
     return {
       for (final e in (json as Map).entries)
         e.key as String: attendanceStatusOf(e.value),
@@ -39,10 +40,10 @@ class AttendanceRepository {
   }
 
   /// A class's register for one day as the school keeps it: each student's mark by the school's own key (null: not marked
-  /// yet), with leave the school approved already filled in.
-  Future<Map<String, String?>> rollCall(String classId, String date) async {
+  /// yet), with leave the school approved already filled in and named.
+  Future<Map<String, ({String? mark, bool onLeave})>> rollCall(String classId, String date) async {
     final json = Map<String, dynamic>.from(await _remote.get('/attendance/roll', query: {'classId': classId, 'date': date}) as Map);
-    return {for (final m in (json['marks'] as List? ?? const [])) '${(m as Map)['studentId']}': m['status'] as String?};
+    return {for (final m in (json['marks'] as List? ?? const [])) '${(m as Map)['studentId']}': (mark: m['status'] as String?, onLeave: m['onLeave'] == true)};
   }
 
   /// Marks a class's register for [date], every student by the school's mark key. True when it waits on the phone to be
@@ -59,9 +60,9 @@ class TimetableRepository {
   final RemoteDataSource _remote;
 
   Future<List<TimetableDay>> forClass(String classId) async {
-    final json = await _remote.get('/classes/$classId/timetable');
+    final json = await _remote.list('/classes/$classId/timetable', of: 'timetable');
     return [
-      for (final item in json as List)
+      for (final item in json)
         TimetableDay.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
   }
@@ -73,9 +74,9 @@ class HomeworkRepository {
   final RemoteDataSource _remote;
 
   Future<List<Homework>> forClass(String classId) async {
-    final json = await _remote.get('/classes/$classId/homework');
+    final json = await _remote.list('/classes/$classId/homework', of: 'homework');
     return [
-      for (final item in json as List)
+      for (final item in json)
         Homework.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
   }
@@ -89,11 +90,15 @@ class HomeworkRepository {
     );
   }
 
-  /// The subjects this person may set homework for in a class; null when it is any the class takes (the school's homework.setBy).
-  Future<List<String>?> subjectsFor(String classId) async {
+  /// The subjects this person may set homework for in a class (null: any the class takes; the school's homework.setBy), and
+  /// every subject the class takes, for a school that keeps no timetable to read them from.
+  Future<({List<String>? mine, List<String> takes})> subjectsFor(String classId) async {
     final json = await _remote.get('/classes/$classId/homework-subjects') as Map;
     final subjects = json['subjects'];
-    return subjects == null ? null : [for (final s in subjects as List) s as String];
+    return (
+      mine: subjects == null ? null : [for (final s in subjects as List) s as String],
+      takes: [for (final s in (json['takes'] as List? ?? const [])) s as String],
+    );
   }
 
   Future<Homework?> byId(String id) async {
@@ -146,9 +151,9 @@ class ExamRepository {
   final RemoteDataSource _remote;
 
   Future<List<Exam>> forClass(String classId) async {
-    final json = await _remote.get('/classes/$classId/exams');
+    final json = await _remote.list('/classes/$classId/exams', of: 'exams');
     return [
-      for (final item in json as List)
+      for (final item in json)
         Exam.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
   }
@@ -166,16 +171,16 @@ class ExamRepository {
       _remote.post('/results/$examId/$studentId/recheck', {'subject': subject, 'reason': reason, 'kind': again ? 'reevaluate' : 'verify'});
 
   Future<List<ExamResult>> resultsFor(String studentId) async {
-    final json = await _remote.get('/students/$studentId/results');
+    final json = await _remote.list('/students/$studentId/results', of: 'exams.resultsInApp');
     return [
-      for (final item in json as List)
+      for (final item in json)
         ExamResult.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
   }
 
   /// The years whose result the school has sent out, newest first.
   Future<List<YearResult>> yearsFor(String studentId) async => [
-    for (final item in await _remote.get('/results/year', query: {'studentId': studentId}) as List)
+    for (final item in await _remote.list('/results/year', of: 'exams.reportCards', query: {'studentId': studentId}))
       YearResult.fromJson(Map<String, dynamic>.from(item as Map)),
   ];
 
@@ -196,7 +201,8 @@ class ExamRepository {
   >
   marksDraft(String classId, String subject, {String? examId}) async {
     final json = Map<String, dynamic>.from(
-      await _remote.get('/classes/$classId/marks', query: {'subject': subject, 'examId': ?examId}) as Map,
+      await _remote.ifOn<dynamic>('exams', const <String, dynamic>{},
+          () => _remote.get('/classes/$classId/marks', query: {'subject': subject, 'examId': ?examId})) as Map,
     );
     return (
       marks: {for (final e in (json['marks'] as Map? ?? const {}).entries) e.key as String: e.value as num},
