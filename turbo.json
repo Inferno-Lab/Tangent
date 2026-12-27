@@ -4,6 +4,18 @@
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**"], "env": ["CONSOLE_BASE", "VITE_*"] },
     "typecheck": { "dependsOn": ["^build"], "outputs": [] },
     "test": { "dependsOn": ["^build"], "outputs": [] },
+    // These packages' tests read files outside their package: named here, or a change to one leaves the old pass in the cache.
+    "@tangent/web-ui#test": {
+      "dependsOn": ["^build"], "outputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/*/src/**", "$TURBO_ROOT$/packages/*/src/**", "$TURBO_ROOT$/packages/contracts/i18n/**", "$TURBO_ROOT$/assets/i18n/**", "$TURBO_ROOT$/lib/**", "$TURBO_ROOT$/tools/*.mjs"]
+    },
+    "@tangent/api#test": {
+      "dependsOn": ["^build"], "outputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/*/src/**", "$TURBO_ROOT$/packages/*/src/**", "$TURBO_ROOT$/lib/**", "$TURBO_ROOT$/tools/dataset/**", "$TURBO_ROOT$/docs/API_CONTRACT.md"]
+    },
+    "@tangent/console-api#test": { "dependsOn": ["^build"], "outputs": [], "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tools/dataset/**"] },
+    "@tangent/contracts#test": { "dependsOn": ["^build"], "outputs": [], "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/api/src/**"] },
+    "@tangent/db#test": { "dependsOn": ["^build"], "outputs": [], "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/*/src/**", "$TURBO_ROOT$/packages/integrations/src/**"] },
     "dev": { "cache": false, "persistent": true }
   }
 }
