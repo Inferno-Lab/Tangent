@@ -202,7 +202,8 @@ const admin: Driver = {
     const p = c.payload;
     const plan = await c.db.pool.query<{ limits: { students: number; storageGb: number; smsPerMonth: number } }>('select limits from plans where key = $1', [p.plan.plan]);
     if (!plan.rows[0]) throw new Error(`Plan “${p.plan.plan}” does not exist.`);
-    const ent = { modules: closeModules(p.plan.modules), limits: plan.rows[0].limits, locks: p.plan.locks, overrides: {}, version: 1 };
+    // What the launch wrote stays (its features, its dates): only what the wizard and the plan decide is set again.
+    const ent = { ...c.school.entitlement, modules: closeModules(p.plan.modules), limits: plan.rows[0].limits, locks: p.plan.locks };
     await c.db.pool.query('update schools set entitlement = $2, plan = $3 where id = $1', [c.school.id, JSON.stringify(ent), p.plan.plan]);
     const school = await c.reload();
     const pool = new pg.Pool({ connectionString: unseal(school.dbUrlSealed!, c.env.SECRETS_KEY), max: 2 });

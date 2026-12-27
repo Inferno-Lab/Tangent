@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEFAULT_PLANS } from '@tangent/config-engine';
 import { startHarness, wizardPayload, type Harness } from './harness.js';
 
 let h: Harness;
@@ -140,6 +141,15 @@ describe('the new-school wizard', () => {
     const pub = await h.registry.query('select has_database_privilege(\'public\', $1, \'CONNECT\') ok', [dbname]);
     expect(pub.rows[0].ok).toBe(false);
   });
+  it('starts a school without the features its plan leaves out', async () => {
+    const plan = { key: 'small', name: 'Small', perStudentYear: 100, modules: ['people', 'attendance', 'fees', 'notices', 'timetable'], features: { 'fees.onlinePayment': false }, limits: { students: 500, storageGb: 5, smsPerMonth: 100 } };
+    expect((await h.c('POST', '/console/v1/plans', { token: t, body: plan })).status).toBe(200);
+    const run = await launch(wizardPayload('smallschool', { plan: { plan: 'small', modules: plan.modules, addOns: [], locks: [], students: 100 } }));
+    expect(run.status).toBe('succeeded');
+    const cfg = (await h.s('GET', '/v1/config', { school: 'smallschool', token: await h.schoolSignIn('smallschool') })).json;
+    expect(cfg.modules).toContain('fees');
+    expect(cfg.features).not.toContain('fees.onlinePayment');
+  }, 120_000);
   it('refuses a taken address and a second setup of the same school', async () => {
     const r = await h.c('POST', '/console/v1/wizard/launch', { token: t, body: { payload: wizardPayload('freshschool') } });
     expect(r.status).toBe(400);
@@ -283,8 +293,10 @@ describe('error reports', () => {
 describe('plans', () => {
   it('lists each plan with the features it leaves out, and a new school takes them', async () => {
     const plans = (await h.c('GET', '/console/v1/plans', { token: t })).json;
-    expect(plans.map((p: { key: string }) => p.key)).toEqual(['starter', 'standard', 'premium']);
-    for (const p of plans) expect(p.features).toEqual({});
+    // Only Tangent's own plans: another test here makes one more.
+    const own = plans.filter((p: { key: string }) => DEFAULT_PLANS.some((d) => d.key === p.key));
+    expect(own.map((p: { key: string }) => p.key).sort()).toEqual(DEFAULT_PLANS.map((d) => d.key).sort());
+    for (const p of own) expect(p.features).toEqual({});
   });
 });
 
