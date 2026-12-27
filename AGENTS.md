@@ -34,6 +34,7 @@ node tools/check-pages.mjs          # every page at 390 and 1440, in parallel: e
                                     #   inside those; --as all|librarian,…: as those people, whose forms the principal cannot open)
 node tools/e2e-flows.mjs            # 74 browser flows (re-run dev-reset first; it changes data; ONLY="text" runs some)
 node tools/check-roles.mjs          # the admin as every starting role: each menu opens cleanly, nothing else opens (read-only)
+node tools/check-modules.mjs        # the admin with each module off in turn, then every feature, then all: every page still opens (puts the school's modules back)
 ```
 
 ### Platform rules that have bitten us
@@ -171,7 +172,7 @@ request, and GitHub's branch rule on `main`.
   catalogues, `assets/i18n/en.json`) goes in the same commit as the source that changes it.
 - **Checks come in three tiers.** While working: the narrowest check for what you touched (one test file, `ONLY="…"` flows,
   `node tools/check-pages.mjs --changed`). Before every push: `pnpm check`, which the pre-push hook runs; it checks only what the
-  change reaches (minutes, not the hour the full suite used to take). On the pull request: CI runs everything, six jobs side
+  change reaches (minutes, not the hour the full suite used to take). On the pull request: CI runs everything, seven jobs side
   by side. CI confirms; it is not where you find out whether something works.
 - **Push only what passed `pnpm check`.** `git push --no-verify` is for a docs-only change when the checks cannot run, never to
   get a red change out. Nothing is pushed to `main`: every change is a pull request.

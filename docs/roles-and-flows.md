@@ -70,4 +70,5 @@ levels, not jobs.
 | `packages/config-engine/src/modules.test.ts` (every module says how its work flows) | a built module has no flows; a permission, request or message serves no flow; a page is opened by a permission no flow uses; a flow names another module's permission, request or message |
 | `apps/api/test/roles.test.ts` | a starting role gets work that is not its job, a request goes to the wrong person, an answer carries what the role may not see |
 | `tools/check-roles.mjs` (CI, every page job) | for any starting role, a page on their menu has a refused or failing request, an error or nothing to show, or a page not on their menu opens |
+| `tools/check-modules.mjs` (CI, a job of its own) | with any one module off, every feature off, or every module off, a page still on the menu asks for what the school does not have, throws or shows nothing; `test/modules_off_test.dart` is the app's half |
 | `tools/check-pages.mjs` | the usual layout, overflow and error checks, as the principal |
