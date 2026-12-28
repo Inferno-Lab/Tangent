@@ -3,7 +3,7 @@
 // they would use it (docs/roles-and-flows.md):
 //   - every page and tab on their menu opens with no request refused or failing and no error in the page, and shows something;
 //   - every page and tab not on their menu (its address typed in) shows them nothing of it: they are turned away or sent to the
-//     page's first tab;
+//     page's first tab; a role the school keeps to the app is turned away at sign-in;
 //   - on every page on their menu, the fields and what is beside them line up (the `fields` scan): a form only some roles can
 //     edit (the accountant's fee heads) is checked as the person who sees it.
 // A role that is asked to do what it may not, or sees what it should not, fails the run. Needs the server and the admin running
@@ -26,8 +26,17 @@ let failed = 0;
 // A few people at a time: twelve browsers at once on a dev server measured pages before they had decided.
 const queue = [...people];
 const walk = async ([key, person]) => {
-  const signed = await adminKey(SCHOOL, person);
-  const shell = await call('/v1/shell', { token: signed[2], school: SCHOOL });
+  let signed, shell;
+  // A school may keep a role to the app (a preschool's teachers): the web must turn them away, and say where they work.
+  // (At sign-in, or at the first request with a session kept from the app.)
+  try {
+    signed = await adminKey(SCHOOL, person);
+    shell = await call('/v1/shell', { token: signed[2], school: SCHOOL });
+  } catch (e) {
+    if (!/works in the school’s app/.test(e.message)) throw e;
+    console.log(`✓ ${key} (${person.name}): works in the app, turned away from the admin`);
+    return;
+  }
   const mine = [...new Set(shell.menu.flatMap((g) => g.pages.flatMap((p) => [p.href, ...(p.tabs ?? []).map((x) => x.href)])))];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await signInContext(ctx, signed);

@@ -4,7 +4,8 @@
 // principal signs in to the admin (the temporary password and the code from the Test inbox), sends the photo and report-card
 // zips, and the staff a tester signs in as get the test password (TEST_PASSWORD) through "Forgot it?".
 // Used by tools/dev-reset.sh, CI's browser flows and the app's tests.
-// Usage: node tools/dataset/load.mjs [--today 2026-11-20]   (API, BOOTSTRAP_EMAIL, BOOTSTRAP_PASSWORD, DEMO_CODE, TEST_PASSWORD from the env)
+// Usage: node tools/dataset/load.mjs [--today 2026-11-20] [--school little-lanterns]   (the preschool; without it, Sunrise Valley) (API, BOOTSTRAP_EMAIL, BOOTSTRAP_PASSWORD, DEMO_CODE, TEST_PASSWORD from the env)
+import { generatePreschool } from './preschool.mjs';
 import { generateSchool } from './school.mjs';
 import { asUpload } from './build.mjs';
 import { API, STAFF_PASSWORD, authenticatorCode, call, codeIn, consoleSignIn, familySignIn, fromApp, newMessage, saveManifest, setPassword, staffSignIn } from './session.mjs';
@@ -13,7 +14,7 @@ const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); r
 const today = arg('today', undefined);
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-const { manifest, files } = generateSchool({ today });
+const { manifest, files } = (arg('school', 'sunrise-valley') === 'little-lanterns' ? generatePreschool : generateSchool)({ today });
 const s = manifest.school;
 const principal = manifest.people.principal;
 
@@ -26,12 +27,13 @@ if ((await call(`/console/v1/schools?query=${s.slug}`, { token: ct })).some((x) 
 }
 const cell = (await call('/console/v1/cells', { token: ct }))[0];
 const payload = {
-  basics: { name: s.name, shortName: s.shortName, slug: s.slug, board: s.board, address: s.address, city: s.city, contactName: s.contactName, contactPhone: s.contactPhone, contactEmail: s.contactEmail, taxNumber: '', language: s.language, country: s.country, timezone: s.timezone, locale: s.locale, currency: s.currency },
-  plan: { plan: 'premium', modules: manifest.modules, addOns: [], locks: [], students: 1200 },
+  basics: { schoolType: manifest.type ?? 'school', name: s.name, shortName: s.shortName, slug: s.slug, board: s.board, address: s.address, city: s.city, contactName: s.contactName, contactPhone: s.contactPhone, contactEmail: s.contactEmail, taxNumber: '', language: s.language, country: s.country, timezone: s.timezone, locale: s.locale, currency: s.currency },
+  plan: { plan: manifest.plan ?? 'premium', modules: manifest.modules, features: manifest.features ?? {}, addOns: [], locks: [], students: manifest.students ?? 1200 },
+  classes: { rows: manifest.classes ?? [] },
   branding: { color: s.color, logoText: s.logoText, appName: s.appName, tagline: s.tagline },
   placement: { target: cell.target, cell: cell.key, addressing: 'path', customDomain: '' },
-  admin: { name: principal.name, email: principal.email, phone: principal.phone, invite: 'email', roles: ['principal'] },
-  data: { start: 'import' },
+  admin: { name: principal.name, email: principal.email, phone: principal.phone, invite: 'email', roles: ['principal'], ...manifest.post },
+  data: { start: manifest.start ?? 'import' },
 };
 const { message: welcome, result: run } = await newMessage(s.slug, [principal.email], /temporary password/, async () => {
   const r = await call('/console/v1/wizard/launch', { body: { payload }, token: ct });
@@ -47,7 +49,11 @@ const id = (await call(`/console/v1/schools?query=${s.slug}`, { token: ct })).fi
 
 // What Tangent sets for the school before its files come in.
 const config = await call(`/console/v1/schools/${id}/config`, { token: ct });
-await call(`/console/v1/schools/${id}/config`, { method: 'PATCH', body: { expectedVersion: config.version, changes: manifest.settings, note: 'Before moving in' }, token: ct });
+if (Object.keys(manifest.settings).length) await call(`/console/v1/schools/${id}/config`, { method: 'PATCH', body: { expectedVersion: config.version, changes: manifest.settings, note: 'Before moving in' }, token: ct });
+// The two test schools belong to one owner, so each sees the other under Branches.
+await call(`/console/v1/schools/${id}/details`, { method: 'PATCH', body: { contact: { name: s.contactName, phone: s.contactPhone, email: s.contactEmail }, board: s.board, group: 'Tangent test schools' }, token: ct });
+// Live tracking of the van is paused for every school; the console lifts it for one that runs it (the preschool's office does).
+for (const key of manifest.lift ?? []) await call(`/console/v1/flags/kill.${key}`, { method: 'PUT', body: { enabled: false, schoolId: id, label: 'Lifted for this school' }, token: ct });
 
 for (const f of files.filter((x) => x.kind)) {
   const input = { kind: f.kind, csv: asUpload(f), fileName: f.name };
@@ -94,6 +100,7 @@ const staff = Object.entries(manifest.people).filter(([k, p]) => k !== 'principa
 for (const p of staff) await setPassword(s.slug, p);
 // What the principal sets in the admin once the files are in: the wing the coordinator looks after (a staff record, not a file).
 const { coordinator } = manifest.people;
+const preschool = s.slug === 'little-lanterns';
 // The principal signs in again (the password change ended the moving-in session).
 const head = (await staffSignIn(s.slug, principal, { fresh: true })).accessToken;
 if (coordinator?.looksAfter) {
@@ -108,7 +115,57 @@ if (coordinator?.looksAfter) {
 const day = (n) => new Date(Date.now() + n * 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
 const tryDays = async (from, to, make) => { for (let n = from; n <= to; n++) if (await make(day(n)).then(() => true, () => false)) return day(n); return null; };
 const done = [];
-{
+if (preschool) {
+  const { classTeacher, parentOfTwo, parentOfOne } = manifest.people;
+  const as = (token) => ({ token: token.accessToken, school: s.slug });
+  // A preschool's teachers work in the app: the web admin is the office's.
+  const teacher = await staffSignIn(s.slug, classTeacher, { client: 'mobile' });
+  const cls = (await call('/v1/classes', as({ accessToken: head }))).find((c) => c.name === classTeacher.class)?.id;
+  if (await tryDays(0, 0, (d) => call('/v1/f/diary', { body: { classId: cls, date: d, kind: 'note', subjectId: null, text: 'We are painting leaves this week. Please send an old T-shirt.', fileIds: [] }, ...as(teacher) }))) done.push('a note in the diary');
+  await call('/v1/notices', { body: { title: 'Grandparents’ day', body: 'Grandparents are invited for songs and snacks next Friday from 11 am.', audience: 'everyone', publish: true }, ...as({ accessToken: head }) }).then(() => done.push('notice'), () => undefined);
+  const parent = await familySignIn(s.slug, parentOfTwo);
+  const me = await call('/v1/f/me', as(parent));
+  if (await tryDays(7, 20, (d) => call('/v1/f/leave', { body: { studentId: me.childIds[0], from: d, to: d, reason: 'Family function' }, ...as(parent) }))) done.push('a family’s leave request');
+  await familySignIn(s.slug, parentOfOne);
+  // The preschool's own days: this week's topics, two weeks of reports, a term's progress, health, daycare, the menu and stock.
+  const office = as({ accessToken: head }), put = (path, body, who = office) => call(path, { method: 'PUT', body, ...who });
+  const [classes, subjects, roll] = await Promise.all([call('/v1/classes', office), call('/v1/subjects', office), call(`/v1/students?classId=${cls}&limit=100`, office)]);
+  const kids = roll.items ?? roll, month = [`${day(0).slice(0, 8)}01`, day(20)];
+  const areas = { Language: ['The sound of S', 'Rhymes about rain'], Numbers: ['Counting to twenty', 'Big, bigger, biggest'], 'Art and music': ['Leaf prints'], 'Motor skills': ['Walking on a line'] };
+  for (const [name, titles] of Object.entries(areas)) {
+    await call('/v1/syllabus', { body: { classIds: classes.map((c) => c.id), subjectId: subjects.find((x) => x.name === name).id, titles, unit: 'The rainy season', from: month[0], to: month[1] }, ...office });
+  }
+  const topics = (await call('/v1/f/syllabus/week', as(teacher))).topics.filter((t) => t.classId === cls);
+  if (topics[0]) await call(`/v1/f/syllabus/${topics[0].id}/mark`, { body: { state: 'done', note: 'Everyone brought a word from home.' }, ...as(teacher) });
+  done.push('topics');
+  let reports = 0;
+  for (let n = -14; n <= 0; n++) {
+    const rows = kids.map((k, i) => ({ studentId: k.id, values: { meals: ['Ate everything', 'Ate some'][(i + n + 20) % 3 ? 0 : 1], nap: ['Slept well', 'Slept a little', 'Did not sleep'][(i + n + 20) % 3], mood: ['Happy', 'Calm', 'Tired'][(i + n + 20) % 4 % 3], activity: 'Clay animals and a story about a kite' }, ...(i % 4 ? {} : { note: 'Helped a friend with the blocks.' }) }));
+    if ([0, 6].includes(new Date(`${day(n)}T00:00:00Z`).getUTCDay())) continue;
+    if (await put('/v1/f/daily/class', { classId: cls, date: day(n), rows }, as(teacher)).then(() => call('/v1/f/daily/class/send', { body: { classId: cls, date: day(n) }, ...as(teacher) })).then(() => true, () => false)) reports++;
+  }
+  if (reports) done.push(`${reports} daily reports`);
+  const page = await call(`/v1/progress?classId=${cls}`, office);
+  await put('/v1/f/progress/class', { classId: cls, termId: page.termId, rows: kids.map((k, i) => ({ studentId: k.id, ratings: Object.fromEntries(page.skills.map((x, j) => [x.key, page.levels[(i + j) % page.levels.length].key])), remark: 'Curious and kind. Loves a story and asks good questions about it.' })) }, as(teacher));
+  await call('/v1/f/progress/notes', { body: { studentId: kids[0].id, on: day(0), skill: page.skills[7].key, text: 'Counted the steps to the garden and back, all eighteen.' }, ...as(teacher) });
+  await call('/v1/progress/send', { body: { classId: cls, termId: page.termId }, ...office });
+  done.push('progress cards');
+  await call('/v1/health/notes', { body: { studentId: kids[1].id, kind: 'allergy', text: 'Peanuts', action: 'Give the syrup in the bag and call the parents.' }, ...office });
+  await call('/v1/health/notes', { body: { studentId: me.childIds[0], kind: 'food', text: 'No eggs', action: '' }, ...office });
+  await call('/v1/f/health/medicine', { body: { studentId: me.childIds[0], name: 'Cough syrup', dose: '5 ml after the snack', times: ['11:00'], from: day(0), to: day(3), reason: 'A cough since Sunday' }, ...as(parent) });
+  await call('/v1/f/health/accidents', { body: { studentId: kids[2].id, at: new Date(Date.now() - 3_600_000).toISOString(), place: 'Playground', what: 'Slipped by the swing and grazed a knee.', done: 'Washed it and put on a plaster.' }, ...as(teacher) });
+  await put('/v1/health/checkups', { classId: cls, on: day(0), rows: kids.map((k, i) => ({ studentId: k.id, values: { height: String(98 + i), weight: String(14 + (i % 4)) } })) });
+  done.push('health');
+  for (const [i, k] of kids.slice(0, 3).entries()) await call('/v1/daycare/bookings', { body: { studentId: k.id, plan: i ? 'half' : 'full', from: month[0], days: ['mon', 'tue', 'wed', 'thu', 'fri'] }, ...office });
+  await call('/v1/f/daycare/bookings', { body: { studentId: me.childIds[0], plan: 'half', from: day(1), days: ['mon', 'wed', 'fri'] }, ...as(parent) }).catch(() => undefined);
+  const monday = -((new Date(`${day(0)}T00:00:00Z`).getUTCDay() + 6) % 7);
+  await put('/v1/menu', { days: [['Poha', 'Dal rice'], ['Banana and milk', 'Vegetable pulao'], ['Upma', 'Roti and potato'], ['Idli', 'Curd rice'], ['Fruit bowl', 'Khichdi']].map(([snack, lunch], i) => ({ date: day(monday + i), meals: { snack, lunch } })) });
+  for (const [name, kind, unit, price, lowAt, qty] of [['Activity kit', 'kit', 'sets', 1200, 5, 40], ['Uniform T-shirt', 'uniform', 'pieces', 350, 10, 8], ['Crayons', '', 'boxes', 0, 10, 60]]) {
+    const { id: itemId } = [await call('/v1/stock/items', { body: { name, kind, unit, price, lowAt }, ...office })].flat().find((x) => x.name === name);
+    await call('/v1/stock/count', { body: { itemId, qty, note: 'Counted at the start of term' }, ...office });
+  }
+  done.push('daycare, the menu and stock');
+} else {
   const { classTeacher, mathsTeacher, frontDesk, parentOfTwo } = manifest.people;
   const as = (token) => ({ token: token.accessToken, school: s.slug });
   const teacher = await staffSignIn(s.slug, classTeacher);
@@ -128,6 +185,15 @@ const done = [];
   const desk = await staffSignIn(s.slug, frontDesk);
   const host = (await call('/v1/staff', as(desk))).find((x) => x.email === classTeacher.email)?.id ?? null;
   if (await tryDays(1, 10, (d) => call('/v1/visitors', { body: { name: 'Ruth Okafor', phone: '', purpose: 'meeting', hostId: host, expectedOn: d }, ...as(desk) }))) done.push('a visitor expected');
+  // The modules a school may add to those its files filled: a term's science topics, what a teacher must know, and the store.
+  const office = as(await staffSignIn(s.slug, manifest.people.office));
+  await call('/v1/syllabus', { body: { classIds: [cls('8 A'), cls('8 B')], subjectId: science, titles: ['Reflection of light', 'The human eye', 'Shadows and eclipses'], unit: 'Light', from: `${day(0).slice(0, 8)}01`, to: day(20) }, ...as(teacher) });
+  await call('/v1/health/notes', { body: { studentId: me.childIds[0], kind: 'allergy', text: 'Penicillin', action: 'Tell the hospital and call the parents.' }, ...office });
+  for (const [name, kind, unit, price, lowAt, qty] of [['Science notebook', '', 'pieces', 60, 50, 240], ['Tie', 'uniform', 'pieces', 180, 20, 12]]) {
+    const { id: itemId } = [await call('/v1/stock/items', { body: { name, kind, unit, price, lowAt }, ...office })].flat().find((x) => x.name === name);
+    await call('/v1/stock/count', { body: { itemId, qty, note: 'Counted at the start of term' }, ...office });
+  }
+  done.push('topics, health and stock');
 }
 console.log(`  School life: ${done.join(', ') || 'nothing (the school is closed these days)'}`);
 console.log(`${s.name} has moved in (run ${run.id}): ${manifest.expect.students} students, ${manifest.expect.staff} staff. Staff a tester signs in as use TEST_PASSWORD; families set a password with “Forgot it?” and the code from the console's Test inbox.`);

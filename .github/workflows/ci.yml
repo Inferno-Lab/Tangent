@@ -83,6 +83,9 @@ jobs:
         run: bash tools/dev-reset.sh
       - run: node tools/dataset/app-sessions.mjs
       - run: flutter test
+      # The preschool, a school of the other kind: its own modules, roles and pages of a young child's day.
+      - run: SCHOOL=little-lanterns node tools/dataset/app-sessions.mjs
+      - run: flutter test --dart-define=TEST_SCHOOL=little-lanterns test/preschool_test.dart test/screens_smoke_test.dart
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -114,6 +117,8 @@ jobs:
       - name: The server serves the built admin and console
         run: for u in / /s/sunrise-valley /console/ /console/schools /theme.js /console/theme.js; do curl -sf -o /dev/null http://127.0.0.1:4000$u || { echo "GET $u failed"; tail -20 /tmp/server.log; exit 1; }; done
       - run: node tools/e2e-flows.mjs /tmp/e2e
+      # The preschool's office at work, in the console's own preschool set-up.
+      - run: node tools/e2e-preschool.mjs /tmp/e2e
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -145,6 +150,8 @@ jobs:
       - run: node tools/check-pages.mjs --full --workers 4
       # Every page's popups (dialogs and drawers it opens) at a desktop, a tablet and a phone: their fields line up.
       - run: node tools/check-pages.mjs --popups --sizes 1440x900,768x1024,390x844 --light --workers 4
+      # A preschool's admin: its own modules, words and settings, with every popup.
+      - run: SCHOOL=little-lanterns node tools/check-pages.mjs --only admin --popups --sizes 1440x900,390x844 --workers 4
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -173,6 +180,7 @@ jobs:
         run: bash tools/dev-reset.sh
       # The admin as every starting role: what is on each menu opens cleanly, nothing else opens (docs/roles-and-flows.md).
       - run: node tools/check-roles.mjs
+      - run: SCHOOL=little-lanterns node tools/check-roles.mjs
       # The forms only some people can open (the librarian's Issue, the accountant's Collect), opened by them, and what opens inside them.
       - run: node tools/check-pages.mjs --only admin --as all --popups --deep --sizes 1440x900,390x844 --light --workers 4
       # Hindi and Gujarati: no English left, and the longer words fit.
@@ -202,7 +210,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - name: Start the database and the server, and move Sunrise Valley in from its files
         run: bash tools/dev-reset.sh
-      # A school has the modules it chose: each one taken away in turn, then every feature, then all of them.
+      # A school has the modules it chose: each one taken away in turn, then each feature, then all of them.
       - run: node tools/check-modules.mjs
 
   passed:

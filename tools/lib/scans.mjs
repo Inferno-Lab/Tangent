@@ -344,6 +344,11 @@ export const emptysize = () => {
     .filter((e) => !e.closest('.mod, .drw, .sheet, dialog, [role=dialog], .popm') && !e.parentElement?.closest('.es-host'))
     .map((e) => (e.matches('.es-host') ? e.shadowRoot?.querySelector('.es') ?? e : e))
     .filter((e) => e.getBoundingClientRect().height > 0);
+  // A page or tab whose only card holds nothing but a small note is an empty page drawn at a card's size: EmptyState or EmptyCard.
+  const shown = [...document.querySelectorAll('.card, .cc, .es-host, article.es')].filter((e) => !e.closest('.mod, .drw, .sheet, dialog, [role=dialog], .popm') && !e.parentElement?.closest('.card, .cc, .es-host') && e.getBoundingClientRect().height > 0);
+  const note = shown.length === 1 && shown[0].matches('.card') && shown[0].querySelectorAll('.en').length === 1 ? shown[0].querySelector('.en') : null;
+  const rest = note ? [...shown[0].children].filter((e) => !e.matches('.ch')).map((e) => e.innerText).join('').replace(note.innerText, '').trim() : 'x';
+  if (note && !rest) out.push(`“${note.querySelector('b')?.textContent}” is all this page has, in a small card: draw it as EmptyState or EmptyCard`);
   if (cards.length && !(min > 0)) return ['--es-min is not set: empty states have no shared size (packages/web-ui/src/empty.css)'];
   for (const e of cards) {
     const h = e.getBoundingClientRect().height;

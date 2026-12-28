@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Every school has its own modules, so the admin must open whatever is off: this takes one module after another away from the
-// test school, then every feature, then every module at once, and opens each page and tab still on the principal's menu. A page
+// test school, then each feature (one of every module in a round, so none hides behind another of its own module), then every
+// feature, then every module at once, and opens each page and tab still on the principal's menu. A page
 // that asks the server for what the school does not have (423), throws, or shows nothing fails the run. The school's own modules
 // come back at the end, however the run ends. The app's half of this check is test/modules_off_test.dart.
 //   node tools/check-modules.mjs                   every module
-//   node tools/check-modules.mjs exams,timetable   only those (`features` and `all` name the last two runs)
+//   node tools/check-modules.mjs exams,timetable   only those (`round1`… are the features in turn, `features` and `all` the last two runs)
 import { createRequire } from 'node:module';
 import { chromium } from '@playwright/test';
 import { CORE_MODULES, MODULES, closeModules } from '../packages/config-engine/dist/index.js';
@@ -27,8 +28,10 @@ const give = async (ent) => {
 
 const live = MODULES.filter((m) => m.state === 'live' && !CORE_MODULES.includes(m.key));
 const features = Object.fromEntries(MODULES.flatMap((m) => m.features.map((f) => [f.key, false])));
+const built = MODULES.map((m) => m.features.filter((f) => f.state !== 'planned').map((f) => f.key));
 const runs = [
   ...live.map((m) => [m.key, { ...was, modules: closeModules(was.modules.filter((k) => k !== m.key)) }]),
+  ...Array.from({ length: Math.max(...built.map((fs) => fs.length)) }, (_, i) => [`round${i + 1}`, { ...was, features: { ...was.features, ...Object.fromEntries(built.flatMap((fs) => (fs[i] ? [[fs[i], false]] : []))) } }]),
   ['features', { ...was, features }],
   ['all', { ...was, modules: closeModules([]) }],
 ].filter(([name]) => !only || only.includes(name));
@@ -63,7 +66,8 @@ try {
     }));
     await ctx.close();
     if (out.length) failed++;
-    console.log(`${out.length ? '✗' : '✓'} without ${name}: ${count} pages and tabs, ${Math.round((Date.now() - t0) / 1000)} s${out.length ? `\n   ${out.join('\n   ')}` : ''}`);
+    const what = name.startsWith('round') ? built.map((fs) => fs[Number(name.slice(5)) - 1]).filter(Boolean).join(', ') : name;
+    console.log(`${out.length ? '✗' : '✓'} without ${what}: ${count} pages and tabs, ${Math.round((Date.now() - t0) / 1000)} s${out.length ? `\n   ${out.join('\n   ')}` : ''}`);
   }
 } finally {
   await give(was);
