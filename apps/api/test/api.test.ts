@@ -127,7 +127,7 @@ describe('sign-in', () => {
     expect(r.headers['x-content-type-options']).toBe('nosniff');
     expect(r.headers['referrer-policy']).toBe('no-referrer');
     expect(String(r.headers['content-security-policy'] ?? '')).toMatch(/frame-ancestors 'none'/);
-    expect(String(r.headers['permissions-policy'] ?? '')).toMatch(/camera=\(\)/);
+    expect(String(r.headers['permissions-policy'] ?? '')).toMatch(/microphone=\(\)/);
   });
   it('needs a known school and a token', async () => {
     expect((await h.call('GET', '/v1/me', { school: 'no-such-school' })).status).toBe(404);

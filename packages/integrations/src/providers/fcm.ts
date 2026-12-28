@@ -36,6 +36,7 @@ export const fcm: Adapter = {
     const auth = `Bearer ${await accessToken(c)}`;
     const failedTokens: string[] = [];
     let sent = 0;
+    let refused: unknown;
     // ponytail: one request per token, fine for a school's few hundred phones; batch through topics if a send reaches thousands.
     for (const token of m.tokens) {
       try {
@@ -45,9 +46,11 @@ export const fcm: Adapter = {
         });
         sent++;
       } catch (e) {
-        if (e instanceof ProviderError && e.permanent) failedTokens.push(token); else throw e;
+        // Only 404 means the app is gone from that phone; a wrong key or “too many at once” is about us, and the phone stays registered.
+        if (e instanceof ProviderError && e.message.startsWith('404')) failedTokens.push(token); else refused = e;
       }
     }
+    if (!sent && !failedTokens.length && refused) throw refused;
     return { sent, failedTokens };
   },
   async test(c) {

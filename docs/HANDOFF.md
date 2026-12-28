@@ -534,7 +534,7 @@ code needs to know. School migrations `0095` to `0125`, registry `0032`.
 ## School types and preschools (27 and 28 December 2026)
 
 What was built, and what waits for the owner, is at the top of [`preschool-plan.md`](preschool-plan.md); this is what someone
-changing the code needs to know. School migrations `0126` to `0134`, registry `0033` to `0039`.
+changing the code needs to know. School migrations `0127` to `0135`, registry `0033` to `0039`.
 
 - **A type is a starter pack, not a mode.** It fills in modules, features, settings, classes, subjects, the day and roles when a
   school is set up. Nothing afterwards asks for it: `rules.test.ts` fails on code outside the packs, the wizard and Blueprints that

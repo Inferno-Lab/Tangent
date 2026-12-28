@@ -29,6 +29,9 @@ export const googleMaps: Adapter = {
   async test(c) {
     try {
       const r = await googleMaps.maps!.eta(c, A, B);
+      // Each is an API of its own in Google Cloud: one left off fails only when someone places a stop or opens a route.
+      await googleMaps.maps!.geocode(c, 'Shivajinagar, Pune').catch((e: Error) => { throw new Error(`Finding a place does not work (turn on the Geocoding API). ${e.message}`); });
+      await call((await googleMaps.maps!.staticMap(c, [A]))!).catch((e: Error) => { throw new Error(`Drawing a map does not work (turn on the Maps Static API). ${e.message}`); });
       return { ok: true, detail: `Shivajinagar to Swargate: ${r.minutes} minutes, ${(r.meters / 1000).toFixed(1)} km.` };
     } catch (e) {
       return { ok: false, detail: (e as Error).message };

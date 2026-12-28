@@ -99,7 +99,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      # The host the server names in its own links (API_BASE_URL), so files it serves, like student photos, are its own origin.
+      # Not the address the server names in its own links (API_BASE_URL, set below): files then go to and come from another address
+      # than the page's, as with a real storage provider, so a page that may not reach it fails here and not at a school.
       ADMIN: http://localhost:4000
       CONSOLE: http://localhost:4000/console
     steps:
@@ -113,7 +114,7 @@ jobs:
       - run: CONSOLE_BASE=/console/ pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - name: Start the database and the server, and move Sunrise Valley in from its files
-        run: bash tools/dev-reset.sh
+        run: sed 's#^API_BASE_URL=.*#API_BASE_URL=http://127.0.0.1:4000#' .env.example > .env && bash tools/dev-reset.sh
       - name: The server serves the built admin and console
         run: for u in / /s/sunrise-valley /console/ /console/schools /theme.js /console/theme.js; do curl -sf -o /dev/null http://127.0.0.1:4000$u || { echo "GET $u failed"; tail -20 /tmp/server.log; exit 1; }; done
       - run: node tools/e2e-flows.mjs /tmp/e2e

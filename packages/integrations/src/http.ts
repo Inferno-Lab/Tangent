@@ -37,19 +37,19 @@ export async function callPublic(url: string, init: RequestInit & { retries?: nu
 }
 
 /**
- * Every call to a provider: a 10 second limit, two retries with backoff on network errors and 5xx answers, never on a 4xx
- * (a refusal will not change by asking again). The provider's own words come back in the error.
+ * Every call to a provider: a 10 second limit (longer for a big file), two retries with backoff on network errors and 5xx answers,
+ * never on a 4xx (a refusal will not change by asking again, except “too many at once”, which a queued message tries later). The provider's own words come back in the error.
  */
-export async function call(url: string, init: RequestInit & { retries?: number } = {}): Promise<{ status: number; text: string; json: any }> {
+export async function call(url: string, init: RequestInit & { retries?: number; timeout?: number } = {}): Promise<{ status: number; text: string; json: any }> {
   const retries = init.retries ?? 2;
   for (let attempt = 0; ; attempt++) {
     try {
-      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) });
+      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(init.timeout ?? 10_000) });
       const text = await res.text();
       let json: any = null;
       try { json = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
       if (res.status >= 500 && attempt < retries) { await wait(attempt); continue; }
-      if (res.status >= 400) throw new ProviderError(`${res.status}: ${reason(json, text)}`, res.status < 500);
+      if (res.status >= 400) throw new ProviderError(`${res.status}: ${reason(json, text)}`, res.status < 500 && res.status !== 429);
       return { status: res.status, text, json };
     } catch (err) {
       if (err instanceof ProviderError) throw err;

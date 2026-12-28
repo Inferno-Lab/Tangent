@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { AppModule, loadEnv as loadApiEnv } from '@tangent/api';
+import { AppModule, HubService, loadEnv as loadApiEnv } from '@tangent/api';
 import { ConsoleModule, loadEnv as loadConsoleEnv, prepareRegistry } from '@tangent/console-api';
 import { ApiExceptionFilter, fastifyOptions, registerHttp } from '@tangent/nest-kit';
 import { poolManagerFromEnv, Registry } from '@tangent/tenancy';
@@ -31,7 +31,7 @@ const app = await NestFactory.create<NestFastifyApplication>(ServerModule, new F
   rawBody: true,
 });
 app.useGlobalFilters(new ApiExceptionFilter());
-await registerHttp(app, apiEnv);
+await registerHttp(app, apiEnv, () => app.get(HubService).hub.storageOrigins());
 // The console on its own address (CONSOLE_HOST), so the admin's address never carries the console's session (host-gate.ts).
 const consoleHost = process.env.CONSOLE_HOST?.trim() || undefined;
 app.getHttpAdapter().getInstance().addHook('onRequest', async (req, reply) => {

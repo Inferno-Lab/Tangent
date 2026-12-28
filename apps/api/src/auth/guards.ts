@@ -25,6 +25,8 @@ export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionConte
 
 // A family's own choices (the language they read) are theirs to save, as staff save theirs.
 const FAMILY_PATHS = /^\/v1\/(f\/|auth\/|me(\/prefs)?(\?|$)|config(\?|$)|brand(\?|$)|errors(\?|$))/;
+// The app sends and opens a family's files here (FilesService decides whose); listing and removing files stay the office's.
+const FAMILY_FILES = /^(POST \/v1\/files(\/[\w-]+\/done)?|GET \/v1\/files\/[\w-]+\/url)(\?|$)/;
 
 /** What the app itself calls: its own routes, files, and the texts and fonts it shows. */
 const APP_PATHS = /^\/v1\/(files|i18n)(\/|\?|$)/;
@@ -51,7 +53,7 @@ export class AuthGuard implements CanActivate {
       throw new ApiError('forbidden', 'This is a read-only support session. Nothing can be changed from here.');
     }
     // Families use the app's routes only: the admin API (dashboard, search, reports...) is for staff.
-    if (claims.kind && claims.kind !== 'staff' && !FAMILY_PATHS.test(req.url)) {
+    if (claims.kind && claims.kind !== 'staff' && !FAMILY_PATHS.test(req.url) && !FAMILY_FILES.test(`${req.method} ${req.url}`)) {
       throw new ApiError('forbidden', 'This part of Tangent is for school staff.');
     }
     // The rest is the admin's: for staff whose role uses it on the web, whichever device the sign-in came from.

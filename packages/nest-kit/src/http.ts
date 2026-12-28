@@ -16,13 +16,23 @@ export interface HttpEnv {
   CORS_ORIGINS: string;
 }
 
+/** Per request: the storage's and the server's own addresses, which its page may show pictures from and send files to. */
+const reach = new WeakMap<object, string[]>();
+const storage = (req: unknown) => (reach.get(req as object) ?? []).join(' ');
+/** The console holds the vault and uploads nothing straight to storage: its pages talk to their own address alone. */
+const uploads = (req: unknown) => (/^\/console(\/|\?|$)/.test((req as { url: string }).url) ? '' : storage(req));
+
 const CSP = {
   defaultSrc: ["'self'"],
   scriptSrc: ["'self'"],
   // The admin's and the console's two typefaces come from Google Fonts: their stylesheet and the font files.
   styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-  imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-  connectSrc: ["'self'"],
+  // The school's storage, wherever the console connected it (`uploadsTo`): a page shows its photos (storage on a school's own network
+  // may be plain http) and sends files straight to it.
+  imgSrc: ["'self'", 'data:', 'blob:', 'https:', storage],
+  // A gallery video plays from the same storage; its picture is made from the file still in the browser.
+  mediaSrc: ["'self'", 'blob:', 'https:', storage],
+  connectSrc: ["'self'", uploads],
   fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
   objectSrc: ["'none'"],
   frameAncestors: ["'none'"],
@@ -49,10 +59,16 @@ export function trustProxy(value = process.env.TRUST_PROXY): string | false | ((
 /** The Fastify options every server here starts with. */
 export const fastifyOptions = () => ({ trustProxy: trustProxy(), bodyLimit: 256_000, routerOptions: { maxParamLength: 2048 } });
 
-/** Cookies, security headers, CORS, and a process-wide rate limit. Call once per Fastify instance. */
-export async function registerHttp(app: NestFastifyApplication, env: HttpEnv): Promise<void> {
+/**
+ * Cookies, security headers, CORS, and a process-wide rate limit. Call once per Fastify instance. `uploadsTo` says where the school
+ * admin's pages may send files besides this server (Hub.storageOrigins); the console's pages send none.
+ */
+export async function registerHttp(app: NestFastifyApplication, env: HttpEnv, uploadsTo?: () => Promise<string[]>): Promise<void> {
   const fastify = app.getHttpAdapter().getInstance();
   await fastify.register(cookie as never);
+  fastify.addHook('onRequest', async (req) => {
+    if (uploadsTo && !/^\/(v1|hooks|health|metrics)(\/|\?|$)/.test(req.url)) reach.set(req.raw, await uploadsTo());
+  });
   await fastify.register(helmet as never, {
     contentSecurityPolicy: { directives: CSP },
     hsts: { maxAge: 15_552_000, includeSubDomains: true },
@@ -64,12 +80,15 @@ export async function registerHttp(app: NestFastifyApplication, env: HttpEnv): P
   // The console is read in English only (AGENTS.md), whatever the browser asks for.
   fastify.addHook('onRequest', (req, _reply, done) => schoolContext.run({ lang: req.url.startsWith('/console/') ? 'en' : requestLanguage(req.headers['accept-language']) }, done));
   fastify.addHook('onRequest', async (_req, reply) => {
-    reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    // The library scans barcodes with the camera, and a place is filled in from the device's own position.
+    reply.header('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self), payment=(), usb=()');
   });
   const listed = env.CORS_ORIGINS === '*' ? true : env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
   await fastify.register(cors as never, {
     origin: listed,
     credentials: env.CORS_ORIGINS !== '*',
+    // The plugin's own default is reading and POST only.
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['content-type', 'authorization', 'x-school', CSRF_HEADER],
     exposedHeaders: ['content-disposition', 'retry-after'],
     maxAge: 86400,
@@ -77,7 +96,8 @@ export async function registerHttp(app: NestFastifyApplication, env: HttpEnv): P
   await fastify.register(rateLimit as never, {
     global: true,
     // Local runs load every page at four widths from one machine; the limit guards real servers.
-    max: env.NODE_ENV === 'production' ? 300 : 10_000,
+    // A provider reports on a whole school's messages from a few addresses at once (each report's address carries a secret token).
+    max: (req: { url: string }) => (env.NODE_ENV !== 'production' ? 10_000 : req.url.startsWith('/hooks/con_') ? 3000 : 300),
     timeWindow: '1 minute',
     skip: (req: { url: string }) => req.url.startsWith('/health') || req.url.startsWith('/metrics'),
     errorResponseBuilder: () => ({ statusCode: 429, code: 'rate_limited', message: 'Too many tries from this device. Wait a moment and try again.' }),

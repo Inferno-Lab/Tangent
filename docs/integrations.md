@@ -105,11 +105,17 @@ Refunds start from the admin's **Online payments** (permission `fees.refund`); a
 
 ### File storage
 
-Any **S3-compatible** bucket (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces): endpoint (blank for AWS), region, bucket, access key ID and secret, path-style for MinIO. Allow `PUT` and `GET` from the admin's and the app's origins in the bucket's CORS rules (uploads go straight to the bucket). Files are kept under `schools/<slug>/<kind>/`; downloads are presigned addresses valid five minutes, given only to someone allowed to see the file. Add a File scanning connection (ClamAV: host and port; Test scans the EICAR test file) to scan every upload; in live mode family uploads are refused until one exists.
+Any **S3-compatible** bucket (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces): endpoint (blank for AWS), region, bucket, access key ID and secret, path-style for MinIO. Browsers upload straight to the bucket, so its CORS rules must name the admin's address (Test asks the bucket, and shows this rule when it is missing):
+
+```json
+[{ "AllowedOrigins": ["https://tangent.uno"], "AllowedMethods": ["GET", "PUT"], "AllowedHeaders": ["content-type"], "MaxAgeSeconds": 3600 }]
+```
+
+The admin's pages may send files only to the storage routed in the console: their Content-Security-Policy is made from it on each page load (`Hub.storageOrigins`, `registerHttp`). A new provider whose files or requests a browser reaches says where with `StorageAdapter.origin`; a page open since before a change needs a reload. Files are kept under `schools/<slug>/<kind>/`; downloads are presigned addresses valid five minutes, given only to someone allowed to see the file. Add a File scanning connection (ClamAV: host and port; Test scans the EICAR test file) to scan every upload; in live mode family uploads are refused until one exists.
 
 ### Maps
 
-**Google Maps** (an API key with the Distance Matrix and Static Maps APIs) or **Mapbox** (an access token). Used for the bus's arrival time and the "bus is near" message. Without one the sandbox estimates from the distance (a town bus at 18 km/h).
+**Google Maps** (an API key with the Distance Matrix, Geocoding and Maps Static APIs) or **Mapbox** (an access token). Used for the bus's arrival time and the "bus is near" message. Without one the sandbox estimates from the distance (a town bus at 18 km/h).
 
 ### Staff attendance machines
 

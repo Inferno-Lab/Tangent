@@ -82,6 +82,8 @@ export const gaps = () => {
     const cs = getComputedStyle(p);
     if (!cs.display.includes('grid') || cs.gridTemplateColumns.split(' ').length < 2) continue;
     if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm,.board')) continue;
+    // A calendar's last week stops where the month does; today's ring makes its day a box, on the days it falls in that week.
+    if (p.closest('[role=grid]')) continue;
     const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.getBoundingClientRect().height > 60);
     if (!kids.length) continue;
     const pr = p.getBoundingClientRect();
