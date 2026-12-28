@@ -1275,6 +1275,15 @@ await flow('admin: gallery makes an album and opens it', { storage: staffAs.offi
   await p.getByRole('dialog').getByRole('button', { name: 'Create album' }).click();
   await p.getByRole('button', { name: 'Open E2E Sports day' }).click();
   await expectVisible(p.getByRole('dialog', { name: 'E2E Sports day' }), 'the album panel');
+  // The photo goes to storage on another address than the page's, as with a real provider (CI's API_BASE_URL): the page's security
+  // policy, the server's cross-site rules and the photo itself all have to allow it.
+  const put = p.waitForRequest((r) => r.method() === 'PUT' && r.url().includes('/hooks/sandbox-storage/'), { timeout: 15_000 });
+  await p.getByRole('dialog', { name: 'E2E Sports day' }).locator('input[type=file]').setInputFiles({ name: 'e2e-sports.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+  const to = new URL((await put).url()).origin;
+  if (process.env.CI && to === new URL(p.url()).origin) throw new Error('The storage is on the page’s own address, so this proves nothing: give the server another API_BASE_URL.');
+  const photo = p.getByRole('dialog', { name: 'E2E Sports day' }).getByRole('img', { name: 'e2e-sports.png', exact: true });
+  await expectVisible(photo, 'the photo in the album');
+  await p.waitForFunction((el) => el.complete && el.naturalWidth > 0, await photo.elementHandle(), { timeout: 15_000 });
   await p.keyboard.press('Escape');
 });
 

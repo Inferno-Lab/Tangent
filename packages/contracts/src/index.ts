@@ -1,6 +1,7 @@
 export * from './common.js';
 export * from './permissions.js';
 export * from './auth.js';
+export * from './disposition.js';
 export * from './school.js';
 export * from './config.js';
 export * from './lists.js';

@@ -210,8 +210,7 @@ export function schoolApi(h: Http) {
       /** A paper for the application: its upload address, the upload itself, then its check. */
       file: async (file: File) => {
         const { fileId, upload } = await h.post<FileUpload>('/v1/apply/files', { name: file.name, mime: file.type, bytes: file.size });
-        const res = await fetch(upload.url, { method: upload.method, headers: upload.headers, body: file });
-        if (!res.ok) throw new Error('The upload did not go through. Try again.');
+        await send(upload, file);
         return h.post<{ id: string; name: string; bytes: number }>(`/v1/apply/files/${fileId}/done`);
       },
     },
@@ -461,11 +460,16 @@ export interface ReportScheduleRow { id: string; reportId: string; classId: stri
 /** How far a zip of students' photos got (Moving in). */
 export interface PhotoImportRow { id: string; status: 'waiting' | 'running' | 'done' | 'failed'; total: number; done: number; matched: number; unmatched: string[]; error: string | null; by: string; createdAt: string; doneAt: string | null }
 
+/** The upload itself, straight to storage. A browser says only "Failed to fetch" when storage cannot be reached or refuses it. */
+async function send(to: FileUpload['upload'], file: File): Promise<void> {
+  const res = await fetch(to.url, { method: to.method, headers: to.headers, body: file }).catch(() => null);
+  if (!res?.ok) throw new Error('The upload did not go through. Try again.');
+}
+
 /** Uploads a file straight to storage (the address comes from the API), then tells the API it arrived. */
 export async function uploadFile(api: ReturnType<typeof schoolApi>, kind: FileKind, ownerId: string, file: File): Promise<FileRow> {
   const { fileId, upload } = await api.files.start({ kind, ownerId, name: file.name, mime: file.type, bytes: file.size });
-  const res = await fetch(upload.url, { method: upload.method, headers: upload.headers, body: file });
-  if (!res.ok) throw new Error('The upload did not go through. Try again.');
+  await send(upload, file).catch(async (e) => { await api.files.remove(fileId).catch(() => undefined); throw e; });
   const row = await api.files.done(fileId);
   // A photo gets a small copy for lists, made here by the browser; without one, lists show the photo itself.
   if (file.type.startsWith('image/') && typeof createImageBitmap === 'function') await smallCopy(file).then((data) => (data ? api.files.thumb(fileId, data) : null)).catch(() => undefined);
