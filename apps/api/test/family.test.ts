@@ -47,7 +47,13 @@ afterAll(async () => {
 describe('who is signed in', () => {
   it('tells the app who the person is, in the app’s own shape', async () => {
     expect((await f(parent, '/me')).json).toMatchObject({ role: 'parent', name: h.people.parentOfTwo.name, childIds: expect.arrayContaining([aarav, ananya]) });
-    expect((await f(parent, '/me')).json.childIds).toHaveLength(2);
+    // The eldest first, then by name: the app opens on the first child, so the order never depends on their ids.
+    const byName = (await h.schoolSql('select id from students where id = any($1) order by name', [[aarav, ananya]])).map((r) => r.id as string);
+    expect((await f(parent, '/me')).json.childIds).toEqual(byName);
+    const older = await h.classId('9 A');
+    await h.schoolSql('update students set class_id = $2 where id = $1', [byName[1], older]);
+    expect((await f(parent, '/me')).json.childIds).toEqual([...byName].reverse());
+    await h.schoolSql('update students set class_id = $2 where id = $1', [byName[1], cls]);
     expect((await f(teacher, '/me')).json).toMatchObject({ role: 'teacher', name: h.people.classTeacher.name });
     // A family has no password: whatever is typed is a wrong one (the app sends families to the code).
     const blocked = await h.call('POST', '/v1/auth/login', { body: { identifier: h.people.parentOfTwo.phone, password: 'anything' } });

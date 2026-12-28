@@ -71,7 +71,8 @@ export class FamilyService {
     // A teacher can be a parent at the same school: their children come with their account either way.
     guardianIds = (await t.pool.query<{ id: string }>('select id from guardians where user_id = $1', [u.id])).rows.map((g) => g.id);
     if (guardianIds.length) {
-      children = (await t.pool.query<{ student_id: string }>('select distinct student_id from student_guardians where guardian_id = any($1)', [guardianIds])).rows.map((r) => r.student_id);
+      // The eldest first, then by name: the app opens on the first child, so the order may not be the database's own.
+      children = (await t.pool.query<{ id: string }>('select s.id from students s left join classes c on c.id = s.class_id where s.id in (select student_id from student_guardians where guardian_id = any($1)) order by c.grade desc nulls last, s.name, s.id', [guardianIds])).rows.map((r) => r.id);
     }
     const drives = u.kind === 'staff' && !!(await t.pool.query(BUS_CREW_SQL, [u.id])).rowCount;
     return { id: u.id, kind: u.kind, role: u.kind === 'guardian' ? 'parent' : drives ? 'driver' : 'teacher', name: u.name, phone: u.phone, email: u.email, children, guardianIds, perms: user.permissions };
