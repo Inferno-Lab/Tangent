@@ -1,6 +1,8 @@
-import { Body, Controller, Get, HttpCode, Injectable, Put } from '@nestjs/common';
-import { ACTIONS, ACTION_LABELS, ALWAYS_SECOND_PERSON, CONSOLE_ROLE_INFO, ROLE_TEMPLATES, RoleTemplatesPut, type ConsoleRole, type PolicyDoc, type RoleTemplate, tx } from '@tangent/contracts';
-import { ApiError, ZodPipe, alert } from '@tangent/nest-kit';
+import { Body, Controller, Get, HttpCode, Injectable, Put, Query } from '@nestjs/common';
+import { featureByKey, moduleByKey, validateSettingsChanges } from '@tangent/config-engine';
+import { ACTIONS, ACTION_LABELS, ALWAYS_SECOND_PERSON, CONSOLE_ROLE_INFO, DEFAULT_SCHOOL_TYPE, ROLE_TEMPLATES, RoleTemplatesPut, SCHOOL_TYPES, SETTINGS_META, SchoolTypesPut, TYPE_ROLES,
+  type ConsoleRole, type PolicyDoc, type RoleTemplate, type SchoolType, tx } from '@tangent/contracts';
+import { ApiError, ZodPipe, alert, notFound } from '@tangent/nest-kit';
 import { Db, Me, Needs, type ConsoleUser } from './core.js';
 
 export const DEFAULT_POLICY: PolicyDoc = {
@@ -92,34 +94,88 @@ export function loosens(a: PolicyDoc, b: PolicyDoc): string[] {
 export class RoleTemplates {
   constructor(private readonly db: Db) {}
 
-  async get(): Promise<RoleTemplate[]> {
-    const { rows } = await this.db.pool.query<{ value: RoleTemplate[] }>("select value from console_settings where key = 'role_templates'");
-    return rows[0]?.value?.length ? rows[0].value : ROLE_TEMPLATES;
+  /** Each kind of school has its own list; a school's is kept under the key it always had. */
+  private key(type: string): string { return type === DEFAULT_SCHOOL_TYPE ? 'role_templates' : `role_templates:${type}`; }
+
+  async get(type = DEFAULT_SCHOOL_TYPE): Promise<RoleTemplate[]> {
+    const { rows } = await this.db.pool.query<{ value: RoleTemplate[] }>('select value from console_settings where key = $1', [this.key(type)]);
+    return rows[0]?.value?.length ? rows[0].value : TYPE_ROLES[type] ?? ROLE_TEMPLATES;
   }
 
-  async set(user: string, list: RoleTemplate[]): Promise<RoleTemplate[]> {
+  async set(user: string, list: RoleTemplate[], type = DEFAULT_SCHOOL_TYPE): Promise<RoleTemplate[]> {
     const keys = list.map((r) => r.key);
     if (new Set(keys).size !== keys.length) throw new ApiError('validation', 'Two starting roles have the same key.');
     // Every school is set up with the principal's role (the one that keeps the keys to the school); the others are the pack's to change.
     const missing = ROLE_TEMPLATES.filter((t) => t.key === 'principal' && !keys.includes(t.key));
     if (missing.length) throw new ApiError('validation', tx('{p0} cannot be removed; change what it can do instead.', { p0: missing.map((t) => t.name).join(', ') }));
-    await this.db.pool.query("insert into console_settings (key, value, updated_by) values ('role_templates', $1, $2) on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()", [JSON.stringify(list), user]);
-    await this.db.audit(user, 'role_templates.changed', 'policy', 'role_templates', { roles: list.length });
-    return this.get();
+    await this.db.pool.query("insert into console_settings (key, value, updated_by) values ($3, $1, $2) on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()", [JSON.stringify(list), user, this.key(type)]);
+    await this.db.audit(user, 'role_templates.changed', 'policy', this.key(type), { roles: list.length });
+    return this.get(type);
+  }
+}
+
+/** The kinds of school a new one can be (Blueprints → School types): Tangent's own until the console saves its list. */
+@Injectable()
+export class SchoolTypes {
+  constructor(private readonly db: Db) {}
+
+  async list(): Promise<SchoolType[]> {
+    const saved = SchoolTypesPut.safeParse((await this.db.pool.query<{ value: unknown }>("select value from console_settings where key = 'school_types'")).rows[0]?.value);
+    return saved.success ? saved.data : SCHOOL_TYPES;
+  }
+
+  /** One type by its key; none given: the School type. */
+  async get(key?: string | null): Promise<SchoolType> {
+    const t = (await this.list()).find((x) => x.key === (key || DEFAULT_SCHOOL_TYPE));
+    if (!t) throw notFound('That kind of school');
+    return t;
+  }
+
+  async set(user: string, list: SchoolType[]): Promise<SchoolType[]> {
+    const used = (await this.db.pool.query<{ school_type: string; n: string }>('select school_type, count(*) n from schools where deleted_at is null group by 1')).rows;
+    const gone = used.find((u) => !list.some((t) => t.key === u.school_type));
+    if (gone) throw new ApiError('conflict', tx('{n} {n, plural, one {school is} other {schools are}} of the type “{key}”, so it stays.', { n: Number(gone.n), key: gone.school_type }));
+    for (const t of list) {
+      const what = (key: string) => tx('{type}: {what} does not exist.', { type: t.name, what: key });
+      const lost = [...t.modules.filter((m) => !moduleByKey(m)), ...Object.keys(t.features).filter((f) => !featureByKey(f)), ...t.without.filter((k) => !(k in SETTINGS_META))][0];
+      if (lost) throw new ApiError('validation', what(lost));
+      for (const [country, values] of [['', t.settings], ...Object.entries(t.countries)] as [string, Record<string, unknown>][]) {
+        const r = validateSettingsChanges(values, [], country);
+        if (!r.ok) throw new ApiError('validation', `${t.name}: ${SETTINGS_META[r.problems[0]!.key as keyof typeof SETTINGS_META]?.label ?? r.problems[0]!.key}. ${r.problems[0]!.message}`);
+      }
+    }
+    await this.db.pool.query("insert into console_settings (key, value, updated_by) values ('school_types', $1, $2) on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()", [JSON.stringify(list), user]);
+    await this.db.audit(user, 'school_types.changed', 'policy', 'school_types', { types: list.length });
+    return this.list();
   }
 }
 
 @Controller('console/v1/role-templates')
 export class RoleTemplatesController {
-  constructor(private readonly roles: RoleTemplates) {}
+  constructor(private readonly roles: RoleTemplates, private readonly types: SchoolTypes) {}
 
   @Get() @Needs('schools.read')
-  get(): Promise<RoleTemplate[]> {
-    return this.roles.get();
+  async get(@Query('type') type?: string): Promise<RoleTemplate[]> {
+    return this.roles.get((await this.types.get(type)).key);
   }
 
   @Put() @HttpCode(200) @Needs('blueprints.write')
-  set(@Me() me: ConsoleUser, @Body(new ZodPipe(RoleTemplatesPut)) body: RoleTemplate[]): Promise<RoleTemplate[]> {
-    return this.roles.set(me.email, body);
+  async set(@Me() me: ConsoleUser, @Body(new ZodPipe(RoleTemplatesPut)) body: RoleTemplate[], @Query('type') type?: string): Promise<RoleTemplate[]> {
+    return this.roles.set(me.email, body, (await this.types.get(type)).key);
+  }
+}
+
+@Controller('console/v1/school-types')
+export class SchoolTypesController {
+  constructor(private readonly types: SchoolTypes) {}
+
+  @Get() @Needs('schools.read')
+  list(): Promise<SchoolType[]> {
+    return this.types.list();
+  }
+
+  @Put() @HttpCode(200) @Needs('blueprints.write')
+  set(@Me() me: ConsoleUser, @Body(new ZodPipe(SchoolTypesPut)) body: SchoolType[]): Promise<SchoolType[]> {
+    return this.types.set(me.email, body);
   }
 }

@@ -1,9 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Patch, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
-import { activeFeatures, activeModules, moduleByKey, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
+import { activeFeatures, activeModules, catalogueName, changeEntitlement, featureOn, moduleByKey, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import {
-  ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, packVersion, type PackGiven, type PackPart,
+  ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, packVersion, type PackGiven, type PackPart, type SchoolType,
   type ActionRow, type ChangeRequestRow, type ConfigTemplateRow, type ConfigVersionRow, type EffectiveConfig, type EntitlementDoc, type RoleDef, type SchoolConfig } from '@tangent/contracts';
-import { ListInUse, RoleError, StaleSettings, deleteRole, newId, readSettings, recordSettingsVersion, saveRole, writeSettings, type pg } from '@tangent/db';
+import { ListInUse, movedOn, RoleError, StaleSettings, deleteRole, newId, readSettings, recordSettingsVersion, saveRole, writeSettings, type pg } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
 import { z } from 'zod';
 import { Actions } from './actions.js';
@@ -11,6 +11,7 @@ import { Db, Me, Needs, type ConsoleUser } from './core.js';
 import { ENV, type Env } from './env.js';
 import { withSchoolDb } from './school-db.js';
 import { PlatformHub } from './platform-hub.js';
+import { SchoolTypes } from './policy.js';
 import { REGISTRY } from './tokens.js';
 import type { Registry } from '@tangent/tenancy';
 
@@ -18,6 +19,8 @@ import type { Registry } from '@tangent/tenancy';
 const OWN_KEYS = ['school.name', 'school.shortName', 'school.tagline', 'school.place', 'school.phone', 'school.email', 'school.address', 'brand.logoText',
   'privacy.officerName', 'privacy.officerEmail', 'privacy.officerPhone', 'dashboard.rollClasses', 'people.houses'];
 const KNOWN = new Set<string>(PERMISSIONS);
+/** The part of a starter pack that is modules and features, not settings. */
+const PLAN_PART = 'modules-and-features';
 
 type Q = pg.Pool | pg.PoolClient;
 
@@ -33,7 +36,7 @@ async function roleCall<T>(fn: () => Promise<T>): Promise<T> {
 @Injectable()
 export class ConfigService implements OnModuleInit {
   constructor(private readonly db: Db, @Inject(ENV) private readonly env: Env, private readonly actions: Actions, @Inject(REGISTRY) private readonly registry: Registry,
-    private readonly platform: PlatformHub) {}
+    private readonly platform: PlatformHub, private readonly types: SchoolTypes) {}
 
   /**
    * The school's saved logo read back the way its admin reads it (its storage, a link valid an hour): null without a logo,
@@ -55,20 +58,33 @@ export class ConfigService implements OnModuleInit {
   /** Risky changes wait in Approvals; when a second person says yes, this applies them. */
   onModuleInit(): void {
     this.actions.handle('config.apply', async (schoolId, params, by) => {
-      const r = await this.apply(schoolId, by, { changes: params.changes as Record<string, unknown>, note: String(params.note ?? ''), expectedVersion: params.expectedVersion as number | undefined });
+      const seen = Object.fromEntries(((params.diff ?? []) as { key: string; before: unknown }[]).map((d) => [d.key, d.before]));
+      if (movedOn(seen, (await this.get(schoolId)).values as Record<string, unknown>)) throw new ApiError('conflict', 'Someone changed this setting after it was asked for. Decline this request, and ask again if it is still needed.');
+      const r = await this.apply(schoolId, by, { changes: params.changes as Record<string, unknown>, note: String(params.note ?? '') });
       return `Applied. The configuration is now version ${r.version}.`;
     });
     // Worked out again when approved, so it applies what differs then, not what differed when asked.
     this.actions.handle('pack.apply', async (schoolId, params, by) => {
       const p = PackApply.parse(params);
-      const parts = (await this.packParts(schoolId, p.country, p.curriculum)).filter((x) => p.groups.includes(x.group));
+      const type = await this.types.get(p.type || (await this.typeKey(schoolId)));
+      const all = await this.packParts(schoolId, p.country, p.curriculum, type.key);
+      const parts = all.filter((x) => p.groups.includes(x.group) && x.group !== PLAN_PART);
+      // The kind of school it is from now on, and, when chosen, that kind's modules. What a module held is kept, only hidden.
+      const ent = await this.entitlement(schoolId);
+      const next = p.groups.includes(PLAN_PART) ? this.typeModules(ent, type, await this.types.get(await this.typeKey(schoolId))) : null;
+      if (next?.problems.length) throw new Error(next.problems.join(' '));
+      const { plan: _plan, ...doc } = next?.next ?? ent;
+      await this.db.pool.query('update schools set school_type = $2, entitlement = $3, config_version = config_version + 1 where id = $1', [schoolId, type.key, JSON.stringify(doc)]);
+      const slug = (await this.db.pool.query<{ slug: string }>('select slug from schools where id = $1', [schoolId])).rows[0]!.slug;
+      this.registry.invalidate(slug);
+      const plan = next && (next.added.length || next.removed.length) ? [next.added.length ? `Added ${next.added.map(catalogueName).join(', ')}.` : '', next.removed.length ? `Took away ${next.removed.map(catalogueName).join(', ')}; what they held is kept.` : ''].filter(Boolean).join(' ') : '';
       const changes = Object.fromEntries(parts.flatMap((x) => x.changes.filter((c) => !c.own || p.replace.includes(c.key)).map((c) => [c.key, c.after])));
-      if (!Object.keys(changes).length) return 'Nothing to change: the school already has those values, or its own.';
+      if (!Object.keys(changes).length) return plan || 'Nothing to change: the school already has those values, or its own.';
       const r = await this.apply(schoolId, by, { changes, note: p.note || `Re-applied ${p.groups.join(', ')} from the ${p.country}${p.curriculum ? ` ${p.curriculum}` : ''} pack` });
-      const given: PackGiven = { country: p.country, curriculum: p.curriculum, version: packVersion(p.country, p.curriculum), at: new Date().toISOString() };
+      const given: PackGiven = { country: p.country, curriculum: p.curriculum, type: type.key, version: packVersion(p.country, p.curriculum, type), at: new Date().toISOString() };
       await this.school(schoolId, (q) => q.query(`insert into meta (key, value) values ('packs.given', $1) on conflict (key) do update set value = jsonb_build_object('values', coalesce(meta.value->'values', '{}'::jsonb) || (excluded.value->'values')) || (excluded.value - 'values')`,
         [JSON.stringify({ values: changes, ...given })]));
-      return `Re-applied ${Object.keys(changes).length} settings. The configuration is now version ${r.version}.`;
+      return `Re-applied ${Object.keys(changes).length} settings. The configuration is now version ${r.version}.${plan ? ` ${plan}` : ''}`;
     });
     this.actions.handle('staff.authenticator', async (schoolId, params, by) => {
       await this.resetStaffAuthenticator(schoolId, by, String(params.userId ?? ''));
@@ -89,13 +105,18 @@ export class ConfigService implements OnModuleInit {
    * A pack's values for this school, by part (each setting's group), only where the school has something else. What a pack
    * gave is kept (meta `packs.given`), so a newer pack can tell its own old value from one the school chose.
    */
-  async packParts(schoolId: string, country: string, curriculum: string): Promise<PackPart[]> {
+  async packParts(schoolId: string, country: string, curriculum: string, typeKey = ''): Promise<PackPart[]> {
+    const type = await this.types.get(typeKey || (await this.typeKey(schoolId)));
     const now = (await this.get(schoolId)).values;
     const given = await this.school(schoolId, async (p) => (await p.query<{ values: Record<string, unknown> }>("select value->'values' as values from meta where key = 'packs.given'")).rows[0]?.values ?? {});
     const shape = SchoolSettingsSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean; data?: unknown } }>;
-    const read = (key: string, v: unknown) => { const r = shape[key]?.safeParse(v ?? undefined); return JSON.stringify(r?.success ? r.data : v ?? null); };
+    // The database keeps an object's keys in its own order, so they are compared sorted.
+    const read = (key: string, v: unknown) => { const r = shape[key]?.safeParse(v ?? undefined); return JSON.stringify(r?.success ? r.data : v ?? null, (_, x: unknown) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x)); };
+    // What the last pack gave and this one does not goes back to Tangent's default (a preschool's two marks, when it becomes a school).
+    const pack = packSettings(country, curriculum, type);
+    const back = Object.fromEntries(Object.keys(given).filter((k) => !(k in pack)).map((k) => [k, shape[k]?.safeParse(undefined).data ?? null]));
     const by = new Map<string, PackPart>();
-    for (const [key, after] of Object.entries(packSettings(country, curriculum))) {
+    for (const [key, after] of Object.entries({ ...back, ...pack })) {
       const meta = SETTINGS_META[key as keyof typeof SETTINGS_META];
       const have = read(key, now[key]);
       if (!meta || have === read(key, after)) continue;
@@ -103,7 +124,26 @@ export class ConfigService implements OnModuleInit {
       part.changes.push({ key, label: meta.label, before: now[key] ?? null, after, own: have !== read(key, given[key]) });
       by.set(meta.group, part);
     }
+    // The kind's modules and features, beside its settings: what a push would switch on and off.
+    const plan = this.typeModules(await this.entitlement(schoolId), type, await this.types.get(await this.typeKey(schoolId)));
+    const names = (keys: string[]) => keys.map(catalogueName);
+    if (plan.added.length || plan.removed.length) by.set(PLAN_PART, { group: PLAN_PART, label: 'Modules and features', changes: [
+      ...(plan.added.length ? [{ key: 'added', label: 'Switched on', before: 'Off', after: names(plan.added), own: false }] : []),
+      ...(plan.removed.length ? [{ key: 'removed', label: 'Switched off', before: names(plan.removed), after: 'Off', own: false }] : [])] });
     return [...by.values()];
+  }
+
+  private async typeKey(schoolId: string): Promise<string> {
+    return (await this.db.pool.query<{ school_type: string }>('select school_type from schools where id = $1', [schoolId])).rows[0]?.school_type ?? '';
+  }
+
+  /**
+   * The school's modules and features as this kind starts with them. A kind that names no modules (a school) leaves them as they
+   * are; a feature only the kind it `was` switched goes back to its own default.
+   */
+  private typeModules(ent: EntitlementDoc, type: SchoolType, was: SchoolType) {
+    const features = { ...Object.fromEntries(Object.keys(was.features).filter((k) => ent.features?.[k] === was.features[k]).map((k) => [k, featureOn(k, undefined)])), ...type.features };
+    return changeEntitlement(ent, type.modules.length ? { modules: type.modules, features } : { features });
   }
 
   private school<T>(schoolId: string, fn: (pool: pg.Pool) => Promise<T>): Promise<T> {
@@ -338,8 +378,8 @@ export class ConfigController {
 
   /** What re-applying a country's (and curriculum's) starter pack would change, part by part. */
   @Get('schools/:id/packs/preview') @Needs('schools.read')
-  packPreview(@Param('id') id: string, @Query(new ZodPipe(PackApply.pick({ country: true, curriculum: true }))) q: { country: string; curriculum: string }): Promise<PackPart[]> {
-    return this.config.packParts(id, q.country, q.curriculum);
+  packPreview(@Param('id') id: string, @Query(new ZodPipe(PackApply.pick({ country: true, curriculum: true, type: true }))) q: Pick<PackApply, 'country' | 'curriculum' | 'type'>): Promise<PackPart[]> {
+    return this.config.packParts(id, q.country, q.curriculum, q.type);
   }
 
   /** Asks to re-apply some parts: a second person approves, then what differs then is applied. */

@@ -2,31 +2,35 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { HttpError } from '@tangent/api-client';
-import { CORE_MODULES, closeModules } from '@tangent/config-engine';
-import { formatExample, phoneProblem, packSettings, curriculaFor, countryName, ZONES, LOCALES, COUNTRY_DEFAULTS, COUNTRIES, DEFAULT_BRAND, DEPLOY_TARGET_LABELS, LANGUAGES, readableOn, WizardAdmin, WizardBasics, WizardBranding, WizardData, WizardPayload, WizardPlacement, WizardPlan, type ProvisionRunRow, type WizardReview } from '@tangent/contracts';
-import { ColourField, Field, FilePick, NumberField, PhoneField, SelectField, useShake, Icon, t as tr, listOf, dayOf, Skeleton } from '@tangent/web-ui';
+import { CORE_MODULES, MODULES, closeModules, featureOn, featureTitle } from '@tangent/config-engine';
+import { DEFAULT_SCHOOL_TYPE, SETTINGS_META, classSections, typeSettings, type SchoolType, type SettingKey, type TypeClass, WizardClasses, formatExample, phoneProblem, packSettings, curriculaFor, countryName, ZONES, LOCALES, COUNTRY_DEFAULTS, COUNTRIES, DEFAULT_BRAND, DEPLOY_TARGET_LABELS, LANGUAGES, readableOn, WizardAdmin, WizardBasics, WizardBranding, WizardData, WizardPayload, WizardPlacement, WizardPlan, type ProvisionRunRow, type WizardReview } from '@tangent/contracts';
+import { SettingRow, Switch, ColourField, Field, FilePick, NumberField, PhoneField, SelectField, useShake, Icon, t as tr, listOf, dayOf, Skeleton } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { count, price } from '../../app/format';
+import { ClassRows, settingLine, useSchoolTypes } from '../blueprints/SchoolTypes';
 
 const STEPS = [
   { key: 'basics', label: tr('console.wizard_page.the_school'), schema: WizardBasics },
   { key: 'plan', label: tr('console.wizard_page.plan_and_modules'), schema: WizardPlan },
+  { key: 'classes', label: tr('console.wizard_page.classes'), schema: WizardClasses },
   { key: 'branding', label: tr('console.wizard_page.name_and_colours'), schema: WizardBranding },
   { key: 'placement', label: tr('console.wizard_page.where_it_runs'), schema: WizardPlacement },
   { key: 'admin', label: tr('console.wizard_page.first_admin'), schema: WizardAdmin },
   { key: 'data', label: tr('console.wizard_page.starting_data'), schema: WizardData },
   { key: 'review', label: tr('console.wizard_page.review_and_launch'), schema: null },
 ] as const;
-type Key = 'basics' | 'plan' | 'branding' | 'placement' | 'admin' | 'data';
-type Data = Record<Key, Record<string, unknown>>;
+type Key = 'basics' | 'plan' | 'classes' | 'branding' | 'placement' | 'admin' | 'data';
+type Data = Record<Key, Record<string, unknown>> & { /** Changes to what the kind of school and its country set, made on the review. */ settings: Record<string, unknown> };
 
 const DEFAULTS: Data = {
-  basics: { name: '', shortName: '', slug: '', board: 'Other', address: '', city: '', contactName: '', contactPhone: '', contactEmail: '', taxNumber: '', language: 'en', country: '', timezone: '', locale: '', currency: '' },
-  plan: { plan: '', modules: [], students: 500 },
+  settings: {},
+  basics: { schoolType: DEFAULT_SCHOOL_TYPE, name: '', shortName: '', slug: '', board: 'Other', address: '', city: '', contactName: '', contactPhone: '', contactEmail: '', taxNumber: '', language: 'en', country: '', timezone: '', locale: '', currency: '' },
+  plan: { plan: '', modules: [], features: {}, students: 500 },
+  classes: { rows: [] },
   branding: { color: DEFAULT_BRAND, logoText: '', appName: '', tagline: '', logo: null },
   placement: { target: '', cell: '', addressing: 'path', customDomain: '' },
-  admin: { name: '', email: '', phone: '', invite: 'both', roles: ['principal'] },
+  admin: { name: '', email: '', phone: '', designation: '', department: '', invite: 'both', roles: ['principal'] },
   data: { start: 'empty' },
 };
 const TARGET: Record<string, string> = DEPLOY_TARGET_LABELS;
@@ -51,6 +55,8 @@ export function WizardPage() {
   const [planNote, setPlanNote] = useState('');
   const shake = useShake();
 
+  const types = useSchoolTypes();
+  const type = types.data?.find((x) => x.key === data.basics.schoolType);
   const plans = useQuery({ queryKey: ['plans'], queryFn: app.api.plans, staleTime: 5 * 60_000 });
   const cells = useQuery({ queryKey: ['cells'], queryFn: app.api.cells });
   const catalog = useQuery({ queryKey: ['catalog'], queryFn: app.api.catalog, staleTime: 10 * 60_000 });
@@ -59,15 +65,14 @@ export function WizardPage() {
   useEffect(() => {
     if (!saved.data || loaded) return;
     const next: Data = { ...DEFAULTS };
-    for (const k of Object.keys(DEFAULTS) as Key[]) next[k] = { ...DEFAULTS[k], ...((saved.data.data[k] as Record<string, unknown>) ?? {}) };
+    for (const k of [...STEPS.flatMap((s) => (s.key === 'review' ? [] : [s.key])), 'settings' as const]) next[k] = { ...DEFAULTS[k], ...((saved.data.data[k] as Record<string, unknown>) ?? {}) };
     setData(next); setStep(Math.min(saved.data.step, STEPS.length - 1)); setLoaded(true);
     setTouched(new Set(['basics.shortName', 'basics.slug', 'branding.logoText', 'branding.appName']));
   }, [saved.data, loaded]);
   useEffect(() => {
-    if (!plans.data?.length || data.plan.plan) return;
-    const p = plans.data.find((x) => x.key === 'complete') ?? plans.data[plans.data.length - 1]!;
-    setData((d) => ({ ...d, plan: { ...d.plan, plan: p.key, modules: p.modules } }));
-  }, [plans.data, data.plan.plan]);
+    if (!plans.data?.length || data.plan.plan || !type || !loaded) return;
+    takeType(type);
+  }, [plans.data, data.plan.plan, type, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!cells.data?.length || data.placement.cell) return;
     const c = cells.data.find((x) => x.target === 'free-test') ?? cells.data[0]!;
@@ -79,7 +84,7 @@ export function WizardPage() {
   const idRef = useRef(draftId);
   idRef.current = draftId;
   useEffect(() => {
-    if (!loaded || step >= STEPS.length - 1) return;
+    if (!loaded) return;
     if (data.basics.name === '' && !idRef.current) return;
     clearTimeout(save.current);
     save.current = setTimeout(() => {
@@ -106,6 +111,13 @@ export function WizardPage() {
       return next;
     });
     if (field !== 'name') setTouched((t) => new Set(t).add(`${k}.${field}`));
+  };
+  /** A kind of school fills in the steps after it: its plan, modules, features, classes and the first admin's post. */
+  const takeType = (x: SchoolType) => {
+    const p = plans.data!.find((q) => q.key === x.plan) ?? plans.data!.find((q) => q.key === 'complete') ?? plans.data![plans.data!.length - 1]!;
+    setData((d) => ({ ...d, settings: {}, basics: { ...d.basics, schoolType: x.key }, plan: { ...d.plan, plan: p.key, modules: x.modules.length ? closeModules(x.modules.filter((m) => p.modules.includes(m))) : p.modules, features: { ...p.features, ...x.features } },
+      classes: { rows: x.classes }, admin: { ...d.admin, ...x.admin } }));
+    setPlanNote('');
   };
   const checkSlug = () => {
     const v = str(data.basics.slug);
@@ -147,10 +159,20 @@ export function WizardPage() {
   const can = (cap: 'sms' | 'email') => !links.data || links.data.mode === 'sandbox' || links.data.routes.some((r) => r.capability === cap && !r.schoolId);
   const invite = [...(can('sms') && can('email') ? [{ value: 'both', label: tr('console.wizard_page.text_and_email') }] : []), ...(can('sms') ? [{ value: 'sms', label: tr('console.wizard_page.text_message') }] : []), ...(can('email') ? [{ value: 'email', label: tr('console.wizard_page.email') }] : [])];
   const mods = (data.plan.modules as string[]) ?? [];
+  const feats = (data.plan.features as Record<string, boolean>) ?? {};
+  const rows = (data.classes.rows as TypeClass[]) ?? [];
   const body: ReactNode = (() => {
     switch (STEPS[step]!.key) {
       case 'basics': return (
         <>
+          <div className="lbl" style={{ marginBottom: 8 }}>{tr('console.wizard_page.what_kind_of_school')}</div>
+          <div style={{ display: 'grid', gap: 10, marginBottom: 12 }} role="radiogroup" aria-label={tr('console.wizard_page.what_kind_of_school')}>
+            {(types.data ?? []).map((x) => (
+              <button key={x.key} type="button" role="radio" aria-checked={x.key === data.basics.schoolType} className={`opt ${x.key === data.basics.schoolType ? 'on' : ''}`} disabled={!plans.data?.length} onClick={() => x.key !== data.basics.schoolType && takeType(x)}>
+                <span className="rd"><Icon name="check" /></span><span style={{ flex: 1 }}><b>{x.name}</b><small>{x.blurb}</small></span>
+              </button>
+            ))}
+          </div>
           {f('basics', 'name', tr('console.wizard_page.school_name'), { placeholder: tr('console.wizard_page.banyan_ridge_school') })}
           <div className="two">{f('basics', 'shortName', tr('console.wizard_page.short_name'), { placeholder: tr('console.wizard_page.short_name_example'), hint: tr('console.wizard_page.used_in_the_menu_and') })}{f('basics', 'slug', tr('console.wizard_page.address_name'), { placeholder: 'riverside', hint: tr('console.wizard_page.lives_at_s', { p0: str(data.basics.slug) || 'name' }), onBlur: checkSlug })}</div>
           <div className="two">
@@ -170,7 +192,7 @@ export function WizardPage() {
             <SelectField label={tr('console.wizard_page.dates_and_numbers_written_as')} value={str(data.basics.locale)} error={errs['basics.locale']} onChange={(v) => set('basics', 'locale', v)} options={[{ value: '', label: tr('console.wizard_page.choose_a_way') }, ...LOCALES.map(([value, label]) => ({ value, label }))]} />
             {f('basics', 'currency', tr('console.wizard_page.currency'), { placeholder: 'EUR', hint: tr('console.wizard_page.a_code_like_usd_gbp') })}
           </div>
-          <PackLine country={str(data.basics.country)} curriculum={str(data.basics.board)} />
+          <PackLine country={str(data.basics.country)} curriculum={str(data.basics.board)} type={type} />
           <div className="two">{f('basics', 'city', tr('console.wizard_page.town_or_city'), { placeholder: tr('console.wizard_page.city_example') })}{f('basics', 'taxNumber', tr('console.wizard_page.tax_number_optional'), { placeholder: formatExample('taxNumber', str(data.basics.country)) || undefined })}</div>
           {f('basics', 'address', tr('console.wizard_page.address_optional'), { placeholder: tr('console.wizard_page.address_example') })}
           <div className="lbl" style={{ margin: '8px 0' }}>{tr('console.wizard_page.who_we_talk_to')}</div>
@@ -183,7 +205,7 @@ export function WizardPage() {
           <div className="lbl" style={{ marginBottom: 8 }}>{tr('console.wizard_page.plan')}</div>
           <div style={{ display: 'grid', gap: 10 }} role="radiogroup" aria-label={tr('console.wizard_page.plan')}>
             {(plans.data ?? []).map((p) => (
-              <button key={p.key} type="button" role="radio" aria-checked={p.key === data.plan.plan} className={`opt ${p.key === data.plan.plan ? 'on' : ''}`} onClick={() => { if (p.key === data.plan.plan) return; set('plan', 'plan', p.key); set('plan', 'modules', p.modules); setPlanNote(tr('console.wizard_page.modules_reset_to_the_plan', { name: p.name, length: p.modules.length })); }}>
+              <button key={p.key} type="button" role="radio" aria-checked={p.key === data.plan.plan} className={`opt ${p.key === data.plan.plan ? 'on' : ''}`} onClick={() => { if (p.key === data.plan.plan) return; set('plan', 'plan', p.key); set('plan', 'modules', p.modules); set('plan', 'features', p.features ?? {}); setPlanNote(tr('console.wizard_page.modules_reset_to_the_plan', { name: p.name, length: p.modules.length })); }}>
                 <span className="rd"><Icon name="check" /></span>
                 <span style={{ flex: 1 }}><b>{p.name} · {price(p.perStudentYear)} {tr('console.wizard_page.per_student_a_year')}</b><small>{tr('console.wizard_page.n_modules_up_to', { n: p.modules.length })}{' '}{count(p.limits.students)} {tr('console.wizard_page.students')}{' '}{p.limits.storageGb} {tr('console.wizard_page.gb_files')}{' '}{count(p.limits.smsPerMonth)} {tr('console.wizard_page.texts_a_month')}</small></span>
               </button>
@@ -207,10 +229,26 @@ export function WizardPage() {
             })}
           </div>
           {errs['plan.modules'] && <div className="emsg" role="alert" style={{ marginTop: 8 }}>{errs['plan.modules']}</div>}
+          <div className="lbl" style={{ margin: '20px 0 8px' }}>{tr('console.wizard_page.features')}</div>
+          <div className="lscroll" style={{ display: 'grid', gap: 10 }}>
+            {MODULES.filter((m) => CORE_MODULES.includes(m.key) || mods.includes(m.key)).flatMap((m) => m.features.filter((x) => x.state !== 'planned' && plan?.features?.[x.key] !== false).map((x) => (
+              <label key={x.key} style={{ display: 'flex', gap: 12, alignItems: 'center', font: '600 13px var(--fb)' }}>
+                <Switch on={featureOn(x.key, feats)} label={`${m.name}: ${featureTitle(x.key)}`} onChange={(on) => set('plan', 'features', { ...feats, [x.key]: on })} />{m.name}: {featureTitle(x.key)}
+              </label>
+            )))}
+          </div>
           <div style={{ marginTop: 16, maxWidth: 320 }}>
             <NumberField label={tr('console.wizard_page.students_expected')} min={1} step={50} value={String(data.plan.students ?? '')} onChange={(v) => set('plan', 'students', Number(v) || 0)} error={errs['plan.students']}
               hint={plan ? (Number(data.plan.students) > plan.limits.students ? tr('console.wizard_page.more_than_the_allows_raise', { count: count(plan.limits.students), name: plan.name }) : tr('console.wizard_page.up_to_on', { count: count(plan.limits.students), name: plan.name })) : undefined} />
           </div>
+        </>
+      );
+      case 'classes': return (
+        <>
+          <div className="help" style={{ marginBottom: 12 }}>{tr('console.wizard_page.classes_help')}</div>
+          <ClassRows value={rows} onChange={(v) => set('classes', 'rows', v)} />
+          {errs['classes.rows'] && <div className="emsg" role="alert" style={{ marginTop: 8 }}>{errs['classes.rows']}</div>}
+          <div className="help" style={{ marginTop: 12 }}>{classSections(rows).length ? tr('console.wizard_page.opens_with', { classes: listOf(classSections(rows).map((c) => c.name)) }) : tr('console.wizard_page.opens_with_none')}</div>
         </>
       );
       case 'branding': return (
@@ -263,6 +301,7 @@ export function WizardPage() {
         <>
           <div className="help" style={{ marginBottom: 12 }}>{tr('console.wizard_page.this_person_gets_the_principal')}</div>
           {f('admin', 'name', tr('console.wizard_page.name'), { placeholder: tr('console.wizard_page.admin_name_example') })}{f('admin', 'email', tr('console.wizard_page.email'), { type: 'email' })}<PhoneField label={tr('console.wizard_page.phone')} country={str(data.basics.country)} value={str(data.admin.phone)} onChange={(v) => set('admin', 'phone', v)} error={errs['admin.phone']} />
+          <div className="two">{f('admin', 'designation', tr('console.wizard_page.their_post'), { maxLength: 40, placeholder: type?.admin.designation })}{f('admin', 'department', tr('console.wizard_page.their_department'), { maxLength: 40, placeholder: type?.admin.department })}</div>
           <SelectField label={tr('console.wizard_page.send_the_invitation_by')} value={invite.some((o) => o.value === str(data.admin.invite)) ? str(data.admin.invite) : invite[0]?.value ?? ''} onChange={(v) => set('admin', 'invite', v)} options={invite} />
           {invite.length < 3 && <div className="help">{tr('console.wizard_page.connected_under_integrations', { n: invite.length })}{links.data?.mode === 'sandbox' ? tr('console.wizard_page.in_sandbox_it_lands_in') : ''}.</div>}
         </>
@@ -276,7 +315,8 @@ export function WizardPage() {
           ))}
         </div>
       );
-      default: return <ReviewStep review={review.data} loading={review.isLoading} error={review.isError ? (review.error as Error).message : ''} payloadOk={payload.success} missing={STEPS.slice(0, 6).filter((s) => !WIZARD_OK(s.key as Key)).map((s) => s.label)} rehearsal={rehearsal} />;
+      default: return <ReviewStep review={review.data} loading={review.isLoading} error={review.isError ? (review.error as Error).message : ''} payloadOk={payload.success} missing={STEPS.slice(0, -1).filter((s) => !WIZARD_OK(s.key as Key)).map((s) => s.label)} rehearsal={rehearsal}
+        given={type && <SetByType type={type} country={str(data.basics.country)} curriculum={str(data.basics.board)} changed={data.settings} onChange={(settings) => setData((d) => ({ ...d, settings }))} />} />;
     }
   })();
 
@@ -311,7 +351,7 @@ export function WizardPage() {
   );
 }
 
-function ReviewStep({ review, loading, error, payloadOk, missing, rehearsal }: { review?: WizardReview; loading: boolean; error: string; payloadOk: boolean; missing: string[]; rehearsal: ProvisionRunRow | null }) {
+function ReviewStep({ review, loading, error, payloadOk, missing, rehearsal, given }: { given: ReactNode; review?: WizardReview; loading: boolean; error: string; payloadOk: boolean; missing: string[]; rehearsal: ProvisionRunRow | null }) {
   if (!payloadOk) return <div className="emsg" role="alert">{tr('console.wizard_page.finish_these_steps_first')}{' '}{missing.join(', ')}.</div>;
   if (loading) return <Skeleton kind="form" rows={4} />;
   if (error) return <div className="emsg" role="alert">{error}</div>;
@@ -320,6 +360,7 @@ function ReviewStep({ review, loading, error, payloadOk, missing, rehearsal }: {
     <>
       {review.problems.map((p) => <div key={p} className="emsg" role="alert" style={{ marginBottom: 8 }}>{p}</div>)}
       {review.summary.map((s) => <div key={s.label} className="kv">{s.label}<b>{s.detail}</b></div>)}
+      {given}
       <div className="lbl" style={{ margin: '16px 0 4px' }}>{tr('console.wizard_page.launch_will')}</div>
       <div className="steps">
         {review.willDo.map((w, i) => (
@@ -337,9 +378,30 @@ function ReviewStep({ review, loading, error, payloadOk, missing, rehearsal }: {
   );
 }
 
+/** Every setting the kind of school set, each with a Change: the last look before launch (docs/preschool-plan.md §2.2). */
+function SetByType({ type, country, curriculum, changed, onChange }: { type: SchoolType; country: string; curriculum: string; changed: Record<string, unknown>; onChange: (v: Record<string, unknown>) => void }) {
+  const [open, setOpen] = useState('');
+  const pack = packSettings(country, curriculum, type);
+  const keys = Object.keys({ ...typeSettings(type, country), ...changed }) as SettingKey[];
+  if (!keys.length) return null;
+  return (
+    <>
+      <div className="lbl" style={{ margin: '16px 0 4px' }}>{tr('console.wizard_page.what_the_kind_set', { type: type.name })}</div>
+      {keys.map((k) => (
+        <div key={k} className="setr">
+          <div className="kv"><span>{SETTINGS_META[k].label}{k in changed && <span className="chip a" style={{ marginInlineStart: 8 }}>{tr('console.wizard_page.changed_here')}</span>}</span>
+            <b>{open === k ? '' : settingLine(k, changed[k] ?? pack[k])}{' '}<button type="button" className="btn sm" aria-expanded={open === k} onClick={() => setOpen(open === k ? '' : k)}>{open === k ? tr('console.wizard_page.done') : tr('console.wizard_page.change')}</button>
+              {k in changed && <button type="button" className="btn sm" onClick={() => { const { [k]: _was, ...rest } = changed; onChange(rest); }}>{tr('console.wizard_page.put_back')}</button>}</b></div>
+          {open === k && <SettingRow open meta={SETTINGS_META[k]} value={changed[k] ?? pack[k]} disabled={false} ctx={{ classes: [], feeHeads: [], entitled: MODULES.map((m) => m.key), features: MODULES.flatMap((m) => m.features.map((x) => x.key)), values: { 'school.country': country, ...pack, ...changed } }} onChange={(v) => onChange({ ...changed, [k]: v })} />}
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** What the school starts with from its country and curriculum (packs.ts): changeable later, by the school or by Tangent. */
-function PackLine({ country, curriculum }: { country: string; curriculum: string }) {
-  const p = packSettings(country, curriculum);
+function PackLine({ country, curriculum, type }: { country: string; curriculum: string; type?: SchoolType }) {
+  const p = packSettings(country, curriculum, type);
   const scale = p['grading.scale'] as { grade: string }[] | undefined;
   const methods = p['fees.paymentMethods'] as { name: string }[] | undefined;
   const weeksDay = p['calendar.weeksOffDay'] as string | undefined, weeks = p['calendar.weeksOff'] as string[] | undefined;

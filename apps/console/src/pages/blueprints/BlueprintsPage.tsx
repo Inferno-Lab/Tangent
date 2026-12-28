@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
-import { KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, STEP_LABELS, type BlueprintRow, type RoleTemplate, DEPLOY_TARGET_LABELS } from '@tangent/contracts';
+import { DEFAULT_SCHOOL_TYPE, KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, STEP_LABELS, type BlueprintRow, type RoleTemplate, DEPLOY_TARGET_LABELS } from '@tangent/contracts';
 import { AreaField, Checkbox, Dialog, ErrorLine, Field, SelectField, Switch, useShake, Icon, EmptyState, EmptyNote, t as tr, useUnsaved, Skeleton, FormError, problem } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
 import { ApplyDialog } from '../school/ConfigTab';
+import { SchoolTypes, useSchoolTypes } from './SchoolTypes';
 
 const REQUIRED = ['database', 'migrate-seed', 'admin'];
 const TARGET: Record<string, string> = DEPLOY_TARGET_LABELS;
 
 /**
  * The recipe a new school is set up with, per place it can run: which set-up steps run, saved as versions and switched on as a
- * second step; and the roles every new school starts with. Rules for risky changes are under Console settings, how a release
+ * second step; what a new school of each kind starts with, and its roles. Rules for risky changes are under Console settings, how a release
  * rolls out under Releases.
  */
 export function BlueprintsPage() { const app = useApp();
@@ -23,6 +24,7 @@ export function BlueprintsPage() { const app = useApp();
   const [open, setOpen] = useState('');
   const [draft, setDraft] = useState<Record<string, BlueprintRow['steps']>>({});
   const [adding, setAdding] = useState(false);
+  const [type, setType] = useState(DEFAULT_SCHOOL_TYPE);
   const refresh = () => void qc.invalidateQueries({ queryKey: ['blueprints'] });
   const save = useMutation({ mutationFn: (bp: BlueprintRow) => app.api.blueprints.save({ key: bp.key, name: bp.name, target: bp.target, plan: bp.plan, steps: draft[bp.id] ?? bp.steps }),
     onSuccess: (r) => { refresh(); setDraft({}); say(tr('console.blueprints_page.saved_as_version_switch_it', { version: r.version })); },
@@ -75,7 +77,8 @@ export function BlueprintsPage() { const app = useApp();
             );
           })}
         </div>
-        <StartingRoles say={say} />
+        <SchoolTypes sel={type} onSel={setType} say={say} />
+        <StartingRoles key={type} type={type} say={say} />
         <SetupTemplates say={say} />
       </section>
     </Page>
@@ -99,29 +102,33 @@ function SetupTemplates({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void
   );
 }
 
-/** The roles every new school starts with (decision D6). Built-in ones can be renamed and changed, not removed; more can be added. */
-function StartingRoles({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void }) { const app = useApp();
+/** The roles every new school of one kind starts with (decision D6). Built-in ones can be renamed and changed, not removed; more can be added. */
+function StartingRoles({ type, say }: { type: string; say: (m: string, tone?: 'ok' | 'bad') => void }) { const app = useApp();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['role-templates'], queryFn: app.api.roleTemplates.get });
+  const types = useSchoolTypes();
+  const saved = types.data?.find((t) => t.key === type);
+  const q = useQuery({ queryKey: ['role-templates', type], queryFn: () => app.api.roleTemplates.get(type), enabled: !!saved });
   const [list, setList] = useState<RoleTemplate[] | null>(null);
   const [sel, setSel] = useState('');
   const [err, setErr] = useState('');
   useEffect(() => { if (q.data) { setList(q.data); setSel((s) => s || q.data[0]?.key || ''); } }, [q.data]);
   const groups = useMemo(() => [...new Set(PERMISSION_CATALOG.map((p) => p.area))].map((a) => ({ area: a, items: PERMISSION_CATALOG.filter((p) => p.area === a) })), []);
-  const save = useMutation({ mutationFn: () => app.api.roleTemplates.set(list!),
-    onSuccess: (r) => { qc.setQueryData(['role-templates'], r); setList(r); say(tr('console.blueprints_page.starting_roles_saved_schools_set')); },
+  const save = useMutation({ mutationFn: () => app.api.roleTemplates.set(type, list!),
+    onSuccess: (r) => { qc.setQueryData(['role-templates', type], r); setList(r); say(tr('console.blueprints_page.starting_roles_saved_schools_set')); },
     onError: (e) => setErr(e instanceof HttpError ? e.message : (e as Error).message) });
   const can = app.can('blueprints.write');
   useUnsaved(!!list && JSON.stringify(list) !== JSON.stringify(q.data));
+  // A type just copied has its own roles once it is saved.
+  if (types.data && !saved) return null;
   if (!list) return <Skeleton kind="form" rows={4} className="s12" />;
   const cur = list.find((r) => r.key === sel);
   const put = (r: RoleTemplate) => { setList(list.map((x) => (x.key === r.key ? r : x))); setErr(''); };
   const dirty = JSON.stringify(list) !== JSON.stringify(q.data);
   // Only the principal's role stays: a school is set up with it, and it keeps the keys to the school.
   const builtIn = (k: string) => k === 'principal';
-  const add = () => { let n = 1; while (list.some((r) => r.key === `role_${n}`)) n++; const r = { key: `role_${n}`, name: tr('console.blueprints_page.new_role'), description: '', permissions: [] }; setList([...list, r]); setSel(r.key); };
+  const add = () => { let n = 1; while (list.some((r) => r.key === `role_${n}`)) n++; const r = { key: `role_${n}`, name: tr('console.blueprints_page.new_role'), description: '', permissions: ['web.use' as const] }; setList([...list, r]); setSel(r.key); };
   return (
-    <Card title={tr('console.blueprints_page.starting_roles')} chip={<span className="chip">{list.length}</span>} span="s12">
+    <Card title={tr('console.blueprints_page.starting_roles_of', { type: saved?.name ?? '' })} chip={<span className="chip">{list.length}</span>} span="s12">
       <div className="help" style={{ marginTop: 0 }}>{tr('console.blueprints_page.every_new_school_starts_with')}</div>
       <div className="tgrow" style={{ marginTop: 12 }}>
         {list.map((r) => <button key={r.key} type="button" className={`chip ${r.key === sel ? 'v' : ''}`} aria-pressed={r.key === sel} onClick={() => setSel(r.key)} style={{ cursor: 'pointer' }}>{r.name}</button>)}

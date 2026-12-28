@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { changeEntitlement, featureOn, type EntitlementChange } from '@tangent/config-engine';
+import { changeEntitlement, featureOn, featureTitle, type EntitlementChange } from '@tangent/config-engine';
 import type { SchoolDetail } from '@tangent/contracts';
 import { DateField, Dialog, NumberField, SelectField, Switch, t, useUnsaved } from '@tangent/web-ui';
 import type { CatalogDoc } from '@tangent/api-client';
@@ -102,9 +102,9 @@ export function PlanTab({ d, say }: { d: SchoolDetail; say: Say }) {
                     : (
                       <Fragment key={f.key}>
                         <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', font: '600 13px var(--fb)' }}>
-                          <Switch on={featureOn(f.key, features)} label={f.name} disabled={!can}
+                          <Switch on={featureOn(f.key, features)} label={featureTitle(f.key)} disabled={!can}
                             onChange={(on) => setFeatures({ ...features, [f.key]: on })} />
-                          {f.name}
+                          {featureTitle(f.key)}
                         </label>
                       </Fragment>
                     ))}

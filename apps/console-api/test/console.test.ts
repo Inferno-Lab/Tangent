@@ -169,6 +169,23 @@ describe('the new-school wizard', () => {
     const login = await h.s('POST', '/v1/auth/login', { school: 'importschool', body: { identifier: 'asha@importschool.test', password: 'wrong-password' } });
     expect(login.json.challenge).toBeUndefined();
   }, 120_000);
+  it('puts an owner’s schools in one group by its name, and a group left empty goes', async () => {
+    const see = async (slug: string) => (await h.c('GET', `/console/v1/schools/${slug}`, { token: t })).json;
+    const put = async (slug: string, group: string) => {
+      const d = await see(slug);
+      const r = await h.c('PATCH', `/console/v1/schools/${d.id}/details`, { token: t, body: { contact: d.contact, taxNumber: d.taxNumber, board: d.board, contract: d.contract, residency: d.residency, group } });
+      expect(r.status, JSON.stringify(r.json)).toBeLessThan(300);
+    };
+    await put('freshschool', 'Lantern Trust');
+    expect((await see('freshschool')).group).toEqual({ name: 'Lantern Trust', schools: [] });
+    // The same name in other letters is the same group.
+    await put('smallschool', 'lantern trust');
+    expect((await see('freshschool')).group.schools).toEqual([(await see('smallschool')).name]);
+    await put('smallschool', '');
+    expect((await see('smallschool')).group).toEqual({ name: '', schools: [] });
+    await put('freshschool', '');
+    expect((await see('freshschool')).group.name).toBe('');
+  });
 });
 
 describe('actions', () => {

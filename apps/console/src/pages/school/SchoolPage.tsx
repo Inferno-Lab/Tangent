@@ -373,7 +373,7 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
   const app = useApp();
   const shake = useShake();
   const [f, setF] = useState({ name: d.contact.name, phone: d.contact.phone, email: d.contact.email, taxNumber: d.taxNumber, board: d.board,
-    currency: d.contract.currency, rate: d.contract.rate == null ? '' : String(d.contract.rate), perStudentYear: d.contract.perStudentYear == null ? '' : String(d.contract.perStudentYear), residency: d.residency,
+    currency: d.contract.currency, rate: d.contract.rate == null ? '' : String(d.contract.rate), perStudentYear: d.contract.perStudentYear == null ? '' : String(d.contract.perStudentYear), residency: d.residency, group: d.group.name,
     endsOn: d.contract.endsOn ?? '', noticeDays: String(d.contract.noticeDays ?? 60) });
   const cells = useQuery({ queryKey: ['cells'], queryFn: app.api.cells, staleTime: 60_000 });
   const regions = [...new Set([d.region, ...(cells.data ?? []).map((c) => c.region)])].filter(Boolean).sort();
@@ -382,7 +382,7 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
   const save = useMutation({
     mutationFn: () => app.api.setDetails(d.id, SchoolDetailsPatch.parse({ contact: { name: f.name, phone: f.phone, email: f.email }, taxNumber: f.taxNumber, board: f.board,
       contract: { currency: f.currency.trim(), rate: f.rate === '' ? null : Number(f.rate), perStudentYear: f.perStudentYear === '' ? null : Number(f.perStudentYear),
-        endsOn: f.endsOn || null, noticeDays: f.noticeDays === '' ? 60 : Number(f.noticeDays) }, residency: f.residency })),
+        endsOn: f.endsOn || null, noticeDays: f.noticeDays === '' ? 60 : Number(f.noticeDays) }, residency: f.residency, group: f.group })),
     onSuccess: onDone,
     onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
@@ -413,6 +413,8 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
         </div>
         <SelectField label={tr('console.school_page.data_stays_in')} value={f.residency} onChange={set('residency')} error={err.residency}
           options={[{ value: '', label: tr('console.school_page.any_region') }, ...regions.map((r) => ({ value: r, label: r }))]} />
+        <Field label={tr('console.school_page.group')} value={f.group} onChange={set('group')} error={err.group} maxLength={60} placeholder={tr('console.school_page.group_example')}
+          hint={d.group.schools.length ? tr('console.school_page.group_with', { schools: d.group.schools.join(', ') }) : tr('console.school_page.group_hint')} />
         <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

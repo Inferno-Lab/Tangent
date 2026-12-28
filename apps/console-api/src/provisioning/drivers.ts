@@ -1,6 +1,6 @@
 import dns from 'node:dns/promises';
 import { closeModules } from '@tangent/config-engine';
-import type { DeployTarget, RoleTemplate, StepKey, WizardPayload } from '@tangent/contracts';
+import type { DeployTarget, RoleTemplate, SchoolType, StepKey, WizardPayload } from '@tangent/contracts';
 import { migrate, pg } from '@tangent/db';
 import { seedSchool } from '@tangent/db/seed';
 import { hashPassword, randomToken, seal, unseal } from '@tangent/security';
@@ -37,6 +37,8 @@ export interface StepCtx extends DescribeCtx {
   params: Record<string, unknown>;
   /** The starting roles (Blueprints → Starting roles) as they were when this run began. */
   roles: RoleTemplate[];
+  /** The kind of school (Blueprints → School types), as it was then; missing on a run from before types. */
+  type?: SchoolType;
   log: (level: 'info' | 'warn' | 'error', text: string) => void;
   /** Read the school again after an earlier step changed it. */
   reload: () => Promise<SchoolRecord>;
@@ -160,9 +162,9 @@ const migrateSeed: Driver = {
       if (!seeded) {
         const p = c.payload;
         const report = await seedSchool(pool, {
-          school: { name: p.basics.name, shortName: p.basics.shortName, tagline: p.branding.tagline, place: [p.basics.board, p.basics.city].filter(Boolean).join(' · '), phone: p.basics.contactPhone, country: p.basics.country, timezone: p.basics.timezone, locale: p.basics.locale, currency: p.basics.currency, email: p.basics.contactEmail, address: [p.basics.address, p.basics.city].filter(Boolean).join(', '), color: p.branding.color, logoText: p.branding.logoText, language: p.basics.language },
-          admin: { name: p.admin.name, email: p.admin.email, phone: p.admin.phone, passwordHash: '!' },
-          modules: closeModules(p.plan.modules), data: p.data.start === 'import' ? 'import' : 'empty', roleTemplates: c.roles, curriculum: p.basics.board,
+          school: { name: p.basics.name, shortName: p.basics.shortName, tagline: p.branding.tagline, place: [p.basics.board === 'Other' ? '' : p.basics.board, p.basics.city].filter(Boolean).join(' · '), phone: p.basics.contactPhone, country: p.basics.country, timezone: p.basics.timezone, locale: p.basics.locale, currency: p.basics.currency, email: p.basics.contactEmail, address: [p.basics.address, p.basics.city].filter(Boolean).join(', '), color: p.branding.color, logoText: p.branding.logoText, language: p.basics.language },
+          admin: { name: p.admin.name, email: p.admin.email, phone: p.admin.phone, passwordHash: '!', designation: p.admin.designation, department: p.admin.department },
+          modules: closeModules(p.plan.modules), data: p.data.start === 'import' ? 'import' : 'empty', roleTemplates: c.roles, curriculum: p.basics.board, type: c.type, classes: p.classes?.rows, settings: p.settings,
         });
         tail = p.data.start === 'import' ? 'roles and the starter settings, ready for the school’s files' : 'roles, a starter bell and the starter settings';
         c.log('info', `seeded in ${report.ms} ms`);

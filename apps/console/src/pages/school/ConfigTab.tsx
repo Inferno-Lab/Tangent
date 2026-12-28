@@ -2,10 +2,11 @@ import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, MODULES } from '@tangent/config-engine';
-import { COUNTRY_PACKS, CURRICULA, curriculaFor, packVersion, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SchoolImage, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
+import { COUNTRY_PACKS, CURRICULA, DEFAULT_SCHOOL_TYPE, curriculaFor, packVersion, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SchoolImage, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
 import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst, FormError, problem } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
+import { useSchoolTypes } from '../blueprints/SchoolTypes';
 
 type Say = (text: string, tone?: 'ok' | 'bad') => void;
 const KEYS = Object.keys(SETTINGS_META) as SettingKey[];
@@ -185,20 +186,26 @@ function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: strin
   const [country, setCountry] = useState(cfg.pack?.country || String(cfg.values['school.country'] ?? '') || Object.keys(COUNTRY_PACKS)[0]!);
   const [curriculum, setCurriculum] = useState(cfg.pack?.curriculum ?? '');
   const given = cfg.pack;
+  const types = useSchoolTypes();
+  const school = useQuery({ queryKey: ['school', schoolId], queryFn: () => app.api.school(schoolId) });
+  const [picked, setPicked] = useState('');
+  const type = picked || school.data?.schoolType || DEFAULT_SCHOOL_TYPE;
+  const typeOf = (key?: string) => types.data?.find((t) => t.key === (key || DEFAULT_SCHOOL_TYPE));
   const [groups, setGroups] = useState<string[]>([]);
   const [replace, setReplace] = useState<string[]>([]);
   const [note, setNote] = useState('');
-  const parts = useQuery({ queryKey: ['packs', schoolId, country, curriculum], queryFn: () => app.api.packPreview(schoolId, country, curriculum) });
-  const ask = useMutation({ mutationFn: () => app.api.packApply(schoolId, { country, curriculum, groups, replace, note: note.trim() }),
+  const parts = useQuery({ queryKey: ['packs', schoolId, country, curriculum, type], queryFn: () => app.api.packPreview(schoolId, country, curriculum, type), enabled: !!school.data });
+  const ask = useMutation({ mutationFn: () => app.api.packApply(schoolId, { country, curriculum, type, groups, replace, note: note.trim() }),
     onSuccess: (r) => { setGroups([]); setReplace([]); setNote(''); say(r.status === 'pending_approval' ? tr('console.config_tab.pack_waits') : tr('console.config_tab.pack_applied')); },
     onError: (e) => say((e as Error).message, 'bad') });
   return (
     <div className="card s12 rise">
       <div className="ch"><h2>{tr('console.config_tab.starter_packs')}</h2></div>
       <div className="help">{tr('console.config_tab.starter_packs_help')}</div>
-      {given && <div className="kv" style={{ marginTop: 10 }}>{tr('console.config_tab.pack_given')}<b>{[given.country, CURRICULA.find((c) => c.key === given.curriculum)?.name ?? given.curriculum].filter(Boolean).join(' · ')} · {ago(given.at)}
-        {' '}<span className={`st ${packVersion(given.country, given.curriculum) === given.version ? 'g' : 'a'}`}>{packVersion(given.country, given.curriculum) === given.version ? tr('console.config_tab.pack_current') : tr('console.config_tab.pack_changed')}</span></b></div>}
+      {given && <div className="kv" style={{ marginTop: 10 }}>{tr('console.config_tab.pack_given')}<b>{[typeOf(given.type)?.name, given.country, CURRICULA.find((c) => c.key === given.curriculum)?.name ?? given.curriculum].filter(Boolean).join(' · ')} · {ago(given.at)}
+        {' '}<span className={`st ${packVersion(given.country, given.curriculum, typeOf(given.type)) === given.version ? 'g' : 'a'}`}>{packVersion(given.country, given.curriculum, typeOf(given.type)) === given.version ? tr('console.config_tab.pack_current') : tr('console.config_tab.pack_changed')}</span></b></div>}
       <div className="fend" style={{ gap: 10, marginTop: 10 }}>
+        <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('console.config_tab.kind_of_school')} value={type} onChange={(v) => { setPicked(v); setGroups([]); }} options={(types.data ?? []).map((t) => ({ value: t.key, label: t.name }))} /></div>
         <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('console.config_tab.country_pack')} value={country} onChange={(v) => { setCountry(v); setGroups([]); }} options={Object.keys(COUNTRY_PACKS).map((c) => ({ value: c, label: c }))} /></div>
         <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('console.config_tab.curriculum_pack')} value={curriculum} onChange={(v) => { setCurriculum(v); setGroups([]); }}
           options={[{ value: '', label: tr('console.config_tab.none') }, ...curriculaFor(country).map((c) => ({ value: c.key, label: c.name }))]} /></div>
@@ -207,7 +214,7 @@ function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: strin
         : !(parts.data ?? []).length ? <EmptyNote icon="checkCircle" title={tr('console.config_tab.pack_nothing_differs')} body={tr('console.config_tab.pack_nothing_differs_body')} />
         : (parts.data ?? []).map((p) => (
           <div key={p.group} style={{ marginTop: 12 }}>
-            <Checkbox label={`${groupLabel(p.group)} (${p.changes.length})`} checked={groups.includes(p.group)} disabled={!can} onChange={(on) => setGroups(on ? [...groups, p.group] : groups.filter((g) => g !== p.group))} />
+            <Checkbox label={`${p.group === 'modules-and-features' ? p.label : groupLabel(p.group)} (${p.changes.length})`} checked={groups.includes(p.group)} disabled={!can} onChange={(on) => setGroups(on ? [...groups, p.group] : groups.filter((g) => g !== p.group))} />
             <div style={{ paddingInlineStart: 32 }}><SettingChanges changes={p.changes.filter((c) => !c.own)} />
               {p.changes.some((c) => c.own) && <div className="lbl" style={{ margin: '10px 0 6px' }}>{tr('console.config_tab.school_s_own')}</div>}
               {p.changes.filter((c) => c.own).map((c) => <div key={c.key} style={{ marginBottom: 8 }}><SettingChanges changes={[c]} />

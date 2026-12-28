@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { REGISTRY } from '../tokens.js';
 import {
-  STEP_KEYS, STEP_LABELS, stepOrderProblem, type BlueprintInput, type BlueprintRow, type DeployTarget, type ProvisionRunRow, type RunStepRow, type RoleTemplate, type StepKey, type WizardPayload, tx } from '@tangent/contracts';
+  STEP_KEYS, STEP_LABELS, stepOrderProblem, type BlueprintInput, type BlueprintRow, type DeployTarget, type ProvisionRunRow, type RunStepRow, type RoleTemplate, type SchoolType, type StepKey, type WizardPayload, tx } from '@tangent/contracts';
 import { newId } from '@tangent/db';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { Registry } from '@tangent/tenancy';
@@ -9,7 +9,7 @@ import { Db, type reg } from '../core.js';
 import { ENV, type Env } from '../env.js';
 import { Sandbox } from '../sandbox.js';
 import { PlatformHub } from '../platform-hub.js';
-import { RoleTemplates } from '../policy.js';
+import { RoleTemplates, SchoolTypes } from '../policy.js';
 import { StepBlocked, driversFor, type StepCtx } from './drivers.js';
 
 type RunRecord = typeof reg.provisionRuns.$inferSelect;
@@ -104,6 +104,7 @@ export class Provisioner implements OnApplicationBootstrap {
     @Inject(ENV) private readonly env: Env,
     private readonly platform: PlatformHub,
     private readonly roles: RoleTemplates,
+    private readonly types: SchoolTypes,
   ) {}
 
   /** A restart can interrupt a run. Mark it failed so a person can retry it from the step it stopped on. */
@@ -140,7 +141,7 @@ export class Provisioner implements OnApplicationBootstrap {
     const id = newId('run');
     await this.db.pool.query(
       'insert into provision_runs (id, school_id, school_name, blueprint_key, blueprint_version, target, dry_run, status, payload, steps) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-      [id, school.id, school.name, blueprint.key, blueprint.version, blueprint.target, dryRun, 'queued', JSON.stringify({ wizard: payload, params: Object.fromEntries(blueprint.steps.map((s) => [s.key, s.params])), roles: await this.roles.get() }), JSON.stringify(steps)]);
+      [id, school.id, school.name, blueprint.key, blueprint.version, blueprint.target, dryRun, 'queued', JSON.stringify({ wizard: payload, params: Object.fromEntries(blueprint.steps.map((s) => [s.key, s.params])), roles: await this.roles.get(school.schoolType), type: await this.types.get(school.schoolType) }), JSON.stringify(steps)]);
     await this.db.audit(user, dryRun ? 'provision.dry_run' : 'provision.started', 'school', school.id, { blueprint: `${blueprint.key}@${blueprint.version}` });
     void this.execute(id);
     return this.get(id);
@@ -179,8 +180,8 @@ export class Provisioner implements OnApplicationBootstrap {
       const { rows } = await this.db.query<RunRecord>('select * from provision_runs where id = $1', [id]);
       const r = rows[0];
       if (!r) return;
-      // The starting roles as they were when the run began, so a retry sets up the same school.
-      const payload = r.payload as { wizard: WizardPayload; params: Record<string, Record<string, unknown>>; roles?: RoleTemplate[] };
+      // The starting roles and the kind of school as they were when the run began, so a retry sets up the same school.
+      const payload = r.payload as { wizard: WizardPayload; params: Record<string, Record<string, unknown>>; roles?: RoleTemplate[]; type?: SchoolType };
       const steps = r.steps as RunStepRow[];
       const save = async (status?: string) => {
         await this.db.pool.query('update provision_runs set steps = $2, status = coalesce($3, status), finished_at = case when $3 in (\'succeeded\',\'failed\') then now() else finished_at end where id = $1', [id, JSON.stringify(steps), status ?? null]);
@@ -198,7 +199,7 @@ export class Provisioner implements OnApplicationBootstrap {
         const school = await loadSchool();
         const ctx: StepCtx = {
           env: this.env, db: this.db, hub: this.platform.hub, registry: this.registry, sandbox: this.sandbox, fetch: this.fetchImpl, school, slug: school.slug, payload: payload.wizard, target: r.target as DeployTarget,
-          params: payload.params[step.key] ?? {}, roles: payload.roles ?? [], reload: loadSchool,
+          params: payload.params[step.key] ?? {}, roles: payload.roles ?? [], type: payload.type, reload: loadSchool,
           log: (level, text) => { step.log.push({ at: now(), level, text }); if (step.log.length > 100) step.log.shift(); },
         };
         try {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PRICE_CURRENCY, catalogueName, changeEntitlement, featureOn, type EntitlementChange } from '@tangent/config-engine';
+import { PRICE_CURRENCY, catalogueName, changeEntitlement, featureOn, featureTitle, type EntitlementChange } from '@tangent/config-engine';
 import { PlanSave, type EntitlementDoc, type EntitlementRow, type PlanRow } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, EmptyCard, ErrorLine, Field, IC, Icon, NumberField, Select, SelectField, Switch, useShake, type PageIcon, EmptyNote, EmptyState, t, busyFor, Skeleton, confirmFirst, FormError, problem } from '@tangent/web-ui';
 import type { CatalogDoc } from '@tangent/api-client';
@@ -112,7 +112,9 @@ function Schools({ say }: { say: Say }) { const app = useApp();
     ...(m.core ? [] : [{ value: m.key, label: m.name }]),
     ...m.features.filter((f) => f.state !== 'planned').map((f) => ({ value: f.key, label: `${m.name}: ${f.name}` })),
   ]);
-  const paused = (k: string, school?: string) => (flags.data ?? []).some((f) => f.key === `kill.${k}` && f.enabled && (f.scope === 'fleet' || f.schoolId === school));
+  const pauseOf = (k: string, school: string | null) => (flags.data ?? []).find((f) => f.key === `kill.${k}` && f.schoolId === school)?.enabled;
+  // A school's own word beats the fleet's, as the server reads it: a module paused everywhere can run at one school.
+  const paused = (k: string, school?: string) => (school ? pauseOf(k, school) : undefined) ?? pauseOf(k, null) ?? false;
   const all = q.data ?? [];
   const rows = all.filter((r) => (!find.trim() || r.name.toLowerCase().includes(find.trim().toLowerCase())) && (!plan || r.plan === plan));
   const every = rows.length > 0 && rows.every((r) => picked.has(r.id));
@@ -131,8 +133,14 @@ function Schools({ say }: { say: Say }) { const app = useApp();
     if (!list.length) { say(give ? t('console.modules_page.the_chosen_schools_already_have') : t('console.modules_page.none_of_the_chosen_schools'), 'bad'); return; }
     setReview(list);
   };
-  const lift = useMutation({ mutationFn: async (k: string) => { for (const f of (flags.data ?? []).filter((x) => x.key === `kill.${k}` && x.enabled)) await app.api.flags.remove(f.key, f.schoolId); },
+  const lift = useMutation({ mutationFn: async (k: string) => { for (const f of (flags.data ?? []).filter((x) => x.key === `kill.${k}`)) await app.api.flags.remove(f.key, f.schoolId); },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['flags'] }); say(t('console.modules_page.lifted_it_comes_back_within')); },
+    onError: (e) => say((e as Error).message, 'bad') });
+
+  // One school's pause: lifted here while it stays everywhere else, or following every school's again.
+  const here = useMutation({ mutationFn: (a: { k: string; name: string; school: EntitlementRow }) => (paused(a.k, a.school.id) && pauseOf(a.k, null)
+    ? app.api.flags.set(`kill.${a.k}`, { enabled: false, schoolId: a.school.id, label: t('console.modules_page.lifted_for', { name: a.name, school: a.school.name }) }) : app.api.flags.remove(`kill.${a.k}`, a.school.id)),
+    onSuccess: (_, a) => { void qc.invalidateQueries({ queryKey: ['flags'] }); say(paused(a.k, a.school.id) ? t('console.modules_page.lifted_it_comes_back_within') : t('console.modules_page.paused_here_again', { name: a.name, school: a.school.name })); },
     onError: (e) => say((e as Error).message, 'bad') });
 
   if (q.isLoading || cat.isLoading) return <Skeleton kind="rows" rows={6} />;
@@ -197,7 +205,10 @@ function Schools({ say }: { say: Say }) { const app = useApp();
                   <a href={url(`/schools/${r.id}/plan`)} onClick={(e) => { e.preventDefault(); app.go(`/schools/${r.id}/plan`); }} style={{ font: '700 14px var(--fb)', color: 'inherit', display: 'block', overflowWrap: 'anywhere' }}>{r.name}</a>
                   <small style={{ color: 'var(--ink3)' }}>{r.plan}{r.trialUntil ? t('console.modules_page.trial_until', { trialUntil: r.trialUntil }) : ''}</small>
                 </span>
-                {cols.map((c) => <span key={c.key} role="cell" style={{ padding: '12px 4px', borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{dot(has(r, c.key, c.feature), c.feature ? undefined : r.dates[c.key]?.until, paused(c.key, r.id))}</span>)}
+                {cols.map((c) => <span key={c.key} role="cell" style={{ padding: '12px 4px', borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{(() => { const stop = paused(c.key, r.id), lifted = !stop && pauseOf(c.key, null) === true; const mark = dot(has(r, c.key, c.feature), c.feature ? undefined : r.dates[c.key]?.until, stop);
+                  return app.can('flags.write') && has(r, c.key, c.feature) && (stop || lifted)
+                    ? <button className="btn sm" style={{ flexWrap: 'wrap', height: 'auto', padding: '6px 8px' }} disabled={here.isPending} aria-label={t(stop ? 'console.modules_page.lift_here_aria' : 'console.modules_page.pause_here_aria', { name: c.name, school: r.name })} data-tip={stop ? t('console.modules_page.lift_here_tip') : t('console.modules_page.lifted_here_tip')} onClick={() => here.mutate({ k: c.key, name: c.name, school: r })}>{stop ? t('console.modules_page.lift_here') : t('console.modules_page.lifted_here')}</button>
+                    : mark; })()}</span>)}
               </div>
             ))}
           </div>
@@ -302,7 +313,7 @@ function PlanDialog({ plan, onClose, onDone }: { plan: PlanRow | null; onClose: 
                 {on && m.features.some((x) => x.state !== 'planned') && (
                   <div className="tgrow" style={{ marginTop: 6, paddingInlineStart: 56 }}>
                     {m.features.filter((x) => x.state !== 'planned').map((x) => { const has = off[x.key] !== false;
-                      return <button key={x.key} type="button" className={`fp ${has ? 'on' : ''}`} aria-pressed={has} onClick={() => setOff({ ...off, [x.key]: !has ? true : false })}>{x.name}</button>;
+                      return <button key={x.key} type="button" className={`fp ${has ? 'on' : ''}`} aria-pressed={has} onClick={() => setOff({ ...off, [x.key]: !has ? true : false })}>{featureTitle(x.key)}</button>;
                     })}
                   </div>
                 )}
