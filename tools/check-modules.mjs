@@ -6,6 +6,7 @@
 // come back at the end, however the run ends. The app's half of this check is test/modules_off_test.dart.
 //   node tools/check-modules.mjs                   every module
 //   node tools/check-modules.mjs exams,timetable   only those (`round1`… are the features in turn, `features` and `all` the last two runs)
+//   node tools/check-modules.mjs 1/3               the first third of them (CI runs the thirds side by side)
 import { createRequire } from 'node:module';
 import { chromium } from '@playwright/test';
 import { CORE_MODULES, MODULES, closeModules } from '../packages/config-engine/dist/index.js';
@@ -16,7 +17,8 @@ import { settled } from './lib/audit.mjs';
 const pg = createRequire(new URL('../packages/db/package.json', import.meta.url))('pg');
 const ADMIN = process.env.ADMIN ?? 'http://127.0.0.1:5173';
 const WORKERS = Number(process.env.WORKERS ?? 5);
-const only = process.argv[2]?.split(',');
+const [part, parts] = /^\d+\/\d+$/.test(process.argv[2] ?? '') ? process.argv[2].split('/').map(Number) : [1, 1];
+const only = process.argv[2]?.includes('/') ? undefined : process.argv[2]?.split(',');
 // The registry itself, not the console's request: taking a module away there waits for a second person, once per module.
 const db = new pg.Client({ connectionString: process.env.REGISTRY_DATABASE_URL ?? 'postgres://tangent:tangent@127.0.0.1:54329/registry' });
 await db.connect();
@@ -34,7 +36,7 @@ const runs = [
   ...Array.from({ length: Math.max(...built.map((fs) => fs.length)) }, (_, i) => [`round${i + 1}`, { ...was, features: { ...was.features, ...Object.fromEntries(built.flatMap((fs) => (fs[i] ? [[fs[i], false]] : []))) } }]),
   ['features', { ...was, features }],
   ['all', { ...was, modules: closeModules([]) }],
-].filter(([name]) => !only || only.includes(name));
+].filter(([name], i) => (!only || only.includes(name)) && i % parts === part - 1);
 
 const browser = await chromium.launch();
 let failed = 0;

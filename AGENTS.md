@@ -176,8 +176,8 @@ request, and GitHub's branch rule on `main`.
   catalogues, `assets/i18n/en.json`) goes in the same commit as the source that changes it.
 - **Checks come in three tiers.** While working: the narrowest check for what you touched (one test file, `ONLY="…"` flows,
   `node tools/check-pages.mjs --changed`). Before every push: `pnpm check`, which the pre-push hook runs; it checks only what the
-  change reaches (minutes, not the hour the full suite used to take). On the pull request: CI runs everything, seven jobs side
-  by side. CI confirms; it is not where you find out whether something works.
+  change reaches (minutes, not the hour the full suite used to take). On the pull request: CI runs everything, side by side
+  (a new browser check is a new line in the `browser` job's matrix, never a step in another's time). CI confirms; it is not where you find out whether something works.
 - **Push only what passed `pnpm check`.** `git push --no-verify` is for a docs-only change when the checks cannot run, never to
   get a red change out. Nothing is pushed to `main`: every change is a pull request.
 - **The pull request says what the change reaches and what was not checked** (its template's sections; CI fails without them).

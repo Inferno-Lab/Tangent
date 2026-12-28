@@ -5,7 +5,8 @@
 //   TypeScript changed     typecheck and tests of the changed packages and everything that uses them (turbo), the shared-text
 //                          catalogue, the migrations
 //   the app changed        dart analyze (errors and warnings) and flutter test
-//   admin/console changed  the pages it reaches (tools/check-pages.mjs --changed) when the local server is running
+//   admin/console changed  the pages it reaches (tools/check-pages.mjs --changed), as every person and at the preschool too, when the
+//                          local server is running
 // CI runs everything on every pull request; this is so it is green the first time.
 import { execFileSync, spawnSync } from 'node:child_process';
 
@@ -66,9 +67,14 @@ if (any(/^(lib|test|assets|packages\/phosphor_flutter)\/|^pubspec\.(yaml|lock)$|
   }
 }
 
-if (any(/^(apps\/(admin|console)\/src|packages\/(web-ui|contracts|config-engine|api-client))\//)) {
+if (any(/^((apps\/(admin|console)\/src|packages\/(web-ui|contracts|config-engine|api-client))\/|tools\/(check-pages\.mjs|lib\/))/)) {
   const up = await fetch(`${process.env.API ?? 'http://localhost:4000'}/health`).then((r) => r.ok).catch(() => false);
-  if (up) run('pages this change reaches', 'node', ['tools/check-pages.mjs', '--changed']);
+  if (up) {
+    run('pages this change reaches', 'node', ['tools/check-pages.mjs', '--changed']);
+    // The principal sees neither what the office's or the librarian's own page is like, nor a preschool's.
+    run('the same pages as every other person', 'node', ['tools/check-pages.mjs', '--changed', '--only', 'admin', '--as', 'all']);
+    run('the same pages at the preschool', 'node', ['tools/check-pages.mjs', '--changed', '--only', 'admin'], { env: { ...process.env, SCHOOL: 'little-lanterns' } });
+  }
   else steps.push('· pages: no local server (bash tools/dev-reset.sh starts one); CI checks every page');
 }
 

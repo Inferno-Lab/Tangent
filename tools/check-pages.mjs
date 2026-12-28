@@ -61,7 +61,8 @@ function changedScope() {
   const files = [...new Set([...git(['diff', '--name-only', 'origin/main...HEAD']), ...git(['diff', '--name-only', 'HEAD']), ...git(['ls-files', '--others', '--exclude-standard'])])];
   const scope = { admin: new Set(), console: new Set(), allAdmin: false, allConsole: false };
   for (const f of files) {
-    if (/^packages\/(web-ui|contracts|config-engine|api-client)\//.test(f) || /^design\//.test(f)) { scope.allAdmin = scope.allConsole = true; continue; }
+    // A check that changed finds new things on every page, whoever opens it.
+    if (/^packages\/(web-ui|contracts|config-engine|api-client)\//.test(f) || /^design\//.test(f) || /^tools\/(check-pages\.mjs|lib\/(audit|scans)\.mjs)$/.test(f)) { scope.allAdmin = scope.allConsole = true; continue; }
     const page = /^apps\/(admin|console)\/src\/pages\/([^/]+)\//.exec(f);
     if (page) { scope[page[1]].add(page[2]); continue; }
     if (/^apps\/admin\/src\//.test(f)) scope.allAdmin = true;
