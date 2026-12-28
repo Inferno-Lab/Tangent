@@ -50,6 +50,15 @@ levels, not jobs.
    country), its words, lists and rules are data with defaults from the starter packs. A new school names its country; nothing
    assumes India.
 
+9. **A school's type brings its own starting roles** (`TYPE_ROLES` in `packages/contracts/src/school-types.ts`, the console's
+   Blueprints): a preschool starts with one Admin who does all the work of the office, and teachers who reach every class
+   (`classes.all`) and work only in the app. The rules above hold for both.
+10. **Whether a role may use the admin on the web is a tick on the role** ("Can use the admin on the web"), checked at sign-in, at
+   renewal and on every request; it cannot be taken from the last person who holds the keys. A staff member without it is told to use
+   the school's app.
+11. **A school with one admin does not block itself.** Where nobody else could decide a request, its asker may, by confirming with
+   their password, and the audit log says so. `approvals.alone` turns this off for a school that always wants two people.
+
 ## 2. Adding to a module (or a new one)
 
 1. Write its flows first, in its manifest (`packages/config-engine/src/modules.ts`), then the permissions, requests and

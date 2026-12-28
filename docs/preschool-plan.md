@@ -7,6 +7,34 @@ It comes from a demo with a first preschool (about 35 children, growing), and is
 in it is for one client. It builds on `docs/one-shot-plan.md` §3.2 (starter packs, which already planned a school type) and §6.4
 (syllabus).
 
+## Where it stands (28 December 2026)
+
+**All of it is built**, for every school, not only a preschool: the seven requests, the seven faults of section 3, the table of
+section 5 and all eleven rows of 7.1. Everything after this section is the plan as it was written, before any of it was built.
+
+| Plan | Built as | Off or on by |
+| --- | --- | --- |
+| §2 School type | `SCHOOL_TYPES` and `TYPE_ROLES` (`packages/contracts/src/school-types.ts`), edited in the console's Blueprints; the wizard asks School or Preschool first, then the classes; a school's Configuration → Starter packs compares it with its type later | The wizard. Only packs, the wizard and Blueprints may read the type (`packages/web-ui/src/rules.test.ts`) |
+| §4.1 Every class for every teacher | One rule, `classScope`, wherever the app or the admin asks | "All classes" on the role |
+| §4.2 Two phases | Admissions → Settings: one list, the first and last can be renamed and ask for papers, none in between is allowed; a child under the school's age is shown to the office as a warning and refused only on the online form | The list itself |
+| §4.3 Syllabus and tracker | Module `syllabus`: plan, tracker, the week in the teacher's app, "Learning this week" for families, three reports, import, the foundation-stage goals | Its module and settings |
+| §4.4 No seating plan | `exams.seating`, which now survives onboarding; the wizard shows features | Feature |
+| §4.5 Present or absent | Every place takes its marks from `attendance.statuses`; "late" shows only where a mark means late | The list of marks |
+| §4.6 Playgroup to UKG | The class ladder in the type; early names known to the import, year end and fees | Class names |
+| §4.7 The van, web access, one admin | `transport.families` (live, route and times, nothing), "Can use the admin on the web" on a role, `approvals.alone`; the console lifts the live-tracking pause for one school; the driver's phone keeps sharing with the screen locked | Settings |
+| §7.1 rows 1 to 11 | Modules `daily`, `progress`, `health`, `daycare`, `inspection`, `inventory`, `menu`, `campuses`; features `visitors.handover`, `people.followups`, `ptm.committee`; "Try at home" is a kind of diary entry | Modules and features |
+| Asked for later | Videos in the gallery (`gallery.videos`), photos in notices, and the enrolment form: which details and papers are asked, which are needed, and the birth certificate's number (Students → Settings) | Features and settings |
+| A switch for every part | Fourteen parts that came whole with their module now have a switch, on until Tangent turns it off: forms, reports, families' and staff leave, rooms, the syllabus tracker, daycare's bill, giving stock out, visitors invited ahead, gate passes, who may collect, late arrivals at the desk, the emergency roll call, ID cards | Console → a school → Plan and modules |
+
+The answers section 9 waits for are settings, each starting as that table assumes.
+
+**What is left**
+
+- **The owner:** the price of the Preschool plan (450 is a placeholder); Google Play's declaration for location in the background
+  before the van's app is published (`docs/deploy-free-test.md` §5); the school's answers to section 9.
+- **On a real phone:** a van trip with the screen locked, Android and iPhone.
+- **Later, by choice:** lesson plans and a resource bank on the syllabus's tables; a layer of state rules in the India pack.
+
 ## 1. The answer in short
 
 1. **When a school is onboarded, Tangent picks its type: School or Preschool.** The type is a *starter pack*, like the country and

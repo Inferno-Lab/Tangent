@@ -37,6 +37,7 @@ it is the plan as it was written: "Before" is the module as it stood on 13 Decem
 | 13 Visitors | What the gate must ask for, and its registers | |
 | 14 Approvals, roles | Every step listed, and the starting roles each country names (IN, GB, US) | |
 | 16 The app | Everything listed there; Marathi is whole | Tamil, Telugu, Kannada, Bengali, Malayalam and Punjabi |
+| 17 Syllabus, progress cards, daily report, health, daycare, menu, stock, inspection folder, branches | New since this plan: [`preschool-plan.md`](preschool-plan.md) | Lesson plans, immunisation schedules, purchase orders |
 | §7 Checks | Every check except the next column's | A school outside India opening every page as every role |
 
 The planned modules and what is built only when a school asks are in [`one-shot-status.md`](one-shot-status.md); the import

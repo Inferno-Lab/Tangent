@@ -71,6 +71,11 @@ school day, and server tests of the paths that go wrong (`apps/api/test/five-mod
 | 6.23 | Visitors, gate pass and pick-up (`visitors`) | Sign-in with badge numbers, ID document, photo and custom fields, host told, badge PDF, sign-out; invitations with a pass code (staff invites can need approval: `visitor` steps); gate passes asked by families or by the school (the family agrees first), approved through `gate_pass` steps, numbered, printed, let out only when approved; people named to collect a child, the family's code for the day, pick-up recorded and the family told; late arrivals (turning an absent mark into late); the emergency roll call on screen and printed. Admin: Campus → Visitors. App: Leave early and pick-up for parents, Visitors for staff |
 | 6.24 | Certificates and ID cards (`certificates`) | Types in the school's words with placeholders, own series, fee (an invoice on the family's fees), no-dues check (fees and library), families allowed or not; requests through `certificate` steps; the words kept as issued; issue register (PDF), revoke; a public page from each certificate's QR code that says genuine or revoked; ID cards for classes, chosen students or staff at card size with photo and QR. Admin: People → Certificates, and from a student's record. App: Certificates for parents |
 
+Built since (December 2026, [`preschool-plan.md`](preschool-plan.md)), each a module any school can have: the syllabus and its tracker
+(§6.4 without lesson plans and the resource bank), health (§6.18 without immunisation schedules), stock and kits (§6.16 without
+purchase orders and the asset register), branches (§6.29: one owner's schools seen together), enquiry follow-ups (§6.1), the daily
+report, progress cards without exams, daycare and extra hours, the weekly menu, the inspection folder and the parent committee.
+
 Known gaps in these modules: voice notes in the diary (needs a recording plugin); a QR to scan at the gate (the code is
 typed); video meeting links made by a Hub provider (links are pasted); a dashboard card for staff today and visitors on site (the dashboard's board has fixed slots). Of the
 other modules of section 6, payroll and timetable generation are built since, and the rest wait by the owner's choice: the

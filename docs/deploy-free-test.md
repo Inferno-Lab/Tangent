@@ -67,6 +67,12 @@ The console's **Build the app** (a school's page → Technical → App builds) s
 
 Android builds go to the chosen Google Play track; iPhone builds go to TestFlight. The link appears on the school's page when the workflow reports back.
 
+**Before publishing an app whose drivers share the van or bus by phone:** the driver's phone keeps sharing its place during a trip
+with the screen locked (a foreground service on Android, the `location` background mode on iPhone). Google Play asks for a declaration
+of foreground services in the Play Console (App content) with a short video of a trip being started; the App Store review asks what
+the background location is for. Say that only the driver's phone shares, only between starting and ending a trip, with a notification
+showing. A school that uses a GPS device in the vehicle needs none of this for its drivers.
+
 ### What the app does against the test track
 
 A build made with `SCHOOL` and `API_BASE_URL` (the workflow passes both) signs in with the school's real accounts (as the console sets for each role: phone or email, password or PIN, and a code where it asks one, which the Test inbox shows) and reads every screen from the family API (`/v1/f/*`). It follows what the console set for the school: tabs, Home cards and quick buttons, languages, the privacy notice and consent. What a teacher marks in the app shows up in the admin. Payments open the provider's checkout (the test checkout on the test track), and files, the library, transport with the live bus and the gallery work from the school's data. Push notifications reach the phone once the Firebase connection is set (`docs/integrations.md`, Phone notifications).

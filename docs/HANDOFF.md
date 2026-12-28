@@ -360,7 +360,7 @@ Branch `feat/phase-3b-4`. Read `docs/integrations.md` first for anything that ta
 | 4.4 Payments | Payment links (Razorpay, Cashfree, or the test checkout), `POST /v1/f/fees/:id/order` and `GET /v1/f/orders/:id`, receipts written once per provider payment ID, refunds (a second person above `fees.refundApprovalAbove`), daily reconciliation, GST lines on receipts (`fees.gstin`, rate, SAC, taxable heads). The old `POST /v1/f/fees/:id/pay`, which marked fees paid by itself, refuses | `payments.service.ts`, admin **Online payments** |
 | 4.5 App | Pays through the checkout and waits for the receipt; deep links `tangent://open/<route>` (cold and warm start, after sign-in); Home, timetable, fees, homework, notices and events kept encrypted for offline with "last updated"; attendance marked offline is queued and sent when back online; homework hand-in uploads the photo | `lib/core/network/api_client.dart`, `lib/core/routes/middlewares.dart` |
 | 4.6 One app or many | The build workflow puts the school's short name and logo on the Android app; `GET /v1/finder?code=` finds a school by its code for a shared app | `.github/workflows/mobile-build.yml`, `campus.controllers.ts` |
-| 4.7 Library, transport, gallery | Live in the catalogue with admin pages: the catalogue with copies, issue and return with fines, reservations (the next family is told); routes with stops, times, places on the map, riders, route fees, the live bus from the driver's phone with "the bus is near" (`bus.near`); albums with photos, tags and photo consent (a photo with a child whose family has not said yes never reaches families). Import kind `library_books`; the `transport` import makes real routes | `library.service.ts`, `transport.service.ts`, `gallery.service.ts` |
+| 4.7 Library, transport, gallery | Live in the catalogue with admin pages: the catalogue with copies, issue and return with fines, reservations (the next family is told); routes with stops, times, places on the map, riders, route fees, the live bus from the driver's phone with "the bus is near" (`bus.near`); albums with photos and videos, tags and photo consent (a photo with a child whose family has not said yes never reaches families). Import kind `library_books`; the `transport` import makes real routes | `library.service.ts`, `transport.service.ts`, `gallery.service.ts` |
 | 4.8 Year-end | Draft the next year, promote every class at once (detained and leaving students, undo of the latest run), start the year (classes, terms and fee due dates move; the old year is archived), leavers with dates and reasons, retention erasure after two people in the console (Records tab), dues carried forward | `year.service.ts`, admin **Year-end** |
 
 **Decisions worth knowing.**
@@ -530,3 +530,29 @@ code needs to know. School migrations `0095` to `0125`, registry `0032`.
   browser's console.
 - **A test that reads files outside its package** has them named in `turbo.json` (`inputs`), or the cache keeps its old pass when they
   change.
+
+## School types and preschools (27 and 28 December 2026)
+
+What was built, and what waits for the owner, is at the top of [`preschool-plan.md`](preschool-plan.md); this is what someone
+changing the code needs to know. School migrations `0126` to `0134`, registry `0033` to `0039`.
+
+- **A type is a starter pack, not a mode.** It fills in modules, features, settings, classes, subjects, the day and roles when a
+  school is set up. Nothing afterwards asks for it: `rules.test.ts` fails on code outside the packs, the wizard and Blueprints that
+  reads it. A preschool and a school with a pre-primary wing run the same code with other settings.
+- **Two test schools** ([`test-school.md`](test-school.md)): what works at Sunrise Valley can fail at Little Lanterns, where most
+  modules a page once took for granted are off. CI runs the pages, roles, flows and app tests on both.
+- **Any module may be off, and so may any part of one.** A page or an app screen loads each part by itself and leaves out what the
+  school does not have (`tools/check-modules.mjs`, `test/modules_off_test.dart`). Every tab beyond a page's first has its own feature
+  or a written reason in `modules.test.ts`; every feature closes its routes when off (`plan.test.ts`) and is read by something
+  (`modules.test.ts`: a switch nothing reads fails, and so does an admin button for a route whose switch the admin never asks about: `useHas()`). A feature that stands on another names it in `needs`, and is off without it. A
+  kind of request, a message, an import and a report name the feature they belong to (`PROCESS_NEEDS`, `needs`, `module`).
+- **The school's own words reach everything.** A text names a student or class as `{@word}`; the plain words "subject", "exam" and
+  "bus" are replaced as the text is read (`plainWords`), on the web, in the app and in what the server says. So do not use those
+  three in another sense ("subject to…").
+- **What a phone may see is the server's decision.** `transport.families`, `gallery.downloads`, each module's `families` setting
+  and `web` on a role are enforced in the API; the app and the admin only leave the control out.
+- **Early years in the app** (`lib/features/early_years`) are one feature with one repository; its pages open only where their module
+  is on (`lib/core/routes/day_pages.dart`).
+- **A fleet-wide pause can be lifted for one school** (console → Flags). Live tracking is still paused for everyone else.
+- **Videos and photos taken in the app** go through the `tangent/media` channel in `MainActivity.kt` and `AppDelegate.swift`, with no
+  plugin. A video is limited by `gallery.videoMb` and by the school's storage.
