@@ -223,11 +223,14 @@ export class FilesService implements OnModuleInit {
 
   /** Records an upload and returns its address. Also used by the console for the school's logo. */
   async reserve(t: TenantCtx, userId: string | null, b: FileStart): Promise<FileUpload> {
+    const { s, ctx } = await this.storage(t);
+    // An upload whose address ran out long ago never arrived: cleared here, so it takes none of the school's space.
+    const lost = await t.pool.query<{ storage_key: string }>("update files set deleted_at = now() where status = 'uploading' and deleted_at is null and created_at < now() - interval '1 day' returning storage_key");
+    for (const f of lost.rows) void s.remove(ctx, f.storage_key).catch(() => undefined);
     const limitGb = t.info.entitlement.limits.storageGb;
     if (limitGb > 0 && (await this.usage(t)) + b.bytes > limitGb * 1024 * MB) throw new ApiError('locked', tx('The school\'s {limitGb} GB of storage is full. Tangent can raise the limit.', { limitGb }));
     const id = newId('fil');
     const key = `schools/${t.info.slug}/${b.kind}/${id}/${b.name.replace(/[^\w.-]+/g, '_').slice(-80)}`;
-    const { s, ctx } = await this.storage(t);
     const upload = await s.presignPut(ctx, key, b.mime, RULES[b.kind].max);
     await t.pool.query('insert into files (id, kind, owner_id, name, mime, bytes, storage_key, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8)', [id, b.kind, b.ownerId, b.name, b.mime, b.bytes, key, userId]);
     return { fileId: id, upload };
@@ -260,8 +263,17 @@ export class FilesService implements OnModuleInit {
         throw new ApiError('locked', 'Uploads are paused while Tangent sets up the virus check. Try again later.');
       }
       await this.markScanned(t.pool, id, null);
-    } else await enqueue(this.hubs.hub.o.pool as never, 'files.scan', t.info.id, { fileId: id });
-    return this.row((await t.pool.query('select * from files where id = $1', [id])).rows[0]);
+    } else await this.scanNow(t, id);
+    const now = (await t.pool.query('select * from files where id = $1', [id])).rows[0];
+    if (now.status === 'infected') throw new ApiError('locked', 'This file failed the virus check and was removed.');
+    return this.row(now);
+  }
+
+  /** Scanned while the person waits, since what they do next (send it, share the album) needs the file; a scanner that is slow or away gets it from the queue. */
+  private async scanNow(t: TenantCtx, id: string): Promise<void> {
+    const late = new Promise<never>((_, no) => { setTimeout(() => no(new Error('late')), 8000).unref(); });
+    await Promise.race([this.scan(t.pool, t.info.id, t.info.slug, id), late])
+      .catch(() => enqueue(this.hubs.hub.o.pool as never, 'files.scan', t.info.id, { fileId: id }));
   }
 
   private async markScanned(pool: TenantCtx['pool'], id: string, virus: string | null): Promise<void> {
@@ -271,14 +283,18 @@ export class FilesService implements OnModuleInit {
   private async scanJob(job: Job): Promise<string> {
     const s = await this.hubs.schoolPool(job.schoolId ?? '');
     if (!s) return 'School not found.';
-    const f = (await s.pool.query('select * from files where id = $1', [String(job.payload.fileId)])).rows[0];
+    return this.scan(s.pool, s.id, s.slug, String(job.payload.fileId));
+  }
+
+  private async scan(pool: TenantCtx['pool'], schoolId: string, slug: string, id: string): Promise<string> {
+    const f = (await pool.query('select * from files where id = $1', [id])).rows[0];
     if (!f || f.status !== 'pending') return 'Nothing to scan.';
-    const r = await this.hubs.hub.resolve('storage', s.id, s.slug);
+    const r = await this.hubs.hub.resolve('storage', schoolId, slug);
     const data = await r.adapter.storage!.get(r.ctx, f.storage_key);
     const result = await this.hubs.hub.scan(data);
     if (!result) throw new Error('The virus scanning connection is gone: the file waits until one is set up.');
     const virus = result.clean ? null : result.found ?? 'unknown';
-    await this.markScanned(s.pool, f.id, virus);
+    await this.markScanned(pool, f.id, virus);
     if (virus) await r.adapter.storage!.remove(r.ctx, f.storage_key).catch(() => undefined);
     return virus ? `Infected (${virus}): removed.` : 'Clean.';
   }
@@ -305,7 +321,7 @@ export class FilesService implements OnModuleInit {
       [thumbId, f.kind, `thumb:${id}`, `thumb-${f.name}`, mime, data.length, key, user.id, dim?.width ?? null, dim?.height ?? null]);
     const old = (await t.pool.query<{ thumb_id: string | null }>('update files set thumb_id = $2 where id = $1 returning (select thumb_id from files where id = $1) thumb_id', [id, thumbId])).rows[0]?.thumb_id;
     if (old) await t.pool.query('update files set deleted_at = now() where id = $1', [old]);
-    if (await this.hubs.hub.platform('scanning')) await enqueue(this.hubs.hub.o.pool as never, 'files.scan', t.info.id, { fileId: thumbId });
+    if (await this.hubs.hub.platform('scanning')) await this.scanNow(t, thumbId);
     else await this.markScanned(t.pool, thumbId, null);
     return this.row((await t.pool.query('select * from files where id = $1', [id])).rows[0]);
   }
@@ -365,9 +381,10 @@ export class FilesService implements OnModuleInit {
     return s.presignGet(ctx, f.storage_key, seconds, download ? f.name : undefined);
   }
 
+  /** The files of these owners, those still being checked too; never one whose upload has not arrived. */
   async list(t: TenantCtx, kind: FileKind, ownerIds: string[]): Promise<FileRow[]> {
     if (!ownerIds.length) return [];
-    const { rows } = await t.pool.query("select * from files where kind = $1 and owner_id = any($2) and deleted_at is null and status <> 'infected' order by created_at", [kind, ownerIds]);
+    const { rows } = await t.pool.query("select * from files where kind = $1 and owner_id = any($2) and deleted_at is null and status not in ('infected', 'uploading') order by created_at", [kind, ownerIds]);
     return rows.map((r) => this.row(r));
   }
 

@@ -15,6 +15,8 @@ export interface Ctx {
   schoolSlug: string;
   /** The server's public address, for webhook and sandbox links. */
   baseUrl: string;
+  /** The school admin's address: a browser on it uploads straight to storage. */
+  siteUrl: string;
   /** Signs sandbox links (the platform's SECRETS_KEY). */
   signKey: string;
 }
@@ -58,6 +60,8 @@ export interface PaymentsAdapter {
 }
 
 export interface StorageAdapter {
+  /** Where a connection with these settings has browsers send files (the site's own address for the sandbox): pages must allow it. */
+  origin?(settings: Record<string, unknown>): string;
   /** A short-lived address the client uploads to directly. */
   presignPut(c: Ctx, key: string, mime: string, maxBytes: number): Promise<{ url: string; method: 'PUT'; headers: Record<string, string> }>;
   presignGet(c: Ctx, key: string, seconds: number, filename?: string): Promise<string>;

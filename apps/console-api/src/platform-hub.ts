@@ -8,7 +8,7 @@ import { ENV, type Env } from './env.js';
 export class PlatformHub {
   readonly hub: Hub;
   constructor(db: Db, @Inject(ENV) env: Env) {
-    this.hub = new Hub({ pool: db.pool, secretsKey: env.SECRETS_KEY, baseUrl: env.API_BASE_URL.replace(/\/$/, '') });
+    this.hub = new Hub({ pool: db.pool, secretsKey: env.SECRETS_KEY, baseUrl: env.API_BASE_URL.replace(/\/$/, ''), siteUrl: env.ADMIN_BASE_URL });
   }
 }
 

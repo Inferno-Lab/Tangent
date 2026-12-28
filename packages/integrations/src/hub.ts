@@ -15,6 +15,8 @@ export interface HubOptions {
   secretsKey: string;
   /** The server's public address: webhook addresses and sandbox links start with it. */
   baseUrl: string;
+  /** The school admin's address, when it is not the server's own. */
+  siteUrl?: string;
   /** Phone tokens for a person (the school app registers them); push needs them. */
   pushTokens?: (schoolSlug: string, to: string) => Promise<string[]>;
   /** Tokens the provider says no longer exist (the app was uninstalled). */
@@ -98,7 +100,7 @@ export class Hub {
 
   ctx(conn: Conn, schoolSlug: string, route: Record<string, unknown> = {}): Ctx {
     return { connectionId: conn.id, settings: conn.settings, secrets: conn.secrets, route: { hookUrl: conn.hookToken ? this.webhookUrl(conn) : undefined, ...route },
-      pool: this.o.pool, schoolSlug, baseUrl: this.o.baseUrl, signKey: this.o.secretsKey };
+      pool: this.o.pool, schoolSlug, baseUrl: this.o.baseUrl, siteUrl: this.o.siteUrl ?? this.o.baseUrl, signKey: this.o.secretsKey };
   }
 
   private adapter(conn: Conn): Adapter {
@@ -161,6 +163,22 @@ export class Hub {
     if (fallback) return fallback;
     if (mode === 'sandbox') return this.sandbox(schoolSlug);
     throw new ProviderError(`${CAPABILITY_LABELS[capability]} has no live connection for this school. Set one up in the console under Integrations.`, true);
+  }
+
+  /**
+   * Every address a page's own requests may go to besides its site: the server's (the test storage) and each routed storage's, since
+   * browsers upload straight to it. The pages' Content-Security-Policy is made from this, so a new connection works with no release.
+   */
+  // shortcut: every school's page allows every school's storage; allow only its own when schools bring buckets of their own in numbers.
+  async storageOrigins(): Promise<string[]> {
+    const own = new URL(this.o.baseUrl).origin;
+    const others = await this.remember('storage-origins', async () => (await this.o.pool.query(
+      `select distinct c.provider, c.settings from integration_routes r join integration_connections c on c.id in (r.connection_id, r.fallback_id)
+       where r.capability = 'storage' and c.state in ('live', 'test')`)).rows.flatMap((c) => {
+      try { return ADAPTERS[c.provider]?.storage?.origin?.(c.settings ?? {}) ?? []; } catch { return []; }
+    })).catch(() => []);
+    // Only a plain address goes in the header: anything else could change the policy or break every page.
+    return [...new Set([own, ...others])].filter((o) => /^https?:\/\/[\w.-]+(:\d+)?$/.test(o));
   }
 
   // ── The services Tangent runs on ────────────────────────────────────────────
