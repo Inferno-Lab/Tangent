@@ -16,7 +16,9 @@ export const razorpay: Adapter = {
     async createLink(c, i) {
       const r = await call('https://api.razorpay.com/v1/payment_links', {
         method: 'POST', headers: { authorization: rzpAuth(c), 'content-type': 'application/json' },
-        body: JSON.stringify({ amount: i.amountMinor, currency: i.currency, reference_id: i.reference, description: i.description.slice(0, 2048),
+        body: JSON.stringify({ amount: i.amountMinor, currency: i.currency,
+          // At most 40 letters, which a long school address passes: the order's own id, and the whole reference in the notes.
+          reference_id: i.reference.split(':').pop()!.slice(0, 40), notes: { reference: i.reference }, description: i.description.slice(0, 2048),
           customer: { name: i.customer.name, contact: i.customer.phone, email: i.customer.email }, notify: { sms: false, email: false }, reminder_enable: false,
           callback_url: i.callbackUrl, callback_method: 'get', ...(i.expiresAt ? { expire_by: Math.floor(i.expiresAt.getTime() / 1000) } : {}) }),
       });
@@ -57,7 +59,7 @@ export const razorpay: Adapter = {
     const link = b?.payload?.payment_link?.entity;
     const refund = b?.payload?.refund?.entity;
     const payments: PaymentEvent[] = [];
-    if (b?.event === 'payment_link.paid' && link && pay) payments.push({ kind: 'paid', reference: link.reference_id, providerPaymentId: pay.id, amountMinor: Number(pay.amount), method: pay.method });
+    if (b?.event === 'payment_link.paid' && link && pay) payments.push({ kind: 'paid', reference: link.notes?.reference ?? link.reference_id, providerPaymentId: pay.id, amountMinor: Number(pay.amount), method: pay.method });
     if (b?.event === 'payment.failed' && pay?.notes?.reference) payments.push({ kind: 'failed', reference: pay.notes.reference, providerPaymentId: pay.id, amountMinor: Number(pay.amount), method: pay.method });
     if (b?.event === 'refund.processed' && refund) payments.push({ kind: 'refunded', reference: '', providerPaymentId: refund.payment_id, amountMinor: Number(refund.amount), refundId: refund.id });
     return { ok: true, summary: `${b?.event ?? 'event'}${payments[0] ? ` ${payments[0].providerPaymentId}` : ''}`, payments };
