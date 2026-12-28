@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { maySetting } from '@tangent/config-engine';
 import { SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, topicsFor, type SettingKey } from '@tangent/contracts';
-import { EmptyNote, ErrorLine, Field, Icon, Segmented, SettingRow, settingText, useShake, t, useUnsaved, Skeleton, FormError, problem } from '@tangent/web-ui';
+import { EmptyCard, EmptyNote, ErrorLine, Field, Icon, Segmented, SettingRow, settingText, useShake, t, useUnsaved, Skeleton, FormError, problem } from '@tangent/web-ui';
 import { useApp } from './context';
 import { useGrades } from './kit';
 import { useShellChrome } from './Layout';
@@ -68,7 +68,7 @@ export function SettingsEditor({ keys: asked, title = t('admin.settings_view.set
   if (q.isLoading && !v) return <Skeleton kind="form" rows={4} />;
   if (q.isError && !v) return <Card title={title}><ErrorLine>{(q.error as Error).message}</ErrorLine><button className="btn sm" style={{ marginTop: 8 }} onClick={() => void q.refetch()}>{t('admin.settings_view.try_again')}</button></Card>;
   if (!v) return null;
-  if (!keys.length) return <Card title={title}><EmptyNote icon="setup" title={t('admin.settings_view.nothing_to_set_here')} body={t('admin.settings_view.this_part_of_the_school')} /></Card>;
+  if (!keys.length) return <EmptyCard title={title} icon="setup" heading={t('admin.settings_view.nothing_to_set_here')} body={t('admin.settings_view.this_part_of_the_school')} />;
   const words = (k: SettingKey) => { const said = settingText(SETTINGS_META[k], v.values[k]);
     return said === settingText(SETTINGS_META[k], undefined) ? (SETTINGS_META[k].kind === 'vocabulary' ? t('admin.settings_view.the_usual_words') : t('admin.settings_view.none_yet')) : said; };
   // Changed from the usual: a default the school moved off. A setting that starts empty (a tax name, a list) is filled, not changed.

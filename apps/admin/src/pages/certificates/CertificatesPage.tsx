@@ -16,7 +16,7 @@ const STATE = {
 } as const;
 
 /** Certificates asked for and issued (each with a QR code that proves it), and ID cards printed for a class or the staff. */
-export function CertificatesPage() { const app = useApp();
+export function CertificatesPage() {
   const { toast, say } = useToast();
   const { tab: at, tabs } = usePageTabs('/certificates');
   const tab = (at || 'requests') as Tab;
@@ -30,7 +30,7 @@ export function CertificatesPage() { const app = useApp();
       overlays={(asking || !!forStudent) && <AskDialog studentId={forStudent} onClose={close} onDone={(m) => { close(); say(m); }} />}>
       {tab === 'requests' && <List state="pending" say={say} onAsk={() => setAsking(true)} />}
       {tab === 'register' && <List state="register" say={say} onAsk={() => setAsking(true)} />}
-      {tab === 'cards' && <Cards say={say} canPrint={app.user.permissions.includes('certificates.issue')} />}
+      {tab === 'cards' && <Cards say={say} />}
     </Page>
   );
 }
@@ -133,7 +133,7 @@ function AskDialog({ studentId, onClose, onDone }: { studentId: string | null; o
   );
 }
 
-function Cards({ say, canPrint }: { say: Say; canPrint: boolean }) { const app = useApp();
+function Cards({ say }: { say: Say }) { const app = useApp();
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes });
   const [who, setWho] = useState<'students' | 'staff'>('students');
   const [picked, setPicked] = useState<string[]>([]);
@@ -144,7 +144,6 @@ function Cards({ say, canPrint }: { say: Say; canPrint: boolean }) { const app =
     try { await openPdf(app.api.certificates.idCards({ classIds: who === 'staff' ? [] : picked, studentIds: [], staff: who === 'staff', validUntil: until || null })); say(t('admin.certificates.cards_ready')); }
     catch (e) { say((e as Error).message, 'bad'); } finally { setBusy(false); }
   };
-  if (!canPrint) return <Card><EmptyNote icon="card" title={t('admin.certificates.cards_need_permission')} /></Card>;
   const whom = <Segmented label={t('admin.certificates.for_whom')} value={who} onChange={setWho} options={[{ value: 'students', label: t('admin.certificates.students') }, { value: 'staff', label: t('admin.certificates.staff') }]} />;
   // No classes yet: students' cards have nothing to print, so the tab shows its scene; staff cards stay one switch away.
   if (who === 'students' && classes.data && !classes.data.length) return <div className="stack">{whom}<EmptyState scene="idcards" onAction={() => app.go('/students')} /></div>;

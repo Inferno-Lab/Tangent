@@ -2,7 +2,7 @@
 // The phone home's markup: classes and structure are the design's. The mascot and pencil columns are replaced
 // by an object illustration and filled bars. Values come from PhoneDashboard.
 import { Fragment, type CSSProperties } from "react";
-import { PageScope, ToastSlot, Icon } from "@tangent/web-ui";
+import { EmptyNote, PageScope, ToastSlot, Icon } from "@tangent/web-ui";
 import "./phone.css";
 import { t } from '@tangent/web-ui';
 
@@ -54,8 +54,8 @@ export function PhoneView({ v }: { v: any }) {
             <div style={{ display: "flex", alignItems: "center", marginBottom: "4px" } as CSSProperties}>
               <b className="fd" style={{ fontSize: "17px", letterSpacing: "-.02em" } as CSSProperties}>
                 {t('admin.phone.view.needs_you')}</b>
-              <span className="chip a" style={{ marginInlineStart: "auto" } as CSSProperties}>
-                {v.left} {t('admin.phone.view.left')}</span>
+              {v.left > 0 && <span className="chip a" style={{ marginInlineStart: "auto" } as CSSProperties}>
+                {v.left} {t('admin.phone.view.left')}</span>}
             </div>
             {v.items.map((it: any) => (
               <Fragment key={it.id}>
@@ -73,15 +73,7 @@ export function PhoneView({ v }: { v: any }) {
                 </div>
               </Fragment>
             ))}
-            {v.clear && (
-              <div style={{ textAlign: "center", padding: "8px 0" } as CSSProperties}>
-                <div style={{ width: "120px", margin: "0 auto" } as CSSProperties}>
-                  <span className="itile"><Icon name="checkCircle" size={24} /></span>
-                </div>
-                <b className="fd" style={{ fontSize: "17px" } as CSSProperties}>
-                  {t('admin.phone.view.all_caught_up')}</b>
-              </div>
-            )}
+            {v.clear && <EmptyNote icon="checkCircle" title={t('admin.today_view.nothing_is_waiting_for_you')} body={t('admin.today_view.requests_to_decide_and_reminders')} />}
           </div>
           {v.has.fees && (
           <button type="button" className="bt k" aria-label={t('admin.phone.view.open_fees')} onClick={() => v.goto("/fees")} style={{ "--d": ".18s", border: "0", textAlign: 'start', font: "inherit", color: "inherit", cursor: "pointer", width: "100%" } as CSSProperties}>

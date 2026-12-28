@@ -221,6 +221,8 @@ describe('the design system', { timeout: 30_000 }, () => {
     // Whatever its words, a line of help text shown because a list is empty is an empty state drawn by hand.
     const emptyBranch = /(\.length (===|==) 0|!!?[\w.?]+\.length)\s*(&&|\?)\s*<(p|div|span|small)\b[^>]*className="(help|t2|admn)"/;
     expect(hits(tsx, /\.length/, (line) => emptyBranch.test(line) && !/!!/.test(line.match(emptyBranch)![0])), 'an empty list gets EmptyState, EmptyNote or EmptyCard').toEqual([]);
+    // A tab that is nothing but a note in a card (it did not load, there is nothing to set) is an empty tab drawn small.
+    expect(hits(tsx, /return <Card\b[^>]*><EmptyNote\b/), 'a page or tab with nothing else in it is an EmptyCard or EmptyState').toEqual([]);
   });
 
   it('spins a button only while it works, never because the form is not filled in yet', () => {

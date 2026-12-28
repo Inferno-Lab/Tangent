@@ -715,7 +715,7 @@ export const MODULES: ModuleManifest[] = localized([
     key: 'certificates', state: 'live', addOnPerStudentYear: 10, requires: ['people'], backend: true,
     name: 'Certificates and ID cards', blurb: 'Certificates in the school’s own words, asked for by families, checked and numbered, each with a QR code to prove it; ID cards for students and staff.',
     features: [{ key: 'certificates.idCards', name: 'ID cards', state: 'live' }],
-    pages: [P('cert', 'Certificates', 'certificates', 'G C', '/certificates', 'People', ['certificates.read'], { tabs: [{ key: 'requests', label: 'Requests' }, { key: 'register', label: 'Issued' }, { key: 'cards', label: 'ID cards', feature: 'certificates.idCards' }] })],
+    pages: [P('cert', 'Certificates', 'certificates', 'G C', '/certificates', 'People', ['certificates.read'], { tabs: [{ key: 'requests', label: 'Requests' }, { key: 'register', label: 'Issued' }, { key: 'cards', label: 'ID cards', feature: 'certificates.idCards', anyOf: ['certificates.issue'] }] })],
     app: [A('quick', 'certificates', 'Certificates', ['parent'])],
     settings: ['certificates.types', 'certificates.dues', 'certificates.number'],
     permissions: ['certificates.read', 'certificates.issue'],

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { firstName, usesMark, type AttendanceMarkDef, type DashboardData } from '@tangent/contracts';
 import { paidOnEarlierBills, useSetting } from '../../app/kit';
-import { EmptyNote, Icon, MenuButton, PageScope, Roll, Segmented, ToastSlot, rollDigits, type IconName, type PageIcon, t as tr, listOf } from '@tangent/web-ui';
+import { EmptyCard, EmptyNote, Icon, MenuButton, PageScope, Roll, Segmented, ToastSlot, rollDigits, type IconName, type PageIcon, t as tr, listOf } from '@tangent/web-ui';
 
 // The dashboard as the Today board (design/hue/src/Today.html): the day on the deep colour, what needs the person, fees and the
 // day ahead. `v` is what DashboardPage works out from the data; `d` is the data itself.
@@ -31,6 +31,8 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
   const sections = [...new Set(at.map((x) => x.s))];
   const cell = (g: string, s: string) => at.find((x) => x.g === g && x.s === s)?.r;
   const shown = (k: string) => !v.hidden.includes(k);
+  // Someone whose only card is “Needs you” (the office, the librarian) and who has nothing waiting has an empty page, drawn at its size.
+  const alone = !v.needs.length && !v.allClear.length && !(v.has.attendance && shown('rolls')) && !(v.has.fees && shown('fees')) && !(shown('day') && d.timeline.length) && !v.showChart;
   return (
     <PageScope page="dashboard" overlays={<><ToastSlot toast={v.toast} />{v.widgetsDialog}</>}>
       <main className="mn hb">
@@ -87,7 +89,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
           </section>
         )}
 
-        <div className="g" style={{ gridTemplateColumns: v.has.fees && shown('fees') ? 'minmax(0,1.4fr) minmax(0,1fr)' : 'minmax(0,1fr)' }}>
+        {alone ? <EmptyCard title={tr('admin.today_view.needs_you')} icon="checkCircle" heading={tr('admin.today_view.nothing_is_waiting_for_you')} body={tr('admin.today_view.requests_to_decide_and_reminders')} /> : <div className="g" style={{ gridTemplateColumns: v.has.fees && shown('fees') ? 'minmax(0,1.4fr) minmax(0,1fr)' : 'minmax(0,1fr)' }}>
           <section className="card">
             <div className="ch"><h2>{tr('admin.today_view.needs_you')}</h2><small>{v.leftLabel}</small></div>
             {v.needs.length ? (
@@ -118,7 +120,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
               </div>
             </section>
           )}
-        </div>
+        </div>}
 
         {shown('day') && d.timeline.length > 0 && (
           <section className="card">
