@@ -133,7 +133,7 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
     onError: fail,
   });
   const remove = useMutation({ mutationFn: () => app.api.roles.remove(cur!.id), onSuccess: (r) => after(t('admin.profile_page.role_deleted'), r, ''), onError: fail });
-  const startNew = () => { setSel('new'); setName(''); setDesc(''); setPerms(new Set()); setErr({}); setSure(false); };
+  const startNew = () => { setSel('new'); setName(''); setDesc(''); setPerms(new Set(['web.use'])); setErr({}); setSure(false); };
 
   if (roles.isLoading) return <Skeleton kind="rows" rows={4} />;
   if (roles.isError) return <EmptyCard error title={t('admin.profile_page.roles')} chip={{ text: t('admin.profile_page.couldn_t_load'), tone: 'c' }} icon="lock" heading={t('admin.profile_page.you_can_t_see_roles')} body={(roles.error as Error).message} actions={<button className="btn pri" onClick={() => void roles.refetch()}>{t('admin.profile_page.try_again')}</button>} />;

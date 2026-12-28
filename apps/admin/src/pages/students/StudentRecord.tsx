@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { CONTACT_CHANNELS, itemName, LEAVING_KINDS, LEAVING_KIND_LABELS, composeName, languageLabel, LANGUAGE_LIST, listKey, listLabel, listOptions, schoolToday, type ContactChannel, type LeavingKind, DEFAULT_ADDRESS_FORMAT, type AddressFormat, type AddressParts, type CustomFieldsSetting, type CustomValues, type ListItem, type ClassInfo, type GuardianRow, type StudentDetail, shownFields } from '@tangent/contracts';
+import { useState, type ReactNode } from 'react';
+import { CONTACT_CHANNELS, itemName, LEAVING_KINDS, LEAVING_KIND_LABELS, composeName, languageLabel, LANGUAGE_LIST, listKey, listLabel, listOptions, schoolToday, type ContactChannel, type LeavingKind, DEFAULT_ADDRESS_FORMAT, type AddressFormat, type AddressParts, type CustomFieldsSetting, type CustomValues, type ListItem, type ClassInfo, type GuardianRow, type StudentDetail, type StudentFormField, shownFields } from '@tangent/contracts';
 import { AddressFields, Checkbox, CustomFieldInputs, DateField, Dialog, ErrorLine, Field, PhoneField, SelectField, currentLanguage, useShake, t, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AreaField, problem, useCountry, useSetting } from '../../app/kit';
@@ -21,6 +21,7 @@ export function checkNames(f: Names, order: string): { name: string; errors: Rec
 
 export function NameFields({ f, set, err }: { f: Names; set: (k: keyof Names) => (v: string) => void; err: Record<string, string> }) {
   const order = useSetting<string>('people.nameOrder', 'given-family');
+  const { need, shown } = useFormFields();
   const made = checkNames(f, order);
   const parts = !!(f.givenName.trim() && f.familyName.trim());
   const pair = [
@@ -32,9 +33,16 @@ export function NameFields({ f, set, err }: { f: Names; set: (k: keyof Names) =>
       <Field placeholder={t('admin.student_record.full_name_example')} label={t('admin.student_record.full_name')} value={parts ? made.name : f.name} onChange={set('name')} error={err.name} maxLength={80} disabled={parts}
         hint={parts ? t('admin.student_record.made_from_the_given_and') : t('admin.student_record.or_give_the_given_and')} />
       <div className="two">{order === 'family-given' ? pair.reverse() : pair}</div>
-      <Field placeholder={t('admin.student_record.name_in_a_second_script_example')} label={t('admin.student_record.name_in_a_second_script')} value={f.nameLocal} onChange={set('nameLocal')} error={err.nameLocal} maxLength={80} hint={t('admin.student_record.shown_beside_the_name_and')} />
+      {shown('nameLocal') && <Field placeholder={t('admin.student_record.name_in_a_second_script_example')} label={need('nameLocal') ? t('admin.papers.name_in_a_second_script') : t('admin.student_record.name_in_a_second_script')} value={f.nameLocal} onChange={set('nameLocal')} error={err.nameLocal} maxLength={80} hint={t('admin.student_record.shown_beside_the_name_and')} />}
     </>
   );
+}
+/** Which parts of the student form this school asks for, and how each is labelled: "optional" unless it needs it. */
+export function useFormFields() {
+  const need = useSetting<string[]>('students.required', []);
+  const off = useSetting<string[]>('students.off', []);
+  return { need: (k: StudentFormField) => need.includes(k), shown: (k: StudentFormField) => !off.includes(k),
+    word: (k: StudentFormField, label: string) => (need.includes(k) ? label : t('admin.student_record.optional', { label })) };
 }
 export const emptyRec: Rec = { gender: '', house: '', admissionNo: '', bloodGroup: '', address: '', feeCategory: '' };
 /** A school list as a form's choices, keeping a value that was retired since (or typed before the list existed). */
@@ -42,6 +50,9 @@ export const choices = (list: ListItem[], current: string) => {
   const items = listOptions(list, current).map((i) => ({ value: i.key, label: listLabel([i], i.key, currentLanguage()) }));
   return current && !items.some((o) => o.value === current) ? [...items, { value: current, label: current }] : items;
 };
+
+/** Fields two to a row, whichever the school asks for; a last one alone takes the row. */
+const pairs = (fields: ReactNode[]) => { const on = fields.filter(Boolean); return on.flatMap((x, i) => (i % 2 ? [] : i + 1 < on.length ? [<div key={i} className="two">{x}{on[i + 1]}</div>] : [x])); };
 
 /**
  * The parts of a student's record beyond name, class and birth date. Which of them the school must fill is the console's
@@ -53,24 +64,21 @@ export function RecordFields({ f, set, err, adding, custom, onCustom, address, o
 }) {
   const format = useSetting<AddressFormat>('people.addressFormat', DEFAULT_ADDRESS_FORMAT);
   const own = shownFields(useSetting<CustomFieldsSetting>('fields.custom', {}).student);
-  const need = useSetting<string[]>('students.required', []);
+  const { need, shown, word: opt } = useFormFields();
   const houses = useSetting<{ key: string; name: string }[]>('people.houses', []);
   const genders = useSetting<ListItem[]>('lists.genders', []);
   const blood = useSetting<ListItem[]>('lists.bloodGroups', []);
   const feeCats = useSetting<ListItem[]>('fees.categories', []);
-  const opt = (k: keyof Rec, label: string) => (need.includes(k) ? label : t('admin.student_record.optional', { label }));
   return (
     <>
-      <div className="two">
-        <SelectField label={opt('gender', t('admin.student_record.gender'))} value={f.gender} onChange={set('gender')} error={err.gender} options={[{ value: '', label: t('admin.student_record.not_given') }, ...choices(genders, f.gender)]} />
-        {houses.length > 0 && <SelectField label={opt('house', t('admin.student_record.house'))} value={f.house} onChange={set('house')} error={err.house} options={[{ value: '', label: t('admin.student_record.no_house') }, ...houses.map((h) => ({ value: h.name, label: itemName(h) }))]} />}
-      </div>
-      <div className="two">
-        <Field label={adding && !need.includes('admissionNo') ? t('admin.student_record.admission_number_blank_tangent_numbers') : opt('admissionNo', t('admin.student_record.admission_number'))} placeholder={t('admin.student_record.admission_number_example')} value={f.admissionNo} onChange={set('admissionNo')} error={err.admissionNo} maxLength={30} />
-        <SelectField label={opt('bloodGroup', t('admin.student_record.blood_group'))} value={f.bloodGroup} onChange={set('bloodGroup')} error={err.bloodGroup} options={[{ value: '', label: t('admin.student_record.not_given') }, ...choices(blood, f.bloodGroup)]} />
-      </div>
-      {(feeCats.length > 0 || f.feeCategory) && <SelectField label={t('admin.student_record.fee_category')} value={f.feeCategory} onChange={set('feeCategory')} error={err.feeCategory} options={[{ value: '', label: t('admin.student_record.no_fee_category') }, ...choices(feeCats, f.feeCategory)]} />}
-      <AddressFields format={format} parts={address} onChange={onAddress} errors={err} optional={!need.includes('address')} />
+      {pairs([
+        shown('gender') && <SelectField key="gender" label={opt('gender', t('admin.student_record.gender'))} value={f.gender} onChange={set('gender')} error={err.gender} options={[{ value: '', label: t('admin.student_record.not_given') }, ...choices(genders, f.gender)]} />,
+        shown('house') && houses.length > 0 && <SelectField key="house" label={opt('house', t('admin.student_record.house'))} value={f.house} onChange={set('house')} error={err.house} options={[{ value: '', label: t('admin.student_record.no_house') }, ...houses.map((h) => ({ value: h.name, label: itemName(h) }))]} />,
+        shown('admissionNo') && <Field key="admissionNo" label={adding && !need('admissionNo') ? t('admin.student_record.admission_number_blank_tangent_numbers') : opt('admissionNo', t('admin.student_record.admission_number'))} placeholder={t('admin.student_record.admission_number_example')} value={f.admissionNo} onChange={set('admissionNo')} error={err.admissionNo} maxLength={30} />,
+        shown('bloodGroup') && <SelectField key="bloodGroup" label={opt('bloodGroup', t('admin.student_record.blood_group'))} value={f.bloodGroup} onChange={set('bloodGroup')} error={err.bloodGroup} options={[{ value: '', label: t('admin.student_record.not_given') }, ...choices(blood, f.bloodGroup)]} />,
+        shown('feeCategory') && (feeCats.length > 0 || f.feeCategory) && <SelectField key="feeCategory" label={opt('feeCategory', t('admin.student_record.fee_category'))} value={f.feeCategory} onChange={set('feeCategory')} error={err.feeCategory} options={[{ value: '', label: t('admin.student_record.no_fee_category') }, ...choices(feeCats, f.feeCategory)]} />,
+      ])}
+      {shown('address') && <AddressFields format={format} parts={address} onChange={onAddress} errors={err} optional={!need('address')} />}
       {err.address && <ErrorLine>{err.address}</ErrorLine>}
       <CustomFieldInputs defs={own} values={custom} onChange={onCustom} errors={err} />
     </>
@@ -82,6 +90,7 @@ export function EditStudentDialog({ s, classes, onClose, onDone }: { s: StudentD
   const { api } = useApp();
   const shake = useShake();
   const order = useSetting<string>('people.nameOrder', 'given-family');
+  const { shown } = useFormFields();
   const [f, setF] = useState({ name: s.name, givenName: s.givenName ?? '', familyName: s.familyName ?? '', nameLocal: s.nameLocal ?? '', classId: classes.find((c) => c.name === s.className)?.id ?? '', rollNo: s.rollNo, dob: s.dob, gender: s.gender ?? '', house: s.house ?? '', admissionNo: s.admissionNo, bloodGroup: s.bloodGroup ?? '', address: s.address ?? '', feeCategory: s.feeCategory ?? '' });
   const [err, setErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -104,10 +113,10 @@ export function EditStudentDialog({ s, classes, onClose, onDone }: { s: StudentD
     <Dialog title={t('admin.student_record.edit', { name: s.name })} onClose={onClose} width={560} shake={shake.cls}>
       <div className="stack">
         <NameFields f={f} set={set} err={err} />
-        <div className="two">
-          <SelectField label={t('admin.student_record.class')} value={f.classId} onChange={set('classId')} error={err.classId} options={classes.map((c) => ({ value: c.id, label: c.name }))} />
-          <Field placeholder={t('admin.student_record.roll_number_example')} label={t('admin.student_record.roll_number')} value={f.rollNo} onChange={set('rollNo')} error={err.rollNo} maxLength={10} />
-        </div>
+        {pairs([
+          <SelectField key="classId" label={t('admin.student_record.class')} value={f.classId} onChange={set('classId')} error={err.classId} options={classes.map((c) => ({ value: c.id, label: c.name }))} />,
+          shown('rollNo') && <Field key="rollNo" placeholder={t('admin.student_record.roll_number_example')} label={t('admin.student_record.roll_number')} value={f.rollNo} onChange={set('rollNo')} error={err.rollNo} maxLength={10} />,
+        ])}
         <DateField label={t('admin.student_record.date_of_birth')} value={f.dob} onChange={set('dob')} error={err.dob} max={schoolToday()} />
         <RecordFields f={f} set={set} err={err} custom={custom} onCustom={setCustom} address={address} onAddress={setAddress} />
         <FormError err={err} />

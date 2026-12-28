@@ -174,5 +174,11 @@
  "vocab.teacher.many": "معلمون",
  "vocab.teacher.one": "معلم",
  "vocab.term.many": "فصول دراسية",
- "vocab.term.one": "فصل دراسي"
+ "vocab.term.one": "فصل دراسي",
+ "vocab.subject.one": "مادة",
+ "vocab.subject.many": "مواد",
+ "vocab.exam.one": "امتحان",
+ "vocab.exam.many": "امتحانات",
+ "vocab.bus.one": "حافلة",
+ "vocab.bus.many": "حافلات"
 }

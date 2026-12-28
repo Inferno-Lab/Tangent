@@ -95,7 +95,7 @@ function Ribbon({ year, bands, holidays }: { year: SetupRow; bands: { name: stri
     <div className="scroll-x" style={{ paddingBottom: 32 }}>
       <div className="yr" style={{ minWidth: 760 }}>
         <span />{months.map((m) => <span key={m} className="m">{mon(m)}</span>)}
-        {bands.map((b) => [
+        {bands.filter((b) => b.rows.length).map((b) => [
           <span key={`${b.name}-l`} className="rl">{b.name}</span>,
           ...b.rows.map((r) => { const now = (r.starts_on ?? '') <= today && today <= (r.ends_on ?? '');
             const look = b.tone === 'term'
@@ -229,7 +229,7 @@ export function HolidaysTab({ tabs }: Tab) { const app = useApp();
           <div className="kpis" style={{ minWidth: 'min(600px, 100%)' }}>
             <div className="kpi"><span className="lbl">{t('admin.year_tabs.closed_this_year')}</span><b className="num">{t('admin.year_tabs.n_days', { n: closed })}</b><small>{t('admin.year_tabs.school_days_of_them', { n: lost })}</small></div>
             <div className="kpi"><span className="lbl">{t('admin.year_tabs.still_to_come')}</span><b className="num">{coming.length}</b><small>{t('admin.year_tabs.of_holidays', { n: all.length })}</small></div>
-            <div className="kpi"><span className="lbl">{t('admin.year_tabs.weekly_days_off')}</span><b>{[...off.weeklyOff.map((d) => dayLong(WEEK.indexOf(d))), ...(off.weeksOffDay && off.weeksOff?.length ? [t('admin.year_tabs.some_weeks', { day: dayLong(WEEK.indexOf(off.weeksOffDay)), weeks: new Intl.ListFormat(currentLanguage(), { type: 'conjunction' }).format(off.weeksOff.map((w) => (w === 'last' ? t('admin.year_tabs.last_week') : w))) })] : [])].join(', ') || '–'}</b><small>{t('admin.year_tabs.not_counted')}</small></div>
+            <div className="kpi"><span className="lbl">{t('admin.year_tabs.weekly_days_off')}</span><b style={{ whiteSpace: 'normal' }}>{off.weeklyOff.map((d) => dayLong(WEEK.indexOf(d))).join(', ') || '–'}</b>{off.weeksOffDay && off.weeksOff?.length ? <small>{t('admin.year_tabs.some_weeks', { day: dayLong(WEEK.indexOf(off.weeksOffDay)), weeks: new Intl.ListFormat(currentLanguage(), { type: 'conjunction' }).format(off.weeksOff.map((w) => (w === 'last' ? t('admin.year_tabs.last_week') : w))) })}</small> : null}<small>{t('admin.year_tabs.not_counted')}</small></div>
           </div>
         </div>
         {cur && <Ribbon year={cur} holidays={all} bands={[{ name: t('admin.year_tabs.terms'), rows: ed.rows('terms').filter((r) => r.year === cur.label).sort(byStart), tone: 'term' }]} />}

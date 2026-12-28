@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { OnlinePaymentRow, ReconRow, RefundRow, UpiCheckRow } from '@tangent/contracts';
+import { OwnRequest } from '../approvals/ApprovalList';
 import { Dialog, Field, NumberField, Segmented, useShake, EmptyState, EmptyNote, t, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
+import { useHas } from '../../app/parts';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AreaField, dateLabel, openPdf, problem, stamp, useOpenParam } from '../../app/kit';
@@ -34,7 +36,8 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
   const checks = useUpiChecks();
   // A school paid straight into its bank starts on what it has to look for there.
   const first = checks.upi ? 'checks' : 'payments';
-  const tab = (show === 'refunds' || show === 'recon' || show === 'payments' || (show === 'checks' && checks.shown) ? show : first) as 'checks' | 'payments' | 'refunds' | 'recon';
+  const refunded = useHas()('fees.refunds');
+  const tab = ((show === 'refunds' && refunded) || show === 'recon' || show === 'payments' || (show === 'checks' && checks.shown) ? show : first) as 'checks' | 'payments' | 'refunds' | 'recon';
   const setTab = (v: typeof tab) => setShow(v === first ? null : v);
   const [missing, setMissing] = useState<UpiCheckRow | null>(null);
   const [q, setQ] = useState('');
@@ -43,15 +46,15 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
   const [sorting, setSorting] = useState<ReconRow | null>(null);
   const [refund, setRefund] = useState<OnlinePaymentRow | null>(null);
   const perms = app.user.permissions;
-  const canRefund = perms.includes('fees.refund');
+  const canRefund = refunded && perms.includes('fees.refund');
   const payments = useQuery({ queryKey: ['online', 'payments'], queryFn: app.api.online.payments });
-  const refunds = useQuery({ queryKey: ['online', 'refunds'], queryFn: app.api.online.refunds, retry: false });
+  const refunds = useQuery({ queryKey: ['online', 'refunds'], queryFn: app.api.online.refunds, retry: false, enabled: refunded });
   const recon = useQuery({ queryKey: ['online', 'recon'], queryFn: app.api.online.reconciliation });
   const refresh = () => void qc.invalidateQueries({ queryKey: ['online'] });
   const answer = useMutation({ mutationFn: ({ id, received, note }: { id: string; received: boolean; note?: string }) => app.api.online.upiDecide(id, { received, note }),
     onSuccess: (r) => { setMissing(null); say(r.status === 'received' ? t('admin.online_payments_page.receipt_written', { receiptNo: r.receiptNo ?? '' }) : r.status === 'review' ? t('admin.online_payments_page.already_settled') : t('admin.online_payments_page.family_told'), r.status === 'review' ? 'bad' : undefined); },
     onError: (e) => say((e as Error).message, 'bad'), onSettled: () => void qc.invalidateQueries({ predicate: (q) => ['online', 'fee-summary', 'students', 'dashboard', 'invoices', 'receipts'].includes(String(q.queryKey[0])) }) });
-  const decide = useMutation({ mutationFn: ({ id, yes, note }: { id: string; yes: boolean; note: string }) => app.api.online.decide(id, yes, note), onSuccess: (r) => { setDeciding(null); refresh(); say(r.status === 'rejected' ? t('admin.online_payments_page.refund_declined') : r.status === 'failed' ? t('admin.online_payments_page.the_bank_refused', { error: r.error }) : t('admin.online_payments_page.refund_of_sent', { amount: fmtMoney(r.amount) })); }, onError: (e) => say((e as Error).message, 'bad') });
+  const decide = useMutation({ mutationFn: ({ id, yes, note, password }: { id: string; yes: boolean; note: string; password?: string }) => app.api.online.decide(id, yes, note, password), onSuccess: (r) => { setDeciding(null); refresh(); say(r.status === 'rejected' ? t('admin.online_payments_page.refund_declined') : r.status === 'failed' ? t('admin.online_payments_page.the_bank_refused', { error: r.error }) : t('admin.online_payments_page.refund_of_sent', { amount: fmtMoney(r.amount) })); }, onError: (e, a) => a.password === undefined && say((e as Error).message, 'bad') });
   const resolve = useMutation({ mutationFn: ({ id, note }: { id: string; note: string }) => app.api.online.resolve(id, note), onSuccess: () => { setSorting(null); refresh(); say(t('admin.online_payments_page.marked_as_sorted_out')); }, onError: (e) => say((e as Error).message, 'bad') });
   const all = payments.data ?? [];
   const term = q.trim().toLowerCase();
@@ -64,7 +67,9 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
       loading={(payments.isLoading && !payments.data) || checks.loading} error={payments.isError && !payments.data ? { message: (payments.error as Error).message, retry: () => void payments.refetch() } : null}
       overlays={<>
         {refund && <RefundDialog p={refund} onClose={() => setRefund(null)} onDone={(m) => { setRefund(null); refresh(); say(m); }} />}
-        {deciding && <NoteDialog title={deciding.yes ? t('admin.online_payments_page.send_back_to', { amount: fmtMoney(deciding.r.amount), student: deciding.r.student }) : t('admin.online_payments_page.decline_the_refund_for', { student: deciding.r.student })}
+        {deciding?.yes && deciding.r.alone && <OwnRequest title={t('admin.online_payments_page.send_back_to', { amount: fmtMoney(deciding.r.amount), student: deciding.r.student })} action={t('admin.online_payments_page.yes_send_it')} busy={decide.isPending} error={decide.error}
+          onClose={() => { setDeciding(null); decide.reset(); }} onSend={(password) => decide.mutate({ id: deciding.r.id, yes: true, note: '', password })} />}
+        {deciding && !(deciding.yes && deciding.r.alone) && <NoteDialog title={deciding.yes ? t('admin.online_payments_page.send_back_to', { amount: fmtMoney(deciding.r.amount), student: deciding.r.student }) : t('admin.online_payments_page.decline_the_refund_for', { student: deciding.r.student })}
           label={deciding.yes ? t('admin.online_payments_page.a_note_optional') : t('admin.online_payments_page.why_the_person_who_asked')} need={!deciding.yes} action={deciding.yes ? t('admin.online_payments_page.yes_send_it') : t('admin.online_payments_page.decline')} busy={decide.isPending}
           help={deciding.yes ? t('admin.online_payments_page.the_money_goes_back_to') : undefined}
           onClose={() => setDeciding(null)} onSend={(note) => decide.mutate({ id: deciding.r.id, yes: deciding.yes, note })} />}
@@ -74,7 +79,7 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
       </>}>
       <Segmented label={t('admin.online_payments_page.online_payments')} value={tab} onChange={setTab} options={[
         ...(checks.shown ? [{ value: 'checks' as const, label: t('admin.online_payments_page.to_check'), count: checks.waiting || undefined, countTone: checks.waiting ? 'a' as const : undefined }] : []),
-        { value: 'payments', label: t('admin.online_payments_page.payments'), count: all.length }, { value: 'refunds', label: t('admin.online_payments_page.refunds'), count: waiting.length || undefined, countTone: waiting.length ? 'a' : undefined },
+        { value: 'payments', label: t('admin.online_payments_page.payments'), count: all.length }, ...(refunded ? [{ value: 'refunds' as const, label: t('admin.online_payments_page.refunds'), count: waiting.length || undefined, countTone: waiting.length ? 'a' as const : undefined }] : []),
         { value: 'recon', label: t('admin.online_payments_page.reconciliation'), count: open.length || undefined, countTone: open.length ? 'c' : undefined },
       ]} />
       {tab === 'checks' && (!checks.rows.length ? (checks.error ? <div className="help" style={{ padding: 20 }}>{checks.error.message}</div> : <div><EmptyState scene="payments" onAction={() => app.go('/fees/invoices')} /></div>) : (

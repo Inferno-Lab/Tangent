@@ -5,6 +5,7 @@ import { Checkbox, DateField, Dialog, Field, MonthField, NumberField, PhoneField
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Ico, problem, stamp, useCountry, useSetting } from '../../app/kit';
+import { useHas } from '../../app/parts';
 import { usePageTabs } from '../../app/tabs';
 import { useShellChrome } from '../../app/Layout';
 import { choices } from '../students/StudentRecord';
@@ -37,20 +38,21 @@ export function TransportPage() {
   const slabs = useSetting<{ key: string; name: string }[]>('transport.slabs', []);
   const view = useQuery({ queryKey: ['transport'], queryFn: app.api.transport.view, refetchInterval: 30_000 });
   const canWrite = app.user.permissions.includes('transport.write');
+  const canRoute = useHas()('transport.routes') && canWrite;
   const v = view.data;
   const done = (m: string) => { setEdit(null); void qc.invalidateQueries({ queryKey: ['transport'] }); say(m); };
   return (
     <Page title={tr('admin.transport_page.transport')} sub={tr('admin.transport_page.routes_stops_and_times_who')} toast={toast} loading={view.isLoading && !v}
       error={view.isError && !v ? { message: (view.error as Error).message, retry: () => void view.refetch() } : null}
-      tabs={tabs} actions={<>{canWrite && <AddBtn onClick={() => setEdit('new')}>{tr('admin.transport_page.add_a_route')}</AddBtn>}</>}
+      tabs={tabs} actions={<>{canRoute && <AddBtn onClick={() => setEdit('new')}>{tr('admin.transport_page.add_a_route')}</AddBtn>}</>}
       overlays={<>
         {edit && <RouteDialog route={edit === 'new' ? null : edit} maps={!!view.data?.maps} onClose={() => setEdit(null)} onDone={done} />}
         {billing && <BillDialog route={billing} onClose={() => setBilling(null)} onDone={(m) => { setBilling(null); say(m); }} />}
         {papers && <DocsDialog route={papers} types={docTypes} onClose={() => setPapers(null)} onDone={(m) => { setPapers(null); void qc.invalidateQueries({ queryKey: ['transport'] }); say(m); }} />}
       </>}>
       {v && (!v.routes.length ? (
-        tab === 'riders' || tab === 'live' ? <div><EmptyState scene={tab} onAction={canWrite ? () => setEdit('new') : undefined} /></div>
-        : <div><EmptyState scene="transport" onAction={canWrite ? () => setEdit('new') : undefined} /></div>
+        tab === 'riders' || tab === 'live' ? <div><EmptyState scene={tab} onAction={canRoute ? () => setEdit('new') : undefined} /></div>
+        : <div><EmptyState scene="transport" onAction={canRoute ? () => setEdit('new') : undefined} /></div>
       ) : <>
         <section className="grid">
           {[
@@ -68,14 +70,14 @@ export function TransportPage() {
         {tab === 'routes' && (
           <section className="cards" data-even="">
             {v.routes.map((r) => (
-              <Card key={r.id} title={r.name} chip={<>{r.bus ? <span className={`chip ${isLive(r.bus.at) ? 'g' : ''}`} data-tip={`${r.bus.lat.toFixed(4)}, ${r.bus.lng.toFixed(4)}`}>{isLive(r.bus.at) ? tr('admin.transport_page.live') : tr('admin.transport_page.seen', { stamp: stamp(r.bus.at) })}</span> : null}{canWrite && <button className="btn sm" onClick={() => setEdit(r)}>{tr('admin.transport_page.edit')}</button>}</>}>
+              <Card key={r.id} title={r.name} chip={<>{r.bus ? <span className={`chip ${isLive(r.bus.at) ? 'g' : ''}`} data-tip={`${r.bus.lat.toFixed(4)}, ${r.bus.lng.toFixed(4)}`}>{isLive(r.bus.at) ? tr('admin.transport_page.live') : tr('admin.transport_page.seen', { stamp: stamp(r.bus.at) })}</span> : null}{canRoute && <button className="btn sm" onClick={() => setEdit(r)}>{tr('admin.transport_page.edit')}</button>}</>}>
                 <div className="kv">{tr('admin.transport_page.bus')}<b>{r.vehicle || '–'}</b></div>
                 <div className="kv">{tr('admin.transport_page.driver')}<b>{r.driverName ? `${r.driverName}${r.driverPhone ? ` · ${r.driverPhone}` : ''}` : '–'}</b></div>
                 <div className="kv">{tr('admin.transport_page.attendant')}<b style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>{r.attendantName ? `${r.attendantName}${r.attendantPhone ? ` · ${r.attendantPhone}` : ''}` : needsAttendant ? <span className="chip c">{tr('admin.transport_page.no_attendant')}</span> : '–'}
                   {attendantGender && (r.attendantName || r.attendantUserId) && r.attendantGender !== attendantGender && <span className="chip c">{tr(attendantGender === 'female' ? 'admin.transport_page.needs_a_woman' : 'admin.transport_page.needs_a_man')}</span>}</b></div>
                 <div className="kv">{tr('admin.transport_page.route_fee')}<b style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{r.fee ? tr(monthly ? 'admin.transport_page.a_month' : 'admin.transport_page.a_term', { amount: fmtMoney(r.fee) }) : byStop ? tr('admin.transport_page.by_band') : tr('admin.transport_page.none')}{canBill && (r.fee > 0 || byStop) && r.riders > 0 && <button className="btn sm" onClick={() => setBilling(r)}>{tr('admin.transport_page.bill_riders')}</button>}</b></div>
                 <div className="kv">{tr('admin.transport_page.riders')}<b>{r.riders}</b></div>
-                {docTypes.length > 0 && <div className="kv">{tr('admin.transport_page.documents')}<b style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}><DocState route={r} types={docTypes} />{canWrite && <button className="btn sm" aria-label={tr('admin.transport_page.edit_documents', { name: r.name })} onClick={() => setPapers(r)}>{tr('admin.transport_page.edit')}</button>}</b></div>}
+                {docTypes.length > 0 && <div className="kv">{tr('admin.transport_page.documents')}<b style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}><DocState route={r} types={docTypes} />{canRoute && <button className="btn sm" aria-label={tr('admin.transport_page.edit_documents', { name: r.name })} onClick={() => setPapers(r)}>{tr('admin.transport_page.edit')}</button>}</b></div>}
                 <div className="lbl" style={{ margin: '16px 0 8px' }}>{tr('admin.transport_page.stops_2')}</div>
                 <div className="lscroll" data-even-scroll="" style={{ maxHeight: 240 }}>
                   {!r.stops.length && <EmptyNote icon="route" title={tr('admin.transport_page.no_stops_yet')} body={tr('admin.transport_page.add_the_stops_in_the')} />}

@@ -5,8 +5,7 @@ import { Checkbox, DateField, Dialog, Field, Icon, NumberField, Segmented, Selec
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, AreaField, Attach, Avatar, dateLabel, problem, useOpenParam, useSetting, useTaughtSubjects } from '../../app/kit';
-import { uploadFile } from '@tangent/api-client';
+import { AddBtn, AreaField, Attach, Avatar, dateLabel, problem, useOpenParam, useSetting, useTaughtSubjects, uploadAhead } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 
 const refresh = (qc: ReturnType<typeof useQueryClient>) => void qc.invalidateQueries({ predicate: (q) => ['homework', 'dashboard'].includes(String(q.queryKey[0])) });
@@ -56,8 +55,8 @@ export function HomeworkPage() {
       filters={<Select compact aria-label={t('admin.homework_page.class_2')} value={classId} onChange={setClassId} options={[{ value: '', label: t('admin.homework_page.all_classes') }, ...(classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.homework_page.class_3', { name: c.name }) }))]} />}
       actions={canWrite && <AddBtn onClick={() => setSetting(true)}>{t('admin.homework_page.set_homework')}</AddBtn>}
       overlays={<>
-        {setting && <SetHomework defaultClass={classId} onClose={() => setSetting(false)} onDone={(d, failed) => { setSetting(false); refresh(qc); say(failed.length ? t('admin.homework_page.homework_set_but_could_not', { p0: failed.join(', ') }) : t('admin.homework_page.homework_set_families_are_told'), failed.length ? 'bad' : undefined); setOpen(d.id); }} />}
-        {changing && <SetHomework hw={changing} defaultClass={classId} onClose={() => setChanging(null)} onDone={(_d, failed) => { setChanging(null); refresh(qc); say(failed.length ? t('admin.homework_page.saved_but_could_not_be', { p0: failed.join(', ') }) : t('admin.homework_page.homework_changed')); }} />}
+        {setting && <SetHomework defaultClass={classId} onClose={() => setSetting(false)} onDone={(d) => { setSetting(false); refresh(qc); say(t('admin.homework_page.homework_set_families_are_told')); setOpen(d.id); }} />}
+        {changing && <SetHomework hw={changing} defaultClass={classId} onClose={() => setChanging(null)} onDone={() => { setChanging(null); refresh(qc); say(t('admin.homework_page.homework_changed')); }} />}
         {open && !changing && <HomeworkSheet id={open} canWrite={canWrite} onChange={setChanging} onClose={() => setOpen(null)} onSaved={(m) => { refresh(qc); say(m); }} onRemoved={() => { setOpen(null); refresh(qc); say(t('admin.homework_page.homework_removed')); }} />}
       </>}>
       {all.length === 0 ? (
@@ -120,7 +119,7 @@ function Row({ r, today, onOpen }: { r: HomeworkRow; today: string; onOpen: () =
 }
 
 /** Sets homework, or changes it later (families are not told again for a correction). */
-function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetail; defaultClass: string; onClose: () => void; onDone: (d: HomeworkDetail, failed: string[]) => void }) {
+function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetail; defaultClass: string; onClose: () => void; onDone: (d: HomeworkDetail) => void }) {
   const app = useApp();
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
   const dueDays = useSetting<number>('homework.defaultDueDays', 2);
@@ -141,14 +140,11 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
   const [files, setFiles] = useState<File[]>([]);
   const make = useMutation({
     mutationFn: async () => {
-      const body = { classId: f.classId, subjectId: f.subjectId, title: f.title.trim(), description: f.description.trim(), dueOn: f.dueOn, maxMarks: Number(f.maxMarks) || outOf, graded, draft: false, fileIds: [], breakId: f.breakId || null };
-      const d = hw ? await app.api.homework.update(hw.id, body) : await app.api.homework.create(body);
-      // Attached once the homework exists; one that fails is said by name, and the homework stays set.
-      const failed: string[] = [];
-      for (const file of files) await uploadFile(app.api, 'homework_attachment', d.id, file).catch(() => failed.push(file.name));
-      return { d, failed };
+      const fileIds = await uploadAhead(app, 'homework_attachment', files);
+      const body = { classId: f.classId, subjectId: f.subjectId, title: f.title.trim(), description: f.description.trim(), dueOn: f.dueOn, maxMarks: Number(f.maxMarks) || outOf, graded, draft: false, fileIds, breakId: f.breakId || null };
+      return hw ? app.api.homework.update(hw.id, body) : app.api.homework.create(body);
     },
-    onSuccess: ({ d, failed }) => onDone(d, failed), onError: (e) => { setErr(problem(e)); shake.hit(); },
+    onSuccess: onDone, onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   const go = () => {
     const p: Record<string, string> = {};

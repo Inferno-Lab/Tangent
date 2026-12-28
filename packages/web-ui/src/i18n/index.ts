@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { languageDir, makeT, scriptFont, setTextSource, wordsFor, type Catalogue, type Params, type Vocabulary } from '@tangent/contracts';
+import { languageDir, makeT, plainWords, scriptFont, setTextSource, wordsFor, type Catalogue, type Params, type Vocabulary } from '@tangent/contracts';
 import ui from './en.json';
 
 /**
@@ -18,7 +18,7 @@ let lang = 'en';
 let words: Vocabulary | undefined;
 let current = makeT('en', {}, english);
 // Shared text (setting labels, module names, server-made lines): English is the key.
-let text: { lang: string; cat: Catalogue; words: Record<string, string> } | undefined;
+let text: { lang: string; cat: Catalogue; words: Record<string, string>; plain?: [string, string][] } | undefined;
 setTextSource(() => text);
 
 export function t(key: string, params?: Params): string {
@@ -46,7 +46,7 @@ export async function setLanguage(next: string, vocab?: Vocabulary): Promise<voi
   lang = next;
   words = vocab;
   current = makeT(next, own, english, vocab);
-  text = { lang: next, cat: shared, words: wordsFor(next, vocab, own) };
+  text = { lang: next, cat: shared, words: wordsFor(next, vocab, own), plain: plainWords(next, vocab, own) };
   if (typeof document !== 'undefined') {
     document.documentElement.lang = next;
     document.documentElement.dir = languageDir(next);

@@ -23,6 +23,7 @@ export * from './AuditDetail';
 export * from './ImportBatch';
 export * from './illustrations/Illustration';
 export * from './Roll';
+export * from './RowsEditor';
 export * from './forms';
 export * from './TypeInField';
 export * from './typeIn';

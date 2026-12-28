@@ -24,11 +24,12 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
   const rest = allNot.length - notTaken.length;
   const note = (notTaken.length ? tr('admin.today_view.not_taken_the_roll', { n: notTaken.length }) : tr('admin.today_view.every_class_here_has_taken'))
     + (rest > 0 ? tr('admin.today_view.across_the_school', { rest }) : '.');
-  // Classes by grade (columns) and section (rows), as on the board; a name that is not "8 A" goes in its own row.
-  const parse = (n: string) => /^(\S+)\s+(\S+)$/.exec(n.trim());
-  const grades = [...new Set(rolls.map((r) => parse(r.name)?.[1] ?? r.name))];
-  const sections = [...new Set(rolls.map((r) => parse(r.name)?.[2] ?? ''))];
-  const cell = (g: string, s: string) => rolls.find((r) => (parse(r.name)?.[1] ?? r.name) === g && (parse(r.name)?.[2] ?? '') === s);
+  // Classes by grade (columns) and section (rows), as on the board; one whose name does not say its section (LKG, Sunflower) is a
+  // column of its own.
+  const at = rolls.map((r) => { const s = r.section && r.name.toLowerCase().endsWith(` ${r.section.toLowerCase()}`) ? r.section : ''; return { r, s, g: s ? r.name.slice(0, -s.length).trim() : r.name }; });
+  const grades = [...new Set(at.map((x) => x.g))];
+  const sections = [...new Set(at.map((x) => x.s))];
+  const cell = (g: string, s: string) => at.find((x) => x.g === g && x.s === s)?.r;
   const shown = (k: string) => !v.hidden.includes(k);
   return (
     <PageScope page="dashboard" overlays={<><ToastSlot toast={v.toast} />{v.widgetsDialog}</>}>
@@ -71,7 +72,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
             {rolls.length > 0 && (
               <div className="vc" style={{ gap: 12, flex: 'none', maxWidth: '100%', overflowX: 'auto' }}>
                 <div className="fx" style={{ gap: 8 }}><span className="lbl" style={{ color: 'var(--on-deep)' }}>{tr('admin.today_view.absent_by_class')}</span><span className="sp" /><span className="note">{tr('admin.today_view.fewer')}</span><span className="fx" style={{ gap: 3 }} aria-hidden="true">{[1, 2, 3, 4, 5].map((h) => <i key={h} className={`hk h${h}`} />)}</span><span className="note">{tr('admin.today_view.more')}</span></div>
-                <div className="heat" role="table" aria-label={tr('admin.today_view.children_absent_in_each_class')} style={{ gridTemplateColumns: `18px repeat(${grades.length},40px)`, gap: 4 }}>
+                <div className="heat" role="table" aria-label={tr('admin.today_view.children_absent_in_each_class')} style={{ gridTemplateColumns: `minmax(18px,max-content) repeat(${grades.length},minmax(40px,max-content))`, gap: 4 }}>
                   <span className="hl" />{grades.map((g) => <span key={g} className="hl">{g}</span>)}
                   {sections.map((s) => [<span key={`l${s}`} className="hl">{s}</span>, ...grades.map((g) => {
                     const r = cell(g, s);

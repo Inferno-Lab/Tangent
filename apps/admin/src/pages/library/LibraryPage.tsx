@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { COPY_CONDITIONS, listLabel, listOptions, type BookRow, type CopyRow, type ListItem, type LoanRow, type ReservationRow } from '@tangent/contracts';
-import { DateField, Dialog, Field, NumberField, Segmented, SelectField, useShake, EmptyState, EmptyNote, currentLanguage, t as tr, busyFor, FormError } from '@tangent/web-ui';
+import { DateField, Dialog, Field, NumberField, Segmented, SelectField, useShake, EmptyCard, EmptyState, EmptyNote, currentLanguage, t as tr, busyFor, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, SEARCH, StudentPick, dateLabel, problem, stamp, useSetting } from '../../app/kit';
 import { useShellChrome } from '../../app/Layout';
+import { useHas } from '../../app/parts';
 import { usePageTabs } from '../../app/tabs';
 import { fmtMoney } from '@tangent/contracts';
 
@@ -17,6 +18,7 @@ export function LibraryPage() { const app = useApp();
   const { toast, say } = useToast();
   const { tab: at, tabs } = usePageTabs('/library');
   const tab = (at || 'books') as Tab;
+  const reserves = useHas()('library.reservations');
   const [q, setQ] = useState('');
   const [dlg, setDlg] = useState<{ kind: 'book'; book: BookRow | null } | { kind: 'issue'; book: BookRow; to?: { id: string; name: string; className: string }; copy?: { id: string; accession: string } } | { kind: 'return'; loan: LoanRow } | { kind: 'history'; book: BookRow } | { kind: 'copies'; book: BookRow } | null>(null);
   // Loans: who has a book now, or every loan the library has made (returned ones too).
@@ -61,7 +63,7 @@ export function LibraryPage() { const app = useApp();
         <section className="grid">
           {[
             { label: tr('admin.library_page.titles'), value: v.books.length, note: tr('admin.library_page.copies', { p0: v.books.reduce((n, b) => n + b.copies, 0) }), tone: 'v' },
-            { label: tr('admin.library_page.out_on_loan'), value: v.loans.length, note: tr('admin.library_page.waiting_for_a_copy', { length: v.reservations.length }), tone: 'i' },
+            { label: tr('admin.library_page.out_on_loan'), value: v.loans.length, note: reserves ? tr('admin.library_page.waiting_for_a_copy', { length: v.reservations.length }) : '', tone: 'i' },
             { label: tr('admin.library_page.overdue'), value: overdue.length, note: overdue.length ? tr('admin.library_page.in_fines_so_far', { amount: fmtMoney(overdue.reduce((n, l) => n + l.fine, 0)) }) : tr('admin.library_page.fine_a_day', { amount: fmtMoney(v.rules.finePerDay) }), tone: overdue.length ? 'a' : 'g' },
           ].map((t, i) => (
             <div key={t.label} className={`tile t-${t.tone} s4 rise`} style={{ '--d': `${i * 0.05}s` } as React.CSSProperties}>
@@ -115,9 +117,8 @@ export function LibraryPage() { const app = useApp();
           </Card>
         )}
         {tab === 'loans' && lview === 'history' && <LoanHistory rows={past.data} loading={past.isLoading} error={past.isError ? (past.error as Error).message : ''} q={lq} />}
-        {tab === 'loans' && lview === 'out' && (
+        {tab === 'loans' && lview === 'out' && (!v.loans.length ? <EmptyCard title={tr('admin.library_page.out_now')} icon="library" heading={tr('admin.library_page.no_book_is_out')} body={tr('admin.library_page.books_issued_from_the_catalogue')} /> : (
           <Card style={{ padding: 0 }}>
-            {!v.loans.length ? <div style={{ padding: 20 }}><EmptyNote icon="library" title={tr('admin.library_page.no_book_is_out')} body={tr('admin.library_page.books_issued_from_the_catalogue')} /></div> : (
               <div className="tbl scroll-x"><div style={{ minWidth: 880 }} className="lscroll">
                 <div className="grd th" style={{ '--cols': 'minmax(0,2fr) minmax(0,1.4fr) 110px 150px 190px' } as React.CSSProperties}><span>{tr('admin.library_page.book')}</span><span>{tr('admin.library_page.borrower')}</span><span>{tr('admin.library_page.due')}</span><span>{tr('admin.library_page.status')}</span><span></span></div>
                 {!loans.length && <div style={{ padding: '4px 20px 20px' }}><EmptyNote icon="search" title={tr('admin.library_page.no_loan_matches', { p0: lq.trim() })} body={tr('admin.library_page.search_by_the_book_or')} /></div>}
@@ -131,13 +132,11 @@ export function LibraryPage() { const app = useApp();
                   </div>
                 ))}
               </div></div>
-            )}
           </Card>
-        )}
-        {tab === 'waiting' && (
+        ))}
+        {tab === 'waiting' && (!v.reservations.length ? <EmptyCard title={tr('admin.library_page.waiting_2')} icon="waiting" heading={tr('admin.library_page.nobody_is_waiting')} body={tr('admin.library_page.families_reserve_books_from_the')} /> : (
           <Card style={{ padding: 0 }}>
-            {!v.reservations.length ? <div style={{ padding: 20 }}><EmptyNote icon="waiting" title={tr('admin.library_page.nobody_is_waiting')} body={tr('admin.library_page.families_reserve_books_from_the')} /></div>
-              : v.reservations.map((r) => (
+              {v.reservations.map((r) => (
                 <div key={r.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 52, padding: '10px 20px', flexWrap: 'wrap' }}>
                   <span className={`chip ${r.status === 'ready' ? 'g' : 'v'}`}>{r.status === 'ready' ? tr('admin.library_page.ready_at_the_desk') : tr('admin.library_page.waiting_2')}</span>
                   <b style={{ flex: 1, minWidth: 160, font: '700 13px/1.35 var(--fb)' }}>{r.title}</b>
@@ -148,7 +147,7 @@ export function LibraryPage() { const app = useApp();
                 </div>
               ))}
           </Card>
-        )}
+        ))}
       </>)}
     </Page>
   );

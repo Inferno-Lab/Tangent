@@ -130,6 +130,8 @@
 .nest :is(.help,small.help)+.inp{margin-top:4px}
 /* Fields side by side (a grid or flex row) line up at the top: the stacking margin above is for fields in a column. */
 .nest :is([style*="display: grid"],[style*="display: flex"],[style*="display:grid"],[style*="display:flex"],.grid,.tgrow,.fx,.g)>:is(.fld,.two)+:is(.fld,.two){margin-top:0}
+/* Cards side by side keep their rows level, whether or not one has a chip beside its name (as the boards do). */
+.nest .cards>.card>.ch{min-height:28px}
 /* A card's title row wraps on a narrow screen instead of pushing its buttons out of the card. */
 .nest .card>.ch{flex-wrap:wrap;row-gap:10px}
 .nest .card>.ch h2{flex:1 0 auto;max-width:100%}

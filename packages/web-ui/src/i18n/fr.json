@@ -173,5 +173,11 @@
  "vocab.teacher.many": "enseignants",
  "vocab.teacher.one": "enseignant",
  "vocab.term.many": "trimestres",
- "vocab.term.one": "trimestre"
+ "vocab.term.one": "trimestre",
+ "vocab.subject.one": "matière",
+ "vocab.subject.many": "matières",
+ "vocab.exam.one": "examen",
+ "vocab.exam.many": "examens",
+ "vocab.bus.one": "bus",
+ "vocab.bus.many": "bus"
 }

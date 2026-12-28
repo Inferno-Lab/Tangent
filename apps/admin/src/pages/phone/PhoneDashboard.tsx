@@ -45,6 +45,8 @@ export function PhoneDashboard() { const app = useApp();
     return { id: n.id, i: n.initials, t: n.title, s: n.kind === 'attendance' ? fewNames(n.subtitle) : n.subtitle, bg: tone.bg, fg: tone.fg, cls: isDone ? 'gone' : '', done: isDone, still: isDone && !undoable, l: isDone && undoable ? t('admin.phone_dashboard.undo') : n.action,
       go: () => { const next = !isDone;
         if (!next && !undoable) return;
+        // One's own request, decided alone, takes the password: that is asked in Approvals.
+        if (n.alone) { app.go('/approvals'); return; }
         setDone((s) => ({ ...s, [n.id]: next }));
         decide.mutate({ n, decision: next ? 'approve' : 'undo' });
         if (next) say(n.doneText);

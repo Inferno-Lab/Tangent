@@ -6,6 +6,7 @@ import { AreaField, CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState,
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Photo, StudentPick, dateLabel, openPdf, problem, stamp, useCountry, useSetting } from '../../app/kit';
+import { useHas } from '../../app/parts';
 import { usePageTabs } from '../../app/tabs';
 
 type Tab = 'today' | 'expected' | 'passes' | 'pickup' | 'late' | 'roll';
@@ -191,7 +192,9 @@ function PassDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: stri
   const [student, setStudent] = useState<{ id: string; name: string; className: string } | null>(null);
   const [f, setF] = useState({ day: schoolToday(), at: '12:00', reason: '', collector: '', pickupId: '' });
   const [err, setErr] = useState<Record<string, string>>({});
-  const people = useQuery({ queryKey: ['pickup-people', student?.id], queryFn: () => app.api.visitors.people(student!.id), enabled: !!student });
+  // The people a family named are offered where the school keeps them; else the name is typed.
+  const named = useHas()('visitors.pickup');
+  const people = useQuery({ queryKey: ['pickup-people', student?.id], queryFn: () => app.api.visitors.people(student!.id), enabled: named && !!student });
   const save = useMutation({
     mutationFn: () => app.api.visitors.askPass({ studentId: student!.id, leaveAt: schoolInstant(f.day, f.at).toISOString(), reason: f.reason, pickupId: f.pickupId || null, collector: f.collector, returns: false }),
     onSuccess: (g) => { void qc.invalidateQueries({ queryKey: ['gate-passes'] }); onDone(g.state === 'consent' ? t('admin.visitors.family_asked', { name: g.studentName }) : t('admin.visitors.pass_sent_for_approval')); },
@@ -277,6 +280,7 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
   const [student, setStudent] = useState<{ id: string; name: string; className: string } | null>(null);
   const people = useQuery({ queryKey: ['pickup-people', student?.id], queryFn: () => app.api.visitors.people(student!.id), enabled: !!student });
   const [adding, setAdding] = useState(false);
+  const remove = useMutation({ mutationFn: (id: string) => app.api.visitors.removePerson(id), onSuccess: () => void qc.invalidateQueries({ queryKey: ['pickup-people'] }), onError: (e) => say(e.message, 'bad') });
   return <>
     {adding && student && <PersonDialog student={student} onClose={() => setAdding(false)} onDone={() => { setAdding(false); say(t('admin.visitors.person_added')); }} />}
     {desk && (
@@ -319,7 +323,7 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
               {p.photoFileId && <Photo id={p.photoFileId} alt={p.name} size={42} />}
               <span style={{ flex: 1 }}>{p.name} · {p.relation}{p.phone ? ` · ${p.phone}` : ''}</span>
               {desk && <button className="btn sm pri" disabled={busyFor(record, p.id)} onClick={() => record.mutate({ studentId: student.id, pickupId: p.id, name: p.name, code: '' })}>{t('admin.visitors.collected_by_them')}</button>}
-              {desk && <button className="btn sm" onClick={() => void app.api.visitors.removePerson(p.id).then(() => qc.invalidateQueries({ queryKey: ['pickup-people'] })).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.visitors.remove')}</button>}
+              {desk && !p.guardian && <button className="btn sm" disabled={busyFor(remove, p.id)} onClick={() => confirmFirst({ title: t('admin.visitors.remove_person_q', { name: p.name }), body: t('admin.visitors.remove_person_body', { student: student.name }), yes: t('admin.visitors.remove') }, () => remove.mutate(p.id))}>{t('admin.visitors.remove')}</button>}
             </div>
           ))}
         </div>

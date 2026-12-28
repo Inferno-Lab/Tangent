@@ -122,7 +122,9 @@ export function AttendancePage() { const app = useApp();
                 return (
                   <div className="cell" key={m.studentId}>
                     {m.rollNo && <span className="rn num">{m.rollNo}</span>}
-                    <b className="grow cut" style={{ fontSize: 14, fontWeight: 600 }} data-tip={m.onLeave ? t('admin.attendance_page.on_leave_the_office_approved', { name: m.name }) : undefined}>{m.name}</b>
+                    <b className="grow cut" style={{ fontSize: 14, fontWeight: 600 }} data-tip={m.onLeave ? t('admin.attendance_page.on_leave_the_office_approved', { name: m.name }) : undefined}>{m.name}
+                      {/* What everyone with this child must know (Health). */}
+                      {m.alerts.length > 0 && <small style={{ display: 'block', color: 'var(--bad)' }}>{m.alerts.join(', ')}</small>}</b>
                     <span className="fx" data-ro={!canMark || undefined} role="group" aria-label={t('admin.attendance_page.attendance_for', { name: m.name })} style={{ gap: 4 }}>
                       {options.map((o) => (
                         <button key={o.value} className={`pk ${s === o.value ? o.cls : ''}`} aria-label={o.label} aria-pressed={s === o.value} data-tip={o.label} disabled={!canMark} onClick={() => setDraft({ ...draft, [m.studentId]: o.value })}>{o.key}</button>
