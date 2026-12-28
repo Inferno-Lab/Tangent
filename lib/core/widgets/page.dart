@@ -7,6 +7,7 @@ import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui/motion.dart';
+import 'package:tangent/core/widgets/ui/controls.dart' show FloatingBar;
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 /// Space a tab page leaves at its foot: the dock has its own strip below the page.
@@ -162,7 +163,7 @@ class PageFrame extends StatelessWidget {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 520),
-                  child: bottomBar,
+                  child: FloatingBar(child: bottomBar!),
                 ),
               ),
             ),

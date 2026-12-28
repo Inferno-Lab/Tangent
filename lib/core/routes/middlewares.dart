@@ -79,8 +79,10 @@ String? moduleOfRoute(String? route) {
   final path = (route ?? '').split('?').first;
   for (final (prefix, module) in const [
     ('/chat', 'chat'), ('/library', 'library'), ('/transport', 'transport'), ('/gallery', 'gallery'), ('/events', 'events'),
-    ('/fees', 'fees'), ('/diary', 'diary'), ('/teacher/diary', 'diary'), ('/meetings', 'ptm'), ('/teacher/meetings', 'ptm'),
-    ('/gate-pass', 'visitors'), ('/visitors', 'visitors'), ('/certificates', 'certificates'), ('/options', 'school.options'), ('/homework', 'homework'),
+    ('/fees', 'fees'), ('/diary', 'diary'), ('/teacher/diary', 'diary'), ('/learning', 'syllabus'), ('/teacher/topics', 'syllabus'), ('/daily', 'daily'), ('/teacher/daily', 'daily'),
+    ('/progress', 'progress'), ('/teacher/progress', 'progress'), ('/health', 'health'), ('/teacher/health', 'health'), ('/daycare', 'daycare'),
+    ('/teacher/daycare', 'daycare'), ('/menu', 'menu'), ('/teacher/handover', 'visitors.handover'), ('/meetings', 'ptm'), ('/teacher/meetings', 'ptm'),
+    ('/gate-pass', 'visitors'), ('/visitors', 'visitors.invites'), ('/leave', 'attendance.leave'), ('/forms', 'school.forms'), ('/certificates', 'certificates'), ('/options', 'school.options'), ('/homework', 'homework'),
     ('/teacher/homework', 'homework'), ('/teacher/grading', 'homework'), ('/results', 'exams'), ('/exams', 'exams'),
     ('/teacher/marks', 'exams'), ('/timetable', 'timetable'), ('/notices', 'notices'), ('/teacher/notice', 'notices'),
     ('/attendance', 'attendance'), ('/teacher/attendance', 'attendance'), ('/staff/me', 'staffAttendance'),

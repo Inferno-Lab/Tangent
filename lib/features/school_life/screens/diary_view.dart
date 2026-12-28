@@ -3,11 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/utils/validators.dart';
-import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:tangent/core/utils/act.dart';
 import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/extensions.dart';
-import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/page.dart';
@@ -15,17 +14,8 @@ import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/school_life.dart';
+import 'package:tangent/features/early_years/widgets/parts.dart';
 import 'package:tangent/features/school_life/controllers/school_life_controllers.dart';
-
-String _dayLabel(String d) {
-  final day = DateTime.parse(d);
-  final today = DateTime(Clock.now().year, Clock.now().month, Clock.now().day);
-  final diff = DateTime(day.year, day.month, day.day).difference(today).inDays;
-  if (diff == 0) return 'diary.today'.tr;
-  if (diff == 1) return 'diary.tomorrow'.tr;
-  if (diff == -1) return 'diary.yesterday'.tr;
-  return DateFormat('EEEE, d MMM').format(day);
-}
 
 class _EntryCard extends StatelessWidget {
   const _EntryCard({required this.e, this.trailing});
@@ -57,11 +47,7 @@ class _EntryCard extends StatelessWidget {
               child: Text(e.remark!, style: context.type.s.copyWith(color: c.mariText)),
             ),
           ],
-          for (final f in e.files)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Chip2(f.name, icon: PhosphorIconsRegular.paperclip, onTap: () => unawaited(openFile(f.key))),
-            ),
+          Shots(e.files),
           const SizedBox(height: 6),
           Text(e.by, style: context.type.cap),
         ],
@@ -98,7 +84,7 @@ class DiaryView extends GetView<DiaryController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final day in byDay.entries) ...[
-                Rise(index: ++i, child: SectionLabel(_dayLabel(day.key), top: 16)),
+                Rise(index: ++i, child: SectionLabel(dayLabel(day.key), top: 16)),
                 for (final e in day.value)
                   Rise(
                     index: ++i,
@@ -165,7 +151,7 @@ class TeacherDiaryView extends GetView<TeacherDiaryController> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text('${_dayLabel(e.date)} · ${'diary.read_n'.trp({'n': '${e.acks}', 'of': '${e.families}'})}', style: context.type.cap),
+                            Text('${dayLabel(e.date)} · ${'diary.read_n'.trp({'n': '${e.acks}', 'of': '${e.families}'})}', style: context.type.cap),
                             if (e.byId == 'me' || e.byId.isEmpty)
                               Pressable(
                                 label: 'diary.remove'.tr,
@@ -198,6 +184,7 @@ class _WriteSheetState extends State<_WriteSheet> {
   late String _kind = _c.kinds.firstOrNull?.key ?? 'classwork';
   late String? _subject = _c.current?.classTeacher ?? true ? null : _c.current?.subjects.firstOrNull?.key;
   var _tomorrow = 0;
+  var _photos = <String>[];
 
   TeacherDiaryController get _c => Get.find<TeacherDiaryController>();
 
@@ -214,7 +201,7 @@ class _WriteSheetState extends State<_WriteSheet> {
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
       footer: Obx(() => Btn('diary.send', expand: true, loading: _c.busy.value, onPressed: () async {
         if (!SheetBody.valid()) return;
-        final ok = await _c.write(kind: _kind, subjectId: _subject, text: _text.text.trim(), date: Clock.now().add(Duration(days: _tomorrow)));
+        final ok = await _c.write(kind: _kind, subjectId: _subject, text: _text.text.trim(), date: Clock.now().add(Duration(days: _tomorrow)), photos: _photos);
         if (ok) Get.back<void>();
       })),
       child: Column(
@@ -232,6 +219,8 @@ class _WriteSheetState extends State<_WriteSheet> {
           ],
           const SizedBox(height: kFormGap),
           Field(controller: _text, name: 'text', label: 'diary.entry'.tr, hint: 'field.diary_example', help: 'field.diary_entry', keyboard: TextInputType.multiline, maxLines: 5, maxLength: 2000, validator: Validators.text(min: 2, max: 2000)),
+          const SizedBox(height: kFormGap),
+          PhotoPick(_photos, onChanged: (p) => setState(() => _photos = p)),
         ],
       ),
     );

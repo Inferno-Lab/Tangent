@@ -524,7 +524,7 @@ class ChatThreadView extends GetView<ChatThreadController> {
                         ],
                       ),
                     ),
-                    Pressable(
+                    if (SchoolConfig.hasFeature('chat.calls') && SchoolConfig.schoolPhone.isNotEmpty) Pressable(
                       label: 'chat.call_office'.tr,
                       onTap: () => unawaited(controller.callOffice()),
                       child: SizedBox(

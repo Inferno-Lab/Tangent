@@ -115,20 +115,23 @@ class ApiClient {
     final file = File(path);
     final name = path.split(RegExp(r'[\\/]')).last;
     final ext = name.split('.').last.toLowerCase();
-    final mime = const {'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp', 'pdf': 'application/pdf'}[ext];
+    final mime = const {'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp', 'pdf': 'application/pdf', 'mp4': 'video/mp4', 'mov': 'video/quicktime', 'webm': 'video/webm'}[ext];
     if (mime == null) throw const AppException('errors.file_type');
-    final bytes = await file.readAsBytes();
+    // Sent from the disk as it is read: a video is too big to hold.
+    final bytes = await file.length();
     final start = Map<String, dynamic>.from(
-      await _send('POST', '/v1/files', body: {'kind': kind, 'ownerId': ownerId, 'name': name, 'mime': mime, 'bytes': bytes.length}) as Map,
+      await _send('POST', '/v1/files', body: {'kind': kind, 'ownerId': ownerId, 'name': name, 'mime': mime, 'bytes': bytes}) as Map,
     );
     final up = Map<String, dynamic>.from(start['upload'] as Map);
     final client = appHttpClient(timeout: _timeout);
     try {
       final req = await client.openUrl(up['method'] as String, Uri.parse(up['url'] as String));
       Map<String, dynamic>.from(up['headers'] as Map).forEach((k, v) => req.headers.set(k, '$v'));
-      req.contentLength = bytes.length;
-      req.add(bytes);
-      final res = await req.close().timeout(const Duration(minutes: 2));
+      req.contentLength = bytes;
+      // Two minutes for a photo, and longer the bigger it is (a slow phone line sends about 1 MB in five seconds).
+      final long = Duration(seconds: 120 + bytes ~/ 200000);
+      await req.addStream(file.openRead()).timeout(long);
+      final res = await req.close().timeout(long);
       await res.drain<void>();
       if (res.statusCode >= 300) throw const AppException('errors.upload');
     } on AppException {
@@ -142,6 +145,9 @@ class ApiClient {
     await _send('POST', '/v1/files/$id/done', body: const {});
     return id;
   }
+
+  /// The small picture lists show for an uploaded photo or video; without one they show the photo itself, or a plain tile.
+  Future<void> thumb(String id, Uint8List jpeg) => _send('POST', '/v1/files/$id/thumb', body: {'data': 'data:image/jpeg;base64,${base64Encode(jpeg)}'});
 
   static final _public = RegExp(r'^/v1/auth/(login|verify|code|refresh|reset/start|reset/finish)$');
 

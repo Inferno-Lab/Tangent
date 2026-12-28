@@ -14,6 +14,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/routes/app_pages.dart';
 import 'package:tangent/core/routes/app_routes.dart';
+import 'package:tangent/core/routes/day_pages.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/services/storage_service.dart';
@@ -22,12 +23,14 @@ import 'package:tangent/core/theme/app_theme.dart';
 import 'package:tangent/core/translations/app_translations.dart';
 import 'package:tangent/core/utils/app_locale.dart';
 import 'package:tangent/core/utils/clock.dart';
+import 'package:tangent/core/widgets/ui/controls.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/features/auth/widgets/welcome_overlay.dart';
 import 'package:tangent/features/dashboard/widgets/child_switcher.dart';
+import 'package:tangent/features/early_years/widgets/parts.dart';
 import 'package:tangent/features/fees/controllers/fees_controller.dart';
 import 'package:tangent/features/shell/controllers/shell_controller.dart';
 import 'package:tangent/features/teacher_tools/controllers/report_areas_controller.dart';
@@ -47,6 +50,9 @@ const _scroll = bool.fromEnvironment('SHOOT_SCROLL');
 const _at = String.fromEnvironment('SHOOT_AT');
 // SHOOT_TABS=true: only the tabs, with More searching (the screens a redesign of a tab reaches).
 const _tabsOnly = bool.fromEnvironment('SHOOT_TABS');
+// SHOOT_DAY=true: Home and the pages of a young child's day (topics, daily report, progress, health, daycare, menu, the gate) with
+// their sheets; run it with TEST_SCHOOL=little-lanterns, which has them all.
+const _dayOnly = bool.fromEnvironment('SHOOT_DAY');
 
 const _family = [
   AppRoutes.attendance,
@@ -155,6 +161,20 @@ Future<void> _popups(WidgetTester tester, UserRole role) async {
 
   Finder text(String key) => find.text(key.tr);
   Finder label(String key) => find.bySemanticsLabel(RegExp(RegExp.escape(key.tr.split('@').first)));
+  final open = {for (final p in dayPages()) p.route};
+  for (final (route, steps) in [
+    (AppRoutes.teacherTopics, [('topic', find.byType(Pressable).last, true)]),
+    (AppRoutes.teacherDaily, [('daily_all', text('daily.everyone'), true), ('daily_child', find.byType(ChildRow), true)]),
+    (AppRoutes.teacherProgress, [('rate', find.byType(ChildRow), true)]),
+    (AppRoutes.teacherHealth, [('give', text('health.give'), false), ('accident', text('health.write_accident'), true)]),
+    (AppRoutes.teacherHandover, [('hand_over', text('handover.hand_over'), true)]),
+    (AppRoutes.progress, [('answer', text('progress.answer'), true)]),
+    (AppRoutes.health, [('tell_school', text('health.tell'), true), ('ask_medicine', text('health.ask_medicine'), true)]),
+    (AppRoutes.daycare, [('ask_daycare', text('daycare.ask'), true), ('end_daycare', text('daycare.end'), false)]),
+  ]) {
+    if (open.contains(route)) await on(route, steps);
+  }
+  if (_dayOnly) return;
   final shell = Get.find<ShellController>();
   // Toasts: a short one, a long one, an error after a success (the error waits its turn).
   ToastHelper.show('fees.payment_done', kind: ToastKind.success);
@@ -309,19 +329,21 @@ void main() {
       return;
     }
     final tabs = Get.find<ShellController>().tabs.length;
-    for (var tab = 1; tab < tabs; tab++) {
+    for (var tab = 1; tab < tabs && !_dayOnly; tab++) {
       Get.find<ShellController>().go(tab);
       await _settle(tester);
       await _save(tester, '${_roleName}_tab$tab');
       await _scrolled(tester, '${_roleName}_tab${tab}_scrolled');
     }
     // More (the last tab) searching, as the board MoreSearch.html: a word that finds a page, a notice and a chat.
-    await tester.enterText(find.byType(TextField).last, 'bus');
-    await _settle(tester);
-    await _save(tester, '${_roleName}_more_search');
-    await tester.enterText(find.byType(TextField).last, '');
-    FocusManager.instance.primaryFocus?.unfocus();
-    await _settle(tester);
+    if (!_dayOnly) {
+      await tester.enterText(find.byType(TextField).last, 'bus');
+      await _settle(tester);
+      await _save(tester, '${_roleName}_more_search');
+      await tester.enterText(find.byType(TextField).last, '');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await _settle(tester);
+    }
     if (_tabsOnly) {
       // Fees as its three boards: the Paid tab, then (a parent of two) the other child, who has a fee gone late.
       final shell = Get.find<ShellController>();
@@ -349,7 +371,7 @@ void main() {
       return;
     }
     var i = 0;
-    for (final route in role == UserRole.teacher ? _teacher : role == UserRole.driver ? _driver : _family) {
+    for (final route in [if (!_dayOnly) ...(role == UserRole.teacher ? _teacher : role == UserRole.driver ? _driver : _family), for (final p in dayPages()) p.route]) {
       Get.toNamed<void>(route)?.ignore();
       await _settle(tester);
       final name = '${_roleName}_r${(i++).toString().padLeft(2, '0')}_${route.replaceAll(RegExp('[^a-z0-9]+'), '_')}';
@@ -360,7 +382,7 @@ void main() {
     }
     // Marks entry opens for one of the teacher's classes, so it needs the class from the school.
     final teacherId = role == UserRole.teacher ? Get.find<AuthService>().user.value?.teacherId : null;
-    final mine = teacherId == null ? null : await real(tester, () => Get.find<DirectoryRepository>().classesForTeacher(teacherId));
+    final mine = teacherId == null || _dayOnly ? null : await real(tester, () => Get.find<DirectoryRepository>().classesForTeacher(teacherId));
     if (mine != null && mine.isNotEmpty) {
       Get.toNamed<void>(AppRoutes.teacherMarks.replaceFirst(':classId', mine.first.id))?.ignore();
       await _settle(tester);

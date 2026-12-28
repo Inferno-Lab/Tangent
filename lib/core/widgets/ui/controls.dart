@@ -77,6 +77,16 @@ class _PressableState extends State<Pressable> {
 
 enum BtnKind { primary, ink, bright, quiet, danger, plain }
 
+/// Set by [PageFrame] around its bottom bar: a button there floats over the list, so a quiet one is filled.
+class FloatingBar extends InheritedWidget {
+  const FloatingBar({required super.child, super.key});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<FloatingBar>() != null;
+
+  @override
+  bool updateShouldNotify(FloatingBar oldWidget) => false;
+}
+
 class Btn extends StatefulWidget {
   const Btn(
     this.label, {
@@ -144,7 +154,7 @@ class _BtnState extends State<Btn> {
       BtnKind.ink => (c.deep, c.onDeep),
       // On the deep header, the school's bright colour.
       BtnKind.bright => (c.bright, c.onBright),
-      BtnKind.quiet => (Colors.transparent, c.ink),
+      BtnKind.quiet => (FloatingBar.of(context) ? c.paper : Colors.transparent, c.ink),
       BtnKind.danger => (AppColors.bad, AppColors.white),
       BtnKind.plain => (Colors.transparent, c.ink),
     };

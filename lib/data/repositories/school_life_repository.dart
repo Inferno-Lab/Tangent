@@ -43,8 +43,9 @@ class SchoolLifeRepository {
 
   Future<List<DiaryEntry>> classDiary(String classId) async => [for (final e in _list(await _r.list('/diary', of: 'diary', query: {'classId': classId}))) DiaryEntry.fromJson(e)];
 
-  Future<void> writeDiary({required String classId, required String date, required String kind, required String text, String? subjectId}) =>
-      _r.post('/diary', {'classId': classId, 'date': date, 'kind': kind, 'subjectId': subjectId, 'text': text, 'fileIds': const <String>[], 'remarks': const <Object>[]});
+  Future<void> writeDiary({required String classId, required String date, required String kind, required String text, String? subjectId, List<String> photos = const []}) async =>
+      _r.post('/diary', {'classId': classId, 'date': date, 'kind': kind, 'subjectId': subjectId, 'text': text,
+        'fileIds': [for (final path in photos.take(5)) await _r.client.upload(kind: 'diary_attachment', ownerId: classId, path: path)], 'remarks': const <Object>[]});
 
   Future<void> removeDiary(String id) => _r.delete('/diary/$id');
 

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/storage_service.dart';
+import 'package:tangent/core/translations/app_translations.dart';
 import 'package:tangent/core/translations/languages.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 
@@ -73,6 +74,40 @@ abstract final class LanguagePacks {
     }
   }
 
-  static void _use(String lang, Map<String, dynamic> pack) =>
-      Get.addTranslations({lang: pack.map((k, v) => MapEntry(k, '$v'))});
+  /// Each language as Tangent words it, before the school's own words.
+  static final _texts = <String, Map<String, String>>{'en': english};
+  static var _words = <String, List<(RegExp, String)>>{};
+
+  static void _use(String lang, Map<String, dynamic> pack) {
+    _texts[lang] = pack.map((k, v) => MapEntry(k, '$v'));
+    _lay(lang);
+  }
+
+  /// The words the school changed (its bus is a van), per language as [pattern, its word] from the config: every text reads
+  /// in them. A word it changed back is Tangent's again.
+  static void useWords(Object? json) {
+    final before = _words.keys.toSet();
+    _words = {
+      if (json is Map)
+        for (final MapEntry(:key, :value) in json.entries)
+          if (value is List && value.isNotEmpty) '$key': [for (final w in value) (RegExp('${(w as List)[0]}', unicode: true), '${w[1]}')],
+    };
+    before.union(_words.keys.toSet()).where(_texts.containsKey).forEach(_lay);
+  }
+
+  /// The drawn scenes and the app's own terms of use speak of other things.
+  static final _aside = RegExp(r'^(art|about)\.');
+
+  static void _lay(String lang) {
+    final words = _words[lang] ?? const [];
+    Get.addTranslations({
+      lang: words.isEmpty ? _texts[lang]! : _texts[lang]!.map((k, v) => MapEntry(k, _aside.hasMatch(k) ? v : words.fold(v, _say))),
+    });
+  }
+
+  static String _say(String text, (RegExp, String) word) => text.replaceAllMapped(word.$1, (m) {
+    final own = word.$2, first = m[0]![0];
+    if (own.isEmpty || first == first.toLowerCase()) return own.isEmpty || own == own.toUpperCase() ? own : own[0].toLowerCase() + own.substring(1);
+    return own[0].toUpperCase() + own.substring(1);
+  });
 }

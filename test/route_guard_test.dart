@@ -8,7 +8,7 @@ void main() {
     expect(moduleOfRoute('/teacher/diary'), 'diary');
     expect(moduleOfRoute('/gate-pass?child=s1'), 'visitors');
     expect(moduleOfRoute('/homework/hw_1'), 'homework');
-    expect(moduleOfRoute('/leave/apply'), isNull);
+    expect(moduleOfRoute('/leave/apply'), 'attendance.leave');
     expect(moduleOfRoute('/settings'), isNull);
     expect(moduleOfRoute('/chatter'), isNull);
   });

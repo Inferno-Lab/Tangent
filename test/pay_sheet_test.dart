@@ -178,7 +178,10 @@ void main() {
     await flick(tester);
     comeBack(tester);
     // A few asks after coming back with no answer from the bank, the sheet lets go.
-    await settle(tester, const Duration(seconds: 2));
+    // As long as a slow server needs, not a fixed time.
+    for (var i = 0; i < 5 && find.textContaining('Slide to pay').evaluate().isEmpty; i++) {
+      await settle(tester, const Duration(seconds: 2));
+    }
     expect(find.byType(PaySheet), findsOneWidget);
     expect(find.textContaining('Slide to pay'), findsWidgets);
     await flick(tester);

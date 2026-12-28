@@ -4,6 +4,19 @@ import 'package:tangent/features/auth/screens/set_pin_view.dart';
 import 'package:tangent/features/attendance/bindings/attendance_binding.dart';
 import 'package:tangent/features/auth/bindings/auth_binding.dart';
 import 'package:tangent/features/chat/bindings/chat_binding.dart';
+import 'package:tangent/features/early_years/bindings/early_years_bindings.dart';
+import 'package:tangent/features/early_years/screens/child_daily_view.dart';
+import 'package:tangent/features/early_years/screens/child_daycare_view.dart';
+import 'package:tangent/features/early_years/screens/child_health_view.dart';
+import 'package:tangent/features/early_years/screens/child_learning_view.dart';
+import 'package:tangent/features/early_years/screens/child_progress_view.dart';
+import 'package:tangent/features/early_years/screens/class_daily_view.dart';
+import 'package:tangent/features/early_years/screens/class_daycare_view.dart';
+import 'package:tangent/features/early_years/screens/class_health_view.dart';
+import 'package:tangent/features/early_years/screens/class_progress_view.dart';
+import 'package:tangent/features/early_years/screens/handover_view.dart';
+import 'package:tangent/features/early_years/screens/school_menu_view.dart';
+import 'package:tangent/features/early_years/screens/topic_week_view.dart';
 import 'package:tangent/features/events/bindings/events_binding.dart';
 import 'package:tangent/features/exams_results/bindings/exams_results_binding.dart';
 import 'package:tangent/features/fees/bindings/fees_binding.dart';
@@ -110,6 +123,12 @@ class AppPages {
     _page(AppRoutes.payslips, const PayslipsView(), PayslipsBinding()),
     _page(AppRoutes.diary, const DiaryView(), DiaryBinding()),
     _page(AppRoutes.teacherDiary, const TeacherDiaryView(), TeacherDiaryBinding()),
+    _page(AppRoutes.learning, const ChildLearningView(), ChildLearningBinding()),
+    _page(AppRoutes.daily, const ChildDailyView(), ChildDailyBinding()),
+    _page(AppRoutes.progress, const ChildProgressView(), ChildProgressBinding()),
+    _page(AppRoutes.health, const ChildHealthView(), ChildHealthBinding()),
+    _page(AppRoutes.daycare, const ChildDaycareView(), ChildDaycareBinding()),
+    _page(AppRoutes.meals, const SchoolMenuView(), SchoolMenuBinding()),
     _page(AppRoutes.meetings, const MeetingsView(), MeetingsBinding()),
     _page(AppRoutes.teacherMeetings, const TeacherMeetingsView(), TeacherMeetingsBinding()),
     _page(AppRoutes.gatePass, const GatePassScreen(), GatePassBinding()),
@@ -152,6 +171,12 @@ class AppPages {
     _teacher(AppRoutes.teacherMarks, const MarksEntryView(), MarksEntryBinding()),
     _teacher(AppRoutes.teacherReport, const ReportAreasView(), ReportAreasBinding()),
     _teacher(AppRoutes.teacherNotice, const PostNoticeView(), PostNoticeBinding()),
+    _teacher(AppRoutes.teacherTopics, const TopicWeekView(), TopicWeekBinding()),
+    _teacher(AppRoutes.teacherDaily, const ClassDailyView(), ClassDailyBinding()),
+    _teacher(AppRoutes.teacherProgress, const ClassProgressView(), ClassProgressBinding()),
+    _teacher(AppRoutes.teacherHealth, const ClassHealthView(), ClassHealthBinding()),
+    _teacher(AppRoutes.teacherDaycare, const ClassDaycareView(), ClassDaycareBinding()),
+    _teacher(AppRoutes.teacherHandover, const HandoverView(), HandoverBinding()),
   ];
 
   static GetPage<dynamic> _page(String name, Widget page, Bindings binding) {

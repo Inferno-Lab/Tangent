@@ -36,6 +36,13 @@ enum EmptyArt {
   marks,
   grading,
   assign,
+  learning,
+  daily,
+  progress,
+  health,
+  daycare,
+  menu,
+  handover,
   search,
 }
 
@@ -649,6 +656,128 @@ Widget _scene(BuildContext context, EmptyArt art) {
           Beat(3, _row(context, PhosphorIconsRegular.moneyWavy, c.lateSoft, c.lateText, 'art.pay_paid'.tr, 'art.pay_paid_line'.tr)),
         ],
       );
+    // The week's topics, ticked off one after another.
+    case EmptyArt.learning:
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (final (i, x) in [('art.topic_1', blue), ('art.topic_2', green), ('art.topic_3', amber)].indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Beat(
+              1 + i,
+              _row(context, AppIcons.syllabus, x.$2.soft, x.$2.ink, x.$1.tr, '${x.$1}_line'.tr, trailing: i < 2 ? Beat(4 + i, Icon(PhosphorIconsFill.checkCircle, size: 20, color: c.okText), pop: true) : null),
+            ),
+          ],
+        ],
+      );
+    // A child's day fills in: what they ate, how they slept, how they were.
+    case EmptyArt.daily:
+      return Center(
+        child: SizedBox(
+          width: 260,
+          child: Beat(
+            1,
+            _card(
+              context,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(children: [_tile(context, AppIcons.daily, amber.soft, amber.ink, size: 32), const SizedBox(width: 8), Expanded(child: Text('art.day_of'.tr, style: t.chip))]),
+                  for (final (i, l) in ['art.day_ate', 'art.day_slept', 'art.day_mood'].indexed)
+                    Beat(
+                      2 + i,
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Row(children: [Expanded(child: Text(l.tr, style: t.cap)), _tag(context, '${l}_line'.tr, c.okSoft, c.okText)]),
+                      ),
+                      from: const Offset(-10, 0),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    // A skill grows from a seed to a star.
+    case EmptyArt.progress:
+      const grown = [PhosphorIconsFill.circle, PhosphorIconsFill.plant, PhosphorIconsFill.flowerTulip, PhosphorIconsFill.flower, PhosphorIconsFill.star];
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final (i, icon) in grown.indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Beat(1 + i, Icon(icon, size: 16.0 + i * 8, color: i == 4 ? amber.fill : green.fill), pop: true),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(height: 6, width: 220, decoration: BoxDecoration(color: c.line2, borderRadius: BorderRadius.circular(AppRadius.hair))),
+          const SizedBox(height: 10),
+          Text('art.grows'.tr, style: t.cap),
+        ],
+      );
+    // What the school knows, what it gave, and that all is well.
+    case EmptyArt.health:
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Beat(1, _row(context, PhosphorIconsRegular.warning, c.badSoft, c.badText, 'art.allergy'.tr, 'art.allergy_line'.tr)),
+          const SizedBox(height: 8),
+          Beat(2, _row(context, PhosphorIconsRegular.pill, blue.soft, blue.ink, 'art.medicine'.tr, 'art.medicine_line'.tr, trailing: Beat(4, Icon(PhosphorIconsFill.checkCircle, size: 20, color: c.okText), pop: true))),
+        ],
+      );
+    // The afternoon passes: a child comes in, plays, and goes home.
+    case EmptyArt.daycare:
+      return Center(
+        child: SizedBox(
+          width: 250,
+          child: Row(
+            children: [
+              for (final (i, x) in [('art.stay_in', PhosphorIconsRegular.signIn, blue), ('art.stay_play', PhosphorIconsRegular.puzzlePiece, amber), ('art.stay_home', PhosphorIconsRegular.houseLine, green)].indexed) ...[
+                if (i > 0) Expanded(child: Beat(1 + i, Container(height: 3, margin: const EdgeInsets.only(bottom: 20), color: c.brandSoftLine), from: Offset.zero)),
+                Beat(1 + i, Column(mainAxisSize: MainAxisSize.min, children: [_tile(context, x.$2, x.$3.soft, x.$3.ink, size: 52), const SizedBox(height: 6), Text(x.$1.tr, style: t.capB)]), pop: true),
+              ],
+            ],
+          ),
+        ),
+      );
+    // A plate fills with the week's food.
+    case EmptyArt.menu:
+      return Center(
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Beat(1, Container(width: 150, height: 150, decoration: BoxDecoration(shape: BoxShape.circle, color: c.paper, border: Border.all(color: c.line2, width: 6))), pop: true),
+            for (final (i, x) in [(PhosphorIconsFill.orange, amber, const Offset(-28, -22)), (PhosphorIconsFill.carrot, pink, const Offset(28, -18)), (PhosphorIconsFill.cookie, green, const Offset(0, 28))].indexed)
+              Transform.translate(offset: x.$3, child: Beat(2 + i, _tile(context, x.$1, x.$2.soft, x.$2.ink, size: 44), pop: true)),
+          ],
+        ),
+      );
+    // A child goes home with someone the family named, and the gate keeps who.
+    case EmptyArt.handover:
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Beat(1, _tile(context, PhosphorIconsRegular.baby, amber.soft, amber.ink, size: 60), from: const Offset(-24, 0)),
+              const SizedBox(width: 12),
+              Beat(3, Icon(PhosphorIconsFill.checkCircle, size: 26, color: c.okText), pop: true),
+              const SizedBox(width: 12),
+              Beat(2, _tile(context, PhosphorIconsRegular.user, violet.soft, violet.ink, size: 60), from: const Offset(24, 0)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Beat(4, _tag(context, 'art.collected'.tr, c.okSoft, c.okText), pop: true),
+        ],
+      );
     // A request is written, sent and approved.
     case EmptyArt.leave:
       return Center(
@@ -684,9 +813,9 @@ Widget _scene(BuildContext context, EmptyArt art) {
     case EmptyArt.grading:
       final rows = art == EmptyArt.grading
           ? [('art.worksheet'.tr, 'art.name_2'.tr), ('art.worksheet'.tr, 'art.name_3'.tr), ('art.worksheet'.tr, 'art.name_4'.tr)]
-          // The alerts this person would get: a family's (a fee due), or a member of staff's (marks due, a request waiting).
+          // The alerts this person would get: a family's (a fee due), or a member of staff's (the roll due, a request waiting).
           : Get.isRegistered<AuthService>() && const [UserRole.teacher, UserRole.driver].contains(Get.find<AuthService>().role)
-              ? [('art.sports_day'.tr, 'art.notice'.tr), ('art.marks_due'.tr, 'art.exams'.tr), ('art.leave_waiting'.tr, 'art.requests'.tr)]
+              ? [('art.sports_day'.tr, 'art.notice'.tr), ('art.marks_due'.tr, 'art.attendance'.tr), ('art.leave_waiting'.tr, 'art.requests'.tr)]
               : [('art.sports_day'.tr, 'art.notice'.tr), ('art.leo_present'.tr, 'art.attendance'.tr), ('art.amount_due'.tr, 'art.fees'.tr)];
       return Stack(
         alignment: Alignment.center,

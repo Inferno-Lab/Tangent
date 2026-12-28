@@ -47,8 +47,8 @@ class StaffTimeView extends GetView<StaffTimeController> {
             children: [
               const SizedBox(height: 12),
               const Rise(index: 1, child: CheckInCard()),
-              Rise(index: 2, child: SectionLabel('staff.balances'.tr, top: 24)),
-              Rise(
+              if (d.balances.isNotEmpty) Rise(index: 2, child: SectionLabel('staff.balances'.tr, top: 24)),
+              if (d.balances.isNotEmpty) Rise(
                 index: 3,
                 child: EduCard(
                   child: Column(

@@ -27,11 +27,18 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Tangent uses the camera when you attach homework or update your profile photo.</string>
+	<string>Tangent uses the camera when you attach photos or videos, or update your profile photo.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>While you drive a school bus trip, families see where the bus is.</string>
+	<string>While you drive a school bus trip, the school sees where the bus is, and families where the school shows it to them.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Tangent records sound with a video you take for the school’s gallery.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Tangent uses your photo library when you attach homework or update your profile photo.</string>
+	<string>Tangent uses your photo library when you attach photos or videos, or update your profile photo.</string>
+	<!-- Only while a driver runs a bus trip, with the blue location sign showing. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>tel</string>

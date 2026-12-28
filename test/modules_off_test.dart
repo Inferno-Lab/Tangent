@@ -25,6 +25,9 @@ import 'support/harness.dart';
 /// The family API's reads by the module each needs (`@RequireModule` in family.controller.ts).
 final _paths = {
   'attendance': RegExp('/attendance|/leave'),
+  'attendance.leave': RegExp('^/(students|classes)/[^/]+/leave|^/leave'),
+  'school.forms': RegExp('/forms'),
+  'visitors.pickup': RegExp('^/pickup-people'),
   'timetable': RegExp('/timetable'),
   'homework': RegExp('/homework'),
   'exams': RegExp('/exams|/results|/marks'),
@@ -62,7 +65,7 @@ void main() {
       for (final told in [true, false]) {
         await real(tester, SchoolConfig.load);
         school.off = module;
-        if (told) SchoolConfig.modules.remove(module);
+        if (told) module.contains('.') ? SchoolConfig.features.remove(module) : SchoolConfig.modules.remove(module);
         for (final MapEntry(key: name, value: (own, make)) in screens.entries) {
           if (own == module) continue;
           final screen = make();

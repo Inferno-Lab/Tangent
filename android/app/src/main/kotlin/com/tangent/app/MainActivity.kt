@@ -2,10 +2,18 @@ package com.tangent.app
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.media.ThumbnailUtils
 import android.net.Uri
+import android.os.Build
+import android.util.Size
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     private var upiResult: MethodChannel.Result? = null
@@ -36,6 +44,35 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        // The small picture lists show for a photo or a video, made off the main thread by Android itself.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tangent/media").setMethodCallHandler { call, result ->
+            val path = call.argument<String>("path")
+            if (call.method != "picture" || path == null) {
+                result.notImplemented()
+            } else {
+                thread {
+                    val jpeg = try { smallPicture(File(path)) } catch (e: Exception) { null }
+                    runOnUiThread { result.success(jpeg) }
+                }
+            }
+        }
+    }
+
+    /** A JPEG of at most 480 pixels a side; null where the phone cannot make one (a photo before Android 10: the photo itself shows). */
+    private fun smallPicture(file: File): ByteArray? {
+        val video = file.extension.lowercase() in setOf("mp4", "mov", "webm")
+        val picture = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                if (video) ThumbnailUtils.createVideoThumbnail(file, Size(480, 480), null) else ThumbnailUtils.createImageThumbnail(file, Size(480, 480), null)
+            video -> {
+                val reader = MediaMetadataRetriever()
+                try { reader.setDataSource(file.path); reader.getFrameAtTime(1_000_000) } finally { reader.release() }
+            }
+            else -> null
+        } ?: return null
+        val shrink = minOf(1f, 480f / maxOf(picture.width, picture.height))
+        val small = Bitmap.createScaledBitmap(picture, maxOf(1, (picture.width * shrink).toInt()), maxOf(1, (picture.height * shrink).toInt()), true)
+        return ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
     }
 
     @Deprecated("Deprecated in Java")

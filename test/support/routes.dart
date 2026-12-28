@@ -1,7 +1,10 @@
 // The routes each app role can reach, for the tests that open them all (screens_smoke_test.dart, tool/crawl_test.dart).
 import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
+import 'package:tangent/core/routes/day_pages.dart';
+import 'package:tangent/core/routes/middlewares.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
@@ -45,16 +48,24 @@ final studentRoutes = [for (final r in familyRoutes) if (r != AppRoutes.fees && 
 /// A driver's More: the school's notices, their account and help.
 const driverRoutes = [AppRoutes.notifications, AppRoutes.search, AppRoutes.settings, AppRoutes.about, AppRoutes.help];
 
-/// The routes [role] is offered from its tabs.
-List<String> routesFor(UserRole role) =>
-    switch (role) { UserRole.teacher => teacherRoutes, UserRole.student => studentRoutes, UserRole.driver => driverRoutes, _ => familyRoutes };
+/// The routes [role] is offered from its tabs, and the pages of a young child's day this school and role have.
+List<String> routesFor(UserRole role) => [
+  for (final r in switch (role) { UserRole.teacher => teacherRoutes, UserRole.student => studentRoutes, UserRole.driver => driverRoutes, _ => familyRoutes })
+    if (_runs(r)) r,
+  for (final p in dayPages()) p.route,
+];
+
+bool _runs(String route) {
+  final module = moduleOfRoute(route);
+  return module == null || SchoolConfig.has(module) || SchoolConfig.hasFeature(module);
+}
 
 /// The detail screens of the person's own records, as the app opens them.
 Future<List<String>> detailRoutes(UserRole role) async {
   if (role == UserRole.teacher) {
     final me = Get.find<AuthService>().user.value!;
     final classes = await Get.find<DirectoryRepository>().classesForTeacher(me.id);
-    return [for (final c in classes.take(1)) ...['/teacher/attendance/${c.id}', '/teacher/marks/${c.id}']];
+    return [for (final c in classes.take(1)) ...['/teacher/attendance/${c.id}', if (SchoolConfig.has('exams')) '/teacher/marks/${c.id}']];
   }
   if (role == UserRole.driver) return [];
   final me = Get.find<AuthService>().user.value!;

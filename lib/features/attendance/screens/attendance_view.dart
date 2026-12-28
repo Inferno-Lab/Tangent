@@ -610,6 +610,7 @@ class AttendanceDaySheet extends StatelessWidget {
     final c = context.app;
     final absent = day.status == AttendanceStatus.absent;
     final leave = controller.leaveFor(day.date);
+    final explains = leave == null && Get.find<AuthService>().asksLeave;
     final missed = absent ? controller.classesOn(day.date) : const <PeriodSlot>[];
     final name = controller.student?.name.split(' ').first ?? '';
     return SheetBody(
@@ -684,7 +685,7 @@ class AttendanceDaySheet extends StatelessWidget {
           ],
           const SizedBox(height: 24),
           // Asking for notes goes through chat, so it is offered only where the school has chat.
-          if (absent && (SchoolConfig.has('chat') || leave == null))
+          if (absent && (SchoolConfig.has('chat') || explains))
             Row(
               children: [
                 if (SchoolConfig.has('chat'))
@@ -699,7 +700,7 @@ class AttendanceDaySheet extends StatelessWidget {
                       },
                     ),
                   ),
-                if (leave == null) ...[
+                if (explains) ...[
                   if (SchoolConfig.has('chat')) const SizedBox(width: 10),
                   Expanded(
                     flex: 13,

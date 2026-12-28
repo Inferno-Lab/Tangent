@@ -28,6 +28,7 @@ dependencies:
   phosphor_flutter:
     path: packages/phosphor_flutter
   url_launcher: ^6.3.2
+  video_player: ^2.14.1
 
 dev_dependencies:
   build_runner: ^2.7.1

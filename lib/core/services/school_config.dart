@@ -71,6 +71,9 @@ abstract final class SchoolConfig {
   /// Whether the school has a feature: a family cannot pay in the app, hand in homework or start a chat without its feature.
   static bool hasFeature(String key) => features.contains(key);
 
+  /// The family's page for leaving early and for who collects their children: there while the school has either.
+  static bool get leavesOrCollects => hasFeature('visitors.gatePass') || hasFeature('visitors.pickup');
+
   /// A guard for an action a screen should already have hidden: true when the school has [key], otherwise says so plainly
   /// (a toast). Only ever `if (!SchoolConfig.allows(key)) return`: deciding what a screen shows is [hasFeature], or the toast
   /// pops on every build (`test/design_rules_test.dart`).
@@ -146,13 +149,6 @@ abstract final class SchoolConfig {
   static String get schoolAddress => '${(_json['school'] as Map?)?['address'] ?? ''}';
   static String get schoolPhone => '${(_json['school'] as Map?)?['phone'] ?? ''}';
   static String get schoolEmail => '${(_json['school'] as Map?)?['email'] ?? ''}';
-
-  /// What the school calls a class in the app's language; empty means the app's own (translated) word.
-  static String get classWord {
-    final lang = Get.find<ThemeService>().locale.value.languageCode;
-    final word = '${(((_json['vocab'] as Map?)?[lang] as Map?)?['class'] as Map?)?['one'] ?? ''}'.trim();
-    return word.isEmpty ? '' : word[0].toUpperCase() + word.substring(1);
-  }
 
   static String get privacyNotice => '${(_json['privacy'] as Map?)?['notice'] ?? ''}';
   static String get privacyOfficer => '${(_json['privacy'] as Map?)?['officerName'] ?? ''}';
@@ -251,16 +247,44 @@ abstract final class SchoolConfig {
   static int get homeworkMarks => _s<num>('homework.defaultMarks', 20).toInt();
   static int get libraryMaxRenewals => _s<num>('library.maxRenewals', 1).toInt();
 
+  /// Whether a teacher adds photos to a child's daily report.
+  static bool get dailyPhotos => _s('daily.photos', true);
+
+  /// What a family opens of the syllabus, the menu and health is the school's to choose; a module it keeps to itself is not
+  /// there for them at all.
+  static List<String> get _keptFromFamilies => [
+    if (!_s('syllabus.families', false)) 'syllabus',
+    if (!_s('menu.families', true)) 'menu',
+    if (!_s('health.familiesAsk', true) && _s<List<dynamic>>('health.families', const ['notes']).isEmpty) 'health',
+  ];
+
+  /// What families (and teachers) see of the bus: `live`, `route` or `none` (its office follows it on the web whatever is chosen).
+  static String get busShown => _s('transport.families', 'live');
+
   /// Who a family calls about the bus: `office`, `attendant` or `none`.
   static String get familyCalls => _s('transport.familyCalls', 'office');
 
   /// Lays the app out for [r] (a role key) from the loaded config.
   static void applyRole(String r) {
     role = r;
+    modules.assignAll(List<String>.from((_json['modules'] as List?) ?? const []));
+    features.assignAll(List<String>.from((_json['features'] as List?) ?? const []));
+    // The bus as the school shows it: the crew runs its trips either way.
+    if (r != 'driver' && busShown != 'live') features.remove('transport.liveBus');
+    if (r != 'driver' && busShown == 'none') modules.remove('transport');
+    if (r == 'parent' || r == 'student') modules.removeWhere(_keptFromFamilies.contains);
     final layout = Map<String, dynamic>.from(((_json['app'] as Map?)?['layout'] as Map?)?[r] as Map? ?? const {});
-    dock.assignAll(List<String>.from((layout['dock'] as List?) ?? const ['home']));
+    dock.assignAll(List<String>.from((layout['dock'] as List?) ?? const ['home']).where((k) => k != 'transport' || has('transport')));
     home.assignAll(List<String>.from((layout['home'] as List?) ?? const []));
-    quick.assignAll(List<String>.from((layout['quick'] as List?) ?? const []));
+    quick.assignAll(List<String>.from((layout['quick'] as List?) ?? const []).where((k) => k != 'transport' || has('transport')));
+  }
+
+  /// A school's config without a server.
+  @visibleForTesting
+  static void lay(Map<String, dynamic> json, String role) {
+    _json = json;
+    _settings = Map<String, dynamic>.from((json['settings'] as Map?) ?? const {});
+    applyRole(role);
   }
 
   static const _cacheKey = 'school.config';
@@ -292,13 +316,12 @@ abstract final class SchoolConfig {
   static Future<void> _apply(Map<String, dynamic> json) async {
     _json = json;
     payByUpi = _json['payBy'] == 'upi';
+    LanguagePacks.useWords(json['words']);
     // One school name for every screen: the config's, also where the sign-in's brand load did not run (offline, a deep link).
     if (schoolName.trim().isNotEmpty) AppConfig.schoolName = schoolName.trim();
     final names = json['subjects'];
     AppColors.setSchoolSubjects(names is Map ? {for (final e in names.entries) '${e.key}': '${e.value}'} : const {});
     _settings = Map<String, dynamic>.from((json['settings'] as Map?) ?? const {});
-    modules.assignAll(List<String>.from((json['modules'] as List?) ?? const []));
-    features.assignAll(List<String>.from((json['features'] as List?) ?? const []));
     roles.assignAll(List<String>.from(((json['app'] as Map?)?['roles'] as List?) ?? const []));
     applyRole(role);
     final langs = List<String>.from((_settings['app.languages'] as List?) ?? const ['en']);

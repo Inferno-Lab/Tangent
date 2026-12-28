@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/services/auth_service.dart';
-import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
@@ -41,7 +40,7 @@ class ChildrenCache {
 String shortClass(SchoolClass c) => c.label;
 
 /// "Class 8 A", in the school's own word for a class where it has one ("Grade 8 A", "Year 8 A").
-String classLine(String label) => SchoolConfig.classWord.isEmpty ? 'home.class_line'.trp({'class': label}) : '${SchoolConfig.classWord} $label';
+String classLine(String label) => 'home.class_line'.trp({'class': label});
 
 /// Glass capsule with stacked child avatars. Tap to open the switcher,
 /// swipe sideways to switch straight away.

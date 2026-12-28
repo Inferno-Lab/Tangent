@@ -19,11 +19,13 @@ import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/features/gallery/controllers/gallery_controller.dart';
+import 'package:tangent/features/gallery/widgets/album_sheets.dart';
+import 'package:tangent/features/gallery/widgets/gallery_video.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/utils/open_link.dart';
 
-/// Opens a photo at full size outside the app; sample photos (no web address) say there is nothing to save.
+/// Opens a photo or a video at full size outside the app; one with no web address says there is nothing to save.
 Future<void> _openFull(GalleryPhoto photo) async {
   await openWeb(photo.url, failKey: 'gallery.save_unavailable');
 }
@@ -40,7 +42,8 @@ class _Photo extends StatelessWidget {
   final Color wash;
 
   @override
-  Widget build(BuildContext context) => CachedNetworkImage(
+  // A video without a picture of itself is a plain tile (it wears its play sign either way).
+  Widget build(BuildContext context) => url.isEmpty ? ColoredBox(color: wash) : CachedNetworkImage(
     imageUrl: url,
     fit: BoxFit.cover,
     fadeInDuration: AppMotion.t3,
@@ -69,6 +72,8 @@ class GalleryView extends GetView<GalleryController> {
         topPadding: ready ? 0 : null,
         leading: BackGlass(color: ready ? AppColors.white : null),
         actions: [
+          if (controller.canAdd)
+            GlassIconButton(icon: PhosphorIconsRegular.plus, label: 'gallery.new'.tr, color: ready ? AppColors.white : null, onTap: () => unawaited(showSheet<void>(const NewAlbumSheet()))),
           if (controller.childName != null && controller.albums.isNotEmpty)
             GlassPress(
               onTap: () => controller.onlyChild.toggle(),
@@ -117,6 +122,7 @@ class GalleryView extends GetView<GalleryController> {
                     emptyBody: 'gallery.empty_body',
                     emptyArt: EmptyArt.gallery,
                     emptyHint: controller.onlyChild.value ? null : 'gallery.empty_hint',
+                    emptyActions: [if (controller.canAdd) EmptyAction('gallery.new', icon: PhosphorIconsRegular.plus, primary: true, onTap: () => unawaited(showSheet<void>(const NewAlbumSheet())))],
                     child: const SizedBox.shrink(),
                   ),
                 ],
@@ -147,12 +153,115 @@ class GalleryView extends GetView<GalleryController> {
   static String _year(GalleryAlbum a) => a.yearLabel.isNotEmpty ? a.yearLabel : '${a.date.year}';
 }
 
+/// The play sign over a video's picture.
+class PlaySign extends StatelessWidget {
+  const PlaySign({this.size = 40, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.amoled.chalk.withValues(alpha: .55)),
+      child: Icon(PhosphorIconsFill.play, size: size * .45, color: AppColors.white),
+    ),
+  );
+}
+
+/// "12 photos · 2 videos", leaving out what the album has none of.
+String albumHolds(GalleryAlbum a) => [
+  if (a.photos.length > a.videos || a.videos == 0) 'gallery.photos'.trn(a.photos.length - a.videos),
+  if (a.videos > 0) 'gallery.videos'.trn(a.videos),
+].join(' · ');
+
+/// Whoever adds to an album (or shares it) opens it as a page of its own; everyone else, straight at its photos.
 void _open(GalleryAlbum album, [int index = 0]) => unawaited(
   Get.to<void>(
-    () => GalleryViewer(album: album, initial: index),
+    () => album.mayAdd || album.mayShare ? AlbumView(albumId: album.id) : GalleryViewer(album: album, initial: index),
     transition: Transition.fadeIn,
   ),
 );
+
+/// An album someone works on: its photos and videos, adding more, who is in them, and sharing it with families.
+class AlbumView extends GetView<GalleryController> {
+  const AlbumView({required this.albumId, super.key});
+
+  final String albumId;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+    controller.state.value;
+    controller.busy.value;
+    final a = controller.album(albumId);
+    final sending = controller.sending.value;
+    return PageFrame(
+      leading: const BackGlass(),
+      onRefresh: controller.load,
+      bottomBar: a == null || !a.mayShare || (a.photos.isEmpty && !a.shared)
+          ? null
+          : Btn(a.shared ? 'gallery.hide' : 'gallery.share', kind: a.shared ? BtnKind.quiet : BtnKind.primary, expand: true, loading: controller.busy.value,
+              icon: a.shared ? PhosphorIconsRegular.eyeSlash : PhosphorIconsRegular.paperPlaneTilt, onPressed: () => unawaited(controller.share(a))),
+      children: [
+        if (a != null) ...[
+          PageTitle(a.title, subtitle: '${a.blurb} · ${albumHolds(a)}'),
+          const SizedBox(height: 8),
+          Text((a.shared ? 'gallery.is_shared' : a.mayShare ? 'gallery.not_shared' : 'gallery.office_shares').tr, style: context.type.s),
+          if (a.mayAdd) ...[
+            const SizedBox(height: 16),
+            if (sending.of > 0)
+              Btn('gallery.sending'.trp({'i': '${sending.at}', 'n': '${sending.of}'}), expand: true, loading: true)
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (label, icon, video, camera) in [
+                    ('gallery.add_photos', PhosphorIconsRegular.images, false, false),
+                    ('gallery.take_photo', PhosphorIconsRegular.camera, false, true),
+                    if (controller.videos) ('gallery.add_video', PhosphorIconsRegular.filmStrip, true, false),
+                    if (controller.videos) ('gallery.take_video', PhosphorIconsRegular.videoCamera, true, true),
+                  ])
+                    Chip2(label, icon: icon, onTap: () => unawaited(controller.pick(a.id, video: video, camera: camera))),
+                ],
+              ),
+          ],
+          const SizedBox(height: 16),
+          if (a.photos.isEmpty)
+            ViewStateView(
+              state: ViewState.empty,
+              onRetry: controller.load,
+              emptyTitle: 'gallery.album_empty',
+              emptyBody: 'gallery.album_empty_body',
+              emptyArt: EmptyArt.gallery,
+              child: const SizedBox.shrink(),
+            )
+          else
+            GridView.count(
+              crossAxisCount: MediaQuery.sizeOf(context).width >= 840 ? 5 : 3,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                for (final (i, p) in a.photos.indexed)
+                  Pressable(
+                    label: p.caption,
+                    onTap: () => unawaited(Get.to<void>(() => GalleryViewer(album: a, initial: i), transition: Transition.fadeIn)),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Stack(fit: StackFit.expand, children: [_Photo(url: p.small, wash: _wash[i % _wash.length]), if (p.video) const PlaySign()]),
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ],
+    );
+  });
+}
 
 class _Hero extends StatelessWidget {
   const _Hero({required this.album, required this.controller, required this.height});
@@ -165,7 +274,7 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = controller.withChild(album);
     return Pressable(
-      label: '${album.title}, ${'gallery.photos'.trn(album.photos.length)}',
+      label: '${album.title}, ${albumHolds(album)}',
       excludeSemantics: true,
       onTap: () => _open(album),
       child: ClipRRect(
@@ -204,7 +313,8 @@ class _Hero extends StatelessWidget {
                     Text(album.title, style: context.type.h1.copyWith(color: AppColors.white)),
                     Text(
                       [
-                        'gallery.photos'.trn(album.photos.length),
+                        albumHolds(album),
+                        if (!album.shared) 'gallery.draft'.tr,
                         if (count > 0 && controller.childName != null)
                           'gallery.with'.trp({'n': '$count', 'name': controller.childName!}),
                       ].join(' · '),
@@ -258,7 +368,7 @@ class _AlbumTile extends StatelessWidget {
     final shadow = [Shadow(color: AppColors.amoled.chalk.withValues(alpha: 0.4), blurRadius: 8, offset: const Offset(0, 1))];
     return Pressable(
       label:
-          '${album.title}, ${DateFormat('d MMMM').format(album.date)}, ${'gallery.photos'.trn(album.photos.length)}',
+          '${album.title}, ${DateFormat('d MMMM').format(album.date)}, ${albumHolds(album)}',
       excludeSemantics: true,
       onTap: () => _open(album),
       child: ClipRRect(
@@ -291,7 +401,7 @@ class _AlbumTile extends StatelessWidget {
                     style: context.type.t.copyWith(color: AppColors.white, shadows: shadow),
                   ),
                   Text(
-                    '${DateFormat('d MMM').format(album.date)} · ${'gallery.photos'.trn(album.photos.length)}',
+                    [DateFormat('d MMM').format(album.date), if (album.shared) albumHolds(album) else 'gallery.draft'.tr].join(' · '),
                     style: context.type.cap.copyWith(color: AppColors.white.withValues(alpha: .85), shadows: shadow),
                   ),
                 ],
@@ -378,6 +488,12 @@ class _GalleryViewerState extends State<GalleryViewer> with SingleTickerProvider
     ),
   );
 
+  /// Taken out of the album: back to it, since what this page shows has changed.
+  Future<void> _remove(GalleryPhoto photo) async {
+    await _gallery.remove(photo);
+    if (mounted && !(_gallery.album(widget.album.id)?.photos.any((p) => p.id == photo.id) ?? false)) Get.back<void>();
+  }
+
   Future<void> _report(GalleryPhoto photo) async {
     final reason = await reportSheet(
       title: 'gallery.report_title',
@@ -417,7 +533,7 @@ class _GalleryViewerState extends State<GalleryViewer> with SingleTickerProvider
                   setState(() => _index = i);
                   _syncThumbs(i);
                 },
-                itemBuilder: (context, i) => AnimatedBuilder(
+                itemBuilder: (context, i) => photos[i].video ? GalleryVideo(url: photos[i].url, label: photos[i].caption, playing: i == _index) : AnimatedBuilder(
                   animation: _kenBurns,
                   builder: (context, child) => Transform.scale(
                     scale: 1 + .06 * kEase.transform(_kenBurns.value),
@@ -524,7 +640,7 @@ class _GalleryViewerState extends State<GalleryViewer> with SingleTickerProvider
                           : null,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: _Photo(url: photos[i].small, wash: _wash[0]),
+                        child: Stack(fit: StackFit.expand, children: [_Photo(url: photos[i].small, wash: _wash[0]), if (photos[i].video) const PlaySign(size: 24)]),
                       ),
                     ),
                   ),
@@ -546,16 +662,21 @@ class _GalleryViewerState extends State<GalleryViewer> with SingleTickerProvider
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _BarButton(
-                          icon: PhosphorIconsRegular.downloadSimple,
-                          label: 'gallery.save',
-                          onTap: () => unawaited(_openFull(photo)),
-                        ),
-                        _BarButton(
-                          icon: PhosphorIconsRegular.flag,
-                          label: 'gallery.report_label',
-                          onTap: () => unawaited(_report(photo)),
-                        ),
+                        if (widget.album.downloads)
+                          _BarButton(
+                            icon: PhosphorIconsRegular.downloadSimple,
+                            label: 'gallery.save',
+                            onTap: () => unawaited(_openFull(photo)),
+                          ),
+                        if (widget.album.mayAdd) ...[
+                          _BarButton(icon: PhosphorIconsRegular.userPlus, label: 'gallery.tag', onTap: () => unawaited(showSheet<void>(TagSheet(album: widget.album, photo: photo)))),
+                          _BarButton(icon: PhosphorIconsRegular.trash, label: 'gallery.remove', onTap: () => unawaited(_remove(photo))),
+                        ] else
+                          _BarButton(
+                            icon: PhosphorIconsRegular.flag,
+                            label: 'gallery.report_label',
+                            onTap: () => unawaited(_report(photo)),
+                          ),
                       ],
                     ),
                   ),

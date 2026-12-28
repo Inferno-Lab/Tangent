@@ -613,6 +613,7 @@ class GalleryPhoto {
     required this.caption,
     this.tagged = const [],
     this.thumbUrl = '',
+    this.video = false,
   });
 
   factory GalleryPhoto.fromJson(Map<String, dynamic> json) =>
@@ -625,8 +626,11 @@ class GalleryPhoto {
   /// Its small copy, for covers and strips ('' until the school's upload made one).
   final String thumbUrl;
 
-  /// What a list shows: the small copy when there is one.
-  String get small => thumbUrl.isNotEmpty ? thumbUrl : url;
+  @JsonKey(defaultValue: false)
+  final bool video;
+
+  /// What a list shows: the small copy when there is one ('' for a video without a picture of itself).
+  String get small => thumbUrl.isNotEmpty || video ? thumbUrl : url;
 
   /// Students who appear in the photo.
   @JsonKey(defaultValue: <String>[])
@@ -644,6 +648,11 @@ class GalleryAlbum {
     required this.blurb,
     required this.photos,
     this.yearLabel = '',
+    this.downloads = true,
+    this.shared = true,
+    this.classId,
+    this.mayAdd = false,
+    this.mayShare = false,
   });
 
   factory GalleryAlbum.fromJson(Map<String, dynamic> json) =>
@@ -658,6 +667,25 @@ class GalleryAlbum {
   /// The school's academic year it belongs to ('2026–27'); empty in sample data.
   @JsonKey(defaultValue: '')
   final String yearLabel;
+
+  /// Families may save its photos (the school switches it off with the gallery's downloads).
+  @JsonKey(defaultValue: true)
+  final bool downloads;
+
+  /// Families see it; one being made is seen only by whoever adds to it.
+  @JsonKey(defaultValue: true)
+  final bool shared;
+
+  /// The class it is for; null for the whole school.
+  final String? classId;
+
+  /// What the signed-in teacher may do with it (their role's gallery permissions).
+  @JsonKey(defaultValue: false)
+  final bool mayAdd;
+  @JsonKey(defaultValue: false)
+  final bool mayShare;
+
+  int get videos => photos.where((p) => p.video).length;
 
   Map<String, dynamic> toJson() => _$GalleryAlbumToJson(this);
 }

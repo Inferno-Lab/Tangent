@@ -1,12 +1,16 @@
+import 'package:flutter/widgets.dart' show IconData;
 import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
+import 'package:tangent/core/routes/day_pages.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
+import 'package:tangent/core/utils/act.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/utils/status.dart';
+import 'package:tangent/core/widgets/app_icons.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
@@ -14,6 +18,7 @@ import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
+import 'package:tangent/data/repositories/early_years_repository.dart';
 import 'package:tangent/data/repositories/school_life_repository.dart';
 import 'package:tangent/features/events/controllers/events_controller.dart';
 import 'package:tangent/core/utils/clock.dart';
@@ -69,6 +74,9 @@ class UpcomingItem {
   final String? action;
 }
 
+/// One line of Home's "Today at school": a page and what it says today (empty: nothing yet).
+typedef DayLine = ({IconData icon, String title, String text, String route});
+
 class HomeSnapshot {
   HomeSnapshot({
     required this.student,
@@ -84,6 +92,7 @@ class HomeSnapshot {
     required this.dueTotal,
     this.upcoming = const [],
     this.birthdays = const [],
+    this.day = const [],
   });
 
   final Student student;
@@ -106,11 +115,14 @@ class HomeSnapshot {
   /// The family's children whose birthday is today (first names), for Home's greeting.
   final List<String> birthdays;
 
+  /// What the child did, learns and eats at school today, for the cards the console put on Home.
+  final List<DayLine> day;
+
   List<PeriodSlot> get periods => today?.periods ?? const [];
 
   /// A new school: no timetable, nothing due, no notices, no exam. Home then
   /// welcomes the family and suggests first steps instead of empty sections.
-  bool get isNew => periods.isEmpty && due.isEmpty && notices.isEmpty && nextExam == null;
+  bool get isNew => periods.isEmpty && due.isEmpty && notices.isEmpty && nextExam == null && day.every((l) => l.text.isEmpty);
 }
 
 /// The subject whose colour an event borrows, by its category.
@@ -123,6 +135,37 @@ String eventSubject(String category) => switch (category) {
 
 class DashboardController extends GetxController with Loadable {
   HomeSnapshot? snapshot;
+
+  /// Each card of the child's day the console put on Home, in its order, with what it says today.
+  static Future<List<DayLine>> _day(String studentId, DateTime now) async {
+    final early = Get.find<EarlyYearsRepository>();
+    final today = dayKey(now);
+    final pages = {for (final p in dayPages()) p.key: p};
+    // A nicety on Home: a line that did not load says nothing; its own page shows the error.
+    Future<String> said(Future<String> Function() ask) async {
+      try {
+        return await ask();
+      } on Object {
+        return '';
+      }
+    }
+
+    return Future.wait([
+      for (final card in SchoolConfig.home)
+        if (card == 'diary' && SchoolConfig.has('diary'))
+          said(() async => [for (final e in await Get.find<SchoolLifeRepository>().diary(studentId)) if (e.date == today) e.text].join(' · '))
+              .then((text) => (icon: AppIcons.diary, title: 'menu.diary', text: text, route: AppRoutes.diary))
+        else if (pages[card] case final p? when const {'learning', 'dailyReport', 'menuToday'}.contains(card))
+          said(() async => switch (card) {
+            'learning' => [for (final t in (await early.learning(studentId)).topics) t.title].join(', '),
+            'menuToday' => [for (final m in (await early.menu()).on(today)) m.value].join(', '),
+            _ => [
+              for (final d in (await early.daily(studentId)).days)
+                if (d.date == today) ...[for (final l in d.lines) num.tryParse(l.value) == null ? l.value : '${l.name}: ${l.value}', if (d.note.isNotEmpty) d.note],
+            ].join(' · '),
+          }).then((text) => (icon: p.icon, title: p.title, text: text, route: p.route)),
+    ]);
+  }
 
   @override
   Future<void> load() async {
@@ -270,6 +313,8 @@ class DashboardController extends GetxController with Loadable {
         dates.sort((a, b) => a.date.compareTo(b.date));
       }
 
+      final day = await _day(studentId, now);
+
       final sortedNotices = [...notices]
         ..sort((a, b) {
           if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
@@ -296,6 +341,7 @@ class DashboardController extends GetxController with Loadable {
                   if (b.today) b.name.split(' ').first,
               ]
             : const [],
+        day: day,
       );
     }, isEmpty: () => snapshot == null);
   }

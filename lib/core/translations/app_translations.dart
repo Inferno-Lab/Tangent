@@ -97,7 +97,7 @@ const _en = <String, String>{
   'art.sent_to': 'Sent to Ms Ortiz',
   'art.approved': 'Approved',
   'art.worksheet': 'Ratios worksheet',
-  'art.marks_due': 'Marks are due for 8 B',
+  'art.marks_due': 'Today’s roll call is due',
   'art.leave_waiting': 'A leave request is waiting',
   'art.requests': 'Requests',
   'art.notice': 'Notice',

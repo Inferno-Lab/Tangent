@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:tangent/core/services/school_config.dart';
+import 'package:tangent/core/utils/app_exception.dart';
+import 'package:tangent/core/utils/media_picture.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
@@ -274,7 +276,7 @@ class LeaveRepository {
   final RemoteDataSource _remote;
 
   Future<List<LeaveRequest>> forStudent(String studentId) async {
-    final json = await _remote.list('/students/$studentId/leave', of: 'attendance');
+    final json = await _remote.list('/students/$studentId/leave', of: 'attendance.leave');
     return [
       for (final item in json)
         LeaveRequest.fromJson(Map<String, dynamic>.from(item as Map)),
@@ -322,6 +324,28 @@ class GalleryRepository {
 
   /// Tells the school office something is wrong with a photo; it shows in the admin's reports.
   Future<void> report(String photoId, String reason) => _remote.post('/photos/$photoId/report', {'reason': reason});
+
+  /// A teacher's new album, for one of their classes (or the whole school, for a role that shares albums). Returns its id.
+  Future<String> create({required String title, String? classId}) async =>
+      '${(await _remote.post('/albums', {'title': title, 'classId': classId}) as Map)['id']}';
+
+  /// Adds a photo or a video from the phone, with the small picture lists show for it.
+  Future<void> add(String albumId, String path) async {
+    final id = await _remote.client.upload(kind: 'gallery', ownerId: albumId, path: path);
+    final small = await MediaPicture.of(path);
+    if (small == null) return;
+    // The photo is there either way: without its small copy a list shows the photo itself.
+    try {
+      await _remote.client.thumb(id, small);
+    } on AppException catch (_) {}
+  }
+
+  Future<void> share(String albumId, {required bool shared}) => _remote.post('/albums/$albumId/publish', {'published': shared});
+
+  /// Who is in it: a photo of a child whose family has not agreed to photos is kept from families.
+  Future<void> tag(String photoId, List<String> studentIds) => _remote.post('/photos/$photoId/tags', {'studentIds': studentIds});
+
+  Future<void> remove(String photoId) => _remote.client.delete('/v1/files/$photoId');
 }
 
 class NotificationRepository {

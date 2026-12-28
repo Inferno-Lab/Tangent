@@ -26,12 +26,16 @@ import 'package:tangent/data/repositories/academic_repository.dart';
 import 'package:tangent/data/repositories/auth_repository.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
+import 'package:tangent/data/repositories/early_years_repository.dart';
 import 'package:tangent/data/repositories/driver_repository.dart';
 import 'package:tangent/data/repositories/school_life_repository.dart';
 
+/// Another test school instead of Sunrise Valley: --dart-define=TEST_SCHOOL=little-lanterns, the preschool.
+const testSchool = String.fromEnvironment('TEST_SCHOOL', defaultValue: 'sunrise-valley');
+
 /// What tools/dataset/app-sessions.mjs wrote: the server, the school, its people and a session for each app role.
 final Map<String, dynamic> _live = () {
-  final file = File('.tangent-data/app-sessions.json');
+  final file = File('.tangent-data/app-sessions${testSchool == 'sunrise-valley' ? '' : '.$testSchool'}.json');
   if (!file.existsSync()) {
     throw StateError('No school to test against: run `bash tools/dev-reset.sh` and `node tools/dataset/app-sessions.mjs` first.');
   }
@@ -91,6 +95,7 @@ Future<void> bootLive({RemoteDataSource Function(ApiClient client)? wrap}) async
     ..put<LeaveRepository>(LeaveRepository(remote), permanent: true)
     ..put<RequestsRepository>(RequestsRepository(remote), permanent: true)
     ..put<GalleryRepository>(GalleryRepository(remote), permanent: true)
+    ..put<EarlyYearsRepository>(EarlyYearsRepository(remote), permanent: true)
     ..put<SchoolLifeRepository>(SchoolLifeRepository(remote), permanent: true)
     ..put<NotificationRepository>(NotificationRepository(remote), permanent: true);
 }
@@ -120,6 +125,9 @@ Future<void> drain(WidgetTester tester) async {
 
 /// Puts a controller that loads from the school when it starts, outside the test's fake clock so its calls can finish.
 Future<T> put<T>(WidgetTester tester, T Function() make) async => (await tester.runAsync(() async => Get.put<T>(make())))!;
+
+/// Whether anyone of this school signs in to the app as [role] (a preschool's children do not).
+bool inApp(UserRole role) => _live[role.name] != null;
 
 /// Signs [role] in with the session app-sessions.mjs made, loads the school's setup as the app does, and returns who it is.
 /// Call it inside [real] in a widget test.

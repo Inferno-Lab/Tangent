@@ -26,9 +26,9 @@ void main() {
     expect(file.readAsStringSync(), json, reason: 'Run: flutter test test/i18n_assets_test.dart --dart-define=UPDATE_I18N=true');
   });
 
-  test('Hindi and Gujarati are whole', () {
+  test('Hindi, Gujarati and Marathi are whole', () {
     final en = AppTranslations().keys['en']!;
-    for (final lang in ['hi', 'gu']) {
+    for (final lang in ['hi', 'gu', 'mr']) {
       final own = Map<String, dynamic>.from(jsonDecode(File('assets/i18n/$lang.json').readAsStringSync()) as Map);
       expect(en.keys.where((k) => '${own[k] ?? ''}'.trim().isEmpty), isEmpty, reason: 'assets/i18n/$lang.json lacks these: translate them in everyday words');
     }

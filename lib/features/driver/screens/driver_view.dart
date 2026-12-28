@@ -111,7 +111,7 @@ class _RouteCard extends StatelessWidget {
               if (trip.lateMinutes > 0)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Text('driver.late_told'.trn(trip.lateMinutes), style: context.type.s),
+                  child: Text(controller.lateTold.trn(trip.lateMinutes), style: context.type.s),
                 ),
               for (final stop in route.stops) ...[
                 SectionLabel(tidySeparators('${stop.time} · ${stop.name}'), top: 12),
@@ -139,7 +139,7 @@ class _RouteCard extends StatelessWidget {
   }
 
   Future<void> _end(BusTrip trip) async {
-    final ok = await confirmSheet(title: 'driver.end_title', body: 'driver.end_body', confirm: 'driver.end', danger: false, icon: PhosphorIconsRegular.flagCheckered);
+    final ok = await confirmSheet(title: 'driver.end_title', body: controller.endBody, confirm: 'driver.end', danger: false, icon: PhosphorIconsRegular.flagCheckered);
     if (ok) await controller.end(trip.id);
   }
 
@@ -167,7 +167,7 @@ class _RouteCard extends StatelessWidget {
             const SizedBox(height: 16),
             Field(controller: controller.reason, label: 'driver.late_reason', hint: 'driver.late_hint', help: 'field.late_reason', maxLength: 160, validator: Validators.text(max: 160, optional: true)),
             const SizedBox(height: 16),
-            Btn('driver.late_send', expand: true, onPressed: () {
+            Btn(controller.lateSend, expand: true, onPressed: () {
               if (SheetBody.valid()) Get.back<bool>(result: true);
             }),
             const SizedBox(height: 16),
