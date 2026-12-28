@@ -3,6 +3,7 @@ import { itemName, type AttendanceMarkDef, type RegisterPart, markMeaning, schoo
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { enqueue as enqueueJob, newId, type Job } from '@tangent/db';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
+import { healthAlerts } from './early-years.js';
 import { HubService } from './hub.service.js';
 import { AuditService, Messenger, SettingsService, classStaff, mayTeach } from './support.js';
 
@@ -69,7 +70,7 @@ export class AttendanceService implements OnModuleInit {
     return { part: afternoon ? 'pm' : 'am', parts };
   }
 
-  async day(t: TenantCtx, classId: string, date: string, asked?: RegisterPart): Promise<AttendanceDay> {
+  async day(t: TenantCtx, classId: string, date: string, asked?: RegisterPart, who: { permissions: readonly string[] } = { permissions: [] }): Promise<AttendanceDay> {
     const cls = await t.pool.query('select 1 from classes where id = $1', [classId]);
     if (!cls.rowCount) throw notFound('That class');
     const { part, parts } = await this.partOf(t, asked, date);
@@ -86,12 +87,12 @@ export class AttendanceService implements OnModuleInit {
     const away = (half: string | null): string => (half && first('half_day')) || first('leave') || first('absent') || 'absent';
     // With two registers a half-day leave is a whole leave in its own half.
     const mark = (half: string | null) => (part === 'day' ? away(half) : first('leave') || first('absent') || 'absent');
-    const submitted = rows.some((r) => r.submitted);
+    const submitted = rows.some((r) => r.submitted), alerts = await healthAlerts(t, this.settings, who, rows.map((r) => r.id));
     return {
       classId, date, part, parts, submitted,
       marks: rows.map((r) => {
         const l = leave.get(r.id);
-        return { studentId: r.id, name: r.name, rollNo: r.roll_no, status: r.status ?? (l && !submitted ? mark(l.half) : null), onLeave: !!l };
+        return { studentId: r.id, name: r.name, rollNo: r.roll_no, status: r.status ?? (l && !submitted ? mark(l.half) : null), onLeave: !!l, alerts: alerts.get(r.id) ?? [] };
       }),
     };
   }
@@ -201,7 +202,7 @@ export class AttendanceService implements OnModuleInit {
           vars: { student: r.name, status: name(status.get(r.student_id)), was: name(before.get(r.student_id)) } })));
       }
     }
-    return this.day(t, body.classId, body.date, part);
+    return this.day(t, body.classId, body.date, part, user);
   }
 
   /** A class's periods on one day (from the timetable for that day of the school's cycle), each with its teacher and the marks given so far. */

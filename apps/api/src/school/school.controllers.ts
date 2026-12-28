@@ -160,7 +160,7 @@ export class AttendanceController {
   @Get('day') @Require('attendance.read')
   async day(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query(new ZodPipe(DayQuery)) q: z.infer<typeof DayQuery>): Promise<AttendanceDay> {
     await maySee(t, u, q.classId);
-    return this.attendance.day(t, q.classId, q.date, q.part);
+    return this.attendance.day(t, q.classId, q.date, q.part, u);
   }
 
   @Put('day') @Require('attendance.mark')
@@ -378,26 +378,26 @@ export class TimetableController {
   }
 
   // The school's rooms (Timetable → Rooms) and their bookings.
-  @Get('room-list') @Require('timetable.read')
+  @Get('room-list') @RequireModule('timetable.rooms') @Require('timetable.read')
   roomList(@Tenant() t: TenantCtx): Promise<RoomRow[]> { return this.tt.roomList(t); }
 
-  @Post('room-list') @Require('timetable.edit')
+  @Post('room-list') @RequireModule('timetable.rooms') @Require('timetable.edit')
   addRoom(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(RoomSave)) b: RoomSave): Promise<RoomRow[]> { return this.tt.saveRoom(t, u, null, b); }
 
-  @Put('room-list/:id') @Require('timetable.edit')
+  @Put('room-list/:id') @RequireModule('timetable.rooms') @Require('timetable.edit')
   saveRoom(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(RoomSave)) b: RoomSave): Promise<RoomRow[]> { return this.tt.saveRoom(t, u, id, b); }
 
-  @Delete('room-list/:id') @Require('timetable.edit')
+  @Delete('room-list/:id') @RequireModule('timetable.rooms') @Require('timetable.edit')
   deleteRoom(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<RoomRow[]> { return this.tt.deleteRoom(t, u, id); }
 
-  @Get('room-list/:id/day') @Require('timetable.read')
+  @Get('room-list/:id/day') @RequireModule('timetable.rooms') @Require('timetable.read')
   roomDay(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query(new ZodPipe(z.object({ date: IsoDate }))) q: { date: string }): Promise<RoomDay> { return this.tt.roomDay(t, u, id, q.date); }
 
   // Anyone who can see the timetable may book a free room; the booking says who.
-  @Post('bookings') @Require('timetable.read')
+  @Post('bookings') @RequireModule('timetable.rooms') @Require('timetable.read')
   book(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(RoomBookingCreate)) b: RoomBookingCreate): Promise<RoomDay> { return this.tt.book(t, u, b); }
 
-  @Delete('bookings/:id') @HttpCode(204) @Require('timetable.read')
+  @Delete('bookings/:id') @RequireModule('timetable.rooms') @HttpCode(204) @Require('timetable.read')
   cancelBooking(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<void> { return this.tt.cancelBooking(t, u, id); }
 
   @Get('times') @Require('timetable.read')

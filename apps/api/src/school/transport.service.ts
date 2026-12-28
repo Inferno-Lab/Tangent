@@ -6,7 +6,7 @@ import { TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenan
 import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
 import { ownHead } from './billing.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, busCrew } from './support.js';
 
 type User = { id: string; name: string };
 const iso = (d: Date | null) => (d ? d.toISOString() : '');
@@ -17,8 +17,7 @@ const STALE_MS = 10 * 60_000;
  * Whether a member of staff uses the app as bus crew ($1: their user ID): a route's driver, or its attendant when they teach
  * no class (a teacher on bus duty keeps the teachers' app).
  */
-export const BUS_CREW_SQL = `select 1 from transport_routes where driver_user_id = $1 or (attendant_user_id = $1
-  and not exists (select 1 from classes where class_teacher_id = $1) and not exists (select 1 from live_slots where teacher_id = $1)) limit 1`;
+export const BUS_CREW_SQL = busCrew('$1');
 
 /** Routes with their stops and times, who rides which bus to which stop, the route fee, and the bus's live position. */
 @Injectable()
@@ -297,8 +296,15 @@ export class TransportService implements OnModuleInit {
     if (r.driver_user_id !== user.id && r.attendant_user_id !== user.id && !user.permissions.includes('transport.write')) throw forbidden(tx('Only the route’s driver or attendant can run its trips.'));
   }
 
+  /** What families see of the bus: live on the map, its route and times, or nothing (transport.families). */
+  private shows(t: TenantCtx): Promise<'live' | 'route' | 'none'> {
+    return this.settings.value<'live' | 'route' | 'none'>(t, 'transport.families', 'live');
+  }
+
   /** The families of the children who ride a route: their accounts (for the live stream) and phones (for messages). */
   private async families(t: TenantCtx, routeId: string, studentId?: string): Promise<{ user_id: string | null; phone: string | null; email: string | null; told: boolean; student: string; stop: string | null }[]> {
+    // A bus the school keeps to its office reaches no family, by message or on the map.
+    if ((await this.shows(t)) === 'none') return [];
     // Every family account sees the bus move; messages go only to the guardians the office says get them.
     return (await t.pool.query(
       `select g.user_id, g.phone, g.email, sg.gets_messages told, st.name student, sp.name stop from transport_assignments a join students st on st.id = a.student_id and st.status = 'active'
@@ -389,6 +395,8 @@ export class TransportService implements OnModuleInit {
   private async savePosition(t: TenantCtx, routeId: string, p: BusPosition, by: string | null, kind: string): Promise<{ ok: true; told: number }> {
     await t.pool.query('insert into bus_positions (route_id, lat, lng, by_user) values ($1,$2,$3,$4) on conflict (route_id) do update set lat = excluded.lat, lng = excluded.lng, at = now(), by_user = excluded.by_user',
       [routeId, p.lat, p.lng, by]);
+    // Where the bus is goes to families only where the school shows it live; the office reads it here whatever is chosen.
+    if ((await this.shows(t)) !== 'live') return { ok: true, told: 0 };
     const fam = await this.families(t, routeId);
     await this.stream.emit(t, fam.map((f) => f.user_id).filter((x): x is string => !!x), { type: 'bus.position', data: { routeId, lat: p.lat, lng: p.lng, at: new Date().toISOString() } });
     return { ok: true, told: await this.tellNear(t, routeId, p, kind) };
@@ -488,6 +496,8 @@ export class TransportService implements OnModuleInit {
    * whether the child got on and off, the bus with an ETA while a trip runs, and whom to call (never the driver).
    */
   async forStudent(t: TenantCtx, studentId: string) {
+    const shows = await this.shows(t);
+    if (shows === 'none') return null;
     const a = (await t.pool.query<{ route_id: string | null; stop_id: string | null; route: string; ways: string; drop_route: string | null; drop_stop: string | null }>(
       `select a.route_id, a.stop_id, a.route, a.ways, dr.name drop_route, ds.name drop_stop from transport_assignments a left join transport_routes dr on dr.id = a.drop_route_id
          left join transport_stops ds on ds.id = a.drop_stop_id where a.student_id = $1`, [studentId])).rows[0];
@@ -504,7 +514,7 @@ export class TransportService implements OnModuleInit {
     const marks = (await t.pool.query<{ trip_id: string; event: string; at: Date }>('select trip_id, event, at from bus_trip_marks where student_id = $1 and trip_id = any($2)', [studentId, route.trips.map((x) => x.id)])).rows;
     const running = route.trips.some((x) => !x.endedAt);
     const mine = route.stops.find((s) => s.id === a.stop_id);
-    const live = running && !!route.bus && Date.now() - Date.parse(route.bus.at) < STALE_MS;
+    const live = shows === 'live' && running && !!route.bus && Date.now() - Date.parse(route.bus.at) < STALE_MS;
     let eta = 0;
     let progress = 0;
     if (live && mine?.lat != null && mine.lng != null) {
@@ -520,7 +530,7 @@ export class TransportService implements OnModuleInit {
       progress = located.length > 1 ? nearest.i / (located.length - 1) : 0;
     }
     return {
-      studentId, routeName: route.name, busNumber: route.vehicle, etaMinutes: eta, progress, live, running, lastSeen: route.bus?.at ?? null, stopId: mine?.id ?? null,
+      studentId, routeName: route.name, busNumber: route.vehicle, etaMinutes: eta, progress, live, running, lastSeen: shows === 'live' ? route.bus?.at ?? null : null, stopId: mine?.id ?? null,
       trips: route.trips, marks: marks.map((m) => ({ tripId: m.trip_id, event: m.event, at: m.at.toISOString() })),
       bus: live ? route.bus : null,
       driverName: route.driverName,

@@ -140,6 +140,7 @@ export class AuthService {
     // In the app the person's role says how they sign in: a password where their role uses a PIN is a wrong one, and an email
     // where it uses the phone (or the other way round) is no account.
     const rule = client === 'mobile' ? await this.appRule(t, user) : null;
+    if (client === 'web') await this.mayUseWeb(t, user);
     if (rule && !signInTakes(rule, body.identifier, user)) throw wrong(from, body.identifier, 'identifier', 'password');
     if (rule && rule.secret !== 'password') throw wrong(from, body.identifier, 'password', 'password');
     if (passwordNeedsRehash(user.password_hash)) {
@@ -282,7 +283,8 @@ export class AuthService {
     const role = await this.appRole(t, user);
     const roles = (await this.settings.doc(t)).values['app.roles'];
     if (Array.isArray(roles) && roles.includes(role)) return role;
-    throw new ApiError('forbidden', role === 'teacher' || role === 'driver'
+    const webToo = user.kind !== 'staff' || (await this.sessionUser(t, user.id)).permissions.includes('web.use');
+    throw new ApiError('forbidden', !webToo ? tx('Your school has not turned on the app or the web for your role yet. Ask the school office.') : role === 'teacher' || role === 'driver'
       ? 'Your school does not use the app for staff yet. Sign in to the school’s admin on the web instead.'
       : role === 'student' ? 'Your school does not use the app for students. A parent can sign in instead.' : 'Your school does not use the app for families yet. The school office can tell you when it does.');
   }
@@ -306,6 +308,28 @@ export class AuthService {
     await this.bumpVersion(t, user.id);
   }
 
+  /** The person's password once more, before something a second person would otherwise confirm; wrong ones are counted as at sign-in. */
+  async confirmPassword(t: TenantCtx, userId: string, password: string | undefined): Promise<void> {
+    const key = `confirm|${t.info.slug}|${userId}`;
+    const wait = deviceFails.wait(key);
+    if (wait) throw new ApiError('locked', tx('Too many wrong attempts. Try again in {p0, plural, one {# minute} other {# minutes}}, or reset your password.', { p0: Math.ceil(wait / 60) }), { retryAfter: wait });
+    if (!password) throw new ApiError('validation', tx('Enter your password to approve your own request.'), { fields: { password: tx('Enter your password.') } });
+    const u = (await t.pool.query<{ password_hash: string | null }>('select password_hash from users where id = $1', [userId])).rows[0];
+    if (u?.password_hash && (await verifyPassword(password, u.password_hash))) return;
+    deviceFails.hit(key);
+    throw new ApiError('validation', tx('That password isn’t right.'), { fields: { password: tx('That password isn’t right.') } });
+  }
+
+  /**
+   * Staff whose roles are all kept to the app do not sign in to the admin on the web. Someone with no role yet still can, to
+   * their own page (leave, payslips).
+   */
+  private async mayUseWeb(t: TenantCtx, user: { id: string; kind?: string }): Promise<void> {
+    if (user.kind !== undefined && user.kind !== 'staff') return;
+    if ((await this.sessionUser(t, user.id)).permissions.includes('web.use')) return;
+    throw new ApiError('forbidden', tx('Your role works in the school’s app, not in the admin on the web. Sign in to the app, or ask the school office.'));
+  }
+
   /** A forgotten (or first) password, or app PIN, set with the code sent to the person. */
   async resetFinish(t: TenantCtx, challengeId: string, code: string, secret: { password?: string; pin?: string }): Promise<void> {
     const min = Number((await this.settings.doc(t)).values['security.passwordMinLength'] ?? 8);
@@ -321,10 +345,9 @@ export class AuthService {
 
   async verify(t: TenantCtx, challengeId: string, code: string, userAgent?: string, client?: ClientKind, reply?: FastifyReply): Promise<TokenPair> {
     const userId = await this.useCode(t, challengeId, code, 'sign_in');
-    if (clientOf(client) === 'mobile') {
-      const u = (await t.pool.query<{ id: string; kind: string }>('select id, kind from users where id = $1', [userId])).rows[0]!;
-      await this.mayUseApp(t, u);
-    }
+    const u = (await t.pool.query<{ id: string; kind: string }>('select id, kind from users where id = $1', [userId])).rows[0]!;
+    if (clientOf(client) === 'mobile') await this.mayUseApp(t, u);
+    else await this.mayUseWeb(t, u);
     return this.issue(t, userId, userAgent, clientOf(client), reply);
   }
 
@@ -493,6 +516,13 @@ export class AuthService {
       await this.audit.record(t, { actorId: s.user_id, actorName: 'session', action: 'auth.refresh_replayed', entity: 'user', entityId: s.user_id });
       throw new ApiError('unauthenticated', 'Your session has ended. Sign in again.');
     }
+    if (kind === 'web') {
+      const u = (await t.pool.query<{ id: string; kind: string }>('select id, kind from users where id = $1', [s.user_id])).rows[0]!;
+      try { await this.mayUseWeb(t, u); } catch (e) {
+        await t.pool.query('update sessions set revoked_at = now() where id = $1', [s.id]);
+        throw new ApiError('unauthenticated', (e as Error).message);
+      }
+    }
     const next = randomToken(32);
     const expires = sessionExpiry(s.created_at, life);
     await t.pool.query('update sessions set refresh_hash = $2, expires_at = $3 where id = $1', [s.id, sha256(next), expires]);
@@ -608,6 +638,7 @@ export class AuthService {
     if (!first) throw new ApiError('unauthenticated', 'Your session has ended. Sign in again.');
     const perms = new Set<string>();
     rows.forEach((r) => r.permissions?.forEach((p) => perms.add(p)));
+    if (!rows.some((r) => r.key)) perms.add('web.use');
     return {
       id: first.id, name: first.name, email: first.email, phone: first.phone, initials: initials(first.name),
       roles: rows.map((r) => r.key).filter((x): x is string => !!x), roleNames: rows.map((r) => r.role_name).filter((x): x is string => !!x).map((x) => tx(x)),

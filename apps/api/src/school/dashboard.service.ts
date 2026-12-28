@@ -120,8 +120,8 @@ export class DashboardService {
   }
 
   private async classRolls(t: TenantCtx, last: string, ids: string[], scope: string[] | null = null): Promise<DashboardData['classRolls']> {
-    const { rows } = await t.pool.query<{ id: string; name: string; size: string; present: string; late: string; absent: string; marked: string }>(
-      `select c.id, c.name, (select count(*) from students s where s.class_id = c.id and s.status = 'active') size,
+    const { rows } = await t.pool.query<{ id: string; name: string; section: string; size: string; present: string; late: string; absent: string; marked: string }>(
+      `select c.id, c.name, c.section, (select count(*) from students s where s.class_id = c.id and s.status = 'active') size,
          count(m.status) filter (where m.status in ('present','half_day')) present, count(m.status) filter (where m.status = 'late') late,
          count(m.status) filter (where m.status in ('absent','leave')) absent, count(m.status) marked
        from classes c left join attendance_days m on m.class_id = c.id and m.date = $2
@@ -129,7 +129,7 @@ export class DashboardService {
     return rows.map((r) => {
       const size = Number(r.size);
       const marked = Number(r.marked);
-      return { classId: r.id, name: r.name, size, present: Number(r.present), late: Number(r.late), absent: Number(r.absent), unmarked: Math.max(0, size - marked), pct: marked ? Math.round(((Number(r.present) + Number(r.late)) / marked) * 100) : 0 };
+      return { classId: r.id, name: r.name, section: r.section, size, present: Number(r.present), late: Number(r.late), absent: Number(r.absent), unmarked: Math.max(0, size - marked), pct: marked ? Math.round(((Number(r.present) + Number(r.late)) / marked) * 100) : 0 };
     });
   }
 

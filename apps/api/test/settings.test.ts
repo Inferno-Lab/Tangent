@@ -1,4 +1,4 @@
-import { KEYS_TO_THE_SCHOOL, PERMISSIONS } from '@tangent/contracts';
+import { KEYS_TO_THE_SCHOOL, PERMISSIONS, permissionAvailable } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './harness.js';
 
@@ -69,13 +69,15 @@ describe('the school changes its own settings', () => {
     // The same change asked again while it waits is the same request, not a second one.
     const again = await change({ 'fees.refundApprovalAbove': 48000 }, principal, 'Board raised the limit');
     expect(again.json.approvalId).toBe(r.json.approvalId);
-    // The one who asked cannot approve it; a second person with the right to change settings can, and it applies then.
-    const self = await h.call('POST', `/v1/approvals/${r.json.approvalId}/decision`, { token: principal, body: { decision: 'approve' } });
-    expect(self.status).toBe(403);
+    // Nobody else here can approve it yet: the one who asked may, but only with their password.
+    const self = () => h.call('POST', `/v1/approvals/${r.json.approvalId}/decision`, { token: principal, body: { decision: 'approve' } });
+    expect((await self()).json.fields).toHaveProperty('password');
     const staff = (await h.call('GET', '/v1/staff', { token: principal })).json;
     const sunita = (Array.isArray(staff) ? staff : staff.items).find((s: any) => s.email === h.people.mathsTeacher.email);
     expect((await h.call('PATCH', `/v1/staff/${sunita.id}`, { token: principal, body: { roleIds: ['role_principal'] } })).status).toBe(200);
     const second = await h.login(h.people.mathsTeacher.email);
+    // Now somebody else can: the one who asked cannot approve it, and it applies once the second person does.
+    expect((await self()).status).toBe(403);
     // The second person sees the setting as it is and as it becomes.
     const waiting = (await h.call('GET', '/v1/approvals?view=waiting', { token: second })).json as { id: string; changes?: { key: string; before: unknown; after: unknown }[] }[];
     const before = (await view()).json.values['fees.refundApprovalAbove'];
@@ -266,6 +268,7 @@ describe('the school’s own printed documents', () => {
 describe('roles the school makes', () => {
   it('makes, changes and deletes a role with only what its plan includes, and leaves the principal’s alone', async () => {
     const send = (method: string, path: string, body?: unknown, token = principal) => h.call(method, path, { token, body });
+    const cfg = (await send('GET', '/v1/config')).json as { modules: string[]; features: string[] };
     const made = await send('POST', '/v1/roles', { name: 'Exam cell', description: 'Runs the exams', permissions: ['exams.read', 'exams.write'] });
     expect(made.status).toBe(201);
     const cell = made.json.find((r: any) => r.name === 'Exam cell');
@@ -276,7 +279,7 @@ describe('roles the school makes', () => {
     expect((await send('PUT', '/v1/roles/role_principal', { name: 'Head', permissions: [] })).status).toBe(400);
     expect((await send('PUT', '/v1/roles/role_principal', { name: 'Head', permissions: [...KEYS_TO_THE_SCHOOL, 'reports.read'] })).status).toBe(200);
     expect((await send('DELETE', '/v1/roles/role_principal')).status).toBe(409);
-    expect((await send('PUT', '/v1/roles/role_principal', { name: 'Principal', permissions: PERMISSIONS })).status).toBe(200);
+    expect((await send('PUT', '/v1/roles/role_principal', { name: 'Principal', permissions: PERMISSIONS.filter((p) => permissionAvailable(p, cfg)) })).status).toBe(200);
     expect((await send('DELETE', '/v1/roles/role_teacher')).status).toBe(409);
     expect((await send('PUT', `/v1/roles/${cell.id}`, { name: 'Exam cell', permissions: ['exams.read'] }, teacher)).status).toBe(403);
     // A permission of a module the school does not have is refused.

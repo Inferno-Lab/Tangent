@@ -5,6 +5,7 @@ import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { FamilyService } from './family.service.js';
+import { FilesService } from './files.service.js';
 import { AuditService, Messenger, SettingsService, classReach, maySee, mustTake } from './support.js';
 
 type Who = { id: string; name: string; perms: readonly string[] };
@@ -286,7 +287,7 @@ export class DiaryController {
 @Controller('v1/f/diary')
 @RequireModule('diary')
 export class FamilyDiaryController {
-  constructor(private readonly d: DiaryService, private readonly f: FamilyService) {}
+  constructor(private readonly d: DiaryService, private readonly f: FamilyService, private readonly files: FilesService) {}
 
   private async teacher(t: TenantCtx, u: AuthedUser): Promise<Who> {
     const w = await this.f.who(t, u);
@@ -296,7 +297,7 @@ export class FamilyDiaryController {
 
   @Get('student/:id')
   async forChild(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query('from') from?: string, @Query('to') to?: string) {
-    return this.d.forChild(t, (await this.f.who(t, u)).children, id, { from: from || undefined, to: to || undefined });
+    return this.files.shown(t, u, await this.d.forChild(t, (await this.f.who(t, u)).children, id, { from: from || undefined, to: to || undefined }));
   }
 
   @Post(':id/ack') @HttpCode(200)
@@ -308,13 +309,13 @@ export class FamilyDiaryController {
   async classes(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return { classes: await this.d.myClasses(t, await this.teacher(t, u)), kinds: await this.d.kindOptions(t) }; }
 
   @Get()
-  async list(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query('classId') classId?: string) { return this.d.list(t, await this.teacher(t, u), { classId: classId || undefined }); }
+  async list(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query('classId') classId?: string) { return this.files.shown(t, u, await this.d.list(t, await this.teacher(t, u), { classId: classId || undefined })); }
 
   @Post() @HttpCode(200)
-  async add(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(DiaryInput)) b: DiaryInput) { return this.d.add(t, await this.teacher(t, u), b); }
+  async add(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(DiaryInput)) b: DiaryInput) { return this.files.shown(t, u, await this.d.add(t, await this.teacher(t, u), b)); }
 
   @Put(':id')
-  async save(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(DiaryInput)) b: DiaryInput) { return this.d.save(t, await this.teacher(t, u), id, b); }
+  async save(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(DiaryInput)) b: DiaryInput) { return this.files.shown(t, u, await this.d.save(t, await this.teacher(t, u), id, b)); }
 
   @Delete(':id') @HttpCode(204)
   async remove(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.d.remove(t, await this.teacher(t, u), id); }

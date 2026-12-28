@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import type { AlbumInput, AlbumRow, GalleryReportRow, PhotoRow } from '@tangent/contracts';
+import { tx, type AlbumInput, type AlbumRow, type GalleryReportRow, type PhotoRow } from '@tangent/contracts';
 import { newId } from '@tangent/db';
-import { ApiError, notFound } from '@tangent/nest-kit';
+import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
-import { FilesService } from './files.service.js';
+import { FilesService, inReach } from './files.service.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
 
-type User = { id: string; name: string };
+type User = { id: string; name: string; permissions: string[] };
 
 /**
  * Albums by class and event, with photos kept in storage (files of kind 'gallery'). The children in each photo are tagged, and
@@ -21,19 +21,35 @@ export class GalleryService {
     private readonly messenger: Messenger,
   ) {}
 
-  async albums(t: TenantCtx, forClasses?: string[]): Promise<AlbumRow[]> {
+  /** Every album; `forClasses`: the shared ones of these classes and of the whole school, and with `drafts` also theirs not shared yet. */
+  async albums(t: TenantCtx, forClasses?: string[] | null, drafts = false): Promise<AlbumRow[]> {
     const { rows } = await t.pool.query(
       `select a.*, c.name class_name, (select count(*) from files f where f.kind = 'gallery' and f.owner_id = a.id and f.deleted_at is null and f.status = 'clean')::int photos,
+         (select count(*) from files f where f.kind = 'gallery' and f.owner_id = a.id and f.deleted_at is null and f.status = 'clean' and f.mime like 'video/%')::int videos,
          (select f.id from files f where f.kind = 'gallery' and f.owner_id = a.id and f.deleted_at is null and f.status = 'clean' order by f.created_at limit 1) cover
        from gallery_albums a left join classes c on c.id = a.class_id
-       where $1::text[] is null or (a.published and (a.class_id is null or a.class_id = any($1))) order by a.created_at desc`, [forClasses ?? null]);
-    return rows.map((a) => ({ id: a.id, title: a.title, classId: a.class_id, className: a.class_name, eventId: a.event_id, published: a.published, photos: a.photos, coverFileId: a.cover, createdAt: a.created_at.toISOString() }));
+       where $1::text[] is null or (a.published and (a.class_id is null or a.class_id = any($1))) or ($2 and a.class_id = any($1)) order by a.created_at desc`, [forClasses ?? null, drafts]);
+    return rows.map((a) => ({ id: a.id, title: a.title, classId: a.class_id, className: a.class_name, eventId: a.event_id, published: a.published, photos: a.photos, videos: a.videos, coverFileId: a.cover, createdAt: a.created_at.toISOString() }));
+  }
+
+  /** Someone who adds but does not share works on their own classes' albums, until they are shared. */
+  private async mayChange(t: TenantCtx, user: User, classIds: (string | null)[], published = false): Promise<void> {
+    if (user.permissions.includes('gallery.publish')) return;
+    if (published) throw forbidden(tx('This album is already shared. Ask someone who shares albums to change it.'));
+    for (const c of classIds) if (!(await inReach(t, user, c))) throw forbidden(tx('Choose one of the classes you work with.'));
+  }
+
+  private async album(t: TenantCtx, id: string): Promise<{ class_id: string | null; published: boolean }> {
+    const a = (await t.pool.query<{ class_id: string | null; published: boolean }>('select class_id, published from gallery_albums where id = $1', [id])).rows[0];
+    if (!a) throw notFound('That album');
+    return a;
   }
 
   async saveAlbum(t: TenantCtx, user: User, b: AlbumInput, id?: string): Promise<AlbumRow> {
+    const was = id ? await this.album(t, id) : null;
+    await this.mayChange(t, user, was ? [was.class_id, b.classId] : [b.classId], was?.published);
     if (id) {
-      const r = await t.pool.query('update gallery_albums set title = $2, class_id = $3, event_id = $4 where id = $1', [id, b.title, b.classId, b.eventId]);
-      if (!r.rowCount) throw notFound('That album');
+      await t.pool.query('update gallery_albums set title = $2, class_id = $3, event_id = $4 where id = $1', [id, b.title, b.classId, b.eventId]);
     } else {
       id = newId('alb');
       await t.pool.query('insert into gallery_albums (id, title, class_id, event_id, created_by) values ($1,$2,$3,$4,$5)', [id, b.title, b.classId, b.eventId, user.id]);
@@ -44,7 +60,7 @@ export class GalleryService {
 
   async publish(t: TenantCtx, user: User, id: string, published: boolean): Promise<AlbumRow> {
     if (published && !(await t.pool.query("select 1 from files where kind = 'gallery' and owner_id = $1 and deleted_at is null and status = 'clean'", [id])).rowCount) {
-      throw new ApiError('validation', 'Add at least one photo before sharing the album.');
+      throw new ApiError('validation', 'Add at least one photo or video before sharing the album.');
     }
     const r = await t.pool.query('update gallery_albums set published = $2 where id = $1', [id, published]);
     if (!r.rowCount) throw notFound('That album');
@@ -61,6 +77,8 @@ export class GalleryService {
   }
 
   async deleteAlbum(t: TenantCtx, user: User, id: string): Promise<void> {
+    const a = await this.album(t, id);
+    await this.mayChange(t, user, [a.class_id], a.published);
     const r = await t.pool.query('delete from gallery_albums where id = $1 returning title', [id]);
     if (!r.rowCount) throw notFound('That album');
     await t.pool.query("update files set deleted_at = now() where kind = 'gallery' and owner_id = $1 and deleted_at is null", [id]);
@@ -106,8 +124,10 @@ export class GalleryService {
   }
 
   async tag(t: TenantCtx, user: User, fileId: string, studentIds: string[]): Promise<void> {
-    const f = (await t.pool.query("select 1 from files where id = $1 and kind = 'gallery' and deleted_at is null", [fileId])).rowCount;
+    const f = (await t.pool.query<{ owner_id: string }>("select owner_id from files where id = $1 and kind = 'gallery' and deleted_at is null and owner_id not like 'thumb:%'", [fileId])).rows[0];
     if (!f) throw notFound('That photo');
+    const a = await this.album(t, f.owner_id);
+    await this.mayChange(t, user, [a.class_id], a.published);
     await t.pool.query('delete from gallery_tags where file_id = $1', [fileId]);
     for (const s of [...new Set(studentIds)]) await t.pool.query('insert into gallery_tags (file_id, student_id) values ($1,$2) on conflict do nothing', [fileId, s]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'gallery.photo.tagged', entity: 'file', entityId: fileId, detail: { count: studentIds.length } });

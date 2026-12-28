@@ -76,7 +76,7 @@ describe('a person gives no more access than they have', () => {
   it('refuses a role above theirs, and changes to anyone above them', async () => {
     const roles = (await call(admin, 'GET', '/v1/roles')).json as { id: string; key: string; permissions: string[] }[];
     const principalRole = roles.find((r) => r.key === 'principal')!;
-    const made = await call(admin, 'POST', '/v1/roles', { name: 'People desk', description: '', permissions: ['staff.read', 'staff.write', 'settings.manage'] });
+    const made = await call(admin, 'POST', '/v1/roles', { name: 'People desk', description: '', permissions: ['web.use', 'staff.read', 'staff.write', 'settings.manage'] });
     expect(made.status).toBe(201);
     const desk = (made.json as { id: string; name: string }[]).find((r) => r.name === 'People desk')!;
     const officeId = await h.userId(h.people.office.email);

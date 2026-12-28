@@ -387,7 +387,7 @@ describe('an invoice', () => {
     expect(asked.json.pending.title).toMatch(/Waive ₹100/);
     expect((await h.call('POST', `/v1/fees/invoice/${id}/waive`, { token, body: { amount: 50, reason: 'Again' } })).status).toBe(409);
     const mine = (await h.call('GET', '/v1/approvals?view=sent&kind=fee_waiver', { token })).json.find((a: any) => a.title.includes('Waive ₹100'));
-    expect((await h.call('POST', `/v1/approvals/${mine.id}/decision`, { token, body: { decision: 'approve' } })).status).toBe(403);
+    expect((await h.call('POST', `/v1/approvals/${mine.id}/decision`, { token, body: { decision: 'approve' } })).json.fields).toHaveProperty('password'); // nobody else here may waive a fee: they confirm it is them
     expect((await h.call('GET', '/v1/fees/receipts?limit=5', { token })).json).toMatchObject({ items: expect.any(Array), total: expect.any(Number) });
   });
 });

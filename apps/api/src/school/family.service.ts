@@ -14,7 +14,7 @@ import { LibraryService } from './library.service.js';
 import { ChatService, type ChatSender } from './chat.service.js';
 import { NoticesService } from './notices.service.js';
 import { BirthdaysService } from './birthdays.service.js';
-import { AuditService, SettingsService, announceApproval, checkLeaveClash, classReach, classStaff, classesOf, mayTeach } from './support.js';
+import { AuditService, SettingsService, announceApproval, checkLeaveClash, classReach, classScope, classStaff, classesOf, mayTeach } from './support.js';
 import { BUS_CREW_SQL, TransportService } from './transport.service.js';
 
 const key = (subjectId: string) => subjectId.replace(/^sub_/, '');
@@ -418,7 +418,7 @@ export class FamilyService {
   async rollCall(t: TenantCtx, user: AuthedUser, classId: string, date: string) {
     if (!user.permissions.includes('attendance.mark')) throw forbidden('You are not allowed to mark attendance.');
     await mayTeach(t, user, classId);
-    return this.attendance.day(t, classId, date);
+    return this.attendance.day(t, classId, date, undefined, user);
   }
 
   /** A class's periods on a day, for the teacher marking the one they teach. */
@@ -1127,8 +1127,11 @@ export class FamilyService {
   /** Shared albums the family may see, with photo links valid for a few minutes and consent respected. */
   async gallery(t: TenantCtx, user: AuthedUser) {
     const w = await this.who(t, user);
-    const classes = w.kind === 'staff' ? undefined : (await t.pool.query<{ class_id: string }>('select distinct class_id from students where id = any($1)', [w.children])).rows.map((r) => r.class_id);
-    const albums = (await this.gallerySvc.albums(t, classes)).filter((a) => a.published);
+    // Whoever adds to the gallery also sees the albums not shared yet: their classes', or every one for someone who shares them.
+    const shares = w.kind === 'staff' && user.permissions.includes('gallery.publish');
+    const adds = shares || (w.kind === 'staff' && user.permissions.includes('gallery.write'));
+    const scope = w.kind === 'staff' ? (adds && !shares ? await classScope(t, user) : null) : (await t.pool.query<{ class_id: string }>('select distinct class_id from students where id = any($1)', [w.children])).rows.map((r) => r.class_id);
+    const albums = (await this.gallerySvc.albums(t, scope, adds)).filter((a) => a.published || adds);
     const cfg = await this.settings.effective(t);
     // Each album under the school's own academic year (they start in any month).
     const years = (await t.pool.query<{ label: string; s: string; e: string }>('select label, starts_on::text s, ends_on::text e from academic_years')).rows;
@@ -1136,12 +1139,13 @@ export class FamilyService {
     for (const a of albums) {
       const photos = await this.gallerySvc.photos(t, a.id, w.kind !== 'staff');
       const shown = [];
-      for (const p of photos) shown.push({ id: p.id, url: await this.files.url(t, user, p.id).catch(() => ''), thumbUrl: await this.files.thumbUrl(t, user, p).catch(() => ''), caption: p.name.replace(/\.[^.]+$/, ''), tagged: p.students.map((s) => s.id) });
+      for (const p of photos) shown.push({ id: p.id, url: await this.files.url(t, user, p.id).catch(() => ''), thumbUrl: await this.files.thumbUrl(t, user, p).catch(() => ''), caption: p.name.replace(/\.[^.]+$/, ''), video: p.mime.startsWith('video/'), tagged: p.students.map((s) => s.id) });
       const day = a.createdAt.slice(0, 10);
       out.push({ id: a.id, title: a.title, date: a.createdAt, blurb: a.className ?? tx('Whole school'), photos: shown.filter((p) => p.url), downloads: cfg.features.includes('gallery.downloads'),
+        shared: a.published, classId: a.classId, mayAdd: shares || (adds && !a.published), mayShare: shares,
         yearLabel: years.find((y) => y.s <= day && day <= y.e)?.label ?? '' });
     }
-    return out.filter((a) => a.photos.length);
+    return out.filter((a) => a.photos.length || a.mayAdd);
   }
 
   private async leaveReasons(t: TenantCtx): Promise<ListItem[]> {
@@ -1253,7 +1257,8 @@ export class FamilyService {
   async requests(t: TenantCtx, user: AuthedUser) {
     const w = await this.who(t, user);
     if (w.kind !== 'staff' || !(await this.settings.value<boolean>(t, 'approvals.inApp', true))) return [];
-    const rows = await this.approvals.list(t, { id: user.id, name: user.name, permissions: user.permissions }, 'waiting');
+    // One's own request, decided alone, takes the password: that is done in the admin.
+    const rows = (await this.approvals.list(t, { id: user.id, name: user.name, permissions: user.permissions }, 'waiting')).filter((r) => !r.alone);
     const ids = rows.flatMap((r) => r.fileIds ?? []);
     const names = new Map(ids.length ? (await t.pool.query<{ id: string; name: string }>('select id, name from files where id = any($1) and deleted_at is null', [ids])).rows.map((f) => [f.id, f.name]) : []);
     return rows.map((r) => ({ ...r, files: (r.fileIds ?? []).filter((x) => names.has(x)).map((x) => ({ id: x, name: names.get(x)! })) }));

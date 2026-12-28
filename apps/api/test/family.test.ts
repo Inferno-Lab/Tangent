@@ -1,4 +1,5 @@
-import { ROLE_TEMPLATES, addDays, schoolToday, taxYearOf, taxYearSpan } from '@tangent/contracts';
+import { ROLE_TEMPLATES, addDays, schoolToday, taxYearOf, taxYearSpan, tx } from '@tangent/contracts';
+import { schoolContext } from '@tangent/tenancy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { HubService } from '../src/school/hub.service.js';
 import { PaymentsService } from '../src/school/payments.service.js';
@@ -782,6 +783,28 @@ describe('what the console sets reaches families and the office', () => {
       expect((await h.call('GET', '/v1/config', { token: admin })).json.menu.flatMap((g: { pages: { label: string }[] }) => g.pages.map((p) => p.label))).toContain('Pupils');
     } finally {
       await h.setSettings({ 'vocab.words': {} });
+    }
+  });
+  it('says the school’s own words in the menu’s plain names and in the messages Tangent words, never in what the school wrote', async () => {
+    const { Messenger } = await import('../src/school/support.js');
+    const tenant = await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug);
+    const late = async (custom: object) => {
+      await h.setSettings({ 'templates.messages': custom });
+      await h.app.get(Messenger).notify(tenant, 'bus.late', [{ to: '+919000000077', vars: { route: 'North', minutes: '10', reason: 'the bus lane is closed' } }]);
+      return (await h.lastMessage('+919000000077'))!.body;
+    };
+    await h.setSettings({ 'vocab.words': { en: { bus: { one: 'van' } } } });
+    try {
+      const labels = (await h.call('GET', '/v1/shell', { token: admin })).json.menu.flatMap((g: { pages: { label: string; tabs?: { label: string }[] }[] }) => g.pages.flatMap((p) => [p.label, ...(p.tabs ?? []).map((x) => x.label)]));
+      // What the server says goes the same way: an error, as a menu name.
+      expect(schoolContext.run({ lang: 'en', vocab: { en: { subject: { one: 'learning area' } } } }, () => tx('You do not teach that subject to this class.'))).toBe('You do not teach that learning area to this class.');
+      expect(labels).toContain('Live van');
+      expect(labels.filter((l: string) => /\bbus/i.test(l))).toEqual([]);
+      // The value it fills in is left as it was written; so is a message the school worded itself.
+      expect(await late({})).toMatch(/The North van is running .*the bus lane is closed/);
+      expect(await late({ 'bus.late': 'Our bus {route} is late.' })).toBe('Our bus North is late.');
+    } finally {
+      await h.setSettings({ 'vocab.words': {}, 'templates.messages': {} });
     }
   });
 });

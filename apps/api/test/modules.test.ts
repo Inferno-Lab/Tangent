@@ -347,7 +347,7 @@ describe('admissions', () => {
       const row = (await get('/v1/admissions')).json.find((e: any) => e.childName === 'Kavya Rao');
       expect(row.form).toMatchObject({ id: form.id, answers: { previous_school: 'Little Flowers', gender: 'female', shoe: 2 } });
       expect(row.docs['Birth certificate']).toBe(schoolToday());
-      expect((await get(`/v1/files?kind=student_document&owner=${row.id}`)).json).toEqual([expect.objectContaining({ name: 'Birth certificate · bc.png' })]);
+      expect((await get(`/v1/files?kind=student_document&owner=${row.id}`)).json).toEqual([expect.objectContaining({ name: 'bc.png', doc: 'Birth certificate' })]);
       // The family's answer is the form's response; the office's change reaches it.
       expect((await send('PATCH', `/v1/admissions/${row.id}`, { answers: { previous_school: '' } })).json.fields).toHaveProperty(['answers.previous_school']);
       await send('PATCH', `/v1/admissions/${row.id}`, { answers: { previous_school: 'Little Flowers School', gender: 'female' }, category: 'rte' });
@@ -359,7 +359,7 @@ describe('admissions', () => {
       expect(student).toMatchObject({ gender: 'female', feeCategory: 'rte' });
       expect(student.custom.previous_school).toBe('Little Flowers School');
       expect(student.custom.shoe).toBeUndefined();
-      expect((await get(`/v1/files?kind=student_document&owner=${made.id}`)).json.map((f: any) => f.name)).toContain('Birth certificate · bc.png');
+      expect((await get(`/v1/files?kind=student_document&owner=${made.id}`)).json).toEqual([expect.objectContaining({ name: 'bc.png', doc: 'Birth certificate' })]);
     } finally {
       await send('PUT', `/v1/forms/${form.id}`, { title: 'Admission form', intro: '', audience: 'admission', status: 'closed', fields: form.fields });
       await h.setSettings({ 'admissions.onlineForm': false, 'admissions.categories': [], 'admissions.stages': ['applied', 'test', 'offer'] });

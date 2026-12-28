@@ -47,6 +47,28 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
     fields: { ...STUDENT, date: 'x.date', day: 'extract(day from x.date)::int', mark: `coalesce(nullif(m.code, ''), m.status)`, present: `case when ${presentSql('m.status')} then 1 else 0 end` },
     date: 'x.date', classId: 'x.class_id',
   },
+  syllabus: {
+    from: `syllabus_topics x join academic_years y on y.id = x.year_id and y.current join classes c on c.id = x.class_id join subjects sb on sb.id = x.subject_id where true`,
+    fields: { class: 'c.name', subject: 'sb.name', unit: 'x.unit', topic: 'x.title', plannedFrom: 'x.planned_from', plannedTo: 'x.planned_to', state: `coalesce(x.state, '')`, done: `case when syllabus_means(x.state) = 'done' then 'yes' else 'no' end`,
+      late: `case when x.planned_to < current_date and syllabus_means(x.state) <> 'done' then 'yes' else 'no' end`, doneOn: 'x.done_on', teacher: 'x.marked_by_name', note: 'x.note', donePct: `case when syllabus_means(x.state) = 'done' then 100 else 0 end` },
+    date: 'coalesce(x.done_on, x.planned_to, x.planned_from)', classId: 'x.class_id',
+  },
+  accidents: {
+    from: `health_accidents x join students s on s.id = x.student_id join classes c on c.id = s.class_id where s.erased_at is null`,
+    fields: { ...STUDENT, date: '(x.at at time zone {tz})::date', place: 'x.place', what: 'x.what', done: 'x.done', by: 'x.by_name', read: `case when x.read_at is null then 'no' else 'yes' end` },
+    date: '(x.at at time zone {tz})::date', classId: 's.class_id',
+  },
+  daycare: {
+    from: `daycare_days x join students s on s.id = x.student_id join classes c on c.id = s.class_id where s.erased_at is null`,
+    fields: { ...STUDENT, date: 'x.on_date', plan: 'x.plan', inAt: `coalesce(x.in_at, '')`, outAt: `coalesce(x.out_at, '')`, lateMinutes: 'x.late_minutes', lateCharge: 'x.late_charge' },
+    date: 'x.on_date', classId: 's.class_id',
+  },
+  given: {
+    from: `stock_moves x join stock_items i on i.id = x.item_id join students s on s.id = x.student_id join classes c on c.id = s.class_id left join fee_invoices v on v.id = x.invoice_id
+      where s.erased_at is null and x.qty < 0 and not exists (select 1 from stock_moves b where b.back_of = x.id)`,
+    fields: { ...STUDENT, date: '(x.created_at at time zone {tz})::date', item: 'i.name', qty: '-x.qty', charged: 'coalesce(v.amount - v.waived_amount, 0)', by: 'x.by_name' },
+    date: '(x.created_at at time zone {tz})::date', classId: 's.class_id',
+  },
   // Every paper as scheduled, published or not: the date sheet and who invigilates.
   papers: {
     from: `exam_subjects x join exams e on e.id = x.exam_id join classes c on c.id = e.class_id join subjects sb on sb.id = x.subject_id left join users u on u.id = x.invigilator_id where true`,
@@ -145,7 +167,7 @@ function span(def: ReportDef, q: ReportQuery): [string, string] | null {
 
 /** What one row of a list or a register is, for its count. */
 const rowsAre = (s: ReportSourceKey): string => ({
-  students: tx('Students'), payments: tx('Receipts'), invoices: tx('Fees'), certificates: tx('Certificates'), attendance: tx('Students'), marks: tx('Students'), papers: tx('Papers'), books: tx('Books'), copies: tx('Copies'), loans: tx('Loans'), riders: tx('Riders'), staffAttendance: tx('Staff'), visitors: tx('Visitors'), gatePasses: tx('Gate passes'), pickups: tx('Children collected'), covers: tx('Lessons'),
+  students: tx('Students'), payments: tx('Receipts'), invoices: tx('Fees'), certificates: tx('Certificates'), attendance: tx('Students'), marks: tx('Students'), papers: tx('Papers'), books: tx('Books'), copies: tx('Copies'), loans: tx('Loans'), riders: tx('Riders'), staffAttendance: tx('Staff'), visitors: tx('Visitors'), gatePasses: tx('Gate passes'), pickups: tx('Children collected'), covers: tx('Lessons'), syllabus: tx('Topics'), accidents: tx('Accidents'), daycare: tx('Days'), given: tx('Items'),
 })[s];
 /** A class sorts as the school lists them (by grade, then name), not as text ("10 A" before "8 A"). */
 const CLASS_ORDER = 'c.grade, c.name';

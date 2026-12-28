@@ -6,6 +6,7 @@ import type { TenantCtx } from '../tenancy/tenant.js';
 import { returnDeposits, takeBackDeposits } from './billing.js';
 import { HubService } from './hub.service.js';
 import { AuditService, SettingsService } from './support.js';
+import { copyTopics } from './syllabus.service.js';
 
 type User = { id: string; name: string };
 type Move = { studentId: string; fromClassId: string; toClassId: string | null; status: string; kind?: 'graduated' | 'withdrawn'; roll?: string };
@@ -77,6 +78,8 @@ export class YearService implements OnModuleInit {
         const shift = Math.round((y.starts_on.getTime() - old.starts_on.getTime()) / 86_400_000);
         await client.query(`insert into terms (id, year_id, name, starts_on, ends_on) select 'trm_' || substr(md5(random()::text), 1, 12), $2, name, starts_on + $3::int, ends_on + $3::int from terms where year_id = $1`, [old.id, id, shift]);
         await client.query(`insert into reporting_periods (id, year_id, name, starts_on, ends_on) select 'rpd_' || substr(md5(random()::text), 1, 12), $2, name, starts_on + $3::int, ends_on + $3::int from reporting_periods where year_id = $1`, [old.id, id, shift]);
+        // Last year's syllabus is this year's plan to start from, a year on and with nothing marked.
+        await copyTopics(client, { from: old.id, into: id });
         // A year drafted before its fees were set, or added as a row, gets last year's now.
         if (!(await client.query('select 1 from fee_structures where year_id = $1 limit 1', [id])).rowCount) await copyFees(client, old.id, id, 0);
       }
@@ -221,12 +224,15 @@ export class YearService implements OnModuleInit {
     const months = Number((await s.pool.query<{ value: number }>("select value from settings where key = 'privacy.retentionMonths'")).rows[0]?.value ?? 36);
     const ids = (await s.pool.query<{ id: string }>("select id from students where status = 'left' and erased_at is null and left_on + make_interval(months => $1) <= current_date", [months])).rows.map((r) => r.id);
     if (!ids.length) return 'Nobody is past the retention period.';
-    const files = (await s.pool.query<{ storage_key: string }>("select storage_key from files where deleted_at is null and ((kind in ('student_photo','student_document') and owner_id = any($1)) or (kind = 'homework_submission' and split_part(owner_id, ':', 2) = any($1)))", [ids])).rows;
+    const files = (await s.pool.query<{ storage_key: string }>("select storage_key from files where deleted_at is null and ((kind in ('student_photo','student_document') and owner_id = any($1)) or (kind = 'homework_submission' and split_part(owner_id, ':', 2) = any($1)) or (kind in ('observation_photo','health_photo') and owner_id = any($1)) or (kind = 'daily_photo' and id in (select jsonb_array_elements_text(file_ids) from daily_reports where student_id = any($1))))", [ids])).rows;
     const store = await this.hubs.hub.resolve('storage', s.id, s.slug).catch(() => null);
     for (const f of files) await store?.adapter.storage?.remove(store.ctx, f.storage_key).catch(() => undefined);
-    await s.pool.query("update files set deleted_at = now() where deleted_at is null and ((kind in ('student_photo','student_document') and owner_id = any($1)) or (kind = 'homework_submission' and split_part(owner_id, ':', 2) = any($1)))", [ids]);
+    await s.pool.query("update files set deleted_at = now() where deleted_at is null and ((kind in ('student_photo','student_document') and owner_id = any($1)) or (kind = 'homework_submission' and split_part(owner_id, ':', 2) = any($1)) or (kind in ('observation_photo','health_photo') and owner_id = any($1)) or (kind = 'daily_photo' and id in (select jsonb_array_elements_text(file_ids) from daily_reports where student_id = any($1))))", [ids]);
     await s.pool.query('delete from gallery_tags where student_id = any($1)', [ids]);
     await s.pool.query('delete from transport_assignments where student_id = any($1)', [ids]);
+    // The child's own days, health and progress go whole; a concern still open is the school's to finish first.
+    for (const table of ['daily_reports', 'progress_cards', 'progress_notes', 'health_notes', 'health_medicines', 'health_accidents', 'health_checkups', 'daycare_bookings', 'daycare_days']) await s.pool.query(`delete from ${table} where student_id = any($1)`, [ids]);
+    await s.pool.query("delete from concerns where student_id = any($1) and status = 'closed'", [ids]);
     // Guardians who have no other child at the school go too.
     await s.pool.query('delete from student_guardians where student_id = any($1)', [ids]);
     await s.pool.query('delete from guardians g where not exists (select 1 from student_guardians sg where sg.guardian_id = g.id)');

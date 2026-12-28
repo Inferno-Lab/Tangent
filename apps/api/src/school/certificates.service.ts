@@ -360,7 +360,7 @@ export class CertificatesController {
   @Get(':id/certificate.pdf') @Require('certificates.read')
   async file(@Tenant() t: TenantCtx, @Param('id') id: string, @Res() reply: FastifyReply) { sendPdf(reply, await this.c.pdf(t, id, null)); }
 
-  @Post('id-cards') @HttpCode(200) @Require('certificates.issue')
+  @Post('id-cards') @RequireModule('certificates.idCards') @HttpCode(200) @Require('certificates.issue')
   async cards(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(IdCardsInput)) b: IdCardsInput, @Res() reply: FastifyReply) { sendPdf(reply, await this.c.idCards(t, u, b)); }
 
   // The page a certificate's QR code opens, before anyone signs in.

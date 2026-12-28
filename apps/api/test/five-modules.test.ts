@@ -238,6 +238,13 @@ describe('staff leave', () => {
     expect((await call(admin, 'GET', '/v1/staff-leave')).status).toBe(423);
     expect((await call(admin, 'GET', '/v1/approvals?view=waiting')).json.some((a: any) => a.kind === 'staff_leave')).toBe(false);
     await h.entitle({ modules: mods });
+    // Leave has its own switch: without it the day is still kept, and nobody is offered or asked for leave.
+    await h.entitle({ features: { 'staffAttendance.leave': false } });
+    const me = (await call(teacher, 'GET', '/v1/f/staff/me')).json;
+    expect([me.types, me.balances, me.requests]).toEqual([[], [], []]);
+    expect((await call(teacher, 'POST', '/v1/f/staff/leave', { type: 'sick', from: addDays(today(), 130), to: addDays(today(), 130), halfDay: null, reason: 'Checkup' })).status).toBe(423);
+    expect((await call(admin, 'GET', '/v1/approvals?view=waiting')).json.some((a: any) => a.kind === 'staff_leave')).toBe(false);
+    await h.entitle({ features: {} });
   });
 });
 
@@ -468,6 +475,14 @@ describe('visitors, gate passes and pick-up', () => {
     const named = await call(parent, 'POST', '/v1/f/pickup-people', { studentIds: [aarav], name: 'Sam Rivera', relation: 'Neighbour', phone: '' });
     expect(named.json.some((x: any) => x.name === 'Sam Rivera')).toBe(true);
     expect((await call(parent, 'POST', '/v1/f/pickup-people', { studentIds: ['stu_nobody'], name: 'Sam Rivera', relation: 'Neighbour' })).status).toBe(404);
+    // Leaving early and who collects are switched on their own: the family's page holds what the school kept.
+    await h.entitle({ features: { 'visitors.pickup': false } });
+    const passesOnly = (await call(parent, 'GET', '/v1/f/gate-pass')).json;
+    expect([passesOnly.code, passesOnly.people, passesOnly.passes.length > 0]).toEqual([null, [], true]);
+    await h.entitle({ features: { 'visitors.gatePass': false } });
+    const pickupOnly = (await call(parent, 'GET', '/v1/f/gate-pass')).json;
+    expect([pickupOnly.code, pickupOnly.people.length > 0, pickupOnly.passes]).toEqual([mine.code, true, []]);
+    await h.entitle({ features: {} });
   });
 
   it('asks for what the school requires: a visitor’s photo and document, and only named people, with photos, at pick-up', async () => {

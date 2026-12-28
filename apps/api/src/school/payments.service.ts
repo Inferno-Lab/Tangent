@@ -7,6 +7,7 @@ import { ENV, type Env } from '../env.js';
 import { TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { BEING_CHECKED } from './billing.js';
 import { FeesService } from './fees.service.js';
+import { AuthService } from '../auth/auth.service.js';
 import { HubService } from './hub.service.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
 
@@ -34,6 +35,7 @@ export class PaymentsService implements OnModuleInit {
     private readonly messenger: Messenger,
     private readonly settings: SettingsService,
     private readonly tenants: TenantService,
+    private readonly auth: AuthService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -286,11 +288,13 @@ export class PaymentsService implements OnModuleInit {
 
   // ── Refunds (admin) ─────────────────────────────────────────────────────────
 
-  async refunds(t: TenantCtx, id?: string): Promise<RefundRow[]> {
+  async refunds(t: TenantCtx, user: AuthedUser, id?: string): Promise<RefundRow[]> {
     const { rows } = await t.pool.query(
       `select r.*, p.receipt_no, s.name student, ru.name requested_name, au.name approved_name from refunds r join payments p on p.id = r.payment_id join fee_invoices i on i.id = p.invoice_id
        join students s on s.id = i.student_id left join users ru on ru.id = r.requested_by left join users au on au.id = r.approved_by where $1::text is null or r.id = $1 order by r.created_at desc limit 100`, [id ?? null]);
-    return rows.map((r) => ({ id: r.id, paymentId: r.payment_id, receiptNo: r.receipt_no, student: r.student, amount: r.amount, reason: r.reason, status: r.status,
+    // The one who asked decides it only where nobody else could.
+    const alone = rows.some((r) => r.status === 'requested' && r.requested_by === user.id) && user.permissions.includes('fees.refund') && (await this.settings.nobodyElse(t, ['fees.refund'], [user.id]));
+    return rows.map((r) => ({ mine: r.requested_by === user.id, ...(alone && r.requested_by === user.id ? { alone } : {}), id: r.id, paymentId: r.payment_id, receiptNo: r.receipt_no, student: r.student, amount: r.amount, reason: r.reason, status: r.status,
       requestedBy: r.requested_name, approvedBy: r.approved_name, error: r.error, createdAt: r.created_at.toISOString(), decisionNote: r.decision_note ?? '' }));
   }
 
@@ -319,7 +323,7 @@ export class PaymentsService implements OnModuleInit {
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'refund.requested', entity: 'payment', entityId: paymentId, detail: { amount } });
     const limit = await this.settings.value<number>(t, 'fees.refundApprovalAbove', 5000);
     if (amount <= limit && (await this.claim(t, user, id))) await this.send(t, user, id);
-    return (await this.refunds(t, id))[0]!;
+    return (await this.refunds(t, user, id))[0]!;
   }
 
   /** Takes a waiting refund for one decision, once: two approvals at once (two people, or a double click) send it once. */
@@ -328,18 +332,21 @@ export class PaymentsService implements OnModuleInit {
     return !!(await t.pool.query("update refunds set approved_by = $2 where id = $1 and status = 'requested' and approved_by is null", [id, user.id])).rowCount;
   }
 
-  async decideRefund(t: TenantCtx, user: AuthedUser, id: string, yes: boolean, note = ''): Promise<RefundRow> {
+  async decideRefund(t: TenantCtx, user: AuthedUser, id: string, yes: boolean, note = '', password?: string): Promise<RefundRow> {
     const r = (await t.pool.query<{ status: string; requested_by: string | null }>('select status, requested_by from refunds where id = $1', [id])).rows[0];
     if (!r) throw notFound('That refund');
-    if (r.requested_by === user.id) throw forbidden('A second person has to approve this refund.');
+    const alone = r.requested_by === user.id && (await this.settings.nobodyElse(t, ['fees.refund'], [user.id]));
+    if (r.requested_by === user.id && !alone) throw forbidden('A second person has to approve this refund.');
+    if (alone && yes) await this.auth.confirmPassword(t, user.id, password);
     if (r.status !== 'requested' || !(await this.claim(t, user, id))) throw new ApiError('conflict', 'This refund is not waiting for approval.');
     if (!yes) {
       await t.pool.query("update refunds set status = 'rejected', done_at = now(), decision_note = $2 where id = $1", [id, note]);
       await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'refund.rejected', entity: 'refund', entityId: id });
     } else {
       await this.send(t, user, id);
+      if (alone) await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'approval.alone', entity: 'refund', entityId: id });
     }
-    return (await this.refunds(t, id))[0]!;
+    return (await this.refunds(t, user, id))[0]!;
   }
 
   /** Sends an approved refund to the provider and takes it off the receipt. */

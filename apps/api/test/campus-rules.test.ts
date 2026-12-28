@@ -412,6 +412,35 @@ describe('bus trips', () => {
   });
 });
 
+describe('what families see of the bus', () => {
+  it('follows the school’s choice: live, the route and its times, or nothing, while the office sees every bus', async () => {
+    const route = (await call(admin, 'GET', '/v1/transport')).json.routes.find((r: any) => r.stops.length && r.riders);
+    const child = (await h.schoolSql('select a.student_id id from transport_assignments a join student_guardians g on g.student_id = a.student_id and g.gets_messages where a.route_id = $1 limit 1', [route.id]))[0].id;
+    const seen = async () => (await f(admin, `/students/${child}/transport`)).json;
+    const trip = (await post(admin, '/driver/trips', { routeId: route.id, kind: route.sessions[0] ?? 'morning' })).json.id;
+    const drive = async () => (await post(admin, `/driver/trips/${trip}/position`, { lat: 18.5204, lng: 73.8567 })).status;
+    const late = async () => (await post(admin, `/driver/trips/${trip}/delay`, { minutes: 10, reason: 'Traffic' })).json.told;
+    try {
+      expect(await drive()).toBe(200);
+      expect(await seen()).toMatchObject({ live: true, bus: { lat: 18.5204 } });
+      expect(await late()).toBeGreaterThan(0);
+      await h.setSettings({ 'transport.families': 'route' });
+      expect(await drive()).toBe(200);
+      expect(await seen()).toMatchObject({ routeName: route.name, live: false, bus: null, lastSeen: null, etaMinutes: 0 });
+      expect((await seen()).stops.length).toBe(route.stops.length);
+      expect(await late()).toBeGreaterThan(0);
+      await h.setSettings({ 'transport.families': 'none' });
+      expect(await drive()).toBe(200);
+      expect(await seen()).toBeNull();
+      expect(await late()).toBe(0);
+      expect((await call(admin, 'GET', '/v1/transport')).json.routes.find((r: any) => r.id === route.id).bus).toMatchObject({ lat: 18.5204 });
+    } finally {
+      await h.setSettings({ 'transport.families': 'live' });
+      await post(admin, `/driver/trips/${trip}/end`, {});
+    }
+  });
+});
+
 describe('transport fees', () => {
   it('bills each rider by their stop’s band, for the months they rode, and the route’s fee where a stop has no band', async () => {
     const route = (await call(admin, 'GET', '/v1/transport')).json.routes.find((r: any) => r.stops.length >= 2 && r.riders >= 2);

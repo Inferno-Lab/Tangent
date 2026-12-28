@@ -121,12 +121,14 @@ export class OfficeService {
     };
     const yesNo = fixed({ yes: tx('Yes'), no: tx('No') });
     const category = named(await v<ListItem[]>('fees.categories'));
-    const words: ReportWords = { category, gender: named(await v<ListItem[]>('lists.genders')), overdue: yesNo, absent: yesNo, late: yesNo };
+    const words: ReportWords = { category, gender: named(await v<ListItem[]>('lists.genders')), overdue: yesNo, absent: yesNo, late: yesNo, read: yesNo };
     if (source === 'students') { const grades = gradeChoices((await t.pool.query<{ grade: number; name: string; section: string }>('select grade, name, section from classes order by grade, name')).rows); words.grade = (g) => grades.find((x) => String(x.value) === g)?.name ?? g; }
     if (source === 'students') words.status = fixed({ active: tx('At school'), left: tx('Left') });
     if (source === 'payments') { words.method = named(await v<PaymentMethod[]>('fees.paymentMethods')); words.status = fixed({ cleared: tx('Cleared'), pending: tx('Waiting'), bounced: tx('Bounced') }); }
     if (source === 'certificates') words.state = fixed({ issued: tx('Issued'), pending: tx('Waiting'), cancelled: tx('Cancelled'), revoked: tx('Revoked'), rejected: tx('Rejected') });
     if (source === 'attendance') words.mark = letter(await v<AttendanceMarkDef[]>('attendance.statuses'));
+    if (source === 'syllabus') { words.state = named(await v<ListItem[]>('syllabus.states')); words.done = yesNo; }
+    if (source === 'daycare') words.plan = named(await v<ListItem[]>('daycare.plans'));
     if (source === 'copies') {
       words.condition = fixed({ new: tx('New'), good: tx('Good'), worn: tx('Worn'), damaged: tx('Damaged') });
       words.status = fixed({ shelf: tx('In the library'), lost: tx('Lost'), withdrawn: tx('Withdrawn') });

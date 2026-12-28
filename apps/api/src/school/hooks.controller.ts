@@ -15,11 +15,12 @@ import { FamilyService } from './family.service.js';
 import { YearResultsService } from './year-results.service.js';
 import { CertificatesService } from './certificates.service.js';
 import { PayrollService } from './payroll.js';
+import { ProgressService } from './progress.service.js';
 import { sendPdf } from './pdf.js';
 import { calendarFile, type CalEvent } from './ics.js';
 
 /** A document a family opens outside the app (docLink): the school, which document, whose children it may show, the reader's language. */
-export type DocLink = { p: 'doc'; slug: string; kind: 'receipt' | 'report' | 'certificate' | 'yearCard' | 'feeStatement' | 'admitCard'; id: string; exam?: string; year?: number; kids: string[] | null; lang: string }
+export type DocLink = { p: 'doc'; slug: string; kind: 'receipt' | 'report' | 'certificate' | 'yearCard' | 'feeStatement' | 'admitCard' | 'progressCard'; id: string; exam?: string; year?: number; kids: string[] | null; lang: string }
   | { p: 'doc'; slug: string; kind: 'ics'; events: CalEvent[]; zone: string }
   // A member of staff's own paid payslip.
   | { p: 'doc'; slug: string; kind: 'payslip'; id: string; own: string; lang: string }
@@ -60,6 +61,7 @@ export class HooksController {
   constructor(
     private readonly hubs: HubService,
     private readonly payments: PaymentsService,
+    private readonly progress: ProgressService,
     private readonly tenants: TenantService,
     private readonly docs: DocumentsService,
     private readonly family: FamilyService,
@@ -89,7 +91,7 @@ export class HooksController {
     const store = schoolContext.getStore();
     if (store) store.lang = d.lang;
     if (d.kind === 'payslip') return sendPdf(reply, await this.payroll.payslipPdf(t, d.id, d.own));
-    sendPdf(reply, d.kind === 'receipt' ? await this.docs.receipt(t, d.id, d.kids) : d.kind === 'feeStatement' ? await this.docs.feeStatement(t, d.id, d.year!, d.kids) : d.kind === 'yearCard' ? await this.yearResults.card(t, d.id, d.exam!) : d.kind === 'certificate' ? await this.certificates.pdf(t, d.id, d.kids) : d.kind === 'admitCard' ? await this.docs.admitCards(t, d.exam!, d.id, d.kids) : await this.docs.reportCard(t, d.exam!, d.id, d.kids ?? [d.id]));
+    sendPdf(reply, d.kind === 'receipt' ? await this.docs.receipt(t, d.id, d.kids) : d.kind === 'feeStatement' ? await this.docs.feeStatement(t, d.id, d.year!, d.kids) : d.kind === 'yearCard' ? await this.yearResults.card(t, d.id, d.exam!) : d.kind === 'certificate' ? await this.certificates.pdf(t, d.id, d.kids) : d.kind === 'progressCard' ? await this.progress.familyPdf(t, d.kids ?? [], d.id, d.exam ?? '') : d.kind === 'admitCard' ? await this.docs.admitCards(t, d.exam!, d.id, d.kids) : await this.docs.reportCard(t, d.exam!, d.id, d.kids ?? [d.id]));
   }
 
   // ── The school's app, from the QR code on a welcome letter ─────────────────
@@ -158,14 +160,21 @@ export class HooksController {
   // ── The test track's file storage ──────────────────────────────────────────
 
   @Get('sandbox-storage/:token')
-  async sandboxGet(@Param('token') token: string, @Res() reply: FastifyReply): Promise<void> {
+  async sandboxGet(@Param('token') token: string, @Req() req: Raw, @Res() reply: FastifyReply): Promise<void> {
     const d = sandboxLink<{ p: string; key: string; name: string | null }>(this.env.SECRETS_KEY, token);
     if (!d || d.p !== 'get') { void reply.code(403).send('This link has expired.'); return; }
     const { rows } = await this.hubs.hub.o.pool.query('select mime, data from sandbox_files where key = $1', [d.key]);
     if (!rows[0]) { void reply.code(404).send('Not found'); return; }
     if (d.name) void reply.header('content-disposition', disposition(d.name));
     // A signed link is its own permission: the admin, the app and a printed page may show it from another address.
-    void reply.header('cross-origin-resource-policy', 'cross-origin').header('cache-control', 'private, max-age=300').type(rows[0].mime).send(rows[0].data);
+    void reply.header('cross-origin-resource-policy', 'cross-origin').header('access-control-allow-origin', '*').header('cache-control', 'private, max-age=300').header('accept-ranges', 'bytes').type(rows[0].mime);
+    // A video plays by asking for its parts (an iPhone plays none without them), as every real storage answers.
+    const data = rows[0].data as Buffer;
+    const m = /^bytes=(\d+)-(\d*)$/.exec(String(req.headers.range ?? ''));
+    const from = Number(m?.[1]);
+    const to = m?.[2] ? Math.min(Number(m[2]), data.length - 1) : data.length - 1;
+    if (m && from <= to) void reply.code(206).header('content-range', `bytes ${from}-${to}/${data.length}`).send(data.subarray(from, to + 1));
+    else void reply.send(data);
   }
 
   @Put('sandbox-storage/:token') @HttpCode(200)
