@@ -50,7 +50,8 @@ describe('a school’s way of writing numbers, money and dates', () => {
 
 describe('starter packs', () => {
   it('a new school starts with its country’s and curriculum’s ways, and nothing Indian elsewhere', async () => {
-    const { packSettings, curriculaFor } = await import('./packs.js');
+    const { curriculaFor } = await import('./packs.js');
+    const { packSettings } = await import('./school-types.js');
     const india = packSettings('IN', 'CBSE');
     expect((india['fees.paymentMethods'] as { key: string }[]).map((m) => m.key)).toContain('upi');
     expect(india['grading.passPct']).toBe(33);
@@ -73,8 +74,8 @@ describe('starter packs', () => {
     expect(kept.student!.find((f) => f.key === 'aadhaar')).toMatchObject({ standard: true, hidden: true });
     expect(kept.student!.find((f) => f.key === 'bus_pass')!.standard).toBeUndefined();
     expect(shownFields(kept.student).map((f) => f.key)).toEqual(['pen', 'bus_pass']);
-    // Every country's pack fits a school's 30 fields with room for its own, and no country gets another's.
-    for (const c of ['IN', 'GB', 'US', 'AE']) expect(keepStandardFields({}, c).student!.length).toBeLessThanOrEqual(20);
+    // Every country's pack fits a school's 40 fields with room for its own, and no country gets another's.
+    for (const c of ['IN', 'GB', 'US', 'AE']) expect(keepStandardFields({}, c).student!.length).toBeLessThanOrEqual(25);
     expect(keepStandardFields({}, 'GB').student!.some((f) => f.key === 'aadhaar')).toBe(false);
     expect(keepStandardFields({ student: [] }, 'KE')).toEqual({ student: [] });
   });

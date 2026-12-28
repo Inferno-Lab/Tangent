@@ -10,7 +10,9 @@ import type { CardBatchRow, SeatingInput, SeatingOptions, ChequeResult, CreditPa
   Activation, ImportBatchRow, SetupSection, UploadCreate, UploadRow,
   AlbumInput, AlbumRow, BookInput, BookRow, CopyPut, CopyRow, ScannedBook, BusRouteInput, BusRouteRow, TransportDocsPut, FileKind, FileRow, FileStart, FileUpload, GiveBack, IssueInput, LeaverInput, LibraryView, LoanRow, NewYearInput, OnlinePaymentRow, PhotoRow,
   PromotionInput, PromotionPreview, ReconRow, UpiCheckRow, UpiDecide, RefundRequest, RefundRow, RiderInput, SchoolChannels, TransportView, YearView,
-  StaffDayRow, StaffMarksPut, StaffMonthRow, StaffLeaveRow, StaffLeaveInput, LeaveBalance, LeaveAdjustInput, DiaryInput, DiaryPages, DiaryRow, MeetingInput, MeetingRegister, MeetingRegisterPut, MeetingRow, MeetingSlotRow, MeetingBookInput,
+  StaffDayRow, StaffMarksPut, StaffMonthRow, StaffLeaveRow, StaffLeaveInput, LeaveBalance, LeaveAdjustInput, DiaryInput, DiaryPages, DiaryRow, SyllabusAdd, SyllabusCopy, SyllabusCoverage, SyllabusEdit, SyllabusMark, 
+  DailyPage, DailyPut, ProgressPage, ProgressPut, ProgressSend, ProgressCard, ObservationRow, ObservationInput, HealthNoteRow, HealthNoteInput, MedicineRow, MedicineInput, MedicineAnswer, MedicineGive, AccidentRow, AccidentInput, CheckupDue, CheckupPage, CheckupPut, DaycareDay, DaycareMark, DaycareBooking, DaycareBook, DaycareBillLine, DaycareBill, MenuWeek, MenuPut, StockItem, StockItemPut, StockIn, StockMove, StockGive, InspectionPage, CentrePaperPut, ConcernRow, ConcernFull, ConcernInput, ConcernNote, CommitteePage, CommitteeMemberPut, CommitteeMeetingPut, FollowupsPage, FollowupPut, BranchesPage,
+  SyllabusPage, SyllabusPlanRef, SyllabusTopicRow, MeetingInput, MeetingRegister, MeetingRegisterPut, MeetingRow, MeetingSlotRow, MeetingBookInput,
   VisitorInput, VisitorRow, GatePassInput, GatePassRow, PickupInput, PickupPerson, PickupRecord, LateInput, RollCall, CertificateRequest, CertificateRow, CertificateType, CertificateCheck, IdCardsInput,
 } from '@tangent/contracts';
 import type { Http, Query } from './http';
@@ -302,6 +304,8 @@ export function schoolApi(h: Http) {
       done: (id: string) => h.post<FileRow>(`/v1/files/${id}/done`),
       thumb: (id: string, data: string) => h.post<FileRow>(`/v1/files/${id}/thumb`, { data }),
       url: (id: string, download = false) => h.get<{ url: string }>(`/v1/files/${id}/url`, download ? { download: '1' } : undefined),
+      /** The copy a list shows: '' for a video without a picture. */
+      small: (id: string) => h.get<{ url: string }>(`/v1/files/${id}/url`, { small: '1' }),
       list: (kind: FileKind, owner: string) => h.get<FileRow[]>('/v1/files', { kind, owner }),
       remove: (id: string) => h.del<void>(`/v1/files/${id}`),
     },
@@ -309,7 +313,7 @@ export function schoolApi(h: Http) {
       payments: () => h.get<OnlinePaymentRow[]>('/v1/fees/online'),
       refunds: () => h.get<RefundRow[]>('/v1/fees/refunds'),
       refund: (b: RefundRequest) => h.post<RefundRow>('/v1/fees/refunds', b),
-      decide: (id: string, approve: boolean, note = '') => h.post<RefundRow>(`/v1/fees/refunds/${id}/decide`, { approve, note }),
+      decide: (id: string, approve: boolean, note = '', password?: string) => h.post<RefundRow>(`/v1/fees/refunds/${id}/decide`, { approve, note, password }),
       upi: () => h.get<UpiCheckRow[]>('/v1/fees/upi'),
       upiDecide: (id: string, b: UpiDecide) => h.post<UpiCheckRow>(`/v1/fees/upi/${id}/decide`, b),
       reconciliation: () => h.get<ReconRow[]>('/v1/fees/reconciliation'),
@@ -356,6 +360,93 @@ export function schoolApi(h: Http) {
       cancel: (id: string, note: string) => h.post<{ ok: true }>(`/v1/staff-leave/${id}/cancel`, { note }),
       balances: () => h.get<{ year: string; rows: { userId: string; name: string; balances: LeaveBalance[] }[] }>('/v1/staff-leave/balances'),
       adjust: (b: LeaveAdjustInput) => h.post<{ ok: true }>('/v1/staff-leave/adjust', b),
+    },
+    daily: {
+      page: (classId: string, date: string) => h.get<DailyPage>('/v1/daily', { classId, date }),
+      save: (b: DailyPut) => h.put<DailyPage>('/v1/daily', b),
+      send: (classId: string, date: string) => h.post<{ sent: number }>('/v1/daily/send', { classId, date }),
+    },
+    progress: {
+      page: (classId: string, termId?: string) => h.get<ProgressPage>('/v1/progress', { classId, termId }),
+      save: (b: ProgressPut) => h.put<ProgressPage>('/v1/progress', b),
+      send: (b: ProgressSend) => h.post<{ sent: number; empty: number }>('/v1/progress/send', b),
+      takeBack: (b: ProgressSend & { studentId?: string }) => h.post<{ back: number }>('/v1/progress/take-back', b),
+      card: (studentId: string, termId?: string) => h.get<ProgressCard>(`/v1/progress/card/${studentId}`, { termId }),
+      pdf: (q: { studentId?: string; classId?: string; termId?: string }) => h.blob(`/v1/progress/cards.pdf?${new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1]))}`),
+      notes: (q: { classId?: string; studentId?: string }) => h.get<ObservationRow[]>('/v1/progress/notes', q),
+      addNote: (b: ObservationInput) => h.post<ObservationRow>('/v1/progress/notes', b),
+      removeNote: (id: string) => h.del<void>(`/v1/progress/notes/${id}`),
+    },
+    health: {
+      notes: (q: { classId?: string; studentId?: string } = {}) => h.get<HealthNoteRow[]>('/v1/health/notes', q),
+      saveNote: (b: HealthNoteInput, id?: string) => (id ? h.put<HealthNoteRow>(`/v1/health/notes/${id}`, b) : h.post<HealthNoteRow>('/v1/health/notes', b)),
+      removeNote: (id: string) => h.del<void>(`/v1/health/notes/${id}`),
+      medicines: (q: { classId?: string; studentId?: string } = {}) => h.get<MedicineRow[]>('/v1/health/medicine', q),
+      addMedicine: (b: MedicineInput) => h.post<MedicineRow>('/v1/health/medicine', b),
+      answerMedicine: (id: string, b: MedicineAnswer) => h.post<MedicineRow>(`/v1/health/medicine/${id}/answer`, b),
+      stopMedicine: (id: string) => h.post<MedicineRow>(`/v1/health/medicine/${id}/stop`),
+      give: (id: string, b: MedicineGive) => h.post<MedicineRow>(`/v1/health/medicine/${id}/give`, b),
+      accidents: (q: { classId?: string; studentId?: string } = {}) => h.get<AccidentRow[]>('/v1/health/accidents', q),
+      addAccident: (b: AccidentInput) => h.post<AccidentRow>('/v1/health/accidents', b),
+      due: () => h.get<CheckupDue[]>('/v1/health/checkups/due'),
+      checkups: (classId: string, on: string) => h.get<CheckupPage>('/v1/health/checkups', { classId, on }),
+      saveCheckups: (b: CheckupPut) => h.put<CheckupPage>('/v1/health/checkups', b),
+    },
+    daycare: {
+      day: (date: string) => h.get<DaycareDay[]>('/v1/daycare/day', { date }),
+      mark: (b: DaycareMark) => h.post<DaycareDay[]>('/v1/daycare/mark', b),
+      bookings: () => h.get<DaycareBooking[]>('/v1/daycare/bookings'),
+      book: (b: DaycareBook) => h.post<DaycareBooking>('/v1/daycare/bookings', b),
+      answer: (id: string, b: MedicineAnswer) => h.post<DaycareBooking>(`/v1/daycare/bookings/${id}/answer`, b),
+      end: (id: string) => h.del<void>(`/v1/daycare/bookings/${id}`),
+      lines: (month: string) => h.get<DaycareBillLine[]>('/v1/daycare/bill', { month }),
+      bill: (b: DaycareBill) => h.post<{ billed: number; amount: number }>('/v1/daycare/bill', b),
+    },
+    menu: {
+      week: (day: string) => h.get<MenuWeek>('/v1/menu', { day }),
+      save: (b: MenuPut) => h.put<MenuWeek>('/v1/menu', b),
+    },
+    stock: {
+      items: () => h.get<StockItem[]>('/v1/stock/items'),
+      saveItem: (b: StockItemPut, id?: string) => (id ? h.put<StockItem[]>(`/v1/stock/items/${id}`, b) : h.post<StockItem[]>('/v1/stock/items', b)),
+      count: (b: StockIn) => h.post<StockItem[]>('/v1/stock/count', b),
+      moves: (q: { itemId?: string; studentId?: string } = {}) => h.get<StockMove[]>('/v1/stock/moves', q),
+      give: (b: StockGive) => h.post<{ given: number }>('/v1/stock/give', b),
+      takeBack: (id: string) => h.post<{ stillCharged: boolean }>(`/v1/stock/moves/${id}/back`),
+    },
+    inspection: {
+      page: () => h.get<InspectionPage>('/v1/inspection'),
+      savePaper: (b: CentrePaperPut, id?: string) => (id ? h.put<InspectionPage>(`/v1/inspection/papers/${id}`, b) : h.post<InspectionPage>('/v1/inspection/papers', b)),
+      removePaper: (id: string) => h.del<void>(`/v1/inspection/papers/${id}`),
+      registers: () => h.blob('/v1/inspection/registers.xlsx'),
+      concerns: () => h.get<ConcernRow[]>('/v1/inspection/concerns'),
+      concern: (id: string) => h.get<ConcernFull>(`/v1/inspection/concerns/${id}`),
+      addConcern: (b: ConcernInput) => h.post<ConcernRow[]>('/v1/inspection/concerns', b),
+      noteConcern: (id: string, b: ConcernNote) => h.post<ConcernFull>(`/v1/inspection/concerns/${id}/notes`, b),
+    },
+    committee: {
+      page: () => h.get<CommitteePage>('/v1/committee'),
+      saveMember: (b: CommitteeMemberPut, id?: string) => (id ? h.put<CommitteePage>(`/v1/committee/members/${id}`, b) : h.post<CommitteePage>('/v1/committee/members', b)),
+      removeMember: (id: string) => h.del<void>(`/v1/committee/members/${id}`),
+      saveMeeting: (b: CommitteeMeetingPut, id?: string) => (id ? h.put<CommitteePage>(`/v1/committee/meetings/${id}`, b) : h.post<CommitteePage>('/v1/committee/meetings', b)),
+      removeMeeting: (id: string) => h.del<void>(`/v1/committee/meetings/${id}`),
+    },
+    followups: {
+      page: () => h.get<FollowupsPage>('/v1/followups'),
+      plan: (b: FollowupPut) => h.post<FollowupsPage>('/v1/followups', b),
+      done: (id: string, outcome: string) => h.post<FollowupsPage>(`/v1/followups/${id}/done`, { outcome }),
+      remove: (id: string) => h.del<void>(`/v1/followups/${id}`),
+    },
+    branches: () => h.get<BranchesPage>('/v1/branches'),
+    syllabus: {
+      page: (classId: string) => h.get<SyllabusPage>('/v1/syllabus', { classId }),
+      coverage: () => h.get<SyllabusCoverage[]>('/v1/syllabus/coverage'),
+      add: (b: SyllabusAdd) => h.post<{ added: number }>('/v1/syllabus', b),
+      save: (id: string, b: SyllabusEdit) => h.put<SyllabusTopicRow>(`/v1/syllabus/${id}`, b),
+      remove: (id: string) => h.del<void>(`/v1/syllabus/${id}`),
+      copy: (b: SyllabusCopy) => h.post<{ added: number }>('/v1/syllabus/copy', b),
+      send: (b: SyllabusPlanRef) => h.post<{ ok: true }>('/v1/syllabus/send', b),
+      mark: (id: string, b: SyllabusMark) => h.post<SyllabusTopicRow>(`/v1/syllabus/${id}/mark`, b),
     },
     diary: {
       list: (q: { classId?: string; from?: string; to?: string }) => h.get<DiaryRow[]>('/v1/diary', q),
@@ -462,18 +553,34 @@ export interface ReportScheduleRow { id: string; reportId: string; classId: stri
 export interface PhotoImportRow { id: string; status: 'waiting' | 'running' | 'done' | 'failed'; total: number; done: number; matched: number; unmatched: string[]; error: string | null; by: string; createdAt: string; doneAt: string | null }
 
 /** Uploads a file straight to storage (the address comes from the API), then tells the API it arrived. */
-export async function uploadFile(api: ReturnType<typeof schoolApi>, kind: FileKind, ownerId: string, file: File): Promise<FileRow> {
-  const { fileId, upload } = await api.files.start({ kind, ownerId, name: file.name, mime: file.type, bytes: file.size });
+export async function uploadFile(api: ReturnType<typeof schoolApi>, kind: FileKind, ownerId: string, file: File, doc?: string): Promise<FileRow> {
+  const { fileId, upload } = await api.files.start({ kind, ownerId, name: file.name, mime: file.type, bytes: file.size, doc });
   const res = await fetch(upload.url, { method: upload.method, headers: upload.headers, body: file });
   if (!res.ok) throw new Error('The upload did not go through. Try again.');
   const row = await api.files.done(fileId);
-  // A photo gets a small copy for lists, made here by the browser; without one, lists show the photo itself.
-  if (file.type.startsWith('image/') && typeof createImageBitmap === 'function') await smallCopy(file).then((data) => (data ? api.files.thumb(fileId, data) : null)).catch(() => undefined);
+  // A photo gets a small copy for lists and a video a picture of itself, made here by the browser; without one, lists show the photo
+  // itself, or a plain tile for the video.
+  if (/^(image|video)\//.test(file.type) && typeof createImageBitmap === 'function') await (file.type.startsWith('video/') ? videoFrame(file).then(smallCopy) : smallCopy(file)).then((data) => (data ? api.files.thumb(fileId, data) : null)).catch(() => undefined);
   return row;
 }
 
+/** A video a second in, ready to be drawn; fails when this browser cannot play it, or takes longer than ten seconds to. */
+function videoFrame(file: File): Promise<HTMLVideoElement> {
+  return new Promise((resolve, reject) => {
+    const v = document.createElement('video');
+    const src = URL.createObjectURL(file);
+    const end = (ok: boolean) => { clearTimeout(late); URL.revokeObjectURL(src); if (ok) resolve(v); else reject(new Error('This browser cannot play the video.')); };
+    const late = setTimeout(() => end(false), 10_000);
+    v.muted = true;
+    v.preload = 'auto';
+    v.onerror = () => end(false);
+    v.onloadeddata = () => { v.onseeked = () => end(true); v.currentTime = Math.min(1, (v.duration || 0) / 2); };
+    v.src = src;
+  });
+}
+
 /** A photo at most 480 pixels on its long side, as a JPEG data URL (null when the browser cannot read it). */
-async function smallCopy(file: File): Promise<string | null> {
+async function smallCopy(file: File | HTMLVideoElement): Promise<string | null> {
   const img = await createImageBitmap(file);
   const scale = Math.min(1, 480 / Math.max(img.width, img.height));
   const canvas = document.createElement('canvas');

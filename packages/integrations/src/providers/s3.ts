@@ -33,9 +33,17 @@ export const s3: Adapter = {
     async put(c, key, body, mime) { await signed(c, 'PUT', url(c, key), body, { 'content-type': mime }); },
     async get(c, key) {
       const u = url(c, key);
-      const res = await fetch(u, { headers: signHeaders(creds(c), 's3', 'GET', u, ''), signal: AbortSignal.timeout(30_000) });
+      const res = await fetch(u, { headers: signHeaders(creds(c), 's3', 'GET', u, ''), signal: AbortSignal.timeout(180_000) });
       if (!res.ok) throw new Error(`Storage said ${res.status} for that file.`);
       return Buffer.from(await res.arrayBuffer());
+    },
+    async peek(c, key) {
+      const u = url(c, key);
+      const res = await fetch(u, { headers: signHeaders(creds(c), 's3', 'GET', u, '', { range: 'bytes=0-63' }), signal: AbortSignal.timeout(30_000) });
+      // Every S3 store answers 206 with the whole size; one that ignored the range would send the file, so it is refused unread.
+      const bytes = Number(/\/(\d+)$/.exec(res.headers.get('content-range') ?? '')?.[1]);
+      if (res.status !== 206 || !bytes) { await res.body?.cancel(); throw new Error(`Storage said ${res.status} for that file.`); }
+      return { bytes, start: Buffer.from(await res.arrayBuffer()) };
     },
     async remove(c, key) { await signed(c, 'DELETE', url(c, key)); },
     async usage(c, p) {

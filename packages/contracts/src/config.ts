@@ -11,6 +11,7 @@ import { MONTH_WEEKS } from './cycles.js';
 import { TransportDocType } from './campus.js';
 import { AdmissionCategory, AdmissionStages, AgeRule, DEFAULT_ADMISSION_STAGES, MONTH_DAY, PointRule, SeatRule } from './admissions.js';
 import { TimetableCycle } from './cycles.js';
+import { STUDENT_FORM_FIELDS, StudentPaper } from './student-form.js';
 import { AddressFormat, DEFAULT_ADDRESS_FORMAT } from './address.js';
 import { GradingSchemes } from './grading.js';
 import { AssessmentStructures, ReportAreas } from './assessment.js';
@@ -18,6 +19,11 @@ import { Concessions, FeePlans } from './fee-plans.js';
 import { DocTemplates } from './templates.js';
 import { DEFAULT_LEAVE_TYPES, LeaveTypes, readPlace, STAFF_CHECK_IN, StaffDocType } from './staff-time.js';
 import { DEFAULT_DIARY_KINDS, DIARY_WRITERS } from './diary.js';
+import { DEFAULT_SYLLABUS_STATES, LearningGoals, SyllabusStates } from './syllabus.js';
+import { DEFAULT_DAILY_ITEMS, DailyItems } from './daily.js';
+import { DEFAULT_CHILD_ASKS, DEFAULT_PARENT_ASKS, DEFAULT_PROGRESS_LEVELS, DEFAULT_PROGRESS_SKILLS, PROGRESS_PARTS, ProgressAsks, ProgressLevels, ProgressSkills } from './progress.js';
+import { CheckupItems, DEFAULT_CHECKUP_ITEMS, DEFAULT_HEALTH_KINDS, HEALTH_PARTS, HealthKinds } from './health.js';
+import { CentrePaperTypes, DEFAULT_CENTRE_PAPERS, DaycarePlans } from './centre.js';
 import { DEFAULT_ID_TYPES, DEFAULT_VISITOR_PURPOSES } from './visitors.js';
 import { CertificateTypes, DEFAULT_CERTIFICATE_TYPES } from './certificates.js';
 import { PAY_DAY_BASES, PayHeads, PayRules } from './payroll.js';
@@ -250,6 +256,8 @@ export const SchoolSettingsSchema = z.object({
   'exams.reevaluationFee': z.number().min(0).max(100_000).default(0),
   // The school's own steps for each kind of request (§3.6.1); a kind without any is decided in one step.
   'workflows.steps': WorkflowsSetting.default({}),
+  // A school with one admin: nobody else could decide what they ask, so they may, confirming with their password.
+  'approvals.alone': z.boolean().default(true),
   // The school's own reports and the registers its country's pack ships (report-defs.ts), read on Reports.
   'reports.registers': ReportDefs.default(BASE_REGISTERS),
   'approvals.inApp': z.boolean().default(true),
@@ -407,6 +415,8 @@ export const SchoolSettingsSchema = z.object({
   'vocab.words': z.record(z.string().refine(isLanguage), z.object(Object.fromEntries(VOCAB_CONCEPTS.map((c) => [c.key, z.object({ one: z.string().trim().max(30), many: z.string().trim().max(30).optional() }).optional()]))))
     .default({}) as unknown as z.ZodDefault<z.ZodType<Vocabulary>>,
   // Where enquiries come from, as the school counts them (Admissions and its reports).
+  'admissions.followupKinds': schoolList([{ key: 'call', name: 'Call the family' }, { key: 'visit', name: 'Campus visit' }, { key: 'trial', name: 'Trial class' }], 1, 16),
+  'admissions.declineReasons': z.array(z.string().trim().min(1).max(60)).max(20).default(['Fees', 'Too far', 'Chose another school', 'Timings', 'Not this year']),
   'admissions.sources': z.array(z.string().trim().min(1).max(40)).min(1).max(16).default(['Walk-in', 'Phone', 'Website', 'Referral', 'Event']),
   // The school's own stages between enquiry and enrolment, each with what it needs (a day, a score, documents, a message).
   'admissions.stages': AdmissionStages.default(DEFAULT_ADMISSION_STAGES),
@@ -423,7 +433,9 @@ export const SchoolSettingsSchema = z.object({
   /** The letters sent home to start families and students on the app (placeholders: {school} {student} {class} {guardian} {phoneEnd} {link}). */
   'letters.family': z.string().max(3000).default('Dear {guardian},\n\n{school} now has its own app. You can follow {student}’s school day on your phone: attendance, homework, results, fees and notices, as your school uses them.\n\n1. Scan the code, or open {link}, to get the {school} app.\n2. {signIn}\n\nIf your phone number has changed, tell the school office.'),
   'letters.student': z.string().max(3000).default('Dear {student},\n\n{school} now has its own app for you: your timetable, homework, results and notices.\n\n1. Scan the code, or open {link}, to get the {school} app.\n2. {signIn}\n\nAsk your class teacher if you need help.'),
-  'students.required': z.array(z.enum(['gender', 'house', 'admissionNo', 'bloodGroup', 'address'])).default([]),
+  'students.required': z.array(z.enum(STUDENT_FORM_FIELDS)).default([]),
+  'students.off': z.array(z.enum(STUDENT_FORM_FIELDS)).default([]),
+  'students.documents': z.array(StudentPaper).max(30).refine((l) => new Set(l.map((d) => d.key)).size === l.length, 'Two documents have the same key').default([]),
   'students.correctable': z.array(z.enum(['name', 'nameLocal', 'dob', 'bloodGroup'])).default(['name', 'dob', 'bloodGroup']),
   // School lists (§3.6.5) the people records use.
   'lists.genders': schoolList(DEFAULT_GENDERS),
@@ -508,6 +520,7 @@ export const SchoolSettingsSchema = z.object({
   'transport.slabs': z.array(z.object({ key: z.string().trim().min(1).max(40), name: z.string().trim().min(1).max(40), amount: MoneyOrZero() })).max(20)
     .refine((l) => new Set(l.map((s) => s.key)).size === l.length, 'Two bands have the same key').default([]),
   'transport.feePer': z.enum(['bill', 'month']).default('bill'),
+  'transport.families': z.enum(['live', 'route', 'none']).default('live'),
   'transport.familyCalls': z.enum(['attendant', 'office', 'none']).default('office'),
   'transport.needsAttendant': z.boolean().default(false),
   'transport.attendantGender': z.enum(['', 'female', 'male']).default(''),
@@ -527,14 +540,65 @@ export const SchoolSettingsSchema = z.object({
   'staffAttendance.marks': AttendanceMarks.default(DEFAULT_STAFF_MARKS),
   'staffLeave.types': LeaveTypes.default(DEFAULT_LEAVE_TYPES),
   'staffLeave.year': z.enum(['academic', 'calendar']).default('academic'),
+  // The biggest video an album takes, in MB (gallery.videos turns videos off).
+  'gallery.videoMb': z.number().int().min(10).max(300).default(100),
   // The class diary: its kinds of entry, who writes it, and whether families acknowledge each entry.
   'diary.kinds': schoolList(DEFAULT_DIARY_KINDS, 1, 20),
   'diary.writers': z.enum(DIARY_WRITERS).default('subjectTeachers'),
   'diary.ack': z.boolean().default(true),
   'diary.rules': z.string().max(4000).default(''),
+  // The syllabus: the states a topic goes through, how it is planned, whether a plan is approved first, and what families see of it.
+  'syllabus.states': SyllabusStates.default(DEFAULT_SYLLABUS_STATES),
+  'syllabus.by': z.enum(['month', 'week']).default('month'),
+  'syllabus.approval': z.boolean().default(false),
+  'syllabus.families': z.boolean().default(false),
+  'syllabus.goals': LearningGoals.default([]),
+  // The daily report: what is asked, and when it goes to families.
+  'daily.items': DailyItems.default(DEFAULT_DAILY_ITEMS),
+  'daily.send': z.enum(['hand', 'time']).default('hand'),
+  'daily.sendAt': z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 13:00').default('13:00'),
+  'daily.photos': z.boolean().default(true),
+  // The progress card: skills at levels, observed and never tested, and what the card shows.
+  'progress.skills': ProgressSkills.default(DEFAULT_PROGRESS_SKILLS),
+  'progress.levels': ProgressLevels.default(DEFAULT_PROGRESS_LEVELS),
+  'progress.card': z.array(z.enum(PROGRESS_PARTS)).max(6).default([...PROGRESS_PARTS]),
+  'progress.childAsks': ProgressAsks.default(DEFAULT_CHILD_ASKS),
+  'progress.parentAsks': ProgressAsks.default(DEFAULT_PARENT_ASKS),
+  /** When a family sees a note a teacher makes: on the card, the day it is written, or never. */
+  'progress.notes': z.enum(['card', 'now', 'never']).default('card'),
+  // Health: what is kept about a child, medicine at school, accidents and check-ups.
+  'health.kinds': HealthKinds.default(DEFAULT_HEALTH_KINDS),
+  'health.families': z.array(z.enum(HEALTH_PARTS)).max(4).default([...HEALTH_PARTS]),
+  'health.familiesAsk': z.boolean().default(true),
+  'health.medicineConsent': z.boolean().default(true),
+  'health.checkupMonths': z.number().int().min(0).max(24).default(3),
+  'health.checkupItems': CheckupItems.default(DEFAULT_CHECKUP_ITEMS),
+  // Daycare: the plans a family may book, and what a late pick-up costs.
+  'daycare.plans': DaycarePlans.default([]),
+  'daycare.familiesAsk': z.boolean().default(true),
+  'daycare.graceMinutes': z.number().int().min(0).max(180).default(10),
+  'daycare.lateCharge': z.number().min(0).max(100_000).default(0),
+  'daycare.lateEvery': z.number().int().min(5).max(240).default(30),
+  // The menu: the meals the school serves.
+  'menu.meals': schoolList([{ key: 'snack', name: 'Snack' }], 1, 8),
+  'menu.families': z.boolean().default(true),
+  // Stock: the kinds of thing the school gives out.
+  'inventory.kinds': schoolList([{ key: 'uniform', name: 'Uniform' }, { key: 'books', name: 'Books' }, { key: 'kit', name: 'Kit' }], 1, 20),
+  // The inspection folder: the school's own papers, and how many grown-ups a class needs.
+  'inspection.papers': CentrePaperTypes.default(DEFAULT_CENTRE_PAPERS),
+  'inspection.childrenPerTeacher': z.number().int().min(0).max(100).default(0),
+  'inspection.childrenPerHelper': z.number().int().min(0).max(100).default(0),
+  'inspection.helpers': z.array(z.string().trim().min(1).max(60)).max(12).default(['Helper', 'Caregiver', 'Aaya']),
+  // Branches: what this school shows the others of its group.
+  'campuses.share': z.array(z.enum(['students', 'attendance', 'fees', 'admissions', 'staff'])).max(5).default(['students', 'attendance', 'fees', 'admissions', 'staff']),
   // Parent-teacher meetings: a reminder the day before, and whether families may cancel their own booking.
   'ptm.remind': z.boolean().default(true),
   'ptm.familiesCancel': z.boolean().default(true),
+  // The parent committee: its roles, how often it meets, and who must be on it (0: no rule).
+  'ptm.committeeRoles': schoolList([{ key: 'chair', name: 'Chairperson' }, { key: 'secretary', name: 'Secretary' }, { key: 'member', name: 'Member' }], 1, 20),
+  'ptm.committeeEvery': z.number().int().min(0).max(12).default(1),
+  'ptm.committeeParents': z.number().int().min(0).max(100).default(0),
+  'ptm.committeeWomen': z.number().int().min(0).max(100).default(0),
   // Visitors, gate passes and pick-up.
   'visitors.purposes': schoolList(DEFAULT_VISITOR_PURPOSES, 1, 30),
   'visitors.idTypes': schoolList(DEFAULT_ID_TYPES, 1, 20),
@@ -669,6 +733,8 @@ export interface EffectiveConfig {
   vocabulary: Record<string, string>;
   /** Its words per language, for apps that show another language. */
   vocab: Vocabulary;
+  /** The words the school changed, per language, as [pattern, its word] (`ownWords`): the app reads its texts in them. */
+  words?: Record<string, [string, string][]>;
   limits: EntitlementDoc['limits'];
   /** The app: which roles may sign in, and each role's dock, Home cards and quick buttons, already limited to what the school has. */
   app: { roles: AppRoleKey[]; layout: Record<AppRoleKey, AppLayout> };

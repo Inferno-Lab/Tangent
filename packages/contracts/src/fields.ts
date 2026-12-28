@@ -45,7 +45,7 @@ export const FieldDef = z.object({
   .refine((f) => !f.finds || f.kind === 'text', { message: 'Only a text field names a student', path: ['finds'] });
 export type FieldDef = z.infer<typeof FieldDef>;
 
-const FieldList = z.array(FieldDef).max(30).refine((l) => new Set(l.map((f) => f.key)).size === l.length, 'Two fields have the same key').optional();
+const FieldList = z.array(FieldDef).max(40).refine((l) => new Set(l.map((f) => f.key)).size === l.length, 'Two fields have the same key').optional();
 export const CustomFieldsSetting = z.object(Object.fromEntries(CUSTOM_ENTITIES.map((e) => [e, FieldList])) as Record<CustomEntity, typeof FieldList>);
 export type CustomFieldsSetting = z.infer<typeof CustomFieldsSetting>;
 /** The fields a record asks for and shows: all but the hidden ones. */

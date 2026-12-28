@@ -75,8 +75,13 @@ export const VOCAB_CONCEPTS = [
   { key: 'admissionNumber', many: 'admissionNumbers', en: ['admission number', 'admission numbers'] },
   { key: 'reportCard', many: 'reportCards', en: ['report card', 'report cards'] },
   { key: 'homework', many: 'homeworks', en: ['homework', 'homework'] },
+  { key: 'unit', many: 'units', en: ['unit', 'units'] },
+  { key: 'topic', many: 'topics', en: ['topic', 'topics'] },
   { key: 'principal', many: 'principals', en: ['principal', 'principals'] },
   { key: 'fees', many: 'feesMany', en: ['fees', 'fees'] },
+  { key: 'subject', many: 'subjects', en: ['subject', 'subjects'] },
+  { key: 'exam', many: 'exams', en: ['exam', 'exams'] },
+  { key: 'bus', many: 'buses', en: ['bus', 'buses'] },
 ] as const;
 export type VocabConcept = (typeof VOCAB_CONCEPTS)[number]['key'];
 /** One word, as the school writes it: singular and plural. */
@@ -110,6 +115,40 @@ function caseFor(word: string, upper: boolean, lang: string): string {
   const first = word[0]!, rest = word.slice(1);
   if (upper) return first.toLocaleUpperCase(lang) + rest;
   return rest && rest === rest.toLocaleUpperCase(lang) && rest !== rest.toLocaleLowerCase(lang) ? word : first.toLocaleLowerCase(lang) + rest;
+}
+
+// The endings Gujarati and Marathi write onto a word ("બસમાં", "बसला"): the word before one is still that word.
+// shortcut: a word whose stem changes before its ending (शिक्षक → शिक्षकांना) keeps Tangent's; give the text a {@word} where it matters.
+const ENDINGS: Record<string, string[]> = {
+  gu: ['ના', 'ની', 'નો', 'નું', 'નાં', 'ને', 'માં', 'થી', 'એ', 'માંથી', 'વાળા'],
+  mr: ['ला', 'ने', 'चा', 'ची', 'चे', 'च्या', 'त', 'तून', 'मध्ये', 'मधून', 'वर', 'साठी', 'बद्दल', 'पासून', 'सोबत'],
+};
+
+/**
+ * The words a school changed in a language, as [pattern, its word], longest first: for the texts that carry no `{@word}`
+ * (the messages Tangent words, the app's texts). The app gets the same patterns with its config, so both read one rule.
+ */
+export function ownWords(lang: string, vocab: Vocabulary | undefined, cat: Catalogue = {}): [string, string][] {
+  if (!Object.keys(vocab?.[lang] ?? {}).length) return [];
+  const usual = wordsFor(lang, undefined, cat), own = wordsFor(lang, vocab, cat);
+  const end = ENDINGS[lang] ? `(?:${ENDINGS[lang].join('|')})?` : '';
+  return VOCAB_CONCEPTS.flatMap((c) => [c.key, c.many]).filter((k) => usual[k] !== own[k])
+    .filter((k, i, all) => all.findIndex((x) => usual[x] === usual[k]) === i)
+    .sort((a, b) => usual[b]!.length - usual[a]!.length)
+    .map((k) => {
+      const w = usual[k]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), up = w[0]!.toLocaleUpperCase(lang);
+      return [`(?<![\\p{L}\\p{M}\\p{N}_@{])${up === w[0] ? w[0] : `[${up}${w[0]}]`}${w.slice(1)}(?=${end}(?![\\p{L}\\p{M}\\p{N}_]))`, own[k]!];
+    });
+}
+/** A text in the school's words; what it fills in (`{name}`) is never touched. */
+export const inOwnWords = (text: string, words: [string, string][], lang: string): string =>
+  words.reduce((s, [re, word]) => s.replace(new RegExp(re, 'gu'), (m) => caseFor(word, m[0] !== m[0]!.toLocaleLowerCase(lang), lang)), text);
+
+/** The words the admin's texts write out plainly; every other one is a `{@word}` there, and written out only where it means something else. */
+const PLAIN: VocabConcept[] = ['subject', 'exam', 'bus'];
+export function plainWords(lang: string, vocab: Vocabulary | undefined, cat: Catalogue = {}): [string, string][] {
+  const own = vocab?.[lang] ?? {};
+  return ownWords(lang, { [lang]: Object.fromEntries(PLAIN.flatMap((k) => (own[k] ? [[k, own[k]]] : []))) }, cat);
 }
 
 const pluralRules = new Map<string, Intl.PluralRules>();
@@ -216,12 +255,14 @@ export function formatMessage(msg: string, params: Params = {}, lang = 'en', wor
 export function makeT(lang: string, cat: Catalogue, en: Catalogue, vocab?: Vocabulary): (key: string, params?: Params) => string {
   const words = wordsFor(lang, vocab, cat);
   const nf = new Intl.NumberFormat(lang);
+  const plain = plainWords(lang, vocab, cat);
+  const enWords = lang === 'en' ? words : wordsFor('en', vocab, en), enPlain = lang === 'en' ? plain : plainWords('en', vocab, en);
   return (key, params) => {
     const own = cat[key];
     // A key missing in the person's language reads in English, with English words, rather than as a key.
-    if (own !== undefined) return formatMessage(own, params, lang, words, (n) => nf.format(n));
+    if (own !== undefined) return formatMessage(inOwnWords(own, plain, lang), params, lang, words, (n) => nf.format(n));
     const msg = en[key];
-    return msg === undefined ? key : formatMessage(msg, params, 'en', lang === 'en' ? words : wordsFor('en', vocab, en), (n) => nf.format(n));
+    return msg === undefined ? key : formatMessage(inOwnWords(msg, enPlain, 'en'), params, 'en', enWords, (n) => nf.format(n));
   };
 }
 
@@ -240,7 +281,7 @@ export function readingLocale(lang: string, schoolLocale: string, country: strin
  * gettext-style, so it reads in the reader's language wherever it is shown. The web apps and the server each say where the
  * reader's language and its catalogue come from (`setTextSource`); without one, the English shows.
  */
-type TextSource = () => { lang: string; cat: Catalogue; words?: Record<string, string> } | undefined;
+type TextSource = () => { lang: string; cat: Catalogue; words?: Record<string, string>; plain?: [string, string][] } | undefined;
 let textSource: TextSource = () => undefined;
 export function setTextSource(fn: TextSource): void {
   textSource = fn;
@@ -253,7 +294,8 @@ export function tx(english: string, params?: Params): string {
   if (!s) return params || english.includes('{@') ? formatMessage(english, params, 'en', (englishWords ??= wordsFor('en', undefined))) : english;
   const own = s.cat[english];
   // A text with no translation reads in English, with the school's English words.
-  return formatMessage(own ?? english, params, own === undefined ? 'en' : s.lang, own === undefined && s.lang !== 'en' ? wordsFor('en', undefined) : s.words);
+  const said = own ?? (s.lang === 'en' ? english : undefined);
+  return formatMessage(said === undefined ? english : inOwnWords(said, s.plain ?? [], s.lang), params, own === undefined ? 'en' : s.lang, own === undefined && s.lang !== 'en' ? wordsFor('en', undefined) : s.words);
 }
 
 /** A long text the school can rewrite (a letter, the privacy notice): translated while it is Tangent's own, else exactly as written. */

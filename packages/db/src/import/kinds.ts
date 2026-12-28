@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { createHash } from 'node:crypto';
-import { type AttendanceMark, type AttendanceMarkDef, PRESENT_MARKS, usesMark, itemName, classKey, classParts, gradeChoices, gradeName, gradeOfName, PAY_METHODS, ROLE_TEMPLATES, PERIOD_KINDS, PERMISSION_CATALOG, WEEKDAYS, fmtMoney, schoolInstant, schoolToday, schoolZone, phoneProblem, schoolCountry, toE164, listKey, keepStandardFields, tx, type ListItem, composeName, feeHeadStem } from '@tangent/contracts';
+import { admissionStages, type AttendanceMark, type AttendanceMarkDef, PRESENT_MARKS, usesMark, itemName, classKey, classParts, gradeChoices, gradeName, gradeOfName, PAY_METHODS, ROLE_TEMPLATES, PERIOD_KINDS, PERMISSION_CATALOG, WEEKDAYS, fmtMoney, schoolInstant, schoolToday, schoolZone, phoneProblem, schoolCountry, toE164, listKey, keepStandardFields, tx, type ListItem, type SyllabusState, composeName, feeHeadStem } from '@tangent/contracts';
 import { newId } from '../ids.js';
 import { savedSetting, seriesFrom } from '../numbers.js';
 
@@ -627,8 +627,7 @@ type AdmissionLookups = { named: Grades; known: Map<string, string>; stages: Map
 const admissions = kind<AdmissionLookups>({
   async load(db) {
     const { rows } = await db.query<{ id: string; child_name: string; phone: string }>('select id, child_name, phone from enquiries');
-    const own = await savedSetting(db, 'admissions.stages');
-    const all = [{ key: 'enquiry', name: 'Enquiry' }, ...own, { key: 'enrolled', name: 'Enrolled' }, { key: 'declined', name: 'Declined' }];
+    const all = [...admissionStages(await savedSetting(db, 'admissions.stages')), { key: 'declined', name: 'Declined' }];
     return {
       named: await gradeNames(db),
       known: new Map(rows.map((r) => [`${norm(r.child_name)}|${digits(r.phone)}`, r.id])),
@@ -1023,6 +1022,82 @@ const diary = kind<DiaryLookups>({
   },
 });
 
+const noteId = (studentId: string, kind: string, text: string) => `hln_imp_${createHash('md5').update(`${studentId}|${kind}|${lc(text)}`).digest('hex').slice(0, 20)}`;
+const healthNotes = kind<{ students: Map<string, { id: string }>; kinds: { key: string; name: string }[]; had: Set<string> }>({
+  async load(db) {
+    const saved = await savedSetting(db, 'health.kinds');
+    return { students: await studentMap(db), kinds: saved, had: new Set((await db.query<{ id: string }>('select id from health_notes')).rows.map((r) => r.id)) };
+  },
+  check(r, l) {
+    const s = l.students.get(lc(r.admission_no!)), k = r.kind?.trim() ? listKey(l.kinds, r.kind) : l.kinds[0]!.key;
+    const errors = [...needStudent(l.students, r.admission_no!), ...(!k ? [tx('Kind is one of the school’s: {names}.', { names: l.kinds.map((x) => x.name).join(', ') })] : []), ...(r.text!.trim().length > 200 ? [tx('Keep it under 200 characters.')] : [])];
+    return ok(`${lc(r.admission_no!)}|${k}|${lc(r.text!)}`, errors, !!s && !!k && l.had.has(noteId(s.id, k, r.text!)));
+  },
+  writes: (rows, l) => [{ table: 'health_notes', pk: ['id'], cols: ['action'], rows: rows.map((r) => {
+    const sid = l.students.get(lc(r.admission_no!))!.id, k = r.kind?.trim() ? listKey(l.kinds, r.kind)! : l.kinds[0]!.key;
+    return { id: noteId(sid, k, r.text!), student_id: sid, kind: k, text: r.text!.trim(), action: (r.action ?? '').trim().slice(0, 500) };
+  }) }],
+  totals: (rows) => [{ label: tx('Children'), value: String(new Set(rows.map((r) => lc(r.admission_no!))).size) }],
+  async export(db) {
+    return (await db.query<Row>('select s.admission_no, n.kind, n.text, n.action from health_notes n join students s on s.id = n.student_id order by s.admission_no, n.created_at')).rows;
+  },
+});
+
+const stockItems = kind<{ ids: Map<string, string>; kinds: ListItem[] }>({
+  async load(db) {
+    const saved = await savedSetting(db, 'inventory.kinds');
+    return { ids: new Map((await db.query<{ id: string; name: string }>('select id, name from stock_items')).rows.map((r) => [lc(r.name), r.id])), kinds: saved };
+  },
+  check(r, l) {
+    const errors = [...([r.qty, r.low_at].some((x) => x?.trim() && (whole(x) === null || whole(x)! < 0)) ? [tx('In stock and Low at are whole numbers, like 40.')] : []), ...(r.price?.trim() && money(r.price) === null ? [tx('Price is an amount, like 250.')] : []),
+      ...(r.kind?.trim() && !listKey(l.kinds, r.kind) ? [tx('Kind is one of the school’s: {names}.', { names: l.kinds.map((x) => x.name).join(', ') })] : [])];
+    return ok(lc(r.name!), errors, l.ids.has(lc(r.name!)));
+  },
+  // The count is one opening line, so importing the file again corrects it instead of adding to it.
+  writes: (rows, l) => {
+    const id = (r: Row) => l.ids.get(lc(r.name!)) ?? `stk_imp_${createHash('md5').update(lc(r.name!)).digest('hex').slice(0, 20)}`;
+    return [{ table: 'stock_items', pk: ['id'], cols: ['kind', 'unit', 'price', 'low_at'], rows: rows.map((r) => ({ id: id(r), name: r.name!.trim(), kind: (r.kind?.trim() && listKey(l.kinds, r.kind)) || '', unit: (r.unit ?? '').trim(), price: r.price?.trim() ? money(r.price) ?? 0 : 0, low_at: r.low_at?.trim() ? whole(r.low_at) ?? 0 : 0 })) },
+      { table: 'stock_moves', pk: ['id'], cols: ['qty'], rows: rows.filter((r) => r.qty?.trim()).map((r) => ({ id: `${id(r)}_open`, item_id: id(r), qty: whole(r.qty!) ?? 0, note: '' })) }];
+  },
+  totals: (rows) => [{ label: tx('Items'), value: String(rows.length) }, { label: tx('Pieces'), value: String(rows.reduce((n, r) => n + (r.qty?.trim() ? whole(r.qty) ?? 0 : 0), 0)) }],
+  async export(db) {
+    return (await db.query<Row>(`select i.name, i.kind, i.unit, case when i.price = 0 then '' else i.price::float8::text end as price, coalesce((select sum(m.qty) from stock_moves m where m.item_id = i.id), 0)::text as qty, i.low_at::text from stock_items i where i.active order by i.name`)).rows;
+  },
+});
+
+type SyllabusLookups = { classes: Map<string, ClassRow>; subjects: Map<string, SubjectRow>; states: SyllabusState[]; year: string | null; here: Map<string, string>; last: number };
+const topicKey = (classId: string, subjectId: string, unit: string | undefined, title: string) => `${classId}|${subjectId}|${norm(unit ?? '')}|${norm(title)}`;
+const syllabus = kind<SyllabusLookups>({
+  async load(db) {
+    const x = (await db.query<{ id: string; class_id: string; subject_id: string; unit: string; title: string; position: number }>('select x.id, class_id, subject_id, unit, title, position from syllabus_topics x join academic_years y on y.id = x.year_id where y.current')).rows;
+    return { classes: await classMap(db), subjects: await subjectMap(db), states: await savedSetting(db, 'syllabus.states'), year: (await db.query<{ id: string }>('select id from academic_years where current')).rows[0]?.id ?? null,
+      here: new Map(x.map((r) => [topicKey(r.class_id, r.subject_id, r.unit, r.title), r.id])), last: Math.max(0, ...x.map((r) => r.position)) };
+  },
+  check(r, l) {
+    const cls = l.classes.get(classKey(r.class!)), sub = l.subjects.get(norm(r.subject!)), state = r.state?.trim() ? listKey(l.states, r.state) : '';
+    const bad = [r.from, r.to, r.done_on].some((d) => d?.trim() && !isoDay(d));
+    const from = r.from ? isoDay(r.from) : null, to = r.to ? isoDay(r.to) : null;
+    const errors = [...(bad ? [tx('Write the days as 2026-10-05 or 05/10/2026.')] : []), ...(!l.year ? [tx('Add the school year first, in Academic year.')] : []),
+      ...(!cls ? [tx('Class “{class}” is not set up: import classes first.', { class: r.class })] : []), ...(!sub ? [tx('Subject “{subject}” is not set up: import subjects first.', { subject: r.subject })] : []),
+      ...(from && to && to < from ? [tx('It ends before it starts')] : []), ...(state === undefined || state === null ? [tx('State is one of the school’s: {names}.', { names: l.states.map((x) => x.name).join(', ') })] : []),
+      ...(r.topic!.trim().length > 160 ? [tx('Keep a topic under 160 characters.')] : []), ...((r.unit ?? '').trim().length > 80 ? [tx('Keep a unit’s name under 80 characters.')] : []), ...((r.detail ?? '').trim().length > 1000 ? [tx('Keep the details under 1,000 characters.')] : [])];
+    const key = cls && sub ? topicKey(cls.id, sub.id, r.unit, r.topic!) : `${r.class}|${r.subject}|${r.unit}|${r.topic}`;
+    return ok(key, errors, l.here.has(key));
+  },
+  // A topic already here gets the file's plan; how far it was taught stays as the teacher marked it.
+  writes: (rows, l) => [{ table: 'syllabus_topics', pk: ['id'], cols: ['detail', 'planned_from', 'planned_to', 'updated_at'], rows: rows.map((r, i) => {
+    const cls = l.classes.get(classKey(r.class!))!, sub = l.subjects.get(norm(r.subject!))!, s = l.states.find((x) => x.key === (r.state?.trim() ? listKey(l.states, r.state) : ''));
+    const id = l.here.get(topicKey(cls.id, sub.id, r.unit, r.topic!));
+    return { id: id ?? newId('syl'), year_id: l.year, class_id: cls.id, subject_id: sub.id, unit: (r.unit ?? '').trim(), title: r.topic!.trim(), detail: (r.detail ?? '').trim(), planned_from: r.from ? isoDay(r.from) : null, planned_to: r.to ? isoDay(r.to) : null,
+      position: l.last + i + 1, state: s && s.means !== 'none' ? s.key : null, done_on: s?.means === 'done' ? (r.done_on && isoDay(r.done_on)) || schoolToday() : null, updated_at: new Date().toISOString() };
+  }) }],
+  totals: (rows) => [{ label: tx('Topics'), value: String(rows.length) }, { label: tx('Classes'), value: String(new Set(rows.map((r) => classKey(r.class!))).size) }],
+  async export(db) {
+    return (await db.query<Row>(`select c.name as class, sb.name as subject, x.unit, x.title as topic, x.detail, coalesce(x.planned_from::text, '') as "from", coalesce(x.planned_to::text, '') as "to", coalesce(x.state, '') as state, coalesce(x.done_on::text, '') as done_on
+      from syllabus_topics x join academic_years y on y.id = x.year_id and y.current join classes c on c.id = x.class_id join subjects sb on sb.id = x.subject_id order by c.grade, c.section, sb.name, x.planned_from nulls last, x.position`)).rows;
+  },
+});
+
 type LoanLookups = { students: Map<string, { id: string }>; loans: Map<string, string>; books: Map<string, string | null>; copies: Map<string, number>; open: { key: string; book: string }[] };
 const libraryLoans = kind<LoanLookups>({
   async load(db) {
@@ -1288,5 +1363,5 @@ function matchFamily(r: Row, waiting: Waiting[]): Waiting[] {
 }
 
 export const KINDS: Record<string, Impl<never>> = {
-  years, terms, reporting_periods: reportingPeriods, holidays, subjects, classes, class_subjects: classSubjects, options, student_options: studentOptions, periods, staff, students, admissions, fee_heads: feeHeads, fee_structures: feeStructures, fee_dues: feeDues, payments, attendance, marks, homework, diary, timetable, library_loans: libraryLoans, library_books: libraryBooks, transport_routes: transportRoutes, transport, contacts, leave_balances: leaveBalances, pickup_people: pickupPeople,
+  years, terms, reporting_periods: reportingPeriods, holidays, subjects, classes, class_subjects: classSubjects, options, student_options: studentOptions, periods, staff, students, admissions, fee_heads: feeHeads, fee_structures: feeStructures, fee_dues: feeDues, payments, attendance, marks, homework, health_notes: healthNotes, stock_items: stockItems, syllabus, diary, timetable, library_loans: libraryLoans, library_books: libraryBooks, transport_routes: transportRoutes, transport, contacts, leave_balances: leaveBalances, pickup_people: pickupPeople,
 } as unknown as Record<string, Impl<never>>;

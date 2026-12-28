@@ -4,7 +4,7 @@ import { phoneProblem } from './phones.js';
 import { formatProblem } from './formats.js';
 import { RESERVED_SLUGS, SLUG_RE } from './common.js';
 import type { Limits, ModuleDates } from './config.js';
-import type { PackGiven } from './packs.js';
+import { DEFAULT_SCHOOL_TYPE, TypeClass, type PackGiven } from './school-types.js';
 import { SCHOOL_AUDIT_WORDS } from './audit-words.js';
 import { isLanguage, localized, localizedLabels } from './i18n.js';
 
@@ -151,10 +151,14 @@ export const SchoolDetailsPatch = z.object({
   contract: SchoolContract.default({ currency: '', rate: null, perStudentYear: null, endsOn: null, noticeDays: 60 }),
   /** The region (a cell's region) the school's data must stay in; empty: anywhere. */
   residency: z.string().trim().max(40).default(''),
+  /** The owner's group of schools, by name: schools of one group see each other in Branches. Empty: none. */
+  group: z.string().trim().max(60).default(''),
 });
 export type SchoolDetailsPatch = z.infer<typeof SchoolDetailsPatch>;
 
 export const WizardBasics = z.object({
+  /** What kind of school it is (school-types.ts): fills in the steps after it. */
+  schoolType: z.string().min(1, 'Choose what kind of school it is').max(24).default(DEFAULT_SCHOOL_TYPE),
   name: z.string().trim().min(3, 'Enter the school’s full name').max(80),
   shortName: z.string().trim().min(2, 'Enter a short name').max(20),
   slug: Slug,
@@ -184,9 +188,14 @@ export const WizardBasics = z.object({
 export const WizardPlan = z.object({
   plan: z.string().min(1, 'Choose a plan'),
   modules: z.array(z.string()).min(1, 'Switch on at least one module'),
+  /** Features switched on or off for this school, over the plan's. */
+  features: z.record(z.string(), z.boolean()).default({}),
   locks: z.array(z.string()).default([]),
   students: z.number().int().min(1).max(20000).default(500),
 });
+
+/** The classes it opens with, each with how many sections (0: not opened). */
+export const WizardClasses = z.object({ rows: z.array(TypeClass).max(30).default([]) });
 
 /** A logo image as the console sends it: PNG or JPEG, base64, at most 2 MB once decoded. */
 /** An image Tangent keeps for a school: its logo, or the head's signature for documents. */
@@ -216,6 +225,9 @@ export const WizardAdmin = z.object({
   name: z.string().trim().min(2, 'Enter the admin’s name').max(80),
   email: z.string().trim().email('Enter a valid email'),
   phone: z.string().trim().min(8, 'Enter a phone number').max(20),
+  /** How they are written in the staff list; empty: the school type's. */
+  designation: z.string().trim().max(40).default(''),
+  department: z.string().trim().max(40).default(''),
   invite: z.enum(['sms', 'email', 'both']).default('both'),
   roles: z.array(z.string()).default(['principal']),
 });
@@ -225,17 +237,20 @@ export const WizardData = z.object({ start: z.enum(['empty', 'import']).default(
 export const WizardPayload = z.object({
   basics: WizardBasics,
   plan: WizardPlan,
+  classes: WizardClasses.default({ rows: [] }),
   branding: WizardBranding,
   placement: WizardPlacement,
   admin: WizardAdmin,
   data: WizardData,
+  /** What the starter packs set that this school starts without or with another value, chosen on the review page. */
+  settings: z.record(z.string(), z.unknown()).default({}),
 }).superRefine((p, ctx) => {
   const bad = p.admin.phone && phoneProblem(p.admin.phone, p.basics.country);
   if (bad) ctx.addIssue({ code: 'custom', path: ['admin', 'phone'], message: bad });
 });
 export type WizardPayload = z.infer<typeof WizardPayload>;
 
-export const WIZARD_STEPS = ['basics', 'plan', 'branding', 'placement', 'admin', 'data'] as const;
+export const WIZARD_STEPS = ['basics', 'plan', 'classes', 'branding', 'placement', 'admin', 'data'] as const;
 export type WizardStepKey = (typeof WIZARD_STEPS)[number];
 
 /** A wizard draft as it is saved, part way through: its own name, the step reached and what is typed so far. */
@@ -250,7 +265,7 @@ export interface WizardDraftRow {
   id: string;
   name: string;
   step: number;
-  data: Partial<Record<WizardStepKey, unknown>>;
+  data: Partial<Record<WizardStepKey | 'settings', unknown>>;
   updatedBy: string;
   updatedAt: string;
 }
@@ -306,6 +321,8 @@ export interface SchoolRow {
   region: string;
   /** The school's country (ISO 3166-1), copied from its settings. */
   country: string;
+  /** The kind of school it was set up as (school-types.ts). */
+  schoolType: string;
   versions: { api: string; admin: string; app: string };
   configVersion: number;
   students: number;
@@ -325,6 +342,8 @@ export interface SchoolDetail extends SchoolRow {
   board: string;
   contract: SchoolContract;
   residency: string;
+  /** The owner's group and the other schools in it. */
+  group: { name: string; schools: string[] };
   entitlement: {
     plan: string;
     /** As granted (with what they need), before dates are applied. */
@@ -389,6 +408,8 @@ export interface PackPart { group: string; label: string; changes: { key: string
 export const PackApply = z.object({
   country: z.string().regex(/^[A-Z]{2}$/),
   curriculum: z.string().max(40).default(''),
+  /** The kind of school (school-types.ts); empty: as it is now. */
+  type: z.string().max(24).default(''),
   groups: z.array(z.string().min(1).max(40)).min(1, 'Choose a part to re-apply').max(40),
   /** The settings the school changed itself that are to be replaced too; every other one it changed is left as it is. */
   replace: z.array(z.string().min(1).max(80)).max(400).default([]),
@@ -839,7 +860,7 @@ export type ConfigPatch = z.infer<typeof ConfigPatch>;
 export const RoleDefSave = z.object({
   name: z.string().trim().min(2, 'Give the role a name').max(40),
   description: z.string().trim().max(160).default(''),
-  permissions: z.array(z.string()).max(60),
+  permissions: z.array(z.string()).max(200),
 });
 export type RoleDefSave = z.infer<typeof RoleDefSave>;
 

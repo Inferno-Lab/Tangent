@@ -8,7 +8,7 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-04-01'
 
 // ── Files ─────────────────────────────────────────────────────────────────────
 
-export const FILE_KINDS = ['photo_zip', 'homework_submission', 'homework_attachment', 'notice_attachment', 'chat', 'student_photo', 'student_document', 'logo', 'gallery', 'receipt', 'report_card', 'staff_photo', 'visitor_photo', 'pickup_photo', 'diary_attachment', 'leave_attachment'] as const;
+export const FILE_KINDS = ['photo_zip', 'homework_submission', 'homework_attachment', 'notice_attachment', 'chat', 'student_photo', 'student_document', 'logo', 'gallery', 'receipt', 'report_card', 'staff_photo', 'visitor_photo', 'pickup_photo', 'diary_attachment', 'leave_attachment', 'syllabus_attachment', 'daily_photo', 'observation_photo', 'health_photo', 'centre_paper', 'committee_paper'] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
 
 export const FileStart = z.object({
@@ -17,19 +17,26 @@ export const FileStart = z.object({
   name: z.string().trim().min(1).max(200),
   mime: z.string().min(3).max(100),
   bytes: z.number().int().min(1),
+  /** Which of the papers the school asks for this is (a student's document). */
+  doc: z.string().trim().max(40).optional(),
 });
 export type FileStart = z.infer<typeof FileStart>;
 
 export interface FileRow { id: string; kind: FileKind; ownerId: string | null; name: string; mime: string; bytes: number;
   /** Its small copy (a photo's), once one was made. */
-  thumbId?: string | null; status: 'uploading' | 'pending' | 'clean' | 'infected'; width: number | null; height: number | null; createdAt: string }
+  thumbId?: string | null;
+  /** Which paper it is (students.documents, or a stage's document), '' when nothing says. */
+  doc: string;
+  status: 'uploading' | 'pending' | 'clean' | 'infected'; width: number | null; height: number | null; createdAt: string }
 export interface FileUpload { fileId: string; upload: { url: string; method: 'PUT'; headers: Record<string, string> } }
 
 // ── Refunds and reconciliation ────────────────────────────────────────────────
 
 export const RefundRequest = z.object({ paymentId: z.string().min(1), amount: Money(), reason: z.string().trim().min(3, 'Say why, in a few words.').max(200) });
 export type RefundRequest = z.infer<typeof RefundRequest>;
-export interface RefundRow { id: string; paymentId: string; receiptNo: string; student: string; amount: number; reason: string; status: 'requested' | 'sent' | 'done' | 'failed' | 'rejected'; requestedBy: string | null; approvedBy: string | null; error: string | null; createdAt: string; decisionNote: string }
+export interface RefundRow { id: string; paymentId: string; receiptNo: string; student: string; amount: number; reason: string; status: 'requested' | 'sent' | 'done' | 'failed' | 'rejected'; requestedBy: string | null; approvedBy: string | null; error: string | null; createdAt: string; decisionNote: string;
+  /** This person asked for it; `alone`: nobody else could decide it, so they do, with their password. */
+  mine: boolean; alone?: boolean }
 export interface ReconRow { id: string; day: string; providerPaymentId: string; providerAmount: number | null; receiptAmount: number | null; problem: string; resolved: boolean; note: string }
 export interface OnlinePaymentRow { id: string; receiptNo: string; student: string; title: string; amount: number; refunded: number; paidOn: string; method: string; providerPaymentId: string }
 
@@ -231,7 +238,7 @@ export interface TransportView { routes: BusRouteRow[]; riders: RiderRow[]; /** 
 
 export const AlbumInput = z.object({ title: z.string().trim().min(2, 'Give the album a title.').max(80), classId: z.string().nullable().default(null), eventId: z.string().nullable().default(null) });
 export type AlbumInput = z.infer<typeof AlbumInput>;
-export interface AlbumRow { id: string; title: string; classId: string | null; className: string | null; eventId: string | null; published: boolean; photos: number; coverFileId: string | null; createdAt: string }
+export interface AlbumRow { id: string; title: string; classId: string | null; className: string | null; eventId: string | null; published: boolean; photos: number; /** How many of them are videos. */ videos: number; coverFileId: string | null; createdAt: string }
 export interface PhotoRow extends FileRow { students: { id: string; name: string; consent: boolean | null }[] }
 export const PhotoTags = z.object({ studentIds: z.array(z.string()).max(60) });
 /** A photo a family reported from the app, waiting for someone to keep it or take it down. */

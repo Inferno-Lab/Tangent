@@ -17,7 +17,7 @@ import {
   type Vocabulary,
   ownText, textLang, tx,
 } from '@tangent/contracts';
-import { APP_CATALOG, APP_ROLES, activeFeatures, activeModules, adminMenu, hasKey, moduleByKey, type AppRole } from './modules.js';
+import { APP_CATALOG, APP_ROLES, activeFeatures, activeModules, adminMenu, moduleByKey, pieceOn, type AppRole } from './modules.js';
 
 /** Layer 1: platform defaults, taken from the schema so there is one source. */
 export function platformDefaults(): Record<string, unknown> {
@@ -82,7 +82,7 @@ export function resolveConfig({ settings, entitlement, audience, flags, live = t
   const saved = (merged['app.layout'] ?? {}) as Partial<Record<AppRole, AppLayout>>;
   const layout = Object.fromEntries(APP_ROLES.map((role) => {
     const pick = (slot: 'dock' | 'home' | 'quick') => {
-      const allowed = new Set(APP_CATALOG[slot].filter((c) => c.roles.includes(role) && enabled.includes(c.module) && hasKey(has, c.feature)).map((c) => c.key));
+      const allowed = new Set(APP_CATALOG[slot].filter((c) => c.roles.includes(role) && pieceOn(c, has)).map((c) => c.key));
       return (saved[role]?.[slot] ?? []).filter((k) => allowed.has(k));
     };
     return [role, { dock: pick('dock'), home: pick('home'), quick: pick('quick') }];

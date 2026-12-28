@@ -63,6 +63,8 @@ export interface StorageAdapter {
   presignGet(c: Ctx, key: string, seconds: number, filename?: string): Promise<string>;
   put(c: Ctx, key: string, body: Buffer, mime: string): Promise<void>;
   get(c: Ctx, key: string): Promise<Buffer>;
+  /** Its size and first bytes, without reading the rest (a video is too big to hold). */
+  peek(c: Ctx, key: string): Promise<{ bytes: number; start: Buffer }>;
   remove(c: Ctx, key: string): Promise<void>;
   usage(c: Ctx, prefix: string): Promise<number>;
 }

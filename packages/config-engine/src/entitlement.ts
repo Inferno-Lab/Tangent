@@ -65,3 +65,9 @@ export function catalogueName(key: string): string {
   const f = featureByKey(key);
   return f ? `${moduleByKey(f.module)?.name ?? f.module}: ${f.name}` : moduleByKey(key)?.name ?? key;
 }
+
+/** A feature as the console lists it, with what it stands on: “The month’s bill on the family’s fees (needs Fees)”. */
+export function featureTitle(key: string): string {
+  const f = featureByKey(key);
+  return f?.needs ? `${f.name} (needs ${featureByKey(f.needs)?.name ?? moduleByKey(f.needs)?.name ?? f.needs})` : f?.name ?? key;
+}

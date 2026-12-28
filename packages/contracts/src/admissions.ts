@@ -4,14 +4,12 @@ import { isLanguage } from './i18n.js';
 import { itemName, ListItem } from './lists.js';
 
 /**
- * The school's own admission stages between an enquiry and enrolment (§4.2): any number, any names. Each says what it
- * needs: a day (a test, an interview, a visit), a score, documents to collect, and whether the family is told on reaching
- * it. "enquiry" is where every child starts, "enrolled" and "declined" where they end; those three are not the school's.
+ * The school's admission stages (§4.2): any number, any names. Each says what it needs: a day (a test, an interview, a
+ * visit), a score, documents to collect, and whether the family is told on reaching it. "enquiry" is where every child
+ * starts and "enrolled" where they end: the school names those two as it likes but has both; "declined" is a way out, not a stage.
  */
-export const FIXED_STAGES = ['enquiry', 'enrolled', 'declined'] as const;
-
 export const AdmissionStage = z.object({
-  key: z.string().regex(/^[a-z0-9_-]{1,24}$/, 'Use letters, numbers and dashes').refine((k) => !(FIXED_STAGES as readonly string[]).includes(k), 'That name is kept for the start and the end'),
+  key: z.string().regex(/^[a-z0-9_-]{1,24}$/, 'Use letters, numbers and dashes').refine((k) => k !== 'declined', 'That name is kept for a child who is not taken'),
   name: z.string().trim().min(1, 'Name the stage').max(40),
   names: z.record(z.string().refine(isLanguage), z.string().trim().max(40)).optional(),
   hint: z.string().trim().max(80).default(''),
@@ -21,6 +19,8 @@ export const AdmissionStage = z.object({
   scored: z.boolean().default(false),
   /** Documents to collect at this stage; each is ticked when received. */
   documents: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
+  /** Those of the documents without which a child does not move on from this stage. */
+  needed: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
   /** The family hears about it (an offer, an interview invitation). */
   tellFamily: z.boolean().default(false),
   /** Reaching it gives the child a seat (an offer): it counts against the grade's seats, and starts the time to accept. */
@@ -39,12 +39,39 @@ export const AdmissionStages = z.preprocess(
   // A list saved before stages took seats reads its "offer" stage as the one that does.
   (v) => (Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? DEFAULT_ADMISSION_STAGES.find((d) => d.key === x) ?? { key: x, name: x }
     : x && typeof x === 'object' && (x as { key?: string }).key === 'offer' && (x as { takesSeat?: boolean }).takesSeat === undefined ? { ...x, takesSeat: true } : x)) : v),
-  z.array(AdmissionStage).max(10, 'At most ten stages')
+  z.array(AdmissionStage).max(12, 'At most ten stages between the first and the last')
     .refine((l) => new Set(l.map((s) => s.key)).size === l.length, 'Each stage needs its own name'),
 );
 
+/** The first and the last stage as Tangent names them, until the school does. */
+export const ADMISSION_ENDS: { enquiry: AdmissionStage; enrolled: AdmissionStage } = {
+  enquiry: { key: 'enquiry', name: 'Enquiry', hint: 'Asked about a seat', needsDate: false, scored: false, documents: [], tellFamily: false, takesSeat: false },
+  enrolled: { key: 'enrolled', name: 'Enrolled', hint: 'Now a student', needsDate: false, scored: false, documents: [], tellFamily: false, takesSeat: false },
+};
+const isEnd = (s: AdmissionStage): boolean => s.key === 'enquiry' || s.key === 'enrolled';
+
+/**
+ * Every stage of a school from its saved setting, the first and the last among them, in order. What a stage in between can ask
+ * and an end cannot (a day, a score, a seat) is off there; the papers a child is enrolled with are `students.documents`.
+ */
+export function admissionStages(raw: unknown): AdmissionStage[] {
+  const parsed = AdmissionStages.safeParse(raw ?? DEFAULT_ADMISSION_STAGES);
+  const own = parsed.success ? parsed.data : DEFAULT_ADMISSION_STAGES;
+  const plain = { needsDate: false, scored: false, takesSeat: false };
+  return [{ ...ADMISSION_ENDS.enquiry, ...own.find((s) => s.key === 'enquiry'), ...plain, tellFamily: false }, ...own.filter((s) => !isEnd(s)),
+    { ...ADMISSION_ENDS.enrolled, ...own.find((s) => s.key === 'enrolled'), ...plain, documents: [], needed: [] }];
+}
+/** The stages between the first and the last. */
+export const middleStages = (stages: readonly AdmissionStage[]): AdmissionStage[] => stages.filter((s) => !isEnd(s));
+
+/** The documents still missing before a child may move to a stage: the needed ones of every stage before it. */
+export function papersMissing(stages: readonly AdmissionStage[], to: string, docs: Readonly<Record<string, unknown>>): string[] {
+  const at = stages.findIndex((s) => s.key === to);
+  return at < 0 ? [] : [...new Set(stages.slice(0, at).flatMap((s) => (s.needed ?? []).filter((d) => s.documents.includes(d) && !docs[d])))];
+}
+
 /** A stage's name in a language, else the school's own wording. */
-export function stageName(stages: AdmissionStage[], key: string, lang?: string): string {
+export function stageName(stages: readonly AdmissionStage[], key: string, lang?: string): string {
   const s = stages.find((x) => x.key === key);
   return (s && itemName(s, lang)) || key;
 }

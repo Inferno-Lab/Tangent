@@ -13,7 +13,7 @@ export interface ImportColumn {
   /** The only values it takes: the template offers them as a dropdown, and the importer accepts them (and its own variants). */
   options?: readonly string[];
   /** A school list (§3.6.5) the column's values come from: the school's own template offers that list instead of `options`. */
-  list?: 'attendance.statuses' | 'lists.genders' | 'lists.bloodGroups' | 'lists.relationships' | 'fees.categories' | 'library.itemTypes' | 'classes.mediums' | 'classes.subjectKinds' | 'diary.kinds' | 'exams.types' | 'fees.plans' | 'transport.slabs';
+  list?: 'attendance.statuses' | 'lists.genders' | 'lists.bloodGroups' | 'lists.relationships' | 'fees.categories' | 'library.itemTypes' | 'classes.mediums' | 'classes.subjectKinds' | 'diary.kinds' | 'health.kinds' | 'inventory.kinds' | 'syllabus.states' | 'exams.types' | 'fees.plans' | 'transport.slabs';
   /** Other ways the school writes an item of its list (its key, its letter): taken without asking what they mean. */
   takes?: readonly string[];
 }
@@ -93,6 +93,14 @@ export const IMPORT_KINDS: ImportKind[] = localized([
       c('instructions', 'Instructions', 'Questions 1 to 10. Show your working.', { aliases: ['description', 'details', 'note'] }), c('out_of', 'Out of', '20', { aliases: ['max marks', 'maximum marks', 'total marks'] }),
       c('teacher_email', 'Teacher’s email', 'kavita@school.in', { aliases: ['teacher', 'assigned by'] }), c('admission_no', 'Admission number', '2019/0412', { aliases: ['admission no', 'admn no', 'adm no'] }),
       c('handed_on', 'Handed in on', '2026-10-06', { aliases: ['submitted on', 'submission', 'submitted date'] }), c('score', 'Score', '17', { aliases: ['marks', 'marks obtained'] }), c('feedback', 'Feedback', 'Good working.', { aliases: ['remark', 'remarks', 'comment'] })] },
+  { key: 'health_notes', label: 'Allergies and conditions', blurb: 'What every teacher must know about a child: allergies, conditions and what to do.', module: 'health', matchOn: ['admission_no', 'kind', 'text'],
+    columns: [req('admission_no', 'Admission number', 'SV-1042', ['admission no', 'adm no', 'student id', 'gr no']), c('kind', 'Kind', 'Allergy', { aliases: ['type', 'category'], list: 'health.kinds' }), req('text', 'What it is', 'Peanuts', ['allergy', 'condition', 'details']), c('action', 'What to do', 'Call the family at once', { aliases: ['treatment', 'instructions'] })] },
+  { key: 'stock_items', label: 'Stock', blurb: 'Uniforms, books and kits with how many are in stock today.', module: 'inventory', matchOn: ['name'],
+    columns: [req('name', 'Item', 'Summer uniform, size 26', ['item name', 'product']), c('kind', 'Kind', 'Uniform', { aliases: ['category', 'type'], list: 'inventory.kinds' }), c('unit', 'Counted in', 'pieces', { aliases: ['unit'] }), c('price', 'Price', '650', { aliases: ['rate', 'cost', 'mrp'] }), c('qty', 'In stock', '40', { aliases: ['quantity', 'stock', 'opening stock'] }), c('low_at', 'Low at', '5', { aliases: ['reorder level', 'minimum'] })] },
+  { key: 'syllabus', label: 'Syllabus', blurb: 'What each class learns this year, with when each topic is planned. The import adds topics and never marks one as taught unless the file says so.', module: 'syllabus', matchOn: ['class', 'subject', 'unit', 'topic'],
+    columns: [req('class', 'Class', '8 A', ['class name', 'batch', 'standard division']), req('subject', 'Subject', 'Science', ['subject name', 'learning area', 'area']), c('unit', 'Unit', 'Light', { aliases: ['chapter', 'theme', 'unit name'] }),
+      req('topic', 'Topic', 'Reflection and mirrors', ['title', 'lesson', 'name']), c('detail', 'Details', 'Activity 3: a periscope from card.', { aliases: ['description', 'notes', 'activity'] }), c('from', 'Planned from', '2026-07-01', { aliases: ['start', 'planned from', 'start date'] }),
+      c('to', 'Planned to', '2026-07-31', { aliases: ['end', 'planned to', 'end date', 'target date'] }), c('state', 'State', 'Not started', { aliases: ['status'], list: 'syllabus.states' }), c('done_on', 'Done on', '2026-07-24', { aliases: ['completed on', 'taught on'] })] },
   { key: 'diary', label: 'Class diary', blurb: 'What each class did and was told to bring, day by day.', module: 'diary', matchOn: ['date', 'class', 'kind', 'subject', 'text'],
     columns: [req('date', 'Date', '2026-10-05', ['day', 'diary date']), req('class', 'Class', '8 A', ['class name', 'batch', 'standard division']), req('text', 'Entry', 'Bring a torch for Thursday’s science lab.', ['note', 'diary', 'message', 'description']),
       c('kind', 'Kind', 'Note to families', { aliases: ['type', 'category'], list: 'diary.kinds' }), c('subject', 'Subject', 'Science', { aliases: ['subject name'] }), c('teacher_email', 'Teacher’s email', 'kavita@school.in', { aliases: ['teacher', 'written by'] })] },
@@ -121,10 +129,10 @@ export const IMPORT_KINDS: ImportKind[] = localized([
   { key: 'transport', label: 'Bus riders', blurb: 'Which route each student takes, and their stop.', module: 'transport', matchOn: ['admission_no'],
     columns: [req('admission_no', 'Admission number', '2019/0412', ['admission no', 'admn no', 'adm no']), req('route', 'Route', 'Route 4 · Baner', ['route name', 'bus route', 'route no']),
       c('stop', 'Stop', 'Baner Gaon', { aliases: ['stop name', 'pickup point', 'stage'] })] },
-  { key: 'leave_balances', label: 'Staff leave balances', blurb: 'Leave each member of staff has left from the old system, added to this year’s balance.', module: 'staffAttendance', matchOn: ['email', 'type', 'year'],
+  { key: 'leave_balances', label: 'Staff leave balances', blurb: 'Leave each member of staff has left from the old system, added to this year’s balance.', module: 'staffAttendance.leave', matchOn: ['email', 'type', 'year'],
     columns: [req('email', 'Staff email', 'sam.lee@school.org', ['email', 'teacher email', 'staff']), req('type', 'Leave type', 'Casual leave', ['leave', 'leave type']),
       req('days', 'Days', '4.5', ['balance', 'days left', 'opening balance']), c('year', 'Leave year', '', { aliases: ['session', 'academic year'] }), c('note', 'Note', 'From the old system')] },
-  { key: 'pickup_people', label: 'Who may collect each child', blurb: 'The people each family named to collect their child, from the old register.', module: 'visitors', matchOn: ['admission_no', 'name'],
+  { key: 'pickup_people', label: 'Who may collect each child', blurb: 'The people each family named to collect their child, from the old register.', module: 'visitors.pickup', matchOn: ['admission_no', 'name'],
     columns: [req('admission_no', 'Admission number', '2019/0412', ['admission no', 'admn no', 'adm no']), req('name', 'Name', 'Alex Morgan', ['pickup person', 'collector']),
       req('relation', 'Relation', 'Uncle', ['relationship', 'who']), c('phone', 'Phone', '', { aliases: ['mobile', 'contact'] })] },
 ]);

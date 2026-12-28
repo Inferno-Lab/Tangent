@@ -7,6 +7,7 @@ import { IsoDate, type LeavingKind } from './common.js';
 import { CustomValues } from './fields.js';
 import { AddressParts } from './address.js';
 import type { StepDone } from './workflows.js';
+import { PapersGiven } from './student-form.js';
 
 export const AttendanceStatus = z.enum(ATTENDANCE_MARKS);
 export type AttendanceStatus = z.infer<typeof AttendanceStatus>;
@@ -72,6 +73,8 @@ export interface StudentDetail extends StudentRow {
   roll24: (AttendanceStatus | null)[];
   /** The school's own fields (fields.custom.student), by key. */
   custom: CustomValues;
+  /** The papers the school has, by key (students.documents), with the day each came in: a file, or one seen on paper. */
+  papers: Record<string, string>;
   addressParts: AddressParts;
   gender: string | null;
   givenName: string | null;
@@ -217,7 +220,7 @@ export const SecondParent = z.object({
   relation: z.string().trim().max(30).optional(),
 });
 export type SecondParent = z.infer<typeof SecondParent>;
-export const StudentCreate = z.object({
+const StudentNew = z.object({
   ...StudentFields,
   // The full name, or a given and a family name to make it from.
   name: StudentFields.name.optional(),
@@ -229,10 +232,15 @@ export const StudentCreate = z.object({
   guardianRelation: z.string().trim().max(30).optional(),
   /** The other parent, where the family gives both at admission. */
   second: SecondParent.optional(),
-}).refine((b) => !!b.name || (!!b.givenName && !!b.familyName), { message: 'Enter the full name, or the given and family names', path: ['name'] });
+  ...PapersGiven,
+});
+export const StudentCreate = StudentNew.refine((b) => !!b.name || (!!b.givenName && !!b.familyName), { message: 'Enter the full name, or the given and family names', path: ['name'] });
 export type StudentCreate = z.infer<typeof StudentCreate>;
+/** An application becomes a student: the class and birthday, and whatever else of the record the office fills in as it does. */
+export const EnquiryEnrol = StudentNew.partial().required({ classId: true, dob: true });
+export type EnquiryEnrol = z.infer<typeof EnquiryEnrol>;
 /** Changes to a student's own record; a change of class keeps their marks and attendance. */
-export const StudentPatch = z.object(StudentFields).partial();
+export const StudentPatch = z.object({ ...StudentFields, papers: z.record(z.string().trim().min(1).max(40), z.boolean()) }).partial();
 export type StudentPatch = z.infer<typeof StudentPatch>;
 /** What on a child's record a family may ask the school to correct (students.correctable says which the school takes). */
 export const CORRECTABLE_FIELDS = ['name', 'nameLocal', 'dob', 'bloodGroup'] as const;
@@ -332,7 +340,9 @@ export interface AttendanceDay {
   submitted: boolean;
   /** onLeave: an approved leave covers the day; until the roll is taken its mark is filled in from the leave. */
   /** status: the school's mark (its key); null until the roll is taken. */
-  marks: { studentId: string; name: string; rollNo: string; status: string | null; onLeave: boolean }[];
+  marks: { studentId: string; name: string; rollNo: string; status: string | null; onLeave: boolean;
+    /** Allergies and conditions whoever takes the roll must know, where the school keeps them. */
+    alerts: string[] }[];
 }
 
 /** Attendance every period (feature attendance.periodWise): only present, late and absent; leave comes from the day. */
@@ -519,7 +529,7 @@ export interface NoticeClassReach { classId: string; className: string; families
 
 // Approvals
 /** Every kind of request the approvals queue holds: the type and the API's filter read this one list. */
-export const APPROVAL_KINDS = ['leave', 'fee_waiver', 'admission', 'notice', 'attendance', 'photo', 'receipt_cancel', 'settings', 'staff_leave', 'gate_pass', 'certificate', 'visitor', 'results', 'recheck', 'condonation', 'payroll', 'correction'] as const;
+export const APPROVAL_KINDS = ['leave', 'fee_waiver', 'admission', 'notice', 'attendance', 'photo', 'receipt_cancel', 'settings', 'staff_leave', 'gate_pass', 'certificate', 'visitor', 'results', 'recheck', 'condonation', 'payroll', 'correction', 'syllabus'] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 export interface ApprovalRow {
   id: string;
@@ -545,9 +555,11 @@ export interface ApprovalRow {
   /** A child's leave: the family's own note to whoever decides, and the files they attached (a doctor's note). */
   note?: string;
   fileIds?: string[];
+  /** Nobody else could decide it (approvals.alone): they do, with their password. */
+  alone?: boolean;
 }
 // `step`: the step the person saw (ApprovalRow.step.at). Sent with a decision, it is refused if a colleague took that step first.
-export const ApprovalDecision = z.object({ decision: z.enum(['approve', 'reject', 'undo']), note: z.string().trim().max(300).optional(), step: z.number().int().positive().optional() })
+export const ApprovalDecision = z.object({ decision: z.enum(['approve', 'reject', 'undo']), note: z.string().trim().max(300).optional(), step: z.number().int().positive().optional(), password: z.string().max(200).optional() })
   .refine((d) => d.decision !== 'reject' || !!d.note, { message: 'Say why, so the person who asked knows what to do next.', path: ['note'] });
 export type ApprovalDecision = z.infer<typeof ApprovalDecision>;
 
@@ -701,7 +713,7 @@ export interface DashboardData {
     homework: { goal: number; points: { date: string; label: string; full: string; pct: number; isToday: boolean }[] };
   };
   feeHeads: FeeSummary['byHead'];
-  classRolls: { classId: string; name: string; present: number; late: number; absent: number; unmarked: number; size: number; pct: number }[];
+  classRolls: { classId: string; name: string; section: string; present: number; late: number; absent: number; unmarked: number; size: number; pct: number }[];
   needsYou: ApprovalRow[];
   timeline: { id: string; time: string; title: string; subtitle: string; state: 'done' | 'now' | 'next' }[];
   timelineProgress: number;

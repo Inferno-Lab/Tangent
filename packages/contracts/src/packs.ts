@@ -5,6 +5,7 @@ import type { GradingScheme } from './grading.js';
 import { BASE_REGISTERS, reg as ENGINE_REG, type ReportDef } from './report-defs.js';
 import type { AssessmentPart, AssessmentStructure } from './assessment.js';
 import type { ListItem } from './lists.js';
+import type { LearningGoal } from './syllabus.js';
 import { localized } from './i18n.js';
 import { DEFAULT_CERTIFICATE_TYPES, type CertificateType } from './certificates.js';
 import { ROLE_TEMPLATES, type Permission, type RoleTemplate } from './permissions.js';
@@ -113,8 +114,17 @@ export const STARTER_FEE_HEADS: Record<string, StarterHead[]> = {
   AE: [head('registration', 'Registration fee'), head('tuition', 'Tuition fees', true)],
 };
 
+// india-pack: the 13 curricular goals of the foundation stage (national curriculum framework, 2022), by area of development.
+const FOUNDATION_GOALS: LearningGoal[] = ([
+  ['Physical development', ['Keeps healthy and safe habits', 'Uses the senses sharply', 'Has a fit and flexible body']],
+  ['Social, emotional and ethical development', ['Understands and manages feelings and gets along with others', 'Enjoys being useful and helping', 'Cares for nature and living things']],
+  ['Cognitive development', ['Makes sense of the world by observing and reasoning', 'Understands numbers, shapes and measures']],
+  ['Language and literacy', ['Talks and listens well every day in two languages', 'Reads and writes with ease in the first language', 'Begins to read and write in a second language']],
+  ['Aesthetic and cultural development', ['Expresses ideas and feelings through art, music and movement']],
+  ['Learning habits', ['Pays attention, finishes work and joins in at school']],
+] as [string, string[]][]).flatMap(([group, names]) => names.map((name) => ({ name, group }))).map((g, i) => ({ key: `cg${i + 1}`, ...g, grades: [-3, -2, -1, 0, 1, 2] }));
 // The people who look after children's wellbeing and health read every child's record and family, and meet families.
-const CARE: Permission[] = ['students.read', 'students.contacts', 'classes.all', 'attendance.read', 'exams.read', 'diary.read', 'notices.read', 'messages.read', 'messages.write',
+const CARE: Permission[] = ['web.use', 'students.read', 'students.contacts', 'classes.all', 'attendance.read', 'exams.read', 'diary.read', 'notices.read', 'messages.read', 'messages.write',
   'meetings.read', 'meetings.manage', 'approvals.read'];
 const TEACHES = ROLE_TEMPLATES.find((r) => r.key === 'teacher')!.permissions;
 
@@ -289,6 +299,8 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     // Wings as Indian schools name them; Nursery, LKG and UKG are grades -2 to 0.
     'classes.wings': [{ key: 'preprimary', name: 'Pre-primary', grades: [-2, -1, 0] }, { key: 'primary', name: 'Primary', grades: [1, 2, 3, 4, 5] },
       { key: 'middle', name: 'Middle', grades: [6, 7, 8] }, { key: 'secondary', name: 'Secondary', grades: [9, 10] }, { key: 'senior', name: 'Senior secondary', grades: [11, 12] }],
+    // india-pack: the curricular goals of the national foundation stage (ages 3 to 8), said plainly, for topics to be tied to.
+    'syllabus.goals': FOUNDATION_GOALS,
     // Co-scholastic areas on the boards' scales (3 points to class 8, 5 from 9), and height and weight written in each term.
     'results.areas': [
       ...(['Work education', 'Art education', 'Health and physical education', 'Discipline'] as const).flatMap((name, i) => [
@@ -340,7 +352,7 @@ export const COUNTRY_PACKS: Record<string, Record<string, unknown>> = {
     'people.addressFormat': [part('line1', 'House and street', '12, Park Street'), part('line2', 'Area or locality', 'Near the post office'), part('city', 'City or town', 'Pune'), part('region', 'State', 'Maharashtra'), part('postcode', 'PIN code', '411001', '^\\d{6}$', 'A PIN code has 6 digits.')],
     'fields.custom': {
       // What the UDISE+ student form, the admission register and the TC ask for.
-      student: [own(id('aadhaar', 'Aadhaar number', '1234 5678 9012', '^\\d{12}$', 'An Aadhaar number has 12 digits.')), own(id('apaar', 'APAAR ID', '123456789012', '^\\d{12}$', 'An APAAR ID has 12 digits.')), doc(id('passport', 'Passport number', 'A1234567')),
+      student: [id('birth_cert_no', 'Birth certificate number', 'B-2022:27-01234-000567'), own(id('aadhaar', 'Aadhaar number', '1234 5678 9012', '^\\d{12}$', 'An Aadhaar number has 12 digits.')), own(id('apaar', 'APAAR ID', '123456789012', '^\\d{12}$', 'An APAAR ID has 12 digits.')), doc(id('passport', 'Passport number', 'A1234567')),
         own(id('pen', 'PEN (UDISE+ student number)', '12345678901', '^\\d{11}$', 'A PEN has 11 digits.')),
         std('social_category', 'Social category', 'choice', [['general', 'General'], ['sc', 'SC'], ['st', 'ST'], ['obc', 'OBC'], ['ews', 'EWS']]),
         std('religion', 'Religion', 'choice', [['hindu', 'Hindu'], ['muslim', 'Muslim'], ['christian', 'Christian'], ['sikh', 'Sikh'], ['buddhist', 'Buddhist'], ['jain', 'Jain'], ['parsi', 'Parsi'], ['other', 'Other']]),
@@ -527,11 +539,6 @@ export const packRows = (country: string, key: string): Record<string, unknown>[
 export const curriculaFor = (country: string): Curriculum[] =>
   [...CURRICULA.filter((c) => c.countries?.includes(country)), ...CURRICULA.filter((c) => !c.countries)];
 
-/** What a new school starts with: its country's pack, then its curriculum's (curriculum wins where both set a value). */
-export function packSettings(country: string, curriculum: string): Record<string, unknown> {
-  return { ...(COUNTRY_PACKS[country] ?? {}), ...(CURRICULA.find((c) => c.key === curriculum)?.settings ?? {}) };
-}
-
 /**
  * The school's fields with every standard field its country's pack declares kept: one taken out comes back hidden, and each keeps
  * the pack's key, kind and format, so what reads it by key (an export, a document, a return) always finds it.
@@ -550,16 +557,6 @@ export function keepStandardFields(value: CustomFieldsSetting, country: string):
   }
   return out;
 }
-
-/** A pack's version: a fingerprint of what it gives, so any change to a pack is a new version without anyone numbering it. */
-export function packVersion(country: string, curriculum: string): string {
-  let h = 0x811c9dc5;
-  for (const ch of JSON.stringify(packSettings(country, curriculum))) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
-  return (h >>> 0).toString(16).padStart(8, '0');
-}
-
-/** What a school was last given from the packs (kept in its meta `packs.given`). */
-export interface PackGiven { country: string; curriculum: string; version: string; at: string }
 
 /**
  * The example for a school's own field or address part when its saved setting has none (saved before examples existed):

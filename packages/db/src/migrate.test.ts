@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FILE_KINDS } from '@tangent/contracts';
 import { ensureDatabase, startDevPostgres, type DevPostgres } from './dev.js';
 import { loadMigrations, migrate, pendingMigrations } from './migrate.js';
 import { backupDatabase, backupMigrations, bringForward, restoreDatabase } from './backup.js';
@@ -37,6 +38,9 @@ describe('migrations', () => {
       expect(first.length).toBeGreaterThan(0);
       expect(await migrate(pool, 'school')).toEqual([]);
       expect(await pendingMigrations(pool, 'school')).toEqual([]);
+      // A kind the code offers and the database refuses is an upload that fails for every school.
+      const kinds = (await pool.query<{ d: string }>("select pg_get_constraintdef(oid) d from pg_constraint where conname = 'files_kind_check'")).rows[0]!.d;
+      expect(FILE_KINDS.filter((k) => !kinds.includes(`'${k}'`))).toEqual([]);
       const { rows } = await pool.query("select count(*)::int as n from information_schema.tables where table_schema='public' and table_name in ('students','payments','settings')");
       expect(rows[0].n).toBe(3);
       // Money is exact in any currency's decimals (docs/one-shot-plan.md §3.9.8): never a float, never whole units only.
