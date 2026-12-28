@@ -12,7 +12,6 @@ import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
-import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 import 'package:tangent/features/teacher_tools/widgets/teacher_action_bar.dart';
@@ -33,6 +32,18 @@ class MarkAttendanceView extends GetView<MarkAttendanceController> {
       controller.marks.length;
       final cls = controller.schoolClass;
       final n = controller.students.length;
+      // A count for each thing the school marks; a half day and leave only while someone has one.
+      final counts = [
+        for (final (meaning, colour) in [
+          ('present', c.bright),
+          ('absent', AppPalette.of(mode, 'bad-d')),
+          ('late', AppPalette.of(mode, 'warn-d')),
+          ('half_day', AppPalette.of(mode, 'warn-d')),
+          ('leave', AppPalette.of(mode, 'info-d')),
+        ])
+          if (SchoolConfig.markOf(meaning) case final m? when !const ['half_day', 'leave'].contains(meaning) || controller.count(meaning) > 0)
+            (m, controller.count(meaning), colour),
+      ];
       return PageFrame(
         leading: const BackGlass(close: true),
         actions: [if (n > 0) Chip2('teacher.all_present'.tr, onTap: controller.allPresent)],
@@ -64,18 +75,10 @@ class MarkAttendanceView extends GetView<MarkAttendanceController> {
                 Text(DateFormat('EEEE d MMMM').format(Clock.now()), style: context.type.s),
                 if (n > 0) ...[
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      _Count('teacher.present_t', controller.present, c.bright),
-                      const SizedBox(width: 24),
-                      _Count('teacher.absent_t', controller.absent, AppPalette.of(mode, 'bad-d')),
-                      const SizedBox(width: 24),
-                      _Count('teacher.late_t', controller.late, AppPalette.of(mode, 'warn-d')),
-                      if (controller.away > 0) ...[
-                        const SizedBox(width: 24),
-                        _Count('teacher.away_t', controller.away, AppPalette.of(mode, 'info-d')),
-                      ],
-                    ],
+                  Wrap(
+                    spacing: 24,
+                    runSpacing: 8,
+                    children: [for (final (m, v, colour) in counts) _Count(m.name, v, colour)],
                   ),
                   const SizedBox(height: 12),
                   ClipRRect(
@@ -83,13 +86,9 @@ class MarkAttendanceView extends GetView<MarkAttendanceController> {
                     child: SizedBox(
                       height: 10,
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (final (v, colour) in [
-                            (controller.present, c.bright),
-                            (controller.absent, AppPalette.of(mode, 'bad-d')),
-                            (controller.late, AppPalette.of(mode, 'warn-d')),
-                            (controller.away, AppPalette.of(mode, 'info-d')),
-                          ])
+                          for (final (_, v, colour) in counts)
                             if (v > 0) Expanded(flex: v, child: ColoredBox(color: colour)),
                         ],
                       ),
@@ -109,10 +108,22 @@ class MarkAttendanceView extends GetView<MarkAttendanceController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('teacher.attendance_hint'.tr, style: context.type.s),
+                Text(
+                  'teacher.attendance_hint'.trp({
+                    'first': SchoolConfig.markOf(controller.here)?.name ?? '',
+                    'marks': [for (final m in controller.steps) m.name].join(' → '),
+                  }),
+                  style: context.type.s,
+                ),
                 const SizedBox(height: 8),
                 for (final (i, s) in controller.students.indexed)
-                  _Kid(student: s, first: i == 0, mark: controller.marks[s.id], kept: controller.kept[s.id], onTap: () => controller.cycle(s.id)),
+                  _Kid(
+                    student: s,
+                    first: i == 0,
+                    mark: controller.markOf(s.id),
+                    onLeave: controller.onLeave.contains(s.id),
+                    onTap: () => controller.cycle(s.id),
+                  ),
               ],
             ),
           ),
@@ -133,33 +144,33 @@ class _Count extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label.tr, style: context.type.capB),
+      Text(label, style: context.type.capB),
       Text('$n', style: context.type.h1.copyWith(color: colour)),
     ],
   );
 }
 
 class _Kid extends StatelessWidget {
-  const _Kid({required this.student, required this.first, required this.mark, required this.kept, required this.onTap});
+  const _Kid({required this.student, required this.first, required this.mark, required this.onLeave, required this.onTap});
 
   final Student student;
   final bool first;
-  final AttendanceStatus? mark;
+  final AttendanceMark mark;
 
-  /// One of the school's own marks (approved leave, a half day), shown by its name until the child is tapped.
-  final String? kept;
+  /// The office approved leave for the day: said under the name, whatever the school's mark for it is.
+  final bool onLeave;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final (label, soft, ink, icon) = kept != null
-        ? (SchoolConfig.markName(kept!), c.infoSoft, c.infoText, AppIcons.calendar)
-        : switch (mark) {
-            AttendanceStatus.absent => ('teacher.absent_t'.tr, c.badSoft, c.badText, AppIcons.absent),
-            AttendanceStatus.lateArrival => ('teacher.late_t'.tr, c.lateSoft, c.lateText, AppIcons.late),
-            _ => ('teacher.present_t'.tr, c.okSoft, c.okText, AppIcons.present),
-          };
+    final label = mark.name;
+    final (soft, ink, icon) = switch (mark.meaning) {
+      'absent' => (c.badSoft, c.badText, AppIcons.absent),
+      'late' || 'half_day' => (c.lateSoft, c.lateText, AppIcons.late),
+      'leave' => (c.infoSoft, c.infoText, AppIcons.calendar),
+      _ => (c.okSoft, c.okText, AppIcons.present),
+    };
     final av = c.spectrumFor(_avatar[student.name.hashCode.abs() % _avatar.length]);
     return Pressable(
       label: '${student.name}, $label. ${'teacher.tap_to_change'.tr}',
@@ -184,7 +195,13 @@ class _Kid extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(student.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.t),
-                  Text('teacher.roll'.trp({'n': student.rollNo}), style: context.type.s),
+                  Text(
+                    [
+                      'teacher.roll'.trp({'n': student.rollNo}),
+                      if (onLeave) 'teacher.leave_approved'.tr,
+                    ].join(' · '),
+                    style: context.type.s,
+                  ),
                 ],
               ),
             ),

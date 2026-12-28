@@ -16,7 +16,7 @@ const TABS: [string, 'attendance' | 'fees' | 'homework', string][] = [[tr('admin
 const KIND_WORD: Record<string, [string, string]> = { leave: [tr('admin.dashboard_page.leave_request'), tr('admin.dashboard_page.leave_requests')], staff_leave: [tr('admin.dashboard_page.leave_request'), tr('admin.dashboard_page.leave_requests')], fee_waiver: [tr('admin.dashboard_page.fee_waiver'), tr('admin.dashboard_page.fee_waivers')], notice: ['notice', 'notices'], admission: ['admission', 'admissions'], photo: [tr('admin.dashboard_page.new_photo'), tr('admin.dashboard_page.new_photos')], receipt_cancel: [tr('admin.dashboard_page.receipt_to_cancel'), tr('admin.dashboard_page.receipts_to_cancel')] };
 // What "Needs you" can hold. A kind with nothing waiting shows as a clear line, so a quiet day says so instead of leaving a gap.
 const CLEAR: { kind: string; module?: string; perms: string[]; t: string }[] = [
-  { kind: 'leave', perms: ['approvals.decide'], t: tr('admin.dashboard_page.no_leave_requests_waiting') },
+  { kind: 'leave', module: 'attendance.leave', perms: ['approvals.decide'], t: tr('admin.dashboard_page.no_leave_requests_waiting') },
   { kind: 'fee_waiver', module: 'fees', perms: ['approvals.decide', 'fees.waive'], t: tr('admin.dashboard_page.no_fee_waivers_to_decide') },
   { kind: 'notice', module: 'notices', perms: ['approvals.decide', 'notices.publish'], t: tr('admin.dashboard_page.no_notices_waiting_to_go') },
   { kind: 'attendance', module: 'attendance', perms: ['attendance.read'], t: tr('admin.dashboard_page.every_class_has_taken_the') },
@@ -88,7 +88,7 @@ function DashboardDesktop() { const app = useApp();
   const v = useMemo(() => (d ? build(d) : null), [d, range, tab, rangeOpen, newOpen, done, toast, chrome.shell, prefs.data, widgets, classes.data]);
 
   function build(d: DashboardData) { const may = (p: string) => app.user.permissions.includes(p as never);
-    const has = (m: string) => d.modules.includes(m);
+    const has = (m: string) => d.modules.includes(m) || !!chrome.shell?.features.includes(m);
     // Widgets and the New menu come from the module definitions: what the school has and what this person may do.
     const pieces = dashboardPieces({ modules: d.modules, features: chrome.shell?.features ?? [] }, app.user.permissions);
     const widgetsOn = pieces.filter((p) => p.kind === 'widget');
@@ -118,7 +118,8 @@ function DashboardDesktop() { const app = useApp();
       const isDone = n.status !== 'pending' || !!done[n.id];
       return { kind: n.kind, t: n.title, s: n.kind === 'attendance' ? tr('admin.dashboard_page.reminder', { fewNames: fewNames(n.subtitle) }) : n.subtitle, tip: fewNames(n.subtitle) !== n.subtitle ? n.subtitle.split(' · ').join(', ') : undefined, ini: n.initials, bg: tone.bg, fg: tone.fg, a: n.action, open: !isDone, done: isDone ? 'done' : '',
         view: n.kind === 'attendance' ? () => app.go('/attendance') : () => app.go('/approvals'),
-        act: () => { setDone((s) => ({ ...s, [n.id]: true }));
+        // One's own request, decided alone, takes the password: that is asked in Approvals.
+        act: n.alone ? () => app.go('/approvals') : () => { setDone((s) => ({ ...s, [n.id]: true }));
           decide.mutate({ n, decision: 'approve' });
           // Undo is for whoever may decide the kind (the server's rule); a class teacher's answer stands.
           say(n.doneText, 'ok', n.id === 'att_reminder' || !may('approvals.decide') ? undefined : { label: tr('admin.dashboard_page.undo'),
@@ -185,7 +186,7 @@ function DashboardDesktop() { const app = useApp();
       toast,
       rolls: d.classRolls.map((r) => ({ n: r.name, pct: r.unmarked === r.size ? tr('admin.dashboard_page.not_yet') : `${r.pct}%`,
         segs: [{ k: 'p', n: r.present }, { k: 'l', n: r.late }, { k: 'a', n: r.absent }, { k: 'u', n: r.unmarked }].filter((s) => s.n > 0),
-        aria: tr('admin.dashboard_page.present_late_absent', { name: r.name, present: r.present, late: r.late, absent: r.absent, p4: r.unmarked ? tr('admin.dashboard_page.n_not_marked', { n: r.unmarked }) : '' }) })),
+        aria: tr('admin.dashboard_page.present_late_absent', { name: r.name, present: r.present, late: r.late, has: r.late ? 'yes' : 'no', absent: r.absent, p4: r.unmarked ? tr('admin.dashboard_page.n_not_marked', { n: r.unmarked }) : '' }) })),
       heads: d.feeHeads.map((h) => ({ n: h.label, pct: h.pct, fill: h.due ? Math.max(h.pct, 2) : 0, amt: h.due ? tr('admin.dashboard_page.of', { money: money(h.collected), money1: money(h.due) }) : tr('admin.dashboard_page.nothing_due') })),
       nowLabel: d.day.isToday ? tr('admin.dashboard_page.now', { clock: d.day.clock }) : tr('admin.dashboard_page.earlier'), prog: d.timelineProgress,
       events: t.map((e) => ({ t: e.time, n: e.title, s: e.subtitle, cls: e.state === 'done' ? 'past' : e.state === 'now' ? 'now' : '' })) };

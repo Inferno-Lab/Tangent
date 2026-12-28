@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:tangent/core/services/school_config.dart';
+import 'package:tangent/core/utils/app_exception.dart';
+import 'package:tangent/core/utils/media_picture.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
@@ -30,8 +32,8 @@ class FeeRepository {
   final RemoteDataSource _remote;
 
   Future<FeeAccount?> forStudent(String studentId) async {
-    final json = await _remote.get('/students/$studentId/fees');
-    return FeeAccount.fromJson(Map<String, dynamic>.from(json as Map));
+    final json = await _remote.ifOn<dynamic>('fees', null, () => _remote.get('/students/$studentId/fees'));
+    return json == null ? null : FeeAccount.fromJson(Map<String, dynamic>.from(json as Map));
   }
 
   /// A checkout for what is still owed on [installmentId]: the order's id and the provider's page to open.
@@ -84,9 +86,9 @@ class NoticeRepository {
   final RemoteDataSource _remote;
 
   Future<List<Notice>> all() async {
-    final json = await _remote.get('/notices');
+    final json = await _remote.list('/notices', of: 'notices');
     return [
-      for (final item in json as List)
+      for (final item in json)
         Notice.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
   }
@@ -114,9 +116,9 @@ class NoticeRepository {
 
   /// The school's notice categories this person may post in (Notices → Settings), as (key, name, tone) in its own words.
   Future<List<({String key, String name, String tone})>> categories() async {
-    final json = await _remote.get('/notices/categories');
+    final json = await _remote.list('/notices/categories', of: 'notices.teacherPosts');
     return [
-      for (final c in json as List)
+      for (final c in json)
         (key: '${(c as Map)['key']}', name: '${c['name']}', tone: '${c['tone']}'),
     ];
   }
@@ -133,9 +135,9 @@ class EventRepository {
   final RemoteDataSource _remote;
 
   Future<List<SchoolEvent>> all() async {
-    final json = await _remote.get('/events');
+    final json = await _remote.list('/events', of: 'events');
     return [
-      for (final item in json as List)
+      for (final item in json)
         SchoolEvent.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
   }
@@ -156,17 +158,17 @@ class ChatRepository {
   final RemoteDataSource _remote;
 
   Future<List<ChatThread>> threadsFor(String userId) async {
-    final json = await _remote.get('/users/$userId/threads');
+    final json = await _remote.list('/users/$userId/threads', of: 'chat');
     return [
-      for (final item in json as List)
+      for (final item in json)
         ChatThread.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
   }
 
   Future<List<ChatMessage>> messages(String threadId) async {
-    final json = await _remote.get('/threads/$threadId/messages');
+    final json = await _remote.list('/threads/$threadId/messages', of: 'chat');
     return [
-      for (final item in json as List)
+      for (final item in json)
         ChatMessage.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
   }
@@ -208,6 +210,12 @@ class ChatRepository {
 
   Future<void> markRead({required String threadId, required String userId}) =>
       _remote.post('/threads/$threadId/read', {'userId': userId});
+
+  /// Who this family (or student) may start a conversation with: the school's rule (Messages → Settings), as the server applies it.
+  Future<List<Teacher>> contacts() async => [
+    for (final c in (await _remote.list('/contacts', of: 'chat')).cast<Map<dynamic, dynamic>>())
+      Teacher(id: '${c['id']}', userId: '${c['id']}', name: '${c['name']}', subject: '${c['subjectId'] ?? ''}', email: '', phone: '', avatarUrl: '', classIds: const []),
+  ];
 
   /// Opens (or finds) a one-to-one thread with [teacher]; returns its id.
   Future<String> start({
@@ -268,9 +276,9 @@ class LeaveRepository {
   final RemoteDataSource _remote;
 
   Future<List<LeaveRequest>> forStudent(String studentId) async {
-    final json = await _remote.get('/students/$studentId/leave');
+    final json = await _remote.list('/students/$studentId/leave', of: 'attendance.leave');
     return [
-      for (final item in json as List)
+      for (final item in json)
         LeaveRequest.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
   }
@@ -307,15 +315,37 @@ class GalleryRepository {
   final RemoteDataSource _remote;
 
   Future<List<GalleryAlbum>> all() async {
-    final json = await _remote.get('/gallery');
+    final json = await _remote.list('/gallery', of: 'gallery');
     return [
-      for (final item in json as List)
+      for (final item in json)
         GalleryAlbum.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
   }
 
   /// Tells the school office something is wrong with a photo; it shows in the admin's reports.
   Future<void> report(String photoId, String reason) => _remote.post('/photos/$photoId/report', {'reason': reason});
+
+  /// A teacher's new album, for one of their classes (or the whole school, for a role that shares albums). Returns its id.
+  Future<String> create({required String title, String? classId}) async =>
+      '${(await _remote.post('/albums', {'title': title, 'classId': classId}) as Map)['id']}';
+
+  /// Adds a photo or a video from the phone, with the small picture lists show for it.
+  Future<void> add(String albumId, String path) async {
+    final id = await _remote.client.upload(kind: 'gallery', ownerId: albumId, path: path);
+    final small = await MediaPicture.of(path);
+    if (small == null) return;
+    // The photo is there either way: without its small copy a list shows the photo itself.
+    try {
+      await _remote.client.thumb(id, small);
+    } on AppException catch (_) {}
+  }
+
+  Future<void> share(String albumId, {required bool shared}) => _remote.post('/albums/$albumId/publish', {'published': shared});
+
+  /// Who is in it: a photo of a child whose family has not agreed to photos is kept from families.
+  Future<void> tag(String photoId, List<String> studentIds) => _remote.post('/photos/$photoId/tags', {'studentIds': studentIds});
+
+  Future<void> remove(String photoId) => _remote.client.delete('/v1/files/$photoId');
 }
 
 class NotificationRepository {

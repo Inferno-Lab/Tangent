@@ -6,7 +6,7 @@ import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { FamilyService } from './family.service.js';
 import { HubService } from './hub.service.js';
-import { AuditService, Messenger, SettingsService, classScope } from './support.js';
+import { AuditService, Messenger, SettingsService, classScope, classStaff } from './support.js';
 
 type User = { id: string; name: string };
 type Raw = { id: string; title: string; date: string; from_time: string; to_time: string; slot_minutes: number; gap_minutes: number; mode: MeetingRow['mode']; place: string; link: string;
@@ -223,7 +223,9 @@ export class MeetingsService implements OnModuleInit {
       `select c.class_teacher_id id, true ct from students s join classes c on c.id = s.class_id where s.id = $1 and c.class_teacher_id is not null
        union select coalesce(ts.cover_teacher_id, ts.teacher_id), false from slot_students ss join live_slots ts on ts.id = ss.slot_id where ss.student_id = $1`, [studentId]);
     if (!m.teacherIds.length) return rows.filter((r) => r.ct).map((r) => r.id);
-    const theirs = rows.map((r) => r.id);
+    // Or anyone chosen whose role takes the class without a lesson in it (a school with no timetable).
+    const cls = (await t.pool.query<{ class_id: string }>('select class_id from students where id = $1', [studentId])).rows.map((r) => r.class_id);
+    const theirs = [...rows, ...await classStaff(t, cls, 'attendance.mark')].map((r) => r.id);
     return m.teacherIds.filter((x) => theirs.includes(x));
   }
 

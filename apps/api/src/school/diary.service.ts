@@ -5,7 +5,8 @@ import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { FamilyService } from './family.service.js';
-import { AuditService, Messenger, SettingsService, maySee, mustTake } from './support.js';
+import { FilesService } from './files.service.js';
+import { AuditService, Messenger, SettingsService, classReach, maySee, mustTake } from './support.js';
 
 type Who = { id: string; name: string; perms: readonly string[] };
 type Raw = { id: string; class_id: string; class_name: string; date: string; kind: string; subject_id: string | null; subject_name: string | null; text: string; file_ids: string[];
@@ -26,16 +27,19 @@ export class DiaryService {
     return this.settings.value<ListItem[]>(t, 'diary.kinds', DEFAULT_DIARY_KINDS);
   }
 
-  /** Everyone who reads every class's diary may write in any; others only for classes they teach, as the school says. */
+  /** Everyone who reads every class's diary, or works with every class, may write in any; others only for the classes they work with, as the school says. */
   private async writable(t: TenantCtx, who: Who): Promise<{ classId: string; className: string; classTeacher: boolean; subjects: { id: string; name: string }[] }[] | 'all'> {
     if (!who.perms.includes('diary.write')) return [];
-    if (who.perms.includes('diary.read')) return 'all';
+    if (who.perms.includes('diary.read') || who.perms.includes('classes.all')) return 'all';
     const every = (await this.settings.value<string>(t, 'diary.writers', 'subjectTeachers')) === 'subjectTeachers';
     const { rows } = await t.pool.query<{ class_id: string; class_name: string; ct: boolean; subject_id: string | null; subject_name: string | null }>(
-      `select c.id class_id, c.name class_name, c.class_teacher_id = $1 ct, x.subject_id, s.name subject_name from classes c
-       left join (select distinct class_id, subject_id from live_slots where coalesce(cover_teacher_id, teacher_id) = $1) x on x.class_id = c.id
+      // Someone who works with the class without a lesson of their own in it (they look after its wing) writes for the whole class.
+      `select c.id class_id, c.name class_name, c.class_teacher_id = $1 or x.subject_id is null ct, x.subject_id, s.name subject_name
+       from (select distinct class_id from (${classReach('$3')}) r where user_id = $1) mine join classes c on c.id = mine.class_id
+       left join (select class_id, subject_id from live_slots where $1 in (teacher_id, cover_teacher_id)
+         union select l.class_id, l.subject_id from substitutions p join live_slots l on l.id = p.slot_id where p.teacher_id = $1 and p.date between $3::date - 14 and $3::date) x on x.class_id = c.id
        left join subjects s on s.id = x.subject_id
-       where c.class_teacher_id = $1 or ($2 and x.class_id is not null) order by c.grade, c.name, s.name`, [who.id, every]);
+       where c.class_teacher_id = $1 or $2 order by c.grade, c.name, s.name`, [who.id, every, schoolToday()]);
     const out = new Map<string, { classId: string; className: string; classTeacher: boolean; subjects: { id: string; name: string }[] }>();
     for (const r of rows) {
       const c = out.get(r.class_id) ?? { classId: r.class_id, className: r.class_name, classTeacher: r.ct, subjects: [] };
@@ -283,7 +287,7 @@ export class DiaryController {
 @Controller('v1/f/diary')
 @RequireModule('diary')
 export class FamilyDiaryController {
-  constructor(private readonly d: DiaryService, private readonly f: FamilyService) {}
+  constructor(private readonly d: DiaryService, private readonly f: FamilyService, private readonly files: FilesService) {}
 
   private async teacher(t: TenantCtx, u: AuthedUser): Promise<Who> {
     const w = await this.f.who(t, u);
@@ -293,7 +297,7 @@ export class FamilyDiaryController {
 
   @Get('student/:id')
   async forChild(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query('from') from?: string, @Query('to') to?: string) {
-    return this.d.forChild(t, (await this.f.who(t, u)).children, id, { from: from || undefined, to: to || undefined });
+    return this.files.shown(t, u, await this.d.forChild(t, (await this.f.who(t, u)).children, id, { from: from || undefined, to: to || undefined }));
   }
 
   @Post(':id/ack') @HttpCode(200)
@@ -305,13 +309,13 @@ export class FamilyDiaryController {
   async classes(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return { classes: await this.d.myClasses(t, await this.teacher(t, u)), kinds: await this.d.kindOptions(t) }; }
 
   @Get()
-  async list(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query('classId') classId?: string) { return this.d.list(t, await this.teacher(t, u), { classId: classId || undefined }); }
+  async list(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query('classId') classId?: string) { return this.files.shown(t, u, await this.d.list(t, await this.teacher(t, u), { classId: classId || undefined })); }
 
   @Post() @HttpCode(200)
-  async add(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(DiaryInput)) b: DiaryInput) { return this.d.add(t, await this.teacher(t, u), b); }
+  async add(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(DiaryInput)) b: DiaryInput) { return this.files.shown(t, u, await this.d.add(t, await this.teacher(t, u), b)); }
 
   @Put(':id')
-  async save(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(DiaryInput)) b: DiaryInput) { return this.d.save(t, await this.teacher(t, u), id, b); }
+  async save(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(DiaryInput)) b: DiaryInput) { return this.files.shown(t, u, await this.d.save(t, await this.teacher(t, u), id, b)); }
 
   @Delete(':id') @HttpCode(204)
   async remove(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.d.remove(t, await this.teacher(t, u), id); }

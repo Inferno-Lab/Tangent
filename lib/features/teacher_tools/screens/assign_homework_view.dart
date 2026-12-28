@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/utils/pick_photos.dart';
 import 'package:tangent/core/utils/validators.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
@@ -12,7 +13,6 @@ import 'package:tangent/core/utils/haptics.dart';
 import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/page.dart';
-import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 import 'package:tangent/features/teacher_tools/widgets/teacher_action_bar.dart';
@@ -279,12 +279,7 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
   }
 
   Future<void> _pick(ImageSource source) async {
-    try {
-      final file = await ImagePicker().pickImage(source: source, imageQuality: 75);
-      if (file != null && controller.attachments.length < 5) controller.attachments.add(file.path);
-    } on Exception {
-      ToastHelper.show('teacher.attach_failed', kind: ToastKind.error);
-    }
+    controller.attachments.addAll(await pickPhotos(source, room: 5 - controller.attachments.length));
   }
 }
 

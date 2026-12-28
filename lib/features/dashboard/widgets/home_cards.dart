@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
+import 'package:tangent/core/routes/day_pages.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
@@ -39,10 +40,13 @@ class QuickRow extends StatelessWidget {
     'certificates': ('quick.certificates', PhosphorIconsRegular.certificate, AppRoutes.certificates, 'lime'),
   };
 
-  static (IconData, String, VoidCallback?, String) _item(String k) =>
-      (_buttons[k]!.$2, _buttons[k]!.$1, () => Get.toNamed<void>(_buttons[k]!.$3), _buttons[k]!.$4);
-
-  static List<String> get _keys => SchoolConfig.quick.where(_buttons.containsKey).toList();
+  static List<(IconData, String, VoidCallback?, String)> get _items {
+    final day = {for (final p in dayPages()) p.key: (p.title, p.icon, p.route, p.colour)};
+    return [
+      for (final k in SchoolConfig.quick)
+        if (_buttons[k] ?? day[k] case final b?) (b.$2, b.$1, () => Get.toNamed<void>(b.$3), b.$4),
+    ];
+  }
 
   /// One row of four on a phone; every page is also in More, so a button that does not fit is still a tap away.
   static const _shown = 4;
@@ -50,9 +54,7 @@ class QuickRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Obx(
     () => QuickTiles(
-      items: [
-        for (final k in _keys.take(_shown)) _item(k),
-      ],
+      items: _items.take(_shown).toList(),
     ),
   );
 }
@@ -148,17 +150,20 @@ class SchoolLinks extends StatelessWidget {
     final teacher = role == UserRole.teacher;
     bool has(String module, [String? tab]) => SchoolConfig.has(module) && !SchoolConfig.dock.contains(tab ?? module);
     (IconData, String, VoidCallback?) go(IconData icon, String key, String route) => (icon, key, () => Get.toNamed<void>(route));
+    final day = [for (final p in dayPages().where((p) => p.place == place)) go(p.icon, p.title, p.route)];
     final items = switch (place) {
       'learning' => [
         if (has('diary')) go(PhosphorIconsRegular.notePencil, 'menu.diary', AppRoutes.diary),
         if (has('library')) go(PhosphorIconsRegular.bookOpen, 'menu.library', AppRoutes.library),
         if (has('ptm', 'meetings') && !student) go(PhosphorIconsRegular.calendarPlus, 'menu.meetings', AppRoutes.meetings),
         if (has('certificates') && parent) go(PhosphorIconsRegular.certificate, 'menu.certificates', AppRoutes.certificates),
+        ...day,
       ],
       'classes' => [
+        ...day,
         if (has('diary')) go(PhosphorIconsRegular.notePencil, 'menu.diary', AppRoutes.teacherDiary),
         if (has('ptm', 'meetings')) go(PhosphorIconsRegular.calendarPlus, 'menu.meetings', AppRoutes.teacherMeetings),
-        if (has('visitors', 'invite')) go(PhosphorIconsRegular.userPlus, 'menu.invite_visitor', AppRoutes.inviteVisitor),
+        if (SchoolConfig.hasFeature('visitors.invites')) go(PhosphorIconsRegular.userPlus, 'menu.invite_visitor', AppRoutes.inviteVisitor),
         if (has('library')) go(PhosphorIconsRegular.bookOpen, 'menu.library', AppRoutes.library),
       ],
       _ => [
@@ -166,9 +171,10 @@ class SchoolLinks extends StatelessWidget {
         if (has('events')) go(PhosphorIconsRegular.calendarBlank, 'menu.events', AppRoutes.events),
         if (has('gallery')) go(PhosphorIconsRegular.image, 'menu.gallery', AppRoutes.gallery),
         if (has('transport') && !teacher) go(PhosphorIconsRegular.bus, 'menu.transport', AppRoutes.transport),
-        if (!teacher) go(PhosphorIconsRegular.calendarCheck, 'menu.leave', AppRoutes.leave),
-        if (has('visitors', 'gatePass') && parent) go(PhosphorIconsRegular.doorOpen, 'menu.gate_pass', AppRoutes.gatePass),
-        if (!student) go(PhosphorIconsRegular.clipboardText, 'menu.forms', AppRoutes.forms),
+        if (!teacher && SchoolConfig.hasFeature('attendance.leave')) go(PhosphorIconsRegular.calendarCheck, 'menu.leave', AppRoutes.leave),
+        if (SchoolConfig.leavesOrCollects && parent) go(PhosphorIconsRegular.doorOpen, 'menu.gate_pass', AppRoutes.gatePass),
+        if (!student && SchoolConfig.hasFeature('school.forms')) go(PhosphorIconsRegular.clipboardText, 'menu.forms', AppRoutes.forms),
+        ...day,
       ],
     };
     if (items.isEmpty) return const SizedBox.shrink();
@@ -177,6 +183,59 @@ class SchoolLinks extends StatelessWidget {
       children: [SectionLabel(title.tr, top: 24), QuickGrid(items: items)],
     );
   });
+}
+
+/// The child's day at school, a line for each of the cards the console puts on Home: the daily report, the diary, what they
+/// learn this week, what is on the menu. A card with nothing yet says so; a tap opens its page.
+class DayCard extends StatelessWidget {
+  const DayCard({required this.lines, super.key});
+
+  final List<DayLine> lines;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SectionLabel('home.day_at_school'.tr, top: 24),
+      EduCard(
+        child: Column(
+          children: [
+            for (final (i, l) in lines.indexed) ...[
+              if (i > 0) const Hr(indent: 68),
+              Pressable(
+                label: l.title.tr,
+                scale: .985,
+                onTap: () => Get.toNamed<void>(l.route),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(color: context.app.mariSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
+                        child: Icon(l.icon, size: 20, color: context.app.mariText),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(l.title.tr, style: context.type.ts),
+                            Text(l.text.isEmpty ? 'home.day_nothing'.tr : l.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.cap),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 /// The latest notices, pinned ones first (console: Home screen cards → Latest notices).

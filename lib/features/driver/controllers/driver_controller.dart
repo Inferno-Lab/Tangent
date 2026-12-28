@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
@@ -29,6 +30,13 @@ class DriverController extends GetxController with Loadable {
 
   /// Trips are the school's live bus (console: the plan's Live bus tracking): without it the driver has no trips to run here.
   bool get off => !SchoolConfig.hasFeature('transport.liveBus');
+
+  /// Who hears about the bus, in the words the driver reads: the office alone where families see nothing of it.
+  String get _where => SchoolConfig.busShown == 'live' ? '' : '_office';
+  String get _late => SchoolConfig.busShown == 'none' ? '_office' : '';
+  String get endBody => 'driver.end_body$_where';
+  String get lateSend => 'driver.late_send$_late';
+  String get lateTold => 'driver.late_told$_late';
 
   @override
   Future<void> load() => run(() async {
@@ -63,7 +71,7 @@ class DriverController extends GetxController with Loadable {
     final id = await _repo.start(routeId: route.id, kind: sessionNow(route).key);
     await load();
     await _share(id);
-  }, 'driver.started');
+  }, 'driver.started$_where');
 
   Future<void> end(String tripId) => _act(() async {
     await _repo.end(tripId);
@@ -80,7 +88,7 @@ class DriverController extends GetxController with Loadable {
   Future<void> late(String tripId, int minutes, String reason) => _act(() async {
     await _repo.delay(tripId, minutes: minutes, reason: reason);
     await load();
-  }, 'driver.late_sent');
+  }, 'driver.late_sent$_late');
 
   /// Sends the bus's position at most every 20 seconds while the trip runs. Without permission the trip still runs; families
   /// then see the bus from its tracker, or not at all, and the driver is told.
@@ -89,15 +97,36 @@ class DriverController extends GetxController with Loadable {
     var allowed = await Geolocator.checkPermission();
     if (allowed == LocationPermission.denied) allowed = await Geolocator.requestPermission();
     if (allowed == LocationPermission.denied || allowed == LocationPermission.deniedForever || !await Geolocator.isLocationServiceEnabled()) {
-      ToastHelper.show('driver.no_location', kind: ToastKind.error);
+      ToastHelper.show('driver.no_location$_where', kind: ToastKind.error);
       return;
     }
-    _gps = Geolocator.getPositionStream(locationSettings: const LocationSettings(distanceFilter: 25)).listen((p) {
+    _gps = Geolocator.getPositionStream(locationSettings: _whileDriving()).listen((p) {
       if (Clock.now().difference(_sent) < const Duration(seconds: 20)) return;
       _sent = Clock.now();
       unawaited(_repo.position(tripId, lat: p.latitude, lng: p.longitude).catchError((Object _) {}));
     });
   }
+
+  /// Keeps sharing with the screen off or a map app in front, which is how a bus is driven: Android shows a notification for
+  /// as long as the trip runs, iOS its blue location sign. Both need only "while using the app", given with this page open.
+  LocationSettings _whileDriving() => switch (defaultTargetPlatform) {
+    TargetPlatform.android => AndroidSettings(
+      distanceFilter: 25,
+      foregroundNotificationConfig: ForegroundNotificationConfig(
+        notificationTitle: 'driver.sharing'.tr,
+        notificationText: 'driver.sharing_body$_where'.tr,
+        enableWakeLock: true,
+        setOngoing: true,
+      ),
+    ),
+    TargetPlatform.iOS => AppleSettings(
+      distanceFilter: 25,
+      activityType: ActivityType.automotiveNavigation,
+      pauseLocationUpdatesAutomatically: false,
+      showBackgroundLocationIndicator: true,
+    ),
+    _ => const LocationSettings(distanceFilter: 25),
+  };
 
   Future<void> _act(Future<void> Function() body, String? done) async {
     if (busy.value) return;

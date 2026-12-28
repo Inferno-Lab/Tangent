@@ -1,16 +1,17 @@
 import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { uploadFile } from '@tangent/api-client';
 import { addDays, fmtNumber, itemName, schoolToday, tx, type Category, type NoticeRow } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, Select, SelectField, Skeleton, TimeField, TypeInField, useShake, Icon, EmptyState, t, tintFor, currentLanguage, FormError, problem } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
+import { useShellChrome } from '../../app/Layout';
 import { Page, useToast } from '../../app/Page';
-import { Attach, useGrades, useSetting } from '../../app/kit';
+import { Attach, useGrades, useSetting, MediaDialog, Photo, uploadAhead } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 import { fmtDate, schoolInstant, schoolNow, type NoticeTargets } from '@tangent/contracts';
 
 const LABEL: Record<NoticeRow['status'], string> = { draft: t('admin.notices_page.draft'), pending: t('admin.notices_page.waiting_for_approval'), scheduled: t('admin.notices_page.scheduled'), published: t('admin.notices_page.sent') };
 const AUDIENCE: Record<string, string> = { everyone: t('admin.notices_page.everyone'), parents: t('admin.notices_page.parents'), students: t('admin.notices_page.students'), staff: t('admin.notices_page.staff'), class: t('admin.notices_page.one_class') };
+const isPhoto = (f: { mime: string }) => f.mime.startsWith('image/');
 const when = (iso: string | null) => (iso ? fmtDate(iso, 'stamp') : '');
 
 /**
@@ -35,6 +36,7 @@ export function NoticesPage() {
   const [kind, setKind] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [allClasses, setAllClasses] = useState(false);
+  const [photo, setPhoto] = useState<{ id: string; name: string } | null>(null);
   const list = useQuery({ queryKey: ['notices'], queryFn: app.api.notices.list });
   const cats = useSetting<Category[]>('notices.categories', []);
   const rows = list.data ?? [];
@@ -73,6 +75,7 @@ export function NoticesPage() {
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       actions={canWrite ? <button className="btn pri" onClick={() => setDlg({ kind: 'new' })}><Icon name="plus" />{t('admin.notices_page.new_notice')}</button> : undefined}
       overlays={<>
+        {photo && <MediaDialog id={photo.id} name={photo.name} video={false} onClose={() => setPhoto(null)} />}
         {(dlg?.kind === 'new' || dlg?.kind === 'edit') && <Compose n={dlg.kind === 'edit' ? dlg.n : undefined} onClose={() => setDlg(null)} onDone={done} />}
         {dlg?.kind === 'down' && <TakeDown n={dlg.n} onClose={() => setDlg(null)} onDone={done} />}
         {dlg?.kind === 'acks' && <NotAcked n={dlg.n} onClose={() => setDlg(null)} say={say} />}
@@ -133,8 +136,11 @@ export function NoticesPage() {
                   <div className="vc" style={{ gap: 6 }}><h2 className="d" style={{ fontSize: 30, lineHeight: '36px', overflowWrap: 'anywhere' }}>{n.title}</h2>
                     <span className="meta"><span>{t('admin.notices_page.by')} <b>{n.author}</b></span><span>{n.status === 'scheduled' ? t('admin.notices_page.goes_out', { when: when(n.publishAt) }) : when(n.publishedAt ?? n.createdAt)}{n.editedAt ? t('admin.notices_page.edited') : ''}</span>{n.needsAck && <span>{t('admin.notices_page.asked_to_say_read')}</span>}</span></div>
                   <p className="body" style={{ maxWidth: '68ch', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: 0 }} dir="auto">{n.body}</p>
-                  {n.files.length > 0 && <div className="fx" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    {n.files.map((f) => <button key={f.id} type="button" className="att" onClick={() => void app.api.files.url(f.id, true).then((u) => window.open(u.url, '_blank', 'noopener'), (e: Error) => say(e.message, 'bad'))}><Icon name={f.mime.startsWith('image/') ? 'image' : f.mime === 'application/pdf' ? 'pdf' : 'file'} />{f.name}<small className="num">{fileSize(f.bytes)}</small></button>)}
+                  {n.files.some(isPhoto) && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 12 }}>
+                    {n.files.filter(isPhoto).map((f) => <button key={f.id} type="button" onClick={() => setPhoto(f)} aria-label={t('admin.notices_page.open_photo', { name: f.name })} style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', borderRadius: 12 }}><Photo id={f.id} alt={f.name} /></button>)}
+                  </div>}
+                  {n.files.some((f) => !isPhoto(f)) && <div className="fx" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    {n.files.filter((f) => !isPhoto(f)).map((f) => <button key={f.id} type="button" className="att" onClick={() => void app.api.files.url(f.id, true).then((u) => window.open(u.url, '_blank', 'noopener'), (e: Error) => say(e.message, 'bad'))}><Icon name={f.mime === 'application/pdf' ? 'pdf' : 'file'} />{f.name}<small className="num">{fileSize(f.bytes)}</small></button>)}
                   </div>}
                 </section>
                 <div className="g" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }} data-even>
@@ -156,7 +162,7 @@ export function NoticesPage() {
                       : n.audience === 'staff' || n.audience === 'students' ? <EmptyNote icon="people" title={t('admin.notices_page.no_families')} body={t('admin.notices_page.no_families_body')} />
                       : byClass.isLoading ? <Skeleton kind="rows" rows={4} />
                       : !classes.length ? <EmptyNote icon="people" title={t('admin.notices_page.no_families')} body={t('admin.notices_page.no_families_body')} /> : <>
-                        <div className={`vc ${allClasses ? 'lscroll' : ''}`} style={{ '--mc': '52px minmax(0,1fr) 44px' } as CSSProperties}>
+                        <div className={`vc ${allClasses ? 'lscroll' : ''}`} style={{ '--mc': `max(52px, ${Math.min(14, Math.max(...classRows.map((c) => c.className.length)))}ch) minmax(0,1fr) 44px` } as CSSProperties}>
                           {classRows.map((c) => { const p = pct(c.read, c.families); return <div key={c.classId} className="mrow"><b>{c.className}</b><span className="track"><i style={{ width: `${p}%`, ...(p < 30 ? { background: 'var(--warn)' } : {}) }}></i></span><span className="r num">{p}%</span></div>; })}
                         </div>
                         {classes.length > classRows.length || allClasses ? <button type="button" className="lnk" onClick={() => { setAllClasses(!allClasses); }}>{allClasses ? t('admin.notices_page.fewer_classes') : t('admin.notices_page.every_class')}</button> : null}
@@ -199,13 +205,17 @@ function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; o
   };
   const shake = useShake();
   const [files, setFiles] = useState<File[]>([]);
+  const [gone, setGone] = useState<string[]>([]);
+  const kept = (n?.files ?? []).filter((x) => !gone.includes(x.id));
+  const withFiles = !!useShellChrome().shell?.features.includes('notices.attachments');
   const published = n?.status === 'published';
   const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const save = useMutation({
     mutationFn: async (publish: boolean) => {
       const body = {
+        fileIds: await uploadAhead(app, 'notice_attachment', files),
         title: f.title.trim(), body: f.body.trim(), audience: f.audience as 'everyone', classId: f.audience === 'class' ? f.classId : undefined, category: f.category || cats[0]?.key || 'academic',
-        pinned: f.pinned, needsAck: f.needsAck, publish, publishAt: f.later && !published ? schoolInstant(f.day, f.time).toISOString() : null, fileIds: [],
+        pinned: f.pinned, needsAck: f.needsAck, publish, publishAt: f.later && !published ? schoolInstant(f.day, f.time).toISOString() : null,
         // Roles only narrow a notice to staff; year groups and houses only one to families and students.
         targets: canPublish && f.audience !== 'class' ? {
           grades: f.audience === 'staff' ? [] : targets.grades ?? [], houses: f.audience === 'staff' ? [] : targets.houses ?? [],
@@ -214,12 +224,12 @@ function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; o
         } : f.audience !== 'class' ? { classes: [f.classId] } : {},
       };
       const saved = n ? await app.api.notices.update(n.id, { ...body, tellAgain: f.tellAgain }) : await app.api.notices.create(body);
-      const failed: string[] = [];
-      for (const file of files) await uploadFile(app.api, 'notice_attachment', saved.id, file).catch(() => failed.push(file.name));
-      return { saved, failed };
+      // Files taken out of a notice being changed go once the change is kept.
+      for (const id of gone) await app.api.files.remove(id);
+      return saved;
     },
-    onSuccess: ({ saved, failed }) => onDone(`${published ? (saved.status === 'pending' ? t('admin.notices_page.changes_sent_for_approval') : f.tellAgain ? t('admin.notices_page.corrected_and_everyone_it_is') : t('admin.notices_page.corrected_it_shows_as_edited'))
-      : saved.status === 'published' ? t('admin.notices_page.sent_to_everyone_it_is') : saved.status === 'pending' ? t('admin.notices_page.saved_and_sent_for_approval') : saved.status === 'scheduled' ? t('admin.notices_page.scheduled_for', { when: when(saved.publishAt) }) : t('admin.notices_page.saved_as_a_draft')}${failed.length ? t('admin.notices_page.could_not_be_attached', { p0: failed.join(', ') }) : ''}`),
+    onSuccess: (saved) => onDone(`${published ? (saved.status === 'pending' ? t('admin.notices_page.changes_sent_for_approval') : f.tellAgain ? t('admin.notices_page.corrected_and_everyone_it_is') : t('admin.notices_page.corrected_it_shows_as_edited'))
+      : saved.status === 'published' ? t('admin.notices_page.sent_to_everyone_it_is') : saved.status === 'pending' ? t('admin.notices_page.saved_and_sent_for_approval') : saved.status === 'scheduled' ? t('admin.notices_page.scheduled_for', { when: when(saved.publishAt) }) : t('admin.notices_page.saved_as_a_draft')}`),
     onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
   const go = (publish: boolean) => {
@@ -271,8 +281,8 @@ function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; o
           {published && <Checkbox checked={f.tellAgain} onChange={set('tellAgain')} label={t('admin.notices_page.tell_everyone_again')} />}
         </div>
         {f.later && !published && <div className="two"><DateField label={t('admin.notices_page.day')} value={f.day} min={today()} onChange={set('day')} error={err.day} /><TimeField label={t('admin.notices_page.time')} value={f.time} onChange={set('time')} /></div>}
-        <Attach files={files} onChange={setFiles} max={Math.max(0, 5 - (n?.files.length ?? 0))} label={t('admin.notices_page.photos_or_files')} />
-        {n && n.files.length > 0 && <div className="help">{t('admin.notices_page.already_attached')}{' '}{n.files.map((x) => x.name).join(', ')}</div>}
+        {withFiles && <Attach files={files} onChange={setFiles} max={5 - kept.length} label={t('admin.notices_page.photos_or_files')} />}
+        {kept.length > 0 && <div className="fld"><label>{t('admin.notices_page.already_attached')}</label><div className="tgrow">{kept.map((x) => <button key={x.id} type="button" className="chip v" data-tip={t('admin.notices_page.take_it_out')} onClick={() => setGone([...gone, x.id])}>{x.name} ×</button>)}</div></div>}
         <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>

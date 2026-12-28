@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/validators.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -26,12 +27,15 @@ class GatePassScreen extends GetView<GatePassController> {
   Widget build(BuildContext context) => Obx(() {
     final v = controller.view.value;
     final names = controller.names;
+    // Each half is the school's to switch: leaving early, and who may collect.
+    final leaves = SchoolConfig.hasFeature('visitors.gatePass');
+    final collects = SchoolConfig.hasFeature('visitors.pickup');
     String first(String id) => (names[id] ?? '').split(' ').first;
     return PageFrame(
       leading: const BackGlass(),
       onRefresh: controller.load,
       bottomBarHeight: 56,
-      bottomBar: controller.children.isEmpty ? null : Btn('gate.leave_early', expand: true, icon: PhosphorIconsRegular.doorOpen, onPressed: () => unawaited(showSheet<void>(const _AskSheet()))),
+      bottomBar: controller.children.isEmpty || !leaves ? null : Btn('gate.leave_early', expand: true, icon: PhosphorIconsRegular.doorOpen, onPressed: () => unawaited(showSheet<void>(const _AskSheet()))),
       children: [
         const Rise(child: PageTitle('gate.title')),
         ViewStateView(
@@ -86,68 +90,72 @@ class GatePassScreen extends GetView<GatePassController> {
                     ),
                   ),
                 ),
-              Rise(index: 3, child: SectionLabel('gate.passes'.tr, top: 24)),
-              if (v.passes.where((p) => p.state != 'consent').isEmpty)
-                Text('gate.no_passes'.tr, style: context.type.cap)
-              else
-                for (final p in v.passes.where((p) => p.state != 'consent'))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: EduCard(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('${p.studentName} · ${_when(p.leaveAt)}', style: context.type.ts, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                Text([p.reason, 'gate.collected_by'.trp({'name': p.collector}), ?p.number].join(' · '), style: context.type.cap, maxLines: 2, overflow: TextOverflow.ellipsis),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          if (p.state == 'pending' || p.state == 'approved')
-                            Btn('gate.cancel', small: true, kind: BtnKind.quiet, action: () => controller.cancel(p))
-                          else
-                            Chip2('gate.state_${p.state}'.tr),
-                        ],
-                      ),
-                    ),
-                  ),
-              Rise(index: 4, child: SectionLabel('gate.who_collects'.tr, top: 24, action: 'gate.add_person', onAction: () => unawaited(showSheet<void>(const _PersonSheet())))),
-              EduCard(
-                child: Column(
-                  children: [
-                    if (v.people.isEmpty)
-                      Padding(padding: const EdgeInsets.all(16), child: Text('gate.nobody_named'.tr, style: context.type.cap)),
-                    for (final (i, p) in v.people.indexed) ...[
-                      if (i > 0) const Hr(),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+              if (leaves) ...[
+                Rise(index: 3, child: SectionLabel('gate.passes'.tr, top: 24)),
+                if (v.passes.where((p) => p.state != 'consent').isEmpty)
+                  Text('gate.no_passes'.tr, style: context.type.cap)
+                else
+                  for (final p in v.passes.where((p) => p.state != 'consent'))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: EduCard(
+                        padding: const EdgeInsets.all(16),
                         child: Row(
                           children: [
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(p.name, style: context.type.ts),
-                                  Text([p.relation, 'gate.for_child'.trp({'name': first(p.studentId)}), if (p.phone.isNotEmpty) p.phone].join(' · '), style: context.type.cap),
+                                  Text('${p.studentName} · ${_when(p.leaveAt)}', style: context.type.ts, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  Text([p.reason, 'gate.collected_by'.trp({'name': p.collector}), ?p.number].join(' · '), style: context.type.cap, maxLines: 2, overflow: TextOverflow.ellipsis),
                                 ],
                               ),
                             ),
-                            Pressable(
-                              label: 'gate.remove'.tr,
-                              onTap: () => unawaited(controller.removePerson(p)),
-                              child: Padding(padding: const EdgeInsets.all(8), child: Icon(PhosphorIconsRegular.trash, size: 18, color: context.app.ink)),
-                            ),
+                            const SizedBox(width: 10),
+                            if (p.state == 'pending' || p.state == 'approved')
+                              Btn('gate.cancel', small: true, kind: BtnKind.quiet, action: () => controller.cancel(p))
+                            else
+                              Chip2('gate.state_${p.state}'.tr),
                           ],
                         ),
                       ),
+                    ),
+              ],
+              if (collects) ...[
+                Rise(index: 4, child: SectionLabel('gate.who_collects'.tr, top: 24, action: 'gate.add_person', onAction: () => unawaited(showSheet<void>(const _PersonSheet())))),
+                EduCard(
+                  child: Column(
+                    children: [
+                      if (v.people.isEmpty)
+                        Padding(padding: const EdgeInsets.all(16), child: Text('gate.nobody_named'.tr, style: context.type.cap)),
+                      for (final (i, p) in v.people.indexed) ...[
+                        if (i > 0) const Hr(),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(p.name, style: context.type.ts),
+                                    Text([p.relation, 'gate.for_child'.trp({'name': first(p.studentId)}), if (p.phone.isNotEmpty) p.phone].join(' · '), style: context.type.cap),
+                                  ],
+                                ),
+                              ),
+                              Pressable(
+                                label: 'gate.remove'.tr,
+                                onTap: () => unawaited(controller.removePerson(p)),
+                                child: Padding(padding: const EdgeInsets.all(8), child: Icon(PhosphorIconsRegular.trash, size: 18, color: context.app.ink)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 80),
             ],
           ),

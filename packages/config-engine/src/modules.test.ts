@@ -1,6 +1,8 @@
 import { APPROVAL_KINDS, CUSTOM_ENTITIES, DOC_KINDS, NUMBER_SERIES, VOCAB_CONCEPTS, WORKFLOW_PROCESSES, settingOwner, IMPORT_KINDS, MESSAGE_EVENTS, PERMISSIONS, PERMISSION_CATALOG, PERMISSION_NEEDS, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, DEFAULT_APP_LAYOUT, APP_ROLE_KEYS } from '@tangent/contracts';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ADMIN_PAGES, APP_CATALOG, APP_ROLES, MODULES, featureByKey, moduleByKey } from './index.js';
+import { ADMIN_PAGES, APP_CATALOG, APP_ROLES, DEFAULT_PLANS, MODULES, activeFeatures, featureByKey, moduleByKey, pieceOn } from './index.js';
 
 // The completeness check of docs/product-map.md §7: every piece of the product belongs to exactly one module, and a
 // module's record names everything it is. A new module that leaves something out, or a list kept elsewhere that drifts, fails here.
@@ -115,6 +117,39 @@ describe('every module is whole', () => {
       }
     }
   });
+  it('every part of a module has its own switch, or says why it has none', () => {
+    // What a module cannot do without: switched with the module itself, or a view of what another part already has.
+    const PART: Record<string, string> = {
+      '/approvals#sent': 'the same requests, seen by who asked', '/approvals#decided': 'the same requests, once answered',
+      '/reports#learning': 'a group of reports, each by its own module', '/reports#people': 'a group of reports', '/reports#registers': 'a group of reports', '/reports#government': 'a group of reports',
+      '/year#holidays': 'the school’s calendar', '/year#classes': 'the school’s classes', '/year#subjects': 'the school’s subjects', '/year#bells': 'the school’s day', '/year#year-end': 'closing the year',
+      '/profile#plan': 'what the school has', '/profile#roles': 'who may do what', '/profile#data': 'the school’s own data, which the law gives it',
+      '/fees#invoices': 'the bills', '/fees#receipts': 'the payments', '/fees#structure': 'what is charged', '/library#loans': 'lending is the library', '/transport#riders': 'who is on each route',
+      '/staff-attendance#month': 'the register of every day marked', '/daycare#bookings': 'who comes', '/certificates#register': 'what was issued', '/payroll#pay': 'what each person is paid',
+    };
+    const tabs = ADMIN_PAGES.flatMap((p) => (p.tabs ?? []).slice(1).filter((t) => t.key !== 'settings').map((t) => ({ at: `${p.path}#${t.key}`, own: !!(t.feature || t.when) })));
+    expect(tabs.filter((t) => !t.own && !PART[t.at]).map((t) => t.at), 'give it a feature in MODULES (named, enforced on its routes), or a reason here').toEqual([]);
+    expect(Object.keys(PART).filter((k) => !tabs.some((t) => t.at === k && !t.own)), 'reasons for tabs that have a switch now, or are gone').toEqual([]);
+    // A feature that stands on another module or feature is off without it.
+    for (const f of MODULES.flatMap((m) => m.features)) if (f.needs) expect(!!moduleByKey(f.needs) || !!featureByKey(f.needs), `${f.key} needs ${f.needs}`).toBe(true);
+    expect(activeFeatures({ features: {} }, ['people', 'daycare'])).not.toContain('daycare.billing');
+    expect(activeFeatures({ features: { 'visitors.handover': true, 'visitors.pickup': false } }, ['people', 'visitors'])).not.toContain('visitors.handover');
+  });
+  it('every switch does something: a feature that is built is asked for by name', () => {
+    const root = path.join(import.meta.dirname, '../../..');
+    const read = (dir: string): string[] => readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? (/^(node_modules|dist|i18n)$/.test(e.name) ? [] : read(`${dir}/${e.name}`)) : /\.(ts|tsx|dart)$/.test(e.name) && !/\.test\./.test(e.name) ? [readFileSync(path.join(root, dir, e.name), 'utf8')] : []);
+    const code = ['apps/api/src', 'apps/admin/src', 'packages/contracts/src', 'packages/web-ui/src', 'packages/integrations/src', 'lib'].flatMap(read).join('\n');
+    const shows = new Set([...ADMIN_PAGES.flatMap((p) => [p.feature, ...(p.tabs ?? []).map((t) => t.feature)]), ...MODULES.flatMap((m) => m.app.map((a) => a.feature))]);
+    const dead = MODULES.flatMap((m) => m.features).filter((f) => f.state !== 'planned' && !shows.has(f.key) && !code.includes(`'${f.key}'`));
+    expect(dead.map((f) => f.key), 'nothing reads these switches: turning them off changes nothing').toEqual([]);
+  });
+  it('the admin asks before it offers what a school may not have: every switch on an admin route is asked for there', () => {
+    const root = path.join(import.meta.dirname, '../../..'), of = (dir: string): string[] => readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => readFileSync(path.join(root, dir, f), 'utf8'));
+    const admin = of('apps/admin/src').join('\n'), tabs = new Set(ADMIN_PAGES.flatMap((p) => [p.feature, ...(p.tabs ?? []).flatMap((t) => [t.feature, ...(t.anyOf ?? [])])]));
+    const gated = new Set(of('apps/api/src').flatMap((src) => src.split(/^(?=@Controller\()/m).filter((c) => /^@Controller\('v1(?!\/f\b)/.test(c)).flatMap((c) => [...c.matchAll(/@RequireModule\('([a-zA-Z]+\.[a-zA-Z]+)'/g)].map((m) => m[1]!))));
+    expect([...gated].filter((k) => !tabs.has(k) && !admin.includes(`'${k}'`)), 'a button the server would refuse: ask useHas() first').toEqual([]);
+  });
   it('a planned module has nothing built', () => {
     for (const m of MODULES.filter((x) => x.state === 'planned')) {
       expect([m.pages, m.app, m.settings, m.permissions, m.messages, m.imports, m.approvals, m.dashboard].every((l) => !l.length), m.key).toBe(true);
@@ -135,5 +170,14 @@ describe('every module is whole', () => {
         for (const k of DEFAULT_APP_LAYOUT[role][slot]) expect(APP_CATALOG[slot].find((p) => p.key === k)?.roles, `${role} ${slot} ${k}`).toContain(role);
       }
     }
+  });
+  it('a tab made of other modules shows only while the school has one of them', () => {
+    const tab = APP_CATALOG.dock.find((p) => p.key === 'academics')!;
+    const on = (modules: string[]) => pieceOn(tab, { modules: [tab.module, ...modules], features: [] });
+    expect([on([]), on(['syllabus']), on(['homework']), on(['exams'])]).toEqual([false, false, true, true]);
+  });
+  it('the top plan sells every module that is built', () => {
+    const top = DEFAULT_PLANS.reduce((a, b) => (b.modules.length > a.modules.length ? b : a));
+    expect(MODULES.filter((m) => !m.core && m.state !== 'planned' && !top.modules.includes(m.key)).map((m) => m.key)).toEqual([]);
   });
 });

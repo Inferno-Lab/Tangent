@@ -13,6 +13,7 @@ import { StudentAccount } from './StudentAccount';
 import { StudentFamily } from './StudentFamily';
 import { usePageTabs } from '../../app/tabs';
 import { AwayDialog, EditStudentDialog, GuardiansDialog, LeaveDialog } from './StudentRecord';
+import { StudentHealth } from './StudentHealth';
 import { StudentFiles } from './StudentFiles';
 import { StudentFees } from './StudentFees';
 
@@ -202,7 +203,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     bulkFee: () => setDialog({ kind: 'fee', ids: [...sel], label: tr('admin.students_page.selected', { size: sel.size }) }),
     bulkExport: () => void download([...sel]),
     bulkInvite: () => void app.api.students.invite([...sel]).then((r) => say(r.sent ? tr('admin.students_page.invited_to_the_app', { sent: r.sent }) : tr('admin.students_page.no_family_has_a_phone'))).catch((e: Error) => say(e.message, 'bad')),
-    drOn: !!openId, close: closeDrawer, files: openId ? <><StudentFees id={openId} say={say} /><StudentFiles id={openId} say={say} />{detail.data && <StudentFamily s={detail.data} say={say} />}{detail.data && <StudentAccount s={detail.data} say={(m) => say(m)} />}</> : null,
+    drOn: !!openId, close: closeDrawer, files: openId ? <><StudentHealth id={openId} /><StudentFees id={openId} say={say} />{detail.data && <StudentFiles id={openId} papers={detail.data.papers} say={say} />}{detail.data && <StudentFamily s={detail.data} say={say} />}{detail.data && <StudentAccount s={detail.data} say={(m) => say(m)} />}</> : null,
     // A leaver still owing settles at the desk too (a deposit they get back is offered as credit).
     canCollect: has.fees && app.user.permissions.includes('fees.collect') && (!detail.data?.left || (detail.data.amountDue ?? 0) > 0),
     d: (() => { const s = detail.data;
@@ -213,7 +214,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
         exam: s.facts.exam ? `${s.facts.exam.grade} · ${s.facts.exam.pct}%` : '–', examName: s.facts.exam?.name ?? tr('admin.students_page.latest_test'),
         homework: s.facts.homework.total ? tr('admin.students_page.of_2', { onTime: s.facts.homework.onTime, total: s.facts.homework.total }) : '–', library: s.facts.libraryOut,
         show: { att: has.attendance, exam: mods.includes('exams'), hw: mods.includes('homework'), lib: mods.includes('library') },
-        rollTitle: tr('admin.students_page.last_school_days', { length: s.roll24.length }), rollAria: tr('admin.students_page.present_late_absent', { p, l, a }), gi: s.guardianName.split(' ').map((w) => w[0]).slice(0, 2).join(''), g: s.guardianName,
+        rollTitle: tr('admin.students_page.last_school_days', { length: s.roll24.length }), rollAria: tr('admin.students_page.present_late_absent', { p, l, a, has: l ? 'yes' : 'no' }), gi: s.guardianName.split(' ').map((w) => w[0]).slice(0, 2).join(''), g: s.guardianName,
         activity: s.recentActivity.map((e) => ({ label: e.label, sub: [e.sub, fmtDate(e.at, 'day')].filter(Boolean).join(' · '), color: e.tone === 'g' ? 'var(--ok)' : e.tone === 'v' ? 'var(--brand)' : 'var(--warn)' })) };
     })(),
     heat: (detail.data?.roll24 ?? []).map((x, i) => ({ c: x === 'late' ? 'l' : x === 'absent' ? 'a' : x === 'leave' ? 'h' : x === null ? 'h' : '', d: (0.2 + i * 0.02).toFixed(2) })),

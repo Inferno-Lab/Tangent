@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTRY_PACKS, CURRICULA, PACK_CHOICES, ROLE_PACKS, STARTER_FEE_HEADS, packSettings, rolesFor } from './packs.js';
+import { COUNTRY_PACKS, CURRICULA, PACK_CHOICES, ROLE_PACKS, STARTER_FEE_HEADS, rolesFor } from './packs.js';
+import { packSettings } from './school-types.js';
 import { PERMISSIONS, ROLE_TEMPLATES } from './permissions.js';
 import { HOMEWORK_MARKS, structureFor, type AssessmentStructure } from './assessment.js';
 import type { ListItem } from './lists.js';
@@ -136,7 +137,7 @@ describe('pack coverage (docs/module-plan.md §7)', () => {
     'visitors.pickupPhoto': 'the boards’ rule that a collector is photographed',
     'year.rollOrder': 'roll numbers, which other countries’ schools do not give',
     'tax.code': 'GST’s service code', 'tax.codeLabel': 'GST’s service code', 'tax.split': 'GST split into CGST and SGST',
-    'fees.categories': 'the RTE free seat',
+    'fees.categories': 'the RTE free seat', 'syllabus.goals': 'the national foundation stage’s curricular goals',
     'attendance.registers': 'England’s morning and afternoon registers', 'attendance.pmFrom': 'England’s morning and afternoon registers',
     'vocab.words': 'British words (pupil, form, head teacher); the starting words are the ones the others use',
   };

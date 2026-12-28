@@ -2,7 +2,7 @@ import { Inject, Injectable, SetMetadata, createParamDecorator, type CanActivate
 import { Reflector } from '@nestjs/core';
 import { verifyJwt } from '@tangent/security';
 import { featureByKey, moduleByKey } from '@tangent/config-engine';
-import type { AccessClaims, Permission } from '@tangent/contracts';
+import { tx, type AccessClaims, type Permission } from '@tangent/contracts';
 import type { FastifyRequest } from 'fastify';
 import { ENV, type Env } from '../env.js';
 import { ApiError } from '@tangent/nest-kit';
@@ -28,6 +28,9 @@ const FAMILY_PATHS = /^\/v1\/(f\/|auth\/|me(\/prefs)?(\?|$)|config(\?|$)|brand(\
 // The app sends and opens a family's files here (FilesService decides whose); listing and removing files stay the office's.
 const FAMILY_FILES = /^(POST \/v1\/files(\/[\w-]+\/done)?|GET \/v1\/files\/[\w-]+\/url)(\?|$)/;
 
+/** What the app itself calls: its own routes, files, and the texts and fonts it shows. */
+const APP_PATHS = /^\/v1\/(files|i18n)(\/|\?|$)/;
+
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
@@ -52,6 +55,10 @@ export class AuthGuard implements CanActivate {
     // Families use the app's routes only: the admin API (dashboard, search, reports...) is for staff.
     if (claims.kind && claims.kind !== 'staff' && !FAMILY_PATHS.test(req.url) && !FAMILY_FILES.test(`${req.method} ${req.url}`)) {
       throw new ApiError('forbidden', 'This part of Tangent is for school staff.');
+    }
+    // The rest is the admin's: for staff whose role uses it on the web, whichever device the sign-in came from.
+    if (claims.kind === 'staff' && !claims.support && !claims.perms.includes('web.use') && !FAMILY_PATHS.test(req.url) && !APP_PATHS.test(req.url)) {
+      throw new ApiError('forbidden', tx('Your role works in the school’s app, not in the admin on the web. Sign in to the app, or ask the school office.'));
     }
     if (!claims.support && req.tenant) {
       await this.auth.assertSession(req.tenant, claims.sid, claims.ver, claims.sub);

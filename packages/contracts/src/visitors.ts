@@ -95,7 +95,8 @@ export const PickupInput = z.object({
 });
 export type PickupInput = z.infer<typeof PickupInput>;
 
-export interface PickupPerson { id: string; studentId: string; name: string; relation: string; phone: string; photoFileId: string | null; active: boolean }
+/** `guardian`: a parent the student's record lets collect them, there by right and changed on the record, not here. */
+export interface PickupPerson { id: string; studentId: string; name: string; relation: string; phone: string; photoFileId: string | null; active: boolean; guardian?: true }
 
 export const PickupCheck = z.object({ code: z.string().trim().min(4).max(64) });
 export const PickupRecord = z.object({ studentId: z.string().min(1).max(60), pickupId: z.string().max(60).nullable().default(null), name: z.string().trim().min(2, 'Write who collected them').max(80), code: z.string().trim().max(64).default('') });

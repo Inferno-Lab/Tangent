@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GradeNo } from './grades.js';
 import { IsoDate } from './common.js';
 import { Permission } from './permissions.js';
 import { SecondParent, type FeeStatus } from './school.js';
@@ -296,6 +297,8 @@ export interface EnquiryRow {
   scores: Record<string, string>;
   /** Documents received, by name, with the day each came in. */
   docs: Record<string, string>;
+  /** Why the family said no, once declined. */
+  declineReason: string;
   /** The child's date of birth, when the family gave it (an online application). */
   dob: string | null;
   note: string;
@@ -336,7 +339,7 @@ const EnquiryRules = {
 export const EnquiryCreate = z.object({
   childName: z.string().trim().min(2, 'Enter the child’s name').max(80),
   // Early years are 0 and below (Nursery, LKG, UKG), as the school's classes number them.
-  gradeSought: z.number().int().min(-3, 'Choose a grade').max(14),
+  gradeSought: GradeNo,
   guardianName: z.string().trim().min(2, 'Enter the guardian’s name').max(80),
   phone: z.string().trim().min(1, 'Enter a phone number').max(24),
   email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
@@ -350,7 +353,7 @@ export type EnquiryCreate = z.infer<typeof EnquiryCreate>;
 
 export const EnquiryPatch = z.object({
   childName: z.string().trim().min(2, 'Enter the child’s name').max(80).optional(),
-  gradeSought: z.number().int().min(-3).max(14).optional(),
+  gradeSought: GradeNo.optional(),
   guardianName: z.string().trim().min(2, 'Enter the guardian’s name').max(80).optional(),
   phone: z.string().trim().min(1, 'Enter a phone number').max(24).optional(),
   email: z.string().trim().email('Enter a valid email').or(z.literal('')).optional(),
@@ -359,6 +362,8 @@ export const EnquiryPatch = z.object({
   stageOn: IsoDate.nullable().optional(),
   /** A slot of the stage it is in; its day becomes the stage's day. Null takes the child out of it. */
   slotId: z.string().nullable().optional(),
+  /** Why the family said no, from the school's list (admissions.declineReasons), with `stage: 'declined'`. */
+  declineReason: z.string().trim().max(60).optional(),
   /** The office took the application fee (true) or did not (false); a fee paid online stays. */
   feePaid: z.boolean().optional(),
   /** The score at the stage it is in (a mark, a grade, "passed"); empty clears it. */
@@ -379,7 +384,7 @@ export type EnquiryPatch = z.infer<typeof EnquiryPatch>;
 /** A family's own application from the school's page (admissions.onlineForm). `website` is a field people never see. */
 export const EnquiryApply = z.object({
   childName: z.string().trim().min(2, 'Enter the child’s name').max(80),
-  gradeSought: z.number().int().min(-3, 'Choose a grade').max(14),
+  gradeSought: GradeNo,
   dob: IsoDate.optional(),
   guardianName: z.string().trim().min(2, 'Enter your name').max(80),
   phone: z.string().trim().min(1, 'Enter a phone number').max(24),
@@ -413,13 +418,10 @@ export interface ApplyResult { ok: true; payUrl: string | null; fee: number }
 export const ApplyFileStart = z.object({ name: z.string().trim().min(1).max(200), mime: z.string().min(3).max(100), bytes: z.number().int().positive().max(15 * 1024 * 1024) });
 export type ApplyFileStart = z.infer<typeof ApplyFileStart>;
 
-export const EnquiryEnrol = z.object({ classId: z.string().min(1, 'Choose a class'), dob: IsoDate });
-export type EnquiryEnrol = z.infer<typeof EnquiryEnrol>;
-
 /** A time a stage is held (an entrance test, an interaction), for a grade or any, with how many children it takes. */
 export const AdmissionSlotPut = z.object({
   stage: z.string().min(1, 'Choose a stage'),
-  grade: z.number().int().min(-5).max(20).nullable().default(null),
+  grade: GradeNo.nullable().default(null),
   startsAt: z.string().datetime({ offset: true, message: 'Pick the day and time' }),
   place: z.string().trim().max(80, 'At most 80 characters').default(''),
   seats: z.number({ message: 'How many children' }).int().min(1, 'At least 1').max(500, 'At most 500'),
@@ -427,7 +429,7 @@ export const AdmissionSlotPut = z.object({
 export type AdmissionSlotPut = z.infer<typeof AdmissionSlotPut>;
 export interface AdmissionSlotRow extends AdmissionSlotPut { id: string; booked: number }
 
-export const AdmissionGrade = z.object({ grade: z.number({ message: 'Choose a grade' }).int().min(-5).max(20) });
+export const AdmissionGrade = z.object({ grade: GradeNo });
 export type AdmissionGrade = z.infer<typeof AdmissionGrade>;
 
 /** A grade's applications in order, and its seats: all of them, and each category's (key '' for the open seats). */
@@ -724,8 +726,8 @@ export interface MessageEvent {
 }
 
 export const MESSAGE_EVENTS: MessageEvent[] = localized([
-  { key: 'attendance.absent', label: 'Child marked absent or late', to: 'families', vars: ['student', 'status', 'school'], text: '{student} was marked {status} today at {school}.', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/attendance', needs: 'attendance.parentAlerts' },
-  { key: 'attendance.corrected', label: 'An absence or lateness corrected', to: 'families', vars: ['student', 'status', 'was', 'school'], text: 'Correction: {student} is marked {status} today at {school}, not {was}.', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/attendance', needs: 'attendance.parentAlerts' },
+  { key: 'attendance.absent', label: 'Child marked absent, or late where the school marks it', to: 'families', vars: ['student', 'status', 'school'], text: '{student} was marked {status} today at {school}.', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/attendance', needs: 'attendance.parentAlerts' },
+  { key: 'attendance.corrected', label: 'An attendance mark corrected', to: 'families', vars: ['student', 'status', 'was', 'school'], text: 'Correction: {student} is marked {status} today at {school}, not {was}.', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/attendance', needs: 'attendance.parentAlerts' },
   { key: 'attendance.reminder', label: 'Teacher has not marked attendance', to: 'staff', vars: ['teacher'], text: 'Hi {teacher}, please mark attendance for your class today.', defaults: { push: true, sms: true, email: false }, opens: '/shell', needs: 'attendance' },
   { key: 'fees.reminder', label: 'Fee reminder', to: 'families', vars: ['student', 'school', 'app'], text: 'Reminder: fees for {student} are due. Pay in the {app} app to get an instant receipt.', defaults: { push: true, sms: true, email: false }, opens: '/fees', needs: 'fees.reminders' },
   { key: 'fees.overdue', label: 'Fee overdue', to: 'families', vars: ['student', 'school', 'app'], text: 'A fee for {student} at {school} is overdue. Please pay it in the {app} app, or at the office.', defaults: { push: true, sms: true, email: false }, opens: '/fees', needs: 'fees.reminders' },
@@ -743,20 +745,31 @@ export const MESSAGE_EVENTS: MessageEvent[] = localized([
   { key: 'admissions.stage', label: 'Admission moved to a stage the family hears about', title: 'Your application has moved on', to: 'families', vars: ['child', 'stage', 'date', 'school'], text: '{child}’s application at {school} has moved to: {stage}. {date}', defaults: { push: false, sms: true, email: true }, needs: 'people.admissions' },
   { key: 'admissions.received', label: 'Online application received', to: 'families', vars: ['child', 'school'], text: 'Thank you. {school} has received the application for {child} and will be in touch.', defaults: { push: false, sms: true, email: true }, needs: 'people.admissions' },
   { key: 'admissions.offer', label: 'Admission offer', to: 'families', vars: ['child', 'school', 'acceptBy'], text: 'Good news: {child} has been offered a place at {school}. Please visit the office to complete admission. {acceptBy}', defaults: { push: false, sms: true, email: true }, needs: 'people.admissions' },
-  { key: 'staffLeave.decided', label: 'Staff leave answered', to: 'staff', vars: ['type', 'from', 'to', 'status'], text: 'Your {type} from {from} to {to} was {status}.', defaults: { push: true, sms: false, email: true }, opens: '/staff/me', needs: 'staffAttendance' },
+  { key: 'staffLeave.decided', label: 'Staff leave answered', to: 'staff', vars: ['type', 'from', 'to', 'status'], text: 'Your {type} from {from} to {to} was {status}.', defaults: { push: true, sms: false, email: true }, opens: '/staff/me', needs: 'staffAttendance.leave' },
   { key: 'diary.entry', label: 'New diary entry', to: 'families', vars: ['class', 'kind', 'text'], text: '{class} diary, {kind}: {text}', defaults: { push: true, sms: false, email: false }, opens: '/diary', needs: 'diary' },
+  { key: 'daily.report', label: 'A child’s daily report', to: 'families', vars: ['student', 'app'], text: '{student}’s day at school is ready to read in the {app} app.', defaults: { push: true, sms: false, email: false }, opens: '/daily', needs: 'daily' },
+  { key: 'progress.sent', label: 'Progress card ready', to: 'families', vars: ['student', 'term', 'app'], text: '{student}’s progress card for {term} is ready in the {app} app.', defaults: { push: true, sms: true, email: false }, opens: '/progress', needs: 'progress' },
+  { key: 'health.accident', label: 'A child was hurt at school', to: 'families', vars: ['student', 'time', 'what', 'done'], text: '{student} was hurt at school at {time}: {what} What was done: {done}', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/health', needs: 'health.accidents' },
+  { key: 'health.medicineGiven', label: 'Medicine given at school', to: 'families', vars: ['student', 'medicine', 'time'], text: '{student} was given {medicine} at {time}.', defaults: { push: true, sms: false, email: false }, opens: '/health', needs: 'health.medicine' },
+  { key: 'health.medicineConsent', label: 'The school asks to give a medicine', to: 'families', vars: ['student', 'medicine', 'app'], text: 'The school asks for your consent to give {student} {medicine}. Answer in the {app} app.', defaults: { push: true, sms: true, email: false }, opens: '/health', needs: 'health.medicine' },
+  { key: 'health.medicineAnswered', label: 'A request to give a medicine answered', to: 'families', vars: ['student', 'medicine', 'answer'], text: '{medicine} for {student}: {answer}', defaults: { push: true, sms: false, email: false }, opens: '/health', needs: 'health.medicine' },
+  { key: 'daycare.answered', label: 'A daycare request answered', to: 'families', vars: ['student', 'plan', 'answer'], text: 'Daycare for {student} ({plan}): {answer}', defaults: { push: true, sms: false, email: false }, opens: '/daycare', needs: 'daycare' },
+  { key: 'daycare.late', label: 'A late pick-up from daycare', to: 'families', vars: ['student', 'time', 'amount'], text: '{student} was collected from daycare at {time}. The late charge is {amount}.', defaults: { push: true, sms: false, email: false }, opens: '/daycare', needs: 'daycare' },
+  { key: 'committee.meeting', label: 'A parent committee meeting', to: 'families', vars: ['date', 'time', 'place', 'school'], text: 'The parent committee of {school} meets on {date} {time}. {place}', defaults: { push: true, sms: true, email: false }, needs: 'ptm.committee' },
+  { key: 'admissions.followup', label: 'Follow-ups to do today', to: 'staff', vars: ['name', 'n', 'child'], text: '{name}, you have {n} to follow up today, first {child}. See Admissions, Follow-ups.', defaults: { push: true, sms: false, email: true }, needs: 'people.followups' },
+  { key: 'inspection.due', label: 'One of the school’s papers runs out soon', to: 'staff', vars: ['paper', 'date', 'days'], text: '{paper} runs out on {date} ({days}). Renew it and write the new date in the Inspection folder.', defaults: { push: true, sms: false, email: true }, needs: 'inspection' },
   { key: 'meeting.open', label: 'Parent-teacher meeting open to book', to: 'families', vars: ['title', 'date', 'student', 'app'], text: '{title} on {date}: book a time with {student}’s teachers in the {app} app.', defaults: { push: true, sms: true, email: false }, opens: '/meetings', needs: 'ptm' },
   { key: 'meeting.reminder', label: 'Parent-teacher meeting tomorrow', to: 'families', vars: ['teacher', 'time', 'date', 'place'], text: 'Reminder: your meeting with {teacher} is at {time} on {date}. {place}', defaults: { push: true, sms: true, email: false }, opens: '/meetings', needs: 'ptm' },
   { key: 'meeting.cancelled', label: 'Parent-teacher meeting cancelled', to: 'families', vars: ['teacher', 'time', 'date', 'app'], text: 'Your meeting with {teacher} at {time} on {date} was cancelled. Book another time in the {app} app.', defaults: { push: true, sms: true, email: false }, opens: '/meetings', needs: 'ptm' },
   { key: 'visitor.arrived', label: 'Your visitor has arrived', to: 'staff', vars: ['visitor', 'purpose'], text: '{visitor} is at reception to see you ({purpose}).', defaults: { push: true, sms: false, email: false }, urgent: true, needs: 'visitors' },
-  { key: 'visitor.pass', label: 'Pass for an invited visitor', title: 'Your visitor pass', to: 'families', vars: ['visitor', 'date', 'code', 'school'], text: 'Hello {visitor}, you are expected at {school} on {date}. Show this code at reception: {code}.', defaults: { push: false, sms: true, email: true }, urgent: true, needs: 'visitors' },
-  { key: 'gatepass.consent', label: 'The school asks to send a child home early', to: 'families', vars: ['student', 'time', 'reason', 'app'], text: 'The school asks to send {student} home early at {time}: {reason}. Answer in the {app} app.', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/gate-pass', needs: 'visitors' },
-  { key: 'gatepass.decided', label: 'Early leave answered', to: 'families', vars: ['student', 'time', 'status'], text: 'Early leave for {student} at {time} was {status}.', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/gate-pass', needs: 'visitors' },
-  { key: 'pickup.done', label: 'Child collected', to: 'families', vars: ['student', 'name', 'time'], text: '{student} was collected by {name} at {time}.', defaults: { push: true, sms: false, email: false }, urgent: true, opens: '/gate-pass', needs: 'visitors' },
+  { key: 'visitor.pass', label: 'Pass for an invited visitor', title: 'Your visitor pass', to: 'families', vars: ['visitor', 'date', 'code', 'school'], text: 'Hello {visitor}, you are expected at {school} on {date}. Show this code at reception: {code}.', defaults: { push: false, sms: true, email: true }, urgent: true, needs: 'visitors.invites' },
+  { key: 'gatepass.consent', label: 'The school asks to send a child home early', to: 'families', vars: ['student', 'time', 'reason', 'app'], text: 'The school asks to send {student} home early at {time}: {reason}. Answer in the {app} app.', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/gate-pass', needs: 'visitors.gatePass' },
+  { key: 'gatepass.decided', label: 'Early leave answered', to: 'families', vars: ['student', 'time', 'status'], text: 'Early leave for {student} at {time} was {status}.', defaults: { push: true, sms: true, email: false }, urgent: true, opens: '/gate-pass', needs: 'visitors.gatePass' },
+  { key: 'pickup.done', label: 'Child collected', to: 'families', vars: ['student', 'name', 'time'], text: '{student} was collected by {name} at {time}.', defaults: { push: true, sms: false, email: false }, urgent: true, opens: '/gate-pass', needs: 'visitors.pickup' },
   { key: 'certificate.declined', label: 'Certificate request declined', to: 'families', vars: ['type', 'student', 'note'], text: 'The request for {type} for {student} was not granted: {note}', defaults: { push: true, sms: false, email: true }, opens: '/certificates', needs: 'certificates' },
   { key: 'certificate.revoked', label: 'Certificate withdrawn', to: 'families', vars: ['type', 'student', 'number', 'note'], text: '{type} {number} for {student} was withdrawn by the school: {note}', defaults: { push: true, sms: true, email: true }, opens: '/certificates', needs: 'certificates' },
   { key: 'certificate.ready', label: 'Certificate ready', to: 'families', vars: ['type', 'student', 'app'], text: '{type} for {student} is ready. Download it in the {app} app.', defaults: { push: true, sms: true, email: false }, opens: '/certificates', needs: 'certificates' },
-  { key: 'leave.decided', label: 'Leave request answered', to: 'families', vars: ['who', 'from', 'to', 'status'], text: 'Leave for {who} from {from} to {to} was {status}.', defaults: { push: true, sms: true, email: false }, opens: '/leave', needs: 'attendance' },
+  { key: 'leave.decided', label: 'Leave request answered', to: 'families', vars: ['who', 'from', 'to', 'status'], text: 'Leave for {who} from {from} to {to} was {status}.', defaults: { push: true, sms: true, email: false }, opens: '/leave', needs: 'attendance.leave' },
   { key: 'student.birthday', label: 'Birthday wishes from the school', to: 'families', vars: ['student', 'school'], text: 'Happy birthday, {student}! Everyone at {school} wishes you a wonderful day.', defaults: { push: true, sms: false, email: false }, needs: 'people' },
   { key: 'family.invite', label: 'Invite a family to the app', title: 'The school’s app is ready for you', to: 'families', vars: ['student', 'school', 'signIn', 'app'], text: '{school} has its own app now. Install {app} to follow {student}’s day. {signIn}', defaults: { push: false, sms: true, email: false }, urgent: true, needs: 'people' },
   { key: 'bus.near', label: 'Bus near the stop', to: 'families', vars: ['student', 'stop', 'minutes'], text: 'The bus is about {minutes} minutes from {stop}. Please get {student} ready.', defaults: { push: true, sms: false, email: false }, urgent: true, opens: '/transport', needs: 'transport.liveBus' },
@@ -764,6 +777,7 @@ export const MESSAGE_EVENTS: MessageEvent[] = localized([
   { key: 'fees.receiptCancelled', label: 'A receipt cancelled', to: 'families', vars: ['receipt', 'amount', 'reason', 'app'], text: 'Receipt {receipt} for {amount} was cancelled by the office: {reason}. The fee shows as owed again in the {app} app.', defaults: { push: true, sms: true, email: true }, opens: '/fees', needs: 'fees' },
   { key: 'fees.refunded', label: 'Refund sent', to: 'families', vars: ['receipt', 'amount'], text: 'A refund of {amount} on receipt {receipt} is on its way to the account you paid from.', defaults: { push: true, sms: true, email: true }, opens: '/fees', needs: 'fees.refunds' },
   { key: 'fees.notReceived', label: 'A payment the school did not find', to: 'families', vars: ['amount', 'number', 'reason', 'app'], text: 'The school did not find your payment of {amount} (number {number}): {reason}. Check the number in the app you paid with and send it again in the {app} app.', defaults: { push: true, sms: true, email: true }, opens: '/fees', needs: 'fees.onlinePayment' },
+  { key: 'staff.inviteApp', label: 'Staff invite, for a role that works in the app only', title: 'The school’s app is ready for you', to: 'staff', vars: ['name', 'school', 'signIn', 'app'], text: 'Welcome to {school}, {name}. Your work is in the school’s app: install {app}. {signIn}', defaults: { push: false, sms: true, email: true }, urgent: true, needs: 'people' },
   { key: 'staff.invite', label: 'Staff invite', to: 'staff', vars: ['name', 'school', 'password'], text: 'Welcome to {school}, {name}. Sign in with your email and the temporary password {password}, then choose your own.', defaults: { push: false, sms: false, email: true }, urgent: true, needs: 'people' },
   { key: 'approval.new', label: 'A new request for you', to: 'staff', vars: ['name', 'title', 'app'], text: '{name}, a request waits for you: “{title}”. Answer it in Approvals or the {app} app.', defaults: { push: true, sms: false, email: true }, opens: '/shell', needs: 'school' },
   { key: 'approval.waiting', label: 'A request waits for you', to: 'staff', vars: ['name', 'title', 'days'], text: '{name}, “{title}” has waited {days} days for you in Approvals.', defaults: { push: true, sms: false, email: true }, needs: 'school' },
@@ -784,7 +798,7 @@ export const MESSAGE_EVENTS: MessageEvent[] = localized([
   { key: 'transport.documentDue', label: 'A bus document runs out soon', to: 'staff', vars: ['document', 'route', 'date', 'days'], text: '{document} of {route} runs out on {date} ({days}). Renew it and write the new date in Transport.', defaults: { push: true, sms: false, email: true }, needs: 'transport.routes' },
   { key: 'exam.reopened', label: 'Results corrected', to: 'families', vars: ['student', 'exam', 'note', 'app'], text: 'Results for {exam} were corrected: {note}. See {student}’s marks in the {app} app.', defaults: { push: true, sms: true, email: false }, opens: '/results', needs: 'exams' },
   { key: 'chat.message', label: 'New message in a conversation', to: 'families', vars: ['from', 'text'], text: '{from}: {text}', defaults: { push: true, sms: false, email: false }, opens: '/chat', needs: 'chat' },
-  { key: 'form.open', label: 'A form to fill in', to: 'families', vars: ['title', 'closes', 'school', 'app'], text: 'A form from {school} to fill in: {title}{closes}. Answer it in the {app} app.', defaults: { push: true, sms: false, email: true }, opens: '/forms', needs: 'school' },
+  { key: 'form.open', label: 'A form to fill in', to: 'families', vars: ['title', 'closes', 'school', 'app'], text: 'A form from {school} to fill in: {title}{closes}. Answer it in the {app} app.', defaults: { push: true, sms: false, email: true }, opens: '/forms', needs: 'school.forms' },
   { key: 'gallery.album', label: 'New photo album', to: 'families', vars: ['album', 'school', 'app'], text: 'New photos from {school}: {album}. See them in the {app} app.', defaults: { push: true, sms: false, email: false }, opens: '/gallery', needs: 'gallery' },
   { key: 'library.cancelled', label: 'Book reservation cancelled', to: 'families', vars: ['student', 'title', 'reason'], text: 'The reservation of {title} for {student} was cancelled: {reason}', defaults: { push: true, sms: false, email: false }, opens: '/library', needs: 'library.reservations' },
   { key: 'library.overdue', label: 'Library book overdue', to: 'families', vars: ['student', 'title', 'days', 'fine'], text: '{title}, borrowed by {student}, is {days} late. {fine}', defaults: { push: true, sms: false, email: false }, opens: '/library', needs: 'library' },

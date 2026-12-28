@@ -83,6 +83,8 @@ describe('what a page may reach', () => {
     await connect('s3', 'storage', { endpoint: bucketUrl, region: 'x', bucket: 'files', pathStyle: true, accessKeyId: 'a' }, { secretAccessKey: 'b' });
     const s = await start(admin, 'gallery', await album());
     expect(await directive('connect-src')).toContain(new URL(s.json.upload.url).origin);
+    // A gallery video plays from there too, and its picture is made from the file still in the browser.
+    expect(await directive('media-src')).toEqual(expect.arrayContaining(['blob:', new URL(s.json.upload.url).origin]));
     await disconnect('storage');
   });
 

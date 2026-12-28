@@ -7,7 +7,7 @@ import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { FilesService, claimFiles } from './files.service.js';
 import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
-import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
+import { AuditService, Messenger, SettingsService, announceApproval, classesOf } from './support.js';
 import { forStaff, forStudent, reachSql } from './notice-reach.js';
 import { fmtDate, schoolToday, tx, type NoticeClassReach } from '@tangent/contracts';
 
@@ -81,8 +81,8 @@ export class NoticesService implements OnModuleInit {
       if (!own.length || (g.grades?.length ?? 0) + (g.houses?.length ?? 0) + (g.roles?.length ?? 0) > 0 || (b.audience === 'class' && (g.classes?.length ?? 0) > 0)) {
         throw forbidden('Only someone allowed to publish notices can write to the whole school. Choose one of your classes.');
       }
-      const taught = await t.pool.query<{ id: string }>('select c.id from classes c where c.id = any($1) and (c.class_teacher_id = $2 or exists (select 1 from live_slots s where s.class_id = c.id and s.teacher_id = $2))', [own, user.id]);
-      if (taught.rowCount !== new Set(own).size) throw forbidden('You can write to the classes you teach.');
+      const taught = await classesOf(t, user);
+      if (own.some((c) => !taught.includes(c))) throw forbidden('You can write to the classes you teach.');
     }
     if (g.classes?.length && (await t.pool.query<{ n: string }>('select count(*) n from classes where id = any($1)', [g.classes])).rows[0]!.n !== String(new Set(g.classes).size)) {
       throw new ApiError('validation', tx('Choose classes from the list.'), { fields: { targets: tx('Choose from the list.') } });

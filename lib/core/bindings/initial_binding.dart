@@ -15,6 +15,7 @@ import 'package:tangent/data/repositories/assistant_repository.dart';
 import 'package:tangent/data/repositories/auth_repository.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
+import 'package:tangent/data/repositories/early_years_repository.dart';
 import 'package:tangent/data/repositories/driver_repository.dart';
 import 'package:tangent/data/repositories/school_life_repository.dart';
 
@@ -78,6 +79,7 @@ class InitialBinding extends Bindings {
         () => NotificationRepository(remote),
         fenix: true,
       )
+      ..lazyPut<EarlyYearsRepository>(() => EarlyYearsRepository(remote), fenix: true)
       ..lazyPut<SchoolLifeRepository>(() => SchoolLifeRepository(remote), fenix: true)
       ..lazyPut<AssistantRepository>(() => RemoteAssistantRepository(remote), fenix: true);
   }

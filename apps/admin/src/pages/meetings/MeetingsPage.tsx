@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_RELATIONSHIPS, MEETING_MODES, MeetingInput, fmtDate, itemName, listOptions, schoolToday, type ListItem, type MeetingRegister, type MeetingRow, type MeetingSlotRow } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, EmptyNote, Field, NumberField, Segmented, SelectField, TimeField, useShake, t, EmptyState, busyFor, confirmFirst, rowFill, tintFor, FormError } from '@tangent/web-ui';
@@ -6,6 +6,8 @@ import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, problem, stamp, useSetting } from '../../app/kit';
+import { usePageTabs } from '../../app/tabs';
+import { Committee } from './Committee';
 
 const MODE = { inPerson: t('admin.meetings.in_person'), online: t('admin.meetings.online'), either: t('admin.meetings.in_person_or_online') } as const;
 const STATE = { draft: { label: t('admin.meetings.draft'), tone: '' }, open: { label: t('admin.meetings.open_to_book'), tone: 'ok' }, closed: { label: t('admin.meetings.closed'), tone: 'warn' } } as const;
@@ -21,7 +23,12 @@ const initials = (name: string) => name.split(' ').map((w) => w[0]).slice(0, 2).
 const surname = (name: string | null) => (name ?? '').trim().split(' ').pop() ?? '';
 
 /** Parent-teacher meetings: the days as cards, and the chosen day's times per teacher; families book in the app; the office sees and changes bookings. */
-export function MeetingsPage() { const app = useApp();
+export function MeetingsPage() {
+  const { tab, tabs } = usePageTabs('/meetings');
+  return tab === 'committee' ? <Committee tabs={tabs} /> : <Meetings tabs={tabs} />;
+}
+
+function Meetings({ tabs }: { tabs: ReactNode }) { const app = useApp();
   const qc = useQueryClient();
   const { toast, say } = useToast();
   const canManage = app.user.permissions.includes('meetings.manage');
@@ -37,7 +44,7 @@ export function MeetingsPage() { const app = useApp();
   const open = rows.find((m) => m.id === pick) ?? rows[0];
   const className = (id: string) => (classes.data ?? []).find((c) => c.id === id)?.name ?? '';
   return (
-    <Page title={t('admin.meetings.meetings')} sub={t('admin.meetings.sub')} toast={toast} loading={list.isLoading && !list.data}
+    <Page title={t('admin.meetings.meetings')} sub={t('admin.meetings.sub')} tabs={tabs} toast={toast} loading={list.isLoading && !list.data}
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       actions={canManage ? <AddBtn onClick={() => setEditing('new')}>{t('admin.meetings.plan_a_meeting')}</AddBtn> : undefined}
       overlays={editing && <MeetingDialog meeting={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDone={done} />}>

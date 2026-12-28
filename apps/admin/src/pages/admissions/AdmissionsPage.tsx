@@ -1,35 +1,36 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AdmissionStages, DEFAULT_ADMISSION_STAGES, addDays, fmtDate, fmtMoney, itemName, schoolInstant, schoolMinutes, schoolToday, stageName, tx, visibleFields, type AdmissionSlotPut, type AdmissionSlotRow, type CustomValues, type FileRow, type AdmissionCategory, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type ListItem, type PointRule } from '@tangent/contracts';
-import { uploadFile } from '@tangent/api-client';
-import { EmptyNote, Checkbox, CustomFieldInputs, customLines, DateField, Dialog, ErrorLine, Field, FilePick, Icon, NumberField, PhoneField, Select, SelectField, TimeField, currentLanguage, useShake, EmptyState, t, tintFor, useUnsaved, confirmFirst, FormError } from '@tangent/web-ui';
+import { admissionStages, papersMissing, addDays, fmtDate, fmtMoney, itemName, schoolInstant, schoolMinutes, schoolToday, stageName, tx, visibleFields, type AdmissionSlotPut, type AdmissionSlotRow, type CustomValues, type AdmissionCategory, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type ListItem, type PointRule, papersHeld, type CustomFieldsSetting, type StudentPaper } from '@tangent/contracts';
+import { EmptyNote, Checkbox, CustomFieldInputs, customLines, DateField, Dialog, ErrorLine, Field, gradeLabel, Icon, NumberField, PhoneField, Select, SelectField, TimeField, currentLanguage, useShake, EmptyState, t, tintFor, useUnsaved, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, dateLabel, problem, useCountry, useGrades, useSetting } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
+import { PaperList } from '../students/Papers';
+import { StudentForm } from '../students/StudentForm';
+import { DeclineDialog, Followups } from './Followups';
 import { SecondParentFields, secondOf, type SecondDraft } from '../students/SecondParent';
 
 type Column = { stage: EnquiryStage; label: string; hint: string; def?: AdmissionStage };
-/** The school's stages (People → Settings), read the way the server reads them. */
-function useStages(): AdmissionStage[] {
-  const raw = useSetting<unknown>('admissions.stages', DEFAULT_ADMISSION_STAGES);
-  const parsed = AdmissionStages.safeParse(raw);
-  return parsed.success ? parsed.data : DEFAULT_ADMISSION_STAGES;
-}
-/** A stage's name for the board: the fixed three, else the school's own name in the reader's language. */
-const labelOf = (stages: AdmissionStage[], s: EnquiryStage) =>
-  s === 'enquiry' ? t('admin.admissions_page.enquiry') : s === 'enrolled' ? t('admin.admissions_page.enrolled') : s === 'declined' ? t('admin.admissions_page.declined') : stageName(stages, s, currentLanguage());
+/** The school's stages from the first enquiry to enrolment (People → Settings), read the way the server reads them. */
+const useStages = (): AdmissionStage[] => admissionStages(useSetting<unknown>('admissions.stages', undefined));
+/** A stage's name for the board: the school's own in the reader's language; a child not taken is only ever "declined". */
+const labelOf = (stages: AdmissionStage[], s: EnquiryStage) => (s === 'declined' ? t('admin.admissions_page.declined') : stageName(stages, s, currentLanguage()));
 /** A source as stored (older rows keep a key like `walk-in`), shown as words. */
 const sourceLabel = (s: string) => tx(s.includes(' ') || /[A-Z]/.test(s) ? s : s.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()));
 const refresh = (qc: ReturnType<typeof useQueryClient>) => qc.invalidateQueries({ predicate: (q) => ['admissions', 'students', 'shell', 'dashboard', 'classes'].includes(String(q.queryKey[0])) });
 
 export function AdmissionsPage() {
-  const { tabs } = usePageTabs('/admissions');
+  const { tab, tabs } = usePageTabs('/admissions');
+  return tab === 'followups' ? <Followups tabs={tabs} /> : <Enquiries tabs={tabs} />;
+}
+
+function Enquiries({ tabs }: { tabs: ReactNode }) {
   const app = useApp();
   const qc = useQueryClient();
   const { toast, say } = useToast();
   const [adding, setAdding] = useState(false);
-  const [dlg, setDlg] = useState<{ kind: 'day' | 'enrol' | 'view'; row: EnquiryRow; to?: EnquiryStage } | null>(null);
+  const [dlg, setDlg] = useState<{ kind: 'day' | 'enrol' | 'view' | 'decline'; row: EnquiryRow; to?: EnquiryStage } | null>(null);
   const [find, setFind] = useState('');
   const [gradeOf, setGradeOf] = useState('');
   const [sourceOf, setSourceOf] = useState('');
@@ -37,24 +38,28 @@ export function AdmissionsPage() {
   const [declinedOpen, setDeclinedOpen] = useState(false);
   const [ranked, setRanked] = useState(false);
   const [times, setTimes] = useState(false);
+  const reasons = useSetting<string[]>('admissions.declineReasons', []);
   const cats = useSetting<AdmissionCategory[]>('admissions.categories', []);
   const pts = useSetting<PointRule[]>('admissions.points', []);
   const list = useQuery({ queryKey: ['admissions'], queryFn: app.api.admissions.list });
   const grades = useGrades();
-  const grade = (g: number) => grades.find((x) => x.value === String(g))?.label ?? t('admin.admissions_page.grade', { g });
+  const grade = (g: number) => grades.find((x) => x.value === String(g))?.label ?? gradeLabel(g);
   // The school's stages, with any stage it removed that still holds a card (shown after its own, until it is empty).
   const stages = useStages();
   const online = useSetting<boolean>('admissions.onlineForm', false);
   const feeAmount = useSetting<number>('admissions.applicationFee', 0);
   const label = (s: EnquiryStage) => labelOf(stages, s);
-  const gone = [...new Set((list.data ?? []).map((r) => r.stage))].filter((s) => !['enquiry', 'enrolled', 'declined'].includes(s) && !stages.some((x) => x.key === s));
+  const gone = [...new Set((list.data ?? []).map((r) => r.stage))].filter((s) => s !== 'declined' && !stages.some((x) => x.key === s));
+  const last = stages.at(-1)!;
   const columns: Column[] = [
-    { stage: 'enquiry', label: label('enquiry'), hint: t('admin.admissions_page.asked_about_a_seat') },
-    ...stages.map((d) => ({ stage: d.key, label: label(d.key), hint: d.hint && tx(d.hint), def: d })),
+    ...stages.slice(0, -1).map((d) => ({ stage: d.key, label: label(d.key), hint: d.hint && tx(d.hint), def: d })),
     ...gone.map((g) => ({ stage: g, label: g, hint: t('admin.admissions_page.no_longer_a_stage') })),
-    { stage: 'enrolled', label: label('enrolled'), hint: t('admin.admissions_page.now_a_student') },
+    { stage: 'enrolled', label: label('enrolled'), hint: last.hint && tx(last.hint) },
   ];
-  const flow = ['enquiry', ...stages.map((d) => d.key), 'enrolled'];
+  // A ranked list is for a school that ranks: by points, a score, seats a grade is short of, or a draw.
+  const seats = useSetting<unknown[]>('admissions.seats', []);
+  const ranks = pts.length > 0 || cats.length > 0 || seats.length > 0 || stages.some((d) => d.scored);
+  const flow = stages.map((d) => d.key);
   const step = (s: EnquiryStage, by: 1 | -1) => { const i = flow.indexOf(s); return i < 0 ? (by > 0 ? flow[1] : undefined) : flow[i + by]; };
   const canWrite = app.user.permissions.includes('admissions.write');
   const rows = list.data ?? [];
@@ -67,6 +72,8 @@ export function AdmissionsPage() {
   const act = (r: EnquiryRow, to: EnquiryStage) => {
     if (stages.find((d) => d.key === to)?.needsDate) setDlg({ kind: 'day', row: r, to });
     else if (to === 'enrolled') setDlg({ kind: 'enrol', row: r });
+    // Why is asked only where the school keeps its reasons.
+    else if (to === 'declined' && reasons.length) setDlg({ kind: 'decline', row: r });
     // A stage that messages the family is asked about first: a message sent cannot be taken back.
     else if (stages.find((d) => d.key === to)?.tellFamily) confirmFirst({ title: t('admin.admissions_page.tell_family_q', { label: label(to) }), body: t('admin.admissions_page.tell_family_body', { guardianName: r.guardianName, childName: r.childName }), yes: t('admin.admissions_page.tell_family_yes') }, () => move.mutate({ id: r.id, stage: to }));
     else move.mutate({ id: r.id, stage: to });
@@ -82,9 +89,9 @@ export function AdmissionsPage() {
   const reach = (i: number) => live.filter((r) => { const at = flow.indexOf(r.stage); return at < 0 ? i <= 1 : at >= i; }).length;
   const most = Math.max(1, ...flow.map((s) => inStage(s).length));
   const note = (s: EnquiryStage, i: number) => {
-    if (s === 'enquiry') return t('admin.admissions_page.asked_about_a_seat');
+    if (s === 'enquiry') return tx(stages[0]!.hint);
     if (s === 'enrolled') {
-      if (!enrolled.length) return t('admin.admissions_page.now_a_student');
+      if (!enrolled.length) return tx(last.hint);
       return t('admin.admissions_page.days_on_average', { n: Math.round(enrolled.reduce((a, r) => a + days(r.createdAt, r.stageAt), 0) / enrolled.length) });
     }
     const def = stages.find((d) => d.key === s);
@@ -110,7 +117,7 @@ export function AdmissionsPage() {
     if (missing.length === 1) out.push({ text: t('admin.admissions_page.doc_missing', { doc: tx(missing[0]!) }), tone: 'warn' });
     if (missing.length > 1) out.push({ text: t('admin.admissions_page.docs_missing', { n: missing.length }), tone: 'warn' });
     // The fee is taken when a family applies: a reminder only while the application is at that point.
-    if (feeAmount > 0 && !r.feePaid && (r.stage === 'enquiry' || r.stage === stages[0]?.key)) out.push({ text: t('admin.admissions_page.fee_due'), tone: 'warn' });
+    if (feeAmount > 0 && !r.feePaid && (r.stage === 'enquiry' || r.stage === stages[1]?.key)) out.push({ text: t('admin.admissions_page.fee_due'), tone: 'warn' });
     if (r.scores[r.stage]) out.push({ text: t('admin.admissions_page.scored', { score: r.scores[r.stage] }), tone: 'ok' });
     else if (r.stageOn) out.push({ text: `${label(r.stage)} · ${r.slot ? slotWhen(r.slot.startsAt) : dateLabel(r.stageOn)}`, tone: 'info' });
     if (def?.tellFamily && days(r.stageAt, new Date().toISOString()) > 7) out.push({ text: t('admin.admissions_page.waiting_days', { n: days(r.stageAt, new Date().toISOString()) }), tone: 'warn' });
@@ -123,6 +130,8 @@ export function AdmissionsPage() {
       overlays={<>
         {adding && <NewEnquiry onClose={() => setAdding(false)} onDone={() => { setAdding(false); refresh(qc); say(t('admin.admissions_page.enquiry_added')); }} />}
         {dlg?.kind === 'day' && dlg.to && <StageDay row={dlg.row} stage={label(dlg.to)} onClose={() => setDlg(null)} stageKey={dlg.to} onPick={(d, slotId) => move.mutate({ id: dlg.row.id, stage: dlg.to!, stageOn: d, slotId })} busy={move.isPending} />}
+        {dlg?.kind === 'decline' && <DeclineDialog child={dlg.row.childName} reasons={reasons} run={(declineReason) => app.api.admissions.patch(dlg.row.id, { stage: 'declined', declineReason })} onClose={() => setDlg(null)}
+          onDone={() => { void refresh(qc); setDlg(null); say(t('admin.admissions_page.moved_to', { childName: dlg.row.childName, label: label('declined') })); }} />}
         {dlg?.kind === 'enrol' && <Enrol row={dlg.row} onClose={() => setDlg(null)} onDone={(name, adm) => { setDlg(null); refresh(qc); say(t('admin.admissions_page.is_enrolled_admission_number', { name, adm })); }} />}
         {dlg?.kind === 'view' && <Details row={dlg.row} stages={stages} canWrite={canWrite} back={dlg.row.stage === 'declined' ? undefined : step(dlg.row.stage, -1)} next={dlg.row.stage === 'declined' ? undefined : step(dlg.row.stage, 1)} onClose={() => setDlg(null)} onMove={(stage) => act(dlg.row, stage)} onSaved={() => { refresh(qc); setDlg(null); say(t('admin.admissions_page.saved')); }} />}
         {times && <Times stages={stages.filter((d) => d.needsDate)} canWrite={canWrite} onClose={() => setTimes(false)} />}
@@ -151,7 +160,7 @@ export function AdmissionsPage() {
             <Select style={{ width: 240 }} aria-label={t('admin.admissions_page.how_they_found_us')} value={sourceOf} onChange={setSourceOf} options={[{ value: '', label: t('admin.admissions_page.however_they_found_us') }, ...sources.map((x) => ({ value: x, label: sourceLabel(x) }))]} />
             <span className="sp"></span>
             {stages.some((d) => d.needsDate) && <button type="button" className="btn sm" onClick={() => setTimes(true)}><Icon name="time" size={16} />{t('admin.admissions_page.test_times')}</button>}
-            <button type="button" className="btn sm" onClick={() => setRanked(true)}><Icon name="sort" size={16} />{t('admin.admissions_page.ranked_list')}</button>
+            {ranks && <button type="button" className="btn sm" onClick={() => setRanked(true)}><Icon name="sort" size={16} />{t('admin.admissions_page.ranked_list')}</button>}
             {declined.length > 0 && <button type="button" className="lnk" style={{ color: 'var(--ink)' }} onClick={() => { setDeclinedOpen(true); }}>{t('admin.admissions_page.declined_n', { n: declined.length })}</button>}
           </div>
 
@@ -366,40 +375,22 @@ function TimeEdit({ slot, stages, onClose, onDone }: { slot: AdmissionSlotRow | 
   );
 }
 
+/** An application becomes a student: the school's student form, filled in with what the family already gave. */
 function Enrol({ row, onClose, onDone }: { row: EnquiryRow; onClose: () => void; onDone: (name: string, adm: string) => void }) {
   const app = useApp();
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
-  const grades = useGrades();
+  useGrades();
+  const own = useSetting<CustomFieldsSetting>('fields.custom', {}).student ?? [];
+  const papers = useSetting<StudentPaper[]>('students.documents', []);
   const fit = (classes.data ?? []).filter((c) => c.grade === row.gradeSought);
-  const [classId, setClassId] = useState('');
-  const [dob, setDob] = useState(row.dob ?? '');
-  const [err, setErr] = useState<Record<string, string>>({});
-  const shake = useShake();
-  const chosen = classId || fit[0]?.id || '';
-  const enrol = useMutation({ mutationFn: () => app.api.admissions.enrol(row.id, { classId: chosen, dob }), onSuccess: (s) => onDone(s.name, s.admissionNo), onError: (e) => { setErr(problem(e)); shake.hit(); } });
-  const go = () => {
-    const p: Record<string, string> = {};
-    if (!chosen) p.classId = t('admin.admissions_page.choose_a_class');
-    if (!dob) p.dob = t('admin.admissions_page.enter_the_date_of_birth');
-    setErr(p);
-    if (Object.keys(p).length) shake.hit(); else enrol.mutate();
-  };
-  return (
-    <Dialog title={t('admin.admissions_page.enrol_2', { childName: row.childName })} tag={{ text: grades.find((x) => x.value === String(row.gradeSought))?.label ?? t('admin.admissions_page.grade_2', { gradeSought: row.gradeSought }), tone: 'v' }} onClose={onClose} width={460} shake={shake.cls}>
-      <div className="stack">
-        <SelectField label={t('admin.admissions_page.class')} value={chosen} onChange={(v) => { setClassId(v); setErr({ ...err, classId: '' }); }} error={err.classId}
-          options={(fit.length ? fit : classes.data ?? []).map((c) => ({ value: c.id, label: t('admin.admissions_page.class_students', { name: c.name, studentCount: c.studentCount }) }))} />
-        <DateField label={t('admin.admissions_page.date_of_birth')} value={dob} max={schoolToday()} onChange={(v) => { setDob(v); setErr({ ...err, dob: '' }); }} error={err.dob} />
-        {row.ageIssue && <div className="help" role="note">{ageWords(row.ageIssue)}</div>}
-        <div className="help">{row.guardianName} · {row.phone || t('admin.admissions_page.no_phone_yet')} {t('admin.admissions_page.becomes_the_guardian_on_the')}</div>
-        <FormError err={err} />
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
-        <button className="btn" onClick={onClose}>{t('admin.admissions_page.cancel')}</button>
-        <button className="btn pri" disabled={enrol.isPending} onClick={go}>{enrol.isPending ? t('admin.admissions_page.enrolling') : t('admin.admissions_page.enrol_student')}</button>
-      </div>
-    </Dialog>
-  );
+  const a = row.form?.answers ?? {};
+  const said = (k: string) => (typeof a[k] === 'string' ? (a[k] as string) : '');
+  if (!classes.data) return null;
+  return <StudentForm title={t('admin.admissions_page.enrol_2', { childName: row.childName })} tag={{ text: gradeLabel(row.gradeSought), tone: 'v' }} label={t('admin.admissions_page.enrol_student')} classes={fit.length ? fit : classes.data} onClose={onClose}
+    note={row.ageIssue ? <div className="help" role="note" style={{ margin: 0 }}>{ageWords(row.ageIssue)}</div> : undefined}
+    start={{ name: row.childName, dob: row.dob ?? '', guardianName: row.guardianName, guardianPhone: row.phone, guardianEmail: row.email ?? '', gender: said('gender'), bloodGroup: said('blood_group'), address: said('address'),
+      second: row.second ? { name: row.second.name, phone: row.second.phone, relation: row.second.relation ?? '' } : null, custom: Object.fromEntries(Object.entries(a).filter(([k]) => own.some((f) => f.key === k))), held: papersHeld(papers, row.docs) }}
+    save={async (b) => { const s = await app.api.admissions.enrol(row.id, b); onDone(s.name, s.admissionNo); }} />;
 }
 
 function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }: { row: EnquiryRow; stages: AdmissionStage[]; canWrite: boolean; back?: EnquiryStage; next?: EnquiryStage; onClose: () => void; onMove: (s: EnquiryStage) => void; onSaved: () => void }) {
@@ -407,13 +398,18 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
   const label = (s: EnquiryStage) => labelOf(stages, s);
   const here = stages.find((d) => d.key === row.stage);
   // Documents asked for at the stages reached so far (all of them once enrolled), and any already received.
-  const reached = row.stage === 'enrolled' ? stages.length : stages.findIndex((d) => d.key === row.stage) + 1;
+  const reached = stages.findIndex((d) => d.key === row.stage) + 1;
   const asked = [...new Set([...stages.slice(0, Math.max(reached, 0)).flatMap((d) => d.documents), ...Object.keys(row.docs)])];
   const [score, setScore] = useState(row.scores[row.stage] ?? '');
   const [slotId, setSlotId] = useState(row.slot?.id ?? '');
   const feeAmount = useSetting<number>('admissions.applicationFee', 0);
   const [feePaid, setFeePaid] = useState(!!row.feePaid);
   const [docs, setDocs] = useState<Record<string, boolean>>(Object.fromEntries(asked.map((d) => [d, !!row.docs[d]])));
+  const qc = useQueryClient();
+  const files = useQuery({ queryKey: ['files', 'student_document', row.id], queryFn: () => app.api.files.list('student_document', row.id), enabled: row.stage !== 'enrolled' });
+  const lines = asked.map((d) => ({ key: d, label: tx(d), needed: stages.some((x) => x.needed?.includes(d)) }));
+  // What still has to come in before the next stage: said on the button that moves there.
+  const short = next ? papersMissing(stages, next, { ...row.docs, ...Object.fromEntries((files.data ?? []).filter((x) => x.doc).map((x) => [x.doc, true])) }) : [];
   const grades = useGrades();
   const sources = useSetting<string[]>('admissions.sources', [t('admin.admissions_page.walk_in')]);
   const country = useCountry();
@@ -478,7 +474,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
     <Dialog title={row.childName} tag={{ text: label(row.stage), tone: row.stage === 'declined' ? 'a' : 'v' }} onClose={onClose} width={560} shake={shake.cls}>
       <div className="stack">
         {locked ? <>
-          <div className="kv"><span>{t('admin.admissions_page.grade_3')}</span><b>{grades.find((x) => x.value === f.gradeSought)?.label ?? t('admin.admissions_page.grade_2', { gradeSought: f.gradeSought })}</b></div>
+          <div className="kv"><span>{t('admin.admissions_page.grade_3')}</span><b>{gradeLabel(Number(f.gradeSought))}</b></div>
           <div className="kv"><span>{t('admin.admissions_page.guardian')}</span><b>{row.guardianName}</b></div>
           <div className="kv"><span>{t('admin.admissions_page.phone')}</span><b>{row.phone || t('admin.admissions_page.not_given')}</b></div>
           {row.email && <div className="kv"><span>{t('admin.admissions_page.email')}</span><b>{row.email}</b></div>}
@@ -490,14 +486,14 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
           <ClaimLines row={row} />
           {(row.feePaid || feeAmount > 0) && <div className="kv"><span>{t('admin.admissions_page.application_fee')}</span><b>{feeWords(row, feeAmount)}</b></div>}
           {row.form && customLines(row.form.fields, row.form.answers).map((l) => <div key={l.label} className="kv"><span>{l.label}</span><b style={{ overflowWrap: 'anywhere' }}>{l.text}</b></div>)}
-          {row.stage !== 'enrolled' && <Papers id={row.id} canWrite={false} />}
-          {asked.length > 0 && <div className="kv"><span>{t('admin.admissions_page.documents')}</span><b style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>{asked.map((d) => <span key={d} className={`chip ${row.docs[d] ? 'g' : ''}`} data-tip={row.docs[d] ? t('admin.admissions_page.doc_received') : t('admin.admissions_page.doc_not_yet')}>{row.docs[d] && <Icon name="check" size={12} />}{tx(d)}</span>)}</b></div>}
+          {row.stage !== 'enrolled' && (lines.length > 0 || (files.data ?? []).length > 0) && <PaperList papers={lines} files={files.data ?? []} held={row.docs} owner={row.id} onAdded={() => undefined} canWrite={false} />}
+          {row.stage === 'declined' && row.declineReason && <div className="kv"><span>{t('admin.followups.why')}</span><b>{tx(row.declineReason)}</b></div>}
           {row.note && <div className="kv"><span>{t('admin.admissions_page.note')}</span><b>{row.note}</b></div>}
           {row.stage === 'enrolled' && <div className="help">{t('admin.admissions_page.enrolled_change_their_details_on')}</div>}
         </> : <>
           <div className="two">
             <Field placeholder={t('admin.admissions_page.child_s_name_example')} label={t('admin.admissions_page.child_s_name')} value={f.childName} onChange={set('childName')} error={err.childName} maxLength={80} />
-            <SelectField label={t('admin.admissions_page.grade_wanted')} value={f.gradeSought} onChange={set('gradeSought')} options={grades.some((g) => g.value === f.gradeSought) ? grades : [{ value: f.gradeSought, label: t('admin.admissions_page.grade_2', { gradeSought: f.gradeSought }) }, ...grades]} />
+            <SelectField label={t('admin.admissions_page.grade_wanted')} value={f.gradeSought} onChange={set('gradeSought')} options={grades.some((g) => g.value === f.gradeSought) ? grades : [{ value: f.gradeSought, label: gradeLabel(Number(f.gradeSought)) }, ...grades]} />
           </div>
           <Field placeholder={t('admin.admissions_page.guardian_s_name_example')} label={t('admin.admissions_page.guardian_s_name')} value={f.guardianName} onChange={set('guardianName')} error={err.guardianName} maxLength={80} />
           <div className="two">
@@ -520,13 +516,8 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
           {(row.feePaid || feeAmount > 0) && <div className="fld"><label>{t('admin.admissions_page.application_fee')}</label>
             {row.feePaid?.online ? <span className="help" style={{ margin: 0 }}>{feeWords(row, feeAmount)}</span>
               : <Checkbox checked={feePaid} label={t('admin.admissions_page.fee_paid_at_office', { fee: fmtMoney(row.feePaid?.amount ?? feeAmount) })} onChange={setFeePaid} />}</div>}
-          <Papers id={row.id} canWrite={canWrite} />
-          {asked.length > 0 && (
-            <div className="fld">
-              <label>{t('admin.admissions_page.documents_received')}</label>
-              <div className="tgrow">{asked.map((d) => <Checkbox key={d} checked={!!docs[d]} label={tx(d)} onChange={(on) => setDocs({ ...docs, [d]: on })} />)}</div>
-            </div>
-          )}
+          <PaperList papers={lines} files={files.data ?? []} held={row.docs} ticks={docs} onTick={(d, on) => setDocs({ ...docs, [d]: on })} owner={row.id} canWrite
+            onAdded={() => { void qc.invalidateQueries({ queryKey: ['files', 'student_document', row.id] }); void refresh(qc); }} />
           <AreaField placeholder={t('admin.admissions_page.note_example')} label={t('admin.admissions_page.note')} value={f.note} onChange={set('note')} rows={3} maxLength={400} />
           <FormError err={err} />
         </>}
@@ -538,7 +529,7 @@ function Details({ row, stages, canWrite, back, next, onClose, onMove, onSaved }
         </span>
         <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <button className="btn" onClick={onClose}>{locked ? t('admin.admissions_page.close') : t('admin.admissions_page.cancel')}</button>
-          {!locked && next && <button className="btn" disabled={dirty} data-tip={dirty ? t('admin.admissions_page.save_first') : undefined} onClick={() => onMove(next)}>{next === 'enrolled' ? t('admin.admissions_page.enrol') : t('admin.admissions_page.move_to', { label: label(next) })}</button>}
+          {!locked && next && <button className="btn" disabled={dirty || short.length > 0} data-tip={dirty ? t('admin.admissions_page.save_first') : short.length ? t('admin.admissions_page.needed_first', { names: short.map((d) => tx(d)).join(', ') }) : undefined} onClick={() => onMove(next)}>{next === 'enrolled' ? t('admin.admissions_page.enrol') : t('admin.admissions_page.move_to', { label: label(next) })}</button>}
           {!locked && <button className="btn pri" disabled={!dirty || save.isPending} onClick={go}>{save.isPending ? t('admin.admissions_page.saving') : t('admin.admissions_page.save')}</button>}
         </span>
       </div>
@@ -631,29 +622,5 @@ function Ranking({ first, stages, canWrite, onClose, onOpen }: { first: number; 
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>{t('admin.admissions_page.close')}</button></div>
       </div>
     </Dialog>
-  );
-}
-
-const fileSize = (b: number) => (b > 1024 * 1024 ? t('admin.student_files.mb', { p0: (b / 1024 / 1024).toFixed(1) }) : t('admin.student_files.kb', { p0: Math.max(1, Math.round(b / 1024)) }));
-
-/** An application's papers (uploaded by the family with it, or by the office): opened here, and the student's once enrolled. */
-function Papers({ id, canWrite }: { id: string; canWrite: boolean }) {
-  const app = useApp();
-  const qc = useQueryClient();
-  const list = useQuery({ queryKey: ['files', 'student_document', id], queryFn: () => app.api.files.list('student_document', id) });
-  const [err, setErr] = useState('');
-  const add = useMutation({ mutationFn: (file: File) => uploadFile(app.api, 'student_document', id, file), onSuccess: () => { setErr(''); void qc.invalidateQueries({ queryKey: ['files', 'student_document', id] }); }, onError: (e) => setErr((e as Error).message) });
-  const open = async (f: FileRow) => { try { window.open((await app.api.files.url(f.id, true)).url, '_blank', 'noopener'); } catch (e) { setErr((e as Error).message); } };
-  const rows = list.data ?? [];
-  if (!rows.length && !canWrite) return null;
-  return (
-    <div className="fld" role="group" aria-label={t('admin.admissions_page.papers')}>
-      <label>{t('admin.admissions_page.papers')}</label>
-      {rows.map((f) => <div key={f.id} className="kv" style={{ alignItems: 'center' }}>
-        <button type="button" className="chip" style={{ overflowWrap: 'anywhere', textAlign: 'start' }} onClick={() => void open(f)} disabled={f.status !== 'clean'} data-tip={f.status === 'clean' ? t('admin.admissions_page.open_paper') : t('admin.admissions_page.paper_being_checked')}>{f.name}</button>
-        <b className="num">{fileSize(f.bytes)}</b></div>)}
-      {canWrite && <div><FilePick accept="application/pdf,image/jpeg,image/png" className="btn sm" disabled={add.isPending} onPick={(file) => add.mutate(file)}>{add.isPending ? t('admin.admissions_page.uploading') : t('admin.admissions_page.add_a_paper')}</FilePick></div>}
-      {err && <ErrorLine>{err}</ErrorLine>}
-    </div>
   );
 }

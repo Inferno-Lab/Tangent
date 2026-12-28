@@ -63,6 +63,22 @@ export const REPORT_SOURCES = {
     label: 'Exam papers', needs: 'exams', see: 'exams.read', dated: true, classed: true,
     fields: { exam: f('Exam'), kind: f('Kind of exam'), class: f('Class'), subject: f('Subject'), date: f('Date', 'date'), time: f('Time'), room: f('Room'), invigilator: f('Invigilator'), maxMarks: f('Marks', 'number') },
   },
+  syllabus: {
+    label: 'Syllabus', needs: 'syllabus', see: 'syllabus.read', dated: true, classed: true,
+    fields: { class: f('Class'), subject: f('Subject'), unit: f('Unit'), topic: f('Topic'), plannedFrom: f('Planned from', 'date'), plannedTo: f('Planned to', 'date'), state: f('State'), done: f('Done'), late: f('Late'), doneOn: f('Done on', 'date'), teacher: f('Taught by'), note: f('Note'), donePct: f('Done (%)', 'number') },
+  },
+  accidents: {
+    label: 'Accidents', needs: 'health.accidents', see: 'health.read', dated: true, classed: true,
+    fields: { ...STUDENT, date: f('Date', 'date'), place: f('Place'), what: f('What happened'), done: f('What was done'), by: f('Written by'), read: f('Read by the family') },
+  },
+  daycare: {
+    label: 'Daycare', needs: 'daycare', see: 'daycare.read', dated: true, classed: true,
+    fields: { ...STUDENT, date: f('Date', 'date'), plan: f('Plan'), inAt: f('Came in'), outAt: f('Went home'), lateMinutes: f('Minutes late', 'number'), lateCharge: f('Late charge', 'money') },
+  },
+  given: {
+    label: 'Kits and uniforms given', needs: 'inventory.issue', see: 'stock.read', dated: true, classed: true,
+    fields: { ...STUDENT, date: f('Date', 'date'), item: f('Item'), qty: f('Number', 'number'), charged: f('Charged', 'money'), by: f('Given by') },
+  },
   books: {
     label: 'Library catalogue', needs: 'library', see: 'library.read', dated: true, classed: false,
     fields: { accession: f('Accession number'), title: f('Title'), author: f('Author'), isbn: f('ISBN'), category: f('Subject'), shelf: f('Shelf'), itemType: f('Kind of item'), copies: f('Copies', 'number'), addedOn: f('Added on', 'date') },
@@ -96,12 +112,12 @@ export const REPORT_SOURCES = {
       photo: f('Photo taken'), vehicle: f('Vehicle'), badgeNo: f('Badge'), inAt: f('In'), outAt: f('Out') },
   },
   gatePasses: {
-    label: 'Gate passes', needs: 'visitors', see: 'visitors.read', dated: true, classed: true,
+    label: 'Gate passes', needs: 'visitors.gatePass', see: 'visitors.read', dated: true, classed: true,
     fields: { ...STUDENT, number: f('Pass number'), date: f('Date', 'date'), leaveAt: f('Leaves at'), reason: f('Reason'), collector: f('Collected by'), returns: f('Comes back'),
       state: f('State'), outAt: f('Left at'), askedBy: f('Asked by') },
   },
   pickups: {
-    label: 'Children collected', needs: 'visitors', see: 'visitors.read', dated: true, classed: true,
+    label: 'Children collected', needs: 'visitors.pickup', see: 'visitors.read', dated: true, classed: true,
     fields: { ...STUDENT, date: f('Date', 'date'), at: f('Time'), collector: f('Collected by'), relation: f('Relation'), byCode: f('Showed the family’s code'), recordedBy: f('Checked by') },
   },
 } satisfies Record<string, ReportSource>;
@@ -177,6 +193,18 @@ export const BASE_REGISTERS: ReportDef[] = [
     columns: ['date', 'time', 'class', 'subject', 'room', 'invigilator'], sort: [{ field: 'date', desc: false }, { field: 'time', desc: false }] }),
   reg({ key: 'invigilation-duty', title: 'Invigilation duty', blurb: 'Each teacher’s papers to invigilate, day by day, with the room.', source: 'papers', area: 'Learning', period: 'year',
     columns: ['invigilator', 'date', 'time', 'room', 'class', 'subject'], where: [{ field: 'invigilator', op: 'filled' }], sort: [{ field: 'invigilator', desc: false }, { field: 'date', desc: false }] }),
+  reg({ key: 'syllabus-coverage', title: 'Syllabus coverage', blurb: 'How much of the year’s syllabus each class has done, subject by subject.', source: 'syllabus', area: 'Learning',
+    columns: ['class', 'subject'], group: { count: 'Topics', sum: [], avg: ['donePct'] } }),
+  reg({ key: 'syllabus-by-teacher', title: 'Topics taught by each teacher', blurb: 'The topics each teacher marked as done, class by class.', source: 'syllabus', area: 'Learning',
+    columns: ['teacher', 'class', 'subject'], where: [{ field: 'done', op: 'is', value: 'yes' }], group: { count: 'Topics', sum: [], avg: [] } }),
+  reg({ key: 'syllabus-late', title: 'Topics running late', blurb: 'Topics whose planned time is over and that are not done yet.', source: 'syllabus', area: 'Learning',
+    columns: ['class', 'subject', 'unit', 'topic', 'plannedTo', 'state'], where: [{ field: 'late', op: 'is', value: 'yes' }], sort: [{ field: 'plannedTo', desc: false }] }),
+  reg({ key: 'accident-book', title: 'Accident book', blurb: 'Every accident, with what was done and whether the family has read it.', source: 'accidents', period: 'year',
+    columns: ['date', 'student', 'class', 'place', 'what', 'done', 'by', 'read'], sort: [{ field: 'date', desc: true }] }),
+  reg({ key: 'daycare-register', title: 'Daycare register', blurb: 'Who stayed each day, when they came in and went home, and any late charge.', source: 'daycare', period: 'month',
+    columns: ['date', 'student', 'class', 'plan', 'inAt', 'outAt', 'lateMinutes', 'lateCharge'], sort: [{ field: 'date', desc: true }, { field: 'student', desc: false }] }),
+  reg({ key: 'given-register', title: 'Kits and uniforms given', blurb: 'What each child was given, by whom, and what was charged.', source: 'given', period: 'year',
+    columns: ['date', 'student', 'class', 'item', 'qty', 'charged', 'by'], sort: [{ field: 'date', desc: true }] }),
   reg({ key: 'strength-gender', title: 'Strength by gender', blurb: 'Boys and girls in each class.', source: 'students', area: 'People', columns: ['class', 'gender'], where: [ACTIVE], group: { count: 'Students', sum: [], avg: [] } }),
   reg({ key: 'strength-age', title: 'Strength by age', blurb: 'Students of each age, class by class.', source: 'students', area: 'People', columns: ['class', 'age'], where: [ACTIVE], group: { count: 'Students', sum: [], avg: [] } }),
   reg({ key: 'admission-register', title: 'Admission register', blurb: 'Every child ever admitted, by admission number, with when and why they left.', source: 'students',

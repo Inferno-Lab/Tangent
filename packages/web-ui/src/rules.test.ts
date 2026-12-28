@@ -45,6 +45,13 @@ const art = (line: string) => /\.nfa-|\.il\b/.test(line);
 const offScale = (line: string, re: RegExp, ok: (n: number) => boolean) => [...line.matchAll(re)].some((m) => [...m[1]!.matchAll(/(-?\d+(?:\.\d+)?)(px|%|em|rem|vh|vw|ch|s|ms)?/g)].some((x) => (x[2] ?? 'px') === 'px' && !ok(Math.abs(Number(x[1])))));
 
 describe('the design system', { timeout: 30_000 }, () => {
+  it('draws an icon for every page a module adds to the menu', () => {
+    const icons = read(path.join(root, 'packages/web-ui/src/icons.ts'));
+    const asked = [...read(path.join(root, 'packages/config-engine/src/modules.ts')).matchAll(/\bP\('[^']+', '[^']+', '(\w+)'/g)].map((m) => m[1]!);
+    expect(asked.length).toBeGreaterThan(20);
+    expect(asked.filter((i) => !new RegExp(`^\\s+${i}:`, 'm').test(icons))).toEqual([]);
+  });
+
   it('has no browser widgets in the apps', () => {
     expect(hits(tsx, /\btype=["'{]?\s*["']?(date|time|month|color|number|checkbox|file|datetime-local|week|range)\b/, (l) => !/querySelector/.test(l)), 'use DateField, TimeField, MonthField, NumberField, ColourField, Checkbox or FilePick from @tangent/web-ui').toEqual([]);
     expect(hits(tsx, /<select\b/), 'use Select from @tangent/web-ui').toEqual([]);
@@ -155,9 +162,11 @@ describe('the design system', { timeout: 30_000 }, () => {
     // of a question already on screen (a dialog or an inline "Yes, remove" / "Keep" pair).
     const english = Object.assign({}, ...['apps/admin/src/i18n/en.json', 'apps/console/src/i18n/en.json'].map((f) => JSON.parse(read(path.join(root, f))) as Record<string, string>));
     const loss = /^(remove|delete|del|drop|cancel|revoke|erase|unroute|undo|end|discard)$/i;
+    // The same, called straight on the API with no mutation in between.
+    const direct = /onClick=\{\(\) => (?:void )?app\.api(?:\.\w+)*\.((?:remove|delete|drop|cancel|revoke|erase|end|discard)\w*)\(/;
     const unasked = tsx.flatMap((f) => [...read(f).matchAll(/<button\b((?:=>|[^<>])*?)>([\s\S]{0,200}?)<\/button>/g)].flatMap((m) => {
-      const click = /onClick=\{\(\) => (\w+)\.mutate\(/.exec(m[1]!);
-      if (!click || !loss.test(click[1]!)) return [];
+      const click = direct.exec(m[1]!) ?? /onClick=\{\(\) => (\w+)\.mutate\(/.exec(m[1]!);
+      if (!click || !(direct.test(m[1]!) || loss.test(click[1]!))) return [];
       const words = [...m[2]!.matchAll(/\bt?r?\('([\w.]+)'/g)].map((x) => english[x[1]!] ?? '').join(' ');
       // The second step of a question: "Yes, remove", "Undo 12 rows", or a red button inside its own dialog.
       const before = read(f).slice(Math.max(0, m.index! - 1200), m.index);
@@ -212,6 +221,12 @@ describe('the design system', { timeout: 30_000 }, () => {
     // Whatever its words, a line of help text shown because a list is empty is an empty state drawn by hand.
     const emptyBranch = /(\.length (===|==) 0|!!?[\w.?]+\.length)\s*(&&|\?)\s*<(p|div|span|small)\b[^>]*className="(help|t2|admn)"/;
     expect(hits(tsx, /\.length/, (line) => emptyBranch.test(line) && !/!!/.test(line.match(emptyBranch)![0])), 'an empty list gets EmptyState, EmptyNote or EmptyCard').toEqual([]);
+    // A tab that is nothing but a note in a card (it did not load, there is nothing to set) is an empty tab drawn small.
+    expect(hits(tsx, /return <Card\b[^>]*><EmptyNote\b/), 'a page or tab with nothing else in it is an EmptyCard or EmptyState').toEqual([]);
+  });
+
+  it('spins a button only while it works, never because the form is not filled in yet', () => {
+    expect(hits(tsx, /<DialogActions/, (line) => /busy=\{[^}]*\|\| !/.test(line)), 'pass what is missing as ready={…}').toEqual([]);
   });
 
   it('says what is wrong under the field that is wrong', () => {
@@ -384,6 +399,18 @@ describe('the console in English only', () => {
     expect(surfaces, 'I18N_SURFACES in packages/contracts/src/console.ts').not.toMatch(/'console'/);
     const served = read(path.join(root, 'packages/tenancy/src/index.ts')).match(/export const SURFACES = \{([^}]*)\}/)?.[1] ?? '';
     expect(served, 'SURFACES in packages/tenancy/src/index.ts').not.toMatch(/\bconsole:/);
+  });
+});
+
+// The kind of school is a set of starting values, never a question the code asks (docs/preschool-plan.md §3): a school may change
+// every one of them, so a page or a service reads the setting, the module or the feature itself.
+describe('the kind of school', () => {
+  it('is read only where a new school is set up and where its starter packs are compared', () => {
+    const allowed = [/^packages\/contracts\/src\/(school-types|console|index)\.ts$/, /^packages\/db\/src\/(seed|registry)\//, /^packages\/api-client\/src\/console\.ts$/,
+      /^apps\/console-api\/src\/((policy|wizard|schools|config|console\.module)\.ts$|provisioning\/)/, /^apps\/console\/src\/pages\/(onboarding|blueprints|school)\//];
+    const code = ['apps', 'packages', 'lib'].flatMap((d) => walk(path.join(root, d))).filter((f) => /\.(tsx?|dart)$/.test(f) && !/\.(test|d)\.tsx?$/.test(f)).map((f) => ({ f, at: rel(f) }));
+    const asks = code.filter(({ f, at }) => !/\/test\//.test(at) && !allowed.some((a) => a.test(at)) && /\bschool_?[tT]ypes?\b|\bSCHOOL_TYPES\b|\bschoolTypeOf\b|[iI]s_?[pP]reschool/.test(read(f)));
+    expect(asks.map((x) => x.at), 'read the setting, module or feature the kind of school sets, not the kind').toEqual([]);
   });
 });
 

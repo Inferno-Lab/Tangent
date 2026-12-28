@@ -4,7 +4,8 @@
 //     (fix/fee-receipt-rounding, feat/staff-leave-balances, ci/parallel-page-checks);
 //   every commit since main is a Conventional Commit: <type>(<area>): <what changed>, in the imperative, under 100 characters;
 //   AGENTS.md keeps its "Work in depth" section, and a pull request's description fills "What this reaches" and "Not checked"
-//     (.github/pull_request_template.md; read from the pull request event in CI).
+//     (.github/pull_request_template.md; read from the pull request event in CI);
+//   in ci.yml each browser check is a line of its own in the `browser` job's matrix (three in one job once ran out of its time).
 // Usage: node tools/check-git.mjs [--branch name] [--base origin/main]
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -55,6 +56,10 @@ if (!/^## Work in depth/m.test(readFileSync(new URL('../AGENTS.md', import.meta.
 // A local database folder (.tangent-data, or one under an older name) was once committed: 139 MB of PostgreSQL files.
 const data = git('ls-files').split('\n').filter((f) => /^\.[\w-]+-data\//.test(f));
 if (data.length) problems.push(`${data.length} files of a local data folder are committed (${data[0]}…). Remove them: git rm -r --cached ${data[0].split('/')[0]}`);
+
+const ci = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8').split('\n').filter((l) => /node tools\/check-(pages|roles|modules)\.mjs/.test(l));
+const packed = ci.filter((l) => !/^ {12}run: node tools\/check-\w+\.mjs[^&|;]*$/.test(l));
+if (packed.length) problems.push(`ci.yml runs a browser check outside the \`browser\` job's matrix, or two in one line: give each its own line there, so none takes another's time (${packed[0].trim()}).`);
 
 // A section's own words, without the template's comments.
 export const section = (body, title) =>

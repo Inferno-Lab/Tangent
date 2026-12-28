@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { markMeaning, type AttendanceMarkDef, type PeriodRoll } from '@tangent/contracts';
+import { markMeaning, usesMark, type AttendanceMarkDef, type PeriodRoll } from '@tangent/contracts';
 import { EmptyCard, Select, t, Skeleton } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { problem, useSetting } from '../../app/kit';
 
 type Mark = PeriodRoll['periods'][number]['marks'][string];
-const MARK: Record<Mark, { label: string; cls: string }> = { present: { label: t('admin.period_grid.present'), cls: 'p' }, late: { label: t('admin.period_grid.late'), cls: 'l' }, absent: { label: t('admin.period_grid.absent'), cls: 'a' } };
+const MARK: Record<Mark, string> = { present: 'p', late: 'l', absent: 'a' };
 
 /**
  * Attendance every period: one period at a time, marked by its teacher (or someone who approves requests). The day's roll call is
@@ -18,6 +18,8 @@ export function PeriodGrid({ classId, date, say }: { classId: string; date: stri
   const roll = useQuery({ queryKey: ['attendance-periods', classId, date], queryFn: () => app.api.attendance.periods(classId, date) });
   // The day's mark as the school names it, and whether it means the child is away.
   const used = useSetting<AttendanceMarkDef[]>('attendance.statuses', []);
+  // A period is marked present, absent or late: the ones the school uses, under its own names.
+  const marks = (Object.keys(MARK) as Mark[]).filter((k) => usesMark(used, k)).map((k) => ({ k, label: used.find((m) => m.meaning === k)!.name }));
   const dayName = (k: string) => used.find((m) => m.key === k)?.name ?? k;
   const away = (k: string | null) => !!k && ['absent', 'leave'].includes(markMeaning(used, k) ?? '');
   const [period, setPeriod] = useState<string | null>(null);
@@ -61,8 +63,8 @@ export function PeriodGrid({ classId, date, say }: { classId: string; date: stri
                 {s.day && <span className={`chip ${away(s.day) ? 'c' : ''}`} data-tip={t('admin.period_grid.the_day_s_roll_call')}>{dayName(s.day)}</span>}
               </span>
               <span className="mk" role="group" aria-label={t('admin.period_grid.for', { label: p.label, name: s.name })}>
-                {(Object.keys(MARK) as Mark[]).map((k) => (
-                  <button key={k} className={MARK[k].cls} aria-pressed={m === k} disabled={!p.mine} onClick={() => setDraft({ ...draft, [s.studentId]: k })}>{MARK[k].label}</button>
+                {marks.map(({ k, label }) => (
+                  <button key={k} className={MARK[k]} aria-pressed={m === k} disabled={!p.mine} onClick={() => setDraft({ ...draft, [s.studentId]: k })}>{label}</button>
                 ))}
               </span>
             </div>

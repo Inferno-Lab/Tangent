@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMessage, languageDir, makeT, messageArgs, pluralCategory, wordsFor } from './i18n.js';
+import { formatMessage, inOwnWords, languageDir, makeT, messageArgs, ownWords, pluralCategory, wordsFor } from './i18n.js';
 
 describe('messages in any language', () => {
   it('names the values a message uses, not its branch words', () => {
@@ -49,6 +49,28 @@ describe('messages in any language', () => {
 
   it('knows which languages read right to left', () => {
     expect(['ar', 'ur', 'he', 'en', 'hi'].map(languageDir)).toEqual(['rtl', 'rtl', 'rtl', 'ltr', 'ltr']);
+  });
+});
+
+it('says the school’s own words in a page’s plain English texts, and in the English under another language', () => {
+  const vocab = { en: { bus: { one: 'van' } }, hi: { bus: { one: 'वैन' } } }, en = { a: 'Buses live now', b: 'Who rides which bus, {bus}' };
+  const t = makeT('en', {}, en, vocab);
+  expect(t('a')).toBe('Vans live now');
+  expect(t('b', { bus: 'the school bus' })).toBe('Who rides which van, the school bus');
+  expect(makeT('hi', {}, en, vocab)('a')).toBe('Vans live now');
+  expect(makeT('en', {}, en)('a')).toBe('Buses live now');
+});
+
+describe('the school’s own words in a text that carries none', () => {
+  const vocab = { en: { bus: { one: 'van' }, class: { one: 'Grade' } }, gu: { bus: { one: 'વાન' } }, mr: { bus: { one: 'व्हॅन' } } };
+  const read = (lang: string, text: string, cat = {}) => inOwnWords(text, ownWords(lang, vocab, cat), lang);
+  it('changes the word and its plural, and never a value, another word or a language the school left alone', () => {
+    expect(read('en', 'Bus {bus}: the buses leave class @class on business.')).toBe('Van {bus}: the vans leave grade @class on business.');
+    expect(read('gu', 'બસમાં છે, બસ મોડી છે, બસસ્ટૉપ', { 'vocab.bus.one': 'બસ', 'vocab.bus.many': 'બસ' })).toBe('વાનમાં છે, વાન મોડી છે, બસસ્ટૉપ');
+    expect(read('mr', 'बसला उशीर, @n बसलेले', { 'vocab.bus.one': 'बस', 'vocab.bus.many': 'बस' })).toBe('व्हॅनला उशीर, @n बसलेले');
+    expect(ownWords('hi', vocab)).toEqual([]);
+    const t = makeT('en', { a: '{@Class} {n}: the bus in class' }, {}, vocab);
+    expect(t('a', { n: 3 })).toBe('Grade 3: the van in class');
   });
 });
 

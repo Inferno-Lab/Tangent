@@ -46,7 +46,7 @@ class ProfileController extends GetxController with Loadable {
       if (id != null) {
         nextStudent = await directory.student(id);
         nextClass = await directory.schoolClass(nextStudent.classId);
-        if (SchoolConfig.has('visitors') && auth.role == UserRole.parent) {
+        if (SchoolConfig.hasFeature('visitors.pickup') && auth.role == UserRole.parent) {
           try {
             final view = await Get.find<SchoolLifeRepository>().gatePasses();
             code = view.code;

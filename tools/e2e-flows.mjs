@@ -2,51 +2,18 @@
 // Drives the real admin and console in a browser through the flows people use, against Sunrise Valley (the dataset school
 // tools/dataset/load.mjs moves in), and fails on the first thing that does not behave. Codes come from the console's Test inbox.
 // Run after `tools/dev-reset.sh` (it changes the school's data). Usage: node tools/e2e-flows.mjs [outDir]
-import { chromium } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { expectVisible, flows, pick } from './lib/flow.mjs';
 import { consolePaths } from './lib/pages.mjs';
 import { CONSOLE_LOGIN, SCHOOL, STAFF_PASSWORD, adminKey, liveToken, signInContext, authenticatorCode, call, codeIn, consoleKey, familySignIn, manifest, newMessage, staffSignIn } from './dataset/session.mjs';
 
 const out = process.argv[2] ?? 'e2e-shots';
-mkdirSync(out, { recursive: true });
 const API = process.env.API ?? 'http://localhost:4000';
 const ADMIN = process.env.ADMIN ?? 'http://127.0.0.1:5173';
 const CONSOLE = process.env.CONSOLE ?? 'http://127.0.0.1:5174';
 const slug = SCHOOL;
 const { people, school: info } = manifest();
 
-const browser = await chromium.launch();
-const errors = [];
-let passed = 0;
-async function flow(name, ctxOpts, fn) {
-  if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', ...ctxOpts.context });
-  if (ctxOpts.storage) await signInContext(ctx, ctxOpts.storage);
-  const page = await ctx.newPage();
-  const seen = [];
-  page.on('pageerror', (e) => seen.push(`pageerror ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error' && !/40[01] \(|Failed to load resource/.test(m.text())) seen.push(`console ${m.text().slice(0, 140)}`); });
-  try {
-    await fn(page);
-    if (seen.length) throw new Error(seen.join(' | '));
-    passed++;
-    console.log(`✓ ${name}`);
-  } catch (e) {
-    // A timeout's first line names no element: the call log's "waiting for" line says which one never came.
-    const why = [e.message.split('\n')[0], e.message.match(/waiting for (.+)/)?.[1]].filter(Boolean).join(' · waiting for ').replace(/\x1b\[[0-9;]*m|\[\d+m/g, '');
-    errors.push(`${name}: ${why}`);
-    console.log(`✗ ${name}: ${why}`);
-    await page.screenshot({ path: `${out}/FAIL-${name.replace(/\W+/g, '_')}.png` }).catch(() => undefined);
-  }
-  await ctx.close();
-}
-/** Opens one of the page's dropdowns and picks an option by its words (or by its place in the list). */
-const pick = async (page, scope, label, option) => {
-  await scope.getByLabel(label).click();
-  const o = typeof option === 'number' ? page.getByRole('option').nth(option) : page.getByRole('option', { name: option, exact: true });
-  await o.click();
-};
-const expectVisible = async (loc, what, timeout = 8000) => { await loc.first().waitFor({ state: 'visible', timeout }).catch(() => { throw new Error(`expected to see ${what}`); }); };
+const { flow, done } = await flows(out);
 
 // ── tokens ───────────────────────────────────────────────────────────────
 const h = { 'x-school': slug };
@@ -267,7 +234,7 @@ await flow('admin: fees page lists overdue families and opens a payment', { stor
   await d.getByLabel('Cheque number').fill('004512');
   await d.getByLabel('Bank').fill('City Bank');
   await d.getByRole('button', { name: 'Record payment' }).click();
-  const toast = p.getByText(/^Receipt (\S+) for .*, subject to the cheque clearing$/);
+  const toast = p.getByText(/^Receipt (\S+) for .*, valid once the cheque clears$/);
   await expectVisible(toast, 'the pending receipt toast');
   const no = (await toast.first().textContent()).match(/^Receipt (\S+) /)[1];
   // The receipts list marks it, and whoever banks the money clears it from the bill.
@@ -976,7 +943,7 @@ await flow('admin: academic year adds a holiday, refuses a bad one, and shows th
 await flow('admin: the accountant adds a fee structure and bills it to its grade', { storage: staffAs.accountant }, async (p) => {
   await p.goto(A('/fees/structure'), { waitUntil: 'networkidle' });
   await p.locator('section', { has: p.getByRole('heading', { name: 'Fee structures' }) }).getByRole('button', { name: 'Add' }).click();
-  await p.getByLabel('Grade (blank for all)').fill('8');
+  await pick(p, p.getByRole('dialog'), 'Grade (blank for all)', 'Grade 8');
   await p.getByLabel('Fee', { exact: true }).fill('E2E science fair');
   await p.getByLabel('Amount', { exact: true }).fill('750');
   await p.getByLabel('Due on', { exact: true }).fill('2026-12-15');
@@ -1374,6 +1341,4 @@ await flow('admin: certificates show the waiting request and the register', { st
   await expectVisible(p.getByText(/^CERT-\d{4}-0001/), 'the issued certificate');
 });
 
-await browser.close();
-console.log(`\n${passed} flows passed${errors.length ? `, ${errors.length} failed:\n - ${errors.join('\n - ')}` : ''}`);
-process.exit(errors.length ? 1 : 0);
+await done();

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
+import 'package:tangent/core/routes/day_pages.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
@@ -286,7 +287,9 @@ class MoreView extends GetView<MoreController> {
     final events = _open('events') ? MoreTile(AppIcons.events, 'menu.events'.tr, () => go(AppRoutes.events)) : null;
     final gallery = _open('gallery') ? MoreTile(AppIcons.gallery, 'menu.gallery'.tr, () => go(AppRoutes.gallery)) : null;
     final library = _open('library') ? MoreTile(AppIcons.library, 'menu.library'.tr, () => go(AppRoutes.library)) : null;
-    final forms = MoreTile(AppIcons.forms, 'menu.forms'.tr, () => go(AppRoutes.forms), count: g.formsWaiting);
+    final forms = SchoolConfig.hasFeature('school.forms') ? MoreTile(AppIcons.forms, 'menu.forms'.tr, () => go(AppRoutes.forms), count: g.formsWaiting) : null;
+
+    List<MoreTile> day(String place) => [for (final p in dayPages().where((p) => p.place == place)) MoreTile(p.icon, p.title.tr, () => go(p.route))];
 
     List<MoreGroup> kept(List<MoreGroup> all) => all.where((x) => x.tiles.isNotEmpty).toList();
 
@@ -301,15 +304,16 @@ class MoreView extends GetView<MoreController> {
             MoreTile(AppIcons.reportCard, 'more.report'.tr, () => go(AppRoutes.teacherReport.replaceFirst(':classId', staff!.own!.id))),
           if (_open('diary')) MoreTile(AppIcons.diary, 'menu.diary'.tr, () => go(AppRoutes.teacherDiary)),
           if (SchoolConfig.has('ptm')) MoreTile(AppIcons.meetings, 'menu.meetings'.tr, () => go(AppRoutes.teacherMeetings)),
+          ...day('classes'),
           if (cls != null) MoreTile(AppIcons.students, 'more.students'.tr, () => go(AppRoutes.teacherRoster.replaceFirst(':classId', cls.id))),
         ]),
         (name: 'more.around_school', colour: 'violet', tiles: [
           ?notices,
           ?events,
-          if (SchoolConfig.has('visitors')) MoreTile(AppIcons.visitors, 'more.invite'.tr, () => go(AppRoutes.inviteVisitor)),
+          if (SchoolConfig.hasFeature('visitors.invites')) MoreTile(AppIcons.visitors, 'more.invite'.tr, () => go(AppRoutes.inviteVisitor)),
           ?gallery,
           ?library,
-          forms,
+          ?forms,
         ]),
       ]);
     }
@@ -325,18 +329,20 @@ class MoreView extends GetView<MoreController> {
         if (SchoolConfig.has('attendance') && !SchoolConfig.dock.contains('academics'))
           MoreTile(AppIcons.attendance, 'more.attendance'.tr, () => go(AppRoutes.attendance)),
         if (_open('diary')) MoreTile(AppIcons.diary, 'menu.diary'.tr, () => go(AppRoutes.diary)),
+        ...day('learning'),
         if (parent && SchoolConfig.hasFeature('school.options')) MoreTile(AppIcons.options, 'options.title'.tr, () => go(AppRoutes.options)),
       ]),
       (name: 'more.coming_going', colour: 'amber', tiles: [
         if (_open('transport')) MoreTile(AppIcons.transport, 'more.bus'.tr, () => go(AppRoutes.transport)),
-        if (parent && SchoolConfig.has('visitors')) MoreTile(PhosphorIconsRegular.doorOpen, 'more.pickup_short'.tr, () => go(AppRoutes.gatePass)),
-        if (SchoolConfig.has('attendance')) MoreTile(PhosphorIconsRegular.calendarX, 'menu.leave'.tr, () => go(AppRoutes.leave)),
+        if (parent && SchoolConfig.leavesOrCollects) MoreTile(PhosphorIconsRegular.doorOpen, 'more.pickup_short'.tr, () => go(AppRoutes.gatePass)),
+        if (SchoolConfig.hasFeature('attendance.leave')) MoreTile(PhosphorIconsRegular.calendarX, 'menu.leave'.tr, () => go(AppRoutes.leave)),
       ]),
       (name: 'more.school_life', colour: 'violet', tiles: [
         ?notices,
         ?events,
         if (SchoolConfig.has('ptm')) MoreTile(AppIcons.meetings, 'menu.meetings'.tr, () => go(AppRoutes.meetings)),
-        if (parent) forms,
+        ...day('school'),
+        if (parent) ?forms,
         ?gallery,
         ?library,
         if (parent && SchoolConfig.has('certificates'))

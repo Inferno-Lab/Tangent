@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
-import { firstName, type DashboardData } from '@tangent/contracts';
-import { paidOnEarlierBills } from '../../app/kit';
-import { EmptyNote, Icon, MenuButton, PageScope, Roll, Segmented, ToastSlot, rollDigits, type IconName, type PageIcon, t as tr, listOf } from '@tangent/web-ui';
+import { firstName, usesMark, type AttendanceMarkDef, type DashboardData } from '@tangent/contracts';
+import { paidOnEarlierBills, useSetting } from '../../app/kit';
+import { EmptyCard, EmptyNote, Icon, MenuButton, PageScope, Roll, Segmented, ToastSlot, rollDigits, type IconName, type PageIcon, t as tr, listOf } from '@tangent/web-ui';
 
 // The dashboard as the Today board (design/hue/src/Today.html): the day on the deep colour, what needs the person, fees and the
 // day ahead. `v` is what DashboardPage works out from the data; `d` is the data itself.
@@ -14,6 +14,8 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
   const rolls = d.classRolls;
   // The headline counts everyone the person sees; the grid beside it shows only the classes chosen for it.
   const { onTime, late, absent, marked, total } = d.present;
+  // “Late” shows only where the school marks it (or the day still holds one).
+  const marksLate = usesMark(useSetting<AttendanceMarkDef[]>('attendance.statuses', []), 'late') || late > 0;
   const unmarked = Math.max(0, total - marked);
   const pct = marked ? Math.round(((onTime + late) / marked) * 1000) / 10 : 0;
   const notTaken = rolls.filter((r) => r.unmarked === r.size && r.size > 0).map((r) => r.name);
@@ -22,12 +24,15 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
   const rest = allNot.length - notTaken.length;
   const note = (notTaken.length ? tr('admin.today_view.not_taken_the_roll', { n: notTaken.length }) : tr('admin.today_view.every_class_here_has_taken'))
     + (rest > 0 ? tr('admin.today_view.across_the_school', { rest }) : '.');
-  // Classes by grade (columns) and section (rows), as on the board; a name that is not "8 A" goes in its own row.
-  const parse = (n: string) => /^(\S+)\s+(\S+)$/.exec(n.trim());
-  const grades = [...new Set(rolls.map((r) => parse(r.name)?.[1] ?? r.name))];
-  const sections = [...new Set(rolls.map((r) => parse(r.name)?.[2] ?? ''))];
-  const cell = (g: string, s: string) => rolls.find((r) => (parse(r.name)?.[1] ?? r.name) === g && (parse(r.name)?.[2] ?? '') === s);
+  // Classes by grade (columns) and section (rows), as on the board; one whose name does not say its section (LKG, Sunflower) is a
+  // column of its own.
+  const at = rolls.map((r) => { const s = r.section && r.name.toLowerCase().endsWith(` ${r.section.toLowerCase()}`) ? r.section : ''; return { r, s, g: s ? r.name.slice(0, -s.length).trim() : r.name }; });
+  const grades = [...new Set(at.map((x) => x.g))];
+  const sections = [...new Set(at.map((x) => x.s))];
+  const cell = (g: string, s: string) => at.find((x) => x.g === g && x.s === s)?.r;
   const shown = (k: string) => !v.hidden.includes(k);
+  // Someone whose only card is “Needs you” (the office, the librarian) and who has nothing waiting has an empty page, drawn at its size.
+  const alone = !v.needs.length && !v.allClear.length && !(v.has.attendance && shown('rolls')) && !(v.has.fees && shown('fees')) && !(shown('day') && d.timeline.length) && !v.showChart;
   return (
     <PageScope page="dashboard" overlays={<><ToastSlot toast={v.toast} />{v.widgetsDialog}</>}>
       <main className="mn hb">
@@ -55,7 +60,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
                   <i style={{ flex: absent, minWidth: 0, background: 'var(--bad-d)' }} /><i style={{ flex: unmarked, minWidth: 0, background: 'var(--deep3)' }} />
                 </div>
                 <div className="fx" style={{ gap: 20, fontSize: 13, lineHeight: '18px', flexWrap: 'wrap' }}>
-                  {[[tr('admin.today_view.on_time'), onTime, '--bright'], [tr('admin.today_view.late'), late, '--warn-d'], [tr('admin.today_view.absent'), absent, '--bad-d'], [tr('admin.today_view.not_marked'), unmarked, '--deep3']].map(([t, n, c]) => (
+                  {[[tr(marksLate ? 'admin.today_view.on_time' : 'admin.today_view.present'), onTime, '--bright'], ...(marksLate ? [[tr('admin.today_view.late'), late, '--warn-d']] : []), [tr('admin.today_view.absent'), absent, '--bad-d'], [tr('admin.today_view.not_marked'), unmarked, '--deep3']].map(([t, n, c]) => (
                     <span key={t as string} className="fx" style={{ gap: 7 }}><i className="dot" style={{ '--c': `var(${c})` } as CSSProperties} />{t} <b className="num">{(n as number).toLocaleString()}</b></span>
                   ))}
                 </div>
@@ -69,7 +74,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
             {rolls.length > 0 && (
               <div className="vc" style={{ gap: 12, flex: 'none', maxWidth: '100%', overflowX: 'auto' }}>
                 <div className="fx" style={{ gap: 8 }}><span className="lbl" style={{ color: 'var(--on-deep)' }}>{tr('admin.today_view.absent_by_class')}</span><span className="sp" /><span className="note">{tr('admin.today_view.fewer')}</span><span className="fx" style={{ gap: 3 }} aria-hidden="true">{[1, 2, 3, 4, 5].map((h) => <i key={h} className={`hk h${h}`} />)}</span><span className="note">{tr('admin.today_view.more')}</span></div>
-                <div className="heat" role="table" aria-label={tr('admin.today_view.children_absent_in_each_class')} style={{ gridTemplateColumns: `18px repeat(${grades.length},40px)`, gap: 4 }}>
+                <div className="heat" role="table" aria-label={tr('admin.today_view.children_absent_in_each_class')} style={{ gridTemplateColumns: `minmax(18px,max-content) repeat(${grades.length},minmax(40px,max-content))`, gap: 4 }}>
                   <span className="hl" />{grades.map((g) => <span key={g} className="hl">{g}</span>)}
                   {sections.map((s) => [<span key={`l${s}`} className="hl">{s}</span>, ...grades.map((g) => {
                     const r = cell(g, s);
@@ -84,7 +89,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
           </section>
         )}
 
-        <div className="g" style={{ gridTemplateColumns: v.has.fees && shown('fees') ? 'minmax(0,1.4fr) minmax(0,1fr)' : 'minmax(0,1fr)' }}>
+        {alone ? <EmptyCard title={tr('admin.today_view.needs_you')} icon="checkCircle" heading={tr('admin.today_view.nothing_is_waiting_for_you')} body={tr('admin.today_view.requests_to_decide_and_reminders')} /> : <div className="g" style={{ gridTemplateColumns: v.has.fees && shown('fees') ? 'minmax(0,1.4fr) minmax(0,1fr)' : 'minmax(0,1fr)' }}>
           <section className="card">
             <div className="ch"><h2>{tr('admin.today_view.needs_you')}</h2><small>{v.leftLabel}</small></div>
             {v.needs.length ? (
@@ -115,7 +120,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
               </div>
             </section>
           )}
-        </div>
+        </div>}
 
         {shown('day') && d.timeline.length > 0 && (
           <section className="card">

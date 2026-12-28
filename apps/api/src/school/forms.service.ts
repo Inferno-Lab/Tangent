@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { FormAnswer, FormInput, checkAnswers, fmtDate, schoolToday, tx, type FormResponseRow, type FormRow } from '@tangent/contracts';
 import { fileName, newId, xlsx } from '@tangent/db';
 import { ApiError, ZodPipe, asXlsx, forbidden, notFound } from '@tangent/nest-kit';
-import { Core, CurrentUser, Public, Require } from '../auth/guards.js';
+import { CurrentUser, Public, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { FamilyService } from './family.service.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
@@ -153,7 +153,7 @@ export class FormsService {
 }
 
 @Controller('v1/forms')
-@Core()
+@RequireModule('school.forms')
 export class FormsController {
   constructor(private readonly forms: FormsService) {}
 
@@ -191,7 +191,7 @@ export class FormsController {
 
 /** The app's side: open forms for the signed-in family or member of staff, and their answers. */
 @Controller('v1/f/forms')
-@Core()
+@RequireModule('school.forms')
 export class FamilyFormsController {
   constructor(private readonly forms: FormsService, private readonly f: FamilyService) {}
 

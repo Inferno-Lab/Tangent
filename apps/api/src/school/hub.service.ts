@@ -6,6 +6,7 @@ import { withSchool, type PoolManager, type Registry } from '@tangent/tenancy';
 import type { Pool } from 'pg';
 import { ENV, type Env } from '../env.js';
 import { POOLS, REGISTRY } from '../tenancy/tenant.js';
+import type { TenantCtx } from '../tenancy/tenant.js';
 
 /** The Integrations Hub for the school API: messages, files, payments and maps all go through it. */
 @Injectable()
@@ -52,7 +53,7 @@ export class HubService implements OnModuleInit, OnApplicationShutdown {
     for (const s of rows) {
       const today = schoolToday(now, s.timezone);
       const runAt = new Date(Math.max(now.getTime(), schoolInstant(today, '09:00', s.timezone).getTime()));
-      for (const kind of ['fees.reminders', 'fees.lateFines', 'payments.reconcile', 'approvals.timeLimits', 'reports.scheduled', 'meetings.remind', 'library.overdue', 'attendance.remind', 'students.birthdays', 'transport.documents', 'staff.documents'] as const) {
+      for (const kind of ['fees.reminders', 'fees.lateFines', 'payments.reconcile', 'approvals.timeLimits', 'reports.scheduled', 'meetings.remind', 'library.overdue', 'attendance.remind', 'students.birthdays', 'transport.documents', 'staff.documents', 'daily.send', 'inspection.due', 'admissions.followups'] as const) {
         if (await enqueue(this.registry.pool as never, kind, s.id, { day: today }, runAt)) n++;
       }
     }
@@ -91,6 +92,18 @@ export class HubService implements OnModuleInit, OnApplicationShutdown {
     if (!rows[0]) return null;
     const info = await this.registry.school(rows[0].slug);
     return info ? { pool: this.pools.get(info.slug, info.dbUrl), slug: info.slug, id: info.id } : null;
+  }
+
+  /** Another live school as a tenant, without making it the one this request is for (its clock and words stay this school's). */
+  async branch(slug: string): Promise<TenantCtx | null> {
+    const info = await this.registry.school(slug);
+    return info?.status === 'live' ? { info, pool: this.pools.get(info.slug, info.dbUrl) } : null;
+  }
+
+  /** The live schools of this one's group, itself first; none when Tangent put it in no group. */
+  groupOf(schoolId: string) {
+    return this.registry.pool.query<{ slug: string; name: string; group: string }>(`select s.slug, s.name, g.name "group" from schools me join school_groups g on g.id = me.group_id
+      join schools s on s.group_id = g.id and s.deleted_at is null and s.status = 'live' where me.id = $1 order by (s.id = me.id) desc, s.name`, [schoolId]);
   }
 
   async liveSchools(): Promise<string[]> {

@@ -60,7 +60,8 @@ The family API answers the raw array (or a single object) today. When a route st
 | `student` | `GET /students/:id` → student |
 | `studentsIn` | `GET /classes/:classId/students` → student[] |
 | `schoolClass` | `GET /classes/:id` → class `{ id, name, section, classTeacherId, room, medium, studentIds }` (`medium` is the medium's name, `''` where the school lists none) |
-| `classesForTeacher` | `GET /teachers/:teacherId/classes` → class[] |
+| `classesForTeacher` | `GET /teachers/:teacherId/classes` → class[] (one's own only: the classes one teaches, covers or looks after, or every class for a role with `classes.all`) |
+| `teachDay` | `GET /teach/day` → everything a teacher's Home needs for each of those classes: `[{ "class", "students", "timetable", "attendance", "homework", "marks" }]`; a part whose module is off, or that the person may not see, is empty |
 | `teacher` / `teacherOrNull` | `GET /teachers/:id` → teacher |
 | `teachers` | `GET /teachers` → teacher[] |
 | `school` | `GET /school` → school info |
@@ -85,7 +86,7 @@ The family API answers the raw array (or a single object) today. When a route st
 | `TimetableRepository.forClass` | `GET /classes/:classId/timetable` → timetable[] |
 | `HomeworkRepository.forClass` | `GET /classes/:classId/homework` → homework[] |
 | `byId` | `GET /homework/:id` → homework |
-| `subjectsFor` | `GET /classes/:classId/homework-subjects` → `{ "subjects": [subject] \| null }` (null: any the class takes; the school's `homework.setBy`) |
+| `subjectsFor` | `GET /classes/:classId/homework-subjects` → `{ "subjects": [subject] \| null, "takes": [subject] }` (`subjects` null: any the class takes; the school's `homework.setBy`. `takes`: every subject of the class, offered where there is no timetable) |
 | `dayLoad` | `GET /classes/:classId/homework-day?day=` → `{ "busy", "homework", "papers" }`: what the class already has due that day |
 | `submit` | `POST /homework/:id/submissions` `{ "studentId", "fileIds", "answer"? }`; `POST /homework/:id/withdraw` `{ "studentId" }` takes it back |
 | `grade` | `POST /homework/:id/grades` `{ "studentId", "marks", "feedback"? }` (the grade comes from the school's scale); `POST /homework/:id/return` `{ "studentId", "note" }` sends it back to redo |
@@ -122,7 +123,7 @@ The family API answers the raw array (or a single object) today. When a route st
 | `messages` | `GET /threads/:threadId/messages` → message[] |
 | `inbox` | `GET /users/:userId/threads` plus `GET /users/:userId/messages` → message[] |
 | `send` | `POST /threads/:threadId/messages` `{ "text", "fileIds"? }` |
-| `start` | `GET /contacts` → the teachers a family may write to; `POST /threads` `{ "teacherId" }` → the conversation, the one already open if there is one |
+| `contacts` / `start` | `GET /contacts` → `[{ "id", "name", "subject", "subjectId", "classTeacher" }]`, the teachers a family may write to (Messages → Settings); `POST /threads` `{ "teacherId" }` → the conversation, the one already open if there is one |
 | `typing`, `markRead` | `POST /threads/:threadId/typing`, `POST /threads/:threadId/read` |
 | `delete`, `report` | `DELETE /messages/:id`; `POST /messages/:id/report` `{ "reason" }` |
 | `LibraryRepository.shelf` | `GET /library/books` → the shelf: books (with the family's loans on them), past loans and holds; `GET /library/catalogue?q=` searches the catalogue; `GET /library/mine` → `{ "loans", "reservations" }` |
@@ -131,11 +132,12 @@ The family API answers the raw array (or a single object) today. When a route st
 | `cancelHold` | `DELETE /library/reservations/:id` |
 | `TransportRepository.forStudent` | `GET /students/:studentId/transport` → transport (stops with `reached`, the bus's ETA when it is live, and `rides`: how the child rides when it is not both ways from one stop, in the reader's language, else `''`); `GET /students/:id/bus` → the bus alone |
 | `DriverRepository` | `GET /driver/day` (the routes this staff member drives today; each trip in `sessions` has its `way`, `to` school or `from` it, and each stop's riders their `way`, `both`, `to` or `from`: the app lists a rider on the trips that go their way); `POST /driver/trips` starts a trip; `POST /driver/trips/:id/position` `{ "lat", "lng" }`; `POST /driver/trips/:id/marks` `{ "studentId", "event", "stopId"? }` (`boarded`, `dropped` or `absent`); `POST /driver/trips/:id/delay` `{ "minutes", "reason" }`; `POST /driver/trips/:id/end` (`transport.liveBus`) |
-| `LeaveRepository.forStudent` | `GET /students/:studentId/leave` → leave[] |
+| `LeaveRepository.forStudent` | `GET /students/:studentId/leave` → leave[] (all of leave: feature `attendance.leave`) |
 | `apply` | `POST /leave` `{ "studentId", "from", "to", "reason", "halfDay"?, "note"?, "fileIds"? }` → leave; `PUT /leave/:id` the same body while it waits; `POST /leave/:id/withdraw` |
 | a class's leave | `GET /classes/:id/leave` → what waits, for the class's staff; `POST /leave/:id/review` `{ "status", "note"? }` |
 | `RequestsRepository` | `GET /requests` → every request the school's steps send this member of staff (`approvals.inApp`); `POST /requests/:id/decision` `{ "decision": "approve" \| "reject", "note"?, "step"? }` |
-| `GalleryRepository.all` | `GET /gallery` → album[] (shared albums; photo `url`s last five minutes; photos with a child without photo consent are left out); `GET /albums` and `GET /albums/:id/photos` read them an album at a time; `POST /photos/:fileId/report` `{ "reason" }` |
+| `GalleryRepository.all` | `GET /gallery` → album[] (shared albums; a photo's `url` lasts five minutes, a video's an hour, and `video` says which it is; those with a child without photo consent are left out; `downloads` says whether it may be saved). Someone who adds to the gallery also gets the albums being made (`shared: false`) for the classes they work with, with `mayAdd` and `mayShare`; `GET /albums` and `GET /albums/:id/photos` read them an album at a time; `POST /photos/:fileId/report` `{ "reason" }` |
+| `GalleryRepository.create` / `share` / `tag` | `POST /albums` `{ "title", "classId"? }` → `{ id }` (`gallery.write`; the whole school needs `gallery.publish`); `POST /albums/:id/publish` `{ "published" }` (`gallery.publish`); `POST /photos/:fileId/tags` `{ "studentIds" }`. Photos and videos go up as files of the kind `gallery` (videos with the feature `gallery.videos`, up to `gallery.videoMb`) |
 | phones | `POST /devices` `{ "token", "platform", "appVersion"? }` after sign-in, `DELETE /devices/:token` at sign-out |
 | files | `POST /v1/files` `{ "kind", "ownerId", "name", "mime", "bytes" }` → `{ "fileId", "upload": { "url", "method", "headers" } }`; PUT the bytes to `url`; `POST /v1/files/:id/done`. Homework hand-in: kind `homework_submission`, owner `<homeworkId>:<studentId>`, then `POST /homework/:id/submissions` `{ "studentId", "fileIds" }` |
 | `NotificationRepository.forUser` | `GET /users/:userId/notifications` → notification[] |
@@ -146,23 +148,45 @@ The family API answers the raw array (or a single object) today. When a route st
 
 ## School life (`SchoolLifeRepository`)
 
-Staff attendance and leave, the service book and payslips, forms, the class diary, parent-teacher meetings, leave early and pick-up, invited visitors and certificates. Each answers 423 when the school does not have its module.
+Staff attendance and leave, the service book and payslips, forms, the class diary, parent-teacher meetings, leave early and pick-up, invited visitors and certificates. Each answers 423 when the school does not have its module, or the feature named here.
 
 | Method | Call |
 | --- | --- |
-| `staffDay` | `GET /staff/me` → `{ today, closed, checkIn, checkOut, late, early, status, leave: { typeName, half }?, canCheckIn, why, window: { from, until, lateAfter }, needsPlace, balances: [{ type, name, allowance, carried, adjusted, used, pending, available? }], requests: [...], types: [{ key, name, halfDays }] }` (staff only) |
+| `staffDay` | `GET /staff/me` → `{ today, closed, checkIn, checkOut, late, early, status, leave: { typeName, half }?, canCheckIn, why, window: { from, until, lateAfter }, needsPlace, balances: [{ type, name, allowance, carried, adjusted, used, pending, available? }], requests: [...], types: [{ key, name, halfDays }] }` (staff only; `balances`, `requests` and `types` are empty without the feature `staffAttendance.leave`) |
 | `checkIn` / `checkOut` | `POST /staff/check-in` `{ lat?, lng?, accuracy? }` (location needed when `needsPlace`), `POST /staff/check-out` `{}` → the day again; 409 with the reason outside the window, on a closed day, on leave or too far away |
-| `askLeave` / `withdrawLeave` | `POST /staff/leave` `{ type, from, to, halfDay: am\|pm\|null, reason }`; `POST /staff/leave/:id/withdraw` (only while it waits) |
+| `askLeave` / `withdrawLeave` | `POST /staff/leave` `{ type, from, to, halfDay: am\|pm\|null, reason }`; `POST /staff/leave/:id/withdraw` (only while it waits; feature `staffAttendance.leave`) |
 | `serviceBook` | `GET /staff/service` → the person's own service book (feature `people.serviceBook`) |
 | `payslips` | `GET /payslips`; `GET /payslips/:id.pdf`; `POST /payslips/:id/link` → `{ "url" }` (the person's own paid slips; feature `payroll.appSlips`) |
-| forms | `GET /forms` → the forms this person is asked to fill in; `POST /forms/:id` `{ "answers": { "<field>": … }, "studentId"? }` |
+| forms | `GET /forms` → the forms this person is asked to fill in; `POST /forms/:id` `{ "answers": { "<field>": … }, "studentId"? }` (feature `school.forms`) |
 | `diary` / `acknowledge` | `GET /diary/student/:studentId` → `[{ id, date, kind, kindName, subject, text, files, remark, by, acknowledged, needsAck }]`; `POST /diary/:id/ack` `{ studentId }` |
 | teacher diary | `GET /diary/classes` → `{ classes: [{ classId, className, classTeacher, subjects }], kinds: [{ key, name }] }`; `GET /diary?classId=`; `POST /diary` `{ classId, date, kind, subjectId, text, fileIds, remarks: [{ studentId, text }] }`; `PUT /diary/:id` the same body; `DELETE /diary/:id` |
 | `meetings` / `book` / `cancelBooking` | `GET /meetings` → meetings with `children[].teachers[]` (`booked`, `slots`), `canBook`, `canCancel`; `POST /meetings/book` `{ slotId, studentId, mode? }`; `POST /meetings/slots/:id/cancel` |
 | teacher meetings | `GET /meetings/mine`; `PATCH /meetings/slots/:id` `{ closed?, link? }` (closing a booked time cancels it and tells the family) |
-| `gatePasses` | `GET /gate-pass` → `{ code, passes, people }` (parents); `POST /gate-pass` `{ studentId, leaveAt, reason, pickupId?, collector, returns }`; `POST /gate-pass/:id/consent` `{ yes }`; `POST /gate-pass/:id/cancel`; `POST /pickup-people` `{ studentIds, name, relation, phone }`; `DELETE /pickup-people/:id` |
-| `invites` | `GET /visitors` → `{ visitors, purposes }` (staff); `POST /visitors` `{ name, phone, purpose, expectedOn }`; `POST /visitors/:id/cancel` |
+| `gatePasses` | `GET /gate-pass` → `{ code, passes, people }` (parents); `POST /gate-pass` `{ studentId, leaveAt, reason, pickupId?, collector, returns }`; `POST /gate-pass/:id/consent` `{ yes }`; `POST /gate-pass/:id/cancel`; `POST /pickup-people` `{ studentIds, name, relation, phone }`; `DELETE /pickup-people/:id`. Leaving early is the feature `visitors.gatePass`, who collects `visitors.pickup`: without one, its part of the answer is empty and its writes answer 423 |
+| `invites` | `GET /visitors` → `{ visitors, purposes }` (staff); `POST /visitors` `{ name, phone, purpose, expectedOn }`; `POST /visitors/:id/cancel` (feature `visitors.invites`) |
 | `certificates` | `GET /certificates` → `{ types: [{ key, name, fee, leaving, held, duplicates, duplicateFee }], certificates }` (parents); `POST /certificates` `{ type, studentId, purpose, duplicate?, leaving? }`; `GET /certificates/:id/certificate.pdf`; `POST /certificates/:id/cancel`; `POST /certificates/:id/link` → `{ url }` (the issued PDF, ten minutes) |
+
+## Early years (`EarlyYearsRepository`)
+
+The syllabus, the daily report, progress cards, health, daycare, the menu and handing children over. Each is a module (or a
+feature) of its own: a school without it answers 423. A teacher reaches the classes the school lets them work with, a family its
+own children. Every `files` entry is `{ id, name, url }`, `url` a short-lived address the app shows the picture from.
+
+| Call | Route |
+| --- | --- |
+| this week's topics (teacher) | `GET /syllabus/week?classId=` → `{ from, to, states: [{ key, name, means }], topics: [{ id, classId, className, subjectName, unit, title, detail, from, to, state, stateName, means, late, note, files }] }`; `POST /syllabus/:id/mark` `{ state, note, fileIds }` |
+| what a child learns (family) | `GET /syllabus/student/:id` → `{ from, to, topics: [{ id, subject, unit, title, detail, note, done, files }] }` |
+| the class's daily report (teacher) | `GET /daily/class?classId=&date=` → `{ items: [{ key, name, kind, choices }], students: [{ studentId, name, present, values, note, files, alerts, sentAt }], sendAt }`; `PUT /daily/class` `{ classId, date, rows: [{ studentId, values, note, fileIds }] }`; `POST /daily/class/send` `{ classId, date }` → `{ sent }` |
+| a child's days (family) | `GET /daily/student/:id` → `{ days: [{ date, sentAt, by, items: [{ name, value }], note, files }] }` |
+| progress cards (teacher) | `GET /progress/class?classId=&termId=` → `{ terms, termId, skills, levels, childAsks, students: [{ studentId, name, ratings, remark, child, observations, sentAt }] }`; `PUT /progress/class` `{ classId, termId, rows }` |
+| teachers' notes | `GET /progress/notes?classId=&studentId=`; `POST /progress/notes` `{ studentId, on, skill, text, fileIds, onCard }` |
+| a child's cards (family) | `GET /progress/student/:id` → `{ cards }`; `POST /progress/student/:id/answers` `{ termId, answers }`; `POST /progress/student/:id/link?termId=` → `{ url }` (the card as a PDF, for ten minutes) |
+| health of the classes (teacher) | `GET /health/class?classId=` → `{ canWrite, notes, medicine, accidents }`; `POST /health/medicine/:id/give` `{ time, note }`; `POST /health/accidents` `{ studentId, at, place, what, done, fileIds }` |
+| a child's health (family) | `GET /health/student/:id` → `{ parts, canAsk, kinds, notes, medicine, accidents, checkups }`; `POST /health/notes`; `POST /health/medicine`; `POST /health/medicine/:id/answer` `{ yes, note }`; `POST /health/accidents/:id/read` |
+| daycare today (teacher) | `GET /daycare/day`; `POST /daycare/day/:studentId/:way` (`in` or `out`, at the school's own time) |
+| a child's daycare (family) | `GET /daycare/student/:id` → `{ plans, canAsk, bookings, days }`; `POST /daycare/bookings` `{ studentId, plan, from, to, days, note }`; `DELETE /daycare/bookings/:id` |
+| the week's menu | `GET /menu` → `{ from, meals: [{ key, name }], days: [{ date, open, meals }] }` |
+| handing over (teacher) | `GET /handover` → `[{ classId, className, needCode, namedOnly, students: [{ studentId, name, photoUrl, collected, people }] }]`; `GET /handover/code/:code`; `POST /handover` `{ studentId, pickupId, name, code }` |
 
 ## Live updates, push, payments and the bus
 

@@ -62,7 +62,7 @@ export function BillingPage() { const app = useApp();
     <Page title={tr('console.billing_page.billing')} sub={tr('console.billing_page.one_invoice_per_live_school')} toast={toast} loading={inv.isLoading} error={inv.isError ? { message: (inv.error as Error).message, retry: () => void inv.refetch() } : null}
       actions={canWrite ? (
         <span className="tgrow">
-          <MonthField label={tr('console.billing_page.month')} value={period} onChange={setPeriod} />
+          <MonthField compact label={tr('console.billing_page.month')} value={period} onChange={setPeriod} />
           <button className="btn pri" onClick={() => gen.mutate()} disabled={gen.isPending || !period}>{tr('console.billing_page.create_months_invoices', { month: monthName(period) })}</button>
         </span>
       ) : undefined}>

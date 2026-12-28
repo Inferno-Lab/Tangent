@@ -1,8 +1,19 @@
 import 'package:tangent/data/datasources/remote_datasource.dart';
+import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/student.dart';
 
 /// A student's birthday as the school shows it: the name and the day it is kept this year, never a birth date or an age.
 typedef Birthday = ({String studentId, String name, String className, DateTime date, bool today, bool past});
+
+/// One class of a teacher's day: its children, lessons, register, the homework they set it and how many of its marks are in.
+typedef TeachClass = ({
+  SchoolClass schoolClass,
+  List<Student> students,
+  List<TimetableDay> timetable,
+  Map<String, AttendanceStatus> attendance,
+  List<Homework> homework,
+  int marks,
+});
 
 class DirectoryRepository {
   DirectoryRepository(this._remote);
@@ -41,6 +52,20 @@ class DirectoryRepository {
         SchoolClass.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
   }
+
+  /// Everything a teacher's Home needs, one answer for all the classes they work with: a class at a time took a call or six for
+  /// each, which a teacher of every class waited on in turn.
+  Future<List<TeachClass>> teachDay() async => [
+    for (final item in (await _remote.get('/teach/day') as List).cast<Map<dynamic, dynamic>>())
+      (
+        schoolClass: SchoolClass.fromJson(Map<String, dynamic>.from(item['class'] as Map)),
+        students: await _students(item['students']),
+        timetable: [for (final d in item['timetable'] as List) TimetableDay.fromJson(Map<String, dynamic>.from(d as Map))],
+        attendance: {for (final e in (item['attendance'] as Map).entries) '${e.key}': attendanceStatusOf(e.value)},
+        homework: [for (final h in item['homework'] as List) Homework.fromJson(Map<String, dynamic>.from(h as Map))],
+        marks: (item['marks'] as num).toInt(),
+      ),
+  ];
 
   Future<Teacher> teacher(String id) async =>
       Teacher.fromJson(Map<String, dynamic>.from(await _remote.get('/teachers/$id') as Map));

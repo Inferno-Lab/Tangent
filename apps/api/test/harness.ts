@@ -53,6 +53,8 @@ export interface Harness {
   addSchool: (slug: string, o: { plan: string; data: 'dataset' | 'empty'; status?: string }) => Promise<void>;
   /** Changes a school's entitlement in the registry as the console does (fields given replace the stored ones) and drops the API's cached copy. */
   entitle: (patch: Record<string, unknown>, slug?: string) => Promise<void>;
+  /** Runs one background job for the school now, as the worker would, and says what it answered. */
+  job: (kind: string) => Promise<string>;
   /** The connection string of a school's own database (each test file has its own copy). */
   schoolUrl: (slug?: string) => Promise<string>;
   /** Runs one query in a school's own database (for state no route sets, like a family's saved language). */
@@ -251,8 +253,13 @@ export async function startHarness(): Promise<Harness> {
   };
   // Staff check in and out at any hour here: check-out closes at 20:00 by default, so a test failed whenever CI ran in the evening.
   await setSettings({ 'staffAttendance.from': '00:00', 'staffAttendance.until': '23:59', 'staffAttendance.outUntil': '23:59' });
+  const job: Harness['job'] = async (kind) => {
+    const { HubService } = await import('../src/school/hub.service.js');
+    const id = (await registry.query<{ id: string }>('select id from schools where slug = $1', [slug])).rows[0]!.id;
+    return (app.get(HubService) as unknown as { handlers: Map<string, (j: { schoolId: string }) => Promise<string>> }).handlers.get(kind)!({ schoolId: id });
+  };
   return {
-    app, server, registry, slug, people, manifest, call, login, lastMessage, codeSentTo, classId, userId, openDay, addSchool, setSettings, entitle, schoolSql,
+    app, server, registry, job, slug, people, manifest, call, login, lastMessage, codeSentTo, classId, userId, openDay, addSchool, setSettings, entitle, schoolSql,
     schoolUrl: async (school = slug) => ensureDatabase(admin, (await registry.query<{ db_name: string }>('select db_name from schools where slug = $1', [school])).rows[0]!.db_name),
     close: async () => {
       await app.close();

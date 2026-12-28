@@ -4,11 +4,11 @@ import { newId, type Job } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
 import { schoolContext } from '@tangent/tenancy';
 import { z } from 'zod';
-import { Core, CurrentUser, Require } from '../auth/guards.js';
+import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
 import { OfficeService } from './office.service.js';
-import { AuditService, Messenger } from './support.js';
+import { AuditService, Messenger, SettingsService } from './support.js';
 
 export const ScheduleInput = z.object({
   reportId: z.string().min(1).max(40),
@@ -41,7 +41,7 @@ export function dueOn(s: { every: 'week' | 'month'; day: number }, day: string):
 @Injectable()
 export class ReportSchedules implements OnModuleInit {
   constructor(private readonly office: OfficeService, private readonly hubs: HubService, private readonly tenants: TenantService,
-    private readonly messenger: Messenger, private readonly audit: AuditService) {}
+    private readonly messenger: Messenger, private readonly audit: AuditService, private readonly settings: SettingsService) {}
 
   onModuleInit(): void {
     this.hubs.handle('reports.scheduled', async (job: Job) => {
@@ -93,6 +93,7 @@ export class ReportSchedules implements OnModuleInit {
 
   /** Each schedule due today, once a day: the report for the days it covers, in each recipient's language. */
   async sendDue(t: TenantCtx, day: string): Promise<string> {
+    if (!(await this.settings.effective(t)).features.includes('school.reports')) return 'Reports are off for this school.';
     const due = (await this.list(t)).filter((s) => dueOn(s, day) && s.lastSent !== day);
     let sent = 0;
     const store = schoolContext.getStore() ?? {};
@@ -119,7 +120,7 @@ export class ReportSchedules implements OnModuleInit {
 }
 
 @Controller('v1/reports/schedules')
-@Core()
+@RequireModule('school.reports')
 export class ReportSchedulesController {
   constructor(private readonly schedules: ReportSchedules) {}
 

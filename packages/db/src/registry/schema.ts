@@ -58,6 +58,8 @@ export const schools = pgTable(
     adminVersion: text('admin_version').notNull().default('0.0.0'),
     appVersion: text('app_version').notNull().default('0.0.0'),
     configVersion: integer('config_version').notNull().default(1),
+    /** The owner's group (0038_school_groups.sql). */
+    groupId: text('group_id'),
     entitlement: jsonb('entitlement')
       .$type<{
         modules: string[];
@@ -74,6 +76,8 @@ export const schools = pgTable(
     contact: jsonb('contact').$type<{ name: string; phone: string; email: string }>().notNull(),
     // india-pack: the column's first name; every country's tax number is in it.
     taxNumber: text('tax_number').notNull().default(''),
+    /** What it was set up as (contracts school-types.ts); read only by the wizard, Blueprints and the starter packs. */
+    schoolType: text('school_type').notNull().default('school'),
     board: text('board').notNull().default('Other'),
     address: text('address').notNull().default(''),
     addressing: text('addressing').notNull().default('path'),

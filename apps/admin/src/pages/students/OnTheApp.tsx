@@ -38,10 +38,10 @@ export function OnTheApp({ tabs }: { tabs: React.ReactNode }) {
         <Card title={t('admin.on_the_app.families_on_the_app')} chip={<span className="chip g">{a.families.signedIn} {t('admin.on_the_app.of')}{' '}{a.families.total} {t('admin.on_the_app.signed_in')}</span>}>
           <p className="help" style={{ marginTop: 0 }}>{t('admin.on_the_app.invite_a_class_at_a')}</p>
           <div className="scroll-x lscroll">
-            <div style={{ minWidth: 760 }}>
-              <div className="grd th" style={{ '--cols': 'minmax(0,1fr) 80px 80px minmax(0,1.3fr) 90px 260px' } as React.CSSProperties}><span>{t('admin.on_the_app.class')}</span><span>{t('admin.on_the_app.families')}</span><span>{t('admin.on_the_app.invited')}</span><span>{t('admin.on_the_app.signed_in_2')}</span><span data-tip={t('admin.on_the_app.agreed_to_the_school_s')}>{t('admin.on_the_app.consented')}</span><span></span></div>
+            <div style={{ minWidth: 820 }}>
+              <div className="grd th" style={{ '--cols': 'minmax(110px,1fr) 80px 80px minmax(0,1.3fr) 90px 260px' } as React.CSSProperties}><span>{t('admin.on_the_app.class')}</span><span>{t('admin.on_the_app.families')}</span><span>{t('admin.on_the_app.invited')}</span><span>{t('admin.on_the_app.signed_in_2')}</span><span data-tip={t('admin.on_the_app.agreed_to_the_school_s')}>{t('admin.on_the_app.consented')}</span><span></span></div>
               {a.classes.map((c) => (
-                <div key={c.classId} className="grd rw" style={{ '--cols': 'minmax(0,1fr) 80px 80px minmax(0,1.3fr) 90px 260px' } as React.CSSProperties}>
+                <div key={c.classId} className="grd rw" style={{ '--cols': 'minmax(110px,1fr) 80px 80px minmax(0,1.3fr) 90px 260px' } as React.CSSProperties}>
                   <b style={{ font: '700 14px var(--fb)' }}>{c.className}</b>
                   <span>{c.families}</span>
                   <span>{c.invited}</span>

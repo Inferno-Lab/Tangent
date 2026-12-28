@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
+import 'package:tangent/core/routes/day_pages.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
@@ -324,7 +325,7 @@ class _Body extends StatelessWidget {
         if (now?.schoolClass != null || next?.schoolClass != null) ...[
           Rise(child: _NowLesson(period: (now ?? next)!, live: now != null, subject: teacher.subject)),
           const SizedBox(height: 16),
-        ] else ...[
+        ] else if (SchoolConfig.has('timetable')) ...[
           Rise(child: Text('teacher.day_done'.tr, style: context.type.s)),
           const SizedBox(height: 16),
         ],
@@ -350,6 +351,7 @@ class _Body extends StatelessWidget {
               'mySlots': (PhosphorIconsRegular.calendarDots, 'teacher.qa_slots', () => Get.toNamed<void>(AppRoutes.teacherMeetings), 'cyan'),
               'inviteVisitor': (PhosphorIconsRegular.userPlus, 'teacher.qa_visitor', () => Get.toNamed<void>(AppRoutes.inviteVisitor), 'pink'),
               'payslips': (PhosphorIconsRegular.moneyWavy, 'teacher.qa_payslips', () => Get.toNamed<void>(AppRoutes.payslips), 'teal'),
+              for (final p in dayPages()) p.key: (p.icon, p.title, () => Get.toNamed<void>(p.route), p.colour),
             };
             return QuickTiles(
               items: [

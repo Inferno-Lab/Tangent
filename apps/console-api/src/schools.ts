@@ -2,6 +2,7 @@ import { Body, Controller, Get, Inject, Injectable, Param, Patch, Query } from '
 import { POOLS } from './tokens.js';
 import { PRICE_CURRENCY, activeModules, closeModules } from '@tangent/config-engine';
 import { SchoolDetailsPatch, formatProblem, isZone, tx, type BuildRow, type DeployTarget, type FleetSummary, type SchoolDetail, type SchoolRow, type SchoolStatus } from '@tangent/contracts';
+import { newId } from '@tangent/db';
 import { notFound, ApiError, ZodPipe } from '@tangent/nest-kit';
 import type { PoolManager } from '@tangent/tenancy';
 import { unseal } from '@tangent/security';
@@ -31,7 +32,7 @@ export class Schools {
   row(r: SchoolRecord): SchoolRow {
     return {
       id: r.id, slug: r.slug, name: r.name, shortName: r.shortName, color: r.color, logoText: r.logoText, status: r.status as SchoolStatus, plan: r.plan, cell: r.cell, target: r.target as DeployTarget,
-      region: r.region, country: r.country, versions: { api: r.apiVersion, admin: r.adminVersion, app: r.appVersion }, configVersion: r.configVersion, students: r.studentsCount, health: r.health as SchoolRow['health'],
+      region: r.region, country: r.country, schoolType: r.schoolType, versions: { api: r.apiVersion, admin: r.adminVersion, app: r.appVersion }, configVersion: r.configVersion, students: r.studentsCount, health: r.health as SchoolRow['health'],
       healthMs: r.healthMs, onboarding: { done: r.onboardingDone, total: r.onboardingTotal }, lastIncident: r.lastIncident, adminUrl: adminUrlFor(this.env, r.slug, r.addressing, r.customDomain), createdAt: r.createdAt.toISOString(), wentLiveAt: r.wentLiveAt?.toISOString() ?? null,
     };
   }
@@ -71,7 +72,7 @@ export class Schools {
     const ent = r.entitlement;
     return {
       ...this.row(r),
-      contact: r.contact, taxNumber: r.taxNumber, board: r.board, contract: { currency: '', rate: null, perStudentYear: null, endsOn: null, noticeDays: 60, ...(r.contract as object) }, residency: r.residency, entitlement: {
+      contact: r.contact, taxNumber: r.taxNumber, board: r.board, contract: { currency: '', rate: null, perStudentYear: null, endsOn: null, noticeDays: 60, ...(r.contract as object) }, residency: r.residency, group: await this.group(r.id), entitlement: {
         plan: r.plan, modules: closeModules(ent.modules), active: activeModules(ent), features: ent.features ?? {}, dates: ent.dates ?? {}, trialUntil: ent.trialUntil ?? null,
         limits: ent.limits, locks: ent.locks, version: ent.version,
       },
@@ -82,6 +83,21 @@ export class Schools {
       }),
       runs, builds: builds.rows.map((b) => ({ id: b.id, schoolId: b.school_id, platform: b.platform, version: b.version, status: b.status, url: b.url, note: b.note, createdAt: b.created_at.toISOString() })),
     };
+  }
+
+  private async group(id: string): Promise<SchoolDetail['group']> {
+    const { rows } = await this.db.pool.query<{ name: string; schools: string[] }>(`select g.name, array(select o.name from schools o where o.group_id = g.id and o.id <> s.id and o.deleted_at is null order by o.name) schools
+      from schools s join school_groups g on g.id = s.group_id where s.id = $1`, [id]);
+    return rows[0] ?? { name: '', schools: [] };
+  }
+
+  /** Joins the group of this name, made when it is the first school in it; a group left empty goes. */
+  private async setGroup(id: string, name: string): Promise<void> {
+    if ((await this.group(id)).name === name) return;
+    const key = name ? (await this.db.pool.query<{ id: string }>('select id from school_groups where lower(name) = lower($1)', [name])).rows[0]?.id
+      ?? (await this.db.pool.query<{ id: string }>('insert into school_groups (id, name) values ($1, $2) returning id', [newId('grp'), name])).rows[0]!.id : null;
+    await this.db.pool.query('update schools set group_id = $2 where id = $1', [id, key]);
+    await this.db.pool.query('delete from school_groups g where not exists (select 1 from schools s where s.group_id = g.id)');
   }
 
   async setDetails(user: string, id: string, b: SchoolDetailsPatch): Promise<void> {
@@ -102,7 +118,8 @@ export class Schools {
     const renewalMoved = (was.endsOn ?? null) !== b.contract.endsOn || (was.noticeDays ?? 60) !== b.contract.noticeDays;
     await this.db.pool.query('update schools set contact = $2, tax_number = $3, board = $4, contract = $5, residency = $6, renewal_reminded = case when $7 then null else renewal_reminded end where id = $1',
       [r.id, JSON.stringify(b.contact), b.taxNumber, b.board, JSON.stringify(b.contract), b.residency, renewalMoved]);
-    await this.db.audit(user, 'school.details', 'school', r.id, { board: b.board, contract: b.contract, residency: b.residency });
+    await this.setGroup(r.id, b.group);
+    await this.db.audit(user, 'school.details', 'school', r.id, { board: b.board, contract: b.contract, residency: b.residency, group: b.group });
   }
 
   async setChecklist(user: string, id: string, key: string, state: string): Promise<void> {

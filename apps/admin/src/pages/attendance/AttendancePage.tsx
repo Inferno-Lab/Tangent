@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
-import { addDays, dayLabel, markMeaning, type AttendanceMarkDef, type AttendanceStatus, type RegisterPart } from '@tangent/contracts';
-import { DateField, EmptyCard, EmptyState, Icon, Segmented, Select, t, Skeleton } from '@tangent/web-ui';
+import { addDays, dayLabel, markMeaning, usesMark, type AttendanceMarkDef, type AttendanceStatus, type RegisterPart } from '@tangent/contracts';
+import { DateField, EmptyCard, EmptyState, Icon, Segmented, Select, t, Skeleton, listOf } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useSetting } from '../../app/kit';
 import { Page, useToast } from '../../app/Page';
@@ -24,6 +24,7 @@ export function AttendancePage() { const app = useApp();
   const [picked, setPicked] = useState<string | null>(null);
   // The school's own marks (Attendance → Settings): its names and letters, each with what it means.
   const used = useSetting<AttendanceMarkDef[]>('attendance.statuses', []);
+  const tells = useSetting<boolean>('attendance.notifyParents', true);
   const lockDays = useSetting<number>('attendance.lockAfterDays', 2);
   const options = used.map((m) => ({ value: m.key, label: m.name, cls: TONE[m.meaning], key: m.code || m.name.charAt(0).toUpperCase() }));
   const meaningOf = (key: string | null) => (key ? markMeaning(used, key) : null);
@@ -46,7 +47,7 @@ export function AttendancePage() { const app = useApp();
     mutationFn: () => app.api.attendance.save({ classId, date, part: day.data?.part, marks: marks.flatMap((m) => { const status = statusOf(m.studentId, m.status); return status ? [{ studentId: m.studentId, status }] : []; }) }),
     onSuccess: () => { setDraft({});
       void qc.invalidateQueries({ predicate: (q) => ['attendance-day', 'dashboard', 'shell', 'students'].includes(String(q.queryKey[0])) });
-      say(t('admin.attendance_page.roll_call_saved_parents_of'));
+      say(t(tells ? 'admin.attendance_page.roll_call_saved_parents_of' : 'admin.attendance_page.roll_call_saved'));
     },
     onError: (e) => say(e instanceof HttpError ? e.message : t('admin.attendance_page.could_not_save_try_again'), 'bad') });
 
@@ -58,6 +59,8 @@ export function AttendancePage() { const app = useApp();
   const statusOf = (id: string, saved: string | null) => draft[id] ?? saved;
   const counts = { present: 0, late: 0, absent: 0, none: 0 };
   for (const m of marks) { const s = meaningOf(statusOf(m.studentId, m.status)); if (s === 'present' || s === 'half_day') counts.present++; else if (s === 'late') counts.late++; else if (s === 'absent' || s === 'leave') counts.absent++; else counts.none++; }
+  // “Late” shows only where the school marks it (or an older day still holds it).
+  const late = usesMark(used, 'late') || counts.late > 0;
   // Marks filled in from approved leave are not saved yet, so they count as changes to save.
   const changed = Object.keys(draft).length + (day.data?.submitted ? 0 : marks.filter((m) => m.status && !(m.studentId in draft)).length);
   const loading = classes.isLoading || today.isLoading;
@@ -93,7 +96,7 @@ export function AttendancePage() { const app = useApp();
         <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <section className="card deep" style={{ flexDirection: 'row', alignItems: 'center', gap: 40, flexWrap: 'wrap' }}>
             <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.present')}</span><span className="fig" style={{ fontSize: 44 }}>{counts.present}<small>{t('admin.attendance_page.of')}{' '}{marks.length}</small></span></div>
-            <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.late')}</span><span className="fig" style={{ fontSize: 44, color: 'var(--warn-d)' }}>{counts.late}</span></div>
+            {late && <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.late')}</span><span className="fig" style={{ fontSize: 44, color: 'var(--warn-d)' }}>{counts.late}</span></div>}
             <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.away')}</span><span className="fig" style={{ fontSize: 44, color: 'var(--bad-d)' }}>{counts.absent}</span></div>
             <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.not_marked')}</span><span className="fig" style={{ fontSize: 44, color: 'var(--on-deep)' }}>{counts.none}</span></div>
             <div className="vc grow" style={{ gap: 10, minWidth: 240 }}>
@@ -119,7 +122,9 @@ export function AttendancePage() { const app = useApp();
                 return (
                   <div className="cell" key={m.studentId}>
                     {m.rollNo && <span className="rn num">{m.rollNo}</span>}
-                    <b className="grow cut" style={{ fontSize: 14, fontWeight: 600 }} data-tip={m.onLeave ? t('admin.attendance_page.on_leave_the_office_approved', { name: m.name }) : undefined}>{m.name}</b>
+                    <b className="grow cut" style={{ fontSize: 14, fontWeight: 600 }} data-tip={m.onLeave ? t('admin.attendance_page.on_leave_the_office_approved', { name: m.name }) : undefined}>{m.name}
+                      {/* What everyone with this child must know (Health). */}
+                      {m.alerts.length > 0 && <small style={{ display: 'block', color: 'var(--bad)' }}>{m.alerts.join(', ')}</small>}</b>
                     <span className="fx" data-ro={!canMark || undefined} role="group" aria-label={t('admin.attendance_page.attendance_for', { name: m.name })} style={{ gap: 4 }}>
                       {options.map((o) => (
                         <button key={o.value} className={`pk ${s === o.value ? o.cls : ''}`} aria-label={o.label} aria-pressed={s === o.value} data-tip={o.label} disabled={!canMark} onClick={() => setDraft({ ...draft, [m.studentId]: o.value })}>{o.key}</button>
@@ -130,7 +135,7 @@ export function AttendancePage() { const app = useApp();
               })}
             </div>
           )}
-          <div className="fx t2" style={{ gap: 8, fontSize: 14 }}><Icon name="messages" className="i" />{t('admin.attendance_page.families_of_absent_students_are')}</div>
+          {tells && <div className="fx t2" style={{ gap: 8, fontSize: 14 }}><Icon name="messages" className="i" />{t('admin.attendance_page.families_of_absent_students_are', { marks: listOf(used.filter((m) => m.meaning === 'absent' || m.meaning === 'late').map((m) => m.name)) })}</div>}
         </div>
       )}
     </Page>

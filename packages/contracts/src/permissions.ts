@@ -52,6 +52,7 @@ export const PERMISSIONS = [
   'transport.write',
   'gallery.read',
   'gallery.write',
+  'gallery.publish',
   'year.manage',
   'forms.read',
   'forms.manage',
@@ -59,6 +60,27 @@ export const PERMISSIONS = [
   'staffAttendance.manage',
   'diary.read',
   'diary.write',
+  'syllabus.read',
+  'syllabus.write',
+  'syllabus.mark',
+  'daily.read',
+  'daily.write',
+  'progress.read',
+  'progress.write',
+  'progress.send',
+  'health.read',
+  'health.write',
+  'daycare.read',
+  'daycare.mark',
+  'daycare.manage',
+  'menu.write',
+  'stock.read',
+  'stock.manage',
+  'inspection.read',
+  'inspection.manage',
+  'concerns.manage',
+  'visitors.handover',
+  'campuses.read',
   'meetings.read',
   'meetings.manage',
   'visitors.read',
@@ -67,6 +89,7 @@ export const PERMISSIONS = [
   'certificates.issue',
   'payroll.read',
   'payroll.manage',
+  'web.use',
 ] as const;
 export const Permission = z.enum(PERMISSIONS);
 export type Permission = z.infer<typeof Permission>;
@@ -93,8 +116,10 @@ export const PERMISSION_NEEDS: Partial<Record<Permission, string>> = {
   'fees.refund': 'fees.refunds',
   'library.read': 'library', 'library.write': 'library',
   'transport.read': 'transport', 'transport.write': 'transport',
-  'gallery.read': 'gallery', 'gallery.write': 'gallery',
+  'gallery.read': 'gallery', 'gallery.write': 'gallery', 'gallery.publish': 'gallery',
   'staffAttendance.read': 'staffAttendance', 'staffAttendance.manage': 'staffAttendance', 'diary.read': 'diary', 'diary.write': 'diary',
+  'syllabus.read': 'syllabus', 'syllabus.write': 'syllabus', 'syllabus.mark': 'syllabus',
+  'daily.read': 'daily', 'daily.write': 'daily', 'progress.read': 'progress', 'progress.write': 'progress', 'progress.send': 'progress', 'health.read': 'health', 'health.write': 'health', 'daycare.read': 'daycare', 'daycare.mark': 'daycare', 'daycare.manage': 'daycare', 'menu.write': 'menu', 'stock.read': 'inventory', 'stock.manage': 'inventory', 'inspection.read': 'inspection', 'inspection.manage': 'inspection', 'concerns.manage': 'inspection', 'visitors.handover': 'visitors.handover', 'campuses.read': 'campuses',
   'meetings.read': 'ptm', 'meetings.manage': 'ptm', 'visitors.read': 'visitors', 'visitors.manage': 'visitors', 'certificates.read': 'certificates', 'certificates.issue': 'certificates',
   'payroll.read': 'payroll', 'payroll.manage': 'payroll',
 };
@@ -149,7 +174,8 @@ export const PERMISSION_CATALOG: PermissionInfo[] = localized([
   { key: 'transport.read', area: 'Transport', label: 'See routes, stops and the bus' },
   { key: 'transport.write', area: 'Transport', label: 'Change routes and who rides them' },
   { key: 'gallery.read', area: 'Gallery', label: 'See albums' },
-  { key: 'gallery.write', area: 'Gallery', label: 'Add albums and photos, publish them to families' },
+  { key: 'gallery.write', area: 'Gallery', label: 'Add albums, photos and videos (for the classes they work with)' },
+  { key: 'gallery.publish', area: 'Gallery', label: 'Share albums with families, or hide them' },
   { key: 'year.manage', area: 'School setup', label: 'Promote students, start a new year and record leavers', sensitive: true },
   { key: 'forms.read', area: 'Forms', label: 'See forms and their answers' },
   { key: 'forms.manage', area: 'Forms', label: 'Make forms and read their answers' },
@@ -159,12 +185,34 @@ export const PERMISSION_CATALOG: PermissionInfo[] = localized([
   { key: 'payroll.manage', area: 'Payroll', label: 'Set staff pay and run the month’s payroll', sensitive: true },
   { key: 'diary.read', area: 'Diary', label: 'Read every class’s diary' },
   { key: 'diary.write', area: 'Diary', label: 'Write in the diary of classes they teach' },
+  { key: 'syllabus.read', area: 'Syllabus', label: 'See the syllabus and how far each class is' },
+  { key: 'syllabus.write', area: 'Syllabus', label: 'Plan the syllabus of classes they work with' },
+  { key: 'syllabus.mark', area: 'Syllabus', label: 'Mark topics as taught in classes they work with' },
+  { key: 'daily.read', area: 'Daily report', label: 'See the daily reports' },
+  { key: 'daily.write', area: 'Daily report', label: 'Fill and send the daily report of classes they work with' },
+  { key: 'progress.read', area: 'Progress cards', label: 'See progress cards and teachers’ notes' },
+  { key: 'progress.write', area: 'Progress cards', label: 'Fill progress cards and write notes for classes they work with' },
+  { key: 'progress.send', area: 'Progress cards', label: 'Send progress cards to families' },
+  { key: 'health.read', area: 'Health', label: 'See health notes, medicine, accidents and check-ups' },
+  { key: 'health.write', area: 'Health', label: 'Write health notes, give medicine and record accidents and check-ups' },
+  { key: 'daycare.read', area: 'Daycare', label: 'See who is in daycare' },
+  { key: 'daycare.mark', area: 'Daycare', label: 'Mark children in and out of daycare' },
+  { key: 'daycare.manage', area: 'Daycare', label: 'Book daycare, answer requests and bill it' },
+  { key: 'menu.write', area: 'Menu', label: 'Write the week’s menu' },
+  { key: 'stock.read', area: 'Stock', label: 'See the stock and who was given what' },
+  { key: 'stock.manage', area: 'Stock', label: 'Add stock and give it out' },
+  { key: 'inspection.read', area: 'Inspection folder', label: 'See the inspection folder' },
+  { key: 'inspection.manage', area: 'Inspection folder', label: 'Keep the school’s papers and download the registers' },
+  { key: 'concerns.manage', area: 'Inspection folder', label: 'Read and write concerns about a child’s safety; every reading is logged', sensitive: true },
+  { key: 'visitors.handover', area: 'Visitors', label: 'Hand children over at the gate, in the app' },
+  { key: 'campuses.read', area: 'Branches', label: 'See the other branches of the group', sensitive: true },
   { key: 'meetings.read', area: 'Meetings', label: 'See parent-teacher meetings and bookings' },
   { key: 'meetings.manage', area: 'Meetings', label: 'Set up parent-teacher meetings and change bookings' },
   { key: 'visitors.read', area: 'Visitors', label: 'See visitors, gate passes and pick-ups' },
   { key: 'visitors.manage', area: 'Visitors', label: 'Sign visitors in and out, let students leave and record pick-ups' },
   { key: 'certificates.read', area: 'Certificates', label: 'See certificates and the issue register' },
   { key: 'certificates.issue', area: 'Certificates', label: 'Issue, cancel and revoke certificates; print ID cards', sensitive: true },
+  { key: 'web.use', area: 'Signing in', label: 'Use this admin on the web (without it, they work in the app only)' },
   { key: 'setup.write', area: 'School setup', label: 'Edit classes, subjects, periods, terms, holidays and fee structures (where Tangent allows)' },
 ]);
 
@@ -182,6 +230,8 @@ export const RoleTemplatesPut = z.array(z.object({
   description: z.string().trim().max(160).default(''),
   permissions: z.array(z.enum(PERMISSIONS)),
 })).min(1).max(30);
+/** Every starting role of a school works on the web as well as in the app. */
+const onTheWeb = (roles: RoleTemplate[]): RoleTemplate[] => roles.map((r) => (r.permissions.includes('web.use') ? r : { ...r, permissions: ['web.use', ...r.permissions] }));
 
 /** Work that spans the whole school: a role holding any of these sees every class (classes.all) when a school is set up. */
 export const WHOLE_SCHOOL_PERMISSIONS: readonly Permission[] = ['students.write', 'settings.manage', 'fees.read', 'fees.collect', 'fees.refund', 'admissions.read', 'admissions.write', 'staff.write', 'reports.read',
@@ -193,12 +243,12 @@ export const withWholeSchool = (perms: readonly Permission[]): Permission[] => (
  * What the role a school is set up with (the principal's, `locked`) always keeps, whatever else the school changes about it:
  * the keys to the school, so nobody can take away the last way to change roles, settings and staff.
  */
-export const KEYS_TO_THE_SCHOOL: readonly Permission[] = ['settings.read', 'settings.manage', 'staff.read', 'staff.write', 'approvals.read', 'approvals.decide', 'audit.read'];
+export const KEYS_TO_THE_SCHOOL: readonly Permission[] = ['web.use', 'settings.read', 'settings.manage', 'staff.read', 'staff.write', 'approvals.read', 'approvals.decide', 'audit.read'];
 
 /** Everything a head reads across the school; doing the work stays with the people whose job it is. */
-const READ_ALL: Permission[] = ['students.read', 'staff.read', 'attendance.read', 'timetable.read', 'homework.read', 'exams.read', 'diary.read', 'notices.read', 'events.read',
+const READ_ALL: Permission[] = ['students.read', 'staff.read', 'attendance.read', 'timetable.read', 'homework.read', 'exams.read', 'diary.read', 'syllabus.read', 'notices.read', 'events.read',
   'messages.read', 'gallery.read', 'library.read', 'transport.read', 'staffAttendance.read', 'meetings.read', 'visitors.read', 'certificates.read', 'admissions.read', 'fees.read',
-  'reports.read', 'settings.read', 'forms.read', 'payroll.read'];
+  'reports.read', 'settings.read', 'forms.read', 'payroll.read', 'daily.read', 'progress.read', 'health.read', 'daycare.read', 'stock.read', 'inspection.read', 'campuses.read'];
 
 /**
  * The starting roles (product map D6): what the console's Blueprints → Starting roles begins with, never what a school is stuck
@@ -206,22 +256,22 @@ const READ_ALL: Permission[] = ['students.read', 'staff.read', 'attendance.read'
  * teacher's work covers (those they are class teacher of, every class they teach, the ones they look after) is each module's
  * setting and the staff record, never the role. A school renames, splits or merges them, and a person may hold several.
  */
-export const ROLE_TEMPLATES: RoleTemplate[] = [
+export const ROLE_TEMPLATES: RoleTemplate[] = onTheWeb([
   {
     key: 'principal', name: 'Principal', description: 'Sees the whole school, decides what is escalated or needs the head’s signature, and runs the school’s settings.',
     permissions: [...READ_ALL, 'classes.all', 'students.contacts', ...KEYS_TO_THE_SCHOOL.filter((p) => !READ_ALL.includes(p)), 'privacy.manage', 'year.manage', 'setup.write', 'fees.waive', 'exams.publish',
-      'notices.write', 'notices.publish', 'notices.pin', 'timetable.publish', 'certificates.issue'],
+      'notices.write', 'notices.publish', 'notices.pin', 'timetable.publish', 'certificates.issue', 'progress.send', 'concerns.manage'],
   },
   {
     key: 'vice_principal', name: 'Vice principal', description: 'Runs the academic day: cover, notices, events and the requests escalated to them.',
-    permissions: ['students.read', 'students.contacts', 'staff.read', 'classes.all', 'attendance.read', 'timetable.read', 'timetable.edit', 'timetable.publish', 'homework.read', 'exams.read', 'diary.read',
+    permissions: ['students.read', 'students.contacts', 'staff.read', 'classes.all', 'attendance.read', 'timetable.read', 'timetable.edit', 'timetable.publish', 'homework.read', 'exams.read', 'diary.read', 'syllabus.read',
       'notices.read', 'notices.write', 'notices.publish', 'events.read', 'events.write', 'messages.read', 'staffAttendance.read', 'meetings.read', 'meetings.manage', 'approvals.read',
-      'approvals.decide', 'reports.read'],
+      'approvals.decide', 'reports.read', 'daily.read', 'progress.read', 'progress.send', 'health.read', 'concerns.manage'],
   },
   {
     key: 'coordinator', name: 'Coordinator', description: 'Looks after some classes or a stage: their timetable, exams, homework and notices.',
-    permissions: ['students.read', 'students.contacts', 'attendance.read', 'timetable.read', 'timetable.edit', 'homework.read', 'exams.read', 'exams.write', 'diary.read', 'notices.read',
-      'notices.write', 'events.read', 'messages.read', 'messages.write', 'meetings.read', 'meetings.manage', 'approvals.read'],
+    permissions: ['students.read', 'students.contacts', 'attendance.read', 'timetable.read', 'timetable.edit', 'homework.read', 'exams.read', 'exams.write', 'diary.read', 'syllabus.read', 'syllabus.write', 'notices.read',
+      'notices.write', 'events.read', 'messages.read', 'messages.write', 'meetings.read', 'meetings.manage', 'approvals.read', 'daily.read', 'progress.read', 'progress.write', 'progress.send', 'health.read'],
   },
   {
     key: 'exams_officer', name: 'Exams officer', description: 'The exam timetable, marks being entered, and results ready for the head to publish.',
@@ -233,11 +283,11 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
   },
   {
     key: 'front_desk', name: 'Front desk', description: 'Visitors, gate passes, pick-ups, late arrivals and certificate requests.',
-    permissions: ['visitors.read', 'visitors.manage', 'students.read', 'students.contacts', 'classes.all', 'attendance.read', 'certificates.read', 'events.read', 'notices.read', 'staff.read', 'approvals.read'],
+    permissions: ['visitors.read', 'visitors.manage', 'students.read', 'students.contacts', 'classes.all', 'attendance.read', 'certificates.read', 'events.read', 'notices.read', 'staff.read', 'approvals.read', 'health.read', 'daycare.read', 'daycare.mark', 'visitors.handover'],
   },
   {
     key: 'accountant', name: 'Accountant', description: 'Fee structures, billing, collection, refunds and money reports; staff pay and the month’s payroll; asks for waivers.',
-    permissions: ['fees.read', 'fees.collect', 'fees.refund', 'fees.setup', 'payroll.read', 'payroll.manage', 'transport.read', 'students.read', 'students.contacts', 'classes.all', 'reports.read', 'approvals.read', 'events.read', 'notices.read'],
+    permissions: ['fees.read', 'fees.collect', 'fees.refund', 'fees.setup', 'payroll.read', 'payroll.manage', 'daycare.read', 'daycare.manage', 'stock.read', 'stock.manage', 'transport.read', 'students.read', 'students.contacts', 'classes.all', 'reports.read', 'approvals.read', 'events.read', 'notices.read'],
   },
   {
     key: 'librarian', name: 'Librarian', description: 'The catalogue, loans, fines and reservations.',
@@ -250,12 +300,12 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
   {
     key: 'office', name: 'Office manager', description: 'Staff records, staff attendance and leave, the calendar and classes, forms and the gallery.',
     permissions: ['staff.read', 'staff.write', 'staffAttendance.read', 'staffAttendance.manage', 'students.read', 'students.write', 'students.contacts', 'classes.all', 'setup.write', 'events.read',
-      'events.write', 'notices.read', 'notices.write', 'forms.read', 'forms.manage', 'gallery.read', 'gallery.write', 'approvals.read', 'timetable.read'],
+      'events.write', 'notices.read', 'notices.write', 'forms.read', 'forms.manage', 'gallery.read', 'gallery.write', 'gallery.publish', 'approvals.read', 'timetable.read', 'health.read', 'health.write', 'daycare.read', 'daycare.mark', 'daycare.manage', 'menu.write', 'stock.read', 'stock.manage', 'inspection.read', 'inspection.manage'],
   },
   {
     key: 'teacher', name: 'Teacher', description: 'Their classes: attendance, homework, marks, the diary, families and the requests that come to them.',
     permissions: ['students.read', 'students.contacts', 'attendance.read', 'attendance.mark', 'notices.read', 'notices.write', 'timetable.read', 'homework.read', 'homework.write', 'exams.read',
-      'exams.write', 'messages.read', 'messages.write', 'events.read', 'diary.write', 'meetings.read', 'approvals.read'],
+      'exams.write', 'messages.read', 'messages.write', 'events.read', 'diary.write', 'syllabus.read', 'syllabus.write', 'syllabus.mark', 'daily.read', 'daily.write', 'progress.read', 'progress.write', 'health.read', 'health.write', 'daycare.read', 'daycare.mark', 'visitors.handover', 'meetings.read', 'approvals.read'],
   },
-];
+]);
 

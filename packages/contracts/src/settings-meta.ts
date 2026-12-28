@@ -1,3 +1,4 @@
+import type { StudentFormField } from './student-form.js';
 import type { SettingKey } from './config.js';
 import type { TextFormat } from './formats.js';
 import { COUNTRIES, LOCALES, ZONES } from './locale.js';
@@ -26,7 +27,7 @@ export interface RowField {
   help?: string;
   example?: string;
   /** grades: from one year group to another; pick: several of the choices; words: short words with commas; rows: a list inside the row. */
-  kind: 'text' | 'long' | 'number' | 'bool' | 'enum' | 'date' | 'grades' | 'pick' | 'words' | 'rows';
+  kind: 'text' | 'long' | 'number' | 'bool' | 'enum' | 'date' | 'time' | 'grades' | 'pick' | 'words' | 'rows';
   options?: [value: string, label: string][];
   /** The choices are another setting's list (the kinds of exam), or the school's fee heads. */
   from?: SettingKey | '@feeHeads';
@@ -99,6 +100,8 @@ export type SchoolWideGroup = (typeof SETTING_GROUPS)[number];
 /** The languages the apps and messages come in: the one list every page offers. */
 export const LANGUAGES: [string, string][] = LANGUAGE_LIST.map((l) => [l.code, languageLabel(l.code)]);
 
+/** The parts of the student form a school needs, leaves optional or leaves out. */
+const STUDENT_FORM: [StudentFormField, string][] = [['nameLocal', 'Name in the second script'], ['gender', 'Gender'], ['house', 'House'], ['admissionNo', 'Admission number'], ['rollNo', 'Roll number'], ['bloodGroup', 'Blood group'], ['address', 'Address'], ['feeCategory', 'Fee category'], ['photo', 'Photo'], ['guardianRelation', 'How the guardian is related'], ['guardianEmail', 'Guardian’s email'], ['second', 'The other parent']];
 export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'school.name': { group: 'School identity', label: 'School name', kind: 'text', example: 'Riverside International School', help: 'On the sign-in pages, the app, receipts and report cards.' },
   'school.shortName': { group: 'School identity', label: 'Short name', kind: 'text', example: 'Riverside', help: 'Where space is tight: the app’s header, messages.' },
@@ -143,6 +146,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   // School (the academic year)
   'approvals.inApp': { group: 'school', label: 'Staff answer requests in the app', kind: 'bool', help: 'A class teacher, line manager or anyone a step names sees what waits for them on their Home in the app and answers it there. Off: they answer in the admin (Approvals), where their role lets them.' },
   'reports.registers': { group: 'school', label: 'Registers and the school’s own reports', kind: 'reportDefs', help: 'Each one reads a list the school keeps (students, payments, marks…) and shows the columns chosen, grouped, totalled or laid across as a register.' },
+  'approvals.alone': { group: 'school', label: 'Decide your own request when nobody else can', kind: 'bool', risky: true, help: 'For a school with one admin: when nobody else could decide a request, whoever asked decides it with their password, and the activity log says so. Off: it waits for a second person.' },
   'workflows.steps': { group: 'school', label: 'Steps for each kind of request', kind: 'workflows', help: 'Who decides each request, in order. A kind with one step is decided by anyone allowed to; add a step for a second person, a step only above an amount, and what happens when a step waits too long.' },
   'roles.schoolEdits': { group: 'school', label: 'The school makes its own roles and puts its staff in them', kind: 'bool', help: 'Off: only Tangent changes the school’s roles and who is in them. Either way, only permissions the plan includes can be given.' },
   'classes.schoolEdits': { group: 'school', label: 'The school may edit its classes, subjects and periods', kind: 'bool', help: 'Off: only Tangent changes them (Data, or the school asks).' },
@@ -158,7 +162,12 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'vocab.words': { group: 'people', label: 'The school’s words', kind: 'vocabulary', help: 'What the school calls a student, a parent, a class, a term… in each language it uses. Every page, the app and messages use them. Leave a word empty to keep the usual one.' },
   'letters.family': { group: 'people', label: 'Letter to families about the app', kind: 'textarea', example: 'Dear family, {school} now has an app…', help: 'Printed for each family from Students → On the app, with a code that opens the app. Use {school}, {student}, {class}, {guardian}, {phoneEnd}, {link} and {signIn} (how families sign in, as the app is set).' },
   'letters.student': { group: 'people', label: 'Letter to students about the app', kind: 'textarea', example: 'Dear {student}, {school} now has an app…', help: 'Printed for each student when the school uses the app for students. Use {school}, {student}, {class}, {link} and {signIn} (how students sign in, as the app is set).' },
-  'students.required': { group: 'people', label: 'Fields the office must fill for a student', kind: 'multi', options: [['gender', 'Gender'], ['house', 'House'], ['admissionNo', 'Admission number'], ['bloodGroup', 'Blood group'], ['address', 'Address']], help: 'Name, class, date of birth and a guardian are always needed. These become required too when adding or editing a student. Without a required admission number, a new student takes the next in the school’s series.' },
+  'students.required': { group: 'people', label: 'What must be filled in for a new student', kind: 'multi', options: STUDENT_FORM, help: 'Checked when a student is added, enrolled or changed. The name, class, date of birth, guardian and their phone are always needed. Your own fields say it for themselves, below.' },
+  'students.off': { group: 'people', label: 'What the student form leaves out', kind: 'multi', options: STUDENT_FORM, help: 'Not asked for when a student is added, enrolled or changed, even when chosen above. What was filled in before stays on the record.' },
+  'students.documents': { group: 'people', label: 'Documents for each student', kind: 'rows', max: 30, help: 'Asked for when a child is added or enrolled, and listed on their record: upload a photo or a PDF, or tick one you have on paper. A needed one must be there before the child is added.', rows: [
+    { key: 'name', label: 'Document', kind: 'text', max: 40, example: 'Birth certificate' },
+    { key: 'needed', label: 'Needed', kind: 'bool' },
+  ] },
   'students.correctable': { group: 'people', label: 'What families may ask to correct on their child’s record', kind: 'multi', options: [['name', 'Name'], ['nameLocal', 'Name in the second script'], ['dob', 'Date of birth'], ['bloodGroup', 'Blood group']], help: 'Asked from the app when Corrections from families is on; each one goes through the school’s steps and changes the record once approved.' },
   'people.admissionNumber': { group: 'people', label: 'Admission numbers', kind: 'text', example: 'ADM-{yyyy}-{seq:4}', help: 'For a new student when none is typed in. {yyyy}/{seq:4} gives 2026/0001; ADM-{ay}-{seq} gives ADM-2026-27-1. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
   'people.admissionStart': { group: 'people', label: 'First admission number', kind: 'number', min: 1, max: 99_999_999 },
@@ -178,8 +187,10 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'year.rollOrder': { group: 'school', label: 'Roll numbers when students move up', kind: 'enum', options: [['keep', 'Keep each student’s number'], ['name', 'Number each class anew by name'], ['girlsFirst', 'Number each class anew, girls first, each by name'], ['boysFirst', 'Number each class anew, boys first, each by name'], ['admissionNo', 'Number each class anew by admission number']], help: 'Done as the promotion runs; undoing it puts the old numbers back.' },
   'classes.wings': { group: 'school', label: 'Wings of the school', kind: 'rows', max: 12, rows: [{ key: 'name', label: 'Wing', kind: 'text', max: 40, example: 'Primary' }, { key: 'grades', label: 'Grades', kind: 'grades', start: [1, 2, 3, 4, 5] }], help: 'Groups of grades under a name (Primary, Middle). A head of a wing sees every class in it, whatever the year.' },
   'people.houses': { group: 'people', label: 'Houses', kind: 'houses', max: 12, help: 'The school’s houses and their colours, if it has them: on student profiles, the roll-call grid and the app. Students are put in a house by import or on their profile.' },
+  'admissions.followupKinds': { group: 'people', label: 'What comes next with an enquiry', kind: 'list', max: 16, help: 'The follow-ups the office plans: a call, a visit, a trial class.' },
+  'admissions.declineReasons': { group: 'people', label: 'Why a family says no', kind: 'strings', max: 20, help: 'Chosen when an enquiry is closed, and counted under Follow-ups.' },
   'admissions.sources': { group: 'people', label: 'Where enquiries come from', kind: 'strings', max: 16, help: 'The choices on a new enquiry, and how Admissions counts them.' },
-  'admissions.stages': { group: 'people', label: 'Admission stages', kind: 'admissionStages', help: 'The steps between an enquiry and enrolment, in order, each with what it needs: a day (a test or an interview), a score, documents to collect, and whether the family is told. Enquiry, Enrolled and Declined are always there.' },
+  'admissions.stages': { group: 'people', label: 'Admission stages', kind: 'admissionStages', help: 'Every step from the first enquiry to enrolment, in order, each with what it needs: a day (a test or an interview), a score, documents to collect, and whether the family is told. The first and the last are always there, under the names you give them.' },
   'admissions.onlineForm': { group: 'people', label: 'Families can apply online', kind: 'bool', help: 'A page on the school’s address where a family applies; the application lands in the first stage, with how they found the school as “Website”.' },
   'admissions.applicationFee': { group: 'people', label: 'Application fee (in the school’s currency)', kind: 'number', min: 0, max: 100_000, help: 'Paid online after a family applies, when the school takes payments online; otherwise the office marks it paid. 0: no fee.' },
   'admissions.acceptDays': { group: 'people', label: 'Days a family has to accept an offer', kind: 'number', min: 0, max: 90, help: 'Counted from the day a seat is offered; the board shows offers not accepted in time. 0: no deadline.' },
@@ -205,7 +216,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   ] },
 
   // Attendance
-  'attendance.notifyParents': { group: 'attendance', label: 'Tell families when a child is absent or late', kind: 'bool' },
+  'attendance.notifyParents': { group: 'attendance', label: 'Tell families when a child is marked absent, or late where the school marks it', kind: 'bool' },
   'timetable.cycle': { group: 'timetable', label: 'How the timetable repeats', kind: 'timetableCycle', help: 'Every week, two alternating weeks (A and B), or a cycle of school days (Day 1 to Day 6) that moves on only on days the school is open. Changing it keeps each lesson on the day with the same number.' },
   'timetable.maxInARow': { group: 'timetable', label: 'Most periods a teacher teaches running', kind: 'number', min: 1, max: 12, help: 'When the timetable is made for you, no teacher is given more periods than this one after another.' },
   'timetable.maxADay': { group: 'timetable', label: 'Most lessons of a subject a class has in a day', kind: 'number', min: 1, max: 6, help: 'When the timetable is made for you, a subject is spread over the week. A subject with more lessons a week than there are days gets more.' },
@@ -276,8 +287,8 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'results.rounding': { group: 'exams', label: 'Round percentages', kind: 'enum', options: [['nearest', 'To the nearest'], ['up', 'Always up'], ['down', 'Always down']] },
   'results.decimals': { group: 'exams', label: 'Decimals in the year’s result', kind: 'number', min: 0, max: 2 },
   'results.rankWithin': { group: 'exams', label: 'Rank students within', kind: 'enum', options: [['class', 'Their class'], ['year', 'Their year group (every class sitting the exam)']], help: 'Where ranks are shown at all is the setting above.' },
-  'chat.familiesWriteTo': { group: 'chat', label: 'Families can write to', kind: 'multi', options: [['classTeacher', 'Their child’s class teacher'], ['subjectTeachers', 'Their child’s subject teachers']], help: 'None ticked: families only answer conversations the school starts.' },
-  'chat.studentsWriteTo': { group: 'chat', label: 'Students can write to', kind: 'multi', options: [['classTeacher', 'Their class teacher'], ['subjectTeachers', 'Their subject teachers']], help: 'Only where the school lets students message from the app at all.' },
+  'chat.familiesWriteTo': { group: 'chat', label: 'Families can write to', kind: 'multi', options: [['classTeacher', 'Their child’s class teacher'], ['subjectTeachers', 'Their child’s subject teachers'], ['anyTeacher', 'Any teacher who takes their child’s class']], help: 'None ticked: families only answer conversations the school starts.' },
+  'chat.studentsWriteTo': { group: 'chat', label: 'Students can write to', kind: 'multi', options: [['classTeacher', 'Their class teacher'], ['subjectTeachers', 'Their subject teachers'], ['anyTeacher', 'Any teacher who takes their class']], help: 'Only where the school lets students message from the app at all.' },
   'chat.officeHours': { group: 'chat', label: 'When teachers answer', kind: 'hours', help: 'Outside these hours the app tells a family when to expect an answer. Empty: any time.' },
   'chat.quickReplies': { group: 'chat', label: 'Quick replies', kind: 'list', max: 20, help: 'Short answers staff can pick when replying, in the admin and the teachers’ app.' },
   'attendance.rollBy': { group: 'attendance', label: 'Who takes the daily roll call', kind: 'enum', options: [['classTeacher', 'The class teacher (or whoever covers their class that day)'], ['teachers', 'Any teacher of the class']], help: 'Period attendance is always taken by whoever teaches the period. People who work with every class can always take it.' },
@@ -388,6 +399,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
     { key: 'amount', label: 'Fee', kind: 'number', min: 0, max: 10_000_000, decimals: true },
   ] },
   'transport.feePer': { group: 'transport', label: 'The fee is for', kind: 'enum', options: [['bill', 'Each bill (a term or the year)'], ['month', 'Each month ridden']], help: 'Each month ridden: a bill covers the months chosen, and a rider who joined later pays only from their month.' },
+  'transport.families': { group: 'transport', label: 'Families see', kind: 'enum', options: [['live', 'The route, and the bus on the map while it runs'], ['route', 'The route, its stops and times; never where the bus is'], ['none', 'Nothing: the bus is the office’s own']], help: 'What the app shows families (and teachers) of the bus. The office follows every bus here whatever is chosen. With Nothing, no message about the bus goes to them either.' },
   'transport.familyCalls': { group: 'transport', label: 'Families call about the bus', kind: 'enum', options: [['office', 'The office'], ['attendant', 'The bus attendant'], ['none', 'Nobody: messages only']], help: 'Never the driver, who is driving.' },
   'transport.needsAttendant': { group: 'transport', label: 'Every bus has an attendant', kind: 'bool',
     help: 'A bus with no attendant is shown as missing one. Turn it on where the board or the law asks for an attendant (in some places, a woman) on every bus that carries children.' },
@@ -448,13 +460,104 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'payroll.taxFormTitle': { group: 'payroll', label: 'The year’s pay and tax form is called', kind: 'text', example: 'Form 16, Part B', help: 'Printed at the top of each person’s form for the tax year.' },
 
   // Diary
+  'gallery.videoMb': { group: 'gallery', label: 'The biggest video in an album (MB)', kind: 'number', min: 10, max: 300, help: 'A minute of phone video is about 60 to 130 MB. Big videos fill the school’s storage and are slow to open on mobile data.' },
   'diary.kinds': { group: 'diary', label: 'Kinds of diary entry', kind: 'list', max: 20 },
   'diary.rules': { group: 'diary', label: 'The school’s rules, for the diary', kind: 'textarea', example: 'Be in school by 7:50.\nWear the full uniform on Mondays.', help: 'One rule a line. They print on the class’s diary pages, with the year’s holidays and each child’s days on leave and late.' },
   'diary.writers': { group: 'diary', label: 'Who writes a class’s diary', kind: 'enum', options: [['classTeacher', 'The class teacher'], ['subjectTeachers', 'Every teacher of the class']] },
+  'syllabus.states': { group: 'syllabus', label: 'States a topic goes through', kind: 'rows', max: 8, help: 'What a teacher marks a topic as. One state means not started; at least one means done.', rows: [
+    { key: 'name', label: 'State', kind: 'text', max: 40, named: true, example: 'Revised' },
+    { key: 'means', label: 'It means', kind: 'enum', options: [['none', 'Not started'], ['started', 'Started'], ['done', 'Done']], start: 'started' },
+  ] },
+  'syllabus.by': { group: 'syllabus', label: 'The syllabus is planned by', kind: 'enum', options: [['month', 'Month'], ['week', 'Week']] },
+  'syllabus.approval': { group: 'syllabus', label: 'A plan is approved before it is taught', kind: 'bool', help: 'Whoever writes a plan sends it for approval; teachers and families see it once it is approved. Changing an approved plan sends it back to draft.' },
+  'syllabus.families': { group: 'syllabus', label: 'Families see what their child is learning', kind: 'bool', help: 'The app shows this week’s topics and the ones just finished, with the teacher’s note and photos.' },
+  'syllabus.goals': { group: 'syllabus', label: 'Learning goals', kind: 'rows', max: 120, help: 'The goals a topic can be tied to, from your curriculum or your own.', rows: [
+    { key: 'name', label: 'Goal', kind: 'text', max: 200, example: 'Counts and compares up to 20' },
+    { key: 'group', label: 'Under the heading', kind: 'text', max: 80, example: 'Cognitive development', start: '' },
+    { key: 'grades', label: 'Grades (none: every grade)', kind: 'grades', start: [] },
+  ] },
   'diary.ack': { group: 'diary', label: 'Families acknowledge each entry', kind: 'bool', help: 'The app asks families to tick that they read it, and the class teacher sees who has.' },
+
+  // The daily report
+  'daily.items': { group: 'daily', label: 'What the daily report asks', kind: 'rows', max: 20, help: 'Filled for each child, most of it in one tap. Leave grades empty for every class.', rows: [
+    { key: 'name', label: 'Item', kind: 'text', max: 60, example: 'Nap' },
+    { key: 'kind', label: 'Filled as', kind: 'enum', options: [['choice', 'One of a few choices'], ['number', 'A number'], ['time', 'A time'], ['tick', 'A tick'], ['text', 'Words']], start: 'choice' },
+    { key: 'grades', label: 'Grades (none: every grade)', kind: 'grades', start: [] },
+    { key: 'choices', label: 'The choices', kind: 'words', example: 'Slept well, Slept a little, Did not sleep', start: [], when: ['kind', ['choice']] },
+  ] },
+  'daily.send': { group: 'daily', label: 'The report goes to families', kind: 'enum', options: [['hand', 'When the teacher sends it'], ['time', 'By itself, at a time']] },
+  'daily.sendAt': { group: 'daily', label: 'Goes out at', kind: 'time', help: 'Used when the report goes by itself. What is filled by then is sent; a child with nothing filled gets none.' },
+  'daily.photos': { group: 'daily', label: 'Photos may be added to a child’s report', kind: 'bool' },
+
+  // The progress card
+  'progress.skills': { group: 'progress', label: 'Skills on the progress card', kind: 'rows', max: 80, help: 'What a teacher observes, under headings of your own.', rows: [
+    { key: 'name', label: 'Skill', kind: 'text', max: 120, example: 'Shares and takes turns' },
+    { key: 'group', label: 'Under the heading', kind: 'text', max: 80, example: 'Cognitive development', start: '' },
+    { key: 'grades', label: 'Grades (none: every grade)', kind: 'grades', start: [] },
+  ] },
+  'progress.levels': { group: 'progress', label: 'Levels', kind: 'rows', max: 6, help: 'Each skill is at one of these, from the first to the last. The picture is what a child sees.', rows: [
+    { key: 'name', label: 'Level', kind: 'text', max: 40, example: 'Progressing' },
+    { key: 'picture', label: 'Picture', kind: 'enum', options: [['seed', 'A seed'], ['sprout', 'A sprout'], ['bud', 'A bud'], ['flower', 'A flower'], ['star', 'A star']], start: 'flower' },
+  ] },
+  'progress.card': { group: 'progress', label: 'What the progress card shows beside the skills', kind: 'multi', options: [['attendance', 'Attendance'], ['observations', 'The teacher’s notes and photos'], ['child', 'The child’s own page'], ['parent', 'The parents’ view'], ['remark', 'The teacher’s remark'], ['measures', 'Height and weight, from the last check-up']] },
+  'progress.childAsks': { group: 'progress', label: 'The child’s own page', kind: 'rows', max: 12, help: 'What the child says about themselves; the teacher writes it down.', rows: [{ key: 'name', label: 'The child finishes', kind: 'text', max: 120, example: 'I like to' }] },
+  'progress.parentAsks': { group: 'progress', label: 'What parents are asked', kind: 'rows', max: 12, help: 'Families answer in the app, on the card they receive.', rows: [{ key: 'name', label: 'Question', kind: 'text', max: 120, example: 'What does your child enjoy at home?' }] },
+  'progress.notes': { group: 'progress', label: 'Families see a teacher’s note', kind: 'enum', options: [['card', 'On the progress card'], ['now', 'The day it is written'], ['never', 'Never']] },
+
+  // Health and safety
+  'health.kinds': { group: 'health', label: 'What is kept about a child’s health', kind: 'rows', max: 12, rows: [
+    { key: 'name', label: 'Name', kind: 'text', max: 60, example: 'Allergy' },
+    { key: 'alert', label: 'Shown to teachers on the roll call and the daily report', kind: 'bool', start: true },
+  ] },
+  'health.families': { group: 'health', label: 'Families see about their own child', kind: 'multi', options: [['notes', 'Allergies and conditions'], ['medicine', 'Medicine given at school'], ['accidents', 'Accidents'], ['checkups', 'Check-ups']] },
+  'health.familiesAsk': { group: 'health', label: 'Families may add an allergy and ask for a medicine in the app', kind: 'bool' },
+  'health.medicineConsent': { group: 'health', label: 'No medicine without the family’s consent', kind: 'bool', help: 'A medicine the office writes down waits until the family agrees in the app, or the office ticks that it was signed on paper.' },
+  'health.checkupMonths': { group: 'health', label: 'Months between check-ups', kind: 'number', min: 0, max: 24, help: 'The Check-ups tab shows which classes are due. 0: no fixed gap.' },
+  'health.checkupItems': { group: 'health', label: 'What a check-up records', kind: 'rows', max: 20, rows: [
+    { key: 'name', label: 'Check', kind: 'text', max: 60, example: 'Height' },
+    { key: 'kind', label: 'Filled as', kind: 'enum', options: [['number', 'A number'], ['choice', 'One of a few choices'], ['text', 'Words']], start: 'number' },
+    { key: 'unit', label: 'Unit', kind: 'text', max: 12, example: 'cm', start: '', when: ['kind', ['number']] },
+    { key: 'choices', label: 'The choices', kind: 'words', example: 'Fine, See a doctor', start: [], when: ['kind', ['choice']] },
+  ] },
+
+  // Daycare
+  'daycare.plans': { group: 'daycare', label: 'Daycare plans', kind: 'rows', max: 12, help: 'The hours a family can book and how they are charged. A charge by the hour or day counts what was used.', rows: [
+    { key: 'name', label: 'Plan', kind: 'text', max: 60, example: 'After school' },
+    { key: 'from', label: 'From', kind: 'time', start: '13:00' }, { key: 'to', label: 'To', kind: 'time', start: '18:00' },
+    { key: 'by', label: 'Charged by', kind: 'enum', options: [['month', 'Month'], ['day', 'Day'], ['hour', 'Hour']], start: 'month' },
+    { key: 'price', label: 'Charge', kind: 'number', decimals: true, min: 0, max: 1_000_000, start: 0 },
+  ] },
+  'daycare.familiesAsk': { group: 'daycare', label: 'Families may ask for daycare in the app', kind: 'bool' },
+  'daycare.graceMinutes': { group: 'daycare', label: 'Minutes late before a charge', kind: 'number', min: 0, max: 180 },
+  'daycare.lateCharge': { group: 'daycare', label: 'Late pick-up charge', kind: 'number', min: 0, max: 100_000, help: 'For each part of the time below, once the minutes above are over. 0: no charge.' },
+  'daycare.lateEvery': { group: 'daycare', label: 'Charged for every so many minutes', kind: 'number', min: 5, max: 240 },
+
+  // The menu
+  'menu.meals': { group: 'menu', label: 'Meals the school serves', kind: 'list', max: 8 },
+  'menu.families': { group: 'menu', label: 'Families see the week’s menu in the app', kind: 'bool' },
+
+  // Stock
+  'inventory.kinds': { group: 'inventory', label: 'Kinds of item', kind: 'list', max: 20 },
+
+  // The inspection folder
+  'inspection.papers': { group: 'inspection', label: 'The school’s own papers', kind: 'rows', max: 40, help: 'What an inspector asks to see, and how many days before one runs out the office is reminded.', rows: [
+    { key: 'name', label: 'Paper', kind: 'text', max: 80, example: 'Fire safety certificate' },
+    { key: 'needed', label: 'Needed', kind: 'bool', start: true },
+    { key: 'remindDays', label: 'Days before it runs out to remind', kind: 'number', min: 0, max: 365, start: 60 },
+  ] },
+  'inspection.childrenPerTeacher': { group: 'inspection', label: 'Children to one teacher, at most', kind: 'number', min: 0, max: 100, help: '0: no rule.' },
+  'inspection.childrenPerHelper': { group: 'inspection', label: 'Children to one helper, at most', kind: 'number', min: 0, max: 100, help: '0: no rule.' },
+  'inspection.helpers': { group: 'inspection', label: 'Designations that count as a helper', kind: 'strings', max: 12, help: 'Staff with one of these designations are the school’s helpers, shared over its classes.' },
+
+  // Branches
+  'campuses.share': { group: 'campuses', label: 'What the other branches see of this one', kind: 'multi', options: [['students', 'Students'], ['attendance', 'Attendance today'], ['fees', 'Fees'], ['admissions', 'Enquiries'], ['staff', 'Staff']] },
 
   // Parent-teacher meetings
   'ptm.remind': { group: 'ptm', label: 'Remind families the day before', kind: 'bool' },
+  'ptm.committeeRoles': { group: 'ptm', label: 'Roles on the parent committee', kind: 'list', max: 20 },
+  'ptm.committeeEvery': { group: 'ptm', label: 'Months between committee meetings', kind: 'number', min: 0, max: 12, help: '0: no fixed gap.' },
+  'ptm.committeeParents': { group: 'ptm', label: 'Parents on the committee, at least (%)', kind: 'number', min: 0, max: 100, help: '0: no rule.' },
+  'ptm.committeeWomen': { group: 'ptm', label: 'Mothers among those parents, at least (%)', kind: 'number', min: 0, max: 100, help: '0: no rule.' },
   'ptm.familiesCancel': { group: 'ptm', label: 'Families may cancel their booking', kind: 'bool', help: 'Until the booking closes. The office can always cancel one.' },
 
   // Visitors
@@ -465,7 +568,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'visitors.gatePassNumber': { group: 'visitors', label: 'Gate pass numbers', kind: 'text', example: 'GP-{yyyy}-{seq:4}', help: 'A pattern, like GP-{yyyy}-{seq:4}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
   'visitors.passConsent': { group: 'visitors', label: 'A gate pass the school starts needs the family’s OK', kind: 'bool', help: 'The family answers in the app before the pass goes for approval.' },
   'visitors.require': { group: 'visitors', label: 'Before a visitor goes in, the desk takes', kind: 'multi', options: [['photo', 'Their photo'], ['id', 'Their identity document']], help: 'A visitor is not signed in without them. Some boards’ safety rules ask for both.' },
-  'visitors.pickupNamedOnly': { group: 'visitors', label: 'Only the people a family named collect a child', kind: 'bool', help: 'The gate lets a child go only with someone on the family’s list; the family’s code alone is not enough.' },
+  'visitors.pickupNamedOnly': { group: 'visitors', label: 'Only the people a family named collect a child', kind: 'bool', help: 'The gate lets a child go only with a parent whose record lets them collect, or someone on the family’s list; the family’s code alone is not enough.' },
   'visitors.pickupPhoto': { group: 'visitors', label: 'Each person named to collect a child has a photo', kind: 'bool', help: 'A family adds a photo with each person, so the gate can see it is them.' },
   'visitors.pickupCode': { group: 'visitors', label: 'The gate asks for the family’s pick-up code', kind: 'bool', help: 'Families show a code from the app; whoever collects a child is checked against the people the family named.' },
 

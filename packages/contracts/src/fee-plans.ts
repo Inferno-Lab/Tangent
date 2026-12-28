@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GradeNo } from './grades.js';
 import { addDays } from './dates.js';
 import { roundToCurrency } from './locale.js';
 
@@ -27,7 +28,7 @@ export const Concession = z.object({
   who: z.enum(['sibling', 'category', 'staff', 'chosen']),
   fromChild: z.number().int().min(2).max(9).default(2),
   categories: z.array(z.string().max(40)).max(20).default([]),
-  grades: z.array(z.number().int().min(-3).max(20)).max(20).default([]),
+  grades: z.array(GradeNo).max(20).default([]),
   /** The fee heads it is taken off; none: every head that takes concessions. */
   heads: z.array(z.string().max(40)).max(30).default([]),
   kind: z.enum(['percent', 'fixed']).default('percent'),

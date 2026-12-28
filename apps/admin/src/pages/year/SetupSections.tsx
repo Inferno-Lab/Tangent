@@ -8,7 +8,7 @@ const SCENE: Record<string, EmptyScene> = { classes: 'year', holidays: 'holidays
 const KIND_ICON: Record<string, IconName> = { years: 'year', terms: 'calendar', holidays: 'calendar', subjects: 'homework', periods: 'time', fee_heads: 'fees', fee_structures: 'invoices' };
 import { maySetUp } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
-import { AddBtn, problem, useFeeHeads, useSchoolConfig } from '../../app/kit';
+import { AddBtn, problem, useFeeHeads, useGrades, useSchoolConfig } from '../../app/kit';
 
 type Row = SetupSection['rows'][number];
 const PERIOD_KINDS = ['period', 'break', 'lunch', 'recess', 'assembly'];
@@ -128,6 +128,7 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
   const kind = importKind(s.kind)!;
   const years = all.find((x) => x.kind === 'years')?.rows ?? [];
   const heads = useFeeHeads();
+  const grades = useGrades();
   const choices = (all.find((x) => x.kind === 'options')?.rows ?? []).map((o) => `${o.option}: ${o.choice}`);
   const start: Record<string, string> = { head: heads[0]?.value ?? '', kind: 'period', year: (years.find((y) => y.current) ?? years[years.length - 1])?.label ?? '' };
   const [f, setF] = useState<Record<string, string>>(() => Object.fromEntries(s.columns.map((c) => [c.key, row?.[c.key] ?? start[c.key] ?? ''])));
@@ -148,6 +149,8 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
     if (c.key === 'option_choice') return choices.length ? pick([{ value: '', label: t('admin.setup_sections.everyone') }, ...choices.map((v) => ({ value: v, label: v }))]) : null;
     if (c.key === 'year' && (s.kind === 'terms' || s.kind === 'reporting_periods' || s.kind === 'fee_structures')) return pick(years.map((y) => ({ value: y.label!, label: y.label! })));
     if (c.key === 'head') return pick(heads);
+    // A fee's grade is one the school teaches, by its name.
+    if (c.key === 'grade' && s.kind === 'fee_structures') return pick([{ value: '', label: t('admin.setup_sections.every_grade') }, ...grades.map((g) => ({ value: g.name, label: g.label }))]);
     // A choice from one of the school's lists (a class's medium, a fee's category): picked from it, kept by its key.
     if (c.list) return pick([{ value: '', label: t('admin.setup_sections.none') }, ...listOptions(settings[c.list] as ListItem[] | undefined, f[c.key]).map((i) => ({ value: i.key, label: listLabel(settings[c.list!] as ListItem[], i.key, currentLanguage()) }))]);
     if (c.key === 'kind') return pick(PERIOD_KINDS.map((k) => ({ value: k, label: k[0]!.toUpperCase() + k.slice(1) })));

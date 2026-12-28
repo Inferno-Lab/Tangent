@@ -107,7 +107,7 @@ export class MovingInService {
     for (const r of rows) {
       const temp = tempPassword();
       await t.pool.query('update users set password_hash = $2, invited_at = now() where id = $1', [r.id, await hashPassword(temp)]);
-      await this.messenger.notify(t, 'staff.invite', [{ to: r.phone ?? r.email ?? '', email: r.email, vars: { name: r.name.split(' ')[0]!, password: temp } }]);
+      await this.messenger.inviteStaff(t, [{ ...r, password: temp }]);
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: remind ? 'staff.reminded' : 'staff.invited', entity: 'staff', detail: { count: rows.length, skipped: skipped.length } });
     return { sent: rows.length, skipped };

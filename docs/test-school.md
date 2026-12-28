@@ -1,4 +1,4 @@
-# The test school: Sunrise Valley School
+# The test schools: Sunrise Valley School and Little Lanterns
 
 Tangent has no demo school and no sample content. Everything is tested against **Sunrise Valley School**: a CBSE school in
 Whitefield, Bengaluru, in the middle of its year. It is moved in the way a real school moves in. It starts as a new, empty
@@ -7,6 +7,9 @@ write them.
 
 The dataset is generated: `tools/dataset/school.mjs`. It is generated for **today**, so the school is always mid-year: its
 attendance runs from 1 April to yesterday, and its fees are billed up to this quarter. The same seed gives the same school.
+
+There is a second one, **Little Lanterns** (`little-lanterns`), a small preschool: see [its section](#the-preschool-little-lanterns).
+Everything else on this page is about Sunrise Valley.
 
 ## What is in it
 
@@ -51,6 +54,23 @@ attendance runs from 1 April to yesterday, and its fees are billed up to this qu
 
 `node tools/dataset/generate.mjs --out ./sunrise-valley` writes them all to a folder, with `manifest.json` (the totals and
 who is who), to open them or to move them in by hand through the console.
+
+Its people also use what other modules hold: a class with science topics in its syllabus, a health note, and stock.
+
+## The preschool: Little Lanterns
+
+A made-up preschool in Pune (`tools/dataset/preschool.mjs`): 36 children in Playgroup, Nursery, LKG and UKG, five teachers, one head
+who runs the office, and one van with its driver. It is set up with the wizard's **Preschool** type, and what differs from a school
+comes from that type: two roles besides the driver, teachers only in the app, present or absent only, no timetable, homework, exams or
+library, "learning area", "assessment" and "van" for subject, exam and bus, and the van hidden from families. It is open Monday to
+Friday. Daycare, the menu and stock are switched on for it too.
+The two test schools belong to one group, so Home → Branches of each shows the other.
+
+- **Loaded with the first** by `tools/dev-reset.sh`; alone, on a running server: `node tools/dataset/load.mjs --school little-lanterns`.
+- **Its web checks:** `node tools/e2e-preschool.mjs`, and `SCHOOL=little-lanterns` before `check-pages.mjs` or `check-roles.mjs`.
+- **Its app checks:** `SCHOOL=little-lanterns node tools/dataset/app-sessions.mjs`, then
+  `flutter test --dart-define=TEST_SCHOOL=little-lanterns test/preschool_test.dart test/screens_smoke_test.dart`.
+- **Its people** are in the manifest as Sunrise Valley's are: the head signs in to the admin; a teacher who tries is told to use the app.
 
 ## Loading it
 

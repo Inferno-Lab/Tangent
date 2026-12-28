@@ -146,6 +146,19 @@ describe('public status and kill switches', () => {
     const cfg = (await h.s('GET', '/v1/config', { school: 'moveme', token: tok })).json;
     expect(cfg.modules).not.toContain('fees');
     expect(cfg.flags['kill.fees']).toBe(true);
+    // Paused for every school, lifted for this one: its own switch wins, and the others stay paused.
+    await h.c('PUT', '/console/v1/flags/kill.fees', { token: t, body: { enabled: true, schoolId: '*', label: 'Fees paused' } });
+    await h.c('PUT', '/console/v1/flags/kill.fees', { token: t, body: { enabled: false, schoolId: school.id, label: 'Lifted for this school' } });
+    expect((await h.s('GET', '/v1/fees/summary', { school: 'moveme', token: tok })).status).toBe(200);
+    expect((await h.c('GET', '/console/v1/flags', { token: t })).json.find((f: any) => f.key === 'kill.fees' && !f.schoolId).enabled).toBe(true);
+    await h.c('DELETE', '/console/v1/flags/kill.fees', { token: t });
+    // Every module and feature can be paused and lifted, whatever its key looks like; a pause of nothing is refused.
+    for (const key of ['staffAttendance', 'transport.liveBus']) {
+      const r = await h.c('PUT', `/console/v1/flags/kill.${key}`, { token: t, body: { enabled: false, schoolId: school.id, label: 'Lifted for this school' } });
+      expect(r.status, `${key}: ${JSON.stringify(r.json)}`).toBeLessThan(300);
+      expect((await h.c('DELETE', `/console/v1/flags/kill.${key}?schoolId=${school.id}`, { token: t })).status).toBeLessThan(300);
+    }
+    expect((await h.c('PUT', '/console/v1/flags/kill.nothing', { token: t, body: { enabled: true, schoolId: school.id, label: 'x' } })).status).toBe(400);
   }, 60_000);
 });
 

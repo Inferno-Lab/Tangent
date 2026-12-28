@@ -164,14 +164,16 @@ export async function setPassword(slug, person, password = STAFF_PASSWORD) {
   await call('/v1/auth/reset/finish', { body: { challengeId: result.challengeId, code: codeIn(message), password }, school: slug });
 }
 
+/** Sunrise Valley's is manifest.json; another test school's is named after it. */
+const manifestAt = (slug) => `${DATA}manifest${slug === 'sunrise-valley' ? '' : `.${slug}`}.json`;
 /** What tools/dataset/load.mjs moved in: the school, its people and its totals (written beside the local database). */
-export function manifest() {
-  try { return JSON.parse(readFileSync(`${DATA}manifest.json`, 'utf8')); } catch { throw new Error('No school has moved in here yet: run tools/dev-reset.sh (or node tools/dataset/load.mjs).'); }
+export function manifest(slug = SCHOOL) {
+  try { return JSON.parse(readFileSync(manifestAt(slug), 'utf8')); } catch { throw new Error('No school has moved in here yet: run tools/dev-reset.sh (or node tools/dataset/load.mjs).'); }
 }
-export const saveManifest = (m) => { mkdirSync(DATA, { recursive: true }); writeFileSync(`${DATA}manifest.json`, JSON.stringify(m, null, 1)); };
+export const saveManifest = (m) => { mkdirSync(DATA, { recursive: true }); writeFileSync(manifestAt(m.school.slug), JSON.stringify(m, null, 1)); };
 
 /** The principal's admin session as the admin keeps it in the browser: [storage key, stored user, access token]. */
-export async function adminKey(slug = SCHOOL, person = manifest().people.principal) {
+export async function adminKey(slug = SCHOOL, person = manifest(slug).people.principal) {
   let t = await staffSignIn(slug, person), next = null;
   const key = [`tangent.admin.${slug}`, JSON.stringify({ user: t.user }), t.accessToken];
   renewers.set(key, () => (old(t) ? (next ??= staffSignIn(slug, person, { fresh: true }).then((s) => (t = s)).finally(() => { next = null; })) : t));

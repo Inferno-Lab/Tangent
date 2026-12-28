@@ -76,31 +76,30 @@ class TeacherHomeController extends GetxController with Loadable {
     await run(() async {
       final directory = Get.find<DirectoryRepository>();
       teacher = await directory.teacher(teacherId);
-      classes = await directory.classesForTeacher(teacherId);
+      final taught = await directory.teachDay();
+      classes = [for (final t in taught) t.schoolClass];
       AppColors.setTeacherClasses([for (final c in classes) (id: c.id, name: c.label)]);
       own = classes.where((c) => c.classTeacherId == teacherId).firstOrNull;
       final key = weekdayKey(Clock.now());
       final periods = <TeacherPeriod>[];
       grading = [];
-      for (final c in classes) {
-        final days = await Get.find<TimetableRepository>().forClass(c.id);
-        final day = days.where((d) => d.day == key).firstOrNull;
+      for (final t in taught) {
+        final c = t.schoolClass;
+        final day = t.timetable.where((d) => d.day == key).firstOrNull;
         for (final p in day?.periods ?? const <PeriodSlot>[]) {
           if (p.teacherId == teacherId) periods.add(TeacherPeriod(p, c));
         }
-        final roster = await directory.studentsIn(c.id);
-        students[c.id] = roster;
-        for (final s in roster) {
+        students[c.id] = t.students;
+        for (final s in t.students) {
           names[s.id] = s.name;
         }
-        attendance[c.id] = await Get.find<AttendanceRepository>().todayForClass(roster.map((s) => s.id).toList());
-        final work = await Get.find<HomeworkRepository>().forClass(c.id);
-        for (final h in work.where((h) => h.teacherId == teacherId)) {
+        attendance[c.id] = t.attendance;
+        for (final h in t.homework.where((h) => h.teacherId == teacherId)) {
           final waiting = h.submissions.where((s) => s.status == HomeworkStatus.submitted).toList()
             ..sort((a, b) => (a.submittedAt ?? h.dueOn).compareTo(b.submittedAt ?? h.dueOn));
           if (waiting.isNotEmpty) grading.add(GradingItem(h, c, waiting));
         }
-        entered[c.id] = (await Get.find<ExamRepository>().marksDraft(c.id, teacher!.subject)).marks.length;
+        entered[c.id] = t.marks;
       }
       today = _withFree(periods..sort((a, b) => minutesOf(a.slot.start).compareTo(minutesOf(b.slot.start))));
       grading.sort(
@@ -189,12 +188,11 @@ class MarkAttendanceController extends GetxController with Loadable {
   SchoolClass? schoolClass;
   List<Student> students = [];
 
-  /// Only the exceptions; everyone else is present.
-  final marks = <String, AttendanceStatus>{}.obs;
+  /// Each child whose mark is not the school's "present", by the mark's key (approved leave is filled in by the office).
+  final marks = <String, String>{}.obs;
 
-  /// Marks the school keeps that the roll call does not cycle through (leave it approved, a half day, its own codes), by their
-  /// key: kept as they are when the register is saved, unless the teacher taps the child.
-  final kept = <String, String>{}.obs;
+  /// The children the office approved leave for that day.
+  final onLeave = <String>{};
 
   /// The day being marked, as the school writes it: marks queued without signal still go to this day.
   String date = '';
@@ -214,47 +212,46 @@ class MarkAttendanceController extends GetxController with Loadable {
       final now = Clock.now();
       date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
       final roll = await Get.find<AttendanceRepository>().rollCall(id, date);
-      marks.clear();
-      kept.clear();
-      for (final MapEntry(key: sid, value: key) in roll.entries) {
-        switch (key) {
-          case null || 'present':
-            break;
-          case 'absent':
-            marks[sid] = AttendanceStatus.absent;
-          case 'late':
-            marks[sid] = AttendanceStatus.lateArrival;
-          default:
-            kept[sid] = key;
-        }
-      }
+      onLeave
+        ..clear()
+        ..addAll([for (final e in roll.entries) if (e.value.onLeave) e.key]);
+      marks.assignAll({
+        for (final e in roll.entries)
+          if (SchoolConfig.markOf(e.value.mark ?? here) case final m? when m.key != here) e.key: m.key,
+      });
     }, isEmpty: () => students.isEmpty);
   }
 
-  /// Present → absent → late → present. A child on leave (or another of the school's marks) who is tapped is here after all.
+  /// The key of the mark everyone starts with.
+  String get here => SchoolConfig.markOf('present')?.key ?? 'present';
+
+  /// What a tap goes through: present, absent, then the school's other marks in its order. Leave is the office's to approve,
+  /// so a tap never gives it; a child on leave who is tapped is here after all.
+  List<AttendanceMark> get steps {
+    final all = SchoolConfig.attendanceMarks.where((m) => m.meaning != 'leave' && m.key != here).toList();
+    return [...all.where((m) => m.meaning == 'absent'), ...all.where((m) => m.meaning != 'absent')];
+  }
+
+  AttendanceMark markOf(String id) => SchoolConfig.markOf(marks[id] ?? here) ?? SchoolConfig.attendanceMarks.first;
+
   void cycle(String id) {
     Haptics.selection();
-    if (kept.remove(id) != null) {
+    final keys = [for (final m in steps) m.key];
+    final at = marks[id] == null ? 0 : keys.indexOf(marks[id]!) + 1;
+    if ((marks[id] != null && at == 0) || at >= keys.length) {
       marks.remove(id);
-      return;
+    } else {
+      marks[id] = keys[at];
     }
-    marks[id] = switch (marks[id]) {
-      null => AttendanceStatus.absent,
-      AttendanceStatus.absent => AttendanceStatus.lateArrival,
-      _ => AttendanceStatus.present,
-    };
-    if (marks[id] == AttendanceStatus.present) marks.remove(id);
   }
 
   void allPresent() {
     Haptics.medium();
-    marks.clear();
+    marks.removeWhere((id, _) => !onLeave.contains(id));
   }
 
-  int get absent => marks.values.where((m) => m == AttendanceStatus.absent).length;
-  int get late => marks.values.where((m) => m == AttendanceStatus.lateArrival).length;
-  int get away => kept.length;
-  int get present => students.length - absent - late - away;
+  /// How many children have a mark that means [meaning].
+  int count(String meaning) => students.where((s) => markOf(s.id).meaning == meaning).length;
 
   Future<void> submit() async {
     if (!SchoolConfig.allows('attendance.teacherApp')) return;
@@ -262,12 +259,7 @@ class MarkAttendanceController extends GetxController with Loadable {
     saving.value = true;
     try {
       final queued = await Get.find<AttendanceRepository>().markDay(date, {
-        for (final s in students)
-          s.id: kept[s.id] ?? switch (marks[s.id]) {
-            AttendanceStatus.absent => 'absent',
-            AttendanceStatus.lateArrival => 'late',
-            _ => 'present',
-          },
+        for (final s in students) s.id: marks[s.id] ?? here,
       });
       Get.back<void>();
       ToastHelper.show(queued ? 'teacher.attendance_queued' : 'teacher.attendance_saved', kind: ToastKind.success);
@@ -385,20 +377,21 @@ class AssignHomeworkController extends GetxController {
       }
       final me = Get.find<AuthService>().user.value?.teacherId;
       // The school says whose subjects a teacher may set homework for (null: any the class has); their own comes first.
-      final mine = await repo.subjectsFor(id);
+      final (:mine, :takes) = await repo.subjectsFor(id);
       final lessons = [
         for (final d in await Get.find<TimetableRepository>().forClass(id))
           for (final p in d.periods)
             if (p.kind == PeriodKind.klass) p,
       ];
       final own = {for (final p in lessons) if (p.teacherId == me) p.subject};
-      final taught = {for (final p in lessons) if (mine?.contains(p.subject) ?? true) p.subject}.toList()..sort();
+      final inClass = lessons.isEmpty ? takes : [for (final p in lessons) p.subject];
+      final taught = {for (final s in inClass) if (mine?.contains(s) ?? true) s}.toList()..sort();
       final count = (await Get.find<DirectoryRepository>().studentsIn(id)).length;
       // Another class was chosen while this one loaded: its answers are not this class's.
       if (classId.value != id) return;
       dueByDay.assignAll(map);
       subjects.assignAll(taught.isEmpty && _own.isNotEmpty && (mine?.contains(_own) ?? true) ? [_own] : taught);
-      if (!subjects.contains(subject.value)) subject.value = subjects.firstWhereOrNull(own.contains) ?? subjects.firstOrNull ?? '';
+      if (!subjects.contains(subject.value)) subject.value = subjects.firstWhereOrNull(own.contains) ?? subjects.firstWhereOrNull((s) => s == _own) ?? subjects.firstOrNull ?? '';
       roster.value = count;
       await _loadDay();
     } on AppException {
@@ -482,14 +475,13 @@ class GradingController extends GetxController with Loadable {
     }
     await run(() async {
       final directory = Get.find<DirectoryRepository>();
-      final classes = await directory.classesForTeacher(teacherId);
       items = [];
-      for (final c in classes) {
-        for (final s in await directory.studentsIn(c.id)) {
+      for (final t in await directory.teachDay()) {
+        final c = t.schoolClass;
+        for (final s in t.students) {
           names[s.id] = s.name;
         }
-        final work = await Get.find<HomeworkRepository>().forClass(c.id);
-        for (final h in work.where((h) => h.teacherId == teacherId)) {
+        for (final h in t.homework.where((h) => h.teacherId == teacherId)) {
           final waiting = h.submissions.where((s) => s.status == HomeworkStatus.submitted).toList()
             ..sort((a, b) => (a.submittedAt ?? h.dueOn).compareTo(b.submittedAt ?? h.dueOn));
           if (waiting.isNotEmpty) items.add(GradingItem(h, c, waiting));
@@ -509,20 +501,8 @@ class GradingController extends GetxController with Loadable {
       for (final s in g.waiting) (g, s),
   ];
 
-  static String gradeFor(int marks, int max) {
-    final r = max == 0 ? 0 : marks / max;
-    return r >= .9
-        ? 'A+'
-        : r >= .8
-        ? 'A'
-        : r >= .7
-        ? 'B+'
-        : r >= .6
-        ? 'B'
-        : r >= .5
-        ? 'C'
-        : 'D';
-  }
+  /// The school's own grade for these marks (its grading scale), as its results use.
+  static String gradeFor(int marks, int max) => SchoolConfig.gradeFor(max == 0 ? 0 : marks * 100 / max);
 
   Future<bool> grade({
     required Homework homework,

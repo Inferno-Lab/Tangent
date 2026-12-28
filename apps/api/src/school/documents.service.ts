@@ -39,6 +39,11 @@ export class DocumentsService {
     ];
   }
 
+  /** A document with no template of its own: these lines under the school's heading. */
+  async print(t: TenantCtx, name: string, lines: (header: PdfLine[]) => PdfLine[]): Promise<{ name: string; data: Buffer }> {
+    return { name: `${name}.pdf`, data: await pdf(lines(await this.header(t)), { logo: await this.files.logoBytes(t), ...(await this.settings.look(t)) }) };
+  }
+
   /**
    * A document from its template (§3.6.2): the school's own for this kind, or `draft` (a preview of one being edited), else
    * the starter layout. Words of the starter layout come from the catalogue; the school's own come in the reader's language
@@ -128,7 +133,7 @@ export class DocumentsService {
     const refunded = all.reduce((a, x) => a + x.refunded, 0);
     if (p.cancelled_at) lines.push({ text: tx(p.status === 'bounced' ? 'The cheque was returned on {day}: {reason}' : 'Cancelled on {day}: {reason}', { day: date(p.cancelled_at.toISOString().slice(0, 10)), reason: p.cancel_reason }), bold: true, size: 10 });
     else if (refunded) lines.push({ as: 'row', text: tx('Refunded'), right: `- ${fmtMoney(refunded)}`, size: 10 });
-    if (p.status === 'pending') lines.push({ text: tx('Subject to the cheque clearing.'), bold: true, size: 10 });
+    if (p.status === 'pending') lines.push({ text: tx('Valid once the cheque clears.'), bold: true, size: 10 });
     const method = [listLabel(methods, p.method) || (p.method === 'credit' ? tx('Credit') : p.method), p.reference, p.bank].filter(Boolean).join(' · ');
     const fill = { school: String((await this.settings.doc(t)).values['school.name'] ?? t.info.name), student: kids.join(', '), class: [...new Set(all.map((x) => x.class))].join(', '), admissionNo: [...new Set(all.map((x) => x.admission_no))].join(', '),
       receiptNo: p.receipt_no, date: date(p.paid_on), title: all.length === 1 ? p.title : tx('{n, plural, one {# fee} other {# fees}}', { n: all.length }), amount: fmtMoney(total), method, reference: p.reference ?? '',
@@ -184,7 +189,7 @@ export class DocumentsService {
     }
     const school = String((await this.settings.doc(t)).values['school.name'] ?? t.info.name);
     const fill: Record<string, string> = {
-      school, student: 'Alex Morgan', class: '5 A', admissionNo: '2026/0001', rollNo: '12', receiptNo: 'RCPT-2026-00001', date: date(schoolToday()), title: tx('Tuition, first term'),
+      school, student: 'Alex Morgan', class: (await t.pool.query<{ name: string }>('select name from classes order by grade desc, name limit 1')).rows[0]?.name ?? '5 A', admissionNo: '2026/0001', rollNo: '12', receiptNo: 'RCPT-2026-00001', date: date(schoolToday()), title: tx('Tuition, first term'),
       amount: fmtMoney(1000), method: tx('Cash'), reference: '', taxName: 'none', taxNumber: '', exam: tx('Mid-term exams'), percent: '82', grade: 'A', gpa: '', result: tx('Passed'), rank: '', classSize: '30', remark: tx('Works carefully and asks good questions.'),
       ...(kind === 'certificate' ? { title: tx('Enrolment certificate') } : {}), ...(kind === 'feeStatement' ? { title: tx('Fees paid in the year'), guardian: 'Sam Morgan', from: date('2026-04-01'), to: date('2027-03-31'), year: '2026-27', note: '' } : {}), number: 'CERT-2026-0001', body: tx('This is to certify that Alex Morgan, admission number 2026/0001, is a student of 5 A this year.'),
       name: 'Alex Morgan', role: tx('Student'), bloodGroup: 'O+', phone: '', validUntil: date(schoolToday()), purpose: tx('Meeting a member of staff'), host: 'Sam Lee', time: '10:30',

@@ -5,14 +5,15 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:tangent/core/utils/pick_photos.dart';
 import 'package:tangent/core/utils/validators.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/page.dart';
-import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 import 'package:tangent/features/teacher_tools/widgets/teacher_action_bar.dart';
@@ -111,8 +112,8 @@ class PostNoticeView extends GetView<PostNoticeController> {
             validator: Validators.text(min: 3, max: 4000),
           ),
           const SizedBox(height: 12),
-          // Photos go with the notice; families see them in it.
-          Wrap(
+          // Photos go with the notice; families see them in it (where the school sends notices with photos).
+          if (SchoolConfig.hasFeature('notices.attachments')) Wrap(
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -202,11 +203,6 @@ class PostNoticeView extends GetView<PostNoticeController> {
   }
 
   Future<void> _pick(ImageSource source) async {
-    try {
-      final file = await ImagePicker().pickImage(source: source, imageQuality: 80, maxWidth: 2000);
-      if (file != null && controller.photos.length < 5) controller.photos.add(file.path);
-    } on Exception {
-      ToastHelper.show('teacher.attach_failed', kind: ToastKind.error);
-    }
+    controller.photos.addAll(await pickPhotos(source, room: 5 - controller.photos.length));
   }
 }

@@ -3,12 +3,12 @@ import { ListInUse, StaleSettings, newId, recordSettingsVersion, writeSettings }
 import { checkSchoolChanges, maySetting, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import { ApiError, forbidden } from '@tangent/nest-kit';
 import type { Registry } from '@tangent/tenancy';
-import { taxRateOn, AppSignIn, DEFAULT_APP_SIGN_IN, type AppRoleKey, type AppSignInRule, formatMessage, tx, type ApprovalKind, TimetableCycle, closedByWeek, closedRules, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc, shownFields } from '@tangent/contracts';
+import { inOwnWords, ownWords, type Vocabulary, signInSteps, taxRateOn, AppSignIn, DEFAULT_APP_SIGN_IN, type AppRoleKey, type AppSignInRule, formatMessage, tx, type ApprovalKind, TimetableCycle, closedByWeek, closedRules, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc, shownFields } from '@tangent/contracts';
 import { approvalText, keep } from './approval-text.js';
 import { REGISTRY, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
-import { schoolContext, serverCatalogue } from '@tangent/tenancy';
+import { catalogue, schoolContext, serverCatalogue } from '@tangent/tenancy';
 
 @Injectable()
 export class AuditService {
@@ -83,7 +83,7 @@ export class SettingsService {
       const before = Object.fromEntries(Object.keys(changes).map((k) => [k, now[k] ?? null]));
       await t.pool.query(
         "insert into approvals (id, kind, title, subtitle, requester_name, requested_by, payload, status) values ($1,'settings',$2,$3,$4,$5,$6,'pending')",
-        [id, keep('setting', { labels }), patch.note || keep('second'), user.name, user.id, JSON.stringify({ changes, before, note: patch.note, expectedVersion: patch.expectedVersion })]);
+        [id, keep('setting', { labels }), patch.note || keep('second'), user.name, user.id, JSON.stringify({ changes, before, note: patch.note })]);
       await announceApproval(t, id);
       return { pending: true, approvalId: id };
     }
@@ -253,6 +253,16 @@ export class SettingsService {
     return values;
   }
 
+  /**
+   * Whether nobody but these people may do what needs all of these permissions: a school with one admin, whose own requests
+   * would wait for ever. They may then decide one alone, with their password (approvals.alone turns that off).
+   */
+  async nobodyElse(t: TenantCtx, permissions: readonly string[], but: readonly (string | null | undefined)[]): Promise<boolean> {
+    if (!(await this.value<boolean>(t, 'approvals.alone', true))) return false;
+    return !(await t.pool.query(`select 1 from users u join user_roles ur on ur.user_id = u.id join roles r on r.id = ur.role_id, jsonb_array_elements_text(r.permissions) p
+      where u.status = 'active' and u.kind = 'staff' and not u.id = any($2) and p = any($1) group by u.id having count(distinct p) = $3 limit 1`, [permissions, but.filter(Boolean), new Set(permissions).size])).rowCount;
+  }
+
   /** One setting as it applies (a lock wins); the fallback only when the setting does not exist at all. */
   async value<T>(t: TenantCtx, key: string, fallback: T): Promise<T> {
     const v = (await this.settingsOf(t))[key];
@@ -302,23 +312,47 @@ const OPENS: Record<string, string> = Object.fromEntries(MESSAGE_EVENTS.filter((
  * already sent). Half days of the same date only clash when they are the same half.
  */
 /**
- * A class a person acts on (marks its attendance, enters its marks, sets or grades its homework): any class with `classes.all`,
- * otherwise one they teach, as its class teacher, a teacher in its timetable, or covering a period of it (a day's cover, for two weeks).
+ * Who works with which class, as (user_id, class_id) pairs: its class teacher, a teacher in its timetable, whoever covers a period of
+ * it (a day's cover, for two weeks) and whoever looks after it or its wing. `today` is the query's parameter with the school's date.
+ * The one copy of the rule: classScope reads it for a person, classStaff for a class.
  */
+export const classReach = (today: string) => `select class_teacher_id user_id, id class_id from classes where class_teacher_id is not null
+  union select teacher_id, class_id from live_slots where teacher_id is not null
+  union select cover_teacher_id, class_id from live_slots where cover_teacher_id is not null
+  union select user_id, unnest(looks_after) from staff
+  union select s.user_id, c.id from staff s join settings k on k.key = 'classes.wings' cross join jsonb_array_elements(k.value) w join classes c on w->'grades' @> to_jsonb(c.grade)
+    where 'wing:' || (w->>'key') = any(s.looks_after)
+  union select s.teacher_id, x.class_id from substitutions s join live_slots x on x.id = s.slot_id where s.date between ${today}::date - 14 and ${today}::date`;
+
 /**
- * The classes a person sees the students and work of: null (every class) with `classes.all`, else the ones they teach, as above.
- * A teacher sees their own classes' students, attendance, homework, marks and diary, never another teacher's.
+ * The classes a person sees the students and work of, and acts on (marks its attendance, enters its marks, sets or grades its
+ * homework): null (every class) with `classes.all`, else the ones they work with, as above. A teacher sees their own classes'
+ * students, attendance, homework, marks and diary, never another teacher's.
  */
 export async function classScope(t: TenantCtx, user: { id: string; permissions: readonly string[] }): Promise<string[] | null> {
   if (user.permissions.includes('classes.all')) return null;
-  const { rows } = await t.pool.query<{ id: string }>(
-    `select id from classes where class_teacher_id = $1 union select class_id from live_slots where teacher_id = $1 or cover_teacher_id = $1
-     union select unnest(looks_after) from staff where user_id = $1
-     union select c.id from staff s join settings k on k.key = 'classes.wings' cross join jsonb_array_elements(k.value) w join classes c on w->'grades' @> to_jsonb(c.grade)
-       where s.user_id = $1 and 'wing:' || (w->>'key') = any(s.looks_after)
-     union select x.class_id from substitutions s join live_slots x on x.id = s.slot_id where s.teacher_id = $1 and s.date between $2::date - 14 and $2::date`,
-    [user.id, schoolToday()]);
+  const { rows } = await t.pool.query<{ id: string }>(`select r.class_id id from (${classReach('$2')}) r join classes c on c.id = r.class_id where r.user_id = $1 order by c.grade, c.section`, [user.id, schoolToday()]);
   return rows.map((r) => r.id);
+}
+
+/** The classes a person works with as a list: classScope, with every class of the year named where it is all of them. */
+export async function classesOf(t: TenantCtx, user: { id: string; permissions: readonly string[] }): Promise<string[]> {
+  return (await classScope(t, user)) ?? (await t.pool.query<{ id: string }>('select id from classes order by grade, section')).rows.map((r) => r.id);
+}
+
+/**
+ * The active staff who work with each of these classes and whose role has `permission`: classScope the other way round. `every`: they
+ * reach the class only through a role with every class (`classes.all`), not as its own teacher.
+ */
+export async function classStaff(t: TenantCtx, classIds: string[], permission: string): Promise<{ class_id: string; id: string; name: string; every: boolean }[]> {
+  const { rows } = await t.pool.query<{ class_id: string; id: string; name: string; every: boolean }>(
+    `with able as (select u.id, u.name, bool_or(r.permissions ? 'classes.all') every from users u join user_roles ur on ur.user_id = u.id join roles r on r.id = ur.role_id
+       where u.kind = 'staff' and u.status = 'active' group by u.id, u.name having bool_or(r.permissions ? $3)),
+     reach as (${classReach('$2')})
+     select c.id class_id, a.id, a.name, not exists (select 1 from reach r where r.user_id = a.id and r.class_id = c.id) every
+     from classes c cross join able a where c.id = any($1) and (a.every or exists (select 1 from reach r where r.user_id = a.id and r.class_id = c.id)) order by a.name`,
+    [classIds, schoolToday(), permission]);
+  return rows;
 }
 
 /** Refuses a class outside the person's scope, as if it were not there (no hint that it exists). */
@@ -339,7 +373,9 @@ export async function mayTeach(t: TenantCtx, user: { id: string; permissions: re
 export async function ownSubjects(t: TenantCtx, user: { id: string; permissions: readonly string[] }, classId: string): Promise<string[] | null> {
   if (user.permissions.includes('classes.all')) return null;
   if ((await t.pool.query('select 1 from classes where id = $1 and class_teacher_id = $2', [classId, user.id])).rowCount) return null;
-  return (await t.pool.query<{ subject_id: string }>('select distinct subject_id from live_slots where class_id = $1 and $2 in (teacher_id, cover_teacher_id) and subject_id is not null', [classId, user.id])).rows.map((r) => r.subject_id);
+  // With no lessons for the class (a school that keeps no timetable), their subjects are the ones on their own record.
+  return (await t.pool.query<{ subject_id: string }>(`select distinct subject_id from live_slots where class_id = $1 and $2 in (teacher_id, cover_teacher_id) and subject_id is not null
+    union select subject_id from staff_subjects where user_id = $2 and not exists (select 1 from live_slots where class_id = $1)`, [classId, user.id])).rows.map((r) => r.subject_id);
 }
 
 /** Refuses a subject the class is not taught (the view class_takes: its own, its grade's, or every subject where nobody said); `had` is what the record already has. */
@@ -355,6 +391,10 @@ export async function checkLeaveClash(q: { query: TenantCtx['pool']['query'] }, 
        and not ($4::text is not null and payload->>'halfDay' is not null and payload->>'halfDay' <> $4) and id <> $5`, [studentId, from, to, halfDay ?? null, except ?? '']);
   if (r.rowCount) throw new ApiError('conflict', tx('There is already leave for some of these days.'), { fields: { from: tx('Overlaps other leave.') } });
 }
+
+/** Someone on a bus's crew: its driver, or its attendant who does not teach. `id`: the column or parameter that is their id. */
+export const busCrew = (id: string) => `select 1 from transport_routes where driver_user_id = ${id} or (attendant_user_id = ${id}
+  and not exists (select 1 from classes where class_teacher_id = ${id}) and not exists (select 1 from live_slots where teacher_id = ${id})) limit 1`;
 
 // Staff messages that ask for something in the admin carry a button to it.
 const IN_ADMIN: Record<string, string> = { 'staff.invite': '', 'approval.new': '/approvals', 'approval.waiting': '/approvals', 'report.scheduled': '/reports' };
@@ -380,6 +420,30 @@ export class Messenger {
     return this.hubs.hub.smsThisMonth(slug);
   }
 
+  /**
+   * Invites staff to sign in: with their first password where their role uses the admin on the web, with the app's own steps
+   * where it works in the app only (web.use).
+   */
+  async inviteStaff(t: TenantCtx, people: { name: string; phone: string | null; email: string | null; password: string }[]): Promise<void> {
+    const appOnly = await this.appOnly(t, people.map((p) => p.email));
+    const rules = await this.settings.signInRules(t);
+    for (const p of people) {
+      const who = { to: p.phone ?? p.email ?? '', email: p.email };
+      const name = p.name.split(' ')[0]!;
+      const role = appOnly.get(p.email?.toLowerCase() ?? '');
+      await (role ? this.notify(t, 'staff.inviteApp', [{ ...who, vars: { name, signIn: () => signInSteps(rules[role], (p.phone ?? '').replace(/\D/g, '').slice(-4)) } }])
+        : this.notify(t, 'staff.invite', [{ ...who, vars: { name, password: p.password } }]));
+    }
+  }
+
+  /** Which of these emails are staff whose roles all work in the app only, and what they are in it. */
+  private async appOnly(t: TenantCtx, emails: (string | null)[]): Promise<Map<string, 'teacher' | 'driver'>> {
+    const { rows } = await t.pool.query<{ email: string; driver: boolean }>(
+      `select lower(u.email) email, exists (${busCrew('u.id')}) driver from users u join user_roles ur on ur.user_id = u.id join roles r on r.id = ur.role_id
+       where u.kind = 'staff' and lower(u.email) = any($1) group by u.id, u.email having not bool_or(r.permissions ? 'web.use')`, [emails.filter(Boolean).map((e) => e!.toLowerCase())]);
+    return new Map(rows.map((r) => [r.email, r.driver ? 'driver' as const : 'teacher' as const]));
+  }
+
   /** Many messages at once (a notice to every family): the plan's text limit counted across them, then recorded in bulk. */
   async sendMany(t: TenantCtx, list: OutMsg[]): Promise<void> {
     if (!list.length) return;
@@ -388,11 +452,14 @@ export class Messenger {
     const counted = (m: OutMsg) => m.channel === 'sms' && limit > 0 && !m.key?.startsWith('auth.');
     let used = list.some(counted) ? await this.hubs.hub.smsThisMonth(t.info.slug) : 0;
     const doc = list.some((m) => m.channel === 'email') ? (await this.settings.doc(t)).values : {};
+    // No button to the admin for staff who cannot open it.
+    const toAdmin = list.filter((m) => m.channel === 'email' && m.key && m.key in IN_ADMIN).map((m) => m.to);
+    const appOnly = toAdmin.length ? await this.appOnly(t, toAdmin) : new Map();
     const out = list.map((m) => {
       const refuse = counted(m) && used++ >= limit ? `This month's ${limit} texts are used up. Tangent can raise the limit in the console.` : undefined;
       const said = (text: string, p?: Record<string, string>) => formatMessage(serverCatalogue(m.lang ?? 'en')[text] ?? text, p, m.lang ?? 'en');
       const name = String(doc['school.name'] ?? t.info.name);
-      const at = m.key === undefined ? undefined : IN_ADMIN[m.key];
+      const at = m.key === undefined || appOnly.has(m.to.toLowerCase()) ? undefined : IN_ADMIN[m.key];
       const mail = m.channel !== 'email' ? undefined : {
         name, mark: String(doc['brand.logoText'] ?? ''), color: String(doc['brand.color'] ?? ''), lang: m.lang ?? 'en', sent: said('Sent by {name} with Tangent.', { name }), open: said('Open'),
         contact: [doc['school.address'], doc['school.phone']].map((x) => String(x ?? '').trim()).filter(Boolean),
@@ -429,10 +496,13 @@ export class Messenger {
     const custom = ((doc['templates.messages'] as Record<string, string | Record<string, string>> | undefined) ?? {})[key];
     const schoolLang = String(doc['school.language'] ?? 'en');
     const english = rawOf(ev);
+    // Tangent's wording is read in the school's words (its bus is a van); wording the school wrote stays as written.
+    const inWords = (text: string, lang: string) => inOwnWords(text, ownWords(lang, doc['vocab.words'] as Vocabulary | undefined, lang === 'en' ? {} : catalogue('ui', lang).messages), lang);
     const textIn = (lang: string) => {
       const own = typeof custom === 'string' ? (lang === schoolLang ? custom : '') : custom?.[lang] ?? '';
       const anyOwn = typeof custom === 'string' ? custom : custom?.[schoolLang] ?? '';
-      return own.trim() || (lang !== 'en' && serverCatalogue(lang)[english.text]) || anyOwn.trim() || english.text;
+      const translated = lang === 'en' ? undefined : serverCatalogue(lang)[english.text];
+      return own.trim() || (translated && inWords(translated, lang)) || anyOwn.trim() || inWords(english.text, 'en');
     };
     const [qf, qt] = [String(doc['notify.quietFrom'] ?? '21:00'), String(doc['notify.quietTo'] ?? '07:00')];
     const mins = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
@@ -473,7 +543,7 @@ export class Messenger {
       if (send.has('push')) out.push({ ...m, channel: 'push', to: w.to, subject: school });
       if (send.has('sms')) out.push({ ...m, channel: 'sms', to: w.to });
       if (send.has('whatsapp')) out.push({ ...m, channel: 'whatsapp', to: w.to });
-      if (send.has('email') && w.email) out.push({ ...m, channel: 'email', to: w.email, subject: (lang !== 'en' && serverCatalogue(lang)[english.title ?? english.label]) || (english.title ?? english.label) });
+      if (send.has('email') && w.email) out.push({ ...m, channel: 'email', to: w.email, subject: inWords((lang !== 'en' && serverCatalogue(lang)[english.title ?? english.label]) || (english.title ?? english.label), lang) });
       if (out.length > before) reached++;
     }
     await this.sendMany(t, out);

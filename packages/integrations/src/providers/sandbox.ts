@@ -50,6 +50,11 @@ export const sandbox: Adapter = {
       if (!rows[0]) throw new Error('That file is not in storage.');
       return rows[0].data as Buffer;
     },
+    async peek(c, key) {
+      const { rows } = await c.pool.query('select octet_length(data) bytes, substring(data from 1 for 64) start from sandbox_files where key = $1', [key]);
+      if (!rows[0]) throw new Error('That file is not in storage.');
+      return rows[0] as { bytes: number; start: Buffer };
+    },
     async remove(c, key) { await c.pool.query('delete from sandbox_files where key = $1', [key]); },
     async usage(c, prefix) {
       const { rows } = await c.pool.query("select coalesce(sum(octet_length(data)), 0)::bigint n from sandbox_files where key like $1 || '%'", [prefix]);

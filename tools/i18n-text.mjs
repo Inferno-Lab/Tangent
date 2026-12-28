@@ -43,6 +43,9 @@ for (const r of [C.MARK_MEANING_LABELS, C.CATEGORY_TONE_LABELS, C.PAYMENT_KIND_L
 const START = C.SchoolSettingsSchema.parse({ 'school.name': 'School', 'school.shortName': 'School', 'brand.color': '#6A4CF5' });
 const named = (v) => { if (!v || typeof v !== 'object') return; if (!Array.isArray(v) && typeof v.key === 'string') { add(v.name); add(v.description); } Object.values(v).forEach(named); };
 [START, C.ROLE_TEMPLATES, C.DEFAULT_STEP, C.DEFAULT_WORKFLOWS, ...Object.entries(C).filter(([k]) => /^DEFAULT_|PACK/.test(k)).map(([, v]) => v)].forEach((v) => named(C.rawOf(Object(v))));
+// What each type of school starts with beyond that: its marks, papers, certificates, wings and roles.
+for (const s of [C.TYPE_ROLES, ...C.rawOf(C.SCHOOL_TYPES).flatMap((t) => [t.settings, ...Object.values(t.countries)])]) named(C.rawOf(Object(s)));
+for (const t of C.rawOf(C.SCHOOL_TYPES)) for (const x of t.settings['certificates.types'] ?? []) add(x.text);
 for (const g of [...C.SETTING_GROUPS, ...E.ADMIN_GROUPS]) add(g);
 for (const p of C.rawOf(C.PERMISSION_CATALOG)) add(p.area);
 // What an Indian school starts with (the other countries' packs stay in English here), the letters sent home and the sources and fee heads every school has.
@@ -54,7 +57,7 @@ for (const p of C.rawOf(C.PERMISSION_CATALOG)) add(p.area);
 // Each board's outcome words ("Compartment", "Detained"): read out in the reader's language.
 for (const c of C.rawOf(C.CURRICULA)) for (const st of c.settings['exams.structures'] ?? []) Object.values(st.words ?? {}).forEach(add);
 for (const k of Object.keys(C.COUNTRY_PACKS)) for (const x of C.COUNTRY_PACKS[k]['classes.subjectKinds'] ?? []) add(x.name);
-for (const s of [START['letters.family'], START['letters.student'], ...START['admissions.sources'], 'Form received', 'Entrance test booked', 'Seat offered; the family is told', START['tax.name'], START['tax.numberLabel'], ...['cash', 'upi', 'card', 'netbanking', 'cheque'].map((m) => `Paid by ${m}`), 'Leave answered', 'Certificate issued', 'Gate pass answered', 'Visitor answered', 'Tuition', 'Transport', 'Library', 'Certificates', 'Late fine', 'Walk in', 'Cash', 'UPI', 'Card', 'Net banking', 'Cheque']) add(s);
+for (const s of [START['letters.family'], START['letters.student'], ...START['admissions.sources'], 'Form received', 'Entrance test booked', 'Seat offered; the family is told', ...Object.values(C.ADMISSION_ENDS).flatMap((x) => [x.name, x.hint]), START['tax.name'], START['tax.numberLabel'], ...['cash', 'upi', 'card', 'netbanking', 'cheque'].map((m) => `Paid by ${m}`), 'Leave answered', 'Certificate issued', 'Gate pass answered', 'Visitor answered', 'Tuition', 'Transport', 'Library', 'Certificates', 'Late fine', 'Walk in', 'Cash', 'UPI', 'Card', 'Net banking', 'Cheque']) add(s);
 // The usual wording of each message to families and staff (sent in each person's language).
 for (const e of C.rawOf(C.MESSAGE_EVENTS)) add(e.text);
 // The report engine: its tabs, and the registers each country's pack ships (their titles, notes and column names).
@@ -150,8 +153,8 @@ const ownJson = `${JSON.stringify([...texts].filter(([, seen]) => !seen).map(([s
 // --check (CI): fail when the catalogue is out of date, instead of writing it.
 if (process.argv.includes('--check')) {
   if (readFileSync(file, 'utf8') !== json || (existsSync(own) ? readFileSync(own, 'utf8') : '') !== ownJson) { console.error('packages/contracts/i18n/en.json or console-only.json is out of date: run node tools/i18n-text.mjs'); process.exit(1); }
-  // Hindi and Gujarati are whole (packages/web-ui/src/rules.test.ts checks the admin's own text, test/i18n_assets_test.dart the app's).
-  for (const lang of ['hi', 'gu']) {
+  // Hindi, Gujarati and Marathi are whole (packages/web-ui/src/rules.test.ts checks the admin's own text, test/i18n_assets_test.dart the app's).
+  for (const lang of ['hi', 'gu', 'mr']) {
     const has = JSON.parse(readFileSync(path.join(ROOT, `packages/contracts/i18n/${lang}.json`), 'utf8'));
     const missing = [...texts].filter(([s, seen]) => seen && !has[s]).map(([s]) => s);
     if (missing.length) { console.error(`packages/contracts/i18n/${lang}.json lacks ${missing.length} text${missing.length === 1 ? '' : 's'} a school sees:\n  ${missing.join('\n  ')}`); process.exitCode = 1; }
@@ -160,7 +163,7 @@ if (process.argv.includes('--check')) {
   const bare = [...texts.keys()].filter((s) => /\{n\} (?:[a-z]+ )?[a-z]+s\b/.test(s.replace(/\{n, plural,[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, '')));
   if (bare.length) { console.error(`Say these counts with a plural, as {n, plural, one {# day} other {# days}}:\n  ${bare.join('\n  ')}`); process.exitCode = 1; }
   if (process.exitCode) process.exit();
-  console.log('The shared-text catalogue is up to date, and whole in Hindi and Gujarati.');
+  console.log('The shared-text catalogue is up to date, and whole in Hindi, Gujarati and Marathi.');
   process.exit(0);
 }
 writeFileSync(file, json);

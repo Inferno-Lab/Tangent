@@ -2,8 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Post, Put, 
 import type { FastifyReply } from 'fastify';
 import { randomInt } from 'node:crypto';
 import {
-  DEFAULT_ATTENDANCE_MARKS, DEFAULT_ID_TYPES, DEFAULT_STAFF_MARKS, DEFAULT_VISITOR_PURPOSES, GatePassInput, LateInput, PickupCheck, PickupInput, PickupRecord, VisitorInput, addDays, fmtDate,
-  itemName, listLabel, listOptions, schoolToday, tx, type AttendanceMarkDef, type GatePassRow, type ListItem, type PickupPerson, type RollCall, type VisitorRow, PRESENT_MARKS } from '@tangent/contracts';
+  DEFAULT_ATTENDANCE_MARKS, DEFAULT_ID_TYPES, DEFAULT_RELATIONSHIPS, DEFAULT_STAFF_MARKS, DEFAULT_VISITOR_PURPOSES, GatePassInput, LateInput, PickupCheck, PickupInput, PickupRecord, VisitorInput, addDays, fmtDate,
+  itemName, listLabel, listOptions, schoolToday, tx, type AttendanceMarkDef, type GatePassRow, type HandoverClass, type ListItem, type PickupPerson, type RollCall, type VisitorRow, PRESENT_MARKS, usesMark } from '@tangent/contracts';
 import { newId, nextNumber } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { keep } from './approval-text.js';
@@ -11,10 +11,11 @@ import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { ApprovalsService } from './approvals.service.js';
 import { DocumentsService } from './documents.service.js';
+import { appStaff, kidOf, type Actor } from './early-years.js';
 import { FamilyService } from './family.service.js';
 import { FilesService } from './files.service.js';
 import { pdf, sendPdf, type PdfLine } from './pdf.js';
-import { AuditService, Messenger, SettingsService, announceApproval, statusWord } from './support.js';
+import { AuditService, Messenger, SettingsService, announceApproval, classesOf, statusWord } from './support.js';
 
 type User = { id: string; name: string; perms?: readonly string[] };
 type VRaw = { id: string; name: string; phone: string; purpose: string; host_id: string | null; host_name: string | null; id_type: string; id_number: string; photo_file_id: string | null;
@@ -120,10 +121,14 @@ export class VisitorsService implements OnModuleInit {
     if (b.photoFileId && !(await t.pool.query("select 1 from files where id = $1 and kind = 'visitor_photo' and deleted_at is null", [b.photoFileId])).rowCount) {
       throw new ApiError('validation', tx('The photo is missing. Take it again.'), { fields: { photoFileId: tx('Take the photo again.') } });
     }
+    if (b.expectedOn && !(await this.has(t, 'visitors.invites'))[0]) throw new ApiError('locked', tx('This feature is not part of your school’s plan.'));
     if (b.expectedOn && (b.expectedOn < schoolToday() || b.expectedOn > addDays(schoolToday(), 90))) throw new ApiError('validation', tx('Invite them for a day in the next three months.'), { fields: { expectedOn: tx('Pick a nearer day.') } });
     const custom = await this.settings.custom(t, 'visitor', b.custom, true);
     return { ...b, custom, phone: b.phone ? this.settings.phone(t, b.phone) : '' };
   }
+
+  /** Whether the school has each of these features. */
+  async has(t: TenantCtx, ...keys: string[]): Promise<boolean[]> { const { features } = await this.settings.effective(t); return keys.map((k) => features.includes(k)); }
 
   /** Whether each person a family names comes with a photo (visitors.pickupPhoto). */
   pickupPhoto(t: TenantCtx): Promise<boolean> { return this.settings.value<boolean>(t, 'visitors.pickupPhoto', false); }
@@ -407,8 +412,26 @@ export class VisitorsService implements OnModuleInit {
     return rows.map((r) => ({ id: r.id, studentId: r.student_id, name: r.name, relation: r.relation, phone: r.phone, photoFileId: r.photo_file_id, active: r.active }));
   }
 
+  /** Everyone the gate may give these children to: the parents whose record lets them collect, then the people the family named. */
+  async collectors(t: TenantCtx, studentIds: string[]): Promise<PickupPerson[]> {
+    const relations = await this.settings.value<ListItem[]>(t, 'lists.relationships', DEFAULT_RELATIONSHIPS);
+    const { rows } = await t.pool.query<{ id: string; student_id: string; name: string; relation: string | null }>(
+      'select g.id, sg.student_id, g.name, g.relation from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = any($1) and sg.can_collect order by sg.is_primary desc, g.name', [studentIds]);
+    return [...rows.map((r): PickupPerson => ({ id: r.id, studentId: r.student_id, name: r.name, relation: listLabel(relations, r.relation ?? 'parent'), phone: '', photoFileId: null, active: true, guardian: true })),
+      ...(await this.people(t, studentIds))];
+  }
+
+  /** The children of a parent's that their record lets them collect: the only ones their code opens, and they may name people for. */
+  private async collects(t: TenantCtx, userId: string): Promise<string[]> {
+    return (await t.pool.query<{ student_id: string }>('select sg.student_id from guardians g join student_guardians sg on sg.guardian_id = g.id where g.user_id = $1 and sg.can_collect', [userId])).rows.map((r) => r.student_id);
+  }
+
   async addPerson(t: TenantCtx, by: User, b: PickupInput, children: string[] | null): Promise<PickupPerson[]> {
     if (children && b.studentIds.some((s) => !children.includes(s))) throw notFound(tx('That student'));
+    if (children) {
+      const mine = await this.collects(t, by.id);
+      if (b.studentIds.some((s) => !mine.includes(s))) throw forbidden(tx('The school’s record does not let you collect this child. Ask the office.'));
+    }
     const n = Number((await t.pool.query<{ n: string }>("select count(*) n from students where id = any($1) and status = 'active'", [b.studentIds])).rows[0]!.n);
     if (n !== new Set(b.studentIds).size) throw notFound(tx('That student'));
     if (!b.photoFileId && (await this.pickupPhoto(t))) {
@@ -435,9 +458,10 @@ export class VisitorsService implements OnModuleInit {
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'pickup.removed', entity: 'student', entityId: p.student_id, detail: { name: p.name } });
   }
 
-  /** Today's code for a parent: one for all their children, made the first time it is asked for. */
-  async codeFor(t: TenantCtx, userId: string): Promise<string> {
+  /** Today's code for a parent: one for all the children they may collect, made the first time it is asked for; null with none. */
+  async codeFor(t: TenantCtx, userId: string): Promise<string | null> {
     const today = schoolToday();
+    if (!(await this.collects(t, userId)).length) return null;
     for (let i = 0; i < 6; i++) {
       const had = (await t.pool.query<{ code: string }>('select code from pickup_codes where user_id = $1 and day = $2', [userId, today])).rows[0];
       if (had) return had.code;
@@ -453,8 +477,9 @@ export class VisitorsService implements OnModuleInit {
     if (!owner) throw notFound(tx('This code is not valid today'));
     const kids = (await t.pool.query<{ id: string; name: string; class_name: string }>(
       `select distinct s.id, s.name, c.name class_name from guardians g join student_guardians sg on sg.guardian_id = g.id join students s on s.id = sg.student_id and s.status = 'active'
-       join classes c on c.id = s.class_id where g.user_id = $1 order by s.name`, [owner.user_id])).rows;
-    return { parent: owner.name, students: kids.map((k) => ({ id: k.id, name: k.name, className: k.class_name })), people: await this.people(t, kids.map((k) => k.id)) };
+       join classes c on c.id = s.class_id where g.user_id = $1 and sg.can_collect order by s.name`, [owner.user_id])).rows;
+    if (!kids.length) throw notFound(tx('This code is not valid today'));
+    return { parent: owner.name, students: kids.map((k) => ({ id: k.id, name: k.name, className: k.class_name })), people: await this.collectors(t, kids.map((k) => k.id)) };
   }
 
   /** A child collected at the end of the day: by someone the family named, or by whoever shows the family's code. */
@@ -464,12 +489,13 @@ export class VisitorsService implements OnModuleInit {
     let byCode = false;
     if (b.code) {
       const ok = await t.pool.query(
-        `select 1 from pickup_codes p join guardians g on g.user_id = p.user_id join student_guardians sg on sg.guardian_id = g.id where p.day = $1 and p.code = $2 and sg.student_id = $3`,
+        `select 1 from pickup_codes p join guardians g on g.user_id = p.user_id join student_guardians sg on sg.guardian_id = g.id where p.day = $1 and p.code = $2 and sg.student_id = $3 and sg.can_collect`,
         [schoolToday(), b.code.trim().replace(/^TP:/, ''), b.studentId]);
       if (!ok.rowCount) throw new ApiError('validation', tx('This code is not this child’s family’s code today.'), { fields: { code: tx('Check the code.') } });
       byCode = true;
     }
-    if (b.pickupId && !(await t.pool.query('select 1 from pickup_people where id = $1 and student_id = $2 and active', [b.pickupId, b.studentId])).rowCount) {
+    const person = b.pickupId ? (await this.collectors(t, [b.studentId])).find((p) => p.id === b.pickupId) : undefined;
+    if (b.pickupId && !person) {
       throw new ApiError('validation', tx('Choose one of the people the family named.'), { fields: { pickupId: tx('Choose again.') } });
     }
     if (!b.pickupId && (await this.settings.value<boolean>(t, 'visitors.pickupNamedOnly', false))) {
@@ -478,12 +504,39 @@ export class VisitorsService implements OnModuleInit {
     if (!byCode && !b.pickupId && (await this.settings.value<boolean>(t, 'visitors.pickupCode', true))) {
       throw new ApiError('validation', tx('Ask for the family’s code, or choose one of the people they named.'), { fields: { code: tx('Ask for the code.') } });
     }
-    await t.pool.query('insert into pickups (id, student_id, pickup_id, name, by_code, recorded_by) values ($1,$2,$3,$4,$5,$6)', [newId('pku'), b.studentId, b.pickupId, b.name, byCode, by.id]);
+    await t.pool.query('insert into pickups (id, student_id, pickup_id, name, by_code, recorded_by) values ($1,$2,$3,$4,$5,$6)', [newId('pku'), b.studentId, person?.guardian ? null : b.pickupId, b.name, byCode, by.id]);
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'pickup.recorded', entity: 'student', entityId: b.studentId, detail: { name: b.name, byCode } });
     const fam = (await t.pool.query<{ phone: string | null; email: string | null }>(FAMILY_OF, [b.studentId])).rows;
     await this.messenger.notify(t, 'pickup.done', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: s.name, name: b.name, time: () => fmtDate(new Date(), 'time') } })));
     return { ok: true };
   }
+
+  /** The gate in the teacher's app: each of their classes, who may collect each child and who has gone. */
+  async handover(t: TenantCtx, who: Actor): Promise<HandoverClass[]> {
+    const ids = await classesOf(t, who), today = schoolToday();
+    const rows = (await t.pool.query<{ id: string; name: string; roll_no: string; photo: string | null; class_id: string; class_name: string }>(
+      `select s.id, s.name, coalesce(s.roll_no, '') roll_no, s.class_id, c.name class_name, (select f.id from files f where f.kind = 'student_photo' and f.owner_id = s.id and f.deleted_at is null and f.status not in ('uploading','infected') order by f.created_at desc limit 1) photo
+       from students s join classes c on c.id = s.class_id where s.class_id = any($1) and s.status = 'active'
+         and not exists (select 1 from attendance_days a where a.student_id = s.id and a.date = $2 and a.status in ('absent','leave')) order by c.grade, c.section, s.name`, [ids, today])).rows;
+    const people = await this.collectors(t, rows.map((r) => r.id)), gone = await this.pickups(t, today);
+    const [needCode, namedOnly] = [await this.settings.value<boolean>(t, 'visitors.pickupCode', true), await this.settings.value<boolean>(t, 'visitors.pickupNamedOnly', false)];
+    const out = new Map<string, HandoverClass>();
+    for (const r of rows) {
+      const c = out.get(r.class_id) ?? out.set(r.class_id, { classId: r.class_id, className: r.class_name, needCode, namedOnly, students: [] }).get(r.class_id)!, g = gone.find((x) => x.studentId === r.id);
+      c.students.push({ studentId: r.id, name: r.name, rollNo: r.roll_no, photoFileId: r.photo, collected: g ? { name: g.name, at: g.at } : null,
+        people: people.filter((p) => p.studentId === r.id).map((p) => ({ id: p.id, name: p.name, relation: p.relation, photoFileId: p.photoFileId, ...(p.guardian ? { guardian: true as const } : {}) })) });
+    }
+    return [...out.values()];
+  }
+
+  /** The children of a family's code, only those in this teacher's classes. */
+  async handoverCode(t: TenantCtx, who: Actor, raw: string) {
+    const r = await this.check(t, raw), mine = (await t.pool.query<{ id: string }>('select id from students where id = any($1) and class_id = any($2)', [r.students.map((s) => s.id), await classesOf(t, who)])).rows.map((x) => x.id);
+    if (!mine.length) throw notFound(tx('This code is not for a child of your classes.'));
+    return { ...r, students: r.students.filter((s) => mine.includes(s.id)), people: r.people.filter((p) => mine.includes(p.studentId)) };
+  }
+
+  async handOver(t: TenantCtx, who: Actor, b: PickupRecord): Promise<{ ok: true }> { await kidOf(t, who, b.studentId); return this.recordPickup(t, who, b); }
 
   async pickups(t: TenantCtx, day: string) {
     const { rows } = await t.pool.query<{ id: string; student_id: string; student: string; class_name: string; name: string; by_code: boolean; at: Date }>(
@@ -496,6 +549,9 @@ export class VisitorsService implements OnModuleInit {
 
   /** A student who came late is written down; a roll call that marked them absent today says late instead. */
   async late(t: TenantCtx, by: User, b: LateInput): Promise<{ ok: true }> {
+    const cfg = await this.settings.effective(t);
+    const marks = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', DEFAULT_ATTENDANCE_MARKS);
+    if (!usesMark(marks, 'late')) throw new ApiError('validation', tx('The school does not use the mark “{p0}”.', { p0: tx('Late').toLowerCase() }));
     const at = b.at ? new Date(b.at) : new Date();
     if (schoolToday(at) !== schoolToday() || at.getTime() > Date.now() + 5 * 60_000) throw new ApiError('validation', tx('Write down a late arrival on the day, as it happens.'), { fields: { at: tx('Pick a time today.') } });
     const s = (await t.pool.query<{ class_id: string; name: string }>("select class_id, name from students where id = $1 and status = 'active'", [b.studentId])).rows[0];
@@ -503,15 +559,11 @@ export class VisitorsService implements OnModuleInit {
     const already = (await t.pool.query<{ at: Date }>('select at from late_arrivals where student_id = $1 order by at desc limit 1', [b.studentId])).rows[0];
     if (already && schoolToday(already.at) === schoolToday()) throw new ApiError('conflict', tx('{name} is already written down as late today.', { name: s.name }));
     await t.pool.query('insert into late_arrivals (id, student_id, at, reason, recorded_by) values ($1,$2,$3,$4,$5)', [newId('lat'), b.studentId, at, b.reason, by.id]);
-    const cfg = await this.settings.effective(t);
     if (cfg.modules.includes('attendance')) {
-      const marks = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', DEFAULT_ATTENDANCE_MARKS);
-      const late = marks.find((m) => m.meaning === 'late')?.key;
-      const absent = marks.filter((m) => m.meaning === 'absent').map((m) => m.key);
-      if (late) {
-        await t.pool.query('update attendance_marks m set status = $3 from attendance_sessions x where x.id = m.session_id and x.date = $2 and x.class_id = $4 and m.student_id = $1 and m.status = any($5)',
-          [b.studentId, schoolToday(), late, s.class_id, absent]);
-      }
+      // Kept as every roll call keeps it: by what the mark means, with the school's own mark beside it.
+      const late = marks.find((m) => m.meaning === 'late')!.key;
+      await t.pool.query("update attendance_marks m set status = 'late', code = $3 from attendance_sessions x where x.id = m.session_id and x.date = $2 and x.class_id = $4 and m.student_id = $1 and m.status = 'absent'",
+        [b.studentId, schoolToday(), late === 'late' ? null : late, s.class_id]);
     }
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'student.late', entity: 'student', entityId: b.studentId, detail: { name: s.name, reason: b.reason } });
     return { ok: true };
@@ -591,7 +643,7 @@ export class VisitorsController {
   @Put('visitors/:id') @Require('visitors.manage')
   save(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(VisitorInput)) b: VisitorInput) { return this.v.save(t, u, id, b); }
 
-  @Post('visitors/code') @HttpCode(200) @Require('visitors.manage')
+  @Post('visitors/code') @RequireModule('visitors.invites') @HttpCode(200) @Require('visitors.manage')
   byCode(@Tenant() t: TenantCtx, @Body(new ZodPipe(PickupCheck)) b: { code: string }) { return this.v.byCode(t, b.code); }
 
   @Post('visitors/:id/in') @HttpCode(200) @Require('visitors.manage')
@@ -606,49 +658,49 @@ export class VisitorsController {
   @Get('visitors/:id/badge.pdf') @Require('visitors.read')
   async badge(@Tenant() t: TenantCtx, @Param('id') id: string, @Res() reply: FastifyReply) { sendPdf(reply, await this.v.badgePdf(t, id)); }
 
-  @Get('visitors/roll-call') @Require('visitors.read')
+  @Get('visitors/roll-call') @RequireModule('visitors.headcount') @Require('visitors.read')
   roll(@Tenant() t: TenantCtx) { return this.v.rollCall(t); }
 
-  @Get('visitors/roll-call.pdf') @Require('visitors.read')
+  @Get('visitors/roll-call.pdf') @RequireModule('visitors.headcount') @Require('visitors.read')
   async rollPdf(@Tenant() t: TenantCtx, @Res() reply: FastifyReply) { sendPdf(reply, await this.v.rollCallPdf(t)); }
 
-  @Get('gate-passes') @Require('visitors.read')
+  @Get('gate-passes') @RequireModule('visitors.gatePass') @Require('visitors.read')
   passes(@Tenant() t: TenantCtx, @Query('day') day?: string) { return this.v.passes(t, { day: /^\d{4}-\d{2}-\d{2}$/.test(day ?? '') ? day : undefined }); }
 
-  @Post('gate-passes') @HttpCode(200) @Require('visitors.manage')
+  @Post('gate-passes') @RequireModule('visitors.gatePass') @HttpCode(200) @Require('visitors.manage')
   askPass(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(GatePassInput)) b: GatePassInput) { return this.v.askPass(t, u, b, 'school'); }
 
-  @Post('gate-passes/:id/out') @HttpCode(200) @Require('visitors.manage')
+  @Post('gate-passes/:id/out') @RequireModule('visitors.gatePass') @HttpCode(200) @Require('visitors.manage')
   out(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.v.out(t, u, id); }
 
-  @Post('gate-passes/:id/cancel') @HttpCode(200) @Require('visitors.manage')
+  @Post('gate-passes/:id/cancel') @RequireModule('visitors.gatePass') @HttpCode(200) @Require('visitors.manage')
   cancelPass(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.v.cancelPass(t, u, id, null); }
 
-  @Get('gate-passes/:id/pass.pdf') @Require('visitors.read')
+  @Get('gate-passes/:id/pass.pdf') @RequireModule('visitors.gatePass') @Require('visitors.read')
   async passPdf(@Tenant() t: TenantCtx, @Param('id') id: string, @Res() reply: FastifyReply) { sendPdf(reply, await this.v.passPdf(t, id)); }
 
-  @Get('pickup/people') @Require('visitors.read')
-  people(@Tenant() t: TenantCtx, @Query('studentId') studentId: string) { return this.v.people(t, [String(studentId ?? '')]); }
+  @Get('pickup/people') @RequireModule('visitors.pickup') @Require('visitors.read')
+  people(@Tenant() t: TenantCtx, @Query('studentId') studentId: string) { return this.v.collectors(t, [String(studentId ?? '')]); }
 
-  @Post('pickup/people') @HttpCode(200) @Require('visitors.manage')
+  @Post('pickup/people') @RequireModule('visitors.pickup') @HttpCode(200) @Require('visitors.manage')
   addPerson(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(PickupInput)) b: PickupInput) { return this.v.addPerson(t, u, b, null); }
 
-  @Delete('pickup/people/:id') @HttpCode(204) @Require('visitors.manage')
+  @Delete('pickup/people/:id') @RequireModule('visitors.pickup') @HttpCode(204) @Require('visitors.manage')
   removePerson(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.v.removePerson(t, u, id, null); }
 
-  @Post('pickup/check') @HttpCode(200) @Require('visitors.manage')
+  @Post('pickup/check') @RequireModule('visitors.pickup') @HttpCode(200) @Require('visitors.manage')
   check(@Tenant() t: TenantCtx, @Body(new ZodPipe(PickupCheck)) b: { code: string }) { return this.v.check(t, b.code); }
 
-  @Post('pickup') @HttpCode(200) @Require('visitors.manage')
+  @Post('pickup') @RequireModule('visitors.pickup') @HttpCode(200) @Require('visitors.manage')
   record(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(PickupRecord)) b: PickupRecord) { return this.v.recordPickup(t, u, b); }
 
-  @Get('pickup') @Require('visitors.read')
+  @Get('pickup') @RequireModule('visitors.pickup') @Require('visitors.read')
   pickups(@Tenant() t: TenantCtx, @Query('day') day?: string) { return this.v.pickups(t, /^\d{4}-\d{2}-\d{2}$/.test(day ?? '') ? day! : schoolToday()); }
 
-  @Post('late-arrivals') @HttpCode(200) @Require('visitors.manage')
+  @Post('late-arrivals') @RequireModule('visitors.lateArrivals') @HttpCode(200) @Require('visitors.manage')
   late(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(LateInput)) b: LateInput) { return this.v.late(t, u, b); }
 
-  @Get('late-arrivals') @Require('visitors.read')
+  @Get('late-arrivals') @RequireModule('visitors.lateArrivals') @Require('visitors.read')
   lateList(@Tenant() t: TenantCtx, @Query('day') day?: string) { return this.v.lateList(t, /^\d{4}-\d{2}-\d{2}$/.test(day ?? '') ? day! : schoolToday()); }
 }
 
@@ -656,7 +708,16 @@ export class VisitorsController {
 @Controller('v1/f')
 @RequireModule('visitors')
 export class FamilyVisitorsController {
-  constructor(private readonly v: VisitorsService, private readonly f: FamilyService) {}
+  constructor(private readonly v: VisitorsService, private readonly f: FamilyService, private readonly files: FilesService) {}
+
+  @Get('handover') @RequireModule('visitors.handover')
+  async handover(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) { return this.files.shown(t, u, await this.v.handover(t, await appStaff(this.f, t, u, 'visitors.handover'))); }
+
+  @Get('handover/code/:code') @RequireModule('visitors.handover')
+  async handoverCode(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('code') code: string) { return this.files.shown(t, u, await this.v.handoverCode(t, await appStaff(this.f, t, u, 'visitors.handover'), code)); }
+
+  @Post('handover') @HttpCode(200) @RequireModule('visitors.handover')
+  async handOver(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(PickupRecord)) b: PickupRecord) { return this.v.handOver(t, await appStaff(this.f, t, u, 'visitors.handover'), b); }
 
   private async parent(t: TenantCtx, u: AuthedUser) {
     const w = await this.f.who(t, u);
@@ -667,44 +728,46 @@ export class FamilyVisitorsController {
   @Get('gate-pass')
   async mine(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) {
     const w = await this.parent(t, u);
-    const passes = (await this.v.passes(t, { studentIds: w.children })).filter((p) => p.leaveAt >= new Date(Date.now() - 30 * 86_400_000).toISOString());
-    return { code: w.children.length ? await this.v.codeFor(t, w.id) : null, passes, people: await this.v.people(t, w.children),
+    // Leaving early and who collects are switched on their own: the page shows what the school has.
+    const [leaves, collects] = await this.v.has(t, 'visitors.gatePass', 'visitors.pickup');
+    const passes = !leaves ? [] : (await this.v.passes(t, { studentIds: w.children })).filter((p) => p.leaveAt >= new Date(Date.now() - 30 * 86_400_000).toISOString());
+    return { code: collects && w.children.length ? await this.v.codeFor(t, w.id) : null, passes, people: collects ? await this.v.people(t, w.children) : [],
       photoRequired: await this.v.pickupPhoto(t) };
   }
 
-  @Post('gate-pass') @HttpCode(200)
+  @Post('gate-pass') @RequireModule('visitors.gatePass') @HttpCode(200)
   async ask(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(GatePassInput)) b: GatePassInput) {
     const w = await this.parent(t, u);
     if (!w.children.includes(b.studentId)) throw notFound(tx('That student'));
     return this.v.askPass(t, w, b, 'family');
   }
 
-  @Post('gate-pass/:id/consent') @HttpCode(200)
+  @Post('gate-pass/:id/consent') @RequireModule('visitors.gatePass') @HttpCode(200)
   async consent(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body() b: { yes?: boolean }) { return this.v.consent(t, await this.parent(t, u), id, b?.yes === true); }
 
-  @Post('gate-pass/:id/cancel') @HttpCode(200)
+  @Post('gate-pass/:id/cancel') @RequireModule('visitors.gatePass') @HttpCode(200)
   async cancel(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { const w = await this.parent(t, u); return this.v.cancelPass(t, w, id, w.children); }
 
-  @Post('pickup-people') @HttpCode(200)
+  @Post('pickup-people') @RequireModule('visitors.pickup') @HttpCode(200)
   async addPerson(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(PickupInput)) b: PickupInput) { const w = await this.parent(t, u); return this.v.addPerson(t, w, b, w.children); }
 
-  @Delete('pickup-people/:id') @HttpCode(204)
+  @Delete('pickup-people/:id') @RequireModule('visitors.pickup') @HttpCode(204)
   async removePerson(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { const w = await this.parent(t, u); return this.v.removePerson(t, w, id, w.children); }
 
-  @Get('visitors')
+  @Get('visitors') @RequireModule('visitors.invites')
   async invited(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser) {
     const w = await this.f.who(t, u);
     if (w.kind !== 'staff') throw forbidden(tx('This is for members of staff.'));
     return { visitors: await this.v.invitedBy(t, w.id), purposes: await this.v.purposes(t) };
   }
 
-  @Post('visitors') @HttpCode(200)
+  @Post('visitors') @RequireModule('visitors.invites') @HttpCode(200)
   async invite(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(VisitorInput)) b: VisitorInput) {
     const w = await this.f.who(t, u);
     if (w.kind !== 'staff') throw forbidden(tx('This is for members of staff.'));
     return this.v.add(t, w, b, 'staff');
   }
 
-  @Post('visitors/:id/cancel') @HttpCode(200)
+  @Post('visitors/:id/cancel') @RequireModule('visitors.invites') @HttpCode(200)
   async cancelVisit(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.v.cancelVisit(t, await this.f.who(t, u), id, false); }
 }

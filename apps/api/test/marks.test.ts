@@ -1,0 +1,54 @@
+import { schoolToday } from '@tangent/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startHarness, type Harness } from './harness.js';
+
+// A school marks only present and absent (Attendance → Settings): lateness is offered nowhere, and leave the office approved is
+// written with the mark the school has, without telling the family their child is missing.
+let h: Harness;
+let admin: string;
+let teacher: string;
+let parent: string;
+let cls: string;
+let child: string;
+const day = schoolToday();
+const call = (token: string, method: string, path: string, body?: unknown) => h.call(method, path, { token, body });
+const absences = async () => Number((await h.registry.query("select count(*) n from sandbox_messages where school_slug = $1 and body like '%marked%today%'", [h.slug])).rows[0].n);
+
+beforeAll(async () => {
+  h = await startHarness();
+  admin = await h.login();
+  teacher = await h.login(h.people.classTeacher.email);
+  parent = await h.login(h.people.parentOfTwo.phone);
+  cls = await h.classId('8 A');
+  child = (await call(parent, 'GET', '/v1/f/me')).json.childIds?.[0] ?? (await h.schoolSql('select sg.student_id id from student_guardians sg join guardians g on g.id = sg.guardian_id where g.phone = $1 limit 1', [h.people.parentOfTwo.phone]))[0].id;
+  await h.setSettings({ 'attendance.statuses': [{ key: 'P', name: 'Here', code: 'H', meaning: 'present' }, { key: 'absent', name: 'Away', code: 'A', meaning: 'absent' }] });
+}, 240_000);
+afterAll(async () => { await h?.close(); });
+
+describe('a school that marks only present and absent', () => {
+  it('has no late arrivals: no tab, and none taken', async () => {
+    const tabs = (await call(admin, 'GET', '/v1/shell')).json.menu.flatMap((g: any) => g.pages).find((p: any) => p.href === '/visitors').tabs.map((t: any) => t.key);
+    expect(tabs).toContain('passes');
+    expect(tabs).not.toContain('late');
+    expect((await call(admin, 'POST', '/v1/late-arrivals', { studentId: child, reason: 'Traffic' })).status).toBe(400);
+  });
+  it('writes approved leave as absent, says the leave was approved, and tells no one the child is missing', async () => {
+    const asked = await call(parent, 'POST', '/v1/f/leave', { studentId: child, from: `${day}T00:00:00.000`, to: `${day}T00:00:00.000`, reason: 'Family function' });
+    expect(asked.status, asked.text).toBeLessThan(300);
+    expect((await call(teacher, 'POST', `/v1/f/leave/${asked.json.id}/review`, { status: 'approved' })).status).toBeLessThan(300);
+    const roll = (await call(teacher, 'GET', `/v1/f/attendance/roll?classId=${cls}&date=${day}`)).json;
+    expect(roll.marks.find((m: any) => m.studentId === child)).toMatchObject({ status: 'absent', onLeave: true });
+    const before = await absences();
+    const marks = Object.fromEntries(roll.marks.map((m: any) => [m.studentId, m.status ?? 'P']));
+    const saved = await call(teacher, 'POST', '/v1/f/attendance', marks);
+    expect(saved.status, saved.text).toBeLessThan(300);
+    expect(await absences()).toBe(before);
+    expect((await call(parent, 'GET', `/v1/f/students/${child}/attendance`)).json.at(-1)).toMatchObject({ date: day, status: 'absent', label: 'Leave approved' });
+    expect((await call(teacher, 'POST', '/v1/f/attendance', { ...marks, [child]: 'late' })).status).toBe(400);
+  });
+  it('reports only the marks it uses', async () => {
+    const r = (await call(admin, 'GET', `/v1/reports/attendance-class?from=${day}&to=${day}`)).json;
+    expect(r.columns.map((c: any) => c.key)).toEqual(['class', 'students', 'days', 'present', 'absent']);
+    expect(r.bar.keys.map((k: any) => k.key)).toEqual(['present', 'absent']);
+  });
+});

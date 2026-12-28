@@ -135,7 +135,16 @@ class NeedsYou extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('home.all_clear_for'.trp({'name': first}), style: context.type.t),
-                      Text('home.all_clear_body'.tr, style: context.type.cap),
+                      Text(
+                        // Names only what this school runs.
+                        switch ((SchoolConfig.has('fees'), SchoolConfig.has('homework'))) {
+                          (true, true) => 'home.all_clear_body',
+                          (true, false) => 'home.all_clear_fees',
+                          (false, true) => 'home.all_clear_homework',
+                          _ => 'home.all_clear_nothing',
+                        }.tr,
+                        style: context.type.cap,
+                      ),
                     ],
                   ),
                 ),

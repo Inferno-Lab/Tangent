@@ -189,11 +189,13 @@ export function TimeField({ label, value, onChange, error, hint, disabled, place
 
 // ── months ──────────────────────────────────────────────────────────────────
 /** A month (YYYY-MM) from the last two years and the next one. */
-export function MonthField({ value, onChange, label, max }: { value: string; onChange: (v: string) => void; label: string; /** The last month offered ('YYYY-MM'), for months that have happened. */ max?: string }) {
+export function MonthField({ value, onChange, label, max, compact }: { value: string; onChange: (v: string) => void; label: string; /** The last month offered ('YYYY-MM'), for months that have happened. */ max?: string; /** In a row of filters: the box alone, its name read out. */ compact?: boolean }) {
+  const id = useId();
   const now = schoolToday();
   const top = max ? `${max}-01` : addMonths(now, 12);
   const options = Array.from({ length: 36 }, (_, i) => addMonths(top, -i).slice(0, 7)).map((m) => ({ value: m, label: monthLabel(m) }));
-  return <Select value={value} onChange={onChange} options={options} aria-label={label} compact />;
+  if (compact) return <Select value={value} onChange={onChange} options={options} aria-label={label} compact />;
+  return <div className="fld"><label htmlFor={id}>{label}</label><Select id={id} value={value} onChange={onChange} options={options} /></div>;
 }
 
 // ── numbers ─────────────────────────────────────────────────────────────────

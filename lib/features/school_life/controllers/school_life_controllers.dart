@@ -3,10 +3,9 @@ import 'dart:async';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/services/auth_service.dart';
-import 'package:tangent/core/utils/app_exception.dart';
+import 'package:tangent/core/utils/act.dart';
 import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/sheets.dart';
@@ -17,7 +16,6 @@ import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/data/repositories/school_life_repository.dart';
 
 SchoolLifeRepository get _repo => Get.find<SchoolLifeRepository>();
-String dayKey(DateTime d) => DateFormat('yyyy-MM-dd', 'en').format(d);
 
 /// The family's children, each by name (for choosing which child a request is for).
 List<String> get _children => Get.find<AuthService>().user.value?.childIds ?? const [];
@@ -29,18 +27,6 @@ Future<void> _nameChildren(RxMap<String, String> names) async {
     } on Object {
       names[id] = '';
     }
-  }
-}
-
-/// Runs an action, says what went wrong if it did, and reports whether it worked.
-Future<bool> _act(Future<void> Function() fn, {String? done}) async {
-  try {
-    await fn();
-    if (done != null) ToastHelper.show(done, kind: ToastKind.success);
-    return true;
-  } on AppException catch (e) {
-    showProblem(e);
-    return false;
   }
 }
 
@@ -85,7 +71,7 @@ class StaffTimeController extends GetxController with Loadable {
     try {
       final p = await _place(day.value?.needsPlace ?? false);
       if (!p.ok) return;
-      await _act(() async => day.value = await _repo.checkIn(lat: p.at?.latitude, lng: p.at?.longitude, accuracy: p.at?.accuracy), done: 'staff.checked_in');
+      await act(() async => day.value = await _repo.checkIn(lat: p.at?.latitude, lng: p.at?.longitude, accuracy: p.at?.accuracy), done: 'staff.checked_in');
     } finally {
       busy.value = false;
     }
@@ -97,7 +83,7 @@ class StaffTimeController extends GetxController with Loadable {
     try {
       final p = await _place(day.value?.needsPlaceOut ?? false);
       if (!p.ok) return;
-      await _act(() async => day.value = await _repo.checkOut(lat: p.at?.latitude, lng: p.at?.longitude, accuracy: p.at?.accuracy), done: 'staff.checked_out');
+      await act(() async => day.value = await _repo.checkOut(lat: p.at?.latitude, lng: p.at?.longitude, accuracy: p.at?.accuracy), done: 'staff.checked_out');
     } finally {
       busy.value = false;
     }
@@ -105,7 +91,7 @@ class StaffTimeController extends GetxController with Loadable {
 
   Future<bool> askLeave({required String type, required DateTime from, required DateTime to, String? halfDay, String reason = ''}) async {
     busy.value = true;
-    final ok = await _act(() => _repo.askLeave(type: type, from: dayKey(from), to: dayKey(halfDay != null ? from : to), halfDay: halfDay, reason: reason), done: 'staff.leave_sent');
+    final ok = await act(() => _repo.askLeave(type: type, from: dayKey(from), to: dayKey(halfDay != null ? from : to), halfDay: halfDay, reason: reason), done: 'staff.leave_sent');
     busy.value = false;
     if (ok) await load();
     return ok;
@@ -113,7 +99,7 @@ class StaffTimeController extends GetxController with Loadable {
 
   Future<void> withdraw(String id) async {
     if (!await confirmSheet(title: 'staff.withdraw_title', body: 'staff.withdraw_body', confirm: 'staff.withdraw_yes', icon: PhosphorIconsRegular.arrowCounterClockwise)) return;
-    if (await _act(() => _repo.withdrawLeave(id), done: 'staff.leave_withdrawn')) await load();
+    if (await act(() => _repo.withdrawLeave(id), done: 'staff.leave_withdrawn')) await load();
   }
 }
 
@@ -134,7 +120,7 @@ class DiaryController extends GetxController with Loadable {
   Future<void> acknowledge(DiaryEntry e) async {
     final id = _child;
     if (id == null || !e.needsAck) return;
-    if (await _act(() => _repo.acknowledge(e.id, id), done: 'diary.acknowledged')) await load();
+    if (await act(() => _repo.acknowledge(e.id, id), done: 'diary.acknowledged')) await load();
   }
 }
 
@@ -164,11 +150,11 @@ class TeacherDiaryController extends GetxController with Loadable {
     await load();
   }
 
-  Future<bool> write({required String kind, required String text, required DateTime date, String? subjectId}) async {
+  Future<bool> write({required String kind, required String text, required DateTime date, String? subjectId, List<String> photos = const []}) async {
     final c = current;
     if (c == null) return false;
     busy.value = true;
-    final ok = await _act(() => _repo.writeDiary(classId: c.id, date: dayKey(date), kind: kind, subjectId: subjectId, text: text), done: 'diary.written');
+    final ok = await act(() => _repo.writeDiary(classId: c.id, date: dayKey(date), kind: kind, subjectId: subjectId, text: text, photos: photos), done: 'diary.written');
     busy.value = false;
     if (ok) await load();
     return ok;
@@ -176,7 +162,7 @@ class TeacherDiaryController extends GetxController with Loadable {
 
   Future<void> remove(DiaryEntry e) async {
     if (!await confirmSheet(title: 'diary.remove_title', body: 'diary.remove_body', confirm: 'diary.remove_yes', icon: PhosphorIconsRegular.trash)) return;
-    if (await _act(() => _repo.removeDiary(e.id), done: 'diary.removed')) await load();
+    if (await act(() => _repo.removeDiary(e.id), done: 'diary.removed')) await load();
   }
 }
 
@@ -190,7 +176,7 @@ class MeetingsController extends GetxController with Loadable {
 
   Future<bool> book(MeetingSlot slot, String studentId, String? mode) async {
     busy.value = true;
-    final ok = await _act(() => _repo.book(slotId: slot.id, studentId: studentId, mode: mode), done: 'meetings.booked');
+    final ok = await act(() => _repo.book(slotId: slot.id, studentId: studentId, mode: mode), done: 'meetings.booked');
     busy.value = false;
     await load();
     return ok;
@@ -198,7 +184,7 @@ class MeetingsController extends GetxController with Loadable {
 
   Future<void> cancel(MeetingSlot slot) async {
     if (!await confirmSheet(title: 'meetings.cancel_title', body: 'meetings.cancel_body', confirm: 'meetings.cancel_yes', icon: PhosphorIconsRegular.xCircle)) return;
-    if (await _act(() => _repo.cancelBooking(slot.id), done: 'meetings.cancelled')) await load();
+    if (await act(() => _repo.cancelBooking(slot.id), done: 'meetings.cancelled')) await load();
   }
 }
 
@@ -210,11 +196,11 @@ class TeacherMeetingsController extends GetxController with Loadable {
   Future<void> load() => run(() async => meetings = await _repo.myMeetings(), isEmpty: () => meetings.isEmpty);
 
   Future<void> setClosed(MeetingSlot s, {required bool closed}) async {
-    if (await _act(() => _repo.setSlot(s.id, closed: closed), done: closed ? 'meetings.time_closed' : 'meetings.time_opened')) await load();
+    if (await act(() => _repo.setSlot(s.id, closed: closed), done: closed ? 'meetings.time_closed' : 'meetings.time_opened')) await load();
   }
 
   Future<bool> setLink(MeetingSlot s, String link) async {
-    final ok = await _act(() => _repo.setSlot(s.id, link: link), done: 'meetings.link_saved');
+    final ok = await act(() => _repo.setSlot(s.id, link: link), done: 'meetings.link_saved');
     if (ok) await load();
     return ok;
   }
@@ -240,19 +226,19 @@ class GatePassController extends GetxController with Loadable {
       return false;
     }
     busy.value = true;
-    final ok = await _act(() => _repo.askGatePass(studentId: studentId, leaveAt: leaveAt, reason: reason, pickupId: pickupId, collector: collector), done: 'gate.asked');
+    final ok = await act(() => _repo.askGatePass(studentId: studentId, leaveAt: leaveAt, reason: reason, pickupId: pickupId, collector: collector), done: 'gate.asked');
     busy.value = false;
     if (ok) await load();
     return ok;
   }
 
   Future<void> answer(GatePass p, {required bool yes}) async {
-    if (await _act(() => _repo.answerGatePass(p.id, yes: yes), done: yes ? 'gate.agreed' : 'gate.refused')) await load();
+    if (await act(() => _repo.answerGatePass(p.id, yes: yes), done: yes ? 'gate.agreed' : 'gate.refused')) await load();
   }
 
   Future<void> cancel(GatePass p) async {
     if (!await confirmSheet(title: 'gate.cancel_title', body: 'gate.cancel_body', confirm: 'gate.cancel_yes', icon: PhosphorIconsRegular.xCircle)) return;
-    if (await _act(() => _repo.cancelGatePass(p.id), done: 'gate.cancelled')) await load();
+    if (await act(() => _repo.cancelGatePass(p.id), done: 'gate.cancelled')) await load();
   }
 
   Future<bool> addPerson({required List<String> studentIds, required String name, required String relation, String phone = '', String? photoPath}) async {
@@ -261,7 +247,7 @@ class GatePassController extends GetxController with Loadable {
       return false;
     }
     busy.value = true;
-    final ok = await _act(() => _repo.addPickupPerson(studentIds: studentIds, name: name, relation: relation, phone: phone, photoPath: photoPath), done: 'gate.person_added');
+    final ok = await act(() => _repo.addPickupPerson(studentIds: studentIds, name: name, relation: relation, phone: phone, photoPath: photoPath), done: 'gate.person_added');
     busy.value = false;
     if (ok) await load();
     return ok;
@@ -279,7 +265,7 @@ class GatePassController extends GetxController with Loadable {
 
   Future<void> removePerson(PickupPerson p) async {
     if (!await confirmSheet(title: 'gate.remove_person_title', body: 'gate.remove_person_body', confirm: 'gate.remove_person_yes', icon: PhosphorIconsRegular.trash)) return;
-    if (await _act(() => _repo.removePickupPerson(p.id), done: 'gate.person_removed')) await load();
+    if (await act(() => _repo.removePickupPerson(p.id), done: 'gate.person_removed')) await load();
   }
 }
 
@@ -298,7 +284,7 @@ class InviteController extends GetxController with Loadable {
 
   Future<bool> invite({required String name, required String phone, required String purpose, required DateTime on}) async {
     busy.value = true;
-    final ok = await _act(() => _repo.invite(name: name, phone: phone, purpose: purpose, expectedOn: dayKey(on)), done: 'visitors.invited');
+    final ok = await act(() => _repo.invite(name: name, phone: phone, purpose: purpose, expectedOn: dayKey(on)), done: 'visitors.invited');
     busy.value = false;
     if (ok) await load();
     return ok;
@@ -306,7 +292,7 @@ class InviteController extends GetxController with Loadable {
 
   Future<void> cancel(Invite v) async {
     if (!await confirmSheet(title: 'visitors.cancel_title', body: 'visitors.cancel_body', confirm: 'visitors.cancel_yes', icon: PhosphorIconsRegular.xCircle)) return;
-    if (await _act(() => _repo.cancelInvite(v.id), done: 'visitors.cancelled')) await load();
+    if (await act(() => _repo.cancelInvite(v.id), done: 'visitors.cancelled')) await load();
   }
 }
 
@@ -326,7 +312,7 @@ class CertificatesController extends GetxController with Loadable {
 
   Future<bool> request({required String type, required String studentId, String purpose = '', bool duplicate = false, Map<String, dynamic>? leaving}) async {
     busy.value = true;
-    final ok = await _act(() => _repo.requestCertificate(type: type, studentId: studentId, purpose: purpose, duplicate: duplicate, leaving: leaving), done: 'certificates.asked');
+    final ok = await act(() => _repo.requestCertificate(type: type, studentId: studentId, purpose: purpose, duplicate: duplicate, leaving: leaving), done: 'certificates.asked');
     busy.value = false;
     if (ok) await load();
     return ok;
@@ -334,7 +320,7 @@ class CertificatesController extends GetxController with Loadable {
 
   Future<void> cancel(CertificateItem c) async {
     if (!await confirmSheet(title: 'certificates.cancel_title', body: 'certificates.cancel_body', confirm: 'certificates.cancel_yes', icon: PhosphorIconsRegular.xCircle)) return;
-    if (await _act(() => _repo.cancelCertificate(c.id), done: 'certificates.cancelled')) await load();
+    if (await act(() => _repo.cancelCertificate(c.id), done: 'certificates.cancelled')) await load();
   }
 }
 
@@ -374,7 +360,7 @@ class OptionsController extends GetxController with Loadable {
     final id = _child;
     if (id == null || !ready(o)) return;
     busy.value = o.id;
-    final ok = await _act(() => _repo.choose(optionId: o.id, studentId: id, choiceIds: picked[o.id]!.toList()), done: 'options.saved');
+    final ok = await act(() => _repo.choose(optionId: o.id, studentId: id, choiceIds: picked[o.id]!.toList()), done: 'options.saved');
     busy.value = null;
     if (ok) await load();
   }

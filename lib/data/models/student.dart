@@ -77,14 +77,9 @@ class SchoolClass {
   /// The language the class is taught in, by its name; empty where the school lists no mediums.
   final String medium;
 
-  /// A class as the school writes it: "8 A", "Year 7 Blue", "Grade 3 – Rose". The section is added only when the name does not
-  /// end with it already ("8 A" with section A stays "8 A"); nothing is stripped from the school's own name.
-  String get label {
-    final n = name.trim();
-    final s = section.trim();
-    if (s.isEmpty || n.toLowerCase().endsWith(s.toLowerCase())) return n;
-    return n.isEmpty ? s : '$n $s';
-  }
+  /// A class as the school writes it: "8 A", "Year 7 Blue", "LKG". The name is whole: a section kept beside it that the name does
+  /// not say (the one division of "LKG" is its "A") is not part of it.
+  String get label => name.trim();
 
   Map<String, dynamic> toJson() => _$SchoolClassToJson(this);
 }

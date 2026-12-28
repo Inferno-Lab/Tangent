@@ -396,12 +396,13 @@ export class StaffTimeService implements OnModuleInit {
     // Checking out: where the school asks for it, once in and not yet out, until check-out closes.
     const outWhy = !r.app || !r.checksOut || !m?.check_in || m.check_out ? '' : now > mins(r.outUntil) ? tx('Check-out closed at {time}. Ask the office to add it.', { time: r.outUntil }) : '';
     const y = await this.yearOf(t, today);
-    const types = await this.types(t);
+    const leaves = (await this.settings.effective(t)).features.includes('staffAttendance.leave');
+    const types = leaves ? await this.types(t) : [];
     return {
       today, closed, checkIn: m?.check_in?.toISOString() ?? null, checkOut: m?.check_out?.toISOString() ?? null, late: m?.late ?? false, early: m?.early ?? false, status: m?.status ?? null, leave,
       mode, canCheckIn: !why && !m?.check_in, why, canCheckOut: r.app && r.checksOut && !!m?.check_in && !m.check_out && !outWhy, outWhy, checksOut: r.checksOut,
       window: { from, until, lateAfter, earlyBefore: r.earlyBefore, outUntil: r.outUntil }, needsPlace: !!r.at, needsPlaceOut: !!r.at && r.outAtSchool,
-      balances: (await this.balances(t, y, [user.id])).get(user.id) ?? [], requests: (await this.requests(t, { userId: user.id })).slice(0, 30),
+      balances: leaves ? (await this.balances(t, y, [user.id])).get(user.id) ?? [] : [], requests: !leaves ? [] : (await this.requests(t, { userId: user.id })).slice(0, 30),
       types: types.filter((x) => x.active !== false).map((x) => ({ key: x.key, name: itemName(x), halfDays: x.halfDays })),
     };
   }
@@ -518,22 +519,22 @@ export class StaffTimeController {
     return c.data;
   }
 
-  @Get('staff-leave') @Require('staffAttendance.read')
+  @Get('staff-leave') @RequireModule('staffAttendance.leave') @Require('staffAttendance.read')
   requests(@Tenant() t: TenantCtx, @Query('status') status?: string, @Query('userId') userId?: string) { return this.s.requests(t, { status: status || undefined, userId: userId || undefined }); }
 
-  @Post('staff-leave') @HttpCode(200) @Require('staffAttendance.manage')
+  @Post('staff-leave') @RequireModule('staffAttendance.leave') @HttpCode(200) @Require('staffAttendance.manage')
   record(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(StaffLeaveInput)) b: StaffLeaveInput) {
     if (!b.userId) throw new ApiError('validation', tx('Choose the member of staff.'), { fields: { userId: tx('Choose someone.') } });
     return this.s.ask(t, u, b, true);
   }
 
-  @Post('staff-leave/:id/cancel') @HttpCode(200) @Require('staffAttendance.manage')
+  @Post('staff-leave/:id/cancel') @RequireModule('staffAttendance.leave') @HttpCode(200) @Require('staffAttendance.manage')
   cancel(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body() b: { note?: string }) { return this.s.cancel(t, u, id, String(b?.note ?? '').slice(0, 200)); }
 
-  @Get('staff-leave/balances') @Require('staffAttendance.read')
+  @Get('staff-leave/balances') @RequireModule('staffAttendance.leave') @Require('staffAttendance.read')
   balances(@Tenant() t: TenantCtx) { return this.s.balanceTable(t); }
 
-  @Post('staff-leave/adjust') @HttpCode(200) @Require('staffAttendance.manage')
+  @Post('staff-leave/adjust') @RequireModule('staffAttendance.leave') @HttpCode(200) @Require('staffAttendance.manage')
   adjust(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(LeaveAdjustInput)) b: LeaveAdjustInput) { return this.s.adjust(t, u, b); }
 }
 
@@ -558,11 +559,11 @@ export class FamilyStaffTimeController {
   @Post('check-out') @HttpCode(200)
   async checkOut(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(CheckInInput.optional())) b: CheckInInput | undefined) { return this.s.checkOut(t, await this.staff(t, u), b ?? {}); }
 
-  @Post('leave') @HttpCode(200)
+  @Post('leave') @RequireModule('staffAttendance.leave') @HttpCode(200)
   async ask(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(StaffLeaveInput)) b: StaffLeaveInput) {
     return this.s.ask(t, await this.staff(t, u), { ...b, userId: undefined }, false);
   }
 
-  @Post('leave/:id/withdraw') @HttpCode(200)
+  @Post('leave/:id/withdraw') @RequireModule('staffAttendance.leave') @HttpCode(200)
   async withdraw(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string) { return this.s.withdraw(t, await this.staff(t, u), id); }
 }

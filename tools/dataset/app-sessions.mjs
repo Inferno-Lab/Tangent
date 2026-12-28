@@ -3,6 +3,7 @@
 // every code from the Test inbox), and writes their sessions for the app's tests: .tangent-data/app-sessions.json.
 // The app's tests then share these sessions instead of each sending codes (five a person in fifteen minutes). Only the access
 // token is kept: a refresh token shared by test files running side by side would be replayed, and the school ends all of them.
+// SCHOOL=little-lanterns signs the preschool's people in, into app-sessions.little-lanterns.json; who a school does not have is left out.
 // Run after tools/dev-reset.sh and right before `flutter test` (an access token lasts fifteen minutes).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -27,14 +28,14 @@ const sessions = {
   parent: await familySignIn(SCHOOL, people.parentOfTwo, 'mobile', 'parent', { fresh: true }),
   teacher: await staffSignIn(SCHOOL, people.classTeacher, { client: 'mobile', fresh: true }),
   driver: await staffSignIn(SCHOOL, people.driver, { client: 'mobile', fresh: true }),
-  student: await studentSession(),
+  student: people.student && (await studentSession()),
   // The principal, for what a test needs the school's office to set up first (an open exam, a notice).
   admin: await staffSignIn(SCHOOL, people.principal),
   // The people whose job it is, for setup that is not the principal's (docs/roles-and-flows.md): a fee billed, an exam put in.
-  accountant: await staffSignIn(SCHOOL, people.accountant),
-  examsOfficer: await staffSignIn(SCHOOL, people.examsOfficer),
+  accountant: people.accountant && (await staffSignIn(SCHOOL, people.accountant)),
+  examsOfficer: people.examsOfficer && (await staffSignIn(SCHOOL, people.examsOfficer)),
 };
 const dir = fileURLToPath(new URL('../../.tangent-data/', import.meta.url));
 mkdirSync(dir, { recursive: true });
-writeFileSync(`${dir}app-sessions.json`, JSON.stringify(sessions, null, 1));
-console.log(`Signed in the parent, the class teacher, a student, a driver, the principal, the accountant and the exams officer of ${SCHOOL} for the app's tests.`);
+writeFileSync(`${dir}app-sessions${SCHOOL === 'sunrise-valley' ? '' : `.${SCHOOL}`}.json`, JSON.stringify(sessions, null, 1));
+console.log(`Signed in for the app's tests at ${SCHOOL}: ${Object.keys(sessions).slice(3).filter((k) => sessions[k]).join(', ')}.`);

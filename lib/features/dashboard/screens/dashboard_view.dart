@@ -384,6 +384,7 @@ List<Widget> homeSections(HomeSnapshot data, {bool parent = false, List<Widget>?
       'dueStack' || 'homework' || 'events' => 'due',
       'attendance' || 'nextExam' => 'stats',
       'notices' => 'notices',
+      'learning' || 'dailyReport' || 'diary' || 'menuToday' => 'day',
       _ => null,
     };
     if (group == null || (only != null && !only.contains(group)) || !done.add(group)) continue;
@@ -398,6 +399,8 @@ List<Widget> homeSections(HomeSnapshot data, {bool parent = false, List<Widget>?
             ..add(const SizedBox(height: 12))
             ..add(StatsRow(data: data, attendance: attendance, exam: exam));
         }
+      case 'day':
+        if (data.day.isNotEmpty) out.add(DayCard(lines: data.day));
       case 'notices':
         if (data.notices.isNotEmpty && SchoolConfig.has('notices')) out.add(NoticesCard(notices: data.notices.take(3).toList()));
     }
@@ -480,6 +483,7 @@ class _ParentBody extends StatelessWidget {
           const Padding(padding: EdgeInsets.only(top: 24), child: Rise(index: 4, child: HomeWelcome()))
         else ...[
           Rise(index: 4, child: NeedsYou(data: data)),
+          if (data.day.isNotEmpty) Rise(index: 5, child: DayCard(lines: data.day)),
           Rise(index: 5, child: ComingUp(items: data.upcoming)),
         ],
         Rise(index: 6, child: SiblingRow(data: data)),
@@ -562,7 +566,7 @@ class _WideBody extends StatelessWidget {
                 const HomeWelcome(),
               ] else ...[
                 NowCard(data: data, scrub: scrub, large: true),
-                ...homeSections(data, parent: parent, only: const {'due', 'notices'}),
+                ...homeSections(data, parent: parent, only: const {'due', 'day', 'notices'}),
               ],
             ],
           ),

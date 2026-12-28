@@ -49,10 +49,10 @@ void main() {
     AppLocale.apply('en');
   });
 
-  test('a class reads as the school writes it, its section added only when the name lacks it', () {
+  test('a class reads as the school writes it: the one division of LKG is not “LKG A”', () {
     SchoolClass cls(String name, String section) => SchoolClass(id: 'c', name: name, section: section, classTeacherId: '', room: '', studentIds: const []);
     expect(cls('8 A', 'A').label, '8 A');
-    expect(cls('8', 'A').label, '8 A');
+    expect(cls('LKG', 'A').label, 'LKG');
     expect(cls('Year 7 Blue', '').label, 'Year 7 Blue');
   });
 

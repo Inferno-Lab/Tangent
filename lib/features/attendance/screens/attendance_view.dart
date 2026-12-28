@@ -149,7 +149,7 @@ class _Body extends StatelessWidget {
         Rise(
           index: 1,
           child: Text(
-            'attendance.summary_line'.trp({
+            (SchoolConfig.marksLate || s.lateCount > 0 ? 'attendance.summary_late' : 'attendance.summary_line').trp({
                   'p': '${s.present}',
                   'a': '${s.absent}',
                   'l': '${s.lateCount}',
@@ -176,10 +176,11 @@ class _Body extends StatelessWidget {
                 tile: const _Tile(status: AttendanceStatus.absent, small: true),
                 label: 'attendance.absent'.tr,
               ),
-              _Legend(
-                tile: const _Tile(status: AttendanceStatus.lateArrival, small: true),
-                label: 'attendance.late'.tr,
-              ),
+              if (SchoolConfig.marksLate || s.lateCount > 0)
+                _Legend(
+                  tile: const _Tile(status: AttendanceStatus.lateArrival, small: true),
+                  label: 'attendance.late'.tr,
+                ),
               _Legend(
                 tile: const _Tile(status: AttendanceStatus.holiday, small: true),
                 label: 'attendance.holiday'.tr,
@@ -609,6 +610,7 @@ class AttendanceDaySheet extends StatelessWidget {
     final c = context.app;
     final absent = day.status == AttendanceStatus.absent;
     final leave = controller.leaveFor(day.date);
+    final explains = leave == null && Get.find<AuthService>().asksLeave;
     final missed = absent ? controller.classesOn(day.date) : const <PeriodSlot>[];
     final name = controller.student?.name.split(' ').first ?? '';
     return SheetBody(
@@ -683,7 +685,7 @@ class AttendanceDaySheet extends StatelessWidget {
           ],
           const SizedBox(height: 24),
           // Asking for notes goes through chat, so it is offered only where the school has chat.
-          if (absent && (SchoolConfig.has('chat') || leave == null))
+          if (absent && (SchoolConfig.has('chat') || explains))
             Row(
               children: [
                 if (SchoolConfig.has('chat'))
@@ -698,7 +700,7 @@ class AttendanceDaySheet extends StatelessWidget {
                       },
                     ),
                   ),
-                if (leave == null) ...[
+                if (explains) ...[
                   if (SchoolConfig.has('chat')) const SizedBox(width: 10),
                   Expanded(
                     flex: 13,

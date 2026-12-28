@@ -34,7 +34,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadAppFonts);
 
-  for (final role in [UserRole.parent, UserRole.teacher, UserRole.student, UserRole.driver]) {
+  for (final role in [UserRole.parent, UserRole.teacher, UserRole.student, UserRole.driver].where(inApp)) {
     for (final size in _sizes.entries) {
       testWidgets('${role.name} screens render on ${size.key}', (tester) async {
         await bootLive();

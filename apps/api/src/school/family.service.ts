@@ -14,7 +14,7 @@ import { LibraryService } from './library.service.js';
 import { ChatService, type ChatSender } from './chat.service.js';
 import { NoticesService } from './notices.service.js';
 import { BirthdaysService } from './birthdays.service.js';
-import { AuditService, SettingsService, announceApproval, checkLeaveClash, classScope, mayTeach } from './support.js';
+import { AuditService, SettingsService, announceApproval, checkLeaveClash, classReach, classScope, classStaff, classesOf, mayTeach } from './support.js';
 import { BUS_CREW_SQL, TransportService } from './transport.service.js';
 
 const key = (subjectId: string) => subjectId.replace(/^sub_/, '');
@@ -71,7 +71,8 @@ export class FamilyService {
     // A teacher can be a parent at the same school: their children come with their account either way.
     guardianIds = (await t.pool.query<{ id: string }>('select id from guardians where user_id = $1', [u.id])).rows.map((g) => g.id);
     if (guardianIds.length) {
-      children = (await t.pool.query<{ student_id: string }>('select distinct student_id from student_guardians where guardian_id = any($1)', [guardianIds])).rows.map((r) => r.student_id);
+      // The eldest first, then by name: the app opens on the first child, so the order may not be the database's own.
+      children = (await t.pool.query<{ id: string }>('select s.id from students s left join classes c on c.id = s.class_id where s.id in (select student_id from student_guardians where guardian_id = any($1)) order by c.grade desc nulls last, s.name, s.id', [guardianIds])).rows.map((r) => r.id);
     }
     const drives = u.kind === 'staff' && !!(await t.pool.query(BUS_CREW_SQL, [u.id])).rowCount;
     return { id: u.id, kind: u.kind, role: u.kind === 'guardian' ? 'parent' : drives ? 'driver' : 'teacher', name: u.name, phone: u.phone, email: u.email, children, guardianIds, perms: user.permissions };
@@ -85,22 +86,21 @@ export class FamilyService {
   /** Staff see a student when their role reads students, or when they teach the student's class or drive their bus. */
   async mayStudent(w: Who, studentId: string, t: TenantCtx): Promise<void> {
     if (w.children.includes(studentId)) return;
-    if (w.kind === 'staff' && w.perms.includes('students.read') && w.perms.includes('classes.all')) return;
     if (w.kind === 'staff' && (await t.pool.query(
       `select 1 from students s where s.id = $1 and (s.class_id = any($3)
-         or s.id in (select a.student_id from transport_assignments a join transport_routes r on r.id = a.route_id where r.driver_user_id = $2 or r.attendant_user_id = $2))`, [studentId, w.id, await this.taught(t, w.id)])).rowCount) return;
+         or s.id in (select a.student_id from transport_assignments a join transport_routes r on r.id = a.route_id where r.driver_user_id = $2 or r.attendant_user_id = $2))`, [studentId, w.id, await this.taught(t, w)])).rowCount) return;
     throw forbidden('That student is not yours to look at.');
   }
 
   /** The classes a member of staff works with (support.ts `classScope`, the one rule for it). */
-  private async taught(t: TenantCtx, userId: string): Promise<string[]> {
-    return (await classScope(t, { id: userId, permissions: [] })) ?? [];
+  private taught(t: TenantCtx, w: Who): Promise<string[]> {
+    return classesOf(t, { id: w.id, permissions: w.perms });
   }
 
   private async mayClass(t: TenantCtx, w: Who, classId: string): Promise<void> {
     // Staff see the classes they teach (or every class with classes.all), never another teacher's.
     if (w.kind === 'staff') {
-      if (w.perms.includes('classes.all') || (await this.taught(t, w.id)).includes(classId)) return;
+      if ((await this.taught(t, w)).includes(classId)) return;
       throw forbidden('That class is not yours to look at.');
     }
     const r = await t.pool.query('select 1 from students where class_id = $1 and id = any($2) limit 1', [classId, w.children]);
@@ -294,9 +294,6 @@ export class FamilyService {
   async studentsIn(t: TenantCtx, user: AuthedUser, classId: string) {
     const w = await this.who(t, user);
     await this.mayClass(t, w, classId);
-    if (w.kind === 'staff' && !(w.perms.includes('students.read') && w.perms.includes('classes.all')) && !(await this.taught(t, w.id)).includes(classId)) {
-      throw forbidden('That class is not yours to look at.');
-    }
     const { rows } = await t.pool.query(`${this.studentSql} where s.class_id = $1 and s.status = 'active' order by s.roll_no, s.name`, [classId]);
     const own = await this.appFields(t);
     const list = rows.map((r) => this.studentJson(w, r, own));
@@ -339,8 +336,8 @@ export class FamilyService {
   /** Staff contact details reach other staff only: families and students reach the school through the office and chat. */
   private async teacherJson(t: TenantCtx, rows: { id: string; name: string; email: string | null; phone: string | null; subject: string | null }[], contact: boolean) {
     const ids = rows.map((r) => r.id);
-    const cls = await t.pool.query<{ t: string; c: string }>(
-      `select class_teacher_id t, id c from classes where class_teacher_id = any($1) union select distinct teacher_id, class_id from live_slots where teacher_id = any($1)`, [ids]);
+    // What they teach or look after, not everything a role with every class opens to them.
+    const cls = await t.pool.query<{ t: string; c: string }>(`select user_id t, class_id c from (${classReach('$2')}) r where user_id = any($1)`, [ids, schoolToday()]);
     return rows.map((r) => ({ id: r.id, userId: r.id, name: r.name, subject: r.subject ?? '', email: contact ? r.email ?? '' : '', phone: contact ? r.phone ?? '' : '', avatarUrl: '', classIds: cls.rows.filter((c) => c.t === r.id).map((c) => c.c) }));
   }
 
@@ -361,32 +358,56 @@ export class FamilyService {
     return (await this.teacherJson(t, rows.map((r) => ({ ...r, subject: r.subject ? key(r.subject) : null })), user.id === id || (await this.readsStaffContacts(t, user))))[0]!;
   }
 
-  async classesForTeacher(t: TenantCtx, id: string) {
-    // Their classes, and today the class of any lesson they cover for an absent colleague.
-    const ids = (await t.pool.query<{ c: string }>(
-      `select id c from classes where class_teacher_id = $1 union select distinct class_id from live_slots where teacher_id = $1 or cover_teacher_id = $1
-       union select x.class_id from substitutions s join live_slots x on x.id = s.slot_id where s.teacher_id = $1 and s.date = $2`, [id, schoolToday()])).rows.map((r) => r.c);
-    return Promise.all(ids.map((c) => this.classJson(t, c)));
+  /** The signed-in teacher's own classes (support.ts `classScope`): nobody asks for someone else's. */
+  async classesForTeacher(t: TenantCtx, user: AuthedUser, id: string) {
+    const w = await this.who(t, user);
+    if (w.kind !== 'staff' || w.id !== id) throw forbidden('Those classes are not yours to look at.');
+    return Promise.all((await this.taught(t, w)).map((c) => this.classJson(t, c)));
+  }
+
+  /**
+   * A teacher's Home in one answer: each class they work with, its children, today's register, its lessons, the homework they set
+   * there and how many marks are in for their subject. A module the school lacks, or a part their role may not read, is empty.
+   */
+  async teachDay(t: TenantCtx, user: AuthedUser) {
+    const classes = await this.classesForTeacher(t, user, user.id);
+    const { modules } = await this.settings.effective(t);
+    const { subject } = await this.teacher(t, user, user.id);
+    const out = [];
+    for (const c of classes) {
+      const students = await this.studentsIn(t, user, c.id);
+      const [timetable, attendance, homework, marks] = await Promise.all([
+        modules.includes('timetable') ? this.timetable(t, user, c.id) : [],
+        modules.includes('attendance') ? this.today(t, user, students.map((s) => s.id)) : {},
+        modules.includes('homework') ? this.homework(t, user, c.id).then((all) => all.filter((h) => h.teacherId === user.id)) : [],
+        modules.includes('exams') && user.permissions.includes('exams.read') ? this.marksDraft(t, user, c.id, subject).then((m) => Object.keys(m.marks).length) : 0,
+      ]);
+      out.push({ class: c, students, timetable, attendance, homework, marks });
+    }
+    return out;
   }
 
   // Attendance
 
   async attendanceOf(t: TenantCtx, user: AuthedUser, studentId: string) {
     await this.mayStudent(await this.who(t, user), studentId, t);
-    const { rows } = await t.pool.query<{ date: string; status: AttendanceStatus; code: string | null }>(
-      `select d.date::text date, d.status, d.code from attendance_days d where d.student_id = $1 and d.date >= $2 order by d.date`, [studentId, addDays(schoolToday(), -120)]);
+    const { rows } = await t.pool.query<{ date: string; status: AttendanceStatus; code: string | null; on_leave: boolean }>(
+      `select d.date::text date, d.status, d.code, exists (select 1 from approvals a where a.kind = 'leave' and a.status = 'approved' and a.payload->>'studentId' = $1
+         and d.date between (a.payload->>'from')::date and (a.payload->>'to')::date) on_leave from attendance_days d where d.student_id = $1 and d.date >= $2 order by d.date`, [studentId, addDays(schoolToday(), -120)]);
     // The app draws each day by what the mark means and names it the school's way.
     const used = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []);
     const name = (r: { status: string; code: string | null }) => { const m = used.find((x) => x.key === (r.code ?? r.status)) ?? used.find((x) => x.meaning === r.status); return m ? itemName(m) : ''; };
-    return rows.map((r) => ({ studentId, date: r.date, status: r.status, label: name(r) }));
+    return rows.map((r) => ({ studentId, date: r.date, status: r.status, 
+      // A school with no leave mark writes approved leave as absent: the family reads that the leave was approved.
+      label: r.status === 'absent' && r.on_leave ? tx('Leave approved') : name(r) }));
   }
 
   async today(t: TenantCtx, user: AuthedUser, students: string[]) {
     const w = await this.who(t, user);
     if (w.kind !== 'staff') students = students.filter((s) => w.children.includes(s));
-    else if (!w.perms.includes('classes.all')) {
-      // Staff read only the children of the classes they teach.
-      const taught = await this.taught(t, w.id);
+    else {
+      // Staff read only the children of the classes they work with.
+      const taught = await this.taught(t, w);
       students = (await t.pool.query<{ id: string }>('select id from students where id = any($1) and class_id = any($2)', [students, taught])).rows.map((r) => r.id);
     }
     const { rows } = await t.pool.query<{ student_id: string; status: string }>(
@@ -398,7 +419,7 @@ export class FamilyService {
   async rollCall(t: TenantCtx, user: AuthedUser, classId: string, date: string) {
     if (!user.permissions.includes('attendance.mark')) throw forbidden('You are not allowed to mark attendance.');
     await mayTeach(t, user, classId);
-    return this.attendance.day(t, classId, date);
+    return this.attendance.day(t, classId, date, undefined, user);
   }
 
   /** A class's periods on a day, for the teacher marking the one they teach. */
@@ -593,7 +614,8 @@ export class FamilyService {
   /** The subjects this person may set homework for in a class (null: any the class takes), as the school's homework.setBy says. */
   async homeworkSubjects(t: TenantCtx, user: AuthedUser, classId: string) {
     await this.mayClass(t, await this.who(t, user), classId);
-    return { subjects: (await this.learning.homeworkSubjects(t, user, classId))?.map((s) => s.replace(/^sub_/, '')) ?? null };
+    const takes = (await t.pool.query<{ id: string }>('select ct.subject_id id from class_takes ct join subjects s on s.id = ct.subject_id where ct.class_id = $1 order by s.name', [classId])).rows;
+    return { subjects: (await this.learning.homeworkSubjects(t, user, classId))?.map((s) => s.replace(/^sub_/, '')) ?? null, takes: takes.map((s) => key(s.id)) };
   }
 
   /** The subject homework is for: the one named (learning checks it is one this person may set), else their one subject in the class. */
@@ -1018,17 +1040,22 @@ export class FamilyService {
   async contacts(t: TenantCtx, user: AuthedUser) {
     const w = await this.who(t, user);
     if (w.kind === 'staff') return [];
-    const { rows } = await t.pool.query<{ id: string; name: string; subject: string | null; class_teacher: boolean }>(
+    const { rows } = await t.pool.query<{ id: string; name: string; subject: string | null; subject_id: string | null; class_teacher: boolean }>(
       // The lessons the child is in (not the other half of a split class), by whoever takes them now: a long cover stands in for the teacher.
       `with mine as (select distinct ss.student_id, ls.subject_id, coalesce(ls.cover_teacher_id, ls.teacher_id) teacher_id from slot_students ss join live_slots ls on ls.id = ss.slot_id where ss.student_id = any($1))
-       select u.id, u.name, max(sub.name) subject, bool_or(c.class_teacher_id = u.id) class_teacher from students s join classes c on c.id = s.class_id
+       select u.id, u.name, max(sub.name) subject, (array_agg(sub.id order by sub.name desc nulls last))[1] subject_id, bool_or(c.class_teacher_id = u.id) class_teacher from students s join classes c on c.id = s.class_id
        join users u on u.kind = 'staff' and u.status = 'active' and (u.id = c.class_teacher_id or u.id in (select m.teacher_id from mine m where m.student_id = s.id))
        left join mine m on m.student_id = s.id and m.teacher_id = u.id left join subjects sub on sub.id = m.subject_id
        where s.id = any($1) group by u.id, u.name order by bool_or(c.class_teacher_id = u.id) desc, u.name`, [w.children.length ? w.children : ['none']]);
     // The school's rule for who families (or students) may write to: class teachers, subject teachers, or both.
     const may = await this.settings.value<string[]>(t, w.kind === 'student' ? 'chat.studentsWriteTo' : 'chat.familiesWriteTo', ['classTeacher', 'subjectTeachers']);
-    return rows.filter((r) => (r.class_teacher && may.includes('classTeacher')) || (!!r.subject && may.includes('subjectTeachers')))
-      .map((r) => ({ id: r.id, name: r.name, subject: r.subject ?? '', classTeacher: r.class_teacher }));
+    const theirs = rows.filter((r) => (r.class_teacher && may.includes('classTeacher')) || (!!r.subject && may.includes('subjectTeachers')))
+      .map((r) => ({ id: r.id, name: r.name, subject: r.subject ?? '', subjectId: r.subject_id ? key(r.subject_id) : '', classTeacher: r.class_teacher }));
+    if (!may.includes('anyTeacher') || !w.children.length) return theirs;
+    // Everyone who takes the child's class, however the school shares its classes: a preschool's teachers have no timetable to be found in.
+    const classes = (await t.pool.query<{ id: string }>('select distinct class_id id from students where id = any($1)', [w.children])).rows.map((r) => r.id);
+    const more = new Map((await classStaff(t, classes, 'attendance.mark')).filter((s) => !theirs.some((x) => x.id === s.id)).map((s) => [s.id, { id: s.id, name: s.name, subject: '', subjectId: '', classTeacher: false }]));
+    return [...theirs, ...more.values()];
   }
 
   async startThread(t: TenantCtx, user: AuthedUser, teacherId: string) {
@@ -1101,8 +1128,11 @@ export class FamilyService {
   /** Shared albums the family may see, with photo links valid for a few minutes and consent respected. */
   async gallery(t: TenantCtx, user: AuthedUser) {
     const w = await this.who(t, user);
-    const classes = w.kind === 'staff' ? undefined : (await t.pool.query<{ class_id: string }>('select distinct class_id from students where id = any($1)', [w.children])).rows.map((r) => r.class_id);
-    const albums = (await this.gallerySvc.albums(t, classes)).filter((a) => a.published);
+    // Whoever adds to the gallery also sees the albums not shared yet: their classes', or every one for someone who shares them.
+    const shares = w.kind === 'staff' && user.permissions.includes('gallery.publish');
+    const adds = shares || (w.kind === 'staff' && user.permissions.includes('gallery.write'));
+    const scope = w.kind === 'staff' ? (adds && !shares ? await classScope(t, user) : null) : (await t.pool.query<{ class_id: string }>('select distinct class_id from students where id = any($1)', [w.children])).rows.map((r) => r.class_id);
+    const albums = (await this.gallerySvc.albums(t, scope, adds)).filter((a) => a.published || adds);
     const cfg = await this.settings.effective(t);
     // Each album under the school's own academic year (they start in any month).
     const years = (await t.pool.query<{ label: string; s: string; e: string }>('select label, starts_on::text s, ends_on::text e from academic_years')).rows;
@@ -1110,12 +1140,13 @@ export class FamilyService {
     for (const a of albums) {
       const photos = await this.gallerySvc.photos(t, a.id, w.kind !== 'staff');
       const shown = [];
-      for (const p of photos) shown.push({ id: p.id, url: await this.files.url(t, user, p.id).catch(() => ''), thumbUrl: await this.files.thumbUrl(t, user, p).catch(() => ''), caption: p.name.replace(/\.[^.]+$/, ''), tagged: p.students.map((s) => s.id) });
+      for (const p of photos) shown.push({ id: p.id, url: await this.files.url(t, user, p.id).catch(() => ''), thumbUrl: await this.files.thumbUrl(t, user, p).catch(() => ''), caption: p.name.replace(/\.[^.]+$/, ''), video: p.mime.startsWith('video/'), tagged: p.students.map((s) => s.id) });
       const day = a.createdAt.slice(0, 10);
       out.push({ id: a.id, title: a.title, date: a.createdAt, blurb: a.className ?? tx('Whole school'), photos: shown.filter((p) => p.url), downloads: cfg.features.includes('gallery.downloads'),
+        shared: a.published, classId: a.classId, mayAdd: shares || (adds && !a.published), mayShare: shares,
         yearLabel: years.find((y) => y.s <= day && day <= y.e)?.label ?? '' });
     }
-    return out.filter((a) => a.photos.length);
+    return out.filter((a) => a.photos.length || a.mayAdd);
   }
 
   private async leaveReasons(t: TenantCtx): Promise<ListItem[]> {
@@ -1227,7 +1258,8 @@ export class FamilyService {
   async requests(t: TenantCtx, user: AuthedUser) {
     const w = await this.who(t, user);
     if (w.kind !== 'staff' || !(await this.settings.value<boolean>(t, 'approvals.inApp', true))) return [];
-    const rows = await this.approvals.list(t, { id: user.id, name: user.name, permissions: user.permissions }, 'waiting');
+    // One's own request, decided alone, takes the password: that is done in the admin.
+    const rows = (await this.approvals.list(t, { id: user.id, name: user.name, permissions: user.permissions }, 'waiting')).filter((r) => !r.alone);
     const ids = rows.flatMap((r) => r.fileIds ?? []);
     const names = new Map(ids.length ? (await t.pool.query<{ id: string; name: string }>('select id, name from files where id = any($1) and deleted_at is null', [ids])).rows.map((f) => [f.id, f.name]) : []);
     return rows.map((r) => ({ ...r, files: (r.fileIds ?? []).filter((x) => names.has(x)).map((x) => ({ id: x, name: names.get(x)! })) }));

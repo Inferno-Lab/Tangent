@@ -8,7 +8,7 @@ import { AuthController, ConsoleAuth } from './auth.js';
 import { ConsoleAuthGuard, Db } from './core.js';
 import { ENV, type Env } from './env.js';
 import { Admin, Bootstrap, Health, OpsController, PolicyController, Support } from './ops.js';
-import { Policy, RoleTemplates, RoleTemplatesController } from './policy.js';
+import { Policy, RoleTemplates, RoleTemplatesController, SchoolTypes, SchoolTypesController } from './policy.js';
 import { Blueprints, Provisioner } from './provisioning/provisioner.js';
 import { Releases, ReleasesController } from './releases.js';
 import { Sandbox, SandboxController } from './sandbox.js';
@@ -52,10 +52,10 @@ export class ConsoleModule {
     const pools = shared?.pools ?? new PoolManager({ maxPools: env.TENANT_MAX_POOLS, perPool: env.TENANT_PER_POOL });
     return {
       module: ConsoleModule,
-      controllers: [AuthController, SandboxController, SchoolsController, WizardController, ActionsController, ReleasesController, PolicyController, RoleTemplatesController, OpsController, ComplianceController, ErrorsController, BackupsController, DrillsController, ConfigController, MigrationController, IntegrationsController, SchoolDataController, LanguagesController, VaultController, CockpitController, SalesController],
+      controllers: [AuthController, SandboxController, SchoolsController, WizardController, ActionsController, ReleasesController, PolicyController, RoleTemplatesController, SchoolTypesController, OpsController, ComplianceController, ErrorsController, BackupsController, DrillsController, ConfigController, MigrationController, IntegrationsController, SchoolDataController, LanguagesController, VaultController, CockpitController, SalesController],
       providers: [
         { provide: ENV, useValue: env }, { provide: REGISTRY, useValue: registry }, { provide: POOLS, useValue: pools }, { provide: OWNS, useValue: !shared }, Shutdown,
-        Db, Sandbox, ConsoleAuth, Policy, RoleTemplates, Blueprints, Provisioner, Schools, Wizard, Builds, Actions, Releases, Health, Support, Admin, Bootstrap, Compliance, ErrorBook, Backups, ConfigService, Migration, PlatformHub, Integrations, SchoolData, Languages, Vault, Cockpit, Sales,
+        Db, Sandbox, ConsoleAuth, Policy, RoleTemplates, SchoolTypes, Blueprints, Provisioner, Schools, Wizard, Builds, Actions, Releases, Health, Support, Admin, Bootstrap, Compliance, ErrorBook, Backups, ConfigService, Migration, PlatformHub, Integrations, SchoolData, Languages, Vault, Cockpit, Sales,
         { provide: APP_GUARD, useClass: ConsoleAuthGuard },
         { provide: APP_FILTER, useClass: ApiExceptionFilter },
       ],

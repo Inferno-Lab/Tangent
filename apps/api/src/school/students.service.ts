@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { nextNumber, commitImport, newId, previewImport, xlsx } from '@tangent/db';
-import { signInSteps, fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentFilter, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput, checkCustom, shownFields, type CustomFieldsSetting, type CustomValues, presentSql, attendancePct } from '@tangent/contracts';
+import { signInSteps, fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentFilter, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput, checkCustom, shownFields, type CustomFieldsSetting, type CustomValues, presentSql, attendancePct, papersHeld, itemName, type StudentPaper } from '@tangent/contracts';
 import { maskPhone } from '@tangent/security';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { keep, leaveWhen } from './approval-text.js';
@@ -9,6 +9,7 @@ import { AuditService, Messenger, SettingsService, checkLeaveClash } from './sup
 import { LearningService } from './learning.service.js';
 import { leaveOnRegister } from './attendance.service.js';
 import { SIBLINGS_SQL, billJoiner, reprice } from './billing.js';
+import { claimFiles } from './files.service.js';
 
 const FEE_HORIZON_DAYS = 30;
 
@@ -233,8 +234,10 @@ export class StudentsService {
       this.activity(t, id, has.fees),
       t.pool.query<{ phone: string | null; email: string | null; last_login_at: Date | null }>('select u.phone, u.email, u.last_login_at from students s join users u on u.id = s.user_id where s.id = $1', [id]),
     ]);
-    const extra = (await t.pool.query<{ gender: StudentDetail['gender']; status: string; left_on: string | null; reason: string | null; kind: LeavingKind | null; transfer_to: string | null; custom: StudentDetail['custom']; address_parts: StudentDetail['addressParts']; given_name: string | null; family_name: string | null; name_local: string | null; fee_category: string | null }>(
-      'select gender, status, left_on::text, leaving_reason reason, leaving_kind kind, transfer_to, custom, address_parts, given_name, family_name, name_local, fee_category from students where id = $1', [id])).rows[0];
+    const extra = (await t.pool.query<{ papers: Record<string, string>; kept: Record<string, string>; gender: StudentDetail['gender']; status: string; left_on: string | null; reason: string | null; kind: LeavingKind | null; transfer_to: string | null; custom: StudentDetail['custom']; address_parts: StudentDetail['addressParts']; given_name: string | null; family_name: string | null; name_local: string | null; fee_category: string | null }>(
+      `select gender, status, left_on::text, leaving_reason reason, leaving_kind kind, transfer_to, custom, address_parts, given_name, family_name, name_local, fee_category, papers,
+        (select coalesce(jsonb_object_agg(f.doc, f.day), '{}') from (select doc, min(created_at)::date::text as day from files where kind = 'student_document' and owner_id = $1 and doc <> '' and deleted_at is null and status not in ('uploading', 'infected') group by doc) f) kept
+        from students where id = $1`, [id])).rows[0];
     const acc = account.rows[0];
     const guardians = await this.guardians(t, id);
     const [siblings, history] = await Promise.all([this.siblings(t, id),
@@ -250,7 +253,7 @@ export class StudentsService {
         homework: has.homework ? { onTime: Number(hw.rows[0]!.on_time), total: Number(hw.rows[0]!.total) } : { onTime: 0, total: 0 }, libraryOut: has.library ? Number(lib.rows[0]!.n) : 0,
       },
       chips: { house: r.house }, recentActivity: acts, roll24: has.attendance ? roll24 : roll24.map(() => null),
-      gender: extra?.gender ?? null, custom: extra?.custom ?? {}, addressParts: has.contacts ? extra?.address_parts ?? {} : {},
+      gender: extra?.gender ?? null, custom: extra?.custom ?? {}, papers: { ...extra?.kept, ...extra?.papers }, addressParts: has.contacts ? extra?.address_parts ?? {} : {},
       guardians: has.contacts ? guardians : guardians.map((g) => ({ ...g, phone: '', email: '', custom: {} })),
       givenName: extra?.given_name ?? null, familyName: extra?.family_name ?? null, nameLocal: extra?.name_local ?? null, feeCategory: extra?.fee_category ?? null,
       left: extra?.status === 'left' && extra.left_on ? { on: extra.left_on, reason: extra.reason ?? '', kind: extra.kind ?? 'withdrawn', transferTo: extra.transfer_to } : null,
@@ -293,7 +296,13 @@ export class StudentsService {
     return { phone: rows[0].phone, email: rows[0].email };
   }
 
-  /** The fields the school requires beyond the always-needed ones (console: students.required), checked on add and edit. */
+  /** What the school's form must have filled in: what it needs, less what it leaves out (students.off wins). */
+  private async needed(t: TenantCtx): Promise<string[]> {
+    const off = await this.settings.value<string[]>(t, 'students.off', []);
+    return (await this.settings.value<string[]>(t, 'students.required', [])).filter((k) => !off.includes(k));
+  }
+
+  /** The fields the school requires beyond the always-needed ones (students.required), checked on add and edit. */
   private async required(t: TenantCtx, body: StudentPatch): Promise<void> {
     // An address typed in the country's parts is checked and written as one line too (§3.3.5).
     if (body.addressParts) {
@@ -302,9 +311,8 @@ export class StudentsService {
       if (Object.keys(bad).length) throw new ApiError('validation', 'Check the address.', { fields: Object.fromEntries(Object.entries(bad).map(([k, m]) => [`address.${k}`, m])) });
       body.address = joinAddress(format, body.addressParts);
     }
-    const need = await this.settings.value<string[]>(t, 'students.required', []);
-    const missing = need.filter((k) => k in body ? !String((body as Record<string, unknown>)[k] ?? '').trim() : false);
-    if (missing.length) throw new ApiError('validation', 'Fill in the fields your school keeps for every student.', { fields: Object.fromEntries(missing.map((k) => [k, tx('Your school needs this.')])) });
+    const missing = (await this.needed(t)).filter((k) => k in body ? !String((body as Record<string, unknown>)[k] ?? '').trim() : false);
+    if (missing.length) throw new ApiError('validation', 'Fill in the fields your school keeps for every student.', { fields: Object.fromEntries(missing.map((k) => [k === 'second' ? 'second.name' : k, tx('Your school needs this.')])) });
     // A fee category is one of the school's (fees.categories), kept by its key.
     if (body.feeCategory) {
       const key = listKey(await this.settings.value<ListItem[]>(t, 'fees.categories', []), body.feeCategory);
@@ -321,18 +329,27 @@ export class StudentsService {
     }
   }
 
-  async create(t: TenantCtx, body: StudentCreate, user: { id: string; name: string; permissions: readonly string[] }): Promise<StudentDetail> {
+  /**
+   * Adds a student: their record, their guardians with an app account each, and the papers that came with them. `held` is what
+   * their application already brought (by document, with the day), `from` whose files become theirs.
+   */
+  async create(t: TenantCtx, body: StudentCreate, user: { id: string; name: string; permissions: readonly string[] }, held: Record<string, string> = {}, from?: string): Promise<StudentDetail> {
     // Given and family names, when typed, make the full name; the parts are kept for the register and the second script beside it.
     if (body.givenName && body.familyName) body.name = composeName(body.givenName, body.familyName, await this.settings.value(t, 'people.nameOrder', 'given-family'));
     const name = body.name ?? '';
-    const need = await this.settings.value<string[]>(t, 'students.required', []);
-    const checked = { ...Object.fromEntries(need.map((k) => [k, (body as Record<string, unknown>)[k] ?? ''])), gender: body.gender, bloodGroup: body.bloodGroup, addressParts: body.addressParts, feeCategory: body.feeCategory } as StudentPatch;
+    const checked = { ...Object.fromEntries((await this.needed(t)).map((k) => [k, (body as Record<string, unknown>)[k === 'photo' ? 'photoId' : k] ?? ''])), gender: body.gender, bloodGroup: body.bloodGroup, addressParts: body.addressParts, feeCategory: body.feeCategory } as StudentPatch;
     await this.required(t, checked);
     body.feeCategory = checked.feeCategory;
     body.gender = checked.gender;
     body.bloodGroup = checked.bloodGroup;
     if (checked.addressParts) body.address = checked.address;
     const custom = await this.settings.custom(t, 'student', body.custom ?? {}, true);
+    const list = await this.settings.value<StudentPaper[]>(t, 'students.documents', []);
+    const files = (await t.pool.query<{ id: string; doc: string }>("select id, doc from files where kind = 'student_document' and deleted_at is null and status not in ('uploading', 'infected') and (owner_id = $1 or (id = any($2) and owner_id = $3))",
+      [from ?? '', (body.files ?? []).map((f) => f.fileId), `new:${user.id}`])).rows.map((f) => ({ id: f.id, doc: body.files?.find((x) => x.fileId === f.id)?.doc || f.doc }));
+    const papers = papersHeld(list, held, Object.fromEntries(files.filter((f) => f.doc).map((f) => [f.doc, schoolToday()])), Object.fromEntries(Object.entries(body.papers ?? {}).map(([k, on]) => [k, on ? schoolToday() : null])));
+    const short = list.filter((d) => d.needed && !papers[d.key]);
+    if (short.length) throw new ApiError('validation', tx('Add the documents your school needs: {names}.', { names: short.map((d) => itemName(d)).join(', ') }), { fields: Object.fromEntries(short.map((d) => [`papers.${d.key}`, tx('Your school needs this.')])) });
     if (body.admissionNo && (await t.pool.query('select 1 from students where lower(admission_no) = lower($1)', [body.admissionNo])).rowCount) {
       throw new ApiError('validation', 'Another student has that admission number.', { fields: { admissionNo: 'Already used.' } });
     }
@@ -368,10 +385,15 @@ export class StudentsService {
     try {
       await client.query('begin');
       const admissionNo = body.admissionNo || (await nextNumber(client, { pattern, start, day: schoolToday(), ay, table: 'students', column: 'admission_no' }));
-      await client.query(`insert into students (id, admission_no, name, class_id, roll_no, dob, blood_group, address, gender, house, admitted_on, custom, address_parts, given_name, family_name, name_local, fee_category)
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+      await client.query(`insert into students (id, admission_no, name, class_id, roll_no, dob, blood_group, address, gender, house, admitted_on, custom, address_parts, given_name, family_name, name_local, fee_category, papers)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
         [id, admissionNo, name, body.classId, roll, body.dob, body.bloodGroup ?? null, body.address || null, body.gender ?? null, body.house || null, schoolToday(), JSON.stringify(custom), JSON.stringify(body.addressParts ?? {}),
-          body.givenName || null, body.familyName || null, body.nameLocal || null, body.feeCategory || null]);
+          body.givenName || null, body.familyName || null, body.nameLocal || null, body.feeCategory || null, JSON.stringify(papers)]);
+      // Its papers and photo become the student's.
+      await claimFiles(client, 'student_document', id, user.id, files.map((f) => f.id));
+      if (body.photoId) await claimFiles(client, 'student_photo', id, user.id, [body.photoId]);
+      if (from) await client.query("update files set owner_id = $2 where kind = 'student_document' and owner_id = $1", [from, id]);
+      for (const f of files) if (f.doc) await client.query('update files set doc = $2 where id = $1', [f.id, listKey(list, f.doc) ?? f.doc]);
       for (const parent of parents) {
         // One family, one guardian: a brother or sister joins the guardian who already has that phone number.
         let g = (await client.query<{ id: string; user_id: string | null }>(`select id, user_id from guardians where ${byPhone} limit 1`, [parent.phone])).rows[0];
@@ -403,7 +425,7 @@ export class StudentsService {
   }
 
   /** Changes a student's record. A new class keeps their history; the roll number follows if one is given. */
-  async update(t: TenantCtx, id: string, b: StudentPatch, user: { id: string; name: string; permissions: readonly string[] }): Promise<StudentDetail> {
+  async update(t: TenantCtx, id: string, { papers, ...b }: StudentPatch, user: { id: string; name: string; permissions: readonly string[] }): Promise<StudentDetail> {
     const was = (await t.pool.query<{ class_id: string }>("select class_id from students where id = $1 and status = 'active'", [id])).rows[0];
     if (!was) throw notFound('That student');
     if (b.givenName !== undefined || b.familyName !== undefined) {
@@ -418,9 +440,17 @@ export class StudentsService {
     if (b.admissionNo && (await t.pool.query('select 1 from students where lower(admission_no) = lower($1) and id <> $2', [b.admissionNo, id])).rowCount) {
       throw new ApiError('validation', 'Another student has that admission number.', { fields: { admissionNo: 'Already used.' } });
     }
+    if (papers) {
+      // Ticked: the school has seen it; unticked: it has not. A paper with a file is there whatever the tick says.
+      const list = await this.settings.value<StudentPaper[]>(t, 'students.documents', []);
+      const odd = Object.keys(papers).find((k) => papers[k] && !list.some((d) => d.key === k));
+      if (odd) throw new ApiError('validation', tx('“{name}” is not one of the documents your school asks for.', { name: odd }));
+      const [on, off] = [true, false].map((want) => Object.keys(papers).filter((k) => papers[k] === want));
+      await t.pool.query('update students set papers = $2::jsonb || (papers - $3::text[]) where id = $1', [id, JSON.stringify(Object.fromEntries(on!.map((k) => [k, schoolToday()]))), off]);
+    }
     if (custom) await t.pool.query('update students set custom = custom || $2::jsonb where id = $1', [id, JSON.stringify(custom)]);
     if (b.addressParts) await t.pool.query('update students set address_parts = $2 where id = $1', [id, JSON.stringify(b.addressParts)]);
-    const cols: Record<Exclude<keyof StudentPatch, 'custom' | 'addressParts'>, string> = {
+    const cols: Record<Exclude<keyof typeof b, 'custom' | 'addressParts'>, string> = {
       name: 'name', classId: 'class_id', rollNo: 'roll_no', dob: 'dob', gender: 'gender', house: 'house', admissionNo: 'admission_no', bloodGroup: 'blood_group', address: 'address',
       givenName: 'given_name', familyName: 'family_name', nameLocal: 'name_local', feeCategory: 'fee_category',
     };

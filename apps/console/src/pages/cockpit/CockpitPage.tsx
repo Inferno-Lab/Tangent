@@ -171,7 +171,7 @@ function Revenue() {
         <section className="card">
           <div className="ch"><h2>{t('console.cockpit_page.largest_schools')}</h2></div>
           {!v.top.length ? <EmptyNote icon="info" title={t('console.cockpit_page.no_paying_school')} body={t('console.cockpit_page.no_paying_school_body')} />
-            : <div className="vc" style={{ '--mc': 'minmax(0,1fr) 72px 76px' } as React.CSSProperties}>
+            : <div className="vc" style={{ '--mc': 'minmax(0,1fr) 56px 76px' } as React.CSSProperties}>
               <div className="mrow" style={{ minHeight: 28, border: 0, font: '600 12px/16px var(--fb)', color: 'var(--ink3)' }}><span>{t('console.cockpit_page.school')}</span><span className="r">{t('console.cockpit_page.students')}</span><span className="r">{t('console.cockpit_page.a_month')}</span></div>
               {v.top.slice(0, 3).map((s) => <div key={s.schoolId} className="mrow"><a className="cut" href={url(`/schools/${s.schoolId}`)} onClick={(e) => goSales(e, `/schools/${s.schoolId}`)} style={{ fontWeight: 650 }}>{s.name}</a><span className="r num">{fmtNumber(s.students)}</span><span className="r num">{m(s.amount)}</span></div>)}
             </div>}
@@ -298,7 +298,7 @@ function Costs({ say }: { say: Say }) {
   return (
     <>
       <div className="tgrow" style={{ justifyContent: 'space-between' }}>
-        <MonthField label={t('console.cockpit_page.month')} value={month} onChange={setMonth} />
+        <MonthField compact label={t('console.cockpit_page.month')} value={month} onChange={setMonth} />
         {app.can('billing.write') && <button className="btn" onClick={() => setEditing(!editing)}><Icon name="edit" />{editing ? t('console.cockpit_page.close_prices') : t('console.cockpit_page.prices_and_budget')}</button>}
       </div>
       {editing && <CostEditor settings={v.settings} currency={v.currency} onSaved={() => { setEditing(false); void qc.invalidateQueries({ queryKey: ['cockpit-costs'] }); say(t('console.cockpit_page.prices_saved')); }} />}

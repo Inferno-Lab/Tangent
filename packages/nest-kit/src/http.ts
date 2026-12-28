@@ -8,8 +8,8 @@ import { requestLanguage, schoolContext } from '@tangent/tenancy';
 
 /** Routes that take a school's files (a whole student list, a year of attendance as CSV): everything else keeps the small limit. */
 // Files sent inside JSON as base64: the wizard's logo (2 MB) in its drafts, review and launch, a signed agreement (5 MB), and
-// a connection's key file (512 KB, the Integrations page).
-const BIG_BODIES = /^\/v1\/(students\/import|moving-in\/uploads)$|^\/console\/v1\/schools\/:id\/(import\/(preview|commit)|logo)$|^\/console\/v1\/wizard\/(drafts(\/:id)?|review|launch)$|^\/console\/v1\/compliance\/:id$|^\/console\/v1\/integrations\/connections(\/:id)?$|^\/console\/v1\/vault\/(items\/:id\/files|import|restore)$|^\/hooks\/sandbox-storage\/:token$/;
+// a connection's key file (512 KB, the Integrations page). The test track's storage takes a gallery video of the usual size.
+const BIG_BODIES = /^\/v1\/(students\/import|moving-in\/uploads)$|^\/console\/v1\/schools\/:id\/(import\/(preview|commit)|logo)$|^\/console\/v1\/wizard\/(drafts(\/:id)?|review|launch)$|^\/console\/v1\/compliance\/:id$|^\/console\/v1\/integrations\/connections(\/:id)?$|^\/console\/v1\/vault\/(items\/:id\/files|import|restore)$/;
 
 export interface HttpEnv {
   NODE_ENV: 'development' | 'test' | 'production';
@@ -30,6 +30,8 @@ const CSP = {
   // The school's storage, wherever the console connected it (`uploadsTo`): a page shows its photos (storage on a school's own network
   // may be plain http) and sends files straight to it.
   imgSrc: ["'self'", 'data:', 'blob:', 'https:', storage],
+  // A gallery video plays from the same storage; its picture is made from the file still in the browser.
+  mediaSrc: ["'self'", 'blob:', 'https:', storage],
   connectSrc: ["'self'", uploads],
   fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
   objectSrc: ["'none'"],
@@ -105,5 +107,6 @@ export async function registerHttp(app: NestFastifyApplication, env: HttpEnv, up
   fastify.addHook('onRoute', (route: { url?: string; bodyLimit?: number }) => {
     // A school's files: a whole student list or a year of attendance as CSV.
     if (route.url && BIG_BODIES.test(route.url)) route.bodyLimit = 26_000_000;
+    if (route.url === '/hooks/sandbox-storage/:token') route.bodyLimit = 105_000_000;
   });
 }

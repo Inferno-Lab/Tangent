@@ -79,7 +79,7 @@ class AroundSchoolController extends GetxController {
         final mine = g.meeting?.children.where((k) => k.studentId == child).firstOrNull ?? g.meeting?.children.firstOrNull;
         g.slots = [for (final t in mine?.teachers ?? const <MeetingTeacher>[]) for (final s in t.slots) s.startsAt]..sort();
       }),
-      read(on: has('visitors') && auth.role == UserRole.parent, f: () async {
+      read(on: SchoolConfig.hasFeature('visitors.pickup') && auth.role == UserRole.parent, f: () async {
         g.pickups = (await Get.find<SchoolLifeRepository>().gatePasses()).people.where((p) => child == null || p.studentId == child).toList();
       }),
       read(on: has('library'), f: () async {
@@ -94,7 +94,7 @@ class AroundSchoolController extends GetxController {
           ..sort((a, b) => b.date.compareTo(a.date));
         g.album = all.firstOrNull;
       }),
-      read(on: auth.role != UserRole.student, f: () async {
+      read(on: SchoolConfig.hasFeature('school.forms') && auth.role != UserRole.student, f: () async {
         final json = await Get.find<RemoteDataSource>().get('/v1/f/forms');
         g.formsWaiting = [for (final f in json as List) f].where((f) => ((f as Map)['pending'] as List? ?? const []).isNotEmpty).length;
       }),

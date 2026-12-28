@@ -52,6 +52,15 @@ import { FamilyStaffTimeController, StaffTimeController, StaffTimeService } from
 import { FamilyServiceBookController, ServiceBookController, ServiceBookService } from './school/service-book.js';
 import { FamilyPayrollController, PayrollController, PayrollService } from './school/payroll.js';
 import { DiaryController, DiaryService, FamilyDiaryController } from './school/diary.service.js';
+import { DailyController, DailyService, FamilyDailyController } from './school/daily.service.js';
+import { FamilyProgressController, ProgressController, ProgressNotesController, ProgressService } from './school/progress.service.js';
+import { FamilyHealthController, HealthController as ChildHealthController, HealthService } from './school/health.service.js';
+import { DaycareController, DaycareService, FamilyDaycareController } from './school/daycare.service.js';
+import { FamilyMenuController, InspectionController, InspectionService, MenuController, MenuService, StockController, StockService } from './school/centre.service.js';
+import { FollowupsController, FollowupsService } from './school/followups.service.js';
+import { CommitteeController, CommitteeService } from './school/committee.service.js';
+import { BranchesController, BranchesService } from './school/branches.service.js';
+import { FamilySyllabusController, SyllabusController, SyllabusService } from './school/syllabus.service.js';
 import { FamilyMeetingsController, MeetingsController, MeetingsService } from './school/meetings.service.js';
 import { FamilyVisitorsController, VisitorsController, VisitorsService } from './school/visitors.service.js';
 import { FamilyStandingController, FamilyYearResultsController, TeacherAreasController, YearResultsController, YearResultsService } from './school/year-results.service.js';
@@ -88,7 +97,8 @@ export class AppModule {
       module: AppModule,
       controllers: [
         FamilyAccountController, FormsController, FamilyFormsController, PhotoZipController, CardBatchesController, ReportSchedulesController,
-        StaffTimeController, FamilyStaffTimeController, ServiceBookController, FamilyServiceBookController, PayrollController, FamilyPayrollController, DiaryController, FamilyDiaryController, EventResultsController, MeetingsController, FamilyMeetingsController, VisitorsController, FamilyVisitorsController,
+        StaffTimeController, FamilyStaffTimeController, ServiceBookController, FamilyServiceBookController, PayrollController, FamilyPayrollController, DiaryController, FamilyDiaryController, SyllabusController, FamilySyllabusController, DailyController, FamilyDailyController, ProgressNotesController, ProgressController, FamilyProgressController, ChildHealthController, FamilyHealthController,
+        DaycareController, FamilyDaycareController, MenuController, FamilyMenuController, StockController, InspectionController, FollowupsController, CommitteeController, BranchesController, EventResultsController, MeetingsController, FamilyMeetingsController, VisitorsController, FamilyVisitorsController,
         CertificatesController, FamilyCertificatesController, FamilyCorrectionsController, YearResultsController, FamilyYearResultsController, FamilyStandingController, TeacherAreasController, OptionsController, FamilyOptionsController,
         AuthController, MeController, ClassesController, StudentsController, AttendanceController, FeesController, ApprovalsController, NoticesController,
         TimetableController, DashboardController, SettingsController, HealthController, LearningController, PeopleController, OfficeController, FamilyController, ErrorsController, I18nController, ChangeRequestsController, SetupController, MovingInController,
@@ -102,7 +112,7 @@ export class AppModule {
         Shutdown,
         TenantService, AuthService, AuditService, Messenger, SettingsService, StudentsService, AttendanceService, FeesService, ApprovalsService, TimetableService, DashboardService, MetricsService, LearningService, PeopleService, OfficeService, FamilyService, StreamService, ChatService, NoticesService, SweepService, ErrorReports, SetupService, MovingInService,
         HubService, FilesService, PaymentsService, DocumentsService, LibraryService, FormsService, PhotoZipService, CardBatches, ReportSchedules, TransportService, GalleryService, YearService,
-        StaffTimeService, ServiceBookService, PayrollService, DiaryService, EventResultsService, CorrectionsService, MeetingsService, VisitorsService, CertificatesService, YearResultsService, OptionsService, BirthdaysService,
+        StaffTimeService, ServiceBookService, PayrollService, DiaryService, SyllabusService, DailyService, ProgressService, HealthService, DaycareService, MenuService, StockService, InspectionService, FollowupsService, CommitteeService, BranchesService, EventResultsService, CorrectionsService, MeetingsService, VisitorsService, CertificatesService, YearResultsService, OptionsService, BirthdaysService,
         // Order matters: find the school, then the person, then what they may do.
         { provide: APP_GUARD, useClass: TenantGuard },
         { provide: APP_GUARD, useClass: AuthGuard },

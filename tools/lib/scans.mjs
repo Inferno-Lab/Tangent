@@ -346,6 +346,11 @@ export const emptysize = () => {
     .filter((e) => !e.closest('.mod, .drw, .sheet, dialog, [role=dialog], .popm') && !e.parentElement?.closest('.es-host'))
     .map((e) => (e.matches('.es-host') ? e.shadowRoot?.querySelector('.es') ?? e : e))
     .filter((e) => e.getBoundingClientRect().height > 0);
+  // A page or tab whose only card holds nothing but a small note is an empty page drawn at a card's size: EmptyState or EmptyCard.
+  const shown = [...document.querySelectorAll('.card, .cc, .es-host, article.es')].filter((e) => !e.closest('.mod, .drw, .sheet, dialog, [role=dialog], .popm') && !e.parentElement?.closest('.card, .cc, .es-host') && e.getBoundingClientRect().height > 0);
+  const note = shown.length === 1 && shown[0].matches('.card') && shown[0].querySelectorAll('.en').length === 1 ? shown[0].querySelector('.en') : null;
+  const rest = note ? [...shown[0].children].filter((e) => !e.matches('.ch')).map((e) => e.innerText).join('').replace(note.innerText, '').trim() : 'x';
+  if (note && !rest) out.push(`“${note.querySelector('b')?.textContent}” is all this page has, in a small card: draw it as EmptyState or EmptyCard`);
   if (cards.length && !(min > 0)) return ['--es-min is not set: empty states have no shared size (packages/web-ui/src/empty.css)'];
   for (const e of cards) {
     const h = e.getBoundingClientRect().height;
@@ -536,7 +541,8 @@ export const corners = () => {
 
 /**
  * Long data: an email address or a web link is as long as whoever typed it, and the test school's may be short. Every one shown
- * in a card is stretched to a long one for a moment; text that then runs out of its card (which clips it) fails.
+ * in a card is stretched to a long one for a moment; text that then runs out of its card (which clips it) fails. So is the label of
+ * every row with a button at its end (a backup, by whom): the button stays in the card however long the label is.
  */
 export const longdata = () => {
   const out = [];
@@ -560,6 +566,15 @@ export const longdata = () => {
     if (over > 1) out.push(`${h.el.tagName.toLowerCase()} “${h.was.trim().slice(0, 40)}” runs ${Math.round(over)}px out of its card when the address is long`);
   }
   for (const h of hits) h.n.nodeValue = h.was;
+  for (const row of main.querySelectorAll('.card .kv')) {
+    const label = row.firstElementChild, btns = [...row.querySelectorAll(':scope>:not(:first-child) .btn')], n = label && document.createTreeWalker(label, NodeFilter.SHOW_TEXT).nextNode();
+    if (!n || !btns.length || !row.getClientRects().length) continue;
+    const was = n.nodeValue, right = row.closest('.card').getBoundingClientRect().right;
+    n.nodeValue = `${was} · by Venkataraghavan Subramaniam, on the evening of the annual day`;
+    const over = Math.max(...btns.map((b) => b.getBoundingClientRect().right)) - right;
+    n.nodeValue = was;
+    if (over > 1) out.push(`button “${btns.at(-1).textContent.trim().slice(0, 40)}” runs ${Math.round(over)}px out of its card when the row's label is long`);
+  }
   return out.slice(0, 6);
 };
 

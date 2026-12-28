@@ -372,6 +372,8 @@ describe('who sets a subject’s homework', () => {
       expect((await set(teacher, other)).status, 'any teacher of the class, by default').toBe(201);
       expect((await h.call('GET', `/v1/homework/subjects?classId=${cls}`, { token: teacher })).json.mine).toBeNull();
       expect((await h.call('GET', `/v1/f/classes/${cls}/homework-subjects`, { token: teacher })).json.subjects).toBeNull();
+      // Every subject the class takes comes with it: a school with no timetable has nowhere else to offer them from.
+      expect((await h.call('GET', `/v1/f/classes/${cls}/homework-subjects`, { token: teacher })).json.takes).toContain(other.replace(/^sub_/, ''));
       await h.setSettings({ 'homework.setBy': 'subject' });
       const mine = (await h.call('GET', `/v1/homework/subjects?classId=${cls}`, { token: teacher })).json.mine;
       expect(mine).toContain(maths);

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { readdirSync, readFileSync } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { readingLocale, setLocaleSource, setZoneSource, type EntitlementDoc, setTextSource, isLanguage, wordsFor, type Catalogue, type Vocabulary } from '@tangent/contracts';
+import { readingLocale, setLocaleSource, setZoneSource, type EntitlementDoc, setTextSource, isLanguage, plainWords, wordsFor, type Catalogue, type Vocabulary } from '@tangent/contracts';
 import { pg } from '@tangent/db';
 import { schools } from '@tangent/db/registry';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -213,7 +213,8 @@ setTextSource(() => {
   if (!store) return undefined;
   const lang = store.lang && store.lang !== 'en' ? store.lang : 'en';
   const cat = lang === 'en' ? {} : serverCatalogue(lang);
-  return { lang, cat, words: wordsFor(lang, store.vocab, lang === 'en' ? {} : catalogue('ui', lang).messages) };
+  const ui = lang === 'en' ? {} : catalogue('ui', lang).messages;
+  return { lang, cat, words: wordsFor(lang, store.vocab, ui), plain: plainWords(lang, store.vocab, ui) };
 });
 
 /**

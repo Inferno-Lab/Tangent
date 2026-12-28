@@ -18,7 +18,7 @@ const REMOVE: Record<string, { sql: string; inUse: string; kept?: string; people
   holidays: { sql: "delete from events where id = $1 and kind = 'holiday'", inUse: tx('Something still uses this holiday.') },
   classes: { sql: 'delete from classes where id = $1', inUse: tx('Students are still in this class. Move them to another class first.'),
     kept: tx('This class keeps its attendance, marks and homework, so it stays with its year.'), peopleIn: 'select 1 from students where class_id = $1 limit 1' },
-  subjects: { sql: 'delete from subjects where id = $1', inUse: tx('The timetable, homework or exams still use this subject.') },
+  subjects: { sql: 'delete from subjects where id = $1', inUse: tx('The timetable, homework, exams or syllabus still use this subject.') },
   class_subjects: { sql: 'delete from class_subjects where id = $1', inUse: '' },
   options: { sql: 'delete from option_choices where id = $1', inUse: '' },
   periods: { sql: "delete from periods where idx::text = $1", inUse: tx('The timetable still uses this period. Move those lessons first.') },

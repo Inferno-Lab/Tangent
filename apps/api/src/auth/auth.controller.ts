@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
-import { tx, readLists, APP_ROLE_KEYS, CodeRequest, ContactFinish, ContactStart, type SessionRow, DEFAULT_BRAND, appTokens, hueOf, LoginRequest, PasswordChange, PinSet, USER_PREFS, UserPrefPut, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, type EffectiveConfig, type LoginChallenge, type SchoolBrand, type LoginResponse, type SessionUser, type TokenPair } from '@tangent/contracts';
+import { catalogue } from '@tangent/tenancy';
+import { tx, ownWords, readLists, APP_ROLE_KEYS, CodeRequest, ContactFinish, ContactStart, type SessionRow, DEFAULT_BRAND, appTokens, hueOf, LoginRequest, PasswordChange, PinSet, USER_PREFS, UserPrefPut, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, type EffectiveConfig, type LoginChallenge, type SchoolBrand, type LoginResponse, type SessionUser, type TokenPair } from '@tangent/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ApiError, Limiter, ZodPipe } from '@tangent/nest-kit';
 import { z } from 'zod';
@@ -163,7 +164,8 @@ export class MeController {
       if (pay) cfg.payBy = pay.direct ? 'upi' : 'page';
       else if (!u.permissions.includes('fees.read')) cfg.features = cfg.features.filter((f) => f !== 'fees.onlinePayment');
     }
-    return { ...cfg, settings: readLists(cfg.settings), timetable: await this.settings.timetableDays(t), closed: await this.settings.closedDates(t), subjects: Object.fromEntries(subjects.map((s) => [s.id.replace(/^sub_/, ''), s.name])) };
+    const words = Object.fromEntries(Object.keys(cfg.vocab).map((l) => [l, ownWords(l, cfg.vocab, l === 'en' ? {} : catalogue('ui', l).messages)]));
+    return { ...cfg, words, settings: readLists(cfg.settings), timetable: await this.settings.timetableDays(t), closed: await this.settings.closedDates(t), subjects: Object.fromEntries(subjects.map((s) => [s.id.replace(/^sub_/, ''), s.name])) };
   }
 
   /** Branding for the sign-in page, before anyone has signed in. */

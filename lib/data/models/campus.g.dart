@@ -148,7 +148,7 @@ Map<String, dynamic> _$NoticeToJson(Notice instance) => <String, dynamic>{
   'files': instance.files,
   'needsAck': instance.needsAck,
   'acked': instance.acked,
-  'number': instance.number,
+  'number': ?instance.number,
 };
 
 Rsvp _$RsvpFromJson(Map<String, dynamic> json) => Rsvp(
@@ -381,6 +381,7 @@ GalleryPhoto _$GalleryPhotoFromJson(Map<String, dynamic> json) => GalleryPhoto(
       (json['tagged'] as List<dynamic>?)?.map((e) => e as String).toList() ??
       [],
   thumbUrl: json['thumbUrl'] as String? ?? '',
+  video: json['video'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$GalleryPhotoToJson(GalleryPhoto instance) =>
@@ -389,6 +390,7 @@ Map<String, dynamic> _$GalleryPhotoToJson(GalleryPhoto instance) =>
       'url': instance.url,
       'caption': instance.caption,
       'thumbUrl': instance.thumbUrl,
+      'video': instance.video,
       'tagged': instance.tagged,
     };
 
@@ -401,6 +403,11 @@ GalleryAlbum _$GalleryAlbumFromJson(Map<String, dynamic> json) => GalleryAlbum(
       .map((e) => GalleryPhoto.fromJson(e as Map<String, dynamic>))
       .toList(),
   yearLabel: json['yearLabel'] as String? ?? '',
+  downloads: json['downloads'] as bool? ?? true,
+  shared: json['shared'] as bool? ?? true,
+  classId: json['classId'] as String?,
+  mayAdd: json['mayAdd'] as bool? ?? false,
+  mayShare: json['mayShare'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$GalleryAlbumToJson(GalleryAlbum instance) =>
@@ -411,6 +418,11 @@ Map<String, dynamic> _$GalleryAlbumToJson(GalleryAlbum instance) =>
       'blurb': instance.blurb,
       'photos': instance.photos.map((e) => e.toJson()).toList(),
       'yearLabel': instance.yearLabel,
+      'downloads': instance.downloads,
+      'shared': instance.shared,
+      'classId': ?instance.classId,
+      'mayAdd': instance.mayAdd,
+      'mayShare': instance.mayShare,
     };
 
 AppNotification _$AppNotificationFromJson(Map<String, dynamic> json) =>

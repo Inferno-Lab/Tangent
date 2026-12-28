@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Field, FilePick, tintFor, Icon, type IconName, t as tr, EmptyNote, currentLanguage } from '@tangent/web-ui';
+import { Dialog, Field, FilePick, tintFor, Icon, type IconName, t as tr, EmptyNote, currentLanguage, gradeLabel, setSchoolGrades } from '@tangent/web-ui';
 import { useApp } from './context';
-import { HttpError } from '@tangent/api-client';
+import { HttpError, uploadFile } from '@tangent/api-client';
 import { fmtDate, gradeChoices, itemName, listLabel, tx, type ListItem, type SubjectRow } from '@tangent/contracts';
 
 export const Ico = ({ d }: { d: IconName }) => <Icon name={d} />;
@@ -90,29 +90,66 @@ export async function openPdf(blob: Promise<Blob>): Promise<void> {
 export const SEARCH = 'search';
 
 /** A photo shown from storage: its link is fetched when it appears and lasts a few minutes. */
-export function Photo({ id, alt, size }: { id: string; alt: string; size?: number }) {
+export function Photo({ id, alt, size, video }: { id: string; alt: string; size?: number; video?: boolean }) {
+  const app = useApp();
+  const q = useQuery({ queryKey: ['file-url', id, 'small'], queryFn: () => app.api.files.small(id), staleTime: 4 * 60_000 });
+  const box = size ? { width: size, height: size, flex: 'none' } : { width: '100%', aspectRatio: '4 / 3' };
+  if (!q.data) return <div className="skc" style={{ ...box, borderRadius: 12 }} />;
+  const img = q.data.url && <img src={q.data.url} alt={alt} loading="lazy" style={{ ...box, objectFit: 'cover', borderRadius: 12, display: 'block', background: 'var(--s2)' }} />;
+  if (!video && img) return img;
+  // A video wears a play sign over its picture, or over a plain tile while it has none.
+  return (
+    <span style={{ ...box, position: 'relative', display: 'grid', placeItems: 'center', borderRadius: 12, background: 'var(--s2)', overflow: 'hidden' }} role={img ? undefined : 'img'} aria-label={img ? undefined : alt}>
+      {img}
+      <span style={{ position: 'absolute', display: 'grid', placeItems: 'center', width: 40, height: 40, borderRadius: 999, background: 'var(--deep)', color: 'var(--on-deep)' }}><Icon name="play" size={18} /></span>
+    </span>
+  );
+}
+
+/** A photo or a video at its full size, over the page. */
+export function MediaDialog({ id, name, video, onClose }: { id: string; name: string; video: boolean; onClose: () => void }) {
   const app = useApp();
   const q = useQuery({ queryKey: ['file-url', id], queryFn: () => app.api.files.url(id), staleTime: 4 * 60_000 });
-  const box = size ? { width: size, height: size, flex: 'none' } : { width: '100%', aspectRatio: '4 / 3' };
-  return q.data ? <img src={q.data.url} alt={alt} loading="lazy" style={{ ...box, objectFit: 'cover', borderRadius: 12, display: 'block', background: 'var(--s2)' }} />
-    : <div className="skc" style={{ ...box, borderRadius: 12 }} />;
+  const [bad, setBad] = useState(false);
+  const box = { width: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 12, display: 'block', background: 'var(--s2)' } as const;
+  return (
+    <Dialog title={name} onClose={onClose} width={860}>
+      {q.isError || bad ? <EmptyNote icon="camera" title={tr('admin.kit.cannot_be_shown_here')} body={video ? tr('admin.kit.video_cannot_play_here') : tr('admin.kit.open_it_instead')} />
+        : !q.data ? <div className="skc" style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: 12 }} />
+          : video ? <video src={q.data.url} controls playsInline style={box} onError={() => setBad(true)} /> : <img src={q.data.url} alt={name} style={box} onError={() => setBad(true)} />}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+        <button className="btn" onClick={() => void app.api.files.url(id, true).then((u) => window.open(u.url, '_blank', 'noopener'), () => setBad(true))}><Icon name="download" />{tr('admin.kit.download')}</button>
+        <button className="btn pri" onClick={onClose}>{tr('admin.kit.close')}</button>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * Uploads what goes with something not saved yet, so it leaves whole: families hear of a notice or a homework with its files
+ * there. One that fails stops the saving, by name, and nothing is sent.
+ */
+export async function uploadAhead(app: ReturnType<typeof useApp>, kind: 'notice_attachment' | 'homework_attachment', files: File[]): Promise<string[]> {
+  const ids: string[] = [];
+  for (const file of files) ids.push((await uploadFile(app.api, kind, `new:${app.user.id}`, file).catch((e: Error) => { throw new Error(tr('admin.kit.did_not_upload', { name: file.name, why: e.message })); })).id);
+  return ids;
 }
 
 /** Files to attach to something not saved yet: picked here, uploaded once it exists (images or PDFs, up to 15 MB each). */
-export function Attach({ files, onChange, max = 3, label }: { files: File[]; onChange: (f: File[]) => void; max?: number; label?: string }) {
+export function Attach({ files, onChange, max = 3, label, images }: { files: File[]; onChange: (f: File[]) => void; max?: number; label?: string; /** Photos only, up to 5 MB each. */ images?: boolean }) {
   const [err, setErr] = useState('');
-  const pick = (f: File) => {
-    if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(f.type)) return setErr(tr('admin.kit.attach_a_pdf_or_a'));
-    if (f.size > 15 * 1024 * 1024) return setErr(tr('admin.kit.that_file_is_over_15'));
-    setErr('');
-    onChange([...files, f]);
+  const pick = (all: File[]) => {
+    const right = all.filter((f) => ['image/jpeg', 'image/png', 'image/webp', ...(images ? [] : ['application/pdf'])].includes(f.type));
+    const fit = right.filter((f) => f.size <= (images ? 5 : 15) * 1024 * 1024);
+    setErr(right.length < all.length ? tr(images ? 'admin.kit.pick_a_photo' : 'admin.kit.attach_a_pdf_or_a') : fit.length < right.length ? tr(images ? 'admin.kit.that_photo_is_over_5' : 'admin.kit.that_file_is_over_15') : files.length + fit.length > max ? tr('admin.kit.at_most_n_files', { n: max }) : '');
+    onChange([...files, ...fit].slice(0, max));
   };
   return (
     <div className="fld">
       <label>{label ?? tr('admin.kit.attachments_optional')}</label>
       <div className="tgrow">
         {files.map((f, i) => <button key={`${f.name}${i}`} type="button" className="chip v" data-tip={tr('admin.kit.remove')} onClick={() => onChange(files.filter((_, j) => j !== i))}>{f.name} ×</button>)}
-        {files.length < max && <FilePick accept="application/pdf,image/jpeg,image/png,image/webp" className="btn sm" onPick={pick}>{tr('admin.kit.attach_a_file')}</FilePick>}
+        {files.length < max && <FilePick accept={`${images ? '' : 'application/pdf,'}image/jpeg,image/png,image/webp`} className="btn sm" multiple onPickAll={pick}>{tr(images ? 'admin.kit.add_photos' : 'admin.kit.attach_a_file')}</FilePick>}
       </div>
       {err && <div className="emsg" role="alert">{err}</div>}
     </div>
@@ -122,8 +159,9 @@ export function Attach({ files, onChange, max = 3, label }: { files: File[]; onC
 /** The school's own fee heads, for every place that picks or filters a kind of fee. */
 export function useFeeHeads(): { value: string; label: string }[] {
   const { api, user } = useApp();
-  // Only people who see fees read the school's kinds of fee; for anyone else the list is empty.
-  const q = useQuery({ queryKey: ['fee-heads'], queryFn: api.fees.heads, staleTime: 5 * 60_000, enabled: user.permissions.includes('fees.read') });
+  const cfg = useSchoolConfig();
+  // Only people who see fees read the school's kinds of fee; for anyone else, and in a school without fees, the list is empty.
+  const q = useQuery({ queryKey: ['fee-heads'], queryFn: api.fees.heads, staleTime: 5 * 60_000, enabled: !!cfg?.modules.includes('fees') && user.permissions.includes('fees.read') });
   return (q.data ?? []).map((h) => ({ value: h.key, label: tx(h.name) }));
 }
 
@@ -158,10 +196,12 @@ export function useSetting<T>(key: string, fallback: T): T {
 }
 
 /** The grades the school teaches, from its classes, each named the way its classes are ("Grade 8", or "Nursery"). */
-export function useGrades(): { value: string; label: string }[] {
+export function useGrades(): { value: string; label: string; name: string }[] {
   const { api } = useApp();
   const q = useQuery({ queryKey: ['classes'], queryFn: api.classes, staleTime: 5 * 60_000 });
-  return gradeChoices(q.data ?? []).map((g) => ({ value: String(g.value), label: /^\d+$/.test(g.name) ? tr('admin.kit.grade', { name: g.name }) : g.name }));
+  const own = gradeChoices(q.data ?? []);
+  setSchoolGrades(own);
+  return own.map((g) => ({ value: String(g.value), label: gradeLabel(g.value), name: g.name }));
 }
 
 /** The record a page has open, kept in the address (`?open=<id>`), so a link, a reload or a bookmark lands on it. */
@@ -181,11 +221,11 @@ export const fieldsOf = (e: unknown): Record<string, string> => (e instanceof Ht
 export const messageOf = (e: unknown) => (e instanceof Error ? e.message : tr('admin.kit.something_went_wrong_try_again'));
 
 /** Cancel and the form's submit button, at the foot of a dialog's form. */
-export function DialogActions({ onClose, busy, label, danger }: { onClose: () => void; busy: boolean; label: string; danger?: boolean }) {
+export function DialogActions({ onClose, busy, ready = true, label, danger }: { onClose: () => void; /** Working: it spins. */ busy: boolean; /** What it needs is filled in. */ ready?: boolean; label: string; danger?: boolean }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
       <button type="button" className="btn" onClick={onClose}>{tr('admin.kit.cancel')}</button>
-      <button type="submit" className={`btn ${danger ? 'dngf' : 'pri'}`} disabled={busy}>{busy && <span className="spin" aria-hidden="true" />}{label}</button>
+      <button type="submit" className={`btn ${danger ? 'dngf' : 'pri'}`} disabled={busy || !ready}>{busy && <span className="spin" aria-hidden="true" />}{label}</button>
     </div>
   );
 }

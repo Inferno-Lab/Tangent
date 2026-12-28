@@ -16,7 +16,7 @@ import { GalleryService } from './gallery.service.js';
 import { HubService } from './hub.service.js';
 import { LibraryService } from './library.service.js';
 import { PaymentsService } from './payments.service.js';
-import { SettingsService, classScope, maySee } from './support.js';
+import { SettingsService, classesOf, maySee } from './support.js';
 import { TransportService } from './transport.service.js';
 import { sendPdf } from './pdf.js';
 import { signLink } from '@tangent/integrations';
@@ -34,7 +34,7 @@ import { YearService } from './year.service.js';
 
 const ListFiles = z.object({ kind: z.enum(FILE_KINDS), owner: z.string().min(1).max(120) });
 // A declined refund always says why.
-const RefundDecide = z.object({ approve: z.boolean(), note: z.string().trim().max(300).default('') }).refine((b) => b.approve || b.note.length >= 3, { message: 'Say why', path: ['note'] });
+const RefundDecide = z.object({ approve: z.boolean(), note: z.string().trim().max(300).default(''), password: z.string().max(200).optional() }).refine((b) => b.approve || b.note.length >= 3, { message: 'Say why', path: ['note'] });
 const Sorted = z.object({ note: z.string().trim().min(3, 'Say what was done').max(300) });
 const Search = z.object({ q: z.string().max(80).default('') });
 
@@ -59,8 +59,9 @@ export class FilesController {
   thumb(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(Thumb)) b: z.infer<typeof Thumb>): Promise<FileRow> { return this.files.thumb(t, u, id, b.data); }
 
   @Get(':id/url')
-  async url(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query('download') dl?: string): Promise<{ url: string }> {
-    return { url: await this.files.url(t, u, id, dl === '1') };
+  async url(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query('download') dl?: string, @Query('small') small?: string): Promise<{ url: string }> {
+    // small: the copy a list shows ('' for a video without a picture).
+    return { url: small === '1' ? await this.files.small(t, u, id) : await this.files.url(t, u, id, dl === '1') };
   }
 
   @Get()
@@ -116,7 +117,7 @@ export class FeesOnlineController {
   online(@Tenant() t: TenantCtx): Promise<OnlinePaymentRow[]> { return this.payments.online(t); }
 
   @Get('refunds') @RequireModule('fees.refunds') @Require('fees.read')
-  refunds(@Tenant() t: TenantCtx): Promise<RefundRow[]> { return this.payments.refunds(t); }
+  refunds(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<RefundRow[]> { return this.payments.refunds(t, u); }
 
   @Post('refunds') @RequireModule('fees.refunds') @HttpCode(200) @Require('fees.refund')
   refund(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(RefundRequest)) b: RefundRequest): Promise<RefundRow> {
@@ -125,7 +126,7 @@ export class FeesOnlineController {
 
   @Post('refunds/:id/decide') @RequireModule('fees.refunds') @HttpCode(200) @Require('fees.refund')
   decide(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(RefundDecide)) b: z.infer<typeof RefundDecide>): Promise<RefundRow> {
-    return this.payments.decideRefund(t, u, id, b.approve, b.note);
+    return this.payments.decideRefund(t, u, id, b.approve, b.note, b.password);
   }
 
   @Get('upi') @RequireModule('fees.onlinePayment') @Require('fees.read')
@@ -219,7 +220,7 @@ export class LibraryController {
   @Post('loans/:id/renew') @HttpCode(200) @Require('library.write')
   renew(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string): Promise<LoanRow> { return this.lib.renewAtDesk(t, u, id); }
 
-  @Post('reservations/:id/cancel') @HttpCode(204) @Require('library.write')
+  @Post('reservations/:id/cancel') @RequireModule('library.reservations') @HttpCode(204) @Require('library.write')
   cancel(@Tenant() t: TenantCtx, @Param('id') id: string, @Body(new ZodPipe(CancelReservation)) b: { reason: string }): Promise<void> { return this.lib.cancelReservation(t, id, null, b.reason); }
 }
 
@@ -272,7 +273,7 @@ export class GalleryController {
   @Put(':id') @Require('gallery.write')
   save(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(AlbumInput)) b: AlbumInput): Promise<AlbumRow> { return this.g.saveAlbum(t, u, b, id); }
 
-  @Post(':id/publish') @HttpCode(200) @Require('gallery.write')
+  @Post(':id/publish') @HttpCode(200) @Require('gallery.publish')
   publish(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(z.object({ published: z.boolean() }))) b: { published: boolean }): Promise<AlbumRow> {
     return this.g.publish(t, u, id, b.published);
   }
@@ -289,7 +290,7 @@ export class GalleryController {
   @Get('reports') @Require('gallery.read')
   reports(@Tenant() t: TenantCtx) { return this.g.reports(t); }
 
-  @Post('reports/:id/resolve') @HttpCode(204) @Require('gallery.write')
+  @Post('reports/:id/resolve') @HttpCode(204) @Require('gallery.publish')
   resolve(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(Resolve)) b: z.infer<typeof Resolve>): Promise<void> { return this.g.resolve(t, u, id, b.remove); }
 }
 
@@ -519,11 +520,27 @@ export class FamilyCampusController {
   async albums(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<AlbumRow[]> {
     const k = await this.kids(t, u);
     if (k === null && u.permissions.includes('gallery.read')) return this.g.albums(t);
-    // A family sees its children's classes' published albums; staff who do not manage the gallery, the classes they teach.
+    // A family sees its children's classes' published albums; staff who do not manage the gallery, the classes they work with.
     const classes = k === null
-      ? (await classScope(t, { id: u.id, permissions: [] })) ?? []
+      ? await classesOf(t, u)
       : (await t.pool.query<{ class_id: string }>('select distinct class_id from students where id = any($1)', [k])).rows.map((r) => r.class_id);
     return this.g.albums(t, classes);
+  }
+
+  /** A teacher's album from the app: made here, filled through /v1/files, shared by whoever may (gallery.publish). */
+  @Post('albums') @RequireModule('gallery') @Require('gallery.write') @HttpCode(200)
+  addAlbum(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(AlbumInput)) b: AlbumInput): Promise<AlbumRow> { return this.g.saveAlbum(t, u, b); }
+
+  @Post('albums/:id/publish') @RequireModule('gallery') @Require('gallery.publish') @HttpCode(200)
+  shareAlbum(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(z.object({ published: z.boolean() }))) b: { published: boolean }): Promise<AlbumRow> {
+    return this.g.publish(t, u, id, b.published);
+  }
+
+  /** Which children are in a photo, from the app: a photo of a child whose family has not agreed is kept from families. */
+  @Post('photos/:fileId/tags') @RequireModule('gallery') @Require('gallery.write') @HttpCode(200)
+  async tagPhoto(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('fileId') id: string, @Body(new ZodPipe(PhotoTags)) b: z.infer<typeof PhotoTags>) {
+    await this.g.tag(t, u, id, b.studentIds);
+    return { ok: true };
   }
 
   @Post('photos/:fileId/report') @RequireModule('gallery') @HttpCode(200)

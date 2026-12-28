@@ -83,6 +83,9 @@ jobs:
         run: bash tools/dev-reset.sh
       - run: node tools/dataset/app-sessions.mjs
       - run: flutter test
+      # The preschool, a school of the other kind: its own modules, roles and pages of a young child's day.
+      - run: SCHOOL=little-lanterns node tools/dataset/app-sessions.mjs
+      - run: flutter test --dart-define=TEST_SCHOOL=little-lanterns test/preschool_test.dart test/screens_smoke_test.dart
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -115,6 +118,8 @@ jobs:
       - name: The server serves the built admin and console
         run: for u in / /s/sunrise-valley /console/ /console/schools /theme.js /console/theme.js; do curl -sf -o /dev/null http://127.0.0.1:4000$u || { echo "GET $u failed"; tail -20 /tmp/server.log; exit 1; }; done
       - run: node tools/e2e-flows.mjs /tmp/e2e
+      # The preschool's office at work, in the console's own preschool set-up.
+      - run: node tools/e2e-preschool.mjs /tmp/e2e
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -123,10 +128,47 @@ jobs:
             /tmp/e2e
             /tmp/*.log
 
-  pages:
-    name: Every page (four widths, light and dark)
+  # The checks that open the admin and the console in a browser, side by side. Each line is a job of its own with room to grow (about
+  # half its time limit at most): a new check is a new line here, never one more step in a job, or one day they run out of time together.
+  # tools/check-git.mjs holds this to one check a line.
+  browser:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Every page (four widths, light and dark)
+            run: node tools/check-pages.mjs --full --workers 4
+          # The dialogs and drawers each page opens, at a desktop, a tablet and a phone: their fields line up.
+          - name: Every popup
+            run: node tools/check-pages.mjs --popups --sizes 1440x900,768x1024,390x844 --light --workers 4
+          # A preschool's admin: its own modules, words and settings, with every popup.
+          - name: Every page of a preschool
+            school: little-lanterns
+            run: node tools/check-pages.mjs --only admin --popups --sizes 1440x900,390x844 --workers 4
+          # The admin as every starting role: what is on each menu opens cleanly, nothing else opens (docs/roles-and-flows.md).
+          - name: Every role
+            run: node tools/check-roles.mjs
+          - name: Every role of a preschool
+            school: little-lanterns
+            run: node tools/check-roles.mjs
+          # The forms only some people can open (the librarian's Issue, the accountant's Collect), opened by them, and what opens inside them.
+          - name: Every person's own forms
+            run: node tools/check-pages.mjs --only admin --as all --popups --deep --sizes 1440x900,390x844 --light --workers 4
+          # No English left, and the longer words fit.
+          - name: Every page in Hindi
+            run: node tools/check-pages.mjs --only admin --lang hi --popups --sizes 1440x900,390x844 --light --workers 4
+          - name: Every page in Gujarati
+            run: node tools/check-pages.mjs --only admin --lang gu --popups --sizes 1440x900,390x844 --light --workers 4
+          # A school has the modules it chose: each one taken away in turn, then each feature, then all of them; every page still opens.
+          - name: Any module off (1 of 3)
+            run: node tools/check-modules.mjs 1/3
+          - name: Any module off (2 of 3)
+            run: node tools/check-modules.mjs 2/3
+          - name: Any module off (3 of 3)
+            run: node tools/check-modules.mjs 3/3
     env:
       # The host the server names in its own links (API_BASE_URL), so files it serves, like student photos, are its own origin.
       ADMIN: http://localhost:4000
@@ -141,54 +183,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: CONSOLE_BASE=/console/ pnpm build
       - run: pnpm exec playwright install --with-deps chromium
-      - name: Start the database and the server, and move Sunrise Valley in from its files
+      - name: Start the database and the server, and move both test schools in from their files
         run: bash tools/dev-reset.sh
-      - run: node tools/check-pages.mjs --full --workers 4
-      # Every page's popups (dialogs and drawers it opens) at a desktop, a tablet and a phone: their fields line up.
-      - run: node tools/check-pages.mjs --popups --sizes 1440x900,768x1024,390x844 --light --workers 4
+      - run: ${{ matrix.run }}
+        env:
+          SCHOOL: ${{ matrix.school || 'sunrise-valley' }}
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: page-failures
-          path: /tmp/*.log
-
-  people:
-    name: Every role and language (what each person opens)
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env:
-      # The host the server names in its own links (API_BASE_URL), so files it serves, like student photos, are its own origin.
-      ADMIN: http://localhost:4000
-      CONSOLE: http://localhost:4000/console
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: CONSOLE_BASE=/console/ pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
-      - name: Start the database and the server, and move Sunrise Valley in from its files
-        run: bash tools/dev-reset.sh
-      # The admin as every starting role: what is on each menu opens cleanly, nothing else opens (docs/roles-and-flows.md).
-      - run: node tools/check-roles.mjs
-      # The forms only some people can open (the librarian's Issue, the accountant's Collect), opened by them, and what opens inside them.
-      - run: node tools/check-pages.mjs --only admin --as all --popups --deep --sizes 1440x900,390x844 --light --workers 4
-      # Hindi and Gujarati: no English left, and the longer words fit.
-      - run: node tools/check-pages.mjs --only admin --lang hi --popups --sizes 1440x900,390x844 --light --workers 4
-      - run: node tools/check-pages.mjs --only admin --lang gu --popups --sizes 1440x900,390x844 --light --workers 4
-      - if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: people-failures
+          name: browser-failures-${{ strategy.job-index }}
           path: /tmp/*.log
 
   passed:
     name: CI passed
     if: always()
-    needs: [rules, platform, flutter, flows, pages, people]
+    needs: [rules, platform, flutter, flows, browser]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

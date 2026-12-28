@@ -1,11 +1,12 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import type { Job } from '@tangent/db';
-import { localizedLabels, textLang, PERMISSIONS, type AttendanceMarkDef, roundToCurrency, fmtDate, fmtMoney, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
+import { movedOn, type Job } from '@tangent/db';
+import { PROCESS_NEEDS, admissionStages, middleStages, localizedLabels, textLang, PERMISSIONS, type AttendanceMarkDef, roundToCurrency, fmtDate, fmtMoney, initials, stepsFor, tx, WORKFLOW_PROCESSES, type ApprovalDecision, type ApprovalKind, type ApprovalRow, type Permission, type StepDef, type StepDone, type WorkflowsSetting } from '@tangent/contracts';
 import { schoolContext } from '@tangent/tenancy';
 import { checkSchoolChanges } from '@tangent/config-engine';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { approvalText } from './approval-text.js';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
+import { AuthService } from '../auth/auth.service.js';
 import { HubService } from './hub.service.js';
 import { AttendanceService, leaveOnRegister } from './attendance.service.js';
 import { settleCredit, unsettleCredit } from './billing.js';
@@ -15,7 +16,9 @@ import { AuditService, Messenger, SettingsService, approvalHooks, statusWord } f
 interface Row {
   id: string; kind: ApprovalKind; title: string; subtitle: string; requester_name: string; requested_by: string | null; subject_ref: string | null;
   payload: Record<string, unknown>; status: ApprovalRow['status']; created_at: Date; decided_at: Date | null; decision_note?: string; decided_by_name?: string | null;
-  step: number; step_at: Date; steps_done: StepDone[]; escalated: boolean;
+  step: number; step_at: Date; steps_done: (StepDone & { byId?: string })[]; escalated: boolean;
+  /** This person may decide it though they asked for it, or took an earlier step: nobody else could. */
+  alone?: boolean;
 }
 type Person = { id: string; name: string; permissions: readonly string[] };
 /** Stands for the time limit when a step waiting too long is approved by itself. */
@@ -23,23 +26,22 @@ const SYSTEM = 'system';
 
 const TONE: Record<ApprovalKind, ApprovalRow['tone']> = {
   leave: 'blue', fee_waiver: 'mint', attendance: 'amber', notice: 'violet', admission: 'coral', photo: 'violet', receipt_cancel: 'coral', settings: 'amber',
-  staff_leave: 'blue', gate_pass: 'amber', certificate: 'mint', visitor: 'violet', results: 'mint', recheck: 'amber', condonation: 'amber', payroll: 'mint', correction: 'violet',
+  staff_leave: 'blue', gate_pass: 'amber', certificate: 'mint', visitor: 'violet', results: 'mint', recheck: 'amber', condonation: 'amber', payroll: 'mint', correction: 'violet', syllabus: 'blue',
 };
 const ACTION = localizedLabels<Record<ApprovalKind, string>>({
   leave: 'Approve', fee_waiver: 'Approve', attendance: 'Remind', notice: 'Publish', admission: 'Approve', photo: 'Use photo', receipt_cancel: 'Cancel receipt', settings: 'Apply',
-  staff_leave: 'Approve', gate_pass: 'Approve', certificate: 'Issue', visitor: 'Approve', results: 'Publish', recheck: 'Accept', condonation: 'Excuse', payroll: 'Approve', correction: 'Correct',
+  staff_leave: 'Approve', gate_pass: 'Approve', certificate: 'Issue', visitor: 'Approve', results: 'Publish', recheck: 'Accept', condonation: 'Excuse', payroll: 'Approve', correction: 'Correct', syllabus: 'Approve',
 });
-/** The module each kind belongs to (a school without it has none of them); null: every school. */
-const KIND_NEEDS: Record<ApprovalKind, string | null> = {
-  leave: null, fee_waiver: 'fees', notice: 'notices', admission: 'people.admissions', attendance: 'attendance', photo: null, receipt_cancel: 'fees', settings: null,
-  staff_leave: 'staffAttendance', gate_pass: 'visitors', certificate: 'certificates', visitor: 'visitors', results: 'exams', recheck: 'exams', condonation: 'attendance', payroll: 'payroll', correction: 'people.corrections',
-};
+// The module or feature each kind belongs to (a school without it has none of them); null: every school. The two that only change
+// another kind's steps are no kinds of their own.
+const { withdrawal: _leaving, reevaluation: _again, ...PROCESS_KINDS } = PROCESS_NEEDS;
+const KIND_NEEDS: Record<ApprovalKind, string | null> = { ...PROCESS_KINDS, attendance: 'attendance', settings: null };
 /** What a person needs to be allowed to decide each kind (a starting role holds each set: roles.test). */
 const NEEDS: Record<ApprovalKind, Permission[]> = {
   leave: ['approvals.decide'], fee_waiver: ['approvals.decide', 'fees.waive'], notice: ['approvals.decide', 'notices.publish'], admission: ['approvals.decide'], attendance: ['attendance.read', 'classes.all'],
   photo: ['approvals.decide', 'students.read'], receipt_cancel: ['approvals.decide', 'fees.waive'], settings: ['approvals.decide', 'settings.manage'],
   staff_leave: ['approvals.decide'], gate_pass: ['approvals.decide'], certificate: ['approvals.decide', 'certificates.issue'], visitor: ['approvals.decide'],
-  results: ['approvals.decide', 'exams.publish'], recheck: ['approvals.decide', 'exams.publish'], condonation: ['approvals.decide', 'attendance.read'], payroll: ['approvals.decide', 'payroll.read'], correction: ['approvals.decide', 'students.read'],
+  results: ['approvals.decide', 'exams.publish'], recheck: ['approvals.decide', 'exams.publish'], condonation: ['approvals.decide', 'attendance.read'], payroll: ['approvals.decide', 'payroll.read'], correction: ['approvals.decide', 'students.read'], syllabus: ['approvals.decide', 'syllabus.read'],
 };
 export const DECIDES: Readonly<Record<ApprovalKind, readonly Permission[]>> = NEEDS;
 type Client = { query: (q: string, p?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount: number | null }> };
@@ -64,6 +66,7 @@ export class ApprovalsService implements OnModuleInit {
     private readonly notices: NoticesService,
     private readonly hubs: HubService,
     private readonly tenants: TenantService,
+    private readonly auth: AuthService,
   ) {}
 
   private readonly effects = new Map<ApprovalKind, ApprovalEffect>();
@@ -87,7 +90,7 @@ export class ApprovalsService implements OnModuleInit {
       step: { name: cur.names?.[lang] || tx(cur.name), at: Math.min(r.step, steps.length - 1) + 1, of: steps.length, done: r.steps_done ?? [] },
       id: r.id, kind: r.kind, ...approvalText(r), initials: initials(r.requester_name), tone: TONE[r.kind], action: ACTION[r.kind], doneText,
       status: r.status, createdAt: r.created_at.toISOString(), decidedAt: r.decided_at?.toISOString() ?? null,
-      requesterName: r.requester_name, decidedByName: r.decided_by_name ?? null, decisionNote: r.decision_note ?? '',
+      ...(r.alone ? { alone: true } : {}), requesterName: r.requester_name, decidedByName: r.decided_by_name ?? null, decisionNote: r.decision_note ?? '',
       ...(r.kind === 'leave' ? { note: String((r.payload as { note?: string }).note ?? ''), fileIds: (r.payload as { fileIds?: string[] }).fileIds ?? [] } : {}),
       ...(r.kind === 'settings' ? { changes: Object.entries((r.payload as { changes?: Record<string, unknown> }).changes ?? {})
         .map(([key, after]) => ({ key, before: (r.payload as { before?: Record<string, unknown> }).before?.[key] ?? null, after })) } : {}),
@@ -128,6 +131,11 @@ export class ApprovalsService implements OnModuleInit {
     return !!(await t.pool.query("select 1 from user_roles ur join roles ro on ro.id = ur.role_id join users u on u.id = ur.user_id and u.status = 'active' where ro.key = $1 limit 1", [role])).rowCount;
   }
 
+  /** Whether the person a step names still works here: a step for someone who left goes to anyone allowed too. */
+  private async there(t: TenantCtx, id: string | undefined): Promise<boolean> {
+    return !!(await t.pool.query("select 1 from users where id = $1 and status = 'active'", [id])).rowCount;
+  }
+
   /** Whether this person takes the request's step now: whoever the step names, or (once it waited past its days) anyone allowed. */
   private async takes(t: TenantCtx, user: Person, r: Row, flow: WorkflowsSetting, roles: () => Promise<string[]>): Promise<boolean> {
     const steps = this.stepsOf(flow, r);
@@ -135,7 +143,7 @@ export class ApprovalsService implements OnModuleInit {
     const allowed = NEEDS[r.kind].every((p) => user.permissions.includes(p));
     if (r.escalated && allowed) return true;
     if (s.who === 'role') return (await this.held(t, s.ref ?? '')) ? (await roles()).includes(s.ref ?? '') : allowed;
-    if (s.who === 'person') return user.id === s.ref;
+    if (s.who === 'person') return (await this.there(t, s.ref)) ? user.id === s.ref : allowed;
     // The child's class teacher; a request about no child, or a class with no class teacher, goes to anyone allowed to decide it.
     if (s.who === 'classTeacher') {
       const teacher = await this.classTeacherOf(t, r);
@@ -161,6 +169,20 @@ export class ApprovalsService implements OnModuleInit {
     return (await t.pool.query<{ manager_id: string | null }>("select s.manager_id from staff s join users u on u.id = s.manager_id and u.status = 'active' where s.user_id = $1", [asker])).rows[0]?.manager_id ?? null;
   }
 
+  /** Whether this person asked for it or took an earlier step, so a second person takes this one. */
+  private second(user: Person, r: Row): boolean {
+    return r.kind !== 'attendance' && (r.requested_by === user.id || (r.steps_done ?? []).some((d) => d.byId === user.id));
+  }
+
+  /** Whether nobody is left to be that second person: whoever may decide the kind, or the one the step names. */
+  private async alone(t: TenantCtx, user: Person, r: Row, flow: WorkflowsSetting): Promise<boolean> {
+    if (!NEEDS[r.kind].every((p) => user.permissions.includes(p))) return false;
+    const out = [user.id, r.requested_by, ...(r.steps_done ?? []).map((d) => d.byId)];
+    if (!(await this.settings.nobodyElse(t, NEEDS[r.kind], out))) return false;
+    const steps = this.stepsOf(flow, r);
+    return !(await this.takers(t, r, steps[Math.min(r.step, steps.length - 1)]!, false)).some((p) => !out.includes(p.id));
+  }
+
   private rolesOf(t: TenantCtx, userId: string): () => Promise<string[]> {
     let got: Promise<string[]> | null = null;
     return () => (got ??= t.pool.query<{ key: string }>('select r.key from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = $1', [userId]).then((x) => x.rows.map((y) => y.key)));
@@ -172,13 +194,16 @@ export class ApprovalsService implements OnModuleInit {
     const { rows } = await t.pool.query<Row>(`select a.*, (select name from users u where u.id = a.decided_by) decided_by_name from approvals a where a.status = 'pending' and a.kind = any($1) ${extra} order by a.created_at, a.id limit 500`, [kinds]);
     const roles = this.rolesOf(t, user.id);
     const out: Row[] = [];
-    // A request never waits for the person who asked it: someone else decides it.
-    for (const r of rows) if (r.kind !== 'attendance' && r.requested_by !== user.id && (await this.takes(t, user, r, flow, roles))) out.push(r);
+    // A request never waits for the person who asked it: someone else decides it, unless there is nobody else.
+    for (const r of rows) {
+      if (r.kind === 'attendance') continue;
+      if (this.second(user, r)) { if (await this.alone(t, user, r, flow)) out.push({ ...r, alone: true }); } else if (await this.takes(t, user, r, flow, roles)) out.push(r);
+    }
     return out;
   }
 
   /** The queue behind "Needs you": open requests, plus one line for classes that have not marked attendance. */
-/** Request kinds the school has: a fee waiver needs Fees, a notice Notices, an admission the Admissions feature. Leave is always there. */
+/** Request kinds the school has: a fee waiver needs Fees, a notice Notices, an admission the Admissions feature. */
   async kinds(t: TenantCtx): Promise<ApprovalKind[]> {
     const cfg = await this.settings.effective(t);
     const has = (k: string) => cfg.modules.includes(k) || cfg.features.includes(k);
@@ -232,8 +257,9 @@ export class ApprovalsService implements OnModuleInit {
     const perms = user.permissions;
     const [cfg, kinds] = await Promise.all([this.settings.effective(t), this.mine(t, perms)]);
     const { rows } = await t.pool.query<{ admissions: string; approvals: string; messages: string }>(
-      "select (select count(*) from enquiries where stage in ('applied','test','offer')) admissions, (select count(*) from approvals where status = 'pending' and kind = any($1)) approvals, (select count(distinct m.thread_id) from thread_messages m join threads x on x.id = m.thread_id where x.status = 'open' and m.from_kind = 'guardian' and m.read_at is null and ($2::text is null or x.assigned_to = $2)) messages",
-      [kinds, perms.includes('classes.all') || user.id.startsWith('support:') ? null : user.id]);
+      "select (select count(*) from enquiries where stage not in ('enrolled', 'declined') and (stage <> 'enquiry' or $3)) admissions, (select count(*) from approvals where status = 'pending' and kind = any($1)) approvals, (select count(distinct m.thread_id) from thread_messages m join threads x on x.id = m.thread_id where x.status = 'open' and m.from_kind = 'guardian' and m.read_at is null and ($2::text is null or x.assigned_to = $2)) messages",
+      // An application counts at whatever stage the school puts it in; with no stage between, the enquiry itself is the work.
+      [kinds, perms.includes('classes.all') || user.id.startsWith('support:') ? null : user.id, !middleStages(admissionStages(cfg.settings['admissions.stages'])).length]);
     // A badge for a module the school does not have would point at a page it cannot open.
     return {
       admissions: cfg.features.includes('people.admissions') && perms.includes('admissions.read') ? Number(rows[0]!.admissions) : 0,
@@ -250,21 +276,24 @@ export class ApprovalsService implements OnModuleInit {
     const steps = this.stepsOf(flow, r);
     const step = steps[Math.min(r.step, steps.length - 1)]!;
     const system = user.id === SYSTEM;
+    const alone = !system && this.second(user, r) && (await this.alone(t, user, r, flow));
     // Undo is for whoever may decide the kind; a step for whoever the school's steps name.
-    const may = system || (body.decision === 'undo' ? NEEDS[r.kind].every((p) => user.permissions.includes(p)) : await this.takes(t, user, r, flow, this.rolesOf(t, user.id)));
+    const may = system || alone || (body.decision === 'undo' ? NEEDS[r.kind].every((p) => user.permissions.includes(p)) : await this.takes(t, user, r, flow, this.rolesOf(t, user.id)));
     if (!may) throw forbidden(r.status === 'pending' && steps.length > 1 ? tx('This step is for someone else: {step}.', { step: step.names?.[textLang()] || tx(step.name) }) : 'You are not allowed to decide this kind of request.');
     // A second person decides: never the one who asked, and each step someone who has not taken one before.
-    if (r.requested_by === user.id && r.kind !== 'attendance') throw forbidden('Someone else decides a request you made.');
+    if (r.requested_by === user.id && r.kind !== 'attendance' && !alone) throw forbidden('Someone else decides a request you made.');
     if (body.decision === 'undo' ? r.status === 'pending' : r.status !== 'pending') throw new ApiError('conflict', body.decision === 'undo' ? 'That request is still open.' : 'Someone has already decided this request.');
     // The step the person saw: a colleague who took it first moved the request on, and this press was meant for that step.
     if (body.decision !== 'undo' && body.step != null && Math.min(r.step, steps.length - 1) + 1 !== body.step) throw new ApiError('conflict', tx('Someone has already taken this step.'));
-    if (body.decision !== 'undo' && (r.steps_done ?? []).some((d) => (d as StepDone & { byId?: string }).byId === user.id)) throw forbidden('You took an earlier step: someone else takes this one.');
+    if (body.decision !== 'undo' && !alone && (r.steps_done ?? []).some((d) => d.byId === user.id)) throw forbidden('You took an earlier step: someone else takes this one.');
+    // Saying yes to one's own request takes the password again; saying no, or taking it back, gives nothing away.
+    if (alone && body.decision === 'approve') await this.auth.confirmPassword(t, user.id, body.password);
     const done = [...(r.steps_done ?? []), { key: step.key, name: step.name, by: user.name, byId: user.id, at: new Date().toISOString(), note: body.note ?? '', decision: body.decision }];
     // An approval with steps still to come moves to the next step; only the last one acts.
     if (body.decision === 'approve' && r.step + 1 < steps.length) {
       const moved = await t.pool.query("update approvals set step = step + 1, step_at = now(), escalated = false, steps_done = $2 where id = $1 and status = 'pending' and step = $3", [id, JSON.stringify(done), r.step]);
       if (!moved.rowCount) throw new ApiError('conflict', 'Someone has already decided this request.');
-      await this.audit.record(t, { actorId: system ? null : user.id, actorName: user.name, action: 'approval.step', entity: r.kind, entityId: id, detail: { title: r.title, step: step.name } });
+      await this.audit.record(t, { actorId: system ? null : user.id, actorName: user.name, action: alone ? 'approval.alone' : 'approval.step', entity: r.kind, entityId: id, detail: { title: r.title, step: step.name } });
       // The next step's people hear it is theirs now.
       await this.announce(t, id);
       const after = (await t.pool.query<Row>('select * from approvals where id = $1', [id])).rows[0]!;
@@ -284,12 +313,13 @@ export class ApprovalsService implements OnModuleInit {
       }
       // A settings change applies while the request is held: if the settings moved on since it was asked for, nothing is decided.
       if (r.kind === 'settings' && body.decision === 'approve') {
-        const p = r.payload as { changes: Record<string, unknown>; note?: string; expectedVersion?: number };
+        const p = r.payload as { changes: Record<string, unknown>; note?: string; before?: Record<string, unknown> };
         // Asked before Tangent took the setting over (or locked it): the school may no longer change it.
         const ent = t.info.entitlement;
         const gone = checkSchoolChanges(p.changes, { locks: ent.locks ?? [], overrides: ent.overrides ?? {} }, PERMISSIONS);
         if (gone.length) throw new ApiError('conflict', gone[0]!.message);
-        await this.settings.apply(t, { id: r.requested_by ?? user.id, name: `${r.requester_name}, approved by ${user.name}` }, p.changes, p.note ?? '', p.expectedVersion);
+        if (movedOn(p.before ?? {}, (await this.settings.effective(t)).settings as Record<string, unknown>)) throw new ApiError('conflict', tx('Someone changed this setting after it was asked for. Decline this request, and ask again if it is still needed.'));
+        await this.settings.apply(t, { id: r.requested_by ?? user.id, name: `${r.requester_name}, approved by ${user.name}` }, p.changes, p.note ?? '');
       }
       let payload = r.payload;
       if (effect?.apply) await effect.apply(client as unknown as Client, r, body.decision, { id: system ? '' : user.id, name: user.name }, t);
@@ -307,7 +337,7 @@ export class ApprovalsService implements OnModuleInit {
     } finally {
       client.release();
     }
-    await this.audit.record(t, { actorId: system ? null : user.id, actorName: user.name, action: `approval.${body.decision}`, entity: r.kind, entityId: id, detail: { title: r.title } });
+    await this.audit.record(t, { actorId: system ? null : user.id, actorName: user.name, action: alone && body.decision === 'approve' ? 'approval.alone' : `approval.${body.decision}`, entity: r.kind, entityId: id, detail: { title: r.title } });
     if (body.decision !== 'undo' && r.kind === 'leave') await this.tellLeave(t, r, next);
     // A child's leave answers for days already marked: absent becomes leave on approval, and back again when it is undone.
     const lp = r.payload as { studentLeave?: boolean; studentId?: string; from?: string; to?: string; halfDay?: string | null };
@@ -370,7 +400,7 @@ export class ApprovalsService implements OnModuleInit {
     // A line manager or class teacher where there is one; otherwise (as `takes` decides) anyone allowed to decide the kind.
     const one = anyAllowed ? null : s.who === 'lineManager' ? await this.managerOf(t, r) : s.who === 'classTeacher' ? await this.classTeacherOf(t, r) : null;
     if (one) return (await t.pool.query(`${base} and u.id = $1`, [one])).rows;
-    if (anyAllowed || s.who === 'permission' || s.who === 'lineManager' || s.who === 'classTeacher' || (s.who === 'role' && !(await this.held(t, s.ref ?? '')))) {
+    if (anyAllowed || s.who === 'permission' || s.who === 'lineManager' || s.who === 'classTeacher' || (s.who === 'role' && !(await this.held(t, s.ref ?? ''))) || (s.who === 'person' && !(await this.there(t, s.ref)))) {
       return (await t.pool.query(`${base} and exists (select 1 from user_roles ur join roles ro on ro.id = ur.role_id where ur.user_id = u.id and ro.permissions @> $1::jsonb)`, [JSON.stringify(NEEDS[r.kind])])).rows;
     }
     if (s.who === 'role') return (await t.pool.query(`${base} and exists (select 1 from user_roles ur join roles ro on ro.id = ur.role_id where ur.user_id = u.id and ro.key = $1)`, [s.ref])).rows;

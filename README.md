@@ -40,13 +40,13 @@ Needs Node 24 and pnpm 10 (`corepack enable`). No Docker: a throwaway PostgreSQL
 ```bash
 pnpm install
 pnpm build                          # once, builds the shared packages
-bash tools/dev-reset.sh &           # starts PostgreSQL (port 54329) and the server (4000), and moves Sunrise Valley in from its files; a few minutes
+bash tools/dev-reset.sh &           # starts PostgreSQL (port 54329) and the server (4000), and moves both test schools in from their files; a few minutes
 pnpm --filter @tangent/admin dev    # http://localhost:5173/s/sunrise-valley
 pnpm --filter @tangent/console dev  # http://localhost:5174
 ```
 
-There is no demo school and no sample content. The test school is **Sunrise Valley School**, moved in from the files its old
-systems wrote ([`docs/test-school.md`](docs/test-school.md): what is in it, where each file comes from, who signs in as whom).
+There is no demo school and no sample content. The test schools are **Sunrise Valley School**, moved in from the files its old
+systems wrote, and **Little Lanterns**, a small preschool (`little-lanterns` in the same addresses) ([`docs/test-school.md`](docs/test-school.md): what is in it, where each file comes from, who signs in as whom).
 
 | Where | Address | Credentials |
 | --- | --- | --- |

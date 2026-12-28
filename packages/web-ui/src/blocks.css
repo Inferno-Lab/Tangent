@@ -75,8 +75,11 @@
 .nest .kv b{color:var(--ink);font-weight:700;text-align:end;min-width:0;max-width:100%;margin-inline-start:auto;overflow-wrap:anywhere}
 /* A row's plain text wrapper shrinks with the row, so a long address or link in it breaks instead of widening it. */
 .nest .kv>:is(span,div):not([class],:first-child){min-width:0}
-/* Buttons and a status beside a long label keep their whole width. */
-.nest .kv>:is(span,div,b):not([class],:first-child):has(.btn,.st){min-width:min-content}
+/* Buttons and a status beside a long label keep their whole width, and go under one another where the row has no room for them all.
+   (A button that may break anywhere counts as one letter wide, so its row left it no room and the card cut it.) */
+.nest .kv>:is(span,div,b):is(:not([class]),.tgrow):not(:first-child):has(.btn,.st){min-width:min-content}
+.nest .kv>:not(:first-child) .btn,.nest .kv>:not(:first-child) .st{overflow-wrap:break-word}
+.nest .kv>:is(span,b):not(:first-child):has(>.btn){flex-wrap:wrap;justify-content:flex-end}
 /* A label never breaks inside a word to make room for its value; the address under it may. */
 .nest .kv>:first-child{min-width:min-content;overflow-wrap:break-word}.nest .kv>:first-child small{overflow-wrap:anywhere}
 /* A row whose value is a set of controls: on a phone every one of them goes under its label. */
@@ -130,6 +133,8 @@
 .nest :is(.help,small.help)+.inp{margin-top:4px}
 /* Fields side by side (a grid or flex row) line up at the top: the stacking margin above is for fields in a column. */
 .nest :is([style*="display: grid"],[style*="display: flex"],[style*="display:grid"],[style*="display:flex"],.grid,.tgrow,.fx,.g)>:is(.fld,.two)+:is(.fld,.two){margin-top:0}
+/* Cards side by side keep their rows level, whether or not one has a chip beside its name (as the boards do). */
+.nest .cards>.card>.ch{min-height:28px}
 /* A card's title row wraps on a narrow screen instead of pushing its buttons out of the card. */
 .nest .card>.ch{flex-wrap:wrap;row-gap:10px}
 .nest .card>.ch h2{flex:1 0 auto;max-width:100%}

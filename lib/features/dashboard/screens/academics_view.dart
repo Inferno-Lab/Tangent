@@ -59,20 +59,21 @@ class AcademicsView extends GetView<AcademicsController> {
             emptyArt: EmptyArt.results,
             emptyHint: 'academics.empty_hint',
             emptyActions: [if (SchoolConfig.has('chat')) EmptyAction('common.ask_teacher', icon: PhosphorIconsRegular.chatCircle, onTap: () => ShellController.showTab('chat'))],
-            child: controller.shelf.isEmpty
-                ? const SizedBox.shrink()
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // 16 between parts (the spacing rule): the shelf sat right on top of this card.
-                      const SizedBox(height: 16),
-                      Rise(
-                        child: _SubjectCard(item: controller.shelf[selected], examName: controller.latestExam?.name),
-                      ),
-                      Rise(index: 2, child: SectionLabel('academics.records'.tr)),
-                      Rise(index: 3, child: _Records(controller: controller)),
-                    ],
+            // A school with neither exams, a timetable nor homework has no subjects to show, only its records.
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (controller.shelf.isNotEmpty) ...[
+                  // 16 between parts (the spacing rule): the shelf sat right on top of this card.
+                  const SizedBox(height: 16),
+                  Rise(
+                    child: _SubjectCard(item: controller.shelf[selected], examName: controller.latestExam?.name),
                   ),
+                ],
+                Rise(index: 2, child: SectionLabel('academics.records'.tr)),
+                Rise(index: 3, child: _Records(controller: controller)),
+              ],
+            ),
           ),
           // The child's other learning pages (diary, library, meetings, certificates); on a new school too.
           const Rise(index: 4, child: SchoolLinks('learning', title: 'academics.more')),
@@ -157,7 +158,7 @@ class _SubjectCard extends StatelessWidget {
     final hw = item.pending.firstOrNull;
     return EduCard(
       padding: const EdgeInsets.all(16),
-      onTap: () => Get.toNamed<void>(AppRoutes.results),
+      onTap: SchoolConfig.hasFeature('exams.resultsInApp') ? () => Get.toNamed<void>(AppRoutes.results) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -212,13 +213,13 @@ class _Records extends StatelessWidget {
     final now = controller.now;
     final next = controller.next;
     final rows = [
-      (
+      if (SchoolConfig.has('attendance')) (
         '${summary?.percent.round() ?? 0}%',
         'attendance.title'.tr,
         '${DateFormat('MMMM').format(Clock.now())} · ${'academics.streak'.trn(controller.streak)}',
         AppRoutes.attendance,
       ),
-      (
+      if (SchoolConfig.has('homework')) (
         '${controller.due.length}',
         'home.homework'.tr,
         controller.due.isEmpty
@@ -231,7 +232,7 @@ class _Records extends StatelessWidget {
               }),
         AppRoutes.homework,
       ),
-      (
+      if (SchoolConfig.has('timetable')) (
         now == null ? '—' : clockOf(minutesOf(now.start)),
         'timetable.title'.tr,
         now == null
@@ -239,7 +240,7 @@ class _Records extends StatelessWidget {
             : '${'home.subject_now'.trp({'subject': subjectName(now.subject)})}${next == null ? '' : ' · ${'academics.at'.trp({'subject': subjectName(next.subject), 'time': clockOf(minutesOf(next.start))})}'}',
         AppRoutes.timetable,
       ),
-      (
+      if (SchoolConfig.hasFeature('exams.resultsInApp')) (
         latest == null ? '—' : '${latest.overallPercent.round()}%',
         'results.title'.tr,
         latest == null

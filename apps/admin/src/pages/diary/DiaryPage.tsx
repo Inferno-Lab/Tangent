@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DEFAULT_DIARY_KINDS, addDays, fmtDate, listOptions, schoolToday, type DiaryInput, type DiaryPages, type DiaryRow, type ListItem } from '@tangent/contracts';
+import { DEFAULT_DIARY_KINDS, addDays, fmtDate, listOptions, schoolToday, usesMark, type AttendanceMarkDef, type DiaryInput, type DiaryPages, type DiaryRow, type ListItem } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
 import { DateField, Dialog, EmptyNote, EmptyState, Icon, Select, SelectField, useShake, t, busyFor, confirmFirst, FormError, printDoc } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
@@ -11,18 +11,19 @@ import { AddBtn, AreaField, Attach, dateLabel, problem, useSetting, useTaughtSub
 const range = (from: string, to: string) => (from === to ? fmtDate(from) : t('admin.diary.range', { from: fmtDate(from), to: fmtDate(to) }));
 
 /** Prints a class's diary pages: a band for each part, the rules numbered, each child with the dates under their counts. */
-function printPages(d: DiaryPages, school: string) {
+function printPages(d: DiaryPages, school: string, marksLate: boolean) {
+  const late = marksLate || d.students.some((s) => s.late.length > 0);
   printDoc({
     title: t('admin.diary.pages_title', { className: d.className }), by: school, notes: [d.year],
     rows: [
       [t('admin.diary.the_year')],
       ...(d.days.length ? d.days.map((x) => [range(x.from, x.to), x.name, '']) : [[t('admin.diary.no_days_yet'), '', '']]),
       ...(d.rules.length ? [[t('admin.diary.rules')], ...d.rules.map((r, i) => [String(i + 1), r, ''])] : []),
-      [t('admin.diary.leave_and_late')],
+      [t(late ? 'admin.diary.leave_and_late' : 'admin.diary.leave_record')],
       ...d.students.map((s) => [
         { text: s.name, sub: s.rollNo ? t('admin.diary.roll', { rollNo: s.rollNo }) : '' },
         { text: t('admin.diary.days_on_leave', { n: s.leave.length }), sub: s.leave.map((x) => fmtDate(x)).join(', ') },
-        { text: t('admin.diary.days_late', { n: s.late.length }), sub: s.late.map((x) => fmtDate(x)).join(', ') },
+        late ? { text: t('admin.diary.days_late', { n: s.late.length }), sub: s.late.map((x) => fmtDate(x)).join(', ') } : '',
       ]),
     ],
   });
@@ -48,7 +49,8 @@ export function DiaryPage() { const app = useApp();
   const chrome = useShellChrome();
   // The class's diary pages: the year's days off and events, the rules, and each child's leave and late record so far.
   const canPrint = !!classId && app.user.permissions.includes('attendance.read');
-  const pages = useMutation({ mutationFn: () => app.api.diary.pages(classId), onSuccess: (d) => printPages(d, chrome.shell?.school.name ?? ''), onError: (e) => say((e as Error).message, 'bad') });
+  const marksLate = usesMark(useSetting<AttendanceMarkDef[]>('attendance.statuses', []), 'late');
+  const pages = useMutation({ mutationFn: () => app.api.diary.pages(classId), onSuccess: (d) => printPages(d, chrome.shell?.school.name ?? '', marksLate), onError: (e) => say((e as Error).message, 'bad') });
   return (
     <Page title={t('admin.diary.diary')} sub={t('admin.diary.sub')} toast={toast} loading={list.isLoading && !list.data}
       error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}

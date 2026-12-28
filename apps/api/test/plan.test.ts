@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { RequestMethod } from '@nestjs/common';
-import { featureByKey, moduleByKey } from '@tangent/config-engine';
+import { MODULES, featureByKey, moduleByKey } from '@tangent/config-engine';
 import { schoolToday } from '@tangent/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
@@ -61,7 +61,7 @@ describe('a school gets only what it has', () => {
   const call = (r: (typeof ROUTES)[number]) => h.call(r.method, r.url.replace(/:\w+/g, 'x'), { token, body: r.method === 'GET' ? undefined : {} });
 
   it('with only the core module, every other route answers “not in your plan”', async () => {
-    await h.entitle({ modules: ['people'], features: { 'people.admissions': false, 'people.serviceBook': false, 'school.options': false } });
+    await h.entitle({ modules: ['people'], features: { 'people.admissions': false, 'people.serviceBook': false, 'school.options': false, 'school.forms': false, 'school.reports': false } });
     const gated = ROUTES.filter((r) => !r.open && r.module && r.module !== 'core' && r.module !== 'people');
     expect(gated.length).toBeGreaterThan(60);
     const leaks: string[] = [];
@@ -96,6 +96,17 @@ describe('a school gets only what it has', () => {
     expect((await h.call('PUT', '/v1/attendance/day', { token, body: { classId: await h.classId('7 A'), date, marks } })).status).toBe(200);
     expect((await h.registry.query("select count(*)::int n from sandbox_messages where body like '%marked absent%'")).rows[0].n).toBe(before);
   }, 60_000);
+
+  it('each feature, switched off alone, closes every route of its own and nothing else of its module', async () => {
+    const leaks: string[] = [];
+    for (const key of [...new Set(ROUTES.map((r) => r.module).filter((m): m is string => !!m && !!featureByKey(m)))]) {
+      await h.entitle({ modules: MODULES.filter((m) => m.state !== 'planned').map((m) => m.key), features: { [key]: false } });
+      for (const r of ROUTES.filter((x) => x.module === key && !x.open)) { const res = await call(r); if (res.status !== 423) leaks.push(`${key} off: ${r.method} ${r.url} → ${res.status}`); }
+      const { modules, features } = (await h.call('GET', '/v1/config', { token })).json;
+      if (features.includes(key) || !modules.includes(featureByKey(key)!.module)) leaks.push(`${key} off: the school is told otherwise`);
+    }
+    expect(leaks).toEqual([]);
+  }, 240_000);
 
   it('a module outside its dates is off, and comes back with its data when the dates allow', async () => {
     await h.entitle({ modules: ['people', 'fees'], features: {}, dates: { fees: { until: '2020-01-31' } } });

@@ -21,7 +21,9 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
   const [sure, setSure] = useState(false);
   const [find, setFind] = useState('');
   const [moving, setMoving] = useState<{ userId: string; name: string; roleId: string } | null>(null);
-  const templates = useQuery({ queryKey: ['role-templates'], queryFn: app.api.roleTemplates.get, staleTime: 5 * 60_000 });
+  // The starting roles of this kind of school, to begin a new role from.
+  const type = useQuery({ queryKey: ['school', schoolId], queryFn: () => app.api.school(schoolId) }).data?.schoolType;
+  const templates = useQuery({ queryKey: ['role-templates', type], queryFn: () => app.api.roleTemplates.get(type!), enabled: !!type, staleTime: 5 * 60_000 });
   const shake = useShake();
   const roles = q.data?.roles ?? [];
   const cur: RoleDef | undefined = roles.find((r) => r.id === sel);
@@ -62,7 +64,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
   // A new role starts from one of the starting roles (Blueprints → Starting roles), or from nothing.
   const startNew = (from: string) => {
     const t = templates.data?.find((x) => x.key === from);
-    setSel('new'); setName(t ? tr('console.roles_tab.copy', { name: t.name }) : ''); setDesc(t?.description ?? ''); setPerms(new Set(t?.permissions ?? [])); setErr({});
+    setSel('new'); setName(t ? tr('console.roles_tab.copy', { name: t.name }) : ''); setDesc(t?.description ?? ''); setPerms(new Set(t?.permissions ?? ['web.use'])); setErr({});
   };
   const options = roles.map((r) => ({ value: r.id, label: r.name }));
   return (

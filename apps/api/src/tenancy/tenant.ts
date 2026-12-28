@@ -42,12 +42,13 @@ export class TenantService {
     @Inject(POOLS) private readonly pools: PoolManager,
   ) {}
 
-  private readonly words = new Map<string, { at: number; v: Vocabulary | undefined }>();
-  private async vocab(slug: string, pool: Pool): Promise<Vocabulary | undefined> {
-    const hit = this.words.get(slug);
-    if (hit && Date.now() - hit.at < 5000) return hit.v;
+  private readonly words = new Map<string, { info: TenantInfo; at: number; v: Vocabulary | undefined }>();
+  private async vocab(info: TenantInfo, pool: Pool): Promise<Vocabulary | undefined> {
+    const hit = this.words.get(info.slug);
+    // Saving settings drops the school's record, so the new words show at once; another server sees them within five seconds.
+    if (hit?.info === info && Date.now() - hit.at < 5000) return hit.v;
     const v = (await pool.query<{ value: Vocabulary }>("select value from settings where key = 'vocab.words'").catch(() => ({ rows: [] }))).rows[0]?.value;
-    this.words.set(slug, { at: Date.now(), v });
+    this.words.set(info.slug, { info, at: Date.now(), v });
     return v;
   }
 
@@ -61,7 +62,7 @@ export class TenantService {
     }
     const pool = this.pools.get(slug, info.dbUrl);
     // Whatever runs next in this request or job is for this school: its clock, its currency (locale.ts), its words.
-    enterSchool(info, await this.vocab(slug, pool));
+    enterSchool(info, await this.vocab(info, pool));
     return { info, pool };
   }
 }

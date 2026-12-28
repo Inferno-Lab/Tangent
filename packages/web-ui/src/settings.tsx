@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, hasKey, type AppRole } from '@tangent/config-engine';
-import { BASE_REGISTERS, ownText, packRows, type ReportDef, docKeys, shownFields, type CustomValues, AdmissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_ADMISSION_STAGES, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, tripWay, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, packChoices, schoolCountry, type RowField, formatExample, AppSignIn, DEFAULT_APP_SIGN_IN, type AppSignInRule } from '@tangent/contracts';
+import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, pieceOn, type AppRole } from '@tangent/config-engine';
+import { BASE_REGISTERS, ownText, packRows, type ReportDef, docKeys, shownFields, type CustomValues, admissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, tripWay, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, PROCESS_NEEDS, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, packChoices, schoolCountry, type RowField, formatExample, AppSignIn, DEFAULT_APP_SIGN_IN, type AppSignInRule } from '@tangent/contracts';
 import { Checkbox, DateField, FilePick, NumberField, Switch, TimeField } from './fields';
 import { ColourField } from './ColourPicker';
 import { AreaField, ErrorLine, Field, PhoneField, SelectField } from './forms';
+import { gradeLabel } from './grades';
 import { RowsEditor } from './RowsEditor';
 import { ReportDefsEditor } from './ReportDefsEditor';
 import { Select } from './Select';
@@ -190,7 +191,7 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
     case 'workflows': {
       const v = ctx.values ?? {};
       const others = (Array.isArray(v['app.languages']) ? (v['app.languages'] as string[]) : []).filter((l) => l !== String(v['school.language'] ?? 'en'));
-      return box(<WorkflowsEditor value={(value ?? {}) as WorkflowsSetting} languages={others} roles={ctx.roles ?? []} staff={ctx.staff ?? []} disabled={disabled} onChange={onChange} />);
+      return box(<WorkflowsEditor value={(value ?? {}) as WorkflowsSetting} languages={others} roles={ctx.roles ?? []} staff={ctx.staff ?? []} has={(k) => ctx.entitled.includes(k) || ctx.features.includes(k)} disabled={disabled} onChange={onChange} />);
     }
     case 'taxSplit': {
       const parts = (Array.isArray(value) ? value : []) as { name: string; sharePct: number }[];
@@ -425,8 +426,7 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
     case 'admissionStages': {
       const v = ctx.values ?? {};
       const others = (Array.isArray(v['app.languages']) ? (v['app.languages'] as string[]) : []).filter((l) => l !== String(v['school.language'] ?? 'en'));
-      const parsed = AdmissionStages.safeParse(value ?? DEFAULT_ADMISSION_STAGES);
-      return box(<AdmissionStagesEditor value={parsed.success ? parsed.data : DEFAULT_ADMISSION_STAGES} languages={others} disabled={disabled} onChange={onChange} />);
+      return box(<AdmissionStagesEditor value={admissionStages(value)} languages={others} disabled={disabled} onChange={onChange} />);
     }
     case 'documentTemplates': {
       const v = ctx.values ?? {};
@@ -559,7 +559,7 @@ function AppLayoutEditor({ value, has, disabled, onChange }: { value: Record<App
     <div>
       <div style={{ maxWidth: 260 }}><Select value={role} onChange={(r) => setRole(r as AppRole)} aria-label={tr('ui.settings.role')} options={APP_ROLES.map((r) => ({ value: r, label: APP_ROLE_LABELS[r] }))} /></div>
       {slots.map(([slot, title, max]) => {
-        const offered = APP_CATALOG[slot].filter((c) => c.roles.includes(role) && has.modules.includes(c.module) && hasKey(has, c.feature));
+        const offered = APP_CATALOG[slot].filter((c) => c.roles.includes(role) && pieceOn(c, has));
         return (
           <div key={slot} style={{ marginTop: 10 }}>
             <div className="help" style={{ margin: '0 0 4px' }}><b>{title}</b> · {tr('ui.settings.n_of_max', { n: cur[slot].length, max })}{slot === 'dock' ? tr('ui.settings.profile_is_always_last') : ''}</div>
@@ -815,10 +815,12 @@ export function FieldListEditor({ list, setList, languages, disabled, inApp = tr
 }
 
 /** The school's steps for each kind of request (§3.6.1): in order, who takes each, above which amount, and what a long wait does. */
-function WorkflowsEditor({ value, languages, roles, staff, disabled, onChange }: {
-  value: WorkflowsSetting; languages: string[]; roles: { key: string; name: string }[]; staff: { id: string; name: string }[]; disabled: boolean; onChange: (v: unknown) => void;
+function WorkflowsEditor({ value, languages, roles, staff, has, disabled, onChange }: {
+  value: WorkflowsSetting; languages: string[]; roles: { key: string; name: string }[]; staff: { id: string; name: string }[]; has: (key: string) => boolean; disabled: boolean; onChange: (v: unknown) => void;
 }) {
-  const [kind, setKind] = useState<WorkflowProcess>('leave');
+  // The kinds of request this school has: what it switched off has no steps to set.
+  const kinds = WORKFLOW_PROCESSES.filter((p) => !PROCESS_NEEDS[p] || has(PROCESS_NEEDS[p]));
+  const [kind, setKind] = useState<WorkflowProcess>(kinds[0]!);
   const own = value[kind];
   // A kind the school never changed shows the steps it really goes through (its starting steps), and saving those keeps none.
   const steps = own?.length ? own : defaultSteps(kind);
@@ -832,7 +834,7 @@ function WorkflowsEditor({ value, languages, roles, staff, disabled, onChange }:
   };
   return (
     <div>
-      <div style={{ maxWidth: 320 }}><Select value={kind} onChange={(k) => setKind(k as WorkflowProcess)} aria-label={tr('ui.settings.kind_of_request')} options={WORKFLOW_PROCESSES.map((p) => ({ value: p, label: PROCESS_LABELS[p] }))} /></div>
+      <div style={{ maxWidth: 320 }}><Select value={kind} onChange={(k) => setKind(k as WorkflowProcess)} aria-label={tr('ui.settings.kind_of_request')} options={kinds.map((p) => ({ value: p, label: PROCESS_LABELS[p] }))} /></div>
       {steps.map((s, i) => (
         <div key={s.key} className="card" style={{ padding: 12, marginTop: 8 }}>
           <div className="fend">
@@ -941,7 +943,7 @@ function CommaList({ label, hint, placeholder, value, max, disabled, onChange }:
   return <Field label={label} hint={hint} placeholder={placeholder} value={text} disabled={disabled} onChange={setText} onBlur={done} />;
 }
 
-/** The school's admission stages (§4.2): in order, each with what it needs. Enquiry, Enrolled and Declined are always there. */
+/** The school's admission stages (§4.2): from the first enquiry to enrolment, each with what it needs. The first and the last stay, under the school's own names. */
 function AdmissionStagesEditor({ value, languages, disabled, onChange }: { value: AdmissionStage[]; languages: string[]; disabled: boolean; onChange: (v: unknown) => void }) {
   const put = (i: number, patch: Partial<AdmissionStage>) => onChange(value.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const move = (i: number, d: number) => { const next = [...value]; [next[i], next[i + d]] = [next[i + d]!, next[i]!]; onChange(next); };
@@ -949,30 +951,36 @@ function AdmissionStagesEditor({ value, languages, disabled, onChange }: { value
   const add = () => {
     let n = value.length + 1;
     while (value.some((s) => s.key === `stage-${n}`)) n++;
-    onChange([...value, { key: `stage-${n}`, name: tr('ui.settings.new_stage'), hint: '', needsDate: false, scored: false, documents: [], tellFamily: false, takesSeat: false }]);
+    onChange([...value.slice(0, -1), { key: `stage-${n}`, name: tr('ui.settings.new_stage'), hint: '', needsDate: false, scored: false, documents: [], tellFamily: false, takesSeat: false }, value.at(-1)!]);
   };
   return (
     <div>
       <div className="help" style={{ marginTop: 0 }}>{tr('ui.settings.stages_fixed')}</div>
-      {value.map((s, i) => (
+      {value.map((s, i) => { const first = i === 0, last = i === value.length - 1; return (
         <div key={s.key} className="card" style={{ padding: 12, marginTop: 8 }}>
           <div className="fend">
             <span className="chip">{i + 1}</span>
             <div style={{ flex: 1, minWidth: 160 }}><Field placeholder={tr('ui.settings.stage_example')} label={tr('ui.settings.stage')} value={s.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
             <div style={{ flex: '2 1 260px', minWidth: 0 }}><Field placeholder={tr('ui.settings.stage_hint_example')} label={tr('ui.settings.stage_hint')} value={s.hint} maxLength={80} disabled={disabled} onChange={(v) => put(i, { hint: v })} /></div>
           </div>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-            <Checkbox checked={s.needsDate} disabled={disabled} label={tr('ui.settings.stage_on_a_day')} onChange={(on) => put(i, { needsDate: on })} />
-            <Checkbox checked={s.scored} disabled={disabled} label={tr('ui.settings.stage_scored')} onChange={(on) => put(i, { scored: on })} />
+          {!first && <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+            {!last && <Checkbox checked={s.needsDate} disabled={disabled} label={tr('ui.settings.stage_on_a_day')} onChange={(on) => put(i, { needsDate: on })} />}
+            {!last && <Checkbox checked={s.scored} disabled={disabled} label={tr('ui.settings.stage_scored')} onChange={(on) => put(i, { scored: on })} />}
             <Checkbox checked={s.tellFamily} disabled={disabled} label={tr('ui.settings.stage_tells_family')} onChange={(on) => put(i, { tellFamily: on })} />
+            {!last && <>
             <Checkbox checked={s.takesSeat} disabled={disabled} label={tr('ui.settings.stage_takes_seat')} onChange={(on) => put(i, { takesSeat: on })} />
             <span className="grow"></span>
-            <button type="button" className="btn sm ico" aria-label={tr('ui.settings.move_up')} disabled={disabled || i === 0} onClick={() => move(i, -1)}><Icon name="caretUp" /></button>
-            <button type="button" className="btn sm ico" aria-label={tr('ui.settings.move_down')} disabled={disabled || i === value.length - 1} onClick={() => move(i, 1)}><Icon name="caretDown" /></button>
-            <button type="button" className="btn sm" disabled={disabled} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>
-          </div>
-          <div style={{ marginTop: 6 }}><CommaList label={tr('ui.settings.stage_documents')} placeholder={tr('ui.settings.stage_documents_example')} value={s.documents} disabled={disabled} hint={tr('ui.settings.stage_documents_hint')} max={12}
-            onChange={(documents) => put(i, { documents })} /></div>
+            <button type="button" className="btn sm ico" aria-label={tr('ui.settings.move_up')} disabled={disabled || i === 1} onClick={() => move(i, -1)}><Icon name="caretUp" /></button>
+            <button type="button" className="btn sm ico" aria-label={tr('ui.settings.move_down')} disabled={disabled || i === value.length - 2} onClick={() => move(i, 1)}><Icon name="caretDown" /></button>
+            <button type="button" className="btn sm" disabled={disabled} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button></>}
+          </div>}
+          {last ? <div className="help">{tr('ui.settings.stage_enrolled_documents')}</div> : <div style={{ marginTop: 6 }}><CommaList label={tr('ui.settings.stage_documents')} placeholder={tr('ui.settings.stage_documents_example')} value={s.documents} disabled={disabled} hint={tr('ui.settings.stage_documents_hint')} max={12}
+            onChange={(documents) => put(i, { documents, needed: s.needed?.filter((d) => documents.includes(d)) })} /></div>}
+          {!last && s.documents.length > 0 && <div className="tgrow" role="group" aria-label={tr('ui.settings.stage_needed')} style={{ marginTop: 6 }}>
+            <span className="help" style={{ margin: 0 }}>{tr('ui.settings.stage_needed')}</span>
+            {s.documents.map((d) => { const on = !!s.needed?.includes(d);
+              return <button key={d} type="button" className={`chip ${on ? 'v' : ''}`} aria-pressed={on} disabled={disabled} onClick={() => put(i, { needed: on ? s.needed!.filter((x) => x !== d) : [...(s.needed ?? []), d] })}>{tx(d)}</button>; })}
+          </div>}
           {languages.length > 0 && <div className="two" style={{ marginTop: 4 }}>{languages.map((l) => (
             <div key={l}><Field label={languageLabel(l)} placeholder={s.name} value={s.names?.[l] ?? ''} maxLength={40} disabled={disabled} onChange={(v) => {
               const names = { ...s.names, [l]: v };
@@ -981,8 +989,8 @@ function AdmissionStagesEditor({ value, languages, disabled, onChange }: { value
             }} /></div>
           ))}</div>}
         </div>
-      ))}
-      {value.length < 10 && <button type="button" className="btn sm" style={{ marginTop: 8 }} disabled={disabled} onClick={add}>{tr('ui.settings.add_a_stage')}</button>}
+      ); })}
+      {value.length < 12 && <button type="button" className="btn sm" style={{ marginTop: 8 }} disabled={disabled} onClick={add}>{tr('ui.settings.add_a_stage')}</button>}
     </div>
   );
 }
@@ -1228,7 +1236,7 @@ function rowText(fields: RowField[], x: unknown): string {
   const o = x as Record<string, unknown>;
   const part = (f: RowField): string => {
     const v = o[f.key];
-    if (f.kind === 'grades' && Array.isArray(v) && v.length) return v.length > 1 ? tr('ui.settings.grades_span', { from: v[0], to: v[v.length - 1] }) : tr('ui.settings.grade_n', { n: v[0] });
+    if (f.kind === 'grades' && Array.isArray(v) && v.length) return v.length > 1 ? tr('ui.settings.grades_span', { from: gradeLabel(v[0] as number), to: gradeLabel(v[v.length - 1] as number) }) : gradeLabel(v[0] as number);
     // A part whose 0 means "none" (no upper age) says nothing.
     if (typeof v === 'number') return v === 0 && f.start === 0 ? '' : `${f.label} ${fmtNumber(v)}`;
     if (typeof v === 'string' && v) return f.options?.find(([k]) => k === v)?.[1] ?? tx(v);

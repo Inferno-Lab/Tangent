@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type pg from 'pg';
 import { SchoolSettingsSchema, type SchoolSettings } from '@tangent/contracts';
 import { newId } from './ids.js';
@@ -33,6 +34,8 @@ const LIST_KEPT_IN: Partial<Record<keyof SchoolSettings, [table: string, column:
   'transport.slabs': [['transport_stops', 'slab']], 'lists.relationships': [['guardians', 'relation']], 'lists.genders': [['students', 'gender']],
   'lists.bloodGroups': [['students', 'blood_group']], 'classes.mediums': [['classes', 'medium']], 'classes.subjectKinds': [['class_subjects', 'kind']],
   'exams.types': [['exams', 'kind']], 'library.itemTypes': [['library_books', 'item_type']], 'diary.kinds': [['diary_entries', 'kind']],
+  'syllabus.states': [['syllabus_topics', 'state']], 'health.kinds': [['health_notes', 'kind']], 'daycare.plans': [['daycare_bookings', 'plan'], ['daycare_days', 'plan']], 'menu.meals': [['menu_days', 'meal']],
+  'inventory.kinds': [['stock_items', 'kind']], 'inspection.papers': [['centre_papers', 'type']], 'ptm.committeeRoles': [['committee_members', 'role']], 'admissions.followupKinds': [['enquiry_followups', 'kind']],
 };
 
 /** A list item taken off while records still name it. */
@@ -62,6 +65,12 @@ export class StaleSettings extends Error {
     super('Someone else changed these settings a moment ago. Reload to see their change.');
   }
 }
+
+/**
+ * Whether a change that waited for a second person was asked against settings that have moved on since: one it changes is no
+ * longer what the person saw. Another setting saved meanwhile is no reason to refuse it.
+ */
+export const movedOn = (seen: Record<string, unknown>, now: Record<string, unknown>): boolean => Object.keys(seen).some((k) => !isDeepStrictEqual(seen[k] ?? null, now[k] ?? null));
 
 /**
  * The one way a school's settings change, for the console and the school alike: one transaction, a stale version refused, the

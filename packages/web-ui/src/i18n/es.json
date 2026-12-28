@@ -173,5 +173,11 @@
  "vocab.teacher.many": "docentes",
  "vocab.teacher.one": "docente",
  "vocab.term.many": "trimestres",
- "vocab.term.one": "trimestre"
+ "vocab.term.one": "trimestre",
+ "vocab.subject.one": "asignatura",
+ "vocab.subject.many": "asignaturas",
+ "vocab.exam.one": "examen",
+ "vocab.exam.many": "exámenes",
+ "vocab.bus.one": "autobús",
+ "vocab.bus.many": "autobuses"
 }

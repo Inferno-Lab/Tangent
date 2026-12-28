@@ -7,10 +7,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ensureDatabase, startDevPostgres, type DevPostgres } from '../dev.js';
 import { migrate } from '../migrate.js';
 import { seedSchool } from '../seed/school.js';
-import { IMPORT_KINDS, setLocaleSource } from '@tangent/contracts';
-import { commitImport, exportAll, listBatches, previewImport, templateXlsx, undoBatch } from './engine.js';
+import { classKey, gradeOfName, IMPORT_KINDS, setLocaleSource } from '@tangent/contracts';
+import { commitImport, exportAll, exportRows, listBatches, previewImport, templateXlsx, undoBatch } from './engine.js';
 import { parseCsv, readTable, readXlsx, unzip, xlsx } from './files.js';
-import { classKey, isoDay } from './kinds.js';
+import { isoDay } from './kinds.js';
 import { sampleSchool } from './sample.js';
 
 let server: DevPostgres;
@@ -175,7 +175,7 @@ describe('moving a school in', () => {
     const p = await previewImport(pool, { kind: 'admissions', rows: [{ child_name: 'Tara Joshi', grade_sought: 'LKG', guardian_name: 'Vir Joshi', phone: '9811100099' }, { child_name: 'No Grade', grade_sought: 'abc', guardian_name: 'A' }], fileName: '' });
     expect(p.source).toBe('typed');
     expect(p.counts).toMatchObject({ create: 1, skip: 1 });
-    expect(p.rows[1]!.errors[0]).toMatch(/Grade is a number/);
+    expect(p.rows[1]!.errors[0]).toMatch(/“abc” is not a grade/);
     const bad = await previewImport(pool, { kind: 'students', csv: 'admission_no,name,class,dob,guardian_name,guardian_phone\n9/1,Ana,13 Z,2012-01-01,Ma,9800000000\n', fileName: '' });
     expect(bad.rows[0]!.errors).toEqual(['Class “13 Z” is not set up: import classes first.']);
   }, 60_000);
@@ -383,3 +383,58 @@ function marcRecord(fields: [string, string][]): Buffer {
   const leader = `${String(base + at + 1).padStart(5, '0')}nam a22${String(base).padStart(5, '0')} a 4500`;
   return Buffer.concat([Buffer.from(leader + dir, 'latin1'), Buffer.from([0x1e]), ...bodies.map(([, b]) => b), Buffer.from([0x1d])]);
 }
+
+describe('a school of early classes', () => {
+  it('knows the early years by every name schools write them', () => {
+    expect(['Playgroup', 'Nursery', 'LKG', 'UKG', 'Jr. KG', 'Sr KG', 'KG-1', 'KG 2', 'Balvatika 1', 'Pre-KG', 'Toddler', 'VIII', 'Class 3'].map(gradeOfName)).toEqual([-3, -2, -1, 0, -1, 0, -1, 0, -2, -2, -4, 8, 3]);
+    expect(['Sunflower', 'KG 1 A', '8 A'].map(gradeOfName)).toEqual([null, null, null]);
+    expect(classKey('नर्सरी')).not.toBe(classKey('एलकेजी'));
+  });
+
+  it('takes its classes by name, keeps the names it uses, and gives each class its own fee', async () => {
+    const csv = (rows: string[]) => rows.join('\n');
+    const classes = csv(['class,grade,section', 'Playgroup,,', 'Nursery Rose,Nursery,Rose', 'Jr KG,,', 'UKG B,,', 'Sunflower,Toddler,']);
+    const p = await previewImport(pool, { kind: 'classes', csv: classes, fileName: 'classes.csv' });
+    expect(p.rows.flatMap((r) => r.errors)).toEqual([]);
+    const b = await commitImport(pool, { kind: 'classes', csv: classes, fileName: 'classes.csv' }, 'Office');
+    try {
+      expect((await pool.query("select name, grade from classes where grade < 1 and name in ('Playgroup','Nursery Rose','Jr KG','UKG B','Sunflower') order by grade")).rows).toEqual([
+        { name: 'Sunflower', grade: -4 }, { name: 'Playgroup', grade: -3 }, { name: 'Nursery Rose', grade: -2 }, { name: 'Jr KG', grade: -1 }, { name: 'UKG B', grade: 0 }]);
+      // The same file again changes nothing, and a class of the only section is that class either way.
+      expect((await previewImport(pool, { kind: 'classes', csv: classes, fileName: 'classes.csv' })).counts.create).toBe(0);
+      expect((await previewImport(pool, { kind: 'classes', csv: 'class\nPlaygroup A\n', fileName: 'c.csv' })).counts.create).toBe(0);
+      expect((await previewImport(pool, { kind: 'classes', csv: 'class\nSunrise\n', fileName: 'c.csv' })).rows[0]!.errors[0]).toMatch(/does not say its grade/);
+      const kids = await previewImport(pool, { kind: 'students', csv: 'admission_no,name,class,dob,guardian_name,guardian_phone\nP/1,Ana,playgroup,2023-01-01,Ma,9811122233\nP/2,Bo,Playgroup - A,2023-01-01,Pa,9811122234\n', fileName: 'kids.csv' });
+      expect(kids.rows.flatMap((r) => r.errors)).toEqual([]);
+      // UKG is not "every grade": its fee stands beside the one everybody pays.
+      const fees = csv(['grade,head,title,amount,due_on', ',tuition,Yearly fee,1000,2026-07-10', 'UKG,tuition,Yearly fee,2000,2026-07-10', 'Sunflower,tuition,Yearly fee,3000,2026-07-10']);
+      const f = await commitImport(pool, { kind: 'fee_structures', csv: fees, fileName: 'fees.csv' }, 'Office');
+      try {
+        expect((await pool.query("select grade, amount::int from fee_structures where title = 'Yearly fee' order by amount")).rows).toEqual([{ grade: null, amount: 1000 }, { grade: 0, amount: 2000 }, { grade: -4, amount: 3000 }]);
+        expect((await exportRows(pool, 'fee_structures')).filter((r) => r.title === 'Yearly fee').map((r) => r.grade).sort()).toEqual(['', 'Sunflower', 'UKG']);
+      } finally { await undoBatch(pool, f.id); }
+    } finally { await undoBatch(pool, b.id); }
+  }, 60_000);
+});
+
+describe('a school with its own attendance marks', () => {
+  it('reads past attendance by their names, letters and meanings, and names the marks when one is not the school’s', async () => {
+    await pool.query("insert into settings (key, value) values ('attendance.statuses', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify([
+      { key: 'here', name: 'Here', code: 'H', meaning: 'present' }, { key: 'absent', name: 'Away', code: 'A', meaning: 'absent' }])]);
+    try {
+      const cls = await commitImport(pool, { kind: 'classes', csv: 'class,grade,section\nMarks 9,Class 9,', fileName: 'classes.csv' }, 'Office');
+      const kid = await commitImport(pool, { kind: 'students', csv: 'admission_no,name,class,dob,guardian_name,guardian_phone\nMK/1,Ana Rao,Marks 9,2012-01-01,Ma Rao,9811122239', fileName: 'students.csv' }, 'Office');
+      const { rows: [s] } = await pool.query<{ id: string; admission_no: string }>("select id, admission_no from students where admission_no = 'MK/1'");
+      const file = { kind: 'attendance', fileName: 'attendance.csv', csv: ['date,admission_no,status', ...['Here', 'h', 'present', 'Away', 'late'].map((m, i) => `2001-02-0${i + 1},${s!.admission_no},${m}`)].join('\n') };
+      const p = await previewImport(pool, file);
+      expect(p.rows.map((r) => r.errors.length)).toEqual([0, 0, 0, 0, 1]);
+      expect(p.rows[4]!.errors[0]).toContain('Here, Away');
+      expect(p.unmatched).toEqual({ status: ['present', 'late'] });
+      const b = await commitImport(pool, file, 'Office');
+      try {
+        expect((await pool.query("select m.status, m.code from attendance_marks m join attendance_sessions x on x.id = m.session_id where m.student_id = $1 and x.date < '2002-01-01' order by x.date", [s!.id])).rows).toEqual([
+          { status: 'present', code: 'here' }, { status: 'present', code: 'here' }, { status: 'present', code: 'here' }, { status: 'absent', code: null }]);
+      } finally { for (const x of [b, kid, cls]) await undoBatch(pool, x.id); }
+    } finally { await pool.query("delete from settings where key = 'attendance.statuses'"); }
+  }, 60_000);
+});

@@ -318,23 +318,23 @@ export class OfficeController {
     return this.office.receipts(t, q.query, q.page, q.limit);
   }
 
-  @Get('reports') @Require('reports.read')
+  @Get('reports') @RequireModule('school.reports') @Require('reports.read')
   reports(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<ReportInfo[]> {
     return this.office.reportList(t, u.permissions);
   }
 
   /** The current year's terms and reporting periods: the dates a report can cover in one pick. */
-  @Get('reports/periods') @Require('reports.read')
+  @Get('reports/periods') @RequireModule('school.reports') @Require('reports.read')
   reportPeriods(@Tenant() t: TenantCtx): Promise<{ name: string; from: string; to: string; kind: 'term' | 'period' }[]> {
     return this.office.reportPeriods(t);
   }
 
-  @Get('reports/:id') @Require('reports.read')
+  @Get('reports/:id') @RequireModule('school.reports') @Require('reports.read')
   report(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query(new ZodPipe(ReportQuery)) q: ReportQuery): Promise<ReportData> {
     return this.office.report(t, id, q, u.permissions);
   }
 
-  @Get('reports/:id/xlsx') @Require('reports.read')
+  @Get('reports/:id/xlsx') @RequireModule('school.reports') @Require('reports.read')
   async reportSheet(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query(new ZodPipe(ReportQuery)) q: ReportQuery, @Res({ passthrough: true }) reply: FastifyReply): Promise<Buffer> {
     const r = await this.office.report(t, id, q, u.permissions);
     // Named after the report, what it covers and the day: "Low attendance - Class 8 A - 2026-11-11.xlsx".

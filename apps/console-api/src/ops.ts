@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Logger, Param, Post, Put, Query, Res, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { POOLS, REGISTRY } from './tokens.js';
-import { MODULES, activeModules, closeModules } from '@tangent/config-engine';
+import { MODULES, activeModules, closeModules, featureByKey, moduleByKey } from '@tangent/config-engine';
 import { fmtDate, fmtMoney, schoolToday, roundToCurrency, CellCreate, CellPatch, FlagSet, DEPLOY_TARGET_LABELS, auditLabel, auditDetail, CONSOLE_ROLES, type AuditRow, type ConsoleRole, type FleetSummary, type ConsoleUserRow, type FlagRow, type EntitlementDoc, type EntitlementRow, type InvoiceRowC, type SupportSessionRow, type SupportToken, type TeamAnswer, PolicyPut, type PolicyDoc, type PolicySaved, InvoicePayment, InvoiceNote, tx } from '@tangent/contracts';
 import { fileName, migrate, newId, pg, scheduleJob, xlsx } from '@tangent/db';
 import type { FastifyReply } from 'fastify';
@@ -140,7 +140,10 @@ export class Admin {
   }
 
   async setFlag(user: string, key: string, schoolId: string | null, enabled: boolean, label?: string): Promise<void> {
-    if (!/^[a-z][a-z0-9._-]{2,60}$/.test(key)) throw new ApiError('validation', 'A flag key is lowercase letters, numbers, dots or dashes.');
+    // A pause names a module or a feature, in the letters its key has (staffAttendance, transport.liveBus).
+    const paused = key.startsWith('kill.') ? key.slice(5) : null;
+    if (paused !== null && !moduleByKey(paused) && !featureByKey(paused)) throw new ApiError('validation', 'There is no such module or feature to pause.');
+    if (paused === null && !/^[a-z][a-z0-9._-]{2,60}$/.test(key)) throw new ApiError('validation', 'A flag key is lowercase letters, numbers, dots or dashes.');
     await this.db.pool.query(
       `insert into flags (key, school_id, label, enabled, updated_by) values ($1,$2,$3,$4,$5)
        on conflict (key, school_id) do update set enabled = excluded.enabled, updated_by = excluded.updated_by, updated_at = now()`, [key, schoolId ?? '*', label || key, enabled, user]);

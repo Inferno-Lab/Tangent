@@ -105,6 +105,10 @@ class MyStaffDay {
 }
 
 /// A diary entry: a family reads its child's remark only; a teacher sees how many families acknowledged.
+/// A photo or paper beside a record: `url` is a short-lived address (empty where the reader may not see it).
+typedef ShownFile = ({String id, String name, String url});
+List<ShownFile> shownFiles(Object? v) => [for (final f in _list(v)) (id: '${f['id'] ?? ''}', name: '${f['name'] ?? ''}', url: '${f['url'] ?? ''}')];
+
 class DiaryEntry {
   const DiaryEntry({
     required this.id, required this.date, required this.kindName, required this.subject, required this.text, required this.files, required this.remark, required this.by,
@@ -117,7 +121,7 @@ class DiaryEntry {
     kindName: j['kindName'] as String? ?? '',
     subject: (j['subject'] ?? j['subjectName']) as String?,
     text: j['text'] as String? ?? '',
-    files: [for (final f in _list(j['files'])) (key: '${f['id']}', name: '${f['name']}')],
+    files: shownFiles(j['files']),
     remark: j['remark'] as String?,
     by: j['by'] as String? ?? '',
     acknowledged: j['acknowledged'] == true,
@@ -133,7 +137,7 @@ class DiaryEntry {
   final String kindName;
   final String? subject;
   final String text;
-  final List<Named> files;
+  final List<ShownFile> files;
   final String? remark;
   final String by;
   final bool acknowledged;

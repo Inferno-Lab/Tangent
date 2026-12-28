@@ -54,9 +54,10 @@ Grouped by the job being done (rule 2). A school only sees the items its modules
 | | Approvals | Waiting for me, Sent by me, Decided | No page: only cards on the dashboard |
 | | Forms | | New |
 | | Reports | Attendance, Money, Learning, People, Registers, Government | Under "Money" |
+| | Branches | | New: one owner's schools seen together |
 | **People** | Students | Students, On the app; a student's own page | Same |
 | | Staff | List; a staff member's own page | Same |
-| | Admissions | | Same |
+| | Admissions | Enquiries, Follow-ups | Same |
 | | Staff attendance | Today, Leave, Balances, Month | New |
 | | Certificates | Requests, Issued, ID cards | New |
 | | Payroll | Months, Staff pay | New |
@@ -64,18 +65,26 @@ Grouped by the job being done (rule 2). A school only sees the items its modules
 | | Timetable | Timetable, Rooms | Same |
 | | Homework | | Same |
 | | Exams | Exams, The year's result | Same |
+| | Syllabus | Plan, Tracker | New |
+| | Daily report | | New |
+| | Progress cards | Cards, Notes | New |
 | | Diary | | New |
 | **Money** | Fees | Overview, Invoices, Receipts, Online payments, Fee structure | Three menu items (Fees, Invoices, Online payments); fee structure was under "Classes and calendar" |
 | **Reach** | Notices, Messages, Events | | Same |
 | | Gallery | | Under "Campus" |
-| | Meetings | | New |
+| | Meetings | Meetings, Parent committee | New |
 | **Campus** | Library | Books, Loans, Waiting | Same |
 | | Transport | Routes, Riders, Live bus | Same |
+| | Health | Allergies and conditions, Medicine, Accidents, Check-ups | New |
+| | Daycare | Today, Bookings, Billing | New |
+| | Menu | | New |
+| | Stock | Items, Given out | New |
 | | Visitors | On site, Expected, Gate passes, Pick-up, Late arrivals, Roll call | New |
 | **School** | Academic year | Years and terms, Holidays, Classes, Subjects, Options, Bell times, Year-end | Two items: "Classes and calendar" and "Year-end" |
 | | School profile | Identity, Plan and modules, Roles, Your data | "School setup", 8 tabs |
 | | Privacy requests | | A panel inside School setup → Privacy |
 | | Audit log | | A tab inside School setup |
+| | Inspection folder | Folder, Concerns | New |
 | | Moving in | Until the school is live | Stayed in the menu for ever |
 
 A page whose module has settings also has a Settings tab, for those who may change them (rule 7).
@@ -166,7 +175,7 @@ Eight tabs, each with its own address (`/schools/greenfield/configuration`); the
 
 > Who owns each setting, and where the school edits it, is now in `docs/one-shot-plan.md` Appendix A; this section keeps the grouping.
 
-One grouping rule (rule 6): a module's settings are under that module. School-wide groups are only these six; the 13 groups there were before mixed four different ideas. The table shows where a setting goes by example: the whole list (233 settings) is `SETTINGS_META` in `packages/contracts/src/settings-meta.ts`.
+One grouping rule (rule 6): a module's settings are under that module. School-wide groups are only these six; the 13 groups there were before mixed four different ideas. The table shows where a setting goes by example: the whole list (278 settings) is `SETTINGS_META` in `packages/contracts/src/settings-meta.ts`.
 
 | Group | Settings |
 |---|---|
