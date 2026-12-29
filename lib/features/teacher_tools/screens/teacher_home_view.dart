@@ -374,9 +374,9 @@ class _Body extends StatelessWidget {
           ),
         ] else ...[
           const SizedBox(height: 20),
-          const Rise(
+          Rise(
             index: 3,
-            child: EmptyState(art: EmptyArt.grading, title: 'teacher.all_clear', body: 'teacher.all_clear_body'),
+            child: EmptyState(art: SchoolConfig.has('homework') ? EmptyArt.grading : EmptyArt.notifications, title: 'teacher.all_clear', body: 'teacher.all_clear_body'),
           ),
         ],
         // Whose birthday it is, so the class can wish them: names and the day, nothing more.
@@ -647,6 +647,7 @@ class _ClassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.app;
     final mine = cls.id == controller.own?.id;
+    final rolls = controller.rolls.contains(cls.id);
     final subject = controller.teacher?.subject ?? '';
     final periods = controller.today.where((p) => p.schoolClass?.id == cls.id).toList();
     final now = nowMinutes();
@@ -668,7 +669,8 @@ class _ClassCard extends StatelessWidget {
     } else if (done != null) {
       when = 'teacher.done_at'.trp({'time': clockOf(minutesOf(done.slot.end))});
     } else {
-      when = 'teacher.not_today'.tr;
+      // Without a timetable no lesson was missed: there is nothing to say.
+      when = SchoolConfig.has('timetable') ? 'teacher.not_today'.tr : '';
     }
     final taken = controller.taken(cls.id);
     final pigment = AppColors.classColour(cls.id);
@@ -678,9 +680,9 @@ class _ClassCard extends StatelessWidget {
         ? (pigment.fill, pigment.on)
         : (c.paper2, c.ink);
     final actions = [
-      if (mine) ('teacher.attendance', () => Get.toNamed<void>(_attendanceRoute(cls.id))),
-      ('teacher.marks', () => Get.toNamed<void>(_marksRoute(cls.id))),
-      ('teacher.homework', () => Get.toNamed<void>(AppRoutes.teacherAssign, arguments: {'classId': cls.id})),
+      if (rolls) ('teacher.attendance', () => Get.toNamed<void>(_attendanceRoute(cls.id))),
+      if (SchoolConfig.has('exams')) ('teacher.marks', () => Get.toNamed<void>(_marksRoute(cls.id))),
+      if (SchoolConfig.has('homework')) ('teacher.homework', () => Get.toNamed<void>(AppRoutes.teacherAssign, arguments: {'classId': cls.id})),
       ('teacher.roster', () => Get.toNamed<void>(AppRoutes.teacherRoster.replaceFirst(':classId', cls.id))),
     ];
     return EduCard(
@@ -697,9 +699,14 @@ class _ClassCard extends StatelessWidget {
                   height: 64,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: tile, borderRadius: BorderRadius.circular(16)),
-                  child: Text(
-                    classLabel(cls).replaceAll(' ', ''),
-                    style: AppText.h2(color: tileOn, height: 1),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  // A whole name ("Playgroup") shrinks to the tile on one line, as "8 A" fits it.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      classLabel(cls).replaceAll(' ', ''),
+                      style: AppText.h2(color: tileOn, height: 1),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -722,7 +729,7 @@ class _ClassCard extends StatelessWidget {
                         )
                       else
                         Text(
-                          '${'teacher.class_n'.trp({'class': classLabel(cls)})} · ${subjectName(subject)}',
+                          tidySeparators('${'teacher.class_n'.trp({'class': classLabel(cls)})} · ${subjectName(subject)}'),
                           style: context.type.t,
                         ),
                       const SizedBox(height: 2),
@@ -730,11 +737,11 @@ class _ClassCard extends StatelessWidget {
                         [
                           if (count > 0) 'teacher.n_students'.trn(count),
                           if (room.isNotEmpty) roomLabel(room),
-                          when,
+                          if (when.isNotEmpty) when,
                         ].join(' · '),
                         style: context.type.cap,
                       ),
-                      if (mine) ...[
+                      if (rolls) ...[
                         const SizedBox(height: 2),
                         Text(
                           taken == null

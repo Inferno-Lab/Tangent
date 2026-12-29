@@ -63,6 +63,9 @@ class TeacherHomeController extends GetxController with Loadable {
   /// Marks typed so far for the teacher's subject, per class.
   final entered = <String, int>{};
 
+  /// The classes whose roll call this teacher takes: their own, one they cover today, or every class where the school says so.
+  final rolls = <String>{};
+
   /// Birthdays in the teacher's classes today and this week (with the weekend's on a Monday).
   List<Birthday> birthdays = [];
 
@@ -100,6 +103,7 @@ class TeacherHomeController extends GetxController with Loadable {
           if (waiting.isNotEmpty) grading.add(GradingItem(h, c, waiting));
         }
         entered[c.id] = t.marks;
+        t.rolls ? rolls.add(c.id) : rolls.remove(c.id);
       }
       today = _withFree(periods..sort((a, b) => minutesOf(a.slot.start).compareTo(minutesOf(b.slot.start))));
       grading.sort(
