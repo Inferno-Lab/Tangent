@@ -4049,7 +4049,7 @@
  "{name}, “{title}” has waited {days} days for you in Approvals.": "{name}, “{title}” मंजुरी मध्ये {days} दिवस तुमची वाट पाहत आहे.",
  "{name}: the school’s share": "{name}: शाळेचा वाटा",
  "{n} children are already going; the limit cannot be lower.": "{n} मुले आधीच येत आहेत; मर्यादा यापेक्षा कमी असू शकत नाही.",
- "{n} staff are not invited yet. Their invitations go out from Go live, when the school is ready.": "{n} स्टाफ अजून बोलावलेले नाहीत. शाळा तयार झाल्यावर त्यांची आमंत्रणे चालू करा मधून जातात.",
+ "{n} staff are not invited yet. The school invites them from its Staff page, when it is ready.": "{n} स्टाफ अजून बोलावलेले नाहीत. शाळा तयार झाल्यावर आपल्या स्टाफ पेजवरून त्यांना बोलावते.",
  "{out, plural, one {# copy} other {# copies}} are out on loan, so there must be at least {out1}.": "{out, plural, one {# प्रत} other {# प्रती}} दिल्या आहेत, म्हणून किमान {out1} असायला हव्यात.",
  "{over} fees now show more paid than due: check them against the old system before go-live.": "{over} फी आता देयापेक्षा जास्त भरलेल्या दिसतात: शाळा चालू होण्यापूर्वी त्या जुन्या सिस्टमशी तपासा.",
  "{paidDays} of {days}": "{days} पैकी {paidDays}",

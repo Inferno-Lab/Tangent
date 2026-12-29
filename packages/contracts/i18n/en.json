@@ -5539,7 +5539,7 @@
  "{n} children are booked in this slot already.": "{n} children are booked in this slot already.",
  "{n} of {total} families signed in this week.": "{n} of {total} families signed in this week.",
  "{n} of {total} staff signed in this week.": "{n} of {total} staff signed in this week.",
- "{n} staff are not invited yet. Their invitations go out from Go live, when the school is ready.": "{n} staff are not invited yet. Their invitations go out from Go live, when the school is ready.",
+ "{n} staff are not invited yet. The school invites them from its Staff page, when it is ready.": "{n} staff are not invited yet. The school invites them from its Staff page, when it is ready.",
  "{n} {n, plural, one {school is} other {schools are}} of the type “{key}”, so it stays.": "{n} {n, plural, one {school is} other {schools are}} of the type “{key}”, so it stays.",
  "{n} {p1} on this cell (archived ones too). Move them first.": "{n} {p1} on this cell (archived ones too). Move them first.",
  "{out, plural, one {# copy} other {# copies}} are out on loan, so there must be at least {out1}.": "{out, plural, one {# copy} other {# copies}} are out on loan, so there must be at least {out1}.",
