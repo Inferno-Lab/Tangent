@@ -28,6 +28,7 @@ import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
+import 'package:tangent/features/auth/controllers/splash_controller.dart';
 import 'package:tangent/features/auth/widgets/welcome_overlay.dart';
 import 'package:tangent/features/dashboard/widgets/child_switcher.dart';
 import 'package:tangent/features/early_years/widgets/parts.dart';
@@ -316,7 +317,7 @@ void main() {
       // The first-run steps, one by one (each plays its drawing as it arrives).
       Get.offAllNamed<void>(AppRoutes.onboarding)?.ignore();
       await _settle(tester);
-      for (var p = 0; p < 3; p++) {
+      for (var p = 0; p < Get.find<OnboardingController>().steps.length; p++) {
         if (p > 0) {
           await tester.drag(find.byType(PageView), const Offset(-_width * 1.0, 0));
           await _settle(tester);

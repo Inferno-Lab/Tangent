@@ -9,7 +9,8 @@ import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/features/shell/controllers/shell_controller.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-List<(IconData, String, String, VoidCallback)> _firstSteps() => [
+/// The first things to do, on the welcome after sign-in and on an empty Home: only what the school has.
+List<(IconData, String, String, VoidCallback)> firstSteps() => [
   if (SchoolConfig.has('chat')) (PhosphorIconsRegular.chatCircle, 'home.step_chat', 'home.step_chat_sub', () => ShellController.showTab('chat')),
   (PhosphorIconsRegular.identificationCard, 'home.step_profile', 'home.step_profile_sub', () => Get.toNamed<void>(AppRoutes.profile)),
   (PhosphorIconsRegular.bellRinging, 'home.step_alerts', 'home.step_alerts_sub', () => Get.toNamed<void>(AppRoutes.settings)),
@@ -23,7 +24,7 @@ class HomeWelcome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final steps = _firstSteps();
+    final steps = firstSteps();
     return EduCard(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       child: Column(

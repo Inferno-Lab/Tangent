@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tangent/app.dart';
+import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/features/auth/controllers/splash_controller.dart';
@@ -11,6 +12,14 @@ import 'support/harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // A step each for the people the school uses the app for; these tests walk all three.
+  Future<void> bootAll() async {
+    await bootApp();
+    final roles = AppConfig.appRoles;
+    addTearDown(() => AppConfig.appRoles = roles);
+    AppConfig.appRoles = ['student', 'parent', 'teacher', 'driver'];
+  }
 
   Future<void> splash(WidgetTester tester) async {
     await tester.pumpWidget(const TangentApp());
@@ -23,7 +32,7 @@ void main() {
   }
 
   testWidgets('the first run goes from the splash to the three steps', (tester) async {
-    await bootApp();
+    await bootAll();
     Get.testMode = false;
     await real(tester, () => Get.find<StorageService>().write(StorageKeys.onboardingSeen, false));
     await splash(tester);
@@ -50,7 +59,7 @@ void main() {
   }
 
   testWidgets('Next walks the steps, Back returns, Skip reaches sign-in', (tester) async {
-    await bootApp();
+    await bootAll();
     Get.testMode = false;
     await tester.pumpWidget(steps());
     await tester.pump();
@@ -72,7 +81,7 @@ void main() {
   });
 
   testWidgets('the last step says Get started and has no Skip', (tester) async {
-    await bootApp();
+    await bootAll();
     Get.testMode = false;
     await tester.pumpWidget(steps());
     await tester.pump();
@@ -90,7 +99,7 @@ void main() {
   });
 
   testWidgets('the steps fit a small phone', (tester) async {
-    await bootApp();
+    await bootAll();
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -102,5 +111,27 @@ void main() {
     expect(find.text('Know where to be before the bell.'), findsOneWidget);
     expect(find.text('Skip'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
+  });
+
+  testWidgets('a school whose students have no app starts with the parents’ step', (tester) async {
+    await bootAll();
+    AppConfig.appRoles = ['parent', 'teacher', 'driver'];
+    await tester.pumpWidget(steps());
+    await tester.pump();
+    expect(find.text('Know where to be before the bell.'), findsNothing);
+    expect(find.text('Every child, at one glance.'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Get started'), findsOneWidget);
+  });
+
+  testWidgets('a school whose app is for drivers alone goes straight to sign-in', (tester) async {
+    await bootAll();
+    Get.testMode = false;
+    AppConfig.appRoles = ['driver'];
+    await real(tester, () => Get.find<StorageService>().write(StorageKeys.onboardingSeen, false));
+    await splash(tester);
+    expect(Get.currentRoute, AppRoutes.login);
   });
 }

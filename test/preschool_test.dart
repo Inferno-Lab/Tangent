@@ -6,8 +6,10 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/user.dart';
@@ -15,6 +17,11 @@ import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/data/repositories/driver_repository.dart';
 import 'package:tangent/data/repositories/early_years_repository.dart';
+import 'package:tangent/features/auth/controllers/splash_controller.dart';
+import 'package:tangent/features/auth/screens/onboarding_view.dart';
+import 'package:tangent/features/dashboard/widgets/home_welcome.dart';
+import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
+import 'package:tangent/features/teacher_tools/screens/teacher_home_view.dart';
 import 'package:tangent/core/utils/act.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 
@@ -40,6 +47,32 @@ void main() {
       expect(SchoolConfig.has('transport'), isTrue);
       expect(SchoolConfig.hasFeature('transport.liveBus'), isTrue);
       expect(await Get.find<DriverRepository>().day(), hasLength(1));
+    });
+
+    testWidgets('the first screens are for the people who use the app, and offer only what the school has', (tester) async {
+      expect(AppConfig.appRoles, isNot(contains('student')));
+      Get.put(OnboardingController());
+      await tester.pumpWidget(testApp(home: const OnboardingView()));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('onboarding.two_title'.tr), findsOneWidget);
+      expect(find.text('onboarding.one_title'.tr), findsNothing);
+      await real(tester, () => signIn(UserRole.parent));
+      expect(firstSteps().map((s) => s.$2), isNot(contains('home.step_chat')));
+      await drain(tester);
+    });
+
+    testWidgets('a teacher takes the roll of every class from Classes, which offers no marks or homework', (tester) async {
+      await real(tester, () => signIn(UserRole.teacher));
+      final home = Get.put(TeacherHomeController());
+      await real(tester, home.load);
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(testApp(home: const Scaffold(body: TeacherClassesView())));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('teacher.attendance'.tr), findsNWidgets(home.classes.length));
+      expect(find.text('teacher.roster'.tr), findsNWidgets(home.classes.length));
+      expect(find.text('teacher.marks'.tr), findsNothing);
+      await drain(tester);
     });
 
     test('a teacher makes an album for a class, adds to it and says who is in it; families do not see it until it is shared', () async {

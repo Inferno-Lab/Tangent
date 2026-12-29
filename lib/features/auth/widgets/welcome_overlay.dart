@@ -9,7 +9,7 @@ import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/widgets/ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:tangent/features/dashboard/widgets/home_welcome.dart';
 
 /// Progress of one beat. Spring curves overshoot; clamp so Opacity stays valid.
 double _beat(double t, double from, double to, [Curve curve = kEase]) =>
@@ -82,11 +82,7 @@ class _WelcomeOverlayState extends State<WelcomeOverlay> with TickerProviderStat
     final still = context.reduceMotion;
     final c = context.app;
     final name = (Get.find<AuthService>().user.value?.name ?? '').split(' ').first;
-    final tips = [
-      (PhosphorIconsRegular.chatCircle, 'home.step_chat'.tr),
-      (PhosphorIconsRegular.identificationCard, 'home.step_profile'.tr),
-      (PhosphorIconsRegular.bellRinging, 'home.step_alerts'.tr),
-    ];
+    final tips = firstSteps();
     return AnimatedBuilder(
       animation: Listenable.merge([_enter, _exit, _breathe]),
       builder: (context, _) {
@@ -162,7 +158,7 @@ class _WelcomeOverlayState extends State<WelcomeOverlay> with TickerProviderStat
                                           opacity: _beat(t, .6 + i * .05, .78 + i * .05),
                                           child: Padding(
                                             padding: EdgeInsets.only(bottom: i == tips.length - 1 ? 0 : 10),
-                                            child: _TipChip(icon: tip.$1, label: tip.$2, highlight: i == 0),
+                                            child: _TipChip(icon: tip.$1, label: tip.$2.tr, highlight: i == 0),
                                           ),
                                         ),
                                     ],

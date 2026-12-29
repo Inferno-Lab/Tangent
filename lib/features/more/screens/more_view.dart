@@ -70,7 +70,12 @@ class MoreView extends GetView<MoreController> {
           ],
         ),
         const SizedBox(height: 16),
-        _Find(controller: controller),
+        Obx(() {
+          controller.glance.loading.value;
+          // Its examples are pages this school has.
+          final pages = [for (final g in _groups(context)) ...g.tiles].take(3).map((t) => t.title);
+          return _Find(controller: controller, hint: pages.isEmpty ? 'common.search'.tr : pages.join(', '));
+        }),
         Obx(() {
           final q = controller.query.value.trim();
           controller.glance.loading.value;

@@ -27,19 +27,24 @@ class SplashController extends GetxController {
       unawaited(Get.offAllNamed<void>(pinFirst ? AppRoutes.setPin : AppRoutes.shell, arguments: pinFirst ? {'afterSignIn': true} : null));
       return;
     }
-    // The three first-run steps come once, before the first sign-in (the owner brought them back, 20 Nov 2026).
-    final seen = Get.find<StorageService>().read<bool>(StorageKeys.onboardingSeen) ?? false;
+    // The first-run steps come once, before the first sign-in (the owner brought them back, 20 Nov 2026).
+    final seen = !AppConfig.appRoles.any(OnboardingController.roles.contains) || (Get.find<StorageService>().read<bool>(StorageKeys.onboardingSeen) ?? false);
     unawaited(Get.offAllNamed<void>(seen ? AppRoutes.login : AppRoutes.onboarding));
   }
 }
 
-/// The three first-run steps: one for students, one for parents, one for teachers.
+/// The first-run steps: one for each of students, parents and teachers the school uses the app for.
 class OnboardingController extends GetxController {
   final page = 0.obs;
   final controller = PageController();
 
+  static const roles = ['student', 'parent', 'teacher'];
+  final steps = [for (final r in roles) if (AppConfig.appRoles.contains(r)) r];
+
+  bool get last => page.value >= steps.length - 1;
+
   Future<void> next() async {
-    if (page.value < 2) return goTo(page.value + 1);
+    if (!last) return goTo(page.value + 1);
     await finish();
   }
 
