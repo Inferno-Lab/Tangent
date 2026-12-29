@@ -48,6 +48,16 @@ describe('resolveConfig', () => {
     expect(cfg.modules).toEqual(['school', 'people', 'fees', 'notices']);
     expect(cfg.menu.flatMap((g) => g.pages.map((p) => p.label))).toEqual(['Dashboard', 'Students']);
   });
+  it('leaves out a setting that belongs to a module or feature the school does not have', () => {
+    const shown = (modules: string[], features = {}) => resolveConfig({ settings, entitlement: { ...entitlement(modules), features } }).menu.flatMap((g) => g.pages.flatMap((p) => p.settings));
+    expect(shown(['transport', 'fees'])).toEqual(expect.arrayContaining(['transport.feeBy', 'transport.families', 'staff.documents']));
+    const without = shown(['transport'], { 'people.serviceBook': false });
+    expect(without).toContain('transport.families');
+    expect(without.filter((k) => ['transport.feeBy', 'transport.slabs', 'transport.feePer', 'staff.documents', 'staff.qualifications'].includes(k))).toEqual([]);
+    // Staff keeps no other setting, so it has no Settings tab either.
+    const staff = resolveConfig({ settings, entitlement: { ...entitlement([]), features: { 'people.serviceBook': false } } }).menu.flatMap((g) => g.pages).find((p) => p.href === '/staff')!;
+    expect(staff.tabs).toEqual([]);
+  });
   it('builds the whole menu in group order, tabs with their own addresses, Moving in only before go-live', () => {
     const all = resolveConfig({ settings, entitlement: entitlement(['fees', 'library']), live: false });
     expect(all.menu.map((g) => g.group)).toEqual(['Home', 'People', 'Money', 'Campus', 'School']);

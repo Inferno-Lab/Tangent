@@ -861,7 +861,12 @@ const may = (permissions: readonly string[] | null, anyOf: readonly string[] | u
 export function adminMenu(has: { modules: readonly string[]; features: readonly string[] }, permissions: readonly string[] | null, live: boolean):
   { group: AdminGroup; pages: (AdminPage & { module: string })[] }[] {
   const shown = ADMIN_PAGES.filter((p) => has.modules.includes(p.module) && hasKey(has, p.feature) && may(permissions, p.anyOf) && !(p.untilLive && live))
-    .map((p) => ({ ...p, tabs: p.tabs?.filter((t) => hasKey(has, t.feature) && may(permissions, t.anyOf)) }));
+    .map((p) => {
+      // A setting that acts on another module or feature is left out without it, and the Settings tab with the last of them.
+      const settings = p.settings?.filter((k) => hasKey(has, SETTINGS_META[k as keyof typeof SETTINGS_META]?.with));
+      const tabs = p.tabs?.filter((t) => hasKey(has, t.feature) && may(permissions, t.anyOf) && (t.key !== SETTINGS_TAB.key || !p.settings?.length || !!settings?.length));
+      return { ...p, settings, tabs: tabs?.length === 1 && tabs[0]!.key === 'main' ? [] : tabs };
+    });
   return ADMIN_GROUPS.map((group) => ({ group, pages: shown.filter((p) => p.group === group) })).filter((g) => g.pages.length);
 }
 

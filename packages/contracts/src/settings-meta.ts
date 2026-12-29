@@ -64,6 +64,8 @@ export interface SettingMeta {
   example?: string;
   /** A shape that depends on the school's country (formats.ts): checked in the box and on the server, with its own example. */
   format?: TextFormat;
+  /** Only where the school also has this other module or feature: the admin leaves the setting out without it. */
+  with?: string;
 }
 
 /**
@@ -168,7 +170,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
     { key: 'name', label: 'Document', kind: 'text', max: 40, example: 'Birth certificate' },
     { key: 'needed', label: 'Needed', kind: 'bool' },
   ] },
-  'students.correctable': { group: 'people', label: 'What families may ask to correct on their child’s record', kind: 'multi', options: [['name', 'Name'], ['nameLocal', 'Name in the second script'], ['dob', 'Date of birth'], ['bloodGroup', 'Blood group']], help: 'Asked from the app when Corrections from families is on; each one goes through the school’s steps and changes the record once approved.' },
+  'students.correctable': { group: 'people', with: 'people.corrections', label: 'What families may ask to correct on their child’s record', kind: 'multi', options: [['name', 'Name'], ['nameLocal', 'Name in the second script'], ['dob', 'Date of birth'], ['bloodGroup', 'Blood group']], help: 'Asked from the app when Corrections from families is on; each one goes through the school’s steps and changes the record once approved.' },
   'people.admissionNumber': { group: 'people', label: 'Admission numbers', kind: 'text', example: 'ADM-{yyyy}-{seq:4}', help: 'For a new student when none is typed in. {yyyy}/{seq:4} gives 2026/0001; ADM-{ay}-{seq} gives ADM-2026-27-1. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
   'people.admissionStart': { group: 'people', label: 'First admission number', kind: 'number', min: 1, max: 99_999_999 },
   'fields.custom': { group: 'people', label: 'The school’s own fields', kind: 'customFields', help: 'Fields the school keeps beyond Tangent’s own, on student and staff records: they appear on the forms and the record, in the import and its template. Removing a field hides it; what was written stays.' },
@@ -177,8 +179,8 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'lists.genders': { group: 'people', label: 'Genders', kind: 'list', max: 40, help: 'What the office can choose on a student’s record and in an import. Retire one rather than remove it, so records that use it keep their word.' },
   'lists.relationships': { group: 'people', label: 'How guardians are related', kind: 'list', max: 40, help: 'Mother, grandparent, carer…: chosen on each guardian of a student.' },
   'lists.bloodGroups': { group: 'people', label: 'Blood groups', kind: 'list', max: 40 },
-  'staff.qualifications': { group: 'people', label: 'Qualifications', kind: 'list', max: 60, help: 'The qualifications a service book records (a teaching degree, an eligibility test).' },
-  'staff.documents': { group: 'people', label: 'Documents kept for staff', kind: 'rows', max: 30, help: 'The papers the school keeps for each member of staff, and how many days before one runs out the office and the person are reminded.', rows: [
+  'staff.qualifications': { group: 'people', with: 'people.serviceBook', label: 'Qualifications', kind: 'list', max: 60, help: 'The qualifications a service book records (a teaching degree, an eligibility test).' },
+  'staff.documents': { group: 'people', with: 'people.serviceBook', label: 'Documents kept for staff', kind: 'rows', max: 30, help: 'The papers the school keeps for each member of staff, and how many days before one runs out the office and the person are reminded.', rows: [
     { key: 'name', label: 'Document', kind: 'text', example: 'Police verification' },
     { key: 'remindDays', label: 'Remind this many days before', kind: 'number', min: 0, max: 365, start: 30 },
   ] },
@@ -187,7 +189,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'year.rollOrder': { group: 'school', label: 'Roll numbers when students move up', kind: 'enum', options: [['keep', 'Keep each student’s number'], ['name', 'Number each class anew by name'], ['girlsFirst', 'Number each class anew, girls first, each by name'], ['boysFirst', 'Number each class anew, boys first, each by name'], ['admissionNo', 'Number each class anew by admission number']], help: 'Done as the promotion runs; undoing it puts the old numbers back.' },
   'classes.wings': { group: 'school', label: 'Wings of the school', kind: 'rows', max: 12, rows: [{ key: 'name', label: 'Wing', kind: 'text', max: 40, example: 'Primary' }, { key: 'grades', label: 'Grades', kind: 'grades', start: [1, 2, 3, 4, 5] }], help: 'Groups of grades under a name (Primary, Middle). A head of a wing sees every class in it, whatever the year.' },
   'people.houses': { group: 'people', label: 'Houses', kind: 'houses', max: 12, help: 'The school’s houses and their colours, if it has them: on student profiles, the roll-call grid and the app. Students are put in a house by import or on their profile.' },
-  'admissions.followupKinds': { group: 'people', label: 'What comes next with an enquiry', kind: 'list', max: 16, help: 'The follow-ups the office plans: a call, a visit, a trial class.' },
+  'admissions.followupKinds': { group: 'people', with: 'people.followups', label: 'What comes next with an enquiry', kind: 'list', max: 16, help: 'The follow-ups the office plans: a call, a visit, a trial class.' },
   'admissions.declineReasons': { group: 'people', label: 'Why a family says no', kind: 'strings', max: 20, help: 'Chosen when an enquiry is closed, and counted under Follow-ups.' },
   'admissions.sources': { group: 'people', label: 'Where enquiries come from', kind: 'strings', max: 16, help: 'The choices on a new enquiry, and how Admissions counts them.' },
   'admissions.stages': { group: 'people', label: 'Admission stages', kind: 'admissionStages', help: 'Every step from the first enquiry to enrolment, in order, each with what it needs: a day (a test or an interview), a score, documents to collect, and whether the family is told. The first and the last are always there, under the names you give them.' },
@@ -216,7 +218,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   ] },
 
   // Attendance
-  'attendance.notifyParents': { group: 'attendance', label: 'Tell families when a child is marked absent, or late where the school marks it', kind: 'bool' },
+  'attendance.notifyParents': { group: 'attendance', with: 'attendance.parentAlerts', label: 'Tell families when a child is marked absent, or late where the school marks it', kind: 'bool' },
   'timetable.cycle': { group: 'timetable', label: 'How the timetable repeats', kind: 'timetableCycle', help: 'Every week, two alternating weeks (A and B), or a cycle of school days (Day 1 to Day 6) that moves on only on days the school is open. Changing it keeps each lesson on the day with the same number.' },
   'timetable.maxInARow': { group: 'timetable', label: 'Most periods a teacher teaches running', kind: 'number', min: 1, max: 12, help: 'When the timetable is made for you, no teacher is given more periods than this one after another.' },
   'timetable.maxADay': { group: 'timetable', label: 'Most lessons of a subject a class has in a day', kind: 'number', min: 1, max: 6, help: 'When the timetable is made for you, a subject is spread over the week. A subject with more lessons a week than there are days gets more.' },
@@ -299,7 +301,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'attendance.persistentPct': { group: 'attendance', label: 'Persistent absence below', kind: 'number', min: 50, max: 100, help: 'A student present for less than this share of the year’s registers (leave counted as absence) is on the Persistent absence report.' },
   'attendance.goalPct': { group: 'attendance', label: 'Attendance goal (%)', kind: 'number', min: 50, max: 100, help: 'The dashboard and reports measure against it.' },
   'attendance.statuses': { group: 'attendance', label: 'Marks the school uses', kind: 'attendanceMarks', max: 20, help: 'Each with the name and letter the register uses, and what it means for attendance figures. Approved leave is filled in with the first mark that means authorised absence.' },
-  'leave.reasons': { group: 'attendance', label: 'Reasons families give for leave', kind: 'list', max: 12, help: 'Offered in the app when a family asks for leave, each in the family’s language where the school names it.' },
+  'leave.reasons': { group: 'attendance', with: 'attendance.leave', label: 'Reasons families give for leave', kind: 'list', max: 12, help: 'Offered in the app when a family asks for leave, each in the family’s language where the school names it.' },
 
   // Timetable
   'timetable.schoolEdits': { group: 'timetable', label: 'The school may edit its own timetable', kind: 'bool', help: 'Off: the timetable is locked and only Tangent changes it. Covering an absent teacher for a day is always allowed.' },
@@ -367,7 +369,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'exams.reevaluationFee': { group: 'exams', label: 'Fee for each paper marked again (in the school’s currency)', kind: 'number', min: 0, max: 100000, help: 'Billed with the request when the school uses Fees; 0: free.' },
   'approvals.results': { group: 'exams', label: 'Results are checked before they go out', kind: 'enum', options: [['off', 'No: only those allowed to publish send them out'], ['required', 'Yes: whoever enters the marks sends them to be checked']], help: 'Someone allowed to publish still sends them out. Who checks the rest is set under Approvals → Settings; changing a mark while they wait calls the request off.' },
   'approvals.notice': { group: 'notices', label: 'Notices need approval before they go out', kind: 'enum', options: [['required', 'Yes, unless written by someone allowed to publish'], ['off', 'No']] },
-  'notices.number': { group: 'notices', label: 'Circular numbers', kind: 'text', example: 'Circular No. {seq}/{ay}', help: 'Where the school numbers its circulars, each notice takes the next number when it goes out. A pattern, like Circular No. {seq}/{ay}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
+  'notices.number': { group: 'notices', with: 'notices.numbered', label: 'Circular numbers', kind: 'text', example: 'Circular No. {seq}/{ay}', help: 'Where the school numbers its circulars, each notice takes the next number when it goes out. A pattern, like Circular No. {seq}/{ay}. Tokens: {yyyy} {yy} {mm} {ay} {seq}.' },
   'notices.categories': { group: 'notices', label: 'Notice categories', kind: 'categories', max: 16, byRole: true, help: 'The same list for the people who write notices and the people who read them. A category can be kept to some roles (a Fees notice from the accounts office); with none chosen, anyone who writes notices uses it.' },
 
   // Events
@@ -391,14 +393,14 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'library.finesTo': { group: 'library', label: 'Fines go', kind: 'enum', options: [['fees', 'On the family’s fees'], ['desk', 'Paid at the desk']], help: 'What the desk offers first when an item comes back late; it can still choose the other.' },
 
   // Transport
-  'transport.nearMinutes': { group: 'transport', label: 'Tell families the bus is near (minutes away)', kind: 'number', min: 2, max: 30 },
+  'transport.nearMinutes': { group: 'transport', with: 'transport.liveBus', label: 'Tell families the bus is near (minutes away)', kind: 'number', min: 2, max: 30 },
   'transport.sessions': { group: 'transport', label: 'Trips a day', kind: 'tripSessions', help: 'Each bus trip the school runs (morning, afternoon, late bus, activity bus) and from what time the driver’s app offers it. A route can run only some of them.' },
-  'transport.feeBy': { group: 'transport', label: 'A rider pays', kind: 'enum', options: [['route', 'Their route’s fee'], ['stop', 'Their stop’s band']], help: 'By band: each stop is in a band (by distance), and the band says what its riders pay. A stop with no band takes the route’s fee.' },
-  'transport.slabs': { group: 'transport', label: 'Bands for stops', kind: 'rows', max: 20, help: 'Each band and what its riders pay, like 0 to 5 km. Give each stop its band on its route.', rows: [
+  'transport.feeBy': { group: 'transport', with: 'fees', label: 'A rider pays', kind: 'enum', options: [['route', 'Their route’s fee'], ['stop', 'Their stop’s band']], help: 'By band: each stop is in a band (by distance), and the band says what its riders pay. A stop with no band takes the route’s fee.' },
+  'transport.slabs': { group: 'transport', with: 'fees', label: 'Bands for stops', kind: 'rows', max: 20, help: 'Each band and what its riders pay, like 0 to 5 km. Give each stop its band on its route.', rows: [
     { key: 'name', label: 'Band', kind: 'text', example: '0 to 5 km' },
     { key: 'amount', label: 'Fee', kind: 'number', min: 0, max: 10_000_000, decimals: true },
   ] },
-  'transport.feePer': { group: 'transport', label: 'The fee is for', kind: 'enum', options: [['bill', 'Each bill (a term or the year)'], ['month', 'Each month ridden']], help: 'Each month ridden: a bill covers the months chosen, and a rider who joined later pays only from their month.' },
+  'transport.feePer': { group: 'transport', with: 'fees', label: 'The fee is for', kind: 'enum', options: [['bill', 'Each bill (a term or the year)'], ['month', 'Each month ridden']], help: 'Each month ridden: a bill covers the months chosen, and a rider who joined later pays only from their month.' },
   'transport.families': { group: 'transport', label: 'Families see', kind: 'enum', options: [['live', 'The route, and the bus on the map while it runs'], ['route', 'The route, its stops and times; never where the bus is'], ['none', 'Nothing: the bus is the office’s own']], help: 'What the app shows families (and teachers) of the bus. The office follows every bus here whatever is chosen. With Nothing, no message about the bus goes to them either.' },
   'transport.familyCalls': { group: 'transport', label: 'Families call about the bus', kind: 'enum', options: [['office', 'The office'], ['attendant', 'The bus attendant'], ['none', 'Nobody: messages only']], help: 'Never the driver, who is driving.' },
   'transport.needsAttendant': { group: 'transport', label: 'Every bus has an attendant', kind: 'bool',
@@ -460,7 +462,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'payroll.taxFormTitle': { group: 'payroll', label: 'The year’s pay and tax form is called', kind: 'text', example: 'Form 16, Part B', help: 'Printed at the top of each person’s form for the tax year.' },
 
   // Diary
-  'gallery.videoMb': { group: 'gallery', label: 'The biggest video in an album (MB)', kind: 'number', min: 10, max: 300, help: 'A minute of phone video is about 60 to 130 MB. Big videos fill the school’s storage and are slow to open on mobile data.' },
+  'gallery.videoMb': { group: 'gallery', with: 'gallery.videos', label: 'The biggest video in an album (MB)', kind: 'number', min: 10, max: 300, help: 'A minute of phone video is about 60 to 130 MB. Big videos fill the school’s storage and are slow to open on mobile data.' },
   'diary.kinds': { group: 'diary', label: 'Kinds of diary entry', kind: 'list', max: 20 },
   'diary.rules': { group: 'diary', label: 'The school’s rules, for the diary', kind: 'textarea', example: 'Be in school by 7:50.\nWear the full uniform on Mondays.', help: 'One rule a line. They print on the class’s diary pages, with the year’s holidays and each child’s days on leave and late.' },
   'diary.writers': { group: 'diary', label: 'Who writes a class’s diary', kind: 'enum', options: [['classTeacher', 'The class teacher'], ['subjectTeachers', 'Every teacher of the class']] },
@@ -471,7 +473,7 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   'syllabus.by': { group: 'syllabus', label: 'The syllabus is planned by', kind: 'enum', options: [['month', 'Month'], ['week', 'Week']] },
   'syllabus.approval': { group: 'syllabus', label: 'A plan is approved before it is taught', kind: 'bool', help: 'Whoever writes a plan sends it for approval; teachers and families see it once it is approved. Changing an approved plan sends it back to draft.' },
   'syllabus.families': { group: 'syllabus', label: 'Families see what their child is learning', kind: 'bool', help: 'The app shows this week’s topics and the ones just finished, with the teacher’s note and photos.' },
-  'syllabus.goals': { group: 'syllabus', label: 'Learning goals', kind: 'rows', max: 120, help: 'The goals a topic can be tied to, from your curriculum or your own.', rows: [
+  'syllabus.goals': { group: 'syllabus', with: 'syllabus.goals', label: 'Learning goals', kind: 'rows', max: 120, help: 'The goals a topic can be tied to, from your curriculum or your own.', rows: [
     { key: 'name', label: 'Goal', kind: 'text', max: 200, example: 'Counts and compares up to 20' },
     { key: 'group', label: 'Under the heading', kind: 'text', max: 80, example: 'Cognitive development', start: '' },
     { key: 'grades', label: 'Grades (none: every grade)', kind: 'grades', start: [] },
