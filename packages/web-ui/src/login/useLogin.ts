@@ -189,10 +189,10 @@ export function useLogin(c: LoginController, themeCls: string) {
     // Tangent's own sign-in (the console, or the admin before a school is known) shows the Tangent icon; a school's shows its initial.
     tangent: c.product === 'console' || c.schoolName === 'Tangent',
     cardA: cons ? tr('ui.use_login.schools_live') : tr('ui.use_login.attendance_today'), aD: rollDigits(cons ? '312' : '94.2'), aU: cons ? '' : '%',
-    cardB: cons ? tr('ui.use_login.release_2026_10_3') : tr('ui.use_login.fees_this_month'), bN: cons ? tr('ui.use_login.wave_3') : '18.4k', bU: cons ? tr('ui.use_login.of_6') : '', bChip: cons ? tr('ui.use_login.healthy') : '+8.7%', bChip2: cons ? tr('ui.use_login.141_updated') : tr('ui.use_login.62_of_due'),
+    cardB: cons ? tr('ui.use_login.release_2026_10_3') : tr('ui.use_login.notices_this_month'), bN: cons ? tr('ui.use_login.wave_3') : '28', bU: cons ? tr('ui.use_login.of_6') : '', bChip: cons ? tr('ui.use_login.healthy') : '+6', bChip2: cons ? tr('ui.use_login.141_updated') : tr('ui.use_login.92_have_read'),
     toastT: cons ? tr('ui.use_login.wave_3_passed_every_check') : tr('ui.use_login.attendance_sent_for_8_a'),
     headline: cons ? tr('ui.use_login.run_every_school_from_one') : tr('ui.use_login.everything_the_school_office_needs'),
-    subline: cons ? tr('ui.use_login.releases_cells_support_and_billing') : tr('ui.use_login.attendance_fees_exams_and_every'),
+    subline: cons ? tr('ui.use_login.releases_cells_support_and_billing') : tr('ui.use_login.attendance_notices_and_every'),
     // One language (the console, or an admin with no other catalogue yet) needs no picker.
     langs: langs.length < 2 ? [] : langs.map((code) => ({ n: languageOf(code).own, code, on: code === currentLanguage() ? 'on' : '', pick: () => chooseLanguage(code) })),
     isCred: step === 'cred', isOtp: step === 'otp', isOk: step === 'ok',

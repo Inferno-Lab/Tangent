@@ -1246,6 +1246,8 @@ function rowText(fields: RowField[], x: unknown): string {
 }
 
 export function settingText(meta: SettingMeta | undefined, v: unknown): string {
+  // No steps between is a choice (two phases), not something left unset.
+  if (meta?.kind === 'admissionStages' && Array.isArray(v) && !v.length) return tr('ui.settings.enquiry_then_enrolled');
   if (isEmpty(v)) return tr('ui.settings.not_set');
   if (meta?.kind === 'appSignIn') { const all = AppSignIn.safeParse(v).data ?? DEFAULT_APP_SIGN_IN; return APP_ROLES.map((r) => `${APP_ROLE_LABELS[r]}: ${signInText(all[r])}`).join('; '); }
   const opt = (x: string) => meta?.options?.find((o) => o[0] === x)?.[1] ?? (meta?.kind === 'language' ? languageLabel(x) : tx(x));

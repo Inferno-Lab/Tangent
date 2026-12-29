@@ -4,6 +4,7 @@ import { tintFor } from './tints';
 import { evenTarget, share } from './EvenRows';
 import { SETTINGS_META } from '@tangent/contracts';
 import { settingText } from './settings';
+import { dayOf } from './i18n';
 
 describe('evenTarget', () => {
   it('shrinks the taller list to match a column that cannot shrink', () => {
@@ -51,11 +52,19 @@ describe('tintFor', () => {
   });
 });
 
+describe('dayOf', () => {
+  it('names a day in both ways it is kept: as settings do and as the server does', () => {
+    expect(['sun', 'sat', 'wednesday'].map(dayOf)).toEqual(['Sunday', 'Saturday', 'Wednesday']);
+  });
+});
+
 describe('settingText', () => {
   it('names the parts of a structure instead of counting them', () => {
     const custom = SETTINGS_META['fields.custom'];
     expect(settingText(custom, { student: [{ key: 'aadhaar', label: 'Aadhaar number' }, { key: 'apaar', label: 'APAAR ID' }], staff: [] })).toBe('Aadhaar number, APAAR ID');
     expect(settingText(custom, { student: [], staff: [] })).toBe('Not set');
+    // Two phases are a choice: no steps between enquiry and enrolled.
+    expect(settingText(SETTINGS_META['admissions.stages'], [])).toBe('Enquiry, then enrolled');
     expect(settingText(SETTINGS_META['lists.genders'], [{ key: 'f', name: 'Female' }, { key: 'm', name: 'Male' }])).toBe('Female, Male');
     // Rows with no name of their own read as their parts, never as their generated keys.
     expect(settingText(SETTINGS_META['admissions.ageRules'], [{ key: 'r1', grades: [1], minYears: 6, maxYears: 0 }, { key: 'r2', grades: [-2, -1, 0], minYears: 3, maxYears: 5 }]))
