@@ -11,8 +11,9 @@ export interface SchoolRoute {
 }
 
 export function resolveSchool(loc: Pick<Location, 'pathname' | 'hostname'> = window.location, fallback = import.meta.env.VITE_DEFAULT_SCHOOL as string | undefined): SchoolRoute {
-  const m = /^\/s\/([a-z][a-z0-9-]{2,30}[a-z0-9])(?=\/|$)/.exec(loc.pathname);
-  if (m) return { slug: m[1]!, basepath: `/s/${m[1]}` };
+  const m = /^\/s\/([a-z][a-z0-9-]{2,30}[a-z0-9])(?=\/|$)/i.exec(loc.pathname);
+  // Capitals typed in the address open the same school; the router keeps the path as it was typed.
+  if (m) return { slug: m[1]!.toLowerCase(), basepath: `/s/${m[1]}` };
   // A school's own address (`<slug>.<base domain>`) only counts when the build says which base domain is ours; any other host
   // (the test site's onrender.com name, localhost) is not a school.
   const base = import.meta.env.VITE_BASE_DOMAIN as string | undefined;

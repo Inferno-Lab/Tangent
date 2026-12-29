@@ -153,6 +153,8 @@ export const SchoolDetailsPatch = z.object({
   residency: z.string().trim().max(40).default(''),
   /** The owner's group of schools, by name: schools of one group see each other in Branches. Empty: none. */
   group: z.string().trim().max(60).default(''),
+  /** The name the school is opened by (/s/<name>) when it is not its slug. Empty: the slug; left out: as it was. */
+  webAddress: z.string().trim().toLowerCase().refine((s) => !s || Slug.safeParse(s).success, 'Use 4 to 32 letters, numbers or dashes, starting with a letter').optional(),
 });
 export type SchoolDetailsPatch = z.infer<typeof SchoolDetailsPatch>;
 
@@ -337,6 +339,8 @@ export interface SchoolRow {
 }
 
 export interface SchoolDetail extends SchoolRow {
+  /** The name it is opened by when that is not its slug; empty: the slug. */
+  webAddress: string;
   contact: { name: string; phone: string; email: string };
   taxNumber: string;
   board: string;

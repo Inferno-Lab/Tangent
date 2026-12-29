@@ -80,6 +80,8 @@ export const schools = pgTable(
     schoolType: text('school_type').notNull().default('school'),
     board: text('board').notNull().default('Other'),
     address: text('address').notNull().default(''),
+    /** The name it is opened by when that is not its slug (0041_school_web_address.sql); empty: the slug. */
+    webAddress: text('web_address').notNull().default(''),
     addressing: text('addressing').notNull().default('path'),
     customDomain: text('custom_domain').notNull().default(''),
     /** The day Tangent pressed Go live: until then the school is moving in (Moving in, invites, imports). */

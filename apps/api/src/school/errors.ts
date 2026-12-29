@@ -32,8 +32,10 @@ export class ErrorsController {
   async report(@Body(new ZodPipe(ClientError)) body: ClientError, @Req() req: FastifyRequest): Promise<void> {
     limit.check(req.ip);
     everyone.check('all');
-    const school = req.headers['x-school'];
-    await recordError(this.registry.pool, { ...body, schoolSlug: typeof school === 'string' ? school.slice(0, 40) : null });
+    const said = req.headers['x-school'];
+    const name = typeof said === 'string' ? said.slice(0, 40) : null;
+    const school = name && await this.registry.school(name).catch(() => null);
+    await recordError(this.registry.pool, { ...body, schoolSlug: school ? school.slug : name });
   }
 }
 

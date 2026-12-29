@@ -3,14 +3,14 @@
 // does not, and what it leaves out. Run after `tools/dev-reset.sh` (it changes the school's data): node tools/e2e-preschool.mjs [outDir]
 process.env.SCHOOL ??= 'little-lanterns';
 const { PHOTO, expectVisible, flows, pick } = await import('./lib/flow.mjs');
-const { adminKey, consoleKey, call, manifest, staffSignIn, familySignIn, STAFF_PASSWORD } = await import('./dataset/session.mjs');
+const { API, adminKey, authenticatorCode, consoleKey, call, manifest, staffSignIn, familySignIn, STAFF_PASSWORD } = await import('./dataset/session.mjs');
 
 const ADMIN = process.env.ADMIN ?? 'http://127.0.0.1:5173';
 const slug = process.env.SCHOOL;
 const { people } = manifest();
 const { flow, done } = await flows(process.argv[2] ?? 'e2e-shots');
 const A = (path) => `${ADMIN}/s/${slug}${path}`;
-const office = await adminKey(), { key: consoleStore } = await consoleKey();
+const office = await adminKey(), { key: consoleStore, school: schoolId } = await consoleKey();
 const CONSOLE = process.env.CONSOLE ?? 'http://127.0.0.1:5174';
 const as = (token) => ({ token, school: slug });
 // Which of the family's two children the dataset asked for is the family API's order: the surname finds either.
@@ -151,6 +151,44 @@ await flow('console: a new preschool starts with its own classes, modules and fi
   await p.getByRole('button', { name: 'Rehearse' }).click();
   await expectVisible(p.getByText('Rehearsal finished. Nothing was created.'), 'the rehearsal', 30_000);
   if (await p.getByText('Would stop here').count()) throw new Error('a step of the launch would stop');
+});
+
+await flow('preschool: the console gives the school another web address, which opens it as the first one still does', { storage: consoleStore }, async (p) => {
+  const give = async (name) => {
+    await p.goto(`${CONSOLE}/schools/${schoolId}`, { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: 'More' }).click();
+    await p.getByRole('menuitem', { name: 'Edit details' }).click();
+    await p.getByRole('dialog').getByLabel('Web address').fill(name);
+    await p.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  };
+  const shows = async (name) => {
+    await p.getByRole('dialog').waitFor({ state: 'detached' });
+    await p.goto(`${CONSOLE}/schools/${schoolId}/technical`, { waitUntil: 'networkidle' });
+    await expectVisible(p.getByText(new RegExp(`/s/${name}$`)), `the address /s/${name}`);
+  };
+  const web = `lantern-house-${stamp}`;
+  await give('sunrise valley');
+  await expectVisible(p.getByRole('dialog').getByText(/4 to 32 letters/), 'what an address may be');
+  await give(web);
+  try {
+    await shows(web);
+    // Typed with capitals, and signed in there, in a window that has never been here.
+    const typed = `${ADMIN}/s/${web.replace('lantern-house', 'Lantern-House')}`, who = people.principal;
+    const window_ = await p.context().browser().newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }), a = await window_.newPage();
+    await a.goto(`${typed}/login`, { waitUntil: 'networkidle' });
+    await a.getByLabel('Email or phone number').fill(who.email);
+    await a.locator('#lg-pw').fill(STAFF_PASSWORD);
+    await a.getByRole('button', { name: /^Sign in/ }).click();
+    await a.getByLabel('6-digit code').fill(await authenticatorCode(`${API}|${slug}|${who.email}`, { channel: 'app' }));
+    await a.waitForURL(`${typed}/`, { timeout: 15000 });
+    await expectVisible(a.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening),/ }), 'the dashboard', 15000);
+    await a.goto(A('/login'), { waitUntil: 'networkidle' });
+    await expectVisible(a.getByLabel('Email or phone number'), 'the sign-in page at the first address');
+    await window_.close();
+  } finally {
+    await give('');
+  }
+  await shows(slug);
 });
 
 await done();

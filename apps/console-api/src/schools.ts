@@ -33,7 +33,7 @@ export class Schools {
     return {
       id: r.id, slug: r.slug, name: r.name, shortName: r.shortName, color: r.color, logoText: r.logoText, status: r.status as SchoolStatus, plan: r.plan, cell: r.cell, target: r.target as DeployTarget,
       region: r.region, country: r.country, schoolType: r.schoolType, versions: { api: r.apiVersion, admin: r.adminVersion, app: r.appVersion }, configVersion: r.configVersion, students: r.studentsCount, health: r.health as SchoolRow['health'],
-      healthMs: r.healthMs, onboarding: { done: r.onboardingDone, total: r.onboardingTotal }, lastIncident: r.lastIncident, adminUrl: adminUrlFor(this.env, r.slug, r.addressing, r.customDomain), createdAt: r.createdAt.toISOString(), wentLiveAt: r.wentLiveAt?.toISOString() ?? null,
+      healthMs: r.healthMs, onboarding: { done: r.onboardingDone, total: r.onboardingTotal }, lastIncident: r.lastIncident, adminUrl: adminUrlFor(this.env, r.webAddress || r.slug, r.addressing, r.customDomain), createdAt: r.createdAt.toISOString(), wentLiveAt: r.wentLiveAt?.toISOString() ?? null,
     };
   }
 
@@ -46,7 +46,7 @@ export class Schools {
   async list(q: { status?: string; cell?: string; query?: string } = {}): Promise<SchoolRow[]> {
     const { rows } = await this.db.query<SchoolRecord>(
       `select * from schools where deleted_at is null and ($1::text is null or status = $1) and ($2::text is null or cell = $2)
-       and ($3::text is null or name ilike '%' || $3 || '%' or slug ilike '%' || $3 || '%') order by created_at desc, name`, [q.status ?? null, q.cell ?? null, q.query ?? null]);
+       and ($3::text is null or name ilike '%' || $3 || '%' or slug ilike '%' || $3 || '%' or web_address ilike '%' || $3 || '%') order by created_at desc, name`, [q.status ?? null, q.cell ?? null, q.query ?? null]);
     return rows.map((r) => this.row(r));
   }
 
@@ -72,7 +72,7 @@ export class Schools {
     const ent = r.entitlement;
     return {
       ...this.row(r),
-      contact: r.contact, taxNumber: r.taxNumber, board: r.board, contract: { currency: '', rate: null, perStudentYear: null, endsOn: null, noticeDays: 60, ...(r.contract as object) }, residency: r.residency, group: await this.group(r.id), entitlement: {
+      webAddress: r.webAddress, contact: r.contact, taxNumber: r.taxNumber, board: r.board, contract: { currency: '', rate: null, perStudentYear: null, endsOn: null, noticeDays: 60, ...(r.contract as object) }, residency: r.residency, group: await this.group(r.id), entitlement: {
         plan: r.plan, modules: closeModules(ent.modules), active: activeModules(ent), features: ent.features ?? {}, dates: ent.dates ?? {}, trialUntil: ent.trialUntil ?? null,
         limits: ent.limits, locks: ent.locks, version: ent.version,
       },
@@ -113,13 +113,18 @@ export class Schools {
     if (shapes.length) throw new ApiError('validation', shapes[0]![1], { fields: Object.fromEntries(shapes) });
     // The data stays where the contract says: the school must already run in that region.
     if (b.residency && b.residency !== r.region) throw new ApiError('validation', tx('{name} runs in {region}. Move it to a cell in {residency} first.', { name: r.name, region: r.region, residency: b.residency }), { fields: { residency: tx('Move the school first.') } });
+    // Its own slug needs no second name. Another school's name, first or given, would open the wrong school.
+    const web = b.webAddress === undefined ? r.webAddress : b.webAddress === r.slug ? '' : b.webAddress;
+    if (web && (await this.db.pool.query('select 1 from schools where (slug = $1 or web_address = $1) and id <> $2 and deleted_at is null', [web, r.id])).rowCount) {
+      throw new ApiError('conflict', tx('“{address}” is already used by another school.', { address: web }), { fields: { webAddress: tx('Choose another address.') } });
+    }
     // A new end date (or notice) starts the renewal reminders again.
     const was = r.contract as { endsOn?: string | null; noticeDays?: number };
     const renewalMoved = (was.endsOn ?? null) !== b.contract.endsOn || (was.noticeDays ?? 60) !== b.contract.noticeDays;
-    await this.db.pool.query('update schools set contact = $2, tax_number = $3, board = $4, contract = $5, residency = $6, renewal_reminded = case when $7 then null else renewal_reminded end where id = $1',
-      [r.id, JSON.stringify(b.contact), b.taxNumber, b.board, JSON.stringify(b.contract), b.residency, renewalMoved]);
+    await this.db.pool.query('update schools set contact = $2, tax_number = $3, board = $4, contract = $5, residency = $6, renewal_reminded = case when $7 then null else renewal_reminded end, web_address = $8 where id = $1',
+      [r.id, JSON.stringify(b.contact), b.taxNumber, b.board, JSON.stringify(b.contract), b.residency, renewalMoved, web]);
     await this.setGroup(r.id, b.group);
-    await this.db.audit(user, 'school.details', 'school', r.id, { board: b.board, contract: b.contract, residency: b.residency, group: b.group });
+    await this.db.audit(user, 'school.details', 'school', r.id, { board: b.board, contract: b.contract, residency: b.residency, group: b.group, webAddress: web });
   }
 
   async setChecklist(user: string, id: string, key: string, state: string): Promise<void> {

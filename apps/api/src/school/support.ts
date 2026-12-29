@@ -467,7 +467,7 @@ export class Messenger {
         name, mark: String(doc['brand.logoText'] ?? ''), color: String(doc['brand.color'] ?? ''), lang: m.lang ?? 'en', sent: said('Sent by {name} with Tangent.', { name }), open: said('Open'),
         contact: [doc['school.address'], doc['school.phone']].map((x) => String(x ?? '').trim()).filter(Boolean),
         code: m.key?.startsWith('auth.') || m.key === 'visitor.pass' ? m.vars?.code : m.key === 'staff.invite' ? m.vars?.password : undefined,
-        ...(at === undefined ? {} : { action: { label: at ? said('Open') : said('Sign in'), url: `${this.hubs.baseUrl}/s/${t.info.slug}${at}` } }),
+        ...(at === undefined ? {} : { action: { label: at ? said('Open') : said('Sign in'), url: `${this.hubs.baseUrl}/s/${t.info.webAddress}${at}` } }),
       };
       return {
         schoolId: t.info.id, schoolSlug: t.info.slug, channel: m.channel, to: m.to, body: m.body, subject: m.subject, mail, language: m.lang, messageKey: m.key,
