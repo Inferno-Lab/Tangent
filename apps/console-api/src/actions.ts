@@ -454,7 +454,11 @@ export class Actions {
         }
       }
     }
-    await this.db.pool.query("update schools set status = 'archived', deleted_at = now(), db_url_sealed = null where id = $1", [school.id]);
+    // Its address is free for the next school, which must not find this one's messages, errors and traffic under it ('~' is in no address).
+    const gone = `${school.slug}~${school.id}`;
+    for (const table of ['message_log', 'sandbox_messages', 'error_reports', 'metrics_minute', 'change_requests'])
+      await this.db.pool.query(`update ${table} set school_slug = $2 where school_slug = $1`, [school.slug, gone]);
+    await this.db.pool.query("update schools set status = 'archived', deleted_at = now(), db_url_sealed = null, slug = $2 where id = $1", [school.id, gone]);
   }
 
   /** Asks the host again about the school's own address (certificate issued yet?) and checks its DNS record. */
