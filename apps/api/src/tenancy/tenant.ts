@@ -60,7 +60,7 @@ export class TenantService {
         : info.status === 'moving' ? tx('This school is moving to a new server. It is back in a few minutes.') : tx('This school is still being set up. Try again in a few minutes.');
       throw new ApiError('school_unavailable', msg);
     }
-    const pool = this.pools.get(slug, info.dbUrl);
+    const pool = this.pools.get(info.slug, info.dbUrl);
     // Whatever runs next in this request or job is for this school: its clock, its currency (locale.ts), its words.
     enterSchool(info, await this.vocab(info, pool));
     return { info, pool };
@@ -85,6 +85,8 @@ export class TenantGuard implements CanActivate {
     if (!slug) throw new ApiError('validation', 'Say which school this is for, with the X-School header.');
     if (!SLUG.test(slug)) throw new ApiError('not_found', 'We could not find that school. Check the address and try again.');
     req.tenant = await this.tenants.resolve(slug);
+    // Its web address may not be its slug: a failure is reported under the slug (nest-kit filter.ts).
+    req.headers['x-school'] = req.tenant.info.slug;
     return true;
   }
 }

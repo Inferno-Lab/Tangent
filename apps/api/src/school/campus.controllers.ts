@@ -569,7 +569,7 @@ export class FinderController {
   @Get()
   async find(@Query(new ZodPipe(Find)) q: z.infer<typeof Find>): Promise<{ slug: string; name: string; shortName: string }> {
     const { rows } = await this.hubs.hub.o.pool.query(
-      "select slug, name, short_name from schools where (slug = $1 or (custom_domain <> '' and custom_domain = $1)) and status = 'live' and deleted_at is null", [q.code]);
+      "select slug, name, short_name from schools where (slug = $1 or web_address = $1 or (custom_domain <> '' and custom_domain = $1)) and status = 'live' and deleted_at is null order by slug = $1 desc", [q.code]);
     if (!rows[0]) throw new ApiError('not_found', 'No school has that code. Check it with the school office.');
     return { slug: rows[0].slug, name: rows[0].name, shortName: rows[0].short_name };
   }

@@ -6,12 +6,14 @@ import { readingLocale, setLocaleSource, setZoneSource, type EntitlementDoc, set
 import { pg } from '@tangent/db';
 import { schools } from '@tangent/db/registry';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { unseal } from '@tangent/security';
 
 export interface TenantInfo {
   id: string;
   slug: string;
+  /** The name in the school's links (/s/<name>): the one Tangent gave it, else its slug. */
+  webAddress: string;
   name: string;
   shortName: string;
   /** What the family app is called on a phone: the name Tangent built it under, else the school's. */
@@ -70,17 +72,19 @@ export class Registry {
     watchTranslations(this.pool);
   }
 
+  /** A school by its slug or its web address. What comes back always carries the slug, which everything of the school is kept under. */
   async school(slug: string): Promise<TenantInfo | null> {
     const hit = this.cache.get(slug);
     const now = Date.now();
     if (hit && now - hit.at < (hit.value ? POSITIVE_TTL_MS : NEGATIVE_TTL_MS)) return hit.value;
-    const [row] = await this.db.select().from(schools).where(and(eq(schools.slug, slug), isNull(schools.deletedAt))).limit(1);
+    const [row] = await this.db.select().from(schools).where(and(or(eq(schools.slug, slug), eq(schools.webAddress, slug)), isNull(schools.deletedAt))).orderBy(desc(eq(schools.slug, slug))).limit(1);
     let value: TenantInfo | null = null;
     if (row?.dbUrlSealed) {
       const fl = await this.pool.query<{ key: string; enabled: boolean }>("select key, enabled from flags where school_id in ('*', $1) order by (school_id = '*') desc", [row.id]).catch(() => ({ rows: [] as { key: string; enabled: boolean }[] }));
       value = {
         id: row.id,
         slug: row.slug,
+        webAddress: row.webAddress || row.slug,
         name: row.name,
         shortName: row.shortName,
         appName: row.appName.trim() || row.name,
@@ -97,13 +101,14 @@ export class Registry {
         country: row.country, timezone: row.timezone, locale: row.locale, currency: row.currency,
       };
     }
-    this.cache.set(slug, { at: now, value });
+    // One record under both names, so what is remembered per record is not worked out twice.
+    for (const key of value ? [slug, value.slug, value.webAddress] : [slug]) this.cache.set(key, { at: now, value });
     return value;
   }
 
   invalidate(slug?: string): void {
-    if (slug) this.cache.delete(slug);
-    else this.cache.clear();
+    if (!slug) return this.cache.clear();
+    for (const [key, hit] of this.cache) if (key === slug || hit.value?.slug === slug) this.cache.delete(key);
   }
 
   async close(): Promise<void> {

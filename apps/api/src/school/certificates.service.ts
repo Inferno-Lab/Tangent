@@ -281,7 +281,7 @@ export class CertificatesService implements OnModuleInit {
     if (r.state !== 'issued') throw new ApiError('conflict', tx('This certificate has not been issued.'));
     const fill = { school: String((await this.settings.doc(t)).values['school.name'] ?? t.info.name), title: r.copy_of ? tx('{type} (duplicate)', { type: r.type_name }) : r.type_name, number: r.number ?? '', date: fmtDate(r.issued_at!.toISOString().slice(0, 10), 'long'),
       body: r.body, student: r.student_name, class: r.class_name, admissionNo: '' };
-    const qr = `${this.env.API_BASE_URL}/s/${t.info.slug}/verify/${r.token}`;
+    const qr = `${this.env.API_BASE_URL}/s/${t.info.webAddress}/verify/${r.token}`;
     return { name: `${r.number}${r.copy_of ? ` ${tx('duplicate')}` : ''}.pdf`, ...(await this.documents.render(t, 'certificate', fill, [], undefined, { qr }, r.student_id)) };
   }
 

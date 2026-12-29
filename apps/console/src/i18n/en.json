@@ -2681,6 +2681,8 @@
  "console.school_page.group_example": "Bright Start centres",
  "console.school_page.group_hint": "One owner with several schools: give each the same name here and turn Branches on, and they see each other’s totals. Empty for a school on its own.",
  "console.school_page.group_with": "With {schools}. Each school shares only what it chooses in Branches.",
+ "console.school_page.web_address": "Web address",
+ "console.school_page.web_address_hint": "The school opens at /s/{name}. Its links use this name; its app, sign-in and data stay as they are. The first address, /s/{slug}, always works too.",
  "console.health_page.job_daily_send": "Daily reports",
  "console.health_page.job_inspection_due": "School papers running out",
  "console.health_page.job_admissions_followups": "Admission follow-ups"

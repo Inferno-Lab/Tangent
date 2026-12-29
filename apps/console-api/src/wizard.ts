@@ -99,13 +99,13 @@ export class Wizard {
   async slug(value: string): Promise<{ free: boolean; problem: string }> {
     const v = value.trim().toLowerCase();
     if (!new RegExp((await this.policy.get()).naming.slugPattern).test(v)) return { free: false, problem: 'Use 4 to 32 lowercase letters, numbers or dashes, starting with a letter.' };
-    const taken = await this.db.pool.query('select 1 from schools where slug = $1 and deleted_at is null', [v]);
+    const taken = await this.db.pool.query('select 1 from schools where (slug = $1 or web_address = $1) and deleted_at is null', [v]);
     return taken.rowCount ? { free: false, problem: `“${v}” is already used by another school.` } : { free: true, problem: '' };
   }
 
   async review(payload: WizardPayload): Promise<WizardReview> {
     const problems: string[] = [];
-    const taken = await this.db.pool.query('select 1 from schools where slug = $1 and deleted_at is null', [payload.basics.slug]);
+    const taken = await this.db.pool.query('select 1 from schools where (slug = $1 or web_address = $1) and deleted_at is null', [payload.basics.slug]);
     if (taken.rowCount) problems.push(`The address “${payload.basics.slug}” is already used by another school.`);
     const plan = (await this.plans()).find((p) => p.key === payload.plan.plan);
     if (!plan) problems.push(`Plan “${payload.plan.plan}” does not exist.`);
