@@ -197,6 +197,8 @@ describe('students', () => {
     const ok = await h.call('POST', '/v1/students', { token, body: { name: 'Test Child', classId: cls8a, dob: '2014-01-02', guardianName: 'Parent One', guardianPhone: '+91 99999 11111' } });
     expect(ok.status).toBe(201);
     expect(ok.json.admissionNo).toBeTruthy();
+    // Never marked yet: no percentage at all, not a full 100.
+    expect((await h.call('GET', `/v1/students/${ok.json.id}`, { token })).json).toMatchObject({ attendancePct: null, facts: { attendancePct: null } });
   });
   it('imports a CSV and reports bad lines instead of failing the lot', async () => {
     const csv = 'name,class,dob,guardian,phone\nImport One,8 A,2013-02-03,Guardian A,+91 98888 00001\n,8 A,2013-02-03,G,+91 98888 00002\nImport Two,99 Z,2013-02-03,G,+91 98888 00003';
@@ -316,6 +318,8 @@ describe('dashboard and approvals', () => {
     expect(d.greetingName).toBe(h.people.principal.name);
     expect(d.present.total).toBeGreaterThanOrEqual(h.manifest.expect.students);
     expect(d.charts.attendance.points).toHaveLength(6);
+    // A day nobody took the roll is not known, never 0%; so is a day no homework was set.
+    for (const p of d.charts.attendance.points) expect(p.pct === null).toBe(p.total === 0);
     expect(d.feeHeads.length).toBeGreaterThan(0);
     // Whether today's registers are in yet depends on the hour, so only the order of the requests is checked.
     expect(d.needsYou.map((n: any) => n.kind).filter((k: string) => k !== 'attendance')).toEqual(['staff_leave', 'fee_waiver', 'notice']);

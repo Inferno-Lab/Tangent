@@ -13,7 +13,7 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
       where s.erased_at is null`,
     fields: {
       ...STUDENT, givenName: 's.given_name', familyName: 's.family_name', grade: 'c.grade', section: 'c.section', gender: 's.gender', dob: 's.dob', category: 's.fee_category',
-      age: `extract(year from age(current_date, s.dob))::int`, status: 's.status', admittedOn: 's.admitted_on', leftOn: 's.left_on', leavingReason: 's.leaving_reason',
+      age: `extract(year from age((now() at time zone {tz})::date, s.dob))::int`, status: 's.status', admittedOn: 's.admitted_on', leftOn: 's.left_on', leavingReason: 's.leaving_reason',
       transferTo: 's.transfer_to', guardian: 'g.name', phone: 'g.phone', address: 's.address', house: 's.house', bloodGroup: 's.blood_group', medium: 'c.medium',
     },
     date: 's.admitted_on', classId: 's.class_id', custom: 's.custom',
@@ -33,14 +33,14 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
       ...STUDENT, category: 's.fee_category', head: `coalesce((select h.name from fee_heads h where h.key = i.head), i.head)`, fee: 'i.title', dueOn: 'i.due_on',
       month: `to_char(i.due_on, 'YYYY-MM')`, full: 'coalesce(i.full_amount, i.amount)', concessionAmount: '(coalesce(i.full_amount, i.amount) - i.amount)', concession: `coalesce(i.concession, '')`,
       billed: 'i.amount', waived: 'i.waived_amount', owed: 'invoice_owed(i)', paid: 'invoice_paid(i)',
-      overdue: `case when invoice_owed(i) > 0 and i.due_on < current_date then 'yes' else 'no' end`,
+      overdue: `case when invoice_owed(i) > 0 and i.due_on < (now() at time zone {tz})::date then 'yes' else 'no' end`,
     },
     date: 'i.due_on', classId: 's.class_id',
   },
   certificates: {
     from: `certificates x join students s on s.id = x.student_id join classes c on c.id = s.class_id where true`,
-    fields: { ...STUDENT, number: 'x.number', type: 'x.type', typeName: 'x.type_name', state: 'x.state', purpose: 'x.purpose', issuedOn: 'x.issued_at::date' },
-    date: 'x.issued_at::date', classId: 's.class_id',
+    fields: { ...STUDENT, number: 'x.number', type: 'x.type', typeName: 'x.type_name', state: 'x.state', purpose: 'x.purpose', issuedOn: '(x.issued_at at time zone {tz})::date' },
+    date: '(x.issued_at at time zone {tz})::date', classId: 's.class_id',
   },
   attendance: {
     from: `attendance_marks m join attendance_sessions x on x.id = m.session_id join students s on s.id = m.student_id join classes c on c.id = x.class_id where s.erased_at is null`,
@@ -50,7 +50,7 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
   syllabus: {
     from: `syllabus_topics x join academic_years y on y.id = x.year_id and y.current join classes c on c.id = x.class_id join subjects sb on sb.id = x.subject_id where true`,
     fields: { class: 'c.name', subject: 'sb.name', unit: 'x.unit', topic: 'x.title', plannedFrom: 'x.planned_from', plannedTo: 'x.planned_to', state: `coalesce(x.state, '')`, done: `case when syllabus_means(x.state) = 'done' then 'yes' else 'no' end`,
-      late: `case when x.planned_to < current_date and syllabus_means(x.state) <> 'done' then 'yes' else 'no' end`, doneOn: 'x.done_on', teacher: 'x.marked_by_name', note: 'x.note', donePct: `case when syllabus_means(x.state) = 'done' then 100 else 0 end` },
+      late: `case when x.planned_to < (now() at time zone {tz})::date and syllabus_means(x.state) <> 'done' then 'yes' else 'no' end`, doneOn: 'x.done_on', teacher: 'x.marked_by_name', note: 'x.note', donePct: `case when syllabus_means(x.state) = 'done' then 100 else 0 end` },
     date: 'coalesce(x.done_on, x.planned_to, x.planned_from)', classId: 'x.class_id',
   },
   accidents: {
@@ -89,8 +89,8 @@ const SOURCES: Record<ReportSourceKey, { from: string; fields: Record<string, st
   },
   books: {
     from: `library_books b where true`,
-    fields: { accession: `coalesce(b.barcode, '')`, title: 'b.title', author: `coalesce(b.author, '')`, isbn: `coalesce(b.isbn, '')`, category: `coalesce(b.category, '')`, shelf: `coalesce(b.shelf, '')`, itemType: `coalesce(b.item_type, '')`, copies: 'b.copies', addedOn: 'b.created_at::date' },
-    date: 'b.created_at::date',
+    fields: { accession: `coalesce(b.barcode, '')`, title: 'b.title', author: `coalesce(b.author, '')`, isbn: `coalesce(b.isbn, '')`, category: `coalesce(b.category, '')`, shelf: `coalesce(b.shelf, '')`, itemType: `coalesce(b.item_type, '')`, copies: 'b.copies', addedOn: '(b.created_at at time zone {tz})::date' },
+    date: '(b.created_at at time zone {tz})::date',
   },
   copies: {
     from: `library_copies cp join library_books b on b.id = cp.book_id where true`,

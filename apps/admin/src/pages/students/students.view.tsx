@@ -131,15 +131,15 @@ export function StudentsView({ v }: { v: any }) {
                       <div style={{ minWidth: "0" } as CSSProperties}>
                         <b>{r.n}</b>
                         <small>
-                          {tr('admin.students.view.adm')}{' '}{r.adm} · {r.house}
+                          {tr('admin.students.view.adm')}{' '}{[r.adm, r.house].filter(Boolean).join(' · ')}
                         </small>
                       </div>
                     </div>
                     <span className="cls">
-                      {r.cls} · {r.roll}
+                      {[r.cls, r.roll].filter(Boolean).join(' · ')}
                     </span>
                     <span style={{ overflowWrap: "anywhere", minWidth: 0, color: "var(--ink2)" } as CSSProperties}>{r.g}</span>
-                    {v.has.attendance && <span className="tk" aria-label={tr('admin.students.view.percent_present', { p0: r.att ?? "" })}>
+                    {v.has.attendance && <span className="tk" aria-label={tr('admin.students.view.percent_present', { p0: r.att ?? "–" })}>
                       {r.tk.map((t: any, $i: number) => (
                         <Fragment key={$i}>
                           <i className={t.c} style={{ "--k": t.k } as CSSProperties}></i>
@@ -245,7 +245,7 @@ export function StudentsView({ v }: { v: any }) {
                 </div>
               )}
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" } as CSSProperties}>
-                <span className={`fs ${v.d.fcls ?? ""}`}>{v.d.fees}</span>
+                {v.d.fees && <span className={`fs ${v.d.fcls ?? ""}`}>{v.d.fees}</span>}
                 {v.d.house && <span className="chip">{v.d.house} {tr('admin.students.view.house')}</span>}
                 {v.d.route && <span className="chip v">{v.d.route}</span>}
                 {v.certificate && <button className="btn sm" style={{ marginInlineStart: "auto" } as CSSProperties} onClick={v.certificate}>{tr('admin.students.view.ask_for_a_certificate')}</button>}
@@ -255,7 +255,7 @@ export function StudentsView({ v }: { v: any }) {
               <div className="facts">
                 {v.d.show.att && <div className="fc t-v" style={{ "--d": ".05s" } as CSSProperties}>
                   <span>{tr('admin.students.view.attendance_this_term')}</span>
-                  <b>{v.d.att}%</b>
+                  <b>{v.d.att}</b>
                 </div>}
                 {v.d.show.exam && <div className="fc t-a" style={{ "--d": ".1s" } as CSSProperties}>
                   <span>{v.d.examName}</span>
@@ -311,7 +311,7 @@ export function StudentsView({ v }: { v: any }) {
               {v.files}
               <div>
                 <h3>{tr('admin.students.view.activity')}</h3>
-                {v.d.activity.length === 0 && <EmptyNote icon="pulse" title={tr('admin.students.view.nothing_yet')} body={tr('admin.students.view.payments_homework_and_attendance_notes')} />}
+                {v.d.activity.length === 0 && <EmptyNote icon="pulse" title={tr('admin.students.view.nothing_yet')} body={tr('admin.students.view.notes_about_this_student_appear')} />}
                 {v.d.activity.map((e: any, $i: number) => (
                   <div className="ev" key={$i}>
                     <i style={{ background: e.color } as CSSProperties}></i>

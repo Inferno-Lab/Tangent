@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readAmount, readReceiptTax, receiptTax, taxRateOn, fmtDate, fmtMoney, fmtMoneyShort, isCurrency, isLocale, isZone, schoolInstant, schoolMinutes, schoolToday, zoneOffsetMinutes } from './locale.js';
+import { COUNTRY_DEFAULTS, ZONES, readAmount, readReceiptTax, receiptTax, taxRateOn, fmtDate, fmtMoney, fmtMoneyShort, isCurrency, isLocale, isZone, schoolInstant, schoolMinutes, schoolToday, zoneOffsetMinutes } from './locale.js';
 
 describe('a school’s own clock', () => {
   it('“today” is the school’s day, not the server’s', () => {
@@ -38,6 +38,9 @@ describe('a school’s way of writing numbers, money and dates', () => {
   it('a day stays that day wherever it is read; an instant shows at the school’s clock', () => {
     expect(fmtDate('2026-10-14', 'day', 'en-GB')).toBe('14 Oct');
     expect(fmtDate('2026-11-15T03:00:00Z', 'time', 'en-GB', 'Asia/Kolkata')).toBe('8:30');
+  });
+  it('offers every country’s own time zone in the list, so none starts blank', () => {
+    expect(Object.values(COUNTRY_DEFAULTS).map((d) => d.zone).filter((z) => !ZONES.includes(z))).toEqual([]);
   });
   it('checks zones, locales and currencies against the platform', () => {
     expect(isZone('Asia/Dubai')).toBe(true);

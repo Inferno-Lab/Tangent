@@ -222,6 +222,10 @@ describe('actions', () => {
     expect((await h.s('GET', '/v1/brand', { school: 'freshschool' })).status).toBe(404);
     const dbs = await h.registry.query("select count(*)::int n from pg_database where datname = 'school_freshschool'");
     expect(dbs.rows[0].n).toBe(0);
+    // The address is free for the next school, which finds nothing of the last one under it.
+    const next = await h.c('POST', '/console/v1/wizard/launch', { token: t, body: { payload: wizardPayload('freshschool'), dryRun: true } });
+    expect(next.json).toMatchObject({ status: 'succeeded', dryRun: true });
+    expect((await h.c('GET', '/console/v1/sandbox?school=freshschool', { token: t })).json).toEqual([]);
   });
 });
 

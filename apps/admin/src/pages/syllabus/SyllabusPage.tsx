@@ -78,7 +78,7 @@ function Plan({ classId, grade, writes, say, onAdd }: { classId: string; grade: 
                 <div className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '10px 20px', flexWrap: 'wrap' }}>
                   <span style={{ flex: 1, minWidth: 220 }}>
                     <b style={{ font: '700 14px/1.3 var(--fb)' }}>{r.title}</b>
-                    <small className="help" style={{ display: 'block', margin: 0 }}>{[planned(r, by), r.detail, r.doneOn && t('admin.syllabus.done_on', { date: dateLabel(r.doneOn), name: r.markedBy })].filter(Boolean).join(' · ')}</small>
+                    <small className="help" style={{ display: 'block', margin: 0 }}>{[planned(r, by), r.detail, r.doneOn && (r.markedBy ? t('admin.syllabus.done_on', { date: dateLabel(r.doneOn), name: r.markedBy }) : t('admin.syllabus.done_on_date', { date: dateLabel(r.doneOn) }))].filter(Boolean).join(' · ')}</small>
                     {!!r.goals.length && <small className="help" style={{ display: 'block', margin: 0 }}>{t('admin.syllabus.goals_line', { goals: r.goals.map((g) => goals.find((x) => x.key === g)).filter((g): g is LearningGoal => !!g).map((g) => itemName(g)).join('; ') })}</small>}
                     {r.note && <small className="help" style={{ display: 'block', margin: 0 }}>{r.note}</small>}
                   </span>

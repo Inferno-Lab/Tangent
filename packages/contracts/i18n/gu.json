@@ -2791,7 +2791,7 @@
  "{name}: {type}": "{name}: {type}",
  "{n} children are already going; the limit cannot be lower.": "{n} બાળકો પહેલેથી જાય છે; લિમિટ આનાથી ઓછી ન હોઈ શકે.",
  "{n} library items are not returned. The certificate is issued once nothing is owed.": "લાઇબ્રેરીની {n} આઇટમ પાછી આવી નથી. બધું પાછું આવે પછી જ સર્ટિફિકેટ મળે છે.",
- "{n} staff are not invited yet. Their invitations go out from Go live, when the school is ready.": "{n} સ્ટાફને હજી આમંત્રણ ગયું નથી. સ્કૂલ તૈયાર થાય ત્યારે લાઇવ પેજ પરથી આમંત્રણ જાય છે.",
+ "{n} staff are not invited yet. The school invites them from its Staff page, when it is ready.": "{n} સ્ટાફને હજી આમંત્રણ ગયું નથી. સ્કૂલ તૈયાર થાય ત્યારે પોતાના સ્ટાફ પેજ પરથી તેમને આમંત્રણ મોકલે છે.",
  "{n} students have no family phone yet, so their families cannot sign in. Import a class contact list as Family phone numbers, or add the phones.": "{n} સ્ટુડન્ટ્સના પરિવારનો ફોન હજી નથી, તેથી તેઓ સાઇન ઇન ન કરી શકે. ક્લાસની કૉન્ટેક્ટ લિસ્ટ “પરિવારોના ફોન નંબર” થી ઇમ્પોર્ટ કરો, કે ફોન ઉમેરો.",
  "{n} students still have no family phone. Their families cannot sign in until one is added.": "{n} સ્ટુડન્ટ્સના પરિવારનો ફોન હજી પણ નથી. ફોન ઉમેરાય ત્યાં સુધી તેઓ સાઇન ઇન ન કરી શકે.",
  "{out, plural, one {# copy} other {# copies}} are out on loan, so there must be at least {out1}.": "{out, plural, one {# કૉપિ બહાર છે} other {# કૉપિ બહાર છે}}, તેથી ઓછામાં ઓછી {out1} હોવી જોઈએ.",

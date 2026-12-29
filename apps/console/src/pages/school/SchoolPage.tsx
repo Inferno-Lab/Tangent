@@ -41,8 +41,8 @@ export function SchoolPage() {
     refetchInterval: (q) => (['queued', 'running'].includes(q.state.data?.runs[0]?.status ?? '') ? 1500 : false),
   });
   const plans = useQuery({ queryKey: ['plans'], queryFn: app.api.plans, staleTime: 5 * 60_000 });
-  // The header shows the school's saved logo as its admin will load it (Configuration shares this query).
-  const cfg = useQuery({ queryKey: ['config', id], queryFn: () => app.api.config.get(id), enabled: app.can('schools.configure'), staleTime: 60_000 });
+  // The header shows the school's saved logo as its admin will load it (Configuration shares this query), once its database is there.
+  const cfg = useQuery({ queryKey: ['config', id], queryFn: () => app.api.config.get(id), enabled: app.can('schools.configure') && !!school.data && school.data.status !== 'onboarding', staleTime: 60_000 });
   const bills = useQuery({ queryKey: ['invoices'], queryFn: app.api.billing.invoices, enabled: app.can('billing.read'), staleTime: 60_000 });
   const tabs = SCHOOL_TABS.filter((t) => !t.needs || app.can(t.needs));
   const tab = tabs.find((t) => t.key === asked)?.key ?? 'overview';

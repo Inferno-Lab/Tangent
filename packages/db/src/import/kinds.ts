@@ -485,7 +485,7 @@ const staff = kind<StaffLookups>({
   totals: (rows) => [{ label: tx('Staff'), value: String(rows.length) }, { label: tx('With a role'), value: String(rows.filter((r) => r.role).length) }],
   async notes(db) {
     const n = Number((await db.query<{ n: string }>("select count(*) n from users where kind = 'staff' and password_hash is null and invited_at is null")).rows[0]!.n);
-    return n ? [tx('{n} staff are not invited yet. Their invitations go out from Go live, when the school is ready.', { n })] : [];
+    return n ? [tx('{n} staff are not invited yet. The school invites them from its Staff page, when it is ready.', { n })] : [];
   },
   async export(db) {
     return (await db.query<Row>(`select u.name, u.email, coalesce(u.phone, '') as phone, s.designation, coalesce(s.department, '') as department, coalesce(s.joined_on::text, '') as joined_on,

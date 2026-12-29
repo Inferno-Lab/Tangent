@@ -572,8 +572,9 @@ class _ProblemCard extends StatelessWidget {
                   (absent ? 'attendance.absent_on' : 'attendance.late_on').trp({'day': weekday}),
                   style: context.type.t,
                 ),
-                const SizedBox(height: 2),
-                Text(
+                // Without leave requests nobody sends a reason, so none is missing.
+                if (!absent || leave != null || SchoolConfig.hasFeature('attendance.leave')) const SizedBox(height: 2),
+                if (!absent || leave != null || SchoolConfig.hasFeature('attendance.leave')) Text(
                   absent
                       ? (leave == null
                             ? 'attendance.no_reason'.tr

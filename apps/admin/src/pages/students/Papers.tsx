@@ -29,7 +29,7 @@ export function PaperList({ papers, files, held = {}, ticks = {}, onTick, owner,
     const has = mine.length > 0, seen = ticks[key] ?? !!held[key];
     return (
       <div key={key || '*'} className="kv stk" style={{ rowGap: 8 }}>
-        <span style={{ overflowWrap: 'anywhere' }}>{label}{needed && <> <span className="chip a">{t('admin.papers.needed')}</span></>}</span>
+        <span style={{ overflowWrap: 'anywhere' }}>{label}{needed && !has && !seen && <> <span className="chip a">{t('admin.papers.needed')}</span></>}</span>
         <b style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           {mine.map((f) => <button key={f.id} type="button" className="chip" style={{ overflowWrap: 'anywhere', textAlign: 'start' }} onClick={() => void open(f)} disabled={f.status !== 'clean'}
             data-tip={f.status === 'clean' ? t('admin.student_files.open') : t('admin.student_files.being_checked')}><Icon name="file" size={14} />{f.name} · {fileSize(f.bytes)}</button>)}

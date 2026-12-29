@@ -35,6 +35,8 @@ describe('a teacher of some classes', () => {
     expect(day.length).toBeLessThan(classes.length);
     expect(day[0].students.length).toBe(day[0].class.studentIds.length);
     expect(day.some((d: any) => d.timetable.length > 0)).toBe(true);
+    // Roll call is offered on their own class, not on the others they teach.
+    expect(day.filter((d: any) => d.rolls).map((d: any) => d.class.id)).toEqual(classes.filter((c) => c.class_teacher_id === me).map((c) => c.id));
     expect((await call(teacher, 'GET', `/v1/f/classes/${other.id}/students`)).status).toBe(403);
     expect((await call(teacher, 'POST', '/v1/notices', { title: 'Not mine', body: 'A class I do not teach', category: 'general', audience: 'class', classId: other.id })).status).toBe(403);
   });
@@ -65,6 +67,7 @@ describe('a teacher of every class', () => {
   it('has every class in the app as on the web', async () => {
     const day = (await call(teacher, 'GET', '/v1/f/teach/day')).json;
     expect(day.map((d: any) => d.class.id).sort()).toEqual(classes.map((c) => c.id).sort());
+    expect(day.every((d: any) => d.rolls)).toBe(true);
     expect((await call(teacher, 'GET', `/v1/f/classes/${other.id}/students`)).status).toBe(200);
     expect((await call(teacher, 'GET', `/v1/f/attendance/roll?classId=${other.id}&date=${schoolToday()}`)).status).toBe(200);
   });

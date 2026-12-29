@@ -6,6 +6,14 @@ import 'package:tangent/core/translations/app_translations.dart';
 
 /// Every literal `'area.key'.tr` / `.trp(` in lib must exist in English, or families see raw keys.
 void main() {
+  // Shown at every school, before the app knows or whatever it has: a preschool read about homework, fees and Maths on its first screens.
+  test('words every school sees name no part it may not have', () {
+    final en = AppTranslations().keys['en']!;
+    final everywhere = RegExp(r'^(onboarding\.(two|three|kid|notice|roll|tally)_|welcome\.|home\.(welcome_|step_alerts)|privacy\.default_|notifications\.empty|search\.(hint|start)|help\.faq(2|3|8|9|10)_)');
+    final part = RegExp(r'homework|\bfees?\b|timetable|\bexams?\b|results|\bmarks\b|messages|maths', caseSensitive: false);
+    expect([for (final e in en.entries) if (everywhere.hasMatch(e.key) && part.hasMatch(e.value)) '${e.key}: ${e.value}'], isEmpty);
+  });
+
   test('literal translation keys all exist in English', () {
     final english = AppTranslations().keys['en']!;
     final pattern = RegExp(r"'([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)'\s*\.\s*(?:tr|trp)\b");

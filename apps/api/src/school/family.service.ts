@@ -371,8 +371,9 @@ export class FamilyService {
    */
   async teachDay(t: TenantCtx, user: AuthedUser) {
     const classes = await this.classesForTeacher(t, user, user.id);
-    const { modules } = await this.settings.effective(t);
+    const { modules, features } = await this.settings.effective(t);
     const { subject } = await this.teacher(t, user, user.id);
+    const rolls = features.includes('attendance.teacherApp') && user.permissions.includes('attendance.mark') ? await this.attendance.rollsOf(t, user, classes.map((c) => c.id)) : [];
     const out = [];
     for (const c of classes) {
       const students = await this.studentsIn(t, user, c.id);
@@ -382,7 +383,7 @@ export class FamilyService {
         modules.includes('homework') ? this.homework(t, user, c.id).then((all) => all.filter((h) => h.teacherId === user.id)) : [],
         modules.includes('exams') && user.permissions.includes('exams.read') ? this.marksDraft(t, user, c.id, subject).then((m) => Object.keys(m.marks).length) : 0,
       ]);
-      out.push({ class: c, students, timetable, attendance, homework, marks });
+      out.push({ class: c, students, timetable, attendance, homework, marks, rolls: rolls.includes(c.id) });
     }
     return out;
   }

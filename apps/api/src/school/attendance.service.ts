@@ -131,11 +131,15 @@ export class AttendanceService implements OnModuleInit {
    * the class that day, or any of its teachers. People who work with every class can always take it.
    */
   async mayTakeRoll(t: TenantCtx, user: { id: string; permissions: readonly string[] }, classId: string): Promise<void> {
-    if (user.permissions.includes('classes.all') || (await this.settings.value<string>(t, 'attendance.rollBy', 'classTeacher')) !== 'classTeacher') return;
-    const ok = await t.pool.query(
-      `select 1 from classes where id = $1 and class_teacher_id = $2
-       union all select 1 from substitutions s join live_slots x on x.id = s.slot_id where x.class_id = $1 and s.teacher_id = $2 and s.date = $3 limit 1`, [classId, user.id, schoolToday()]);
-    if (!ok.rowCount) throw forbidden(tx('The class teacher takes this class’s roll call.'));
+    if (!(await this.rollsOf(t, user, [classId])).length) throw forbidden(tx('The class teacher takes this class’s roll call.'));
+  }
+
+  /** Of these classes, the ones whose roll this person takes: the app offers roll call on these and no others. */
+  async rollsOf(t: TenantCtx, user: { id: string; permissions: readonly string[] }, classIds: string[]): Promise<string[]> {
+    if (user.permissions.includes('classes.all') || (await this.settings.value<string>(t, 'attendance.rollBy', 'classTeacher')) !== 'classTeacher') return classIds;
+    return (await t.pool.query<{ id: string }>(
+      `select id from classes where id = any($1) and class_teacher_id = $2
+       union select x.class_id from substitutions s join live_slots x on x.id = s.slot_id where x.class_id = any($1) and s.teacher_id = $2 and s.date = $3`, [classIds, user.id, schoolToday()])).rows.map((r) => r.id);
   }
 
   async put(t: TenantCtx, user: { id: string; name: string; permissions: readonly string[] }, body: AttendanceDayPut): Promise<AttendanceDay> {
@@ -275,7 +279,7 @@ export class AttendanceService implements OnModuleInit {
     const pct = (d: string) => { const x = by.get(d); return x && x.total ? Math.round((x.present / x.total) * 1000) / 10 : null; };
     return days.map((d, i) => {
       const x = by.get(d) ?? { present: 0, total: 0 };
-      return { date: d, label: dayName(d, true), present: x.present, total: x.total, pct: pct(d) ?? 0, previousPct: pct(before[i]!), isToday: d === last };
+      return { date: d, label: dayName(d, true), present: x.present, total: x.total, pct: pct(d), previousPct: pct(before[i]!), isToday: d === last };
     });
   }
 

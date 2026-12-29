@@ -5,7 +5,7 @@ import { maskPhone } from '@tangent/security';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { keep, leaveWhen } from './approval-text.js';
 import type { TenantCtx } from '../tenancy/tenant.js';
-import { AuditService, Messenger, SettingsService, checkLeaveClash } from './support.js';
+import { AuditService, Messenger, SettingsService, checkLeaveClash, daySql } from './support.js';
 import { LearningService } from './learning.service.js';
 import { leaveOnRegister } from './attendance.service.js';
 import { SIBLINGS_SQL, billJoiner, reprice } from './billing.js';
@@ -65,7 +65,7 @@ export class StudentsService {
     return {
       ...row,
       ...(has.fees ? {} : { feeStatus: 'paid' as const, amountDue: 0 }),
-      ...(has.attendance ? {} : { attendance10: row.attendance10.map(() => null), attendancePct: 0 }),
+      ...(has.attendance ? {} : { attendance10: row.attendance10.map(() => null), attendancePct: null }),
     };
   }
 
@@ -125,7 +125,7 @@ export class StudentsService {
     return {
       id: r.id, admissionNo: r.admission_no, name: r.name, initials: initials(r.name), classId: r.class_id, className: r.class_name,
       rollNo: r.roll_no, house: r.house, guardianName: r.guardian_name ?? '', feeStatus, amountDue: overdue + due, attendance10,
-      attendancePct: attendancePct(r.pct ?? 1, 1) ?? 100, status: r.status === 'active' ? 'active' : 'inactive',
+      attendancePct: r.pct === null ? null : attendancePct(r.pct, 1), status: r.status === 'active' ? 'active' : 'inactive',
     };
   }
 
@@ -168,12 +168,12 @@ export class StudentsService {
     const r = rows[0]!;
     // The school's roll: students who have left are kept on record but are no longer in the total.
     const total = Number((await t.pool.query<{ n: string }>("select count(*) n from students where status = 'active' and ($1::text[] is null or class_id = any($1::text[]))", [scope])).rows[0]!.n);
-    const now = r.a_now ?? 1;
+    const now = r.a_now;
     const prev = r.a_prev ?? now;
     const out: StudentSummary = {
       inView: Number(r.in_view), total, presentToday: Number(r.present), markedToday: Number(r.marked), presentSince: Number(r.since),
-      overdueAmount: Number(r.overdue_amt), overdueFamilies: Number(r.overdue_fam), avgAttendance: Math.round(now * 1000) / 10,
-      avgDelta: Math.round((now - prev) * 1000) / 10, dayLabel: dayLabel(last),
+      overdueAmount: Number(r.overdue_amt), overdueFamilies: Number(r.overdue_fam), avgAttendance: now === null ? null : Math.round(now * 1000) / 10,
+      avgDelta: now === null ? 0 : Math.round((now - prev!) * 1000) / 10, dayLabel: dayLabel(last),
     };
     return this.maskSummary(out, has);
   }
@@ -182,7 +182,7 @@ export class StudentsService {
     return {
       ...out,
       ...(has.fees ? {} : { overdueAmount: 0, overdueFamilies: 0 }),
-      ...(has.attendance ? {} : { presentToday: 0, markedToday: 0, presentSince: 0, avgAttendance: 0, avgDelta: 0 }),
+      ...(has.attendance ? {} : { presentToday: 0, markedToday: 0, presentSince: 0, avgAttendance: null, avgDelta: 0 }),
     };
   }
 
@@ -236,7 +236,7 @@ export class StudentsService {
     ]);
     const extra = (await t.pool.query<{ papers: Record<string, string>; kept: Record<string, string>; gender: StudentDetail['gender']; status: string; left_on: string | null; reason: string | null; kind: LeavingKind | null; transfer_to: string | null; custom: StudentDetail['custom']; address_parts: StudentDetail['addressParts']; given_name: string | null; family_name: string | null; name_local: string | null; fee_category: string | null }>(
       `select gender, status, left_on::text, leaving_reason reason, leaving_kind kind, transfer_to, custom, address_parts, given_name, family_name, name_local, fee_category, papers,
-        (select coalesce(jsonb_object_agg(f.doc, f.day), '{}') from (select doc, min(created_at)::date::text as day from files where kind = 'student_document' and owner_id = $1 and doc <> '' and deleted_at is null and status not in ('uploading', 'infected') group by doc) f) kept
+        (select coalesce(jsonb_object_agg(f.doc, f.day), '{}') from (select doc, ${daySql('min(created_at)')}::text as day from files where kind = 'student_document' and owner_id = $1 and doc <> '' and deleted_at is null and status not in ('uploading', 'infected') group by doc) f) kept
         from students where id = $1`, [id])).rows[0];
     const acc = account.rows[0];
     const guardians = await this.guardians(t, id);
@@ -363,7 +363,9 @@ export class StudentsService {
     const start = await this.settings.value<number>(t, 'people.admissionStart', 1);
     const ay = (await t.pool.query<{ label: string }>('select label from academic_years where current limit 1')).rows[0]?.label ?? '';
     const id = newId('stu');
-    const roll = body.rollNo || String(Number((await t.pool.query<{ n: string }>('select count(*) n from students where class_id = $1', [body.classId])).rows[0]!.n) + 1).padStart(2, '0');
+    // Written as the class writes them: 8 after 7, 08 after 07.
+    const inClass = (await t.pool.query<{ n: string; plain: boolean | null }>("select count(*) n, bool_or(roll_no ~ '^[0-9]$') plain from students where class_id = $1", [body.classId])).rows[0]!;
+    const roll = body.rollNo || String(Number(inClass.n) + 1).padStart(inClass.plain ? 1 : 2, '0');
     const digits = this.settings.phone(t, body.guardianPhone, 'guardianPhone');
     // How each parent is related comes from the school's list; the first is a parent when not said.
     const rels = await this.settings.value<ListItem[]>(t, 'lists.relationships', []);

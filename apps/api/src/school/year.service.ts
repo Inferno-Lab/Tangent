@@ -222,7 +222,7 @@ export class YearService implements OnModuleInit {
     const s = await this.hubs.schoolPool(job.schoolId ?? '');
     if (!s) return 'School not found.';
     const months = Number((await s.pool.query<{ value: number }>("select value from settings where key = 'privacy.retentionMonths'")).rows[0]?.value ?? 36);
-    const ids = (await s.pool.query<{ id: string }>("select id from students where status = 'left' and erased_at is null and left_on + make_interval(months => $1) <= current_date", [months])).rows.map((r) => r.id);
+    const ids = (await s.pool.query<{ id: string }>("select id from students where status = 'left' and erased_at is null and left_on + make_interval(months => $1) <= $2::date", [months, schoolToday()])).rows.map((r) => r.id);
     if (!ids.length) return 'Nobody is past the retention period.';
     const files = (await s.pool.query<{ storage_key: string }>("select storage_key from files where deleted_at is null and ((kind in ('student_photo','student_document') and owner_id = any($1)) or (kind = 'homework_submission' and split_part(owner_id, ':', 2) = any($1)) or (kind in ('observation_photo','health_photo') and owner_id = any($1)) or (kind = 'daily_photo' and id in (select jsonb_array_elements_text(file_ids) from daily_reports where student_id = any($1))))", [ids])).rows;
     const store = await this.hubs.hub.resolve('storage', s.id, s.slug).catch(() => null);

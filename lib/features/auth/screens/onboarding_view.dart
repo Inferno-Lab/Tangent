@@ -16,17 +16,17 @@ import 'package:tangent/features/auth/controllers/splash_controller.dart';
 /// Progress of one step inside a page's entrance: 0 before [from], 1 after [to].
 double _phase(double t, double from, double to, [Curve curve = kEase]) => curve.transform(((t - from) / (to - from)).clamp(0.0, 1.0));
 
-/// The three first-run steps (the approved canvas): the school's name and Skip at the top, a drawing that plays as its step
+/// The first-run steps, one per role the school uses the app for (the approved canvas): the school's name and Skip at the top, a drawing that plays as its step
 /// arrives (the day's lessons with now sweeping across, two children's cards, a roll call), the words, and at the bottom
 /// the dots, Back and Next (Get started on the last).
 class OnboardingView extends GetView<OnboardingController> {
   const OnboardingView({super.key});
 
-  static const _steps = [
-    ('onboarding.one_kicker', 'onboarding.one_title', 'onboarding.one_body'),
-    ('onboarding.two_kicker', 'onboarding.two_title', 'onboarding.two_body'),
-    ('onboarding.three_kicker', 'onboarding.three_title', 'onboarding.three_body'),
-  ];
+  static const _steps = {
+    'student': ('onboarding.one_kicker', 'onboarding.one_title', 'onboarding.one_body'),
+    'parent': ('onboarding.two_kicker', 'onboarding.two_title', 'onboarding.two_body'),
+    'teacher': ('onboarding.three_kicker', 'onboarding.three_title', 'onboarding.three_body'),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -62,9 +62,9 @@ class OnboardingView extends GetView<OnboardingController> {
                     Obx(
                       () => AnimatedOpacity(
                         duration: AppMotion.t2,
-                        opacity: controller.page.value < 2 ? 1 : 0,
+                        opacity: controller.last ? 0 : 1,
                         child: IgnorePointer(
-                          ignoring: controller.page.value == 2,
+                          ignoring: controller.last,
                           child: Pressable(
                             onTap: () => unawaited(controller.finish()),
                             label: 'common.skip'.tr,
@@ -86,12 +86,12 @@ class OnboardingView extends GetView<OnboardingController> {
             Expanded(
               child: PageView.builder(
                 controller: controller.controller,
-                itemCount: 3,
+                itemCount: controller.steps.length,
                 onPageChanged: (i) {
                   controller.page.value = i;
                   Haptics.selection();
                 },
-                itemBuilder: (context, i) => Obx(() => _Step(index: i, active: controller.page.value == i, words: _steps[i])),
+                itemBuilder: (context, i) => Obx(() => _Step(role: controller.steps[i], active: controller.page.value == i, words: _steps[controller.steps[i]]!)),
               ),
             ),
             Padding(
@@ -103,11 +103,11 @@ class OnboardingView extends GetView<OnboardingController> {
                     Expanded(
                       child: Row(
                         children: [
-                          for (var i = 0; i < 3; i++) ...[
+                          for (var i = 0; i < controller.steps.length; i++) ...[
                             if (i > 0) const SizedBox(width: 6),
                             Pressable(
                               onTap: () => unawaited(controller.goTo(i)),
-                              label: 'onboarding.page_of'.trp({'n': '${i + 1}'}),
+                              label: 'onboarding.page_of'.trp({'n': '${i + 1}', 'total': '${controller.steps.length}'}),
                               child: AnimatedContainer(
                                 duration: AppMotion.t3,
                                 curve: kEase,
@@ -135,7 +135,7 @@ class OnboardingView extends GetView<OnboardingController> {
                     ],
                     Pressable(
                       onTap: () => unawaited(controller.next()),
-                      label: (page < 2 ? 'common.next' : 'common.get_started').tr,
+                      label: (controller.last ? 'common.get_started' : 'common.next').tr,
                       child: AnimatedContainer(
                         duration: AppMotion.t3,
                         curve: kEase,
@@ -145,7 +145,7 @@ class OnboardingView extends GetView<OnboardingController> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text((page < 2 ? 'common.next' : 'common.get_started').tr, style: AppText.label(color: c.onBrand)),
+                            Text((controller.last ? 'common.get_started' : 'common.next').tr, style: AppText.label(color: c.onBrand)),
                             const SizedBox(width: 8),
                             Icon(PhosphorIconsBold.arrowRight, size: 16, color: c.onBrand),
                           ],
@@ -165,9 +165,9 @@ class OnboardingView extends GetView<OnboardingController> {
 
 /// One step: its drawing in a panel, then the kicker, the title and the words, rising in when the step arrives.
 class _Step extends StatefulWidget {
-  const _Step({required this.index, required this.active, required this.words});
+  const _Step({required this.role, required this.active, required this.words});
 
-  final int index;
+  final String role;
   final bool active;
   final (String, String, String) words;
 
@@ -239,9 +239,9 @@ class _StepState extends State<_Step> with TickerProviderStateMixin {
                     height: panel,
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.sheet), border: Border.all(color: c.line)),
-                    child: switch (widget.index) {
-                      0 => _Lessons(t: t, pulse: _pulse.value),
-                      1 => _Family(t: t),
+                    child: switch (widget.role) {
+                      'student' => _Lessons(t: t, pulse: _pulse.value),
+                      'parent' => _Family(t: t),
                       _ => _RollCall(t: t),
                     },
                   ),
@@ -358,7 +358,7 @@ class _Lessons extends StatelessWidget {
   }
 }
 
-/// Step two: each child's day as a card, then the reminder before a fee is due.
+/// Step two: each child's day as a card, then a notice from the school.
 class _Family extends StatelessWidget {
   const _Family({required this.t});
 
@@ -436,8 +436,8 @@ class _Family extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('onboarding.fee_title'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.ts(color: c.onDeep)),
-                            Text('onboarding.fee_line'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.cap(color: c.onDeep2)),
+                            Text('onboarding.notice_title'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.ts(color: c.onDeep)),
+                            Text('onboarding.notice_line'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.cap(color: c.onDeep2)),
                           ],
                         ),
                       ),

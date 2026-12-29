@@ -5,7 +5,8 @@ import 'package:tangent/data/models/student.dart';
 /// A student's birthday as the school shows it: the name and the day it is kept this year, never a birth date or an age.
 typedef Birthday = ({String studentId, String name, String className, DateTime date, bool today, bool past});
 
-/// One class of a teacher's day: its children, lessons, register, the homework they set it and how many of its marks are in.
+/// One class of a teacher's day: its children, lessons, register, the homework they set it, how many of its marks are in and
+/// whether they take its roll call.
 typedef TeachClass = ({
   SchoolClass schoolClass,
   List<Student> students,
@@ -13,6 +14,7 @@ typedef TeachClass = ({
   Map<String, AttendanceStatus> attendance,
   List<Homework> homework,
   int marks,
+  bool rolls,
 });
 
 class DirectoryRepository {
@@ -64,6 +66,7 @@ class DirectoryRepository {
         attendance: {for (final e in (item['attendance'] as Map).entries) '${e.key}': attendanceStatusOf(e.value)},
         homework: [for (final h in item['homework'] as List) Homework.fromJson(Map<String, dynamic>.from(h as Map))],
         marks: (item['marks'] as num).toInt(),
+        rolls: item['rolls'] == true,
       ),
   ];
 

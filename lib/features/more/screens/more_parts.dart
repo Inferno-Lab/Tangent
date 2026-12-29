@@ -41,9 +41,10 @@ class _Bell extends StatelessWidget {
 
 /// The search: a pill under the title that finds a page, a notice, a fee or a chat.
 class _Find extends StatefulWidget {
-  const _Find({required this.controller});
+  const _Find({required this.controller, required this.hint});
 
   final MoreController controller;
+  final String hint;
 
   @override
   State<_Find> createState() => _FindState();
@@ -76,8 +77,6 @@ class _FindState extends State<_Find> {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final role = Get.find<AuthService>().role;
-    final hint = switch (role) { UserRole.teacher => 'more.find_staff', UserRole.driver => 'more.find_driver', _ => 'more.find_family' };
     return AnimatedContainer(
       duration: AppMotion.t1,
       curve: kFade,
@@ -106,7 +105,7 @@ class _FindState extends State<_Find> {
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                hintText: hint.tr,
+                hintText: widget.hint,
                 hintMaxLines: 1,
                 hintStyle: context.type.b.copyWith(color: c.ink3),
               ),

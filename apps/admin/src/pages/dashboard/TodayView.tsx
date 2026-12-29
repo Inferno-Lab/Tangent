@@ -39,7 +39,7 @@ export function TodayView({ v, d }: { v: V; d: DashboardData }) {
         <header className="top">
           <div><h1>{v.greeting}, {firstName(d.greetingName)}</h1><p>{v.dayLine}{d.term.name ? ` · ${d.term.name}` : ''}</p></div>
           <span className="sp" />
-          <button className="search" onClick={v.openSearch}><Icon name="search" className="i" />{tr('admin.today_view.search_students_staff_receipts')}<kbd>{tr('admin.today_view.ctrl_k')}</kbd></button>
+          <button className="search" onClick={v.openSearch}><Icon name="search" className="i" />{tr('admin.today_view.search_students_staff_and_more')}<kbd>{tr('admin.today_view.ctrl_k')}</kbd></button>
           {v.news.length > 0 && (
             <MenuButton label={tr('admin.today_view.new')} icon="plus" primary open={v.newOpen} onOpenChange={v.setNewOpen} menuLabel={tr('admin.today_view.add_something_new')}>
               {v.news.map((r: V) => <button key={r.t} role="menuitem" onClick={r.go}><Icon name={r.ic as PageIcon} />{r.t}<small>{r.k}</small></button>)}

@@ -393,8 +393,9 @@ List<Widget> homeSections(HomeSnapshot data, {bool parent = false, List<Widget>?
         out.addAll(due ?? [DueSection(items: data.due)]);
       case 'stats':
         final attendance = _show('attendance', 'attendance');
-        final exam = _show('nextExam', 'exams');
-        if (!parent && (attendance || exam)) {
+        // A parent reads the next exam in what is coming up.
+        final exam = !parent && _show('nextExam', 'exams');
+        if (attendance || exam) {
           out
             ..add(const SizedBox(height: 12))
             ..add(StatsRow(data: data, attendance: attendance, exam: exam));
@@ -485,6 +486,7 @@ class _ParentBody extends StatelessWidget {
           Rise(index: 4, child: NeedsYou(data: data)),
           if (data.day.isNotEmpty) Rise(index: 5, child: DayCard(lines: data.day)),
           Rise(index: 5, child: ComingUp(items: data.upcoming)),
+          for (final w in homeSections(data, parent: true, only: const {'stats', 'notices'})) Rise(index: 6, child: w),
         ],
         Rise(index: 6, child: SiblingRow(data: data)),
       ],
@@ -578,7 +580,7 @@ class _WideBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 20),
-              if (!data.isNew && !parent) ...homeSections(data, only: const {'stats'}),
+              if (!data.isNew) ...homeSections(data, parent: parent, only: const {'stats'}),
               if (parent) ...[SectionLabel('home.both_children'.tr), ChildrenStrip(children: data.children)],
             ],
           ),

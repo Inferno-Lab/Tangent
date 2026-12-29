@@ -90,10 +90,14 @@ export const isCurrency = (c: string): boolean => {
   }
 };
 
+/** Chrome and Node still list these zones by a name IANA has retired; schools keep the name in use, so a list must offer that one. */
+const RENAMED_ZONES: Record<string, string> = { 'Asia/Calcutta': 'Asia/Kolkata', 'Asia/Katmandu': 'Asia/Kathmandu', 'Asia/Saigon': 'Asia/Ho_Chi_Minh', 'Asia/Rangoon': 'Asia/Yangon', 'Europe/Kiev': 'Europe/Kyiv' };
+
 /** Every IANA time zone the platform knows (the editor's choices). */
 export const ZONES: string[] = (() => {
   try {
-    return (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? ['UTC'];
+    const known = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? ['UTC'];
+    return [...new Set(known.map((z) => RENAMED_ZONES[z] ?? z))].sort();
   } catch {
     return ['UTC'];
   }

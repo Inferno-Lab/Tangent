@@ -871,6 +871,25 @@ export const english = (texts = []) => {
   return [...out];
 };
 
+/** A "·" with nothing before or after it: a value the school does not have (a house, a roll number) was left out and its dot was not. */
+export const dots = () => {
+  const root = window.__scanRoot ?? document.body;
+  const out = new Set();
+  const seen = new Set();
+  for (const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); w.nextNode();) {
+    if (!w.currentNode.data.includes('·')) continue;
+    let el = w.currentNode.parentElement;
+    while (el && getComputedStyle(el).display.startsWith('inline') && !/^(inline-flex|inline-grid)$/.test(getComputedStyle(el.parentElement ?? el).display) && el !== root) el = el.parentElement;
+    if (!el || seen.has(el) || !el.getClientRects().length) continue;
+    seen.add(el);
+    const text = el.innerText.replace(/\s+/g, ' ').trim();
+    // Its neighbour on the same line may hold the other half ("12 ·" then a chip).
+    const next = el.nextElementSibling && el.nextElementSibling.getBoundingClientRect().top < el.getBoundingClientRect().bottom - 4;
+    if (/· ?·/.test(text) || (/·$/.test(text) && !next) || (/^·/.test(text) && !el.previousElementSibling)) out.add(`a dot with nothing beside it: “${text.slice(-60)}”`);
+  }
+  return [...out].slice(0, 5);
+};
+
 /** Twice: one outline around a thing. A border with an inset ring on it read as a thick border on fields, cards and buttons (the owner, December 2026). */
 export const twice = () => {
   const out = new Set();

@@ -61,7 +61,7 @@ The family API answers the raw array (or a single object) today. When a route st
 | `studentsIn` | `GET /classes/:classId/students` → student[] |
 | `schoolClass` | `GET /classes/:id` → class `{ id, name, section, classTeacherId, room, medium, studentIds }` (`medium` is the medium's name, `''` where the school lists none) |
 | `classesForTeacher` | `GET /teachers/:teacherId/classes` → class[] (one's own only: the classes one teaches, covers or looks after, or every class for a role with `classes.all`) |
-| `teachDay` | `GET /teach/day` → everything a teacher's Home needs for each of those classes: `[{ "class", "students", "timetable", "attendance", "homework", "marks" }]`; a part whose module is off, or that the person may not see, is empty |
+| `teachDay` | `GET /teach/day` → everything a teacher's Home needs for each of those classes: `[{ "class", "students", "timetable", "attendance", "homework", "marks", "rolls" }]`; a part whose module is off, or that the person may not see, is empty; `rolls` is whether they take that class's roll call (their own, one they cover, or any, as the school and their role say) |
 | `teacher` / `teacherOrNull` | `GET /teachers/:id` → teacher |
 | `teachers` | `GET /teachers` → teacher[] |
 | `school` | `GET /school` → school info |

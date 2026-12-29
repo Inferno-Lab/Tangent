@@ -12,6 +12,11 @@ const files = ['apps', 'packages', 'lib'].flatMap((d) => walk(path.join(root, d)
 const copies = (pattern: RegExp, home: string) => files.filter((f) => !f.endsWith(home) && pattern.test(readFileSync(f, 'utf8'))).map((f) => path.relative(root, f));
 
 describe('one home for each rule', () => {
+  it('the school’s day of a time in a query: daySql, or {tz} in a report', () => {
+    // billing.ts: only for a school with no school year at all, where no fee is due anyway.
+    const api = files.filter((f) => f.includes(path.join('apps', 'api', 'src')) && !f.endsWith('billing.ts'));
+    expect(api.filter((f) => /_at\)?::date|\bcurrent_date\b|now\(\)::date/.test(readFileSync(f, 'utf8'))).map((f) => path.relative(root, f))).toEqual([]);
+  });
   it('which marks count as a day at school: PRESENT_MARKS and presentSql', () => {
     expect(copies(/['"]present['"],\s*['"]late['"],\s*['"]half_day['"]/, path.join('contracts', 'src', 'config.ts'))).toEqual([]);
   });

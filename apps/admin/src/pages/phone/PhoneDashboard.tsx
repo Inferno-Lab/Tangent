@@ -61,7 +61,7 @@ export function PhoneDashboard() { const app = useApp();
     greeting: `${hello()}, ${firstName(d.greetingName)}`, pending: left, openApprovals: () => app.go('/approvals'), goto: app.go,
     present: d.present.value, total: d.present.total, feeMonth: d.fees.monthLabel, fees: money(d.fees.collected),
     headline: left ? t('admin.phone_dashboard.you', { left }) : t('admin.phone_dashboard.you_re_all_caught_up'),
-    subline: d.modules.includes('attendance') ? t('admin.phone_dashboard.not_marked_present', { absent, examsLabel: d.term.examsLabel }) : d.term.examsLabel,
+    subline: d.modules.includes('attendance') ? [t('admin.phone_dashboard.not_marked_present', { absent }), d.term.examsLabel].filter(Boolean).join(' · ') : d.term.examsLabel,
     left, items, clear: items.length === 0 || left === 0,
     barsTitle: t('admin.phone_dashboard.fees_collected_each_day'), barsEmpty: peak === 0, barsAlt: t('admin.phone_dashboard.fees_collected_over_the_last', { length: pts.length }),
     bars: pts.map((p) => ({ h: Math.max(8, (p.amount / max) * 100), n: p.label.slice(0, 1), c: p.amount === peak && peak > 0 ? 'var(--brand)' : 'color-mix(in srgb,var(--on-deep) 34%,transparent)' })),

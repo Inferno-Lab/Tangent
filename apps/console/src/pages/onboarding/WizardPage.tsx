@@ -277,7 +277,7 @@ export function WizardPage() {
             <div style={{ padding: '16px 16px 20px', color: readableOn(str(data.branding.color)), background: str(data.branding.color), font: '700 13px var(--fb)', display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ width: 26, height: 26, borderRadius: 10, background: 'color-mix(in srgb,var(--on-deep) 28%,transparent)', display: 'grid', placeItems: 'center', font: '700 12px var(--fd)' }}>{str(data.branding.logoText) || '?'}</span>{str(data.branding.appName) || tr('console.wizard_page.your_school')}
             </div>
-            <div style={{ padding: 12, display: 'grid', gap: 8 }}><i style={{ display: 'block', height: 12, width: '70%', borderRadius: 7, background: 'var(--line2)' }}></i><i style={{ display: 'block', height: 12, width: '46%', borderRadius: 7, background: 'var(--line2)' }}></i><b style={{ display: 'block', height: 34, borderRadius: 12, background: str(data.branding.color), color: readableOn(str(data.branding.color)), textAlign: 'center', lineHeight: '34px', font: '700 12px var(--fb)' }}>{mods.includes('fees') ? tr('console.wizard_page.pay_fees') : mods.includes('homework') ? tr('console.wizard_page.homework') : tr('console.wizard_page.notices')}</b></div>
+            <div style={{ padding: 12, display: 'grid', gap: 8 }}><i style={{ display: 'block', height: 12, width: '70%', borderRadius: 7, background: 'var(--line2)' }}></i><i style={{ display: 'block', height: 12, width: '46%', borderRadius: 7, background: 'var(--line2)' }}></i><b style={{ display: 'block', height: 34, borderRadius: 12, background: str(data.branding.color), color: readableOn(str(data.branding.color)), textAlign: 'center', font: '700 12px/34px var(--fb)' }}>{mods.includes('fees') ? tr('console.wizard_page.pay_fees') : mods.includes('homework') ? tr('console.wizard_page.homework') : tr('console.wizard_page.notices')}</b></div>
           </div>
         </>
       );
@@ -316,7 +316,7 @@ export function WizardPage() {
         </div>
       );
       default: return <ReviewStep review={review.data} loading={review.isLoading} error={review.isError ? (review.error as Error).message : ''} payloadOk={payload.success} missing={STEPS.slice(0, -1).filter((s) => !WIZARD_OK(s.key as Key)).map((s) => s.label)} rehearsal={rehearsal}
-        given={type && <SetByType type={type} country={str(data.basics.country)} curriculum={str(data.basics.board)} changed={data.settings} onChange={(settings) => setData((d) => ({ ...d, settings }))} />} />;
+        given={type && <SetByType type={type} mods={mods} country={str(data.basics.country)} curriculum={str(data.basics.board)} changed={data.settings} onChange={(settings) => setData((d) => ({ ...d, settings }))} />} />;
     }
   })();
 
@@ -379,10 +379,12 @@ function ReviewStep({ review, loading, error, payloadOk, missing, rehearsal, giv
 }
 
 /** Every setting the kind of school set, each with a Change: the last look before launch (docs/preschool-plan.md §2.2). */
-function SetByType({ type, country, curriculum, changed, onChange }: { type: SchoolType; country: string; curriculum: string; changed: Record<string, unknown>; onChange: (v: Record<string, unknown>) => void }) {
+function SetByType({ type, mods, country, curriculum, changed, onChange }: { type: SchoolType; mods: string[]; country: string; curriculum: string; changed: Record<string, unknown>; onChange: (v: Record<string, unknown>) => void }) {
   const [open, setOpen] = useState('');
   const pack = packSettings(country, curriculum, type);
-  const keys = Object.keys({ ...typeSettings(type, country), ...changed }) as SettingKey[];
+  // A setting of a module this school does not have would only be read past.
+  const used = (k: string) => { const of = MODULES.filter((m) => m.settings.includes(k)); return !of.length || of.some((m) => mods.includes(m.key)); };
+  const keys = (Object.keys({ ...typeSettings(type, country), ...changed }) as SettingKey[]).filter(used);
   if (!keys.length) return null;
   return (
     <>

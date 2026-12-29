@@ -10,6 +10,9 @@ import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
 import { catalogue, schoolContext, serverCatalogue } from '@tangent/tenancy';
 
+/** The school's day of a time in a query: the database's own clock is UTC, so a bare `::date` before 5:30 in India is yesterday. */
+export const daySql = (at: string): string => `(${at} at time zone '${schoolZone().replace(/'/g, '')}')::date`;
+
 @Injectable()
 export class AuditService {
   async record(t: TenantCtx, e: { actorId?: string | null; actorName?: string; action: string; entity: string; entityId?: string; detail?: Record<string, unknown> }): Promise<void> {
