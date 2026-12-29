@@ -4,6 +4,7 @@ import { HttpError } from '@tangent/api-client';
 import { addDays, dayLabel, markMeaning, usesMark, type AttendanceMarkDef, type AttendanceStatus, type RegisterPart } from '@tangent/contracts';
 import { DateField, EmptyCard, EmptyState, Icon, Segmented, Select, t, Skeleton, listOf } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
+import { useHas } from '../../app/parts';
 import { useSetting } from '../../app/kit';
 import { Page, useToast } from '../../app/Page';
 import { usePageTabs } from '../../app/tabs';
@@ -24,7 +25,8 @@ export function AttendancePage() { const app = useApp();
   const [picked, setPicked] = useState<string | null>(null);
   // The school's own marks (Attendance → Settings): its names and letters, each with what it means.
   const used = useSetting<AttendanceMarkDef[]>('attendance.statuses', []);
-  const tells = useSetting<boolean>('attendance.notifyParents', true);
+  const has = useHas();
+  const tells = useSetting<boolean>('attendance.notifyParents', true) && has('attendance.parentAlerts');
   const lockDays = useSetting<number>('attendance.lockAfterDays', 2);
   const options = used.map((m) => ({ value: m.key, label: m.name, cls: TONE[m.meaning], key: m.code || m.name.charAt(0).toUpperCase() }));
   const meaningOf = (key: string | null) => (key ? markMeaning(used, key) : null);

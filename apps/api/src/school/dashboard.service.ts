@@ -56,7 +56,7 @@ export class DashboardService {
          from attendance_days d join students s on s.id = d.student_id and s.status = 'active' where d.date = $1 and ($2::text[] is null or d.class_id = any($2::text[]))`, [last, scope]),
         { rows: [{ present: '0', on_time: '0', late: '0', absent: '0', marked: '0' }] }),
       on('attendance', () => t.pool.query<{ pct: number | null }>(`select avg(case when ${presentSql('m.status')} then 1.0 else 0.0 end) pct from attendance_sessions s join attendance_marks m on m.session_id = s.id where s.date = $1 and ($2::text[] is null or s.class_id = any($2::text[]))`, [addDays(last, -7), scope]), { rows: [{ pct: null }] }),
-      on('homework', () => this.homeworkWeek(t, days, scope), days.map(() => 0)),
+      on('homework', () => this.homeworkWeek(t, days, scope), days.map(() => null)),
       on('attendance', () => this.classRolls(t, last, rollIds, scope), []),
       on('events', () => t.pool.query<{ id: string; at: Date; title: string; note: string }>("select id, starts_at at, title, note from events where (starts_at at time zone $2)::date = $1 order by starts_at", [last, schoolZone()]), noRows),
       t.pool.query<{ n: string }>('select count(*) n from classes where $1::text[] is null or id = any($1::text[])', [scope]),
@@ -112,11 +112,11 @@ export class DashboardService {
     };
   }
 
-  private async homeworkWeek(t: TenantCtx, days: string[], scope: string[] | null = null): Promise<number[]> {
+  private async homeworkWeek(t: TenantCtx, days: string[], scope: string[] | null = null): Promise<(number | null)[]> {
     const { rows } = await t.pool.query<{ d: string; pct: number | null }>(
       `select to_char(h.assigned_on,'YYYY-MM-DD') d, avg(case when hs.on_time then 100.0 else 0.0 end) pct from homework h join homework_submissions hs on hs.homework_id = h.id where h.assigned_on = any($1::date[]) and ($2::text[] is null or h.class_id = any($2::text[])) group by 1`, [days, scope]);
     const m = new Map(rows.map((r) => [r.d, Math.round(Number(r.pct ?? 0))]));
-    return days.map((d) => m.get(d) ?? 0);
+    return days.map((d) => m.get(d) ?? null);
   }
 
   private async classRolls(t: TenantCtx, last: string, ids: string[], scope: string[] | null = null): Promise<DashboardData['classRolls']> {

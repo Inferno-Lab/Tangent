@@ -4,6 +4,7 @@ import { uploadFile } from '@tangent/api-client';
 import { firstName, fmtDate, type AlbumRow, type GalleryReportRow, type PhotoRow } from '@tangent/contracts';
 import { Dialog, Field, FilePick, Panel, Presence, SelectField, useShake, Icon, EmptyState, EmptyNote, t, busyFor, Skeleton, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
+import { useHas } from '../../app/parts';
 import { Page, useToast } from '../../app/Page';
 import { useShellChrome } from '../../app/Layout';
 import { AddBtn, MediaDialog, Photo, StudentPick, problem, stamp, useSetting } from '../../app/kit';
@@ -143,7 +144,8 @@ function AlbumDialog({ album, onClose, onDone }: { album: AlbumRow | null; onClo
   const [eventId, setEventId] = useState(album?.eventId ?? '');
   const canShare = app.user.permissions.includes('gallery.publish');
   const [confirm, setConfirm] = useState(false);
-  const events = useQuery({ queryKey: ['events'], queryFn: app.api.events.list, enabled: app.user.permissions.includes('events.read') });
+  const has = useHas();
+  const events = useQuery({ queryKey: ['events'], queryFn: app.api.events.list, enabled: has('events') && app.user.permissions.includes('events.read') });
   const [err, setErr] = useState<Record<string, string>>({});
   const body = () => ({ title: title.trim(), classId: classId || null, eventId: eventId || null });
   const save = useMutation({ mutationFn: () => (album ? app.api.gallery.save(album.id, body()) : app.api.gallery.add(body())), onSuccess: (a) => onDone(t('admin.gallery_page.was_saved', { title: a.title })), onError: (e) => { setErr(problem(e)); shake.hit(); } });

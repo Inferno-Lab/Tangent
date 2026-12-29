@@ -275,7 +275,7 @@ export class AttendanceService implements OnModuleInit {
     const pct = (d: string) => { const x = by.get(d); return x && x.total ? Math.round((x.present / x.total) * 1000) / 10 : null; };
     return days.map((d, i) => {
       const x = by.get(d) ?? { present: 0, total: 0 };
-      return { date: d, label: dayName(d, true), present: x.present, total: x.total, pct: pct(d) ?? 0, previousPct: pct(before[i]!), isToday: d === last };
+      return { date: d, label: dayName(d, true), present: x.present, total: x.total, pct: pct(d), previousPct: pct(before[i]!), isToday: d === last };
     });
   }
 

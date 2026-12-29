@@ -101,14 +101,14 @@ function DashboardDesktop() { const app = useApp();
     const pts = kind === 'attendance' ? d.charts.attendance.points : kind === 'fees' ? d.charts.fees.points : d.charts.homework.points;
     const values = pts.map((p) => ('pct' in p ? p.pct : p.amount));
     const goal = d.charts[kind].goal;
-    const max = kind === 'fees' ? niceMax(Math.max(goal, ...values) * 1.1) : 100;
+    const max = kind === 'fees' ? niceMax(Math.max(goal, ...values.map((x) => x ?? 0)) * 1.1) : 100;
     const fmt = (x: number) => (kind === 'fees' ? money(x) : `${x}%`);
     const dense = pts.length > 8;
     const cols = pts.map((p, i) => { const x = values[i]!;
       const prev = kind === 'attendance' ? (p as { previousPct: number | null }).previousPct : null;
       return { n: dense ? (i % 3 === 0 || p.isToday ? String(Number(p.date.slice(8))) : '') : p.label,
-        v: fmt(x), full: kind === 'attendance' ? fmtDate(p.date, 'weekday') : (p as { full: string }).full ?? fmtDate(p.date, 'weekday'), prev: prev !== null ? fmt(prev) : '',
-        h: Math.max(6, (x / max) * H), gh: prev !== null ? Math.max(6, (prev / max) * H) : 0,
+        v: x === null ? '–' : fmt(x), full: kind === 'attendance' ? fmtDate(p.date, 'weekday') : (p as { full: string }).full ?? fmtDate(p.date, 'weekday'), prev: prev !== null ? fmt(prev) : '',
+        h: x === null ? 0 : Math.max(6, (x / max) * H), gh: prev !== null ? Math.max(6, (prev / max) * H) : 0,
         c: 'var(--brand-line)', today: p.isToday ? 'today' : '' };
     });
     const grid = [0, 1, 2, 3, 4].map((g) => ({ b: 30 + (g / 4) * H, l: kind === 'fees' ? (g === 0 ? '0' : money((max / 4) * g)) : `${(max / 4) * g}%` }));

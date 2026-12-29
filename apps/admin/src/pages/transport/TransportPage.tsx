@@ -33,7 +33,7 @@ export function TransportPage() {
   const { shell } = useShellChrome();
   const canBill = app.user.permissions.includes('fees.collect') && !!shell?.modules.includes('fees');
   // What a rider pays: the route's fee, or their stop's band; for a bill, or for each month ridden.
-  const byStop = useSetting<string>('transport.feeBy', 'route') === 'stop';
+  const byStop = useSetting<string>('transport.feeBy', 'route') === 'stop' && !!shell?.modules.includes('fees');
   const monthly = useSetting<string>('transport.feePer', 'bill') === 'month';
   const slabs = useSetting<{ key: string; name: string }[]>('transport.slabs', []);
   const view = useQuery({ queryKey: ['transport'], queryFn: app.api.transport.view, refetchInterval: 30_000 });
@@ -75,7 +75,7 @@ export function TransportPage() {
                 <div className="kv">{tr('admin.transport_page.driver')}<b>{r.driverName ? `${r.driverName}${r.driverPhone ? ` · ${r.driverPhone}` : ''}` : '–'}</b></div>
                 <div className="kv">{tr('admin.transport_page.attendant')}<b style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>{r.attendantName ? `${r.attendantName}${r.attendantPhone ? ` · ${r.attendantPhone}` : ''}` : needsAttendant ? <span className="chip c">{tr('admin.transport_page.no_attendant')}</span> : '–'}
                   {attendantGender && (r.attendantName || r.attendantUserId) && r.attendantGender !== attendantGender && <span className="chip c">{tr(attendantGender === 'female' ? 'admin.transport_page.needs_a_woman' : 'admin.transport_page.needs_a_man')}</span>}</b></div>
-                <div className="kv">{tr('admin.transport_page.route_fee')}<b style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{r.fee ? tr(monthly ? 'admin.transport_page.a_month' : 'admin.transport_page.a_term', { amount: fmtMoney(r.fee) }) : byStop ? tr('admin.transport_page.by_band') : tr('admin.transport_page.none')}{canBill && (r.fee > 0 || byStop) && r.riders > 0 && <button className="btn sm" onClick={() => setBilling(r)}>{tr('admin.transport_page.bill_riders')}</button>}</b></div>
+                {shell?.modules.includes('fees') && <div className="kv">{tr('admin.transport_page.route_fee')}<b style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{r.fee ? tr(monthly ? 'admin.transport_page.a_month' : 'admin.transport_page.a_term', { amount: fmtMoney(r.fee) }) : byStop ? tr('admin.transport_page.by_band') : tr('admin.transport_page.none')}{canBill && (r.fee > 0 || byStop) && r.riders > 0 && <button className="btn sm" onClick={() => setBilling(r)}>{tr('admin.transport_page.bill_riders')}</button>}</b></div>}
                 <div className="kv">{tr('admin.transport_page.riders')}<b>{r.riders}</b></div>
                 {docTypes.length > 0 && <div className="kv">{tr('admin.transport_page.documents')}<b style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}><DocState route={r} types={docTypes} />{canRoute && <button className="btn sm" aria-label={tr('admin.transport_page.edit_documents', { name: r.name })} onClick={() => setPapers(r)}>{tr('admin.transport_page.edit')}</button>}</b></div>}
                 <div className="lbl" style={{ margin: '16px 0 8px' }}>{tr('admin.transport_page.stops_2')}</div>
@@ -154,7 +154,8 @@ function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | nu
     attendantUserId: route?.attendantUserId ?? '', attendantGender: route?.attendantGender ?? '' });
   const genders = useSetting<ListItem[]>('lists.genders', []);
   const sessions = useSetting<TripSession[]>('transport.sessions', DEFAULT_TRIP_SESSIONS);
-  const byStop = useSetting<string>('transport.feeBy', 'route') === 'stop';
+  const fees = useHas()('fees');
+  const byStop = useSetting<string>('transport.feeBy', 'route') === 'stop' && fees;
   const monthly = useSetting<string>('transport.feePer', 'bill') === 'month';
   const slabs = useSetting<{ key: string; name: string; amount: number }[]>('transport.slabs', []);
   const country = useCountry();
@@ -197,8 +198,8 @@ function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | nu
         <SelectField fit label={tr('admin.transport_page.attendant_gender')} value={f.attendantGender} onChange={set('attendantGender')} error={err.attendantGender}
           options={[{ value: '', label: tr('admin.transport_page.not_said') }, ...choices(genders, f.attendantGender)]} />
         <Field placeholder={tr('admin.transport_page.gps_tracker_number_optional_example')} label={tr('admin.transport_page.gps_tracker_number_optional')} value={f.trackerId} onChange={set('trackerId')} hint={tr('admin.transport_page.if_the_bus_has_a')} />
-        <NumberField placeholder="300" label={tr(monthly ? 'admin.transport_page.route_fee_a_month' : 'admin.transport_page.route_fee_for_a_term', { currencySymbol: currencySymbol() })} value={f.fee} onChange={set('fee')} min={0} decimals
-          hint={byStop ? tr('admin.transport_page.band_fee_first') : undefined} />
+        {fees && <NumberField placeholder="300" label={tr(monthly ? 'admin.transport_page.route_fee_a_month' : 'admin.transport_page.route_fee_for_a_term', { currencySymbol: currencySymbol() })} value={f.fee} onChange={set('fee')} min={0} decimals
+          hint={byStop ? tr('admin.transport_page.band_fee_first') : undefined} />}
         <div>
           <div className="lbl" style={{ marginBottom: 8 }}>{tr('admin.transport_page.stops_in_order')}</div>
           {stops.map((s, i) => (
@@ -244,6 +245,8 @@ function Live({ routes }: { routes: BusRouteRow[] }) {
             <div className="kv">{tr('admin.transport_page.bus')}<b>{r.vehicle || '–'}</b></div>
             <div className="kv">{tr('admin.transport_page.driver')}<b>{r.driverName || tr('admin.transport_page.none_chosen')}</b></div>
             <div className="kv">{tr('admin.transport_page.last_seen')}<b>{r.bus ? `${stamp(r.bus.at)}${isLive(r.bus.at) ? tr('admin.transport_page.live_2') : ''}` : tr('admin.transport_page.not_yet_today')}</b></div>
+            {/* A school with no maps connection still sees where its bus is: a link needs no key. */}
+            {r.bus && <div className="kv">{tr('admin.transport_page.where_it_is')}<b><a className="lnk" href={`https://www.google.com/maps/search/?api=1&query=${r.bus.lat},${r.bus.lng}`} target="_blank" rel="noreferrer">{tr('admin.transport_page.open_in_google_maps')}</a></b></div>}
             <RouteMap id={r.id} at={r.bus?.at ?? ''} />
             {!r.trips.length && <div style={{ marginTop: 8 }}><EmptyNote icon="route" title={tr('admin.transport_page.no_trips_today')} body={tr('admin.transport_page.the_driver_starts_each_trip')} /></div>}
             {r.trips.map((t) => (

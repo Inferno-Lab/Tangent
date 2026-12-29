@@ -5,6 +5,7 @@ import { Checkbox, Dialog, EmptyNote, EmptyState, Field, gradeLabel, Icon, Segme
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, dateLabel, useGrades, useMediums, useSchoolConfig, useSetting } from '../../app/kit';
+import { useHas } from '../../app/parts';
 import { BellDays, type BellDay } from './BellDays';
 import { useSetupEditor, useSetupSections } from './SetupSections';
 
@@ -297,6 +298,7 @@ export function ClassesTab({ tabs }: Tab) { const app = useApp();
 
 /** Subjects: each with its colour, the grades it is taught in, its teachers and its periods a week. */
 export function SubjectsTab({ tabs }: Tab) { const app = useApp();
+  const has = useHas();
   const { toast, say } = useToast();
   const ed = useSetupEditor(say);
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: app.api.subjects });
@@ -307,6 +309,8 @@ export function SubjectsTab({ tabs }: Tab) { const app = useApp();
     actions={ed.can('subjects') && <AddBtn onClick={() => ed.open('subjects')}>{t('admin.year_tabs.add_subject')}</AddBtn>}>{body}</Frame>;
   if (!ed.list.data || !subjects.data) return frame(subjects.isError ? <EmptyNote icon="warning" title={t('admin.year_tabs.didnt_load')} /> : <Loading ed={ed} />);
   if (!subjects.data.length) return frame(<EmptyState scene="subjects" onAction={ed.can('subjects') ? () => ed.open('subjects') : undefined} />);
+  // Without a timetable there are no periods to count and no teachers to read off it; the grades are in the section below.
+  const timed = has('timetable');
   const initials = (n: string) => (n.split(/\s+/).length > 1 ? n.split(/\s+/).map((w) => w[0]).slice(0, 2).join('') : n.slice(0, 2)).toUpperCase();
   const where = (s: (typeof subjects.data)[number]) => [s.gradeFrom === null ? t('admin.year_tabs.not_in_timetable') : s.gradeFrom === s.gradeTo ? gradeLabel(s.gradeFrom) : t('admin.year_tabs.grades', { from: gradeLabel(s.gradeFrom), to: gradeLabel(s.gradeTo ?? s.gradeFrom) }),
     t('admin.year_tabs.n_teachers', { n: s.teachers })].join(' · ');
@@ -316,15 +320,15 @@ export function SubjectsTab({ tabs }: Tab) { const app = useApp();
         {subjects.data.map((s, i) => { const r = ed.rows('subjects').find((x) => x.name === s.name);
           const body = <>
             <span className={`ht sp sp-${subjectColour(s.name, s.color)}`} style={{ width: 44, height: 44, borderRadius: 14 }}>{initials(s.name)}</span>
-            <span className="grow" style={{ minWidth: 0 }}><b style={{ display: 'block', fontWeight: 650, overflowWrap: 'anywhere' }}>{s.name}</b><small className="t2" style={{ display: 'block', fontSize: 13, lineHeight: '18px' }}>{where(s)}</small></span>
-            <span className="vc" style={{ textAlign: 'end', gap: 2 }}><b className="num">{t('admin.year_tabs.n_periods', { n: s.perWeek })}</b><small className="t3" style={{ fontSize: 12 }}>{t('admin.year_tabs.a_week')}</small></span>
+            <span className="grow" style={{ minWidth: 0 }}><b style={{ display: 'block', fontWeight: 650, overflowWrap: 'anywhere' }}>{s.name}</b>{timed && <small className="t2" style={{ display: 'block', fontSize: 13, lineHeight: '18px' }}>{where(s)}</small>}</span>
+            {timed && <span className="vc" style={{ textAlign: 'end', gap: 2 }}><b className="num">{t('admin.year_tabs.n_periods', { n: s.perWeek })}</b><small className="t3" style={{ fontSize: 12 }}>{t('admin.year_tabs.a_week')}</small></span>}
           </>;
           const look = { flexDirection: 'row', alignItems: 'center', gap: 14, ...rowFill(i, subjects.data.length, Math.min(3, subjects.data.length)) } as React.CSSProperties;
           return r && ed.can('subjects')
             ? <button key={s.id} type="button" className="cc" onClick={() => ed.open('subjects', r)} aria-label={t('admin.year_tabs.open', { name: s.name })} style={{ ...look, textAlign: 'start', font: 'inherit', color: 'inherit', cursor: 'pointer', border: 0 }}>{body}</button>
             : <div key={s.id} className="cc" style={look}>{body}</div>; })}
       </section>
-      <p className="note">{t('admin.year_tabs.periods_note')}</p>
+      {timed && <p className="note">{t('admin.year_tabs.periods_note')}</p>}
       {taught.view}
     </div>
   );

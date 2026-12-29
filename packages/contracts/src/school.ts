@@ -52,7 +52,8 @@ export interface StudentRow {
   amountDue: number;
   /** Last ten school days, oldest first. null means no school that day. */
   attendance10: (AttendanceStatus | null)[];
-  attendancePct: number;
+  /** Null until the student has been marked once. */
+  attendancePct: number | null;
   status: 'active' | 'inactive';
 }
 
@@ -66,7 +67,7 @@ export interface StudentDetail extends StudentRow {
   guardianEmail: string | null;
   guardianName: string;
   routeName: string | null;
-  facts: { attendancePct: number; exam: { name: string; grade: string; pct: number } | null; homework: { onTime: number; total: number }; libraryOut: number };
+  facts: { attendancePct: number | null; exam: { name: string; grade: string; pct: number } | null; homework: { onTime: number; total: number }; libraryOut: number };
   chips: { house: string | null };
   admittedOn: string | null;
   recentActivity: { id: string; at: string; label: string; sub: string; tone: 'g' | 'v' | 'a' }[];
@@ -127,7 +128,8 @@ export interface StudentSummary {
   presentSince: number;
   overdueAmount: number;
   overdueFamilies: number;
-  avgAttendance: number;
+  /** Null while nobody in view has been marked. */
+  avgAttendance: number | null;
   /** Percentage points against the previous period of the same length. */
   avgDelta: number;
   dayLabel: string;
@@ -378,7 +380,8 @@ export interface AttendanceWeekPoint {
   label: string;
   present: number;
   total: number;
-  pct: number;
+  /** Null on a day nobody has taken the roll: not known, never 0%. */
+  pct: number | null;
   previousPct: number | null;
   isToday: boolean;
 }
@@ -710,7 +713,8 @@ export interface DashboardData {
   charts: {
     attendance: { goal: number; points: AttendanceWeekPoint[] };
     fees: { goal: number; points: { date: string; label: string; full: string; amount: number; isToday: boolean }[] };
-    homework: { goal: number; points: { date: string; label: string; full: string; pct: number; isToday: boolean }[] };
+    /** `pct` is null on a day no homework was set. */
+    homework: { goal: number; points: { date: string; label: string; full: string; pct: number | null; isToday: boolean }[] };
   };
   feeHeads: FeeSummary['byHead'];
   classRolls: { classId: string; name: string; section: string; present: number; late: number; absent: number; unmarked: number; size: number; pct: number }[];
