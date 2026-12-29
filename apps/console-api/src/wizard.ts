@@ -142,7 +142,7 @@ export class Wizard {
     return {
       summary: [
         { label: 'School', detail: `${payload.basics.name} · ${payload.basics.slug} · ${type?.name ?? payload.basics.schoolType}` },
-        { label: 'Plan', detail: `${plan?.name ?? payload.plan.plan} · ${closeModules(payload.plan.modules).length} modules · up to ${fmtNumber(payload.plan.students)} students` },
+        { label: 'Plan', detail: `${plan?.name ?? payload.plan.plan} · ${closeModules(payload.plan.modules).length} modules · ${fmtNumber(payload.plan.students)} students expected${plan ? `, up to ${fmtNumber(plan.limits.students)} on this plan` : ''}` },
         { label: 'Where', detail: `${payload.placement.target} · cell ${payload.placement.cell} · ${payload.placement.addressing === 'path' ? 'a path on the test site' : 'its own subdomain'}${payload.placement.customDomain ? ` and ${payload.placement.customDomain}` : ''}` },
         { label: 'First admin', detail: `${payload.admin.name} · ${payload.admin.designation || type?.admin.designation || ''} · ${payload.admin.email}` },
         { label: 'Starting data', detail: payload.data.start === 'import' ? 'Empty, ready for the school’s files' : 'Its day, its subjects and its classes, and no people yet' },
