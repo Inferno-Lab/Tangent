@@ -11,7 +11,7 @@ import { AuthService } from '../auth/auth.service.js';
 import { StudentsService } from './students.service.js';
 import { FilesService } from './files.service.js';
 import { PaymentsService } from './payments.service.js';
-import { AuditService, Messenger, SettingsService } from './support.js';
+import { AuditService, Messenger, SettingsService, daySql } from './support.js';
 
 /** A first password a person can read out and type: they choose their own after signing in. */
 export const tempPassword = () => `${randomToken(6).replace(/[^a-zA-Z0-9]/g, 'k').slice(0, 8)}-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -291,11 +291,13 @@ export class PeopleService {
     };
   }
 
-  private readonly enquirySql = `select e.id, e.child_name, e.grade_sought, e.guardian_name, e.phone, e.email, e.source, e.stage, e.test_on::text, e.note, e.student_id, e.created_at, e.scores, e.dob::text,
-      (select coalesce(jsonb_object_agg(f.doc, f.day), '{}') from (select doc, min(created_at)::date::text as day from files where kind = 'student_document' and owner_id = e.id and doc <> '' and deleted_at is null and status not in ('uploading', 'infected') group by doc) f) || e.docs docs,
+  private get enquirySql(): string {
+    return `select e.id, e.child_name, e.grade_sought, e.guardian_name, e.phone, e.email, e.source, e.stage, e.test_on::text, e.note, e.student_id, e.created_at, e.scores, e.dob::text,
+      (select coalesce(jsonb_object_agg(f.doc, f.day), '{}') from (select doc, ${daySql('min(created_at)')}::text as day from files where kind = 'student_document' and owner_id = e.id and doc <> '' and deleted_at is null and status not in ('uploading', 'infected') group by doc) f) || e.docs docs,
       e.stage_at, e.second_parent, s.admission_no, e.category, e.category_ref, e.points, e.draw_no, e.offered_on::text, e.accept_by::text, e.accepted_on::text,
       e.form_id, e.answers, fm.title form_title, fm.fields form_fields, fm.conditions form_conditions, e.slot_id, sl.starts_at slot_at, sl.place slot_place, e.fee_paid, e.fee_paid_on::text, e.fee_ref, e.decline_reason
       from enquiries e left join students s on s.id = e.student_id left join forms fm on fm.id = e.form_id left join admission_slots sl on sl.id = e.slot_id`;
+  }
 
   /** The times the school holds its dated stages, newest last, with how many children each has booked. */
   async slots(t: TenantCtx): Promise<AdmissionSlotRow[]> {

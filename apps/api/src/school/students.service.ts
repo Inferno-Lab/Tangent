@@ -5,7 +5,7 @@ import { maskPhone } from '@tangent/security';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { keep, leaveWhen } from './approval-text.js';
 import type { TenantCtx } from '../tenancy/tenant.js';
-import { AuditService, Messenger, SettingsService, checkLeaveClash } from './support.js';
+import { AuditService, Messenger, SettingsService, checkLeaveClash, daySql } from './support.js';
 import { LearningService } from './learning.service.js';
 import { leaveOnRegister } from './attendance.service.js';
 import { SIBLINGS_SQL, billJoiner, reprice } from './billing.js';
@@ -236,7 +236,7 @@ export class StudentsService {
     ]);
     const extra = (await t.pool.query<{ papers: Record<string, string>; kept: Record<string, string>; gender: StudentDetail['gender']; status: string; left_on: string | null; reason: string | null; kind: LeavingKind | null; transfer_to: string | null; custom: StudentDetail['custom']; address_parts: StudentDetail['addressParts']; given_name: string | null; family_name: string | null; name_local: string | null; fee_category: string | null }>(
       `select gender, status, left_on::text, leaving_reason reason, leaving_kind kind, transfer_to, custom, address_parts, given_name, family_name, name_local, fee_category, papers,
-        (select coalesce(jsonb_object_agg(f.doc, f.day), '{}') from (select doc, min(created_at)::date::text as day from files where kind = 'student_document' and owner_id = $1 and doc <> '' and deleted_at is null and status not in ('uploading', 'infected') group by doc) f) kept
+        (select coalesce(jsonb_object_agg(f.doc, f.day), '{}') from (select doc, ${daySql('min(created_at)')}::text as day from files where kind = 'student_document' and owner_id = $1 and doc <> '' and deleted_at is null and status not in ('uploading', 'infected') group by doc) f) kept
         from students where id = $1`, [id])).rows[0];
     const acc = account.rows[0];
     const guardians = await this.guardians(t, id);

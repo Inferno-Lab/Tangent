@@ -10,12 +10,13 @@ let teacher: string;
 let parent: string;
 let cls: string;
 let child: string;
-const day = schoolToday();
+let day: string;
 const call = (token: string, method: string, path: string, body?: unknown) => h.call(method, path, { token, body });
 const absences = async () => Number((await h.registry.query("select count(*) n from sandbox_messages where school_slug = $1 and body like '%marked%today%'", [h.slug])).rows[0].n);
 
 beforeAll(async () => {
   h = await startHarness();
+  day = schoolToday(); // the school's day: its time zone is known once it is up
   admin = await h.login();
   teacher = await h.login(h.people.classTeacher.email);
   parent = await h.login(h.people.parentOfTwo.phone);

@@ -11,7 +11,7 @@ import { ownHead } from './billing.js';
 import { filesOf, filesThere, healthAlerts, kidOf, type Actor } from './early-years.js';
 import { HealthService } from './health.service.js';
 import { HubService } from './hub.service.js';
-import { AuditService, Messenger, SettingsService, classReach } from './support.js';
+import { AuditService, Messenger, SettingsService, classReach, daySql } from './support.js';
 
 const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
@@ -233,7 +233,7 @@ export class InspectionService implements OnModuleInit {
        from classes c order by c.grade, c.section`, [today])).rows;
     const asks = (await this.settings.value<StudentPaper[]>(t, 'students.documents', [])).filter((d) => d.needed);
     const kids = asks.length ? (await t.pool.query<{ id: string; name: string; class_name: string; papers: Record<string, string>; docs: Record<string, string> }>(
-      `select s.id, s.name, c.name class_name, s.papers, coalesce((select jsonb_object_agg(f.doc, f.created_at::date::text) from files f where f.kind = 'student_document' and f.owner_id = s.id and f.doc <> '' and f.deleted_at is null and f.status not in ('uploading','infected')), '{}') docs
+      `select s.id, s.name, c.name class_name, s.papers, coalesce((select jsonb_object_agg(f.doc, ${daySql('f.created_at')}::text) from files f where f.kind = 'student_document' and f.owner_id = s.id and f.doc <> '' and f.deleted_at is null and f.status not in ('uploading','infected')), '{}') docs
        from students s join classes c on c.id = s.class_id where s.status = 'active' order by c.grade, c.section, s.name`)).rows : [];
     const staffAsks = cfg.features.includes('people.serviceBook') ? await this.settings.value<StaffDocType[]>(t, 'staff.documents', []) : [];
     const staff = staffAsks.length ? (await t.pool.query<{ id: string; name: string; has: string[] }>(`select u.id, u.name, coalesce(array(select d.type_key from staff_service d where d.user_id = u.id and d.kind = 'document' and (d.until is null or d.until >= $1::date)), '{}') has from users u join staff f on f.user_id = u.id where u.status = 'active' order by u.name`, [today])).rows : [];
