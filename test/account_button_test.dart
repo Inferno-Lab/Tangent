@@ -10,6 +10,7 @@ import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_theme.dart';
 import 'package:tangent/core/translations/app_translations.dart';
 import 'package:tangent/core/widgets/dock.dart';
+import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/auth/widgets/welcome_overlay.dart';
 import 'package:tangent/features/shell/controllers/shell_controller.dart';
@@ -30,6 +31,8 @@ void main() {
     addTearDown(Get.reset);
     await real(tester, () => signIn(role));
     await real(tester, markWelcomeSeen);
+    // A new school's family has not agreed yet, and its privacy notice would cover the page.
+    if (role == UserRole.parent) await real(tester, () => Get.find<RemoteDataSource>().post('/v1/f/consent', <String, dynamic>{}));
     await tester.pumpWidget(
       GetMaterialApp(
         translations: AppTranslations(),
