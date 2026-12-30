@@ -7,6 +7,7 @@ import './controls.css';
 import './polish.css';
 
 export * from './theme';
+export * from './schoolTab';
 export * from './icons';
 export * from './Icon';
 export * from './digits';

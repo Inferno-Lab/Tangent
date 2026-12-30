@@ -33,6 +33,17 @@ If `tangent` is already taken as a name, Render proposes another one. That is fi
 
 The owner's service answers at `https://tangent.uno` (Render → your service → Settings → Custom Domains; then the DNS records it shows). Four values in **Environment** say so: `ADMIN_BASE_URL`, `API_BASE_URL`, `CONSOLE_URL` and `CORS_ORIGINS`. `render.yaml` sets them for tangent.uno; a service not synced from the Blueprint gets them by hand, and another address needs its own. They are what links in emails and new app builds point to.
 
+### Each school at its own address (`sunrisevalley.tangent.uno`)
+
+Off until you turn it on, because the names must exist first. In this order:
+
+1. Render → your service → Settings → Custom Domains → add `*.tangent.uno` (a wildcard works on the free plan; the workspace includes two custom domains, more cost a little each month). `tangent.uno` itself must stay added too.
+2. At your DNS host add the three CNAME records Render shows: `*` → `<service>.onrender.com`, `_acme-challenge` → `<service>.verify.renderdns.com`, `_cf-custom-hostname` → `<service>.hostname.renderdns.com`. Remove any AAAA record for these names; on Cloudflare keep the cloud grey (DNS only).
+3. Wait until Render says **Verified** and **Certificate issued**, and `https://anything.tangent.uno` opens a page saying no school is there.
+4. Render → Environment → add `SCHOOL_DOMAIN` = `tangent.uno` and save (the service restarts).
+
+From then on `https://tangent.uno/s/<name>` moves to `https://<name>.tangent.uno`, and emails, invitations and QR codes use it. The name is the school's **Web address** (console → the school → More → Details). Everyone signs in once more, since a sign-in belongs to one address. If files are kept in your own bucket, open its connection in the console and press Test: it prints the CORS rule that now needs `https://*.tangent.uno`. Taking `SCHOOL_DOMAIN` out again brings the old addresses back.
+
 ## 4. Sign in
 
 | Where | Address | Sign in with |

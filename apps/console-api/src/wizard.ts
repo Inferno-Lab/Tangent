@@ -1,11 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Post, Put, Query } from '@nestjs/common';
-import { CORE_MODULES, DEFAULT_PLANS, catalogueName, closeModules, featureByKey, featureOn, moduleByKey, validateSettingsChanges } from '@tangent/config-engine';
-import { fmtNumber, BlueprintInput, PlanSave, SETTINGS_META, classSections, STEP_LABELS, WIZARD_STEPS, WizardPayload, WizardDraftSave, type BlueprintRow, type PlanRow, type ProvisionRunRow, type WizardDraftRow, type WizardReview, tx } from '@tangent/contracts';
+import { CORE_MODULES, DEFAULT_PLANS, catalogueName, closeModules, featureByKey, featureOn, moduleByKey, validateSettingsChanges, PRICE_CURRENCY } from '@tangent/config-engine';
+import { fmtMoney, fmtNumber, BlueprintInput, PlanSave, RESERVED_SLUGS, SETTINGS_META, classSections, STEP_LABELS, WIZARD_STEPS, WizardPayload, WizardDraftSave, type BlueprintRow, type PlanRow, type ProvisionRunRow, type WizardDraftRow, type WizardReview, tx } from '@tangent/contracts';
 import { newId } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
 import { Db, Me, Needs, type ConsoleUser, type reg } from './core.js';
 import { ENV, type Env } from './env.js';
-import { driversFor } from './provisioning/drivers.js';
+import { adminUrlFor, driversFor } from './provisioning/drivers.js';
 import { Blueprints, Provisioner } from './provisioning/provisioner.js';
 import { Policy, SchoolTypes } from './policy.js';
 
@@ -99,6 +99,7 @@ export class Wizard {
   async slug(value: string): Promise<{ free: boolean; problem: string }> {
     const v = value.trim().toLowerCase();
     if (!new RegExp((await this.policy.get()).naming.slugPattern).test(v)) return { free: false, problem: 'Use 4 to 32 lowercase letters, numbers or dashes, starting with a letter.' };
+    if ((RESERVED_SLUGS as readonly string[]).includes(v)) return { free: false, problem: 'That address is reserved. Choose another.' };
     const taken = await this.db.pool.query('select 1 from schools where (slug = $1 or web_address = $1) and deleted_at is null', [v]);
     return taken.rowCount ? { free: false, problem: `“${v}” is already used by another school.` } : { free: true, problem: '' };
   }
@@ -142,8 +143,8 @@ export class Wizard {
     return {
       summary: [
         { label: 'School', detail: `${payload.basics.name} · ${payload.basics.slug} · ${type?.name ?? payload.basics.schoolType}` },
-        { label: 'Plan', detail: `${plan?.name ?? payload.plan.plan} · ${closeModules(payload.plan.modules).length} modules · ${fmtNumber(payload.plan.students)} students expected${plan ? `, up to ${fmtNumber(plan.limits.students)} on this plan` : ''}` },
-        { label: 'Where', detail: `${payload.placement.target} · cell ${payload.placement.cell} · ${payload.placement.addressing === 'path' ? 'a path on the test site' : 'its own subdomain'}${payload.placement.customDomain ? ` and ${payload.placement.customDomain}` : ''}` },
+        { label: 'Plan', detail: `${plan?.name ?? payload.plan.plan} · ${closeModules(payload.plan.modules).length} modules · ${fmtNumber(payload.plan.students)} students expected${payload.plan.perStudentYear === null ? '' : ` at ${fmtMoney(payload.plan.perStudentYear, PRICE_CURRENCY)} each a year (its own price)`}${plan ? `, up to ${fmtNumber(plan.limits.students)} on this plan` : ''}` },
+        { label: 'Where', detail: `${payload.placement.target} · cell ${payload.placement.cell} · ${adminUrlFor(this.env, { slug: payload.basics.slug, customDomain: payload.placement.customDomain }).replace(/^https?:\/\//, '')}${payload.placement.customDomain ? ` and ${payload.placement.customDomain}` : ''}` },
         { label: 'First admin', detail: `${payload.admin.name} · ${payload.admin.designation || type?.admin.designation || ''} · ${payload.admin.email}` },
         { label: 'Starting data', detail: payload.data.start === 'import' ? 'Empty, ready for the school’s files' : 'Its day, its subjects and its classes, and no people yet' },
         ...(payload.data.start === 'import' ? [] : [{ label: 'Classes', detail: classes.length ? classes.map((c) => c.name).join(', ') : 'None yet: the school adds them' }]),
@@ -168,11 +169,11 @@ export class Wizard {
     const features = Object.fromEntries(Object.entries({ ...plan.features, ...payload.plan.features }).filter(([k, on]) => on !== featureOn(k, undefined)));
     const entitlement = { modules: closeModules(payload.plan.modules), features, limits: plan.limits, locks: payload.plan.locks, overrides: {}, version: 1 };
     const school = (await this.db.query<typeof reg.schools.$inferSelect>(
-      `insert into schools (id, slug, name, short_name, color, logo_text, status, plan, cell, target, region, entitlement, contact, tax_number, board, address, addressing, custom_domain, app_name, created_by, ring, api_version, admin_version, country, timezone, locale, currency, school_type)
-       values ($1,$2,$3,$4,$5,$6,'onboarding',$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'rest',$20,$20,$21,$22,$23,$24,$25) returning *`,
+      `insert into schools (id, slug, name, short_name, color, logo_text, status, plan, cell, target, region, entitlement, contact, tax_number, board, address, custom_domain, app_name, created_by, ring, api_version, admin_version, country, timezone, locale, currency, school_type, contract)
+       values ($1,$2,$3,$4,$5,$6,'onboarding',$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'rest',$19,$19,$20,$21,$22,$23,$24,$25) returning *`,
       [id, payload.basics.slug, payload.basics.name, payload.basics.shortName, payload.branding.color, payload.branding.logoText, payload.plan.plan, payload.placement.cell, payload.placement.target, cell.region,
         JSON.stringify(entitlement), JSON.stringify({ name: payload.basics.contactName, phone: payload.basics.contactPhone, email: payload.basics.contactEmail }), payload.basics.taxNumber, payload.basics.board,
-        [payload.basics.address, payload.basics.city].filter(Boolean).join(', '), payload.placement.addressing, payload.placement.customDomain, payload.branding.appName, user.email, this.env.APP_VERSION, payload.basics.country, payload.basics.timezone, payload.basics.locale, payload.basics.currency, payload.basics.schoolType])).rows[0]!;
+        [payload.basics.address, payload.basics.city].filter(Boolean).join(', '), payload.placement.customDomain, payload.branding.appName, user.email, this.env.APP_VERSION, payload.basics.country, payload.basics.timezone, payload.basics.locale, payload.basics.currency, payload.basics.schoolType, JSON.stringify(payload.plan.perStudentYear === null ? {} : { perStudentYear: payload.plan.perStudentYear })])).rows[0]!;
     if (opts.dryRun) {
       // A dry run needs a school record to read from; it is removed as soon as the run has finished.
       try {

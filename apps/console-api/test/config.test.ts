@@ -226,15 +226,30 @@ describe('modules per school', () => {
     const d = (await h.c('GET', `/console/v1/schools/${id}`, { token: t })).json;
     const details = (b: Record<string, unknown>) => h.c('PATCH', `/console/v1/schools/${id}/details`, { token: t,
       body: { contact: { name: d.contact.name || 'Office', phone: d.contact.phone || '+14155550100', email: d.contact.email || 'office@example.org' }, taxNumber: d.taxNumber, board: d.board, ...b } });
-    expect((await details({ contract: { currency: 'USD', rate: null, perStudentYear: null } })).status).toBe(400);
+    const price = (b: Record<string, unknown>) => h.c('PATCH', `/console/v1/schools/${id}/price`, { token: t, body: b });
+    expect((await price({ currency: 'USD' })).status).toBe(400);
     expect((await details({ residency: 'somewhere-else' })).status).toBe(400);
-    const ok = await details({ contract: { currency: 'USD', rate: 0.012, perStudentYear: null }, residency: d.region });
+    const ok = await details({ residency: d.region });
     expect(ok.status, JSON.stringify(ok.json)).toBe(200);
+    expect((await price({ currency: 'USD', rate: 0.012 })).status).toBe(200);
     await h.c('POST', '/console/v1/billing/generate', { token: t, body: { period: '2032-01' } });
     const inv = (await h.c('GET', '/console/v1/billing/invoices', { token: t })).json.find((i: { schoolId: string; period: string }) => i.schoolId === id && i.period === '2032-01');
     expect(inv.currency).toBe('USD');
     expect(inv.amount).toBeCloseTo(inv.lines.reduce((a: number, l: { amount: number }) => a + l.amount, 0), 2);
-    await details({ contract: { currency: '', rate: null, perStudentYear: null }, residency: '' });
+    // Its own price for the plan and for a module added on top replaces the list's, in the next invoice.
+    const list = inv.lines.length;
+    expect((await price({ perStudentYear: 120, modules: { nosuch: 1 } })).status).toBe(400);
+    expect((await price({ perStudentYear: 120 })).status).toBe(200);
+    await h.registry.query('update schools set students_count = 100 where id = $1', [id]);
+    await h.c('POST', '/console/v1/billing/generate', { token: t, body: { period: '2032-02' } });
+    const own = (await h.c('GET', '/console/v1/billing/invoices', { token: t })).json.find((i: { schoolId: string; period: string }) => i.schoolId === id && i.period === '2032-02');
+    expect(own.lines).toHaveLength(list);
+    expect(own.lines[0].amount).toBe(1000);
+    // The rest of the contract is another form's: neither one writes over the other.
+    await details({ contract: { endsOn: '2033-01-31', noticeDays: 30 } });
+    expect((await h.c('GET', `/console/v1/schools/${id}`, { token: t })).json.contract).toMatchObject({ perStudentYear: 120, endsOn: '2033-01-31', noticeDays: 30 });
+    await price({});
+    await details({ residency: '' });
   }, 60_000);
 
   // A test per pack (docs/module-plan.md §7): a new school in each country starts with every value its pack fills, and nothing of India.

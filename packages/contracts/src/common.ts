@@ -46,4 +46,6 @@ export interface ApiErrorBody {
 }
 
 export const SLUG_RE = /^[a-z][a-z0-9-]{2,30}[a-z0-9]$/;
-export const RESERVED_SLUGS = ['admin', 'console', 'api', 'www', 'app', 'status', 'tangent', 'test', 'demo-fleet'] as const;
+export const RESERVED_SLUGS = ['admin', 'console', 'api', 'www', 'app', 'status', 'tangent', 'test', 'demo-fleet',
+  // Names under our own domain that are, or may become, Tangent's (schoolSite: a school opens at <name>.<domain>).
+  'mail', 'cname', 'docs', 'help', 'support', 'blog', 'login', 'assets', 'static', 'files', 'staging', 'school'] as const;

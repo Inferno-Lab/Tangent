@@ -192,26 +192,26 @@ describe('the new-school wizard', () => {
       const d = await see(slug);
       return h.c('PATCH', `/console/v1/schools/${d.id}/details`, { token: t, body: { contact: d.contact, taxNumber: d.taxNumber, board: d.board, contract: d.contract, residency: d.residency, ...more } });
     };
-    expect((await put('freshschool', { webAddress: 'AdvanceWorld' })).status).toBe(200);
-    expect(await see('freshschool')).toMatchObject({ slug: 'freshschool', webAddress: 'advanceworld', adminUrl: 'http://localhost:5173/s/advanceworld' });
-    for (const school of ['advanceworld', 'freshschool']) expect((await h.s('GET', '/v1/brand', { school })).status).toBe(200);
+    expect((await put('freshschool', { webAddress: 'LanternHouse' })).status).toBe(200);
+    expect(await see('freshschool')).toMatchObject({ slug: 'freshschool', webAddress: 'lanternhouse', adminUrl: 'http://localhost:5173/s/lanternhouse' });
+    for (const school of ['lanternhouse', 'freshschool']) expect((await h.s('GET', '/v1/brand', { school })).status).toBe(200);
     // Saving the rest of the form leaves it as it was.
     await put('freshschool', {});
-    expect((await see('freshschool')).webAddress).toBe('advanceworld');
+    expect((await see('freshschool')).webAddress).toBe('lanternhouse');
     // One name opens one school: not another school's, given or first, and not for a new school.
-    for (const taken of ['advanceworld', 'freshschool']) {
+    for (const taken of ['lanternhouse', 'freshschool']) {
       const r = await put('smallschool', { webAddress: taken });
       expect([r.status, Object.keys(r.json.fields)]).toEqual([409, ['webAddress']]);
     }
     expect((await put('smallschool', { webAddress: 'no spaces' })).status).toBe(400);
-    expect((await h.c('GET', '/console/v1/wizard/slug?value=advanceworld', { token: t })).json.free).toBe(false);
+    expect((await h.c('GET', '/console/v1/wizard/slug?value=lanternhouse', { token: t })).json.free).toBe(false);
     // Its own first name, or nothing, is no second name.
     for (const none of ['freshschool', '']) {
-      await put('freshschool', { webAddress: 'advanceworld' });
+      await put('freshschool', { webAddress: 'lanternhouse' });
       expect((await put('freshschool', { webAddress: none })).status).toBe(200);
       expect(await see('freshschool')).toMatchObject({ webAddress: '', adminUrl: 'http://localhost:5173/s/freshschool' });
     }
-    expect((await h.c('GET', '/console/v1/wizard/slug?value=advanceworld', { token: t })).json.free).toBe(true);
+    expect((await h.c('GET', '/console/v1/wizard/slug?value=lanternhouse', { token: t })).json.free).toBe(true);
   });
 });
 

@@ -26,10 +26,10 @@ type Data = Record<Key, Record<string, unknown>> & { /** Changes to what the kin
 const DEFAULTS: Data = {
   settings: {},
   basics: { schoolType: DEFAULT_SCHOOL_TYPE, name: '', shortName: '', slug: '', board: 'Other', address: '', city: '', contactName: '', contactPhone: '', contactEmail: '', taxNumber: '', language: 'en', country: '', timezone: '', locale: '', currency: '' },
-  plan: { plan: '', modules: [], features: {}, students: 500 },
+  plan: { plan: '', modules: [], features: {}, students: 500, perStudentYear: null },
   classes: { rows: [] },
   branding: { color: DEFAULT_BRAND, logoText: '', appName: '', tagline: '', logo: null },
-  placement: { target: '', cell: '', addressing: 'path', customDomain: '' },
+  placement: { target: '', cell: '', customDomain: '' },
   admin: { name: '', email: '', phone: '', designation: '', department: '', invite: 'both', roles: ['principal'] },
   data: { start: 'empty' },
 };
@@ -212,6 +212,10 @@ export function WizardPage() {
             ))}
           </div>
           {planNote && <div className="help" role="status" style={{ marginTop: 10 }}>{planNote}</div>}
+          <div style={{ marginTop: 16 }}>
+            <NumberField label={tr('console.wizard_page.own_price')} decimals min={0} placeholder={String(plan?.perStudentYear ?? '')} hint={tr('console.wizard_page.own_price_hint')} error={errs['plan.perStudentYear']}
+              value={data.plan.perStudentYear == null ? '' : String(data.plan.perStudentYear)} onChange={(v) => set('plan', 'perStudentYear', v === '' ? null : Number(v))} />
+          </div>
           <div className="lbl" style={{ margin: '20px 0 8px' }}>{tr('console.wizard_page.modules')}</div>
           <div className="two">
             {(catalog.data?.modules ?? []).filter((m) => m.state !== 'planned').map((m) => {
@@ -286,14 +290,6 @@ export function WizardPage() {
           <SelectField label={tr('console.wizard_page.where_it_runs')} value={str(data.placement.cell)} error={errs['placement.cell']}
             onChange={(v) => { const c = cells.data?.find((x) => x.key === v); set('placement', 'cell', v); if (c) set('placement', 'target', c.target); }}
             options={(cells.data ?? []).map((c) => ({ value: c.key, label: tr('console.wizard_page.cell_of_used', { key: c.key, p1: TARGET[c.target] ?? c.target, schools: c.schools, maxSchools: c.maxSchools }) }))} />
-          <div className="lbl" style={{ margin: '16px 0 8px' }}>{tr('console.wizard_page.address_style')}</div>
-          <div className="two">
-            {([['path', tr('console.wizard_page.a_path_on_the_shared'), tr('console.wizard_page.works_with_no_domain_s')], ['subdomain', tr('console.wizard_page.its_own_subdomain'), tr('console.wizard_page.name_platform_domain_set_and')]] as const).map(([v, t, h]) => (
-              <button key={v} type="button" className={`opt ${data.placement.addressing === v ? 'on' : ''}`} onClick={() => set('placement', 'addressing', v)} aria-pressed={data.placement.addressing === v}>
-                <span className="rd"><Icon name="check" /></span><span><b>{t}</b><small>{h}</small></span>
-              </button>
-            ))}
-          </div>
           <div style={{ marginTop: 12 }}>{f('placement', 'customDomain', tr('console.wizard_page.custom_domain_optional'), { placeholder: 'app.yourschool.org', hint: tr('console.wizard_page.leave_empty_to_use_the') })}</div>
         </>
       );

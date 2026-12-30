@@ -49,4 +49,6 @@ services:
         value: https://tangent.uno/console
       - key: CORS_ORIGINS
         value: https://tangent.uno,https://www.tangent.uno
+      # Each school at its own name (sunrisevalley.tangent.uno): add SCHOOL_DOMAIN=tangent.uno by hand once the wildcard domain and its
+      # DNS records work (docs/deploy-free-test.md). Set before that, every school's link would lead nowhere.
       # The server also always allows its own Render address (RENDER_EXTERNAL_URL) and whatever address a request came to.

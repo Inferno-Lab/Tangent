@@ -48,3 +48,10 @@
 .nest .spl-m b{position:relative}.nest .spl-p small+small{margin-top:8px}
 .nest .spl-l{width:76px;height:76px;clip-path:inset(0 round 12px);display:grid;place-items:center;object-fit:contain;font:700 28px var(--fd)}
 .nest .hue-sw i{display:block;width:28px;height:28px;border-radius:7px;box-shadow:inset 0 0 0 1px var(--line);flex:none}.nest .hue-sw small{color:var(--ink2);font-size:13px}
+/* A school's price (Plan → Price): what it is for, the school's own price and what that makes a month; the total under them. */
+.nest .prw{display:grid;grid-template-columns:minmax(0,1fr) 270px 170px;gap:8px 20px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.nest .prw>b:last-child{text-align:end;font:700 15px var(--fb)}
+.nest .prw>div:first-child b{font:700 14px var(--fb)}.nest .prw small,.nest .prsum small{font:500 13px/1.4 var(--fb);color:var(--ink3)}
+.nest .prsum{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;padding-top:16px;border-top:1px solid var(--line)}
+.nest .prsum>div>b{font:700 20px/1.2 var(--fd);letter-spacing:-.02em}
+@media (max-width:760px){.nest .prw{grid-template-columns:minmax(0,1fr) auto}.nest .prw>.fld{grid-column:1/-1;grid-row:2}}

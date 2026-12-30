@@ -6,6 +6,7 @@ import { DateField, Dialog, NumberField, SelectField, Switch, t, useUnsaved } fr
 import type { CatalogDoc } from '@tangent/api-client';
 import { Card } from '../../app/Page';
 import { useApp } from '../../app/context';
+import { PriceCard } from './PriceCard';
 import { ReviewDialog, docOf, sig } from '../modules/ModulesPage';
 import { count } from '../../app/format';
 
@@ -78,6 +79,7 @@ export function PlanTab({ d, say }: { d: SchoolDetail; say: Say }) {
           <DateField label={t('console.plan_tab.free_until_trial')} value={trial} onChange={setTrial} disabled={!can} hint={t('console.plan_tab.no_invoice_until_this_day')} />
         </div>
       </Card>
+      {app.can('billing.read') && <PriceCard d={d} say={say} />}
       <Card title={t('console.plan_tab.modules_and_features')} span="s12" chip={<span className="chip">{t('console.plan_tab.n_on_today', { n: e.active.length })}</span>}>
         <div className="help" style={{ marginTop: 0 }}>{t('console.plan_tab.a_module_outside_its_dates')}</div>
         {list.filter((m) => m.state !== 'planned').map((m) => {

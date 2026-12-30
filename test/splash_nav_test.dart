@@ -61,7 +61,7 @@ void main() {
 
     setUp(() async {
       logos = 0;
-      brand = {'name': 'Advance World', 'tagline': 'Make your dreams come true', 'logoText': 'aw'};
+      brand = {'name': 'Lantern House', 'tagline': 'Make your dreams come true', 'logoText': 'lh'};
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((r) async {
         logos++;
@@ -95,10 +95,10 @@ void main() {
 
     testWidgets('says the school’s name and tagline, with its letters while it has no logo', (tester) async {
       await show(tester);
-      expect(find.text('Advance World'), findsOneWidget);
+      expect(find.text('Lantern House'), findsOneWidget);
       expect(find.text('Make your dreams come true'), findsOneWidget);
       expect(find.text('Powered by Tangent'), findsOneWidget);
-      expect(find.text('AW'), findsOneWidget);
+      expect(find.text('LH'), findsOneWidget);
       expect(ground(tester), AppColors.light.brand, reason: 'a school that chose nothing, or a server that does not say, gets its own colour');
       await end(tester);
     });
@@ -157,7 +157,7 @@ void main() {
         ..['logoId'] = 'fil_none';
       await show(tester);
       await settle(tester);
-      expect(find.text('AW'), findsOneWidget);
+      expect(find.text('LH'), findsOneWidget);
       await end(tester);
     });
   });

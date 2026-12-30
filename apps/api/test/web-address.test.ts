@@ -4,7 +4,7 @@ import { startHarness, type Harness } from './harness.js';
 // A school opened by a second name (schools.web_address) is the same school: only the links it sends change.
 let h: Harness;
 let token: string;
-const web = 'advanceworld';
+const web = 'lanternhouse';
 
 beforeAll(async () => {
   h = await startHarness();

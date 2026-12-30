@@ -4,7 +4,7 @@ import type { DeployTarget, RoleTemplate, SchoolType, StepKey, WizardPayload } f
 import { migrate, pg } from '@tangent/db';
 import { seedSchool } from '@tangent/db/seed';
 import { hashPassword, randomToken, seal, unseal } from '@tangent/security';
-import type { Registry } from '@tangent/tenancy';
+import { schoolSite, type Registry } from '@tangent/tenancy';
 import type { Db, reg } from '../core.js';
 import type { Env } from '../env.js';
 import type { Sandbox } from '../sandbox.js';
@@ -58,10 +58,9 @@ export interface Driver {
 export const dbName = (slug: string) => `school_${slug.replace(/-/g, '_')}`;
 const SQL_NAME = /^[a-z][a-z0-9_]{0,62}$/;
 
-export function adminUrlFor(env: Env, slug: string, addressing: string, custom: string): string {
-  if (custom) return `https://${custom}`;
-  return addressing === 'subdomain' ? `https://${slug}.${env.BASE_DOMAIN}` : `${env.ADMIN_BASE_URL.replace(/\/$/, '')}/s/${slug}`;
-}
+/** Where a school's admin opens (schoolSite). */
+export const adminUrlFor = (env: Env, school: { slug: string; webAddress?: string; customDomain?: string }): string =>
+  schoolSite(env.ADMIN_BASE_URL, { webAddress: school.webAddress || school.slug, customDomain: school.customDomain });
 
 /** Replaces the user, password and database of a connection string, keeping its host and options. */
 export function withCredentials(url: string, user: string, password: string, database: string): string {
@@ -177,7 +176,7 @@ const migrateSeed: Driver = {
 };
 
 const domain: Driver = {
-  describe: (c) => (c.payload.placement.customDomain ? `Check the DNS record for ${c.payload.placement.customDomain}` : `Reserve ${adminUrlFor(c.env, c.slug, c.payload.placement.addressing, '')}`),
+  describe: (c) => (c.payload.placement.customDomain ? `Check the DNS record for ${c.payload.placement.customDomain}` : `Reserve ${adminUrlFor(c.env, { slug: c.slug })}`),
   run: async (c) => {
     const custom = c.payload.placement.customDomain.trim().toLowerCase();
     if (custom) {
@@ -188,8 +187,8 @@ const domain: Driver = {
       }
       c.log('info', `${custom} points to ${target}`);
     }
-    const url = adminUrlFor(c.env, c.school.webAddress || c.school.slug, c.payload.placement.addressing, custom);
-    await c.db.pool.query('update schools set addressing = $2, custom_domain = $3 where id = $1', [c.school.id, c.payload.placement.addressing, custom]);
+    const url = adminUrlFor(c.env, { ...c.school, customDomain: custom });
+    await c.db.pool.query('update schools set custom_domain = $2 where id = $1', [c.school.id, custom]);
     return { detail: `${url.replace(/^https?:\/\//, '')} is reserved${custom ? ' and verified' : ''}` };
   },
 };
@@ -212,7 +211,7 @@ const admin: Driver = {
     try {
       const password = tempPassword();
       await pool.query('update users set password_hash = $2, invited_at = now() where lower(email) = lower($1)', [p.admin.email, await hashPassword(password)]);
-      const url = adminUrlFor(c.env, school.webAddress || school.slug, school.addressing, school.customDomain);
+      const url = adminUrlFor(c.env, school);
       const text = `Welcome to ${p.basics.shortName} on Tangent. Sign in at ${url} with ${p.admin.email} and the temporary password ${password}. Change it after you sign in.`;
       // Through the Hub like every message: a live school's first admin gets it, the test track's goes to the Test inbox.
       const to = { schoolId: c.school.id, schoolSlug: school.slug, body: text, messageKey: 'staff.invite' };

@@ -3,6 +3,7 @@ import { useNavigate, useRouteContext } from '@tanstack/react-router';
 import { HttpError } from '@tangent/api-client';
 import { EmptyCard, LoginPage, SchoolNotFound, useHue, useTheme, t as tr } from '@tangent/web-ui';
 import { session } from '../../app/client';
+import { resolveSchool } from '../../app/school';
 
 /** Signs in to the school named in the address: password first, then the code. */
 export function LoginRoute() {
@@ -48,7 +49,7 @@ function NoSchool({ error, retry, busy }: { error: Error; retry: () => void; bus
   const theme = useTheme();
   // No school by that name: the address board, with a field for the right address. A server that does not answer can be tried again.
   if (error instanceof HttpError && error.status === 404) {
-    return <div className={`nest nf ${theme.cls}`}><SchoolNotFound slug={slug} host={`${window.location.host}/s/`} onGo={(s) => { window.location.href = `/s/${s}`; }} /></div>;
+    return <div className={`nest nf ${theme.cls}`}><SchoolNotFound slug={slug} host={resolveSchool().own ? { before: '', after: window.location.host.slice(window.location.host.indexOf('.')) } : { before: `${window.location.host}/s/`, after: '' }} onGo={(s) => { window.location.href = `/s/${s}`; }} /></div>;
   }
   return (
     <div className="nest" style={{ minHeight: '100dvh', padding: 12, display: 'grid', placeItems: 'center' }}>

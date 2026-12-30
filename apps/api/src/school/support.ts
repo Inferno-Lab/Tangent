@@ -8,7 +8,7 @@ import { approvalText, keep } from './approval-text.js';
 import { REGISTRY, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
-import { catalogue, schoolContext, serverCatalogue } from '@tangent/tenancy';
+import { catalogue, schoolContext, schoolSite, serverCatalogue } from '@tangent/tenancy';
 
 /** The school's day of a time in a query: the database's own clock is UTC, so a bare `::date` before 5:30 in India is yesterday. */
 export const daySql = (at: string): string => `(${at} at time zone '${schoolZone().replace(/'/g, '')}')::date`;
@@ -467,7 +467,7 @@ export class Messenger {
         name, mark: String(doc['brand.logoText'] ?? ''), color: String(doc['brand.color'] ?? ''), lang: m.lang ?? 'en', sent: said('Sent by {name} with Tangent.', { name }), open: said('Open'),
         contact: [doc['school.address'], doc['school.phone']].map((x) => String(x ?? '').trim()).filter(Boolean),
         code: m.key?.startsWith('auth.') || m.key === 'visitor.pass' ? m.vars?.code : m.key === 'staff.invite' ? m.vars?.password : undefined,
-        ...(at === undefined ? {} : { action: { label: at ? said('Open') : said('Sign in'), url: `${this.hubs.baseUrl}/s/${t.info.webAddress}${at}` } }),
+        ...(at === undefined ? {} : { action: { label: at ? said('Open') : said('Sign in'), url: `${schoolSite(this.hubs.baseUrl, t.info)}${at}` } }),
       };
       return {
         schoolId: t.info.id, schoolSlug: t.info.slug, channel: m.channel, to: m.to, body: m.body, subject: m.subject, mail, language: m.lang, messageKey: m.key,

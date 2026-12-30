@@ -10,7 +10,7 @@ import { studentValues } from './student-values.js';
 import { keep } from './approval-text.js';
 import { CurrentUser, Public, Require, RequireModule } from '../auth/guards.js';
 import { ENV, type Env } from '../env.js';
-import { requestLanguage } from '@tangent/tenancy';
+import { requestLanguage, schoolSite } from '@tangent/tenancy';
 import { signLink } from '@tangent/integrations';
 import type { DocLink } from './hooks.controller.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
@@ -281,7 +281,7 @@ export class CertificatesService implements OnModuleInit {
     if (r.state !== 'issued') throw new ApiError('conflict', tx('This certificate has not been issued.'));
     const fill = { school: String((await this.settings.doc(t)).values['school.name'] ?? t.info.name), title: r.copy_of ? tx('{type} (duplicate)', { type: r.type_name }) : r.type_name, number: r.number ?? '', date: fmtDate(r.issued_at!.toISOString().slice(0, 10), 'long'),
       body: r.body, student: r.student_name, class: r.class_name, admissionNo: '' };
-    const qr = `${this.env.API_BASE_URL}/s/${t.info.webAddress}/verify/${r.token}`;
+    const qr = `${schoolSite(this.env.API_BASE_URL, t.info)}/verify/${r.token}`;
     return { name: `${r.number}${r.copy_of ? ` ${tx('duplicate')}` : ''}.pdf`, ...(await this.documents.render(t, 'certificate', fill, [], undefined, { qr }, r.student_id)) };
   }
 
