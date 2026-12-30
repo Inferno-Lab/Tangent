@@ -467,6 +467,28 @@ describe('children marked on and off the bus', () => {
   });
 });
 
+describe('families’ numbers on the driver’s phone', () => {
+  it('only where the school allows them, and only the parents who get messages', async () => {
+    const svc = h.app.get((await import('../src/school/transport.service.js')).TransportService);
+    const tenant = await h.app.get((await import('../src/tenancy/tenant.js')).TenantService).resolve(h.slug);
+    const route = (await call(admin, 'GET', '/v1/transport')).json.routes.find((r: any) => r.stops.length && r.riders && r.driverUserId);
+    const riders = async () => (await svc.driverDay(tenant, { id: route.driverUserId } as never)).routes.find((r) => r.id === route.id)!.stops.flatMap((s) => s.riders);
+    try {
+      expect((await riders()).flatMap((r) => r.calls), 'off as it comes').toEqual([]);
+      await h.setSettings({ 'transport.crewCalls': true });
+      const child = (await riders()).find((r) => r.calls.length)!;
+      const told = (sql: string) => h.schoolSql(`select g.phone from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and g.phone <> '' ${sql}`, [child.id]);
+      expect(child.calls.map((c) => c.phone).sort()).toEqual((await told('and sg.gets_messages')).map((x: any) => x.phone).sort());
+      const phone = child.calls[0]!.phone;
+      await h.schoolSql('update student_guardians set gets_messages = false where student_id = $1 and guardian_id in (select id from guardians where phone = $2)', [child.id, phone]);
+      expect((await riders()).find((r) => r.id === child.id)!.calls.map((c) => c.phone)).not.toContain(phone);
+      await h.schoolSql('update student_guardians set gets_messages = true where student_id = $1 and guardian_id in (select id from guardians where phone = $2)', [child.id, phone]);
+    } finally {
+      await h.setSettings({ 'transport.crewCalls': false });
+    }
+  });
+});
+
 describe('transport fees', () => {
   it('bills each rider by their stop’s band, for the months they rode, and the route’s fee where a stop has no band', async () => {
     const route = (await call(admin, 'GET', '/v1/transport')).json.routes.find((r: any) => r.stops.length >= 2 && r.riders >= 2);

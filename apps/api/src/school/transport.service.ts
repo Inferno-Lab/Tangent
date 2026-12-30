@@ -312,7 +312,8 @@ export class TransportService implements OnModuleInit {
        where (a.route_id = $1 or a.drop_route_id = $1) and ($2::text is null or st.id = $2)`, [routeId, studentId ?? null])).rows;
   }
 
-  /** The driver's day: the routes they drive, today's trips, and each stop with who gets on or off there. */
+  /** The driver's day: the routes they drive, today's trips, and each stop with who gets on or off there (and whom to call about
+   * them, where the school lets its crew see families' numbers). */
   async driverDay(t: TenantCtx, user: AuthedUser) {
     const routes = (await t.pool.query<{ id: string }>('select id from transport_routes where driver_user_id = $1 or attendant_user_id = $1 order by name', [user.id])).rows.map((r) => r.id);
     if (!routes.length) return { routes: [] };
@@ -330,6 +331,10 @@ export class TransportService implements OnModuleInit {
          order by x.name`, [routes]),
       t.pool.query<{ trip_id: string; student_id: string; event: string }>('select m.trip_id, m.student_id, m.event from bus_trip_marks m join bus_trips b on b.id = m.trip_id where b.day = $1 and b.route_id = any($2)', [schoolToday(), routes]),
     ]);
+    // The parents the office says get messages, the first one first; no number leaves the server while the setting is off.
+    const calls = (await this.settings.value<boolean>(t, 'transport.crewCalls', false)) ? (await t.pool.query<{ student_id: string; name: string; phone: string }>(
+      `select sg.student_id, g.name, g.phone from student_guardians sg join guardians g on g.id = sg.guardian_id
+       where sg.student_id = any($1) and sg.gets_messages and g.phone <> '' order by sg.is_primary desc, g.name`, [riders.rows.map((x) => x.id)])).rows : [];
     // The papers this person carries that run out soon or already have: the bus's and their own to a driver, an attendant's own to them.
     const types = await this.settings.value<TransportDocType[]>(t, 'transport.documents', []);
     const today = schoolToday();
@@ -346,7 +351,8 @@ export class TransportService implements OnModuleInit {
         // The trips this route runs, with from when each is offered (the app starts the one it is time for).
         sessions: all.filter((s) => !r.sessions.length || r.sessions.includes(s.key)).map((s) => ({ ...s, way: tripWay(s) })),
         // A rider's way: the app lists them on the trips that go that way.
-        stops: r.stops.map((s) => ({ ...s, riders: riders.rows.filter((x) => x.route_id === r.id && x.stop_id === s.id).map((x) => ({ id: x.id, name: x.name, className: x.class_name, way: x.way })) })),
+        stops: r.stops.map((s) => ({ ...s, riders: riders.rows.filter((x) => x.route_id === r.id && x.stop_id === s.id).map((x) => ({ id: x.id, name: x.name, className: x.class_name, way: x.way,
+          calls: calls.filter((c) => c.student_id === x.id).map((c) => ({ name: c.name, phone: c.phone })) })) })),
         marks: marks.rows.filter((m) => r.trips.some((tr) => tr.id === m.trip_id)).map((m) => ({ tripId: m.trip_id, studentId: m.student_id, event: m.event })),
       })),
     };
