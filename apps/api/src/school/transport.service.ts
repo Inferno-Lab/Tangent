@@ -405,6 +405,7 @@ export class TransportService implements OnModuleInit {
   /** The driver marks a child on or off the bus (or not there): the child's family is told at once. */
   async mark(t: TenantCtx, user: AuthedUser, tripId: string, m: { studentId: string; event: 'boarded' | 'dropped' | 'absent'; stopId: string | null }) {
     const trip = await this.trip(t, user, tripId);
+    if (!(await this.settings.value<boolean>(t, 'transport.crewMarks', true))) throw new ApiError('validation', tx('Your school does not mark children on and off the bus.'));
     const rides = await t.pool.query('select 1 from transport_assignments where (route_id = $1 or drop_route_id = $1) and student_id = $2', [trip.route_id, m.studentId]);
     if (!rides.rowCount) throw new ApiError('validation', 'That child does not ride this bus.');
     await t.pool.query('insert into bus_trip_marks (trip_id, student_id, event, stop_id) values ($1,$2,$3,$4) on conflict (trip_id, student_id) do update set event = excluded.event, stop_id = excluded.stop_id, at = now()',

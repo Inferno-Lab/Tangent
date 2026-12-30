@@ -236,6 +236,7 @@ function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | nu
 
 /** Today on every route: which trip runs, where the bus was last seen, who got on and off, and any delay the driver reported. */
 function Live({ routes }: { routes: BusRouteRow[] }) {
+  const marks = useSetting<boolean>('transport.crewMarks', true);
   return (
     <section className="cards" data-even="">
       {routes.map((r) => {
@@ -252,7 +253,7 @@ function Live({ routes }: { routes: BusRouteRow[] }) {
             {r.trips.map((t) => (
               <div key={t.id} className="kv" style={{ alignItems: 'flex-start', gap: 12 }}>
                 <span style={{ minWidth: 0 }}>{t.name}<small style={{ display: 'block', color: 'var(--ink3)' }}>{stamp(t.startedAt)}{t.endedAt ? tr('admin.transport_page.to', { stamp: stamp(t.endedAt) }) : tr('admin.transport_page.running')}{t.lateMinutes ? tr('admin.transport_page.min_late', { lateMinutes: t.lateMinutes, lateReason: t.lateReason }) : ''}</small></span>
-                <b className="num">{t.boarded} {tr('admin.transport_page.on')}{' '}{t.dropped} {tr('admin.transport_page.off')}{t.absent ? tr('admin.transport_page.absent', { absent: t.absent }) : ''}</b>
+                {marks && <b className="num">{t.boarded} {tr('admin.transport_page.on')}{' '}{t.dropped} {tr('admin.transport_page.off')}{t.absent ? tr('admin.transport_page.absent', { absent: t.absent }) : ''}</b>}
               </div>
             ))}
           </Card>
