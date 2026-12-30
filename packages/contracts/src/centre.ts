@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ListItem } from './lists.js';
 import { MoneyOrZero } from './locale.js';
+import type { KeptFile } from './campus.js';
 
 /** The rest of a small centre's day (docs/preschool-plan.md §7.1): daycare hours, the menu, stock, the inspection folder, the committee, follow-ups and branches. */
 const Id = z.string().min(1).max(60);
@@ -54,7 +55,7 @@ export const DEFAULT_CENTRE_PAPERS: CentrePaperType[] = [
 export const CentrePaperPut = z.object({ type: z.string().min(1, 'Choose the paper').max(32), number: z.string().trim().max(80).default(''), issuedOn: Day.nullable().default(null), expiresOn: Day.nullable().default(null), note: z.string().trim().max(300).default(''), fileIds: z.array(z.string().max(60)).max(5).default([]) })
   .refine((p) => !p.issuedOn || !p.expiresOn || p.expiresOn >= p.issuedOn, { path: ['expiresOn'], message: 'It ends before it starts' });
 export type CentrePaperPut = z.input<typeof CentrePaperPut>;
-export interface CentrePaper { id: string; type: string; typeName: string; number: string; issuedOn: string | null; expiresOn: string | null; note: string; files: { id: string; name: string }[]; state: 'ok' | 'soon' | 'over' }
+export interface CentrePaper { id: string; type: string; typeName: string; number: string; issuedOn: string | null; expiresOn: string | null; note: string; files: KeptFile[]; state: 'ok' | 'soon' | 'over' }
 export interface InspectionPage { papers: CentrePaper[]; missing: { key: string; name: string }[];
   ratio: { classId: string; className: string; children: number; teachers: number; helpers: number; needTeachers: number; needHelpers: number }[];
   children: { studentId: string; name: string; className: string; missing: string[] }[]; staff: { id: string; name: string; missing: string[] }[]; checkupsDue: number | null }
@@ -72,7 +73,7 @@ export type CommitteeMemberPut = z.input<typeof CommitteeMemberPut>;
 export const CommitteeMeetingPut = z.object({ on: Day, at: Time.nullable().default(null), place: z.string().trim().max(120).default(''), agenda: z.string().trim().max(2000).default(''), minutes: z.string().trim().max(8000).default(''), came: z.array(Id).max(60).default([]), fileIds: z.array(z.string().max(60)).max(5).default([]), tell: z.boolean().default(false) });
 export type CommitteeMeetingPut = z.input<typeof CommitteeMeetingPut>;
 export interface CommitteeMember { id: string; name: string; role: string; roleName: string; side: (typeof COMMITTEE_SIDES)[number]; woman: boolean; phone: string; from: string; to: string | null }
-export interface CommitteeMeeting { id: string; on: string; at: string | null; place: string; agenda: string; minutes: string; came: string[]; files: { id: string; name: string }[] }
+export interface CommitteeMeeting { id: string; on: string; at: string | null; place: string; agenda: string; minutes: string; came: string[]; files: KeptFile[] }
 export interface CommitteePage { members: CommitteeMember[]; meetings: CommitteeMeeting[]; dueOn: string | null;
   /** What the school's own rule asks and what the committee is now. */
   mix: { parents: number; staff: number; women: number; needParents: number; needWomen: number } }

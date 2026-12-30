@@ -6,6 +6,7 @@ import { uploadFile } from '@tangent/api-client';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, Avatar, Ico, problem, stamp, useOpenParam, useSetting } from '../../app/kit';
+import { FileChips } from '../../app/parts';
 import { fmtDate } from '@tangent/contracts';
 
 const BACK = 'caretLeft';
@@ -109,7 +110,6 @@ function Conversation({ id, canWrite, onBack, onChanged }: { id: string; canWrit
   const patch = useMutation({ mutationFn: (b: { status?: 'open' | 'closed'; assignToMe?: boolean; assignTo?: string }) => app.api.messages.patch(id, b), onSuccess: (r, b) => { qc.setQueryData(['messages', id], r); onChanged(b.status === 'closed' ? tr('admin.messages_page.conversation_closed') : b.status === 'open' ? tr('admin.messages_page.conversation_reopened') : b.assignTo && b.assignTo !== app.user.id ? tr('admin.messages_page.handed_to', { assignedToName: r.assignedToName }) : tr('admin.messages_page.it_is_yours_now')); }, onError: (e) => setErr((e as Error).message) });
   if (!t) return <Skeleton kind="rows" rows={6} style={{ margin: 16 }} />;
   const send = () => { if (body.trim() || files.length) reply.mutate(); else { setErr(tr('admin.messages_page.write_a_reply_first')); shake.hit(); } };
-  const open = (fileId: string) => void app.api.files.url(fileId, true).then((u) => window.open(u.url, '_blank', 'noopener')).catch((e: Error) => setErr(e.message));
   return (
     <div className="mcv">
       <header className="mch">
@@ -127,7 +127,7 @@ function Conversation({ id, canWrite, onBack, onChanged }: { id: string; canWrit
       <div className="mlist lscroll" style={{ ['--scbg' as string]: 'var(--s1)' }}>
         {t.messages.map((m) => (
           <div key={m.id} className={`mb ${m.from}`}>
-            <div className="mbb">{m.deleted ? <i>{tr('admin.messages_page.this_message_was_deleted')}</i> : m.body}{m.files.length > 0 && <span className="tgrow" style={{ marginTop: m.body ? 8 : 0 }}>{m.files.map((f) => <button key={f.id} type="button" className="chip" onClick={() => open(f.id)}>{f.name}</button>)}</span>}</div>
+            <div className="mbb">{m.deleted ? <i>{tr('admin.messages_page.this_message_was_deleted')}</i> : m.body}{m.files.length > 0 && <div style={{ marginTop: m.body ? 8 : 0 }}><FileChips files={m.files} onError={setErr} /></div>}</div>
             <small>{m.sender} · {stamp(m.at)}</small>
           </div>
         ))}

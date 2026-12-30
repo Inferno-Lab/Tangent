@@ -7,7 +7,7 @@ import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { ApprovalsService } from './approvals.service.js';
 import { keep } from './approval-text.js';
-import { appStaff } from './early-years.js';
+import { appStaff, filesOf } from './early-years.js';
 import { FamilyService } from './family.service.js';
 import { FilesService } from './files.service.js';
 import { AuditService, SettingsService, classScope, mayTeach, maySee, mustTake } from './support.js';
@@ -46,12 +46,12 @@ export class SyllabusService implements OnModuleInit {
 
   private async rows(t: TenantCtx, raw: Raw[]): Promise<SyllabusTopicRow[]> {
     const states = await this.states(t), none = states.find((s) => s.means === 'none')!, today = schoolToday();
-    const files = new Map((await t.pool.query<{ id: string; name: string }>('select id, name from files where id = any($1) and deleted_at is null', [raw.flatMap((r) => r.file_ids)])).rows.map((f) => [f.id, f]));
+    const files = await filesOf(t, raw.flatMap((r) => r.file_ids));
     return raw.map((r) => {
       const s = states.find((x) => x.key === r.state) ?? none;
       return { id: r.id, classId: r.class_id, className: r.class_name, subjectId: r.subject_id, subjectName: r.subject_name, unit: r.unit, title: r.title, detail: r.detail, goals: r.goals, from: r.planned_from, to: r.planned_to,
         state: s.key, stateName: itemName(s), means: s.means, late: s.means !== 'done' && !!r.planned_to && r.planned_to < today, doneOn: r.done_on, note: r.note,
-        files: r.file_ids.map((id) => files.get(id)).filter((f): f is { id: string; name: string } => !!f), markedBy: r.marked_by_name };
+        files: files(r.file_ids), markedBy: r.marked_by_name };
     });
   }
 

@@ -22,6 +22,8 @@ export const FileStart = z.object({
 });
 export type FileStart = z.infer<typeof FileStart>;
 
+/** A file kept with something (a topic, a diary entry, a paper): `mime` says whether it is a picture to show or a file to open. */
+export interface KeptFile { id: string; name: string; mime: string }
 export interface FileRow { id: string; kind: FileKind; ownerId: string | null; name: string; mime: string; bytes: number;
   /** Its small copy (a photo's), once one was made. */
   thumbId?: string | null;

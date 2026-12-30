@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { GradeNo } from './grades.js';
 import { ListItem } from './lists.js';
+import type { KeptFile } from './campus.js';
 
 /**
  * The daily report (docs/preschool-plan.md §7.1): what a young child ate, how they slept, how they felt. What is asked is the
@@ -28,10 +29,10 @@ export type DailyPut = z.input<typeof DailyPut>;
 export const DailyRef = z.object({ classId: z.string().min(1).max(60), date: Day });
 export type DailyRef = z.infer<typeof DailyRef>;
 
-export interface DailyChild { studentId: string; name: string; rollNo: string; present: boolean | null; values: Record<string, string>; note: string; files: { id: string; name: string }[];
+export interface DailyChild { studentId: string; name: string; rollNo: string; present: boolean | null; values: Record<string, string>; note: string; files: KeptFile[];
   /** Allergies and the like, where the school keeps them and this person may see them. */
   alerts: string[]; sentAt: string | null }
 export interface DailyPage { classId: string; className: string; date: string; items: { key: string; name: string; kind: DailyItem['kind']; choices: { value: string; label: string }[] }[]; students: DailyChild[];
   /** Goes out by itself at this time, or when somebody sends it (null). */
   sendAt: string | null }
-export interface FamilyDaily { days: { date: string; sentAt: string; by: string; items: { name: string; value: string }[]; note: string; files: { id: string; name: string }[] }[] }
+export interface FamilyDaily { days: { date: string; sentAt: string; by: string; items: { name: string; value: string }[]; note: string; files: KeptFile[] }[] }

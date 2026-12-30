@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { GradeNo } from './grades.js';
 import { ListItem } from './lists.js';
+import type { KeptFile } from './campus.js';
 
 /**
  * The syllabus (docs/preschool-plan.md §4.3): what each class learns this year, planned by month or week and marked as it is
@@ -51,7 +52,7 @@ export interface SyllabusTopicRow {
   state: string; stateName: string; means: (typeof SYLLABUS_MEANS)[number];
   /** Its planned time is over and it is not done. */
   late: boolean;
-  doneOn: string | null; note: string; files: { id: string; name: string }[]; markedBy: string;
+  doneOn: string | null; note: string; files: KeptFile[]; markedBy: string;
 }
 export interface SyllabusPage {
   topics: SyllabusTopicRow[];
@@ -63,4 +64,4 @@ export interface SyllabusCoverage { classId: string; className: string; grade: n
 /** The teacher's week in the app: what is planned now, what is late and what is started, class by class. */
 export interface SyllabusWeek { from: string; to: string; states: { key: string; name: string; means: SyllabusState['means'] }[]; topics: SyllabusTopicRow[] }
 /** What a family reads: what the class is learning now and what it finished lately. */
-export interface FamilyLearning { from: string; to: string; topics: { id: string; subject: string; unit: string; title: string; detail: string; note: string; done: boolean; files: { id: string; name: string }[] }[] }
+export interface FamilyLearning { from: string; to: string; topics: { id: string; subject: string; unit: string; title: string; detail: string; note: string; done: boolean; files: KeptFile[] }[] }

@@ -1,4 +1,4 @@
-import { DEFAULT_HEALTH_KINDS, tx, type FileKind, type HealthKind } from '@tangent/contracts';
+import { DEFAULT_HEALTH_KINDS, tx, type FileKind, type HealthKind, type KeptFile } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { AuthedUser, TenantCtx } from '../tenancy/tenant.js';
 import type { FamilyService } from './family.service.js';
@@ -7,7 +7,6 @@ import { maySee, type SettingsService } from './support.js';
 /** What the modules of a small centre's day share (daily report, progress, health, daycare, stock). */
 export type Actor = { id: string; name: string; permissions: readonly string[] };
 export type Kid = { id: string; name: string; classId: string; className: string; grade: number };
-export type FileRef = { id: string; name: string };
 
 /** Someone on the staff using the app, where their role lets them do this. */
 export async function appStaff(f: FamilyService, t: TenantCtx, u: AuthedUser, permission: string): Promise<Actor> {
@@ -45,9 +44,9 @@ export async function allInClass(t: TenantCtx, classId: string, studentIds: stri
 }
 
 /** The files these ids name, in order, without those that are gone. */
-export async function filesOf(t: TenantCtx, ids: string[]): Promise<(ids: string[]) => FileRef[]> {
-  const files = new Map((ids.length ? (await t.pool.query<FileRef>('select id, name from files where id = any($1) and deleted_at is null', [ids])).rows : []).map((f) => [f.id, f]));
-  return (own) => own.map((id) => files.get(id)).filter((f): f is FileRef => !!f);
+export async function filesOf(t: TenantCtx, ids: string[]): Promise<(ids: string[]) => KeptFile[]> {
+  const files = new Map((ids.length ? (await t.pool.query<KeptFile>('select id, name, mime from files where id = any($1) and deleted_at is null', [ids])).rows : []).map((f) => [f.id, f]));
+  return (own) => own.map((id) => files.get(id)).filter((f): f is KeptFile => !!f);
 }
 
 /** Files attached to a record are of its kind and still there; `had`: those it already carried. */

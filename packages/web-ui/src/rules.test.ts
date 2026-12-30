@@ -546,6 +546,17 @@ describe('reads right to left too', () => {
     expect(silent, 'give the .then(…saveFile…) a second argument that says the error (say(e.message, \'bad\'))').toEqual([]);
   });
 
+  it('shows an uploaded picture as a picture, never as a link with its name', () => {
+    // FileChips (app/parts.tsx) draws a picture small and opens it large, and any other file as a chip; openFile opens one in a new tab.
+    const pages = tsx.filter((f) => rel(f).startsWith('apps/admin/src/pages/'));
+    expect(hits(pages, /files\.url\([^)]*, true\)\.then\([^\n]*window\.open|window\.open\(\(await [^\n]*files\.url/), 'use <FileChips>, or openFile for a file that is no picture').toEqual([]);
+    expect(hits(pages, /files(\.filter\([^\n]*?\))?\.map\(\((\w+)(, \w+)?\) => <[^\n]*?>\{\2\.name\}/, (l) => !/!isPicture|setFiles\(/.test(l)), 'use <FileChips>').toEqual([]);
+  });
+
+  it('takes the browser’s own border off a chip that is a button', () => {
+    expect(css.some((f) => /^\.nest button\.chip\{border:0/m.test(read(f))), '.nest button.chip{border:0} in blocks.css').toBe(true);
+  });
+
   it('shows an error as an error', () => {
     // An error's message in a toast without the bad tone reads as news that it worked, and goes in 3 s.
     expect(hits([...tsx, ...ui], /\bsay\(\(?e( as Error)?\)?\.message\)/, (line) => !comment(line)), "say(e.message, 'bad')").toEqual([]);

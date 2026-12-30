@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { GradeNo } from './grades.js';
 import { ListItem } from './lists.js';
+import type { KeptFile } from './campus.js';
 
 /**
  * The progress card (docs/preschool-plan.md §7.2): observed, never tested. Skills in the school's own groups, each at one of its
@@ -48,12 +49,12 @@ export type ObservationInput = z.input<typeof ObservationInput>;
 export const ParentView = z.object({ termId: z.string().max(60).default(''), answers: Answers });
 export type ParentView = z.input<typeof ParentView>;
 
-export interface ObservationRow { id: string; studentId: string; studentName: string; className: string; on: string; skill: string; skillName: string; text: string; files: { id: string; name: string }[]; onCard: boolean; by: string }
+export interface ObservationRow { id: string; studentId: string; studentName: string; className: string; on: string; skill: string; skillName: string; text: string; files: KeptFile[]; onCard: boolean; by: string }
 export interface ProgressChild { studentId: string; name: string; rollNo: string; ratings: Record<string, string>; remark: string; child: Record<string, string>; observations: number; sentAt: string | null }
 export interface ProgressPage { classId: string; className: string; terms: { id: string; name: string }[]; termId: string; skills: { key: string; name: string; group: string }[];
   levels: { key: string; name: string; picture: ProgressPicture }[]; childAsks: { key: string; name: string }[]; students: ProgressChild[] }
 export interface ProgressCard { studentId: string; name: string; className: string; year: string; term: string; termId: string; sentAt: string | null; levels: ProgressPage['levels'];
   groups: { name: string; skills: { name: string; level: string; picture: ProgressPicture }[] }[]; remark: string; child: { ask: string; answer: string }[];
   /** The parents' view: what the school asks and what they wrote. */
-  parent: { key: string; ask: string; answer: string }[]; observations: { on: string; skill: string; text: string; files: { id: string; name: string }[] }[];
+  parent: { key: string; ask: string; answer: string }[]; observations: { on: string; skill: string; text: string; files: KeptFile[] }[];
   attendance: { present: number; days: number } | null; measures: { name: string; value: string }[] }

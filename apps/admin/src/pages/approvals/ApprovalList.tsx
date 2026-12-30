@@ -4,6 +4,7 @@ import type { ApprovalKind, ApprovalRow } from '@tangent/contracts';
 import { Dialog, EmptyCard, Field, FormError, SettingChanges, useShake, EmptyState, t, busyFor, Skeleton, confirmFirst, foldAway } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AreaField, Avatar, DialogActions, problem } from '../../app/kit';
+import { FileChips } from '../../app/parts';
 import { fmtDate } from '@tangent/contracts';
 
 export type ApprovalView = 'waiting' | 'sent' | 'decided';
@@ -59,9 +60,7 @@ export function useApprovalList(view: ApprovalView, kind: ApprovalKind | undefin
             <b style={{ font: '700 15px var(--fb)', display: 'block', overflowWrap: 'anywhere' }}>{r.title}</b>
             <small style={{ display: 'block' }}>{r.subtitle}</small>
             {r.note && <small style={{ display: 'block', overflowWrap: 'anywhere' }}>“{r.note}”</small>}
-            {!!r.fileIds?.length && <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0' }}>{r.fileIds.map((id, i) => (
-              <button key={id} type="button" className="btn sm" onClick={() => void app.api.files.url(id, true).then((u) => window.open(u.url, '_blank', 'noopener')).catch((e: Error) => say(e.message, 'bad'))}>
-                {t('admin.approval_list.attachment_n', { n: i + 1 })}</button>))}</span>}
+            {!!r.files?.length && <div style={{ margin: '6px 0' }}><FileChips files={r.files} onError={(m) => say(m, 'bad')} /></div>}
             {r.changes && r.changes.length > 0 && <div style={{ margin: '8px 0' }}><SettingChanges changes={r.changes} /></div>}
             <small style={{ display: 'block' }}>{r.requesterName ? t('admin.approval_list.asked_by', { requesterName: r.requesterName }) : ''}{when(r.createdAt)}</small>
             {r.alone && <small style={{ display: 'block' }}>{t('admin.approval_list.yours_alone')}</small>}

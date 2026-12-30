@@ -7,6 +7,7 @@ import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, Attach, dateLabel, problem, useSetting, useTaughtSubjects } from '../../app/kit';
+import { FileChips } from '../../app/parts';
 
 const range = (from: string, to: string) => (from === to ? fmtDate(from) : t('admin.diary.range', { from: fmtDate(from), to: fmtDate(to) }));
 
@@ -76,8 +77,9 @@ export function DiaryPage() { const app = useApp();
                 <span className="chip v" style={{ marginInlineEnd: 6 }}>{r.kindName}</span>{r.subjectName && <span className="chip">{r.subjectName}</span>}
                 <div style={{ marginTop: 6, whiteSpace: 'pre-wrap' }}>{r.text}</div>
                 <small className="help" style={{ display: 'block', margin: '4px 0 0' }}>
-                  {r.by}{r.remarks.length ? ` · ${t('admin.diary.n_remarks', { n: r.remarks.length })}` : ''}{r.files.length ? ` · ${t('admin.diary.n_files', { n: r.files.length })}` : ''}
+                  {r.by}{r.remarks.length ? ` · ${t('admin.diary.n_remarks', { n: r.remarks.length })}` : ''}
                 </small>
+                {r.files.length > 0 && <div style={{ marginTop: 8 }}><FileChips files={r.files} onError={(m) => say(m, 'bad')} /></div>}
               </span>
               <button className="btn sm" onClick={() => setAcks(r)}>{t('admin.diary.acks', { n: r.acks, of: r.families })}</button>
               {writes && (r.byId === app.user.id || reads) && <>
@@ -129,6 +131,7 @@ function EntryDialog({ entry, classes, onClose, onDone }: { entry: DiaryRow | nu
             options={[...(cls?.subjects ? [] : [{ value: '', label: t('admin.diary.whole_class') }]), ...subjectOptions.map((s) => ({ value: s.id, label: s.name }))]} />
         </div>
         <AreaField placeholder={t('admin.diary.entry_example')} label={t('admin.diary.entry')} value={f.text} onChange={(v) => put({ text: v })} rows={4} maxLength={2000} error={err.text} />
+        <FileChips files={(entry?.files ?? []).filter((x) => f.fileIds.includes(x.id))} onRemove={(id) => put({ fileIds: f.fileIds.filter((x) => x !== id) })} />
         <Attach files={files} onChange={setFiles} max={Math.max(0, 5 - f.fileIds.length)} />
         <div className="lbl">{t('admin.diary.remarks_for_one_child')}</div>
         {f.remarks.map((r, i) => (

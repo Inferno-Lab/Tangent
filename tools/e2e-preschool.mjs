@@ -78,8 +78,20 @@ await flow('preschool: a topic is planned, marked done, and the tracker counts i
   await expectVisible(row, 'the topic on the plan');
   await row.getByRole('button', { name: 'Mark', exact: true }).click();
   await pick(p, p.getByRole('dialog'), 'State', 'Done');
+  await p.getByRole('dialog').locator('input[type=file]').setInputFiles(PHOTO);
   await p.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
   await expectVisible(row.getByText('Done', { exact: true }), 'the topic done');
+  // The photo is a picture on the plan and in the form, not a link with its name; over the form, Escape closes the picture alone.
+  const shown = (at) => p.waitForFunction((img) => img?.complete && img.naturalWidth > 0, at, { timeout: 10_000 });
+  await shown(await row.getByRole('button', { name: /^Open / }).locator('img').elementHandle());
+  await row.getByRole('button', { name: 'Mark', exact: true }).click();
+  await p.getByRole('dialog').getByRole('button', { name: /^Open / }).click();
+  await expectVisible(p.getByRole('dialog').nth(1), 'the picture at its full size');
+  await shown(await p.getByRole('dialog').nth(1).locator('img').elementHandle());
+  await p.keyboard.press('Escape');
+  await p.getByRole('dialog').nth(1).waitFor({ state: 'detached', timeout: 5_000 });
+  await p.waitForTimeout(500); // longer than a popup takes to fade away
+  if (await p.getByRole('dialog').count() !== 1) throw new Error('Escape closed the form under the picture too');
 });
 
 await flow('preschool: a family’s medicine and daycare requests are answered, and a child is marked in', { storage: office }, async (p) => {

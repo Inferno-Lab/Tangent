@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ListItem } from './lists.js';
+import type { KeptFile } from './campus.js';
 
 /**
  * The class diary (docs/one-shot-plan.md §6.7): what was done in class, what to bring, notes and holiday work, a line a day or
@@ -34,7 +35,7 @@ export interface DiaryRow {
   subjectId: string | null;
   subjectName: string | null;
   text: string;
-  files: { id: string; name: string }[];
+  files: KeptFile[];
   remarks: { studentId: string; studentName: string; text: string }[];
   /** Families who acknowledged, of the families of the class. */
   acks: number;
@@ -52,7 +53,7 @@ export interface FamilyDiaryEntry {
   kindName: string;
   subject: string | null;
   text: string;
-  files: { id: string; name: string }[];
+  files: KeptFile[];
   remark: string | null;
   by: string;
   acknowledged: boolean;
