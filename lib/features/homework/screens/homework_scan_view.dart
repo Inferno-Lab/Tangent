@@ -11,6 +11,7 @@ import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/haptics.dart';
 import 'package:tangent/core/widgets/glass.dart';
+import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
@@ -129,7 +130,7 @@ class _HomeworkScanViewState extends State<HomeworkScanView> with WidgetsBinding
     final camera = _camera;
     final next = _pages.length + 1;
     const white = AppColors.white;
-    return Scaffold(
+    return BarsOver(ink: white, child: Scaffold(
       backgroundColor: AppColors.amoled.chalk,
       body: Stack(
         children: [
@@ -281,7 +282,7 @@ class _HomeworkScanViewState extends State<HomeworkScanView> with WidgetsBinding
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

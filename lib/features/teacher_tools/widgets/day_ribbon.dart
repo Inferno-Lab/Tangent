@@ -8,6 +8,7 @@ import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/schedule.dart';
+import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
 
@@ -144,7 +145,7 @@ class _DayRibbonState extends State<DayRibbon> with SingleTickerProviderStateMix
     final ink = pigment.on;
     return Semantics(
       label: tidySeparators('${widget.label(p)} · ${roomLabel(p.room)} · ${clockOf(a)} – ${clockOf(b)}'),
-      child: DecoratedBox(
+      child: BarsOver(ink: ink, child: DecoratedBox(
         decoration: BoxDecoration(color: ground, borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.panel))),
         child: Stack(
           children: [
@@ -176,7 +177,7 @@ class _DayRibbonState extends State<DayRibbon> with SingleTickerProviderStateMix
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 

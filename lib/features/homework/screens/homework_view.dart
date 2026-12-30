@@ -327,7 +327,7 @@ class _Hero extends StatelessWidget {
       curve: kEase,
       // Revealed from the top, never scaled: scaling squashed the title and the due line while it opened.
       builder: (context, t, child) => ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: t, child: child)),
-      child: Container(
+      child: BarsOver(ink: pigment.on, child: Container(
         height: height,
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         alignment: Alignment.bottomLeft,
@@ -347,7 +347,7 @@ class _Hero extends StatelessWidget {
             Text(hw.title, style: context.type.h1.copyWith(color: pigment.on), maxLines: 3),
           ],
         ),
-      ),
+      )),
     );
   }
 }

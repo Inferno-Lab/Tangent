@@ -436,7 +436,7 @@ class EventDetailView extends GetView<EventsController> {
               )
             : null,
         children: [
-          Container(
+          BarsOver(ink: pigment.on, child: Container(
             height: 256 + inset.top,
             color: pigment.fill,
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -492,7 +492,7 @@ class EventDetailView extends GetView<EventsController> {
                 ),
               ],
             ),
-          ),
+          )),
           Padding(
             padding: EdgeInsets.fromLTRB(math.max(20, (MediaQuery.sizeOf(context).width - 720) / 2), 20, 20, 0),
             child: Column(

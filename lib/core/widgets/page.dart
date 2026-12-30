@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
@@ -260,6 +261,22 @@ class SectionLabel extends StatelessWidget {
 
 /// Flutter's pull-to-refresh logic with our own indicator: a whole circle parked in the empty middle of
 /// the top control row, so it never lands on lectures or cards and is never clipped mid-pull.
+/// Art that fills the screen's top edge: the clock and battery over it are light where the art's own text ([ink]) is, whatever
+/// the theme. The app sets them by the theme alone, so they were dark on the dark sign-in header and could not be read.
+class BarsOver extends StatelessWidget {
+  const BarsOver({required this.ink, required this.child, super.key});
+
+  final Color ink;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: (ThemeData.estimateBrightnessForColor(ink) == Brightness.light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+        .copyWith(statusBarColor: Colors.transparent),
+    child: child,
+  );
+}
+
 /// Keeps the status bar clear: a solid strip of the page's colour, exactly the status bar's height, over the clock and battery,
 /// so nothing scrolls under them. With [art] the screen's art fills the top edge at rest, and the strip fades in as the list
 /// moves it away. Every screen that draws its own frame wraps its body in one (`test/design_rules_test.dart`).
@@ -300,7 +317,13 @@ class _StatusCoverState extends State<StatusCover> {
               right: 0,
               top: 0,
               height: top,
-              child: IgnorePointer(child: ColoredBox(color: (widget.color ?? context.app.chalk).withValues(alpha: shown))),
+              child: IgnorePointer(
+                // Once the page's colour is over the art, the clock goes back to the theme's.
+                child: switch (ColoredBox(color: (widget.color ?? context.app.chalk).withValues(alpha: shown))) {
+                  final strip when shown > .5 => BarsOver(ink: context.app.ink, child: strip),
+                  final strip => strip,
+                },
+              ),
             ),
         ],
       ),

@@ -184,6 +184,13 @@ void main() {
     expect(taps, isEmpty, reason: 'Pressable gives every tap the same press feedback and a semantics label');
   });
 
+  test('art at the top edge says how the clock reads over it', () {
+    // The sign-in header is dark in every theme, and the clock over it stayed the light theme's dark one.
+    final art = RegExp(r'StatusCover\(art: true|topPadding: (ready \? )?0\b|Scaffold\(\s*backgroundColor: AppColors\.(amoled|blackboard)\b');
+    final silent = [for (final f in _ui) if (art.hasMatch(File(f).readAsStringSync()) && !File(f).readAsStringSync().contains(RegExp(r'\b(BarsOver|DayRibbon)\('))) f];
+    expect(silent, isEmpty, reason: 'wrap the art in BarsOver(ink: its text colour); the DayRibbon does it for each lesson');
+  });
+
   test('a Pressable carries its own name and state', () {
     // Two button nodes never merge: an outer Semantics(button:) leaves the Pressable's tap on a node with no name, and
     // excludeSemantics there drops the tap. Give Pressable the label, selected, expanded or excludeSemantics instead.
@@ -197,16 +204,17 @@ void main() {
                   !call.split(RegExp(r'\bchild:')).first.contains(RegExp(r'\bonTap:')))
             '$f:${File(f).readAsStringSync().substring(0, m.start).split('\n').length}',
     ];
-    // The other way round: a Semantics(button:) straight inside one splits from it the same way.
+    // The other way round: a Semantics(button:) straight inside one (or a card that takes a tap) splits from it the same way:
+    // the profile card on More was a button with no name.
     final inside = <String>[
       for (final f in _ui)
-        for (final m in RegExp(r'\b(Pressable|GlassPress)\(').allMatches(File(f).readAsStringSync()))
+        for (final m in RegExp(r'\b(Pressable|GlassPress|EduCard)\(').allMatches(File(f).readAsStringSync()))
           if (RegExp(r'\bchild:\s*Semantics\(([^()]|\([^()]*\))*?\bbutton:').firstMatch(_call(File(f).readAsStringSync(), m.end - 1)) case final hit?
               when !_call(File(f).readAsStringSync(), m.end - 1).substring(0, hit.start).contains(RegExp(r'\bchild:')))
             '$f:${File(f).readAsStringSync().substring(0, m.start).split('\n').length}',
     ];
     expect(wrapped, isEmpty, reason: 'Pressable(label:, selected:, expanded:, excludeSemantics:) instead of a Semantics around it');
-    expect(inside, isEmpty, reason: 'name it on the Pressable or GlassPress (label:); keep only states it lacks (toggled:) on the Semantics');
+    expect(inside, isEmpty, reason: 'name it on the Pressable or GlassPress (label:; an EduCard is named by the text in it); keep only states it lacks (toggled:) on the Semantics');
   });
 
   test('semantics left out never take a control with them', () {
