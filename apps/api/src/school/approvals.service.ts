@@ -5,6 +5,7 @@ import { schoolContext } from '@tangent/tenancy';
 import { checkSchoolChanges } from '@tangent/config-engine';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { approvalText } from './approval-text.js';
+import { filesOf } from './early-years.js';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { AuthService } from '../auth/auth.service.js';
 import { HubService } from './hub.service.js';
@@ -83,7 +84,8 @@ export class ApprovalsService implements OnModuleInit {
     });
   }
 
-  private toRow(r: Row, doneText: string, steps: StepDef[]): ApprovalRow {
+  private async toRow(t: TenantCtx, r: Row, doneText: string, steps: StepDef[]): Promise<ApprovalRow> {
+    const ids = r.kind === 'leave' ? (r.payload as { fileIds?: string[] }).fileIds ?? [] : [];
     const lang = schoolContext.getStore()?.lang ?? 'en';
     const cur = steps[Math.min(r.step, steps.length - 1)]!;
     return {
@@ -91,7 +93,7 @@ export class ApprovalsService implements OnModuleInit {
       id: r.id, kind: r.kind, ...approvalText(r), initials: initials(r.requester_name), tone: TONE[r.kind], action: ACTION[r.kind], doneText,
       status: r.status, createdAt: r.created_at.toISOString(), decidedAt: r.decided_at?.toISOString() ?? null,
       ...(r.alone ? { alone: true } : {}), requesterName: r.requester_name, decidedByName: r.decided_by_name ?? null, decisionNote: r.decision_note ?? '',
-      ...(r.kind === 'leave' ? { note: String((r.payload as { note?: string }).note ?? ''), fileIds: (r.payload as { fileIds?: string[] }).fileIds ?? [] } : {}),
+      ...(r.kind === 'leave' ? { note: String((r.payload as { note?: string }).note ?? ''), files: (await filesOf(t, ids))(ids) } : {}),
       ...(r.kind === 'settings' ? { changes: Object.entries((r.payload as { changes?: Record<string, unknown> }).changes ?? {})
         .map(([key, after]) => ({ key, before: (r.payload as { before?: Record<string, unknown> }).before?.[key] ?? null, after })) } : {}),
     };
@@ -220,7 +222,7 @@ export class ApprovalsService implements OnModuleInit {
     const order = { leave: 1, staff_leave: 1, fee_waiver: 2, notice: 3 } as Record<string, number>;
     const rows = (await this.waitingFor(t, user, "and a.kind in ('leave','staff_leave','fee_waiver','notice')")).sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9)).slice(0, 8);
     const flow = await this.flow(t);
-    const items = await Promise.all(rows.map(async (r) => this.toRow(r, await this.doneText(t, r), this.stepsOf(flow, r))));
+    const items = await Promise.all(rows.map(async (r) => this.toRow(t, r, await this.doneText(t, r), this.stepsOf(flow, r))));
     const unmarked = kinds.includes('attendance') ? await this.attendance.unmarked(t) : [];
     if (unmarked.length) {
       // A reminder already sent for this register stays done after a reload: the server holds it, not the page.
@@ -241,7 +243,7 @@ export class ApprovalsService implements OnModuleInit {
     const flow = await this.flow(t);
     if (view === 'waiting') {
       const rows = (await this.waitingFor(t, user)).filter((r) => !kind || r.kind === kind).reverse().slice(0, 200);
-      return Promise.all(rows.map(async (r) => this.toRow(r, await this.doneText(t, r), this.stepsOf(flow, r))));
+      return Promise.all(rows.map(async (r) => this.toRow(t, r, await this.doneText(t, r), this.stepsOf(flow, r))));
     }
     const mine = await this.mine(t, user.permissions);
     // Decided: the kinds this person may decide, and every request they took a step on (a class teacher's leave answers).
@@ -250,7 +252,7 @@ export class ApprovalsService implements OnModuleInit {
       `select a.*, (select name from users u where u.id = a.decided_by) decided_by_name from approvals a
        where ${where} and ($2::text is null or a.kind = $2) and a.kind = any($1) and $3::text[] is not null and $4::text is not null order by coalesce(a.decided_at, a.created_at) desc, a.id limit 200`,
       [await this.kinds(t), kind ?? null, mine, user.id]);
-    return Promise.all(rows.map(async (r) => this.toRow(r, await this.doneText(t, r), this.stepsOf(flow, r))));
+    return Promise.all(rows.map(async (r) => this.toRow(t, r, await this.doneText(t, r), this.stepsOf(flow, r))));
   }
 
   async counts(t: TenantCtx, user: Person): Promise<{ admissions: number; approvals: number; messages: number }> {
@@ -297,7 +299,7 @@ export class ApprovalsService implements OnModuleInit {
       // The next step's people hear it is theirs now.
       await this.announce(t, id);
       const after = (await t.pool.query<Row>('select * from approvals where id = $1', [id])).rows[0]!;
-      return this.toRow(after, await this.doneText(t, after), steps);
+      return this.toRow(t, after, await this.doneText(t, after), steps);
     }
     const next = body.decision === 'approve' ? 'approved' : body.decision === 'reject' ? 'rejected' : 'pending';
     if (r.kind === 'settings' && body.decision === 'undo') throw new ApiError('conflict', 'A setting that was changed is changed back from Settings.');
@@ -348,7 +350,7 @@ export class ApprovalsService implements OnModuleInit {
     if (body.decision === 'approve' && r.kind === 'notice') await this.notices.approved(t, String((r.payload as { noticeId?: string }).noticeId ?? ''), (r.payload as { tell?: boolean }).tell !== false);
     if (body.decision !== 'undo' && effect?.tell) await effect.tell(t, r, next).catch(() => undefined);
     const after = await t.pool.query<Row>('select * from approvals where id = $1', [id]);
-    return this.toRow(after.rows[0]!, await this.doneText(t, after.rows[0]!), steps);
+    return this.toRow(t, after.rows[0]!, await this.doneText(t, after.rows[0]!), steps);
   }
 
   /**

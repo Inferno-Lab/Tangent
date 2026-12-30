@@ -468,6 +468,11 @@
 /* Pressed: every control that answers a press says so for 120ms (buttons, ticks and switches already did). Colour and a small
    scale only, so a press never moves what is around it. */
 .nest .seg button:active{background:color-mix(in srgb,var(--ink) 7%,transparent);transition-duration:var(--t1)}
+/* A chip that opens something keeps none of the browser's own border. */
+.nest button.chip{border:0;cursor:pointer}
+.nest button.chip:disabled{cursor:default}
+/* A small picture that opens large (FileChips). */
+.nest .picb{display:block;border:0;padding:0;background:none;border-radius:12px;cursor:pointer}
 .nest button.chip:active,.nest a.chip:active{transform:scale(.97);transition-duration:var(--t1)}
 .nest :is(a.rw,label.rw,.rw[tabindex],.rowbtn>.rw):active{background:color-mix(in srgb,var(--brand) 9%,transparent);transition-duration:var(--t1)}
 .nest .popm button:active,.nest .sxp [role=option]:active{background:color-mix(in srgb,var(--ink) 9%,transparent);transition-duration:var(--t1)}

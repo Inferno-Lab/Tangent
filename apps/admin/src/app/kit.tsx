@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Dialog, Field, FilePick, tintFor, Icon, type IconName, t as tr, EmptyNote, currentLanguage, gradeLabel, setSchoolGrades } from '@tangent/web-ui';
 import { useApp } from './context';
@@ -89,12 +89,23 @@ export async function openPdf(blob: Promise<Blob>): Promise<void> {
 
 export const SEARCH = 'search';
 
+export const fileSize = (b: number) => (b > 1024 * 1024 ? tr('admin.student_files.mb', { p0: (b / 1024 / 1024).toFixed(1) }) : tr('admin.student_files.kb', { p0: Math.max(1, Math.round(b / 1024)) }));
+
 /** A photo shown from storage: its link is fetched when it appears and lasts a few minutes. */
 export function Photo({ id, alt, size, video }: { id: string; alt: string; size?: number; video?: boolean }) {
   const app = useApp();
-  const q = useQuery({ queryKey: ['file-url', id, 'small'], queryFn: () => app.api.files.small(id), staleTime: 4 * 60_000 });
+  const at = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  // Its link is asked for only once it is near the window: a year of topics can hold hundreds of photos.
+  useEffect(() => {
+    const seen = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setNear(true); }, { rootMargin: '200px' });
+    if (at.current) seen.observe(at.current);
+    return () => seen.disconnect();
+  }, []);
+  const q = useQuery({ queryKey: ['file-url', id, 'small'], queryFn: () => app.api.files.small(id), staleTime: 4 * 60_000, enabled: near });
   const box = size ? { width: size, height: size, flex: 'none' } : { width: '100%', aspectRatio: '4 / 3' };
-  if (!q.data) return <div className="skc" style={{ ...box, borderRadius: 12 }} />;
+  if (q.isError) return <span role="img" aria-label={alt} style={{ ...box, display: 'grid', placeItems: 'center', borderRadius: 12, background: 'var(--s2)', color: 'var(--ink3)' }}><Icon name="camera" size={18} /></span>;
+  if (!q.data) return <div ref={at} className="skc" style={{ ...box, borderRadius: 12 }} />;
   const img = q.data.url && <img src={q.data.url} alt={alt} loading="lazy" style={{ ...box, objectFit: 'cover', borderRadius: 12, display: 'block', background: 'var(--s2)' }} />;
   if (!video && img) return img;
   // A video wears a play sign over its picture, or over a plain tile while it has none.

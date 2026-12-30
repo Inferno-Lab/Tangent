@@ -42,7 +42,7 @@ export function DailyPage() { const app = useApp();
         <div className="lscroll">{d.students.map((s) => (
           <ListRow key={s.studentId} title={s.name} sub={summary(d.items, s.values)} note={s.note}>
             {s.alerts.map((a) => <span key={a} className="chip c">{a}</span>)}
-            {s.files.length > 0 && <span className="chip">{t('admin.kit.n_photos', { n: s.files.length })}</span>}
+            <FileChips files={s.files} />
             {s.present === false && <span className="chip a">{t('admin.daily.away')}</span>}
             {s.sentAt && <span className="chip g">{t('admin.daily.sent_at', { at: stamp(s.sentAt) })}</span>}
             {writes && <button className="btn sm" onClick={() => setOpen(s)}>{written(s) ? t('admin.kit.edit') : t('admin.daily.fill')}</button>}

@@ -4,6 +4,7 @@ import { newId } from '@tangent/db';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
+import { filesOf } from './early-years.js';
 import { FamilyService } from './family.service.js';
 import { FilesService } from './files.service.js';
 import { AuditService, Messenger, SettingsService, classReach, maySee, mustTake } from './support.js';
@@ -75,7 +76,7 @@ export class DiaryService {
 
   private async row(t: TenantCtx, r: Raw, withRemarks = true): Promise<DiaryRow> {
     const kinds = await this.kinds(t);
-    const files = r.file_ids.length ? (await t.pool.query<{ id: string; name: string }>('select id, name from files where id = any($1) and deleted_at is null', [r.file_ids])).rows : [];
+    const files = (await filesOf(t, r.file_ids))(r.file_ids);
     const remarks = withRemarks ? (await t.pool.query<{ student_id: string; name: string; text: string }>(
       'select r.student_id, s.name, r.text from diary_remarks r join students s on s.id = r.student_id where r.entry_id = $1 order by s.name', [r.id])).rows : [];
     return {
@@ -231,9 +232,9 @@ export class DiaryService {
        where e.class_id = $1 and e.date between $3 and $4 order by e.date desc, e.created_at desc limit 200`, [s.class_id, studentId, from, to]);
     const kinds = await this.kinds(t);
     const ack = await this.settings.value<boolean>(t, 'diary.ack', true);
-    const files = new Map((await t.pool.query<{ id: string; name: string }>('select id, name from files where id = any($1) and deleted_at is null', [rows.flatMap((r) => r.file_ids)])).rows.map((x) => [x.id, x]));
+    const files = await filesOf(t, rows.flatMap((r) => r.file_ids));
     return rows.map((r) => ({
-      id: r.id, date: r.date, kind: r.kind, kindName: listLabel(kinds, r.kind), subject: r.subject_name, text: r.text, files: r.file_ids.map((x) => files.get(x)).filter((x): x is { id: string; name: string } => !!x),
+      id: r.id, date: r.date, kind: r.kind, kindName: listLabel(kinds, r.kind), subject: r.subject_name, text: r.text, files: files(r.file_ids),
       remark: r.remark, by: r.by_name, acknowledged: r.acked, needsAck: ack && !r.acked,
     }));
   }

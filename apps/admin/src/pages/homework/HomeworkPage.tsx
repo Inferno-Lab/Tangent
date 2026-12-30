@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { addDays, fmtDate, schoolToday, type HomeworkBreak, type HomeworkDetail, type HomeworkFile, type HomeworkRow } from '@tangent/contracts';
+import { addDays, fmtDate, schoolToday, type HomeworkBreak, type HomeworkDetail, type HomeworkRow } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, Field, Icon, NumberField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t, useUnsaved, Skeleton, FormError, printDoc } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, Attach, Avatar, dateLabel, problem, useOpenParam, useSetting, useTaughtSubjects, uploadAhead } from '../../app/kit';
+import { FileChips } from '../../app/parts';
 import { usePageTabs } from '../../app/tabs';
 
 const refresh = (qc: ReturnType<typeof useQueryClient>) => void qc.invalidateQueries({ predicate: (q) => ['homework', 'dashboard'].includes(String(q.queryKey[0])) });
@@ -265,12 +266,4 @@ function HomeworkSheet({ id, canWrite, onChange, onClose, onSaved, onRemoved }: 
       )}
     </Dialog>
   );
-}
-
-/** Files to open in a new tab: their links last a few minutes, so each is fetched on the click. */
-function FileChips({ files }: { files: HomeworkFile[] }) {
-  const app = useApp();
-  if (!files.length) return null;
-  const open = (id: string) => void app.api.files.url(id, true).then((u) => window.open(u.url, '_blank', 'noopener')).catch(() => undefined);
-  return <>{files.map((f) => <button key={f.id} type="button" className="chip v" data-tip={t('admin.student_files.open')} onClick={() => open(f.id)}>{f.name}</button>)}</>;
 }

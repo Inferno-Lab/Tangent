@@ -8,6 +8,7 @@ import { CustomValues } from './fields.js';
 import { AddressParts } from './address.js';
 import type { StepDone } from './workflows.js';
 import { PapersGiven } from './student-form.js';
+import type { KeptFile } from './campus.js';
 
 export const AttendanceStatus = z.enum(ATTENDANCE_MARKS);
 export type AttendanceStatus = z.infer<typeof AttendanceStatus>;
@@ -557,7 +558,7 @@ export interface ApprovalRow {
   changes?: { key: string; before: unknown; after: unknown }[];
   /** A child's leave: the family's own note to whoever decides, and the files they attached (a doctor's note). */
   note?: string;
-  fileIds?: string[];
+  files?: KeptFile[];
   /** Nobody else could decide it (approvals.alone): they do, with their password. */
   alone?: boolean;
 }

@@ -1261,9 +1261,7 @@ export class FamilyService {
     if (w.kind !== 'staff' || !(await this.settings.value<boolean>(t, 'approvals.inApp', true))) return [];
     // One's own request, decided alone, takes the password: that is done in the admin.
     const rows = (await this.approvals.list(t, { id: user.id, name: user.name, permissions: user.permissions }, 'waiting')).filter((r) => !r.alone);
-    const ids = rows.flatMap((r) => r.fileIds ?? []);
-    const names = new Map(ids.length ? (await t.pool.query<{ id: string; name: string }>('select id, name from files where id = any($1) and deleted_at is null', [ids])).rows.map((f) => [f.id, f.name]) : []);
-    return rows.map((r) => ({ ...r, files: (r.fileIds ?? []).filter((x) => names.has(x)).map((x) => ({ id: x, name: names.get(x)! })) }));
+    return rows.map((r) => ({ ...r, files: r.files ?? [] }));
   }
 
   /** A member of staff answers one of their requests from the app; a decline says why (the family or colleague is told). */

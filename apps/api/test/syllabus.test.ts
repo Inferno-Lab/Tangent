@@ -32,6 +32,19 @@ const add = (token: string, classIds: string[], titles: string[], x: object = {}
 const page = async (token: string, classId: string) => (await h.call('GET', `/v1/syllabus?classId=${classId}`, { token })).json as { topics: SyllabusTopicRow[]; plans: { subjectId: string; state: string }[] };
 const topic = async (title: string) => (await page(admin, own)).topics.find((r) => r.title === title)!;
 
+describe('a topic’s files', () => {
+  it('say what kind of file each is, so the admin shows a picture as a picture', async () => {
+    expect((await add(admin, [own], ['Leaf prints'])).status).toBe(200);
+    const who = await h.userId(h.people.classTeacher.email);
+    for (const [id, name, mime] of [['fil_leaf', 'IMG 4021', 'image/jpeg'], ['fil_plan', 'plan.pdf', 'application/pdf']]) await h.schoolSql("insert into files (id, kind, owner_id, name, mime, bytes, storage_key, created_by, status) values ($1, 'syllabus_attachment', $2, $3, $4, 10, $1, $5, 'clean')", [id, own, name, mime, who]);
+    const id = (await topic('Leaf prints')).id;
+    const marked = await h.call('POST', `/v1/syllabus/${id}/mark`, { token: teacher, body: { state: 'started', note: '', fileIds: ['fil_leaf', 'fil_plan'] } });
+    expect(marked.status, JSON.stringify(marked.json)).toBeLessThan(300);
+    expect((await topic('Leaf prints')).files).toEqual([{ id: 'fil_leaf', name: 'IMG 4021', mime: 'image/jpeg' }, { id: 'fil_plan', name: 'plan.pdf', mime: 'application/pdf' }]);
+    await h.schoolSql('delete from syllabus_topics where id = $1', [id]);
+  });
+});
+
 describe('the plan', () => {
   it('takes many topics at once for the classes a person works with, and never a topic twice', async () => {
     const now = { from: addDays(today(), -2), to: addDays(today(), 2) };

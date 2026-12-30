@@ -6,12 +6,12 @@ import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { Page, useToast } from '../../app/Page';
 import { Attach, useGrades, useSetting, MediaDialog, Photo, uploadAhead } from '../../app/kit';
+import { FileChips, isPicture, openFile } from '../../app/parts';
 import { usePageTabs } from '../../app/tabs';
 import { fmtDate, schoolInstant, schoolNow, type NoticeTargets } from '@tangent/contracts';
 
 const LABEL: Record<NoticeRow['status'], string> = { draft: t('admin.notices_page.draft'), pending: t('admin.notices_page.waiting_for_approval'), scheduled: t('admin.notices_page.scheduled'), published: t('admin.notices_page.sent') };
 const AUDIENCE: Record<string, string> = { everyone: t('admin.notices_page.everyone'), parents: t('admin.notices_page.parents'), students: t('admin.notices_page.students'), staff: t('admin.notices_page.staff'), class: t('admin.notices_page.one_class') };
-const isPhoto = (f: { mime: string }) => f.mime.startsWith('image/');
 const when = (iso: string | null) => (iso ? fmtDate(iso, 'stamp') : '');
 
 /**
@@ -136,11 +136,11 @@ export function NoticesPage() {
                   <div className="vc" style={{ gap: 6 }}><h2 className="d" style={{ fontSize: 30, lineHeight: '36px', overflowWrap: 'anywhere' }}>{n.title}</h2>
                     <span className="meta"><span>{t('admin.notices_page.by')} <b>{n.author}</b></span><span>{n.status === 'scheduled' ? t('admin.notices_page.goes_out', { when: when(n.publishAt) }) : when(n.publishedAt ?? n.createdAt)}{n.editedAt ? t('admin.notices_page.edited') : ''}</span>{n.needsAck && <span>{t('admin.notices_page.asked_to_say_read')}</span>}</span></div>
                   <p className="body" style={{ maxWidth: '68ch', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: 0 }} dir="auto">{n.body}</p>
-                  {n.files.some(isPhoto) && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 12 }}>
-                    {n.files.filter(isPhoto).map((f) => <button key={f.id} type="button" onClick={() => setPhoto(f)} aria-label={t('admin.notices_page.open_photo', { name: f.name })} style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', borderRadius: 12 }}><Photo id={f.id} alt={f.name} /></button>)}
+                  {n.files.some(isPicture) && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 12 }}>
+                    {n.files.filter(isPicture).map((f) => <button key={f.id} type="button" onClick={() => setPhoto(f)} aria-label={t('admin.notices_page.open_photo', { name: f.name })} style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', borderRadius: 12 }}><Photo id={f.id} alt={f.name} /></button>)}
                   </div>}
-                  {n.files.some((f) => !isPhoto(f)) && <div className="fx" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    {n.files.filter((f) => !isPhoto(f)).map((f) => <button key={f.id} type="button" className="att" onClick={() => void app.api.files.url(f.id, true).then((u) => window.open(u.url, '_blank', 'noopener'), (e: Error) => say(e.message, 'bad'))}><Icon name={f.mime === 'application/pdf' ? 'pdf' : 'file'} />{f.name}<small className="num">{fileSize(f.bytes)}</small></button>)}
+                  {n.files.some((f) => !isPicture(f)) && <div className="fx" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    {n.files.filter((f) => !isPicture(f)).map((f) => <button key={f.id} type="button" className="att" onClick={() => openFile(app, f.id, (m) => say(m, 'bad'))}><Icon name={f.mime === 'application/pdf' ? 'pdf' : 'file'} />{f.name}<small className="num">{fileSize(f.bytes)}</small></button>)}
                   </div>}
                 </section>
                 <div className="g" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }} data-even>
@@ -282,7 +282,7 @@ function Compose({ n, onClose, onDone }: { n?: NoticeRow; onClose: () => void; o
         </div>
         {f.later && !published && <div className="two"><DateField label={t('admin.notices_page.day')} value={f.day} min={today()} onChange={set('day')} error={err.day} /><TimeField label={t('admin.notices_page.time')} value={f.time} onChange={set('time')} /></div>}
         {withFiles && <Attach files={files} onChange={setFiles} max={5 - kept.length} label={t('admin.notices_page.photos_or_files')} />}
-        {kept.length > 0 && <div className="fld"><label>{t('admin.notices_page.already_attached')}</label><div className="tgrow">{kept.map((x) => <button key={x.id} type="button" className="chip v" data-tip={t('admin.notices_page.take_it_out')} onClick={() => setGone([...gone, x.id])}>{x.name} ×</button>)}</div></div>}
+        {kept.length > 0 && <div className="fld"><label>{t('admin.notices_page.already_attached')}</label><FileChips files={kept} onRemove={(id) => setGone([...gone, id])} /></div>}
         <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>

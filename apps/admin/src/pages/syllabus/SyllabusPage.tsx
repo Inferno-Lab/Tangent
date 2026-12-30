@@ -6,7 +6,7 @@ import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyStat
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Attach, DialogActions, dateLabel, problem, useOpenParam, useSetting, useTaughtSubjects } from '../../app/kit';
-import { useHas } from '../../app/parts';
+import { FileChips, useHas } from '../../app/parts';
 import { usePageTabs } from '../../app/tabs';
 
 const monthEnd = (ym: string) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10); };
@@ -82,6 +82,7 @@ function Plan({ classId, grade, writes, say, onAdd }: { classId: string; grade: 
                     {!!r.goals.length && <small className="help" style={{ display: 'block', margin: 0 }}>{t('admin.syllabus.goals_line', { goals: r.goals.map((g) => goals.find((x) => x.key === g)).filter((g): g is LearningGoal => !!g).map((g) => itemName(g)).join('; ') })}</small>}
                     {r.note && <small className="help" style={{ display: 'block', margin: 0 }}>{r.note}</small>}
                   </span>
+                  <FileChips files={r.files} onError={(m) => say(m, 'bad')} />
                   <span className={`chip ${tone(r.means, r.late)}`}>{r.late ? t('admin.syllabus.late_state', { state: r.stateName }) : r.stateName}</span>
                   {marks && (!approval || state === 'approved') && <button className="btn sm" onClick={() => setMarking(r)}>{t('admin.syllabus.mark')}</button>}
                   {writes && state !== 'pending' && <>
@@ -241,7 +242,7 @@ function MarkDialog({ topic, onClose, onDone }: { topic: SyllabusTopicRow; onClo
       <div className="stack">
         <SelectField label={t('admin.syllabus.state')} value={f.state} error={err.state} onChange={(v) => { setF({ ...f, state: v }); setErr({}); }} options={states.map((s) => ({ value: s.key, label: itemName(s) }))} />
         <AreaField label={t('admin.syllabus.note')} placeholder={t('admin.syllabus.note_example')} value={f.note} error={err.note} onChange={(v) => { setF({ ...f, note: v }); setErr({}); }} rows={3} maxLength={500} />
-        {topic.files.filter((x) => f.fileIds.includes(x.id)).map((x) => <div key={x.id} style={{ display: 'flex', gap: 10, alignItems: 'center' }}><span style={{ flex: 1 }}>{x.name}</span><button type="button" className="btn sm" onClick={() => setF({ ...f, fileIds: f.fileIds.filter((i) => i !== x.id) })}>{t('admin.syllabus.remove')}</button></div>)}
+        <FileChips files={topic.files.filter((x) => f.fileIds.includes(x.id))} onRemove={(id) => setF({ ...f, fileIds: f.fileIds.filter((x) => x !== id) })} />
         <Attach files={files} onChange={setFiles} max={Math.max(0, 5 - f.fileIds.length)} />
         <FormError err={err} />
       </div>

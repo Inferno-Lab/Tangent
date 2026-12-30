@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ListItem } from './lists.js';
+import type { KeptFile } from './campus.js';
 
 /**
  * Health and safety (docs/preschool-plan.md §7.1, one-shot plan §6.18): what every adult with a child must know, medicine given
@@ -45,7 +46,7 @@ export interface MedicineRow extends Child { id: string; name: string; dose: str
   /** asked: the school has not answered; waiting: the family has not consented. */
   status: 'asked' | 'waiting' | 'agreed' | 'declined' | 'stopped'; note: string; askedBy: string;
   today: { time: string; givenAt: string | null; by: string }[]; given: { at: string; time: string; by: string; note: string }[] }
-export interface AccidentRow extends Child { id: string; at: string; place: string; what: string; done: string; by: string; files: { id: string; name: string }[]; readAt: string | null }
+export interface AccidentRow extends Child { id: string; at: string; place: string; what: string; done: string; by: string; files: KeptFile[]; readAt: string | null }
 export interface CheckupPage { classId: string; className: string; on: string; items: { key: string; name: string; kind: CheckupItem['kind']; unit: string; choices: { value: string; label: string }[] }[]; days: string[];
   students: { studentId: string; name: string; rollNo: string; values: Record<string, string>; note: string; before: Record<string, string>; beforeOn: string | null }[] }
 /** Which classes are due a check-up, by the school's own gap. */

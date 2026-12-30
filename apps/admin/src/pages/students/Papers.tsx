@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { uploadFile } from '@tangent/api-client';
 import { fmtDate, itemName, type FileRow, type StudentPaper } from '@tangent/contracts';
-import { Checkbox, ErrorLine, FilePick, Icon, currentLanguage, t } from '@tangent/web-ui';
+import { Checkbox, ErrorLine, FilePick, currentLanguage, t } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { messageOf } from '../../app/kit';
+import { FileChips } from '../../app/parts';
 
 /** A phone offers its camera for these too. */
 const PAPER_TYPES = 'image/jpeg,image/png,image/webp,application/pdf';
-export const fileSize = (b: number) => (b > 1024 * 1024 ? t('admin.student_files.mb', { p0: (b / 1024 / 1024).toFixed(1) }) : t('admin.student_files.kb', { p0: Math.max(1, Math.round(b / 1024)) }));
 
 /**
  * A child's papers, a line for each the school asks for (students.documents, or an admission stage's): whether it is here (a
@@ -23,7 +23,6 @@ export function PaperList({ papers, files, held = {}, ticks = {}, onTick, owner,
   const [bad, setBad] = useState<{ key: string; message: string } | null>(null);
   const add = useMutation({ mutationFn: ({ key, file }: { key: string; file: File }) => uploadFile(app.api, 'student_document', owner, file, key), onMutate: () => setBad(null),
     onSuccess: onAdded, onError: (e, v) => setBad({ key: v.key, message: messageOf(e) }) });
-  const open = async (f: FileRow) => { try { window.open((await app.api.files.url(f.id, true)).url, '_blank', 'noopener'); } catch (e) { setBad({ key: f.doc, message: messageOf(e) }); } };
   const known = new Set(papers.map((p) => p.key));
   const line = (key: string, label: string, needed: boolean, mine: FileRow[]) => {
     const has = mine.length > 0, seen = ticks[key] ?? !!held[key];
@@ -31,8 +30,7 @@ export function PaperList({ papers, files, held = {}, ticks = {}, onTick, owner,
       <div key={key || '*'} className="kv stk" style={{ rowGap: 8 }}>
         <span style={{ overflowWrap: 'anywhere' }}>{label}{needed && !has && !seen && <> <span className="chip a">{t('admin.papers.needed')}</span></>}</span>
         <b style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          {mine.map((f) => <button key={f.id} type="button" className="chip" style={{ overflowWrap: 'anywhere', textAlign: 'start' }} onClick={() => void open(f)} disabled={f.status !== 'clean'}
-            data-tip={f.status === 'clean' ? t('admin.student_files.open') : t('admin.student_files.being_checked')}><Icon name="file" size={14} />{f.name} · {fileSize(f.bytes)}</button>)}
+          <FileChips files={mine} onError={(message) => setBad({ key, message })} />
           {!has && held[key] && ticks[key] !== false && <span className="chip g">{t('admin.papers.received_on', { date: fmtDate(held[key]!, 'day') })}</span>}
           {!has && !held[key] && !canWrite && <span className="chip">{t('admin.papers.not_yet')}</span>}
           {canWrite && key && onTick && !has && <Checkbox checked={seen} label={t('admin.papers.seen_on_paper')} onChange={(on) => onTick(key, on)} />}

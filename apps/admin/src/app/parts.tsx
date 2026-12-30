@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { uploadFile } from '@tangent/api-client';
-import type { ClassInfo, FileKind } from '@tangent/contracts';
-import { Dialog, EmptyNote, Field, FormError, Icon, Select, t, useShake } from '@tangent/web-ui';
+import type { ClassInfo, FileKind, KeptFile } from '@tangent/contracts';
+import { Dialog, EmptyNote, Field, FormError, Icon, Presence, Select, t, useShake } from '@tangent/web-ui';
 import { useApp } from './context';
 import { useShellChrome } from './Layout';
-import { DialogActions, SEARCH, problem } from './kit';
+import { DialogActions, MediaDialog, Photo, SEARCH, fileSize, problem } from './kit';
 
 type Tone = 'v' | 'c' | 'a' | 'g';
 /** A form in a popup: it saves with [run], says what is wrong under the field that is wrong, and closes itself once saved. */
@@ -68,15 +69,28 @@ export function ListRow({ title, sub, note, children }: { title: ReactNode; sub?
   );
 }
 
-/** Files already kept with something: each opens; with [onRemove] each can be taken off before saving. */
-export function FileChips({ files, onRemove, onError }: { files: { id: string; name: string }[]; onRemove?: (id: string) => void; onError?: (m: string) => void }) {
+/** Opens a file that is no picture in a new tab: its link lasts a few minutes, so it is fetched on the click. */
+export const openFile = (app: ReturnType<typeof useApp>, id: string, onError?: (m: string) => void) => void app.api.files.url(id, true).then((u) => window.open(u.url, '_blank', 'noopener')).catch((e: Error) => onError?.(e.message));
+export const isPicture = (f: { mime: string }) => f.mime.startsWith('image/');
+
+/**
+ * Files already kept with something: a picture is shown, and opens large; any other file is a chip that opens. With [onRemove]
+ * each can be taken off before saving. One still being checked (`status`) cannot be opened yet.
+ */
+export function FileChips({ files, onRemove, onError }: { files: (KeptFile & { status?: string; bytes?: number })[]; onRemove?: (id: string) => void; onError?: (m: string) => void }) {
   const app = useApp();
+  const at = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState<KeptFile | null>(null);
   if (!files.length) return null;
-  const open = (id: string) => void app.api.files.url(id, true).then((u) => window.open(u.url, '_blank', 'noopener')).catch((e: Error) => onError?.(e.message));
-  return <div className="tgrow">{files.map((f) => <span key={f.id} style={{ display: 'inline-flex', gap: 4, alignItems: 'center', maxWidth: '100%' }}>
-    <button type="button" className="chip v" onClick={() => open(f.id)}><Icon name="file" size={14} />{f.name}</button>
+  return <div className="tgrow" ref={at} style={{ alignItems: 'center' }}>{files.map((f) => { const ready = !f.status || f.status === 'clean'; return <span key={f.id} style={{ display: 'inline-flex', gap: 4, alignItems: 'center', maxWidth: '100%' }}>
+    {ready && isPicture(f)
+      ? <button type="button" className="picb" data-tip={f.name} aria-label={t('admin.notices_page.open_photo', { name: f.name })} onClick={() => setFull(f)}><Photo id={f.id} alt="" size={56} /></button>
+      : <button type="button" className="chip v" disabled={!ready} data-tip={ready ? t('admin.student_files.open') : t('admin.student_files.being_checked')} onClick={() => openFile(app, f.id, onError)}><Icon name="file" size={14} />{f.name}{f.bytes ? ` · ${fileSize(f.bytes)}` : ''}</button>}
     {onRemove && <button type="button" className="btn sm ico" aria-label={t('admin.kit.remove_named', { name: f.name })} data-tip={t('admin.kit.remove')} onClick={() => onRemove(f.id)}><Icon name="close" size={14} /></button>}
-  </span>)}</div>;
+  </span>; })}
+    {/* Beside the page, not in the row or the form it was opened from: over it, and its buttons send no form. */}
+    {at.current && createPortal(<Presence>{full && <MediaDialog id={full.id} name={full.name} video={false} onClose={() => setFull(null)} />}</Presence>, at.current.closest('.nest') ?? document.body)}
+  </div>;
 }
 
 /** Uploads the picked files to their owner and gives every id the record keeps. */

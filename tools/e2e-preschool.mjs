@@ -15,6 +15,11 @@ const CONSOLE = process.env.CONSOLE ?? 'http://127.0.0.1:5174';
 const as = (token) => ({ token, school: slug });
 // Which of the family's two children the dataset asked for is the family API's order: the surname finds either.
 const family = people.parentOfTwo.children[0].name.split(' ').at(-1);
+/** The picture in [at] has loaded, not only its place: one below the fold loads once it is scrolled to. */
+const drawn = async (p, at) => {
+  await at.scrollIntoViewIfNeeded({ timeout: 10_000 });
+  await p.waitForFunction((i) => i.complete && i.naturalWidth > 0, await at.locator('img').elementHandle({ timeout: 10_000 }), { timeout: 10_000 });
+};
 const stamp = Date.now().toString(36).slice(-4);
 
 await flow('preschool: the menu holds what a preschool runs and nothing of exams, homework or a timetable', { storage: office }, async (p) => {
@@ -59,7 +64,7 @@ await flow('preschool: an enquiry becomes an enrolled child in one step, with th
   await form.getByLabel(/^Date of birth/).fill('2023-05-06');
   await form.getByLabel(/Birth certificate number/).fill('BC-2023-0099');
   await form.locator('input[type=file]').nth(1).setInputFiles(PHOTO);
-  await expectVisible(form.getByText('photo.png'), 'the document that was added');
+  await drawn(p, form.getByRole('button', { name: 'Open photo.png' })); // the paper itself, not its file name
   await form.getByRole('button', { name: /^Enrol/ }).last().click();
   await expectVisible(p.getByText(new RegExp(`${name} is enrolled`)), 'the enrolled toast');
   await p.goto(A('/students'), { waitUntil: 'networkidle' });
@@ -78,8 +83,19 @@ await flow('preschool: a topic is planned, marked done, and the tracker counts i
   await expectVisible(row, 'the topic on the plan');
   await row.getByRole('button', { name: 'Mark', exact: true }).click();
   await pick(p, p.getByRole('dialog'), 'State', 'Done');
+  await p.getByRole('dialog').locator('input[type=file]').setInputFiles(PHOTO);
   await p.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
   await expectVisible(row.getByText('Done', { exact: true }), 'the topic done');
+  // The photo is a picture on the plan and in the form, not a link with its name; over the form, Escape closes the picture alone.
+  await drawn(p, row.getByRole('button', { name: /^Open / }));
+  await row.getByRole('button', { name: 'Mark', exact: true }).click();
+  await p.getByRole('dialog').getByRole('button', { name: /^Open / }).click();
+  await expectVisible(p.getByRole('dialog').nth(1), 'the picture at its full size');
+  await drawn(p, p.getByRole('dialog').nth(1));
+  await p.keyboard.press('Escape');
+  await p.getByRole('dialog').nth(1).waitFor({ state: 'detached', timeout: 5_000 });
+  await p.waitForTimeout(500); // longer than a popup takes to fade away
+  if (await p.getByRole('dialog').count() !== 1) throw new Error('Escape closed the form under the picture too');
 });
 
 await flow('preschool: a family’s medicine and daycare requests are answered, and a child is marked in', { storage: office }, async (p) => {
