@@ -194,14 +194,11 @@ describe('what the test track cannot show', () => {
     const got = await razorpay.inbound!(ctx({}, { webhookSecret: 'w' }), req(body, { 'x-razorpay-signature': createHmac('sha256', 'w').update(body).digest('hex') }));
     expect(got.payments![0]!.reference).toBe(reference);
   });
-  it('fails the Google Maps test while the key cannot find a place or draw a map', async () => {
+  it('fails the Google Maps test while the key cannot find a place', async () => {
     let off = 'geocode';
     answers((u) => (u.includes('distancematrix') ? new Response(JSON.stringify({ status: 'OK', rows: [{ elements: [{ status: 'OK', distance: { value: 4000 }, duration: { value: 600 } }] }] }))
-      : u.includes('geocode') ? new Response(JSON.stringify(off === 'geocode' ? { status: 'REQUEST_DENIED', error_message: 'This API is not activated' } : { status: 'OK', results: [] }))
-      : new Response('', { status: off === 'staticmap' ? 403 : 200 })));
+      : new Response(JSON.stringify(off === 'geocode' ? { status: 'REQUEST_DENIED', error_message: 'This API is not activated' } : { status: 'OK', results: [] }))));
     const c = ctx({}, { apiKey: 'AIza' });
-    expect((await googleMaps.test(c, {})).ok).toBe(false);
-    off = 'staticmap';
     expect((await googleMaps.test(c, {})).ok).toBe(false);
     off = '';
     expect((await googleMaps.test(c, {})).ok).toBe(true);

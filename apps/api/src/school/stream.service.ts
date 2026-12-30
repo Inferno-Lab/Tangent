@@ -10,6 +10,8 @@ export interface LiveEvent {
 
 type Sub = { userId: string; send: (e: LiveEvent) => void; end: () => void };
 const CHANNEL = 'tangent_live';
+/** Who watches every bus from the office (live-socket.ts); no person's id looks like it. */
+export const BUS_OFFICE = 'office:buses';
 
 /**
  * Live updates (chat, typing, read receipts, notifications, the bus) through Postgres LISTEN/NOTIFY on each school's own
@@ -22,8 +24,13 @@ export class StreamService implements OnModuleDestroy {
   private readonly log = new Logger('Stream');
   private readonly schools = new Map<string, { client: pg.Client | null; ready: Promise<void>; subs: Set<Sub>; idle?: NodeJS.Timeout }>();
 
-  /** Tells these people (user ids; empty means everyone signed in at the school) that something changed. */
-  async emit(t: TenantCtx, users: string[], e: LiveEvent): Promise<void> {
+  /**
+   * Tells these people (user ids), or everyone signed in at the school, that something changed. A list that comes out empty
+   * tells nobody: a message meant for no family must never reach them all.
+   */
+  async emit(t: TenantCtx, to: 'everyone' | string[], e: LiveEvent): Promise<void> {
+    if (!to.length) return;
+    const users = to === 'everyone' ? [] : to;
     const payload = JSON.stringify({ users, ...e });
     // NOTIFY payloads are limited to 8000 bytes: an event that big is cut to its type, and the app refetches.
     await t.pool.query('select pg_notify($1, $2)', [CHANNEL, payload.length < 7900 ? payload : JSON.stringify({ users, type: e.type, data: {} })]).catch(() => undefined);

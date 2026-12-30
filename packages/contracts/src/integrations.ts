@@ -220,8 +220,8 @@ export const INTEGRATION_PROVIDERS: ProviderDef[] = localized([
     fields: [opt(f('endpoint', 'Endpoint (blank for AWS)', 'url', { placeholder: 'https://<account>.r2.cloudflarestorage.com', help: 'R2: the account’s S3 endpoint' })), f('region', 'Region', 'text', { placeholder: 'ap-south-1', help: 'auto for R2' }), f('bucket', 'Bucket', 'text', { pattern: '^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$', patternHint: 'A bucket name: lower-case letters, digits, dots and dashes.' }),
       f('accessKeyId', 'Access key ID', 'text'), f('secretAccessKey', 'Secret access key', 'secret'), f('pathStyle', 'Path-style addresses (MinIO, some providers)', 'bool')] },
   // Maps and bus trackers
-  { key: 'google-maps', name: 'Google Maps', capabilities: ['maps'], testAction: 'Asks for the travel time between two points in Pune, finds a place and draws a map.', docs: 'https://developers.google.com/maps/documentation/distance-matrix',
-    steps: ['In Google Cloud, create a project with billing and enable the Distance Matrix API, the Geocoding API and the Maps Static API.', 'Credentials → Create API key; restrict it to those three APIs.', 'Fill in the form and Test.'],
+  { key: 'google-maps', name: 'Google Maps', capabilities: ['maps'], testAction: 'Asks for the travel time between two points in Pune and finds a place.', docs: 'https://developers.google.com/maps/documentation/distance-matrix',
+    steps: ['In Google Cloud, create a project with billing and enable the Distance Matrix API and the Geocoding API.', 'Credentials → Create API key; restrict it to those two APIs.', 'Fill in the form and Test.'],
     fields: [f('apiKey', 'API key', 'secret', { help: 'Google Cloud → Credentials', pattern: '^AIza[\\w-]{35}$', patternHint: 'Starts with AIza, 39 characters.' })] },
   { key: 'mapbox', name: 'Mapbox', capabilities: ['maps'], testAction: 'Asks for the travel time between two points in Pune.', docs: 'https://docs.mapbox.com/api/navigation/directions/',
     steps: ['In Mapbox → Tokens, create a token with the default public scopes.', 'Fill in the form and Test.'],

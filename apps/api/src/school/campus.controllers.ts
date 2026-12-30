@@ -235,8 +235,9 @@ export class TransportController {
   @Get('places') @Require('transport.write')
   places(@Tenant() t: TenantCtx, @Query(new ZodPipe(z.object({ q: z.string().trim().min(3).max(120) }))) q: { q: string }) { return this.tr.places(t, q.q); }
 
-  @Get('routes/:id/map') @Require('transport.read')
-  routeMap(@Tenant() t: TenantCtx, @Param('id') id: string) { return this.tr.routeMap(t, id); }
+  /** Whether this person may watch the buses move: what the live socket asks first, and again every minute (live-socket.ts). */
+  @Get('live') @RequireModule('transport.liveBus') @HttpCode(204) @Require('transport.read')
+  live(@Tenant() t: TenantCtx): Promise<void> { return this.tr.mayWatch(t); }
 
   @Post('routes/:id/bill') @HttpCode(200) @RequireModule('fees') @Require('fees.collect')
   bill(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(RouteBill)) b: RouteBill) {

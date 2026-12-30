@@ -173,7 +173,7 @@ export class NoticesService implements OnModuleInit {
           [aid, b.title, line, user.name, user.id, id, JSON.stringify({ noticeId: id, tell: n.status !== 'published' || !!b.tellAgain })]);
         await announceApproval(t, aid);
       }
-      if (n.status === 'published') await this.stream.emit(t, [], { type: 'notification', data: { notice: id } });
+      if (n.status === 'published') await this.stream.emit(t, 'everyone', { type: 'notification', data: { notice: id } });
     } else if (n.status !== 'published' && b.publishAt) await enqueue(this.hubs.hub.o.pool as never, 'notices.publish', t.info.id, { noticeId: id }, new Date(b.publishAt));
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: needsApproval ? 'notice.edited_for_approval' : 'notice.edited', entity: 'notice', entityId: id, detail: { title: b.title } });
     if (!needsApproval && n.status === 'published' && b.tellAgain) await this.announce(t, id);
@@ -186,7 +186,7 @@ export class NoticesService implements OnModuleInit {
     await t.pool.query('update notices set deleted_at = now() where id = $1', [id]);
     await t.pool.query("update approvals set status = 'withdrawn', decided_at = now() where kind = 'notice' and subject_ref = $1 and status = 'pending'", [id]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'notice.deleted', entity: 'notice', entityId: id, detail: { title: n.title } });
-    await this.stream.emit(t, [], { type: 'notification', data: { notice: id } });
+    await this.stream.emit(t, 'everyone', { type: 'notification', data: { notice: id } });
   }
 
   /** Approved: out now, or at its time if it was scheduled. */
@@ -219,7 +219,7 @@ export class NoticesService implements OnModuleInit {
       client.release();
     }
     if (tell) await this.announce(t, id);
-    else await this.stream.emit(t, [], { type: 'notification', data: { notice: id } });
+    else await this.stream.emit(t, 'everyone', { type: 'notification', data: { notice: id } });
   }
 
   private async publishDue(job: Job): Promise<string> {

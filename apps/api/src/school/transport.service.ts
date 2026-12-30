@@ -4,7 +4,7 @@ import { enqueue, newId, type Job } from '@tangent/db';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
-import { StreamService } from './stream.service.js';
+import { BUS_OFFICE, StreamService, type LiveEvent } from './stream.service.js';
 import { ownHead } from './billing.js';
 import { AuditService, Messenger, SettingsService, busCrew } from './support.js';
 
@@ -12,6 +12,8 @@ type User = { id: string; name: string };
 const iso = (d: Date | null) => (d ? d.toISOString() : '');
 // A position older than this is not "live": the app says when the bus was last seen instead.
 const STALE_MS = 10 * 60_000;
+// Families' apps ask for the bus again at each move (its ETA may be a paid question): they hear of one this often, the office of all.
+const FAMILIES_MS = 15_000;
 
 /**
  * Whether a member of staff uses the app as bus crew ($1: their user ID): a route's driver, or its attendant when they teach
@@ -24,6 +26,8 @@ export const BUS_CREW_SQL = busCrew('$1');
 export class TransportService implements OnModuleInit {
   /** When "near your stop" was last worked out for a running trip, so a position every few seconds does not ask the maps service each time. */
   private readonly asked = new Map<string, number>();
+  /** When families last heard where a route's bus is. */
+  private readonly heard = new Map<string, number>();
 
   constructor(
     private readonly audit: AuditService,
@@ -52,7 +56,22 @@ export class TransportService implements OnModuleInit {
   }
 
   async view(t: TenantCtx): Promise<TransportView> {
-    return { routes: await this.routes(t), riders: await this.riders(t), maps: !!(await this.maps(t)) };
+    return { routes: await this.forOffice(t), riders: await this.riders(t), maps: !!(await this.maps(t)) };
+  }
+
+  /** The office's routes: where each bus is only while the school lets the office see it (transport.officeLive). */
+  private async forOffice(t: TenantCtx, ids?: string[]): Promise<BusRouteRow[]> {
+    const [rows, sees] = await Promise.all([this.routes(t, ids), this.officeSees(t)]);
+    return sees ? rows : rows.map((r) => ({ ...r, bus: null }));
+  }
+
+  private officeSees(t: TenantCtx): Promise<boolean> {
+    return this.settings.value<boolean>(t, 'transport.officeLive', true);
+  }
+
+  /** The office may watch the buses move, or it is told why not. */
+  async mayWatch(t: TenantCtx): Promise<void> {
+    if (!(await this.officeSees(t))) throw forbidden(tx('Your school does not show where its buses are.'));
   }
 
   async routes(t: TenantCtx, ids?: string[]): Promise<BusRouteRow[]> {
@@ -106,7 +125,7 @@ export class TransportService implements OnModuleInit {
       client.release();
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'transport.documents', entity: 'route', entityId: routeId, detail: { name: route.name } });
-    return (await this.routes(t, [routeId]))[0]!;
+    return (await this.forOffice(t, [routeId]))[0]!;
   }
 
   /**
@@ -190,7 +209,7 @@ export class TransportService implements OnModuleInit {
       client.release();
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'transport.route.saved', entity: 'route', entityId: id, detail: { name: b.name, stops: b.stops.length } });
-    return (await this.routes(t, [id!]))[0]!;
+    return (await this.forOffice(t, [id!]))[0]!;
   }
 
   async deleteRoute(t: TenantCtx, user: User, id: string): Promise<void> {
@@ -237,15 +256,6 @@ export class TransportService implements OnModuleInit {
   async places(t: TenantCtx, q: string): Promise<{ label: string; lat: number; lng: number }[]> {
     const maps = await this.maps(t);
     return maps ? maps.api.geocode(maps.ctx, q) : [];
-  }
-
-  /** A picture of a route: its stops and, while a trip runs, the bus. Null without a maps connection. */
-  async routeMap(t: TenantCtx, routeId: string): Promise<{ url: string | null }> {
-    const maps = await this.maps(t);
-    if (!maps) return { url: null };
-    const stops = (await t.pool.query<{ lat: number; lng: number }>('select lat, lng from transport_stops where route_id = $1 and lat is not null order by position', [routeId])).rows;
-    const bus = (await this.view(t)).routes.find((r) => r.id === routeId)?.bus;
-    return { url: await maps.api.staticMap(maps.ctx, [...(bus ? [[bus.lat, bus.lng] as [number, number]] : []), ...stops.map((p) => [p.lat, p.lng] as [number, number])]) };
   }
 
   /**
@@ -312,6 +322,11 @@ export class TransportService implements OnModuleInit {
        where (a.route_id = $1 or a.drop_route_id = $1) and ($2::text is null or st.id = $2)`, [routeId, studentId ?? null])).rows;
   }
 
+  /** Tells the families of a route and whoever watches the buses in the office. */
+  private tell(t: TenantCtx, fam: { user_id: string | null }[], e: LiveEvent): Promise<void> {
+    return this.stream.emit(t, [BUS_OFFICE, ...fam.flatMap((f) => f.user_id ?? [])], e);
+  }
+
   /** The driver's day: the routes they drive, today's trips, and each stop with who gets on or off there (and whom to call about
    * them, where the school lets its crew see families' numbers). */
   async driverDay(t: TenantCtx, user: AuthedUser) {
@@ -372,7 +387,7 @@ export class TransportService implements OnModuleInit {
     const tracked = (await t.pool.query("select 1 from transport_routes where id = $1 and tracker_id <> ''", [routeId])).rowCount;
     if (tracked) await enqueue(this.hubs.hub.o.pool as never, 'transport.poll', t.info.id, { at: Date.now() }, new Date(Date.now() + 5_000));
     const fam = await this.families(t, routeId);
-    await this.stream.emit(t, fam.map((f) => f.user_id).filter((x): x is string => !!x), { type: 'bus.trip', data: { routeId, tripId: id, kind, running: true } });
+    await this.tell(t, fam, { type: 'bus.trip', data: { routeId, tripId: id, kind, running: true } });
     return { id };
   }
 
@@ -380,7 +395,7 @@ export class TransportService implements OnModuleInit {
     const trip = await this.trip(t, user, tripId);
     await t.pool.query('update bus_trips set ended_at = now() where id = $1', [tripId]);
     const fam = await this.families(t, trip.route_id);
-    await this.stream.emit(t, fam.map((f) => f.user_id).filter((x): x is string => !!x), { type: 'bus.trip', data: { routeId: trip.route_id, tripId, running: false } });
+    await this.tell(t, fam, { type: 'bus.trip', data: { routeId: trip.route_id, tripId, running: false } });
     return { ok: true };
   }
 
@@ -399,12 +414,21 @@ export class TransportService implements OnModuleInit {
   }
 
   private async savePosition(t: TenantCtx, routeId: string, p: BusPosition, by: string | null, kind: string): Promise<{ ok: true; told: number }> {
+    const [shows, office] = await Promise.all([this.shows(t), this.officeSees(t)]);
+    // Nobody may see where the bus is: it is not kept either.
+    if (shows !== 'live' && !office) return { ok: true, told: 0 };
     await t.pool.query('insert into bus_positions (route_id, lat, lng, by_user) values ($1,$2,$3,$4) on conflict (route_id) do update set lat = excluded.lat, lng = excluded.lng, at = now(), by_user = excluded.by_user',
       [routeId, p.lat, p.lng, by]);
-    // Where the bus is goes to families only where the school shows it live; the office reads it here whatever is chosen.
-    if ((await this.shows(t)) !== 'live') return { ok: true, told: 0 };
-    const fam = await this.families(t, routeId);
-    await this.stream.emit(t, fam.map((f) => f.user_id).filter((x): x is string => !!x), { type: 'bus.position', data: { routeId, lat: p.lat, lng: p.lng, at: new Date().toISOString() } });
+    const e: LiveEvent = { type: 'bus.position', data: { routeId, lat: p.lat, lng: p.lng, at: new Date().toISOString() } };
+    if (office) await this.stream.emit(t, [BUS_OFFICE], e);
+    // Where the bus is goes to families only where the school shows it live.
+    if (shows !== 'live') return { ok: true, told: 0 };
+    const key = `${t.info.slug}|${routeId}`;
+    if (Date.now() - (this.heard.get(key) ?? 0) >= FAMILIES_MS) {
+      this.heard.set(key, Date.now());
+      const fam = await this.families(t, routeId);
+      await this.stream.emit(t, fam.flatMap((f) => f.user_id ?? []), e);
+    }
     return { ok: true, told: await this.tellNear(t, routeId, p, kind) };
   }
 
@@ -420,7 +444,7 @@ export class TransportService implements OnModuleInit {
     const at = new Date();
     const event = () => (m.event === 'boarded' ? tx('got on') : m.event === 'dropped' ? tx('got off') : tx('was not at'));
     await this.messenger.notify(t, 'bus.dropped', fam.filter((f) => f.told && (f.phone || f.email)).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { student: f.student, stop: () => f.stop ?? tx('the stop'), event, time: () => fmtDate(at, 'time') } })));
-    await this.stream.emit(t, fam.map((f) => f.user_id).filter((x): x is string => !!x), { type: 'bus.trip', data: { routeId: trip.route_id, tripId, studentId: m.studentId, event: m.event } });
+    await this.tell(t, fam, { type: 'bus.trip', data: { routeId: trip.route_id, tripId, studentId: m.studentId, event: m.event } });
     return { ok: true };
   }
 
@@ -430,6 +454,7 @@ export class TransportService implements OnModuleInit {
     await t.pool.query('update bus_trips set late_minutes = $2, late_reason = $3 where id = $1', [tripId, d.minutes, d.reason]);
     const route = (await t.pool.query<{ name: string }>('select name from transport_routes where id = $1', [trip.route_id])).rows[0]!;
     const fam = await this.families(t, trip.route_id);
+    await this.tell(t, fam, { type: 'bus.trip', data: { routeId: trip.route_id, tripId } });
     // One message a family, by phone or (without one) email.
     const seen = new Set<string>();
     const who = fam.filter((f) => f.told && (f.phone || f.email) && !seen.has(f.phone || f.email!) && seen.add(f.phone || f.email!));

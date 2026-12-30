@@ -58,6 +58,11 @@ export interface Http {
   blob(path: string, query?: Query): Promise<Blob>;
   /** A file made from what is sent (a preview of a document being edited). */
   postBlob(path: string, body: unknown): Promise<Blob>;
+  /**
+   * Opens the live line (a WebSocket) and passes on what it is sent; it comes back by itself when it drops, with a renewed
+   * sign-in when that ran out, and stays closed once the server says this person may not have it. Returns what closes it.
+   */
+  live(path: string, hello: object, on: (m: { type: string; data?: Record<string, unknown> }) => void): () => void;
   /** Reload the access token from the refresh cookie after a page load. */
   restore(): Promise<boolean>;
 }
@@ -185,6 +190,35 @@ export function createHttp(opts: HttpOptions): Http {
     text: async (path, query) => (await send('GET', path, undefined, query, true)).text(),
     blob: async (path, query) => (await send('GET', path, undefined, query, true)).blob(),
     postBlob: async (path, body) => (await send('POST', path, body, undefined, true)).blob(),
+    live: (path, hello, on) => {
+      let ws: WebSocket;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let closed = false;
+      let wait = 2000;
+      const open = () => {
+        const to = new URL(url(path), location.href);
+        to.protocol = to.protocol.replace('http', 'ws');
+        ws = new WebSocket(to);
+        // Who is calling goes in the first message: a browser sends no headers with a WebSocket, and an address is logged.
+        ws.onopen = () => (closed ? ws.close() : ws.send(JSON.stringify({ type: 'hello', school: opts.headers?.()['x-school'], token: access ?? opts.tokens.get()?.accessToken ?? '-', ...hello })));
+        ws.onmessage = (e) => { wait = 2000; if (!closed) on(JSON.parse(String(e.data))); };
+        ws.onclose = async (e) => {
+          // 4000 + what the server's routes answered: not yours (403, 423) stays closed.
+          if (e.code === 4403 || e.code === 4423) return;
+          if (e.code === 4401) await refresh();
+          if (closed) return;
+          timer = setTimeout(open, wait);
+          wait = Math.min(wait * 2, 60_000);
+        };
+      };
+      open();
+      return () => {
+        closed = true;
+        clearTimeout(timer);
+        // One still connecting closes as it opens: closing it now is an error in the browser's console.
+        if (ws.readyState !== WebSocket.CONNECTING) ws.close();
+      };
+    },
     restore: () => (access ? Promise.resolve(true) : refresh()),
   };
 }

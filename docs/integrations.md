@@ -115,7 +115,9 @@ The admin's pages may send files only to the storage routed in the console: thei
 
 ### Maps
 
-**Google Maps** (an API key with the Distance Matrix, Geocoding and Maps Static APIs) or **Mapbox** (an access token). Used for the bus's arrival time and the "bus is near" message. Without one the sandbox estimates from the distance (a town bus at 18 km/h).
+**Google Maps** (an API key with the Distance Matrix and Geocoding APIs) or **Mapbox** (an access token). Used for the bus's arrival time and the "bus is near" message. Without one the sandbox estimates from the distance (a town bus at 18 km/h).
+
+The street map on the admin's Transport → Live bus is not a connection: its pictures come from **OpenStreetMap**'s own servers, free and without a key (`apps/admin/src/pages/transport/BusMap.tsx`, the one place that names them). Their [tile policy](https://operations.osmfoundation.org/policies/tiles/) asks that the credit stays on the map and that the browser says which site asks, and promises commercial sites nothing: they may stop serving us at any time, and the bus then shows on a plain ground. They see the area looked at and the office's internet address, nothing about a child. A school that wants none of it turns off `transport.officeLive`. When many schools watch at once, move to a paid tile service.
 
 ### Staff attendance machines
 

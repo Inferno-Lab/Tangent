@@ -3,7 +3,7 @@
 // does not, and what it leaves out. Run after `tools/dev-reset.sh` (it changes the school's data): node tools/e2e-preschool.mjs [outDir]
 process.env.SCHOOL ??= 'little-lanterns';
 const { PHOTO, expectVisible, flows, pick } = await import('./lib/flow.mjs');
-const { API, adminKey, authenticatorCode, consoleKey, call, manifest, staffSignIn, familySignIn, STAFF_PASSWORD } = await import('./dataset/session.mjs');
+const { API, adminKey, authenticatorCode, consoleKey, call, liveToken, manifest, staffSignIn, familySignIn, STAFF_PASSWORD } = await import('./dataset/session.mjs');
 
 const ADMIN = process.env.ADMIN ?? 'http://127.0.0.1:5173';
 const slug = process.env.SCHOOL;
@@ -205,6 +205,42 @@ await flow('preschool: the console gives the school another web address, which o
     await give('');
   }
   await shows(slug);
+});
+
+await flow('preschool: a bus moves on the map as its driver’s phone says where it is, and not once the school’s switch is off', { storage: office }, async (p) => {
+  const a = as(await liveToken(office));
+  const show = async (on) => { await call('/v1/settings', { method: 'PATCH', body: { expectedVersion: (await call('/v1/settings', a)).version, changes: { 'transport.officeLive': on } }, ...a }); };
+  const route = (await call('/v1/transport', a)).routes.find((r) => r.riders > 0);
+  const trip = await call('/v1/f/driver/trips', { body: { routeId: route.id, kind: route.sessions[0] ?? 'morning' }, ...a });
+  // The phone's own line, as the app opens it.
+  const phone = new WebSocket(`${API.replace('http', 'ws')}/v1/live`);
+  await new Promise((ok, no) => { phone.onopen = ok; phone.onerror = () => no(new Error('the live line did not open')); });
+  phone.send(JSON.stringify({ type: 'hello', school: slug, token: a.token }));
+  const drive = (lat) => new Promise((ok, no) => { phone.onmessage = (e) => (JSON.parse(e.data).status === 200 ? ok() : no(new Error(`the position was answered ${e.data}`))); phone.send(JSON.stringify({ type: 'position', trip: trip.id, lat, lng: 73.8567 })); });
+  try {
+    await drive(18.5204);
+    const ready = new Promise((ok) => p.on('websocket', (ws) => { if (ws.url().endsWith('/v1/live')) ws.on('framereceived', ok); }));
+    await p.goto(A('/transport/live'), { waitUntil: 'networkidle' });
+    await Promise.race([ready, p.waitForTimeout(8000).then(() => { throw new Error('the page’s live line did not open'); })]);
+    const card = p.locator('.card').filter({ has: p.getByRole('heading', { name: route.name, exact: true }) });
+    await expectVisible(card.locator('.busmap .bus'), 'the bus on the map');
+    await expectVisible(card.getByRole('link', { name: '© OpenStreetMap contributors', exact: true }), 'the map’s credit');
+    // Sooner than the page's half-minute reload, so it is the live line that moved it.
+    const tile = card.locator('.busmap img').first();
+    const before = await tile.getAttribute('src');
+    await drive(18.6204);
+    await p.waitForFunction(([el, was]) => el.getAttribute('src') !== was, [await tile.elementHandle(), before], { timeout: 5000 });
+    await card.getByRole('button', { name: 'Zoom out', exact: true }).click();
+    await expectVisible(card.locator('.busmap img[src*="/14/"]'), 'the map one step out');
+    await show(false);
+    await p.reload({ waitUntil: 'networkidle' });
+    await expectVisible(card.getByText(/running/i), 'the trip, still shown');
+    if (await p.locator('.busmap').count() || await p.getByText('Last seen').count() || await p.getByText('Buses live now').count()) throw new Error('where the bus is shows with the switch off');
+  } finally {
+    await show(true);
+    phone.close();
+    await call(`/v1/f/driver/trips/${trip.id}/end`, { body: {}, ...a });
+  }
 });
 
 await done();
