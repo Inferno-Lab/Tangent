@@ -364,6 +364,32 @@ class _AboutViewState extends State<AboutView> {
     );
   }
 
+  /// What the school has told us; a new school's blank address or phone leaves its row out.
+  List<Widget> _facts(SchoolInfo s) => [
+    if (s.address.isNotEmpty)
+      _Fact(
+        icon: PhosphorIconsRegular.mapPin,
+        title: s.address,
+        sub: 'about.maps'.tr,
+        onTap: () => _launch(Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${s.name}, ${s.address}'})),
+      ),
+    if (s.officeHours.isNotEmpty || s.principal.isNotEmpty)
+      _Fact(
+        icon: PhosphorIconsRegular.clock,
+        title: s.officeHours.isNotEmpty ? 'about.office'.trp({'hours': s.officeHours}) : _principal(s),
+        sub: s.officeHours.isNotEmpty && s.principal.isNotEmpty ? _principal(s) : null,
+      ),
+    if (s.phone.isNotEmpty)
+      _Fact(
+        icon: PhosphorIconsRegular.phone,
+        title: s.phone,
+        sub: s.email.isEmpty ? null : s.email,
+        onTap: () => _launch(Uri(scheme: 'tel', path: s.phone)),
+      )
+    else if (s.email.isNotEmpty)
+      _Fact(icon: PhosphorIconsRegular.envelopeSimple, title: s.email, onTap: () => _launch(Uri(scheme: 'mailto', path: s.email))),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final c = context.app;
@@ -380,7 +406,8 @@ class _AboutViewState extends State<AboutView> {
               const SizedBox(height: 6),
               Text(s?.name ?? AppConfig.schoolName, style: context.type.h1),
               const SizedBox(height: 6),
-              Text(s?.tagline ?? AppConfig.schoolTagline, style: context.type.ts.copyWith(color: context.app.bright)),
+              Text(s?.tagline ?? AppConfig.schoolTagline, style: context.type.ts.copyWith(color: context.app.ink2)),
+              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -393,38 +420,14 @@ class _AboutViewState extends State<AboutView> {
                   Text(s.about, style: context.type.s),
                   const SizedBox(height: 16),
                 ],
-                EduCard(
-                  child: Column(
-                    children: [
-                      _Fact(
-                        icon: PhosphorIconsRegular.mapPin,
-                        title: s.address,
-                        sub: 'about.maps'.tr,
-                        onTap: () => _launch(
-                          Uri.https('www.google.com', '/maps/search/', {
-                            'api': '1',
-                            'query': '${s.name}, ${s.address}',
-                          }),
-                        ),
-                      ),
-                      const Hr(indent: 44),
-                      if (s.officeHours.isNotEmpty || s.principal.isNotEmpty) ...[
-                        _Fact(
-                          icon: PhosphorIconsRegular.clock,
-                          title: s.officeHours.isNotEmpty ? 'about.office'.trp({'hours': s.officeHours}) : _principal(s),
-                          sub: s.officeHours.isNotEmpty && s.principal.isNotEmpty ? _principal(s) : null,
-                        ),
-                        const Hr(indent: 44),
+                if (_facts(s) case final facts when facts.isNotEmpty)
+                  EduCard(
+                    child: Column(
+                      children: [
+                        for (final (i, f) in facts.indexed) ...[if (i > 0) const Hr(indent: 44), f],
                       ],
-                      _Fact(
-                        icon: PhosphorIconsRegular.phone,
-                        title: s.phone,
-                        sub: s.email,
-                        onTap: () => _launch(Uri(scheme: 'tel', path: s.phone)),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
               ],
               const SizedBox(height: 16),
               Wrap(
