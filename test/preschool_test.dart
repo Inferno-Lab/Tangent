@@ -3,15 +3,18 @@
 @Tags(['school'])
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/data/models/campus.dart';
+import 'package:tangent/data/models/driver.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
@@ -20,6 +23,7 @@ import 'package:tangent/data/repositories/early_years_repository.dart';
 import 'package:tangent/features/auth/controllers/splash_controller.dart';
 import 'package:tangent/features/auth/screens/onboarding_view.dart';
 import 'package:tangent/features/dashboard/widgets/home_welcome.dart';
+import 'package:tangent/features/driver/controllers/driver_controller.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 import 'package:tangent/features/teacher_tools/screens/teacher_home_view.dart';
 import 'package:tangent/core/utils/act.dart';
@@ -73,6 +77,55 @@ void main() {
       expect(find.text('teacher.roster'.tr), findsNWidgets(home.classes.length));
       expect(find.text('teacher.marks'.tr), findsNothing);
       await drain(tester);
+    });
+
+    // A driver's first trip asked for the location twice at once; Android answers one, so the page waited for ever for the
+    // other and On, Off, Absent and End did nothing.
+    test('a driver marks children while the phone still asks for the location, and it asks once', () async {
+      await signIn(UserRole.driver);
+      var asked = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('flutter.baseflow.com/geolocator'), (call) {
+        if (call.method == 'requestPermission') {
+          asked++;
+          return Completer<Object?>().future;
+        }
+        return Future.value(call.method == 'checkPermission' ? 0 : true);
+      });
+      final c = Get.put(DriverController());
+      await c.load();
+      await c.start(c.routes.single).timeout(const Duration(seconds: 20));
+      final trip = c.routes.single.running!;
+      try {
+        final stop = c.routes.single.stops.first;
+        final rider = stop.riders.first;
+        await c.mark(c.routes.single, trip.id, rider, 'boarded', stop.id);
+        expect(c.markOf(c.routes.single, trip.id, rider.id), 'boarded');
+        expect(asked, 1);
+      } finally {
+        await c.end(trip.id);
+      }
+      expect(c.routes.single.running, isNull);
+    });
+
+    test('on the way home a stop reads its drop time', () {
+      final stop = DriverStop.fromJson(const {'id': 's', 'name': 'Depot', 'pickup': '08:25', 'dropTime': '12:40'});
+      expect((stop.timeFor('to'), stop.timeFor('from')), ('08:25', '12:40'));
+      expect(DriverStop.fromJson(const {'id': 's', 'name': 'Depot', 'pickup': '08:25', 'dropTime': ''}).timeFor('from'), '', reason: 'a morning time would mislead');
+    });
+
+    // On a phone's first sign-in the driver read "No route is yours yet": the page had loaded before the school's list of
+    // features came, took the van for switched off, and never looked again.
+    test('a page that opened before the school’s setup came loads again when it does', () async {
+      await signIn(UserRole.driver);
+      SchoolConfig.lay(const {}, 'driver');
+      final trips = Get.put(DriverController());
+      await trips.load();
+      expect(trips.routes, isEmpty);
+      await SchoolConfig.load();
+      for (var i = 0; i < 100 && trips.routes.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(trips.routes.single.name, 'Van');
     });
 
     test('a teacher makes an album for a class, adds to it and says who is in it; families do not see it until it is shared', () async {

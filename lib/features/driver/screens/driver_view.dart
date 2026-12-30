@@ -113,8 +113,8 @@ class _RouteCard extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(controller.lateTold.trn(trip.lateMinutes), style: context.type.s),
                 ),
-              for (final stop in route.stops) ...[
-                SectionLabel(tidySeparators('${stop.time} · ${stop.name}'), top: 12),
+              for (final stop in route.stopsGoing(controller.tripWay(route, trip))) ...[
+                SectionLabel(tidySeparators('${stop.timeFor(controller.tripWay(route, trip))} · ${stop.name}'), top: 12),
                 if (!stop.riders.any((r) => r.rides(controller.tripWay(route, trip)))) Text('driver.no_riders'.tr, style: context.type.cap),
                 for (final rider in stop.riders.where((r) => r.rides(controller.tripWay(route, trip))))
                   _RiderRow(route: route, trip: trip, stop: stop, rider: rider, controller: controller),
@@ -207,7 +207,8 @@ class _RiderRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(rider.name, style: context.type.t, maxLines: 1, overflow: TextOverflow.ellipsis),
+                // Whole, on two lines: two children called Anvi must not read the same to the driver.
+                Text(rider.name, style: context.type.t),
                 Text(now == null ? rider.className : 'driver.mark_$now'.tr, style: context.type.cap),
               ],
             ),

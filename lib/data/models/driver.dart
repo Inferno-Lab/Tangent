@@ -40,6 +40,11 @@ class DriverRoute {
 
   /// The trip under way now, if one is.
   BusTrip? get running => trips.where((t) => t.endedAt == null).firstOrNull;
+
+  /// The stops as the bus reaches them going that way: home by their drop times, where the school gave every stop one.
+  List<DriverStop> stopsGoing(String way) => way == 'from' && stops.every((s) => s.dropTime.isNotEmpty)
+      ? ([...stops]..sort((a, b) => a.dropTime.compareTo(b.dropTime)))
+      : stops;
 }
 
 /// One of the school's trips a day, offered from its time ("HH:MM", the school's clock).
@@ -62,19 +67,24 @@ class TripSession {
 }
 
 class DriverStop {
-  const DriverStop({required this.id, required this.name, required this.time, required this.riders});
+  const DriverStop({required this.id, required this.name, required this.time, required this.riders, this.dropTime = ''});
 
   factory DriverStop.fromJson(Map<String, dynamic> j) => DriverStop(
     id: j['id'] as String,
     name: j['name'] as String? ?? '',
     time: j['pickup'] as String? ?? j['time'] as String? ?? '',
+    dropTime: j['dropTime'] as String? ?? '',
     riders: [for (final r in (j['riders'] is List ? j['riders'] as List : const [])) Rider.fromJson(Map<String, dynamic>.from(r as Map))],
   );
 
   final String id;
   final String name;
   final String time;
+  final String dropTime;
   final List<Rider> riders;
+
+  /// When the bus is here going that way: the pick-up time to school, the drop time home (empty when the school gave none).
+  String timeFor(String way) => way == 'from' ? dropTime : time;
 }
 
 class Rider {

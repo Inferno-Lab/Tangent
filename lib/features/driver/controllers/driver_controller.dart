@@ -19,6 +19,8 @@ class DriverController extends GetxController with Loadable {
   final busy = false.obs;
   StreamSubscription<Position>? _gps;
   DateTime _sent = DateTime(2000);
+  bool _asking = false;
+  String? _refused;
 
   DriverRepository get _repo => Get.find<DriverRepository>();
 
@@ -68,9 +70,9 @@ class DriverController extends GetxController with Loadable {
       route.marks.where((m) => m.tripId == tripId && m.studentId == studentId).firstOrNull?.event;
 
   Future<void> start(DriverRoute route) => _act(() async {
-    final id = await _repo.start(routeId: route.id, kind: sessionNow(route).key);
+    await _repo.start(routeId: route.id, kind: sessionNow(route).key);
+    // It shares where the bus is once it sees the trip running; marking a child never waits for the phone's location question.
     await load();
-    await _share(id);
   }, 'driver.started$_where');
 
   Future<void> end(String tripId) => _act(() async {
@@ -93,13 +95,24 @@ class DriverController extends GetxController with Loadable {
   /// Sends the bus's position at most every 20 seconds while the trip runs. Without permission the trip still runs; families
   /// then see the bus from its tracker, or not at all, and the driver is told.
   Future<void> _share(String tripId) async {
-    if (_gps != null) return;
-    var allowed = await Geolocator.checkPermission();
-    if (allowed == LocationPermission.denied) allowed = await Geolocator.requestPermission();
-    if (allowed == LocationPermission.denied || allowed == LocationPermission.deniedForever || !await Geolocator.isLocationServiceEnabled()) {
-      ToastHelper.show('driver.no_location$_where', kind: ToastKind.error);
-      return;
+    // Every reload comes here, also while the phone's question is open: asked twice at once, Android answers neither.
+    if (_gps != null || _asking) return;
+    _asking = true;
+    try {
+      final told = _refused == tripId;
+      var allowed = await Geolocator.checkPermission();
+      if (allowed == LocationPermission.denied && !told) allowed = await Geolocator.requestPermission();
+      if (allowed == LocationPermission.denied || allowed == LocationPermission.deniedForever || !await Geolocator.isLocationServiceEnabled()) {
+        // Said once a trip, not after every child marked; turned on later, the next reload starts sharing.
+        if (!told) ToastHelper.show('driver.no_location$_where', kind: ToastKind.error);
+        _refused = tripId;
+        return;
+      }
+    } finally {
+      _asking = false;
     }
+    // The trip may have ended while the question was open.
+    if (!routes.any((r) => r.running?.id == tripId)) return;
     _gps = Geolocator.getPositionStream(locationSettings: _whileDriving()).listen((p) {
       if (Clock.now().difference(_sent) < const Duration(seconds: 20)) return;
       _sent = Clock.now();
