@@ -3,25 +3,30 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/services/school_config.dart';
+import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/validators.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/page.dart';
+import 'package:tangent/core/widgets/route_map.dart';
 import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/driver.dart';
 import 'package:tangent/features/driver/controllers/driver_controller.dart';
+import 'package:tangent/features/shell/controllers/shell_controller.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/utils/clock.dart';
 
-/// The driver's Home and Trips: today's routes, start a trip, see each child at their stop (and mark them, where the school
-/// does), say the bus is late, end the trip.
+/// The driver's Trips: today's routes, start a trip, see each child at their stop (and mark them, where the school does), say
+/// the bus is late, end the trip. With [map] it is the driver's Home: each route's stops on a map and how many children.
 class DriverView extends GetView<DriverController> {
-  const DriverView({super.key});
+  const DriverView({this.map = false, super.key});
+
+  final bool map;
 
   @override
   Widget build(BuildContext context) {
@@ -51,12 +56,76 @@ class DriverView extends GetView<DriverController> {
             emptyHint: controller.off ? 'driver.off_hint' : 'driver.empty_hint',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [for (var i = 0; i < routes.length; i++) Rise(index: i + 1, child: _RouteCard(route: routes[i], controller: controller))],
+              children: [
+                for (final (i, r) in routes.indexed)
+                  Rise(index: i + 1, child: map ? _MapCard(route: r, controller: controller) : _RouteCard(route: r, controller: controller)),
+              ],
             ),
           ),
         ],
       );
     });
+  }
+}
+
+/// A route on the driver's Home: how many children ride the trip under way (or the next one), and its stops on the map, each
+/// with its own number. Opens Trips.
+class _MapCard extends StatelessWidget {
+  const _MapCard({required this.route, required this.controller});
+
+  final DriverRoute route;
+  final DriverController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.app;
+    final trip = route.running;
+    final way = trip == null ? controller.sessionNow(route).way : controller.tripWay(route, trip);
+    final stops = [for (final s in route.stopsGoing(way)) (name: s.name, n: s.riders.where((r) => r.rides(way)).length)];
+    final children = 'driver.children'.trn(stops.fold(0, (sum, s) => sum + s.n));
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: EduCard(
+        onTap: () => ShellController.showTab('trips'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(children, style: context.type.h2),
+                        Text(tidySeparators('${route.name} · ${'driver.stops'.trn(stops.length)}'), style: context.type.cap),
+                      ],
+                    ),
+                  ),
+                  if (trip != null) Chip2('driver.running'.tr, background: c.okSoft, foreground: c.ink),
+                ],
+              ),
+            ),
+            if (stops.isNotEmpty)
+              // Set in from the card's edge: in a light look the map is the page's own colour, and the card would lose its foot.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.field),
+                  child: AspectRatio(
+                    aspectRatio: 390 / 460,
+                    child: RouteMap(
+                      label: [for (final s in stops) '${s.name}: ${'driver.children'.trn(s.n)}'].join(', '),
+                      stops: [for (final s in stops) MapStop(name: s.name, children: s.n)],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -202,27 +271,57 @@ class _RiderRow extends StatelessWidget {
     const events = ['boarded', 'dropped', 'absent'];
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Avatar(rider.name, size: 36, background: c.paper2, foreground: c.ink),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Whole, on two lines: two children called Anvi must not read the same to the driver.
-                Text(rider.name, style: context.type.t),
-                Text(now == null ? rider.className : 'driver.mark_$now'.tr, style: context.type.cap),
-              ],
-            ),
+          Row(
+            children: [
+              Avatar(rider.name, size: 36, background: c.paper2, foreground: c.ink),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Whole, on two lines: two children called Anvi must not read the same to the driver.
+                    Text(rider.name, style: context.type.t),
+                    Text(now == null ? rider.className : 'driver.mark_$now'.tr, style: context.type.cap),
+                  ],
+                ),
+              ),
+            ],
           ),
-          if (marks) for (final e in events)
+          // On a line of their own: beside the name they left it a letter wide on a small phone.
+          if (marks)
             Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: Chip2(
-                'driver.do_$e'.tr,
-                on: now == e,
-                onTap: controller.busy.value ? null : () => unawaited(controller.mark(route, trip.id, rider, e, stop.id)),
+              padding: const EdgeInsetsDirectional.only(start: 48, top: 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final e in events)
+                    Chip2(
+                      'driver.do_$e'.tr,
+                      on: now == e,
+                      onTap: controller.busy.value ? null : () => unawaited(controller.mark(route, trip.id, rider, e, stop.id)),
+                    ),
+                ],
+              ),
+            ),
+          for (final p in rider.calls)
+            Pressable(
+              onTap: () => unawaited(controller.call(p.phone)),
+              label: 'driver.call'.trp({'name': p.name, 'child': rider.name}),
+              excludeSemantics: true,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsetsDirectional.only(start: 48),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(tidySeparators('${p.name} · ${p.phone}'), style: context.type.s)),
+                    const SizedBox(width: 12),
+                    Icon(PhosphorIconsRegular.phone, size: 20, color: c.ink),
+                  ],
+                ),
               ),
             ),
         ],

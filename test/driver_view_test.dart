@@ -15,7 +15,7 @@ class _Day extends DriverController {
   Future<void> load() async => state.value = ViewState.success;
 }
 
-Future<void> _open(WidgetTester tester, {required Map<String, dynamic> settings}) async {
+Future<void> _open(WidgetTester tester, {required Map<String, dynamic> settings, bool map = false, List<Map<String, String>> calls = const []}) async {
   tester.view
     ..devicePixelRatio = 1
     ..physicalSize = const Size(390, 844);
@@ -30,7 +30,8 @@ Future<void> _open(WidgetTester tester, {required Map<String, dynamic> settings}
           'name': 'Van 1',
           'vehicle': 'MH12',
           'stops': [
-            {'id': 's', 'name': 'Paud Road', 'pickup': '08:35', 'riders': [{'id': 'c', 'name': 'Anvi Joshi', 'className': 'Nursery'}]},
+            {'id': 's', 'name': 'Paud Road', 'pickup': '08:35', 'riders': [{'id': 'c', 'name': 'Anvi Joshi', 'className': 'Nursery', 'calls': calls}]},
+            {'id': 's2', 'name': 'School gate', 'pickup': '08:50', 'riders': [{'id': 'd', 'name': 'Home Only', 'className': 'Nursery', 'way': 'from'}]},
           ],
           'trips': [{'id': 't', 'kind': 'morning', 'startedAt': '2026-12-30T03:00:00Z'}],
           'marks': [{'tripId': 't', 'studentId': 'c', 'event': 'boarded'}],
@@ -40,9 +41,11 @@ Future<void> _open(WidgetTester tester, {required Map<String, dynamic> settings}
   );
   addTearDown(Get.reset);
   await tester.pumpWidget(
-    GetMaterialApp(translations: AppTranslations(), locale: const Locale('en'), theme: AppTheme.build(AppColors.light), home: const DriverView()),
+    GetMaterialApp(translations: AppTranslations(), locale: const Locale('en'), theme: AppTheme.build(AppColors.light), home: DriverView(map: map)),
   );
+  // The cards rise in: the first pump starts it, the second ends it.
   await tester.pump(const Duration(milliseconds: 600));
+  await tester.pump(const Duration(seconds: 1));
 }
 
 void main() {
@@ -51,6 +54,8 @@ void main() {
     for (final t in ['Anvi Joshi', 'On the bus', 'On', 'Off', 'Absent']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
+    // Beside the buttons a name was squeezed to a letter a line on a small phone.
+    expect(tester.getTopLeft(find.text('On')).dy, greaterThan(tester.getBottomLeft(find.text('Anvi Joshi')).dy));
   });
 
   testWidgets('where the school does not mark children, the driver sees only who is at each stop', (tester) async {
@@ -62,5 +67,26 @@ void main() {
       expect(find.text(t), findsNothing, reason: t);
     }
     expect(find.text('End trip'), findsOneWidget, reason: 'the trip still runs and ends');
+  });
+
+  testWidgets('a child’s parents are there to call where the school allows it', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _open(tester, settings: const {'transport.crewMarks': false}, calls: [{'name': 'Meera Joshi', 'phone': '+919800000001'}, {'name': 'Rohan Joshi', 'phone': '+919800000002'}]);
+    for (final t in ['Meera Joshi · +919800000001', 'Rohan Joshi · +919800000002']) {
+      expect(find.text(t), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel('Call Meera Joshi, Anvi Joshi’s family'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('Home is the stops on a map and how many children ride this way, with nothing to tick', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _open(tester, settings: const {}, map: true);
+    expect(find.text('1 child'), findsOneWidget, reason: 'one goes home only, and this is the trip to school');
+    expect(find.bySemanticsLabel(RegExp('Paud Road: 1 child, School gate: 0 children')), findsOneWidget);
+    handle.dispose();
+    for (final t in ['Anvi Joshi', 'On', 'End trip']) {
+      expect(find.text(t), findsNothing, reason: t);
+    }
   });
 }

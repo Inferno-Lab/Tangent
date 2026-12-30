@@ -526,6 +526,7 @@ export const SchoolSettingsSchema = z.object({
   'transport.feePer': z.enum(['bill', 'month']).default('bill'),
   'transport.families': z.enum(['live', 'route', 'none']).default('live'),
   'transport.crewMarks': z.boolean().default(true),
+  'transport.crewCalls': z.boolean().default(false),
   'transport.familyCalls': z.enum(['attendant', 'office', 'none']).default('office'),
   'transport.needsAttendant': z.boolean().default(false),
   'transport.attendantGender': z.enum(['', 'female', 'male']).default(''),

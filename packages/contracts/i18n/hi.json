@@ -4714,6 +4714,8 @@
  "A small line at the very bottom of the splash screen.": "स्प्लैश स्क्रीन पर सबसे नीचे एक छोटी लाइन।",
  "Always ask who is signing in": "साइन इन करने वाला कौन है, यह हमेशा पूछें",
  "The app’s sign-in page shows the roles that use the app (such as Parent, Staff and Driver) to pick from. Off, it asks only when the roles sign in differently. Each person still gets the role of their own phone or email.": "ऐप के साइन इन पेज पर ऐप इस्तेमाल करने वाले रोल (जैसे पैरेंट, स्टाफ़ और ड्राइवर) चुनने के लिए दिखते हैं। बंद हो तो तभी पूछा जाता है जब रोल अलग-अलग तरीके से साइन इन करते हैं। हर व्यक्ति को रोल फिर भी उसके अपने फ़ोन या ईमेल से ही मिलता है।",
+ "The driver sees families’ phone numbers": "ड्राइवर को परिवारों के फ़ोन नंबर दिखें",
+ "Beside each child on a running trip in the driver’s app: the parents who get the school’s messages, with their number to call. The attendant sees them too. Off: no number reaches the driver’s phone.": "चलती ट्रिप में ड्राइवर के ऐप में हर बच्चे के साथ: स्कूल के मैसेज पाने वाले पैरेंट्स और कॉल करने के लिए उनका नंबर। अटेंडेंट को भी दिखते हैं। बंद होने पर कोई नंबर ड्राइवर के फ़ोन तक नहीं जाता।",
  "The driver marks children on and off the bus": "ड्राइवर बच्चों का बस में चढ़ना और उतरना मार्क करे",
  "On, Off and Absent beside each child in the driver’s app, and a message to the child’s family each time. Off: the driver and the attendant see only the list of children at each stop.": "ड्राइवर के ऐप में हर बच्चे के सामने चढ़े, उतरे और एब्सेंट के बटन, और हर बार बच्चे के परिवार को मैसेज। बंद होने पर ड्राइवर और अटेंडेंट को सिर्फ़ हर स्टॉप के बच्चों की लिस्ट दिखती है।",
  "Your school does not mark children on and off the bus.": "आपका स्कूल बच्चों का बस में चढ़ना और उतरना मार्क नहीं करता।"

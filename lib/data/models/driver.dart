@@ -88,10 +88,15 @@ class DriverStop {
 }
 
 class Rider {
-  const Rider({required this.id, required this.name, required this.className, this.way = 'both'});
+  const Rider({required this.id, required this.name, required this.className, this.way = 'both', this.calls = const []});
 
-  factory Rider.fromJson(Map<String, dynamic> j) =>
-      Rider(id: j['id'] as String, name: j['name'] as String? ?? '', className: j['className'] as String? ?? '', way: j['way'] as String? ?? 'both');
+  factory Rider.fromJson(Map<String, dynamic> j) => Rider(
+    id: j['id'] as String,
+    name: j['name'] as String? ?? '',
+    className: j['className'] as String? ?? '',
+    way: j['way'] as String? ?? 'both',
+    calls: [for (final c in (j['calls'] as List? ?? const [])) (name: '${(c as Map)['name']}', phone: '${c['phone']}')],
+  );
 
   final String id;
   final String name;
@@ -99,6 +104,9 @@ class Rider {
 
   /// Picked up here ('to'), dropped here ('from'), or both.
   final String way;
+
+  /// Whom to call about them: only where the school lets its bus crew see families' numbers.
+  final List<({String name, String phone})> calls;
 
   /// Whether this rider is on a trip that goes [tripWay].
   bool rides(String tripWay) => way == 'both' || way == tripWay;

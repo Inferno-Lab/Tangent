@@ -9,11 +9,11 @@ import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
-import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/page.dart';
+import 'package:tangent/core/widgets/route_map.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/campus.dart';
@@ -85,7 +85,15 @@ class TransportView extends GetView<TransportController> {
                   top: 0,
                   height: mapH,
                   // The map is light in every look.
-                  child: BarsOver(ink: AppColors.light.ink, child: _RouteMap(route: route, scale: scale)),
+                  child: BarsOver(
+                    ink: AppColors.light.ink,
+                    child: RouteMap(
+                      label: 'transport.map_label'.trp({'route': route.routeName}),
+                      stops: [for (final s in route.stops) MapStop(name: s.name, time: s.time, reached: s.reached, mine: s.isMine)],
+                      progress: route.progress,
+                      bus: const _BusBubble(),
+                    ),
+                  ),
                 ),
                 Positioned(
                   left: 16,
@@ -137,153 +145,6 @@ class TransportView extends GetView<TransportController> {
       );
     });
   }
-}
-
-class _RouteMap extends StatelessWidget {
-  const _RouteMap({required this.route, required this.scale});
-
-  final TransportInfo route;
-  final double scale;
-
-  static Path routePath() => Path()
-    ..moveTo(70, 60)
-    ..cubicTo(80, 160, 120, 250, 200, 300)
-    // SVG "S 300 340, 330 400": first control mirrors (120,250) about (200,300).
-    ..cubicTo(280, 350, 300, 340, 330, 400);
-
-  @override
-  Widget build(BuildContext context) {
-    final metric = routePath().computeMetrics().first;
-    final progress = route.progress.clamp(0.0, 1.0);
-    final bus = metric.getTangentForOffset(metric.length * progress)!.position * scale;
-    return Semantics(
-      label: 'transport.map_label'.trp({'route': route.routeName}),
-      image: true,
-      child: ClipRect(
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _MapPainter(route: route, scale: scale),
-              ),
-            ),
-            Positioned(left: bus.dx - 32, top: bus.dy - 32, child: const _BusBubble()),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MapPainter extends CustomPainter {
-  _MapPainter({required this.route, required this.scale});
-
-  final TransportInfo route;
-  final double scale;
-
-  /// How far along the route each stop is: by its time, or evenly where a stop has no time yet.
-  static List<double> _along(List<BusStop> stops) {
-    final at = [
-      for (final s in stops)
-        if (RegExp(r'^\d{1,2}:\d{2}$').hasMatch(s.time)) minutesOf(s.time),
-    ];
-    final span = at.isEmpty ? 0 : at.last - at.first;
-    return [
-      for (var i = 0; i < stops.length; i++)
-        at.length == stops.length && span > 0 ? ((at[i] - at.first) / span).clamp(0, 1) : i / math.max(1, stops.length - 1),
-    ];
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas
-      ..drawRect(Offset.zero & size, Paint()..color = AppColors.light.chalk)
-      ..save()
-      ..scale(scale);
-    Paint road(Color color, double width) => Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width;
-    final paper = AppColors.light.paper;
-    canvas
-      ..drawPath(
-        Path()
-          ..moveTo(-10, 120)
-          ..cubicTo(80, 140, 160, 90, 400, 110),
-        road(paper, 18),
-      )
-      ..drawPath(
-        Path()
-          ..moveTo(60, -10)
-          ..cubicTo(80, 160, 40, 300, 90, 480),
-        road(paper, 14),
-      )
-      ..drawPath(
-        Path()
-          ..moveTo(-10, 330)
-          ..cubicTo(120, 300, 260, 360, 400, 320),
-        road(paper, 22),
-      )
-      ..drawPath(
-        Path()
-          ..moveTo(250, -10)
-          ..cubicTo(230, 120, 300, 240, 280, 480),
-        road(paper, 12),
-      )
-      ..drawRect(const Rect.fromLTWH(150, 180, 70, 60), Paint()..color = Color.lerp(AppColors.ok, AppColors.light.chalk, .85)!)
-      ..drawRect(const Rect.fromLTWH(300, 380, 60, 50), Paint()..color = Color.lerp(AppColors.ok, AppColors.light.chalk, .85)!)
-      ..drawPath(
-        Path()
-          ..moveTo(-10, 410)
-          ..cubicTo(60, 400, 120, 440, 180, 430),
-        road(Color.lerp(AppColors.subject('maths').fill, AppColors.light.paper, .75)!, 16),
-      );
-
-    final ink = AppColors.light.ink;
-    final path = _RouteMap.routePath();
-    final metric = path.computeMetrics().first;
-    final progress = route.progress.clamp(0.0, 1.0);
-    canvas
-      ..drawPath(path, road(ink, 5)..strokeCap = StrokeCap.round)
-      ..drawPath(metric.extractPath(0, metric.length * progress), road(AppColors.mari, 5)..strokeCap = StrokeCap.round);
-
-    final stops = route.stops;
-    if (stops.isNotEmpty) {
-      final along = _along(stops);
-      final next = stops.indexWhere((s) => !s.reached);
-      for (var i = 0; i < stops.length; i++) {
-        final at = metric.getTangentForOffset(metric.length * along[i])!.position;
-        final last = i == stops.length - 1;
-        if (stops[i].isMine) {
-          canvas
-            ..drawCircle(at, 9, Paint()..color = AppColors.mari)
-            ..drawCircle(at, 9, road(ink, 3));
-        } else if (stops[i].reached) {
-          canvas.drawCircle(at, 7, Paint()..color = ink);
-        } else {
-          canvas
-            ..drawCircle(at, 7, Paint()..color = paper)
-            ..drawCircle(at, 7, road(ink, i == next ? 3 : 2));
-        }
-        if (i == 0 || last) {
-          final label = TextPainter(
-            text: TextSpan(
-              text: stops[i].name,
-              style: AppText.tiny(color: AppColors.light.ink2),
-            ),
-            textDirection: TextDirection.ltr,
-          )..layout();
-          // First label sits down-right of its stop (up-right ran under the top pill), last label below-left.
-          final o = i == 0 ? at + const Offset(14, 22) : at + Offset(-48, 25 - label.height * .8);
-          label.paint(canvas, o);
-        }
-      }
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_MapPainter old) => old.route != route || old.scale != scale;
 }
 
 class _BusBubble extends StatefulWidget {

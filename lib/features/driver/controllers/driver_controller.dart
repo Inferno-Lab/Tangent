@@ -12,6 +12,7 @@ import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/driver.dart';
 import 'package:tangent/data/repositories/driver_repository.dart';
 import 'package:tangent/core/utils/clock.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// The bus driver's day: start a trip, the phone shares where the bus is until it ends, each child is marked on and off.
 class DriverController extends GetxController with Loadable {
@@ -68,6 +69,8 @@ class DriverController extends GetxController with Loadable {
 
   String? markOf(DriverRoute route, String tripId, String studentId) =>
       route.marks.where((m) => m.tripId == tripId && m.studentId == studentId).firstOrNull?.event;
+
+  Future<void> call(String phone) => launchUrl(Uri(scheme: 'tel', path: phone));
 
   Future<void> start(DriverRoute route) => _act(() async {
     await _repo.start(routeId: route.id, kind: sessionNow(route).key);
