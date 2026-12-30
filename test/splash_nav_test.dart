@@ -1,10 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-// ignore: depend_on_referenced_packages, it comes with cached_network_image
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tangent/app.dart';
@@ -136,11 +133,9 @@ void main() {
       await end(tester);
     });
 
-    // The phone's own copies need a database there is none of in a test: these keep theirs in a file.
     void copies() {
       HttpOverrides.global = null;
-      final dir = Directory.systemTemp.createTempSync('splash');
-      CachedNetworkImageProvider.defaultCacheManager = CacheManager(Config('splash', repo: JsonCacheInfoRepository.withFile(File('${dir.path}/copies.json'))));
+      keepPicturesInFiles();
     }
 
     // Its drawing is looked at on a phone: a test cannot unpack a picture it fetched.

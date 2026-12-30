@@ -6,8 +6,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+// ignore: depend_on_referenced_packages, the cache cached_network_image brings with it
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -60,6 +63,20 @@ Future<void> bootApp() async {
     const MethodChannel('plugins.flutter.io/path_provider'),
     (_) async => Directory.systemTemp.path,
   );
+  keepPicturesInFiles();
+  // A phone that lets the app read where it is, by the school's gate (the driver's trip, a staff check-in).
+  const gps = {'latitude': 18.5074, 'longitude': 73.8077, 'accuracy': 5.0};
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+    ..setMockMethodCallHandler(const MethodChannel('flutter.baseflow.com/geolocator'), (call) async => switch (call.method) {
+          'checkPermission' || 'requestPermission' => 2,
+          'isLocationServiceEnabled' => true,
+          'getCurrentPosition' || 'getLastKnownPosition' => {...gps, 'timestamp': DateTime.now().millisecondsSinceEpoch},
+          _ => null,
+        })
+    ..setMockStreamHandler(
+      const EventChannel('flutter.baseflow.com/geolocator_updates'),
+      MockStreamHandler.inline(onListen: (_, sink) => sink.success({...gps, 'timestamp': DateTime.now().millisecondsSinceEpoch})),
+    );
   Get.reset();
   Get.testMode = true;
 
@@ -69,6 +86,15 @@ Future<void> bootApp() async {
     ..put<ThemeService>(ThemeService(storage)..load(), permanent: true)
     ..put<AuthService>(AuthService(storage), permanent: true)
     ..put<SessionBus>(SessionBus(), permanent: true);
+}
+
+/// A phone keeps the pictures it fetched in a database there is none of in a test: whichever test drew one first failed. Here
+/// they are kept in a file.
+void keepPicturesInFiles() {
+  final dir = Directory.systemTemp.createTempSync('pictures');
+  CachedNetworkImageProvider.defaultCacheManager = CacheManager(
+    Config('pictures', repo: JsonCacheInfoRepository.withFile(File('${dir.path}/copies.json'))),
+  );
 }
 
 /// The app's services and its Remote repositories, talking to the school; [wrap] stands between them, for a test that needs the
