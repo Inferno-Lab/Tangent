@@ -63,7 +63,8 @@ export function Dialog({ title, tag, dark, onClose, shake, width, children }: Di
     const first = ref.current?.querySelector<HTMLElement>('input,textarea,button:not(.xb),[tabindex="0"]');
     first?.focus();
     const key = (e: KeyboardEvent) => {
-      if (!ref.current || ref.current.closest('[data-leaving]')) return;
+      // A dialog over this one takes the keys: Escape closes it, not both.
+      if (!ref.current || ref.current.closest('[data-leaving]') || [...document.querySelectorAll('.mod:not([data-leaving])')].at(-1) !== ref.current.parentElement) return;
       // A popup opened from the dialog (a dropdown, a calendar) takes Escape first.
       if (e.key === 'Escape' && !e.defaultPrevented) close.current();
       if (e.key === 'Tab') trapTab(e, ref.current);
