@@ -162,7 +162,8 @@ class _ShellViewState extends State<ShellView> {
 Map<String, (DockItem, Widget)> _tabsFor(bool teacher, {bool driver = false}) => {
   'home': (
     const DockItem(icon: PhosphorIconsRegular.house, activeIcon: PhosphorIconsBold.house, label: 'nav.home'),
-    driver ? const DriverView() : teacher ? const TeacherHomeView() : const DashboardView(),
+    // The map; without a Trips tab of their own the driver still starts and ends the trips here.
+    driver ? DriverView(map: SchoolConfig.dock.contains('trips')) : teacher ? const TeacherHomeView() : const DashboardView(),
   ),
   'trips': (const DockItem(icon: PhosphorIconsRegular.steeringWheel, activeIcon: PhosphorIconsBold.steeringWheel, label: 'nav.trips'), const DriverView()),
   'academics': (
