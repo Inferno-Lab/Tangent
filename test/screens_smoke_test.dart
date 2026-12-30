@@ -71,6 +71,9 @@ void main() {
           for (final refused in ['errors.forbidden_title', 'errors.unavailable_title']) {
             if (find.text(refused.tr).evaluate().isNotEmpty) throw TestFailure('$where shows "${refused.tr}" to a ${role.name}');
           }
+          // Room kept for something that never comes: a driver's profile held 192 px for figures only the other roles have.
+          final kept = tester.widgetList<SizedBox>(find.byWidgetPredicate((w) => w is SizedBox && w.child == null && (w.height ?? 0) > 100 && w.height!.isFinite));
+          if (kept.isNotEmpty) throw TestFailure('$where keeps ${kept.first.height} px empty for a ${role.name}');
         }
 
         await _settle(tester);
