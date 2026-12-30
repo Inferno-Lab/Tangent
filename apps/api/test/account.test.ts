@@ -104,6 +104,32 @@ describe('each role signs in to the app as the console sets', () => {
     await h.schoolSql('update users set email = null where phone = $1', [parentPhone()]);
   });
 
+  it('finds a parent by the email the school has for them, though their login was made with the phone', async () => {
+    await h.setSettings({ 'app.signIn': {} });
+    const email = 'On.Record@example.org';
+    const [was] = await h.schoolSql('select g.id, g.email from guardians g join users u on u.id = g.user_id where u.phone = $1', [parentPhone()]);
+    const [other] = await h.schoolSql("select g.id, g.email from guardians g join users u on u.id = g.user_id where u.phone <> $1 and u.kind = 'guardian' limit 1", [parentPhone()]);
+    try {
+      await h.schoolSql('update guardians set email = $2 where id = $1', [was.id, email]);
+      const r = await parentLogin(email.toLowerCase());
+      expect(r.json.step, r.text).toBe('done');
+      // "Forgot it?" sends its code to their phone, never to an address nobody has confirmed.
+      const reset = (await h.call('POST', '/v1/auth/reset/start', { body: { identifier: email } })).json;
+      expect(reset.channel).toBe('sms');
+      await h.setSettings({ 'app.signIn': { parent: { with: 'phone' } } });
+      expect((await parentLogin(email)).status, 'only where the role may use email').toBe(401);
+      await h.setSettings({ 'app.signIn': {} });
+      await h.schoolSql('update guardians set email = $2 where id = $1', [other.id, email]);
+      expect((await parentLogin(email)).status, 'an email two parents share is nobody’s').toBe(401);
+      await h.schoolSql('update guardians set email = $2 where id = $1', [was.id, h.people.classTeacher.email]);
+      const own = (await parentLogin(h.people.classTeacher.email)).json.tokens.user.id;
+      expect(own, 'a login’s own email stays its own').toBe(await h.userId(h.people.classTeacher.email));
+    } finally {
+      await h.schoolSql('update guardians set email = $2 where id = $1', [was.id, was.email]);
+      await h.schoolSql('update guardians set email = $2 where id = $1', [other.id, other.email]);
+    }
+  });
+
   it('sends a code instead of the password only where the role may use one', async () => {
     await h.setSettings({ 'app.signIn': {} });
     const before = await h.lastMessage(parentPhone());
