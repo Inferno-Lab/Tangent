@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DEFAULT_TRIP_SESSIONS, RIDER_WAYS, addDays, itemName, type BusRouteRow, type ListItem, type RiderInput, type RiderRow, type StopInput, type TransportDocType, type TripSession } from '@tangent/contracts';
+import { DEFAULT_TRIP_SESSIONS, RIDER_WAYS, addDays, itemName, type BusRouteRow, type ListItem, type RiderInput, type RiderRow, type StopInput, type TransportDocType, type TransportView, type TripSession } from '@tangent/contracts';
 import { Checkbox, DateField, Dialog, Field, MonthField, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
@@ -8,6 +8,7 @@ import { AddBtn, Ico, problem, stamp, useCountry, useSetting } from '../../app/k
 import { useHas } from '../../app/parts';
 import { usePageTabs } from '../../app/tabs';
 import { useShellChrome } from '../../app/Layout';
+import { BusMap } from './BusMap';
 import { choices } from '../students/StudentRecord';
 import { currencySymbol, fmtMoney, schoolToday } from '@tangent/contracts';
 
@@ -37,8 +38,16 @@ export function TransportPage() {
   const monthly = useSetting<string>('transport.feePer', 'bill') === 'month';
   const slabs = useSetting<{ key: string; name: string }[]>('transport.slabs', []);
   const view = useQuery({ queryKey: ['transport'], queryFn: app.api.transport.view, refetchInterval: 30_000 });
+  const has = useHas();
+  // The buses move here as they drive; the reload every half minute stands in while the live line is down.
+  const live = useSetting<boolean>('transport.officeLive', true) && has('transport.liveBus');
+  useEffect(() => (live ? app.api.transport.live(({ type, data }) => {
+    if (type !== 'bus.position' || !data) return void qc.invalidateQueries({ queryKey: ['transport'] });
+    const { routeId, ...bus } = data as { routeId: string } & NonNullable<BusRouteRow['bus']>;
+    qc.setQueryData<TransportView>(['transport'], (v) => v && { ...v, routes: v.routes.map((r) => (r.id === routeId ? { ...r, bus } : r)) });
+  }) : undefined), [app.api, live, qc]);
   const canWrite = app.user.permissions.includes('transport.write');
-  const canRoute = useHas()('transport.routes') && canWrite;
+  const canRoute = has('transport.routes') && canWrite;
   const v = view.data;
   const done = (m: string) => { setEdit(null); void qc.invalidateQueries({ queryKey: ['transport'] }); say(m); };
   return (
@@ -58,9 +67,9 @@ export function TransportPage() {
           {[
             { label: tr('admin.transport_page.routes'), value: v.routes.length, note: tr('admin.transport_page.stops', { p0: v.routes.reduce((n, r) => n + r.stops.length, 0) }), tone: 'v' },
             { label: tr('admin.transport_page.riders'), value: v.riders.filter((r) => r.routeId).length, note: tr('admin.transport_page.of_students', { length: v.riders.length }), tone: 'a' },
-            { label: tr('admin.transport_page.buses_live_now'), value: v.routes.filter((r) => r.bus && isLive(r.bus.at)).length, note: tr('admin.transport_page.sharing_their_position'), tone: 'g' },
-          ].map((t, i) => (
-            <div key={t.label} className={`tile t-${t.tone} s4 rise`} style={{ '--d': `${i * 0.05}s` } as React.CSSProperties}>
+            live && { label: tr('admin.transport_page.buses_live_now'), value: v.routes.filter((r) => r.bus && isLive(r.bus.at)).length, note: tr('admin.transport_page.sharing_their_position'), tone: 'g' },
+          ].filter((t) => !!t).map((t, i) => (
+            <div key={t.label} className={`tile t-${t.tone} ${live ? 's4' : 's6'} rise`} style={{ '--d': `${i * 0.05}s` } as React.CSSProperties}>
               <span className="lbl">{t.label}</span>
               <div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{t.value}</div>
               <div style={{ opacity: 0.75, font: '600 13px var(--fb)' }}>{t.note}</div>
@@ -93,7 +102,7 @@ export function TransportPage() {
           </section>
         )}
         {tab === 'riders' && <Riders routes={v.routes} riders={v.riders} canWrite={canWrite} say={say} />}
-        {tab === 'live' && <Live routes={v.routes} />}
+        {tab === 'live' && <Live routes={v.routes} live={live} />}
       </>)}
     </Page>
   );
@@ -235,7 +244,7 @@ function RouteDialog({ route, maps, onClose, onDone }: { route: BusRouteRow | nu
 
 
 /** Today on every route: which trip runs, where the bus was last seen, who got on and off, and any delay the driver reported. */
-function Live({ routes }: { routes: BusRouteRow[] }) {
+function Live({ routes, live }: { routes: BusRouteRow[]; live: boolean }) {
   const marks = useSetting<boolean>('transport.crewMarks', true);
   return (
     <section className="cards" data-even="">
@@ -245,10 +254,9 @@ function Live({ routes }: { routes: BusRouteRow[] }) {
           <Card key={r.id} title={r.name} chip={<span className={`chip ${running ? 'g' : ''}`}>{running ? tr('admin.transport_page.trip_running', { p0: running.name }) : r.trips.length ? tr('admin.transport_page.no_trip_running') : tr('admin.transport_page.not_out_today')}</span>}>
             <div className="kv">{tr('admin.transport_page.bus')}<b>{r.vehicle || '–'}</b></div>
             <div className="kv">{tr('admin.transport_page.driver')}<b>{r.driverName || tr('admin.transport_page.none_chosen')}</b></div>
-            <div className="kv">{tr('admin.transport_page.last_seen')}<b>{r.bus ? `${stamp(r.bus.at)}${isLive(r.bus.at) ? tr('admin.transport_page.live_2') : ''}` : tr('admin.transport_page.not_yet_today')}</b></div>
-            {/* A school with no maps connection still sees where its bus is: a link needs no key. */}
+            {live && <div className="kv">{tr('admin.transport_page.last_seen')}<b>{r.bus ? `${stamp(r.bus.at)}${isLive(r.bus.at) ? tr('admin.transport_page.live_2') : ''}` : tr('admin.transport_page.not_yet_today')}</b></div>}
             {r.bus && <div className="kv">{tr('admin.transport_page.where_it_is')}<b><a className="lnk" href={`https://www.google.com/maps/search/?api=1&query=${r.bus.lat},${r.bus.lng}`} target="_blank" rel="noreferrer">{tr('admin.transport_page.open_in_google_maps')}</a></b></div>}
-            <RouteMap id={r.id} at={r.bus?.at ?? ''} />
+            {live && <BusMap stops={r.stops} bus={r.bus && (running || isLive(r.bus.at)) ? r.bus : null} />}
             {!r.trips.length && <div style={{ marginTop: 8 }}><EmptyNote icon="route" title={tr('admin.transport_page.no_trips_today')} body={tr('admin.transport_page.the_driver_starts_each_trip')} /></div>}
             {r.trips.map((t) => (
               <div key={t.id} className="kv" style={{ alignItems: 'flex-start', gap: 12 }}>
@@ -280,14 +288,6 @@ function PlaceFind({ placed, onPick }: { placed: boolean; onPick: (p: { lat: num
       {!chosen && term.length >= 3 && found.data?.length === 0 && <EmptyNote icon="map" title={tr('admin.transport_page.nothing_found')} body={tr('admin.transport_page.try_the_street_address_or')} />}
     </div>
   );
-}
-
-/** The route's stops and the bus on the school's map; nothing without a maps connection. */
-function RouteMap({ id, at }: { id: string; at: string }) {
-  const app = useApp();
-  const q = useQuery({ queryKey: ['transport', 'map', id, at], queryFn: () => app.api.transport.map(id), staleTime: 60_000 });
-  if (!q.data?.url) return null;
-  return <img src={q.data.url} alt={tr('admin.transport_page.the_route_on_a_map')} loading="lazy" style={{ width: '100%', borderRadius: 12, marginTop: 8, display: 'block', background: 'var(--s2)' }} />;
 }
 
 /** Bills every rider of a route its fee as a Transport fee; billing twice under the same name adds nothing. */

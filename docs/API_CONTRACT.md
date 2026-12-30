@@ -196,4 +196,13 @@ own children. Every `files` entry is `{ id, name, url }`, `url` a short-lived ad
 
 **Payments.** `FeeRepository.pay` asks for an order (`POST /fees/:installmentId/order`), opens the provider's checkout that the school's payment provider in the Hub returned, and asks `GET /orders/:orderId` until it is settled (`fees.onlinePayment`). A school paid on its own UPI ID has no provider to answer: the family sends the payment's 12-digit number, the bill shows as being checked (it cannot be paid again meanwhile), and the receipt comes when the office confirms it.
 
-**The bus.** The driver's phone sends its position (`POST /driver/trips/:id/position`); families receive it on the live stream (`GET /v1/f/stream`) and `TransportRepository.forStudent` is the snapshot (route, stops, driver, the bus's ETA when it is live).
+**The bus.** The driver's phone sends its position over a WebSocket, `/v1/live`, and by `POST /driver/trips/:id/position` whenever that line is down (older apps always do). Families receive it on the live stream (`GET /v1/f/stream`), at most every 15 seconds, and `TransportRepository.forStudent` is the snapshot (route, stops, driver, the bus's ETA when it is live). The school's office has the same socket on Transport → Live bus and gets every move. Who sees the bus is two settings, `transport.families` and `transport.officeLive`; with neither, the position is not kept and the driver's phone does not share it.
+
+The first message on `/v1/live` says who is calling, within 10 seconds: `{ "type": "hello", "school", "token" }`, with `"watch": "buses"` for the office. Then:
+
+| Who | Sends | Gets |
+| --- | --- | --- |
+| the driver | `{ "type": "position", "trip", "lat", "lng" }` | `{ "type": "sent", "status" }`: what the same `POST` would have answered |
+| the office (`transport.read`) | nothing | `{ "type": "ready" }`, `{ "type": "bus.position", "data": { "routeId", "lat", "lng", "at" } }`, `{ "type": "bus.trip", "data" }` |
+
+A refusal closes the socket with 4000 + the HTTP status it stands for (4401: renew the token and come back; 4403: not theirs to see). The checks are the HTTP routes' own (`apps/api/src/school/live-socket.ts`).

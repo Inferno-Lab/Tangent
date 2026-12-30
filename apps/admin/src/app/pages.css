@@ -139,3 +139,12 @@
 .nest .plm-free{height:8px;border-radius:999px;background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 12px)}
 .nest .plm p{margin:0;font:500 13px/1.45 var(--fb);color:var(--ink2)}
 .nest .plm p.warn{color:var(--warn-i)}
+
+/* The street map of a bus (admin, Transport → Live bus): a place on it is where it is in every script, so left is left. */
+.nest .busmap{position:relative;overflow:hidden;border-radius:12px;margin-block:8px;background:var(--s2);isolation:isolate}
+.nest .busmap img{position:absolute;max-width:none;display:block}
+.nest .busmap .stop,.nest .busmap .bus{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%}
+.nest .busmap .stop{width:24px;height:24px;background:var(--s1);color:var(--ink);font:700 12px var(--fb);box-shadow:var(--sh2)}
+.nest .busmap .bus{width:40px;height:40px;background:var(--ink);color:var(--s1);box-shadow:0 0 0 4px color-mix(in srgb,var(--ink) 25%,transparent)}
+.nest .busmap .zoom{position:absolute;top:8px;inset-inline-end:8px;display:grid;gap:8px}
+.nest .busmap .credit{position:absolute;bottom:0;inset-inline-end:0;padding:4px 8px;background:var(--s1);color:var(--ink2);font:600 11px var(--fb);border-start-start-radius:12px}

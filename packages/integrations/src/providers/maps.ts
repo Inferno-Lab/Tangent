@@ -14,12 +14,6 @@ export const googleMaps: Adapter = {
       if (r.json?.status !== 'OK' || el?.status !== 'OK') throw new Error(`Google Maps: ${r.json?.error_message ?? el?.status ?? r.json?.status}`);
       return { meters: el.distance.value, minutes: Math.max(1, Math.round((el.duration_in_traffic ?? el.duration).value / 60)) };
     },
-    async staticMap(c, points) {
-      if (!points.length) return null;
-      const q = new URLSearchParams({ size: '640x320', scale: '2', key: c.secrets.apiKey! });
-      for (const p of points) q.append('markers', p.join(','));
-      return `https://maps.googleapis.com/maps/api/staticmap?${q}`;
-    },
     async geocode(c, query) {
       const r = await call(`https://maps.googleapis.com/maps/api/geocode/json?${new URLSearchParams({ address: query, key: c.secrets.apiKey! })}`);
       if (r.json?.status !== 'OK' && r.json?.status !== 'ZERO_RESULTS') throw new Error(`Google Maps: ${r.json?.error_message ?? r.json?.status}`);
@@ -29,9 +23,8 @@ export const googleMaps: Adapter = {
   async test(c) {
     try {
       const r = await googleMaps.maps!.eta(c, A, B);
-      // Each is an API of its own in Google Cloud: one left off fails only when someone places a stop or opens a route.
+      // Each is an API of its own in Google Cloud: one left off fails only when someone places a stop.
       await googleMaps.maps!.geocode(c, 'Shivajinagar, Pune').catch((e: Error) => { throw new Error(`Finding a place does not work (turn on the Geocoding API). ${e.message}`); });
-      await call((await googleMaps.maps!.staticMap(c, [A]))!).catch((e: Error) => { throw new Error(`Drawing a map does not work (turn on the Maps Static API). ${e.message}`); });
       return { ok: true, detail: `Shivajinagar to Swargate: ${r.minutes} minutes, ${(r.meters / 1000).toFixed(1)} km.` };
     } catch (e) {
       return { ok: false, detail: (e as Error).message };
@@ -46,11 +39,6 @@ export const mapbox: Adapter = {
       const route = r.json?.routes?.[0];
       if (!route) throw new Error(`Mapbox: ${r.json?.message ?? 'no route'}`);
       return { meters: Math.round(route.distance), minutes: Math.max(1, Math.round(route.duration / 60)) };
-    },
-    async staticMap(c, points) {
-      if (!points.length) return null;
-      const pins = points.map((p) => `pin-s(${p[1]},${p[0]})`).join(',');
-      return `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/${pins}/auto/640x320@2x?access_token=${c.secrets.accessToken}`;
     },
     async geocode(c, query) {
       const r = await call(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?limit=5&access_token=${c.secrets.accessToken}`);

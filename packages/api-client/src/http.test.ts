@@ -116,3 +116,53 @@ describe('createHttp', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('live', () => {
+  it('says who is calling, comes back when it drops, renews a sign-in that ran out, and stays closed when it is refused', async () => {
+    vi.useFakeTimers();
+    class Line {
+      static CONNECTING = 0;
+      static all: Line[] = [];
+      readyState = 1;
+      sent: string[] = [];
+      closed = false;
+      onopen?: () => void; onmessage?: (e: { data: string }) => void; onclose?: (e: { code: number }) => Promise<void>;
+      constructor(readonly to: URL) { Line.all.push(this); }
+      send(m: string) { this.sent.push(m); }
+      close() { this.closed = true; }
+    }
+    vi.stubGlobal('WebSocket', Line);
+    vi.stubGlobal('location', { href: 'https://school.test/s/greenfield/transport' });
+    try {
+      const s = setup(() => json(200, { accessToken: 'new', refreshToken: 'r2' }));
+      const got: unknown[] = [];
+      const stop = s.http.live('/v1/live', { watch: 'buses' }, (m) => got.push(m));
+      const last = () => Line.all.at(-1)!;
+      const drop = async (code: number, ms: number) => { await last().onclose!({ code }); await vi.advanceTimersByTimeAsync(ms); };
+      last().onopen!();
+      expect([String(last().to), JSON.parse(last().sent[0]!)]).toEqual(['ws://api.test/v1/live', { type: 'hello', school: 'greenfield', token: 'old', watch: 'buses' }]);
+      last().onmessage!({ data: '{"type":"ready"}' });
+      expect(got).toEqual([{ type: 'ready' }]);
+      // Each try waits longer than the one before, until something is heard again.
+      await drop(1006, 2000);
+      expect(Line.all).toHaveLength(2);
+      await drop(1006, 2000);
+      expect(Line.all).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(Line.all).toHaveLength(3);
+      await drop(4401, 8000);
+      last().onopen!();
+      expect(JSON.parse(last().sent[0]!).token).toBe('new');
+      await drop(4403, 120_000);
+      expect(Line.all).toHaveLength(4);
+      stop();
+      expect(last().closed).toBe(true);
+      // Left while it was still connecting: it closes as it opens, and says nothing.
+      const leave = s.http.live('/v1/live', {}, () => undefined);
+      last().readyState = Line.CONNECTING;
+      leave();
+      last().onopen!();
+      expect([last().closed, last().sent]).toEqual([true, []]);
+    } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
+  });
+});

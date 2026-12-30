@@ -10,6 +10,8 @@ export interface LiveEvent {
 
 type Sub = { userId: string; send: (e: LiveEvent) => void; end: () => void };
 const CHANNEL = 'tangent_live';
+/** Who watches every bus from the office (live-socket.ts); no person's id looks like it. */
+export const BUS_OFFICE = 'office:buses';
 
 /**
  * Live updates (chat, typing, read receipts, notifications, the bus) through Postgres LISTEN/NOTIFY on each school's own

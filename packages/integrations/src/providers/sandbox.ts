@@ -71,7 +71,6 @@ export const sandbox: Adapter = {
       const meters = Math.round(6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 1.33);
       return { meters, minutes: Math.max(1, Math.round(meters / 300)) };
     },
-    async staticMap() { return null; },
     // The test track has no map data: a stop is placed once a real maps connection is set up.
     async geocode() { return []; },
   },

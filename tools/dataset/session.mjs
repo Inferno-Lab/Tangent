@@ -201,6 +201,8 @@ export async function liveToken(key) {
  * and every token refresh is answered with the key's live token (the console's for a console address).
  */
 export async function signInContext(ctx, ...keys) {
+  // The street map's pictures are for people: OpenStreetMap does not serve robots, and a check never waits on another's server.
+  await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
   await ctx.addInitScript((kv) => { try { for (const [k, v] of kv) localStorage.setItem(k, v); } catch {} }, keys.map(([k, v]) => [k, v]));
   const console_ = keys.find((k) => k[0] === 'tangent.console'), admin = keys.find((k) => k[0] !== 'tangent.console');
   await ctx.route(/\/auth\/refresh$/, async (r) => {

@@ -19,6 +19,7 @@ import { FamilyService } from './school/family.service.js';
 import { LearningService } from './school/learning.service.js';
 import { LearningController, OfficeController, PeopleController } from './school/modules.controllers.js';
 import { OfficeService } from './school/office.service.js';
+import { LiveSocket } from './school/live-socket.js';
 import { StreamService } from './school/stream.service.js';
 import { ChatService } from './school/chat.service.js';
 import { NoticesService } from './school/notices.service.js';
@@ -110,7 +111,7 @@ export class AppModule {
         { provide: POOLS, useValue: pools },
         { provide: OWNS, useValue: !shared },
         Shutdown,
-        TenantService, AuthService, AuditService, Messenger, SettingsService, StudentsService, AttendanceService, FeesService, ApprovalsService, TimetableService, DashboardService, MetricsService, LearningService, PeopleService, OfficeService, FamilyService, StreamService, ChatService, NoticesService, SweepService, ErrorReports, SetupService, MovingInService,
+        TenantService, AuthService, AuditService, Messenger, SettingsService, StudentsService, AttendanceService, FeesService, ApprovalsService, TimetableService, DashboardService, MetricsService, LearningService, PeopleService, OfficeService, FamilyService, StreamService, LiveSocket, ChatService, NoticesService, SweepService, ErrorReports, SetupService, MovingInService,
         HubService, FilesService, PaymentsService, DocumentsService, LibraryService, FormsService, PhotoZipService, CardBatches, ReportSchedules, TransportService, GalleryService, YearService,
         StaffTimeService, ServiceBookService, PayrollService, DiaryService, SyllabusService, DailyService, ProgressService, HealthService, DaycareService, MenuService, StockService, InspectionService, FollowupsService, CommitteeService, BranchesService, EventResultsService, CorrectionsService, MeetingsService, VisitorsService, CertificatesService, YearResultsService, OptionsService, BirthdaysService,
         // Order matters: find the school, then the person, then what they may do.
