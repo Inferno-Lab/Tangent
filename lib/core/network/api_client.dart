@@ -200,6 +200,15 @@ class ApiClient {
     throw const AppException('errors.network');
   }
 
+  /// Opens the school's live line (a WebSocket) and says who is calling: in the first message, since an address is logged.
+  Future<WebSocket> openLive() async {
+    if (_base.isEmpty || _school.isEmpty) throw const AppException('errors.remote_unconfigured');
+    final ws = await WebSocket.connect('${_base.replaceFirst('http', 'ws')}/v1/live', customClient: appHttpClient(timeout: _timeout)).timeout(_timeout);
+    return ws
+      ..pingInterval = const Duration(seconds: 20)
+      ..add(jsonEncode({'type': 'hello', 'school': _school, 'token': _storage.read<String>(StorageKeys.accessToken) ?? ''}));
+  }
+
   Uri _uri(String path, Map<String, dynamic>? query) {
     final full = path.startsWith('/v1/') ? path : '/v1/f$path';
     final q = {

@@ -260,8 +260,11 @@ abstract final class SchoolConfig {
     if (!_s('health.familiesAsk', true) && _s<List<dynamic>>('health.families', const ['notes']).isEmpty) 'health',
   ];
 
-  /// What families (and teachers) see of the bus: `live`, `route` or `none` (its office follows it on the web whatever is chosen).
+  /// What families (and teachers) see of the bus: `live`, `route` or `none` (its office's own view is [busShared]'s).
   static String get busShown => _s('transport.families', 'live');
+
+  /// Whether anyone may see where the bus is: families, or the office on the web. If not, the driver's phone does not share it.
+  static bool get busShared => busShown == 'live' || _s('transport.officeLive', true);
 
   /// Whether the driver and the attendant mark each child on, off or absent; without it they see only who is at each stop.
   static bool get crewMarks => _s('transport.crewMarks', true);

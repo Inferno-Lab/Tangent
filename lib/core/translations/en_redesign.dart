@@ -1312,6 +1312,8 @@ const enRedesign = <String, String>{
   'driver.mark_absent': 'Did not come',
   'driver.started_office': 'Trip started. The school office can see the bus now.',
   'driver.end_body_office': 'The bus stops sharing where it is.',
+  'driver.started_none': 'Trip started.',
+  'driver.end_body_none': 'The trip is marked as finished.',
   'driver.no_location_office': 'Location is off, so the school office cannot see the bus. Turn it on in the phone’s settings.',
   'driver.late_send_office': 'Tell the office',
   'driver.late_sent_office': 'The office was told.',

@@ -21,6 +21,7 @@ class DriverController extends GetxController with Loadable {
   StreamSubscription<Position>? _gps;
   DateTime _sent = DateTime(2000);
   bool _asking = false;
+  bool _sending = false;
   String? _refused;
 
   DriverRepository get _repo => Get.find<DriverRepository>();
@@ -28,14 +29,15 @@ class DriverController extends GetxController with Loadable {
   @override
   void onClose() {
     unawaited(_gps?.cancel());
+    if (_gps != null) _repo.hangUp();
     super.onClose();
   }
 
   /// Trips are the school's live bus (console: the plan's Live bus tracking): without it the driver has no trips to run here.
   bool get off => !SchoolConfig.hasFeature('transport.liveBus');
 
-  /// Who hears about the bus, in the words the driver reads: the office alone where families see nothing of it.
-  String get _where => SchoolConfig.busShown == 'live' ? '' : '_office';
+  /// Who hears about the bus, in the words the driver reads: the office alone where families see nothing of it, or nobody.
+  String get _where => SchoolConfig.busShown == 'live' ? '' : (SchoolConfig.busShared ? '_office' : '_none');
   String get _late => SchoolConfig.busShown == 'none' ? '_office' : '';
   String get endBody => 'driver.end_body$_where';
   String get lateSend => 'driver.late_send$_late';
@@ -82,6 +84,7 @@ class DriverController extends GetxController with Loadable {
     await _repo.end(tripId);
     await _gps?.cancel();
     _gps = null;
+    _repo.hangUp();
     await load();
   }, 'driver.ended');
 
@@ -95,11 +98,12 @@ class DriverController extends GetxController with Loadable {
     await load();
   }, 'driver.late_sent$_late');
 
-  /// Sends the bus's position at most every 20 seconds while the trip runs. Without permission the trip still runs; families
+  /// Sends the bus's position while the trip runs: at most every 5 seconds over the live line, every 20 as ordinary calls,
+  /// and not at all where the school lets nobody see it. Without permission the trip still runs; families
   /// then see the bus from its tracker, or not at all, and the driver is told.
   Future<void> _share(String tripId) async {
     // Every reload comes here, also while the phone's question is open: asked twice at once, Android answers neither.
-    if (_gps != null || _asking) return;
+    if (_gps != null || _asking || !SchoolConfig.busShared) return;
     _asking = true;
     try {
       final told = _refused == tripId;
@@ -117,9 +121,10 @@ class DriverController extends GetxController with Loadable {
     // The trip may have ended while the question was open.
     if (!routes.any((r) => r.running?.id == tripId)) return;
     _gps = Geolocator.getPositionStream(locationSettings: _whileDriving()).listen((p) {
-      if (Clock.now().difference(_sent) < const Duration(seconds: 20)) return;
+      if (_sending || Clock.now().difference(_sent) < Duration(seconds: _repo.live ? 5 : 20)) return;
       _sent = Clock.now();
-      unawaited(_repo.position(tripId, lat: p.latitude, lng: p.longitude).catchError((Object _) {}));
+      _sending = true;
+      unawaited(_repo.position(tripId, lat: p.latitude, lng: p.longitude).catchError((Object _) {}).whenComplete(() => _sending = false));
     });
   }
 
