@@ -205,4 +205,4 @@ The first message on `/v1/live` says who is calling, within 10 seconds: `{ "type
 | the driver | `{ "type": "position", "trip", "lat", "lng" }` | `{ "type": "sent", "status" }`: what the same `POST` would have answered |
 | the office (`transport.read`) | nothing | `{ "type": "ready" }`, `{ "type": "bus.position", "data": { "routeId", "lat", "lng", "at" } }`, `{ "type": "bus.trip", "data" }` |
 
-A refusal closes the socket with 4000 + the HTTP status it stands for (4401: renew the token and come back; 4403: not theirs to see). The checks are the HTTP routes' own (`apps/api/src/school/live-socket.ts`).
+A refusal is `{ "type": "refused", "status" }`, the HTTP status it stands for (401: renew the token and come back; 403: not theirs to see), and the socket closes with 4000 + that status. Go by the message: a proxy in front may drop the closing code, as Render's does. The checks are the HTTP routes' own (`apps/api/src/school/live-socket.ts`).

@@ -37,7 +37,13 @@ async function socket(first?: object) {
   if (first) s.send({ type: 'hello', school: h.slug, ...first });
   return s;
 }
-const refused = async (first: object) => { const s = await socket(first); await until(() => !!s.code); return s.code; };
+const refused = async (first: object) => {
+  const s = await socket(first);
+  await until(() => !!s.code);
+  // Said as a message too: a proxy in front may drop the closing code.
+  expect(s.got.at(-1)).toEqual({ type: 'refused', status: s.code - 4000 });
+  return s.code;
+};
 /** What one person's app is sent on its live stream while `run` runs. */
 async function hears(userId: string, run: () => Promise<unknown>): Promise<LiveEvent[]> {
   const got: LiveEvent[] = [];

@@ -157,6 +157,17 @@ describe('live', () => {
       expect(Line.all).toHaveLength(4);
       stop();
       expect(last().closed).toBe(true);
+      // Tangent's own host passes messages on and drops the code a socket is closed with: the refusal comes as a message first.
+      const stopped = s.http.live('/v1/live', {}, (m) => got.push(m));
+      last().onmessage!({ data: '{"type":"refused","status":401}' });
+      expect(last().closed).toBe(true);
+      await last().onclose!({ code: 1006 });
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(Line.all).toHaveLength(6);
+      last().onmessage!({ data: '{"type":"refused","status":403}' });
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect([Line.all.length, got.length]).toEqual([6, 1]);
+      stopped();
       // Left while it was still connecting: it closes as it opens, and says nothing.
       const leave = s.http.live('/v1/live', {}, () => undefined);
       last().readyState = Line.CONNECTING;

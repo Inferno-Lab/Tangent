@@ -28,7 +28,8 @@ const Message = z.discriminatedUnion('type', [
  * The live bus over one WebSocket, `/v1/live`: the driver's phone sends where the bus is, the office's page is sent every move.
  * The first message says who it is (a browser cannot send headers with a WebSocket, and a token in the address would be logged).
  * What is asked of it goes through the same routes as every other call, inside the server, so who may do what (school, session,
- * permission, module, limits) is decided in one place. It closes with 4000 + the route's refusal: 4401 sign in again, 4403 not yours.
+ * permission, module, limits) is decided in one place. A refusal is a message with the route's status (401 sign in again, 403 not
+ * yours), then the socket closes with 4000 + it: a proxy in front may drop the closing and its code (Render's does).
  */
 @Injectable()
 export class LiveSocket implements OnModuleInit, OnModuleDestroy {
@@ -62,8 +63,8 @@ export class LiveSocket implements OnModuleInit, OnModuleDestroy {
     let turn = Promise.resolve();
     let alive = true;
     let last = Date.now();
-    const refuse = (status: number) => ws.close(4000 + status);
     const say = (m: object) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); };
+    const refuse = (status: number) => { say({ type: 'refused', status }); ws.close(4000 + status); };
     const ask = async (method: 'GET' | 'POST', url: string, payload?: object) => (await fastify.inject({
       method, url, payload, remoteAddress: req.socket.remoteAddress,
       headers: {
@@ -78,7 +79,7 @@ export class LiveSocket implements OnModuleInit, OnModuleDestroy {
       if (status !== 204) return refuse(status);
       const t = await schoolContext.run({}, () => this.tenants.resolve(who!.school.toLowerCase()));
       if (ws.readyState !== ws.OPEN) return;
-      off = this.stream.subscribe(t, BUS_OFFICE, (e) => { if (e.type.startsWith('bus.')) say(e); }, () => ws.close(1012));
+      off = this.stream.subscribe(t, BUS_OFFICE, (e) => { if (e.type.startsWith('bus.')) say(e); }, () => refuse(503));
       say({ type: 'ready' });
     };
 
@@ -106,7 +107,7 @@ export class LiveSocket implements OnModuleInit, OnModuleDestroy {
       if (!alive) return ws.terminate();
       alive = false;
       ws.ping();
-      if (!off && Date.now() - last > IDLE_MS) ws.close(1000);
+      if (!off && Date.now() - last > IDLE_MS) refuse(408);
     }, PING_MS);
     const recheck = setInterval(() => {
       if (off) void ask('GET', '/v1/transport/live').then((s) => { if (s !== 204) refuse(s); }, () => undefined);
@@ -117,7 +118,7 @@ export class LiveSocket implements OnModuleInit, OnModuleDestroy {
     ws.on('message', (raw) => {
       // One at a time, in order: the phone waits for each answer, and a long queue is not a phone.
       if (++waiting > 5) return refuse(429);
-      turn = turn.then(() => on(String(raw))).catch((err: Error) => { this.log.warn(err.message); ws.close(1011); }).finally(() => { waiting--; });
+      turn = turn.then(() => on(String(raw))).catch((err: Error) => { this.log.warn(err.message); refuse(500); }).finally(() => { waiting--; });
     });
     ws.on('close', () => { clearTimeout(hello); clearInterval(ping); clearInterval(recheck); off?.(); });
   }
