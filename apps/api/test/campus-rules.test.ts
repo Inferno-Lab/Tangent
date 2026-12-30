@@ -354,6 +354,11 @@ describe('rider directions', () => {
       expect(await onBus(a), 'picked up by A').toEqual([`${a.stops[0].name}:to`]);
       expect(await onBus(b), 'dropped by B').toEqual([`${b.stops[1].name}:from`]);
       expect((await svc.forStudent(tenant, kid.studentId))!.rides).toBe(`Home by ${b.name}, dropped at ${b.stops[1].name}`);
+      // The family follows the bus the child is on: A in the morning, B on the way home, at its drop times and in that order.
+      const seen = async () => { const x = (await svc.forStudent(tenant, kid.studentId))!; return [x.routeName, x.stops.map((s) => s.time).join(), x.stops.find((s) => s.isMine)?.name]; };
+      expect(await seen()).toEqual([a.name, '07:00,07:10', a.stops[0].name]);
+      await tenant.pool.query("insert into bus_trips (id, route_id, day, kind, driver_id) values ($1, $2, $3, 'afternoon', $4)", [`trp_${Date.now()}`, b.id, today(), driver]);
+      expect(await seen()).toEqual([b.name, '15:00,15:10', b.stops[1].name]);
       const counts = (await call(admin, 'GET', '/v1/transport')).json.routes;
       expect(counts.find((r: any) => r.id === b.id).riders, 'a route counts whom it drops').toBe(1);
       // Only to school: no drop is kept, and the home trip does not carry them.

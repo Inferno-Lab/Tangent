@@ -9,6 +9,7 @@ import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
@@ -51,14 +52,15 @@ class TransportView extends GetView<TransportController> {
           ],
         );
       }
-      // Without live tracking (console: Transport → Live bus tracking) the family sees the route and its timetable,
-      // never a map that would look live.
-      if (!SchoolConfig.hasFeature('transport.liveBus')) {
+      // Without live tracking (console: Transport → Live bus tracking), and whenever the bus is not sharing where it is (no trip
+      // now, or no signal), the family sees the route and its timetable, never a map that would look live.
+      final tracked = SchoolConfig.hasFeature('transport.liveBus');
+      if (!tracked || !route.live) {
         return PageFrame(
           leading: const BackGlass(),
           onRefresh: controller.load,
           children: [
-            const PageTitle('transport.title', subtitle: 'transport.live_off'),
+            PageTitle('transport.title', subtitle: !tracked ? 'transport.live_off' : route.running ? 'driver.running' : 'transport.times'),
             const SizedBox(height: 16),
             EduCard(
               padding: const EdgeInsets.all(20),
@@ -82,7 +84,8 @@ class TransportView extends GetView<TransportController> {
                   right: 0,
                   top: 0,
                   height: mapH,
-                  child: _RouteMap(route: route, scale: scale),
+                  // The map is light in every look.
+                  child: BarsOver(ink: AppColors.light.ink, child: _RouteMap(route: route, scale: scale)),
                 ),
                 Positioned(
                   left: 16,
@@ -178,9 +181,17 @@ class _MapPainter extends CustomPainter {
   final TransportInfo route;
   final double scale;
 
-  static int _minutes(String hhmm) {
-    final p = hhmm.split(':');
-    return int.parse(p[0]) * 60 + int.parse(p[1]);
+  /// How far along the route each stop is: by its time, or evenly where a stop has no time yet.
+  static List<double> _along(List<BusStop> stops) {
+    final at = [
+      for (final s in stops)
+        if (RegExp(r'^\d{1,2}:\d{2}$').hasMatch(s.time)) minutesOf(s.time),
+    ];
+    final span = at.isEmpty ? 0 : at.last - at.first;
+    return [
+      for (var i = 0; i < stops.length; i++)
+        at.length == stops.length && span > 0 ? ((at[i] - at.first) / span).clamp(0, 1) : i / math.max(1, stops.length - 1),
+    ];
   }
 
   @override
@@ -236,18 +247,14 @@ class _MapPainter extends CustomPainter {
       ..drawPath(path, road(ink, 5)..strokeCap = StrokeCap.round)
       ..drawPath(metric.extractPath(0, metric.length * progress), road(AppColors.mari, 5)..strokeCap = StrokeCap.round);
 
-    // Stops sit along the route in proportion to their scheduled times.
     final stops = route.stops;
     if (stops.isNotEmpty) {
-      final t0 = _minutes(stops.first.time);
-      final span = math.max(1, _minutes(stops.last.time) - t0);
+      final along = _along(stops);
       final next = stops.indexWhere((s) => !s.reached);
       for (var i = 0; i < stops.length; i++) {
-        final at = metric
-            .getTangentForOffset(metric.length * ((_minutes(stops[i].time) - t0) / span).clamp(0, 1))!
-            .position;
+        final at = metric.getTangentForOffset(metric.length * along[i])!.position;
         final last = i == stops.length - 1;
-        if (last) {
+        if (stops[i].isMine) {
           canvas
             ..drawCircle(at, 9, Paint()..color = AppColors.mari)
             ..drawCircle(at, 9, road(ink, 3));
@@ -402,13 +409,17 @@ class _StopsSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (stops.isNotEmpty) ...[Overline('transport.to'.trp({'stop': stops.last.name})), const SizedBox(height: 8)],
-                    Text.rich(
-                      TextSpan(
-                        text: '${route.etaMinutes}',
-                        children: [TextSpan(text: ' ${'transport.min'.tr}', style: AppText.num())],
-                      ),
-                      style: context.type.dl,
-                    ),
+                    // Without a maps connection the server has no minutes to give: "0 min" would send a family out to an empty road.
+                    if (route.etaMinutes > 0)
+                      Text.rich(
+                        TextSpan(
+                          text: '${route.etaMinutes}',
+                          children: [TextSpan(text: ' ${'transport.min'.tr}', style: AppText.num())],
+                        ),
+                        style: context.type.dl,
+                      )
+                    else
+                      Text('driver.running'.tr, style: context.type.h1),
                     if (route.rides.isNotEmpty) Text(route.rides, style: context.type.s),
                   ],
                 ),
@@ -450,7 +461,7 @@ class _StopsSheet extends StatelessWidget {
                     for (var i = 0; i < stops.length; i++)
                       SizedBox(
                         height: _row,
-                        child: _StopRow(stop: stops[i], next: i == next, last: i == stops.length - 1, reached: live && stops[i].reached),
+                        child: _StopRow(stop: stops[i], next: i == next, reached: live && stops[i].reached),
                       ),
                   ],
                 ),
@@ -504,28 +515,28 @@ class _StopsSheet extends StatelessWidget {
 }
 
 class _StopRow extends StatelessWidget {
-  const _StopRow({required this.stop, required this.next, required this.last, required this.reached});
+  const _StopRow({required this.stop, required this.next, required this.reached});
 
   final BusStop stop;
   final bool next;
-  final bool last;
   final bool reached;
 
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final Widget dot = reached && !last
+    final mine = stop.isMine;
+    final Widget dot = reached && !mine
         ? Dot(c.ink, size: 14)
         : Container(
             width: 14,
             height: 14,
             decoration: BoxDecoration(
-              color: last ? context.app.brand : c.paper,
+              color: mine ? context.app.brand : c.paper,
               shape: BoxShape.circle,
               border: Border.all(color: c.ink, width: 3),
             ),
           );
-    final name = last
+    final name = mine
         ? 'transport.your_stop'.trp({'stop': stop.name})
         : next
         ? 'transport.next_stop'.trp({'stop': stop.name})
@@ -540,7 +551,7 @@ class _StopRow extends StatelessWidget {
             name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: reached && !last ? context.type.s : context.type.ts,
+            style: reached && !mine ? context.type.s : context.type.ts,
           ),
         ),
         Text(time, style: context.type.mono.copyWith(color: c.ink3)),

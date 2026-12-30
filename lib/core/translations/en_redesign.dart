@@ -1116,6 +1116,7 @@ const enRedesign = <String, String>{
   'library.empty_hint': 'New books are added every month',
   'transport.empty_hint': 'Bus routes are assigned when the term begins',
   'transport.live_off': 'Your route and its times. Live tracking is off at the school for now.',
+  'transport.times': 'Your route and its times.',
   'gallery.empty_hint': 'Photos are added after each school event',
   'gallery.videos': '@n videos',
   'gallery.videos_one': '@n video',

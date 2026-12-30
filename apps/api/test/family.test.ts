@@ -565,6 +565,7 @@ describe('chat, leave and the rest', () => {
     // The bus the transport register puts the child on.
     const [ride] = await h.schoolSql('select r.name, r.vehicle, (select count(*)::int from transport_stops s where s.route_id = r.id) stops from transport_assignments a join transport_routes r on r.id = a.route_id where a.student_id = $1', [aarav]);
     const bus = (await f(parent, `/students/${aarav}/transport`)).json;
+    expect(bus.stops.filter((s: any) => s.isMine).length, 'the app marks the child’s own stop').toBe(1);
     if (ride) {
       expect(bus).toMatchObject({ routeName: ride.name, busNumber: ride.vehicle });
       expect(bus.stops).toHaveLength(ride.stops);

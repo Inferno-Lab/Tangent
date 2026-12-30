@@ -498,8 +498,8 @@ export class TransportService implements OnModuleInit {
   async forStudent(t: TenantCtx, studentId: string) {
     const shows = await this.shows(t);
     if (shows === 'none') return null;
-    const a = (await t.pool.query<{ route_id: string | null; stop_id: string | null; route: string; ways: string; drop_route: string | null; drop_stop: string | null }>(
-      `select a.route_id, a.stop_id, a.route, a.ways, dr.name drop_route, ds.name drop_stop from transport_assignments a left join transport_routes dr on dr.id = a.drop_route_id
+    const a = (await t.pool.query<{ route_id: string | null; stop_id: string | null; drop_route_id: string | null; drop_stop_id: string | null; route: string; ways: string; drop_route: string | null; drop_stop: string | null }>(
+      `select a.route_id, a.stop_id, a.drop_route_id, a.drop_stop_id, a.route, a.ways, dr.name drop_route, ds.name drop_stop from transport_assignments a left join transport_routes dr on dr.id = a.drop_route_id
          left join transport_stops ds on ds.id = a.drop_stop_id where a.student_id = $1`, [studentId])).rows[0];
     if (!a) return null;
     // How the child rides, said only when it is not both ways from the one stop.
@@ -507,13 +507,18 @@ export class TransportService implements OnModuleInit {
     const rides = a.ways === 'to' ? tx('Only to school')
       : away ? tx(a.ways === 'from' ? 'Only home, by {route}{stop, select, none {} other {, dropped at {stop}}}' : 'Home by {route}{stop, select, none {} other {, dropped at {stop}}}', { route: away.route, stop: away.stop || 'none' })
       : a.ways === 'from' ? tx('Only home') : '';
-    const route = a.route_id ? (await this.routes(t, [a.route_id]))[0] : undefined;
+    const [found, sessions] = await Promise.all([this.routes(t, [a.route_id, a.drop_route_id].filter((x): x is string => !!x)), this.sessions(t)]);
+    const goingHome = (r: (typeof found)[number]) => r.trips.some((x) => !x.endedAt && sessions.some((s) => s.key === x.kind && tripWay(s) === 'from'));
+    // On the way home it is the bus that brings the child home, its stops in the order and at the times it drops.
+    const homeBy = a.ways === 'to' ? undefined : found.find((r) => r.id === (a.drop_route_id ?? a.route_id) && goingHome(r));
+    const route = homeBy ?? found.find((r) => r.id === a.route_id);
+    const stops = homeBy && homeBy.stops.every((s) => s.dropTime) ? [...homeBy.stops].sort((x, y) => x.dropTime.localeCompare(y.dropTime)) : route?.stops ?? [];
     const calls = await this.settings.value<string>(t, 'transport.familyCalls', 'office');
     const office = await this.settings.value<string>(t, 'school.phone', '');
     if (!route) return { studentId, routeName: a.route, busNumber: '', etaMinutes: 0, progress: 0, live: false, running: false, lastSeen: null, trips: [], marks: [], call: null, stops: [], rides };
     const marks = (await t.pool.query<{ trip_id: string; event: string; at: Date }>('select trip_id, event, at from bus_trip_marks where student_id = $1 and trip_id = any($2)', [studentId, route.trips.map((x) => x.id)])).rows;
     const running = route.trips.some((x) => !x.endedAt);
-    const mine = route.stops.find((s) => s.id === a.stop_id);
+    const mine = stops.find((s) => s.id === (homeBy ? a.drop_stop_id ?? a.stop_id : a.stop_id));
     const live = shows === 'live' && running && !!route.bus && Date.now() - Date.parse(route.bus.at) < STALE_MS;
     let eta = 0;
     let progress = 0;
@@ -522,7 +527,7 @@ export class TransportService implements OnModuleInit {
       const r = await maps?.adapter.maps?.eta(maps.ctx, [route.bus!.lat, route.bus!.lng], [mine.lat, mine.lng]).catch(() => null);
       eta = r?.minutes ?? 0;
       // How far along the route the bus is: the stop nearest the bus, out of all of them.
-      const located = route.stops.filter((s) => s.lat != null && s.lng != null);
+      const located = stops.filter((s) => s.lat != null && s.lng != null);
       const nearest = located.reduce<{ i: number; d: number }>((best, s, i) => {
         const d = (s.lat! - route.bus!.lat) ** 2 + (s.lng! - route.bus!.lng) ** 2;
         return d < best.d ? { i, d } : best;
@@ -536,7 +541,7 @@ export class TransportService implements OnModuleInit {
       driverName: route.driverName,
       // Whom to call about the bus: the attendant or the office, as the school chose; never the driver, who is driving.
       call: calls === 'attendant' && route.attendantPhone ? { name: route.attendantName || tx('Bus attendant'), phone: route.attendantPhone } : calls === 'none' || !office ? null : { name: tx('School office'), phone: office },
-      stops: route.stops.map((s) => ({ id: s.id, name: s.name, time: s.pickup, lat: s.lat, lng: s.lng, isMine: s.id === mine?.id })),
+      stops: stops.map((s) => ({ id: s.id, name: s.name, time: homeBy ? s.dropTime : s.pickup, lat: s.lat, lng: s.lng, isMine: s.id === mine?.id })),
       rides,
     };
   }
