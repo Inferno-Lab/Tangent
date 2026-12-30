@@ -4743,5 +4743,8 @@
  "“Powered by Tangent” on the splash screen": "स्प्लॅश स्क्रीनवर “Powered by Tangent”",
  "A small line at the very bottom of the splash screen.": "स्प्लॅश स्क्रीनवर सर्वात खाली एक छोटी ओळ.",
  "Always ask who is signing in": "साइन इन करणारे कोण आहे ते नेहमी विचारा",
- "The app’s sign-in page shows the roles that use the app (such as Parent, Staff and Driver) to pick from. Off, it asks only when the roles sign in differently. Each person still gets the role of their own phone or email.": "ॲपच्या साइन इन पेजवर ॲप वापरणाऱ्या भूमिका (जसे पालक, स्टाफ आणि ड्रायव्हर) निवडण्यासाठी दिसतात. बंद असेल तर भूमिका वेगवेगळ्या प्रकारे साइन इन करतात तेव्हाच विचारले जाते. प्रत्येकाला भूमिका मात्र त्यांच्या स्वतःच्या फोन किंवा ईमेलनेच मिळते."
+ "The app’s sign-in page shows the roles that use the app (such as Parent, Staff and Driver) to pick from. Off, it asks only when the roles sign in differently. Each person still gets the role of their own phone or email.": "ॲपच्या साइन इन पेजवर ॲप वापरणाऱ्या भूमिका (जसे पालक, स्टाफ आणि ड्रायव्हर) निवडण्यासाठी दिसतात. बंद असेल तर भूमिका वेगवेगळ्या प्रकारे साइन इन करतात तेव्हाच विचारले जाते. प्रत्येकाला भूमिका मात्र त्यांच्या स्वतःच्या फोन किंवा ईमेलनेच मिळते.",
+ "The driver marks children on and off the bus": "ड्रायव्हर मुलांचे बसमध्ये चढणे आणि उतरणे मार्क करतो",
+ "On, Off and Absent beside each child in the driver’s app, and a message to the child’s family each time. Off: the driver and the attendant see only the list of children at each stop.": "ड्रायव्हरच्या ॲपमध्ये प्रत्येक मुलासमोर चढले, उतरले आणि गैरहजर ही बटणे, आणि प्रत्येक वेळी मुलाच्या कुटुंबाला मेसेज. बंद असल्यास ड्रायव्हर आणि अटेंडंटला फक्त प्रत्येक स्टॉपवरील मुलांची यादी दिसते.",
+ "Your school does not mark children on and off the bus.": "तुमची शाळा मुलांचे बसमध्ये चढणे आणि उतरणे मार्क करत नाही."
 }

@@ -446,6 +446,27 @@ describe('what families see of the bus', () => {
   });
 });
 
+describe('children marked on and off the bus', () => {
+  it('only where the school marks them: without it the crew has the list, a mark is refused and no family is told', async () => {
+    const route = (await call(admin, 'GET', '/v1/transport')).json.routes.find((r: any) => r.stops.length && r.riders);
+    const child = (await h.schoolSql('select student_id id from transport_assignments where route_id = $1 limit 1', [route.id]))[0].id;
+    const trip = (await post(admin, '/driver/trips', { routeId: route.id, kind: route.sessions[0] ?? 'morning' })).json.id;
+    const mark = async () => (await post(admin, `/driver/trips/${trip}/marks`, { studentId: child, event: 'boarded' })).status;
+    const marked = async () => (await h.schoolSql('select count(*)::int n from bus_trip_marks where trip_id = $1 and student_id = $2', [trip, child]))[0].n;
+    try {
+      await h.setSettings({ 'transport.crewMarks': false });
+      expect(await mark()).toBe(400);
+      expect(await marked()).toBe(0);
+      await h.setSettings({ 'transport.crewMarks': true });
+      expect(await mark()).toBe(200);
+      expect(await marked()).toBe(1);
+    } finally {
+      await h.setSettings({ 'transport.crewMarks': true });
+      await post(admin, `/driver/trips/${trip}/end`, {});
+    }
+  });
+});
+
 describe('transport fees', () => {
   it('bills each rider by their stop’s band, for the months they rode, and the route’s fee where a stop has no band', async () => {
     const route = (await call(admin, 'GET', '/v1/transport')).json.routes.find((r: any) => r.stops.length >= 2 && r.riders >= 2);

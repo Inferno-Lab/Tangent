@@ -406,6 +406,8 @@ export const SETTINGS_META: Record<SettingKey, SettingMeta> = localized({
   ] },
   'transport.feePer': { group: 'transport', with: 'fees', label: 'The fee is for', kind: 'enum', options: [['bill', 'Each bill (a term or the year)'], ['month', 'Each month ridden']], help: 'Each month ridden: a bill covers the months chosen, and a rider who joined later pays only from their month.' },
   'transport.families': { group: 'transport', label: 'Families see', kind: 'enum', options: [['live', 'The route, and the bus on the map while it runs'], ['route', 'The route, its stops and times; never where the bus is'], ['none', 'Nothing: the bus is the office’s own']], help: 'What the app shows families (and teachers) of the bus. The office follows every bus here whatever is chosen. With Nothing, no message about the bus goes to them either.' },
+  'transport.crewMarks': { group: 'transport', with: 'transport.liveBus', label: 'The driver marks children on and off the bus', kind: 'bool',
+    help: 'On, Off and Absent beside each child in the driver’s app, and a message to the child’s family each time. Off: the driver and the attendant see only the list of children at each stop.' },
   'transport.familyCalls': { group: 'transport', label: 'Families call about the bus', kind: 'enum', options: [['office', 'The office'], ['attendant', 'The bus attendant'], ['none', 'Nobody: messages only']], help: 'Never the driver, who is driving.' },
   'transport.needsAttendant': { group: 'transport', label: 'Every bus has an attendant', kind: 'bool',
     help: 'A bus with no attendant is shown as missing one. Turn it on where the board or the law asks for an attendant (in some places, a woman) on every bus that carries children.' },

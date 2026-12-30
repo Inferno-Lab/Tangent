@@ -525,6 +525,7 @@ export const SchoolSettingsSchema = z.object({
     .refine((l) => new Set(l.map((s) => s.key)).size === l.length, 'Two bands have the same key').default([]),
   'transport.feePer': z.enum(['bill', 'month']).default('bill'),
   'transport.families': z.enum(['live', 'route', 'none']).default('live'),
+  'transport.crewMarks': z.boolean().default(true),
   'transport.familyCalls': z.enum(['attendant', 'office', 'none']).default('office'),
   'transport.needsAttendant': z.boolean().default(false),
   'transport.attendantGender': z.enum(['', 'female', 'male']).default(''),

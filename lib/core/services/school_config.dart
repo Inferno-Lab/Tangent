@@ -263,6 +263,9 @@ abstract final class SchoolConfig {
   /// What families (and teachers) see of the bus: `live`, `route` or `none` (its office follows it on the web whatever is chosen).
   static String get busShown => _s('transport.families', 'live');
 
+  /// Whether the driver and the attendant mark each child on, off or absent; without it they see only who is at each stop.
+  static bool get crewMarks => _s('transport.crewMarks', true);
+
   /// Who a family calls about the bus: `office`, `attendant` or `none`.
   static String get familyCalls => _s('transport.familyCalls', 'office');
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/validators.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
@@ -17,7 +18,8 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/utils/clock.dart';
 
-/// The driver's Home and Trips: today's routes, start a trip, mark each child at their stop, say the bus is late, end the trip.
+/// The driver's Home and Trips: today's routes, start a trip, see each child at their stop (and mark them, where the school
+/// does), say the bus is late, end the trip.
 class DriverView extends GetView<DriverController> {
   const DriverView({super.key});
 
@@ -195,7 +197,8 @@ class _RiderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final now = controller.markOf(route, trip.id, rider.id);
+    final marks = SchoolConfig.crewMarks;
+    final now = marks ? controller.markOf(route, trip.id, rider.id) : null;
     const events = ['boarded', 'dropped', 'absent'];
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -213,7 +216,7 @@ class _RiderRow extends StatelessWidget {
               ],
             ),
           ),
-          for (final e in events)
+          if (marks) for (final e in events)
             Padding(
               padding: const EdgeInsets.only(left: 6),
               child: Chip2(
