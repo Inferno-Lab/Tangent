@@ -126,22 +126,25 @@ class _PasswordScreen extends StatelessWidget {
                   children: [
                     Rise(child: Text('auth.sign_in'.tr, style: context.type.h1)),
                     const SizedBox(height: 20),
-                    // Who is signing in, only where the school's roles sign in differently (console: The app).
-                    if (controller.roles.isNotEmpty) ...[
-                      Rise(
-                        index: 1,
-                        child: Obx(
-                          () => GlassSegmented(
-                            labels: [for (final r in controller.roles) 'auth.as_$r'.tr],
-                            index: controller.roles.indexOf(controller.role.value).clamp(0, controller.roles.length - 1),
+                    // Who is signing in, where the school's roles sign in differently or the console has it always asked.
+                    Rise(
+                      index: 1,
+                      child: Obx(() {
+                        final role = controller.role.value;
+                        final roles = controller.roles;
+                        if (roles.isEmpty) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: GlassSegmented(
+                            labels: [for (final r in roles) 'auth.as_$r'.tr],
+                            index: roles.indexOf(role).clamp(0, roles.length - 1),
                             height: 44,
                             semanticLabel: 'auth.i_am'.tr,
-                            onChanged: (i) => controller.role.value = controller.roles[i],
+                            onChanged: (i) => controller.role.value = roles[i],
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
+                        );
+                      }),
+                    ),
                     Rise(
                       index: 2,
                       child: Obx(() => signInIdField(controller.email, controller.rule.by, action: TextInputAction.next)),

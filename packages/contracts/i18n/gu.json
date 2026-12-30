@@ -4711,5 +4711,7 @@
  "Tagline on the splash screen": "સ્પ્લેશ સ્ક્રીન પર ટૅગલાઇન",
  "The school’s tagline at the bottom of the splash screen. Nothing shows while the school has none.": "સ્પ્લેશ સ્ક્રીનની નીચે સ્કૂલની ટૅગલાઇન. સ્કૂલની ટૅગલાઇન ન હોય તો કંઈ દેખાતું નથી.",
  "“Powered by Tangent” on the splash screen": "સ્પ્લેશ સ્ક્રીન પર “Powered by Tangent”",
- "A small line at the very bottom of the splash screen.": "સ્પ્લેશ સ્ક્રીન પર સૌથી નીચે એક નાની લાઇન."
+ "A small line at the very bottom of the splash screen.": "સ્પ્લેશ સ્ક્રીન પર સૌથી નીચે એક નાની લાઇન.",
+ "Always ask who is signing in": "સાઇન ઇન કરનાર કોણ છે તે હંમેશાં પૂછો",
+ "The app’s sign-in page shows the roles that use the app (such as Parent, Staff and Driver) to pick from. Off, it asks only when the roles sign in differently. Each person still gets the role of their own phone or email.": "ઍપના સાઇન ઇન પેજ પર ઍપ વાપરતા રોલ (જેમ કે વાલી, સ્ટાફ અને ડ્રાઇવર) પસંદ કરવા માટે દેખાય છે. બંધ હોય તો ત્યારે જ પૂછાય છે જ્યારે રોલ અલગ અલગ રીતે સાઇન ઇન કરે છે. દરેક વ્યક્તિને રોલ તો તેના પોતાના ફોન કે ઇમેઇલથી જ મળે છે."
 }

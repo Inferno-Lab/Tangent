@@ -55,6 +55,9 @@ class AppConfig {
   /// The roles the school uses the app for (console: The app → Who uses the app), in the console's order.
   static List<String> appRoles = const ['parent', 'teacher'];
 
+  /// The sign-in page always asks who is signing in (console: The app), not only where the roles sign in differently.
+  static bool askRole = false;
+
   static SignInRule signInFor(String role) => signIn[role] ?? const SignInRule();
   static const version = '2.0.6';
   static const build = 216;

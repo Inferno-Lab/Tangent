@@ -69,6 +69,14 @@ describe('configuration from the console', () => {
     expect(brand.logoId).toBe((await cfg()).json.values['brand.logoFileId']);
   });
 
+  it('asks who is signing in only where the roles differ, until it is set to always ask', async () => {
+    const ask = async () => (await h.s('GET', '/v1/brand', { school: 'cfgschool' })).json.askRole;
+    expect(await ask()).toBe(false);
+    expect((await patch({ expectedVersion: (await cfg()).json.version, changes: { 'app.askRole': true } })).status).toBe(200);
+    await wait();
+    expect(await ask()).toBe(true);
+  });
+
   it('gives a new school a splash screen, and the app the one set here', async () => {
     const splash = async () => (await h.s('GET', '/v1/brand', { school: 'cfgschool' })).json.splash;
     expect(await splash()).toEqual({ ground: 'school', tagline: true, poweredBy: true });

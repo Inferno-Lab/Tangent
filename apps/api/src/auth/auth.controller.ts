@@ -179,6 +179,7 @@ export class MeController {
       privacy: cfg.privacy,
       signIn: await this.settings.signInRules(t),
       roles: AppRoles.safeParse(await this.settings.value<unknown>(t, 'app.roles', undefined)).data ?? ['parent', 'teacher'],
+      askRole: await this.settings.value<boolean>(t, 'app.askRole', false),
     };
   }
 }

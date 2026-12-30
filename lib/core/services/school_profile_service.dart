@@ -63,6 +63,7 @@ class SchoolProfileService {
     AppConfig.signIn = signIn is Map
         ? {for (final e in signIn.entries) '${e.key}': SignInRule.from(e.value)}
         : {for (final r in const ['parent', 'student', 'teacher', 'driver']) r: SignInRule(pin: signIn == 'pin')};
+    AppConfig.askRole = json['askRole'] == true;
     final roles = json['roles'];
     if (roles is List && roles.isNotEmpty) AppConfig.appRoles = roles.map((r) => '$r').toList();
     AppConfig.schoolPhone = '${json['phone'] ?? ''}'.trim();

@@ -629,6 +629,7 @@ export const SchoolSettingsSchema = z.object({
   // Which languages the app offers; the school's default language comes first.
   // How each role signs in to the app (Tangent chooses, per school): see AppSignInRule.
   'app.signIn': AppSignIn.default(DEFAULT_APP_SIGN_IN),
+  'app.askRole': z.boolean().default(false),
   'app.languages': z.array(z.string().refine(isLanguage, 'Pick languages from the list')).min(1).max(12).default(['en']),
   // The app's splash screen: the school's logo, name and tagline on one of these grounds.
   'app.splashGround': z.enum(SPLASH_GROUNDS).default('school'),
@@ -724,6 +725,8 @@ export interface SchoolBrand {
   /** How each role signs in to the app (app.signIn), and the roles that use the app (app.roles), so the sign-in page asks right. */
   signIn: Record<AppRoleKey, AppSignInRule>;
   roles: AppRoleKey[];
+  /** The sign-in page always asks who is signing in (app.askRole), not only where the roles sign in differently. */
+  askRole: boolean;
 }
 
 export interface MenuGroup {
