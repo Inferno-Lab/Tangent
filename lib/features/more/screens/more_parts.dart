@@ -148,82 +148,117 @@ class _Card extends StatelessWidget {
   );
 }
 
-/// A group's pages as tiles, four to a row.
-class _Tiles extends StatelessWidget {
-  const _Tiles({required this.group});
+/// A group: the first two of its pages with something to say lead it, the rest are its list.
+class _Group extends StatelessWidget {
+  const _Group(this.group);
 
   final MoreGroup group;
 
   @override
-  Widget build(BuildContext context) => EduCard(
-    child: Column(
+  Widget build(BuildContext context) {
+    final leads = group.tiles.where((t) => t.line != null).take(2).toList();
+    final rest = group.tiles.where((t) => !leads.contains(t)).toList();
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text(group.name.tr, style: context.type.label)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-          child: LayoutBuilder(
-            builder: (context, box) => Wrap(
-              runSpacing: 4,
+        SectionLabel(group.name),
+        if (leads.length == 1)
+          _Lead(leads.single, group.colour, wide: true)
+        else if (leads.isNotEmpty)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final t in group.tiles) SizedBox(width: box.maxWidth / 4, child: _TileView(tile: t, colour: group.colour)),
+                Expanded(child: _Lead(leads.first, group.colour)),
+                const SizedBox(width: 8),
+                Expanded(child: _Lead(leads.last, group.colour)),
               ],
             ),
           ),
-        ),
+        if (leads.isNotEmpty && rest.isNotEmpty) const SizedBox(height: 8),
+        if (rest.isNotEmpty) _Cells(tiles: rest, colour: group.colour),
       ],
-    ),
+    );
+  }
+}
+
+/// How many wait on a page.
+class _Count extends StatelessWidget {
+  const _Count(this.n);
+
+  final int n;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minWidth: 24),
+    height: 24,
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    decoration: BoxDecoration(color: context.app.bright, borderRadius: BorderRadius.circular(AppRadius.pill)),
+    child: Center(widthFactor: 1, child: Text('$n', style: context.type.capB.copyWith(color: context.app.onBright, height: 1))),
   );
 }
 
-class _TileView extends StatelessWidget {
-  const _TileView({required this.tile, required this.colour});
+String _spoken(MoreTile t) => [if (t.count > 0) 'more.tile_new'.trp({'name': t.title, 'n': '${t.count}'}) else t.title, ?t.line].join('. ');
+
+/// A page that leads its group, in the group's colour: its picture, its name and what is on. [wide] takes the whole row, with
+/// [end] (a button) under the words.
+class _Lead extends StatelessWidget {
+  const _Lead(this.tile, this.colour, {this.wide = false, this.end});
 
   final MoreTile tile;
   final String colour;
+  final bool wide;
+  final Widget? end;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.app;
-    final tone = c.spectrumFor(colour);
+    final tone = context.app.spectrumFor(colour);
+    final icon = Icon(tile.icon, size: 28, color: tone.ink);
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(tile.title, style: context.type.t.copyWith(color: tone.ink)),
+        if (tile.line != null) const SizedBox(height: 2),
+        if (tile.line != null) Text(tile.line!, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.cap.copyWith(color: tone.ink.withValues(alpha: .84))),
+      ],
+    );
     return Pressable(
       onTap: tile.onTap,
-      label: tile.count > 0 ? 'more.tile_new'.trp({'name': tile.title, 'n': '${tile.count}'}) : tile.title,
-      scale: .94,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
-        child: Column(
+      label: _spoken(tile),
+      scale: .98,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: tone.soft, borderRadius: BorderRadius.circular(AppRadius.panel)),
+        child: Stack(
           children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(color: tone.soft, borderRadius: BorderRadius.circular(AppRadius.field)),
-                  child: Icon(tile.icon, size: 26, color: tone.ink),
-                ),
-                if (tile.count > 0)
-                  PositionedDirectional(
-                    end: -6,
-                    top: -6,
-                    child: Container(
-                      constraints: const BoxConstraints(minWidth: 22),
-                      height: 22,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: c.bright,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        boxShadow: [BoxShadow(color: c.paper, spreadRadius: 3)],
-                      ),
-                      child: Text('${tile.count}', style: context.type.capB.copyWith(color: c.onBright, height: 1)),
-                    ),
-                  ),
-              ],
+            // The page's picture again, large and faint in the corner, as the timetable's lessons wear theirs.
+            PositionedDirectional(
+              end: -18,
+              bottom: -22,
+              child: Icon(tile.icon, size: 92, color: tone.ink.withValues(alpha: .07)),
             ),
-            const SizedBox(height: 8),
-            Text(tile.title, textAlign: TextAlign.center, style: context.type.cap.copyWith(color: c.ink, height: 1.2)),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: wide
+                  ? Row(
+                      children: [
+                        icon,
+                        const SizedBox(width: 16),
+                        Expanded(child: words),
+                        if (tile.count > 0) ...[const SizedBox(width: 12), _Count(tile.count)],
+                        if (end != null) ...[const SizedBox(width: 12), end!],
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [icon, const Spacer(), if (tile.count > 0) _Count(tile.count)]),
+                        const SizedBox(height: 20),
+                        words,
+                      ],
+                    ),
+            ),
           ],
         ),
       ),
@@ -231,67 +266,138 @@ class _TileView extends StatelessWidget {
   }
 }
 
-/// Settings, Help and signing out.
+/// The rest of a group: two to a row on one card, ruled like a timetable. An odd last one takes the whole row.
+class _Cells extends StatelessWidget {
+  const _Cells({required this.tiles, required this.colour});
+
+  final List<MoreTile> tiles;
+  final String colour;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = BorderSide(color: context.app.line);
+    final tone = context.app.spectrumFor(colour);
+    return EduCard(
+      radius: AppRadius.panel,
+      child: Column(
+        children: [
+          for (var i = 0; i < tiles.length; i += 2)
+            DecoratedBox(
+              decoration: BoxDecoration(border: i == 0 ? null : Border(top: line)),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _Cell(tiles[i], tone.ink)),
+                    if (i + 1 < tiles.length)
+                      Expanded(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(border: BorderDirectional(start: line)),
+                          child: _Cell(tiles[i + 1], tone.ink),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Cell extends StatelessWidget {
+  const _Cell(this.tile, this.colour, {this.text});
+
+  final MoreTile tile;
+  final Color colour;
+  final Color? text;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+    onTap: tile.onTap,
+    label: _spoken(tile),
+    scale: .97,
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 60),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Icon(tile.icon, size: 24, color: colour),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tile.title, style: context.type.ts.copyWith(color: text)),
+                if (tile.line != null) Text(tile.line!, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.cap),
+              ],
+            ),
+          ),
+          if (tile.count > 0) ...[const SizedBox(width: 8), _Count(tile.count)],
+        ],
+      ),
+    ),
+  );
+}
+
+/// Settings and Help, then signing out on a row of its own.
 class _You extends StatelessWidget {
   const _You();
 
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    return EduCard(
-      child: Semantics(
-        container: true,
-        label: 'more.you'.tr,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Line(
-              leading: Icon(PhosphorIconsRegular.gearSix, size: 22, color: c.ink2),
-              title: 'menu.settings'.tr,
-              onTap: () => unawaited(Get.toNamed<void>(AppRoutes.settings)),
-              end: _caret(context),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
-              child: _Line(
-                leading: Icon(PhosphorIconsRegular.lifebuoy, size: 22, color: c.ink2),
-                title: 'menu.help'.tr,
-                onTap: () => unawaited(Get.toNamed<void>(AppRoutes.help)),
-                end: _caret(context),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionLabel('more.you'),
+        EduCard(
+          radius: AppRadius.panel,
+          child: Column(
+            children: [
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _Cell(MoreTile(PhosphorIconsRegular.gearSix, 'menu.settings'.tr, () => unawaited(Get.toNamed<void>(AppRoutes.settings))), c.ink2)),
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(border: BorderDirectional(start: BorderSide(color: c.line))),
+                        child: _Cell(MoreTile(PhosphorIconsRegular.lifebuoy, 'menu.help'.tr, () => unawaited(Get.toNamed<void>(AppRoutes.help))), c.ink2),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
-              child: _Line(
-                leading: Icon(PhosphorIconsRegular.signOut, size: 22, color: c.badText),
-                title: 'common.logout'.tr,
-                danger: true,
-                onTap: () => unawaited(signOut()),
+              DecoratedBox(
+                decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+                child: _Cell(MoreTile(PhosphorIconsRegular.signOut, 'common.logout'.tr, () => unawaited(signOut())), c.badText, text: c.badText),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
 
 /// A tile in a spectrum colour, by its name ('teal', 'blue'…).
 class _Square extends StatelessWidget {
-  const _Square(this.icon, this.colour, {this.size = 44});
+  const _Square(this.icon, this.colour);
 
   final IconData icon;
   final String colour;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
     final tone = context.app.spectrumFor(colour);
     return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: tone.soft, borderRadius: BorderRadius.circular(size > 44 ? AppRadius.field : AppRadius.md)),
-      child: Icon(icon, size: size > 44 ? 24 : 22, color: tone.ink),
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(color: tone.soft, borderRadius: BorderRadius.circular(AppRadius.md)),
+      child: Icon(icon, size: 22, color: tone.ink),
     );
   }
 }
@@ -322,14 +428,13 @@ class _DateTile extends StatelessWidget {
 
 /// One row: what leads it, its name, its line, the search's words marked in the school's colour, and what ends it.
 class _Line extends StatelessWidget {
-  const _Line({required this.leading, required this.title, required this.onTap, this.line = '', this.q = '', this.end, this.danger = false});
+  const _Line({required this.leading, required this.title, required this.onTap, this.line = '', this.q = '', this.end});
 
   final Widget leading;
   final String title;
   final String line;
   final String q;
   final Widget? end;
-  final bool danger;
   final VoidCallback onTap;
 
   @override
@@ -351,7 +456,7 @@ class _Line extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text.rich(markMatch(context, title, q, style: mark), style: context.type.t.copyWith(color: danger ? c.badText : c.ink, height: 1.3)),
+                  Text.rich(markMatch(context, title, q, style: mark), style: context.type.t.copyWith(height: 1.3)),
                   if (line.isNotEmpty) Text.rich(markMatch(context, line, q, style: mark), style: context.type.s),
                 ],
               ),
