@@ -21,7 +21,7 @@ class RosterView extends GetView<RosterController> {
   Future<void> _open(Student s) async {
     try {
       final full = await controller.profile(s.id);
-      await showSheet<void>(_StudentSheet(student: full));
+      await showSheet<void>(StudentSheet(student: full));
     } on AppException catch (e) {
       showProblem(e);
     }
@@ -81,8 +81,9 @@ class RosterView extends GetView<RosterController> {
   });
 }
 
-class _StudentSheet extends StatelessWidget {
-  const _StudentSheet({required this.student});
+/// A child's record for their teacher, from the class list and from Search.
+class StudentSheet extends StatelessWidget {
+  const StudentSheet({required this.student, super.key});
 
   final Student student;
 

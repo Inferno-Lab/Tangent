@@ -28,7 +28,8 @@ levels, not jobs.
    (`attendance.rollBy`, `diary.writers`), with a sensible default, never a hard rule.
 4. **A request goes to the person the school's steps name.** Every kind of request (`WORKFLOW_PROCESSES`) goes through steps
    that name who takes each: anyone allowed, a role, one person, the child's class teacher, or the asker's line manager, with
-   days to answer and what happens after (remind, escalate, approve). The starting steps are data (`DEFAULT_WORKFLOWS`): a
+   days to answer and what happens after (remind, escalate, approve). A starting step for a role
+   nobody at the school holds is passed over (a small preschool has no office). The starting steps are data (`DEFAULT_WORKFLOWS`): a
    child's leave and early pick-up to the class teacher, staff leave to the line manager, a certificate prepared by the office
    and signed by the head, each escalating after days.
    Approvals → Settings shows and changes them. "Waiting for me", the dashboard's "Needs you" and the app's Home list only

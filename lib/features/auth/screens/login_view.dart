@@ -53,7 +53,7 @@ class SignInHead extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        ColoredBox(
+        BarsOver(ink: c.onDeep, child: ColoredBox(
           color: c.deep,
           child: Padding(
             padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 20, 24, 52),
@@ -86,7 +86,7 @@ class SignInHead extends StatelessWidget {
               ],
             ),
           ),
-        ),
+        )),
         Positioned(
           left: 0,
           right: 0,

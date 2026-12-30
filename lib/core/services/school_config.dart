@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/services/language_packs.dart';
+import 'package:tangent/core/services/session_bus.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/services/theme_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
@@ -323,7 +325,10 @@ abstract final class SchoolConfig {
     AppColors.setSchoolSubjects(names is Map ? {for (final e in names.entries) '${e.key}': '${e.value}'} : const {});
     _settings = Map<String, dynamic>.from((json['settings'] as Map?) ?? const {});
     roles.assignAll(List<String>.from(((json['app'] as Map?)?['roles'] as List?) ?? const []));
+    final had = {...modules, ...features};
     applyRole(role);
+    // A page that opened before this came (a first sign-in) or while the school had less decided what to load without it.
+    if (!setEquals(had, {...modules, ...features}) && Get.isRegistered<SessionBus>()) Get.find<SessionBus>().bump();
     final langs = List<String>.from((_settings['app.languages'] as List?) ?? const ['en']);
     if (langs.isNotEmpty) languages.assignAll(langs);
     // Someone whose language the school does not offer gets the school's default language (or the first one offered).

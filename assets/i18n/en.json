@@ -2282,6 +2282,7 @@
  "transport.map_label": "Map of @route",
  "transport.min": "min",
  "transport.next_stop": "@stop · next",
+ "transport.times": "Your route and its times.",
  "transport.title": "Bus",
  "transport.to": "To @stop",
  "transport.your_stop": "@stop · your stop",

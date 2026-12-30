@@ -1907,6 +1907,7 @@
  "transport.map_label": "@route નો મૅપ",
  "transport.min": "મિનિટ",
  "transport.next_stop": "@stop · આગળનું",
+ "transport.times": "તમારો રૂટ અને તેનો સમય.",
  "transport.title": "બસ",
  "transport.to": "@stop તરફ",
  "transport.your_stop": "@stop · તમારું સ્ટૉપ",

@@ -277,7 +277,7 @@ class _Hero extends StatelessWidget {
       label: '${album.title}, ${albumHolds(album)}',
       excludeSemantics: true,
       onTap: () => _open(album),
-      child: ClipRRect(
+      child: BarsOver(ink: AppColors.white, child: ClipRRect(
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
         child: SizedBox(
           height: height,
@@ -326,7 +326,7 @@ class _Hero extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -521,7 +521,7 @@ class _GalleryViewerState extends State<GalleryViewer> with SingleTickerProvider
     const white = AppColors.white;
     return Theme(
       data: Theme.of(context).copyWith(extensions: [AppColors.blackboard]),
-      child: Scaffold(
+      child: BarsOver(ink: white, child: Scaffold(
         backgroundColor: AppColors.amoled.chalk,
         body: Stack(
           children: [
@@ -685,7 +685,7 @@ class _GalleryViewerState extends State<GalleryViewer> with SingleTickerProvider
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

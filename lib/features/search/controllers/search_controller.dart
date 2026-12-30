@@ -13,7 +13,6 @@ import 'package:tangent/data/repositories/academic_repository.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 
-const searchScopes = ['all', 'homework', 'notices', 'people', 'events'];
 
 class AppSearchController extends GetxController {
   final query = ''.obs;
@@ -24,16 +23,26 @@ class AppSearchController extends GetxController {
   final List<Homework> _homework = [];
   List<Notice> _notices = [];
   List<Teacher> _people = [];
+  final List<Student> _students = [];
   List<SchoolEvent> _events = [];
   final List<Installment> _fees = [];
   final Map<String, SchoolClass> _classes = {};
   String? studentId;
 
+  /// What this person can search: the modules the school has, and homework only for whoever has classes (a driver has none).
+  List<String> get scopes => [
+    'all',
+    if (SchoolConfig.has('homework') && Get.find<AuthService>().role != UserRole.driver) 'homework',
+    if (SchoolConfig.has('notices')) 'notices',
+    'people',
+    if (SchoolConfig.has('events')) 'events',
+  ];
+
   @override
   void onInit() {
     super.onInit();
     final args = Get.arguments;
-    if (args is Map && searchScopes.contains(args['scope'])) scope.value = args['scope'] as String;
+    if (args is Map && scopes.contains(args['scope'])) scope.value = args['scope'] as String;
     recent.assignAll(
       Get.find<StorageService>().read<List<dynamic>>(StorageKeys.recentSearches)?.cast<String>() ?? const [],
     );
@@ -61,18 +70,24 @@ class AppSearchController extends GetxController {
     } else if (user?.teacherId != null) {
       classIds.addAll((await soft(() => directory.classesForTeacher(user!.teacherId!)) ?? []).map((c) => c.id));
     }
+    final teaches = user?.role == UserRole.teacher;
     // Side by side, not one after another: a teacher of many classes waited for two calls per class in turn.
     Future<void> loadClass(String id) async {
-      final (homework, cls) = await (soft(() => Get.find<HomeworkRepository>().forClass(id)), soft(() => directory.schoolClass(id))).wait;
+      final (homework, cls, students) = await (
+        SchoolConfig.has('homework') ? soft(() => Get.find<HomeworkRepository>().forClass(id)) : Future.value(<Homework>[]),
+        soft(() => directory.schoolClass(id)),
+        teaches ? soft(() => directory.studentsIn(id)) : Future.value(<Student>[]),
+      ).wait;
       _homework.addAll(homework ?? []);
+      _students.addAll(students ?? []);
       if (cls != null) _classes[id] = cls;
     }
 
     final (_, notices, people, events) = await (
       Future.wait([for (final id in classIds) loadClass(id)]),
-      soft(() => Get.find<NoticeRepository>().all()),
+      SchoolConfig.has('notices') ? soft(() => Get.find<NoticeRepository>().all()) : Future.value(<Notice>[]),
       soft(directory.teachers),
-      soft(() => Get.find<EventRepository>().all()),
+      SchoolConfig.has('events') ? soft(() => Get.find<EventRepository>().all()) : Future.value(<SchoolEvent>[]),
     ).wait;
     _notices = notices ?? [];
     _people = people ?? [];
@@ -94,6 +109,14 @@ class AppSearchController extends GetxController {
 
   List<Teacher> get people =>
       query.value.trim().isEmpty ? [] : _people.where((t) => _has(t.name) || _has(subjectName(t.subject))).toList();
+
+  /// The children a teacher works with, by name, roll or admission number (a family has its own child's pages instead).
+  List<Student> get students => query.value.trim().isEmpty
+      ? []
+      : _students.where((s) => _has(s.name) || s.rollNo.toLowerCase() == query.value.trim().toLowerCase() || _has(s.admissionNo)).toList();
+
+  /// One child's record as the school keeps it (what this teacher may see).
+  Future<Student> profile(String id) => Get.find<DirectoryRepository>().student(id);
 
   List<SchoolEvent> get events => query.value.trim().isEmpty
       ? []

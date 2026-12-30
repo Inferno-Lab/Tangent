@@ -358,7 +358,12 @@ export class AuthService {
     if (!byEmail && digits.length < 8) return undefined;
     const { rows } = await t.pool.query<UserRow & { kind: string }>(
       byEmail
-        ? 'select id, name, email, phone, password_hash, pin_hash, pin_failed, totp_secret, status, failed_logins, locked_until, token_version, kind from users where lower(email) = $1 limit 1'
+        // A family's login is made with its phone alone (its email may be another login's): the email the school has for a parent
+        // finds them too, unless it is someone's own login or two parents share it. Codes still go to their phone.
+        ? `with own as (select id from users where lower(email) = $1),
+             family as (select distinct u.id from guardians g join users u on u.id = g.user_id where lower(g.email) = $1 and u.kind = 'guardian' and u.email is null)
+           select id, name, email, phone, password_hash, pin_hash, pin_failed, totp_secret, status, failed_logins, locked_until, token_version, kind from users
+           where id in (select id from own) or (not exists (select 1 from own) and (select count(*) from family) = 1 and id in (select id from family)) limit 1`
         : 'select id, name, email, phone, password_hash, pin_hash, pin_failed, totp_secret, status, failed_logins, locked_until, token_version, kind from users where phone = $1 limit 1',
       // A number typed locally takes the school's country; one with + or 00 is taken as it is.
       [byEmail ? ident.toLowerCase() : toE164(ident, t.info.country) ?? `+${digits}`],

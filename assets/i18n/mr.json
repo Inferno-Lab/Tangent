@@ -2282,6 +2282,7 @@
  "transport.map_label": "@route चा नकाशा",
  "transport.min": "मिनिटे",
  "transport.next_stop": "@stop · पुढे",
+ "transport.times": "तुमचा मार्ग आणि त्याच्या वेळा.",
  "transport.title": "बस",
  "transport.to": "@stop पर्यंत",
  "transport.your_stop": "@stop · तुमचा थांबा",

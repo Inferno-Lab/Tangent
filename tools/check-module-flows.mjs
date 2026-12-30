@@ -35,7 +35,7 @@ async function schoolDb() {
   await reg.connect();
   const name = (await reg.query('select db_name from schools where slug = $1', [slug])).rows[0]?.db_name ?? `school_${slug.replace(/-/g, '_')}`;
   await reg.end();
-  const url = new URL(env.SHARED_PG_ADMIN_URL);
+  const url = new URL(env.SHARED_PG_ADMIN_URL ?? env.REGISTRY_DATABASE_URL); // a local .env has only the registry: one server holds both
   url.pathname = `/${name}`;
   db = new pg.Client({ connectionString: url.toString() });
   await db.connect();
@@ -90,7 +90,7 @@ function openStream(token) {
     ready,
     wait(pred, ms = 12000) {
       const start = events.length;
-      return new Promise((resolve, reject) => {
+      const heard = new Promise((resolve, reject) => {
         const timer = setTimeout(() => { reject(new Error(`No live event arrived within ${ms / 1000}s`)); }, ms);
         const fn = (e) => { if (pred(e)) { clearTimeout(timer); resolve(e); } };
         waiters.push(fn);
@@ -98,6 +98,8 @@ function openStream(token) {
         if (already) { clearTimeout(timer); resolve(already); }
         if (failed) { clearTimeout(timer); reject(failed); }
       });
+      heard.catch(() => undefined); // a flow that stopped before awaiting it must not end the whole run
+      return heard;
     },
     close() { ac.abort(); },
   };
@@ -159,14 +161,16 @@ const flows = [
     run: async () => {
       const teacher = await actor(people.classTeacher);
       let day;
-      try {
-        day = await call(`/v1/attendance/day?classId=${encodeURIComponent(stu.classId)}&date=${today}`, teacher);
-      } catch (err) {
+      // A holiday refuses the save (reading the register does not say so): the family's history is checked instead.
+      const shut = async (err) => {
         if (!/closed|not happened/i.test(err.message)) throw err;
         const history = await call(`/v1/f/students/${stu.id}/attendance`, parent);
         if (!Array.isArray(history)) throw new Error('The attendance history did not come back as a list.');
-        return `Today is not a school day (${err.message.replace(/^GET [^:]+: /, '')}). The family’s attendance history still loads.`;
-      }
+        return `Today is not a school day (${err.message.replace(/^[A-Z]+ [^:]+: /, '')}). The family’s attendance history still loads.`;
+      };
+      try {
+        day = await call(`/v1/attendance/day?classId=${encodeURIComponent(stu.classId)}&date=${today}`, teacher);
+      } catch (err) { return shut(err); }
       const mine = day.marks.find((m) => m.studentId === stu.id);
       if (!mine) throw new Error('That child is not on this class register.');
       const statuses = settings.values['attendance.statuses'] ?? [];
@@ -179,6 +183,8 @@ const flows = [
       const pending = stream.wait((e) => e.type === 'notification' && e.data.key === eventKey);
       try {
         await call('/v1/attendance/day', { method: 'PUT', body: { classId: stu.classId, date: today, part: day.part, marks: kept }, ...teacher });
+      } catch (err) { return shut(err); }
+      try {
         await pending;
         const seen = await call(`/v1/f/students/${stu.id}/attendance`, parent);
         const row = seen.find((r) => r.date === today);

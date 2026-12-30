@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/theme/app_colors.dart';
@@ -47,5 +48,36 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -400));
     await tester.pumpAndSettle();
     expect(_cover(tester), 1, reason: 'text never reads under the clock');
+  });
+
+  testWidgets('the clock is light over dark art, and the theme’s again once the page scrolls over it', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 844)
+      ..padding = const FakeViewPadding(top: _bar);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.build(AppColors.light),
+        home: Scaffold(
+          body: StatusCover(
+            art: true,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                BarsOver(ink: AppColors.light.onDeep, child: Container(height: 300, color: AppColors.light.deep)),
+                const SizedBox(height: 1200),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.light);
+    // The art is still under the clock here, but behind the page's own colour.
+    await tester.drag(find.byType(ListView), const Offset(0, -80));
+    await tester.pumpAndSettle();
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
   });
 }

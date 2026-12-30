@@ -1123,7 +1123,7 @@ export class FamilyService {
     const r = await this.transportService.forStudent(t, studentId);
     if (!r) return null;
     const at = Math.round(r.progress * Math.max(0, r.stops.length - 1));
-    return { ...r, stops: r.stops.map((s, i) => ({ name: s.name, time: s.time, reached: r.live && i < at })) };
+    return { ...r, stops: r.stops.map((s, i) => ({ name: s.name, time: s.time, reached: r.live && i < at, isMine: s.isMine })) };
   }
 
   /** Shared albums the family may see, with photo links valid for a few minutes and consent respected. */
