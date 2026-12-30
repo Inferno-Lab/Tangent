@@ -283,7 +283,7 @@ void main() {
   test('a sign-in field has its label and nothing that explains it', () {
     final auth = _ui.where((p) => p.startsWith('lib/features/auth/')).toList();
     expect(auth, isNotEmpty);
-    expect(_hits(auth, RegExp(r'\b(help|helper|helperText): ')), isEmpty, reason: 'leave `help:` out of a sign-in, code, password or PIN field');
+    expect(_hits(auth, RegExp(r"\b(help|helper|helperText|hint): (?!'(pin\.hint)?',?)")), isEmpty, reason: 'leave `help:` and `hint:` out of a sign-in, code or password field (only choosing a PIN says how long it is)');
   });
 
   // Invented names and amounts in the picture, a paragraph and a hint box under it read as the school's own records (the owner,

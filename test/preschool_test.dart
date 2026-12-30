@@ -113,7 +113,7 @@ void main() {
       expect(DriverStop.fromJson(const {'id': 's', 'name': 'Depot', 'pickup': '08:25', 'dropTime': ''}).timeFor('from'), '', reason: 'a morning time would mislead');
     });
 
-    // On a phone's first sign-in the driver read "No route is yours yet": the page had loaded before the school's list of
+    // On a phone's first sign-in the driver read "No route yet": the page had loaded before the school's list of
     // features came, took the van for switched off, and never looked again.
     test('a page that opened before the school’s setup came loads again when it does', () async {
       await signIn(UserRole.driver);

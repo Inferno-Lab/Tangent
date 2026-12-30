@@ -270,7 +270,6 @@ class _PasswordFieldState extends State<_PasswordField> {
           Field(
             controller: widget.controller.pin,
             name: 'pin',
-            hint: 'pin.hint',
             icon: PhosphorIconsRegular.lockSimple,
             obscure: !_shown,
             keyboard: TextInputType.number,

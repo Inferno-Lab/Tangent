@@ -32,6 +32,8 @@ Widget signInIdField(TextEditingController controller, String by, {IconData? ico
       controller: controller,
       name: 'identifier',
       label: switch (by) { 'phone' => 'auth.phone', 'email' => 'auth.email', _ => 'auth.email_or_phone' },
+      // The label says it all: no example in the box.
+      hint: '',
       icon: icon ?? (by == 'phone' ? PhosphorIconsRegular.phone : PhosphorIconsRegular.envelopeSimple),
       keyboard: by == 'phone' ? TextInputType.phone : TextInputType.emailAddress,
       autofillHints: by == 'phone' ? const [AutofillHints.telephoneNumber, AutofillHints.username] : const [AutofillHints.email, AutofillHints.username],
@@ -129,7 +131,7 @@ class _ForgotSheetState extends State<_ForgotSheet> {
       if (_challenge == null)
         signInIdField(_who, widget.by)
       else ...[
-        Field(controller: _code, name: 'code', label: 'auth.code'.tr, hint: '123456', icon: PhosphorIconsRegular.hash, keyboard: TextInputType.number, maxLength: 6, validator: Validators.otp),
+        Field(controller: _code, name: 'code', label: 'auth.code'.tr, icon: PhosphorIconsRegular.hash, keyboard: TextInputType.number, maxLength: 6, validator: Validators.otp),
         const SizedBox(height: 12),
         if (widget.pin)
           Field(controller: _password, name: 'pin', label: 'pin.title_new'.tr, hint: 'pin.hint', icon: PhosphorIconsRegular.lockSimple, obscure: true, keyboard: TextInputType.number, maxLength: 6,

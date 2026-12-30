@@ -113,7 +113,7 @@ class _ContactSheetState extends State<_ContactSheet> {
             validator: _email ? Validators.email : Validators.phone,
           ),
         ] else
-          Field(controller: _code, name: 'code', label: 'auth.code'.tr, hint: '123456', icon: PhosphorIconsRegular.hash, keyboard: TextInputType.number, maxLength: 6, validator: Validators.otp),
+          Field(controller: _code, name: 'code', label: 'auth.code'.tr, icon: PhosphorIconsRegular.hash, keyboard: TextInputType.number, maxLength: 6, validator: Validators.otp),
       ],
     ),
   );
