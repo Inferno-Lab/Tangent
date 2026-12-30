@@ -74,7 +74,9 @@ class AuthService extends GetxService {
   /// [server]: the school is told too, so this device's session ends there and the phone gets no more of this account's
   /// notifications; attendance still waiting for signal is sent first. Not when the school already ended the session.
   Future<void> signOut({bool server = true}) async {
-    if (_leaving) return;
+    // Already out: a request sent before is refused later and asks again, which put a second sign-in page on the first, and
+    // the first took the text boxes with it when it closed.
+    if (_leaving || !isLoggedIn) return;
     _leaving = true;
     try {
       await _leave(server);

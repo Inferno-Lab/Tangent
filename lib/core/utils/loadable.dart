@@ -24,12 +24,14 @@ mixin Loadable on GetxController {
   void watch<T>(RxInterface<T> value, void Function(T) on) => _watches.add(ever<T>(value, on));
 
   void watchSession() {
-    if (watchRevision && Get.isRegistered<SessionBus>()) {
-      watch(Get.find<SessionBus>().revision, (_) => load());
+    final auth = Get.isRegistered<AuthService>() ? Get.find<AuthService>() : null;
+    // Signing out clears the child too: with nobody signed in, every open page asked again, was refused and said so in red.
+    void again(Object? _) {
+      if (auth == null || auth.isLoggedIn) unawaited(load());
     }
-    if (Get.isRegistered<AuthService>()) {
-      watch(Get.find<AuthService>().activeStudentId, (_) => load());
-    }
+
+    if (watchRevision && Get.isRegistered<SessionBus>()) watch(Get.find<SessionBus>().revision, again);
+    if (auth != null) watch(auth.activeStudentId, again);
   }
 
   Future<void> run(
