@@ -55,6 +55,9 @@ danger, plain), fields 52.
 - `CellArt` (the SignIn board's cells) is the brand art for sign-in and the first-run welcome.
 - The splash is the school's own: its logo (its letters without one), name, tagline and “Powered by Tangent” on the ground the console chose (The app →
   Splash screen background). `splash_view.dart` draws it and the console's `SplashPreview.tsx` shows the same: change both.
+  It opens out of the phone's launch screen (the logo stands where it stood) and hands the logo on to sign-in (`SplashView.flight`).
+- More (`more_view.dart`, `more_parts.dart`) replaces the boards' rows (`ParentMore`, `TeacherMore`, `MoreSearch`) since 31 December 2026: per group, up to
+  two large tiles in the group's colour that say what is new, then one card of cells for the rest.
 
 ## Empty states
 
