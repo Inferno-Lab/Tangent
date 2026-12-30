@@ -22,7 +22,6 @@ class ViewStateView extends StatelessWidget {
     this.emptyBody = 'empty.body',
     this.emptyArt = EmptyArt.home,
     this.emptyActions = const [],
-    this.emptyHint,
     this.errorKey,
     this.skeleton,
     super.key,
@@ -35,7 +34,6 @@ class ViewStateView extends StatelessWidget {
   final String emptyBody;
   final EmptyArt emptyArt;
   final List<EmptyAction> emptyActions;
-  final String? emptyHint;
   final String? errorKey;
   final Widget? skeleton;
 
@@ -53,7 +51,6 @@ class ViewStateView extends StatelessWidget {
           body: emptyBody,
           art: emptyArt,
           actions: emptyActions,
-          hint: emptyHint,
         ),
         ViewState.error => ErrorState(key: const ValueKey('error'), messageKey: errorKey, onRetry: onRetry),
         ViewState.success => KeyedSubtree(key: const ValueKey('ok'), child: child),
@@ -72,15 +69,14 @@ class EmptyAction {
   final bool primary;
 }
 
-/// What a screen shows while it has nothing yet: a scene of what will be here,
-/// what to expect, and something useful to do meanwhile.
+/// What a screen shows while it has nothing yet: a scene without words, a title that says it is empty, one short line
+/// and the next step where there is one.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     required this.title,
     required this.body,
     this.art = EmptyArt.home,
     this.actions = const [],
-    this.hint,
     super.key,
   });
 
@@ -88,9 +84,6 @@ class EmptyState extends StatelessWidget {
   final String body;
   final EmptyArt art;
   final List<EmptyAction> actions;
-
-  /// A small note in a well, e.g. when to expect the content.
-  final String? hint;
 
   @override
   Widget build(BuildContext context) {
@@ -108,21 +101,6 @@ class EmptyState extends StatelessWidget {
               Text(title.tr, style: context.type.h2, textAlign: TextAlign.center),
               const SizedBox(height: 8),
               Text(body.tr, style: context.type.b.copyWith(color: c.ink2), textAlign: TextAlign.center),
-              if (hint != null) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  decoration: BoxDecoration(color: c.paper2, borderRadius: BorderRadius.circular(12)),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(PhosphorIconsRegular.clockCountdown, size: 16, color: c.ink3),
-                      const SizedBox(width: 8),
-                      Flexible(child: Text(hint!.tr, style: context.type.cap)),
-                    ],
-                  ),
-                ),
-              ],
               if (actions.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 Wrap(

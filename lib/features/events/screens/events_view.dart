@@ -60,7 +60,6 @@ class EventsView extends GetView<EventsController> {
             emptyTitle: 'events.empty',
             emptyBody: 'events.empty_body',
             emptyArt: EmptyArt.events,
-            emptyHint: 'events.empty_hint',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

@@ -121,7 +121,6 @@ class NotificationsView extends GetView<NotificationsController> {
             emptyTitle: 'notifications.empty',
             emptyBody: 'notifications.empty_body',
             emptyArt: EmptyArt.notifications,
-            emptyHint: 'notifications.empty_hint',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

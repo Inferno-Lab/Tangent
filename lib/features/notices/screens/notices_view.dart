@@ -96,7 +96,6 @@ class NoticesView extends GetView<NoticesController> {
             emptyTitle: 'notices.empty',
             emptyBody: 'notices.empty_body',
             emptyArt: EmptyArt.notices,
-            emptyHint: 'notices.empty_hint',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

@@ -75,7 +75,6 @@ class AttendanceView extends GetView<AttendanceController> {
             emptyTitle: 'attendance.empty',
             emptyBody: 'attendance.empty_body',
             emptyArt: EmptyArt.attendance,
-            emptyHint: 'attendance.empty_hint',
             child: _Body(controller: controller),
           ),
         ],
