@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/widgets/dock.dart';
@@ -31,6 +32,8 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 /// The rail's column on a tablet: its 20px gap and its 76px width.
 const _railRoom = 96.0;
 
+void _account() => unawaited(Get.toNamed<void>(AppRoutes.profile));
+
 class ShellView extends StatefulWidget {
   const ShellView({super.key});
 
@@ -49,7 +52,7 @@ class _ShellViewState extends State<ShellView> {
       final unread = chat.unread.value;
       final tabs = _tabsFor(controller.isTeacher, driver: controller.isDriver);
       // Each role gets the tabs Tangent set for it at this school (console → The app → What each role sees), More always last:
-      // every page the dock leaves out, and the person's own profile, settings and help.
+      // every page the dock leaves out, settings and help. The person's account is the round button beside the dock.
       final keys = [...SchoolConfig.dock.where((k) => k != 'more' && tabs.containsKey(k)), 'more'];
       controller.tabs = keys;
       final items = [
@@ -94,11 +97,17 @@ class _ShellViewState extends State<ShellView> {
                       ColoredBox(
                         color: context.app.chalk,
                         child: Padding(
-                          padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.paddingOf(context).bottom),
+                          padding: EdgeInsets.fromLTRB(12, 8, 12, 12 + MediaQuery.paddingOf(context).bottom),
                           child: Center(
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 460),
-                              child: GlassDock(items: items, index: index, onChanged: controller.go),
+                              constraints: const BoxConstraints(maxWidth: 532),
+                              child: Row(
+                                children: [
+                                  Expanded(child: GlassDock(items: items, index: index, onChanged: controller.go)),
+                                  const SizedBox(width: 8),
+                                  const GlassAccountButton(onTap: _account),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -112,7 +121,17 @@ class _ShellViewState extends State<ShellView> {
                   top: 0,
                   bottom: 0,
                   child: Center(
-                    child: GlassRail(items: items, index: index, onChanged: controller.go),
+                    // A phone on its side is wide and short: the column shrinks to fit rather than run off the screen.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        children: [
+                          GlassRail(items: items, index: index, onChanged: controller.go),
+                          const SizedBox(height: 12),
+                          const GlassAccountButton(onTap: _account, size: 76),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               // The school could not be reached: the saved setup shows, and a plain line says so with a way to try again.

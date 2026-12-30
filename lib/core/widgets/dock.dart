@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:get/get.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
@@ -174,6 +175,39 @@ class _DockButton extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The person's own account, a round button of its own beside the dock (and under the rail on a tablet, [size] its width).
+class GlassAccountButton extends StatelessWidget {
+  const GlassAccountButton({required this.onTap, this.size = 64, super.key});
+
+  final VoidCallback onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.app.ink3;
+    return GlassPress(
+      onTap: onTap,
+      label: 'settings.account'.tr,
+      child: Glass(
+        width: size,
+        height: size,
+        radius: 999,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(PhosphorIconsRegular.userCircle, size: size > 64 ? 24 : 22, color: color),
+            // Named like the dock's tabs; the rail shows icons alone, and so does this under it.
+            if (size <= 64) ...[
+              const SizedBox(height: 2),
+              Text('settings.account'.tr, maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: hueText(11, 560, width: 106, height: 1, color: color)),
+            ],
+          ],
         ),
       ),
     );

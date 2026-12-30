@@ -46,8 +46,8 @@ class MoreTile {
 typedef MoreGroup = ({String name, String colour, List<MoreTile> tiles});
 
 /// More, its own tab in the dock (the AppMore, AppMoreDark and AppMoreTeacher boards): the title with the child or the
-/// bell, the search, who you are, a teacher's day, then the school's other pages as tiles in groups, and You. A page the
-/// console put in this role's dock is not repeated here.
+/// bell, the search, a teacher's day, then the school's other pages as tiles in groups, and You. A page the console put in
+/// this role's dock is not repeated here, and nor is the account, which has its own button beside the dock.
 class MoreView extends GetView<MoreController> {
   const MoreView({super.key});
 
@@ -93,15 +93,13 @@ class MoreView extends GetView<MoreController> {
     // Drivers are staff too: their day, leave, service book and pay are theirs as a teacher's are.
     final day = const [UserRole.teacher, UserRole.driver].contains(Get.find<AuthService>().role) ? _day(context) : null;
     return [
-      const SizedBox(height: 12),
-      const Rise(child: _ProfileCard()),
-      if (day != null) ...[const SizedBox(height: 12), Rise(index: 1, child: day)],
+      if (day != null) ...[const SizedBox(height: 12), Rise(child: day)],
       for (final (i, g) in groups.indexed) ...[
         const SizedBox(height: 12),
-        Rise(index: i + 2, child: _Tiles(group: g)),
+        Rise(index: i + 1, child: _Tiles(group: g)),
       ],
       const SizedBox(height: 12),
-      Rise(index: groups.length + 2, child: const _You()),
+      Rise(index: groups.length + 1, child: const _You()),
       const SizedBox(height: 16),
       Text(
         'more.footer'.trp({'school': AppConfig.schoolName, 'version': AppConfig.version.split('.').take(2).join('.')}),
