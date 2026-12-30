@@ -26,7 +26,8 @@ abstract final class Validators {
   static String? emailOrPhone(String? value) {
     final text = value?.trim() ?? '';
     if (text.isEmpty) return 'validation.email_or_phone_required';
-    if (text.contains('@')) return email(text);
+    // Letters are an email being typed, not a phone number.
+    if (text.contains(RegExp('[@a-zA-Z]'))) return email(text);
     // Signing in may happen before the school's country is known: any plausible number, the school checks the rest.
     if (text.replaceAll(RegExp(r'\D'), '').length < 6) return 'validation.phone_invalid';
     return null;
