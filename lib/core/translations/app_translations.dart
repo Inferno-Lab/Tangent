@@ -159,6 +159,7 @@ const _en = <String, String>{
   'nav.student': 'Student',
   'nav.parent': 'Parent',
   'nav.teacher': 'Teacher',
+  'splash.powered_by': 'Powered by Tangent',
   'splash.tagline': 'School, in one calm place.',
   'onboard.one_title': 'Everything Your School Needs, in One Place',
   'onboard.one_body': 'Manage academics, attendance, communication, and everyday school activities through one connected platform.',

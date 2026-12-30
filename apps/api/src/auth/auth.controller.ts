@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import { catalogue } from '@tangent/tenancy';
-import { tx, ownWords, readLists, APP_ROLE_KEYS, CodeRequest, ContactFinish, ContactStart, type SessionRow, DEFAULT_BRAND, appTokens, hueOf, LoginRequest, PasswordChange, PinSet, USER_PREFS, UserPrefPut, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, type EffectiveConfig, type LoginChallenge, type SchoolBrand, type LoginResponse, type SessionUser, type TokenPair } from '@tangent/contracts';
+import { tx, ownWords, readLists, APP_ROLE_KEYS, CodeRequest, ContactFinish, ContactStart, type SessionRow, DEFAULT_BRAND, appTokens, hueOf, LoginRequest, PasswordChange, PinSet, USER_PREFS, UserPrefPut, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, type EffectiveConfig, type LoginChallenge, type SchoolBrand, type SplashGround, type LoginResponse, type SessionUser, type TokenPair } from '@tangent/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ApiError, Limiter, ZodPipe } from '@tangent/nest-kit';
 import { z } from 'zod';
@@ -174,10 +174,12 @@ export class MeController {
     const cfg = await this.settings.effective(t);
     const hue = hueOf(cfg.school.color || DEFAULT_BRAND);
     return {
-      ...cfg.school, logoUrl: await this.files.logoUrl(t), hue, palette: { light: appTokens(hue, 'light'), dark: appTokens(hue, 'dark'), amoled: appTokens(hue, 'amoled') },
+      ...cfg.school, logoUrl: await this.files.logoUrl(t), logoId: await this.settings.value<string>(t, 'brand.logoFileId', ''),
+      splash: { ground: await this.settings.value<SplashGround>(t, 'app.splashGround', 'school'), tagline: await this.settings.value<boolean>(t, 'app.splashTagline', true), poweredBy: await this.settings.value<boolean>(t, 'app.splashPoweredBy', true) }, hue, palette: { light: appTokens(hue, 'light'), dark: appTokens(hue, 'dark'), amoled: appTokens(hue, 'amoled') },
       privacy: cfg.privacy,
       signIn: await this.settings.signInRules(t),
       roles: AppRoles.safeParse(await this.settings.value<unknown>(t, 'app.roles', undefined)).data ?? ['parent', 'teacher'],
+      askRole: await this.settings.value<boolean>(t, 'app.askRole', false),
     };
   }
 }

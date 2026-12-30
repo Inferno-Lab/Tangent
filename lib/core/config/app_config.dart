@@ -31,6 +31,16 @@ class AppConfig {
   static Color? schoolColor;
   static String schoolMark = '';
 
+  /// The school's logo image: a link that lasts an hour, and the file it is, which the phone's copy is kept under.
+  static String schoolLogoUrl = '';
+  static String schoolLogoId = '';
+
+  /// The splash screen (console: The app → Splash screen background): 'school', 'theme' or 'night' (black), its tagline and
+  /// the line that says who made the app.
+  static String splashGround = 'school';
+  static bool splashTagline = true;
+  static bool splashPoweredBy = true;
+
   /// The school's privacy notice and grievance officer (console: Privacy). Empty until the school sets them.
   static String privacyNotice = '';
   static String privacyOfficer = '';
@@ -44,6 +54,9 @@ class AppConfig {
 
   /// The roles the school uses the app for (console: The app → Who uses the app), in the console's order.
   static List<String> appRoles = const ['parent', 'teacher'];
+
+  /// The sign-in page always asks who is signing in (console: The app), not only where the roles sign in differently.
+  static bool askRole = false;
 
   static SignInRule signInFor(String role) => signIn[role] ?? const SignInRule();
   static const version = '2.0.6';

@@ -52,7 +52,9 @@ danger, plain), fields 52.
 - Bottom bars: a floating `Glass` pill, or the board's deep action bar flush with the edge (`edgeBar: true`, as
   `TeacherActionBar`).
 - The tab bar is a floating paper pill whose chosen tab is an ink pill that slides (`dock.dart`).
-- `CellArt` (the SignIn board's cells) is the brand art for sign-in, splash and the first-run welcome.
+- `CellArt` (the SignIn board's cells) is the brand art for sign-in and the first-run welcome.
+- The splash is the school's own: its logo (its letters without one), name, tagline and “Powered by Tangent” on the ground the console chose (The app →
+  Splash screen background). `splash_view.dart` draws it and the console's `SplashPreview.tsx` shows the same: change both.
 
 ## Empty states
 

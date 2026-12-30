@@ -25,15 +25,15 @@ class LoginController extends GetxController {
   final loading = false.obs;
   final useOtp = false.obs;
 
-  /// Who is signing in, where the school's roles sign in differently (console: The app → How each role signs in). The
-  /// school's first role on the app until the person picks another.
+  /// Who is signing in, where the page asks (`roles`). The school's first role on the app until the person picks another.
   final role = (AppConfig.appRoles.isEmpty ? 'parent' : AppConfig.appRoles.first).obs;
 
   /// How the chosen role signs in: phone, email or either; a password or a PIN; a code instead.
   SignInRule get rule => AppConfig.signInFor(role.value);
 
-  /// The roles to choose between: only where they sign in differently, so most schools show no choice at all.
-  List<String> get roles => AppConfig.appRoles.map(AppConfig.signInFor).toSet().length > 1 ? AppConfig.appRoles : const [];
+  /// The roles to choose between: where they sign in differently, or always when the console says so. Never a choice of one.
+  List<String> get roles =>
+      AppConfig.appRoles.length > 1 && (AppConfig.askRole || AppConfig.appRoles.map(AppConfig.signInFor).toSet().length > 1) ? AppConfig.appRoles : const [];
 
   /// Seconds before another code may be asked for (the school's answer).
   final resendIn = 30.obs;

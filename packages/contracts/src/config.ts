@@ -88,6 +88,10 @@ const CATEGORY = z.object({
 });
 export type Category = z.infer<typeof CATEGORY>;
 
+/** What the app's splash screen stands on: the school's brand colour, the app's own light or dark, or black. */
+export const SPLASH_GROUNDS = ['school', 'theme', 'night'] as const;
+export type SplashGround = (typeof SPLASH_GROUNDS)[number];
+
 /** The app's roles (config-engine's APP_ROLES is the same list). */
 export const APP_ROLE_KEYS = ['parent', 'student', 'teacher', 'driver'] as const;
 /** How homework comes in from the app: photos of the work, or an answer written in it. */
@@ -625,7 +629,12 @@ export const SchoolSettingsSchema = z.object({
   // Which languages the app offers; the school's default language comes first.
   // How each role signs in to the app (Tangent chooses, per school): see AppSignInRule.
   'app.signIn': AppSignIn.default(DEFAULT_APP_SIGN_IN),
+  'app.askRole': z.boolean().default(false),
   'app.languages': z.array(z.string().refine(isLanguage, 'Pick languages from the list')).min(1).max(12).default(['en']),
+  // The app's splash screen: the school's logo, name and tagline on one of these grounds.
+  'app.splashGround': z.enum(SPLASH_GROUNDS).default('school'),
+  'app.splashTagline': z.boolean().default(true),
+  'app.splashPoweredBy': z.boolean().default(true),
   // Notifications: which message goes out on which channel, and when families are left in peace.
   'notify.rules': z.record(z.string(), z.object({ push: z.boolean(), sms: z.boolean(), email: z.boolean(), whatsapp: z.boolean().default(false) })).default({}),
   'notify.quietFrom': z.string().regex(/^\d{2}:\d{2}$/, 'Use a time like 21:00').default('21:00'),
@@ -699,6 +708,10 @@ export interface SchoolBrand {
   logoText: string;
   /** A link to the school's logo image (valid an hour), or null while it has only letters. */
   logoUrl: string | null;
+  /** The logo's file: stays the same while its link changes, so the app keeps one copy of it. Empty without a logo. */
+  logoId: string;
+  /** The app's splash screen (app.splashGround, app.splashTagline, app.splashPoweredBy). */
+  splash: { ground: SplashGround; tagline: boolean; poweredBy: boolean };
   tagline: string;
   language: string;
   /** The office's phone and email, for pages a family sees before signing in. */
@@ -712,6 +725,8 @@ export interface SchoolBrand {
   /** How each role signs in to the app (app.signIn), and the roles that use the app (app.roles), so the sign-in page asks right. */
   signIn: Record<AppRoleKey, AppSignInRule>;
   roles: AppRoleKey[];
+  /** The sign-in page always asks who is signing in (app.askRole), not only where the roles sign in differently. */
+  askRole: boolean;
 }
 
 export interface MenuGroup {

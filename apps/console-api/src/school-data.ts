@@ -60,7 +60,7 @@ export class SchoolData implements OnModuleInit {
   }
 
   /** Stores the logo in the school's storage, records it as the school's file, and points the brand setting at it. */
-  async logo(me: ConsoleUser, schoolId: string, b: z.infer<typeof Logo>): Promise<{ fileId: string }> {
+  async logo(me: ConsoleUser, schoolId: string, b: z.infer<typeof Logo>): Promise<{ fileId: string; version: number }> {
     const s = await this.school(schoolId);
     const data = Buffer.from(b.data, 'base64');
     if (data.length > 2 * 1024 * 1024) throw new ApiError('validation', 'The logo must be 2 MB or smaller.');
@@ -74,9 +74,9 @@ export class SchoolData implements OnModuleInit {
     await withSchoolDb(this.db, this.env.SECRETS_KEY, schoolId, (pool) => pool.query(
       "insert into files (id, kind, owner_id, name, mime, bytes, sha256, storage_key, status, created_by) values ($1,'logo',$2,$3,$4,$5,$6,$7,'clean',null)",
       [id, schoolId, b.name, b.mime, data.length, createHash('sha256').update(data).digest('hex'), key]));
-    await this.config.apply(schoolId, me.email, { changes: { [b.setting]: id }, note: b.setting === 'brand.logoFileId' ? 'Logo image' : 'The head’s signature' });
+    const { version } = await this.config.apply(schoolId, me.email, { changes: { [b.setting]: id }, note: b.setting === 'brand.logoFileId' ? 'Logo image' : 'The head’s signature' });
     await this.db.audit(me.email, 'school.logo', 'school', schoolId, { bytes: data.length, setting: b.setting });
-    return { fileId: id };
+    return { fileId: id, version };
   }
 
   async jobs(status?: string): Promise<JobRow[]> {
@@ -101,7 +101,7 @@ export class SchoolDataController {
   retention(@Param('id') id: string): Promise<{ due: number; months: number }> { return this.data.retention(id); }
 
   @Post('schools/:id/logo') @HttpCode(200) @Needs('schools.configure')
-  logo(@Me() me: ConsoleUser, @Param('id') id: string, @Body(new ZodPipe(Logo)) b: z.infer<typeof Logo>): Promise<{ fileId: string }> { return this.data.logo(me, id, b); }
+  logo(@Me() me: ConsoleUser, @Param('id') id: string, @Body(new ZodPipe(Logo)) b: z.infer<typeof Logo>): Promise<{ fileId: string; version: number }> { return this.data.logo(me, id, b); }
 
   @Get('health/jobs') @Needs('schools.read')
   jobs(): Promise<JobRow[]> { return this.data.jobs(); }

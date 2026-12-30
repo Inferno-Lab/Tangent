@@ -25,6 +25,7 @@ void main() {
   tearDown(() {
     AppConfig.signIn = const {};
     AppConfig.appRoles = const ['parent', 'teacher'];
+    AppConfig.askRole = false;
     Get.reset();
   });
 
@@ -77,5 +78,27 @@ void main() {
     expect(find.text('Password'), findsOneWidget);
     expect(find.text('Use a one-time code'), findsNothing);
     expect(find.textContaining('Set your password', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('the console can have the page always ask who is signing in, but never with one role', (tester) async {
+    await bootApp();
+    AppConfig.signIn = const {'parent': SignInRule(), 'teacher': SignInRule()};
+    final login = Get.put(LoginController());
+    await tester.pumpWidget(testApp(home: const LoginView()));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Staff'), findsNothing);
+    // Turned on while the page is open: it shows when the app comes back to it (_reloadRules).
+    AppConfig.askRole = true;
+    login.role.refresh();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Parent'), findsOneWidget);
+    await tester.tap(find.text('Staff'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(login.role.value, 'teacher');
+    expect(find.text('Password'), findsOneWidget);
+    AppConfig.appRoles = const ['teacher'];
+    login.role.refresh();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Staff'), findsNothing);
   });
 }

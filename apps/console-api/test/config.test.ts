@@ -56,11 +56,34 @@ describe('configuration from the console', () => {
   it('shows the logo it saved, read back from storage, and the school serves the same logo', async () => {
     expect((await cfg()).json.logoUrl ?? null).toBeNull();
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
-    expect((await h.c('POST', `/console/v1/schools/${id}/logo`, { token: t, body: { name: 'logo.png', mime: 'image/png', data: png.toString('base64') } })).status).toBe(200);
+    const { version } = (await cfg()).json;
+    const saved = await h.c('POST', `/console/v1/schools/${id}/logo`, { token: t, body: { name: 'logo.png', mime: 'image/png', data: png.toString('base64') } });
+    expect(saved.status).toBe(200);
+    // The console saves the settings changed with it on top of this version: on the page's own they were refused as stale.
+    expect(saved.json.version).toBe(version + 1);
     const url = (await cfg()).json.logoUrl as string;
     expect(url).toMatch(/^https?:\/\//);
     await wait();
-    expect((await h.s('GET', '/v1/brand', { school: 'cfgschool' })).json.logoUrl).toMatch(/^https?:\/\//);
+    const brand = (await h.s('GET', '/v1/brand', { school: 'cfgschool' })).json;
+    expect(brand.logoUrl).toMatch(/^https?:\/\//);
+    expect(brand.logoId).toBe((await cfg()).json.values['brand.logoFileId']);
+  });
+
+  it('asks who is signing in only where the roles differ, until it is set to always ask', async () => {
+    const ask = async () => (await h.s('GET', '/v1/brand', { school: 'cfgschool' })).json.askRole;
+    expect(await ask()).toBe(false);
+    expect((await patch({ expectedVersion: (await cfg()).json.version, changes: { 'app.askRole': true } })).status).toBe(200);
+    await wait();
+    expect(await ask()).toBe(true);
+  });
+
+  it('gives a new school a splash screen, and the app the one set here', async () => {
+    const splash = async () => (await h.s('GET', '/v1/brand', { school: 'cfgschool' })).json.splash;
+    expect(await splash()).toEqual({ ground: 'school', tagline: true, poweredBy: true });
+    expect((await patch({ expectedVersion: (await cfg()).json.version, changes: { 'app.splashGround': 'pink' } })).status).toBe(400);
+    expect((await patch({ expectedVersion: (await cfg()).json.version, changes: { 'app.splashGround': 'night', 'app.splashTagline': false, 'app.splashPoweredBy': false } })).status).toBe(200);
+    await wait();
+    expect(await splash()).toEqual({ ground: 'night', tagline: false, poweredBy: false });
   });
 
   it('rolls back to an earlier version', async () => {
