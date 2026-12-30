@@ -124,8 +124,13 @@ export class ApprovalsService implements OnModuleInit {
    * the ones its amount calls for), else the ones every school starts with.
    */
   private stepsOf(flow: WorkflowsSetting, r: Row): StepDef[] {
-    const { amount, process } = r.payload as { amount?: unknown; process?: unknown };
-    return stepsFor(flow, typeof process === 'string' ? process : r.kind, typeof amount === 'number' ? amount : undefined);
+    const { amount } = r.payload as { amount?: unknown };
+    return stepsFor(flow, this.processOf(r), typeof amount === 'number' ? amount : undefined);
+  }
+
+  private processOf(r: Row): string {
+    const { process } = r.payload as { process?: unknown };
+    return typeof process === 'string' ? process : r.kind;
   }
 
   /** Whether anyone active holds the role: a step for a role nobody holds goes to anyone allowed, never waits out its days. */
@@ -157,6 +162,21 @@ export class ApprovalsService implements OnModuleInit {
       return manager ? manager === user.id : allowed;
     }
     return allowed;
+  }
+
+  /**
+   * Moves an open request past a starting step for a role nobody holds (a school with no office), and gives the step it waits
+   * at. The last step, and the steps a school wrote itself, are never passed over: those go to anyone allowed.
+   */
+  private async passOver(t: TenantCtx, r: Row): Promise<StepDef | undefined> {
+    const flow = await this.flow(t);
+    const steps = this.stepsOf(flow, r);
+    let at = r.step;
+    if (!(flow as Record<string, StepDef[] | undefined>)[this.processOf(r)]?.length) {
+      while (steps[at + 1] && steps[at]!.who === 'role' && !(await this.held(t, steps[at]!.ref ?? ''))) at++;
+    }
+    if (at !== r.step) await t.pool.query("update approvals set step = $2, step_at = now() where id = $1 and status = 'pending' and step = $3", [r.id, at, r.step]);
+    return steps[at];
   }
 
   private async classTeacherOf(t: TenantCtx, r: Row): Promise<string | null> {
@@ -349,6 +369,8 @@ export class ApprovalsService implements OnModuleInit {
     if (body.decision === 'approve' && r.kind === 'receipt_cancel') await this.tellReceiptCancelled(t, r);
     if (body.decision === 'approve' && r.kind === 'notice') await this.notices.approved(t, String((r.payload as { noticeId?: string }).noticeId ?? ''), (r.payload as { tell?: boolean }).tell !== false);
     if (body.decision !== 'undo' && effect?.tell) await effect.tell(t, r, next).catch(() => undefined);
+    // Undone, it waits at its first step again, past the ones nobody can take.
+    if (body.decision === 'undo') await this.passOver(t, { ...r, step: 0 });
     const after = await t.pool.query<Row>('select * from approvals where id = $1', [id]);
     return this.toRow(t, after.rows[0]!, await this.doneText(t, after.rows[0]!), steps);
   }
@@ -389,7 +411,7 @@ export class ApprovalsService implements OnModuleInit {
   async announce(t: TenantCtx, id: string): Promise<void> {
     const r = (await t.pool.query<Row>("select * from approvals where id = $1 and status = 'pending'", [id])).rows[0];
     if (!r || r.kind === 'attendance') return;
-    const s = this.stepsOf(await this.flow(t), r)[r.step];
+    const s = await this.passOver(t, r);
     if (!s) return;
     let to = await this.takers(t, r, s, false);
     to = to.filter((p) => p.id !== r.requested_by && (p.phone || p.email));

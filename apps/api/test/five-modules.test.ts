@@ -755,6 +755,29 @@ describe('certificates', () => {
     }
   });
 
+  it('passes over a starting step for a role nobody holds, so the head of a school with no office signs once', async () => {
+    const holders = "user_id in (select ur.user_id from user_roles ur join roles ro on ro.id = ur.role_id where ro.key = 'office') and role_id = (select id from roles where key = 'office')";
+    const office = await h.schoolSql(`select user_id, role_id from user_roles where ${holders}`);
+    const id = (await h.schoolSql('select id from students where admission_no = $1', [h.people.parentOfTwo.children!.at(-1)!.admissionNo]))[0].id as string;
+    const row = async (approval: string, view = 'waiting') => (await call(admin, 'GET', `/v1/approvals?view=${view}`)).json.find((x: any) => x.id === approval);
+    let cert = '';
+    try {
+      await h.schoolSql(`delete from user_roles where ${holders}`);
+      cert = (await call(parent, 'POST', '/v1/f/certificates', { type: 'bonafide', studentId: id, purpose: 'a passport' })).json.id;
+      const approval = await approvalOf('certificate', 'certificateId', cert);
+      expect((await row(approval)).step).toMatchObject({ name: 'Head signs', at: 2, of: 2, done: [] });
+      expect((await decide(admin, approval, 'approve')).json.status).toBe('approved');
+      expect((await h.schoolSql('select state from certificates where id = $1', [cert]))[0].state).toBe('issued');
+      // Undone, it waits for the head again, not for an office that is not there.
+      expect((await decide(admin, approval, 'undo')).status).toBe(200);
+      expect((await row(approval)).step).toMatchObject({ name: 'Head signs', at: 2 });
+    } finally {
+      for (const o of office) await h.schoolSql('insert into user_roles (user_id, role_id) values ($1, $2) on conflict do nothing', [o.user_id, o.role_id]);
+      await h.schoolSql("delete from approvals where kind = 'certificate' and payload->>'certificateId' = $1", [cert]);
+      await h.schoolSql('delete from certificates where id = $1', [cert]);
+    }
+  });
+
   it('prints ID cards for a class at card size', async () => {
     const cls = (await h.schoolSql('select class_id from students where id = $1', [aarav]))[0].class_id;
     const r = await call(admin, 'POST', '/v1/certificates/id-cards', { classIds: [cls], studentIds: [], staff: false, validUntil: null });
