@@ -56,7 +56,11 @@ describe('configuration from the console', () => {
   it('shows the logo it saved, read back from storage, and the school serves the same logo', async () => {
     expect((await cfg()).json.logoUrl ?? null).toBeNull();
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
-    expect((await h.c('POST', `/console/v1/schools/${id}/logo`, { token: t, body: { name: 'logo.png', mime: 'image/png', data: png.toString('base64') } })).status).toBe(200);
+    const { version } = (await cfg()).json;
+    const saved = await h.c('POST', `/console/v1/schools/${id}/logo`, { token: t, body: { name: 'logo.png', mime: 'image/png', data: png.toString('base64') } });
+    expect(saved.status).toBe(200);
+    // The console saves the settings changed with it on top of this version: on the page's own they were refused as stale.
+    expect(saved.json.version).toBe(version + 1);
     const url = (await cfg()).json.logoUrl as string;
     expect(url).toMatch(/^https?:\/\//);
     await wait();

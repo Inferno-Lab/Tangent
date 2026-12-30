@@ -233,7 +233,7 @@ export function consoleApi(h: Http) {
     },
     jobs: { list: () => h.get<JobRow[]>(`${base}/health/jobs`), retry: (id: string) => h.post<void>(`${base}/health/jobs/${id}/retry`) },
     retention: (schoolId: string) => h.get<{ due: number; months: number }>(`${base}/schools/${schoolId}/retention`),
-    logo: (schoolId: string, b: { name: string; mime: 'image/png' | 'image/jpeg'; data: string; setting?: SchoolImage }) => h.post<{ fileId: string }>(`${base}/schools/${schoolId}/logo`, b),
+    logo: (schoolId: string, b: { name: string; mime: 'image/png' | 'image/jpeg'; data: string; setting?: SchoolImage }) => h.post<{ fileId: string; version: number }>(`${base}/schools/${schoolId}/logo`, b),
   };
 }
 

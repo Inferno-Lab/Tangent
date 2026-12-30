@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HttpError } from '@tangent/api-client';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, MODULES } from '@tangent/config-engine';
 import { COUNTRY_PACKS, CURRICULA, DEFAULT_SCHOOL_TYPE, curriculaFor, packVersion, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SchoolImage, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
 import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst, FormError, problem } from '@tangent/web-ui';
@@ -54,17 +53,21 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
   const changed = cfg ? Object.keys(edits).filter((k) => !same(edits[k], k in cfg.values ? cfg.values[k] : dflt(k))) : [];
   const refresh = () => void qc.invalidateQueries({ queryKey: ['config', schoolId] });
   const save = useMutation({ mutationFn: async () => { // The logo is a file: it goes up first, then the rest of the change, so both are one save with one note.
+      let at = cfg!.version;
       for (const [setting, file] of Object.entries(images) as [SchoolImage, File][]) { const data = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(new Error(tr('console.config_tab.that_file_could_not_be'))); r.readAsDataURL(file); });
-        await app.api.logo(schoolId, { name: file.name, mime: file.type as 'image/png', data, setting });
+        const { version } = await app.api.logo(schoolId, { name: file.name, mime: file.type as 'image/png', data, setting });
+        // An image saved is a version of its own: the rest is saved on top of it, unless someone else changed something meanwhile.
+        if (version === at + 1) at = version;
+        setImages(({ [setting]: _, ...x }) => x);
       }
       if (!changed.length) return { saved: true } as const;
-      return app.api.config.patch(schoolId, { expectedVersion: cfg!.version, changes: Object.fromEntries(changed.map((k) => [k, edits[k]])), note: note.trim() });
+      return app.api.config.patch(schoolId, { expectedVersion: at, changes: Object.fromEntries(changed.map((k) => [k, edits[k]])), note: note.trim() });
     },
     onSuccess: (r) => { setEdits({}); setImages({}); setNote(''); setErr({}); refresh();
       say('pending' in r ? tr('console.config_tab.a_risky_setting_is_in') : tr('console.config_tab.saved_the_school_s_admin'));
     },
     onError: (e) => { setErr(problem(e));
-      if (e instanceof HttpError && e.code === 'conflict') refresh();
+      refresh(); // an image may have been saved before the rest was refused
       shake.hit();
       // The first message scrolls into view in a long list, and a toast says it wherever the person is looking.
       say((e as Error).message, 'bad');
