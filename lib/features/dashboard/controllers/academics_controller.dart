@@ -81,8 +81,7 @@ class AcademicsController extends GetxController with Loadable {
       }).toList()..sort((a, b) => a.dueOn.compareTo(b.dueOn));
 
       final today = Clock.now();
-      final key = weekdayKey(today);
-      final todayPeriods = week.where((d) => d.day == key).expand((d) => d.periods).toList();
+      final todayPeriods = dayOn(week, today)?.periods ?? const <PeriodSlot>[];
       final minute = nowMinutes(today);
       now =
           todayPeriods.isEmpty ||
@@ -103,7 +102,6 @@ class AcademicsController extends GetxController with Loadable {
             ...week.expand((d) => d.periods).where((p) => p.kind == PeriodKind.klass).map((p) => p.subject),
             if (week.isEmpty) ...work.map((hw) => hw.subject),
           }.toList();
-      const order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
       shelf = [
         for (final s in subjects)
           () {
@@ -116,10 +114,9 @@ class AcademicsController extends GetxController with Loadable {
             final todayNext = todayPeriods.where((p) => p.subject == s && minutesOf(p.end) > minute).firstOrNull;
             String? nextDay;
             if (todayNext == null) {
-              final start = order.indexOf(key);
-              for (var k = 1; k <= 6 && nextDay == null; k++) {
-                final dayKey = order[(start + k) % 6];
-                if (week.any((d) => d.day == dayKey && d.periods.any((p) => p.subject == s))) nextDay = dayKey;
+              for (var k = 1; k <= 7 && nextDay == null; k++) {
+                final day = dayOn(week, DateTime(today.year, today.month, today.day + k));
+                if (day?.periods.any((p) => p.subject == s) ?? false) nextDay = day!.day;
               }
             }
             return SubjectShelf(
