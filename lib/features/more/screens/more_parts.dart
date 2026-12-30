@@ -151,29 +151,25 @@ class _ProfileCard extends StatelessWidget {
       final tone = c.spectrumFor('violet');
       return EduCard(
         onTap: () => Get.toNamed<void>(AppRoutes.profile),
-        child: Semantics(
-          button: true,
-          label: name,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 76),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Avatar(name, size: 48, background: tone.soft, foreground: tone.ink),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name, style: context.type.t.copyWith(height: 1.3)),
-                      if (line.isNotEmpty) Text(line, style: context.type.s),
-                    ],
-                  ),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 76),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Avatar(name, size: 48, background: tone.soft, foreground: tone.ink),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: context.type.t.copyWith(height: 1.3)),
+                    if (line.isNotEmpty) Text(line, style: context.type.s),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                _caret(context),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              _caret(context),
+            ],
           ),
         ),
       );
