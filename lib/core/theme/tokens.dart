@@ -35,6 +35,9 @@ abstract final class AppMotion {
   /// With [kSpring]: what the finger moves settles in this.
   static const spring = Duration(milliseconds: 280);
 
+  /// The new theme opening over the old one, as on the web.
+  static const reveal = Duration(milliseconds: 560);
+
   /// A one-off moment the person caused (the paid stamp on a receipt).
   static const celebrate = Duration(milliseconds: 900);
 
