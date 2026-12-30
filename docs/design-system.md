@@ -56,6 +56,7 @@ danger, plain), fields 52.
 - The splash is the school's own: its logo (its letters without one), name, tagline and “Powered by Tangent” on the ground the console chose (The app →
   Splash screen background). `splash_view.dart` draws it and the console's `SplashPreview.tsx` shows the same: change both.
   It opens out of the phone's launch screen (the logo stands where it stood) and hands the logo on to sign-in (`SplashView.flight`).
+- A school's logo (`SchoolMark`) with a solid ground of its own fills its tile, launch screen and icon; any other stands on white with room round it.
 - More (`more_view.dart`, `more_parts.dart`) replaces the boards' rows (`ParentMore`, `TeacherMore`, `MoreSearch`) since 31 December 2026: per group, up to
   two large tiles in the group's colour that say what is new, then one card of cells for the rest.
 

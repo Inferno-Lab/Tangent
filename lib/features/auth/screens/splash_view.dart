@@ -62,8 +62,7 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
   Future<void> _start() async {
     if (_started || !mounted) return;
     _started = true;
-    final logo = SchoolMark.logo;
-    if (logo != null) await Future.any([precacheImage(logo, context, onError: (_, _) {}), Future<void>.delayed(AppMotion.t3)]);
+    if (SchoolMark.logo != null) await Future.any([SchoolMark.fills(), Future<void>.delayed(AppMotion.t3)]);
     if (!mounted) return;
     setState(() {});
     if (context.reduceMotion) {

@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' show ImageByteFormat, PictureRecorder;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,7 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/school_profile_service.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
+import 'package:tangent/core/widgets/ui/avatar.dart';
 import 'package:tangent/features/auth/controllers/splash_controller.dart';
 import 'package:tangent/features/auth/screens/onboarding_view.dart';
 import 'package:tangent/features/auth/screens/splash_view.dart';
@@ -160,6 +163,21 @@ void main() {
       await settle(tester);
       expect(logos, 1);
       await end(tester);
+    });
+
+    testWidgets('a logo with a ground of its own fills the tile, any other stands on white', (tester) async {
+      Future<bool?> own(Color ground, {double wide = 40}) => tester.runAsync(() async {
+        final record = PictureRecorder();
+        final at = Canvas(record)..drawRect(Rect.fromLTWH(0, 0, wide, 40), Paint()..color = ground);
+        at.drawCircle(const Offset(20, 20), 12, Paint()..color = AppColors.light.brand);
+        final png = await (await record.endRecording().toImage(wide.toInt(), 40)).toByteData(format: ImageByteFormat.png);
+        return SchoolMark.hasOwnGround(MemoryImage(png!.buffer.asUint8List()));
+      });
+      expect(await own(AppColors.light.ink), isTrue);
+      expect(await own(AppColors.white), isFalse);
+      expect(await own(Colors.transparent), isFalse);
+      expect(await own(AppColors.light.ink, wide: 120), isFalse, reason: 'a wide one would be cut to a square');
+      expect(await tester.runAsync(() => SchoolMark.hasOwnGround(MemoryImage(Uint8List(3)))), isFalse, reason: 'a file that is no picture');
     });
 
     testWidgets('a logo that cannot load leaves the letters', (tester) async {

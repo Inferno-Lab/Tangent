@@ -60,20 +60,29 @@ jobs:
         run: |
           curl -fsS -H "x-school: ${{ inputs.school }}" "${SCHOOL_API%/}/v1/brand" -o assets/brand/brand.json
           LOGO=$(jq -r '.logoUrl // empty' assets/brand/brand.json)
-          # The logo on its white plate, as SchoolMark draws it: size, then the file.
-          plate() { magick -size "$1x$1" xc:none -fill white -draw "roundrectangle 0,0 $(($1 - 1)),$(($1 - 1)) $(($1 * 26 / 100)),$(($1 * 26 / 100))" \( /tmp/logo -resize "$(($1 * 85 / 100))x$(($1 * 85 / 100))" \) -gravity center -composite "$2"; }
+          # Whether the logo brings a ground of its own: square, with four solid corners that are not white (SchoolMark.hasOwnGround).
+          own() { for p in 0,0 w-1,0 0,h-1 w-1,h-1; do
+            [ "$(magick /tmp/logo -alpha on -format "%[fx:abs(w-h)<=w/10&&p{$p}.a==1&&min(p{$p}.r,min(p{$p}.g,p{$p}.b))<0.96?1:0]" info:)" = 1 ] || return 1
+          done; }
+          # The logo as SchoolMark draws it, size then the file: it fills the plate with its own ground, else it stands on white with room.
+          plate() { magick -size "$1x$1" xc:none -fill white -draw "roundrectangle 0,0 $(($1 - 1)),$(($1 - 1)) $(($1 * 26 / 100)),$(($1 * 26 / 100))" \( /tmp/logo -alpha on -resize "$(($1 * FIT / 100))x$(($1 * FIT / 100))$CUT" \) -gravity center -compose "$OVER" -composite "$2"; }
           if [ -n "$LOGO" ]; then
             command -v magick >/dev/null || { if [ "${{ inputs.platform }}" = "ios" ]; then brew install imagemagick; else magick() { convert "$@"; }; fi; }
             curl -fsSL "$LOGO" -o /tmp/logo
             magick /tmp/logo -resize '1024x1024>' assets/brand/logo.png
+            FIT=85 CUT='' OVER=Over GROUND='#FFFFFF'
+            if own; then
+              FIT=100 CUT='^' OVER=SrcIn
+              GROUND=$(printf '#%02X%02X%02X' $(magick /tmp/logo -format '%[fx:round(255*p{0,0}.r)] %[fx:round(255*p{0,0}.g)] %[fx:round(255*p{0,0}.b)]' info:))
+            fi
           fi
           if [ "${{ inputs.platform }}" = "android" ]; then
             sed -i "s#android:label=\"Tangent\"#android:label=\"${APP_NAME}\"#" android/app/src/main/AndroidManifest.xml
             if [ -n "$LOGO" ]; then
               RES=android/app/src/main/res
               rm "$RES/drawable/launch_logo.xml" && mkdir -p "$RES/drawable-xxxhdpi" && plate 528 "$RES/drawable-xxxhdpi/launch_logo.png"
-              # The adaptive icon: the logo inside the part every phone's shape keeps, on white.
-              sed -i 's#@color/tangent_ink#@android:color/white#' "$RES/mipmap-anydpi-v26/ic_launcher.xml"
+              # The adaptive icon: the logo inside the part every phone's shape keeps, on its own ground or white.
+              sed -i "s#name=\"tangent_ink\">.*<#name=\"tangent_ink\">${GROUND}<#" "$RES/values/colors.xml"
               for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
                 s=${d#*:}
                 plate "$s" "$RES/mipmap-${d%%:*}/ic_launcher.png"
@@ -85,7 +94,7 @@ jobs:
             if [ -n "$LOGO" ]; then
               for n in 1 2 3; do plate $((132 * n)) "ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage$([ $n = 1 ] || echo "@${n}x").png"; done
               # An iPhone icon is square and has no see-through part.
-              magick /tmp/logo -resize 1024x1024 -background white -gravity center -extent 1024x1024 -alpha remove -alpha off /tmp/icon.png
+              magick /tmp/logo -resize 1024x1024 -background "$GROUND" -gravity center -extent 1024x1024 -alpha remove -alpha off /tmp/icon.png
               for f in ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
                 s=$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}'); sips -z "$s" "$s" /tmp/icon.png --out "$f" >/dev/null
               done

@@ -95,13 +95,46 @@ class SchoolMark extends StatelessWidget {
           policy: ResizeImagePolicy.fit,
         );
 
+  static String _of = '';
+  static bool? _fills;
+  static Future<bool>? _reading;
+
+  /// Reads the current logo (once): whether it brings a ground of its own and fills the tile, or stands on white with room round it.
+  static Future<bool> fills() {
+    final of = AppConfig.schoolLogoId.isEmpty ? AppConfig.schoolLogoUrl : AppConfig.schoolLogoId;
+    if (of == _of && _reading != null) return _reading!;
+    _of = of;
+    _fills = null;
+    return _reading = hasOwnGround(logo!).then((own) => of == _of ? _fills = own : own);
+  }
+
+  /// A square picture whose four corners are solid and not white. On a white tile with room round it, its own square shows as a
+  /// box with hard corners. `.github/workflows/mobile-build.yml` tells them apart the same way for the launch screen and the icon.
+  static Future<bool> hasOwnGround(ImageProvider picture) async {
+    final done = Completer<bool>();
+    final stream = picture.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener((info, _) async {
+      final image = info.image;
+      final w = image.width, h = image.height;
+      final px = await image.toByteData();
+      info.dispose();
+      bool ground(int x, int y) {
+        final at = (y * w + x) * 4;
+        return px!.getUint8(at + 3) == 255 && [0, 1, 2].any((i) => px.getUint8(at + i) < 245);
+      }
+
+      if (!done.isCompleted) done.complete(px != null && (w - h).abs() <= w * .1 && ground(0, 0) && ground(w - 1, 0) && ground(0, h - 1) && ground(w - 1, h - 1));
+    }, onError: (_, _) => done.isCompleted ? null : done.complete(false));
+    stream.addListener(listener);
+    final own = await done.future;
+    stream.removeListener(listener);
+    return own;
+  }
+
   /// Reads the built-in logo, so the first frame draws it where the phone's launch screen showed it: no blink between the two.
   static Future<void> ready() async {
-    if (AppConfig.builtInLogoId.isEmpty || AppConfig.builtInLogoId != AppConfig.schoolLogoId) return;
-    final done = Completer<void>();
-    void end() => done.isCompleted ? null : done.complete();
-    logo!.resolve(ImageConfiguration.empty).addListener(ImageStreamListener((_, _) => end(), onError: (_, _) => end()));
-    await done.future;
+    if (AppConfig.builtInLogoId.isNotEmpty && AppConfig.builtInLogoId == AppConfig.schoolLogoId) await fills();
   }
 
   @override
@@ -132,19 +165,28 @@ class SchoolMark extends StatelessWidget {
               dimension: 108,
               child: logo == null
                   ? instead
-                  : Image(
-                      image: logo,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => instead,
-                      frameBuilder: (context, picture, frame, ready) {
-                        final shown = ColoredBox(key: const ValueKey('logo'), color: AppColors.white, child: Padding(padding: const EdgeInsets.all(8), child: picture));
-                        if (ready) return shown;
-                        return AnimatedSwitcher(
-                          duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
-                          layoutBuilder: (now, before) => Stack(fit: StackFit.expand, children: [...before, ?now]),
-                          child: frame == null ? instead : shown,
-                        );
-                      },
+                  : FutureBuilder(
+                      future: fills(),
+                      initialData: _fills,
+                      builder: (context, own) => Image(
+                        image: logo,
+                        fit: own.data ?? false ? BoxFit.cover : null,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) => instead,
+                        frameBuilder: (context, picture, frame, ready) {
+                          final shown = ColoredBox(
+                            key: const ValueKey('logo'),
+                            color: AppColors.white,
+                            child: Padding(padding: EdgeInsets.all(own.data ?? false ? 0 : 8), child: picture),
+                          );
+                          if (ready && own.hasData) return shown;
+                          return AnimatedSwitcher(
+                            duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
+                            layoutBuilder: (now, before) => Stack(fit: StackFit.expand, children: [...before, ?now]),
+                            child: frame == null || !own.hasData ? instead : shown,
+                          );
+                        },
+                      ),
                     ),
             ),
           ),
