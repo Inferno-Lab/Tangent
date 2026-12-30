@@ -1,7 +1,12 @@
+import 'dart:async';
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
+import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 
 class Avatar extends StatelessWidget {
@@ -59,24 +64,92 @@ class Avatar extends StatelessWidget {
   }
 }
 
-/// The school's mark: its logo letters in its brand colour (console: Identity and branding), with letters that read on it.
+/// The school's mark: its logo on white (most are drawn for paper), else its logo letters (console: Identity and branding) on [tile], else a cap. It scales with its box,
+/// so it can fly between two sizes (the splash and the sign-in page).
 class SchoolMark extends StatelessWidget {
-  const SchoolMark({this.size = 28, super.key});
+  const SchoolMark({this.size = 28, this.tile, this.onTile, super.key});
 
   final double size;
 
-  /// The letters of the school's mark: its logo letters, else its name's initials, else nothing (callers draw a cap):
-  /// a crest tile is never a blank square, before the profile arrives or when the school set no logo text.
+  /// The square the letters stand on, and the letters (null: the school's brand colour).
+  final Color? tile;
+  final Color? onTile;
+
+  /// The letters of the school's mark: its logo letters, else its name's initials, else nothing (a cap is drawn): never a blank
+  /// square, before the profile arrives or when the school set no logo text.
   static String get letters => AppConfig.schoolMark.isNotEmpty
       ? AppConfig.schoolMark
       : AppConfig.schoolName.trim().isEmpty
       ? ''
       : Avatar.initialsOf(AppConfig.schoolName);
 
+  /// The logo: the one built into the school's own app while it is the current one, else the phone's copy or a download.
+  static ImageProvider? get logo => AppConfig.schoolLogoUrl.isEmpty
+      ? null
+      : ResizeImage(
+          AppConfig.builtInLogoId.isNotEmpty && AppConfig.builtInLogoId == AppConfig.schoolLogoId
+              ? const AssetImage('assets/brand/logo.png')
+              : CachedNetworkImageProvider(AppConfig.schoolLogoUrl, cacheKey: AppConfig.schoolLogoId.isEmpty ? null : AppConfig.schoolLogoId) as ImageProvider,
+          width: 480,
+          height: 480,
+          policy: ResizeImagePolicy.fit,
+        );
+
+  /// Reads the built-in logo, so the first frame draws it where the phone's launch screen showed it: no blink between the two.
+  static Future<void> ready() async {
+    if (AppConfig.builtInLogoId.isEmpty || AppConfig.builtInLogoId != AppConfig.schoolLogoId) return;
+    final done = Completer<void>();
+    void end() => done.isCompleted ? null : done.complete();
+    logo!.resolve(ImageConfiguration.empty).addListener(ImageStreamListener((_, _) => end(), onError: (_, _) => end()));
+    await done.future;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bg = AppConfig.schoolColor ?? context.app.ink;
-    final fg = bg.computeLuminance() > .36 ? context.app.onBrand : AppColors.white;
-    return Avatar(AppConfig.schoolName, size: size, background: bg, foreground: fg, initials: AppConfig.schoolMark);
+    final bg = tile ?? AppConfig.schoolColor ?? context.app.ink;
+    final fg = onTile ?? (bg.computeLuminance() > .36 ? context.app.onBrand : AppColors.white);
+    final instead = ColoredBox(
+      color: bg,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: FittedBox(
+          child: letters.isEmpty
+              ? Icon(PhosphorIconsRegular.graduationCap, color: fg)
+              : Text(letters, textScaler: TextScaler.noScaling, style: AppText.dl(color: fg, height: 1)),
+        ),
+      ),
+    );
+    final logo = SchoolMark.logo;
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size,
+        child: FittedBox(
+          child: ClipRRect(
+            // Cut as one picture: drawn one over the other, the plate behind a dark logo shows as a hairline at its corners.
+            clipBehavior: Clip.antiAliasWithSaveLayer,
+            borderRadius: BorderRadius.circular(AppRadius.sheet),
+            child: SizedBox.square(
+              dimension: 108,
+              child: logo == null
+                  ? instead
+                  : Image(
+                      image: logo,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => instead,
+                      frameBuilder: (context, picture, frame, ready) {
+                        final shown = ColoredBox(key: const ValueKey('logo'), color: AppColors.white, child: Padding(padding: const EdgeInsets.all(8), child: picture));
+                        if (ready) return shown;
+                        return AnimatedSwitcher(
+                          duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
+                          layoutBuilder: (now, before) => Stack(fit: StackFit.expand, children: [...before, ?now]),
+                          child: frame == null ? instead : shown,
+                        );
+                      },
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -6,15 +6,29 @@ import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/middlewares.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/school_profile_service.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/theme/tokens.dart';
 
 class SplashController extends GetxController {
+  /// The school is known, so its opening can play: at once, except on a first start of a build without the school's brand in it.
+  final known = AppConfig.schoolName.isNotEmpty.obs;
+
   @override
   void onReady() {
     super.onReady();
-    // Entrance is ~1.8s after the window settles; give it room to finish.
-    Future<void>.delayed(AppMotion.intro, _go);
+    unawaited(_open());
+  }
+
+  Future<void> _open() async {
+    if (!known.value) {
+      await SchoolProfileService.ready;
+      known.value = true;
+    }
+    // The opening is ~1.8 s after the window settles; give it room to finish. A new answer from the school (how each role signs
+    // in, its colours) is waited for a little longer, never for as long as a server that is down.
+    await Future.wait([Future<void>.delayed(AppMotion.intro), ?SchoolProfileService.ready?.timeout(AppMotion.intro * 2, onTimeout: () {})]);
+    if (!isClosed) _go();
   }
 
   void _go() {

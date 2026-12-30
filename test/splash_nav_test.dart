@@ -16,6 +16,17 @@ import 'package:tangent/features/auth/screens/splash_view.dart';
 
 import 'support/harness.dart';
 
+/// The opening alone, which never goes on to the next page.
+class _Stays extends SplashController {
+  _Stays() {
+    known.value = true;
+  }
+
+  @override
+  // ignore: must_call_super
+  void onReady() {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -82,6 +93,7 @@ void main() {
       addTearDown(tester.view.reset);
       await bootApp();
       SchoolProfileService.apply(brand);
+      Get.put<SplashController>(_Stays());
       await tester.pumpWidget(testApp(home: MediaQuery(data: MediaQueryData(size: size, textScaler: TextScaler.linear(text)), child: const SplashView())));
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump();
@@ -89,7 +101,7 @@ void main() {
     }
 
     Color ground(WidgetTester tester) =>
-        tester.widget<ColoredBox>(find.descendant(of: find.byType(SplashView), matching: find.byType(ColoredBox)).first).color;
+        tester.widget<ColoredBox>(find.byKey(const ValueKey('ground'))).color;
 
     Future<void> end(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 

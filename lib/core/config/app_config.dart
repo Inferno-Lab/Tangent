@@ -35,6 +35,9 @@ class AppConfig {
   static String schoolLogoUrl = '';
   static String schoolLogoId = '';
 
+  /// The logo built into the school's own app (`assets/brand/logo.png`); empty in a build without one.
+  static String builtInLogoId = '';
+
   /// The splash screen (console: The app → Splash screen background): 'school', 'theme' or 'night' (black), its tagline and
   /// the line that says who made the app.
   static String splashGround = 'school';

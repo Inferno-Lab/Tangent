@@ -53,30 +53,41 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Leave the sample content out
-        # A school's app only talks to its school; the sample content and its code never ship (InitialBinding drops it in release too).
-        run: |
-          sed -i.bak '\#- assets/mock/#d' pubspec.yaml && rm -f pubspec.yaml.bak && rm -rf assets/mock && ! grep -q 'assets/mock' pubspec.yaml
       - name: The school's name and logo on the phone
-        # From the school's brand (set in the console): its short name under the icon, its logo as the icon. Without a logo the Tangent icon stays.
+        # From the school's brand (set in the console): its short name under the icon, its logo as the icon and on the launch screen
+        # (lib/features/auth/screens/splash_view.dart takes over from it), and the brand itself, so the first start already looks like
+        # the school. Without a logo the Tangent icon stays.
         run: |
-          BRAND=$(curl -fsS -H "x-school: ${{ inputs.school }}" "${SCHOOL_API%/}/v1/brand")
-          LOGO=$(echo "$BRAND" | jq -r '.logoUrl // empty')
+          curl -fsS -H "x-school: ${{ inputs.school }}" "${SCHOOL_API%/}/v1/brand" -o assets/brand/brand.json
+          LOGO=$(jq -r '.logoUrl // empty' assets/brand/brand.json)
+          # The logo on its white plate, as SchoolMark draws it: size, then the file.
+          plate() { magick -size "$1x$1" xc:none -fill white -draw "roundrectangle 0,0 $(($1 - 1)),$(($1 - 1)) $(($1 * 26 / 100)),$(($1 * 26 / 100))" \( /tmp/logo -resize "$(($1 * 85 / 100))x$(($1 * 85 / 100))" \) -gravity center -composite "$2"; }
+          if [ -n "$LOGO" ]; then
+            command -v magick >/dev/null || { if [ "${{ inputs.platform }}" = "ios" ]; then brew install imagemagick; else magick() { convert "$@"; }; fi; }
+            curl -fsSL "$LOGO" -o /tmp/logo
+            magick /tmp/logo -resize '1024x1024>' assets/brand/logo.png
+          fi
           if [ "${{ inputs.platform }}" = "android" ]; then
             sed -i "s#android:label=\"Tangent\"#android:label=\"${APP_NAME}\"#" android/app/src/main/AndroidManifest.xml
             if [ -n "$LOGO" ]; then
-              curl -fsSL "$LOGO" -o /tmp/logo
-              rm -rf android/app/src/main/res/mipmap-anydpi-v26  # the adaptive Tangent icon would win over the school's
+              RES=android/app/src/main/res
+              rm "$RES/drawable/launch_logo.xml" && mkdir -p "$RES/drawable-xxxhdpi" && plate 528 "$RES/drawable-xxxhdpi/launch_logo.png"
+              # The adaptive icon: the logo inside the part every phone's shape keeps, on white.
+              sed -i 's#@color/tangent_ink#@android:color/white#' "$RES/mipmap-anydpi-v26/ic_launcher.xml"
               for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-                convert /tmp/logo -resize "${d#*:}x${d#*:}^" -gravity center -extent "${d#*:}x${d#*:}" "android/app/src/main/res/mipmap-${d%%:*}/ic_launcher.png"
+                s=${d#*:}
+                plate "$s" "$RES/mipmap-${d%%:*}/ic_launcher.png"
+                magick -size "$((s * 9 / 4))x$((s * 9 / 4))" xc:none \( /tmp/logo -resize "$((s * 5 / 4))x$((s * 5 / 4))" \) -gravity center -composite "$RES/mipmap-${d%%:*}/ic_launcher_foreground.png"
               done
             fi
           else
             /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName ${APP_NAME}" ios/Runner/Info.plist
             if [ -n "$LOGO" ]; then
-              curl -fsSL "$LOGO" -o /tmp/logo
+              for n in 1 2 3; do plate $((132 * n)) "ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage$([ $n = 1 ] || echo "@${n}x").png"; done
+              # An iPhone icon is square and has no see-through part.
+              magick /tmp/logo -resize 1024x1024 -background white -gravity center -extent 1024x1024 -alpha remove -alpha off /tmp/icon.png
               for f in ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
-                s=$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}'); sips -z "$s" "$s" /tmp/logo --out "$f" >/dev/null
+                s=$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}'); sips -z "$s" "$s" /tmp/icon.png --out "$f" >/dev/null
               done
             fi
           fi

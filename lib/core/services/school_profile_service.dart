@@ -3,15 +3,28 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart';
 import 'package:tangent/core/network/api_client.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 
 /// Reads the school's own name and tagline from its API at start-up, so the app follows what the school sets in its admin.
-/// A slow or failed call uses the copy kept from the last answer (or nothing on a first start offline): the app must always open.
+/// The app opens with the copy kept from the last answer, or on a first start the brand built into the school's own app, and takes
+/// the new answer when it comes: a slow or failed call never leaves the phone on a blank screen.
 class SchoolProfileService {
   const SchoolProfileService._();
+
+  /// This start's answer, or its failure.
+  static Future<void>? ready;
+
+  static Future<void> start(StorageService storage) async {
+    final built = jsonDecode(await rootBundle.loadString('assets/brand/brand.json')) as Map<String, dynamic>;
+    if (built['logoUrl'] is String) AppConfig.builtInLogoId = '${built['logoId'] ?? ''}';
+    final kept = storage.read<Map<dynamic, dynamic>>(StorageKeys.schoolProfile) ?? built;
+    if (kept.isNotEmpty) apply(Map<String, dynamic>.from(kept));
+    ready = load(storage);
+  }
 
   static Future<void> load(StorageService storage) async {
     final client = appHttpClient(timeout: const Duration(seconds: 8));
