@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, MODULES } from '@tangent/config-engine';
-import { COUNTRY_PACKS, CURRICULA, DEFAULT_SCHOOL_TYPE, curriculaFor, packVersion, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SchoolImage, type SettingKey, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst, FormError, problem } from '@tangent/web-ui';
+import { COUNTRY_PACKS, CURRICULA, DEFAULT_SCHOOL_TYPE, curriculaFor, packVersion, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SchoolImage, type SettingKey, type SplashGround, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
+import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useFileUrl, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst, FormError, problem } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
 import { useSchoolTypes } from '../blueprints/SchoolTypes';
+import { SplashPreview } from './SplashPreview';
 
 type Say = (text: string, tone?: 'ok' | 'bad') => void;
 const KEYS = Object.keys(SETTINGS_META) as SettingKey[];
@@ -26,6 +27,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
   const [edits, setEdits] = useState<Record<string, unknown>>({});
   // The images picked and not saved yet (the logo, the head's signature), by their setting.
   const [images, setImages] = useState<Partial<Record<SchoolImage, File>>>({});
+  const newLogo = useFileUrl(images['brand.logoFileId']);
   const [note, setNote] = useState('');
   const [err, setErr] = useState<Record<string, string>>({});
   const [group, setGroupState] = useState<string>(() => new URLSearchParams(window.location.search).get('group') ?? SETTING_GROUPS[0]);
@@ -89,6 +91,10 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
   const dirtyGroups = [...new Set(changed.map((k) => SETTINGS_META[k as SettingKey]?.group).filter(Boolean))] as string[];
   const hiddenCount = KEYS.filter((k) => SETTINGS_META[k].notUsedYet).length;
   const total = changed.length + Object.keys(images).length;
+  const word = (k: SettingKey) => String(value(k) ?? '').trim();
+  // The letters as the app picks them: the school's own, else the first of its name's first two words.
+  const letters = (word('brand.logoText') || word('school.name').split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? '').join('')).toUpperCase();
+  const splash = <SplashPreview ground={value('app.splashGround') as SplashGround} name={word('school.name')} tagline={value('app.splashTagline') ? word('school.tagline') : ''} poweredBy={value('app.splashPoweredBy') === true} letters={letters} colour={word('brand.color')} logoUrl={newLogo || cfg.logoUrl || null} />;
   return (
     <section className="grid">
       <div className="card s12 rise">
@@ -129,7 +135,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
             {keys.map((k) => (
               <div key={k} className="setr">
                 <LockLine k={k} cfg={cfg} schoolId={schoolId} can={can} current={value(k)} say={say} group={needle ? groupLabel(SETTINGS_META[k].group) : ''} />
-                <SettingRow meta={SETTINGS_META[k]} value={value(k)} error={err[k]} disabled={!can} ctx={langs.data ? { ...cfg, translated } : cfg} logo={images[k as SchoolImage] ?? null} onLogo={(f) => setImages(({ [k as SchoolImage]: _, ...x }) => (f ? { ...x, [k]: f } : x))} after={k === 'brand.color' ? <HueSwatches colour={String(value(k) || DEFAULT_BRAND)} /> : undefined}
+                <SettingRow meta={SETTINGS_META[k]} value={value(k)} error={err[k]} disabled={!can} ctx={langs.data ? { ...cfg, translated } : cfg} logo={images[k as SchoolImage] ?? null} onLogo={(f) => setImages(({ [k as SchoolImage]: _, ...x }) => (f ? { ...x, [k]: f } : x))} after={k === 'brand.color' ? <HueSwatches colour={String(value(k) || DEFAULT_BRAND)} /> : k === 'app.splashGround' ? splash : undefined}
                   onChange={(v) => { setEdits((x) => ({ ...x, [k]: v })); setErr({}); }} />
               </div>
             ))}

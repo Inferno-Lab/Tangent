@@ -4735,5 +4735,11 @@
  "Who may collect a child": "मुलाला कोण नेऊ शकते",
  "Late arrivals at the desk": "डेस्कवर उशिरा येणारे",
  "Emergency roll call": "आणीबाणीतील हजेरी",
- "Call the office from a chat": "चॅटमधून ऑफिसला फोन करणे"
+ "Call the office from a chat": "चॅटमधून ऑफिसला फोन करणे",
+ "Splash screen background": "स्प्लॅश स्क्रीनचा बॅकग्राउंड",
+ "The first screen of the app: the school’s logo and name, from School identity. A change shows the next time the app opens. Choose the one the logo reads best on.": "ॲपची पहिली स्क्रीन: शाळेचा लोगो आणि नाव, जे शाळेच्या ओळखीत दिले आहे. बदल ॲप पुढच्या वेळी उघडल्यावर दिसतो. ज्यावर लोगो सर्वात स्पष्ट दिसेल ते निवडा.",
+ "Tagline on the splash screen": "स्प्लॅश स्क्रीनवर घोषवाक्य",
+ "The school’s tagline at the bottom of the splash screen. Nothing shows while the school has none.": "स्प्लॅश स्क्रीनच्या खाली शाळेचे घोषवाक्य. शाळेचे घोषवाक्य नसेल तर काहीच दिसत नाही.",
+ "“Powered by Tangent” on the splash screen": "स्प्लॅश स्क्रीनवर “Powered by Tangent”",
+ "A small line at the very bottom of the splash screen.": "स्प्लॅश स्क्रीनवर सर्वात खाली एक छोटी ओळ."
 }

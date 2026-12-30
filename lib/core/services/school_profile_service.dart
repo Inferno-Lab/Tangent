@@ -25,17 +25,19 @@ class SchoolProfileService {
       if (res.statusCode != 200) throw const HttpException('brand');
       final json = jsonDecode(await res.transform(utf8.decoder).join()) as Map<String, dynamic>;
       await storage.write(StorageKeys.schoolProfile, json);
-      await _apply(json, storage);
+      apply(json);
+      // Every colour of the app as the console set it, kept for the next start.
+      if (json['palette'] is Map) await storage.write(StorageKeys.palette, json['palette']);
     } on Object {
       // Offline or the school's server is down: the last copy, so the app still looks like the school.
       final kept = storage.read<Map<dynamic, dynamic>>(StorageKeys.schoolProfile);
-      if (kept != null) await _apply(Map<String, dynamic>.from(kept), storage);
+      if (kept != null) apply(Map<String, dynamic>.from(kept));
     } finally {
       client.close(force: true);
     }
   }
 
-  static Future<void> _apply(Map<String, dynamic> json, StorageService storage) async {
+  static void apply(Map<String, dynamic> json) {
     final name = json['name'];
     final tagline = json['tagline'];
     if (name is String && name.trim().isNotEmpty) AppConfig.schoolName = name.trim();
@@ -44,14 +46,18 @@ class SchoolProfileService {
     if (color is String && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(color)) {
       AppConfig.schoolColor = Color(int.parse('FF${color.substring(1)}', radix: 16));
     }
-    // Every colour of the app as the console set it, kept for the next start.
     final palette = json['palette'];
-    if (palette is Map) {
-      AppPalette.apply(Map<String, dynamic>.from(palette));
-      await storage.write(StorageKeys.palette, palette);
-    }
+    if (palette is Map) AppPalette.apply(Map<String, dynamic>.from(palette));
     final logo = json['logoText'];
     if (logo is String && logo.trim().isNotEmpty) AppConfig.schoolMark = logo.trim().toUpperCase();
+    AppConfig.schoolLogoUrl = '${json['logoUrl'] ?? ''}';
+    AppConfig.schoolLogoId = '${json['logoId'] ?? ''}';
+    final splash = json['splash'];
+    if (splash is Map) {
+      AppConfig.splashGround = '${splash['ground'] ?? 'school'}';
+      AppConfig.splashTagline = splash['tagline'] != false;
+      AppConfig.splashPoweredBy = splash['poweredBy'] != false;
+    }
     final signIn = json['signIn'];
     // A school still on one choice for the whole app ('password' or 'pin') reads as that choice for every role.
     AppConfig.signIn = signIn is Map

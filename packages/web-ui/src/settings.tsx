@@ -118,7 +118,7 @@ function SettingControl({ meta, value, error, disabled, ctx, logo, onLogo, onCha
     case 'bool':
       return box(<div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Switch on={value === true} onChange={onChange} label={meta.label} disabled={disabled} />{!disabled && <span className="help" style={{ margin: 0 }}>{value === true ? tr('ui.settings.on') : tr('ui.settings.off')}</span>}</div>);
     case 'enum': case 'language':
-      return box(<Select value={str} onChange={onChange} disabled={disabled} aria-label={meta.label} options={(meta.options ?? []).map(([v, l]) => ({ value: v, label: l }))} />);
+      return box(<><Select value={str} onChange={onChange} disabled={disabled} aria-label={meta.label} options={(meta.options ?? []).map(([v, l]) => ({ value: v, label: l }))} />{after}</>);
     case 'number':
       return <div style={{ marginTop: 12 }}><NumberField label={meta.label} min={meta.min} max={meta.max} value={value == null ? '' : String(value)} onChange={(v) => onChange(v === '' ? null : Number(v))} disabled={disabled} error={error} hint={typeof help === 'string' ? help || undefined : undefined} /></div>;
     case 'color':
@@ -517,6 +517,13 @@ function PlaceField({ label, value, help, error, disabled, onChange }: { label: 
   );
 }
 
+/** An address the page can show a picked file at, before it is saved; empty while none is picked. */
+export function useFileUrl(file: File | null | undefined): string {
+  const [url, setUrl] = useState('');
+  useEffect(() => { if (!file) { setUrl(''); return; } const u = URL.createObjectURL(file); setUrl(u); return () => URL.revokeObjectURL(u); }, [file]);
+  return url;
+}
+
 /**
  * The logo is a file: picked here, sent with the rest of the change when it is saved. The saved one is shown as it reads back
  * from the school's storage (as its admin and app will load it), so a logo that did not take is seen here, not discovered later.
@@ -524,8 +531,7 @@ function PlaceField({ label, value, help, error, disabled, onChange }: { label: 
 function LogoPick({ sign, has, url, picked, disabled, onPick }: { sign: boolean; has: boolean; url?: string | null | false; picked: File | null; disabled: boolean; onPick: (f: File | null) => void }) {
   const [err, setErr] = useState('');
   const [broken, setBroken] = useState('');
-  const [local, setLocal] = useState('');
-  useEffect(() => { if (!picked) { setLocal(''); return; } const u = URL.createObjectURL(picked); setLocal(u); return () => URL.revokeObjectURL(u); }, [picked]);
+  const local = useFileUrl(picked);
   const shown = local || (url && broken !== url ? url : '');
   const unreadable = !picked && has && (url === false || (!!url && broken === url));
   return (

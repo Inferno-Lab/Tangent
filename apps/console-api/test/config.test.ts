@@ -64,7 +64,18 @@ describe('configuration from the console', () => {
     const url = (await cfg()).json.logoUrl as string;
     expect(url).toMatch(/^https?:\/\//);
     await wait();
-    expect((await h.s('GET', '/v1/brand', { school: 'cfgschool' })).json.logoUrl).toMatch(/^https?:\/\//);
+    const brand = (await h.s('GET', '/v1/brand', { school: 'cfgschool' })).json;
+    expect(brand.logoUrl).toMatch(/^https?:\/\//);
+    expect(brand.logoId).toBe((await cfg()).json.values['brand.logoFileId']);
+  });
+
+  it('gives a new school a splash screen, and the app the one set here', async () => {
+    const splash = async () => (await h.s('GET', '/v1/brand', { school: 'cfgschool' })).json.splash;
+    expect(await splash()).toEqual({ ground: 'school', tagline: true, poweredBy: true });
+    expect((await patch({ expectedVersion: (await cfg()).json.version, changes: { 'app.splashGround': 'pink' } })).status).toBe(400);
+    expect((await patch({ expectedVersion: (await cfg()).json.version, changes: { 'app.splashGround': 'night', 'app.splashTagline': false, 'app.splashPoweredBy': false } })).status).toBe(200);
+    await wait();
+    expect(await splash()).toEqual({ ground: 'night', tagline: false, poweredBy: false });
   });
 
   it('rolls back to an earlier version', async () => {
