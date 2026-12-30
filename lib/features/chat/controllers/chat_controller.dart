@@ -57,7 +57,20 @@ class ChatListController extends GetxController with Loadable, LiveListen {
   /// Teachers of the child's class with no conversation yet.
   List<Teacher> suggested = [];
 
+  /// Every teacher they may write to, with those they already talk to.
+  List<Teacher> contacts = [];
+
   String? get me => Get.find<AuthService>().user.value?.id;
+
+  /// The feature that lets this person start a conversation: families and students each have their own, staff start none here.
+  static String? get startsWith => switch (Get.find<AuthService>().user.value?.role) {
+    UserRole.parent => 'chat.familyChat',
+    UserRole.student => 'chat.studentChat',
+    _ => null,
+  };
+
+  /// Whether they may write to this teacher: Search and More offer a message only then (the server refuses the rest).
+  bool mayWriteTo(Teacher teacher) => contacts.any((c) => c.id == teacher.id);
 
   List<ChatThread> get visible {
     final needle = query.value.trim().toLowerCase();
@@ -85,7 +98,7 @@ class ChatListController extends GetxController with Loadable, LiveListen {
     // Without chat at the school there is nothing to ask for (the server would refuse), and no unread badge.
     if (user == null || !SchoolConfig.has('chat')) {
       threads = [];
-      suggested = [];
+      suggested = contacts = [];
       unread.value = 0;
       return;
     }
@@ -103,15 +116,14 @@ class ChatListController extends GetxController with Loadable, LiveListen {
       }
     }
     unread.value = unreadBy.values.fold(0, (a, b) => a + b);
-    suggested = [];
-    if (user.role == UserRole.parent || user.role == UserRole.student) {
-      final titles = threads.map((t) => t.title).toSet();
-      suggested = (await Get.find<ChatRepository>().contacts()).where((t) => !titles.contains(t.name)).toList();
-    }
+    final key = startsWith;
+    contacts = key != null && SchoolConfig.hasFeature(key) ? await Get.find<ChatRepository>().contacts() : [];
+    final titles = threads.map((t) => t.title).toSet();
+    suggested = contacts.where((t) => !titles.contains(t.name)).toList();
   }, isEmpty: () => threads.isEmpty && suggested.isEmpty);
 
   Future<void> startWith(Teacher teacher) async {
-    if (!SchoolConfig.allows('chat.familyChat')) return;
+    if (!SchoolConfig.allows(startsWith ?? 'chat.familyChat')) return;
     final userId = me;
     if (userId == null) return;
     try {

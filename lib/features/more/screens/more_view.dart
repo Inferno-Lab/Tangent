@@ -193,7 +193,7 @@ class MoreView extends GetView<MoreController> {
     final chat = Get.find<ChatListController>();
     final threads = chat.threads.where((t) => has(t.title) || has(t.subtitle) || has(chat.previews[t.id]?.text ?? '')).toList();
     final talked = {for (final t in chat.threads) t.title.split(',').first};
-    final people = s.people.where((p) => !talked.contains(p.name)).toList();
+    final people = s.people.where((p) => !talked.contains(p.name) && chat.mayWriteTo(p)).toList();
     String day(DateTime d) => DateFormat('EEE d MMM').format(d);
     final found = <(String, List<Widget>)>[
       if (pages.isNotEmpty) ('more.found_pages', pages),

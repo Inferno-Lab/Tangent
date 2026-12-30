@@ -6,11 +6,13 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
+import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/page.dart';
+import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
@@ -18,6 +20,7 @@ import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/features/chat/controllers/chat_controller.dart';
 import 'package:tangent/features/search/controllers/search_controller.dart';
+import 'package:tangent/features/teacher_tools/screens/roster_view.dart' show StudentSheet;
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -60,6 +63,15 @@ class _SearchViewState extends State<SearchView> {
     unawaited(Get.toNamed<void>(route, arguments: arguments));
   }
 
+  Future<void> _openStudent(Student s) async {
+    c.remember();
+    try {
+      await showSheet<void>(StudentSheet(student: await c.profile(s.id)));
+    } on AppException catch (e) {
+      showProblem(e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.app;
@@ -83,9 +95,12 @@ class _SearchViewState extends State<SearchView> {
               final s = c.scope.value;
               final hw = s == 'all' || s == 'homework' ? c.homework : <Homework>[];
               final nt = s == 'all' || s == 'notices' ? c.notices : <Notice>[];
+              final st = s == 'all' || s == 'people' ? c.students : <Student>[];
               final pp = s == 'all' || s == 'people' ? c.people : <Teacher>[];
               final ev = s == 'all' || s == 'events' ? c.events : <SchoolEvent>[];
-              final total = c.homework.length + c.notices.length + c.people.length + c.events.length;
+              final total = c.homework.length + c.notices.length + c.students.length + c.people.length + c.events.length;
+              final chat = Get.isRegistered<ChatListController>() ? Get.find<ChatListController>() : null;
+              chat?.state.value;
               return ListView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.fromLTRB(gutter + 4, 16, gutter + 4, inset.bottom + 32),
@@ -95,7 +110,7 @@ class _SearchViewState extends State<SearchView> {
                     clipBehavior: Clip.none,
                     child: Row(
                       children: [
-                        for (final key in searchScopes) ...[
+                        for (final key in c.scopes) ...[
                           Semantics(
                             selected: s == key,
                             child: Chip2(
@@ -126,7 +141,7 @@ class _SearchViewState extends State<SearchView> {
                       const EmptyState(art: EmptyArt.search, title: 'search.start', body: 'search.start_body'),
                   ] else if (!c.ready.value)
                     const Padding(padding: EdgeInsets.only(top: 24), child: SkeletonList())
-                  else if (hw.isEmpty && nt.isEmpty && pp.isEmpty && ev.isEmpty)
+                  else if (hw.isEmpty && nt.isEmpty && st.isEmpty && pp.isEmpty && ev.isEmpty)
                     EmptyState(art: EmptyArt.search, title: 'search.nothing', body: 'search.nothing_body'.trp({'q': q}))
                   else ...[
                     if (hw.isNotEmpty)
@@ -153,8 +168,16 @@ class _SearchViewState extends State<SearchView> {
                             onTap: () => _go('/notices/${n.id}'),
                           ),
                       ]),
-                    if (pp.isNotEmpty)
+                    if (st.isNotEmpty || pp.isNotEmpty)
                       ..._section('search.scope_people', [
+                        for (final x in st)
+                          _Result(
+                            leading: Avatar(x.name),
+                            title: markMatch(context, x.name, q),
+                            sub: [c.classLabel(x.classId), if (x.rollNo.isNotEmpty) x.rollNo].whereType<String>().join(' · '),
+                            trailing: Icon(PhosphorIconsRegular.caretRight, size: 18, color: app.ink3),
+                            onTap: () => unawaited(_openStudent(x)),
+                          ),
                         for (final t in pp)
                           _Result(
                             leading: Avatar(
@@ -167,13 +190,14 @@ class _SearchViewState extends State<SearchView> {
                               subjectName(t.subject),
                               ...t.classIds.map(c.classLabel).whereType<String>(),
                             ].join(' · '),
-                            trailing: Icon(PhosphorIconsRegular.chatCircle, size: 18, color: app.ink3),
-                            onTap: () {
-                              c.remember();
-                              if (Get.isRegistered<ChatListController>()) {
-                                unawaited(Get.find<ChatListController>().startWith(t));
-                              }
-                            },
+                            // Only who they may write to is a button: a colleague, or a school without chat, is just named.
+                            trailing: chat?.mayWriteTo(t) ?? false ? Icon(PhosphorIconsRegular.chatCircle, size: 18, color: app.ink3) : null,
+                            onTap: chat?.mayWriteTo(t) ?? false
+                                ? () {
+                                    c.remember();
+                                    unawaited(chat!.startWith(t));
+                                  }
+                                : null,
                           ),
                       ]),
                     if (ev.isNotEmpty)
@@ -351,7 +375,7 @@ class _Result extends StatelessWidget {
   final String? sub;
   final TextSpan? subSpan;
   final Widget? trailing;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Pressable(
