@@ -4,8 +4,6 @@ const enRedesign = <String, String>{
   // More, its own tab in the dock (design/hue/src/ParentMore.html, TeacherMore.html, MoreSearch.html)
   'nav.more': 'More',
   'more.footer': '@school · Tangent @version',
-  'more.profile_line': 'Your profile and school ID',
-  'more.class_teacher': 'Class teacher, @class · @subject',
   'more.learning': 'Learning',
   'more.coming_going': 'Coming and going',
   'more.school_life': 'School life',

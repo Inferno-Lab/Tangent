@@ -125,58 +125,6 @@ class _FindState extends State<_Find> {
   }
 }
 
-/// Who you are: the avatar, the name and a line (a parent's children, a teacher's class and subject), opening Profile.
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.app;
-    final auth = Get.find<AuthService>();
-    final more = Get.find<MoreController>();
-    return Obx(() {
-      final user = auth.user.value;
-      final name = user?.name ?? '';
-      final String line;
-      if (auth.role == UserRole.teacher && Get.isRegistered<TeacherHomeController>()) {
-        final t = Get.find<TeacherHomeController>();
-        t.state.value;
-        final subject = t.teacher == null ? '' : subjectName(t.teacher!.subject);
-        line = t.own == null ? subject : 'more.class_teacher'.trp({'class': classLabel(t.own!), 'subject': subject});
-      } else if (auth.role == UserRole.parent) {
-        line = more.kids.map((k) => '${k.$1.name.split(' ').first}, ${shortClass(k.$2)}').join(' · ');
-      } else {
-        line = 'more.profile_line'.tr;
-      }
-      final tone = c.spectrumFor('violet');
-      return EduCard(
-        onTap: () => Get.toNamed<void>(AppRoutes.profile),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 76),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Avatar(name, size: 48, background: tone.soft, foreground: tone.ink),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: context.type.t.copyWith(height: 1.3)),
-                    if (line.isNotEmpty) Text(line, style: context.type.s),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              _caret(context),
-            ],
-          ),
-        ),
-      );
-    });
-  }
-}
-
 /// A card of rows with a heading in it (the boards' `.gh`) and a hairline between rows.
 class _Card extends StatelessWidget {
   const _Card({required this.title, required this.children});
