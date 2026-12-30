@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { COUNTRY_PACKS, SCREEN_ONLY, hueCss, messageArgs } from '@tangent/contracts';
+import { SCENES } from './empty/scenes';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -112,10 +113,21 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(tsx, /[nN]ame\.split\(' '\)\[0\]|\+ 330/), 'use firstName(name) and schoolMinutes() from @tangent/contracts').toEqual([]);
     // `.fend>:not(…){display:flex}` once showed the browser's own "Choose file" beside our button: `hidden` must always win.
     expect(/\.nest \[hidden\]\{display:none!important\}/.test(read(path.join(root, 'packages/web-ui/src/blocks.css'))), 'blocks.css keeps `.nest [hidden]{display:none!important}`').toBe(true);
-    // The review's second round: a password can be looked at wherever it is typed, a scene's invented sample says so, and what is unsaved is named.
+    // The review's second round: a password can be looked at wherever it is typed, and what is unsaved is named.
     expect(/type === 'password' && <button type="button" className="eye"/.test(read(path.join(root, 'packages/web-ui/src/forms.tsx'))), 'Field shows a Show/Hide button on a password').toBe(true);
-    expect(/ui\.empty_state\.example/.test(read(path.join(root, 'packages/web-ui/src/empty/EmptyState.tsx'))), 'a scene carries its Example chip').toBe(true);
     expect(/unsavedNames\(\)/.test(read(path.join(root, 'packages/web-ui/src/Dialog.tsx'))), 'the leave question names what is unsaved').toBe(true);
+  });
+
+  it('keeps an empty state to a heading that says it is empty, one short line and a picture without words', () => {
+    // Invented names and amounts in the picture, over a paragraph, read as the school's own records (the owner, 31 December 2026).
+    const picture = read(path.join(root, 'packages/web-ui/src/empty/EmptyState.tsx'));
+    expect(picture, 'each text of the picture is drawn as a bar').toMatch(/bar\.className = 'wd'/);
+    const long = Object.entries(SCENES).map(([k, html]) => [k, html.match(/class="ew[\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? ''] as const).filter(([, p]) => !p || p.length > 60);
+    expect(long, 'one line of at most 60 characters under the heading (the board in design/hue/src/Empty*.html)').toEqual([]);
+    const words: Record<string, string> = Object.assign({}, ...['apps/admin', 'apps/console', 'packages/web-ui'].map((d) => JSON.parse(read(path.join(root, `${d}/src/i18n/en.json`)))));
+    const notes = allTsx.flatMap((f) => [...read(f).matchAll(/<EmptyNote\b(?:[^>]|=>)*?\bbody=\{((?:[^{}]|\{[^{}]*\})*)\}/g)].flatMap((m) => [...m[1]!.matchAll(/'((?:admin|console|ui)\.[\w.]+)'/g)].map((k) => k[1]!)));
+    expect(notes.length, 'the notes are found').toBeGreaterThan(100);
+    expect([...new Set(notes)].filter((k) => (words[k] ?? '').length > 90).map((k) => `${k}: ${words[k]}`), 'a note says one short thing').toEqual([]);
   });
 
   it('never breaks a chip’s word apart (“Pa / id”): it wraps between words', () => {
