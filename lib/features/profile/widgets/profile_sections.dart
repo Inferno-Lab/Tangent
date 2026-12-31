@@ -84,8 +84,8 @@ class LinkRow extends StatelessWidget {
   );
 }
 
-/// Four figures, two to a row, each opening the page it comes from. Always the same height, so switching a child never
-/// moves what is under them.
+/// Four figures on one card, two to a row with a hairline between, each opening the page it comes from. Switching a child
+/// keeps the same figures, so nothing under them moves.
 class _Figures extends StatelessWidget {
   const _Figures({required this.items, required this.id});
 
@@ -96,27 +96,25 @@ class _Figures extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    Widget tile((String, String, Color?, VoidCallback?) f) {
+    Widget cell((String, String, Color?, VoidCallback?) f) {
       final (label, value, tone, onTap) = f;
       return Pressable(
         onTap: onTap,
         label: '${label.tr} $value',
-        child: Container(
-          // Room for a two-line label: "Attendance this month" and its Hindi and Gujarati do not fit one line on a phone.
-          height: 92,
+        child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.panel), border: Border.all(color: c.line)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(label.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.cap),
               Text(
                 value,
-                maxLines: 1,
+                maxLines: value.length > 9 ? 2 : 1,
                 overflow: TextOverflow.ellipsis,
-                style: (value.length > 9 ? context.type.t : context.type.h2).copyWith(color: tone ?? c.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+                style: (value.length > 9 ? context.type.ts : context.type.h3).copyWith(color: tone ?? c.ink, fontFeatures: const [FontFeature.tabularFigures()]),
               ),
+              const SizedBox(height: 2),
+              Text(label.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.cap),
             ],
           ),
         ),
@@ -125,25 +123,32 @@ class _Figures extends StatelessWidget {
 
     final four = items.take(4).toList();
     if (four.isEmpty) return const SizedBox.shrink();
-    return Container(
-      margin: const EdgeInsets.only(top: 16),
-      height: four.length > 2 ? 192 : 92,
-      child: AnimatedSwitcher(
-        duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
-        child: Column(
-          key: ValueKey(id),
-          children: [
-            for (var i = 0; i < four.length; i += 2) ...[
-              if (i > 0) const SizedBox(height: 8),
-              Row(
-                children: [
-                  // An odd last figure takes the whole row rather than leave half of it empty.
-                  Expanded(child: tile(four[i])),
-                  if (i + 1 < four.length) ...[const SizedBox(width: 8), Expanded(child: tile(four[i + 1]))],
-                ],
-              ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: EduCard(
+        child: AnimatedSwitcher(
+          duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
+          child: Column(
+            key: ValueKey(id),
+            children: [
+              for (var i = 0; i < four.length; i += 2) ...[
+                if (i > 0) const Hr(),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 76),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // An odd last figure takes the whole row rather than leave half of it empty.
+                        Expanded(child: cell(four[i])),
+                        if (i + 1 < four.length) ...[VerticalDivider(width: 1, thickness: 1, color: c.line), Expanded(child: cell(four[i + 1]))],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -151,7 +156,7 @@ class _Figures extends StatelessWidget {
 }
 
 /// The figures' room while they load, so nothing under them moves; none when there is nothing to come.
-Widget _awaited(ViewState state) => SizedBox(height: state == ViewState.loading ? 208 : 0);
+Widget _awaited(ViewState state) => SizedBox(height: state == ViewState.loading ? 169 : 0);
 
 /// The child shown: attendance this month, homework still to do, fees due and their class teacher, from Home's load.
 class ChildFigures extends StatelessWidget {
