@@ -2651,7 +2651,7 @@
  "You can do this only for the classes you teach.": "આ તમે ફક્ત તમારા ક્લાસ માટે કરી શકો.",
  "You can hand in work only for your own children.": "તમે ફક્ત તમારાં બાળકોનું કામ જમા કરી શકો.",
  "You can see this only for the classes you teach.": "આ તમે ફક્ત તમારા ક્લાસ માટે જોઈ શકો.",
- "You can send a photo only of your own child.": "તમે ફક્ત તમારા બાળકનો ફોટો મોકલી શકો.",
+ "You can send a photo only of your own child.": "તમે ફક્ત તમારા બાળકનો ફોટો મોકલી શકો છો.",
  "You can write to the classes you teach.": "તમે તમારા ક્લાસને લખી શકો.",
  "You can write to the teachers who teach your child, and to the office.": "તમે તમારા બાળકને ભણાવતા ટીચર અને ઑફિસને લખી શકો.",
  "You cannot change your own role, authenticator or switch yourself off. Ask another administrator.": "તમે તમારો રોલ કે ઑથેન્ટિકેટર જાતે બદલી ન શકો, કે પોતાને બંધ ન કરી શકો. બીજા એડમિનને કહો.",
@@ -4723,8 +4723,10 @@
  "On, Off and Absent beside each child in the driver’s app, and a message to the child’s family each time. Off: the driver and the attendant see only the list of children at each stop.": "ડ્રાઇવરની ઍપમાં દરેક બાળકની સામે ચઢ્યા, ઊતર્યા અને ગેરહાજરનાં બટન, અને દર વખતે બાળકના પરિવારને મેસેજ. બંધ હોય ત્યારે ડ્રાઇવર અને અટેન્ડન્ટને ફક્ત દરેક સ્ટોપનાં બાળકોની યાદી દેખાય છે.",
  "Your school does not mark children on and off the bus.": "તમારી સ્કૂલ બાળકોનું બસમાં ચઢવું અને ઊતરવું માર્ક કરતી નથી.",
  "Only someone who approves requests": "ફક્ત રિક્વેસ્ટ મંજૂર કરનાર",
- "This roll is already saved. Ask the school office to correct it.": "આ હાજરી પહેલેથી સેવ થઈ ગઈ છે. સુધારવા માટે સ્કૂલ ઑફિસને કહો.",
  "Who can change a roll once it is saved": "સેવ થયા પછી હાજરી કોણ બદલી શકે",
  "Whoever takes the roll too": "હાજરી લેનાર પણ",
- "With the first, a teacher saves each roll once, in the app and in the admin, and asks the office to put a mistake right.": "પહેલા વિકલ્પમાં ટીચર દરેક હાજરી ઍપ અને એડમિનમાં એક જ વાર સેવ કરે છે, અને ભૂલ હોય તો ઑફિસ પાસે સુધરાવે છે."
+ "You can change only your own photo.": "તમે ફક્ત તમારો પોતાનો ફોટો બદલી શકો છો.",
+ "This roll is already saved. Someone who approves requests at your school can correct it.": "આ હાજરી પહેલેથી સેવ થઈ ગઈ છે. તમારી સ્કૂલમાં જે રિક્વેસ્ટ મંજૂર કરે છે તે સુધારી શકે.",
+ "With the first, a teacher saves each roll once, in the app and in the admin, and asks someone who approves requests to put a mistake right.": "પહેલા વિકલ્પમાં ટીચર દરેક હાજરી ઍપ અને એડમિનમાં એક જ વાર સેવ કરે છે, અને ભૂલ હોય તો રિક્વેસ્ટ મંજૂર કરનાર પાસે સુધરાવે છે.",
+ "This roll has not been taken yet. The class’s teacher takes it.": "આ હાજરી હજી પૂરાઈ નથી. એ વર્ગના ટીચર પૂરે છે."
 }

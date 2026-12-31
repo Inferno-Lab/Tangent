@@ -56,10 +56,11 @@ export function AttendancePage() { const app = useApp();
   const cls = classes.data?.find((c) => c.id === classId);
   // Who takes the daily roll is the school's (Attendance → Settings): with "the class teacher", other teachers read it here.
   const takesRoll = app.user.permissions.includes('classes.all') || rollBy !== 'classTeacher' || cls?.classTeacherId === app.user.id;
-  const canMark = app.user.permissions.includes('attendance.mark') && takesRoll;
+  // Someone who approves requests corrects a roll once it is saved, without being one of those who take it.
+  const canMark = app.user.permissions.includes('attendance.mark') && takesRoll || (!!day.data?.submitted && app.user.permissions.includes('approvals.decide'));
   const marks = day.data?.marks ?? [];
   const statusOf = (id: string, saved: string | null) => draft[id] ?? saved;
-  // A mark already saved is the office's to correct where the school says so (attendance.changeSaved); a child not marked yet is not.
+  // A mark already saved is for whoever approves requests to correct where the school says so (attendance.changeSaved); a child not marked yet is not.
   const fixed = (m: { status: string | null }) => !canMark || (!!day.data?.submitted && !day.data.mayChange && !!m.status);
   const open = marks.some((m) => !fixed(m));
   const counts = { present: 0, late: 0, absent: 0, none: 0 };

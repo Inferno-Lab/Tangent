@@ -608,7 +608,9 @@ describe('the teacher’s class', () => {
     // Today, when the school is open: a child marked absent and then present is a correction the family hears about.
     if ((await h.openDay(0)) === schoolToday()) {
       await post(teacher, '/attendance', { [aarav]: 'absent' });
-      await post(teacher, '/attendance', { [aarav]: 'present' });
+      // The teacher's saved roll stands; someone who approves requests corrects it.
+      expect((await post(teacher, '/attendance', { [aarav]: 'present' })).status).toBe(423);
+      expect((await h.call('PUT', '/v1/attendance/day', { token: admin, body: { classId: cls, date: schoolToday(), marks: [{ studentId: aarav, status: 'present' }] } })).status).toBe(200);
       expect((await h.registry.query("select 1 from message_log where message_key = 'attendance.corrected' and body like 'Correction:%'")).rowCount).toBeGreaterThan(0);
     }
     expect((await f(parent, `/attendance/roll?classId=${cls}&date=${day}`)).status).toBe(403);
@@ -642,7 +644,7 @@ describe('attendance every period', () => {
     expect((await f(parent, `/attendance/periods?classId=${cls}&date=${day}`)).status).toBe(403);
   });
 
-  it('offers no period to a head who approves but does not mark attendance', async () => {
+  it('offers a head who approves but does not mark attendance only the saved periods, to correct', async () => {
     // A principal set up today (the test school's was given every permission) reads attendance and decides requests.
     const [was] = await h.schoolSql<{ permissions: string[] }>("select permissions from roles where key = 'principal'");
     await h.schoolSql("update roles set permissions = $1 where key = 'principal'", [JSON.stringify(ROLE_TEMPLATES.find((r) => r.key === 'principal')!.permissions)]);
@@ -656,7 +658,8 @@ describe('attendance every period', () => {
       }
       expect(roll.status).toBe(200);
       expect(roll.json.periods.length).toBeGreaterThan(0);
-      expect(roll.json.periods.filter((p: any) => p.mine)).toEqual([]);
+      // Only one already saved, to correct.
+      expect(roll.json.periods.filter((p: any) => p.mine && !p.markedBy)).toEqual([]);
     } finally {
       await h.schoolSql("update roles set permissions = $1 where key = 'principal'", [JSON.stringify(was!.permissions)]);
     }

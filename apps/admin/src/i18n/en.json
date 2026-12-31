@@ -4103,5 +4103,6 @@
  "admin.visitors.remove_person_q": "Remove {name}?",
  "admin.visitors.remove_person_body": "They can no longer collect {student}. The family can name them again.",
  "admin.syllabus.done_on_date": "done on {date}",
- "admin.attendance_page.saved_ask_office": "Saved. To change a mark, ask someone who approves requests."
+ "admin.attendance_page.saved_ask_office": "Saved. To change a mark, ask someone who approves requests.",
+ "admin.account_page.your_photo": "Change your photo"
 }

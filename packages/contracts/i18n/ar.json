@@ -523,8 +523,12 @@
  "Zambia": "زامبيا",
  "Zimbabwe": "زيمبابوي",
  "Only someone who approves requests": "من يوافق على الطلبات فقط",
- "This roll is already saved. Ask the school office to correct it.": "تم حفظ هذا الحضور بالفعل. اطلب من مكتب المدرسة تصحيحه.",
  "Who can change a roll once it is saved": "من يمكنه تغيير الحضور بعد حفظه",
  "Whoever takes the roll too": "ومن يأخذ الحضور أيضًا",
- "With the first, a teacher saves each roll once, in the app and in the admin, and asks the office to put a mistake right.": "مع الخيار الأول يحفظ المعلم كل حضور مرة واحدة، في التطبيق وفي لوحة الإدارة، ويطلب من المكتب تصحيح أي خطأ."
+ "You can change only your own photo.": "يمكنك تغيير صورتك أنت فقط.",
+ "You can send a photo only of your own child.": "يمكنك إرسال صورة طفلك فقط.",
+ "This roll is already saved. Someone who approves requests at your school can correct it.": "تم حفظ هذا الحضور من قبل. يمكن لمن يوافق على الطلبات في مدرستك تصحيحه.",
+ "With the first, a teacher saves each roll once, in the app and in the admin, and asks someone who approves requests to put a mistake right.": "مع الخيار الأول يحفظ المعلم كل حضور مرة واحدة، في التطبيق ولوحة الإدارة، ويطلب ممن يوافق على الطلبات تصحيح أي خطأ.",
+ "You are not allowed to mark attendance.": "لا يُسمح لك بتسجيل الحضور.",
+ "This roll has not been taken yet. The class’s teacher takes it.": "لم يُسجَّل هذا الحضور بعد. يسجله معلم الصف."
 }

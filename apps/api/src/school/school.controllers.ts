@@ -163,7 +163,8 @@ export class AttendanceController {
     return this.attendance.day(t, q.classId, q.date, q.part, u);
   }
 
-  @Put('day') @Require('attendance.mark')
+  // Whoever approves requests corrects a saved roll without attendance.mark: the service says who may save what.
+  @Put('day') @Require('attendance.read')
   put(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(AttendanceDayPut)) body: AttendanceDayPut): Promise<AttendanceDay> {
     return this.attendance.put(t, u, body);
   }
@@ -174,7 +175,7 @@ export class AttendanceController {
     return this.attendance.periods(t, u, q.classId, q.date);
   }
 
-  @Put('periods') @RequireModule('attendance.periodWise') @Require('attendance.mark')
+  @Put('periods') @RequireModule('attendance.periodWise') @Require('attendance.read')
   putPeriod(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Body(new ZodPipe(PeriodMarksPut)) body: PeriodMarksPut): Promise<PeriodRoll> {
     return this.attendance.putPeriod(t, u, body);
   }

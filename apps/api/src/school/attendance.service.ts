@@ -149,7 +149,11 @@ export class AttendanceService implements OnModuleInit {
 
   async put(t: TenantCtx, user: { id: string; name: string; permissions: readonly string[] }, body: AttendanceDayPut): Promise<AttendanceDay> {
     await mayTeach(t, user, body.classId);
-    await this.mayTakeRoll(t, user, body.classId);
+    const approver = await this.approves(t, user.id);
+    const marker = user.permissions.includes('attendance.mark'), takes = marker && (await this.rollsOf(t, user, [body.classId])).length > 0;
+    // Someone who approves requests corrects a saved roll without being one of those who take it.
+    if (!marker && !approver) throw forbidden(tx('You are not allowed to mark attendance.'));
+    if (!takes && !approver) await this.mayTakeRoll(t, user, body.classId);
     await this.markable(t, user.id, body.date);
     const used = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []);
     const unused = body.marks.find((m) => !markMeaning(used, m.status));
@@ -165,11 +169,12 @@ export class AttendanceService implements OnModuleInit {
     // What each student was marked before this save: families hear only about a mark that changed to absent or late.
     const saved = (await t.pool.query<{ student_id: string; status: string; code: string | null }>(
       'select m.student_id, m.status, m.code from attendance_marks m join attendance_sessions x on x.id = m.session_id where x.class_id = $1 and x.date = $2 and x.part = $3', [body.classId, body.date, part])).rows;
+    if (!takes && !saved.length) throw forbidden(tx('This roll has not been taken yet. The class’s teacher takes it.'));
     const before = new Map(saved.map((r) => [r.student_id, r.status]));
     // A mark already saved stays as it is; the same roll sent again (a phone that lost the answer) and a child not marked yet are taken.
     const sent = new Map(marks.map((m) => [m.studentId, m]));
     const altered = saved.some((r) => { const m = sent.get(r.student_id); return m ? m.meaning !== r.status || (m.code ?? null) !== r.code : ids.has(r.student_id); });
-    if (altered && !(await this.mayChange(t, await this.approves(t, user.id)))) throw savedRoll();
+    if (altered && !(await this.mayChange(t, approver))) throw savedRoll();
     const client = await t.pool.connect();
     // The register is (class, date, part); its id is an ordinary one, like an imported register's (a built id doubled every mark's key).
     let sid = newId('ses');
@@ -242,8 +247,8 @@ export class AttendanceService implements OnModuleInit {
         const mine = marks.rows.filter((m) => m.period === p.period && p.students.includes(m.student_id));
         return {
           slotId: p.id, studentIds: p.students, period: p.period, label: p.label, startsAt: p.starts_at, endsAt: p.ends_at, subject: p.subject, teacherId: p.teacher_id, teacherName: p.teacher_name,
-          // Only someone who marks attendance marks a period: an approver who only reads it is not offered Save.
-          mine: user.permissions.includes('attendance.mark') && (boss || p.teacher_id === user.id), mayChange: change, markedBy: mine[0]?.marked_by ?? null, marks: Object.fromEntries(mine.map((m) => [m.student_id, m.status])),
+          // An approver who does not mark attendance corrects a period once it is saved.
+          mine: user.permissions.includes('attendance.mark') ? boss || p.teacher_id === user.id : boss && mine.length > 0, mayChange: change, markedBy: mine[0]?.marked_by ?? null, marks: Object.fromEntries(mine.map((m) => [m.student_id, m.status])),
         };
       }),
     };
@@ -339,7 +344,7 @@ export class AttendanceService implements OnModuleInit {
 }
 
 /** Someone changing a roll that is already saved, where the school lets only an approver do that. */
-const savedRoll = () => new ApiError('locked', tx('This roll is already saved. Ask the school office to correct it.'));
+const savedRoll = () => new ApiError('locked', tx('This roll is already saved. Someone who approves requests at your school can correct it.'));
 
 /** A later run of today's reminder, at the school's own time. */
 function enqueueAt(hubs: HubService, schoolId: string, at: Date): Promise<string | null> {

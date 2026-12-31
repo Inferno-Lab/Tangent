@@ -1656,5 +1656,6 @@
  "admin.year_page.where_goes": "إلى أين يذهب {fromName}",
  "admin.year_page.yes": "نعم",
  "admin.year_page.yes_promote": "نعم، رفّعهم",
- "admin.attendance_page.saved_ask_office": "تم الحفظ. لتغيير علامة، اطلب ذلك ممن يوافق على الطلبات."
+ "admin.attendance_page.saved_ask_office": "تم الحفظ. لتغيير علامة، اطلب ذلك ممن يوافق على الطلبات.",
+ "admin.account_page.your_photo": "غيّر صورتك"
 }

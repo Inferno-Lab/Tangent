@@ -67,7 +67,7 @@ The family API answers the raw array (or a single object) today. When a route st
 | `school` | `GET /school` → school info |
 | `userName` | `GET /users/:id` → `{ "id", "name" }` |
 | `birthdays` | `GET /birthdays` → the next seven days (a family's own children; the people a member of staff works with) |
-| photo | `POST /students/:id/photo` `{ "fileId" }` (a parent; the office approves it first) |
+| photo | `POST /students/:id/photo` `{ "fileId" }` (a parent, or the student themselves; the file is a `student_photo` owned by `pending:<studentId>`; the office approves it first). One’s own goes up as a file of the kind `guardian_photo` (a parent) or `staff_photo` (staff) owned by one’s own user id, and shows at once: `/me`, students, teachers and threads carry it as `avatarUrl`, the admin reads it from `GET /v1/files/faces?ids=` |
 | `corrections` / `askCorrection` | `GET /students/:id/corrections` → `{ "fields", "asks" }`; `POST /students/:id/corrections` `{ "field", "value", "note"? }` (a parent; feature `people.corrections`) |
 | `options` / `choose` | `GET /options?studentId=` → the grade's option groups with what is chosen, the places left and whether choosing is open; `PUT /options/:id` `{ "students": [{ "studentId", "choiceIds" }] }` (a parent, one child; feature `school.options`) |
 
@@ -80,7 +80,7 @@ The family API answers the raw array (or a single object) today. When a route st
 | `todayForClass` | `GET /attendance/today?students=id,id` → `{ "stu_aarav": "present" }` |
 | `standing` | `GET /attendance/standing?studentId=` → `{ "terms": [{ "name", "workingDays", "present" }], "workingDays", "present", "pct", "minPct", "short", "excused", "request": { "status", "note" } \| null, "canAsk" }`: the year against the minimum to sit the finals (`exams.structures`) |
 | `askExcuse` | `POST /attendance/standing` `{ "studentId", "reason" }` → the standing: a parent asks the school to excuse a shortfall (the `attendance.condonation` feature; 423 when off, 409 when not short, excused or already waiting); it goes to the school's `condonation` steps in Approvals |
-| `rollCall` | `GET /attendance/roll?classId=&date=` → the class's roll for a day, with approved leave filled in (feature `attendance.teacherApp`) |
+| `rollCall` | `GET /attendance/roll?classId=&date=` → the class's roll for a day, with approved leave filled in; `mayChange` says whether a mark already saved may still be changed (`attendance.changeSaved`): when not, saving a changed one answers 423 `locked` (feature `attendance.teacherApp`) |
 | `markDay` | `POST /attendance?date=` `{ "<studentId>": "present" }` (today without `date`) |
 | every period | `GET /attendance/periods?classId=&date=`; `PUT /attendance/periods` `{ "classId", "date", "period", "slotId"?, "marks": [{ "studentId", "status" }] }` (feature `attendance.periodWise`; `present`, `late` or `absent`) |
 | `TimetableRepository.forClass` | `GET /classes/:classId/timetable` → timetable[] |

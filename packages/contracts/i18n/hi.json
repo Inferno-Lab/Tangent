@@ -2636,7 +2636,7 @@
  "You are not allowed to enter marks.": "आपको मार्क्स डालने की इजाज़त नहीं है।",
  "You are not allowed to grade homework.": "आपको होमवर्क पर ग्रेड देने की इजाज़त नहीं है।",
  "You are not allowed to invite families.": "आपको परिवारों को बुलाने की इजाज़त नहीं है।",
- "You are not allowed to mark attendance.": "आपको अटेंडेंस लगाने की इजाज़त नहीं है।",
+ "You are not allowed to mark attendance.": "आपको अटेंडेंस लगाने की अनुमति नहीं है।",
  "You are not allowed to post notices.": "आपको नोटिस डालने की इजाज़त नहीं है।",
  "You are not allowed to see marks.": "आपको मार्क्स देखने की इजाज़त नहीं है।",
  "You are not allowed to see the school’s settings.": "आपको स्कूल की सेटिंग्स देखने की इजाज़त नहीं है।",
@@ -4723,8 +4723,10 @@
  "On, Off and Absent beside each child in the driver’s app, and a message to the child’s family each time. Off: the driver and the attendant see only the list of children at each stop.": "ड्राइवर के ऐप में हर बच्चे के सामने चढ़े, उतरे और एब्सेंट के बटन, और हर बार बच्चे के परिवार को मैसेज। बंद होने पर ड्राइवर और अटेंडेंट को सिर्फ़ हर स्टॉप के बच्चों की लिस्ट दिखती है।",
  "Your school does not mark children on and off the bus.": "आपका स्कूल बच्चों का बस में चढ़ना और उतरना मार्क नहीं करता।",
  "Only someone who approves requests": "सिर्फ़ रिक्वेस्ट मंज़ूर करने वाले",
- "This roll is already saved. Ask the school office to correct it.": "यह अटेंडेंस पहले ही सेव हो चुकी है। इसे ठीक करने के लिए स्कूल ऑफ़िस से कहें।",
  "Who can change a roll once it is saved": "सेव होने के बाद अटेंडेंस कौन बदल सकता है",
  "Whoever takes the roll too": "अटेंडेंस लेने वाले भी",
- "With the first, a teacher saves each roll once, in the app and in the admin, and asks the office to put a mistake right.": "पहले विकल्प में टीचर हर अटेंडेंस ऐप और एडमिन में एक ही बार सेव करते हैं, और गलती होने पर ऑफ़िस से ठीक करवाते हैं।"
+ "You can change only your own photo.": "आप सिर्फ़ अपनी फ़ोटो बदल सकते हैं।",
+ "This roll is already saved. Someone who approves requests at your school can correct it.": "यह अटेंडेंस पहले ही सेव हो चुकी है। आपके स्कूल में जो रिक्वेस्ट मंज़ूर करते हैं वे इसे ठीक कर सकते हैं।",
+ "With the first, a teacher saves each roll once, in the app and in the admin, and asks someone who approves requests to put a mistake right.": "पहले विकल्प में टीचर हर अटेंडेंस ऐप और एडमिन में एक ही बार सेव करते हैं, और गलती होने पर रिक्वेस्ट मंज़ूर करने वाले से ठीक करवाते हैं।",
+ "This roll has not been taken yet. The class’s teacher takes it.": "यह अटेंडेंस अभी नहीं ली गई है। इसे क्लास के टीचर लेते हैं।"
 }

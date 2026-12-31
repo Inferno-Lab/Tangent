@@ -146,7 +146,7 @@ class _Saved extends StatelessWidget {
     final c = context.app;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: c.okSoft, borderRadius: BorderRadius.circular(AppRadius.lg)),
+      decoration: BoxDecoration(color: c.okSoft, borderRadius: BorderRadius.circular(AppRadius.panel)),
       child: Row(
         children: [
           Icon(PhosphorIconsFill.checkCircle, size: 24, color: c.okText),

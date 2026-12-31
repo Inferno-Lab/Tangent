@@ -1266,7 +1266,6 @@
  "profile.role": "રોલ",
  "profile.roll": "રોલ નં.",
  "profile.show_at_gate": "ગેટ કે લાઇબ્રેરીમાં બતાવો",
- "profile.subject": "વિષય",
  "profile.teacher": "ટીચર",
  "profile.teacher_of": "@subject ટીચર",
  "profile.this_app": "આ ઍપ",
@@ -2183,6 +2182,11 @@
  "home.all_clear_nothing": "આ અઠવાડિયે કંઈ કરવાનું નથી",
  "health.give_medicine": "દવા આપવી છે",
  "teacher.save_title": "હાજરી સેવ કરવી છે?",
- "teacher.save_body": "@total માંથી @here હાજર, @away ગેરહાજર. સેવ થયા પછી ફક્ત સ્કૂલ ઑફિસ જ બદલી શકે છે.",
- "teacher.saved_body": "કોઈ ભૂલ દેખાઈ? સ્કૂલ ઑફિસને સુધારવા કહો."
+ "teacher.save_body": "@total માંથી @here હાજર, @away ગેરહાજર. સેવ થયા પછી ફક્ત રિક્વેસ્ટ મંજૂર કરનાર જ બદલી શકે છે.",
+ "teacher.saved_body": "કોઈ ભૂલ દેખાઈ? સ્કૂલમાં રિક્વેસ્ટ મંજૂર કરનાર, જેમ કે પ્રિન્સિપાલ, સુધારી શકે.",
+ "profile.bus": "બસ",
+ "profile.route": "રૂટ",
+ "profile.since": "સ્કૂલમાં ક્યારથી",
+ "profile.email": "ઈમેલ",
+ "profile.photo_sent": "ફોટો મોકલી દીધો. સ્કૂલ જોઈ લે પછી દેખાશે."
 }

@@ -4103,5 +4103,6 @@
  "admin.visitors.remove_person_q": "{name} यांना काढायचे?",
  "admin.visitors.remove_person_body": "आता ते {student} ला न्यायला येऊ शकणार नाहीत. कुटुंब त्यांचे नाव पुन्हा देऊ शकते.",
  "admin.syllabus.done_on_date": "{date} रोजी पूर्ण झाले",
- "admin.attendance_page.saved_ask_office": "सेव्ह झाली. एखादी नोंद बदलायची असेल तर विनंत्या मंजूर करणाऱ्यांना सांगा."
+ "admin.attendance_page.saved_ask_office": "सेव्ह झाली. एखादी नोंद बदलायची असेल तर विनंत्या मंजूर करणाऱ्यांना सांगा.",
+ "admin.account_page.your_photo": "तुमचा फोटो बदला"
 }

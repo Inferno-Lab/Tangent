@@ -3904,7 +3904,7 @@
  "You can do this only for the classes you teach.": "तुम्ही हे फक्त तुम्ही शिकवत असलेल्या वर्गांसाठीच करू शकता.",
  "You can hand in work only for your own children.": "तुम्ही फक्त तुमच्या स्वतःच्या मुलांचेच काम जमा करू शकता.",
  "You can see this only for the classes you teach.": "तुम्ही हे फक्त तुम्ही शिकवत असलेल्या वर्गांसाठीच पाहू शकता.",
- "You can send a photo only of your own child.": "तुम्ही फक्त तुमच्या स्वतःच्या मुलाचाच फोटो पाठवू शकता.",
+ "You can send a photo only of your own child.": "तुम्ही फक्त तुमच्या मुलाचा फोटो पाठवू शकता.",
  "You can write to the classes you teach.": "तुम्ही शिकवत असलेल्या वर्गांना लिहू शकता.",
  "You can write to the teachers who teach your child, and to the office.": "तुम्ही तुमच्या मुलाला शिकवणाऱ्या शिक्षकांना आणि ऑफिसला लिहू शकता.",
  "You cannot change your own role, authenticator or switch yourself off. Ask another administrator.": "तुम्ही तुमची स्वतःची भूमिका, ऑथेंटिकेटर बदलू शकत नाही किंवा स्वतःला बंद करू शकत नाही. दुसऱ्या ॲडमिनिस्ट्रेटरला विचारा.",
@@ -4753,8 +4753,10 @@
  "On, Off and Absent beside each child in the driver’s app, and a message to the child’s family each time. Off: the driver and the attendant see only the list of children at each stop.": "ड्रायव्हरच्या ॲपमध्ये प्रत्येक मुलासमोर चढले, उतरले आणि गैरहजर ही बटणे, आणि प्रत्येक वेळी मुलाच्या कुटुंबाला मेसेज. बंद असल्यास ड्रायव्हर आणि अटेंडंटला फक्त प्रत्येक स्टॉपवरील मुलांची यादी दिसते.",
  "Your school does not mark children on and off the bus.": "तुमची शाळा मुलांचे बसमध्ये चढणे आणि उतरणे मार्क करत नाही.",
  "Only someone who approves requests": "फक्त विनंत्या मंजूर करणारे",
- "This roll is already saved. Ask the school office to correct it.": "ही हजेरी आधीच सेव्ह झाली आहे. दुरुस्तीसाठी शाळेच्या ऑफिसला सांगा.",
  "Who can change a roll once it is saved": "सेव्ह झाल्यावर हजेरी कोण बदलू शकते",
  "Whoever takes the roll too": "हजेरी घेणारेही",
- "With the first, a teacher saves each roll once, in the app and in the admin, and asks the office to put a mistake right.": "पहिल्या पर्यायात शिक्षक प्रत्येक हजेरी अ‍ॅप आणि अ‍ॅडमिनमध्ये एकदाच सेव्ह करतात आणि चूक झाल्यास ऑफिसकडून दुरुस्त करून घेतात."
+ "You can change only your own photo.": "तुम्ही फक्त तुमचा स्वतःचा फोटो बदलू शकता.",
+ "This roll is already saved. Someone who approves requests at your school can correct it.": "ही हजेरी आधीच सेव्ह झाली आहे. तुमच्या शाळेत विनंत्या मंजूर करणारे ती दुरुस्त करू शकतात.",
+ "With the first, a teacher saves each roll once, in the app and in the admin, and asks someone who approves requests to put a mistake right.": "पहिल्या पर्यायात शिक्षक प्रत्येक हजेरी अ‍ॅप आणि अ‍ॅडमिनमध्ये एकदाच सेव्ह करतात आणि चूक झाल्यास विनंत्या मंजूर करणाऱ्यांकडून दुरुस्त करून घेतात.",
+ "This roll has not been taken yet. The class’s teacher takes it.": "ही हजेरी अजून घेतलेली नाही. ती वर्गाचे शिक्षक घेतात."
 }

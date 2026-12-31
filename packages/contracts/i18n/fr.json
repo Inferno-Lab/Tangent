@@ -444,8 +444,12 @@
  "Your data": "Vos données",
  "Zambia": "Zambie",
  "Only someone who approves requests": "Uniquement une personne qui approuve les demandes",
- "This roll is already saved. Ask the school office to correct it.": "Cet appel est déjà enregistré. Demandez au bureau de le corriger.",
  "Who can change a roll once it is saved": "Qui peut modifier un appel une fois enregistré",
  "Whoever takes the roll too": "Aussi la personne qui fait l’appel",
- "With the first, a teacher saves each roll once, in the app and in the admin, and asks the office to put a mistake right.": "Avec le premier choix, l’enseignant enregistre chaque appel une seule fois, dans l’app et dans l’administration, et demande au bureau de corriger une erreur."
+ "You can change only your own photo.": "Vous pouvez changer uniquement votre propre photo.",
+ "You can send a photo only of your own child.": "Vous pouvez envoyer uniquement une photo de votre enfant.",
+ "This roll is already saved. Someone who approves requests at your school can correct it.": "Cet appel est déjà enregistré. Une personne qui approuve les demandes dans votre école peut le corriger.",
+ "With the first, a teacher saves each roll once, in the app and in the admin, and asks someone who approves requests to put a mistake right.": "Avec le premier choix, l’enseignant enregistre chaque appel une seule fois, dans l’app et l’administration, et demande à une personne qui approuve les demandes de corriger une erreur.",
+ "You are not allowed to mark attendance.": "Vous n’êtes pas autorisé à faire l’appel.",
+ "This roll has not been taken yet. The class’s teacher takes it.": "Cet appel n’a pas encore été fait. C’est l’enseignant de la classe qui le fait."
 }

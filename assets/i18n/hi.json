@@ -1266,7 +1266,6 @@
  "profile.role": "रोल",
  "profile.roll": "रोल नं.",
  "profile.show_at_gate": "गेट या लाइब्रेरी में दिखाएँ",
- "profile.subject": "विषय",
  "profile.teacher": "टीचर",
  "profile.teacher_of": "@subject टीचर",
  "profile.this_app": "यह ऐप",
@@ -2183,6 +2182,11 @@
  "home.all_clear_nothing": "इस हफ़्ते कुछ करना नहीं है",
  "health.give_medicine": "दवाई देनी है",
  "teacher.save_title": "अटेंडेंस सेव करें?",
- "teacher.save_body": "@total में से @here प्रेज़ेंट, @away एब्सेंट। सेव होने के बाद इसे सिर्फ़ स्कूल ऑफ़िस बदल सकता है।",
- "teacher.saved_body": "कोई गलती दिखी? स्कूल ऑफ़िस से ठीक करने को कहें।"
+ "teacher.save_body": "@total में से @here प्रेज़ेंट, @away एब्सेंट। सेव होने के बाद इसे सिर्फ़ रिक्वेस्ट मंज़ूर करने वाले बदल सकते हैं।",
+ "teacher.saved_body": "कोई गलती दिखी? स्कूल में रिक्वेस्ट मंज़ूर करने वाले, जैसे प्रिंसिपल, इसे ठीक कर सकते हैं।",
+ "profile.bus": "बस",
+ "profile.route": "रूट",
+ "profile.since": "स्कूल में कब से",
+ "profile.email": "ईमेल",
+ "profile.photo_sent": "फ़ोटो भेज दी। स्कूल के देख लेने के बाद दिखेगी।"
 }

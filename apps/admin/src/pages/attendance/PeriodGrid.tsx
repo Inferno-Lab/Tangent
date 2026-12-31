@@ -32,7 +32,7 @@ export function PeriodGrid({ classId, date, say }: { classId: string; date: stri
     draft[s.studentId] ?? p?.marks[s.studentId] ?? (p?.mine && !p.markedBy && !away(s.day) ? 'present' : undefined);
   // Only the students of this lesson: a split class has two in one period.
   const students = (roll.data?.students ?? []).filter((s) => p?.studentIds.includes(s.studentId));
-  // A mark already saved is the office's to correct where the school says so (attendance.changeSaved).
+  // A mark already saved is for whoever approves requests to correct where the school says so (attendance.changeSaved).
   const fixed = (id: string) => !p?.mine || (!p.mayChange && !!p.marks[id]);
   const open = students.some((s) => !fixed(s.studentId));
   const save = useMutation({

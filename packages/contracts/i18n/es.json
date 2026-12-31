@@ -437,8 +437,12 @@
  "Your data": "Tus datos",
  "Zimbabwe": "Zimbabue",
  "Only someone who approves requests": "Solo quien aprueba las solicitudes",
- "This roll is already saved. Ask the school office to correct it.": "Esta lista ya está guardada. Pide a la oficina que la corrija.",
  "Who can change a roll once it is saved": "Quién puede cambiar una lista ya guardada",
  "Whoever takes the roll too": "También quien pasa lista",
- "With the first, a teacher saves each roll once, in the app and in the admin, and asks the office to put a mistake right.": "Con la primera opción, el docente guarda cada lista una sola vez, en la app y en la administración, y pide a la oficina que corrija un error."
+ "You can change only your own photo.": "Solo puedes cambiar tu propia foto.",
+ "You can send a photo only of your own child.": "Solo puedes enviar una foto de tu propio hijo.",
+ "This roll is already saved. Someone who approves requests at your school can correct it.": "Esta lista ya está guardada. Quien aprueba solicitudes en tu escuela puede corregirla.",
+ "With the first, a teacher saves each roll once, in the app and in the admin, and asks someone who approves requests to put a mistake right.": "Con la primera opción, el docente guarda cada lista una sola vez, en la app y en el panel, y pide a quien aprueba solicitudes que corrija un error.",
+ "You are not allowed to mark attendance.": "No tienes permiso para pasar lista.",
+ "This roll has not been taken yet. The class’s teacher takes it.": "Todavía no se ha pasado esta lista. La pasa el docente de la clase."
 }
