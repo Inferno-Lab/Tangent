@@ -313,6 +313,9 @@ export type MessageVars = Record<string, string | number | (() => string)>;
 export const statusWord = (status: string): string => (status === 'approved' ? tx('approved') : status === 'cancelled' ? tx('cancelled') : tx('declined'));
 export interface OutMsg { channel: Channel; to: string; subject?: string; body: string; key?: string; vars?: Record<string, string>; /** The reader's language, which `body` is in. */ lang?: string; sendAfter?: Date | null; now?: boolean }
 
+/** Sign-in codes and a staff member's temporary password: sent like any message, but secrets, not news. */
+export const SECRET_MESSAGE = /^(auth\.|staff\.invite$)/;
+
 // Where a notification opens in the app: each message says so (MESSAGE_EVENTS).
 const OPENS: Record<string, string> = Object.fromEntries(MESSAGE_EVENTS.filter((e) => e.opens).map((e) => [e.key, e.opens!]));
 
@@ -535,13 +538,19 @@ export class Messenger {
     // Channels a guardian asked the office not to use (urgent messages go on every channel the school chose).
     const offChannels = ev.urgent || !who.length ? new Map<string, string[]>() : new Map((await t.pool.query<{ phone: string; off: string[] }>(
       "select phone, channels_off off from guardians where phone = any($1) and jsonb_array_length(channels_off) > 0", [who.map((w) => digits(w.to))])).rows.map((r) => [r.phone, r.off]));
+    // The app's list reads a message in the language picked later too: it is kept in each one the school offers. Never a password.
+    const others = SECRET_MESSAGE.test(key) ? [] : (doc['app.languages'] as string[] | undefined) ?? [];
     let reached = 0;
     const out: OutMsg[] = [];
     for (const w of who.filter((x) => !off.has(digits(x.to)))) {
       const lang = langs.get(digits(w.to)) ?? schoolLang;
-      const vars = schoolContext.run({ ...schoolContext.getStore(), lang }, () => Object.fromEntries(Object.entries({ ...w.vars, school: w.vars.school ?? school, app: w.vars.app ?? t.info.appName }).map(([k, v]) => [k, String(typeof v === 'function' ? v() : v)])));
-      const body = textIn(lang).replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
-      const m = { key, vars, body, sendAfter, lang };
+      const written = (l: string) => {
+        const vars = schoolContext.run({ ...schoolContext.getStore(), lang: l }, () => Object.fromEntries(Object.entries({ ...w.vars, school: w.vars.school ?? school, app: w.vars.app ?? t.info.appName }).map(([k, v]) => [k, String(typeof v === 'function' ? v() : v)])));
+        return { vars, body: textIn(l).replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '') };
+      };
+      const { vars, body } = written(lang);
+      const said = JSON.stringify(Object.fromEntries(others.filter((l) => l !== lang).map((l) => [l, written(l).body])));
+      const m = { key, vars: said === '{}' ? vars : { ...vars, __said: said }, body, sendAfter, lang };
       const before = out.length;
       // What the school sends on, less what this person turned off; never nothing: then the school's first channel stays.
       // A family with only an email (or only a phone) is reached on what it has: never a text to an empty number.

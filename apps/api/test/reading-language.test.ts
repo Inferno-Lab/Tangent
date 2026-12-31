@@ -85,6 +85,8 @@ describe('a certificate approved by someone reading Gujarati', () => {
     const gu = { 'accept-language': 'gu' };
     const parent = await h.login(h.people.parentOfOne.phone!);
     const child = (await h.schoolSql<{ id: string }>('select id from students where admission_no = $1', [h.people.parentOfOne.children![0]!.admissionNo]))[0]!.id;
+    await h.setSettings({ 'app.languages': ['en', 'hi', 'gu'] });
+    expect((await h.call('PUT', '/v1/me/prefs', { token: parent, body: { key: 'language', value: 'gu' } })).status).toBeLessThan(300);
     const asked = await h.call('POST', '/v1/f/certificates', { token: parent, headers: gu, body: { type: 'bonafide', studentId: child, purpose: 'a bank account' } });
     expect(asked.status, asked.text).toBeLessThan(300);
     const waiting = (await h.schoolSql<{ id: string }>("select id from approvals where kind = 'certificate' and payload->>'certificateId' = $1", [asked.json.id]))[0]!.id;
@@ -96,5 +98,12 @@ describe('a certificate approved by someone reading Gujarati', () => {
     const { body } = (await h.schoolSql<{ body: string }>('select body from certificates where id = $1', [asked.json.id]))[0]!;
     expect(body).toMatch(/born on/);
     expect(body).not.toMatch(INDIC);
+
+    // The family was told in Gujarati; the app's list reads the same message in the language picked since.
+    const told = async (lang: string) => (await h.call('GET', '/v1/f/users/me/notifications', { token: parent, headers: { 'accept-language': lang } })).json.find((n: { type: string }) => n.type === 'certificate.ready')?.body as string;
+    expect(await told('gu')).toMatch(/[\u0A80-\u0AFF]/);
+    expect(await told('hi')).toMatch(/[\u0900-\u097F]/);
+    expect(await told('en')).toMatch(/certificate for Manoj/);
+    expect(await told('en')).not.toMatch(INDIC);
   });
 });

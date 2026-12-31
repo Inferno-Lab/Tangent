@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { newId } from '@tangent/db';
-import { itemName, tx, schoolZone, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut, shownFields, presentSql, attendancePct } from '@tangent/contracts';
+import { itemName, tx, textLang, schoolZone, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut, shownFields, presentSql, attendancePct } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { schoolContext, type Registry } from '@tangent/tenancy';
 import { feeTitle, keep, leaveWhen, said } from './approval-text.js';
@@ -14,7 +14,7 @@ import { LibraryService } from './library.service.js';
 import { ChatService, type ChatSender } from './chat.service.js';
 import { NoticesService } from './notices.service.js';
 import { BirthdaysService } from './birthdays.service.js';
-import { AuditService, SettingsService, announceApproval, checkLeaveClash, classReach, classScope, classStaff, classesOf, mayTeach } from './support.js';
+import { AuditService, SECRET_MESSAGE, SettingsService, announceApproval, checkLeaveClash, classReach, classScope, classStaff, classesOf, mayTeach } from './support.js';
 import { BUS_CREW_SQL, TransportService } from './transport.service.js';
 
 const key = (subjectId: string) => subjectId.replace(/^sub_/, '');
@@ -1311,12 +1311,12 @@ export class FamilyService {
     const by = new Map(state.rows.map((s) => [s.message_id, s.state]));
     const cfg = await this.settings.effective(t);
     const has = (k: string) => cfg.modules.includes(k) || cfg.features.includes(k);
-    // Sign-in codes and a staff member's temporary password went to the same phone, but are secrets, not news: never listed.
-    const secret = (k: string | null) => !!k && (k.startsWith('auth.') || k === 'staff.invite');
-    return rows.filter((r) => by.get(r.id) !== 'dismissed' && !secret(r.message_key)).map((r) => ({ r, ev: MESSAGE_EVENTS.find((e) => e.key === r.message_key) }))
+    const lang = textLang();
+    const said = (r: { body: string; vars: Record<string, string> | null }): string => (JSON.parse(r.vars?.__said ?? '{}') as Record<string, string>)[lang] ?? r.body;
+    return rows.filter((r) => by.get(r.id) !== 'dismissed' && !SECRET_MESSAGE.test(r.message_key ?? '')).map((r) => ({ r, ev: MESSAGE_EVENTS.find((e) => e.key === r.message_key) }))
       .filter(({ ev }) => !ev || has(ev.needs))
       .sort((a, b) => b.r.created_at.getTime() - a.r.created_at.getTime()).map(({ r, ev }) => ({
-        id: r.id, userId: w.id, title: ev?.title ?? ev?.label ?? r.body.split(/[.:]/)[0]!.slice(0, 60), body: r.body, type: r.message_key ?? 'general', module: ev?.needs ?? null,
+        id: r.id, userId: w.id, title: ev?.title ?? ev?.label ?? r.body.split(/[.:]/)[0]!.slice(0, 60), body: said(r), type: r.message_key ?? 'general', module: ev?.needs ?? null,
         date: r.created_at.toISOString(), read: by.get(r.id) === 'read', route: (r.vars?.route as string | undefined) ?? ev?.opens ?? '/notifications',
       }));
   }
