@@ -305,7 +305,7 @@ function Preview({ cfg, schoolId }: { cfg: SchoolConfig; schoolId: string }) { c
   // Rows of tiles whose last row shares its width (`flow`): seven menu groups never leave an empty slot.
   const tiles = 'flow';
   const tile = { padding: 14, borderRadius: 18, background: 'var(--s2)', minWidth: 0 } as const;
-  const chips = (keys: string[], tone = '') => <div className="tgrow" style={{ gap: 6, marginTop: 6 }}>{keys.map((k) => <span key={k} className={`chip ${tone}`}>{label[k] ?? k}</span>)}</div>;
+  const chips = (keys: string[], tone = '') => <div className="tgrow fx" style={{ gap: 6, marginTop: 6 }}>{keys.map((k) => <span key={k} className={`chip ${tone}`}>{label[k] ?? k}</span>)}</div>;
   return (
     <div className="card s12 rise">
       <div className="ch">
