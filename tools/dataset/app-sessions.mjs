@@ -4,7 +4,8 @@
 // The app's tests then share these sessions instead of each sending codes (five a person in fifteen minutes). Only the access
 // token is kept: a refresh token shared by test files running side by side would be replayed, and the school ends all of them.
 // SCHOOL=little-lanterns signs the preschool's people in, into app-sessions.little-lanterns.json; who a school does not have is left out.
-// Run after tools/dev-reset.sh and right before `flutter test` (an access token lasts fifteen minutes).
+// Run after tools/dev-reset.sh and right before `flutter test`: an access token lasts fifteen minutes, so every one is made
+// new (`fresh`); one kept from an earlier tool ran out partway through the tests.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { API, SCHOOL, call, familySignIn, manifest, staffSignIn } from './session.mjs';
@@ -30,10 +31,10 @@ const sessions = {
   driver: await staffSignIn(SCHOOL, people.driver, { client: 'mobile', fresh: true }),
   student: people.student && (await studentSession()),
   // The principal, for what a test needs the school's office to set up first (an open exam, a notice).
-  admin: await staffSignIn(SCHOOL, people.principal),
+  admin: await staffSignIn(SCHOOL, people.principal, { fresh: true }),
   // The people whose job it is, for setup that is not the principal's (docs/roles-and-flows.md): a fee billed, an exam put in.
-  accountant: people.accountant && (await staffSignIn(SCHOOL, people.accountant)),
-  examsOfficer: people.examsOfficer && (await staffSignIn(SCHOOL, people.examsOfficer)),
+  accountant: people.accountant && (await staffSignIn(SCHOOL, people.accountant, { fresh: true })),
+  examsOfficer: people.examsOfficer && (await staffSignIn(SCHOOL, people.examsOfficer, { fresh: true })),
 };
 const dir = fileURLToPath(new URL('../../.tangent-data/', import.meta.url));
 mkdirSync(dir, { recursive: true });
