@@ -1,5 +1,5 @@
 import { createHttp, schoolApi, type Tokens } from '@tangent/api-client';
-import type { SessionUser } from '@tangent/contracts';
+import { textLang, type SessionUser, type ShellData } from '@tangent/contracts';
 import { markStale, t as tr } from '@tangent/web-ui';
 
 const API = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
@@ -59,6 +59,13 @@ export function readSupportHash(slug: string): boolean {
   return true;
 }
 
+
+/** The last menu this browser saw for the school, in the language it is read in now: another language's copy is not shown. */
+const shellKey = (slug: string) => `tangent.admin.${slug}.shell.${textLang()}`;
+export const keptShell = {
+  read: (slug: string): ShellData | undefined => readJson<ShellData>(localStorage, shellKey(slug)) ?? undefined,
+  write: (slug: string, shell: ShellData): void => { try { localStorage.setItem(shellKey(slug), JSON.stringify(shell)); } catch { /* storage can be blocked */ } },
+};
 
 /** One client per school. A 401 refreshes the tokens once, then signs out. */
 export function makeClient(slug: string, onSignedOut: () => void) {
