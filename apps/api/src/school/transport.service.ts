@@ -10,6 +10,28 @@ import { AuditService, Messenger, SettingsService, busCrew } from './support.js'
 
 type User = { id: string; name: string };
 const iso = (d: Date | null) => (d ? d.toISOString() : '');
+
+/** How far along its stops the bus is: the stretch between two stops it is nearest to, and the stops behind it. A stop counts as
+ * reached within 80 metres; stops with no place are passed over. Null while fewer than two have one.
+ * shortcut: goes by where the bus is now, so a road driven both ways may count the wrong stretch; keep the trip's own path if schools see that. */
+export function alongRoute(stops: { id: string; lat: number | null; lng: number | null }[], bus: { lat: number; lng: number }): { progress: number; reached: Set<string> } | null {
+  const flat = Math.cos((bus.lat * Math.PI) / 180);
+  // Metres east and north of the bus.
+  const at = stops.flatMap((s, i) => (s.lat != null && s.lng != null ? [{ i, x: (s.lng - bus.lng) * 111_320 * flat, y: (s.lat - bus.lat) * 111_320 }] : []));
+  if (at.length < 2) return null;
+  let best = { from: 0, t: 0, d: Infinity };
+  for (let k = 0; k + 1 < at.length; k++) {
+    const a = at[k]!, dx = at[k + 1]!.x - a.x, dy = at[k + 1]!.y - a.y;
+    const t = Math.min(1, Math.max(0, -(a.x * dx + a.y * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(a.x + t * dx, a.y + t * dy);
+    // At a stop two stretches are as near: the later one, whose start it is.
+    if (d <= best.d) best = { from: k, t, d };
+  }
+  const near = (s: { x: number; y: number }) => Math.hypot(s.x, s.y) <= 80;
+  const first = at[best.from]!, next = at[best.from + 1]!;
+  const last = near(next) ? next.i : best.from > 0 || best.t > 0 || near(first) ? first.i : -1;
+  return { progress: (best.from + best.t) / (at.length - 1), reached: new Set(stops.slice(0, last + 1).map((s) => s.id)) };
+}
 // A position older than this is not "live": the app says when the bus was last seen instead.
 const STALE_MS = 10 * 60_000;
 // Families' apps ask for the bus again at each move (its ETA may be a paid question): they hear of one this often, the office of all.
@@ -553,27 +575,20 @@ export class TransportService implements OnModuleInit {
     const mine = stops.find((s) => s.id === (homeBy ? a.drop_stop_id ?? a.stop_id : a.stop_id));
     const live = shows === 'live' && running && !!route.bus && Date.now() - Date.parse(route.bus.at) < STALE_MS;
     let eta = 0;
-    let progress = 0;
+    const along = live ? alongRoute(stops, route.bus!) : null;
     if (live && mine?.lat != null && mine.lng != null) {
       const maps = await this.hubs.hub.resolve('maps', t.info.id, t.info.slug).catch(() => null);
       const r = await maps?.adapter.maps?.eta(maps.ctx, [route.bus!.lat, route.bus!.lng], [mine.lat, mine.lng]).catch(() => null);
       eta = r?.minutes ?? 0;
-      // How far along the route the bus is: the stop nearest the bus, out of all of them.
-      const located = stops.filter((s) => s.lat != null && s.lng != null);
-      const nearest = located.reduce<{ i: number; d: number }>((best, s, i) => {
-        const d = (s.lat! - route.bus!.lat) ** 2 + (s.lng! - route.bus!.lng) ** 2;
-        return d < best.d ? { i, d } : best;
-      }, { i: 0, d: Infinity });
-      progress = located.length > 1 ? nearest.i / (located.length - 1) : 0;
     }
     return {
-      studentId, routeName: route.name, busNumber: route.vehicle, etaMinutes: eta, progress, live, running, lastSeen: shows === 'live' ? route.bus?.at ?? null : null, stopId: mine?.id ?? null,
+      studentId, routeId: route.id, routeName: route.name, busNumber: route.vehicle, etaMinutes: eta, progress: along?.progress ?? 0, live, running, lastSeen: shows === 'live' ? route.bus?.at ?? null : null, stopId: mine?.id ?? null,
       trips: route.trips, marks: marks.map((m) => ({ tripId: m.trip_id, event: m.event, at: m.at.toISOString() })),
       bus: live ? route.bus : null,
       driverName: route.driverName,
       // Whom to call about the bus: the attendant or the office, as the school chose; never the driver, who is driving.
       call: calls === 'attendant' && route.attendantPhone ? { name: route.attendantName || tx('Bus attendant'), phone: route.attendantPhone } : calls === 'none' || !office ? null : { name: tx('School office'), phone: office },
-      stops: stops.map((s) => ({ id: s.id, name: s.name, time: homeBy ? s.dropTime : s.pickup, lat: s.lat, lng: s.lng, isMine: s.id === mine?.id })),
+      stops: stops.map((s) => ({ id: s.id, name: s.name, time: homeBy ? s.dropTime : s.pickup, lat: s.lat, lng: s.lng, reached: along?.reached.has(s.id) ?? false, isMine: s.id === mine?.id })),
       rides,
     };
   }
