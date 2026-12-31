@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_theme.dart';
 import 'package:tangent/core/translations/app_translations.dart';
 import 'package:tangent/core/utils/view_state.dart';
+import 'package:tangent/core/widgets/street_map.dart';
 import 'package:tangent/data/models/driver.dart';
 import 'package:tangent/features/driver/controllers/driver_controller.dart';
 import 'package:tangent/features/driver/screens/driver_view.dart';
@@ -30,7 +32,7 @@ Future<void> _open(WidgetTester tester, {required Map<String, dynamic> settings,
           'name': 'Van 1',
           'vehicle': 'MH12',
           'stops': [
-            {'id': 's', 'name': 'Paud Road', 'pickup': '08:35', 'riders': [{'id': 'c', 'name': 'Anvi Joshi', 'className': 'Nursery', 'calls': calls}]},
+            {'id': 's', 'name': 'Paud Road', 'pickup': '08:35', if (map) 'lat': 18.509, if (map) 'lng': 73.813, 'riders': [{'id': 'c', 'name': 'Anvi Joshi', 'className': 'Nursery', 'calls': calls}]},
             {'id': 's2', 'name': 'School gate', 'pickup': '08:50', 'riders': [{'id': 'd', 'name': 'Home Only', 'className': 'Nursery', 'way': 'from'}]},
           ],
           'trips': [{'id': 't', 'kind': 'morning', 'startedAt': '2026-12-30T03:00:00Z'}],
@@ -80,13 +82,42 @@ void main() {
   });
 
   testWidgets('Home is the stops on a map and how many children ride this way, with nothing to tick', (tester) async {
-    final handle = tester.ensureSemantics();
     await _open(tester, settings: const {}, map: true);
-    expect(find.text('1 child'), findsOneWidget, reason: 'one goes home only, and this is the trip to school');
-    expect(find.bySemanticsLabel(RegExp('Paud Road: 1 child, School gate: 0 children')), findsOneWidget);
-    handle.dispose();
+    expect(find.text('1 child'), findsNWidgets(2), reason: 'the route and its stop: the other goes home only, and this is the trip to school');
+    expect(find.text('0 children'), findsOneWidget);
+    expect(tester.widget<StreetMap>(find.byType(StreetMap)).pins.map((p) => p.number), [1], reason: 'only a stop with a place has a pin');
+    expect(find.text('1 stop is not on the map yet. The office can place it.'), findsOneWidget);
     for (final t in ['Anvi Joshi', 'On', 'End trip']) {
       expect(find.text(t), findsNothing, reason: t);
     }
+  });
+
+  // The map was a painting with no bus on it: the driver drove, and nothing moved.
+  testWidgets('the bus on the driver’s map is where the phone is, and moves with it', (tester) async {
+    await _open(tester, settings: const {}, map: true);
+    final c = Get.find<DriverController>();
+    StreetMap map() => tester.widget<StreetMap>(find.byType(StreetMap));
+    expect(map().bus, isNull);
+    for (final at in [(lat: 18.51, lng: 73.81), (lat: 18.52, lng: 73.82)]) {
+      c.gps.value = Gps.on;
+      c.here.value = Position(latitude: at.lat, longitude: at.lng, timestamp: DateTime(2026), accuracy: 5, altitude: 0, altitudeAccuracy: 0, heading: 90, headingAccuracy: 0, speed: 8, speedAccuracy: 0);
+      await tester.pump();
+      expect((map().bus, map().heading, map().follow), (at, 90.0, true));
+    }
+    expect(find.text('Families see the bus here, live.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a phone that may not say where it is offers the one thing that puts it right', (tester) async {
+    await _open(tester, settings: const {}, map: true);
+    final c = Get.find<DriverController>();
+    for (final (gps, button) in [(Gps.ask, 'Show my location'), (Gps.blocked, 'Open settings'), (Gps.off, 'Open settings'), (Gps.rough, 'Open settings')]) {
+      c.gps.value = gps;
+      await tester.pump();
+      expect(find.text(button), findsOneWidget, reason: gps.name);
+    }
+    c.gps.value = Gps.unknown;
+    await tester.pump();
+    expect(find.text('Finding where you are…'), findsOneWidget);
   });
 }

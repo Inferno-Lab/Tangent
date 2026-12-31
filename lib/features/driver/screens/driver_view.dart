@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/services/school_config.dart';
+import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/validators.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/page.dart';
-import 'package:tangent/core/widgets/route_map.dart';
 import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/states.dart';
+import 'package:tangent/core/widgets/street_map.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/driver.dart';
 import 'package:tangent/features/driver/controllers/driver_controller.dart';
@@ -22,7 +23,7 @@ import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/utils/clock.dart';
 
 /// The driver's Trips: today's routes, start a trip, see each child at their stop (and mark them, where the school does), say
-/// the bus is late, end the trip. With [map] it is the driver's Home: each route's stops on a map and how many children.
+/// the bus is late, end the trip. With [map] it is the driver's Home: each route's stops and the bus itself on a street map.
 class DriverView extends GetView<DriverController> {
   const DriverView({this.map = false, super.key});
 
@@ -67,8 +68,8 @@ class DriverView extends GetView<DriverController> {
   }
 }
 
-/// A route on the driver's Home: how many children ride the trip under way (or the next one), and its stops on the map, each
-/// with its own number. Opens Trips.
+/// A route on the driver's Home: how many children ride the trip under way (or the next one), the street map with the bus where this
+/// phone is and each stop the office has placed, who sees it, and the stops in order with their children. Trips has the rest.
 class _MapCard extends StatelessWidget {
   const _MapCard({required this.route, required this.controller});
 
@@ -80,12 +81,11 @@ class _MapCard extends StatelessWidget {
     final c = context.app;
     final trip = route.running;
     final way = trip == null ? controller.sessionNow(route).way : controller.tripWay(route, trip);
-    final stops = [for (final s in route.stopsGoing(way)) (name: s.name, n: s.riders.where((r) => r.rides(way)).length)];
-    final children = 'driver.children'.trn(stops.fold(0, (sum, s) => sum + s.n));
+    final stops = [for (final (i, s) in route.stopsGoing(way).indexed) (n: i + 1, stop: s, children: s.riders.where((r) => r.rides(way)).length)];
+    final unplaced = stops.where((s) => s.stop.lat == null || s.stop.lng == null).length;
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: EduCard(
-        onTap: () => ShellController.showTab('trips'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -97,7 +97,7 @@ class _MapCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(children, style: context.type.h2),
+                        Text('driver.children'.trn(stops.fold(0, (sum, s) => sum + s.children)), style: context.type.h2),
                         Text(tidySeparators('${route.name} · ${'driver.stops'.trn(stops.length)}'), style: context.type.cap),
                       ],
                     ),
@@ -106,25 +106,156 @@ class _MapCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (stops.isNotEmpty)
-              // Set in from the card's edge: in a light look the map is the page's own colour, and the card would lose its foot.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            Obx(() {
+              final p = controller.here.value;
+              final bus = p == null ? null : (lat: p.latitude, lng: p.longitude);
+              final pins = [
+                for (final s in stops)
+                  if ((s.stop.lat, s.stop.lng) case (final lat?, final lng?)) MapPin((lat: lat, lng: lng), number: s.n),
+              ];
+              if (!StreetMap.canShow(pins, bus)) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadius.field),
-                  child: AspectRatio(
-                    aspectRatio: 390 / 460,
-                    child: RouteMap(
-                      label: [for (final s in stops) '${s.name}: ${'driver.children'.trn(s.n)}'].join(', '),
-                      stops: [for (final s in stops) MapStop(name: s.name, children: s.n)],
+                  child: SizedBox(
+                    height: 340,
+                    child: StreetMap(
+                      label: 'transport.map_label'.trp({'route': route.name}),
+                      pins: pins,
+                      bus: bus,
+                      // Under a slow walk the phone's compass guesses.
+                      heading: p != null && p.speed > 1.5 ? p.heading : null,
+                      trail: trip == null ? const [] : controller.trail.toList(),
+                      follow: trip != null,
                     ),
                   ),
                 ),
+              );
+            }),
+            _Seen(controller),
+            if (stops.isNotEmpty)
+              Pressable(
+                onTap: () => ShellController.showTab('trips'),
+                scale: .985,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final s in stops)
+                      DecoratedBox(
+                        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          child: Row(
+                            children: [
+                              _Number(s.n, placed: s.stop.lat != null && s.stop.lng != null),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(s.stop.name, style: context.type.ts),
+                                    if (s.stop.timeFor(way).isNotEmpty) Text(s.stop.timeFor(way), style: context.type.cap),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Text('driver.children'.trn(s.children), style: context.type.s),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (unplaced > 0)
+                      DecoratedBox(
+                        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+                        child: Padding(padding: const EdgeInsets.all(16), child: Text('driver.unplaced'.trn(unplaced), style: context.type.cap)),
+                      ),
+                  ],
+                ),
               ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: trip == null
+                  ? Btn(
+                      'driver.start_trip'.trp({'name': controller.sessionNow(route).name}),
+                      icon: PhosphorIconsRegular.play,
+                      expand: true,
+                      loading: controller.busy.value,
+                      action: () => controller.start(route),
+                    )
+                  : Btn('driver.open_trip', kind: BtnKind.quiet, icon: PhosphorIconsRegular.listChecks, expand: true, onPressed: () => ShellController.showTab('trips')),
+            ),
           ],
         ),
       ),
     );
+  }
+}
+
+/// A stop's number, as its pin has it on the map; one the office has not placed has no pin, and its number no fill.
+class _Number extends StatelessWidget {
+  const _Number(this.n, {required this.placed});
+
+  final int n;
+  final bool placed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.app;
+    return Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(color: placed ? c.ink : null, shape: BoxShape.circle, border: placed ? null : Border.all(color: c.line2, width: 2)),
+      child: Center(child: MediaQuery.withNoTextScaling(child: Text('$n', style: context.type.capB.copyWith(color: placed ? c.paper : c.ink2, height: 1)))),
+    );
+  }
+}
+
+/// Under the map: who sees the bus now; or why the phone cannot say where it is, with the one thing that puts it right.
+class _Seen extends StatelessWidget {
+  const _Seen(this.controller);
+
+  final DriverController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.app;
+    return Obx(() {
+      final gps = controller.gps.value;
+      final on = gps == Gps.on;
+      final live = on && SchoolConfig.busShared && controller.routes.any((r) => r.running != null);
+      final button = switch (gps) {
+        Gps.ask => 'driver.gps_show',
+        Gps.blocked || Gps.off || Gps.rough => 'driver.gps_settings',
+        _ => null,
+      };
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 20,
+                  child: Center(
+                    child: live
+                        ? PulseDot(AppColors.ok)
+                        : Icon(on ? PhosphorIconsRegular.lockSimple : PhosphorIconsRegular.gpsSlash, size: 18, color: button == null ? c.ink2 : c.lateText),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text((on ? controller.seenBy : 'driver.gps_${gps.name}').tr, style: context.type.s)),
+              ],
+            ),
+            if (button != null) ...[
+              const SizedBox(height: 12),
+              Btn(button, kind: BtnKind.quiet, icon: PhosphorIconsRegular.crosshair, expand: true, action: controller.locate),
+            ],
+          ],
+        ),
+      );
+    });
   }
 }
 

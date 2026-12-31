@@ -447,6 +447,19 @@ class BusContact {
   Map<String, dynamic> toJson() => _$BusContactToJson(this);
 }
 
+/// Where the bus is now.
+@JsonSerializable()
+class BusPlace {
+  const BusPlace({required this.lat, required this.lng});
+
+  factory BusPlace.fromJson(Map<String, dynamic> json) => _$BusPlaceFromJson(json);
+
+  final double lat;
+  final double lng;
+
+  Map<String, dynamic> toJson() => _$BusPlaceToJson(this);
+}
+
 @JsonSerializable()
 class BusStop {
   const BusStop({
@@ -454,6 +467,8 @@ class BusStop {
     required this.time,
     this.reached = false,
     this.isMine = false,
+    this.lat,
+    this.lng,
   });
 
   factory BusStop.fromJson(Map<String, dynamic> json) => _$BusStopFromJson(json);
@@ -466,6 +481,10 @@ class BusStop {
   /// The child's own stop.
   @JsonKey(defaultValue: false)
   final bool isMine;
+
+  /// Where it is, once the office has placed it on the map.
+  final double? lat;
+  final double? lng;
 
   Map<String, dynamic> toJson() => _$BusStopToJson(this);
 }
@@ -485,6 +504,8 @@ class TransportInfo {
     this.live = false,
     this.lastSeen,
     this.rides = '',
+    this.routeId,
+    this.bus,
   });
 
   factory TransportInfo.fromJson(Map<String, dynamic> json) =>
@@ -506,6 +527,12 @@ class TransportInfo {
   @JsonKey(defaultValue: false)
   final bool live;
   final DateTime? lastSeen;
+
+  /// The route it is about, as the live stream names it.
+  final String? routeId;
+
+  /// Where the bus is, while it is [live].
+  final BusPlace? bus;
 
   /// How the child rides when it is not both ways from one stop ("Only to school"), in the reader's language; '' otherwise.
   @JsonKey(defaultValue: '')
